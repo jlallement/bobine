@@ -705,10 +705,13 @@ export const SUITES = [
   },
   {
     // Revue adverse, cinquième passage (fiche 295) : quel évènement repose la vue sur un nouveau
-    // document (did-navigate, dom-ready, did-finish-load).
+    // document (did-navigate, dom-ready, did-finish-load). Une expérience, pas une vérification du
+    // produit : jouée seulement par son nom (`pnpm e2e browser-device-revue-5`), décision du tech
+    // lead du 2026-11-28 après deux échecs de sa mise en place sur le Mac de GitHub.
     name: 'browser-device-revue-5',
     file: 'browser-device-revue-5.mjs',
     run: 'revue5Suite',
+    byName: true,
     themes: ['light'],
     sources: ['src/main/browser/', 'e2e/pages.mjs']
   },
