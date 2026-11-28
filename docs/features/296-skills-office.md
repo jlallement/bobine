@@ -617,3 +617,17 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
   est désactivée (attente réelle : `.agents` retiré de son dossier, capture « désactivé après
   usage »), puis réactivée outils prêts (attente : skills reposés, donc agent relancé), puis le
   message part ; consigne et `PATH` vérifiés sur cet agent relancé. Rien d'allongé.
+- **2026-11-28** — GitHub sur `57fba1af` : vérification des outils **verte avec Python 3.10 à
+  3.14** (workflow `office-pythons.yml`, `setup-python` épinglé `ece7cb0…` v6.3.0) : le bloquant
+  de la revue est levé sur toutes les versions visées.
+  - CI Windows : l'essai « dossier en lecture seule » supposait que `chmod 0o555` retire
+    l'écriture ; pas sous Windows (ni pour root). Les essais de la revue qui supposent cette
+    capacité ou la création de liens symboliques posent maintenant une précondition dite
+    (`ctx.skip(…, « cas sans objet »)`), vérifiée sur place par une sonde ; sur macOS et Linux,
+    ils tournent tels quels.
+  - E2e `skills-office`, « la carte dit quel skill » : la carte est rangée dans un groupe d'outils
+    replié (« 2 outils », `<details>` fermé) ; l'essai lisait son `innerText`, vide pour un
+    contenu replié dans Chromium. La marque était bien posée (`tool-skill` trouvé). L'essai ouvre
+    le groupe (clic sur son résumé, comme l'utilisateur) et lit le texte de la carte. Au passage :
+    la ligne du groupe et l'indicateur de travail disaient « skill » pendant l'appel ; `toolText`
+    dit maintenant « skill · xlsx » comme la carte.

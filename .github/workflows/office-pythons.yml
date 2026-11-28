@@ -6,8 +6,7 @@
 # runner, comme le ferait l'installeur de python.org.
 #
 # À la main seulement (onglet Actions, sur une branche de travail) : pas un garde-fou de chaque
-# poussée. `actions/setup-python` est nommé par sa version majeure : à épingler par son SHA,
-# comme les autres actions du dépôt, avant de le garder.
+# poussée. Vert sur 3.10 à 3.14 le 2026-11-28 (branche jetable du tech lead).
 name: Skills Office — Pythons
 
 on:
@@ -38,7 +37,7 @@ jobs:
           cache: pnpm
 
       - id: python
-        uses: actions/setup-python@v6 # À épingler par SHA.
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python }}
 

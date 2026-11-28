@@ -510,3 +510,11 @@ describe('workToolText : activité d’un travail sur sa ligne (maquette rc4)', 
     expect(workToolText(raw, FOLDER).text).toBe('Applying patch to README.md')
   })
 })
+
+describe('texte d’un skill ouvert (fiche 296)', () => {
+  it('le même que sa carte : « skill · xlsx », sans la marque le titre de l’agent', () => {
+    const item = { title: 'skill', toolKind: 'other' as const, locations: [] }
+    expect(toolText({ ...item, skill: 'xlsx' }).replace(/\s+/g, ' ')).toBe('skill · xlsx')
+    expect(toolText(item)).toBe('skill')
+  })
+})

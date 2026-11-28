@@ -199,9 +199,18 @@ export async function skillsOfficeSuite(scheme) {
           await ui.send('Fais un classeur de suivi à partir de Budget.xlsx.')
           await ui.waitFor(`!!${ui.$('tool-skill')}`, 20000)
           await ui.ready()
+          // La carte peut être rangée dans un groupe d'outils replié (`<details>` fermé) : là,
+          // `innerText` ne rend rien. Le groupe est ouvert comme le ferait l'utilisateur, pour la
+          // capture, et le texte lu par `textContent` (ce que dit la carte, ouverte ou non).
+          const group = `${ui.$('tool-skill')}.closest('details:not([open])')`
+          if (await ui.ev(`!!${group}`)) {
+            await ui.click(`${group}.querySelector('summary')`)
+            await ui.waitFor(`!${group}`)
+          }
           const thread = flat(await ui.ev(`${ui.$('thread')}.innerText`))
           check(
-            flat(await stateText(ui, 'tool-skill')) === flat(L('toolCall.skill', { name: 'xlsx' })),
+            flat(await ui.ev(`${ui.$('tool-skill')}.textContent`)) ===
+              flat(L('toolCall.skill', { name: 'xlsx' })),
             'la carte dit quel skill : « skill · xlsx »'
           )
           check(

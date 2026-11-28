@@ -43,6 +43,38 @@ afterEach(() => {
   }
 })
 
+/**
+ * Préconditions honnêtes (CI Windows, fiche 229) : un cas qui suppose une capacité du système est
+ * dit « sans objet » quand le système ne l'a pas, jamais sauté en silence ; sur macOS et Linux, il
+ * tourne tel quel.
+ */
+function canMakeReadOnly(): boolean {
+  const probe = temp('revue-ecriture-')
+  chmodSync(probe, 0o555)
+  try {
+    writeFileSync(join(probe, 'essai'), '')
+    return false
+  } catch {
+    return true
+  } finally {
+    chmodSync(probe, 0o755)
+  }
+}
+const NO_READ_ONLY =
+  'ce système ne retire pas l’écriture d’un dossier par chmod (Windows, ou root) : cas sans objet'
+
+function canSymlink(): boolean {
+  const probe = temp('revue-lien-')
+  try {
+    symlinkSync(probe, join(probe, 'lien'))
+    return true
+  } catch {
+    return false
+  }
+}
+const NO_SYMLINK =
+  'ce système refuse de créer un lien symbolique (Windows sans ce droit) : cas sans objet'
+
 function bundle(): string {
   const dir = temp('revue-livres-')
   for (const skill of OFFICE_SKILLS) {
@@ -71,7 +103,8 @@ function treasure(): { dir: string; check: () => void } {
 }
 
 describe('pose : liens symboliques (attaques repoussées attendues)', () => {
-  it('.agents -> ailleurs (avec des skills marqués là-bas) : rien posé, rien retiré là-bas', () => {
+  it('.agents -> ailleurs (avec des skills marqués là-bas) : rien posé, rien retiré là-bas', (ctx) => {
+    ctx.skip(!canSymlink(), NO_SYMLINK)
     const t = treasure()
     const folder = temp('revue-disc-')
     symlinkSync(t.dir, join(folder, '.agents'))
@@ -80,7 +113,8 @@ describe('pose : liens symboliques (attaques repoussées attendues)', () => {
     t.check()
   })
 
-  it('.agents/skills -> ailleurs : rien posé, rien retiré, ménage `.bobine-*` pas fait là-bas', () => {
+  it('.agents/skills -> ailleurs : rien posé, rien retiré, ménage `.bobine-*` pas fait là-bas', (ctx) => {
+    ctx.skip(!canSymlink(), NO_SYMLINK)
     const t = treasure()
     const folder = temp('revue-disc-')
     mkdirSync(join(folder, '.agents'))
@@ -90,7 +124,8 @@ describe('pose : liens symboliques (attaques repoussées attendues)', () => {
     t.check()
   })
 
-  it('.agents/skills/xlsx -> ailleurs (marqué là-bas) : laissé, jamais suivi', () => {
+  it('.agents/skills/xlsx -> ailleurs (marqué là-bas) : laissé, jamais suivi', (ctx) => {
+    ctx.skip(!canSymlink(), NO_SYMLINK)
     const t = treasure()
     const folder = temp('revue-disc-')
     mkdirSync(join(folder, '.agents', 'skills'), { recursive: true })
@@ -100,7 +135,8 @@ describe('pose : liens symboliques (attaques repoussées attendues)', () => {
     t.check()
   })
 
-  it('skill marqué contenant un lien vers ailleurs : remplacé, la cible du lien intacte', () => {
+  it('skill marqué contenant un lien vers ailleurs : remplacé, la cible du lien intacte', (ctx) => {
+    ctx.skip(!canSymlink(), NO_SYMLINK)
     const t = treasure()
     const folder = temp('revue-disc-')
     const source = bundle()
@@ -111,7 +147,8 @@ describe('pose : liens symboliques (attaques repoussées attendues)', () => {
     t.check()
   })
 
-  it('marque en lien symbolique dans un skill de l’utilisateur : pas reconnu comme à Bobine', () => {
+  it('marque en lien symbolique dans un skill de l’utilisateur : pas reconnu comme à Bobine', (ctx) => {
+    ctx.skip(!canSymlink(), NO_SYMLINK)
     const folder = temp('revue-disc-')
     const mine = join(folder, '.agents', 'skills', 'pdf')
     mkdirSync(mine, { recursive: true })
@@ -123,7 +160,8 @@ describe('pose : liens symboliques (attaques repoussées attendues)', () => {
     expect(readFileSync(join(mine, 'SKILL.md'), 'utf8')).toBe('à moi\n')
   })
 
-  it('dossier en lecture seule : ne lève pas, rien posé', () => {
+  it('dossier en lecture seule : ne lève pas, rien posé', (ctx) => {
+    ctx.skip(!canMakeReadOnly(), NO_READ_ONLY)
     const folder = temp('revue-disc-')
     chmodSync(folder, 0o555)
     const out = placeOfficeSkills(folder, bundle())
