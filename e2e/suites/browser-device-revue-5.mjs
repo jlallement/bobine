@@ -2,6 +2,12 @@
 // (`did-navigate`, `dom-ready`, `did-finish-load`) répare la page dessinée, et quand ? Une page
 // dont une image arrive 6 s après le document : entre `dom-ready` et `did-finish-load`, la page
 // est-elle déjà entière ? À faire tourner sur trois branches jetables qui n'en gardent qu'un.
+//
+// Mise en place rendue déterministe (2026-11-28, après le rouge du Mac de GitHub, run 46184227147,
+// précondition ratée) : `browser:navigate` attend la fin du chargement (`loadWithin` attend
+// `loadURL`, résolu à `did-finish-load`), donc l'essai qui l'attendait ne mesurait qu'après les trois
+// évènements. La navigation n'est plus attendue, et l'image bloquante n'est rendue par le serveur
+// d'essai que sur ordre de l'essai (`release`), après la première mesure.
 import { createServer } from 'node:http'
 import { check, mainProcess, sleep, withApp, MAIN_PORT } from '../lib.mjs'
 import { DEVICE_PAGE } from '../pages.mjs'
@@ -26,12 +32,17 @@ export async function revue5Suite(scheme) {
   console.log(
     `\n— Revue 295 (5) : quel évènement repose la vue sur un nouveau document ? (${scheme})`
   )
+  // Image du document lent, tenue jusqu'à l'ordre de l'essai : `did-finish-load` ne peut pas venir avant.
+  const held = []
+  const release = () => {
+    for (const res of held.splice(0)) {
+      res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' })
+      res.end('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
+    }
+  }
   const server = createServer((req, res) => {
     if (req.url.startsWith('/image-lente')) {
-      setTimeout(() => {
-        res.writeHead(200, { 'content-type': 'image/svg+xml' })
-        res.end('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
-      }, 6000)
+      held.push(res)
       return
     }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
@@ -71,8 +82,9 @@ export async function revue5Suite(scheme) {
           await main.evaluate(
             `(() => { globalThis.__revue5 = []; const w = ${VIEW}.webContents; for (const e of ['did-navigate', 'dom-ready', 'did-finish-load']) w.once(e, () => globalThis.__revue5.push(e)); return true })()`
           )
+          // Pas attendue : `browser:navigate` ne rend la main qu'au chargement fini.
           await ui.ev(
-            `window.api.browser.navigate(${id}, ${JSON.stringify(`http://localhost:${port}/lente`)})`
+            `(window.api.browser.navigate(${id}, ${JSON.stringify(`http://localhost:${port}/lente`)}).catch(() => {}), true)`
           )
           let seen = []
           for (let i = 0; i < 40 && !seen.includes('dom-ready'); i++) {
@@ -91,7 +103,15 @@ export async function revue5Suite(scheme) {
             early > 0.97,
             `autre site, document chargé à moitié : la page dessinée remplit sa vue (${early} ; évènements vus ${seen.join(', ')})`
           )
-          await sleep(7000)
+          release()
+          for (let i = 0; i < 100 && !seen.includes('did-finish-load'); i++) {
+            await sleep(100)
+            seen = await main.evaluate('globalThis.__revue5')
+          }
+          check(
+            seen.includes('did-finish-load'),
+            `image rendue : chargement fini (${seen.join(', ')})`
+          )
           const late = await main.evaluate(FILL)
           check(
             late > 0.97,
@@ -107,6 +127,7 @@ export async function revue5Suite(scheme) {
       [`--inspect=${MAIN_PORT}`]
     )
   } finally {
+    release()
     server.close()
   }
 }

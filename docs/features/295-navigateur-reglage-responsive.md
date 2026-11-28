@@ -779,3 +779,8 @@ Windows et Linux, en particulier avec une mise à l'échelle fractionnaire (125 
   évènements de `reshape` en une constante, relevé S25 corrigé (0,816 = défaut plus barre de
   défilement, établi par le testeur), suite `browser-device-revue-5` et essais W1, T1 gardés.
   Mutations de ce passage : 6 / 6 tuées.
+- 2026-11-28 : `browser-device-revue-5` rouge sur le Mac de GitHub (run 46184227147) dans sa mise en
+  place, pas dans l'app : `browser:navigate` attend la fin du chargement (`loadWithin` attend
+  `loadURL`, résolu à `did-finish-load`), et l'essai l'attendait, donc ne mesurait qu'après les
+  trois évènements. Navigation non attendue, et image bloquante rendue par le serveur d'essai
+  seulement sur ordre de l'essai : précondition tenue par construction (lu, non rejoué en local).
