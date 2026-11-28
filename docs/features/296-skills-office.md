@@ -549,4 +549,7 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
 - **À trancher par Jérôme** : R12 (livrer les schémas XSD ou non ; le passage à « livrés » est une
   constante et un dossier) ; ADR-0079 (proposé) ; la commande ne répare pas un venv cassé (sans
   `--clear`) ; « Pourquoi ? » (textes) ; relance des agents de discussion au repos quand
-  l'interrupteur change (R3b), codée.
+  l'interrupteur change (R3b), codée ; **outils installés après coup** : « Vérifier » les montre
+  prêts, mais une discussion dont l'agent tourne déjà ne reçoit leur chemin (consigne, `PATH`)
+  qu'au prochain lancement de son agent (nouvelle discussion, « Relancer », réveil) — relancer
+  aussi sur « Vérifier » quand les outils deviennent prêts ? Non codé.

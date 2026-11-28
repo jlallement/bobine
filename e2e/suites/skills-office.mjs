@@ -169,7 +169,16 @@ export async function skillsOfficeSuite(scheme) {
           await ui.key('Escape')
           await ui.waitFor(`!${ui.$('settings')}`)
 
-          // 6. Dans la Discussion : skills posés au lancement de l'agent, carte « skill · xlsx ».
+          // 6. Une nouvelle discussion (son agent se lance avec les outils prêts) : skills posés
+          // avant le lancement, carte « skill · xlsx ». L'agent de la discussion d'avant a été
+          // relancé à l'interrupteur, outils encore absents : il ne les recevra qu'à son prochain
+          // lancement (fiche 296, R3b).
+          const before = await ui.ev(`window.api.conversations.get().then((s) => s.activeId)`)
+          await ui.click(ui.$('new-conversation'))
+          await ui.waitFor(
+            `window.api.conversations.get().then((s) => s.activeId !== ${JSON.stringify(before)})`
+          )
+          await ui.ready()
           await ui.send('Fais un classeur de suivi à partir de Budget.xlsx.')
           await ui.waitFor(`!!${ui.$('tool-skill')}`, 20000)
           await ui.ready()
