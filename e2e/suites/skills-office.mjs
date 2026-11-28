@@ -166,46 +166,49 @@ export async function skillsOfficeSuite(scheme) {
           await ui.waitFor(`!!${ui.$('office-skills-same-name')}`)
           await ui.shot('296-6-meme-nom')
           rmSync(join(home, '.agents'), { recursive: true, force: true })
+
+          // 6. Désactivés après usage : la discussion en cours (un brouillon vide : « Nouvelle
+          // discussion » rendrait le même, fiche 224) est relancée sans les skills ; les outils
+          // restent, jamais supprimés.
+          const id = await ui.ev(`window.api.conversations.get().then((s) => s.activeId)`)
+          const folder = join(userData, 'discussions', id)
+          const skill = join(folder, '.agents', 'skills', 'xlsx', 'SKILL.md')
+          check(existsSync(skill), 'activés : skills posés dans la discussion relancée')
+          await ui.click(ui.$('office-skills-switch'))
+          await ui.waitFor(`!!${ui.$('office-skills-turned-off')}`)
+          // État réel : la relance a retiré `.agents` (créé par Bobine) du dossier.
+          for (let i = 0; i < 150 && existsSync(join(folder, '.agents')); i++) await sleep(100)
+          check(
+            !existsSync(join(folder, '.agents')) &&
+              existsSync(join(tools, 'python', 'bin', 'python')) &&
+              (await ui.ev(`!!${ui.$('office-skills-reveal')}`)),
+            'désactivés : skills retirés de la discussion ; « les outils restent dans… » ; outils intacts'
+          )
+          await ui.shot('296-8-desactive-apres')
+
+          // 7. Réactivés, outils prêts : la discussion est relancée, les skills reposés avant son
+          // lancement, la consigne et le PATH nomment les outils ; carte « skill · xlsx ».
+          await ui.click(ui.$('office-skills-switch'))
+          await ui.waitFor(`!!${ui.$('office-skills-ready')}`)
+          for (let i = 0; i < 150 && !existsSync(skill); i++) await sleep(100)
+          check(existsSync(skill), 'réactivés : skills reposés dans la discussion relancée')
           await ui.key('Escape')
           await ui.waitFor(`!${ui.$('settings')}`)
-
-          // 6. Une nouvelle discussion (son agent se lance avec les outils prêts) : skills posés
-          // avant le lancement, carte « skill · xlsx ». L'agent de la discussion d'avant a été
-          // relancé à l'interrupteur, outils encore absents : il ne les recevra qu'à son prochain
-          // lancement (fiche 296, R3b).
-          const before = await ui.ev(`window.api.conversations.get().then((s) => s.activeId)`)
-          await ui.click(ui.$('new-conversation'))
-          await ui.waitFor(
-            `window.api.conversations.get().then((s) => s.activeId !== ${JSON.stringify(before)})`
-          )
+          // Pose faite avant le lancement : l'agent relancé démarre, puis il est prêt.
           await ui.ready()
           await ui.send('Fais un classeur de suivi à partir de Budget.xlsx.')
           await ui.waitFor(`!!${ui.$('tool-skill')}`, 20000)
           await ui.ready()
-          const id = await ui.ev(`window.api.conversations.get().then((s) => s.activeId)`)
-          const folder = join(userData, 'discussions', id)
           const thread = flat(await ui.ev(`${ui.$('thread')}.innerText`))
           check(
             flat(await stateText(ui, 'tool-skill')) === flat(L('toolCall.skill', { name: 'xlsx' })),
             'la carte dit quel skill : « skill · xlsx »'
           )
           check(
-            existsSync(join(folder, '.agents', 'skills', 'xlsx', 'SKILL.md')) &&
-              thread.includes('Outils Office dans la consigne : oui ; dans le PATH : oui.'),
-            'skills posés dans le dossier de la discussion ; chemin des outils dans la consigne et le PATH'
+            thread.includes('Outils Office dans la consigne : oui ; dans le PATH : oui.'),
+            'chemin des outils dans la consigne et le PATH de l’agent relancé'
           )
           await ui.shot('296-7-fil')
-
-          // 7. Désactivés après usage : plus posés, les outils restent (jamais supprimés).
-          await openConversationSettings(ui)
-          await ui.click(ui.$('office-skills-switch'))
-          await ui.waitFor(`!!${ui.$('office-skills-turned-off')}`)
-          check(
-            existsSync(join(tools, 'python', 'bin', 'python')) &&
-              (await ui.ev(`!!${ui.$('office-skills-reveal')}`)),
-            'désactivés : « les outils restent dans… », « Afficher dans le Finder » ; outils intacts'
-          )
-          await ui.shot('296-8-desactive-apres')
         } finally {
           main.close()
         }

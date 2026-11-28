@@ -609,3 +609,11 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     rattrapage, une relance à la fois, premier `python3` du `PATH`, note de la commande). Trois
     ont d'abord survécu parce qu'une autre défense les couvrait (variables et chemin piégé,
     marque et ménage, `pyvenv.cfg` sans paquets à côté) : chaque défense a maintenant son essai.
+- **2026-11-28** — E2e `skills-office` rouge sur le Mac de GitHub (`40b69e68`, seul rouge de la
+  passe française) : « délai dépassé » en attendant une autre conversation active. Cause, lue
+  dans le code : la discussion en cours est un **brouillon vide** (le `.docx` joint n'a jamais été
+  envoyé), et « Nouvelle discussion » rend ce même brouillon (`sameDraft`, fiche 224) ; l'app a
+  raison, l'essai attendait un état qui ne vient pas. Corrigé dans l'essai : la même discussion
+  est désactivée (attente réelle : `.agents` retiré de son dossier, capture « désactivé après
+  usage »), puis réactivée outils prêts (attente : skills reposés, donc agent relancé), puis le
+  message part ; consigne et `PATH` vérifiés sur cet agent relancé. Rien d'allongé.
