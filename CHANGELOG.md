@@ -1,6 +1,171 @@
 # Nouveautés
 
-Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › À propos.
+Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
+
+## 1.2.0 — 28 novembre 2026
+
+Depuis la 1.0, la 1.2 réunit ce qu’ont apporté les versions candidates de la 1.1 et les
+préversions de la 1.2. L’essentiel :
+
+- **Onglet Fichiers** : l’arbre du dossier de la conversation dans le panneau de droite, chaque
+  fichier ouvert en lecture seule ; une remarque sur une ligne part à l’agent.
+- **Tour de table** (`/roundtable`) : la même question part à deux à cinq modèles, sans qu’aucun
+  voie les autres, puis la conversation rend une synthèse. La carte du tour dit sur une seule ligne
+  ce qu’il a consommé, avec un total qui se recoupe avec Mon activité.
+- **Autres dossiers** : dans l’onglet Session, un chemin tapé ou collé, ou un dossier glissé ; un
+  chemin refusé dit pourquoi.
+- **Conflit résolu par un travail** : la résolution reste dans sa branche et la fusion s’arrête ;
+  rien n’entre dans la branche principale sans votre clic.
+- **Travaux et fusions** : nettoyer un travail qui a des fichiers non commités dit ce qui serait
+  perdu, et « Committer puis fusionner » est refusé tant qu’un agent écrit encore dans le dossier
+  principal.
+
+### Amélioré
+
+- **La zone de saisie s’aligne sur la conversation** : ce que vous tapez commence là où commence
+  la réponse de l’agent et s’arrête au bord de vos messages ; le cadre déborde un peu de chaque
+  côté. Le texte tapé a la taille de vos messages envoyés et suit le réglage « Taille des réponses »
+  (Réglages › Apparence) et le mode présentation.
+
+## 1.2.0-rc.2 — 27 novembre 2026
+
+### Nouveau
+
+- **Autres dossiers : un chemin tapé ou un dossier glissé** : dans l’onglet Session, la ligne
+  « Autres dossiers » accepte un chemin saisi au clavier (ou collé, `~/…` et `file://…` compris)
+  et un dossier glissé sur le champ, en plus de la fenêtre du système. Un chemin refusé dit
+  pourquoi (introuvable, fichier, trop large comme le dossier personnel entier, déjà dans le
+  dossier de travail…). Un lien est suivi : l’agent reçoit l’accès au dossier réel, celui que
+  montre la liste.
+
+### Corrections
+
+- **Conflit résolu par un travail : rien n’entre dans la branche principale sans vous.** Quand la
+  fusion depuis une carte bute sur un conflit et que le travail le résout, la résolution reste dans
+  sa branche et la fusion s’arrête : la carte dit « conflit résolu · à relire », avec « Voir la
+  résolution » et « Faire relire ». Même chose pour « Laisser l’agent résoudre » dans la vue Git
+  d’un worktree. La fusion ne part que sur votre clic, avec les vérifications habituelles. Pour un
+  travail, cet état survit à la fermeture de l’app.
+- **Tour de table, « Consommé »** : une seule ligne, et un total qui se recoupe avec Mon activité :
+  synthèse, décision, et tout ce qu’ont consommé les conversations des participants. « Demander à …
+  de l’appliquer » compte avec la conversation. Le détail est dans Mon activité.
+- **Astuce « Planifier… »** : elle dit « Même message, trois jours différents », ce qu’elle
+  compte vraiment, plus « Troisième fois ce message ».
+- **Aide** : le guide décrit l’accueil du premier lancement, l’avis de nouvelle version, l’onglet
+  Fichiers, `/roundtable` dans la liste des commandes, et les retouches des tâches et des autres
+  dossiers de la 1.2.
+
+## 1.2.0-rc.1 — 26 novembre 2026
+
+### Nouveau
+
+- **Construire Bobine avec Electron 45.2.3** : sur un Mac qui ne peut pas obtenir la version
+  d’Electron du projet (45.4.1), `pnpm electron-local` accepte aussi l’archive officielle
+  d’Electron 45.2.3 (empreinte vérifiée), puis `pnpm package --dir` construit l’app sans rien
+  modifier dans les sources. Une app construite ainsi n’a pas les correctifs de sécurité
+  d’Electron 45.4.1 : c’est dit à l’installation et à la construction. Le `.dmg` publié reste
+  sur Electron 45.4.1.
+
+## 1.2.0-beta.3 — 26 novembre 2026
+
+### Corrections
+
+- **Repartir de ce message** : si l’un des fichiers à remettre dans leur état d’alors a été commité
+  depuis ce message, la case n’est plus cochée d’office et le dialogue dit combien de fichiers
+  commités seraient touchés (les remettre déferait ces commits). Vous pouvez toujours la cocher.
+- **Mon activité** : un échange renvoyé avec un autre modèle après un refus (« Choisir un autre
+  modèle ») est compté sous le modèle qui a répondu, plus sous le modèle refusé.
+- **Tâches filles lancées ensemble** : deux worktrees créés dans la même minute ne peuvent plus
+  tomber sur le même nom ; la création ne finit plus en erreur « branch already exists ».
+- **« Committer puis fusionner »** pendant qu’un agent écrit encore dans le dossier principal (ou
+  qu’un travail répond encore) : refusé avant tout commit, la raison dite ; plus de commit fait à
+  moitié suivi d’une fusion refusée.
+- **Tâche fille fusionnée puis nettoyée depuis son onglet Git** : la carte de la conversation mère
+  dit « fusionné », plus « À revoir ».
+- **Boutons grisés** : « Fusionner » (carte des travaux, onglet Git, carte d’un travail) et
+  « Ajouter un dossier… » disent pourquoi ils attendent, au survol comme au clavier.
+- **« Ajouter un dossier… »** ouvre la fenêtre de choix à côté du dossier de la conversation, plus
+  sur Téléchargements.
+
+## 1.2.0-beta.2 — 26 novembre 2026
+
+### Corrections
+
+- **Nettoyer une tâche fille** qui a des fichiers non commités : la question le dit (« 1 fichier non
+  commité serait perdu ») et « Garder » est le bouton par défaut.
+- **Faire relire…** : le modèle proposé est celui de la conversation relue, qui vient de répondre ;
+  plus un autre modèle annoncé par l’agent mais pas ouvert à votre compte. Un autre modèle se
+  choisit toujours dans le dialogue.
+- **Annoter la page** : les bulles des remarques posées restent fermées ; celle d’une épingle
+  s’ouvre à son survol, ou quand l’épingle a le focus du clavier. Elles ne cachent plus la page, et
+  un clic pour une nouvelle remarque ne rouvre plus une remarque déjà posée (dont le texte pouvait
+  être remplacé sans qu’on le voie).
+- **Tour de table** : le coût de « Demander de l’appliquer » (et de tout message qui suit) n’est
+  plus ajouté au total du tour ; un coût nul de modèles gratuits s’affiche « gratuit », plus
+  « coût inconnu » ; un avis sans réponse courte lisible montre son début sur sa ligne ; si
+  l’agent de la conversation lance une commande pendant la synthèse ou la décision, la carte le
+  dit.
+- **Tour de table** : avec un agent qui dit son coût après coup, le coût de l’échange précédent
+  n’est plus compté dans une étape du tour, et celui de l’étape est lu à sa fin, plus au message
+  suivant ; au pire, le total est un peu bas, jamais gonflé.
+- **Tour de table** : après « Faire réagir les participants », la carte du tour garde sa ligne
+  « Consommé en tout » (jetons, et « coût inconnu » quand l’agent ne dit pas de coût), repliée
+  comme dépliée.
+- **Fusion d’une tâche fille** : le commit de fusion dit « Merge branch '<branche de la tâche>'
+  into <branche de travail> » et suit l’historique de la branche de travail, comme une fusion faite
+  à la main (avant : « Merge branch 'master' into bobine/… », dans le mauvais sens).
+- **OpenCode avec un compte ChatGPT** : un modèle que le compte ne permet pas (« … is not supported
+  when using Codex with a ChatGPT account ») montre la carte « Le modèle … n’a pas répondu » avec
+  « Choisir un autre modèle », plus l’erreur brute.
+- **Nettoyer ou archiver une tâche fille** ouverte ramène à sa conversation d’origine, au lieu
+  d’ouvrir une conversation vide.
+- **Modèles récents** : un modèle n’y entre plus au seul choix ou s’il a été refusé, seulement après
+  avoir répondu (menu des participants du tour de table, « Continuer avec un autre agent »).
+- **Premier lancement avec `bobine <dossier>`** : l’étape « Où travailler ? » de l’accueil propose
+  d’abord ce dossier, sous « Le dossier demandé » (« Utiliser ce dossier »).
+
+## 1.2.0-beta.1 — 25 novembre 2026
+
+### Nouveau
+
+- **Tour de table** (`/roundtable`, ou le bouton de la barre de saisie) : la même question part à
+  deux à cinq modèles, sans qu’aucun voie les autres, puis la conversation compare les avis et rend
+  une synthèse qui tranche. Les participants se cochent dans un menu (le dernier choix est
+  retenu), en lecture seule ; le modèle de la conversation, qui fait la synthèse, n’en fait pas
+  partie. Une ligne dit avant l’envoi le minimum de jetons consommés (« au moins 4 fois les jetons
+  d’une question simple »). Une carte suit chaque avis, avec la lettre de chacun ; la synthèse se
+  fait elle aussi en lecture seule, et la carte le dit si l’agent écrit quand même ; elle montre
+  le vrai nom derrière « Participant A, B… » ; « Demander de l’appliquer » et, une fois, « Faire
+  réagir les participants ». Voir l’aide : Tour de table.
+
+## 1.1.0-rc.2 — 24 novembre 2026
+
+### Corrections
+
+- Après un clic sur un lien vers un fichier disparu, « Fichier introuvable » ne s’affiche plus
+  deux fois (la bulle et une infobulle par-dessus) quand la souris reste sur place.
+
+## 1.1.0-rc.1 — 23 novembre 2026
+
+### Nouveau
+
+- **Onglet Fichiers**, à la demande dans le panneau de droite (menu « + », **⌘P** qui met le
+  curseur dans le filtre, **⇧⌘Y** pour l’arborescence) : l’arbre du dossier de la conversation et
+  de ses autres dossiers, fichiers cachés et ignorés compris (atténués), un point sur ceux que la
+  conversation a modifiés ; un filtre par nom ou chemin (`chemin:42` va à la ligne). Un fichier
+  s’ouvre **en lecture seule**, coloré et numéroté : Markdown rendu ou source, images ; ⌘F y
+  cherche, ⌃G va à une ligne. Une **remarque sur une ligne** ou une plage part à l’agent avec les remarques
+  de diff. Menu de chaque fichier : ouvrir dans l’éditeur ou l’app par défaut, Finder, mentionner
+  dans la zone de saisie (ou glisser la ligne sur la saisie), copier le chemin, voir le diff. Agrandi
+  (⇧⌘J), le fichier et l’arbre côte à côte. Un lien `fichier:ligne` dans une réponse ouvre l’onglet
+  à la ligne (⌘-clic : l’éditeur) ; « Parcourir les fichiers » sur un travail délégué.
+- Simulateur iOS : AXe, livré avec l’app, passe en 2.0.4 ; touchers et lecture de l’écran
+  plus rapides (selon AXe, un toucher ≈ 0,1 s au lieu d’environ 1 s).
+- Un lien vers un fichier qui n’existe plus le dit lui-même : au clic, il devient du code barré,
+  une bulle « Fichier introuvable » s’affiche dessous quelques secondes (et le survol le redit),
+  sans avis rouge dans le fil ; si le fichier revient, le lien aussi.
+- Simulateur iOS : l’agent voit aussi les champs de saisie vides et sans nom (« TextField
+  (vide) »), et peut les toucher pour y écrire.
 
 ## 1.0.1 — 24 novembre 2026
 

@@ -1,4 +1,5 @@
 import { useContinueInProject } from './components/discussion/ContinueInProjectDialog'
+import { roundtableInProgress } from './components/roundtable/roundtable-view'
 import { useSpace } from './useSpace'
 import { onSettingsRequest } from './open-settings'
 import * as Tooltip from '@radix-ui/react-tooltip'
@@ -65,17 +66,7 @@ import { useTurnGuards } from './useTurnGuards'
 import { TurnControlsContext } from './turn-controls'
 import { GlobalRulesContext, type GlobalRules } from './components/thread/global-rules'
 import { ProfileNotices, ReadOnlyGate } from './components/common/Profile'
-
-/** Actions de la carte « Préparation du worktree » (fiche 175) pour la conversation affichée. */
-function worktreeSetupActions(id: string, warn: (message: string) => void) {
-  const fail = (error: unknown) => warn(String(error))
-  return {
-    onApprove: (signature: string) =>
-      void window.api.conversations.approveWorktreeSetup(id, signature).catch(fail),
-    onSkip: () => void window.api.conversations.skipWorktreeSetup(id).catch(fail),
-    onStop: () => void window.api.conversations.stopWorktreeSetup(id).catch(fail)
-  }
-}
+import { worktreeSetupActions } from './worktree-setup-actions'
 
 // eslint-disable-next-line max-lines-per-function, complexity -- décision 4 de la fiche 089 : hooks dédiés, dialogues à part ; le reste est le JSX de la fenêtre, à découper si App grossit
 export function App() {
@@ -247,7 +238,7 @@ export function App() {
     'space-code': () => spaces.choose('code'),
     'space-discussion': () => spaces.choose('discussion'),
     search: dialogs.openSearch,
-    find: () => openFind(),
+    find: () => panel.findInFile() || openFind(),
     'find-next': () => (find.open ? threadFind.next() : openFind()),
     'find-previous': () => (find.open ? threadFind.previous() : openFind()),
     'resume-session': () => dialogs.setResuming(true),
@@ -268,6 +259,7 @@ export function App() {
     'toggle-terminal': () => panel.toggleTerminal(),
     'show-changes': () =>
       panel.changesOpen ? panel.update({ open: false }) : panel.openChanges('conversation'),
+    ...panel.filesCommands,
     'previous-conversation': () => goTo(-1),
     'next-conversation': () => goTo(1),
     activity: activity.show,
@@ -283,13 +275,16 @@ export function App() {
     !!c.activeId && c.attention[c.activeId] === 'request'
   )
 
+  // Un tour de table en cours dans cette conversation : pas de second (fiche 285, B11).
+  const roundtableBusy = roundtableInProgress(transcript.items)
   /** Commandes « / » de l'app (fiche 039) : traitées ici, rien d'autre n'est envoyé à l'agent. */
   const runAppCommand = (name: AppCommandName, args: string) =>
     applyAppCommand(
       appCommandActions(name, args, {
         summary: c.activeSummary,
         snapshot,
-        usage: transcript.usage
+        usage: transcript.usage,
+        roundtableRunning: roundtableBusy
       }),
       { ...c, aside: startAside }
     )
@@ -359,6 +354,12 @@ export function App() {
   const editor = (
     <Composer
       roles={composerRoles}
+      // Tour de table (fiche 285) : le dernier choix du menu des participants, retenu à chaque case.
+      roundtable={{
+        participants: c.settings?.preferences.roundtableParticipants ?? [],
+        running: roundtableBusy,
+        setParticipants: (roundtableParticipants) => c.setPreferences({ roundtableParticipants })
+      }}
       composerInbox={composerInbox}
       // Capture d'une zone de l'écran, si la plateforme la permet (fiche 145).
       {...(platformFeatures().screenCapture
@@ -437,9 +438,9 @@ export function App() {
   ) // Profil en lecture seule (fiche 196) : la saisie est inerte, la raison dessous.
   const composer = <ReadOnlyGate>{editor}</ReadOnlyGate>
   // Fusion des filles (fiche 120) : la carte « Sous-tâches » et Modifications › Filles (fiche 258).
-  const childrenMerge = childrenMergeActions((id) => {
+  const childrenMerge = childrenMergeActions((id, view) => {
     c.select(id)
-    panel.openChanges('git')
+    panel.openChanges(view ?? 'git')
   })
 
   return (
@@ -765,7 +766,7 @@ export function App() {
                         }
                       }
                     : {}),
-                  onOpen: c.select,
+                  ...panel.childLinks(c.select),
                   onReview: (id) => reviewOf(c.list.find((s) => s.id === id))
                 }}
                 // « Faire relire… » (fiche 177) : pas une relecture, pas un brouillon.
@@ -790,6 +791,7 @@ export function App() {
                 focusTab={panel.focusTab}
                 {...(c.settings ? { preferences: c.settings.preferences } : {})}
                 {...(panel.changesRequest ? { changesRequest: panel.changesRequest } : {})}
+                files={panel.filesTab(links.openActiveLink, composerInbox, c.chooseWorkspace)}
                 {...(panel.preview
                   ? {
                       preview: {

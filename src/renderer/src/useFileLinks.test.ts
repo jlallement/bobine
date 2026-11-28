@@ -37,7 +37,7 @@ interface Props {
 }
 
 function setup(props: Partial<Props> = {}) {
-  const panel = { showDocument: vi.fn(), update: vi.fn() }
+  const panel = { showDocument: vi.fn(), update: vi.fn(), openFiles: vi.fn() }
   const notices = { info: vi.fn(), warn: vi.fn() }
   const initialProps: Props = {
     conversationId: 'c1',
@@ -52,6 +52,33 @@ function setup(props: Partial<Props> = {}) {
 const reveal = { reveal: false }
 
 describe('liens de fichiers du fil (fiche 052)', () => {
+  it('un fichier du dossier s’ouvre dans l’onglet Fichiers, à la ligne (fiche 271)', async () => {
+    open.mockResolvedValue({
+      kind: 'file',
+      path: '/p/src/app.ts',
+      root: 0,
+      relative: 'src/app.ts',
+      line: 12
+    })
+    const { result, panel } = setup()
+    act(() => result.current.openActiveLink('src/app.ts:12', reveal))
+    await waitFor(() =>
+      expect(panel.openFiles).toHaveBeenCalledWith(
+        { target: { root: 0, path: 'src/app.ts', line: 12 } },
+        'c1'
+      )
+    )
+  })
+
+  it('un fichier d’un autre dossier : sa racine, et la demande porte la conversation (M10, C1)', async () => {
+    open.mockResolvedValue({ kind: 'file', path: '/lib/b.ts', root: 1, relative: 'b.ts' })
+    const { result, panel } = setup()
+    act(() => result.current.openActiveLink('/lib/b.ts', reveal))
+    await waitFor(() =>
+      expect(panel.openFiles).toHaveBeenCalledWith({ target: { root: 1, path: 'b.ts' } }, 'c1')
+    )
+  })
+
   it('un .md s’ouvre en aperçu dans le panneau, avec sa conversation', async () => {
     open.mockResolvedValue({ kind: 'preview', document: doc })
     const { result, panel } = setup()
@@ -75,6 +102,21 @@ describe('liens de fichiers du fil (fiche 052)', () => {
     await waitFor(() => expect(notices.warn).toHaveBeenCalledTimes(1))
     act(() => result.current.openActiveLink('/etc/hosts', reveal))
     await waitFor(() => expect(notices.info).toHaveBeenCalledTimes(1))
+  })
+
+  it('fichier absent, lien du fil (fiche 272, D2) : dit par le lien, aucun avis ; rien de plus à l’IPC', async () => {
+    open.mockResolvedValueOnce({ kind: 'missing', path: '/w/x.md' })
+    open.mockRejectedValueOnce(new Error('refusé'))
+    const { result, notices } = setup()
+    const onMissing = vi.fn()
+    act(() => result.current.openActiveLink('x.md', { reveal: false, onMissing }))
+    await waitFor(() => expect(onMissing).toHaveBeenCalledTimes(1))
+    expect(open).toHaveBeenCalledWith('c1', 'x.md', { reveal: false })
+    expect(notices.warn).not.toHaveBeenCalled()
+    // Une erreur n'est pas un fichier introuvable : l'avis habituel.
+    act(() => result.current.openActiveLink('y.md', { reveal: false, onMissing }))
+    await waitFor(() => expect(notices.warn).toHaveBeenCalledWith('refusé'))
+    expect(onMissing).toHaveBeenCalledTimes(1)
   })
 
   it('ouvert par le système : rien à dire ; erreur : avertissement', async () => {

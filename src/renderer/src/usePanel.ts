@@ -1,5 +1,5 @@
 import type { DiffTarget } from '@shared/review'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MarkdownDocument } from '@shared/file-links'
 import { isPanelTab, type PanelTab } from '@shared/panel'
 import type { TranscriptItem } from '@shared/transcript'
@@ -19,6 +19,36 @@ import {
 import { platformFeatures } from './platform-features'
 import { PANEL_DEFAULT_WIDTH, panelWidthToSave, savedPanelWidth } from './panel-width'
 import { fittedSidebarWidth, readSidebarWidth } from './components/sidebar/sidebar-width'
+import type { FileTarget } from '@shared/files'
+import type { FilesRequest } from './components/files/useFilesTab'
+import type { OpenFileLink } from './components/thread/FileLink'
+import {
+  FILES_FORGET_EVENT,
+  FILES_OPEN_KEY,
+  findInOpenFile,
+  TOGGLE_TREE_EVENT
+} from './files-state'
+
+/** Conversations dont on garde l'onglet Fichiers ouvert (les plus récentes). */
+const MAX_FILES_OPEN = 100
+
+/** Conversations où l'onglet Fichiers est ouvert, retenues d'un lancement à l'autre (fiche 271, Q2). */
+function loadFilesOpen(): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FILES_OPEN_KEY) ?? '[]') as unknown
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function saveFilesOpen(ids: readonly string[]): void {
+  try {
+    localStorage.setItem(FILES_OPEN_KEY, JSON.stringify(ids.slice(-MAX_FILES_OPEN)))
+  } catch {
+    // Stockage indisponible : l'onglet ne reviendra pas au prochain lancement.
+  }
+}
 
 export interface PanelState {
   open: boolean
@@ -150,8 +180,25 @@ export function usePanel(options: {
   const [closedTabs, setClosedTabs] = useState(loadClosedTabs)
   useEffect(() => saveClosedTabs(closedTabs), [closedTabs])
   const [arrivalOrder, setArrivalOrder] = useState<Record<string, PanelTab[]>>({})
+  // Onglet Fichiers ouvert, par conversation, retenu au redémarrage (fiche 271, Q2).
+  const [filesOpen, setFilesOpen] = useState(loadFilesOpen)
+  useEffect(() => saveFilesOpen(filesOpen), [filesOpen])
+  // Conversation supprimée (M9) : son onglet Fichiers n'est plus retenu.
+  useEffect(() => {
+    const onForget = (event: Event) => {
+      const id = (event as CustomEvent<unknown>).detail
+      setFilesOpen((ids) =>
+        ids.includes(id as string) ? ids.filter((other) => other !== id) : ids
+      )
+    }
+    window.addEventListener(FILES_FORGET_EVENT, onForget)
+    return () => window.removeEventListener(FILES_FORGET_EVENT, onForget)
+  }, [])
   const [shownTab, setShownTab] = useState<PanelTab | null>(null)
   const tabsOf = conversationId
+  if (panel.open && panel.tab === 'files' && tabsOf && !filesOpen.includes(tabsOf)) {
+    setFilesOpen([...filesOpen, tabsOf])
+  }
   if (panel.open && panel.tab !== shownTab) {
     setShownTab(panel.tab)
     if (tabsOf && !openedTabs[tabsOf]?.includes(panel.tab)) {
@@ -243,13 +290,37 @@ export function usePanel(options: {
     []
   )
 
+  // Onglet Fichiers (fiche 271) : ⌘P (curseur dans le filtre), lien de fichier du fil (à la ligne).
+  // Une demande vaut pour une conversation et se consomme une fois traitée (C1) : elle ne se
+  // rejoue ni au retour sur l'onglet, ni dans une autre conversation.
+  const [filesRequest, setFilesRequest] = useState<FilesRequest>()
+  const filesSeq = useRef(0)
+  const openFiles = useCallback(
+    (request: Omit<FilesRequest, 'seq' | 'conversationId'> = {}, forId?: string) => {
+      const target = forId ?? conversationId
+      // L'onglet Fichiers n'existe qu'en espace Code (Q4).
+      if (!target || discussion) return
+      filesSeq.current += 1
+      setFilesRequest({ ...request, conversationId: target, seq: filesSeq.current })
+      update({ open: true, tab: 'files' })
+    },
+    [update, conversationId, discussion]
+  )
+  const filesRequestDone = useCallback(
+    (seq: number) => setFilesRequest((current) => (current?.seq === seq ? undefined : current)),
+    []
+  )
+
   // Onglets du panneau (fiche 082) : les outils qui servent dans la conversation.
   const usedTabs = useMemo(() => panelTabsUsed(items), [items])
   const arrival = (conversationId && arrivalOrder[conversationId]) || []
   const tabs = visiblePanelTabs({
     used: usedTabs,
     active: panel.tab,
-    opened: new Set(conversationId ? (openedTabs[conversationId] ?? []) : []),
+    opened: new Set([
+      ...(conversationId ? (openedTabs[conversationId] ?? []) : []),
+      ...(conversationId && filesOpen.includes(conversationId) ? (['files'] as const) : [])
+    ]),
     closed: new Set(conversationId ? (closedTabs[conversationId] ?? []) : []),
     hasChanges,
     hasPreview: !!preview,
@@ -268,6 +339,7 @@ export function usePanel(options: {
     const id = conversationId
     if (tab === 'document') setPreview(null)
     else if (id) {
+      if (tab === 'files') setFilesOpen(filesOpen.filter((other) => other !== id))
       // En dernier : les conversations récentes sont celles qu'on garde (`saveClosedTabs`).
       const others = Object.entries(closedTabs).filter(([key]) => key !== id)
       const kept = [...(closedTabs[id] ?? []).filter((t) => t !== tab), tab]
@@ -302,6 +374,50 @@ export function usePanel(options: {
     openChanges,
     preview,
     showDocument,
+    filesRequest,
+    openFiles,
+    /** ⌘F le focus dans un fichier ouvert : y chercher (fiche 271) ; `false` sinon. */
+    findInFile: findInOpenFile,
+    /** ⌘P (curseur dans le filtre) et ⇧⌘Y (l'arbre) ; rien dans l'espace Discussion. */
+    filesCommands: {
+      files: () => {
+        if (!discussion) openFiles({ focusFilter: true })
+      },
+      'files-tree': () => {
+        if (discussion) return
+        if (panel.open && panel.tab === 'files') window.dispatchEvent(new Event(TOGGLE_TREE_EVENT))
+        else openFiles()
+      }
+    },
+    /**
+     * Lignes des travaux délégués (fiche 161) : ouvrir leur conversation, ou « Parcourir les
+     * fichiers » — sa conversation, onglet Fichiers (fiche 271, Q7).
+     */
+    childLinks: (select: (id: string) => void) => ({
+      onOpen: select,
+      onBrowse: (id: string) => {
+        select(id)
+        openFiles({}, id)
+      }
+    }),
+    /** Ce que l'onglet Fichiers reçoit : demande, liens, mention dans la saisie, diff d'un fichier. */
+    filesTab: (
+      openLink: OpenFileLink,
+      inbox: { mention: (paths: string[]) => void; focus: () => void },
+      /** Dossier de la conversation disparu : le choix de dossier existant (Q19). */
+      chooseFolder?: () => void
+    ) => ({
+      ...(chooseFolder ? { onChooseFolder: chooseFolder } : {}),
+      /** Remarque sur un fichier cliquée dans Modifications : le fichier, à la ligne. */
+      onOpenFile: (target: FileTarget) => openFiles({ target }),
+      request: filesRequest,
+      onRequestDone: filesRequestDone,
+      openLink,
+      onMention: (paths: string[]) => inbox.mention(paths),
+      onFocusComposer: () => inbox.focus(),
+      onShowChanges: () => openChanges('conversation'),
+      onShowDiff: (path: string) => openChanges('conversation', { path })
+    }),
     updateDocument,
     /** Numéro de l'ouverture : change à chaque ouverture réelle, 0 au lancement. */
     opening: openings.count

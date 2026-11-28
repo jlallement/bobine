@@ -160,7 +160,6 @@ function mergeActions(candidates: MergeCandidate[], running = false, runId = 'ru
     start: vi.fn(async () => undefined),
     stop: vi.fn(async () => undefined),
     abort: vi.fn(async () => undefined),
-    commitMain: vi.fn(async () => undefined),
     openGit: vi.fn()
   } satisfies ChildrenMergeActions
 }
@@ -433,6 +432,52 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
     await waitFor(() => expect(actions.stop).toHaveBeenCalledWith('mere', 'run'))
   })
 
+  it('fiche 289 : conflit résolu par son agent, à relire ; « Voir la résolution », « Faire relire » ; la fusion part au clic', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'ready')])
+    const onReview = vi.fn()
+    const items = [
+      ...working(),
+      report(9, 'a'),
+      mergeItem(10, 'review', [
+        { childId: 'a', state: 'merged' },
+        { childId: 'b', state: 'resolved', files: ['src/list.ts'] }
+      ])
+    ]
+    view(items, info([child('a'), child('b', { role: front })], { merge: actions, onReview }))
+    const result = await screen.findByTestId('subtasks-merge-result')
+    expect(result.dataset['status']).toBe('review')
+    // L'action d'abord, en gras ; puis ce qui est déjà dans main (revue UX/BA).
+    expect(plain(result.textContent)).toBe(
+      '« Travail b » : conflit dans src/list.ts résolu par son agent, à relire avant de fusionner. ' +
+        'Rien n’en est entré dans main. Déjà dans main : 1 travail fusionné ; les autres attendent.'
+    )
+    expect(plain(result.querySelector('strong')?.textContent)).toBe(
+      '« Travail b » : conflit dans src/list.ts résolu par son agent, à relire avant de fusionner. ' +
+        'Rien n’en est entré dans main.'
+    )
+    // « Ne touchent pas les mêmes fichiers » contredirait le conflit : pas de résumé.
+    expect(screen.queryByTestId('subtasks-merge-summary')).toBeNull()
+    // L'en-tête compte le travail à relire, comme les autres états.
+    expect(plain(screen.getByTestId('work-group').textContent)).toContain('1 à relire')
+    expect(
+      screen.getAllByTestId('subtask-merge-state').map((s) => [s.dataset['state'], s.textContent])
+    ).toEqual([
+      ['merged', 'fusionné'],
+      ['resolved', 'conflit résolu · à relire']
+    ])
+    // Rien n'est parti sans clic ; le diff de la résolution et la relecture sont à portée.
+    expect(actions.start).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('subtasks-merge-resolution'))
+    expect(actions.openGit).toHaveBeenCalledWith('b', 'conversation')
+    fireEvent.click(screen.getByTestId('subtasks-merge-review-request'))
+    expect(onReview).toHaveBeenCalledWith('b')
+    // La fusion repart par le bouton habituel du pied, et ses refus.
+    const start = await screen.findByTestId('subtasks-merge-start')
+    expect(start.textContent).toBe('Fusionner le travail prêt dans main')
+    fireEvent.click(start)
+    await waitFor(() => expect(actions.start).toHaveBeenCalledWith('mere', ['b'], false))
+  })
+
   it('fusion finie dans la carte : le résultat, « fusionné » sur les lignes', async () => {
     const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
     const items = [
@@ -455,6 +500,31 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
       'fusionné',
       'fusionné'
     ])
+  })
+
+  it('fiche 287 : deux fusions (carte, puis onglet Git) ; chaque ligne garde la sienne, nettoyée', async () => {
+    // « a » fusionné et nettoyé par la carte, « b » ensuite depuis son onglet Git : plus de
+    // branche à lire pour l'un ni l'autre (archivés), seules les fusions du fil le disent.
+    const actions = mergeActions([])
+    const items = [
+      ...working(),
+      report(9, 'a'),
+      mergeItem(10, 'done', [{ childId: 'a', state: 'merged', cleaned: true }], {
+        runId: 'carte',
+        endedAt: T0 + 1000
+      }),
+      mergeItem(11, 'done', [{ childId: 'b', state: 'merged', cleaned: true }], {
+        runId: 'onglet-git',
+        endedAt: T0 + 2000
+      })
+    ]
+    view(items, info([child('a'), child('b', { role: front })], { merge: actions }))
+    await screen.findByTestId('subtasks-merge-result')
+    expect(screen.getAllByTestId('subtask-merge-state').map((s) => s.dataset['state'])).toEqual([
+      'merged',
+      'merged'
+    ])
+    expect(screen.getByTestId('work-group-counts').textContent).toContain('2 fusionnés')
   })
 
   it('en-tête : un fusionné se dit fusionné, un supprimé n’a pas « répondu » (recette rc.4, T7)', async () => {
@@ -605,6 +675,40 @@ describe('travail qui écrit : fusion dans sa carte (fiche 264, écran C)', () =
     expect(screen.queryByTestId('work-stop')).toBeNull()
     expect(screen.queryByTestId('work-reply')).toBeNull()
     expect(screen.queryByTestId('work-retry')).toBeNull()
+  })
+
+  it('fiche 289 : conflit résolu par son agent : à relire, « Voir la résolution » ; « Fusionner dans main » attend le clic', async () => {
+    const actions = mergeActions([candidate('a', 'ready')])
+    view(
+      writer([
+        mergeItem(4, 'review', [{ childId: 'a', state: 'resolved', files: ['src/list.ts'] }], {
+          cleanup: true,
+          endedAt: T0
+        })
+      ]),
+      info([child('a', { role: front })], { merge: actions })
+    )
+    const result = await screen.findByTestId('work-merge-result')
+    expect(result.dataset['state']).toBe('resolved')
+    expect(result.className).toContain('review')
+    expect(plain(result.textContent)).toContain(
+      'Conflit dans src/list.ts résolu par Développeur front, à relire avant de fusionner. Rien n’en est entré dans main.'
+    )
+    expect(actions.start).not.toHaveBeenCalled()
+    fireEvent.click(within(result).getByTestId('work-merge-resolution'))
+    expect(actions.openGit).toHaveBeenCalledWith('a', 'conversation')
+    fireEvent.click(await screen.findByTestId('work-merge-start'))
+    await waitFor(() => expect(actions.start).toHaveBeenCalledWith('mere', ['a'], true, undefined))
+  })
+
+  it('fiche 289 : résolu puis fusionné ailleurs (vue Git) : plus « à relire »', async () => {
+    const actions = mergeActions([candidate('a', 'merged')])
+    view(
+      writer([mergeItem(4, 'review', [{ childId: 'a', state: 'resolved', files: ['x.ts'] }])]),
+      info([child('a', { role: front })], { merge: actions })
+    )
+    await waitFor(() => expect(actions.plan).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByTestId('work-merge-result')).toBeNull())
   })
 
   it('fusionné : « Fusionné dans main · branche supprimée », conversation archivée dite', async () => {

@@ -166,14 +166,18 @@ s'affiche sous les boutons. Ensuite, la vue Git suit la PR et sa CI : voir
 ## Fusionner dans `main`
 
 Cliquez sur **Fusionner dans main** (ou le nom de votre branche de base). Le bouton est grisé tant
-qu'il reste des modifications non commitées dans le worktree, ou s'il n'y a rien à fusionner.
+qu'il reste des modifications non commitées dans le worktree, ou s'il n'y a rien à fusionner ;
+le survol, ou le focus au clavier, dit pourquoi.
 
 Bobine met d'abord le worktree à jour avec la base si elle a avancé, puis avance la base.
 
 **Conflits.** Si la mise à jour bute sur des conflits, la vue les liste fichier par fichier :
 
-- **Laisser l'agent résoudre** : l'agent retire les marques de conflit, puis Bobine reprend la
-  fusion ;
+- **Laisser l'agent résoudre** : l'agent retire les marques de conflit ; sa résolution est
+  commitée dans la branche, et rien n'entre dans la base sans vous. La vue le dit (« Conflit
+  résolu par l'agent… ») : relisez la résolution (onglet **Conversation**, **Faire relire…**), puis
+  **Fusionner dans main**. Dans une conversation en worktree qui n'est pas un travail d'une autre,
+  cette note ne revient pas après une relance de Bobine, mais rien n'est fusionné sans ce bouton ;
 - **Réessayer**, après les avoir résolus vous-même ;
 - **Abandonner** : la branche revient comme avant.
 
@@ -184,13 +188,20 @@ Bobine refuse de partir et liste les fichiers. Deux choix :
 - **Mettre de côté** : les modifications sont rangées (`git stash`) le temps de la fusion, puis
   remises.
 
+Tant qu'un tour est en cours dans le dossier principal (agent qui répond ou attend votre accord),
+**Committer puis fusionner** est refusé avant tout commit, avec la raison : réessayez une fois le
+tour fini.
+
 <a id="nettoyer"></a>
 
 ## Nettoyer
 
 Une fois la branche fusionnée (ou sa PR fusionnée sur GitHub), **Nettoyer** archive la
 conversation, lance la commande `archive` si vous l'avez autorisée, puis supprime le worktree et sa
-branche. Ressortie des archives, la conversation continue dans le dossier principal.
+branche. Ressortie des archives, la conversation continue dans le dossier principal. S'il reste
+des fichiers non commités, la question le dit (« 1 fichier non commité serait perdu ») et
+**Garder** est le bouton par défaut. Nettoyer un travail délégué ouvert ramène à sa conversation
+d'origine.
 
 **Supprimer une conversation qui a un worktree** : la case **Supprimer aussi le worktree et la
 branche** est cochée d'office seulement quand rien ne serait perdu ; sinon, Bobine dit ce qui le

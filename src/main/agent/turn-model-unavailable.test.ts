@@ -6,6 +6,8 @@ import type { AgentBlocker, AgentEvent, SessionControl } from '@shared/agent'
 import { emptyTranscript, reduceTranscript } from '@shared/transcript'
 import { RequestError } from '../../shared/acp-sdk.mts'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
+import { UsageJournal } from '../usage/journal'
+import type { TurnRow } from '../usage/usage-db'
 import { AgentHost } from './agent-host'
 import { MODEL_UNAVAILABLE } from './opencode-contract'
 import { resolveProfiles, type AgentProfile } from './profiles'
@@ -126,6 +128,38 @@ describe('turnAuthBlocker : modèle indisponible (fiche 259)', () => {
     expect(MODEL_UNAVAILABLE.pattern.exec(REAL.message)?.[1]).toBe('openai/gpt-6.2-sol')
     expect(MODEL_UNAVAILABLE.code).toBe(REAL.code)
   })
+
+  /** Sonde du 2026-11-25 (2.3.0, abonnement ChatGPT, E6) : le modèle sans son fournisseur. */
+  const NOT_SUPPORTED = new RequestError(
+    -32603,
+    "Internal error: The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
+    { service: 'session', errorName: 'provider.invalid-request' }
+  )
+  const gpt55: SessionControl = {
+    ...model('openai/gpt-5.5'),
+    options: [...model('x').options, { value: 'openai/gpt-5.5', name: 'OpenAI/GPT-5.5' }]
+  }
+
+  it('« not supported when using Codex with a ChatGPT account » : la carte du modèle refusé (E6)', () => {
+    expect(turnAuthBlocker(NOT_SUPPORTED, blockerOf, opencode, [gpt55])).toMatchObject({
+      atTurn: true,
+      model: { id: 'openai/gpt-5.5', name: 'OpenAI/GPT-5.5', unavailable: true }
+    })
+  })
+
+  it('« not supported » : un autre modèle, un nom voisin ou un autre code restent des erreurs', () => {
+    const at = (error: unknown, controls: SessionControl[]) =>
+      turnAuthBlocker(error, blockerOf, opencode, controls)
+    // La session est sur un autre modèle (un sous-agent…).
+    expect(at(NOT_SUPPORTED, [model('openai/gpt-6.1-sol')])).toBeUndefined()
+    // Le nom entier après le fournisseur, jamais un morceau.
+    const near = new RequestError(
+      -32603,
+      "Internal error: The 'gpt-5' model is not supported when using Codex with a ChatGPT account."
+    )
+    expect(at(near, [gpt55])).toBeUndefined()
+    expect(at(new RequestError(-32602, NOT_SUPPORTED.message), [gpt55])).toBeUndefined()
+  })
 })
 
 function mockProfile(scenario: string): AgentProfile {
@@ -194,6 +228,32 @@ describe('hôte d’agent : modèle indisponible au tour (agent factice)', () =>
     expect(events.filter((e) => e.type === 'resent')).toHaveLength(1)
     // L'agent a répondu : l'avis du refus n'est plus vrai.
     expect(notices()).toEqual([])
+    host.stop()
+  })
+
+  it('échange rejoué avec un autre modèle : compté sous le modèle qui a répondu (fiche 286)', async () => {
+    // Évaluation « Bricole », séance 4 (1.2.0-beta.2, 01:47) : GPT-5.5 refusé, « Choisir un autre
+    // modèle » → GPT-6.1 Sol répond ; Mon activité comptait l'échange sous GPT-5.5.
+    const { host, events } = setup(mockProfile('modele-indisponible'))
+    const rows = new Map<string, TurnRow>()
+    const journal = new UsageJournal({
+      db: { upsert: (row) => void rows.set(row.id, row) },
+      describe: () => ({ profileId: 'mock' })
+    })
+    await host.start()
+    await host.prompt('Réponds OK')
+    expect(host.snapshot().blocker).toMatchObject({ model: { id: 'factice-rapide' } })
+    await host.setControl('model', 'factice-precis')
+    await waitFor(
+      () => host.snapshot().status === 'ready' && events.some((e) => e.type === 'turn-end')
+    )
+    for (const event of events) journal.onEvent({ conversationId: 'c1', event })
+    expect([...rows.values()].map((r) => [r.model?.id, r.stopReason])).toEqual([
+      ['factice-precis', 'end_turn']
+    ])
+    // Le fil compte le tour de même (consommation par tour, fiche 109).
+    const usage = events.reduce(reduceTranscript, emptyTranscript).usage
+    expect(usage?.turns?.map((turn) => turn.model?.id)).toEqual(['factice-precis'])
     host.stop()
   })
 

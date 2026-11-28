@@ -529,13 +529,19 @@ export const SUITES = [
     ]
   },
   {
-    // Plusieurs dossiers par conversation (fiche 179) : ajout, retrait, agent sans la capacité.
+    // Plusieurs dossiers par conversation (fiche 179) : ajout, retrait, agent sans la capacité ;
+    // chemin saisi ou glissé, refus avec sa raison, panneau étroit (fiche 290).
     name: 'dossiers',
     file: 'dossiers.mjs',
     run: 'dossiersSuite',
     themes: BOTH,
     sources: [
       `${C}panel/SessionFolders.tsx`,
+      `${C}panel/FolderPathField.tsx`,
+      `${C}panel/folder-capability.ts`,
+      'src/main/conversations/extra-folder-check.ts',
+      'src/shared/extra-folders.ts',
+      `${C}common/ReasonButton.tsx`,
       `${C}panel/SessionEnvironment.tsx`,
       `${C}panel/SessionTab.tsx`,
       `${R}session-tab.css`,
@@ -1326,6 +1332,52 @@ export const SUITES = [
     ]
   },
   {
+    // Fiche 289 (testeur, T11) : l'app fermée pendant le tour de résolution d'un conflit ; au
+    // redémarrage, la fusion s'arrête « à relire ».
+    name: 'filles-fusion-redemarrage',
+    file: 'filles-fusion-redemarrage.mjs',
+    run: 'fillesFusionRedemarrageSuite',
+    themes: BOTH,
+    sources: [
+      `${C}thread/SubtasksMerge.tsx`,
+      'src/main/conversations/children-merge*.ts',
+      'src/main/changes/merge-conclude.ts',
+      'src/main/changes/worktree-cycle.ts',
+      'src/shared/children-merge.ts'
+    ]
+  },
+  {
+    // Retouches de la recette Bricole (fiche 287) : commit puis fusion refusé avant tout commit
+    // pendant un tour, fusion et nettoyage depuis l'onglet Git dits sur la carte, raisons au clavier.
+    name: 'filles-retouches',
+    file: 'filles-retouches.mjs',
+    run: 'fillesRetouchesSuite',
+    themes: BOTH,
+    sources: [
+      `${C}common/ReasonButton.tsx`,
+      `${C}common/Menus.tsx`,
+      `${C}thread/Subtasks.tsx`,
+      `${C}thread/SubtasksMerge.tsx`,
+      `${C}thread/WorkGroup.tsx`,
+      `${C}thread/WorkGroupRow.tsx`,
+      `${C}thread/WorkMerge.tsx`,
+      `${C}panel/MainDirtyCard.tsx`,
+      `${C}panel/CommitChooser.tsx`,
+      `${C}panel/WorktreeBar.tsx`,
+      'src/shared/work-groups.ts',
+      'src/shared/children-merge.ts',
+      'src/shared/worktree-cycle.ts',
+      'src/main/conversations/children-merge*.ts',
+      'src/main/conversations/child-merge-record.ts',
+      'src/main/changes/commit-then-merge.ts',
+      'src/main/changes/folder-turn.ts',
+      'src/main/changes/worktree-cycle.ts',
+      'src/main/changes/worktree-ipc.ts',
+      'src/mock-agent/scenarios-filles.mts',
+      'src/mock-agent/verrou-fin-de-tour.mts'
+    ]
+  },
+  {
     name: 'plan',
     file: 'plan.mjs',
     run: 'planSuite',
@@ -1409,6 +1461,7 @@ export const SUITES = [
       `${C}sidebar/HistoryItem.tsx`,
       `${C}dialogs/BranchDialog.tsx`,
       'src/main/conversations/branching.ts',
+      'src/main/conversations/committed-since.ts',
       'src/main/conversations/restore-files.ts',
       'src/shared/branch.ts'
     ]
@@ -1741,6 +1794,24 @@ export const SUITES = [
     sources: []
   },
   {
+    // Fiche 294 : texte tapé aligné sur la colonne du fil, à la taille de la bulle envoyée.
+    name: 'saisie-alignee',
+    file: 'saisie-alignee.mjs',
+    run: 'saisieAligneeSuite',
+    themes: BOTH,
+    // Ombre du cadre et halo du focus mesurés en sombre aussi (ombre plus marquée).
+    dark: true,
+    sources: [
+      `${R}styles.css`,
+      `${R}thread-extras.css`,
+      `${R}useTextareaLayout.ts`,
+      `${R}appearance-event.ts`,
+      `${R}appearance.ts`,
+      `${C}composer/Composer.tsx`,
+      `${C}thread/ThreadDock.tsx`
+    ]
+  },
+  {
     // Fiche 145 (D9) : Inter et JetBrains Mono livrées, ligatures du code (Réglages › Apparence).
     name: 'polices',
     file: 'polices.mjs',
@@ -1846,6 +1917,26 @@ export const SUITES = [
       'src/main/conversations/',
       'src/mock-agent/scenarios-limites.mts',
       'e2e/perf-fixtures.mjs'
+    ]
+  },
+  {
+    // Vue des fichiers (fiche 271) : onglet Fichiers, arbre, filtre, fichier ouvert, remarque.
+    name: 'files',
+    file: 'files.mjs',
+    run: 'filesSuite',
+    themes: BOTH,
+    sources: [
+      `${C}files/`,
+      ...PANEL,
+      `${R}useFileLinks.ts`,
+      `${R}usePanel.ts`,
+      `${R}code-lines.ts`,
+      `${R}files-state.ts`,
+      `${R}file-notes.ts`,
+      'src/main/files/',
+      'src/shared/files.ts',
+      'src/shared/diff-notes.ts',
+      'src/mock-agent/scenarios-fichiers.mts'
     ]
   },
   {
@@ -2228,6 +2319,81 @@ export const SUITES = [
       'src/shared/onboarding.ts',
       'src/main/onboarding/',
       'src/main/conversations/'
+    ]
+  },
+  {
+    // Tour de table (fiche 285) : lancement, menu, ligne du surcoût mesurée à trois largeurs,
+    // carte, avis, synthèse et lettres, réplique, décision, cas dégradés, redémarrage. La vie des
+    // participants après le tour est la suite `tour-de-table-vie`.
+    name: 'tour-de-table',
+    file: 'tour-de-table.mjs',
+    run: 'roundtableSuite',
+    themes: BOTH,
+    // Rendu sombre vérifié (ADR-0071) : contraste du surcoût et de la carte aux jetons du sombre.
+    dark: true,
+    sources: [
+      `${C}roundtable/`,
+      `${C}thread/Roundtable*.tsx`,
+      `${C}sidebar/history-order.ts`,
+      `${C}sidebar/conversation-state.ts`,
+      `${C}panel/SessionRunning.tsx`,
+      `${C}thread/CostCapCard.tsx`,
+      'src/main/conversations/cost-cap.ts',
+      `${C}thread/Markdown.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/composer-key-down.ts`,
+      `${R}roundtable.css`,
+      `${R}app-commands.ts`,
+      `${R}useComposerDraft.ts`,
+      'src/shared/roundtable*.ts',
+      'src/shared/work-groups.ts',
+      'src/shared/app-commands.ts',
+      'src/main/roundtable/',
+      'src/main/conversations/children*.ts',
+      'src/main/roles/',
+      'src/mock-agent/scenarios-tour-de-table.mts'
+    ]
+  },
+  {
+    // Tour de table (fiche 285), vie des participants après le tour : arrêt, barre latérale,
+    // corbeille, synthèse retenue, deux tours, synthèse qui écrit, synthèse en échec et son coût.
+    // Sortie de `tour-de-table` (trop longue sur les machines lentes de GitHub) ; aucun rendu
+    // sombre vérifié ici : clair seulement, sauf `--themes both`.
+    name: 'tour-de-table-vie',
+    file: 'tour-de-table-vie.mjs',
+    run: 'lifecycleSuite',
+    themes: BOTH,
+    sources: [
+      `${C}roundtable/`,
+      `${C}thread/Roundtable*.tsx`,
+      `${C}sidebar/history-order.ts`,
+      `${C}sidebar/conversation-state.ts`,
+      `${C}panel/SessionRunning.tsx`,
+      `${C}thread/CostCapCard.tsx`,
+      'src/main/conversations/cost-cap.ts',
+      `${R}roundtable.css`,
+      'src/shared/roundtable*.ts',
+      'src/shared/work-groups.ts',
+      'src/main/roundtable/',
+      'src/main/conversations/children*.ts',
+      'src/main/roles/',
+      'src/mock-agent/scenarios-tour-de-table.mts',
+      'e2e/suites/tour-de-table.mjs'
+    ]
+  },
+  {
+    // Journée « tour de table » (fiches 277, 285) : un tour complet au milieu d'un vrai usage.
+    name: 'parcours-tour-de-table',
+    file: 'parcours-tour-de-table.mjs',
+    run: 'parcoursTourDeTableSuite',
+    themes: BOTH,
+    sources: [
+      ...PARCOURS,
+      `${C}roundtable/`,
+      `${C}composer/`,
+      `${R}roundtable.css`,
+      'src/shared/roundtable*.ts',
+      'src/main/roundtable/'
     ]
   }
 ]

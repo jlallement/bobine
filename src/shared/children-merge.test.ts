@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   lastChildrenMerge,
+  mergeBlockReasons,
   mergeOverlaps,
   mergeSummary,
   planWithout,
+  resolvedGone,
+  resolvedLeft,
   settledMerge,
   type ChildrenMerge,
   type ChildrenMergePlan,
@@ -164,5 +167,74 @@ describe('plan sans les travaux d’une bulle (fiche 263)', () => {
     expect(kept.overlaps).toEqual([{ first: 'a', second: 'b', files: ['y.ts'] }])
     expect(planWithout(plan, new Set())).toBe(plan)
     expect(planWithout(plan, undefined)).toBe(plan)
+  })
+})
+
+describe('pourquoi « Fusionner » ne part pas (fiche 287)', () => {
+  const why = (p: ChildrenMergePlan, chosen: string[]) =>
+    mergeBlockReasons(p, chosen, titles)
+      .map(translate)
+      .join(' ')
+      .replace(/\u00a0/g, ' ')
+
+  it('rien ne l’empêche : aucune raison', () => {
+    expect(mergeBlockReasons(plan([child('a', 'ready')]), ['a'], titles)).toEqual([])
+  })
+
+  it('une fusion en cours, la base extraite ailleurs : dit, même avec des travaux prêts', () => {
+    expect(why(plan([child('a', 'ready')], { running: true }), ['a'])).toBe(
+      'Une fusion est déjà en cours ici : celle-ci attend sa fin.'
+    )
+    expect(
+      why(plan([child('a', 'ready')], { blocked: { reason: 'base-elsewhere', path: '/x' } }), ['a'])
+    ).toBe('main est extraite dans un autre worktree (/x) : fusionnez de là.')
+  })
+
+  it('rien de prêt : une phrase par cause réelle, avec les titres (recette Bricole, 21:13)', () => {
+    expect(why(plan([child('a', 'dirty'), child('b', 'running'), child('c', 'waiting')]), [])).toBe(
+      '« b » répond encore : la fusion attend la fin de son tour. ' +
+        '« c » attend votre accord : la fusion attend sa réponse. ' +
+        '« a » a des modifications non commitées : à committer depuis sa vue Git.'
+    )
+    expect(why(plan([child('a', 'dirty'), child('b', 'dirty')]), [])).toBe(
+      '« a » et « b » ont des modifications non commitées : à committer depuis leur vue Git.'
+    )
+    expect(why(plan([child('a', 'merged')]), [])).toBe(
+      'Rien à fusionner : aucune branche n’a de commit que main n’a pas.'
+    )
+  })
+})
+
+describe('conflit résolu par son agent, à relire (fiche 289)', () => {
+  const review: ChildrenMerge = {
+    runId: 'r',
+    base: 'main',
+    cleanup: false,
+    status: 'review',
+    rows: [
+      { childId: 'a', title: 'a', state: 'merged' },
+      { childId: 'b', title: 'b', state: 'resolved', files: ['README.md'] },
+      { childId: 'c', title: 'c', state: 'pending' }
+    ],
+    startedAt: 1,
+    endedAt: 2
+  }
+
+  it('pas active : gardée telle quelle au redémarrage (le main ne la fait plus tourner)', () => {
+    expect(settledMerge(review, false)).toBe(review)
+  })
+
+  it('la ligne à relire, tant que le travail n’est pas fusionné depuis', () => {
+    expect(resolvedLeft(review, plan([child('b', 'ready')]))?.childId).toBe('b')
+    expect(resolvedLeft(review, undefined)?.childId).toBe('b')
+    expect(resolvedLeft(review, plan([child('b', 'merged')]))).toBeUndefined()
+    expect(resolvedLeft({ ...review, status: 'stopped' }, plan([child('b', 'ready')]))).toBe(
+      undefined
+    )
+    // Dossier ou branche supprimés à la main (testeur, point 6) : plus « à relire », dit autrement.
+    expect(resolvedLeft(review, plan([child('b', 'error')]))).toBeUndefined()
+    expect(resolvedLeft(review, plan([]))).toBeUndefined()
+    expect(resolvedGone(review, plan([child('b', 'error')]))?.childId).toBe('b')
+    expect(resolvedGone(review, plan([child('b', 'ready')]))).toBeUndefined()
   })
 })

@@ -2,12 +2,45 @@ import type { PromptAttachment } from '@shared/attachments'
 import { useRef, useState, type DragEvent } from 'react'
 
 /**
+ * Glisser d'une ligne de l'onglet Fichiers (fiche 271) : un jeton, jamais le chemin. N'importe
+ * quelle source (une page web, une autre app) peut poser ce type ; seul le jeton du glisser parti
+ * de l'arbre, gardé ici, mène à un fichier (C2).
+ */
+export const FILE_DRAG_TYPE = 'application/x-bobine-file'
+
+/** Glisser en cours depuis l'arbre : son jeton et le chemin absolu du fichier. */
+let treeDrag: { token: string; path: string } | null = null
+
+/** Début du glisser d'une ligne de l'arbre : rend le jeton à poser sous `FILE_DRAG_TYPE`. */
+export function startTreeDrag(path: string): string {
+  treeDrag = { token: crypto.randomUUID(), path }
+  return treeDrag.token
+}
+
+/** Fin du glisser (déposé ou non) : le jeton ne vaut plus. */
+export function endTreeDrag(): void {
+  treeDrag = null
+}
+
+/** Chemin du glisser de l'arbre si `token` est le sien ; consommé. */
+function takeTreeDrag(token: string): string | undefined {
+  if (!treeDrag || treeDrag.token !== token) return undefined
+  const { path } = treeDrag
+  treeDrag = null
+  return path
+}
+
+/**
  * Ce qu'on envoie à la zone de saisie de l'extérieur : fichiers déposés sur la conversation, texte
  * d'une suggestion de départ. La zone de saisie s'y abonne.
  */
 /** Ce que la zone de saisie affichée sait recevoir. */
 export interface ComposerHandler {
   files: (files: File[]) => void
+  /** Fichiers du dossier joints par leur chemin (« Mentionner », fiche 271). */
+  paths?: (paths: string[]) => void
+  /** Rend le clavier à la zone de saisie (Échap dans le filtre des fichiers, fiche 271). */
+  focus?: () => void
   text: (text: string) => void
   /** Conversation de la zone de saisie, et message à y remettre (fenêtre rapide, fiche 062). */
   conversationId?: string
@@ -51,6 +84,16 @@ export class ComposerInbox {
     this.handler?.files(files)
   }
 
+  /** Joint des fichiers par leur chemin absolu (onglet Fichiers, fiche 271, Q51). */
+  mention(paths: string[]): void {
+    this.handler?.paths?.(paths)
+  }
+
+  /** Rend le clavier à la zone de saisie. */
+  focus(): void {
+    this.handler?.focus?.()
+  }
+
   /** Remplace le texte de la zone de saisie (sans envoyer). */
   fill(text: string): void {
     this.handler?.text(text)
@@ -65,7 +108,9 @@ export class ComposerInbox {
 export function useFileDrop(inbox: ComposerInbox) {
   const [dragging, setDragging] = useState(false)
   const depth = useRef(0)
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
+  // Une ligne de l'onglet Fichiers (fiche 271, Q51) se dépose comme un fichier : une mention.
+  const hasFiles = (event: DragEvent) =>
+    event.dataTransfer.types.includes('Files') || event.dataTransfer.types.includes(FILE_DRAG_TYPE)
   const handlers = {
     onDragEnter: (event: DragEvent) => {
       if (!hasFiles(event)) return
@@ -90,6 +135,13 @@ export function useFileDrop(inbox: ComposerInbox) {
       event.stopPropagation()
       depth.current = 0
       setDragging(false)
+      const token = event.dataTransfer.getData(FILE_DRAG_TYPE)
+      if (token) {
+        // Jeton inconnu (type posé par une autre source) : ignoré, rien n'est joint.
+        const path = takeTreeDrag(token)
+        if (path) inbox.mention([path])
+        return
+      }
       const files = [...event.dataTransfer.files]
       if (files.length) inbox.deliver(files)
     }

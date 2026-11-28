@@ -1,0 +1,688 @@
+/*
+ * Tour de table (fiche 285, maquettes `1.2-tour-de-table-v2`). Rien de nouveau dans le système de
+ * design : les jetons de couleur de l'app, la carte de groupe (`work-card.css`) et le menu de
+ * modèle (`styles.css`) ; ici, seulement ce qui leur est propre.
+ */
+
+/* ===== Saisie : étiquette, ligne, menu ===== */
+
+.roundtable-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  animation: role-token-in 0.12s ease-out;
+}
+
+/* Une seule ligne, sobre, entre la question et la barre ; jamais coupée par des points. */
+.roundtable-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 2px 0 6px -2px;
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.roundtable-line-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.roundtable-line .grow {
+  flex: 1;
+}
+.roundtable-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.roundtable-pick:hover,
+.roundtable-pick[data-state='open'] {
+  background: var(--surface-2);
+}
+.roundtable-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.roundtable-line-cost {
+  color: var(--muted);
+  min-width: 0;
+}
+/* Le surcoût n'est jamais coupé ni renvoyé à la ligne. */
+.roundtable-line-cost,
+.roundtable-cost-full,
+.roundtable-cost-short {
+  white-space: nowrap;
+}
+.roundtable-line-alert {
+  color: var(--text-2);
+  min-width: 0;
+  white-space: normal;
+}
+.roundtable-line-alert[role='alert'] {
+  color: var(--err);
+}
+.roundtable-cost-short {
+  display: none;
+}
+/* Saisie étroite (fiche 285, maquette `fenetre-etroite`) : la forme courte, qui garde « jetons ». */
+@container (max-width: 560px) {
+  .roundtable-cost-full {
+    display: none;
+  }
+  .roundtable-cost-short {
+    display: inline;
+  }
+}
+/*
+ * Très étroite (sous 420 px de saisie) : « 4 ▾ » à la place de « 4 participants ▾ » ; « + synthèse »
+ * et le mot « jetons » restent (sans eux, le multiplicateur paraîtrait faux), sur une ligne.
+ */
+.roundtable-pick-short {
+  display: none;
+}
+@container (max-width: 420px) {
+  .roundtable-pick-full {
+    display: none;
+  }
+  .roundtable-pick-short {
+    display: inline;
+  }
+  .roundtable-line {
+    gap: 6px;
+  }
+}
+/* La plus étroite (fenêtre de 520 px, barre latérale ouverte) : « ≥ 5× jetons », sans l'icône. */
+.roundtable-cost-tiny {
+  display: none;
+}
+@container (max-width: 340px) {
+  .roundtable-cost-short,
+  .roundtable-line-icon {
+    display: none;
+  }
+  .roundtable-cost-tiny {
+    display: inline;
+  }
+}
+.roundtable-close {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+/* Bouton de la barre de la saisie, allumé en tour de table. */
+.chip.roundtable-toggle[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.chip.roundtable-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* Infobulle de « N participants » : une ligne par agent, puis ce qui part. */
+.tooltip.roundtable-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 360px;
+  white-space: normal;
+}
+.roundtable-tip-sends {
+  margin-top: 4px;
+  opacity: 0.75;
+}
+
+/* Le menu à cases : celui des modèles, avec des cases. */
+.roundtable-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 300px;
+  max-width: min(440px, calc(100vw - 32px));
+  /* Bornée à la place qu'il y a au-dessus de la saisie : la liste défile, le pied reste. */
+  max-height: min(420px, calc(var(--radix-popover-content-available-height, 420px) - 16px));
+}
+.roundtable-menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.roundtable-menu-list {
+  outline: none;
+}
+.roundtable-search,
+.roundtable-others,
+.roundtable-menu-foot,
+.roundtable-menu > .menu-label {
+  flex-shrink: 0;
+}
+.roundtable-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.roundtable-option.roundtable-first-other {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.roundtable-option[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.roundtable-box {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--on-accent);
+}
+.roundtable-box[data-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.roundtable-option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roundtable-option-agent {
+  color: var(--muted);
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+/* Raison de l'arbitre à la place de l'agent : une ligne, comme les autres (coupée au besoin). */
+.roundtable-option-name {
+  white-space: nowrap;
+}
+/* Le nom du modèle reste entier ; c'est la raison qui se coupe. */
+.roundtable-option-name:has(+ .roundtable-option-reason) {
+  flex: 0 0 auto;
+}
+.roundtable-option-reason {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roundtable-others {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Le champ de recherche prend la place exacte de « Autres modèles… » (M2) : même boîte. */
+.model-search.roundtable-search {
+  margin: 0;
+  padding: 8px 10px;
+  gap: 9px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  line-height: inherit;
+}
+.model-search.roundtable-search input {
+  padding: 0;
+  line-height: inherit;
+}
+.roundtable-menu-foot {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* ===== Fil : bulle, carte, synthèse ===== */
+
+.roundtable-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.roundtable-bubble .roundtable-tag {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.roundtable-bubble-files {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.roundtable-card .work-group-head {
+  flex-wrap: nowrap;
+}
+.roundtable-card .work-group-sub,
+.roundtable-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Repliée en une ligne après la synthèse : toute la ligne rouvre la carte. */
+.roundtable-head-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.roundtable-head-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* Le titre ne se coupe jamais ; c'est le résumé à droite qui se réduit (points de suspension). */
+.roundtable-card .work-group-title {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.roundtable-progress {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roundtable-state-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.roundtable-state-icon[data-state='answered'] {
+  color: var(--ok);
+}
+.roundtable-state-icon[data-state='working'],
+.roundtable-state-icon[data-state='waiting'] {
+  color: var(--accent);
+}
+.roundtable-state-icon[data-state='error'] {
+  color: var(--err);
+}
+.roundtable-state-icon[data-state='warning'] {
+  color: var(--warn);
+}
+.roundtable-readonly {
+  display: inline-flex;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.roundtable-readonly:is([data-level='requested'], [data-level='unverified']) {
+  color: var(--warn);
+}
+.roundtable-row-mark {
+  color: var(--warn);
+}
+.roundtable-row-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.roundtable-row-open {
+  padding: 4px 14px 12px 38px;
+}
+.roundtable-row-open .roundtable-open-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+.roundtable-format {
+  font-style: italic;
+}
+.roundtable-foot .grow {
+  flex: 1;
+}
+.roundtable-foot-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.roundtable-foot-short {
+  display: none;
+}
+.btn.roundtable-stop-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--err);
+}
+.roundtable-used {
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* Carte étroite (fiche 285, maquette `fenetre-etroite`) : sous 480 px, les formes courtes. */
+@container (max-width: 480px) {
+  .roundtable-foot-full {
+    display: none;
+  }
+  .roundtable-foot-short {
+    display: inline;
+  }
+}
+
+/* Ligne de l'app à la place de la demande de synthèse ou de décision. */
+.roundtable-request {
+  color: var(--muted);
+}
+/* Étiquette au-dessus de la synthèse ou de la décision. */
+.roundtable-answer-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.roundtable-answer-label .roundtable-icon {
+  color: var(--accent);
+}
+.roundtable-letter {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+  cursor: help;
+  border-radius: var(--radius-xs);
+}
+.roundtable-letter:hover,
+.roundtable-letter:focus-visible {
+  background: var(--surface-2);
+}
+.roundtable-letter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.roundtable-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.roundtable-actions-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roundtable-tag {
+    animation: none;
+  }
+  /* Participants au travail : la roue ne tourne pas, la durée suffit à dire qu'il travaille. */
+  .roundtable-state-icon .spin {
+    animation: none;
+  }
+}
+
+/* Sommaire : un tour de table par sa question, marqué (fiche 285). */
+.outline-mark {
+  color: var(--accent);
+}
+.menu.roundtable-popover .roundtable-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ===== Revue UX (fiche 285) ===== */
+
+/* B2 : participant d'un tour dans la barre latérale. */
+.history-roundtable {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* B3 : arrêter un participant, un vrai bouton de 24 px. */
+.icon-button.roundtable-stop-seat {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--err);
+}
+.roundtable-state-icon[data-state='stopped'] {
+  color: var(--muted);
+}
+
+/* A3 : le pied sur une rangée, les gestes à droite, une hauteur qui ne bouge pas. */
+/* Une seule rangée, toujours (`work-group-foot` passe à la ligne) : quand « Synthétiser sans
+   attendre » paraît, le pied ne grandit pas ; c'est la note qui se réduit. */
+.work-group-foot.roundtable-foot {
+  flex-wrap: nowrap;
+  min-height: 52px;
+}
+.roundtable-foot .roundtable-foot-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roundtable-foot .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.roundtable-readonly:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/*
+ * Hauteur de ligne constante : un changement d'état (réponse, erreur, arrêt, dossier modifié,
+ * « Relancer » ou « Choisir un autre modèle » qui paraissent) ne déplace ni les lignes suivantes
+ * ni le pied. Le nom et la seconde ligne ne passent jamais à la ligne ; la colonne de droite a la
+ * hauteur d'un bouton, même vide. La marque « fichiers modifiés » est à droite, jamais coupée.
+ */
+.roundtable-row .roundtable-row-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.roundtable-row .roundtable-row-side {
+  min-height: var(--roundtable-action-h, 28px);
+}
+/* B7 : sous 600 px de carte, la colonne de droite passe sous le nom ; sa place est réservée. */
+@container (max-width: 600px) {
+  .roundtable-row > .work-group-row {
+    flex-wrap: wrap;
+  }
+  .roundtable-row .roundtable-row-side {
+    flex-basis: 100%;
+    padding-left: 26px;
+  }
+}
+
+/* B9 : dans l'avis déplié, les titres à la taille du corps, en gras. */
+.roundtable-row-open .markdown :is(h1, h2, h3) {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0.8em 0 0.3em;
+}
+
+/* A4 : « Faire réagir » et son rappel d'un tenant ; la forme courte si la place manque. */
+.roundtable-answer {
+  container-type: inline-size;
+}
+.roundtable-rebut-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.roundtable-hint-short {
+  display: none;
+}
+@container (max-width: 560px) {
+  .roundtable-hint-full {
+    display: none;
+  }
+  .roundtable-hint-short {
+    display: inline;
+  }
+}
+/* Colonne trop étroite même pour la forme courte : le rappel passe sous le bouton, dans le bloc. */
+@container (max-width: 380px) {
+  .roundtable-rebut-group {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+.roundtable-apply-placeholder {
+  visibility: hidden;
+}
+
+/*
+ * Tour de table en bout de fil : un espace réservé sous son pied (76 px : au seuil de « ↓ », 60 px
+ * du bas, le pied passe au-dessus du bouton) (« Consommé », confiance des
+ * répliques), pour que « ↓ » ne le couvre pas près du bas (revue UX, B18). Toujours là tant que la
+ * carte est le dernier élément : rien n'apparaît ni ne disparaît avec le bouton, aucun saut (N9).
+ */
+.thread > .roundtable-entry:last-child,
+.thread > :last-child .roundtable-answer > [data-testid='roundtable-rebuttal']:last-child {
+  margin-bottom: 76px;
+}
+
+/* Nom de la ligne, et sa lettre devant une fois la synthèse partie. */
+.roundtable-row-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.roundtable-row-title > .work-group-name {
+  min-width: 0;
+}
+/* Lettre du participant, devant son nom, dès que la synthèse existe (recette, S3). */
+.roundtable-seat-letter {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+/* L'agent a écrit pendant la synthèse ou la décision, qui devaient se faire en lecture seule (S1). */
+.roundtable-step-changed {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 8px;
+  color: var(--warn);
+  font-size: 13px;
+}
+.roundtable-step-changed > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+/*
+ * Revue finale (M1, S5) : une ligne garde sa hauteur quand un bouton y paraît, à toutes les
+ * largeurs ; la colonne de droite a la hauteur exacte d'un bouton. En carte étroite (fenêtre de
+ * 520 px, barre latérale ouverte), rien n'est coupé au milieu d'un mot : la durée et « a répondu »
+ * (la coche le dit) se masquent, et l'en-tête replié dit « N avis » seul.
+ */
+.roundtable-row .roundtable-row-side {
+  height: 28px;
+  min-height: 28px;
+}
+.roundtable-row .roundtable-row-side .btn.small {
+  height: 26px;
+  padding-block: 0;
+  box-sizing: border-box;
+}
+@container (max-width: 400px) {
+  .roundtable-row .roundtable-duration,
+  .roundtable-row .roundtable-answered,
+  .roundtable-progress-extra {
+    display: none;
+  }
+}
+
+/* Ligne d'état du menu (M6) : deux lignes, toujours, que ce soit le pied ou une raison ; le menu
+   ne change pas de hauteur quand le pointeur passe sur une case désactivée. */
+.roundtable-menu-foot {
+  line-height: 1.4;
+  height: calc(2 * 1.4em);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  box-sizing: content-box;
+}
+
+/* « Autres modèles… » et le champ de recherche : la même boîte, au pixel près (M2). */
+.roundtable-others,
+.model-search.roundtable-search {
+  box-sizing: border-box;
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Avis du dossier modifié, dans la carte : aligné sur les lignes (S1). */
+.roundtable-card .roundtable-folder-changed {
+  margin: 0;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--border);
+}

@@ -70,7 +70,7 @@ import { HistoryWriter } from './history-writer'
 import { prepareBranch, previewBranch, revertChange } from './branching'
 import { ConversationStore, type ConversationRecord } from './store'
 import {
-  damagedTranscriptNotice,
+  loadedEvents,
   proposedTitle,
   trackDraftDrop,
   profileOrDefault,
@@ -92,6 +92,8 @@ import {
   noteSession,
   draftSessionsOpen,
   dropAllDraftSessions,
+  stepCommandOf,
+  shownMother,
   type ChildLink,
   type DetachedRequest,
   type Origin
@@ -210,8 +212,14 @@ export interface ConversationManagerOptions {
    * reste une limite souple : ce sont les conversations ordinaires au repos qui laissent la place.
    */
   keepLive?: (id: string) => boolean
+  /** Demande d'un tour de table en cours dans cette conversation : son tour est en lecture seule. */
+  roundtableStep?: (id: string) => boolean
+  /** Fil lu du disque : évènements qui le règlent (tour de table interrompu, fiche 285). */
+  settleLoaded?: (id: string, items: readonly TranscriptItem[]) => AgentEvent[]
   /** Corbeille des conversations supprimées (fiche 196) ; celle de `conversationsDir` sinon. */
   trash?: ConversationTrash
+  /** Fichiers commités depuis un message, pour « Repartir de ce message » (fiche 286). */
+  committedSince?: import('./branching').CommittedSince
 }
 
 const MAX_IDLE_TRANSCRIPTS = 4
@@ -364,11 +372,7 @@ export class ConversationManager {
   }
 
   /** Commande d'une étape du profil (connexion, licence), à lancer dans le terminal de l'app. */
-  stepCommand(id: string, stepId: string): string {
-    const step = this.profileOf(id)?.terminalSteps?.[stepId]
-    if (!step) throw new Error(t('conversations.error.unknownStep', { step: stepId }))
-    return step.command
-  }
+  stepCommand = (id: string, stepId: string): string => stepCommandOf(this.profileOf(id), stepId)
 
   /* ---------- Navigation ---------- */
 
@@ -532,9 +536,7 @@ export class ConversationManager {
   }
 
   /** Démarre l'agent d'une conversation s'il le faut, et attend qu'il soit prêt (filles). */
-  ready(id: string): Promise<void> {
-    return this.ensureLive(this.get(id)).start()
-  }
+  ready = (id: string): Promise<void> => this.ensureLive(this.get(id)).start()
 
   /**
    * Continuer avec un autre agent (fiche 108, ADR-0024, orchestré par `handover.ts`) : même
@@ -599,6 +601,11 @@ export class ConversationManager {
     const view = this.view(id)
     this.releaseTranscripts()
     return view
+  }
+
+  /** Agent au repos d'un participant d'un tour fini, arrêté proprement (fiche 285, G1). */
+  releaseIdle(id: string): void {
+    if (this.evict(undefined, id)) this.emitList()
   }
 
   /** Conversation d'à côté refermée. */
@@ -788,11 +795,9 @@ export class ConversationManager {
    */
   async branchPreview(id: string, itemId: number): Promise<BranchPreview> {
     const conversation = this.get(id)
-    return previewBranch(
-      this.transcriptOf(conversation).items,
-      itemId,
-      conversation.record.workspace
-    )
+    const { workspace } = conversation.record
+    const { items } = this.transcriptOf(conversation)
+    return previewBranch(items, itemId, workspace, this.options.committedSince)
   }
 
   /**
@@ -948,8 +953,7 @@ export class ConversationManager {
 
   /** Profil d'agent d'une conversation (absent si la conversation ou le profil n'existe plus). */
   profileOf(id: string): AgentProfile | undefined {
-    const profileId = this.conversations.get(id)?.record.profileId
-    return this.options.profiles.find((p) => p.id === profileId)
+    return this.options.profiles.find((p) => p.id === this.conversations.get(id)?.record.profileId)
   }
 
   /**
@@ -1006,15 +1010,16 @@ export class ConversationManager {
   /**
    * Change la fiche d'une conversation, enregistrée (sauf conversation vide, gardée en mémoire)
    * puis la liste prévenue. `change` reçoit le statut de son agent (`undefined` sans agent), qu'il
-   * rend ; une erreur levée par `change` laisse tout tel quel.
+   * rend ; une erreur levée par `change` laisse tout tel quel, `false` rendu aussi (rien changé :
+   * rien d'écrit ni de prévenu, une simple lecture — fiche 290).
    */
   updateRecord(
     id: string,
-    change: (record: ConversationRecord, status: AgentStatus | undefined) => void
+    change: (record: ConversationRecord, status: AgentStatus | undefined) => unknown
   ): AgentStatus | undefined {
     const conversation = this.get(id)
     const status = conversation.host?.snapshot().status
-    change(conversation.record, status)
+    if (change(conversation.record, status) === false) return status
     if (!conversation.draft) this.saveIndex()
     this.emitList()
     return status
@@ -1250,6 +1255,9 @@ export class ConversationManager {
    * l'espace Code, même dossier (le dépôt principal pour un worktree supprimé, fiche 036).
    */
   private replaceActive(record: ConversationRecord, gone: boolean): void {
+    // Une fille rangée (« Nettoyer », archivée, supprimée) : sa conversation d'origine (E3).
+    const mother = shownMother(record, (id) => this.conversations.get(id))
+    if (mother) return void this.select(mother)
     const profileId = this.profileOrDefault(record.profileId).id
     const draft =
       record.space === 'discussion'
@@ -1352,12 +1360,16 @@ export class ConversationManager {
     return this.options.maxLive ?? this.settings.preferences().maxLive
   }
 
-  /** Met en veille les agents en trop (fiche 043), jamais une conversation gardée ; rend s'il y en a. */
-  private evict(starting?: Conversation): boolean {
+  /**
+   * Met en veille les agents en trop (fiche 043), jamais une conversation gardée ; rend s'il y en a.
+   * `only` : l'agent de cette conversation seulement, s'il n'est pas gardé (`releaseIdle`).
+   */
+  private evict(starting?: Conversation, only?: string): boolean {
     const live = [...this.conversations.values()].filter((c) => c.host)
-    const stopped = agentsToStop(live, this.liveLimit(), (conversation) => {
+    const max = only ? live.length - 1 : this.liveLimit()
+    const stopped = agentsToStop(live, max, (conversation) => {
       const id = conversation.record.id
-      if (id === this.activeId || this.beside.has(id)) return true
+      if (id === this.activeId || this.beside.has(id) || (only && id !== only)) return true
       if (conversation.snapshot?.status === 'busy' || conversation === starting) return true
       return this.options.keepLive?.(id) ?? false
     })
@@ -1402,9 +1414,11 @@ export class ConversationManager {
       listChanged = before !== event.snapshot.status
       if (listChanged) warnIfStopped(conversation.record, event.snapshot)
     }
-    if (event.type === 'turn-error') {
-      log.warn(`Tour en échec (${conversation.record.id}) :`, event.message)
-    }
+    // Tour réussi : son modèle entre dans les récents du profil, jamais au seul choix (E7).
+    if (event.type === 'turn-end' && event.stopReason !== 'cancelled' && conversation.snapshot)
+      this.settings.noteModels(conversation.record.profileId, conversation.snapshot.controls, true)
+    if (event.type === 'turn-error')
+      log.warn('Tour en échec :', conversation.record.id, event.message)
     // Cartes de mémoire en attente ; tour arrêté par ■, gardé au redémarrage (fiches 182, 258).
     if (noteRecordChanges(conversation, event)) {
       listChanged = true
@@ -1472,9 +1486,7 @@ export class ConversationManager {
   }
 
   /** Attend les écritures asynchrones en cours (tests). */
-  settled(): Promise<void> {
-    return this.writer.settled()
-  }
+  settled = (): Promise<void> => this.writer.settled()
 
   /**
    * Fil de la conversation, lu du disque à la première demande. Un fichier abîmé est mis de côté
@@ -1490,11 +1502,9 @@ export class ConversationManager {
     conversation.transcript = settleTranscript(loaded ?? emptyTranscript)
     // Conversation d'avant la fiche 109 : son résumé vient du fil, à sa première lecture.
     if (this.syncUsage(conversation)) this.emitList()
-    const damaged = this.store.damaged.slice(before)
-    if (damaged.length > 0) {
-      log.warn(`Fil illisible mis de côté (${conversation.record.id}) :`, damaged)
-      this.onEvent(conversation, damagedTranscriptNotice(damaged))
-    }
+    // Fil illisible mis de côté ; tour de table d'avant un redémarrage, réglé (fiche 285).
+    for (const event of loadedEvents(conversation, this.store.damaged.slice(before), this.options))
+      this.onEvent(conversation, event)
     // Un fil de plus en mémoire : les plus anciens dont rien n'a besoin laissent la place.
     const transcript = conversation.transcript
     this.releaseTranscripts()

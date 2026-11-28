@@ -6,7 +6,7 @@
  * montré dans le Finder.
  */
 import { open, realpath, stat } from 'node:fs/promises'
-import { launchSystem, type ProcessSystem } from '../process-launch'
+import { envValue, launchSystem, type ProcessSystem } from '../process-launch'
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import {
   isHtmlPath,
@@ -17,6 +17,7 @@ import {
   type MarkdownDocument
 } from '@shared/file-links'
 import { t } from 'i18next'
+import { opensElsewhere } from '@shared/files'
 import { currentPlatformFeatures } from '../platform'
 
 /** Aperçu : au-delà, seul le début du document est montré. */
@@ -149,7 +150,16 @@ export interface FileOpeners {
    * son dossier. Absente : app par défaut, comme les autres fichiers.
    */
   previewHtml?: (dir: string, file: string) => Promise<string>
+  /** L'interface sait montrer un fichier dans l'onglet Fichiers (fiche 271) ; absent : comme avant. */
+  showFile?: boolean
 }
+
+/**
+ * Nom rendu au renderer : en NFC sous macOS, où le disque le rend parfois décomposé (NFD) et git
+ * recomposé ; un seul chemin pour un même fichier (C8). Ailleurs, NFC et NFD sont deux noms.
+ */
+export const shownName = (name: string) =>
+  process.platform === 'darwin' ? name.normalize('NFC') : name
 
 /** `target` est-il `root` ou dans `root` ? (chemins déjà résolus) */
 export const inside = (root: string, target: string) =>
@@ -164,11 +174,14 @@ export async function real(path: string): Promise<string> {
   }
 }
 
-/** Ce qu'il advient d'un clic sur `href`, relatif à `base` (un dossier du dossier de travail). */
+/**
+ * Ce qu'il advient d'un clic sur `href`, relatif à `base` (un dossier de la conversation : le sien
+ * ou l'un de ses autres dossiers, `roots`, fiche 179).
+ */
 export async function openFileLink(
   workspace: string,
   href: string,
-  options: { base?: string; reveal?: boolean },
+  options: { base?: string; reveal?: boolean; roots?: readonly string[] },
   openers: FileOpeners
 ): Promise<FileLinkOutcome> {
   // Chemins Windows lus comme des fichiers seulement là où ils en sont (capacité, fiche 229).
@@ -177,8 +190,10 @@ export async function openFileLink(
   })
   if (!link) throw new Error(t('fileLink.invalid', { href }))
   const root = await real(workspace)
+  const all = [root, ...(await Promise.all((options.roots ?? []).map((r) => real(r))))]
   const base = options.base ? await real(options.base) : root
-  const from = inside(root, base) ? base : root
+  // Le lien d'un document d'un autre dossier se lit dans ce dossier (C6) ; ailleurs, jamais.
+  const from = all.some((r) => inside(r, base)) ? base : root
   const target = resolve(from, link.path)
   const info = await stat(target).catch(() => null)
   if (!info) return { kind: 'missing', path: target }
@@ -189,7 +204,33 @@ export async function openFileLink(
   if (options.reveal) return reveal('requested')
   if (info.isDirectory()) return reveal('folder')
   // Chemin réel : un lien symbolique du dossier ne mène pas au-dehors en douce.
-  if (!inside(root, await real(target))) return reveal('outside')
+  const targetReal = await real(target)
+  // Le dossier le plus précis s'ils s'emboîtent (un autre dossier dans celui de la conversation).
+  const rank = all.reduce(
+    (best, r, i) =>
+      inside(r, targetReal) && (best < 0 || r.length > (all[best] as string).length) ? i : best,
+    -1
+  )
+  if (rank < 0) return reveal('outside')
+  // Texte, code, Markdown, image : dans l'onglet Fichiers, à la ligne (fiche 271, Q11), y compris
+  // depuis un autre dossier de la conversation (M10). Un script s'y lit sans jamais s'exécuter ;
+  // HTML, PDF, bureautique, médias gardent leur chemin.
+  if (openers.showFile && !isHtmlPath(target) && !opensElsewhere(target)) {
+    return {
+      kind: 'file',
+      path: target,
+      root: rank,
+      // En NFC sous macOS, comme les chemins de l'arbre (C8).
+      relative: shownName(
+        relative(all[rank] as string, targetReal)
+          .split(sep)
+          .join('/')
+      ),
+      ...(link.line ? { line: link.line } : {})
+    }
+  }
+  // Le reste ne s'ouvre que depuis le dossier de la conversation, comme avant.
+  if (rank > 0) return reveal('outside')
   if (isMarkdownPath(target)) return { kind: 'preview', document: await readMarkdown(root, target) }
   if (isHtmlPath(target) && openers.previewHtml) {
     return {
@@ -234,16 +275,48 @@ export async function openWorkspaceFile(
   return { kind: 'opened', path: target }
 }
 
-/** Le système exécuterait ou installerait ce fichier en l'« ouvrant » (extension, bit `x`). */
-function mayExecute(target: string, mode: number, system: ProcessSystem = launchSystem()): boolean {
+/**
+ * Extensions de `PATHEXT` (`.COM;.EXE;.PY…`), sans point, en minuscules : ce que Windows lance de
+ * lui-même sur cette machine, en plus de la liste fixe (un interpréteur peut y ajouter les siennes).
+ */
+function pathExtensions(env: NodeJS.ProcessEnv): Set<string> {
+  const value = envValue(env, 'PATHEXT', 'windows') ?? ''
+  return new Set(
+    value
+      .split(';')
+      .map((e) => e.trim().replace(/^\./, '').toLowerCase())
+      .filter(Boolean)
+  )
+}
+
+/**
+ * Le système exécuterait ou installerait ce fichier en l'« ouvrant ». Sous Windows, l'extension
+ * seule (liste fixe et `PATHEXT`, sans casse) : le disque n'y a pas de bit `x`. Sous Unix, la
+ * liste de macOS (`.app`, `.command`, `.terminal`, `.tool`…) ou le bit `x`.
+ */
+function mayExecute(
+  target: string,
+  mode: number,
+  system: ProcessSystem = launchSystem(),
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
   const extension = extname(target).slice(1).toLowerCase()
-  if (system === 'windows') return WINDOWS_RISKY_EXTENSIONS.has(extension)
+  if (system === 'windows') {
+    return WINDOWS_RISKY_EXTENSIONS.has(extension) || pathExtensions(env).has(extension)
+  }
   return RISKY_EXTENSIONS.has(extension) || (mode & 0o111) !== 0
 }
 
-/** Pour les essais : ce fichier serait-il montré plutôt qu'ouvert, sous ce système ? */
-export const mayExecuteOn = (target: string, mode: number, system: ProcessSystem) =>
-  mayExecute(target, mode, system)
+/**
+ * Règle pure, système (et environnement, pour `PATHEXT`) en paramètre : ce fichier serait-il
+ * montré plutôt qu'ouvert ? Testée pour chaque système sur n'importe quelle machine.
+ */
+export const mayExecuteOn = (
+  target: string,
+  mode: number,
+  system: ProcessSystem,
+  env: NodeJS.ProcessEnv = process.env
+) => mayExecute(target, mode, system, env)
 
 /** Document Markdown du dossier de la conversation, pour l'aperçu (début seul s'il est long). */
 export async function readMarkdown(workspace: string, path: string): Promise<MarkdownDocument> {

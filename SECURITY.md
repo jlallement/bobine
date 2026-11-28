@@ -5,7 +5,7 @@
 Please do **not** open a public issue for a security problem.
 
 Report it privately through GitHub: on the repository, **Security › Report a vulnerability**
-(« private vulnerability reporting »). You will get an answer there; a fix is published as a new
+(“private vulnerability reporting”). You will get an answer there; a fix is published as a new
 release and the report is credited in the changelog unless you prefer otherwise.
 
 Please include what you can of: the version of Bobine (Settings › What’s new) and of your system (macOS, Linux or Windows), the agent
@@ -38,8 +38,8 @@ builds remain previews.
 - The built-in browser keeps its cookies and cache in the app's data folder; Settings › General
   clears them.
 - Logs (`~/Library/Logs/Bobine/` on macOS, `~/.config/bobine/logs/` on Linux,
-  `%APPDATA%\bobine\logs\` on Windows) contain exchanges with the agent only at the « Detailed » and
-  « Trace » levels you choose in Settings › Diagnostics; check them before attaching one to a
+  `%APPDATA%\bobine\logs\` on Windows) contain exchanges with the agent only at the “Detailed” and
+  “Trace” levels you choose in Settings › Diagnostics; check them before attaching one to a
   report.
 - All windows run with `contextIsolation`, `sandbox` and without `nodeIntegration`; only the main
   process starts processes and reads files, through a typed IPC.

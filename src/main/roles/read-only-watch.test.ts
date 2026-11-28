@@ -181,4 +181,125 @@ describe('garde-fou des rôles en lecture seule (fiche 223)', () => {
     ])
     expect(s.changed).toEqual([])
   })
+
+  it('fiche 285 : participants d’un même tour — un outil des autres ne les rend pas « partagés », chacun dont le tour couvre l’écriture la voit lui-même', async () => {
+    let folder = 'propre'
+    const run: Run = async (_file, args) => ({
+      code: 0,
+      stdout: Buffer.from(args[0] === 'status' ? folder : ''),
+      stderr: ''
+    })
+    const changed: string[] = []
+    const unjudged: string[] = []
+    const participant = (id: string) => summary(id, { ...CHILD, id })
+    const watch = new ReadOnlyWatch({
+      conversations: { post: () => true },
+      summary: (id) => (id === 'm' ? summary('m') : participant(id)),
+      run,
+      changed: (id) => changed.push(id),
+      group: (id) => (id === 'a' || id === 'b' ? 'tour' : undefined),
+      unjudged: (id) => unjudged.push(id)
+    })
+    const send = (id: string, event: AgentEvent) => watch.onEvent({ conversationId: id, event })
+    const execute: AgentEvent = {
+      type: 'update',
+      update: { sessionUpdate: 'tool_call', toolCallId: 't', title: 'cat', kind: 'execute' }
+    }
+    send('a', userMessage)
+    send('b', userMessage)
+    // Les deux lisent par le shell ; `a` écrit en plus.
+    send('a', execute)
+    send('b', execute)
+    // Empreintes de départ prises (le git factice répond au tour de boucle suivant).
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    folder = `${folder}+`
+    send('a', turnEnd)
+    send('b', turnEnd)
+    await Promise.all([watch.settled('a'), watch.settled('b')])
+    expect([...new Set(changed)].sort()).toEqual(['a', 'b'])
+    expect(unjudged).toEqual([])
+    // Un outil d'une autre conversation du dossier (la mère) : le tour n'est pas jugé, et c'est dit.
+    send('a', userMessage)
+    send('m', execute)
+    send('a', turnEnd)
+    await watch.settled('a')
+    expect(unjudged).toEqual(['a'])
+  })
+
+  it('fiche 285 : hors dépôt git, rien n’est surveillé, sans avis ni avertissement', async () => {
+    const posted: [string, AgentEvent][] = []
+    const run: Run = async () => ({
+      code: 128,
+      stdout: Buffer.from(''),
+      stderr: 'not a git repository'
+    })
+    const watch = new ReadOnlyWatch({
+      conversations: { post: (id, event) => posted.push([id, event]) > 0 },
+      summary: () => CHILD,
+      run,
+      inRepo: () => false
+    })
+    await watch.prepare('f')
+    watch.onEvent({ conversationId: 'f', event: userMessage })
+    watch.onEvent({ conversationId: 'f', event: turnEnd })
+    await watch.settled('f')
+    expect(watch.watching).toBe(0)
+    expect(posted).toEqual([])
+  })
+
+  it('passe de contrôle S1 : écart attribuable à qui a écrit, seulement ; jamais à un tour arrêté ; mère jamais avertie', async () => {
+    let folder = 'propre'
+    const run: Run = async (_file, args) => ({
+      code: 0,
+      stdout: Buffer.from(args[0] === 'status' ? folder : ''),
+      stderr: ''
+    })
+    const facts: [string, { attributable: boolean; stopped: boolean }][] = []
+    const posted: [string, AgentEvent][] = []
+    const participant = (id: string) => summary(id, { ...CHILD, id })
+    const watch = new ReadOnlyWatch({
+      conversations: { post: (id, event) => posted.push([id, event]) > 0 },
+      summary: (id) => (id === 'm' ? summary('m') : participant(id)),
+      run,
+      changed: (id, f) => facts.push([id, f]),
+      group: () => 'tour'
+    })
+    const send = (id: string, event: AgentEvent) => watch.onEvent({ conversationId: id, event })
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
+    const edit: AgentEvent = {
+      type: 'update',
+      update: { sessionUpdate: 'tool_call', toolCallId: 'w', title: 'write', kind: 'edit' }
+    }
+    // Trois tours qui se chevauchent : seul `a` a lancé un outil d'écriture ; `c` s'arrête.
+    for (const id of ['a', 'b', 'c']) send(id, userMessage)
+    send('a', edit)
+    await tick()
+    folder = `${folder}+`
+    send('a', turnEnd)
+    send('b', turnEnd)
+    send('c', { type: 'turn-end', stopReason: 'cancelled' })
+    await Promise.all(['a', 'b', 'c'].map((id) => watch.settled(id)))
+    expect(Object.fromEntries(facts)).toEqual({
+      a: { attributable: true, stopped: false },
+      b: { attributable: false, stopped: false },
+      c: { attributable: false, stopped: true }
+    })
+    // Ordre vu sous Windows : l'écriture de `a` (par son outil) ne paraît dans le dossier qu'après
+    // la fin de son tour, pendant celui de `b`, seul au travail et sans outil d'écriture. `b`
+    // n'est pas accusé : seul compte l'outil qu'il a lui-même appelé, jamais le minutage.
+    facts.length = 0
+    send('a', userMessage)
+    send('a', edit)
+    await tick()
+    send('a', turnEnd)
+    await watch.settled('a')
+    send('b', userMessage)
+    await tick()
+    folder = `${folder}+`
+    send('b', turnEnd)
+    await watch.settled('b')
+    expect(facts).toEqual([['b', { attributable: false, stopped: false }]])
+    // La conversation d'origine ne reçoit aucun bandeau par participant.
+    expect(posted.filter(([id]) => id === 'm')).toEqual([])
+  })
 })

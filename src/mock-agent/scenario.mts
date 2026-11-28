@@ -25,6 +25,7 @@ import type {
   Usage
 } from '../shared/acp-sdk.mts'
 import { closeStdout } from './close-stdout.mts'
+import { waitWhileLocked } from './verrou-fin-de-tour.mts'
 import { say, sayAll, type MockLanguage } from './langue.mts'
 
 /** Connexion faite dans un terminal (`touch .mock-agent-logged-in`, comme `opencode auth login`). */
@@ -51,6 +52,11 @@ export type Step =
   | { kind: 'update'; update: SessionUpdate }
   /** Pause, en multiples du délai de base (`--delay`). */
   | { kind: 'pause'; ticks: number }
+  /**
+   * Tenu tant que le verrou `--verrou-fin-de-tour` existe, en plein tour (essais qui ne doivent pas
+   * dépendre de la vitesse) ; une interruption l'arrête. Sans verrou : rien.
+   */
+  | { kind: 'hold' }
   /**
    * Branches jouées en même temps (appels d'outils parallèles, comme OpenCode) ; l'étape se termine
    * quand toutes ont fini (fiche 124).
@@ -157,6 +163,12 @@ export type Step =
    */
   | { kind: 'bob-subagent'; id: string; title?: string; cost?: number; done?: boolean }
   /**
+   * Coût de la tâche écrit **pendant** le tour (`--cout-bob`), comme Bob 2.1.0 qui enregistre sa
+   * dépense au fil des requêtes (recette de la 1.2.0-beta.1, « Appliquer ») : l'app le relit à la
+   * fin d'un outil, avant la fin du tour. Sans `--cout-bob` : rien.
+   */
+  | { kind: 'bob-cost'; amount: number }
+  /**
    * Modifie un fichier du dossier de la session, comme l'outil d'édition d'un agent : carte d'outil
    * avec le diff (texte complet avant / après), écriture réelle, puis outil terminé.
    * `edit` : remplace un extrait ; sinon `content` est le nouveau contenu complet.
@@ -211,6 +223,19 @@ export type Step =
   | { kind: 'when-prompt'; includes: string; then: Step[]; else: Step[] }
   /** Selon qu'un fichier existe dans le dossier de la session (fiche 240 : la fille le voit-elle ?). */
   | { kind: 'when-file'; path: string; then: Step[]; else: Step[] }
+  /**
+   * Étapes calculées d'après le message reçu (tous ses blocs de texte), le modèle de la session et
+   * le nombre de blocs non textuels (pièces jointes) : scénarios du tour de table (fiche 285).
+   */
+  | {
+      kind: 'computed'
+      build: (input: {
+        text: string
+        model?: string
+        attachments: number
+        language: MockLanguage
+      }) => Step[]
+    }
   /** Suite différente selon le modèle de la session au moment du message (fiche 210). */
   | { kind: 'when-model'; model: string; then: Step[]; else: Step[] }
   /**
@@ -369,6 +394,8 @@ export interface TurnContext {
   /** Serveurs MCP fournis par le client pour cette session. */
   mcpServers?: McpServer[]
   signal: AbortSignal
+  /** Verrou de `--verrou-fin-de-tour`, que l'étape `hold` attend aussi. */
+  turnLock?: string
   /** Délai de base (pauses des scénarios, outils), en millisecondes. 0 = aussi vite que possible. */
   delayMs: number
   /**
@@ -401,6 +428,8 @@ export interface TurnContext {
   afterTurnPlayed?: () => void
   /** Base de Bob où écrire les sous-agents (étape `bob-subagent`), jamais celle de l'utilisateur. */
   bobDb?: string
+  /** Dépense écrite tout de suite dans la base de Bob (étape `bob-cost`, `--cout-bob`). */
+  chargeBobNow?: (amount: number) => void
   /** Agent sans plan (`--sans-plan`, fiche 139) : les mises à jour `plan` ne partent pas. */
   withoutPlan?: boolean
   /**
@@ -431,6 +460,8 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
       return send(ctx, sayAll(step.update, lang(ctx)))
     case 'pause':
       return tick(ctx, step.ticks)
+    case 'hold':
+      return ctx.turnLock ? waitWhileLocked(ctx.turnLock, ctx.sessionId, ctx.signal) : undefined
     case 'parallel':
       await Promise.all(step.branches.map((branch) => playSteps(branch, ctx)))
       return
@@ -535,6 +566,9 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
     case 'bob-subagent':
       if (ctx.bobDb) writeBobSubagent(ctx.bobDb, ctx.sessionId, step)
       return
+    case 'bob-cost':
+      ctx.chargeBobNow?.(step.amount)
+      return
     case 'ask-user':
       return playSteps(
         step.onResult(
@@ -570,6 +604,19 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
     }
     case 'when-model':
       return playSteps(ctx.model === step.model ? step.then : step.else, ctx)
+    case 'computed': {
+      const text = ctx.prompt.map((b) => (b.type === 'text' ? b.text : '')).join('\n')
+      const attachments = ctx.prompt.filter((b) => b.type !== 'text').length
+      return playSteps(
+        step.build({
+          text,
+          ...(ctx.model ? { model: ctx.model } : {}),
+          attachments,
+          language: lang(ctx)
+        }),
+        ctx
+      )
+    }
     case 'when-file':
       return playSteps(existsSync(join(ctx.cwd ?? '.', step.path)) ? step.then : step.else, ctx)
     case 'by-language':

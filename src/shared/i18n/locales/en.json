@@ -48,7 +48,6 @@
     },
     "resumeSession": "Resume a session…",
     "childOf": "Task from “{{title}}”: {{state}}",
-    "childTip": "Task from “{{title}}”",
     "resize": "Resize sidebar",
     "yesterday": "yesterday",
     "activity": "My activity",
@@ -124,7 +123,6 @@
       "send": "Send",
       "action": "Edit"
     },
-    "retry": "Try again",
     "retryBranch": "Try again in a new branch",
     "copyReply": "Copy response",
     "thought": "Thinking",
@@ -547,6 +545,7 @@
     "costNotReported": "cost unknown",
     "costNotReportedHint": "{{agent}} reports a zero cost, but the model isn’t marked as free (subscription, price unknown to the agent): the real cost is unknown. The cost cap can’t trigger on this amount.",
     "costEstimate": "Conversation cost (estimate)",
+    "freeHint": "{{agent}} reports a zero cost: free model.",
     "costHint": "Amount reported by {{agent}} from its own prices: what you are billed may differ (subscription, discounts).",
     "capTokensValue": "{{tokens}} tokens, cache included",
     "costPartial": "{{cost}} + cost unknown",
@@ -821,6 +820,7 @@
       "busyArchiveChild": "“{{title}}”, a task started here, is still running: stop it before archiving its source conversation",
       "unknown": "Unknown conversation: {{id}}",
       "busyFolders": "The agent is still responding: change the conversation’s folders after its reply",
+      "startingFolders": "The agent is starting: try again when it is ready.",
       "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation."
     },
     "newTitle": "New conversation",
@@ -866,6 +866,7 @@
     "title": "{{location}} — ⌥-click: show in Finder",
     "withLine": "{{path}}, line {{line}}",
     "missing": "File not found: {{path}}",
+    "gone": "File not found",
     "executable": "“{{file}}” can run: shown in Finder instead of opened.",
     "outside": "“{{file}}” is outside the conversation’s folder: shown in Finder.",
     "invalid": "Invalid file link: {{href}}",
@@ -911,6 +912,8 @@
     "childBusyStop": "running, will be stopped",
     "childrenDelete_one": "It goes to the trash too. Its worktree is kept.",
     "childrenDelete_other": "They go to the trash too. Their worktrees are kept.",
+    "childrenTrash_one": "It goes to the trash too.",
+    "childrenTrash_other": "They go to the trash too.",
     "childrenKeep_one": "It will become an ordinary conversation; its thread will say so.",
     "childrenKeep_other": "They will become ordinary conversations; their thread will say so.",
     "fromAgents": "Also delete in {{agent}} <muted>(permanent: these conversations can’t be resumed anymore)</muted>",
@@ -1049,7 +1052,10 @@
     "restore_other": "Restore {{count}} files to their state at that point",
     "untouched": "Left untouched, changed since by someone else: {{files}}.",
     "commands_one": "{{count}} command run since this message: its effects remain.",
-    "commands_other": "{{count}} commands run since this message: their effects remain."
+    "commands_other": "{{count}} commands run since this message: their effects remain.",
+    "committedFile": "— committed since",
+    "committedSince_one": "{{count}} of these files was committed since this message: restoring it would undo that commit in the folder, as uncommitted changes.",
+    "committedSince_other": "{{count}} of these files were committed since this message: restoring them would undo those commits in the folder, as uncommitted changes."
   },
   "beside": {
     "makeMain": "Make it the main conversation",
@@ -1194,7 +1200,6 @@
       },
       "none": "No agent installed.",
       "ready": "Ready",
-      "notStartedYet": "Not started yet",
       "missing": "Not installed: {{list}}.",
       "missingDiagnostics": "See Diagnostics",
       "capabilities": {
@@ -1210,7 +1215,6 @@
         "back": "Agents",
         "backLabel": "Back to the agent list",
         "open": "Open the {{agent}} page",
-        "version": "version {{version}}",
         "restart": "Restart",
         "restartTip": "Restarts the current conversation’s agent",
         "connection": "Sign-in",
@@ -1787,7 +1791,7 @@
     "copyReport": "Copy report",
     "reportIssue": "Report an issue",
     "reportIssueHint": "Opens a GitHub issue in the browser, prefilled with the version and this report. Nothing is sent until you submit it on GitHub.",
-    "reportIssueTruncated": "[Report cut to fit in the address: paste the rest from « Copy report ».]",
+    "reportIssueTruncated": "[Report cut to fit in the address: paste the rest from “Copy report”.]",
     "privacy": "Nothing is sent to a model. Each agent is started outside any conversation, in the current folder. Bobine only opens a trial session on its own with an agent that can delete it, and deletes it afterwards.",
     "log": {
       "label": "Log",
@@ -2180,7 +2184,8 @@
       "document": "Preview",
       "acp": "ACP messages",
       "session": "Session",
-      "documents": "Documents"
+      "documents": "Documents",
+      "files": "Files"
     }
   },
   "android": {
@@ -2360,6 +2365,98 @@
     "reveal": "Show in Finder",
     "close": "Close preview",
     "truncated": "Document too long: only the beginning is shown. “Open in default app” for the rest."
+  },
+  "files": {
+    "tab": "Files",
+    "error": {
+      "outside": "Outside the conversation's folders: {{path}}",
+      "notFolder": "Not a folder: {{path}}",
+      "notFile": "Not a file: {{path}}",
+      "denied": "Access denied by the system.",
+      "gone": "This file or folder no longer exists.",
+      "stale": "This folder is no longer part of the conversation."
+    },
+    "filter": "Filter",
+    "filterLabel": "Filter files",
+    "collapseAll": "Collapse all folders",
+    "showTree": "Show tree",
+    "reload": "Reload folder",
+    "wrap": "Word wrap",
+    "side": {
+      "label": "Tree side",
+      "auto": "Automatic",
+      "left": "Left",
+      "right": "Right"
+    },
+    "treeLabel": "Conversation files",
+    "moreEntries_one": "{{n}} more: filter to find it",
+    "moreEntries_other": "{{n}} more: filter to find them",
+    "moreIgnored_one": "{{n}} more, in an ignored folder: the filter doesn't search it",
+    "moreIgnored_other": "{{n}} more, in an ignored folder: the filter doesn't search them",
+    "empty": "Empty folder",
+    "noMatch": "No file matches.",
+    "ignoredNotSearched": "Files ignored by git are not searched: browse them in the tree.",
+    "ignored": "Ignored by git",
+    "excluded": "Hidden from the agent ({{name}})",
+    "excludedPlain": "Hidden from the agent",
+    "modified": "Changed in this conversation",
+    "special": "Special file (pipe, socket or device): it can't be opened here",
+    "linkOutside": "Link outside the conversation's folders: not followed",
+    "chooseFolder": "Choose a folder…",
+    "folderMissing": "This folder no longer exists.",
+    "readOnly": "Read-only",
+    "back": "Back to the tree",
+    "previous": "Previous file",
+    "next": "Next file",
+    "truncated": "File truncated ({{size}}): only the first MB is shown.",
+    "plain": "Long file: shown without highlighting.",
+    "binary": "Binary file · {{size}}",
+    "missing": "This file no longer exists.",
+    "changed": "Changed at {{time}}",
+    "source": "Source",
+    "rendered": "Rendered",
+    "openInBrowser": "Open in the browser",
+    "goToLine": "Go to line…",
+    "goToLinePrompt": "Line number",
+    "openDefault": "Open in default app",
+    "reveal": "Show in Finder",
+    "mention": "Mention in the message box",
+    "copyRelative": "Copy relative path",
+    "copyAbsolute": "Copy absolute path",
+    "showDiff": "Show diff",
+    "browse": "Browse files",
+    "actions": "Actions for {{name}}",
+    "fileLabel": "{{name}}, {{lines}} lines, read-only",
+    "loading": "Reading…",
+    "otherFolder": "Other folder, not sent to the agent",
+    "clearFilter": "Clear the filter",
+    "dismiss": "Dismiss",
+    "noteChanged": "the code changed",
+    "find": "Find in file",
+    "findCount": "{{at}} of {{count}}",
+    "collapse": "Collapse",
+    "viewMenu": "View options",
+    "notesHere_one": "{{n}} on this file",
+    "notesHere_other": "{{n}} on this file",
+    "notesOther_one": "{{n}} on another file",
+    "notesOther_other": "{{n}} on other files",
+    "notesDiff_one": "{{n}} on a diff",
+    "notesDiff_other": "{{n}} on diffs",
+    "notesOrphan_one": "{{n}} on a removed folder",
+    "notesOrphan_other": "{{n}} on removed folders",
+    "notesElsewhereList": "Comments on other files",
+    "notesOnFiles": "Comments on files",
+    "notesFolderGone": "folder removed",
+    "notesShow": "Show",
+    "notesShowTip": "Show the comments in Changes",
+    "notesCleared_one": "{{n}} comment cleared",
+    "notesCleared_other": "{{n}} comments cleared",
+    "undo": "Undo",
+    "findPrevious": "Previous match",
+    "findNext": "Next match",
+    "findClose": "Close search",
+    "findNone": "No match",
+    "hiddenDirs": "Hidden folders: {{path}}"
   },
   "sidePanel": {
     "resize": "Resize panel",
@@ -2806,7 +2903,9 @@
       "aside": "Aside…",
       "help": "Bobine Help",
       "space-code": "Code space",
-      "space-discussion": "Chat space"
+      "space-discussion": "Chat space",
+      "files": "Filter files",
+      "files-tree": "Show tree"
     },
     "interface": {
       "send": {
@@ -3250,6 +3349,10 @@
       "label": "Background subagents followed until they end",
       "detail": "When {{agent}} starts a subagent in the background, its tool returns right away (`metadata.status: \"running\"`): the app keeps it “running”, rereads its session from time to time, and shows it done with its answer when it ends."
     },
+    "modelRefused": {
+      "label": "Model refused at a message",
+      "detail": "When {{agent}} refuses a message because the chosen model isn’t served (connected provider that doesn’t offer it, account that doesn’t allow it, free quota used up), the app recognizes its error messages and shows the “The … model didn’t answer” card with “Choose another model”, instead of the raw error."
+    },
     "modelRetry": {
       "label": "Unreachable model",
       "detail": "When {{agent}} can’t reach its model (proxy, network), it retries forever without saying so in the thread; the app reads its retries (`_meta[\"opencode/retry\"]`) and shows them: attempt, next attempt, its message."
@@ -3632,39 +3735,21 @@
     "limit_one": "{{count}} task is already running: that is the limit set in Settings › Conversations.",
     "limit_other": "{{count}} tasks are already running: that is the limit set in Settings › Conversations.",
     "proposals": {
-      "title_one": "{{count}} proposed task",
-      "title_other": "{{count}} proposed tasks",
-      "worktree": "The agent proposes splitting this into tasks, each in its own worktree. You can also ask it to do everything here.",
-      "started_one": "{{count}} started",
-      "started_other": "{{count}} started",
       "here_one": "{{count}} done here",
       "here_other": "{{count}} done here",
-      "refused_one": "{{count}} refused",
-      "refused_other": "{{count}} refused",
-      "expired_one": "{{count}} expired",
-      "expired_other": "{{count}} expired",
-      "pending_one": "{{count}} pending",
-      "pending_other": "{{count}} pending",
       "start": "Start",
       "here": "Do it here",
       "refuse": "Refuse",
       "options": "Agent and model",
-      "hint": "↑ ↓ to pick a row, Enter to start it",
-      "expiredHint": "The agent restarted in the meantime: “Start” starts this task like “Run in parallel…”, without waking the agent.",
       "loadingChoice": "Reading the agent’s suggestion…",
-      "proposed": "Suggested by the agent, to confirm: {{choice}}",
-      "state": {
-        "start": "Started",
-        "here": "Done here",
-        "refuse": "Refused",
-        "expired": "Expired"
-      }
+      "proposed": "Suggested by the agent, to confirm: {{choice}}"
     },
     "from": {
       "parent": "From the source conversation “{{title}}”",
       "child": "From the task “{{title}}”",
       "wake": "All tasks have replied: the agent resumes with their responses.",
-      "merge": "Instruction from the merge started in “{{title}}”"
+      "merge": "Instruction from the merge started in “{{title}}”",
+      "roundtable": "Roundtable · {{title}}"
     },
     "leftBehind": {
       "tag_one": "Without {{count}} uncommitted change",
@@ -3727,7 +3812,10 @@
       "emptyTitle": "The PR title is empty.",
       "noWorktree": "This conversation is not in a worktree.",
       "pushed": "This commit is already pushed: it can no longer be undone here.",
-      "emptyTitle_mr": "The MR title is empty."
+      "emptyTitle_mr": "The MR title is empty.",
+      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
+      "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
+      "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
@@ -3830,12 +3918,16 @@
       "resolving": "The agent is resolving the conflicts…",
       "retry": "Retry",
       "abort": "Abort",
-      "aborted": "Merge aborted: the branch is as before."
+      "aborted": "Merge aborted: the branch is as before.",
+      "resolved": "Conflict in {{files}} resolved by the agent and committed on the branch; nothing went into {{base}}. Review it (Conversation tab, “Request review…”) before merging.",
+      "turn": "Its agent is still working: the merge waits for its turn to end."
     },
     "cleanup": {
       "action": "Clean up",
       "ask": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>? If brought back, the conversation continues in the main folder.",
       "confirm": "Clean up",
+      "loss_one": "{{count}} uncommitted file would be lost: commit it first to keep it.",
+      "loss_other": "{{count}} uncommitted files would be lost: commit them first to keep them.",
       "keep": "Keep",
       "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>, here and on GitHub (the PR is merged)? If brought back, the conversation continues in the main folder.",
       "done": "Worktree cleaned up.",
@@ -3929,8 +4021,8 @@
     "cleanup": "Then clean up",
     "cleanupHint": "Archive the conversation of each merged task, then delete its working folder and branch",
     "stop": "Stop",
-    "progress_one": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge resumes.",
-    "progress_other": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge resumes.",
+    "progress_one": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge stops for your review.",
+    "progress_other": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge stops for your review.",
     "stopping": "Stopping after the current merge…",
     "result": {
       "done_one": "{{count}} task merged into {{base}} in {{duration}}.",
@@ -3944,7 +4036,11 @@
       "interrupted_one": "Merge interrupted when the app was closed: {{count}} task merged into {{base}}.",
       "interrupted_other": "Merge interrupted when the app was closed: {{count}} tasks merged into {{base}}.",
       "conflict": "Merge stopped on {{title}}: conflicts remain in {{files}}.",
-      "failed": "Merge stopped on {{title}}: {{error}}"
+      "failed": "Merge stopped on {{title}}: {{error}}",
+      "review": "{{title}}: its agent resolved the conflict in {{files}}; review it before merging. Nothing of it went into {{base}}.",
+      "reviewMerged_one": "Already in {{base}}: {{count}} task merged; the others are waiting.",
+      "reviewMerged_other": "Already in {{base}}: {{count}} tasks merged; the others are waiting.",
+      "reviewGone": "{{title}}: its working folder or branch no longer exists; its resolution can no longer be reviewed or merged."
     },
     "retry": "Retry",
     "abort": "Abort",
@@ -3958,7 +4054,8 @@
       "conflict": "conflict",
       "dirty": "uncommitted",
       "failed": "failed",
-      "cleaned": "cleaned up"
+      "cleaned": "cleaned up",
+      "resolved": "conflict resolved · to review"
     },
     "duration": {
       "seconds": "{{count}} s",
@@ -3973,10 +4070,25 @@
       "mainDirty_other": "The main folder has {{count}} uncommitted changes ({{files}}): commit them or set them aside before merging.",
       "busy": "“{{title}}” is still working or waiting for approval: wait for its response to merge it.",
       "cleanupSkipped": "Merged, but not cleaned up: “{{title}}” changed since the merge (new commits, changes or work in progress); its branch and folder stay.",
-      "reviewing": "“{{title}}” is being reviewed: wait until the review ends to merge it."
+      "reviewing": "“{{title}}” is being reviewed: wait until the review ends to merge it.",
+      "notResolved": "“{{title}}” no longer has a merge in progress and its branch did not receive {{base}} (merge aborted?): nothing was merged.",
+      "undone": "“{{title}}”: its branch is no longer the one its agent was to resolve (head then: {{head}}, recover it with git branch <name> {{head}}); nothing was merged. Clicking again merges the branch as it is.",
+      "enteredBase": "“{{title}}” went into {{base}} while its conflict was being resolved, outside this merge: none of it was reviewed. Check {{base}}."
     },
     "stashKept_one": "Your change is set aside for the duration of the merge.",
-    "stashKept_other": "Your {{count}} changes are set aside for the duration of the merge."
+    "stashKept_other": "Your {{count}} changes are set aside for the duration of the merge.",
+    "why": {
+      "running": "A merge is already running here: this one waits for it to end.",
+      "baseElsewhere": "{{base}} is checked out in another worktree ({{path}}): merge from there.",
+      "working_one": "{{titles}} is still replying: the merge waits until its turn ends.",
+      "working_other": "{{titles}} are still replying: the merge waits until their turns end.",
+      "waiting_one": "{{titles}} is waiting for your approval: the merge waits for its response.",
+      "waiting_other": "{{titles}} are waiting for your approval: the merge waits for their responses.",
+      "dirty_one": "{{titles}} has uncommitted changes: commit them from its Git view.",
+      "dirty_other": "{{titles}} have uncommitted changes: commit them from their Git views.",
+      "nothing": "Nothing to merge: no branch has commits that {{base}} doesn’t have."
+    },
+    "showResolution": "Show the resolution"
   },
   "handover": {
     "error": {
@@ -4053,7 +4165,6 @@
       "report": "Unread task response",
       "errorPlain": "Agent error"
     },
-    "childOf": "task from “{{title}}”",
     "ago": {
       "now": "just now",
       "minutes_one": "{{count}} min",
@@ -4087,9 +4198,6 @@
     "truncated": "Truncated message: only the beginning is kept ({{size}} in all).",
     "out": "To the agent",
     "in": "From the agent"
-  },
-  "agents": {
-    "noneHint": "Install Bob Shell (the bob command) or OpenCode, then Settings › Diagnostics › Reload PATH."
   },
   "customAgents": {
     "apiKey": "API key ({{name}})",
@@ -4286,11 +4394,36 @@
     "pr": "Pull request",
     "prTip": "See the PR in the Git view",
     "extraFolders": "Other folders",
-    "addFolder": "Add a folder…",
-    "addFolderTip": "The agent sees this folder too. Its session restarts right away with the new list; the thread is kept.",
     "removeFolder": "Remove {{name}} from the conversation",
-    "foldersBusy": "After the agent’s reply",
+    "foldersBusy": "The agent is responding: you can add or remove a folder once its turn ends.",
+    "foldersStarting": "The agent is starting: you can add or remove a folder once it is ready.",
     "foldersUnsupported": "Not sent: {{agent}} only takes its working folder.",
+    "folderRefusal": {
+      "empty": "Type the path of a folder.",
+      "tooLong": "Path too long.",
+      "invalid": "One path at a time, on a single line.",
+      "notAbsolute": "Incomplete path: start from the root, or from ~ for your home folder.",
+      "notLocal": "Only a folder on this computer can be added.",
+      "tooBroad": "Too broad: the agent would have access to all of {{folder}}. Choose a project folder.",
+      "notFound": "No folder at this location: {{folder}}",
+      "notDirectory": "This is a file, not a folder: {{folder}}",
+      "unreadable": "Bobine cannot read this folder: {{folder}}",
+      "privacy": "macOS denies Bobine access to {{folder}}. Allow it in System Settings › Privacy & Security › Files & Folders.",
+      "timeout": "This folder isn’t responding (network share?): {{folder}}",
+      "isWorkspace": "This is already the conversation’s working folder.",
+      "insideWorkspace": "This folder is inside the working folder: the agent can already reach it.",
+      "alreadyAdded": "This folder is already in the list.",
+      "busy": "The agent is replying: try again when its turn ends.",
+      "starting": "The agent is starting: try again when it is ready."
+    },
+    "folderPlaceholder": "Folder path…",
+    "folderField": "Path of another folder",
+    "chooseFolder": "Choose a folder…",
+    "addThisFolder": "Add this folder",
+    "dropFolder": "Drop to add",
+    "folderAdded": "Added.",
+    "folderRestarting": "The agent’s session is restarting with the new list…",
+    "oneFolder": "One folder at a time.",
     "documents": "Documents",
     "discussionDocuments": "Chat documents",
     "thisDiscussion": "This chat",
@@ -4458,7 +4591,6 @@
     "readOnlyRequested": "read-only requested",
     "readOnlyRequestedHint": "This conversation's agent writes without asking for permission: read-only is only requested, and Bobine checks the folder after each turn.",
     "writes": "writes code",
-    "mode": "{{mode}} mode",
     "byAgent": "proposed by the agent",
     "prompt": "Instructions",
     "hides": "Project role: it replaces the {{scopes}} role with the same name.",
@@ -4522,11 +4654,6 @@
       "stopped": "{{role}} was stopped — {{title}}",
       "error": "{{role}} failed — {{title}}",
       "saveAsRole": "Save as role…"
-    },
-    "proposalsWhere": "The agent proposes handing out this work as tasks: a read-only role works in this folder, the others each in its own worktree. You can also ask it to do it here.",
-    "where": {
-      "sameFolder": "in this folder",
-      "worktree": "its own worktree"
     }
   },
   "review": {
@@ -4579,10 +4706,6 @@
       "high": "High",
       "medium": "Medium",
       "low": "Low"
-    },
-    "category": {
-      "correctness": "Correctness",
-      "simplification": "Simplification"
     },
     "notes": {
       "title": "Review comments",
@@ -4902,7 +5025,7 @@
       "text": "Big change: have another agent review it before merging?"
     },
     "scheduled": {
-      "text": "Third time you send this message. Make it a scheduled task?",
+      "text": "Same message on three different days. Make it a scheduled task?",
       "plan": "Schedule…"
     }
   },
@@ -4933,7 +5056,6 @@
       "title": "Welcome to Bobine",
       "subtitle": "Four short steps. You can change everything later in Settings.",
       "found": "found",
-      "foundVersion": "found · {{version}}",
       "missing": "not found",
       "note": "Add another ACP agent in Settings › Agents.",
       "group": "Agent",
@@ -4953,6 +5075,8 @@
       "title": "Where to work?",
       "subtitle": "The agent reads and edits files in this folder, with your approval.",
       "subtitleWithoutAsking": "The agent reads and edits files in this folder without asking for permission: that’s its default setting.",
+      "launchTitle": "The folder you asked for",
+      "useLaunch": "Use this folder",
       "projectTitle": "An existing project",
       "projectHelp": "Preferably a git repository.",
       "choose": "Choose…",
@@ -4982,7 +5106,6 @@
       "networkText": "{{agent}} could not reach its model. Check the connection, VPN or proxy.",
       "rateLimit": "Too many requests",
       "rateLimitText": "The model is asking {{agent}} to wait. Try again in a moment.",
-      "networkSettings": "Settings › Network",
       "timeout": "No reply in time",
       "timeoutText": "{{agent}} was stopped. The model may be overloaded: try again, or switch models later in the conversation.",
       "crashed": "{{agent}} stopped",
@@ -5497,7 +5620,8 @@
       "backArchitect": "Back-end architect",
       "securityExpert": "Security expert",
       "techLead": "Tech lead",
-      "codeReviewer": "Code reviewer"
+      "codeReviewer": "Code reviewer",
+      "participant": "Participant"
     },
     "error": {
       "noHeader": "No header: the file must start with a “---” line.",
@@ -5528,7 +5652,7 @@
       "writeRefused": "Write refused by Bobine: this role is read-only ({{tool}}).",
       "readOnlyRequested": "Read-only is only requested: {{agent}} writes without asking for permission. Bobine checks the folder after each turn and reports any change.",
       "folderChanged": "The folder changed during this read-only role’s turn. Check the changes (git status).",
-      "childFolderChanged": "The folder changed during the turn of “{{title}}”, a read-only role working in this folder. Check the changes (git status).",
+      "childFolderChanged": "The folder changed during the turn of “{{title}}”, which was meant to stay read-only. Check the changes (git status).",
       "agentMissing": "The role’s agent “{{agent}}” isn’t available here: the task runs with this conversation’s agent.",
       "modelMissing": "The role’s model “{{model}}” can’t be chosen here: the agent takes its own model.",
       "modeMissing": "The agent has no “{{mode}}” mode for this role: the task runs in the current mode, with the role’s instructions.",
@@ -5803,6 +5927,9 @@
         "crashed": {
           "detail": "Your conversations are kept. A report was saved on this computer; nothing was sent. It may contain excerpts of your conversations, or even secrets (end of the log, Bobine’s memory in the .dmp files): read it before attaching it."
         }
+      },
+      "files": {
+        "reveal": "Show in the file manager"
       }
     },
     "explorer": {
@@ -5908,6 +6035,9 @@
       },
       "memory": {
         "keyLocked": "Bobine cannot decrypt its key (Windows DPAPI): nothing can be kept for now."
+      },
+      "files": {
+        "reveal": "Show in File Explorer"
       }
     }
   },
@@ -5916,28 +6046,28 @@
     "changeLabel": {
       "role": "Choose where the role will start",
       "roles": "Choose where the roles will start",
-      "work": "Choose where this work will start",
-      "works": "Choose where this work will start"
+      "work": "Choose where this task will start",
+      "works": "Choose where these tasks will start"
     },
     "fromCommit": "from the last commit ({{commit}})",
     "noCommit": {
       "role": "This repository has no commit yet: the role will work in this folder, at the same time as the agent, with no branch and nothing to merge",
       "roles": "This repository has no commit yet: the roles will work in this folder, at the same time as the agent, with no branch and nothing to merge",
-      "work": "This repository has no commit yet: this work will be done in this folder, at the same time as the agent, with no branch and nothing to merge",
-      "works": "This repository has no commit yet: this work will be done in this folder, at the same time as the agent, with no branch and nothing to merge"
+      "work": "This repository has no commit yet: this task will run in this folder, at the same time as the agent, with no branch and nothing to merge",
+      "works": "This repository has no commit yet: these tasks will run in this folder, at the same time as the agent, with no branch and nothing to merge"
     },
     "notRepo": {
       "role": "This folder is not a git repository: a role that writes cannot start from here (it needs a worktree)",
       "roles": "This folder is not a git repository: roles that write cannot start from here (they need a worktree)",
-      "work": "This folder is not a git repository: this work cannot start from here (it needs a worktree)",
-      "works": "This folder is not a git repository: this work cannot start from here (it needs a worktree)"
+      "work": "This folder is not a git repository: this task cannot start from here (it needs a worktree)",
+      "works": "This folder is not a git repository: these tasks cannot start from here (they need a worktree)"
     },
     "menu": {
       "commit": "Commit first",
-      "commitDesc": "You will choose the files and the message; the work will start from this commit, with the checked files.",
+      "commitDesc": "You will choose the files and the message; the task will start from this commit, with the checked files.",
       "without": "Start without them",
-      "withoutDesc_one": "The work will start from the last commit ({{commit}}). Your changed file will stay here, untouched.",
-      "withoutDesc_other": "The work will start from the last commit ({{commit}}). Your {{count}} changed files will stay here, untouched.",
+      "withoutDesc_one": "The task will start from the last commit ({{commit}}). Your changed file will stay here, untouched.",
+      "withoutDesc_other": "The task will start from the last commit ({{commit}}). Your {{count}} changed files will stay here, untouched.",
       "worktree": "Work in its own worktree",
       "worktreeDesc": "A separate branch, which will start from the last commit ({{commit}}).",
       "opinion": "Just an opinion, read-only",
@@ -5953,12 +6083,11 @@
       "previewMore": "{{names}}…"
     },
     "files": "Uncommitted changes in this folder",
-    "left_one": "{{count}} unchecked file stays in this folder, uncommitted: the work will start without it.",
-    "left_other": "{{count}} unchecked files stay in this folder, uncommitted: the work will start without them.",
+    "left_one": "{{count}} unchecked file stays in this folder, uncommitted: the task will start without it.",
+    "left_other": "{{count}} unchecked files stay in this folder, uncommitted: the task will start without them.",
     "commitThenSend": "Commit, then send",
     "commitThenStart": "Commit, then start",
     "commitOnly": "Commit",
-    "proposalsHere": "The agent offers to hand this work off. You can also ask it to do it here.",
     "without_one": "from the last commit, without your uncommitted change",
     "without_other": "from the last commit, without your {{count}} uncommitted changes",
     "withoutAlone": {
@@ -6000,10 +6129,10 @@
       "refused_other": "{{count}} declined",
       "expired_one": "{{count}} expired",
       "expired_other": "{{count}} expired",
-      "pending_one": "{{count}} pending",
-      "pending_other": "{{count}} pending",
       "started_one": "{{count}} started",
-      "started_other": "{{count}} started"
+      "started_other": "{{count}} started",
+      "review_one": "{{count}} to review",
+      "review_other": "{{count}} to review"
     },
     "startAll": "Start all",
     "startAllLabel": "Start every task still proposed, with the agent and model chosen on its row",
@@ -6011,7 +6140,7 @@
     "whereMixed": "Each task that writes starts from the last commit; your uncommitted changes stay here.",
     "whereReadOnly": "Each advisory role reads this folder without changing anything.",
     "whereHere": "No commit yet: each task will work in this folder.",
-    "keys": "↑ ↓ to pick a row, Enter to start it",
+    "keys": "↑ ↓ to pick a row, Return to start it",
     "place": {
       "readOnly": "read-only",
       "branch": "writes in its branch",
@@ -6068,10 +6197,11 @@
         "conflict": "conflict",
         "dirty": "uncommitted",
         "failed": "failed",
-        "cleaned": "branch deleted"
+        "cleaned": "branch deleted",
+        "resolved": "conflict resolved · to review"
       },
       "cleanup": "Then clean up (archive, delete the branches)",
-      "resolving": "Conflict: that task resolves it, then the merge resumes.",
+      "resolving": "Conflict: that task resolves it, then the merge stops for your review.",
       "advice": {
         "recommended": "The agent recommends {{titles}}",
         "notReady_one": "{{titles}} isn’t recommended yet",
@@ -6104,7 +6234,6 @@
     "action": "Merge into {{base}}",
     "step": {
       "merging": "Merging {{branch}} into {{base}}…",
-      "merged": "Merge {{branch}} into {{base}}",
       "conflict": "Conflict in {{files}}",
       "resolving": "{{name}} is resolving the conflict…",
       "pending": "Waiting: another merge goes first."
@@ -6123,7 +6252,8 @@
     "busy": "Another merge is running here: this task can be merged afterwards.",
     "stateMerged": "merged · {{time}}",
     "commit": "commit {{commit}}",
-    "reviewing": "Under review: merging waits for the Code reviewer to finish."
+    "reviewing": "Under review: merging waits for the Code reviewer to finish.",
+    "resolved": "{{name}} resolved the conflict in {{files}}; review it before merging. Nothing of it went into {{base}}."
   },
   "controlCategory": {
     "model": "Model",
@@ -6159,6 +6289,216 @@
     "privacy": {
       "title": "New versions",
       "hint": "The only call Bobine makes that comes from neither an agent nor you: at launch, at most once a day, the public list of releases on GitHub. Only Bobine’s version is sent; nothing installs."
+    }
+  },
+  "roundtable": {
+    "name": "Roundtable",
+    "command": {
+      "description": "Ask several models the question",
+      "usage": "Write your question after /roundtable: several models answer it without seeing each other, then the conversation synthesizes their opinions.",
+      "button": "Roundtable: ask several models the question",
+      "tag": "Roundtable",
+      "close": "Back to a plain question",
+      "running": "A roundtable is already running: wait for its synthesis."
+    },
+    "line": {
+      "participants_one": "{{count}} participant",
+      "participants_other": "{{count}} participants",
+      "plusSynthesis": "+ synthesis",
+      "choose": "Choose participants",
+      "chooseHint": "2 to 5 models",
+      "slots_one": "Too many tasks at once: {{count}} more needed",
+      "slots_other": "Too many tasks at once: {{count}} more needed",
+      "slotsSettings": "Settings",
+      "unavailable": "{{agent}} is no longer available: choose another participant",
+      "by": "{{models}} · via {{agent}}",
+      "sendsQuestion": "Each one gets the question.",
+      "sendsFiles": "Each one gets the question and the attached files.",
+      "sendsExchange": "Each one gets the question and the last exchange of this conversation.",
+      "sendsAll": "Each one gets the question, the attached files and the last exchange of this conversation.",
+      "unknownAgent": "A removed agent",
+      "byTo": "{{models}} · via {{agent}} · to {{destination}}",
+      "needTwo": "at least 2 needed",
+      "agentTo": "{{agent}} · to {{destination}}",
+      "arbiter": "{{name}} writes this roundtable’s synthesis: choose another participant"
+    },
+    "cost": {
+      "full": "at least {{n}}× the tokens of a plain question",
+      "short": "at least {{n}}× more tokens",
+      "tiny": "≥ {{n}}× tokens"
+    },
+    "menu": {
+      "title": "Participants · 2 to 5",
+      "others": "Other models…",
+      "search": "Search models",
+      "footer": "Each one gets the question and can read the files in this folder.",
+      "full": "5 participants at most",
+      "gone": "No longer exists: uncheck it",
+      "modelGone": "Model unavailable: uncheck it",
+      "arbiter": "It is this conversation’s model: it writes the synthesis",
+      "arbiterShort": "writes the synthesis",
+      "loadingModels": "{{agent}} · loading models…",
+      "defaultModel": "{{agent}} · default model"
+    },
+    "card": {
+      "title": "Roundtable",
+      "progress_one": "{{count}} of {{total}} opinions",
+      "progress_other": "{{count}} of {{total}} opinions",
+      "opinions_one": "{{count}} opinion",
+      "opinions_other": "{{count}} opinions",
+      "synthesizing": "synthesis in progress",
+      "waitingAgent": "synthesis waiting: the agent is responding",
+      "held": "synthesis held: conversation cost cap reached",
+      "interrupted": "interrupted by the app restart",
+      "stopped": "stopped",
+      "synthesizeNow": "Synthesize now",
+      "synthesizeNowShort": "Synthesize",
+      "synthesizeWith_one": "Synthesize with {{count}} opinion",
+      "synthesizeWith_other": "Synthesize with {{count}} opinions",
+      "stop": "Stop",
+      "stopAll": "Stop the roundtable",
+      "relaunch": "Run again",
+      "open": "Open its conversation",
+      "used": "Used: {{total}}",
+      "tokens": "{{tokens}} tokens",
+      "single": "Only one opinion: no synthesis.",
+      "none": "No opinion: no synthesis.",
+      "stopSeat": "Stop {{name}}",
+      "attachments": "Attached files: {{files}}",
+      "withExchange": "With the last exchange of this conversation",
+      "footerLevel": "{{level}} · each one answers without seeing the others",
+      "noOpinions_one": "{{count}} without opinion",
+      "noOpinions_other": "{{count}} without opinion",
+      "relaunchStopped_one": "Run the stopped participant again",
+      "relaunchStopped_other": "Run the {{count}} stopped participants again",
+      "stopping": "stopping",
+      "letter": "Participant {{letter}}",
+      "synthesisFailed": "synthesis failed",
+      "decisionFailed": "decision failed",
+      "stepFailed": "The request did not go through: run it again.",
+      "folderChanged": "The folder changed during the roundtable. Check before applying.",
+      "folderChangedFiles": "The folder changed during the roundtable: {{files}}. Check before applying."
+    },
+    "state": {
+      "waiting": "waiting",
+      "working": "working",
+      "answered": "replied",
+      "removed": "conversation deleted",
+      "changedFolder": "changed files in the folder",
+      "error": "No opinion: {{reason}}",
+      "modelNotOffered": "Model not offered by {{agent}} for now.",
+      "stopped": {
+        "user": "Stopped by you",
+        "early-synthesis": "Stopped: synthesized without waiting",
+        "roundtable-stopped": "Stopped with the roundtable",
+        "cost-cap": "Stopped: conversation cost cap reached",
+        "restart": "Stopped: app restart",
+        "removed": "Stopped: conversation moved to the trash"
+      },
+      "reason": {
+        "model-not-found": "model not found",
+        "model-not-applied": "model not applied",
+        "agent-error": "agent error",
+        "start-failed": "the agent did not start",
+        "unavailable": "agent unavailable"
+      },
+      "readOnly": {
+        "enforced": "Read-only",
+        "native": "Read-only guaranteed (Participant role installed)",
+        "requested": "Read-only requested: checked on files tracked by git",
+        "unverified": "Read-only requested, not verified (folder outside git)"
+      },
+      "noOpinionBecause": "No opinion: {{reason}}",
+      "noOpinionAfter": "No opinion: {{reason}} after {{duration}}",
+      "readOnlyShort": {
+        "enforced": "Read-only",
+        "native": "Read-only (installed role)",
+        "requested": "Read-only requested",
+        "unverified": "Read-only not verified"
+      },
+      "trashed": "conversation in the trash",
+      "held": "held by its conversation cost cap",
+      "changedFolderShort": "files changed"
+    },
+    "confidence": {
+      "high": "high confidence",
+      "medium": "medium confidence",
+      "low": "low confidence"
+    },
+    "formatNotFollowed": "format not followed",
+    "synthesis": {
+      "label": "Roundtable synthesis · {{model}}",
+      "requested_one": "Synthesis requested · {{count}} opinion",
+      "requested_other": "Synthesis requested · {{count}} opinions",
+      "apply": "Ask {{agent}} to apply it",
+      "applyDraft": "Apply your roundtable recommendation.",
+      "changed": "{{agent}} changed files during the synthesis.",
+      "changedFiles": "{{agent}} changed files during the synthesis: {{files}}",
+      "ranCommand": "{{agent}} ran a command during the synthesis: read-only was only requested.",
+      "labelWith_one": "Roundtable synthesis · {{model}} · {{count}} opinion",
+      "labelWith_other": "Roundtable synthesis · {{model}} · {{count}} opinions"
+    },
+    "rebuttal": {
+      "action": "Ask participants to respond",
+      "title": "Rebuttal",
+      "answers_one": "{{count}} response",
+      "answers_other": "{{count}} responses",
+      "held": "rebuttal held: cost cap reached",
+      "stance": {
+        "maintains": "maintains",
+        "nuances": "nuances",
+        "rallies": "comes round"
+      },
+      "requested": "Rebuttal requested by the roundtable",
+      "waiting": "waiting: finishing its current work",
+      "folderChanged": "The folder changed during the rebuttal. Check before applying.",
+      "folderChangedFiles": "The folder changed during the rebuttal: {{files}}. Check before applying."
+    },
+    "decision": {
+      "label": "Roundtable decision · {{model}}",
+      "requested_one": "Decision requested · {{count}} rebuttal",
+      "requested_other": "Decision requested · {{count}} rebuttals",
+      "again": "Ask for the decision",
+      "changed": "{{agent}} changed files during the decision.",
+      "changedFiles": "{{agent}} changed files during the decision: {{files}}",
+      "ranCommand": "{{agent}} ran a command during the decision: read-only was only requested.",
+      "labelWith_one": "Roundtable decision · {{model}} · {{count}} rebuttal",
+      "labelWith_other": "Roundtable decision · {{model}} · {{count}} rebuttals"
+    },
+    "error": {
+      "running": "A roundtable is already running in this conversation: wait for its synthesis.",
+      "task": "No roundtable from a task: start it from its source conversation.",
+      "archived": "This conversation is archived: unarchive it to start a roundtable.",
+      "discussion": "A roundtable starts in a project, not in a chat.",
+      "slots_one": "Too many tasks at once: {{count}} more needed (Settings)",
+      "slots_other": "Too many tasks at once: {{count}} more needed (Settings)",
+      "phase": "This is no longer possible at this stage of the roundtable.",
+      "rebuttalOnce": "One rebuttal per roundtable.",
+      "quorum": "A synthesis needs at least two opinions.",
+      "selection": {
+        "too-few": "Choose at least 2 participants.",
+        "too-many": "5 participants at most.",
+        "duplicate": "This model is already a participant.",
+        "single-seat": "This agent takes part once, with no model choice.",
+        "model-not-allowed": "This agent does not let you choose its model.",
+        "unknown-agent": "This agent no longer exists.",
+        "unavailable": "This agent is unavailable.",
+        "arbiter": "This conversation’s agent and model arbitrate the roundtable: they cannot also take part."
+      },
+      "unavailable": "The roundtable is not available yet in this version.",
+      "unknown": "This roundtable does not exist in this conversation.",
+      "attachmentsLost": "The attachments of this roundtable are no longer available since the app restarted: start a new roundtable.",
+      "question": "The question is longer than 8,000 characters: shorten it, or attach the details as a file.",
+      "archivedGesture": "This conversation is archived: unarchive it to continue its roundtable.",
+      "arbiter": "This conversation’s agent and model are also a participant’s: change the model, then run the synthesis again."
+    },
+    "export_one": "Roundtable with {{count}} participant",
+    "export_other": "Roundtable with {{count}} participants",
+    "held": {
+      "synthesis": "Roundtable synthesis request",
+      "verdict": "Roundtable decision request",
+      "rebuttal": "Roundtable rebuttal",
+      "question": "Roundtable question"
     }
   }
 }

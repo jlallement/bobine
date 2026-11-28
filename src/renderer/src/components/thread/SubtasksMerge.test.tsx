@@ -82,7 +82,6 @@ function view(items: TranscriptItem[], merging: ChildrenMergePlan) {
     start: vi.fn(async () => undefined),
     stop: vi.fn(async () => undefined),
     abort: vi.fn(async () => undefined),
-    commitMain: vi.fn(async () => undefined),
     openGit: vi.fn()
   } satisfies ChildrenMergeActions
   render(
@@ -146,7 +145,7 @@ describe('Fusion de toutes les filles depuis la carte (fiche 120)', () => {
     await waitFor(() => screen.getByTestId('subtasks-merge-progress'))
     expect(badges()).toEqual(['merged', 'merging', 'pending'])
     expect(text('subtasks-merge-progress')).toBe(
-      'Fusion dans main, l’un après l’autre\u00a0: 1 sur 3 fait. Au premier conflit, le travail concerné le résout, puis la fusion reprend.'
+      'Fusion dans main, l’un après l’autre\u00a0: 1 sur 3 fait. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
     )
     fireEvent.click(screen.getByTestId('subtasks-merge-stop'))
     // L'« Arrêter » de cette fusion seulement (fiche 264).
@@ -207,6 +206,40 @@ describe('Fusion de toutes les filles depuis la carte (fiche 120)', () => {
     await waitFor(() => expect(actions.abort).toHaveBeenCalledWith('b'))
     fireEvent.click(screen.getByTestId('subtasks-merge-show'))
     expect(actions.openGit).toHaveBeenCalledWith('b')
+  })
+
+  it('fiche 289 : arrêtée sur un conflit résolu par son agent : à relire, rien ne part sans clic', async () => {
+    const review = merge('review', ['merged', 'resolved', 'pending'])
+    if (review.kind === 'children-merge' && review.rows[1]) review.rows[1].files = ['README.md']
+    const actions = view(
+      [review],
+      plan([candidate('a', 'merged'), candidate('b', 'ready'), candidate('c', 'ready')])
+    )
+    await waitFor(() => screen.getByTestId('subtasks-merge-resolution'))
+    expect(screen.getByTestId('subtasks-merge-result').dataset['status']).toBe('review')
+    expect(badges()).toEqual(['merged', 'resolved', 'pending'])
+    // Sans « Faire relire » branché, seul « Voir la résolution » ; ni « Réessayer » ni « Abandonner ».
+    expect(screen.queryByTestId('subtasks-merge-review-request')).toBeNull()
+    expect(screen.queryByTestId('subtasks-merge-retry')).toBeNull()
+    expect(actions.start).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('subtasks-merge-resolution'))
+    expect(actions.openGit).toHaveBeenCalledWith('b', 'conversation')
+    fireEvent.click(screen.getByTestId('subtasks-merge-start'))
+    await waitFor(() => expect(actions.start).toHaveBeenCalledWith('mere', ['b', 'c'], false))
+  })
+
+  it('fiche 289 : « à relire » dont le dossier ou la branche ont disparu : dit, rien à relire', async () => {
+    const review = merge('review', ['merged', 'resolved', 'pending'])
+    const actions = view(
+      [review],
+      plan([candidate('a', 'merged'), candidate('b', 'error'), candidate('c', 'ready')])
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('subtasks-merge-result').textContent).toContain('n’existe plus')
+    )
+    expect(screen.queryByTestId('subtasks-merge-resolution')).toBeNull()
+    expect(badges()).not.toContain('resolved')
+    expect(actions.openGit).not.toHaveBeenCalled()
   })
 
   it('arrêtée sur un conflit, branches lues pendant la fusion : ni « Réessayer » ni « Abandonner »', async () => {
@@ -304,11 +337,13 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     fireEvent.change(message, { target: { value: 'docs: notes de la mère' } })
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
-    await waitFor(() => expect(actions.start).toHaveBeenCalledWith('mere', ['a', 'b'], false))
-    expect(actions.commitMain).toHaveBeenCalledWith('mere', {
-      message: 'docs: notes de la mère',
-      files: ['README.md', 'note.txt']
-    })
+    // Fiche 287 : un seul appel, le commit avec la fusion (le main committe après ses refus).
+    await waitFor(() =>
+      expect(actions.start).toHaveBeenCalledWith('mere', ['a', 'b'], false, undefined, {
+        message: 'docs: notes de la mère',
+        files: ['README.md', 'note.txt']
+      })
+    )
   })
 
   it('au-delà de 6 fichiers : « … et N autres »', async () => {
@@ -388,11 +423,34 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     const message = screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement
     expect(message.value).toBe('docs: update README.md\n\n- README.md')
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
-    await waitFor(() => expect(actions.start).toHaveBeenCalledWith('mere', ['a', 'b'], false, true))
-    expect(actions.commitMain).toHaveBeenCalledWith('mere', {
-      message: 'docs: update README.md\n\n- README.md',
-      files: ['README.md']
-    })
+    await waitFor(() =>
+      expect(actions.start).toHaveBeenCalledWith('mere', ['a', 'b'], false, true, {
+        message: 'docs: update README.md\n\n- README.md',
+        files: ['README.md']
+      })
+    )
+  })
+})
+
+describe('« Fusionner » grisé dit pourquoi (fiche 287)', () => {
+  it('rien de prêt : sans effet, la raison au clavier ; une fusion ailleurs : dite aussi', async () => {
+    const actions = view([], plan([candidate('a', 'dirty'), candidate('b', 'running')]))
+    await waitFor(() => screen.getByTestId('subtasks-merge-start'))
+    const start = screen.getByTestId('subtasks-merge-start') as HTMLButtonElement
+    expect(start.disabled).toBe(false)
+    expect(start.getAttribute('aria-disabled')).toBe('true')
+    expect(start.getAttribute('aria-description')).toBe(
+      '«\u00a0Fille b\u00a0» répond encore\u00a0: la fusion attend la fin de son tour. ' +
+        '«\u00a0Fille a\u00a0» a des modifications non commitées\u00a0: à committer depuis sa vue Git.'
+    )
+    fireEvent.click(start)
+    expect(actions.start).not.toHaveBeenCalled()
+    start.focus()
+    await waitFor(() =>
+      expect(screen.getAllByRole('tooltip')[0]?.textContent).toBe(
+        start.getAttribute('aria-description')
+      )
+    )
   })
 })
 
@@ -497,7 +555,6 @@ describe('travaux d’une bulle « @Rôle … » (fiche 263)', () => {
       start: vi.fn(async () => undefined),
       stop: vi.fn(async () => undefined),
       abort: vi.fn(async () => undefined),
-      commitMain: vi.fn(async () => undefined),
       openGit: vi.fn()
     } satisfies ChildrenMergeActions
     render(

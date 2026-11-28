@@ -22,9 +22,13 @@ export function delegatedWorkTargets(
 ): CueTarget[] {
   const launches = new Map<string, Started>()
   const reports = new Map<string, number>()
+  // Participants d'un tour de table (fiche 285) : leur ligne est dans la carte du tour.
+  const tours = new Map<string, number>()
   for (const item of items) {
     if (item.kind === 'child-started') launches.set(item.childId, item)
     else if (item.kind === 'child-report') reports.set(item.childId, item.id)
+    else if (item.kind === 'roundtable')
+      for (const seat of item.seats) if (seat.childId) tours.set(seat.childId, item.id)
   }
   const carded = workCards(items)
   // Ancre de chaque travail rangé : sa carte-réponse, sa ligne de carte de groupe, ou sa carte
@@ -36,7 +40,8 @@ export function delegatedWorkTargets(
   )
   return children.flatMap((child) => {
     const launch = launches.get(child.id)
-    if (!launch) return []
+    // Participants d'un tour de table : la carte du tour est leur seul repère (B4).
+    if (!launch || tours.has(child.id)) return []
     return [
       {
         key: child.id,

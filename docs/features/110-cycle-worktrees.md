@@ -175,3 +175,47 @@ dossier de l'utilisateur.
   src/panel », `honestSubject` / `filesSubject`). Apparence inchangée. Essais :
   `worktree-cycle.test.ts`, `CommitBars.test.tsx`, e2e `git` (cocher puis décocher pendant que le
   formulaire est ouvert, curseur).
+
+- 2026-11-25 (évaluation réelle de la 1.2.0-beta.1, E3, fix17) : le commit de fusion d'une fille
+  s'intitulait « Merge branch 'master' into bobine/… » et avait la branche de la fille pour premier
+  parent (la base entre dans le worktree, où les conflits se résolvent, puis avance jusqu'à lui) :
+  l'historique `--first-parent` de la base passait par la fille. Le commit fait dans le worktree
+  est désormais récrit avant que la base n'avance (`mergeIntoBase`, `changes/git.ts`) : même
+  arbre, la base en premier parent, « Merge branch '<branche>' into <base> ». Chemin inchangé
+  (conflits résolus dans le worktree par la fille, avance rapide de la base). « Relire les
+  commits » suit le premier parent : il voit la fusion comme un commit, comme une fusion faite à la
+  main ; l'essai `relecture-commits` garde la forme d'avant (historiques existants). Le commit récrit
+  ne repasse pas par les crochets git de commit (`commit-tree`) ; la signature suit
+  `commit.gpgSign`. Essais : `worktree-cycle.test.ts` (titre et parents, sans conflit et après
+  conflit résolu ; rouges avant).
+  - Repli (relecture) : la récriture ne fait jamais échouer la fusion. Le commit récrit est relu
+    avant toute écriture (`rev-parse <commit>^{tree} ^1 ^2` : même arbre que le commit d'origine,
+    la base puis la branche pour parents) ; la seule écriture est `update-ref HEAD <récrit>
+    <origine>`, conditionnée à l'ancien commit. À la moindre erreur (récriture refusée, signature
+    impossible, dépôt inattendu, arbre différent), le commit de fusion d'origine est gardé tel quel
+    (ancien titre, même arbre) et la base avance jusqu'à lui comme avant ; un WARN le dit au journal.
+    Essais : récriture forcée en échec (`commit-tree` refusé : fusion faite, ancien titre, base au
+    bout de la branche, rien en cours ; rouge sans le repli) ; `commit.gpgSign=true` avec un
+    programme de signature en échec : git refuse déjà le commit de fusion lui-même, avant toute
+    récriture — refus net, ni la base ni la branche n'avancent (comportement d'avant, gardé).
+- 2026-11-25 (E3, suite) : « Nettoyer » sur une fille ouverte ouvrait une conversation vide (agent
+  arrêté) à sa place (0.9.1, D21). Désormais, quand la conversation active qui part (archivée,
+  nettoyée, supprimée) est une fille, sa mère est montrée si elle est là, ni brouillon ni archivée
+  (`shownMother`, `helpers.ts`) ; sinon, comme avant, une nouvelle conversation dans le dépôt
+  principal. Essai `manager.test.ts` (rouge avant).
+- 2026-11-25 (recette, N1) : « Nettoyer » d'une fille avec une modification non commitée (un test de
+  17 lignes, absent de la branche de travail) posait la même question qu'un worktree propre, et le
+  clic l'aurait supprimé (`worktrees.remove(..., { force: true })`). Désormais la question dit le
+  nombre de fichiers non commités qui seraient perdus, et « Garder » devient le bouton principal, qui
+  prend le focus (même si le compte arrive après l'ouverture). Commits non fusionnés : « Nettoyer »
+  n'est proposé qu'une fois la branche fusionnée (en local ou par une PR), cas sans objet. Rien à
+  perdre : question inchangée. Essais `WorktreeBar.test.tsx` (rouge avant), e2e `worktree-cycle`
+  (capture `115b-worktree-nettoyer-non-commite`, rouge avant).
+- 2026-11-26 (fix20, CI Linux du commit candidat de la 1.2.0-beta.2) : `fatal: a branch named
+  'bobine/…' already exists` à la création d'un worktree. Le nom est la minute puis deux octets tirés
+  au hasard : deux worktrees du même dépôt dans la même minute (« Tout lancer » de cinq tâches
+  filles, ou l'essai `family-delete`) pouvaient tirer le même nom (1 sur 65 536 par paire), et
+  `Worktrees.create` échouait. Désormais (`addFresh`) : branche ou dossier déjà là, un autre tirage,
+  cinq au plus ; perdu entre la vérification et `git worktree add` (créations simultanées), de même.
+  Format des noms inchangé. Essais `worktrees.test.ts` : tirage forcé en collision, deux créations
+  simultanées au même premier tirage, collisions à chaque tirage (refus clair).

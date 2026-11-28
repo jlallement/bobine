@@ -47,6 +47,16 @@ describe('Markdown', () => {
     expect(screen.getByTestId('copy-code')).not.toBeNull()
   })
 
+  it('sans coloration au-delà de la borne (Markdown rendu de l’onglet Fichiers)', () => {
+    const text = '```js\nconst a = 1\n```\n'
+    const colored = render(<Markdown text={text} />)
+    expect(colored.container.querySelector('[class*="hljs-"]')).not.toBeNull()
+    colored.unmount()
+    const plain = render(<Markdown text={text} highlight={false} />)
+    expect(plain.container.querySelector('[class*="hljs-"]')).toBeNull()
+    expect(plain.container.textContent).toContain('const a = 1')
+  })
+
   it('`fichier:ligne` en code : lien de fichier ; une commande en code reste du texte (fiche 272)', async () => {
     const open = vi.fn()
     const { ui } = inThread(

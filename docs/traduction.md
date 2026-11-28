@@ -151,6 +151,40 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 | capacités, ce qu'il annonce | capabilities, what it reports | |
 | propre à (un agent) | specific to | |
 
+### Tour de table (fiche 285)
+
+| Français | Anglais | Remarque |
+|---|---|---|
+| tour de table | roundtable | Le nom de la fonction ; la commande est `/roundtable`. « Tour de table » → « Roundtable ». |
+| participant | participant | Un couple agent et modèle. Aussi le nom du rôle fourni « Participant ». |
+| N participants ▾ ; Choisir les participants | N participants ; Choose participants | Ligne du tour de table, dans la saisie. |
+| Participants · 2 à 5 ; Autres modèles… | Participants · 2 to 5 ; Other models… | Menu à cases ; les modèles récents d'abord. |
+| avis (d'un participant) | opinion | À distinguer d'« avis (dans le fil) » → « notice ». « 2 avis sur 3 » → « 2 opinions of 3 ». |
+| synthèse ; Synthèse du tour de table | synthesis ; Roundtable synthesis | Rédigée par la conversation en cours, qui arbitre. |
+| Synthétiser sans attendre | Synthesize now | Forme courte : « Synthétiser » → « Synthesize ». |
+| réplique ; Faire réagir les participants | rebuttal ; Ask participants to respond | Une seule par tour. |
+| maintient, nuance, se rallie | maintains, nuances, rallies | Position d'un participant après la réplique. |
+| décision (du tour de table) | decision | « Décision du tour de table » → « Roundtable decision ». |
+| réponse courte ; confiance haute / moyenne / basse | short answer ; high / medium / low confidence | Lues dans les rubriques de l'avis. |
+| format non suivi | format not followed | |
+| + synthèse · au moins N fois les jetons d'une question simple | + synthesis · at least N× the tokens of a plain question | Surcoût : ce qui est multiplié, c'est la consommation de **jetons** ; « au moins » : participants qui explorent et synthèse qui relit toute la conversation coûtent plus (recette, G5). |
+| au moins N fois plus de jetons ; ≥ N× jetons | at least N× more tokens ; ≥ N× tokens | Formes courtes, saisie étroite : « jetons » ne disparaît jamais. |
+| Consommé : N jetons | Used: N tokens | Pied de la carte, une seule ligne : jetons traités (entrée + sortie) et coût de la synthèse, de la décision et des conversations des participants (fiche 292). |
+| place de travaux | task slot | « Il manque 2 places de travaux » → « 2 task slots missing ». |
+| modèle introuvable ; modèle non appliqué | model not found ; model not applied | Jamais de repli silencieux sur un autre modèle. |
+| arrêté : plafond de la conversation atteint | stopped: conversation cost cap reached | Reprend « plafond par conversation ». |
+| lecture seule demandée, non vérifiée (dossier hors git) | read-only requested, not verified (folder outside git) | |
+| arbitre ; C’est le modèle de cette conversation : il fait la synthèse | arbiter ; It is this conversation’s model: it writes the synthesis | La conversation qui fait la synthèse ; jamais participante. |
+| <agent> a modifié des fichiers pendant la synthèse | <agent> changed files during the synthesis | Synthèse et décision en lecture seule ; dit si l’agent écrit quand même. |
+| synthèse non rendue ; décision non rendue | synthesis not given ; decision not given | Étape qui n’a pas pu partir (arbitre devenu participant…). |
+| <agent> · modèle par défaut ; <agent> · chargement des modèles… | <agent> · default model ; <agent> · loading models… | Agent qui se choisit un modèle, aucun connu : l'agent seul, explicitement ; pendant que Bobine les demande, une ligne non cochable. |
+| fait la synthèse de ce tour | writes the synthesis | Raison courte de l'arbitre dans le menu. |
+| Le dossier a changé pendant le tour de table : … Vérifiez avant d’appliquer. | The folder changed during the roundtable: … Check before applying. | Un seul avis par tour, dans la carte ; la ligne d'un participant attribuable porte « fichiers modifiés ». |
+| arrêt en cours | stopping | Arrêt du tour demandé, les participants s'arrêtent d'abord. |
+| retenu par le plafond de sa conversation | held by its conversation cost cap | Question d'un participant retenue ; « Continuer » se donne dans sa conversation. |
+| conversation à la corbeille ; conversation supprimée | conversation in the trash ; conversation deleted | Ligne d'un participant, lue de l'existence de sa conversation. |
+| Demande de synthèse / de décision du tour de table ; Question / Réplique du tour de table | Roundtable synthesis / decision request ; Roundtable question / rebuttal | Message retenu sur la carte « Plafond atteint », jamais la consigne envoyée. |
+
 ### La conversation
 
 | Français | Anglais | Remarque |

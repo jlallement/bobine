@@ -309,6 +309,92 @@ content-search,draft-discard}.ts`, `main/git/{git-queue,repo}.ts`, `main/ipc.ts`
     lancement, profil neuf) ; le journal de `approvalSigner` prend un niveau, INFO ici, WARN pour
     le reste (clé illisible, trousseau indisponible). Preuve : `approval-key.test.ts`.
 
+- 2026-11-21 — Petits restes (branche `feat/1.1-petits-restes`).
+  - Liens vérifiés de l'onglet Fichiers : le Markdown rendu par `FileView` (fiche 271) reçoit la
+    mémoire d'existence de la conversation (`useFileChecker`, `files:existing`), repris de `main`
+    à la fusion sans essai. Essai `FileView.links.test.tsx` : un chemin qui existe devient un
+    lien, un absent reste du code, une seule demande relative au dossier du document ; réponse
+    « inconnu » (délai dépassé) : du code, **pas redemandé par l'onglet seul**, redemandé au
+    prochain signal « des fichiers ont pu changer » du fil de la même conversation (mémoire
+    partagée), et le lien apparaît alors dans l'onglet ; appel en échec : du code. Comportement
+    actuel documenté, aucun défaut trouvé.
+  - D2, avis passager : maquettes seulement, rien de codé.
+    `docs/maquettes/272-avis-fichier-introuvable.html` (clair/sombre) : aujourd'hui ; A, avis
+    flottant au-dessus de la saisie (5 s) ; B, avis orangé dans le fil, effacé au message
+    suivant ; C (proposée), le lien devient du code barré, bulle « Fichier introuvable » 3 s,
+    rien dans le fil. Captures : `docs/maquettes/272-avis-fichier-introuvable/{now,option-a,
+    option-b,option-c}.png`. **À valider par Jérôme** avant tout code.
+- 2026-11-22 — D2, option C validée par Jérôme et codée (branche `feat/1.1-petits-restes`).
+  - Au clic sur un lien de fichier **du fil** dont le main répond « introuvable » : le lien
+    devient du code barré et grisé (`file-link-gone`, `title` « Fichier introuvable »), une bulle
+    « Fichier introuvable » s'affiche 3 s sous lui dans une zone `role="status"` posée d'avance
+    (annoncée à VoiceOver), et **aucun avis n'entre dans le fil**. Vaut pour le code en ligne et
+    pour un vrai lien Markdown. Le « non » est retenu par la mémoire `FileChecks` de la
+    conversation (`markGone`) ; au signal « des fichiers ont pu changer », il est revérifié et le
+    lien revient si le fichier est là.
+  - Portée : `ConversationScope` pose `MissingInPlaceContext` ; `MarkdownLink` passe alors
+    `onMissing` à l'ouverture, que `useFileLinks` appelle à la place de `notices.warn` (retiré de
+    l'objet envoyé à l'IPC). Aperçu et onglet Fichiers (hors de ce contexte) gardent l'avis
+    habituel, comme les erreurs d'IPC et les autres usages de `notices.warn`.
+  - Repris du travail interrompu : `isGone` dans `rehypeInlineFileCode` (un code barré reste un
+    élément `a` dans l'arbre, rendu par `MarkdownLink`, pour que la bulle survive au nouveau rendu
+    du message). Corrigé : un « oui » demandé **avant** le clic arrivait après et effaçait le
+    barré ; `gone` est maintenant horodaté (`clock`) et un « oui » plus ancien que le clic est
+    ignoré. Le barré d'un vrai lien Markdown, absent des candidats du message, est lu par
+    `useSyncExternalStore` dans `MarkdownLink`.
+  - Minuterie de la bulle : une par lien, nettoyée au démontage et quand la bulle cesse (autre
+    conversation : la bulle est liée à la mémoire de la conversation affichée ; fichier revenu).
+  - Essais : `missing-file-link.test.tsx` (minuteries simulées, aucune pause : bulle à 2 999 ms
+    puis partie à 3 000 ms, barré, `title`, mémoire ; retour du fichier ; vrai lien Markdown ;
+    changement de conversation et démontage sans minuterie restante ; hors du fil, pas de bulle ;
+    « oui » périmé), `useFileLinks.test.ts` (`onMissing` appelé, aucun avis, rien de plus à
+    l'IPC). Contre-épreuve : sans `markGone`, 3 essais sur 5 échouent. Suite e2e `links` mise à
+    jour (bulle et barré via `L('fileLink.gone')`, aucun avis, pied du tour intact, capture
+    `45-fichier-absent-bulle`) : **non lancée** (une autre campagne tournait), à lancer par
+    Jérôme. Nouvelle clé `fileLink.gone` (FR/EN). Nouveautés : une ligne FR et EN.
+  - Captures de l'état réel (pilote, profil temporaire, agent factice `liens-fichiers`, fichiers
+    supprimés après la réponse) : `docs/maquettes/272-avis-fichier-introuvable/reel-{light,dark}-
+    {1-bulle,2-barre,3-survol}.png`. `./scripts/verify` : code 0.
+- 2026-11-22 — Suite e2e `links` lancée : rouge, en clair comme en sombre, sur « bulle partie
+  après 3 s ». Mesuré (sonde temporaire, retirée) : aucun avis dans le fil, `absent.md` barré
+  (`file-link-gone`), pied du tour présent ; l'app faisait ce qu'il faut. **C'était l'essai** :
+  `ui.ev(struck)` rendait l'élément lui-même, qui ne revient pas par valeur (`returnByValue`),
+  donc toujours `undefined`. Corrigé en `ui.ev(`!!${struck}`)` (test fait dans la page). Le
+  contrôle est découpé en trois (barré, aucun avis, pied du tour) pour qu'un prochain échec dise
+  lequel tombe. Aucun changement de l'app, donc pas de nouvel essai unitaire. `./scripts/verify` :
+  0 ; `pnpm build` puis `pnpm e2e links` cinq fois : 0 à chaque fois (clair et sombre). Captures
+  `45-*` regardées : barré et bulle corrects ; la bulle déborde sur la ligne suivante du message
+  (« Voir aussi… » en partie caché pendant 3 s), non corrigé, à trancher.
+- 2026-11-23 — e2e GitHub 45274253480 (`rc11/candidat`, commit de la 1.1.0-rc.1) : `links` rouge
+  sur Linux (clair) et macOS (sombre), « fichier absent : le lien devient du code barré, la bulle
+  « introuvable » s'affiche » ; suite complète verte en local sur Mac. Capture Linux : `absent.md`
+  barré, bulle affichée, plus de lien ; l'attente `barré && bulle` avait abouti (pas de délai
+  dépassé, suite en 13 s), c'est le contrôle d'après qui tombait. **Cause : l'essai.** Le
+  pointeur reste sur place après le clic ; le lien y est remplacé par le barré, et Chromium,
+  qui recalcule le survol au fil des images, envoie `pointerover` au nouvel élément :
+  `title-tooltips.ts` (fiche 126) met alors son `title` de côté pour sa propre infobulle. Le
+  contrôle `title === « Fichier introuvable »` lisait donc un `title` vide ou plein selon que ce
+  survol recalculé passait avant ou après lui : course perdue sur les machines de CI. L'app fait
+  ce qu'il faut (le survol redit « Fichier introuvable » par l'infobulle de l'app). Essai
+  corrigé : chaque état attendu pour lui-même, sans délai fixe — la bulle d'abord, puis le barré
+  (hors d'un lien, plus de lien `absent.md`), puis le pointeur écarté comme par un utilisateur
+  et le `title` revenu ; les trois sont toujours exigés. Aucun changement de l'app, pas d'essai
+  unitaire. Pas d'e2e en local (ADR-0069) : à confirmer par la CI. Point ouvert : pointeur
+  laissé sur le barré après le clic, l'infobulle de l'app (400 ms) peut s'ajouter à la bulle de
+  3 s, même texte ; le `pressed` de `title-tooltips.ts` ne vise que l'élément cliqué, remplacé
+  ici. Non observé à l'écran, non corrigé, à trancher.
+- 2026-11-24 — Point ouvert ci-dessus corrigé (branche `fix/infobulle-lien-barre`). Confirmé par
+  un essai jsdom (`title-tooltips.test.ts`) : clic sur un élément à `title`, remplacé par un autre
+  élément à `title`, puis `pointerover` du nouveau aux coordonnées du clic → infobulle de l'app à
+  400 ms (rouge avant le correctif). Cause : la protection après clic de `title-tooltips.ts`
+  (fiche 126) ne visait que l'élément cliqué, remplacé ici. Correctif, générique : la position du
+  pointeur au clic est retenue ; un `pointerover` aux mêmes coordonnées (survol recalculé après le
+  rendu, pointeur immobile) fait de l'élément apparu dessous l'élément cliqué (rien jusqu'à ce que
+  le pointeur le quitte) ; un `pointerover` ailleurs oublie cette position. Un évènement sans
+  coordonnées ne protège rien (comportement d'avant). Effet de bord voulu : le `title` du barré
+  n'est plus mis de côté sous le pointeur immobile ; l'essai e2e `links` (pointeur écarté, puis
+  lecture du `title`) reste valable, non relancé en local (ADR-0069). `./scripts/verify` : 0.
+
 ## Reste
 
 - A2 : doublon traité (`NSFullScreenMenuItemEverywhere`), essayé en unitaire ; les e2e tournent
@@ -318,9 +404,10 @@ content-search,draft-discard}.ts`, `main/git/{git-queue,repo}.ts`, `main/ipc.ts`
   `fr.lproj` dans Contents/Resources. Les menus eux-mêmes ne sont pas regardés (app non lancée).
 - A21 : décision de garder « coût inconnu » (voir plus haut).
 - G8, G9 : reproduits en essai (jsdom, IPC) ; pas rejoués écran ouvert dans l'app.
-- D2 (rc.3) : un avis passager (disparaît seul après quelques secondes, sans entrer dans le fil)
-  pour les erreurs de clic sur un lien demanderait un élément visuel nouveau : à maquetter et
-  valider avant de le coder. En attendant : un seul avis par texte, pied du tour intact.
+- D2 (rc.3) : option C codée le 2026-11-22 (voir le journal) ; suite e2e `links` verte ; plus
+  d'infobulle en doublon de la bulle (2026-11-24). Aperçu
+  et onglet Fichiers gardent leur avis. La bulle recouvre la ligne suivante pendant 3 s : à
+  trancher.
 - Liens en code (rc.3) : l'aperçu d'un document d'une conversation qui n'est ni l'active ni celle
   d'à côté ne reçoit pas le signal « des fichiers ont pu changer » ; ses « non » ne sont
   revérifiés qu'au prochain signal de cette conversation. Laissé tel quel (relecture, point E).

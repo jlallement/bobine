@@ -17,6 +17,21 @@ const alias = { '@shared': resolve(__dirname, 'src/shared') }
 const CONCURRENT_JOURNEYS = 2
 
 /**
+ * Workers de vitest : `BOBINE_TEST_WORKERS` (entier), posé par `ci.yml` sous Windows seulement (un
+ * worker pour deux cœurs, fiche 250 : sur `windows-2025`, le défaut de vitest, cœurs − 1, faisait
+ * caler des essais de 1 à 2 s jusqu'au délai de 15 s). Absent ou invalide : défaut de vitest.
+ */
+const workers = Number(process.env.BOBINE_TEST_WORKERS)
+const maxWorkers = Number.isInteger(workers) && workers > 0 ? workers : undefined
+
+/**
+ * Délai par essai : 15 s, ou `BOBINE_TEST_TIMEOUT_MS` (entier, au moins 15 s) posé par `ci.yml`
+ * sous Windows (30 s, fiche 250 : le runner y cale par moments ; un essai bloqué échoue quand même).
+ */
+const timeout = Number(process.env.BOBINE_TEST_TIMEOUT_MS)
+const testTimeout = Number.isInteger(timeout) && timeout >= 15_000 ? timeout : 15_000
+
+/**
  * Deux projets (fiche 043) : « node » pour le main, le preload, le partagé et l'agent factice ;
  * « renderer » (jsdom + Testing Library) pour les composants React. `pnpm coverage` ajoute le
  * rapport de couverture (texte, et `coverage/` en HTML, ignoré par git).
@@ -25,7 +40,8 @@ export default defineConfig({
   resolve: { alias },
   test: {
     globalSetup: ['scripts/vitest-tmp.ts'],
-    testTimeout: 15_000,
+    testTimeout,
+    ...(maxWorkers ? { maxWorkers } : {}),
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
@@ -61,8 +77,9 @@ export default defineConfig({
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
           // La feuille de style de l'app, lisible par `?raw` (cascade des règles d'une carte,
-          // fiche 124) ; les autres CSS restent vides, comme par défaut.
-          css: { include: [/src\/renderer\/src\/styles\.css/] },
+          // fiche 124), et celle du tour de table (formes courtes en saisie étroite, fiche 285) ;
+          // les autres CSS restent vides, comme par défaut.
+          css: { include: [/src\/renderer\/src\/(styles|roundtable)\.css/] },
           setupFiles: ['src/renderer/src/test-setup.ts'],
           // Crochets « après » dans l'ordre où ils sont écrits (QUA-1/2, fiche 250) : le
           // `cleanup()` de Testing Library (test-setup.ts, posé en premier) démonte les composants

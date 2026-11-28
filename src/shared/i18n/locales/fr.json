@@ -48,7 +48,6 @@
     },
     "resumeSession": "Reprendre une session…",
     "childOf": "Travail de « {{title}} » : {{state}}",
-    "childTip": "Travail de « {{title}} »",
     "resize": "Redimensionner la barre latérale",
     "yesterday": "hier",
     "activity": "Mon activité",
@@ -148,7 +147,6 @@
       "send": "Envoyer",
       "action": "Modifier"
     },
-    "retry": "Réessayer",
     "retryBranch": "Réessayer dans une nouvelle branche",
     "copyReply": "Copier la réponse",
     "thought": "Réflexion",
@@ -596,6 +594,7 @@
     "costNotReported": "coût inconnu",
     "costNotReportedHint": "{{agent}} annonce un coût nul, mais le modèle ne se dit pas gratuit (abonnement, tarif inconnu de l’agent) : le coût réel est inconnu. Le plafond de coût ne peut pas se déclencher sur ce montant.",
     "costEstimate": "Coût de la conversation (estimation)",
+    "freeHint": "{{agent}} annonce un coût nul : modèle gratuit.",
     "costHint": "Montant annoncé par {{agent}} d’après ses tarifs : ce qui est facturé peut différer (abonnement, remises).",
     "capTokensValue": "{{tokens}} jetons, cache compris",
     "costPartial": "{{cost}} + coût inconnu",
@@ -874,6 +873,7 @@
       "busyArchiveChild": "« {{title}} », un travail lancé ici, est encore en cours : arrêtez-le avant d’archiver sa conversation d’origine",
       "unknown": "Conversation inconnue : {{id}}",
       "busyFolders": "L’agent répond encore : changez les dossiers de la conversation après sa réponse",
+      "startingFolders": "L’agent démarre : réessayez quand il est prêt.",
       "folderGoneAtSend": "Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation."
     },
     "newTitle": "Nouvelle conversation",
@@ -920,6 +920,7 @@
     "title": "{{location}} — ⌥-clic : montrer dans le Finder",
     "withLine": "{{path}}, ligne {{line}}",
     "missing": "Fichier introuvable : {{path}}",
+    "gone": "Fichier introuvable",
     "executable": "« {{file}} » peut s’exécuter : montré dans le Finder plutôt qu’ouvert.",
     "outside": "« {{file}} » est hors du dossier de la conversation : montré dans le Finder.",
     "invalid": "Lien de fichier invalide : {{href}}",
@@ -969,6 +970,9 @@
     "childrenDelete_one": "Il va aussi à la corbeille. Son worktree est gardé.",
     "childrenDelete_other": "Ils vont aussi à la corbeille. Leurs worktrees sont gardés.",
     "childrenDelete_many": "Ils vont aussi à la corbeille. Leurs worktrees sont gardés.",
+    "childrenTrash_one": "Il va aussi à la corbeille.",
+    "childrenTrash_many": "Ils vont aussi à la corbeille.",
+    "childrenTrash_other": "Ils vont aussi à la corbeille.",
     "childrenKeep_one": "Il deviendra une conversation ordinaire ; son fil le dira.",
     "childrenKeep_other": "Ils deviendront des conversations ordinaires ; leur fil le dira.",
     "childrenKeep_many": "Ils deviendront des conversations ordinaires ; leur fil le dira.",
@@ -1119,7 +1123,11 @@
     "commands_one": "{{count}} commande lancée depuis ce message : ses effets restent.",
     "commands_other": "{{count}} commandes lancées depuis ce message : leurs effets restent.",
     "restore_many": "Remettre {{count}} fichiers dans leur état d’alors",
-    "commands_many": "{{count}} commandes lancées depuis ce message : leurs effets restent."
+    "commands_many": "{{count}} commandes lancées depuis ce message : leurs effets restent.",
+    "committedFile": "— commité depuis",
+    "committedSince_one": "{{count}} de ces fichiers a été commité depuis ce message : le remettre déferait ce commit dans le dossier, en modifications non commitées.",
+    "committedSince_many": "{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.",
+    "committedSince_other": "{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées."
   },
   "beside": {
     "makeMain": "En faire la conversation principale",
@@ -1265,7 +1273,6 @@
       },
       "none": "Aucun agent installé.",
       "ready": "Prêt",
-      "notStartedYet": "Pas encore démarré",
       "missing": "Non installés : {{list}}.",
       "missingDiagnostics": "Voir le Diagnostic",
       "capabilities": {
@@ -1281,7 +1288,6 @@
         "back": "Agents",
         "backLabel": "Revenir à la liste des agents",
         "open": "Ouvrir la page de {{agent}}",
-        "version": "version {{version}}",
         "restart": "Relancer",
         "restartTip": "Relance l’agent de la conversation en cours",
         "connection": "Connexion",
@@ -2278,7 +2284,8 @@
       "document": "Aperçu",
       "acp": "Échanges ACP",
       "session": "Session",
-      "documents": "Documents"
+      "documents": "Documents",
+      "files": "Fichiers"
     }
   },
   "android": {
@@ -2458,6 +2465,105 @@
     "reveal": "Montrer dans le Finder",
     "close": "Fermer l’aperçu",
     "truncated": "Document trop long : seul le début est montré. « Ouvrir avec l’app par défaut » pour la suite."
+  },
+  "files": {
+    "tab": "Fichiers",
+    "error": {
+      "outside": "Hors des dossiers de la conversation : {{path}}",
+      "notFolder": "Pas un dossier : {{path}}",
+      "notFile": "Pas un fichier : {{path}}",
+      "denied": "Accès refusé par le système.",
+      "gone": "Ce fichier ou ce dossier n’existe plus.",
+      "stale": "Ce dossier ne fait plus partie de la conversation."
+    },
+    "filter": "Filtrer",
+    "filterLabel": "Filtrer les fichiers",
+    "collapseAll": "Réduire tous les dossiers",
+    "showTree": "Voir l’arborescence",
+    "reload": "Relire le dossier",
+    "wrap": "Retour à la ligne automatique",
+    "side": {
+      "label": "Côté de l’arborescence",
+      "auto": "Automatique",
+      "left": "Gauche",
+      "right": "Droite"
+    },
+    "treeLabel": "Fichiers de la conversation",
+    "moreEntries_one": "{{n}} de plus : filtrer pour le trouver",
+    "moreEntries_other": "{{n}} de plus : filtrer pour les trouver",
+    "moreEntries_many": "{{n}} de plus : filtrer pour les trouver",
+    "moreIgnored_one": "{{n}} de plus, dans un dossier ignoré : le filtre ne le cherche pas",
+    "moreIgnored_other": "{{n}} de plus, dans un dossier ignoré : le filtre ne les cherche pas",
+    "moreIgnored_many": "{{n}} de plus, dans un dossier ignoré : le filtre ne les cherche pas",
+    "empty": "Dossier vide",
+    "noMatch": "Aucun fichier ne correspond.",
+    "ignoredNotSearched": "Les fichiers ignorés par git ne sont pas cherchés : les parcourir dans l’arbre.",
+    "ignored": "Ignoré par git",
+    "excluded": "Invisible pour l’agent ({{name}})",
+    "excludedPlain": "Invisible pour l’agent",
+    "modified": "Modifié dans cette conversation",
+    "special": "Fichier spécial (tube, socket ou périphérique) : il ne s’ouvre pas ici",
+    "linkOutside": "Lien vers l’extérieur des dossiers de la conversation : non suivi",
+    "chooseFolder": "Choisir un dossier…",
+    "folderMissing": "Ce dossier n’existe plus.",
+    "readOnly": "Lecture seule",
+    "back": "Revenir à l’arborescence",
+    "previous": "Fichier précédent",
+    "next": "Fichier suivant",
+    "truncated": "Fichier tronqué ({{size}}) : seul le premier Mo est montré.",
+    "plain": "Fichier long : affiché sans coloration.",
+    "binary": "Fichier binaire · {{size}}",
+    "missing": "Ce fichier n’existe plus.",
+    "changed": "Modifié à {{time}}",
+    "source": "Source",
+    "rendered": "Rendu",
+    "openInBrowser": "Ouvrir dans le navigateur",
+    "goToLine": "Aller à la ligne…",
+    "goToLinePrompt": "Numéro de ligne",
+    "openDefault": "Ouvrir avec l’app par défaut",
+    "reveal": "Afficher dans le Finder",
+    "mention": "Mentionner dans la zone de saisie",
+    "copyRelative": "Copier le chemin relatif",
+    "copyAbsolute": "Copier le chemin absolu",
+    "showDiff": "Voir le diff",
+    "browse": "Parcourir les fichiers",
+    "actions": "Actions sur {{name}}",
+    "fileLabel": "{{name}}, {{lines}} lignes, lecture seule",
+    "loading": "Lecture…",
+    "otherFolder": "Autre dossier, non transmis à l’agent",
+    "clearFilter": "Effacer le filtre",
+    "dismiss": "Fermer l’avis",
+    "noteChanged": "le code a changé",
+    "find": "Chercher dans le fichier",
+    "findCount": "{{at}} sur {{count}}",
+    "collapse": "Réduire",
+    "viewMenu": "Options d’affichage",
+    "notesHere_one": "{{n}} sur ce fichier",
+    "notesHere_other": "{{n}} sur ce fichier",
+    "notesHere_many": "{{n}} sur ce fichier",
+    "notesOther_one": "{{n}} sur un autre fichier",
+    "notesOther_other": "{{n}} sur d’autres fichiers",
+    "notesOther_many": "{{n}} sur d’autres fichiers",
+    "notesDiff_one": "{{n}} sur un diff",
+    "notesDiff_other": "{{n}} sur des diffs",
+    "notesDiff_many": "{{n}} sur des diffs",
+    "notesOrphan_one": "{{n}} sur un dossier retiré",
+    "notesOrphan_other": "{{n}} sur des dossiers retirés",
+    "notesOrphan_many": "{{n}} sur des dossiers retirés",
+    "notesElsewhereList": "Remarques sur d’autres fichiers",
+    "notesOnFiles": "Remarques sur des fichiers",
+    "notesFolderGone": "dossier retiré",
+    "notesShow": "Voir",
+    "notesShowTip": "Voir les remarques dans Modifications",
+    "notesCleared_one": "{{n}} remarque effacée",
+    "notesCleared_other": "{{n}} remarques effacées",
+    "notesCleared_many": "{{n}} remarques effacées",
+    "undo": "Annuler",
+    "findPrevious": "Résultat précédent",
+    "findNext": "Résultat suivant",
+    "findClose": "Fermer la recherche",
+    "findNone": "Aucun résultat",
+    "hiddenDirs": "Dossiers masqués : {{path}}"
   },
   "sidePanel": {
     "resize": "Redimensionner le panneau",
@@ -2908,7 +3014,9 @@
       "aside": "Aparté…",
       "help": "Aide de Bobine",
       "space-code": "Espace Code",
-      "space-discussion": "Espace Discussion"
+      "space-discussion": "Espace Discussion",
+      "files": "Filtrer les fichiers",
+      "files-tree": "Voir l’arborescence"
     },
     "interface": {
       "send": {
@@ -3361,6 +3469,10 @@
       "label": "Sous-agents en arrière-plan suivis jusqu’à leur fin",
       "detail": "Quand {{agent}} lance un sous-agent en arrière-plan, son outil rend la main tout de suite (`metadata.status: \"running\"`) : l’app le garde « en cours », relit sa session de temps en temps, et le dit fini avec sa réponse quand elle se termine."
     },
+    "modelRefused": {
+      "label": "Modèle refusé au message",
+      "detail": "Quand {{agent}} refuse un message parce que le modèle choisi n’est pas servi (fournisseur connecté qui ne le propose pas, compte qui ne le permet pas, quota gratuit épuisé), l’app reconnaît ses messages d’erreur et montre la carte « Le modèle … n’a pas répondu » avec « Choisir un autre modèle », au lieu de l’erreur brute."
+    },
     "modelRetry": {
       "label": "Modèle injoignable",
       "detail": "Quand {{agent}} ne joint pas son modèle (proxy, réseau), il réessaie sans fin sans le dire au fil ; l’app lit ses reprises (`_meta[\"opencode/retry\"]`) et le montre : tentative, prochaine tentative, son message."
@@ -3755,45 +3867,22 @@
     "limit_many": "{{count}} travaux sont déjà en cours : c’est le plafond réglé dans Réglages › Conversations.",
     "limit_other": "{{count}} travaux sont déjà en cours : c’est le plafond réglé dans Réglages › Conversations.",
     "proposals": {
-      "title_one": "{{count}} travail proposé",
-      "title_many": "{{count}} travaux proposés",
-      "title_other": "{{count}} travaux proposés",
-      "worktree": "L’agent propose de découper ceci en travaux, chacun dans son propre worktree. Vous pouvez aussi lui demander de tout faire ici.",
-      "started_one": "{{count}} lancé",
-      "started_many": "{{count}} lancés",
-      "started_other": "{{count}} lancés",
       "here_one": "{{count}} fait ici",
       "here_many": "{{count}} faits ici",
       "here_other": "{{count}} faits ici",
-      "refused_one": "{{count}} refusé",
-      "refused_many": "{{count}} refusés",
-      "refused_other": "{{count}} refusés",
-      "expired_one": "{{count}} expiré",
-      "expired_many": "{{count}} expirés",
-      "expired_other": "{{count}} expirés",
-      "pending_one": "{{count}} en attente",
-      "pending_many": "{{count}} en attente",
-      "pending_other": "{{count}} en attente",
       "start": "Lancer",
       "here": "Faire ici",
       "refuse": "Refuser",
       "options": "Agent et modèle",
-      "hint": "↑ ↓ pour choisir une ligne, Entrée pour la lancer",
-      "expiredHint": "L’agent a redémarré entre-temps : « Lancer » lance ce travail comme « Lancer en parallèle… », sans réveil de l’agent.",
       "loadingChoice": "Lecture de la suggestion de l’agent…",
-      "proposed": "Suggéré par l’agent, à confirmer : {{choice}}",
-      "state": {
-        "start": "Lancé",
-        "here": "Fait ici",
-        "refuse": "Refusé",
-        "expired": "Expiré"
-      }
+      "proposed": "Suggéré par l’agent, à confirmer : {{choice}}"
     },
     "from": {
       "parent": "De la conversation d’origine « {{title}} »",
       "child": "Du travail « {{title}} »",
       "wake": "Tous les travaux ont répondu : l’agent reprend avec leurs réponses.",
-      "merge": "Consigne de la fusion lancée depuis « {{title}} »"
+      "merge": "Consigne de la fusion lancée depuis « {{title}} »",
+      "roundtable": "Tour de table · {{title}}"
     },
     "leftBehind": {
       "tag_one": "Sans {{count}} modification non commitée",
@@ -3859,7 +3948,11 @@
       "emptyTitle": "Le titre de la PR est vide.",
       "noWorktree": "Cette conversation n’est pas dans un worktree.",
       "pushed": "Ce commit est déjà poussé : il ne peut plus être défait ici.",
-      "emptyTitle_mr": "Le titre de la MR est vide."
+      "emptyTitle_mr": "Le titre de la MR est vide.",
+      "turnRunning": "« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.",
+      "mainChanged_one": "Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
+      "mainChanged_other": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
+      "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez."
     },
     "pr": {
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
@@ -3971,12 +4064,17 @@
       "resolving": "L’agent résout les conflits…",
       "retry": "Réessayer",
       "abort": "Abandonner",
-      "aborted": "Fusion abandonnée : la branche est comme avant."
+      "aborted": "Fusion abandonnée : la branche est comme avant.",
+      "resolved": "Conflit dans {{files}} résolu par l’agent et commité dans la branche ; rien n’est entré dans {{base}}. Relisez-le (onglet Conversation, « Faire relire… ») avant de fusionner.",
+      "turn": "Son agent travaille encore : la fusion attend la fin de son tour."
     },
     "cleanup": {
       "action": "Nettoyer",
       "ask": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.",
       "confirm": "Nettoyer",
+      "loss_one": "{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.",
+      "loss_other": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
+      "loss_many": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "keep": "Garder",
       "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.",
       "done": "Worktree nettoyé.",
@@ -4090,9 +4188,9 @@
     "cleanup": "Puis nettoyer",
     "cleanupHint": "Archiver la conversation de chaque travail fusionné, puis supprimer son dossier de travail et sa branche",
     "stop": "Arrêter",
-    "progress_one": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion reprend.",
-    "progress_other": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion reprend.",
-    "progress_many": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion reprend.",
+    "progress_one": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
+    "progress_other": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
+    "progress_many": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
     "stopping": "Arrêt après la fusion en cours…",
     "result": {
       "done_one": "{{count}} travail fusionné dans {{base}} en {{duration}}.",
@@ -4111,7 +4209,12 @@
       "interrupted_other": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
       "interrupted_many": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
       "conflict": "Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.",
-      "failed": "Fusion arrêtée sur {{title}} : {{error}}"
+      "failed": "Fusion arrêtée sur {{title}} : {{error}}",
+      "review": "{{title}} : conflit dans {{files}} résolu par son agent, à relire avant de fusionner. Rien n’en est entré dans {{base}}.",
+      "reviewMerged_one": "Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.",
+      "reviewMerged_other": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",
+      "reviewMerged_many": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",
+      "reviewGone": "{{title}} : son dossier de travail ou sa branche n’existe plus ; sa résolution ne peut plus être relue ni fusionnée."
     },
     "retry": "Réessayer",
     "abort": "Abandonner",
@@ -4125,7 +4228,8 @@
       "conflict": "conflit",
       "dirty": "non commité",
       "failed": "échec",
-      "cleaned": "nettoyé"
+      "cleaned": "nettoyé",
+      "resolved": "conflit résolu · à relire"
     },
     "duration": {
       "seconds": "{{count}} s",
@@ -4141,11 +4245,29 @@
       "mainDirty_many": "Le dossier principal a {{count}} modifications non commitées ({{files}}) : committez-les ou mettez-les de côté avant de fusionner.",
       "busy": "« {{title}} » travaille encore ou attend un accord : attendez sa réponse pour le fusionner.",
       "cleanupSkipped": "Fusionné, mais pas nettoyé : « {{title}} » a changé depuis la fusion (nouveaux commits, modifications ou travail en cours) ; sa branche et son dossier restent.",
-      "reviewing": "« {{title}} » est en cours de relecture : attendez la fin de la relecture pour le fusionner."
+      "reviewing": "« {{title}} » est en cours de relecture : attendez la fin de la relecture pour le fusionner.",
+      "notResolved": "« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.",
+      "undone": "« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.",
+      "enteredBase": "« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}."
     },
     "stashKept_one": "Votre modification est mise de côté le temps de la fusion.",
     "stashKept_other": "Vos {{count}} modifications sont mises de côté le temps de la fusion.",
-    "stashKept_many": "Vos {{count}} modifications sont mises de côté le temps de la fusion."
+    "stashKept_many": "Vos {{count}} modifications sont mises de côté le temps de la fusion.",
+    "why": {
+      "running": "Une fusion est déjà en cours ici : celle-ci attend sa fin.",
+      "baseElsewhere": "{{base}} est extraite dans un autre worktree ({{path}}) : fusionnez de là.",
+      "working_one": "{{titles}} répond encore : la fusion attend la fin de son tour.",
+      "working_other": "{{titles}} répondent encore : la fusion attend la fin de leur tour.",
+      "working_many": "{{titles}} répondent encore : la fusion attend la fin de leur tour.",
+      "waiting_one": "{{titles}} attend votre accord : la fusion attend sa réponse.",
+      "waiting_other": "{{titles}} attendent votre accord : la fusion attend leur réponse.",
+      "waiting_many": "{{titles}} attendent votre accord : la fusion attend leur réponse.",
+      "dirty_one": "{{titles}} a des modifications non commitées : à committer depuis sa vue Git.",
+      "dirty_other": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
+      "dirty_many": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
+      "nothing": "Rien à fusionner : aucune branche n’a de commit que {{base}} n’a pas."
+    },
+    "showResolution": "Voir la résolution"
   },
   "handover": {
     "error": {
@@ -4224,7 +4346,6 @@
       "report": "Réponse d’un travail à lire",
       "errorPlain": "Erreur de l’agent"
     },
-    "childOf": "travail de « {{title}} »",
     "ago": {
       "now": "à l’instant",
       "minutes_one": "{{count}} min",
@@ -4261,9 +4382,6 @@
     "truncated": "Message tronqué : seul le début est gardé ({{size}} au total).",
     "out": "Vers l’agent",
     "in": "De l’agent"
-  },
-  "agents": {
-    "noneHint": "Installez Bob Shell (commande bob) ou OpenCode, puis Réglages › Diagnostic › Relire le PATH."
   },
   "customAgents": {
     "apiKey": "Clé d’API ({{name}})",
@@ -4464,11 +4582,36 @@
     "pr": "Pull request",
     "prTip": "Voir la PR dans la vue Git",
     "extraFolders": "Autres dossiers",
-    "addFolder": "Ajouter un dossier…",
-    "addFolderTip": "L’agent voit aussi ce dossier. Sa session repart aussitôt avec la nouvelle liste ; le fil est gardé.",
     "removeFolder": "Retirer {{name}} de la conversation",
-    "foldersBusy": "Après la réponse de l’agent",
+    "foldersBusy": "L’agent répond : un dossier s’ajoute ou se retire une fois son tour fini.",
+    "foldersStarting": "L’agent démarre : un dossier s’ajoute ou se retire une fois qu’il est prêt.",
     "foldersUnsupported": "Non transmis : {{agent}} ne prend pas d’autres dossiers que le dossier de travail.",
+    "folderRefusal": {
+      "empty": "Saisissez le chemin d’un dossier.",
+      "tooLong": "Chemin trop long.",
+      "invalid": "Un seul chemin à la fois, sur une ligne.",
+      "notAbsolute": "Chemin incomplet : partez de la racine, ou de ~ pour votre dossier personnel.",
+      "notLocal": "Seul un dossier de cet ordinateur peut être ajouté.",
+      "tooBroad": "Trop large : l’agent aurait accès à tout {{folder}}. Choisissez le dossier d’un projet.",
+      "notFound": "Aucun dossier à cet endroit : {{folder}}",
+      "notDirectory": "C’est un fichier, pas un dossier : {{folder}}",
+      "unreadable": "Bobine ne peut pas lire ce dossier : {{folder}}",
+      "privacy": "macOS refuse à Bobine l’accès à {{folder}}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers.",
+      "timeout": "Ce dossier ne répond pas (partage réseau ?) : {{folder}}",
+      "isWorkspace": "C’est déjà le dossier de travail de la conversation.",
+      "insideWorkspace": "Ce dossier est dans le dossier de travail : l’agent y a déjà accès.",
+      "alreadyAdded": "Ce dossier est déjà dans la liste.",
+      "busy": "L’agent répond : réessayez à la fin de son tour.",
+      "starting": "L’agent démarre : réessayez quand il est prêt."
+    },
+    "folderPlaceholder": "Chemin d’un dossier…",
+    "folderField": "Chemin d’un autre dossier",
+    "chooseFolder": "Choisir un dossier…",
+    "addThisFolder": "Ajouter ce dossier",
+    "dropFolder": "Déposer pour ajouter",
+    "folderAdded": "Ajouté.",
+    "folderRestarting": "La session de l’agent repart avec la nouvelle liste…",
+    "oneFolder": "Un seul dossier à la fois.",
     "documents": "Documents",
     "discussionDocuments": "Documents de la discussion",
     "thisDiscussion": "Cette discussion",
@@ -4650,7 +4793,6 @@
     "readOnlyRequested": "lecture seule demandée",
     "readOnlyRequestedHint": "L’agent de cette conversation écrit sans demander d’autorisation : la lecture seule lui est seulement demandée, et Bobine vérifie le dossier après chaque tour.",
     "writes": "écrit du code",
-    "mode": "mode {{mode}}",
     "byAgent": "proposé par l’agent",
     "prompt": "Consigne",
     "hides": "Rôle du projet : il remplace le rôle {{scopes}} du même nom.",
@@ -4719,11 +4861,6 @@
       "stopped": "{{role}} a été arrêté — {{title}}",
       "error": "{{role}} est en erreur — {{title}}",
       "saveAsRole": "Enregistrer comme rôle…"
-    },
-    "proposalsWhere": "L’agent propose de confier ce travail : un rôle en lecture seule travaille dans ce dossier, les autres chacun dans son worktree. Vous pouvez aussi lui demander de le faire ici.",
-    "where": {
-      "sameFolder": "dans ce dossier",
-      "worktree": "son worktree"
     }
   },
   "review": {
@@ -4779,10 +4916,6 @@
       "high": "Haute",
       "medium": "Moyenne",
       "low": "Basse"
-    },
-    "category": {
-      "correctness": "Correction",
-      "simplification": "Simplification"
     },
     "notes": {
       "title": "Remarques de la relecture",
@@ -5124,7 +5257,7 @@
       "text": "Gros changement : le faire relire par un autre agent avant de fusionner ?"
     },
     "scheduled": {
-      "text": "Troisième fois ce message. En faire une tâche planifiée ?",
+      "text": "Même message, trois jours différents. En faire une tâche planifiée ?",
       "plan": "Planifier…"
     }
   },
@@ -5155,7 +5288,6 @@
       "title": "Bienvenue dans Bobine",
       "subtitle": "Quatre étapes courtes. Tout se change ensuite dans Réglages.",
       "found": "trouvé",
-      "foundVersion": "trouvé · {{version}}",
       "missing": "introuvable",
       "note": "Un autre agent ACP s’ajoute dans Réglages › Agents.",
       "group": "Agent",
@@ -5175,6 +5307,8 @@
       "title": "Où travailler ?",
       "subtitle": "L’agent lit et modifie les fichiers de ce dossier, avec votre accord.",
       "subtitleWithoutAsking": "L’agent lit et modifie les fichiers de ce dossier sans demander d’autorisation : c’est son réglage par défaut.",
+      "launchTitle": "Le dossier demandé",
+      "useLaunch": "Utiliser ce dossier",
       "projectTitle": "Un projet existant",
       "projectHelp": "De préférence un dépôt git.",
       "choose": "Choisir…",
@@ -5204,7 +5338,6 @@
       "networkText": "{{agent}} n’a pas pu joindre son modèle. Vérifiez la connexion, le VPN ou le proxy.",
       "rateLimit": "Trop de demandes",
       "rateLimitText": "Le modèle fait patienter {{agent}}. Réessayez dans un moment.",
-      "networkSettings": "Réglages › Réseau",
       "timeout": "Pas de réponse à temps",
       "timeoutText": "{{agent}} a été arrêté. Le modèle est peut-être surchargé : réessayez, ou changez de modèle plus tard dans la conversation.",
       "crashed": "{{agent}} s’est arrêté",
@@ -5733,7 +5866,8 @@
       "backArchitect": "Architecte back-end",
       "securityExpert": "Expert sécurité",
       "techLead": "Tech lead",
-      "codeReviewer": "Code reviewer"
+      "codeReviewer": "Code reviewer",
+      "participant": "Participant"
     },
     "error": {
       "noHeader": "Pas d’en-tête : le fichier doit commencer par une ligne « --- ».",
@@ -5764,7 +5898,7 @@
       "writeRefused": "Écriture refusée par Bobine : ce rôle est en lecture seule ({{tool}}).",
       "readOnlyRequested": "Lecture seule seulement demandée : {{agent}} écrit sans demander d’autorisation. Bobine vérifie le dossier après chaque tour et signale tout changement.",
       "folderChanged": "Le dossier a changé pendant le tour de ce rôle en lecture seule. Vérifiez les modifications (git status).",
-      "childFolderChanged": "Le dossier a changé pendant le tour de « {{title}} », un rôle en lecture seule qui travaille dans ce dossier. Vérifiez les modifications (git status).",
+      "childFolderChanged": "Le dossier a changé pendant le tour de « {{title}} », qui devait rester en lecture seule. Vérifiez les modifications (git status).",
       "agentMissing": "Agent du rôle « {{agent}} » indisponible ici : le travail se fait avec l’agent de cette conversation.",
       "modelMissing": "Modèle du rôle « {{model}} » impossible à choisir ici : l’agent prend son propre modèle.",
       "modeMissing": "L’agent n’a pas le mode « {{mode}} » du rôle : le travail se fait dans le mode courant, avec la consigne du rôle.",
@@ -6040,6 +6174,9 @@
         "crashed": {
           "detail": "Vos conversations sont gardées. Un rapport a été rangé sur cet ordinateur ; rien n’a été envoyé. Il peut contenir des extraits de vos conversations, voire des secrets (fin du journal, mémoire de Bobine dans les fichiers .dmp) : relisez-le avant de le joindre."
         }
+      },
+      "files": {
+        "reveal": "Afficher dans le gestionnaire de fichiers"
       }
     },
     "explorer": {
@@ -6145,6 +6282,9 @@
       },
       "memory": {
         "keyLocked": "Bobine ne peut pas déchiffrer sa clé (DPAPI de Windows) : rien ne peut être retenu pour l’instant."
+      },
+      "files": {
+        "reveal": "Afficher dans l’Explorateur de fichiers"
       }
     }
   },
@@ -6199,7 +6339,6 @@
     "commitThenSend": "Committer puis envoyer",
     "commitThenStart": "Committer puis lancer",
     "commitOnly": "Committer",
-    "proposalsHere": "L’agent propose de confier ce travail. Vous pouvez aussi lui demander de le faire ici.",
     "without_one": "depuis le dernier commit, sans votre modification",
     "without_many": "depuis le dernier commit, sans vos {{count}} modifications",
     "without_other": "depuis le dernier commit, sans vos {{count}} modifications",
@@ -6257,12 +6396,12 @@
       "expired_one": "{{count}} expiré",
       "expired_other": "{{count}} expirés",
       "expired_many": "{{count}} expirés",
-      "pending_one": "{{count}} en attente",
-      "pending_other": "{{count}} en attente",
-      "pending_many": "{{count}} en attente",
       "started_one": "{{count}} lancé",
       "started_other": "{{count}} lancés",
-      "started_many": "{{count}} lancés"
+      "started_many": "{{count}} lancés",
+      "review_one": "{{count}} à relire",
+      "review_other": "{{count}} à relire",
+      "review_many": "{{count}} à relire"
     },
     "startAll": "Tout lancer",
     "startAllLabel": "Lancer chaque travail encore proposé, avec l’agent et le modèle choisis sur sa ligne",
@@ -6336,10 +6475,11 @@
         "conflict": "conflit",
         "dirty": "non commité",
         "failed": "échec",
-        "cleaned": "branche supprimée"
+        "cleaned": "branche supprimée",
+        "resolved": "conflit résolu · à relire"
       },
       "cleanup": "Puis nettoyer (archiver, supprimer les branches)",
-      "resolving": "Conflit : le travail concerné le résout, puis la fusion reprend.",
+      "resolving": "Conflit : le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
       "advice": {
         "recommended": "L’agent recommande {{titles}}",
         "notReady_one": "{{titles}} n’est pas encore recommandé",
@@ -6374,7 +6514,6 @@
     "action": "Fusionner dans {{base}}",
     "step": {
       "merging": "Fusion de {{branch}} dans {{base}}…",
-      "merged": "Fusion de {{branch}} dans {{base}}",
       "conflict": "Conflit dans {{files}}",
       "resolving": "{{name}} résout le conflit…",
       "pending": "En attente : une autre fusion passe avant."
@@ -6393,7 +6532,8 @@
     "busy": "Une autre fusion est en cours ici : ce travail pourra être fusionné ensuite.",
     "stateMerged": "fusionné · {{time}}",
     "commit": "commit {{commit}}",
-    "reviewing": "En relecture : la fusion attend la fin du Code reviewer."
+    "reviewing": "En relecture : la fusion attend la fin du Code reviewer.",
+    "resolved": "Conflit dans {{files}} résolu par {{name}}, à relire avant de fusionner. Rien n’en est entré dans {{base}}."
   },
   "controlCategory": {
     "model": "Modèle",
@@ -6429,6 +6569,230 @@
     "privacy": {
       "title": "Nouvelles versions",
       "hint": "Le seul appel de Bobine qui ne vient ni d’un agent ni de vous : au lancement, une fois par jour au plus, la liste publique des versions sur GitHub. Seule la version de Bobine est transmise ; rien ne s’installe."
+    }
+  },
+  "roundtable": {
+    "name": "Tour de table",
+    "command": {
+      "description": "Poser la question à plusieurs modèles",
+      "usage": "Écrivez après /roundtable votre question : plusieurs modèles y répondent sans se voir, puis la conversation en fait la synthèse.",
+      "button": "Tour de table : poser la question à plusieurs modèles",
+      "tag": "Tour de table",
+      "close": "Revenir à une question simple",
+      "running": "Un tour de table est déjà en cours : attendez sa synthèse."
+    },
+    "line": {
+      "participants_one": "{{count}} participant",
+      "participants_many": "{{count}} participants",
+      "participants_other": "{{count}} participants",
+      "plusSynthesis": "+ synthèse",
+      "choose": "Choisir les participants",
+      "chooseHint": "2 à 5 modèles",
+      "slots_one": "Trop de travaux à la fois : il en faut {{count}} de plus",
+      "slots_many": "Trop de travaux à la fois : il en faut {{count}} de plus",
+      "slots_other": "Trop de travaux à la fois : il en faut {{count}} de plus",
+      "slotsSettings": "Réglages",
+      "unavailable": "{{agent}} n’est plus disponible : choisissez un autre participant",
+      "by": "{{models}} · par {{agent}}",
+      "sendsQuestion": "Chacun reçoit la question.",
+      "sendsFiles": "Chacun reçoit la question et les fichiers joints.",
+      "sendsExchange": "Chacun reçoit la question et le dernier échange de cette conversation.",
+      "sendsAll": "Chacun reçoit la question, les fichiers joints et le dernier échange de cette conversation.",
+      "unknownAgent": "Un agent retiré",
+      "byTo": "{{models}} · par {{agent}} · vers {{destination}}",
+      "needTwo": "il en faut au moins 2",
+      "agentTo": "{{agent}} · vers {{destination}}",
+      "arbiter": "{{name}} fait la synthèse de ce tour : choisissez un autre participant"
+    },
+    "cost": {
+      "full": "au moins {{n}} fois les jetons d’une question simple",
+      "short": "au moins {{n}} fois plus de jetons",
+      "tiny": "≥ {{n}}× jetons"
+    },
+    "menu": {
+      "title": "Participants · 2 à 5",
+      "others": "Autres modèles…",
+      "search": "Rechercher un modèle",
+      "footer": "Chacun reçoit la question et peut lire les fichiers de ce dossier.",
+      "full": "5 participants au plus",
+      "gone": "N’existe plus : décochez-le",
+      "modelGone": "Modèle indisponible : décochez-le",
+      "arbiter": "C’est le modèle de cette conversation : il fait la synthèse",
+      "arbiterShort": "fait la synthèse de ce tour",
+      "loadingModels": "{{agent}} · chargement des modèles…",
+      "defaultModel": "{{agent}} · modèle par défaut"
+    },
+    "card": {
+      "title": "Tour de table",
+      "progress_one": "{{count}} avis sur {{total}}",
+      "progress_many": "{{count}} avis sur {{total}}",
+      "progress_other": "{{count}} avis sur {{total}}",
+      "opinions_one": "{{count}} avis",
+      "opinions_many": "{{count}} avis",
+      "opinions_other": "{{count}} avis",
+      "synthesizing": "synthèse en cours",
+      "waitingAgent": "synthèse en attente : l’agent répond",
+      "held": "synthèse retenue : plafond de la conversation atteint",
+      "interrupted": "interrompu par le redémarrage de l’app",
+      "stopped": "arrêté",
+      "synthesizeNow": "Synthétiser sans attendre",
+      "synthesizeNowShort": "Synthétiser",
+      "synthesizeWith_one": "Synthétiser avec {{count}} avis",
+      "synthesizeWith_many": "Synthétiser avec {{count}} avis",
+      "synthesizeWith_other": "Synthétiser avec {{count}} avis",
+      "stop": "Arrêter",
+      "stopAll": "Arrêter le tour de table",
+      "relaunch": "Relancer",
+      "open": "Ouvrir sa conversation",
+      "used": "Consommé : {{total}}",
+      "tokens": "{{tokens}} jetons",
+      "single": "Un seul avis : pas de synthèse.",
+      "none": "Aucun avis : pas de synthèse.",
+      "stopSeat": "Arrêter {{name}}",
+      "attachments": "Fichiers joints : {{files}}",
+      "withExchange": "Avec le dernier échange de cette conversation",
+      "footerLevel": "{{level}} · chacun répond sans voir les autres",
+      "noOpinions_one": "{{count}} sans avis",
+      "noOpinions_many": "{{count}} sans avis",
+      "noOpinions_other": "{{count}} sans avis",
+      "relaunchStopped_one": "Relancer le participant arrêté",
+      "relaunchStopped_many": "Relancer les {{count}} participants arrêtés",
+      "relaunchStopped_other": "Relancer les {{count}} participants arrêtés",
+      "stopping": "arrêt en cours",
+      "letter": "Participant {{letter}}",
+      "synthesisFailed": "la synthèse a échoué",
+      "decisionFailed": "la décision a échoué",
+      "stepFailed": "La demande n’a pas abouti : relancez-la.",
+      "folderChanged": "Le dossier a changé pendant le tour de table. Vérifiez avant d’appliquer.",
+      "folderChangedFiles": "Le dossier a changé pendant le tour de table : {{files}}. Vérifiez avant d’appliquer."
+    },
+    "state": {
+      "waiting": "en attente",
+      "working": "au travail",
+      "answered": "a répondu",
+      "removed": "conversation supprimée",
+      "changedFolder": "a modifié des fichiers du dossier",
+      "error": "Sans avis : {{reason}}",
+      "modelNotOffered": "Modèle non proposé par {{agent}} pour le moment.",
+      "stopped": {
+        "user": "Arrêté par vous",
+        "early-synthesis": "Arrêté : synthèse sans attendre",
+        "roundtable-stopped": "Arrêté avec le tour de table",
+        "cost-cap": "Arrêté : plafond de la conversation atteint",
+        "restart": "Arrêté : redémarrage de l’app",
+        "removed": "Arrêté : conversation mise à la corbeille"
+      },
+      "reason": {
+        "model-not-found": "modèle introuvable",
+        "model-not-applied": "modèle non appliqué",
+        "agent-error": "erreur de l’agent",
+        "start-failed": "l’agent n’a pas démarré",
+        "unavailable": "agent indisponible"
+      },
+      "readOnly": {
+        "enforced": "Lecture seule",
+        "native": "Lecture seule garantie (rôle Participant installé)",
+        "requested": "Lecture seule demandée : vérifiée sur les fichiers suivis par git",
+        "unverified": "Lecture seule demandée, non vérifiée (dossier hors git)"
+      },
+      "noOpinionBecause": "Sans avis : {{reason}}",
+      "noOpinionAfter": "Sans avis : {{reason}} au bout de {{duration}}",
+      "readOnlyShort": {
+        "enforced": "Lecture seule",
+        "native": "Lecture seule (rôle installé)",
+        "requested": "Lecture seule demandée",
+        "unverified": "Lecture seule non vérifiée"
+      },
+      "trashed": "conversation à la corbeille",
+      "held": "retenu par le plafond de sa conversation",
+      "changedFolderShort": "fichiers modifiés"
+    },
+    "confidence": {
+      "high": "confiance haute",
+      "medium": "confiance moyenne",
+      "low": "confiance basse"
+    },
+    "formatNotFollowed": "format non suivi",
+    "synthesis": {
+      "label": "Synthèse du tour de table · {{model}}",
+      "requested_one": "Synthèse demandée · {{count}} avis",
+      "requested_many": "Synthèse demandée · {{count}} avis",
+      "requested_other": "Synthèse demandée · {{count}} avis",
+      "apply": "Demander à {{agent}} de l’appliquer",
+      "applyDraft": "Applique ta recommandation du tour de table.",
+      "changed": "{{agent}} a modifié des fichiers pendant la synthèse.",
+      "changedFiles": "{{agent}} a modifié des fichiers pendant la synthèse : {{files}}",
+      "ranCommand": "{{agent}} a lancé une commande pendant la synthèse : la lecture seule n’était que demandée.",
+      "labelWith_one": "Synthèse du tour de table · {{model}} · {{count}} avis",
+      "labelWith_many": "Synthèse du tour de table · {{model}} · {{count}} avis",
+      "labelWith_other": "Synthèse du tour de table · {{model}} · {{count}} avis"
+    },
+    "rebuttal": {
+      "action": "Faire réagir les participants",
+      "title": "Réplique",
+      "answers_one": "{{count}} réponse",
+      "answers_many": "{{count}} réponses",
+      "answers_other": "{{count}} réponses",
+      "held": "réplique retenue : plafond atteint",
+      "stance": {
+        "maintains": "maintient",
+        "nuances": "nuance",
+        "rallies": "se rallie"
+      },
+      "requested": "Réplique demandée par le tour de table",
+      "waiting": "en attente : il finit son travail en cours",
+      "folderChanged": "Le dossier a changé pendant la réplique. Vérifiez avant d’appliquer.",
+      "folderChangedFiles": "Le dossier a changé pendant la réplique : {{files}}. Vérifiez avant d’appliquer."
+    },
+    "decision": {
+      "label": "Décision du tour de table · {{model}}",
+      "requested_one": "Décision demandée · {{count}} réplique",
+      "requested_many": "Décision demandée · {{count}} répliques",
+      "requested_other": "Décision demandée · {{count}} répliques",
+      "again": "Demander la décision",
+      "changed": "{{agent}} a modifié des fichiers pendant la décision.",
+      "changedFiles": "{{agent}} a modifié des fichiers pendant la décision : {{files}}",
+      "ranCommand": "{{agent}} a lancé une commande pendant la décision : la lecture seule n’était que demandée.",
+      "labelWith_one": "Décision du tour de table · {{model}} · {{count}} réplique",
+      "labelWith_many": "Décision du tour de table · {{model}} · {{count}} répliques",
+      "labelWith_other": "Décision du tour de table · {{model}} · {{count}} répliques"
+    },
+    "error": {
+      "running": "Un tour de table est déjà en cours dans cette conversation : attendez sa synthèse.",
+      "task": "Pas de tour de table depuis un travail : lancez-le depuis sa conversation d’origine.",
+      "archived": "Cette conversation est archivée : désarchivez-la pour lancer un tour de table.",
+      "discussion": "Le tour de table se lance dans un projet, pas dans une discussion.",
+      "slots_one": "Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)",
+      "slots_many": "Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)",
+      "slots_other": "Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)",
+      "phase": "Ce n’est plus possible à cette étape du tour de table.",
+      "rebuttalOnce": "Une seule réplique par tour de table.",
+      "quorum": "Il faut au moins deux avis pour une synthèse.",
+      "selection": {
+        "too-few": "Choisissez au moins 2 participants.",
+        "too-many": "5 participants au plus.",
+        "duplicate": "Ce modèle est déjà parmi les participants.",
+        "single-seat": "Cet agent ne participe qu’une fois, sans choix de modèle.",
+        "model-not-allowed": "Cet agent ne permet pas de choisir son modèle.",
+        "unknown-agent": "Cet agent n’existe plus.",
+        "unavailable": "Cet agent est indisponible.",
+        "arbiter": "L’agent et le modèle de cette conversation arbitrent le tour : ils ne peuvent pas aussi participer."
+      },
+      "unavailable": "Le tour de table n’est pas encore disponible dans cette version.",
+      "unknown": "Ce tour de table n’existe pas dans cette conversation.",
+      "attachmentsLost": "Les pièces jointes de ce tour ne sont plus disponibles depuis le redémarrage de l’app : lancez un nouveau tour de table.",
+      "question": "La question dépasse 8 000 caractères : raccourcissez-la, ou joignez le détail en fichier.",
+      "archivedGesture": "Cette conversation est archivée : désarchivez-la pour continuer son tour de table.",
+      "arbiter": "L’agent et le modèle de cette conversation sont aussi ceux d’un participant : changez de modèle, puis relancez la synthèse."
+    },
+    "export_one": "Tour de table à {{count}} participant",
+    "export_many": "Tour de table à {{count}} participants",
+    "export_other": "Tour de table à {{count}} participants",
+    "held": {
+      "synthesis": "Demande de synthèse du tour de table",
+      "verdict": "Demande de décision du tour de table",
+      "rebuttal": "Réplique du tour de table",
+      "question": "Question du tour de table"
     }
   }
 }

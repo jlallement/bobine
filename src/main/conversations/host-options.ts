@@ -13,6 +13,7 @@ import {
   childrenSessionContext
 } from '@shared/children'
 import { mentionedRoles, ROLE_KEPT_FAMILIES, type RoleStamp } from '@shared/roles'
+import { roundtableChildIds } from '../roundtable/participants'
 import type { AppToolModule } from '../mcp/tools'
 import { handoverContext } from '@shared/handover'
 import { memoryOutcomeContext, memoryOutcomes } from '@shared/memory'
@@ -46,6 +47,7 @@ export interface HostOptionsInput {
     | 'memory'
     | 'agentHome'
     | 'roles'
+    | 'roundtableStep'
   > &
     Partial<Pick<ConversationManagerOptions, 'conversationsDir'>>
   settings: SettingsStore
@@ -133,11 +135,21 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     conversationId: record.id,
     // Commandes refusées partout par les règles de l'agent (fiche 215) : ni par lui, ni par l'app.
     ...deniedCommandOption(profile, app.agentHome, record.workspace),
-    toolServer: app.toolServer,
+    // Participant d'un tour de table (fiche 285) : aucun outil de l'app, `ask_user` compris.
+    ...(record.roundtable ? {} : { toolServer: app.toolServer }),
     // Rôle (fiche 223) : seulement ses familles d'outils s'il les choisit ; écritures refusées.
     // Discussion (fiche 224) : aucun outil de Bobine ; écritures accordées dans ses documents.
-    toolModules: record.space === 'discussion' ? [] : roleToolModules(app.toolModules, record.role),
-    ...(record.role?.readOnly ? { readOnly: true } : {}),
+    toolModules:
+      record.space === 'discussion' || record.roundtable
+        ? []
+        : roleToolModules(app.toolModules, record.role),
+    // Synthèse ou décision d'un tour de table (fiche 285) : en lecture seule le temps de ce tour.
+    stepReadOnly: () => app.roundtableStep?.(record.id) ?? false,
+    ...(record.roundtable
+      ? { readOnly: 'participant' as const }
+      : record.role?.readOnly
+        ? { readOnly: true }
+        : {}),
     ...(record.space === 'discussion' ? { writeArea: record.workspace } : {}),
     // Ceux de la conversation, sinon (nouvelle conversation) le dernier choix fait avec ce profil ;
     // lus à chaque ouverture de session, jamais figés à la création de l'hôte (fiche 256).
@@ -175,10 +187,14 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     // Rappel des rôles quand le message en nomme un (`@nom`, fiche 223), à une mère possible.
     extraContext: (text, tools, about) => {
       const items = input.items()
+      // Participants d'un tour de table (fiche 285) : leurs avis partent seulement par la synthèse.
+      const participants = roundtableChildIds(items)
       return joinContext(
         handoverContext(items),
         childContext(
-          childNews(items).filter((news) => input.exists?.(news.childId) ?? true),
+          childNews(items).filter(
+            (news) => (input.exists?.(news.childId) ?? true) && !participants.has(news.childId)
+          ),
           items,
           about
         ),

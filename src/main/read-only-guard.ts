@@ -8,6 +8,7 @@
  * (`read-only-guard.test.ts`) et échoue pour un canal non classé.
  */
 import { readOnlyError } from './read-only-error'
+import { ROUNDTABLE_CHANNELS, ROUNDTABLE_READ_ONLY_SAFE } from '@shared/roundtable-ipc'
 import type { IpcChannel, IpcHandlers } from '@shared/ipc'
 import type { ConversationManager } from './conversations/manager'
 
@@ -20,6 +21,7 @@ export const READ_ONLY_SAFE = [
   'app:fonts',
   'app:presentation',
   'app:setPresentation',
+  'app:setSpace',
   // Menu ☰ (fiche 145) : ses entrées passent ensuite par leurs propres canaux, gardés.
   'app:menu',
   'app:menuInvoke',
@@ -137,6 +139,14 @@ export const READ_ONLY_SAFE = [
   'files:openLink',
   'files:existing',
   'files:readMarkdown',
+  // Vue des fichiers (fiche 271) : lecture seule, ouvrir ailleurs, Finder.
+  'files:roots',
+  'files:list',
+  'files:listMany',
+  'files:read',
+  'files:search',
+  'files:reveal',
+  'files:open',
   'editors:list',
   'editors:open',
   'editors:openText',
@@ -201,7 +211,9 @@ export const READ_ONLY_SAFE = [
   'roles:suggestName',
   'roles:exportPreview',
   'roles:exportStatus',
-  'roles:exportOrphans'
+  'roles:exportOrphans',
+  // Tour de table (fiche 285) : seuls les canaux déclarés sûrs par le contrat.
+  ...ROUNDTABLE_READ_ONLY_SAFE
 ] as const satisfies readonly IpcChannel[]
 
 /**
@@ -288,7 +300,6 @@ export const PROFILE_CHANGING = [
   'pr:mergeNow',
   'worktree:commit',
   'worktree:undoCommit',
-  'worktree:commitMain',
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',
@@ -301,7 +312,6 @@ export const PROFILE_CHANGING = [
   'changes:revert',
   'children:merge',
   'children:mergeStop',
-  'children:commitMain',
   'aside:ask',
   'commit:draft',
   'onboarding:check',
@@ -329,7 +339,9 @@ export const PROFILE_CHANGING = [
   // Copiés dans le dossier de la discussion, dans le profil (fiche 224).
   'documents:add',
   'documents:pick',
-  'discussion:continueInProject'
+  'discussion:continueInProject',
+  // Tour de table (fiche 285) : lance ou mène des agents.
+  ...ROUNDTABLE_CHANNELS.filter((c) => !ROUNDTABLE_READ_ONLY_SAFE.includes(c))
 ] as const satisfies readonly IpcChannel[]
 
 const SAFE: ReadonlySet<string> = new Set(READ_ONLY_SAFE)

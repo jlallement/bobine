@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { rolesForAgent } from '@shared/roles'
 import { describe, expect, it } from 'vitest'
 import { builtinRoles } from './builtin'
 import { rolesHandlers } from './ipc'
@@ -37,7 +38,7 @@ function setup() {
 }
 
 describe('bibliothèque des rôles (fiche 223)', () => {
-  it('les sept rôles fournis sont actifs d’office, avec leur consigne en anglais', () => {
+  it('les huit rôles fournis sont actifs d’office, avec leur consigne en anglais', () => {
     const { library } = setup()
     const roles = library.active()
     expect(roles.map((r) => r.name)).toEqual([
@@ -45,6 +46,7 @@ describe('bibliothèque des rôles (fiche 223)', () => {
       'code-reviewer',
       'flutter-expert',
       'front-architect',
+      'participant',
       'security-expert',
       'tech-lead',
       'ux-ui-expert'
@@ -53,10 +55,14 @@ describe('bibliothèque des rôles (fiche 223)', () => {
     // Fiche 262 : Expert UX/UI est un rôle de conseil (il propose, un autre applique).
     expect(roles.filter((r) => r.readOnly).map((r) => r.name)).toEqual([
       'code-reviewer',
+      'participant',
       'security-expert',
       'tech-lead',
       'ux-ui-expert'
     ])
+    // « Participant » (fiche 285) : listé pour les Réglages, marqué interne, jamais dit aux agents.
+    expect(roles.filter((r) => r.internal).map((r) => r.name)).toEqual(['participant'])
+    expect(rolesForAgent(roles).shown.map((r) => r.name)).not.toContain('participant')
     // Aucun agent, mode ni modèle imposé (ADR-0011).
     expect(roles.some((r) => r.agent || r.mode || r.model)).toBe(false)
   })

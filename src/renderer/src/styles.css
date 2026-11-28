@@ -60,7 +60,9 @@ button {
   padding: 0;
 }
 
-button:disabled {
+/* `aria-disabled` : désactivé mais atteignable, pour dire pourquoi (fiche 287, `ReasonButton`). */
+button:disabled,
+button[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -728,12 +730,37 @@ button.main-title-origin:hover {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
+  /* Barre classique (souris sous macOS, Windows, Linux) : sa place est réservée même quand le fil
+     ne défile pas encore, rien ne saute à son apparition ; superposée, rien ne change (fiche 294). */
+  scrollbar-gutter: stable;
+}
+
+/*
+ * Colonnes hors de la zone qui défile (zone de saisie, avis du profil) : centrées sur la même
+ * largeur que le fil, c'est-à-dire le volet moins la barre du fil, mesurée par
+ * `useScrollbarGutter` (`--thread-scrollbar`, 0 avec des barres superposées). Sans cela, la saisie
+ * est décalée de la moitié de la barre par rapport au fil (fiche 294).
+ */
+.scroll ~ .column,
+.main > .profile-notices {
+  max-width: min(var(--column-width, 740px), calc(100% - var(--thread-scrollbar, 0px)));
+  margin-left: max(
+    0px,
+    calc((100% - var(--thread-scrollbar, 0px) - var(--column-width, 740px)) / 2)
+  );
+  margin-right: 0;
 }
 
 .column {
+  /* Gouttière de la colonne, et débord de la zone de saisie dans cette gouttière (fiche 294) :
+     la marge intérieure gauche du cadre (16 px) plus son bord (1 px), pour que le texte tapé
+     occupe exactement la colonne du fil. Borné par la gouttière : le cadre garde au moins 7 px
+     jusqu'au bord de la colonne, donc de la zone quand la colonne la remplit. */
+  --column-gutter: 24px;
+  --composer-overhang: min(17px, calc(var(--column-gutter) - 7px));
   max-width: var(--column-width, 740px);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--column-gutter);
   /* Filet de sécurité (fiche 173) : rien ne fait défiler le fil de côté, même ce qui déborderait
      encore. `clip` et non `hidden` : pas de défilement caché (scrollIntoView, sélection), et le
      `position: sticky` des enfants continue de marcher. */
@@ -2236,7 +2263,7 @@ a.btn {
   text-decoration: none;
 }
 
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-2);
 }
 
@@ -2253,19 +2280,20 @@ a.btn {
 
 /* Aurore (fiche 226) : un même dégradé doux pour l'action principale (touche 4) ; bordure
    transparente sur le fond (même rendu qu'une bordure de l'accent dans les autres thèmes). */
-.btn.primary:not(:disabled) {
+.btn.primary:not(:disabled):not([aria-disabled='true']) {
   background-image: var(--touch-action);
   border-color: transparent;
 }
 
-.btn.primary:hover:not(:disabled) {
+.btn.primary:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent-hover);
   background-image: var(--touch-action-hover);
   border-color: transparent;
 }
 
 /* Pas encore possible : neutre comme Envoyer, l'accent arrive quand l'action l'est. */
-.btn.primary:disabled {
+.btn.primary:disabled,
+.btn.primary[aria-disabled='true'] {
   background: var(--surface-3);
   border-color: var(--surface-3);
   color: var(--muted);
@@ -2277,7 +2305,7 @@ a.btn {
   color: var(--text-2);
 }
 
-.btn.ghost:hover:not(:disabled) {
+.btn.ghost:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface-3);
 }
 
@@ -2739,6 +2767,20 @@ a.btn {
   padding: 0 0 18px;
 }
 
+/*
+ * Alignée sur le fil (fiche 294) : le bloc de la saisie (cadre, menus, ligne du dossier) déborde de
+ * la colonne de chaque côté, si bien que le texte tapé commence là où commence le texte de l'agent
+ * et s'arrête au bord des bulles. La colonne coupe ce qui la dépasse (fiche 173) : sa marge de
+ * coupe laisse passer l'ombre et le halo du cadre (flou de 16 px), qui ne la font jamais défiler.
+ */
+.column .composer-dock {
+  margin-inline: calc(-1 * var(--composer-overhang));
+}
+
+.column:has(.composer-dock) {
+  overflow-clip-margin: 16px;
+}
+
 .composer {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2769,7 +2811,9 @@ a.btn {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  /* Taille et interligne de la bulle envoyée (`.msg-user`, fiche 294) : suit le réglage de taille
+     de la conversation et le mode présentation ; l'invite aussi. */
+  font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
   max-height: 240px;
   padding: 2px 6px 8px 0;
@@ -2889,12 +2933,22 @@ a.btn {
 .composer-bar:not([data-fold='0']) .capture-chip,
 .composer-bar:is([data-fold='2'], [data-fold='3'], [data-fold='4'], [data-fold='5']) .usage-percent,
 .composer-bar:is([data-fold='3'], [data-fold='4'], [data-fold='5']) .mode-chip .chip-label,
-.composer-bar:not([data-no-capture]):is([data-fold='4'], [data-fold='5']) > .session-settings-slot {
+.composer-bar:not([data-no-capture]):is([data-fold='4'], [data-fold='5']) > .session-settings-slot,
+.composer-bar:is([data-fold='4'], [data-fold='5']) > .roundtable-toggle-slot {
   display: none;
 }
 
 /* Réglages de la session : leur bouton, à sa place (caché au niveau 4, dans le menu de 📎). */
 .session-settings-slot {
+  display: inline-flex;
+}
+
+/*
+ * Bouton du tour de table : à sa place, caché au niveau 4 sur toutes les plateformes. Avec la
+ * capture d'écran, il passe dans le menu de 📎 ; sans elle (Linux, Windows : 📎 reste un bouton
+ * simple), il disparaît de la barre et `/roundtable` reste le chemin (GitHub, Linux à 760 px).
+ */
+.roundtable-toggle-slot {
   display: inline-flex;
 }
 
@@ -4204,6 +4258,11 @@ a.btn {
   text-align: left;
   font-size: 13.5px;
   cursor: pointer;
+}
+/* Commande pas possible pour le moment (tour de table en cours) : grisée, sa raison à la place. */
+.command-item.unavailable {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .command-item.active {
@@ -5904,7 +5963,10 @@ a.btn {
 .segmented button.active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  /* Le liseré distingue le choix en sombre, où les deux surfaces sont proches (fiche 271). */
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--border);
 }
 
 .segmented .count {
@@ -8137,7 +8199,8 @@ kbd {
 .subtask-merge-state.failed {
   color: var(--err);
 }
-.subtask-merge-state.dirty {
+.subtask-merge-state.dirty,
+.subtask-merge-state.resolved {
   color: var(--warn);
 }
 .subtasks-merge {
@@ -8171,6 +8234,10 @@ kbd {
 }
 .subtasks-merge-result.err svg {
   color: var(--err);
+}
+/* Fiche 289 : conflit résolu par son agent, à relire avant de fusionner. */
+.subtasks-merge-result.warn svg {
+  color: var(--warn);
 }
 .subtasks-merge-actions {
   display: flex;
@@ -9951,6 +10018,17 @@ html.about-page body {
 .worktree-note span {
   flex: 1;
 }
+/* Fiche 289 : conflit résolu par l'agent, à relire avant de fusionner. */
+.worktree-note.review {
+  align-items: flex-start;
+  color: var(--text-2);
+  background: var(--warn-soft);
+}
+.worktree-note.review svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--warn);
+}
 
 /* ===== Fusion refusée : dossier principal non commité (fiche 123) ===== */
 
@@ -10121,7 +10199,8 @@ html.about-page body {
  * Fiche 189 (verdict UX) : « Ouvrir une PR / MR » grisé se voit grisé (outil absent, non connecté,
  * hôte injoignable) ; la raison est la ligne grise dessous.
  */
-.worktree-actions .btn:disabled {
+.worktree-actions .btn:disabled,
+.worktree-actions .btn[aria-disabled='true'] {
   color: var(--muted);
   border-color: var(--border);
   background: transparent;

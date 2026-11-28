@@ -31,7 +31,7 @@ import { SessionStore, type StoredSession } from './store.mts'
 import { DEFAULT_MAX_STEPS, playWithinLimit, StepCounters } from './limite-etapes.mts'
 import { describeSettings, say, sayAll, type MockLanguage } from './langue.mts'
 import { installedModes, type InstalledModesOptions } from './modes-installes.mts'
-import { waitWhileLocked } from './verrou-fin-de-tour.mts'
+import { waitForStartLock, waitWhileLocked } from './verrou-fin-de-tour.mts'
 import { followToolList } from './suit-outils.mts'
 
 export interface MockAgentOptions {
@@ -108,10 +108,19 @@ export interface MockAgentOptions {
   /** `initialize` répond après ce délai (ms) : démarrage lent (`--demarrage-lent`, fiche 139). */
   slowStartMs?: number
   /**
+   * Un tour annulé répond après ce délai (ms) : arrêt lent (`MOCK_AGENT_SLOW_CANCEL_MS`, « arrêt en
+   * cours » du tour de table, fiche 285).
+   */
+  slowCancelMs?: number
+  /**
    * Verrou de fin de tour (`--verrou-fin-de-tour`) : tant que ce fichier existe, un tour joué ne
    * se termine pas (`verrou-fin-de-tour.mts`).
    */
   turnLock?: string
+  /** `--cout-nul` : chaque tour annonce un coût de 0 (comme OpenCode pour ses modèles gratuits). */
+  zeroCost?: boolean
+  /** `--verrou-demarrage` : `initialize` attend que ce fichier disparaisse. */
+  startLock?: string
   /**
    * `--dossiers-en-plus` : annonce `sessionCapabilities.additionalDirectories`, comme OpenCode
    * (fiche 179). Sans, des dossiers reçus quand même sont refusés (`invalidParams`).
@@ -128,6 +137,10 @@ export interface MockAgentOptions {
    * écrit dans `bobDb` juste après chaque réponse.
    */
   bobCost?: boolean
+  /** `--cout-bob-delai` : délai avant d'écrire le coût d'un tour (300 ms par défaut). */
+  bobCostDelayMs?: number
+  /** `--cout-bob-gratuit 2,3` : tours de la session (à partir de 1) qui ne dépensent rien. */
+  bobFreeTurns?: number[]
   /** Nom annoncé à `initialize` (`--nom`) ; « Agent factice » par défaut. */
   title?: string
   /**
@@ -150,6 +163,21 @@ export interface MockAgentOptions {
    */
   installedModes?: InstalledModesOptions
   catalog?: Record<string, Scenario>
+  /**
+   * Scénario joué selon le modèle de la session (`--scenario-par-modele`, tour de table, fiche
+   * 285) : `modèle → scénario`, à la place de `scenario` quand le message n'en nomme pas.
+   */
+  scenarioByModel?: Record<string, string>
+  /**
+   * Modèles refusés par `session/set_config_option` (`--refuser-modele`, fiche 285), comme OpenCode
+   * 2.3.0 : `-32602` « Invalid params: model not found », la session garde son modèle (lot 0, O3).
+   */
+  refusedModels?: string[]
+  /**
+   * Modèles qui retombent en silence (`--modele-retombe`, fiche 285) : le réglage répond la valeur
+   * demandée, puis un `config_option_update` rend l'ancienne ; la session garde son modèle (O5).
+   */
+  fallbackModels?: string[]
 }
 
 /** Présence de ce fichier dans un dossier = dossier approuvé (simule « lancer bob une fois »). */
@@ -342,6 +370,8 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
   const withHistory = options.withHistory !== false
   const store = new SessionStore(options.storeDir ?? DEFAULT_STORE_DIR)
   const stepCounters = new StepCounters()
+  /** Tours joués par session, pour `--cout-bob-gratuit`. */
+  const bobTurns = new Map<string, number>()
 
   const persist = (session: SessionState) => {
     if (!withHistory) return
@@ -425,6 +455,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       ...(options.slowStartMs
         ? await new Promise<object>((resolve) => setTimeout(() => resolve({}), options.slowStartMs))
         : {}),
+      ...(options.startLock ? await waitForStartLock(options.startLock).then(() => ({})) : {}),
       // `null` dans le scénario : champ absent de la réponse (fiche 198). Le type du SDK l'exige ;
       // `undefined` disparaît à l'envoi (JSON), comme chez un agent qui ne le dit pas.
       protocolVersion: (scenario.announce?.protocolVersion === null
@@ -592,12 +623,38 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       if (options.bobDb) deleteBobTask(options.bobDb, params.sessionId)
       return {}
     })
-    .onRequest(methods.agent.session.setConfigOption, async ({ params }) => {
+    .onRequest(methods.agent.session.setConfigOption, async ({ params, client }) => {
       await stallIf('bloque-reglages')
       const session = getSession(sessions, params.sessionId)
       if (options.withConfigOptions === false)
         throw RequestError.methodNotFound(methods.agent.session.setConfigOption)
       const value: unknown = params.value
+      if (params.configId === 'model' && options.refusedModels?.includes(value as string)) {
+        throw new RequestError(-32602, `Invalid params: model not found: ${String(value)}`, {
+          modelId: value
+        })
+      }
+      if (params.configId === 'model' && options.fallbackModels?.includes(value as string)) {
+        // La réponse dit le modèle demandé ; l'état réel (l'ancien) arrive juste après.
+        const claimed = { ...session, model: value as string }
+        setTimeout(() => {
+          void client
+            .notify(methods.client.session.update, {
+              sessionId: session.sessionId,
+              update: {
+                sessionUpdate: 'config_option_update',
+                configOptions: sayAll(
+                  configOptions(session, options.showcase, scenarioModels),
+                  language
+                )
+              }
+            })
+            .catch(() => {})
+        }, 5)
+        return {
+          configOptions: sayAll(configOptions(claimed, options.showcase, scenarioModels), language)
+        }
+      }
       const known = scenarioModels
         ? scenarioModels.some((m) => m.value === value)
         : Object.values(MODELS).includes(value as never)
@@ -662,7 +719,10 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       // perd pas la session.
       persist(session)
 
-      const chosen = pickScenario(params.prompt, scenario, catalog, options.commitScenario)
+      // Tour de table (fiche 285) : le scénario peut dépendre du modèle de la session.
+      const byModel = options.scenarioByModel?.[session.model]
+      const fallback = (byModel && catalog[byModel]) || scenario
+      const chosen = pickScenario(params.prompt, fallback, catalog, options.commitScenario)
       // Un scénario peut fixer lui-même le contexte (ex. après une compaction) et le coût cumulé
       // (coût qui monte en cours de tour, fiche 157).
       let reportedContext: number | undefined
@@ -677,6 +737,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           loggedIn: authenticated,
           model: session.model,
           signal: turn.signal,
+          ...(options.turnLock ? { turnLock: options.turnLock } : {}),
           delayMs: options.delayMs,
           ...(options.chunkDelayMs !== undefined ? { chunkDelayMs: options.chunkDelayMs } : {}),
           client,
@@ -702,6 +763,14 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           },
           afterTurnPlayed: () => persist(session),
           ...(options.bobDb ? { bobDb: options.bobDb } : {}),
+          ...(options.bobCost && options.bobDb
+            ? {
+                chargeBobNow: (amount: number) => {
+                  session.cost = Math.round(((session.cost ?? 0) + amount) * 1e6) / 1e6
+                  writeBobTaskCostLogged(options.bobDb ?? '', session.sessionId, session.cost)
+                }
+              }
+            : {}),
           ...(options.withoutPlan ? { withoutPlan: true } : {}),
           ...(options.backgroundMs !== undefined ? { backgroundMs: options.backgroundMs } : {}),
           language,
@@ -712,6 +781,18 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               verbose: session.verbose
             })
         }
+        // Coût comme Bob (`--cout-bob`) : cumulé par tâche, écrit après la réponse ; l'app le relit
+        // ensuite (veille, fin de tour + 1,5 s).
+        const chargeBob = () => {
+          if (!options.bobCost || !options.bobDb) return
+          // Tour sans dépense : le coût de la tâche reste le même, rien n'est écrit.
+          const played = (bobTurns.get(session.sessionId) ?? 0) + 1
+          bobTurns.set(session.sessionId, played)
+          if (options.bobFreeTurns?.includes(played)) return
+          session.cost = Math.round(((session.cost ?? 0) + MOCK_TURN_COST) * 1e6) / 1e6
+          const [file, cost, id] = [options.bobDb, session.cost, session.sessionId]
+          setTimeout(() => writeBobTaskCostLogged(file, id, cost), options.bobCostDelayMs ?? 300)
+        }
         // Limite d'étapes de la session (fiche 209) : refus sans rien envoyer, comme Bob 2.0.9.
         let stopReason = chosen.stopReason ?? 'end_turn'
         if (stepLimit) {
@@ -721,15 +802,16 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           stepCounters.set(stepLimit, session, played.used)
           if (played.turn === 'refused') return { stopReason: 'max_turn_requests' }
           if (played.turn === 'stopped') stopReason = 'max_turn_requests'
-        } else await playSteps(chosen.steps, ctx)
+        } else {
+          await playSteps(chosen.steps, ctx).catch((error: unknown) => {
+            // Bob compte aussi une demande en échec (contre-recette du 2026-11-25, N3).
+            chargeBob()
+            throw error
+          })
+        }
         if (options.turnLock)
           await waitWhileLocked(options.turnLock, session.sessionId, turn.signal)
-        if (options.bobCost && options.bobDb) {
-          session.cost = Math.round(((session.cost ?? 0) + MOCK_TURN_COST) * 1e6) / 1e6
-          const [file, cost, id] = [options.bobDb, session.cost, session.sessionId]
-          // Bob écrit son coût après sa réponse : l'app le relit ensuite (veille, fin de tour + 1,5 s).
-          setTimeout(() => writeBobTaskCostLogged(file, id, cost), 300)
-        }
+        chargeBob()
         if (options.withUsage === false || options.bobCost) return { stopReason }
         // Tour qui ne chiffre rien (OpenCode 2.3.0 après `/compact`, fiche 257) : ni `usage_update`
         // ni `usage`.
@@ -739,8 +821,8 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         session.contextUsed =
           real?.context.used ??
           (reportedContext ?? session.contextUsed ?? 0) + usage.inputTokens + usage.outputTokens
-        session.cost =
-          Math.round(((session.cost ?? 0) + (real ? real.cost : MOCK_TURN_COST)) * 1e6) / 1e6
+        const turnCost = options.zeroCost ? 0 : real ? real.cost : MOCK_TURN_COST
+        session.cost = Math.round(((session.cost ?? 0) + turnCost) * 1e6) / 1e6
         await client.notify(methods.client.session.update, {
           sessionId: session.sessionId,
           update: {
@@ -754,8 +836,11 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         })
         return { stopReason, usage }
       } catch (error) {
-        if (error instanceof TurnCancelled || turn.signal.aborted)
+        if (error instanceof TurnCancelled || turn.signal.aborted) {
+          if (options.slowCancelMs)
+            await new Promise((resolve) => setTimeout(resolve, options.slowCancelMs))
           return { stopReason: 'cancelled' }
+        }
         throw error
       } finally {
         if (session.turn === turn) session.turn = null

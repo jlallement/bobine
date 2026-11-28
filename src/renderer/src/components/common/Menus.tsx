@@ -51,12 +51,18 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => (lastPointerDown = Date.now()), true)
 }
 
+/** Délai pendant lequel le défilement dû au focus ne ferme pas l'infobulle qu'il vient d'ouvrir. */
+const FOCUS_SCROLL_MS = 300
+
+/** Évènement en cours de traitement : Radix ouvre et ferme pendant `focus`, `scroll`, `pointer…`. */
+const handling = (): string | undefined => (globalThis as { event?: Event }).event?.type
+
 /**
  * Focus rendu à un bouton juste après un clic (un menu qui se ferme rend le focus à son bouton),
  * sans clavier ni souris dessus : pas d'infobulle. Sans prise en charge de `:focus-visible` (jsdom
  * des essais), rien n'est filtré.
  */
-function focusWithoutIntent(element: HTMLElement): boolean {
+export function focusWithoutIntent(element: HTMLElement): boolean {
   if (document.activeElement !== element || Date.now() - lastPointerDown > 800) return false
   if (typeof CSS === 'undefined' || !CSS.supports?.('selector(:focus-visible)')) return false
   return !element.matches(':focus-visible') && !element.matches(':hover')
@@ -85,11 +91,18 @@ export function Tip({
   const keys = command && SHORTCUTS.find((shortcut) => shortcut.command === command)?.keys
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
+  const focusOpenedAt = useRef(0)
   // Une infobulle suit le survol ou le focus au clavier, pas un focus rendu par un menu qui se
   // ferme : elle recouvrait ce qu'on venait d'ouvrir (fiche 185, F7).
   const onOpenChange = (next: boolean) => {
     const element = trigger.current
     if (next && element && focusWithoutIntent(element)) return
+    // Ouverte par le focus lui-même (pas par le survol d'un bouton qui l'a déjà) : le défilement qui
+    // amène l'élément en vue juste après ne la ferme pas (Radix ferme au défilement ; fiche 285,
+    // lettres atteintes au clavier).
+    if (next) focusOpenedAt.current = /^focus(in)?$/.test(handling() ?? '') ? Date.now() : 0
+    if (!next && handling() === 'scroll' && Date.now() - focusOpenedAt.current < FOCUS_SCROLL_MS)
+      return
     setOpen(next)
   }
   return (

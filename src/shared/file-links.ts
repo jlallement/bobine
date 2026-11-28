@@ -40,6 +40,12 @@ export type FileLinkOutcome =
   | { kind: 'missing'; path: string }
   /** Page HTML du dossier, ouverte dans le navigateur intégré (fiche 064). */
   | { kind: 'browser'; path: string; url: string }
+  /**
+   * Fichier du dossier à montrer dans l'onglet Fichiers (fiche 271, Q11) : texte, code, Markdown,
+   * image. `root` : rang du dossier (0 : celui de la conversation, puis ses autres dossiers) ;
+   * `relative` : chemin relatif à ce dossier, séparé par `/`.
+   */
+  | { kind: 'file'; path: string; root: number; relative: string; line?: number }
 
 /**
  * Existence de fichiers cités en code (fiche 272, recette de la rc.3) : ceux qui existent, et ceux

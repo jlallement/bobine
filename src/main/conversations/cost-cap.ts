@@ -16,6 +16,8 @@
  */
 import type { IpcHandlers } from '@shared/ipc'
 import type { AgentEvent, ConversationEvent, CostCapAnswer } from '@shared/agent'
+import { t } from 'i18next'
+import { stripAppContext } from '@shared/app-context'
 import { attachmentName, type PromptAttachment } from '@shared/attachments'
 import {
   capDecision,
@@ -66,6 +68,21 @@ function watched(event: AgentEvent): boolean {
   )
 }
 
+/**
+ * Aperçu du message retenu sur la carte du plafond : jamais une consigne interne de l'app (fiche
+ * 285). Message d'un tour de table (question, réplique, synthèse, décision), reconnu par sa
+ * provenance : son libellé ; message d'une autre conversation : coupé avant le premier bloc de
+ * l'app ; message tapé par l'utilisateur : tel quel.
+ */
+export function heldPreview(message: Held): string {
+  const from = message.options.from
+  if (from?.kind === 'roundtable') return t(`roundtable.held.${from.step}`)
+  if (message.options.roundtableQuestion) return t('roundtable.held.question')
+  // Message venu de l'app (autre conversation) : sans ses blocs ; tapé par l'utilisateur : tel quel.
+  const text = from ? (stripAppContext(message.text) ?? '') : message.text.trim()
+  return text || message.attachments.map(attachmentName).join(', ')
+}
+
 export class CostCapGuard {
   /** Tours interrompus par le plafond : la carte est posée à leur fin. */
   private readonly due = new Map<string, Omit<CostCapReached, 'interrupted'>>()
@@ -99,6 +116,15 @@ export class CostCapGuard {
       if (previous) this.manager.promptGate = previous
       else delete this.manager.promptGate
     }
+  }
+
+  /**
+   * Oublie le message retenu de cette conversation s'il répond à `matches` (tour de table arrêté,
+   * fiche 285) : « Continuer » relève alors le plafond sans le renvoyer.
+   */
+  dropHeld(id: string, matches: (options: PromptOptions) => boolean): void {
+    const held = this.held.get(id)
+    if (held && matches(held.options)) this.held.delete(id)
   }
 
   /** Plafond d'une conversation (le sien, `settings`, `none`) ; `null` : aucun posé. */
@@ -150,7 +176,7 @@ export class CostCapGuard {
     const reached = capReached(view.transcript, prefs)
     if (!reached) return false
     this.held.set(id, message)
-    const preview = message.text.trim() || message.attachments.map(attachmentName).join(', ')
+    const preview = heldPreview(message)
     this.post(id, reached.cap, reached.spent, prefs, false, preview.slice(0, HELD_PREVIEW))
     return true
   }

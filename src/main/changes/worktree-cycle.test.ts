@@ -15,7 +15,9 @@ import { t } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Run } from '../simulator/run'
 import { gitCommand } from '../git/git-queue'
-import { lineCounts, WorktreeCycle, type CycleTarget } from './worktree-cycle'
+import { commitThenMerge } from './commit-then-merge'
+import { lineCounts } from './git-text'
+import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 import { ON_WINDOWS } from '../test-platform'
 
@@ -142,10 +144,78 @@ describe('cycle d’un worktree (fiche 110)', () => {
     git(root, 'add', '.')
     git(root, 'commit', '-q', '-m', 'b')
     expect(await cycle.info(target)).toMatchObject({ ahead: 1, behind: 1 })
+    const [base, branch] = [
+      git(root, 'rev-parse', 'main'),
+      git(root, 'rev-parse', target.worktree.branch)
+    ]
     expect(await cycle.merge(target)).toEqual({ status: 'merged', kind: 'merge', base: 'main' })
     expect(existsSync(join(root, 'a.txt')) && existsSync(join(root, 'b.txt'))).toBe(true)
-    expect(git(root, 'log', '--format=%s', '-1')).toMatch(/^Merge branch 'main'/)
+    // La fille entre dans la branche de travail (évaluation du 2026-11-25, E3) : titre et premier
+    // parent de la base, comme une fusion faite à la main sur `main`.
+    expect(git(root, 'log', '--format=%s', '-1')).toBe(
+      `Merge branch '${target.worktree.branch}' into main`
+    )
+    expect(git(root, 'log', '--format=%P', '-1').split(' ')).toEqual([base, branch])
+    expect(git(root, 'rev-parse', target.worktree.branch)).toBe(git(root, 'rev-parse', 'main'))
   })
+
+  /** Branche de la fille et `main` qui ont chacune un commit : la fusion fait un commit. */
+  async function diverged() {
+    const env = await setup()
+    write(env.target, 'a.txt', 'a\n')
+    await env.cycle.commit(env.target, { message: 'feat: a', files: ['a.txt'] })
+    writeFileSync(join(env.root, 'b.txt'), 'b\n')
+    git(env.root, 'add', '.')
+    git(env.root, 'commit', '-q', '-m', 'b')
+    return env
+  }
+
+  it('récriture du commit de fusion en échec : la fusion se fait quand même, commit d’origine gardé (E3)', async () => {
+    const { root, target } = await diverged()
+    // `commit-tree` refusé (dépôt inattendu, signature impossible…) : seule la récriture échoue.
+    const refusing: Run = (file, args, options) =>
+      args.includes('commit-tree')
+        ? Promise.resolve({ code: 128, stdout: Buffer.from(''), stderr: 'fatal: refusé' })
+        : gitCommand(file, args, options)
+    const cycle = new WorktreeCycle(refusing)
+    const [base, branch] = [
+      git(root, 'rev-parse', 'main'),
+      git(root, 'rev-parse', target.worktree.branch)
+    ]
+    expect(await cycle.merge(target)).toEqual({ status: 'merged', kind: 'merge', base: 'main' })
+    // L'ancien commit, tel quel : arbre complet, base au bout de la branche, rien en cours.
+    expect(git(root, 'log', '--format=%s', '-1')).toBe(
+      `Merge branch 'main' into ${target.worktree.branch}`
+    )
+    expect(git(root, 'log', '--format=%P', '-1').split(' ')).toEqual([branch, base])
+    expect(git(root, 'rev-parse', 'main')).toBe(git(root, 'rev-parse', target.worktree.branch))
+    expect(existsSync(join(root, 'a.txt')) && existsSync(join(root, 'b.txt'))).toBe(true)
+    expect(git(root, 'status', '--porcelain')).toBe('')
+    expect(git(target.worktree.path, 'status', '--porcelain')).toBe('')
+  })
+
+  it.skipIf(ON_WINDOWS)(
+    'signature exigée et impossible : refus net, base ni branche avancées (E3)',
+    async () => {
+      const { root, target, cycle } = await diverged()
+      // Programme de signature factice en échec, pour ce dépôt seulement.
+      const gpg = join(root, '..', `faux-gpg-${Date.now()}.sh`)
+      writeFileSync(gpg, '#!/bin/sh\necho "signature impossible" >&2\nexit 1\n')
+      chmodSync(gpg, 0o755)
+      dirs.push(gpg)
+      git(root, 'config', 'commit.gpgSign', 'true')
+      git(root, 'config', 'gpg.program', gpg)
+      const [base, branch] = [
+        git(root, 'rev-parse', 'main'),
+        git(root, 'rev-parse', target.worktree.branch)
+      ]
+      // git signe aussi le commit de fusion lui-même : la fusion échoue avant toute récriture.
+      await expect(cycle.merge(target)).rejects.toThrow()
+      expect(git(root, 'rev-parse', 'main')).toBe(base)
+      expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
+      expect(existsSync(join(root, 'a.txt'))).toBe(false)
+    }
+  )
 
   it('conflit : listé, abandon, puis résolution et reprise', async () => {
     const { root, target, cycle } = await setup()
@@ -167,9 +237,19 @@ describe('cycle d’un worktree (fiche 110)', () => {
     // Pendant une fusion arrêtée, « Fusionner » reprend plutôt que de recommencer.
     expect(await cycle.merge(target)).toEqual({ status: 'conflicts', files: ['README.md'] })
     write(target, 'README.md', '# Démo\n\nVersion 2 et 3\n')
+    const [base, branch] = [
+      git(root, 'rev-parse', 'main'),
+      git(root, 'rev-parse', target.worktree.branch)
+    ]
     expect(await cycle.merge(target)).toEqual({ status: 'merged', kind: 'merge', base: 'main' })
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion 2 et 3\n')
     expect(git(root, 'status', '--porcelain')).toBe('')
+    // Résolue dans le worktree, la fusion reste celle de la fille dans `main` (E3).
+    expect(git(root, 'log', '--format=%s', '-1')).toBe(
+      `Merge branch '${target.worktree.branch}' into main`
+    )
+    expect(git(root, 'log', '--format=%P', '-1').split(' ')).toEqual([base, branch])
+    expect(git(target.worktree.path, 'status', '--porcelain')).toBe('')
   })
 
   it('base non extraite : la référence avance ; extraite dans un autre worktree : refus', async () => {
@@ -295,6 +375,49 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(git(root, 'rev-parse', 'HEAD')).toBe(done.hash)
     expect(git(root, 'status', '--porcelain')).toBe('?? autre.txt')
     await expect(cycle.commitMain(target, { message: 'x', files: ['../x'] })).rejects.toThrow()
+  })
+
+  it('fiche 287 : « Committer puis fusionner » — commit puis fusion, d’un seul geste', async () => {
+    const { root, target, cycle } = await setup()
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
+    expect(
+      await commitThenMerge(cycle, target, { message: 'feat: mère', files: ['README.md'] })
+    ).toMatchObject({ status: 'merged' })
+    expect(git(root, 'log', '--format=%s', 'main').split('\n')).toContain('feat: mère')
+    expect(existsSync(join(root, 'a.txt'))).toBe(true)
+    expect(git(root, 'status', '--porcelain')).toBe('')
+  })
+
+  it('fiche 287 : ce qui refuserait la fusion la refuse avant le commit du dossier principal', async () => {
+    const { root, target, cycle } = await setup()
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
+    const head = git(root, 'rev-parse', 'HEAD')
+    const request = { message: 'feat: mère', files: ['README.md'] }
+    // Rien à fusionner.
+    expect(await commitThenMerge(cycle, target, request)).toEqual({
+      status: 'nothing',
+      base: 'main'
+    })
+    // Le worktree a du non commité (l'agent de la fille écrit encore).
+    write(target, 'a.txt', 'a\n')
+    expect(await commitThenMerge(cycle, target, request)).toEqual({ status: 'dirty', count: 1 })
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    // Un fichier écrit depuis le choix, hors des cochés, sans « mettre de côté ».
+    writeFileSync(join(root, 'niveaux.ts'), 'export {}\n')
+    await expect(commitThenMerge(cycle, target, request)).rejects.toThrow('niveaux.ts')
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
+    expect(git(root, 'status', '--porcelain', '--', 'README.md', 'niveaux.ts')).toContain(
+      '?? niveaux.ts'
+    )
+    expect(git(root, 'diff', '--name-only')).toBe('README.md')
+    // Mis de côté demandé : les décochés passent (fiche 244).
+    expect(await commitThenMerge(cycle, target, request, { stash: true })).toMatchObject({
+      status: 'merged',
+      stash: { restored: true, count: 1 }
+    })
+    expect(git(root, 'status', '--porcelain')).toBe('?? niveaux.ts')
   })
 
   it('fiche 244 : « Committer d’abord » des cochés ; le .env décoché ne part pas, et revient après la fusion', async () => {

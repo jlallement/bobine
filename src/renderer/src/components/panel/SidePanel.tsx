@@ -3,7 +3,7 @@ import type { ImageAttachment } from '@shared/attachments'
 import { DocumentsTab } from '../discussion/DocumentsPanel'
 import { PaneBoundary } from '../common/SafeBoundary'
 import { Check, ListChecks, Maximize2, Minimize2, PanelLeft, X } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { PANEL_TABS, type PanelTab } from '@shared/panel'
 import {
   hiddenPanelTabs,
@@ -30,6 +30,10 @@ import { lastPlan, PlanList } from '../thread/PlanList'
 import { useTranslation } from 'react-i18next'
 import { useCompactTabs } from './compact-tabs'
 import { PanelMoreMenu } from './PanelMoreMenu'
+import { FilesTab } from '../files/FilesTab'
+import { useFilesTabTitle } from '../files/useFilesTabTitle'
+import type { FileTarget } from '@shared/files'
+import { useFilesWork, type FilesRequest } from '../files/useFilesTab'
 import { mayCloseTab } from './tab-close-guard'
 
 /** Durée de « Page jointe au message » dans l'en-tête du panneau agrandi (fiche 094). */
@@ -95,6 +99,18 @@ interface Props {
   }
   /** Onglet « Session » (fiche 166) : ce qu'il montre de la conversation active. */
   session?: SessionTabData
+  /** Onglet « Fichiers » (fiche 271) : dernière demande (⌘P, lien du fil), liens, mention. */
+  files?: {
+    request?: FilesRequest | undefined
+    onRequestDone?: (seq: number) => void
+    openLink: OpenFileLink
+    onMention?: (paths: string[]) => void
+    onShowDiff?: (absolutePath: string) => void
+    onShowChanges?: () => void
+    onFocusComposer?: () => void
+    onChooseFolder?: () => void
+    onOpenFile?: (target: FileTarget) => void
+  }
   onTab: (tab: PanelTab) => void
   onClose: () => void
   onResize: (width: number) => void
@@ -145,6 +161,7 @@ export function SidePanel({
   preview,
   onAttachImage,
   session,
+  files,
   onTab,
   onClose,
   onResize,
@@ -200,7 +217,18 @@ export function SidePanel({
   const stopDrag = () => (dragging.current = false)
 
   const hidden = hiddenPanelTabs(tabs, unavailablePanelTabs(platformFeatures(), discussion))
-  const label = (id: PanelTab) => PANEL_TABS.find((entry) => entry.id === id)?.label ?? id
+  // Onglet Fichiers : nom et icône du fichier ouvert (fiche 271, Q9) ; son ✕ ramène d'abord à
+  // l'arbre (point 3).
+  const filesTab = useFilesTabTitle(conversationId)
+  // Le fil ne parvient à l'onglet Fichiers que par ses chemins modifiés et ses fins d'outil (C7),
+  // et l'agent par ce qu'on sait de ses autres dossiers (relus quand on l'apprend).
+  const filesWork = useFilesInput(items, session)
+  const label = (id: PanelTab) =>
+    (id === 'files' && filesTab.name) || (PANEL_TABS.find((entry) => entry.id === id)?.label ?? id)
+  const closeTab = (id: PanelTab) => {
+    if (id === 'files' && filesTab.backToTree()) return
+    onCloseTab(id)
+  }
   const sizeLabel = maximized ? t('sidePanel.restore') : t('sidePanel.maximize')
 
   return (
@@ -243,9 +271,12 @@ export function SidePanel({
         )}
         <div className="side-panel-tabs no-drag" role="tablist" ref={tabList}>
           {tabs.map((id) => {
-            const Icon = PANEL_ICONS[id]
+            const Icon = (id === 'files' && filesTab.icon) || PANEL_ICONS[id]
             const count = counts?.[id]
-            const closeLabel = t('sidePanel.closeTab', { tab: label(id) })
+            const closeLabel =
+              id === 'files' && filesTab.name
+                ? t('files.back')
+                : t('sidePanel.closeTab', { tab: label(id) })
             return (
               <div
                 key={id}
@@ -253,7 +284,7 @@ export function SidePanel({
                 data-tab={id}
                 // Clic molette : ferme l'onglet, comme dans un navigateur.
                 onAuxClick={(event) => {
-                  if (event.button === 1) onCloseTab(id)
+                  if (event.button === 1) closeTab(id)
                 }}
               >
                 <Tip label={label(id)}>
@@ -276,7 +307,7 @@ export function SidePanel({
                     aria-label={closeLabel}
                     onClick={(event) => {
                       // Jamais au second clic d'un double clic (fiche 272).
-                      if (mayCloseTab(event)) onCloseTab(id)
+                      if (mayCloseTab(event)) closeTab(id)
                     }}
                     data-testid="panel-tab-close"
                   >
@@ -293,7 +324,7 @@ export function SidePanel({
           {...(counts ? { counts } : {})}
           label={label}
           onTab={onTab}
-          onCloseTab={onCloseTab}
+          onCloseTab={closeTab}
         />
         <span className="grow" />
         <span className="sr-only" aria-live="polite">
@@ -361,7 +392,10 @@ export function SidePanel({
               {...(workspace ? { workspace } : {})}
               {...(onSendDiffNotes ? { onSendNotes: onSendDiffNotes } : {})}
               childWorktrees={childWorktrees}
+              agentStatus={agentStatus}
               onReview={onReview}
+              onOpenFile={openFileOf(files)}
+              rootsKey={filesWork.rootsKey}
               discussion={!!discussion}
             />
           )}
@@ -383,6 +417,8 @@ export function SidePanel({
               focusTab={focusTab}
               onTabFocused={onTabFocused}
               onSendPageNotes={onSendPageNotes}
+              files={filesTabProps(files, filesWork, maximized, onSendDiffNotes, discussion)}
+              filesTitle={filesTab}
               {...(preferences ? { preferences } : {})}
               {...(attach ? { onAttach: attach } : {})}
             />
@@ -393,6 +429,40 @@ export function SidePanel({
   )
 }
 
+/**
+ * Dossiers de la conversation et ce qu'en sait l'agent (pas encore prêt, il les prend, ou non) :
+ * l'onglet Fichiers et Modifications relisent les racines quand cela change (4e revue, G1).
+ */
+function rootsKeyOf(session: Props['session']): string {
+  const snapshot = session?.snapshot
+  const agent = !snapshot ? 'unknown' : snapshot.additionalDirectories ? 'yes' : 'no'
+  return [agent, session?.workspace ?? '', ...(session?.additionalDirectories ?? [])].join('\n')
+}
+
+/** Ce que l'onglet Fichiers reçoit du fil et de l'agent, stable entre deux fins d'outil. */
+function useFilesInput(items: readonly TranscriptItem[], session: Props['session']) {
+  const work = useFilesWork(items)
+  const rootsKey = rootsKeyOf(session)
+  const { changes, done } = work
+  return useMemo(() => ({ changes, done, rootsKey }), [changes, done, rootsKey])
+}
+
+/** Remarque sur un fichier cliquée dans Modifications : vers l'onglet Fichiers (3e revue, 4). */
+const openFileOf = (files: Props['files']) => files?.onOpenFile
+
+/** Ce que l'onglet Fichiers reçoit du panneau (fiche 271) ; rien sans `files`. */
+function filesTabProps(
+  files: Props['files'],
+  work: ReturnType<typeof useFilesWork> & { rootsKey: string },
+  maximized: boolean,
+  onSendNotes: Props['onSendDiffNotes'],
+  discussion: boolean | undefined
+) {
+  // L'onglet Fichiers n'existe qu'en espace Code (Q4).
+  if (discussion) return undefined
+  return files && { ...files, ...work, maximized, onSendNotes }
+}
+
 /** Outils de l'app d'une conversation (un par onglet), montés seulement s'ils sont affichés. */
 function ToolTab({
   tab,
@@ -401,7 +471,9 @@ function ToolTab({
   onTabFocused,
   preferences,
   onAttach,
-  onSendPageNotes
+  onSendPageNotes,
+  files,
+  filesTitle
 }: {
   tab: PanelTab
   conversationId: string
@@ -411,6 +483,17 @@ function ToolTab({
   onAttach?: (image: ImageAttachment) => void
   /** Remarques sur la page, envoyées à l'agent (fiche 132). */
   onSendPageNotes?: ((text: string, images: ImageAttachment[]) => void) | undefined
+  /** Onglet Fichiers (fiche 271). */
+  files?:
+    | (NonNullable<Props['files']> & {
+        changes: readonly string[]
+        done: number
+        rootsKey: string
+        maximized: boolean
+        onSendNotes?: ((text: string, about?: string) => void) | undefined
+      })
+    | undefined
+  filesTitle: ReturnType<typeof useFilesTabTitle>
 }) {
   const attach = onAttach ? { onAttach } : {}
   switch (tab) {
@@ -441,6 +524,28 @@ function ToolTab({
       )
     case 'acp':
       return <AcpTab key={conversationId} conversationId={conversationId} />
+    case 'files':
+      return files ? (
+        <FilesTab
+          key={conversationId}
+          conversationId={conversationId}
+          changes={files.changes}
+          done={files.done}
+          rootsKey={files.rootsKey}
+          maximized={files.maximized}
+          request={files.request}
+          onRequestDone={files.onRequestDone}
+          openLink={files.openLink}
+          onSendNotes={files.onSendNotes}
+          onMention={files.onMention}
+          onShowDiff={files.onShowDiff}
+          onShowChanges={files.onShowChanges}
+          onFocusComposer={files.onFocusComposer}
+          onChooseFolder={files.onChooseFolder}
+          onTitle={filesTitle.changed}
+          closeRef={filesTitle.close}
+        />
+      ) : null
     default:
       return null
   }

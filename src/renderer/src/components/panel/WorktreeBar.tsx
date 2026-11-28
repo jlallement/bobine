@@ -9,6 +9,7 @@ import {
 import { CommandText } from '../common/CommandText'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { currentLocale } from '@shared/i18n/format'
 import {
   mergeBlocker,
@@ -17,7 +18,7 @@ import {
   proposePr,
   type CommitFile,
   type MainDirty,
-  type MergeOutcome,
+  type ResolveOutcome,
   type RemoteBranchOutcome,
   type StashOutcome,
   type WorktreeCycleView
@@ -25,6 +26,7 @@ import {
 import { ipcErrorText } from '../../ipc-errors'
 import { usePrTrack } from '../../usePrTrack'
 import { CommitForm } from './CommitForm'
+import { ReasonButton } from '../common/ReasonButton'
 import { MainDirtyCard, stashSentence } from './MainDirtyCard'
 import { PrCard } from './PrCard'
 import { useTipsContext } from '../../useTips'
@@ -47,6 +49,8 @@ type Note =
   | { kind: 'nothing'; base: string }
   | { kind: 'dirty'; count: number }
   | { kind: 'aborted' }
+  /** Fiche 289 : conflit résolu par l'agent, commité dans la branche, à relire avant de fusionner. */
+  | { kind: 'resolved'; files: string[]; base: string }
   | { kind: 'pr'; url: string; existed: boolean; noun?: 'mr' }
 
 /** Formulaire ou question ouverts sous les boutons. */
@@ -144,8 +148,15 @@ export function WorktreeBar({
       setBusy(null)
     }
   }
-  const showMerge = (outcome: MergeOutcome | undefined) => {
+  const showMerge = (outcome: ResolveOutcome | undefined) => {
     if (!outcome) return
+    if (outcome.status === 'resolved') {
+      setMainDirty(null)
+      setMode(null)
+      setNote({ kind: 'resolved', files: outcome.files, base: outcome.base })
+      onChanged()
+      return
+    }
     setMainDirty(outcome.status === 'main-dirty' ? outcome : null)
     if (outcome.status === 'main-dirty') {
       setNote(null)
@@ -243,13 +254,8 @@ export function WorktreeBar({
     open: !!openPr,
     merged: prMerged
   })
-  const mergeWhy = mergeBlocker(info)
-  const mergeHint =
-    mergeWhy === 'dirty'
-      ? t('worktreeCycle.merge.dirty', { count: info.dirty })
-      : mergeWhy === 'nothing'
-        ? t('worktreeCycle.merge.nothing', { base: info.baseBranch })
-        : undefined
+  const shownNote = noteOrReview(note, info)
+  const mergeHint = mergeReason(info, t)
 
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
@@ -292,10 +298,11 @@ export function WorktreeBar({
               : t('worktreeCycle.pr.open', nounContext)}
           </button>
         )}
-        <button
+        {/* Grisé : la raison au survol et au clavier, pas seulement un `title` (fiche 287). */}
+        <ReasonButton
           className="btn small"
-          disabled={!!mergeHint || busy !== null}
-          title={mergeHint}
+          reason={mergeHint}
+          disabled={busy !== null}
           onClick={async () =>
             showMerge((await run('merge', () => api.merge(conversationId)))?.value)
           }
@@ -308,7 +315,7 @@ export function WorktreeBar({
           {busy === 'merge'
             ? t('worktreeCycle.merge.working')
             : t('worktreeCycle.merge.action', { base: info.baseBranch })}
-        </button>
+        </ReasonButton>
         {(info.merged || prMerged) && (
           <button
             className="btn small"
@@ -354,6 +361,7 @@ export function WorktreeBar({
           busy={busy}
           branch={info.branch}
           remoteToo={prMerged}
+          dirty={info.dirty}
           actions={actions}
         />
       )}
@@ -363,14 +371,13 @@ export function WorktreeBar({
           dirty={mainDirty}
           busy={busy !== null}
           onCommit={async (message, files, left) => {
-            if (!(await run('merge', () => api.commitMain(conversationId, { message, files })))) {
-              return
-            }
             // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion, puis remis.
-            if (left > 0) setStashed(true)
+            // Fiche 287 : un seul appel, le main ne committe que si rien ne refuse la fusion.
+            const commit = { message, files }
             const merged = await run('merge', () =>
-              left > 0 ? api.merge(conversationId, { stash: true }) : api.merge(conversationId)
+              api.merge(conversationId, left > 0 ? { stash: true, commit } : { commit })
             )
+            if (merged && left > 0) setStashed(true)
             showMerge(merged?.value)
           }}
           onStash={async () => {
@@ -385,8 +392,8 @@ export function WorktreeBar({
         </div>
       )}
       {/* Le lien de la PR est sur la carte : la note ne le répète pas. */}
-      {note && !(note.kind === 'pr' && pr?.status === 'found') && (
-        <WorktreeNote note={note} busy={busy} onUndo={undo} />
+      {shownNote && !(shownNote.kind === 'pr' && pr?.status === 'found') && (
+        <WorktreeNote note={shownNote} busy={busy} onUndo={undo} />
       )}
     </div>
   )
@@ -446,6 +453,7 @@ function WorktreeForm({
   busy,
   branch,
   remoteToo,
+  dirty,
   actions
 }: {
   mode: Mode
@@ -456,10 +464,19 @@ function WorktreeForm({
   branch: string
   /** PR fusionnée : la branche part aussi sur GitHub (0.9.1, D19). */
   remoteToo: boolean
+  /** Fichiers non commités du worktree : « Nettoyer » les supprimerait (N1). */
+  dirty: number
   actions: Actions
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(mode)
+  // « Nettoyer » qui perdrait des fichiers : « Garder » prend le focus, même si le compte arrive
+  // après l'ouverture de la question (relecture du dépôt en cours, N1).
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const losing = mode.kind === 'cleanup' && dirty > 0
+  useEffect(() => {
+    if (losing) keepRef.current?.focus()
+  }, [losing])
   const current = draft.kind === mode.kind ? draft : mode
   const cancel = (
     <button className="btn small ghost" onClick={actions.close}>
@@ -569,8 +586,23 @@ function WorktreeForm({
               components={{ code: <code /> }}
             />
           </span>
+          {/* Travail qui serait perdu (recette du 2026-11-25, N1) : dit, et « Garder » par défaut. */}
+          {dirty > 0 && (
+            <span
+              className="worktree-cleanup-loss"
+              role="alert"
+              data-testid="worktree-cleanup-loss"
+            >
+              {t('worktreeCycle.cleanup.loss', { count: dirty })}
+            </span>
+          )}
           <div className="worktree-form-actions">
-            <button className="btn small ghost" onClick={actions.close}>
+            <button
+              className={`btn small ${dirty > 0 ? 'primary' : 'ghost'}`}
+              onClick={actions.close}
+              ref={keepRef}
+              data-testid="worktree-cleanup-keep"
+            >
               {t('worktreeCycle.cleanup.keep')}
             </button>
             <button
@@ -585,6 +617,29 @@ function WorktreeForm({
         </div>
       )
   }
+}
+
+/** Pourquoi « Fusionner » ne part pas (tour de l'agent, non commité, rien) ; `undefined` : il part. */
+function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined {
+  switch (mergeBlocker(info)) {
+    case 'turn':
+      return t('worktreeCycle.merge.turn')
+    case 'dirty':
+      return t('worktreeCycle.merge.dirty', { count: info.dirty })
+    case 'nothing':
+      return t('worktreeCycle.merge.nothing', { base: info.baseBranch })
+    default:
+      return undefined
+  }
+}
+
+/**
+ * La note de la dernière action ; sinon, une résolution de l'agent à relire dite par le main
+ * (fiche 289 : fille, d'où elle survit au redémarrage).
+ */
+function noteOrReview(note: Note | null, info: WorktreeCycleView): Note | null {
+  if (note || !info.review || info.merging) return note
+  return { kind: 'resolved', files: info.review.files, base: info.baseBranch }
 }
 
 /** Ce que la dernière action a donné ; un commit peut être défait tant qu'il est le dernier. */
@@ -617,6 +672,11 @@ function WorktreeNote({
         return t('worktreeCycle.merge.dirty', { count: note.count })
       case 'aborted':
         return t('worktreeCycle.merge.aborted')
+      case 'resolved':
+        return t('worktreeCycle.merge.resolved', {
+          files: new Intl.ListFormat(currentLocale(), { type: 'conjunction' }).format(note.files),
+          base: note.base
+        })
       case 'pr':
         return (
           <Trans
@@ -647,8 +707,16 @@ function WorktreeNote({
     }
   }
   return (
-    <div className="panel-note worktree-note" data-testid="worktree-note">
-      <CircleCheck size={13} />
+    <div
+      className={`panel-note worktree-note${note.kind === 'resolved' ? ' review' : ''}`}
+      data-testid="worktree-note"
+      data-kind={note.kind}
+    >
+      {note.kind === 'resolved' ? (
+        <TriangleExclamationPoint size={13} />
+      ) : (
+        <CircleCheck size={13} />
+      )}
       <span>{text()}</span>
       {note.kind === 'committed' && (
         <button

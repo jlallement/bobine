@@ -10,6 +10,7 @@
  * Fiche 197 : chaque fil garde une copie de l'enregistrement de sa conversation (`record`). Index
  * et copie perdus, la liste est refaite à partir des fils ; un fil absent de l'index y revient.
  */
+import type { RoundtableSeatState } from '@shared/roundtable'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -82,6 +83,13 @@ export interface ConversationRecord {
   controls?: ConversationControls
   /** Dernier tour arrêté avant la fin (`cancelled`), jusqu'au tour suivant (fiche 258). */
   turnStopped?: true
+  /**
+   * Participant d'un tour de table (fiche 285) : l'identifiant du tour. Aucun outil de Bobine, ni
+   * commande ni écriture accordée (`host-options.ts`).
+   */
+  roundtable?: string
+  /** Sa place dans le tour (fiche 285) : son état, et le tour en cours ou non. */
+  roundtableSeat?: { state: RoundtableSeatState; active: boolean; since?: number }
 }
 
 export const SAFE_ID = /^[\w-]+$/
@@ -103,7 +111,7 @@ export function isRecord(value: unknown): value is ConversationRecord {
 
 /** Résumé de consommation vérifié : un résumé mal formé est retiré, pas la conversation. */
 function withUsage(record: ConversationRecord): ConversationRecord {
-  const checked = withControls(withTurnStopped(withSpace(withRole(record))))
+  const checked = withControls(withTurnStopped(withSpace(withSeat(withRole(record)))))
   if (checked.usage === undefined) return checked
   const { usage, ...rest } = checked
   const digest = parseUsageDigest(usage)
@@ -132,6 +140,24 @@ function withSpace(record: ConversationRecord): ConversationRecord {
   const { space: _ignored, ...rest } = record
   return rest
 }
+
+/** Participant d'un tour de table (fiche 285) : un identifiant court, sinon retiré. */
+function withSeat(record: ConversationRecord): ConversationRecord {
+  const { roundtable: id, roundtableSeat: seat, ...rest } = record
+  if (id === undefined) return rest
+  if (typeof id !== 'string' || !id || id.length > 200) return rest
+  const valid =
+    typeof seat === 'object' &&
+    seat !== null &&
+    SEAT_STATES.includes(seat.state) &&
+    typeof seat.active === 'boolean'
+  if (!valid) return { ...rest, roundtable: id }
+  const { since, ...kept } = seat
+  const timed = typeof since === 'number' && Number.isFinite(since) ? { since } : {}
+  return { ...rest, roundtable: id, roundtableSeat: { ...kept, ...timed } }
+}
+
+const SEAT_STATES: readonly unknown[] = ['waiting', 'working', 'answered', 'stopped', 'error']
 
 /** Tour arrêté (fiche 258) : seule valeur retenue, `true` ; toute autre est retirée. */
 function withTurnStopped(record: ConversationRecord): ConversationRecord {

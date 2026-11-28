@@ -29,6 +29,7 @@ import { reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { t } from 'i18next'
 import { ipcErrorText } from './ipc-errors'
 import { forgetView } from './changes-view-memory'
+import { forgetFilesState } from './files-state'
 import { useBesideActions } from './beside-actions'
 
 /**
@@ -561,6 +562,8 @@ export function useConversations() {
     backupHistory: (): Promise<string | null> => window.api.app.backupHistory(),
     remove: (id: string, options: DeleteOptions = {}) => {
       forgetView(id)
+      // Onglet Fichiers (fiche 271, M9) : son état et son onglet ouvert ne survivent pas.
+      forgetFilesState(id)
       const ids = [
         id,
         ...(options.children === 'delete' ? descendants(state.list, id).map((c) => c.id) : [])

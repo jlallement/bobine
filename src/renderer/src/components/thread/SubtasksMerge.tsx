@@ -12,9 +12,12 @@ import type { ConversationSummary } from '@shared/agent'
 import { recommendedIds, type ChildVerdict } from '@shared/children'
 import {
   mergeActive,
+  mergeBlockReasons,
   mergeable,
   mergedRows,
   mergeSummary,
+  resolvedGone,
+  resolvedLeft,
   settledMerge,
   type ChildrenMerge,
   type ChildrenMergePlan,
@@ -23,9 +26,9 @@ import {
   type MergeRowState
 } from '@shared/children-merge'
 import { currentLocale } from '@shared/i18n/format'
-import { translate } from '@shared/i18n/message'
+import { translate, type Message } from '@shared/i18n/message'
 import type { TranscriptItem } from '@shared/transcript'
-import type { StashOutcome } from '@shared/worktree-cycle'
+import type { CommitRequest, StashOutcome } from '@shared/worktree-cycle'
 import { lastMergeFor } from '@shared/work-groups'
 import {
   forgetPlans,
@@ -38,6 +41,7 @@ import {
 } from './merge-plan-store'
 import { ipcErrorText } from '../../ipc-errors'
 import { MainDirtyCard, stashSentence } from '../panel/MainDirtyCard'
+import { ReasonButton } from '../common/ReasonButton'
 
 /**
  * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : l'état de
@@ -50,26 +54,42 @@ import { MainDirtyCard, stashSentence } from '../panel/MainDirtyCard'
 export interface ChildrenMergeActions {
   /** `ids` : seulement ces travaux (une carte de groupe ou de travail, fiche 264). */
   plan: (motherId: string, ids?: string[]) => Promise<ChildrenMergePlan>
-  /** `stash` : « Mettre de côté » le dossier principal le temps de la fusion (fiche 123). */
-  start: (motherId: string, ids: string[], cleanup: boolean, stash?: true) => Promise<unknown>
+  /**
+   * `stash` : « Mettre de côté » le dossier principal le temps de la fusion (fiche 123) ; `commit` :
+   * « Committer puis fusionner », commité par le main seulement si rien ne refuse la fusion
+   * (fiche 287).
+   */
+  start: (
+    motherId: string,
+    ids: string[],
+    cleanup: boolean,
+    stash?: true,
+    commit?: CommitRequest
+  ) => Promise<unknown>
   /** `runId` : la fusion de cette carte seulement (fiche 264). */
   stop: (motherId: string, runId?: string) => Promise<unknown>
-  /** « Committer d'abord » : ces fichiers, dans le dossier principal (fiche 123). */
-  commitMain: (motherId: string, request: { message: string; files: string[] }) => Promise<unknown>
   /** « Abandonner » : `git merge --abort` dans la fille (fiche 110). */
   abort: (childId: string) => Promise<unknown>
-  /** Ouvre la fille et sa vue Git (où la fiche 110 montre le conflit). */
-  openGit: (childId: string) => void
+  /**
+   * Ouvre la fille et sa vue Git (où la fiche 110 montre le conflit) ; `conversation` : la vue de
+   * ses modifications, où se lit la résolution de son agent (fiche 289).
+   */
+  openGit: (childId: string, view?: 'conversation') => void
 }
 
 /** Actions de la fusion branchées sur l'IPC ; `openGit` : ouvrir la fille et sa vue Git. */
-export function childrenMergeActions(openGit: (childId: string) => void): ChildrenMergeActions {
+export function childrenMergeActions(
+  openGit: (childId: string, view?: 'conversation') => void
+): ChildrenMergeActions {
   return {
     plan: window.api.children.mergePlan,
-    start: (id, ids, cleanup, stash) =>
-      window.api.children.merge(id, ids, { cleanup, ...(stash ? { stash } : {}) }),
+    start: (id, ids, cleanup, stash, commit) =>
+      window.api.children.merge(id, ids, {
+        cleanup,
+        ...(stash ? { stash } : {}),
+        ...(commit ? { commit } : {})
+      }),
     stop: window.api.children.mergeStop,
-    commitMain: window.api.children.commitMain,
     abort: window.api.worktree.mergeAbort,
     openGit
   }
@@ -184,6 +204,11 @@ export function rowMergeState(
   const candidate = plan?.children.find((c) => c.id === childId)
   if (merge && mergeActive(merge) && row) return row.state
   if (candidate?.state === 'merged') return 'merged'
+  // Fiche 289 : à relire tant qu'il n'est pas fusionné — même lu dans un plan d'avant la
+  // conclusion (« conflit ») ; plus rien à relire si son dossier ou sa branche ont disparu.
+  if (row?.state === 'resolved') {
+    return plan && (!candidate || candidate.state === 'error') ? undefined : 'resolved'
+  }
   if (candidate?.state === 'conflict') return 'conflict'
   if (!row) return undefined
   if (row.state === 'pending') return merge?.status === 'done' ? undefined : 'pending'
@@ -195,6 +220,7 @@ const ROW_KEYS = {
   pending: 'childrenMerge.row.pending',
   merging: 'childrenMerge.row.merging',
   resolving: 'childrenMerge.row.resolving',
+  resolved: 'childrenMerge.row.resolved',
   merged: 'childrenMerge.row.merged',
   'up-to-date': 'childrenMerge.row.upToDate',
   conflict: 'childrenMerge.row.conflict',
@@ -207,6 +233,7 @@ const WORK_ROW_KEYS = {
   pending: 'workGroup.merge.row.pending',
   merging: 'workGroup.merge.row.merging',
   resolving: 'workGroup.merge.row.resolving',
+  resolved: 'workGroup.merge.row.resolved',
   merged: 'workGroup.merge.row.merged',
   'up-to-date': 'workGroup.merge.row.upToDate',
   conflict: 'workGroup.merge.row.conflict',
@@ -263,6 +290,8 @@ export function MergeRowBadge({
   const busy = state === 'merging' || state === 'resolving'
   const Icon = busy ? LoaderCircle : state === 'merged' || state === 'up-to-date' ? Check : null
   const failed = state === 'conflict' || state === 'failed'
+  // Fiche 289 : conflit résolu par son agent, à relire (pas une erreur, une attente).
+  const attention = failed || state === 'resolved'
   return (
     <span
       className={`subtask-merge-state ${state}`}
@@ -270,7 +299,7 @@ export function MergeRowBadge({
       data-state={state}
     >
       {Icon && <Icon size={12} className={busy ? 'spin' : undefined} />}
-      {failed && <CircleExclamationPoint size={12} />}
+      {attention && <CircleExclamationPoint size={12} />}
       {t(keys[state])}
       {cleaned && ` · ${t(TEXTS[works ? 'works' : 'children'].cleaned)}`}
     </span>
@@ -327,11 +356,14 @@ export function SubtasksMergeFooter({
   actions,
   verdicts,
   works = false,
-  extra
+  extra,
+  onReview
 }: {
   motherId: string
   state: ChildrenMergeState
   actions: ChildrenMergeActions
+  /** « Faire relire » un travail (fiche 265) : proposé sur un conflit résolu à relire (fiche 289). */
+  onReview?: ((childId: string) => void) | undefined
   /** Recommandations de la mère (fiche 160). */
   verdicts?: ReadonlyMap<string, ChildVerdict>
   /** Pied d'une carte de groupe (fiche 264) : ses textes, en « travaux ». */
@@ -381,6 +413,8 @@ export function SubtasksMergeFooter({
   const ready = plan ? mergeable(plan) : []
   // Arrêtée sur une fille encore en conflit : la reprise remplace « Fusionner les N ».
   const conflictRow = conflictLeft(merge, plan)
+  // Fiche 289 : arrêtée sur un conflit résolu par son agent ; la fusion repart par le pied habituel.
+  const reviewRow = conflictRow ? undefined : resolvedLeft(merge, plan)
   const sentences = plan ? mergeSummary(plan, titles) : []
   const lone = extra ? <div className="subtasks-merge-actions">{extra}</div> : null
   if (!merge && sentences.length === 0) return lone
@@ -416,7 +450,36 @@ export function SubtasksMergeFooter({
   return (
     <div className="subtasks-merge" data-testid="subtasks-merge">
       {merge && (
-        <MergeResult merge={merge} conflict={conflictRow} titles={titles} vocabulary={vocabulary} />
+        <MergeResult
+          merge={merge}
+          conflict={conflictRow}
+          review={reviewRow}
+          gone={resolvedGone(merge, plan)}
+          titles={titles}
+          vocabulary={vocabulary}
+        />
+      )}
+      {reviewRow && (
+        <div className="subtasks-merge-actions" data-testid="subtasks-merge-review">
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => actions.openGit(reviewRow.childId, 'conversation')}
+            data-testid="subtasks-merge-resolution"
+          >
+            {t('childrenMerge.showResolution')}
+          </button>
+          {onReview && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => onReview(reviewRow.childId)}
+              data-testid="subtasks-merge-review-request"
+            >
+              {t('workCard.review')}
+            </button>
+          )}
+        </div>
       )}
       {conflictRow ? (
         <div className="subtasks-merge-actions">
@@ -448,9 +511,12 @@ export function SubtasksMergeFooter({
         sentences.length > 0 &&
         plan && (
           <>
-            <div className="subtasks-merge-text" data-testid="subtasks-merge-summary">
-              {sentences.map(translate).join(' ')}
-            </div>
+            {/* Fiche 289 : « ne touchent pas les mêmes fichiers » contredirait le conflit à relire. */}
+            {!reviewRow && (
+              <div className="subtasks-merge-text" data-testid="subtasks-merge-summary">
+                {sentences.map(translate).join(' ')}
+              </div>
+            )}
             {advised && (
               <MergeAdvice
                 vocabulary={vocabulary}
@@ -467,13 +533,14 @@ export function SubtasksMergeFooter({
                 dirty={{ ...plan.blocked, root: plan.blocked.path }}
                 busy={busy || plan.running}
                 onCommit={(message, files, left) =>
-                  void run(async () => {
-                    await actions.commitMain(motherId, { message, files })
-                    // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion.
-                    await (left > 0
-                      ? actions.start(motherId, ids, cleanup, true)
-                      : actions.start(motherId, ids, cleanup))
-                  })
+                  // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion. Fiche 287 :
+                  // un seul appel, le main ne committe que si rien ne refuse la fusion.
+                  void run(() =>
+                    actions.start(motherId, ids, cleanup, left > 0 ? true : undefined, {
+                      message,
+                      files
+                    })
+                  )
                 }
                 onStash={() => void run(() => actions.start(motherId, ids, cleanup, true))}
               >
@@ -487,7 +554,13 @@ export function SubtasksMergeFooter({
                 ids={ids}
                 others={others}
                 advised={advised}
-                disabled={busy || !!plan.blocked || plan.running}
+                disabled={busy}
+                // Fiche 287 : grisé, il dit pourquoi (fusion en cours, base ailleurs, travaux au
+                // travail ou non commités), au survol et au clavier.
+                startReason={reasonText(mergeBlockReasons(plan, ids, titles))}
+                othersReason={reasonText(
+                  mergeBlockReasons(plan, [...ids, ...others.map((c) => c.id)], titles)
+                )}
                 titles={titles}
                 onStart={(list) => void run(() => actions.start(motherId, list, cleanup))}
                 extra={extra}
@@ -504,6 +577,10 @@ export function SubtasksMergeFooter({
   )
 }
 
+/** Raisons d'un bouton grisé, en une phrase ; `undefined` : rien ne l'empêche. */
+const reasonText = (reasons: readonly Message[]): string | undefined =>
+  reasons.length > 0 ? reasons.map(translate).join(' ') : undefined
+
 /**
  * « Fusionner les N (recommandées) dans main » et, si la mère n'en recommande pas certaines,
  * « Inclure les M autres… » qui demande confirmation (fiche 160). Ordre de lancement gardé.
@@ -517,6 +594,8 @@ function MergeButtons({
   others,
   advised,
   disabled,
+  startReason,
+  othersReason,
   titles,
   onStart,
   children
@@ -530,7 +609,12 @@ function MergeButtons({
   ids: string[]
   others: MergeCandidate[]
   advised: boolean
+  /** Une action de la carte est en cours : rien à expliquer. */
   disabled: boolean
+  /** Pourquoi « Fusionner … » ne part pas (fiche 287) ; absent : il part. */
+  startReason?: string | undefined
+  /** Pourquoi « Inclure les M autres… » et sa confirmation ne partent pas. */
+  othersReason?: string | undefined
   titles: (list: readonly string[]) => string
   onStart: (ids: string[]) => void
   children: ReactNode
@@ -560,9 +644,10 @@ function MergeButtons({
           >
             {t('childrenMerge.recommended.cancel')}
           </button>
-          <button
+          <ReasonButton
             className="btn small primary"
             disabled={disabled}
+            reason={othersReason}
             onClick={() => {
               setConfirming(false)
               onStart(all)
@@ -571,7 +656,7 @@ function MergeButtons({
           >
             <GitMerge size={13} />
             {t(texts.confirmAction, { count: all.length })}
-          </button>
+          </ReasonButton>
           {vocabulary !== 'works' && children}
         </div>
       </div>
@@ -581,19 +666,21 @@ function MergeButtons({
     <div className="subtasks-merge-actions">
       {extra}
       {others.length > 0 && (
-        <button
+        <ReasonButton
           className="btn small"
           disabled={disabled}
+          reason={othersReason}
           onClick={() => setConfirming(true)}
           data-testid="subtasks-merge-others"
         >
           {t(texts.others, { count: others.length })}
-        </button>
+        </ReasonButton>
       )}
       {(!advised || ids.length > 0) && (
-        <button
+        <ReasonButton
           className="btn small primary"
-          disabled={disabled || ids.length === 0}
+          disabled={disabled}
+          reason={startReason}
           onClick={() => onStart(ids)}
           data-testid="subtasks-merge-start"
         >
@@ -601,7 +688,7 @@ function MergeButtons({
           {advised
             ? t(texts.recommendedAction, { count: ids.length, base })
             : t(texts.action, { count: ids.length, base })}
-        </button>
+        </ReasonButton>
       )}
       {vocabulary !== 'works' && children}
     </div>
@@ -674,11 +761,17 @@ function MergeProgress({
 function MergeResult({
   merge,
   conflict,
+  review,
+  gone,
   titles,
   vocabulary
 }: {
   merge: ChildrenMerge & { interrupted?: true }
   conflict: ChildrenMergeRow | undefined
+  /** Conflit résolu par son agent, à relire avant de fusionner (fiche 289). */
+  review: ChildrenMergeRow | undefined
+  /** Le même, mais son dossier de travail ou sa branche n'existent plus (fiche 289). */
+  gone: ChildrenMergeRow | undefined
   titles: (list: readonly string[]) => string
   vocabulary: Vocabulary
 }) {
@@ -701,6 +794,20 @@ function MergeResult({
     sentences.push(
       t('childrenMerge.result.failed', { title: titles([failed.title]), error: failed.error ?? '' })
     )
+  } else if (gone) {
+    sentences.push(t('childrenMerge.result.reviewGone', { title: titles([gone.title]) }))
+  } else if (review) {
+    // L'action d'abord (revue UX/BA) : la ligne à relire, puis ce qui est déjà entré dans la base.
+    sentences.push(
+      t('childrenMerge.result.review', {
+        title: titles([review.title]),
+        files: (review.files ?? []).join(', '),
+        base: merge.base
+      })
+    )
+    if (merged > 0) {
+      sentences.push(t('childrenMerge.result.reviewMerged', { count: merged, base: merge.base }))
+    }
   } else if (merge.status === 'done') {
     sentences.push(
       t(texts.done, {
@@ -724,12 +831,22 @@ function MergeResult({
   const ok = merge.status === 'done'
   return (
     <div
-      className={`subtasks-merge-result${ok ? ' ok' : conflict || failed ? ' err' : ''}`}
+      className={`subtasks-merge-result${ok ? ' ok' : conflict || failed || gone ? ' err' : review ? ' warn' : ''}`}
       data-testid="subtasks-merge-result"
       data-status={merge.status}
     >
-      {ok ? <Check size={13} /> : conflict || failed ? <CircleExclamationPoint size={13} /> : null}
-      <span>{sentences.join(' ')}</span>
+      {ok ? (
+        <Check size={13} />
+      ) : conflict || failed || review || gone ? (
+        <CircleExclamationPoint size={13} />
+      ) : null}
+      {review ? (
+        <span>
+          <strong>{sentences[0]}</strong> {sentences.slice(1).join(' ')}
+        </span>
+      ) : (
+        <span>{sentences.join(' ')}</span>
+      )}
     </div>
   )
 }

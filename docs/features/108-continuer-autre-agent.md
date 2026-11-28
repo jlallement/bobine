@@ -162,3 +162,26 @@ Pas de nouvelle dépendance.
   e2e, puis choix souris, pour éviter que le relâchement CDP du clic d’ouverture sélectionne une
   destination arrivée sous le pointeur. Mêmes contrôles de destination, confirmation, fil, titre
   et contexte transmis une fois ; aucun changement du menu du produit.
+
+- 2026-11-25 (évaluation réelle de la 1.2.0-beta.1, E7, fix17) : un modèle entrait dans les
+  « récents » du profil à chaque instantané de session où il était le modèle en cours (`noteModels`
+  sur chaque `status`), donc au seul choix dans la puce ou refusé au premier message (le menu des
+  participants du tour de table proposait « GPT-5.5 (récents) », refusé par le compte). Désormais
+  la liste des modèles suit toujours les instantanés, mais un modèle n'entre dans les récents qu'à la
+  fin d'un tour réussi sur lui (`turn-end` non arrêté ; jamais sur un refus, une erreur ou un
+  choix), `noteUsedModel`. Lecteurs touchés : « Continuer avec un autre agent » (`handover.ts`) et
+  les participants du tour de table (`roundtable/options.ts`) : moins de récents, seulement des
+  modèles qui ont répondu ; un profil neuf n'en a aucun avant son premier tour réussi ; l'essai d'un
+  agent hors conversation (tour de table) n'en ajoute plus. Le sélecteur de modèle de la saisie ne
+  lit pas les récents. Récents déjà enregistrés gardés tels quels (pas de migration cette nuit).
+  Essais : `models-seen.test.ts`, `manager.test.ts` (modèle choisi sans réponse : absent ; après un
+  tour : en tête ; rouge avant).
+- 2026-11-25 (fix18, régression d'E7 trouvée par la suite e2e complète de la 1.2.0-beta.2) : le
+  menu des participants du tour de table ne montrait plus le modèle de la conversation (l'arbitre,
+  désactivé « écrit la synthèse ») quand il venait d'être choisi : la liste principale du menu est
+  « récents + cochés », et ce modèle n'entre plus dans les récents avant d'avoir répondu. Corrigé dans
+  le menu (`roundtable-view.ts`) : l'arbitre est toujours dans la liste principale, récent ou non.
+  Autres lecteurs des récents vérifiés : « Continuer avec un autre agent » (les récents ne sont que
+  des raccourcis ; « Choisir le modèle de … » propose tous les modèles annoncés), tâches filles,
+  relecture et puce de la saisie (réglage de modèle de la session, pas les récents), nom des
+  participants (`new-roundtable.ts`, modèles annoncés) : rien d'autre à corriger.

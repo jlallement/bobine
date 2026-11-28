@@ -182,6 +182,47 @@ Dependabot comme les autres.
   `settings` (`BOBINE_PLATFORM=linux`, 4 × 2 passages) : fermetures, sous-menus, Aurore nuit verts ;
   seules restent les vérifications de la barre d'Electron, propres au Mac. À relancer : `settings`
   sur GitHub Linux.
+- 2026-11-25 — Diagnostic du lot anglais lent sur le runner Mac (branche `1.2` : anglais 23 à
+  33 min contre 15 à 22 en français, échecs « agent pas prêt » ; Linux vert). Avant : seul
+  `withApp` vérifiait les survivants, et seulement ceux qui citent le dossier de données de l'app
+  (fiche 208 : attendus 3 à 10 s, puis tués et l'essai échoue en les nommant) ; rien pour un
+  processus d'une suite hors de ce dossier, ni au niveau du lot. Ajouté, sans rien faire échouer :
+  relevé de fin de lot dans `e2e/run.mjs` (`scripts/e2e-leftovers.mts`, testé) — processus du lot
+  encore vivants (marque `BOBINE_E2E_RUN` dans l'environnement, groupe du lanceur, dépôt, dossier
+  `bob-e2e-`, descendants), avec pid, âge, %CPU, commande, et charge, cœurs, mémoire libre ;
+  étape « Relevé entre le français et l'anglais » dans `e2e.yml` (même relevé sans marque,
+  `hw.ncpu`, mémoire, `memory_pressure`, plus gros consommateurs). Limite : macOS ne montre pas
+  l'environnement des binaires d'Apple (`sh`, `sleep`, `/usr/bin/git`) ; un tel orphelin
+  détaché, hors du groupe du lanceur et sans chemin du dépôt, échappe au relevé. En local
+  (`quick`, `browser-annotate`, `tour-de-table-vie`, `launch`, 5 jobs ; puis `launch`, `quick`
+  en anglais, un job) : aucun processus restant.
+- 2026-11-25 — Relevé sur le runner Mac (run 45674773577, lot vert) : aucun processus restant
+  après le français ni après l'anglais ; machine à 3 cœurs et 7 Gio, charge 14,8 / 17,7 / 20,9
+  (1, 5, 15 min) en fin de lot français, 11,9 / 13,6 / 15,5 en fin d'anglais, 1,5 à 2,3 Gio
+  libres. Piste : la densité, 3 jobs par défaut en CI (`DEFAULT_JOBS`) soit un par cœur, quand
+  la règle locale en donne un pour 3 cœurs. Pour mesurer : entrée `jobs` du lancement à la main
+  de `e2e.yml` (par l'environnement, nombre de 1 à 12 ou rien ; lots français, anglais et
+  suites indicatives, macOS et Linux, où le défaut reste 2) ; jobs du lot écrits en tête du
+  relevé ; « Broken pipe » de `ps | head` supprimé. Défaut en CI inchangé tant que les mesures
+  `jobs=2` / `jobs=3` ne sont pas faites (règle proposée à part : branche `1.2-e2e-jobs-rule`).
+- 2026-11-25 — Règle proposée (branche `1.2-e2e-jobs-rule`, à fusionner selon les mesures
+  `jobs=2` / `jobs=3`) : `defaultJobs` d'après les cœurs aussi en CI, un job pour 2 cœurs arrondi
+  au-dessus, entre 1 et `CI_MAX_JOBS` = 3 (remplace `DEFAULT_JOBS`) : 2 sur le runner Mac (3
+  cœurs) et sur le runner Linux (4 cœurs, déjà `--jobs 2` dans `e2e.yml`).
+- 2026-11-25 — `verify (Windows)` rouge deux fois de suite sur le commit de la 1.2.0-beta.2
+  (d98d1aac, run 45704718911) : délais de 15 s dépassés sur des essais différents à chaque
+  tentative (`ipc-agent`, `manager-discussion`, puis `worktrees`), essais de 1 à 2 s d'habitude ;
+  macOS et Linux verts. Cause retenue : la concurrence sur un runner lent. Vitest prend par
+  défaut cœurs − 1 workers (3 sur `windows-2025`, 4 vCPU attendus : à confirmer dans le journal),
+  chacun pouvant lancer des agents node. Mesure, Windows en CI seulement : un worker pour deux
+  cœurs (`BOBINE_TEST_WORKERS`, posé par `ci.yml`, lu par `vitest.config.ts`) ; rien ne change en
+  local ni sur macOS et Linux. En CI, `verify` écrit aussi un rapport JSON de vitest puis
+  `scripts/test-report.mts` : cœurs, workers, charge (pas sous Windows), mémoire, les dix essais
+  les plus lents, que les tests passent ou non. Délai d'essai porté à 30 s sous Windows en CI :
+  commit séparé, facultatif.
+- 2026-11-25 — Délai par essai à 30 s sous Windows en CI (`BOBINE_TEST_TIMEOUT_MS`, posé par
+  `ci.yml`, au moins 15 s ; partout ailleurs 15 s) : en plus des workers, jamais à leur place. Un
+  essai bloqué échoue toujours, 15 s plus tard ; les délais propres à un essai sont inchangés.
 
 ## Reste à vérifier sur GitHub (après la poussée)
 

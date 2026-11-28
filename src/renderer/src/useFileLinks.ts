@@ -11,12 +11,18 @@ import type { PanelState } from './usePanel'
 export type OpenFileLinkIn = (
   conversationId: string,
   href: string,
-  options: { reveal: boolean; base?: string }
+  options: Parameters<OpenFileLink>[1]
 ) => void
 
 /** Ce que les liens ouvrent dans le panneau (fonctions stables de `usePanel`). */
 export interface LinkPanel {
   showDocument: (conversationId: string, document: MarkdownDocument) => void
+  /** Onglet Fichiers sur un fichier, à la ligne (fiche 271, Q11). */
+  /** `conversationId` : la conversation du lien (la demande ne vaut que pour elle, C1). */
+  openFiles: (
+    request: { target: { root: number; path: string; line?: number } },
+    conversationId: string
+  ) => void
   update: (change: Partial<PanelState>) => void
 }
 
@@ -74,15 +80,33 @@ export function useFileLinks(options: {
   })
   const openFileLink = useCallback<OpenFileLinkIn>((id, href, linkOptions) => {
     const { panel: side, notices: notes } = actions.current
+    // `onMissing` reste ici : une fonction ne passe pas l'IPC.
+    const { onMissing, ...ipcOptions } = linkOptions
     window.api.fileLinks
-      .open(id, href, linkOptions)
+      .open(id, href, ipcOptions)
       .then((outcome: FileLinkOutcome) => {
         const note = openOutcomeNote(outcome)
         if (outcome.kind === 'preview') {
           side.showDocument(id, outcome.document)
+        } else if (outcome.kind === 'file') {
+          // Texte, code, Markdown, image d'un dossier de la conversation : dans l'onglet Fichiers,
+          // à la ligne, dans la conversation du lien.
+          side.openFiles(
+            {
+              target: {
+                root: outcome.root,
+                path: outcome.relative,
+                ...(outcome.line ? { line: outcome.line } : {})
+              }
+            },
+            id
+          )
         } else if (outcome.kind === 'browser') {
           // Page HTML (fiche 064) : ouverte dans le navigateur de la conversation.
           side.update({ open: true, tab: 'browser' })
+        } else if (outcome.kind === 'missing' && onMissing) {
+          // Lien du fil : il le dit lui-même, barré, et rien n'entre dans le fil (fiche 272, D2).
+          onMissing()
         } else if (note && outcome.kind === 'missing') {
           notes.warn(note)
         } else if (note) {

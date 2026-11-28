@@ -20,6 +20,7 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
+import type { CommitRequest } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
 import type { CheckRequest } from '@shared/onboarding'
@@ -100,6 +101,8 @@ export function createApi(
       /** Mode présentation (fiche 159). */
       presentation: () => invoke('app:presentation'),
       setPresentation: (active: boolean) => invoke('app:setPresentation', active),
+      /** Espace affiché, pour le menu (fiche 271). */
+      setSpace: (space: 'code' | 'discussion') => invoke('app:setSpace', space),
       onPresentation: (listener: (active: boolean) => void) =>
         subscribe('app:presentationChanged', listener),
       /** Erreur de l'interface, pour le journal de l'app (fiche 041). */
@@ -358,8 +361,11 @@ export function createApi(
       /** Descendance d'une conversation (fiche 228). */
       family: (id: string) => invoke('conversation:family', id),
       pin: (id: string, pinned: boolean) => invoke('conversation:pin', id, pinned),
-      /** Autres dossiers de la conversation (fiche 179). */
-      addFolder: (id: string) => invoke('conversation:addFolder', id),
+      /**
+       * Autres dossiers de la conversation (fiche 179). Sans `path` : la fenêtre native ; avec : un
+       * chemin saisi, ou celui d'un dossier glissé (`files.pathFor`), vérifié par le main (fiche 290).
+       */
+      addFolder: (id: string, path?: string) => invoke('conversation:addFolder', id, path),
       removeFolder: (id: string, folder: string) => invoke('conversation:removeFolder', id, folder),
       /** Plafond de coût de la conversation, `null` : celui des réglages (fiche 157). */
       setCostCap: (id: string, cap: ConversationCap | null) =>
@@ -483,13 +489,11 @@ export function createApi(
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
       undoCommit: (id: string, hash: string) => invoke('worktree:undoCommit', id, hash),
-      merge: (id: string, options?: { stash?: boolean }) =>
+      /** `commit` : « Committer puis fusionner », d'un seul geste côté main (fiche 287). */
+      merge: (id: string, options?: { stash?: boolean; commit?: CommitRequest }) =>
         invoke('worktree:merge', id, ...(options ? [options] : [])),
       mergeContinue: (id: string, options?: { stash?: boolean }) =>
         invoke('worktree:mergeContinue', id, ...(options ? [options] : [])),
-      /** « Committer d'abord » dans le dossier principal (fiche 123). */
-      commitMain: (id: string, request: { message: string; files: string[] }) =>
-        invoke('worktree:commitMain', id, request),
       mergeAbort: (id: string) => invoke('worktree:mergeAbort', id),
       resolveWithAgent: (id: string, options?: { stash?: boolean }) =>
         invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
@@ -520,12 +524,13 @@ export function createApi(
     children: {
       mergePlan: (motherId: string, ids?: string[]) =>
         invoke('children:mergePlan', motherId, ...(ids ? [ids] : [])),
-      merge: (motherId: string, ids: string[], options: { cleanup: boolean; stash?: boolean }) =>
-        invoke('children:merge', motherId, ids, options),
+      merge: (
+        motherId: string,
+        ids: string[],
+        options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
+      ) => invoke('children:merge', motherId, ids, options),
       mergeStop: (motherId: string, runId?: string) =>
-        invoke('children:mergeStop', motherId, ...(runId ? [runId] : [])),
-      commitMain: (motherId: string, request: { message: string; files: string[] }) =>
-        invoke('children:commitMain', motherId, request)
+        invoke('children:mergeStop', motherId, ...(runId ? [runId] : []))
     },
     /** Aparté : question à côté, hors du fil (fiche 180). */
     /** Accueil du premier lancement (fiche 188). */
@@ -606,6 +611,37 @@ export function createApi(
       exportRemove: (key: string, force?: boolean) =>
         invoke('roles:exportRemove', key, ...(force !== undefined ? [force] : []))
     },
+    /**
+     * Tour de table (fiche 285) : options du menu, lancement et gestes de la carte. L'élément du
+     * tour arrive par le flux d'évènements des conversations (pas d'abonnement propre).
+     */
+    roundtable: {
+      options: (conversationId: string) => invoke('roundtable:options', conversationId),
+      start: (conversationId: string, request: IpcArgs<'roundtable:start'>[1]) =>
+        invoke('roundtable:start', conversationId, request),
+      synthesize: (conversationId: string, roundtableId: string) =>
+        invoke('roundtable:synthesize', conversationId, roundtableId),
+      rebuttal: (conversationId: string, roundtableId: string) =>
+        invoke('roundtable:rebuttal', conversationId, roundtableId),
+      decide: (conversationId: string, roundtableId: string) =>
+        invoke('roundtable:decide', conversationId, roundtableId),
+      relaunch: (
+        conversationId: string,
+        roundtableId: string,
+        letter: IpcArgs<'roundtable:relaunch'>[2]
+      ) => invoke('roundtable:relaunch', conversationId, roundtableId, letter),
+      stop: (
+        conversationId: string,
+        roundtableId: string,
+        letter?: IpcArgs<'roundtable:stop'>[2]
+      ) =>
+        invoke(
+          'roundtable:stop',
+          conversationId,
+          roundtableId,
+          ...(letter !== undefined ? [letter] : [])
+        )
+    },
     /** Documents d'une discussion (fiche 224) : panneau « Documents », cartes du fil. */
     documents: {
       list: (conversationId: string) => invoke('documents:list', conversationId),
@@ -649,6 +685,18 @@ export function createApi(
       existing: (id: string, hrefs: string[], base?: string) =>
         invoke('files:existing', id, hrefs, ...(base !== undefined ? [base] : [])),
       readMarkdown: (id: string, path: string) => invoke('files:readMarkdown', id, path)
+    },
+    /** Vue des fichiers du dossier (fiche 271) : lecture seule, chemins vérifiés par le main. */
+    fileTree: {
+      roots: (id: string) => invoke('files:roots', id),
+      list: (id: string, root: number, dir: string) => invoke('files:list', id, root, dir),
+      listMany: (id: string, root: number, dirs: string[]) =>
+        invoke('files:listMany', id, root, dirs),
+      read: (id: string, root: number, path: string, known?: { modified: number; size: number }) =>
+        invoke('files:read', id, root, path, ...(known ? [known] : [])),
+      search: (id: string, root: number, query: string) => invoke('files:search', id, root, query),
+      reveal: (id: string, root: number, path: string) => invoke('files:reveal', id, root, path),
+      open: (id: string, root: number, path: string) => invoke('files:open', id, root, path)
     },
     /** Éditeur de l'utilisateur (fiche 156) : installés, et ouvrir un fichier à la ligne. */
     editors: {

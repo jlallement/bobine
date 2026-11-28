@@ -39,6 +39,8 @@ export interface AppCommandContext {
   summary: ConversationSummary | null
   snapshot: AgentSnapshot | null
   usage: ConversationUsage | undefined
+  /** Un tour de table est en cours dans cette conversation (fiche 285). */
+  roundtableRunning?: boolean
 }
 
 /** Ce qui fait les actions (la conversation active : `useConversations`). */
@@ -81,7 +83,7 @@ function choose(
 export function appCommandActions(
   name: AppCommandName,
   args: string,
-  { summary, snapshot, usage }: AppCommandContext
+  { summary, snapshot, usage, roundtableRunning }: AppCommandContext
 ): AppCommandAction[] {
   const agent = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? i18next.t('app.theAgent')
   switch (name) {
@@ -124,6 +126,20 @@ export function appCommandActions(
         : info(i18next.t('appCommands.splitEmpty'))
     case 'btw':
       return [{ type: 'aside', question: args }]
+    case 'roundtable':
+      // Tour de table (fiche 285) : la saisie le prend en charge dès `/roundtable ` ; ici, la
+      // commande seule (ou depuis un travail) explique, et rien ne part.
+      return info(
+        i18next.t(
+          summary?.space === 'discussion'
+            ? 'roundtable.error.discussion'
+            : roundtableRunning
+              ? 'roundtable.command.running'
+              : summary?.startedFrom
+                ? 'roundtable.error.task'
+                : 'roundtable.command.usage'
+        )
+      )
     case 'help':
       return info(
         mergeCommands(

@@ -34,21 +34,20 @@ import type { ConversationCap } from './cost-cap'
 import type { HandoverTarget } from './handover'
 import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
+import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
 import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
-import type {
-  FileLinkCheck,
-  FileLinkOutcome,
-  FileOpenOutcome,
-  MarkdownDocument
-} from './file-links'
+import type { FileOpenOutcome } from './file-links'
 import type { EditorInfo, EditorOpenOutcome } from './editors'
+import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
 import type {
   CommitOutcome,
+  CommitRequest,
   MergeOutcome,
+  ResolveOutcome,
   OrphanWorktree,
   PrOutcome,
   RemoteBranchOutcome,
@@ -64,6 +63,7 @@ import type { RuleFileView } from './rules'
 import type { AgentQuota } from './usage'
 import { USAGE_CHANNELS, type UsageIpcContract } from './usage-ipc'
 import type { MenuCommand } from './shortcuts'
+import type { AddFolderResult } from './extra-folders'
 import type { Language } from './i18n/language'
 import type { LogStatus, Verbosity } from './log-level'
 import type { AcpExchangesBatch, AcpExchangesSnapshot } from './acp-exchanges'
@@ -150,16 +150,20 @@ export interface IpcInvokeContract
     ProfileIpcContract,
     ApprovalRulesIpcContract,
     RolesIpcContract,
+    RoundtableIpcContract,
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
-    BrowserIpcContract {
+    BrowserIpcContract,
+    FilesIpcContract {
   'app:getInfo': { args: []; result: AppInfo }
   /** Polices installées (fiche 136), lues une fois par le main. */
   'app:fonts': { args: []; result: InstalledFonts }
   /** Mode présentation actif (fiche 159) ; jamais enregistré. */
   'app:presentation': { args: []; result: boolean }
   'app:setPresentation': { args: [active: boolean]; result: undefined }
+  /** Espace affiché (fiche 224) : le menu désactive ce qui n'y a pas cours (⌘P, ⇧⌘Y, fiche 271). */
+  'app:setSpace': { args: [space: 'code' | 'discussion']; result: undefined }
   /** Fenêtre À propos (fiche 116) : bloc d'infos techniques à copier (anglais, non traduit). */
   'about:technicalInfo': { args: []; result: string }
   /** Ferme la fenêtre À propos (Échap). */
@@ -406,10 +410,12 @@ export interface IpcInvokeContract
   /** Épingle une conversation en tête de la barre latérale (fiche 026). */
   'conversation:pin': { args: [id: string, pinned: boolean]; result: undefined }
   /**
-   * Autres dossiers de la conversation (fiche 179) : ajout par le dialogue natif (chemin choisi,
-   * `null` si annulé), retrait ; la session est rouverte si l'agent est prêt.
+   * Autres dossiers de la conversation (fiche 179) : ajout, retrait ; la session est rouverte si
+   * l'agent est prêt. Ajout sans `path` : par le dialogue natif (`null` si annulé) ; avec : le chemin
+   * saisi ou glissé (fiche 290). Les deux passent par la même vérification du main : dossier
+   * retenu, ou raison du refus.
    */
-  'conversation:addFolder': { args: [id: string]; result: string | null }
+  'conversation:addFolder': { args: [id: string, path?: string]; result: AddFolderResult | null }
   'conversation:removeFolder': { args: [id: string, folder: string]; result: undefined }
   /** Plafond de coût propre à la conversation, ou `null` pour celui des réglages (fiche 157). */
   'conversation:setCostCap': { args: [id: string, cap: ConversationCap | null]; result: undefined }
@@ -544,21 +550,6 @@ export interface IpcInvokeContract
   'changes:open': { args: [id: string, path: string]; result: FileOpenOutcome }
   /** Montre un fichier du dossier dans le Finder. */
   'changes:reveal': { args: [id: string, path: string]; result: undefined }
-  /**
-   * Clic sur un lien de fichier dans la conversation (fiche 052) : aperçu d'un `.md`, ouverture
-   * dans l'app par défaut, ou le Finder (dossier, exécutable, hors du dossier, ⌥-clic).
-   */
-  'files:openLink': {
-    args: [id: string, href: string, options?: { base?: string; reveal?: boolean }]
-    result: FileLinkOutcome
-  }
-  /**
-   * Parmi des liens de fichiers d'un message (code en ligne, fiche 272), ceux qui existent dans le
-   * dossier de la conversation : un seul appel par message, borné, confiné au dossier.
-   */
-  'files:existing': { args: [id: string, hrefs: string[], base?: string]; result: FileLinkCheck }
-  /** Relit un document Markdown du dossier pour l'aperçu. */
-  'files:readMarkdown': { args: [id: string, path: string]; result: MarkdownDocument }
   /** Éditeurs installés (fiche 156), détectés par le main. */
   'editors:list': { args: []; result: EditorInfo[] }
   /**
@@ -566,7 +557,12 @@ export interface IpcInvokeContract
    * `base` : dossier des chemins relatifs (celui du document en aperçu).
    */
   'editors:open': {
-    args: [id: string, editorId: string, path: string, options?: { line?: number; base?: string }]
+    args: [
+      id: string,
+      editorId: string,
+      path: string,
+      options?: { line?: number; base?: string; root?: number }
+    ]
     result: EditorOpenOutcome
   }
   /**
@@ -603,17 +599,17 @@ export interface IpcInvokeContract
   /**
    * Fusionne la branche dans la base (ADR-0022) : fait, rien à faire, conflits, à committer, ou
    * dossier principal non commité (fiche 123) ; `stash` : « Mettre de côté » le temps de la fusion.
+   * `commit` : « Committer puis fusionner » (fiches 123, 287) — ces fichiers du dossier principal,
+   * commités seulement si rien ne refuse la fusion (tour en cours, autres fichiers…).
    */
-  'worktree:merge': { args: [id: string, options?: { stash?: boolean }]; result: MergeOutcome }
+  'worktree:merge': {
+    args: [id: string, options?: { stash?: boolean; commit?: CommitRequest }]
+    result: MergeOutcome
+  }
   /** Reprend une fusion arrêtée sur des conflits, une fois les marqueurs retirés. */
   'worktree:mergeContinue': {
     args: [id: string, options?: { stash?: boolean }]
     result: MergeOutcome
-  }
-  /** « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. */
-  'worktree:commitMain': {
-    args: [id: string, request: { message: string; files: string[] }]
-    result: CommitOutcome
   }
   /** « Committer » hors worktree (fiche 123) : les fichiers cochés, dans le dossier de `id`. */
   'changes:commit': {
@@ -626,11 +622,12 @@ export interface IpcInvokeContract
   'worktree:mergeAbort': { args: [id: string]; result: undefined }
   /**
    * « Laisser l'agent résoudre » : envoie à la conversation les fichiers en conflit, attend la fin
-   * de son tour, puis reprend la fusion.
+   * de son tour, puis commite la résolution dans la branche (fiche 289) : la base n'avance qu'au
+   * clic suivant. Sans conflit en cours (résolu à la main), reprend la fusion.
    */
   'worktree:resolveWithAgent': {
     args: [id: string, options?: { stash?: boolean }]
-    result: MergeOutcome
+    result: ResolveOutcome
   }
   /** Pousse la branche et ouvre une PR vers la base par `gh` (détecté, jamais requis). */
   'worktree:pullRequest': {
@@ -669,16 +666,16 @@ export interface IpcInvokeContract
   'children:mergePlan': { args: [motherId: string, ids?: string[]]; result: ChildrenMergePlan }
   /**
    * Lance la fusion enchaînée de ces filles dans la base, l'une après l'autre ; son état suit
-   * dans le fil de la mère (élément `children-merge`). `cleanup` : « Puis nettoyer ».
+   * dans le fil de la mère (élément `children-merge`). `cleanup` : « Puis nettoyer » ; `commit` :
+   * « Committer puis fusionner » (fiches 123, 287), commité seulement si rien ne refuse la fusion.
    */
   'children:merge': {
-    args: [motherId: string, ids: string[], options: { cleanup: boolean; stash?: boolean }]
+    args: [
+      motherId: string,
+      ids: string[],
+      options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
+    ]
     result: ChildrenMerge
-  }
-  /** « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. */
-  'children:commitMain': {
-    args: [motherId: string, request: { message: string; files: string[] }]
-    result: CommitOutcome
   }
   /** « Arrêter » : la fusion en cours finit, les autres filles restent en attente. */
   'children:mergeStop': { args: [motherId: string, runId?: string]; result: undefined }
@@ -886,6 +883,7 @@ export const IPC_CHANNELS = [
   'app:fonts',
   'app:presentation',
   'app:setPresentation',
+  'app:setSpace',
   'about:technicalInfo',
   'about:close',
   'about:showChangelog',
@@ -1038,7 +1036,6 @@ export const IPC_CHANNELS = [
   'pr:mergeNow',
   'worktree:commit',
   'worktree:undoCommit',
-  'worktree:commitMain',
   'changes:commit',
   'changes:undoCommit',
   'worktree:merge',
@@ -1052,7 +1049,6 @@ export const IPC_CHANNELS = [
   'children:mergePlan',
   'children:merge',
   'children:mergeStop',
-  'children:commitMain',
   'aside:ask',
   'aside:close',
   'aside:view',
@@ -1068,9 +1064,6 @@ export const IPC_CHANNELS = [
   'changes:gitFile',
   'changes:open',
   'changes:reveal',
-  'files:openLink',
-  'files:existing',
-  'files:readMarkdown',
   'editors:list',
   'editors:open',
   'editors:openText',
@@ -1110,8 +1103,10 @@ export const IPC_CHANNELS = [
   ...PROFILE_CHANNELS,
   ...APPROVAL_RULES_CHANNELS,
   ...ROLES_CHANNELS,
+  ...ROUNDTABLE_CHANNELS,
   ...DOCUMENTS_CHANNELS,
   ...BROWSER_CHANNELS,
   ...APP_MENU_CHANNELS,
-  ...USAGE_CHANNELS
+  ...USAGE_CHANNELS,
+  ...FILES_CHANNELS
 ] as const satisfies readonly IpcChannel[]

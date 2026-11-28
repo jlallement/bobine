@@ -3,6 +3,7 @@ import {
   FileDiff,
   FileText,
   Files,
+  Folder,
   Gauge,
   Globe,
   ListChecks,
@@ -70,5 +71,6 @@ export const PANEL_ICONS: Record<PanelTab, ComponentType<IconProps>> = {
   acp: ArrowLeftRight,
   changes: FileDiff,
   document: FileText,
-  documents: Files
+  documents: Files,
+  files: Folder
 }

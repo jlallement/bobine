@@ -21,11 +21,14 @@ function Conversation({ inbox }: { inbox: ComposerInbox }) {
   )
 }
 
-/** Évènement de glisser avec le type « Files », comme depuis le Finder. */
+/**
+ * Évènement de glisser avec le type « Files », comme depuis le Finder : aucun jeton de l'arbre de
+ * l'onglet Fichiers (`getData` rend une chaîne vide pour un type absent, comme Chromium).
+ */
 function drag(type: 'dragEnter' | 'dragLeave' | 'drop', target: Element, files: File[] = []) {
   const event = createEvent[type](target)
   Object.defineProperty(event, 'dataTransfer', {
-    value: { types: ['Files'], files, dropEffect: 'none' }
+    value: { types: ['Files'], files, dropEffect: 'none', getData: () => '' }
   })
   fireEvent(target, event)
 }

@@ -1,6 +1,161 @@
 # What’s new
 
-What changes for you, version by version. Shown in Settings › About.
+What changes for you, version by version. Shown in Settings › What’s new.
+
+## 1.2.0 — November 28, 2026
+
+Since 1.0, 1.2 brings together what the 1.1 release candidates and the 1.2 pre-releases added.
+The essentials:
+
+- **Files tab**: the tree of the conversation’s folder in the right panel, each file opened
+  read-only; a comment on a line goes to the agent.
+- **Roundtable** (`/roundtable`): the same question goes to two to five models, none seeing the
+  others, then the conversation gives a synthesis. The round’s card shows what it used on a
+  single line, with a total that matches My activity.
+- **Other folders**: in the Session tab, a typed or pasted path, or a dragged folder; a refused
+  path says why.
+- **Conflict resolved by a task**: the resolution stays on its branch and the merge stops;
+  nothing goes into the main branch until you click.
+- **Tasks and merges**: cleaning up a task with uncommitted files says what would be lost, and
+  “Commit, then merge” is refused while an agent is still writing in the main folder.
+
+### Improved
+
+- **The message box lines up with the conversation**: what you type starts where the agent’s
+  reply starts and ends at the edge of your messages; the frame reaches slightly past them on
+  each side. Typed text is the size of your sent messages and follows the “Response size”
+  setting (Settings › Appearance) and presentation mode.
+
+## 1.2.0-rc.2 — November 27, 2026
+
+### New
+
+- **Other folders: a typed path or a dragged folder**: in the Session tab, the “Other folders”
+  row accepts a path typed on the keyboard (or pasted, `~/…` and `file://…` included) and a
+  folder dropped onto the field, besides the system window. A refused path says why (not found, a
+  file, too broad like your whole home folder, already inside the working folder…). A link is
+  followed: the agent gets access to the real folder, the one the list shows.
+
+### Fixes
+
+- **Conflict resolved by a task: nothing goes into the main branch without you.** When a merge
+  from a card hits a conflict and the task resolves it, the resolution stays on its branch and the
+  merge stops: the card says “conflict resolved · to review”, with “Show the resolution” and
+  “Get a review”. Same for “Let the agent resolve” in a worktree’s Git view. The merge only starts
+  when you click, with the usual checks. For a task, this state survives closing the app.
+- **Roundtable, “Used”**: a single line, with a total that matches My activity: synthesis,
+  decision, and everything the participants’ conversations used. “Ask … to apply it” counts with
+  the conversation. The details are in My activity.
+- **“Schedule…” tip**: it says “Same message on three different days”, which is what it really
+  counts, no longer “Third time you send this message”.
+- **Help**: the guide describes the first-launch welcome, the update notice, the Files tab,
+  `/roundtable` in the command list, and the 1.2 changes to tasks and other folders.
+
+## 1.2.0-rc.1 — November 26, 2026
+
+### New
+
+- **Build Bobine with Electron 45.2.3**: on a Mac that cannot get the project’s Electron version
+  (45.4.1), `pnpm electron-local` also accepts the official Electron 45.2.3 archive (checksum
+  verified), then `pnpm package --dir` builds the app without changing anything in the sources.
+  An app built this way lacks the security fixes of Electron 45.4.1: you are told so at install
+  and build time. The published `.dmg` stays on Electron 45.4.1.
+
+## 1.2.0-beta.3 — November 26, 2026
+
+### Fixes
+
+- **Branch from this message**: if one of the files to restore to their state at that point was
+  committed since that message, the box is no longer checked for you and the dialog says how many
+  committed files would be touched (restoring them would undo those commits). You can still check
+  it.
+- **My activity**: an exchange resent with another model after a refusal (“Choose another model”)
+  is counted under the model that answered, no longer under the refused one.
+- **Child tasks launched together**: two worktrees created in the same minute can no longer get
+  the same name; creating one no longer fails with “branch already exists”.
+- **“Commit, then merge”** while an agent is still writing in the main folder (or a task is still
+  replying): refused before anything is committed, with the reason; no more half-done commit
+  followed by a refused merge.
+- **Child task merged then cleaned up from its Git tab**: the parent conversation’s card says
+  “merged”, no longer “To review”.
+- **Greyed-out buttons**: “Merge” (tasks card, Git tab, task card) and “Add a folder…” say why
+  they are waiting, on hover and from the keyboard.
+- **“Add a folder…”** opens the folder picker next to the conversation’s folder, no longer on
+  Downloads.
+
+## 1.2.0-beta.2 — November 26, 2026
+
+### Fixes
+
+- **Cleaning up a child task** with uncommitted files: the question says so (“1 uncommitted file
+  would be lost”) and “Keep” is the default button.
+- **Request a review…**: the suggested model is the reviewed conversation’s, which has just
+  answered; no longer another model the agent lists but your account doesn’t have. You can still
+  pick another model in the dialog.
+- **Annotate the page**: the bubbles of placed notes stay closed; a pin’s bubble opens when you
+  hover it or it has keyboard focus. They no longer hide the page, and a click for a new note no
+  longer reopens a note already placed (whose text could be replaced without you noticing).
+- **Roundtable**: the cost of “Ask to apply it” (and of any message that follows) is no longer
+  added to the roundtable’s total; a zero cost from free models reads “free”, no longer “cost
+  unknown”; an opinion without a readable short answer shows its start on its row; if the
+  conversation’s agent runs a command during the synthesis or the decision, the card says so.
+- **Roundtable**: with an agent that reports its cost afterwards, the previous exchange’s cost is
+  no longer counted in a roundtable step, and the step’s own cost is read when it ends, no longer
+  at the next message; at worst the total is a little low, never inflated.
+- **Roundtable**: after “Ask participants to respond”, the roundtable card keeps its “Total used”
+  line (tokens, and “cost unknown” when the agent gives no cost), folded or not.
+- **Merging a child task**: the merge commit reads “Merge branch '<task branch>' into <working
+  branch>” and follows the working branch’s history, like a merge made by hand (before: “Merge
+  branch 'master' into bobine/…”, the wrong way round).
+- **OpenCode with a ChatGPT account**: a model the account doesn’t allow (“… is not supported when
+  using Codex with a ChatGPT account”) shows the “The … model didn’t answer” card with “Choose
+  another model”, no longer the raw error.
+- **Cleaning up or archiving an open child task** brings you back to its original conversation,
+  instead of opening an empty one.
+- **Recent models**: a model no longer enters them just by being picked or when it was refused,
+  only after it answered (roundtable participants menu, “Continue with another agent”).
+- **First launch with `bobine <folder>`**: the welcome’s “Where to work?” step offers that folder
+  first, under “The folder you asked for” (“Use this folder”).
+
+## 1.2.0-beta.1 — November 25, 2026
+
+### New
+
+- **Roundtable** (`/roundtable`, or the composer bar button): the same question goes to two to
+  five models, none seeing the others, then the conversation compares the opinions and gives a
+  synthesis that decides. Participants are checked in a menu (the last choice is kept), read-only;
+  the conversation’s model, which writes the synthesis, is not one of them. A line says before
+  sending the minimum tokens used (“at least 4× the tokens of a plain question”). A card follows
+  each opinion, with each one’s letter; the synthesis is read-only too, and the card says so if the
+  agent writes anyway; it shows the real name behind “Participant A, B…”; “Ask to apply it” and,
+  once, “Ask participants to respond”. See the help: Roundtable.
+
+## 1.1.0-rc.2 — November 24, 2026
+
+### Fixes
+
+- After clicking a link to a file that no longer exists, “File not found” no longer shows twice
+  (the bubble plus a tooltip on top of it) when the mouse stays put.
+
+## 1.1.0-rc.1 — November 23, 2026
+
+### New
+
+- **Files tab**, on demand in the right panel (“+” menu, **⌘P** puts the cursor in the filter,
+  **⇧⌘Y** for the tree): the tree of the conversation’s folder and its other folders, hidden and
+  ignored files included (dimmed), a dot on those the conversation changed; a filter by name or
+  path (`path:42` goes to the line). A file opens **read-only**, highlighted and numbered:
+  Markdown rendered or as source, images; ⌘F searches it, ⌃G goes to a line. A **comment on a line** or a range
+  goes to the agent with the diff comments. Each file’s menu: open in your editor or the default
+  app, Finder, mention in the message box (or drag the row onto it), copy the path, show the diff.
+  Maximized (⇧⌘J), the file and the tree side by side. A `file:line` link in a reply opens the
+  tab at that line (⌘-click: your editor); “Browse files” on delegated work.
+- iOS Simulator: AXe, shipped with the app, moves to 2.0.4; taps and screen reading are
+  faster (per AXe, a tap ≈ 0.1 s instead of about 1 s).
+- A link to a file that no longer exists says so itself: when clicked, it turns into struck-through
+  code, a “File not found” bubble shows under it for a few seconds (hovering says it again), with
+  no red notice in the conversation; if the file comes back, so does the link.
+- iOS Simulator: the agent also sees empty, unnamed text fields and can tap them to type.
 
 ## 1.0.1 — November 24, 2026
 

@@ -50,7 +50,6 @@ export type FrResources = {
     }
     readonly resumeSession: 'Reprendre une session…'
     readonly childOf: 'Travail de « {{title}} » : {{state}}'
-    readonly childTip: 'Travail de « {{title}} »'
     readonly resize: 'Redimensionner la barre latérale'
     readonly yesterday: 'hier'
     readonly activity: 'Mon activité'
@@ -150,7 +149,6 @@ export type FrResources = {
       readonly send: 'Envoyer'
       readonly action: 'Modifier'
     }
-    readonly retry: 'Réessayer'
     readonly retryBranch: 'Réessayer dans une nouvelle branche'
     readonly copyReply: 'Copier la réponse'
     readonly thought: 'Réflexion'
@@ -591,6 +589,7 @@ export type FrResources = {
     readonly costNotReported: 'coût inconnu'
     readonly costNotReportedHint: '{{agent}} annonce un coût nul, mais le modèle ne se dit pas gratuit (abonnement, tarif inconnu de l’agent) : le coût réel est inconnu. Le plafond de coût ne peut pas se déclencher sur ce montant.'
     readonly costEstimate: 'Coût de la conversation (estimation)'
+    readonly freeHint: '{{agent}} annonce un coût nul : modèle gratuit.'
     readonly costHint: 'Montant annoncé par {{agent}} d’après ses tarifs : ce qui est facturé peut différer (abonnement, remises).'
     readonly capTokensValue: '{{tokens}} jetons, cache compris'
     readonly costPartial: '{{cost}} + coût inconnu'
@@ -860,6 +859,7 @@ export type FrResources = {
       readonly busyArchiveChild: '« {{title}} », un travail lancé ici, est encore en cours : arrêtez-le avant d’archiver sa conversation d’origine'
       readonly unknown: 'Conversation inconnue : {{id}}'
       readonly busyFolders: 'L’agent répond encore : changez les dossiers de la conversation après sa réponse'
+      readonly startingFolders: 'L’agent démarre : réessayez quand il est prêt.'
       readonly folderGoneAtSend: 'Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation.'
     }
     readonly newTitle: 'Nouvelle conversation'
@@ -906,6 +906,7 @@ export type FrResources = {
     readonly title: '{{location}} — ⌥-clic : montrer dans le Finder'
     readonly withLine: '{{path}}, ligne {{line}}'
     readonly missing: 'Fichier introuvable : {{path}}'
+    readonly gone: 'Fichier introuvable'
     readonly executable: '« {{file}} » peut s’exécuter : montré dans le Finder plutôt qu’ouvert.'
     readonly outside: '« {{file}} » est hors du dossier de la conversation : montré dans le Finder.'
     readonly invalid: 'Lien de fichier invalide : {{href}}'
@@ -955,6 +956,9 @@ export type FrResources = {
     readonly childrenDelete_one: 'Il va aussi à la corbeille. Son worktree est gardé.'
     readonly childrenDelete_other: 'Ils vont aussi à la corbeille. Leurs worktrees sont gardés.'
     readonly childrenDelete_many: 'Ils vont aussi à la corbeille. Leurs worktrees sont gardés.'
+    readonly childrenTrash_one: 'Il va aussi à la corbeille.'
+    readonly childrenTrash_many: 'Ils vont aussi à la corbeille.'
+    readonly childrenTrash_other: 'Ils vont aussi à la corbeille.'
     readonly childrenKeep_one: 'Il deviendra une conversation ordinaire ; son fil le dira.'
     readonly childrenKeep_other: 'Ils deviendront des conversations ordinaires ; leur fil le dira.'
     readonly childrenKeep_many: 'Ils deviendront des conversations ordinaires ; leur fil le dira.'
@@ -1103,6 +1107,10 @@ export type FrResources = {
     readonly commands_other: '{{count}} commandes lancées depuis ce message : leurs effets restent.'
     readonly restore_many: 'Remettre {{count}} fichiers dans leur état d’alors'
     readonly commands_many: '{{count}} commandes lancées depuis ce message : leurs effets restent.'
+    readonly committedFile: '— commité depuis'
+    readonly committedSince_one: '{{count}} de ces fichiers a été commité depuis ce message : le remettre déferait ce commit dans le dossier, en modifications non commitées.'
+    readonly committedSince_many: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
+    readonly committedSince_other: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
   }
   readonly beside: {
     readonly makeMain: 'En faire la conversation principale'
@@ -1235,7 +1243,6 @@ export type FrResources = {
       readonly agents: { readonly label: 'Agents' }
       readonly none: 'Aucun agent installé.'
       readonly ready: 'Prêt'
-      readonly notStartedYet: 'Pas encore démarré'
       readonly missing: 'Non installés : {{list}}.'
       readonly missingDiagnostics: 'Voir le Diagnostic'
       readonly capabilities: {
@@ -1251,7 +1258,6 @@ export type FrResources = {
         readonly back: 'Agents'
         readonly backLabel: 'Revenir à la liste des agents'
         readonly open: 'Ouvrir la page de {{agent}}'
-        readonly version: 'version {{version}}'
         readonly restart: 'Relancer'
         readonly restartTip: 'Relance l’agent de la conversation en cours'
         readonly connection: 'Connexion'
@@ -2239,6 +2245,7 @@ export type FrResources = {
       readonly acp: 'Échanges ACP'
       readonly session: 'Session'
       readonly documents: 'Documents'
+      readonly files: 'Fichiers'
     }
   }
   readonly android: {
@@ -2415,6 +2422,105 @@ export type FrResources = {
     readonly reveal: 'Montrer dans le Finder'
     readonly close: 'Fermer l’aperçu'
     readonly truncated: 'Document trop long : seul le début est montré. « Ouvrir avec l’app par défaut » pour la suite.'
+  }
+  readonly files: {
+    readonly tab: 'Fichiers'
+    readonly error: {
+      readonly outside: 'Hors des dossiers de la conversation : {{path}}'
+      readonly notFolder: 'Pas un dossier : {{path}}'
+      readonly notFile: 'Pas un fichier : {{path}}'
+      readonly denied: 'Accès refusé par le système.'
+      readonly gone: 'Ce fichier ou ce dossier n’existe plus.'
+      readonly stale: 'Ce dossier ne fait plus partie de la conversation.'
+    }
+    readonly filter: 'Filtrer'
+    readonly filterLabel: 'Filtrer les fichiers'
+    readonly collapseAll: 'Réduire tous les dossiers'
+    readonly showTree: 'Voir l’arborescence'
+    readonly reload: 'Relire le dossier'
+    readonly wrap: 'Retour à la ligne automatique'
+    readonly side: {
+      readonly label: 'Côté de l’arborescence'
+      readonly auto: 'Automatique'
+      readonly left: 'Gauche'
+      readonly right: 'Droite'
+    }
+    readonly treeLabel: 'Fichiers de la conversation'
+    readonly moreEntries_one: '{{n}} de plus : filtrer pour le trouver'
+    readonly moreEntries_other: '{{n}} de plus : filtrer pour les trouver'
+    readonly moreEntries_many: '{{n}} de plus : filtrer pour les trouver'
+    readonly moreIgnored_one: '{{n}} de plus, dans un dossier ignoré : le filtre ne le cherche pas'
+    readonly moreIgnored_other: '{{n}} de plus, dans un dossier ignoré : le filtre ne les cherche pas'
+    readonly moreIgnored_many: '{{n}} de plus, dans un dossier ignoré : le filtre ne les cherche pas'
+    readonly empty: 'Dossier vide'
+    readonly noMatch: 'Aucun fichier ne correspond.'
+    readonly ignoredNotSearched: 'Les fichiers ignorés par git ne sont pas cherchés : les parcourir dans l’arbre.'
+    readonly ignored: 'Ignoré par git'
+    readonly excluded: 'Invisible pour l’agent ({{name}})'
+    readonly excludedPlain: 'Invisible pour l’agent'
+    readonly modified: 'Modifié dans cette conversation'
+    readonly special: 'Fichier spécial (tube, socket ou périphérique) : il ne s’ouvre pas ici'
+    readonly linkOutside: 'Lien vers l’extérieur des dossiers de la conversation : non suivi'
+    readonly chooseFolder: 'Choisir un dossier…'
+    readonly folderMissing: 'Ce dossier n’existe plus.'
+    readonly readOnly: 'Lecture seule'
+    readonly back: 'Revenir à l’arborescence'
+    readonly previous: 'Fichier précédent'
+    readonly next: 'Fichier suivant'
+    readonly truncated: 'Fichier tronqué ({{size}}) : seul le premier Mo est montré.'
+    readonly plain: 'Fichier long : affiché sans coloration.'
+    readonly binary: 'Fichier binaire · {{size}}'
+    readonly missing: 'Ce fichier n’existe plus.'
+    readonly changed: 'Modifié à {{time}}'
+    readonly source: 'Source'
+    readonly rendered: 'Rendu'
+    readonly openInBrowser: 'Ouvrir dans le navigateur'
+    readonly goToLine: 'Aller à la ligne…'
+    readonly goToLinePrompt: 'Numéro de ligne'
+    readonly openDefault: 'Ouvrir avec l’app par défaut'
+    readonly reveal: 'Afficher dans le Finder'
+    readonly mention: 'Mentionner dans la zone de saisie'
+    readonly copyRelative: 'Copier le chemin relatif'
+    readonly copyAbsolute: 'Copier le chemin absolu'
+    readonly showDiff: 'Voir le diff'
+    readonly browse: 'Parcourir les fichiers'
+    readonly actions: 'Actions sur {{name}}'
+    readonly fileLabel: '{{name}}, {{lines}} lignes, lecture seule'
+    readonly loading: 'Lecture…'
+    readonly otherFolder: 'Autre dossier, non transmis à l’agent'
+    readonly clearFilter: 'Effacer le filtre'
+    readonly dismiss: 'Fermer l’avis'
+    readonly noteChanged: 'le code a changé'
+    readonly find: 'Chercher dans le fichier'
+    readonly findCount: '{{at}} sur {{count}}'
+    readonly collapse: 'Réduire'
+    readonly viewMenu: 'Options d’affichage'
+    readonly notesHere_one: '{{n}} sur ce fichier'
+    readonly notesHere_other: '{{n}} sur ce fichier'
+    readonly notesHere_many: '{{n}} sur ce fichier'
+    readonly notesOther_one: '{{n}} sur un autre fichier'
+    readonly notesOther_other: '{{n}} sur d’autres fichiers'
+    readonly notesOther_many: '{{n}} sur d’autres fichiers'
+    readonly notesDiff_one: '{{n}} sur un diff'
+    readonly notesDiff_other: '{{n}} sur des diffs'
+    readonly notesDiff_many: '{{n}} sur des diffs'
+    readonly notesOrphan_one: '{{n}} sur un dossier retiré'
+    readonly notesOrphan_other: '{{n}} sur des dossiers retirés'
+    readonly notesOrphan_many: '{{n}} sur des dossiers retirés'
+    readonly notesElsewhereList: 'Remarques sur d’autres fichiers'
+    readonly notesOnFiles: 'Remarques sur des fichiers'
+    readonly notesFolderGone: 'dossier retiré'
+    readonly notesShow: 'Voir'
+    readonly notesShowTip: 'Voir les remarques dans Modifications'
+    readonly notesCleared_one: '{{n}} remarque effacée'
+    readonly notesCleared_other: '{{n}} remarques effacées'
+    readonly notesCleared_many: '{{n}} remarques effacées'
+    readonly undo: 'Annuler'
+    readonly findPrevious: 'Résultat précédent'
+    readonly findNext: 'Résultat suivant'
+    readonly findClose: 'Fermer la recherche'
+    readonly findNone: 'Aucun résultat'
+    readonly hiddenDirs: 'Dossiers masqués : {{path}}'
   }
   readonly sidePanel: {
     readonly resize: 'Redimensionner le panneau'
@@ -2788,6 +2894,8 @@ export type FrResources = {
       readonly help: 'Aide de Bobine'
       readonly 'space-code': 'Espace Code'
       readonly 'space-discussion': 'Espace Discussion'
+      readonly files: 'Filtrer les fichiers'
+      readonly 'files-tree': 'Voir l’arborescence'
     }
     readonly interface: {
       readonly send: { readonly label: 'Envoyer le message' }
@@ -3212,6 +3320,10 @@ export type FrResources = {
       readonly label: 'Sous-agents en arrière-plan suivis jusqu’à leur fin'
       readonly detail: 'Quand {{agent}} lance un sous-agent en arrière-plan, son outil rend la main tout de suite (`metadata.status: "running"`) : l’app le garde « en cours », relit sa session de temps en temps, et le dit fini avec sa réponse quand elle se termine.'
     }
+    readonly modelRefused: {
+      readonly label: 'Modèle refusé au message'
+      readonly detail: 'Quand {{agent}} refuse un message parce que le modèle choisi n’est pas servi (fournisseur connecté qui ne le propose pas, compte qui ne le permet pas, quota gratuit épuisé), l’app reconnaît ses messages d’erreur et montre la carte « Le modèle … n’a pas répondu » avec « Choisir un autre modèle », au lieu de l’erreur brute.'
+    }
     readonly modelRetry: {
       readonly label: 'Modèle injoignable'
       readonly detail: 'Quand {{agent}} ne joint pas son modèle (proxy, réseau), il réessaie sans fin sans le dire au fil ; l’app lit ses reprises (`_meta["opencode/retry"]`) et le montre : tentative, prochaine tentative, son message.'
@@ -3596,45 +3708,22 @@ export type FrResources = {
     readonly limit_many: '{{count}} travaux sont déjà en cours : c’est le plafond réglé dans Réglages › Conversations.'
     readonly limit_other: '{{count}} travaux sont déjà en cours : c’est le plafond réglé dans Réglages › Conversations.'
     readonly proposals: {
-      readonly title_one: '{{count}} travail proposé'
-      readonly title_many: '{{count}} travaux proposés'
-      readonly title_other: '{{count}} travaux proposés'
-      readonly worktree: 'L’agent propose de découper ceci en travaux, chacun dans son propre worktree. Vous pouvez aussi lui demander de tout faire ici.'
-      readonly started_one: '{{count}} lancé'
-      readonly started_many: '{{count}} lancés'
-      readonly started_other: '{{count}} lancés'
       readonly here_one: '{{count}} fait ici'
       readonly here_many: '{{count}} faits ici'
       readonly here_other: '{{count}} faits ici'
-      readonly refused_one: '{{count}} refusé'
-      readonly refused_many: '{{count}} refusés'
-      readonly refused_other: '{{count}} refusés'
-      readonly expired_one: '{{count}} expiré'
-      readonly expired_many: '{{count}} expirés'
-      readonly expired_other: '{{count}} expirés'
-      readonly pending_one: '{{count}} en attente'
-      readonly pending_many: '{{count}} en attente'
-      readonly pending_other: '{{count}} en attente'
       readonly start: 'Lancer'
       readonly here: 'Faire ici'
       readonly refuse: 'Refuser'
       readonly options: 'Agent et modèle'
-      readonly hint: '↑ ↓ pour choisir une ligne, Entrée pour la lancer'
-      readonly expiredHint: 'L’agent a redémarré entre-temps : « Lancer » lance ce travail comme « Lancer en parallèle… », sans réveil de l’agent.'
       readonly loadingChoice: 'Lecture de la suggestion de l’agent…'
       readonly proposed: 'Suggéré par l’agent, à confirmer : {{choice}}'
-      readonly state: {
-        readonly start: 'Lancé'
-        readonly here: 'Fait ici'
-        readonly refuse: 'Refusé'
-        readonly expired: 'Expiré'
-      }
     }
     readonly from: {
       readonly parent: 'De la conversation d’origine « {{title}} »'
       readonly child: 'Du travail « {{title}} »'
       readonly wake: 'Tous les travaux ont répondu : l’agent reprend avec leurs réponses.'
       readonly merge: 'Consigne de la fusion lancée depuis « {{title}} »'
+      readonly roundtable: 'Tour de table · {{title}}'
     }
     readonly leftBehind: {
       readonly tag_one: 'Sans {{count}} modification non commitée'
@@ -3701,6 +3790,10 @@ export type FrResources = {
       readonly noWorktree: 'Cette conversation n’est pas dans un worktree.'
       readonly pushed: 'Ce commit est déjà poussé : il ne peut plus être défait ici.'
       readonly emptyTitle_mr: 'Le titre de la MR est vide.'
+      readonly turnRunning: '« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.'
+      readonly mainChanged_one: 'Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
+      readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
+      readonly mainChanged_many: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
     }
     readonly pr: {
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
@@ -3813,11 +3906,16 @@ export type FrResources = {
       readonly retry: 'Réessayer'
       readonly abort: 'Abandonner'
       readonly aborted: 'Fusion abandonnée : la branche est comme avant.'
+      readonly resolved: 'Conflit dans {{files}} résolu par l’agent et commité dans la branche ; rien n’est entré dans {{base}}. Relisez-le (onglet Conversation, « Faire relire… ») avant de fusionner.'
+      readonly turn: 'Son agent travaille encore : la fusion attend la fin de son tour.'
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
       readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.'
       readonly confirm: 'Nettoyer'
+      readonly loss_one: '{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.'
+      readonly loss_other: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
+      readonly loss_many: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly keep: 'Garder'
       readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.'
       readonly done: 'Worktree nettoyé.'
@@ -3931,9 +4029,9 @@ export type FrResources = {
     readonly cleanup: 'Puis nettoyer'
     readonly cleanupHint: 'Archiver la conversation de chaque travail fusionné, puis supprimer son dossier de travail et sa branche'
     readonly stop: 'Arrêter'
-    readonly progress_one: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion reprend.'
-    readonly progress_other: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion reprend.'
-    readonly progress_many: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion reprend.'
+    readonly progress_one: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
+    readonly progress_other: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
+    readonly progress_many: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
     readonly stopping: 'Arrêt après la fusion en cours…'
     readonly result: {
       readonly done_one: '{{count}} travail fusionné dans {{base}} en {{duration}}.'
@@ -3953,6 +4051,11 @@ export type FrResources = {
       readonly interrupted_many: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
       readonly conflict: 'Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.'
       readonly failed: 'Fusion arrêtée sur {{title}} : {{error}}'
+      readonly review: '{{title}} : conflit dans {{files}} résolu par son agent, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
+      readonly reviewMerged_one: 'Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.'
+      readonly reviewMerged_other: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'
+      readonly reviewMerged_many: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'
+      readonly reviewGone: '{{title}} : son dossier de travail ou sa branche n’existe plus ; sa résolution ne peut plus être relue ni fusionnée.'
     }
     readonly retry: 'Réessayer'
     readonly abort: 'Abandonner'
@@ -3967,6 +4070,7 @@ export type FrResources = {
       readonly dirty: 'non commité'
       readonly failed: 'échec'
       readonly cleaned: 'nettoyé'
+      readonly resolved: 'conflit résolu · à relire'
     }
     readonly duration: {
       readonly seconds: '{{count}} s'
@@ -3983,10 +4087,28 @@ export type FrResources = {
       readonly busy: '« {{title}} » travaille encore ou attend un accord : attendez sa réponse pour le fusionner.'
       readonly cleanupSkipped: 'Fusionné, mais pas nettoyé : « {{title}} » a changé depuis la fusion (nouveaux commits, modifications ou travail en cours) ; sa branche et son dossier restent.'
       readonly reviewing: '« {{title}} » est en cours de relecture : attendez la fin de la relecture pour le fusionner.'
+      readonly notResolved: '« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.'
+      readonly undone: '« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.'
+      readonly enteredBase: '« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}.'
     }
     readonly stashKept_one: 'Votre modification est mise de côté le temps de la fusion.'
     readonly stashKept_other: 'Vos {{count}} modifications sont mises de côté le temps de la fusion.'
     readonly stashKept_many: 'Vos {{count}} modifications sont mises de côté le temps de la fusion.'
+    readonly why: {
+      readonly running: 'Une fusion est déjà en cours ici : celle-ci attend sa fin.'
+      readonly baseElsewhere: '{{base}} est extraite dans un autre worktree ({{path}}) : fusionnez de là.'
+      readonly working_one: '{{titles}} répond encore : la fusion attend la fin de son tour.'
+      readonly working_other: '{{titles}} répondent encore : la fusion attend la fin de leur tour.'
+      readonly working_many: '{{titles}} répondent encore : la fusion attend la fin de leur tour.'
+      readonly waiting_one: '{{titles}} attend votre accord : la fusion attend sa réponse.'
+      readonly waiting_other: '{{titles}} attendent votre accord : la fusion attend leur réponse.'
+      readonly waiting_many: '{{titles}} attendent votre accord : la fusion attend leur réponse.'
+      readonly dirty_one: '{{titles}} a des modifications non commitées : à committer depuis sa vue Git.'
+      readonly dirty_other: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
+      readonly dirty_many: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
+      readonly nothing: 'Rien à fusionner : aucune branche n’a de commit que {{base}} n’a pas.'
+    }
+    readonly showResolution: 'Voir la résolution'
   }
   readonly handover: {
     readonly error: {
@@ -4065,7 +4187,6 @@ export type FrResources = {
       readonly report: 'Réponse d’un travail à lire'
       readonly errorPlain: 'Erreur de l’agent'
     }
-    readonly childOf: 'travail de « {{title}} »'
     readonly ago: {
       readonly now: 'à l’instant'
       readonly minutes_one: '{{count}} min'
@@ -4102,9 +4223,6 @@ export type FrResources = {
     readonly truncated: 'Message tronqué : seul le début est gardé ({{size}} au total).'
     readonly out: 'Vers l’agent'
     readonly in: 'De l’agent'
-  }
-  readonly agents: {
-    readonly noneHint: 'Installez Bob Shell (commande bob) ou OpenCode, puis Réglages › Diagnostic › Relire le PATH.'
   }
   readonly customAgents: {
     readonly apiKey: 'Clé d’API ({{name}})'
@@ -4303,11 +4421,36 @@ export type FrResources = {
     readonly pr: 'Pull request'
     readonly prTip: 'Voir la PR dans la vue Git'
     readonly extraFolders: 'Autres dossiers'
-    readonly addFolder: 'Ajouter un dossier…'
-    readonly addFolderTip: 'L’agent voit aussi ce dossier. Sa session repart aussitôt avec la nouvelle liste ; le fil est gardé.'
     readonly removeFolder: 'Retirer {{name}} de la conversation'
-    readonly foldersBusy: 'Après la réponse de l’agent'
+    readonly foldersBusy: 'L’agent répond : un dossier s’ajoute ou se retire une fois son tour fini.'
+    readonly foldersStarting: 'L’agent démarre : un dossier s’ajoute ou se retire une fois qu’il est prêt.'
     readonly foldersUnsupported: 'Non transmis : {{agent}} ne prend pas d’autres dossiers que le dossier de travail.'
+    readonly folderRefusal: {
+      readonly empty: 'Saisissez le chemin d’un dossier.'
+      readonly tooLong: 'Chemin trop long.'
+      readonly invalid: 'Un seul chemin à la fois, sur une ligne.'
+      readonly notAbsolute: 'Chemin incomplet : partez de la racine, ou de ~ pour votre dossier personnel.'
+      readonly notLocal: 'Seul un dossier de cet ordinateur peut être ajouté.'
+      readonly tooBroad: 'Trop large : l’agent aurait accès à tout {{folder}}. Choisissez le dossier d’un projet.'
+      readonly notFound: 'Aucun dossier à cet endroit : {{folder}}'
+      readonly notDirectory: 'C’est un fichier, pas un dossier : {{folder}}'
+      readonly unreadable: 'Bobine ne peut pas lire ce dossier : {{folder}}'
+      readonly privacy: 'macOS refuse à Bobine l’accès à {{folder}}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers.'
+      readonly timeout: 'Ce dossier ne répond pas (partage réseau ?) : {{folder}}'
+      readonly isWorkspace: 'C’est déjà le dossier de travail de la conversation.'
+      readonly insideWorkspace: 'Ce dossier est dans le dossier de travail : l’agent y a déjà accès.'
+      readonly alreadyAdded: 'Ce dossier est déjà dans la liste.'
+      readonly busy: 'L’agent répond : réessayez à la fin de son tour.'
+      readonly starting: 'L’agent démarre : réessayez quand il est prêt.'
+    }
+    readonly folderPlaceholder: 'Chemin d’un dossier…'
+    readonly folderField: 'Chemin d’un autre dossier'
+    readonly chooseFolder: 'Choisir un dossier…'
+    readonly addThisFolder: 'Ajouter ce dossier'
+    readonly dropFolder: 'Déposer pour ajouter'
+    readonly folderAdded: 'Ajouté.'
+    readonly folderRestarting: 'La session de l’agent repart avec la nouvelle liste…'
+    readonly oneFolder: 'Un seul dossier à la fois.'
     readonly documents: 'Documents'
     readonly discussionDocuments: 'Documents de la discussion'
     readonly thisDiscussion: 'Cette discussion'
@@ -4489,7 +4632,6 @@ export type FrResources = {
     readonly readOnlyRequested: 'lecture seule demandée'
     readonly readOnlyRequestedHint: 'L’agent de cette conversation écrit sans demander d’autorisation : la lecture seule lui est seulement demandée, et Bobine vérifie le dossier après chaque tour.'
     readonly writes: 'écrit du code'
-    readonly mode: 'mode {{mode}}'
     readonly byAgent: 'proposé par l’agent'
     readonly prompt: 'Consigne'
     readonly hides: 'Rôle du projet : il remplace le rôle {{scopes}} du même nom.'
@@ -4557,8 +4699,6 @@ export type FrResources = {
       readonly error: '{{role}} est en erreur — {{title}}'
       readonly saveAsRole: 'Enregistrer comme rôle…'
     }
-    readonly proposalsWhere: 'L’agent propose de confier ce travail : un rôle en lecture seule travaille dans ce dossier, les autres chacun dans son worktree. Vous pouvez aussi lui demander de le faire ici.'
-    readonly where: { readonly sameFolder: 'dans ce dossier'; readonly worktree: 'son worktree' }
   }
   readonly review: {
     readonly action: 'Faire relire…'
@@ -4610,10 +4750,6 @@ export type FrResources = {
       readonly scopeCommit: 'Dernier commit {{base}}'
     }
     readonly severity: { readonly high: 'Haute'; readonly medium: 'Moyenne'; readonly low: 'Basse' }
-    readonly category: {
-      readonly correctness: 'Correction'
-      readonly simplification: 'Simplification'
-    }
     readonly notes: {
       readonly title: 'Remarques de la relecture'
       readonly remove: 'Retirer la remarque'
@@ -4951,7 +5087,7 @@ export type FrResources = {
       readonly text: 'Gros changement : le faire relire par un autre agent avant de fusionner ?'
     }
     readonly scheduled: {
-      readonly text: 'Troisième fois ce message. En faire une tâche planifiée ?'
+      readonly text: 'Même message, trois jours différents. En faire une tâche planifiée ?'
       readonly plan: 'Planifier…'
     }
   }
@@ -4982,7 +5118,6 @@ export type FrResources = {
       readonly title: 'Bienvenue dans Bobine'
       readonly subtitle: 'Quatre étapes courtes. Tout se change ensuite dans Réglages.'
       readonly found: 'trouvé'
-      readonly foundVersion: 'trouvé · {{version}}'
       readonly missing: 'introuvable'
       readonly note: 'Un autre agent ACP s’ajoute dans Réglages › Agents.'
       readonly group: 'Agent'
@@ -5002,6 +5137,8 @@ export type FrResources = {
       readonly title: 'Où travailler ?'
       readonly subtitle: 'L’agent lit et modifie les fichiers de ce dossier, avec votre accord.'
       readonly subtitleWithoutAsking: 'L’agent lit et modifie les fichiers de ce dossier sans demander d’autorisation : c’est son réglage par défaut.'
+      readonly launchTitle: 'Le dossier demandé'
+      readonly useLaunch: 'Utiliser ce dossier'
       readonly projectTitle: 'Un projet existant'
       readonly projectHelp: 'De préférence un dépôt git.'
       readonly choose: 'Choisir…'
@@ -5031,7 +5168,6 @@ export type FrResources = {
       readonly networkText: '{{agent}} n’a pas pu joindre son modèle. Vérifiez la connexion, le VPN ou le proxy.'
       readonly rateLimit: 'Trop de demandes'
       readonly rateLimitText: 'Le modèle fait patienter {{agent}}. Réessayez dans un moment.'
-      readonly networkSettings: 'Réglages › Réseau'
       readonly timeout: 'Pas de réponse à temps'
       readonly timeoutText: '{{agent}} a été arrêté. Le modèle est peut-être surchargé : réessayez, ou changez de modèle plus tard dans la conversation.'
       readonly crashed: '{{agent}} s’est arrêté'
@@ -5548,6 +5684,7 @@ export type FrResources = {
       readonly securityExpert: 'Expert sécurité'
       readonly techLead: 'Tech lead'
       readonly codeReviewer: 'Code reviewer'
+      readonly participant: 'Participant'
     }
     readonly error: {
       readonly noHeader: 'Pas d’en-tête : le fichier doit commencer par une ligne « --- ».'
@@ -5578,7 +5715,7 @@ export type FrResources = {
       readonly writeRefused: 'Écriture refusée par Bobine : ce rôle est en lecture seule ({{tool}}).'
       readonly readOnlyRequested: 'Lecture seule seulement demandée : {{agent}} écrit sans demander d’autorisation. Bobine vérifie le dossier après chaque tour et signale tout changement.'
       readonly folderChanged: 'Le dossier a changé pendant le tour de ce rôle en lecture seule. Vérifiez les modifications (git status).'
-      readonly childFolderChanged: 'Le dossier a changé pendant le tour de « {{title}} », un rôle en lecture seule qui travaille dans ce dossier. Vérifiez les modifications (git status).'
+      readonly childFolderChanged: 'Le dossier a changé pendant le tour de « {{title}} », qui devait rester en lecture seule. Vérifiez les modifications (git status).'
       readonly agentMissing: 'Agent du rôle « {{agent}} » indisponible ici : le travail se fait avec l’agent de cette conversation.'
       readonly modelMissing: 'Modèle du rôle « {{model}} » impossible à choisir ici : l’agent prend son propre modèle.'
       readonly modeMissing: 'L’agent n’a pas le mode « {{mode}} » du rôle : le travail se fait dans le mode courant, avec la consigne du rôle.'
@@ -5840,6 +5977,7 @@ export type FrResources = {
           readonly detail: 'Vos conversations sont gardées. Un rapport a été rangé sur cet ordinateur ; rien n’a été envoyé. Il peut contenir des extraits de vos conversations, voire des secrets (fin du journal, mémoire de Bobine dans les fichiers .dmp) : relisez-le avant de le joindre.'
         }
       }
+      readonly files: { readonly reveal: 'Afficher dans le gestionnaire de fichiers' }
     }
     readonly explorer: {
       readonly settings: {
@@ -5933,6 +6071,7 @@ export type FrResources = {
       readonly memory: {
         readonly keyLocked: 'Bobine ne peut pas déchiffrer sa clé (DPAPI de Windows) : rien ne peut être retenu pour l’instant.'
       }
+      readonly files: { readonly reveal: 'Afficher dans l’Explorateur de fichiers' }
     }
   }
   readonly launchLine: {
@@ -5986,7 +6125,6 @@ export type FrResources = {
     readonly commitThenSend: 'Committer puis envoyer'
     readonly commitThenStart: 'Committer puis lancer'
     readonly commitOnly: 'Committer'
-    readonly proposalsHere: 'L’agent propose de confier ce travail. Vous pouvez aussi lui demander de le faire ici.'
     readonly without_one: 'depuis le dernier commit, sans votre modification'
     readonly without_many: 'depuis le dernier commit, sans vos {{count}} modifications'
     readonly without_other: 'depuis le dernier commit, sans vos {{count}} modifications'
@@ -6044,12 +6182,12 @@ export type FrResources = {
       readonly expired_one: '{{count}} expiré'
       readonly expired_other: '{{count}} expirés'
       readonly expired_many: '{{count}} expirés'
-      readonly pending_one: '{{count}} en attente'
-      readonly pending_other: '{{count}} en attente'
-      readonly pending_many: '{{count}} en attente'
       readonly started_one: '{{count}} lancé'
       readonly started_other: '{{count}} lancés'
       readonly started_many: '{{count}} lancés'
+      readonly review_one: '{{count}} à relire'
+      readonly review_other: '{{count}} à relire'
+      readonly review_many: '{{count}} à relire'
     }
     readonly startAll: 'Tout lancer'
     readonly startAllLabel: 'Lancer chaque travail encore proposé, avec l’agent et le modèle choisis sur sa ligne'
@@ -6124,9 +6262,10 @@ export type FrResources = {
         readonly dirty: 'non commité'
         readonly failed: 'échec'
         readonly cleaned: 'branche supprimée'
+        readonly resolved: 'conflit résolu · à relire'
       }
       readonly cleanup: 'Puis nettoyer (archiver, supprimer les branches)'
-      readonly resolving: 'Conflit : le travail concerné le résout, puis la fusion reprend.'
+      readonly resolving: 'Conflit : le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
       readonly advice: {
         readonly recommended: 'L’agent recommande {{titles}}'
         readonly notReady_one: '{{titles}} n’est pas encore recommandé'
@@ -6161,7 +6300,6 @@ export type FrResources = {
     readonly action: 'Fusionner dans {{base}}'
     readonly step: {
       readonly merging: 'Fusion de {{branch}} dans {{base}}…'
-      readonly merged: 'Fusion de {{branch}} dans {{base}}'
       readonly conflict: 'Conflit dans {{files}}'
       readonly resolving: '{{name}} résout le conflit…'
       readonly pending: 'En attente : une autre fusion passe avant.'
@@ -6181,6 +6319,7 @@ export type FrResources = {
     readonly stateMerged: 'fusionné · {{time}}'
     readonly commit: 'commit {{commit}}'
     readonly reviewing: 'En relecture : la fusion attend la fin du Code reviewer.'
+    readonly resolved: 'Conflit dans {{files}} résolu par {{name}}, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
   }
   readonly controlCategory: {
     readonly model: 'Modèle'
@@ -6216,6 +6355,230 @@ export type FrResources = {
     readonly privacy: {
       readonly title: 'Nouvelles versions'
       readonly hint: 'Le seul appel de Bobine qui ne vient ni d’un agent ni de vous : au lancement, une fois par jour au plus, la liste publique des versions sur GitHub. Seule la version de Bobine est transmise ; rien ne s’installe.'
+    }
+  }
+  readonly roundtable: {
+    readonly name: 'Tour de table'
+    readonly command: {
+      readonly description: 'Poser la question à plusieurs modèles'
+      readonly usage: 'Écrivez après /roundtable votre question : plusieurs modèles y répondent sans se voir, puis la conversation en fait la synthèse.'
+      readonly button: 'Tour de table : poser la question à plusieurs modèles'
+      readonly tag: 'Tour de table'
+      readonly close: 'Revenir à une question simple'
+      readonly running: 'Un tour de table est déjà en cours : attendez sa synthèse.'
+    }
+    readonly line: {
+      readonly participants_one: '{{count}} participant'
+      readonly participants_many: '{{count}} participants'
+      readonly participants_other: '{{count}} participants'
+      readonly plusSynthesis: '+ synthèse'
+      readonly choose: 'Choisir les participants'
+      readonly chooseHint: '2 à 5 modèles'
+      readonly slots_one: 'Trop de travaux à la fois : il en faut {{count}} de plus'
+      readonly slots_many: 'Trop de travaux à la fois : il en faut {{count}} de plus'
+      readonly slots_other: 'Trop de travaux à la fois : il en faut {{count}} de plus'
+      readonly slotsSettings: 'Réglages'
+      readonly unavailable: '{{agent}} n’est plus disponible : choisissez un autre participant'
+      readonly by: '{{models}} · par {{agent}}'
+      readonly sendsQuestion: 'Chacun reçoit la question.'
+      readonly sendsFiles: 'Chacun reçoit la question et les fichiers joints.'
+      readonly sendsExchange: 'Chacun reçoit la question et le dernier échange de cette conversation.'
+      readonly sendsAll: 'Chacun reçoit la question, les fichiers joints et le dernier échange de cette conversation.'
+      readonly unknownAgent: 'Un agent retiré'
+      readonly byTo: '{{models}} · par {{agent}} · vers {{destination}}'
+      readonly needTwo: 'il en faut au moins 2'
+      readonly agentTo: '{{agent}} · vers {{destination}}'
+      readonly arbiter: '{{name}} fait la synthèse de ce tour : choisissez un autre participant'
+    }
+    readonly cost: {
+      readonly full: 'au moins {{n}} fois les jetons d’une question simple'
+      readonly short: 'au moins {{n}} fois plus de jetons'
+      readonly tiny: '≥ {{n}}× jetons'
+    }
+    readonly menu: {
+      readonly title: 'Participants · 2 à 5'
+      readonly others: 'Autres modèles…'
+      readonly search: 'Rechercher un modèle'
+      readonly footer: 'Chacun reçoit la question et peut lire les fichiers de ce dossier.'
+      readonly full: '5 participants au plus'
+      readonly gone: 'N’existe plus : décochez-le'
+      readonly modelGone: 'Modèle indisponible : décochez-le'
+      readonly arbiter: 'C’est le modèle de cette conversation : il fait la synthèse'
+      readonly arbiterShort: 'fait la synthèse de ce tour'
+      readonly loadingModels: '{{agent}} · chargement des modèles…'
+      readonly defaultModel: '{{agent}} · modèle par défaut'
+    }
+    readonly card: {
+      readonly title: 'Tour de table'
+      readonly progress_one: '{{count}} avis sur {{total}}'
+      readonly progress_many: '{{count}} avis sur {{total}}'
+      readonly progress_other: '{{count}} avis sur {{total}}'
+      readonly opinions_one: '{{count}} avis'
+      readonly opinions_many: '{{count}} avis'
+      readonly opinions_other: '{{count}} avis'
+      readonly synthesizing: 'synthèse en cours'
+      readonly waitingAgent: 'synthèse en attente : l’agent répond'
+      readonly held: 'synthèse retenue : plafond de la conversation atteint'
+      readonly interrupted: 'interrompu par le redémarrage de l’app'
+      readonly stopped: 'arrêté'
+      readonly synthesizeNow: 'Synthétiser sans attendre'
+      readonly synthesizeNowShort: 'Synthétiser'
+      readonly synthesizeWith_one: 'Synthétiser avec {{count}} avis'
+      readonly synthesizeWith_many: 'Synthétiser avec {{count}} avis'
+      readonly synthesizeWith_other: 'Synthétiser avec {{count}} avis'
+      readonly stop: 'Arrêter'
+      readonly stopAll: 'Arrêter le tour de table'
+      readonly relaunch: 'Relancer'
+      readonly open: 'Ouvrir sa conversation'
+      readonly used: 'Consommé : {{total}}'
+      readonly tokens: '{{tokens}} jetons'
+      readonly single: 'Un seul avis : pas de synthèse.'
+      readonly none: 'Aucun avis : pas de synthèse.'
+      readonly stopSeat: 'Arrêter {{name}}'
+      readonly attachments: 'Fichiers joints : {{files}}'
+      readonly withExchange: 'Avec le dernier échange de cette conversation'
+      readonly footerLevel: '{{level}} · chacun répond sans voir les autres'
+      readonly noOpinions_one: '{{count}} sans avis'
+      readonly noOpinions_many: '{{count}} sans avis'
+      readonly noOpinions_other: '{{count}} sans avis'
+      readonly relaunchStopped_one: 'Relancer le participant arrêté'
+      readonly relaunchStopped_many: 'Relancer les {{count}} participants arrêtés'
+      readonly relaunchStopped_other: 'Relancer les {{count}} participants arrêtés'
+      readonly stopping: 'arrêt en cours'
+      readonly letter: 'Participant {{letter}}'
+      readonly synthesisFailed: 'la synthèse a échoué'
+      readonly decisionFailed: 'la décision a échoué'
+      readonly stepFailed: 'La demande n’a pas abouti : relancez-la.'
+      readonly folderChanged: 'Le dossier a changé pendant le tour de table. Vérifiez avant d’appliquer.'
+      readonly folderChangedFiles: 'Le dossier a changé pendant le tour de table : {{files}}. Vérifiez avant d’appliquer.'
+    }
+    readonly state: {
+      readonly waiting: 'en attente'
+      readonly working: 'au travail'
+      readonly answered: 'a répondu'
+      readonly removed: 'conversation supprimée'
+      readonly changedFolder: 'a modifié des fichiers du dossier'
+      readonly error: 'Sans avis : {{reason}}'
+      readonly modelNotOffered: 'Modèle non proposé par {{agent}} pour le moment.'
+      readonly stopped: {
+        readonly user: 'Arrêté par vous'
+        readonly 'early-synthesis': 'Arrêté : synthèse sans attendre'
+        readonly 'roundtable-stopped': 'Arrêté avec le tour de table'
+        readonly 'cost-cap': 'Arrêté : plafond de la conversation atteint'
+        readonly restart: 'Arrêté : redémarrage de l’app'
+        readonly removed: 'Arrêté : conversation mise à la corbeille'
+      }
+      readonly reason: {
+        readonly 'model-not-found': 'modèle introuvable'
+        readonly 'model-not-applied': 'modèle non appliqué'
+        readonly 'agent-error': 'erreur de l’agent'
+        readonly 'start-failed': 'l’agent n’a pas démarré'
+        readonly unavailable: 'agent indisponible'
+      }
+      readonly readOnly: {
+        readonly enforced: 'Lecture seule'
+        readonly native: 'Lecture seule garantie (rôle Participant installé)'
+        readonly requested: 'Lecture seule demandée : vérifiée sur les fichiers suivis par git'
+        readonly unverified: 'Lecture seule demandée, non vérifiée (dossier hors git)'
+      }
+      readonly noOpinionBecause: 'Sans avis : {{reason}}'
+      readonly noOpinionAfter: 'Sans avis : {{reason}} au bout de {{duration}}'
+      readonly readOnlyShort: {
+        readonly enforced: 'Lecture seule'
+        readonly native: 'Lecture seule (rôle installé)'
+        readonly requested: 'Lecture seule demandée'
+        readonly unverified: 'Lecture seule non vérifiée'
+      }
+      readonly trashed: 'conversation à la corbeille'
+      readonly held: 'retenu par le plafond de sa conversation'
+      readonly changedFolderShort: 'fichiers modifiés'
+    }
+    readonly confidence: {
+      readonly high: 'confiance haute'
+      readonly medium: 'confiance moyenne'
+      readonly low: 'confiance basse'
+    }
+    readonly formatNotFollowed: 'format non suivi'
+    readonly synthesis: {
+      readonly label: 'Synthèse du tour de table · {{model}}'
+      readonly requested_one: 'Synthèse demandée · {{count}} avis'
+      readonly requested_many: 'Synthèse demandée · {{count}} avis'
+      readonly requested_other: 'Synthèse demandée · {{count}} avis'
+      readonly apply: 'Demander à {{agent}} de l’appliquer'
+      readonly applyDraft: 'Applique ta recommandation du tour de table.'
+      readonly changed: '{{agent}} a modifié des fichiers pendant la synthèse.'
+      readonly changedFiles: '{{agent}} a modifié des fichiers pendant la synthèse : {{files}}'
+      readonly ranCommand: '{{agent}} a lancé une commande pendant la synthèse : la lecture seule n’était que demandée.'
+      readonly labelWith_one: 'Synthèse du tour de table · {{model}} · {{count}} avis'
+      readonly labelWith_many: 'Synthèse du tour de table · {{model}} · {{count}} avis'
+      readonly labelWith_other: 'Synthèse du tour de table · {{model}} · {{count}} avis'
+    }
+    readonly rebuttal: {
+      readonly action: 'Faire réagir les participants'
+      readonly title: 'Réplique'
+      readonly answers_one: '{{count}} réponse'
+      readonly answers_many: '{{count}} réponses'
+      readonly answers_other: '{{count}} réponses'
+      readonly held: 'réplique retenue : plafond atteint'
+      readonly stance: {
+        readonly maintains: 'maintient'
+        readonly nuances: 'nuance'
+        readonly rallies: 'se rallie'
+      }
+      readonly requested: 'Réplique demandée par le tour de table'
+      readonly waiting: 'en attente : il finit son travail en cours'
+      readonly folderChanged: 'Le dossier a changé pendant la réplique. Vérifiez avant d’appliquer.'
+      readonly folderChangedFiles: 'Le dossier a changé pendant la réplique : {{files}}. Vérifiez avant d’appliquer.'
+    }
+    readonly decision: {
+      readonly label: 'Décision du tour de table · {{model}}'
+      readonly requested_one: 'Décision demandée · {{count}} réplique'
+      readonly requested_many: 'Décision demandée · {{count}} répliques'
+      readonly requested_other: 'Décision demandée · {{count}} répliques'
+      readonly again: 'Demander la décision'
+      readonly changed: '{{agent}} a modifié des fichiers pendant la décision.'
+      readonly changedFiles: '{{agent}} a modifié des fichiers pendant la décision : {{files}}'
+      readonly ranCommand: '{{agent}} a lancé une commande pendant la décision : la lecture seule n’était que demandée.'
+      readonly labelWith_one: 'Décision du tour de table · {{model}} · {{count}} réplique'
+      readonly labelWith_many: 'Décision du tour de table · {{model}} · {{count}} répliques'
+      readonly labelWith_other: 'Décision du tour de table · {{model}} · {{count}} répliques'
+    }
+    readonly error: {
+      readonly running: 'Un tour de table est déjà en cours dans cette conversation : attendez sa synthèse.'
+      readonly task: 'Pas de tour de table depuis un travail : lancez-le depuis sa conversation d’origine.'
+      readonly archived: 'Cette conversation est archivée : désarchivez-la pour lancer un tour de table.'
+      readonly discussion: 'Le tour de table se lance dans un projet, pas dans une discussion.'
+      readonly slots_one: 'Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)'
+      readonly slots_many: 'Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)'
+      readonly slots_other: 'Trop de travaux à la fois : il en faut {{count}} de plus (Réglages)'
+      readonly phase: 'Ce n’est plus possible à cette étape du tour de table.'
+      readonly rebuttalOnce: 'Une seule réplique par tour de table.'
+      readonly quorum: 'Il faut au moins deux avis pour une synthèse.'
+      readonly selection: {
+        readonly 'too-few': 'Choisissez au moins 2 participants.'
+        readonly 'too-many': '5 participants au plus.'
+        readonly duplicate: 'Ce modèle est déjà parmi les participants.'
+        readonly 'single-seat': 'Cet agent ne participe qu’une fois, sans choix de modèle.'
+        readonly 'model-not-allowed': 'Cet agent ne permet pas de choisir son modèle.'
+        readonly 'unknown-agent': 'Cet agent n’existe plus.'
+        readonly unavailable: 'Cet agent est indisponible.'
+        readonly arbiter: 'L’agent et le modèle de cette conversation arbitrent le tour : ils ne peuvent pas aussi participer.'
+      }
+      readonly unavailable: 'Le tour de table n’est pas encore disponible dans cette version.'
+      readonly unknown: 'Ce tour de table n’existe pas dans cette conversation.'
+      readonly attachmentsLost: 'Les pièces jointes de ce tour ne sont plus disponibles depuis le redémarrage de l’app : lancez un nouveau tour de table.'
+      readonly question: 'La question dépasse 8 000 caractères : raccourcissez-la, ou joignez le détail en fichier.'
+      readonly archivedGesture: 'Cette conversation est archivée : désarchivez-la pour continuer son tour de table.'
+      readonly arbiter: 'L’agent et le modèle de cette conversation sont aussi ceux d’un participant : changez de modèle, puis relancez la synthèse.'
+    }
+    readonly export_one: 'Tour de table à {{count}} participant'
+    readonly export_many: 'Tour de table à {{count}} participants'
+    readonly export_other: 'Tour de table à {{count}} participants'
+    readonly held: {
+      readonly synthesis: 'Demande de synthèse du tour de table'
+      readonly verdict: 'Demande de décision du tour de table'
+      readonly rebuttal: 'Réplique du tour de table'
+      readonly question: 'Question du tour de table'
     }
   }
 }

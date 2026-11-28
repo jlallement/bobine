@@ -18,6 +18,7 @@ import {
   findAxe,
   formatScreen,
   MIN_AXE_VERSION,
+  TEXT_INPUTS,
   type AxeElement
 } from '../src/main/simulator/axe.ts'
 import {
@@ -59,11 +60,13 @@ async function pickRuntime(): Promise<{ runtime: Runtime; deviceType: string } |
   const ios = runtimes
     .filter((r) => r.isAvailable !== false && (r.platform ?? r.name).includes('iOS'))
     .sort((a, b) => (b.version ?? '').localeCompare(a.version ?? '', undefined, { numeric: true }))
-  for (const runtime of ios) {
-    const types = runtime.supportedDeviceTypes ?? []
-    const phone =
-      types.find((t) => /^iPhone \d+$/.test(t.name)) ?? types.find((t) => /iPhone/.test(t.name))
-    if (phone) return { runtime, deviceType: phone.identifier }
+  // Un iPhone ordinaire d'abord, sur tous les runtimes : Xcode 27 range l'iPhone Duo (deux écrans)
+  // dans un runtime iOS à part, que le tri peut mettre en tête ; il ne sert qu'en dernier recours.
+  for (const pattern of [/^iPhone \d+$/, /^iPhone(?! Duo)/, /iPhone/]) {
+    for (const runtime of ios) {
+      const phone = (runtime.supportedDeviceTypes ?? []).find((t) => pattern.test(t.name))
+      if (phone) return { runtime, deviceType: phone.identifier }
+    }
   }
   return undefined
 }
@@ -80,6 +83,30 @@ async function describeSettled(axe: Axe, udid: string): Promise<AxeElement[]> {
       if (attempt >= 2) throw error
       await sleep(1500)
     }
+  }
+}
+
+/** Ligne d'un champ de saisie dans l'écran tel que l'agent le lit (`formatScreen`, fiche 273). */
+const INPUT_LINE = new RegExp(`^\\s*- (${[...TEXT_INPUTS].join('|')})\\b`)
+
+/**
+ * Le premier champ de saisie de l'écran lu comme l'agent le lit (vide et sans nom compris :
+ * « TextField (vide) ») : sa ligne et le point à toucher, attendu le temps que l'app s'affiche
+ * (barre d'outils posée après la liste).
+ */
+async function waitTextField(axe: Axe, udid: string, budgetMs: number) {
+  const until = Date.now() + budgetMs
+  for (;;) {
+    const points: { x: number; y: number }[] = []
+    const screen = formatScreen(await describeSettled(axe, udid), 20_000, (center) => {
+      points.push(center)
+      return `ref_${points.length}`
+    })
+    const index = screen.lines.findIndex((line) => INPUT_LINE.test(line))
+    const point = points[index]
+    if (point) return { line: screen.lines[index]?.trim() ?? '', point }
+    if (Date.now() >= until) return undefined
+    await sleep(500)
   }
 }
 
@@ -224,34 +251,30 @@ async function main(): Promise<void> {
       check(false, 'toucher : aucun bouton trouvé dans Réglages')
     }
 
+    // Réglages relancé de zéro : rouvert, il reprendrait la page touchée plus haut, sans champ.
     await axe.button(udid, 'home')
     await sleep(1000)
+    await simctl.terminate(udid, 'com.apple.Preferences')
     await simctl.launch(udid, 'com.apple.Preferences')
-    await sleep(2000)
-    const fields: { x: number; y: number }[] = []
-    const home = formatScreen(await axe.describe(udid), 20_000, (c) => {
-      fields.push(c)
-      return `ref_${fields.length}`
-    })
-    const field = home.lines.findIndex((line) => /^\s*- (TextField|SearchField)/.test(line))
-    const fieldPoint = fields[field]
-    if (fieldPoint) {
-      await axe.tap(udid, fieldPoint)
+    // Le champ de recherche de Réglages : sous iOS 27, en bas, dans la barre d'outils, et sans
+    // libellé ni valeur tant qu'il est vide ; l'agent le lit « SearchField (vide) » (fiche 273).
+    const field = await waitTextField(axe, udid, 10_000)
+    check(!!field, 'champ de saisie lu comme l’agent le lit', field?.line ?? 'aucun')
+    if (field) {
+      await axe.tap(udid, field.point)
       await sleep(800)
       const encoded = toMacRoman('Zoé ça')
       if ('bytes' in encoded) {
         await simctl.pbcopy(udid, encoded.bytes)
         await axe.paste(udid)
         await sleep(800)
-        const typed = formatScreen(await describeSettled(axe, udid), 20_000, () => 'ref')
+        const typed = await waitTextField(axe, udid, 0)
         check(
-          typed.lines.some((line) => line.includes('Zoé ça')),
+          !!typed?.line.includes('Zoé ça'),
           'saisie exacte collée (pbcopy MacRoman + ⌘V)',
-          typed.lines.find((line) => /TextField|SearchField/.test(line))?.trim() ?? ''
+          typed?.line ?? 'champ disparu'
         )
       }
-    } else {
-      check(false, 'saisie : aucun champ de texte trouvé dans Réglages')
     }
 
     const jpeg = await simctl.screenshot(udid)

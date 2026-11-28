@@ -4,7 +4,7 @@
  *   node src/mock-agent/main.mts [--scenario <nom>] [--delay <ms>] [--pas-morceaux <ms>]
  *
  * Variables d'environnement équivalentes : MOCK_AGENT_SCENARIO, MOCK_AGENT_DELAY_MS, MOCK_AGENT_LANG,
- * MOCK_AGENT_PANNE (`--panne`, fiche 195), MOCK_AGENT_MAX_ETAPES (`--max-etapes`, fiche 209), MOCK_AGENT_SLOW_START_MS (`--demarrage-lent`), `--verrou-fin-de-tour <fichier>` (aucun tour ne finit tant que le fichier existe), MOCK_AGENT_TENACE=1 (ignore SIGTERM et la fin de la connexion, fiche 195), MOCK_AGENT_COMMIT (scénario d'une demande de message de commit, fiche 246), MOCK_AGENT_PID_FILE (pid inscrit au lancement, essais)
+ * MOCK_AGENT_PANNE (`--panne`, fiche 195), MOCK_AGENT_MAX_ETAPES (`--max-etapes`, fiche 209), MOCK_AGENT_SLOW_START_MS (`--demarrage-lent`), `--verrou-fin-de-tour <fichier>` (aucun tour ne finit tant que le fichier existe), MOCK_AGENT_TENACE=1 (ignore SIGTERM et la fin de la connexion, fiche 195), MOCK_AGENT_COMMIT (scénario d'une demande de message de commit, fiche 246), MOCK_AGENT_PID_FILE (pid inscrit au lancement, essais), MOCK_AGENT_SLOW_CANCEL_MS (un tour annulé répond après ce délai)
  * (`--langue en` : l'agent parle anglais, fiche 167). `--modes-installes bob|opencode --perso <dossier>` :
  * modes installés comme Bob ou OpenCode, listés après les siens (fiche 223).
  * stdout est réservé au protocole : les journaux vont sur stderr.
@@ -40,6 +40,7 @@ const { values } = parseArgs({
     'demarrage-bloque': { type: 'boolean' },
     panne: { type: 'string' },
     'demarrage-lent': { type: 'string' },
+    'verrou-demarrage': { type: 'string' },
     'verrou-fin-de-tour': { type: 'string' },
     'sans-plan': { type: 'boolean' },
     'suit-outils': { type: 'boolean' },
@@ -49,14 +50,20 @@ const { values } = parseArgs({
     'bob-db': { type: 'string' },
     'journal-messages': { type: 'string' },
     'cout-bob': { type: 'boolean' },
+    'cout-bob-delai': { type: 'string' },
+    'cout-bob-gratuit': { type: 'string' },
     'sans-cout': { type: 'boolean' },
+    'cout-nul': { type: 'boolean' },
     'dossiers-en-plus': { type: 'boolean' },
     nom: { type: 'string' },
     vitrine: { type: 'boolean' },
     'max-etapes': { type: 'string' },
     langue: { type: 'string' },
     'modes-installes': { type: 'string' },
-    perso: { type: 'string' }
+    perso: { type: 'string' },
+    'scenario-par-modele': { type: 'string' },
+    'refuser-modele': { type: 'string' },
+    'modele-retombe': { type: 'string' }
   }
 })
 
@@ -112,6 +119,26 @@ if (chunkDelayMs !== undefined && (!Number.isFinite(chunkDelayMs) || chunkDelayM
   process.exit(2)
 }
 
+// Tour de table (fiche 285) : scénario par modèle (`modèle=scénario,…`), modèles refusés ou qui
+// retombent en silence (`a,b`).
+const list = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean)
+const byModelEntries = list(
+  values['scenario-par-modele'] ?? process.env['MOCK_AGENT_SCENARIO_BY_MODEL']
+).map((entry) => entry.split('=').map((part) => part.trim()) as [string, string])
+for (const [model, name] of byModelEntries) {
+  if (!model || !name || !scenarios[name]) {
+    console.error(`[mock-agent] scénario par modèle invalide : ${model}=${name} (voir --list)`)
+    process.exit(2)
+  }
+}
+const scenarioByModel = Object.fromEntries(byModelEntries)
+const refusedModels = list(values['refuser-modele'] ?? process.env['MOCK_AGENT_REFUSE_MODEL'])
+const fallbackModels = list(values['modele-retombe'] ?? process.env['MOCK_AGENT_FALLBACK_MODEL'])
+
 const stream = ndJsonStream(
   Writable.toWeb(process.stdout) as WritableStream<Uint8Array>,
   Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>
@@ -140,6 +167,12 @@ const connection = connectMockAgent(stream, {
     ? { slowStartMs: Number(values['demarrage-lent'] ?? process.env['MOCK_AGENT_SLOW_START_MS']) }
     : {}),
   ...(values['verrou-fin-de-tour'] ? { turnLock: values['verrou-fin-de-tour'] } : {}),
+  ...((values['verrou-demarrage'] ?? process.env['MOCK_AGENT_START_LOCK'])
+    ? { startLock: values['verrou-demarrage'] ?? process.env['MOCK_AGENT_START_LOCK'] }
+    : {}),
+  ...(process.env['MOCK_AGENT_SLOW_CANCEL_MS']
+    ? { slowCancelMs: Number(process.env['MOCK_AGENT_SLOW_CANCEL_MS']) }
+    : {}),
   withoutPlan: values['sans-plan'] === true,
   followTools: values['suit-outils'] === true || process.env['MOCK_AGENT_SUIT_OUTILS'] === '1',
   ...(values['arriere-plan-ms'] ? { backgroundMs: Number(values['arriere-plan-ms']) } : {}),
@@ -148,13 +181,21 @@ const connection = connectMockAgent(stream, {
   ...(values['bob-db'] ? { bobDb: values['bob-db'] } : {}),
   ...(values['journal-messages'] ? { promptLog: values['journal-messages'] } : {}),
   ...(values['cout-bob'] ? { bobCost: true } : {}),
+  ...(values['cout-bob-delai'] ? { bobCostDelayMs: Number(values['cout-bob-delai']) } : {}),
+  ...(values['cout-bob-gratuit']
+    ? { bobFreeTurns: values['cout-bob-gratuit'].split(',').map(Number) }
+    : {}),
   ...(values['sans-cout'] ? { withoutCost: true } : {}),
+  ...(values['cout-nul'] ? { zeroCost: true } : {}),
   ...(values['dossiers-en-plus'] ? { additionalDirectories: true } : {}),
   ...(values.nom ? { title: values.nom } : {}),
   ...(values.vitrine ? { showcase: true } : {}),
   ...(maxSteps !== undefined ? { maxSteps } : {}),
   language: mockLanguage(values.langue ?? process.env['MOCK_AGENT_LANG']),
   ...(values.devise ? { costCurrency: values.devise } : {}),
+  ...(byModelEntries.length ? { scenarioByModel } : {}),
+  ...(refusedModels.length ? { refusedModels } : {}),
+  ...(fallbackModels.length ? { fallbackModels } : {}),
   ...(installedKind && values.perso
     ? { installedModes: { kind: installedKind as 'bob' | 'opencode', home: values.perso } }
     : {})

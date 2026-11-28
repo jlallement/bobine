@@ -235,7 +235,19 @@ export function summaryOf(
     ...(record.usage ? { usage: record.usage } : {}),
     ...(record.memoryPending ? { memoryPending: record.memoryPending } : {}),
     ...(record.turnStopped ? { turnStopped: true } : {}),
-    ...(record.space ? { space: record.space } : {})
+    ...(record.space ? { space: record.space } : {}),
+    ...(record.roundtable
+      ? {
+          roundtable: {
+            id: record.roundtable,
+            active: record.roundtableSeat?.active ?? false,
+            ...(record.roundtableSeat ? { state: record.roundtableSeat.state } : {}),
+            ...(record.roundtableSeat?.since !== undefined
+              ? { since: record.roundtableSeat.since }
+              : {})
+          }
+        }
+      : {})
   }
 }
 
@@ -276,6 +288,23 @@ export function worktreeStartEvent(worktree: WorktreeInfo, now = new Date()): Ag
       ...(worktree.dirtyAtStart ? { dirty: worktree.dirtyAtStart } : {})
     }
   }
+}
+
+/**
+ * Évènements posés à la lecture d'un fil sur le disque : l'avis d'un fil illisible mis de côté
+ * (fiche 041), puis ce qui règle son état d'avant un redémarrage (tour de table, fiche 285).
+ */
+export function loadedEvents(
+  conversation: { record: { id: string }; transcript?: { items: readonly TranscriptItem[] } },
+  damaged: readonly string[],
+  options: { settleLoaded?: (id: string, items: readonly TranscriptItem[]) => AgentEvent[] }
+): AgentEvent[] {
+  const { id } = conversation.record
+  if (damaged.length > 0) log.warn(`Fil illisible mis de côté (${id}) :`, damaged)
+  return [
+    ...(damaged.length > 0 ? [damagedTranscriptNotice(damaged)] : []),
+    ...(options.settleLoaded?.(id, conversation.transcript?.items ?? []) ?? [])
+  ]
 }
 
 /** Avis « fil illisible mis de côté » (fiche 041) : les fichiers copiés à part. */
@@ -374,6 +403,8 @@ export interface ChildLink {
    * travaille dans le dossier de sa mère, comme elle.
    */
   inPlace?: boolean
+  /** Participant d'un tour de table (fiche 285) : l'identifiant du tour. */
+  roundtable?: string
 }
 
 /**
@@ -391,6 +422,7 @@ export function childDetachedRequest(
     onCreated?: DetachedRequest['onCreated']
     role?: RoleStamp
     inPlace?: boolean
+    roundtable?: string
   }
 ): DetachedRequest {
   const { profileId, onCreated, role } = request
@@ -405,7 +437,8 @@ export function childDetachedRequest(
     record: {
       startedFrom: { id: mother.id, title: mother.title },
       ...(author ? { reviewOf: { id: author.id, title: author.title } } : {}),
-      ...(role ? { role } : {})
+      ...(role ? { role } : {}),
+      ...(request.roundtable ? { roundtable: request.roundtable } : {})
     },
     ...(onCreated ? { onCreated } : {})
   }
@@ -585,4 +618,24 @@ export async function dropAllDraftSessions(
   }
   const pending = Promise.all([...dropping])
   await Promise.all([...drops, withTimeout(pending, timeoutMs).catch(() => {})])
+}
+
+/** Commande d'une étape du profil (connexion, licence) ; lève si l'étape n'existe pas. */
+export function stepCommandOf(profile: AgentProfile | undefined, stepId: string): string {
+  const step = profile?.terminalSteps?.[stepId]
+  if (!step) throw new Error(t('conversations.error.unknownStep', { step: stepId }))
+  return step.command
+}
+
+/**
+ * Conversation à montrer quand la conversation active part (archivée, nettoyée, supprimée) et que
+ * c'est une fille : sa mère, si elle est là, ni brouillon ni archivée (évaluation du 2026-11-25, E3 :
+ * « Nettoyer » ouvrait une conversation vide à l'agent arrêté). Sinon `undefined`.
+ */
+export function shownMother(
+  record: Pick<ConversationRecord, 'startedFrom'>,
+  get: (id: string) => Pick<Conversation, 'draft' | 'record'> | undefined
+): string | undefined {
+  const mother = record.startedFrom && get(record.startedFrom.id)
+  return mother && !mother.draft && !mother.record.archived ? mother.record.id : undefined
 }

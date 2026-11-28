@@ -148,8 +148,13 @@ export interface AgentHostOptions {
    * son mode de travail ; appliqué après les réglages initiaux.
    */
   initialMode?: 'plan' | 'execute'
-  /** Fille d'un rôle en lecture seule (fiche 223) : demandes d'écriture refusées d'office. */
-  readOnly?: boolean
+  /**
+   * Fille d'un rôle en lecture seule (fiche 223) : demandes d'écriture refusées d'office ;
+   * `participant` (tour de table, fiche 285) : les commandes aussi.
+   */
+  readOnly?: boolean | 'participant'
+  /** Tour d'une étape du tour de table en cours (synthèse, décision, fiche 285) : relu à chaque demande. */
+  stepReadOnly?: () => boolean
   /** Discussion (fiche 224) : écritures accordées dans ce dossier, refusées ailleurs. */
   writeArea?: string
   /** Délais de démarrage et d'arrêt (remplaçables pour les tests) ; voir `TIMEOUTS`. */
@@ -233,6 +238,11 @@ export interface PromptOptions {
   askChildren?: boolean
   /** Travail visé par ce message (fiche 263) : marqué dans le contexte joint (`extraContext`). */
   about?: string
+  /**
+   * Question d'un participant de tour de table (fiche 285) : lue seulement par la garde du plafond,
+   * pour l'oublier si elle est retenue puis le tour arrêté, et la nommer sur la carte.
+   */
+  roundtableQuestion?: string
 }
 
 /** Session à rouvrir (option `reopen`). */
@@ -354,7 +364,7 @@ export class AgentHost {
         this.flushLateAnswer()
       },
       ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
-      readOnly: options.readOnly
+      readOnly: !!options.readOnly
     })
     this.appEndpoint = new AppToolsEndpoint({
       bridge: this.appTools,
@@ -684,7 +694,8 @@ export class AgentHost {
       log.info(
         `Tour fini ${scopeText(this.logScope())} : ${stopReason} en ${formatDuration(Date.now() - turnStarted)}`
       )
-      if (!retrying) this.afterTurn(connection, resumeQueue, stopReason !== 'erreur')
+      // Un tour en échec coûte aussi (Bob 2.1.0, contre-recette du 2026-11-25) : coût relu de même.
+      if (!retrying) this.afterTurn(connection, resumeQueue, true)
     }
   }
 
@@ -744,7 +755,7 @@ export class AgentHost {
    * Après un tour fini, arrêté ou en échec : l'agent redevient prêt, puis partent la réponse
    * tardive et, si `resumeQueue` ou « Envoyer maintenant », la file d'attente.
    */
-  private afterTurn(connection: ClientConnection, resumeQueue: boolean, answered = false): void {
+  private afterTurn(connection: ClientConnection, resumeQueue: boolean, readCost = false): void {
     this.stopWatch.clearCancel()
     // Tour fini, arrêté ou en échec : ses sous-agents aussi, et ses cartes en cours.
     this.subagents.settle()
@@ -753,7 +764,7 @@ export class AgentHost {
     if (this.connection === connection && this.is('busy') && !connection.signal.aborted) {
       this.setStatus('ready')
     }
-    if (answered) this.cost.turnEnded() // Une fois prêt : plafond franchi hors tour (fiches 157, 235).
+    if (readCost) this.cost.turnEnded() // Une fois prêt : plafond franchi hors tour (fiches 157, 235).
     const sendQueue = resumeQueue || this.sendNowPending
     this.sendNowPending = false
     this.flushLateAnswer()
@@ -901,7 +912,7 @@ export class AgentHost {
     // d'une discussion reposée pour un lien physique dit pourquoi (fiche 230).
     const risks = permissionRisks(withKnownLocations(toolCall, known), place)
     const ask = (asked: RequestPermissionRequest) => this.requests.permission(asked, risks, signal)
-    return askReadOnly({ ...params, toolCall }, this.options.readOnly, ask)
+    return askReadOnly({ ...params, toolCall }, !!this.options.readOnly, ask)
   }
 
   /**
@@ -1102,6 +1113,7 @@ export class AgentHost {
     const limitRenewal = this.turnLimit.takeRenewal()
     const renew = reopen && (limitRenewal || (!this.support.load && !this.support.resume))
     const reopening = renew ? undefined : reopen
+    await this.options.directories?.prepare() // fiche 290 : dossiers vérifiés sans bloquer
 
     // Les réponses sont attendues ici même : le rejeu se termine (`finally`) dès qu'elles arrivent.
     let session: OpenedSession | undefined
@@ -1281,7 +1293,7 @@ export class AgentHost {
       ? [this.options.extraContext?.('', this.appToolNames ?? []), session]
       : []
     this.sessionContextDue = undefined
-    this.options.emit({ type: 'resent', ...(fresh ? { fresh: true as const } : {}) })
+    this.options.emit(TurnAuth.resentEvent(fresh !== undefined, this.snapshot().controls))
     this.setStatus('busy')
     void this.runTurn(connection, sessionId, withContext(turn.blocks, contexts))
   }

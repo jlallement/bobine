@@ -86,6 +86,8 @@ export interface SubtasksInfo {
   motherBusy?: boolean
   /** Un message attend déjà dans la file de la mère : « Appliquer » ne se propose pas. */
   motherQueued?: boolean
+  /** La conversation affichée est archivée : ni geste ni « Appliquer » sur un tour de table. */
+  motherArchived?: boolean
   /** Nom de l'agent de la conversation, dit sur les cartes-réponses (fiche 263). */
   agentLabel?: string
   /** Échec d'une action d'une carte-réponse (arrêter, relancer), dit à l'utilisateur. */
@@ -434,7 +436,9 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
       </div>
       {rows.map(({ child, state, report }) => {
         const usage = usageText(child.usage)
-        const { mergeState, cleaned } = rowMerge(merging, child.id)
+        // Fiche 287 : la dernière fusion qui touche cette ligne (une fusion faite depuis l'onglet
+        // Git d'une autre fille ne cache pas la sienne).
+        const { mergeState, cleaned } = rowMerge(merging, child.id, items)
         const verdict = verdicts.get(child.id)
         return (
           <div
@@ -499,6 +503,7 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
           state={merging}
           actions={info.merge}
           verdicts={verdicts}
+          onReview={info.onReview}
         />
       )}
     </div>

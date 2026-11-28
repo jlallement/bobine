@@ -24,8 +24,8 @@ import type { GitStatus } from '@shared/git'
 import type { UserCommand } from '@shared/user-commands'
 import type { BrowserController } from './browser/browser-controller'
 import { browserHandlers } from './browser/browser-ipc'
-import type { GitChangesReader } from './changes/git'
-import { insideWorkspace } from './changes/git'
+import { filesHandlers } from './files/files-ipc'
+import { insideWorkspace, type GitChangesReader } from './changes/git'
 import { openFileLink, openWorkspaceFile } from './files/file-links'
 import { existingFileLinks, linkList } from './files/file-exists'
 import { webLinkTarget } from '@shared/file-links'
@@ -36,7 +36,8 @@ import {
   type IpcEventContract,
   type IpcHandlers
 } from '@shared/ipc'
-import type { AgentConfigureRequest, AgentSessionView, ElicitationAnswer } from '@shared/agent'
+import type { AgentConfigureRequest } from '@shared/agent'
+import { parseAgentSession, parseElicitationAnswer } from './ipc-parse'
 import { parsePromptRequest } from '@shared/agent'
 import type { ConversationManager } from './conversations/manager'
 import { childHandlers, type ChildConversations } from './conversations/children'
@@ -84,9 +85,11 @@ import { exportConversation, exportFileName, type ExportFormat } from '@shared/e
 import { writeFile } from 'node:fs/promises'
 import { t } from 'i18next'
 import { folderHandlers } from './conversations/additional-directories-ipc'
+import { extraFolderStartOf } from './conversations/additional-directories'
 import { memoryHandlers, type MemoryIpcDeps } from './memory/memory-ipc'
 import type { MemoryService } from './memory/service'
 import { rolesHandlers, type RolesIpcDeps } from './roles/ipc'
+import { roundtableHandlers, type RoundtableService } from './roundtable/ipc'
 import { attachToDocuments, documentsHandlers } from './documents/ipc'
 import { parseException } from './browser/certificate-exceptions'
 
@@ -154,6 +157,7 @@ export type ConversationController = Pick<
   | 'search'
   | 'createInWorktree'
   | 'worktreeStatus'
+  | 'worktreeOf'
   | 'open'
   | 'release'
   | 'branchPreview'
@@ -251,18 +255,6 @@ export interface GitController {
   status: (workspace: string) => Promise<GitStatus | null>
 }
 
-/** Session choisie dans « Reprendre une session… » (fiche 055). */
-function parseAgentSession(value: unknown): AgentSessionView {
-  if (typeof value !== 'object' || value === null) throw new Error('Session invalide')
-  const { sessionId, cwd, title, updatedAt } = value as Record<string, unknown>
-  return {
-    sessionId: str(sessionId, 'sessionId'),
-    cwd: str(cwd, 'cwd'),
-    ...(typeof title === 'string' && title ? { title } : {}),
-    ...(typeof updatedAt === 'string' && updatedAt ? { updatedAt } : {})
-  }
-}
-
 function parseConfigureRequest(value: unknown): AgentConfigureRequest {
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
   const { profileId, workspace, space } = value as Record<string, unknown>
@@ -273,22 +265,6 @@ function parseConfigureRequest(value: unknown): AgentConfigureRequest {
     workspace: workspace === undefined ? undefined : str(workspace, 'workspace'),
     ...(space ? { space } : {})
   }
-}
-
-function parseElicitationAnswer(value: unknown): ElicitationAnswer {
-  if (typeof value !== 'object' || value === null) throw new Error('Réponse invalide')
-  const { action, content } = value as Record<string, unknown>
-  if (action !== 'accept' && action !== 'decline' && action !== 'cancel') {
-    throw new Error('Réponse invalide')
-  }
-  if (
-    content !== undefined &&
-    (typeof content !== 'object' || content === null || Array.isArray(content))
-  ) {
-    throw new Error('Réponse invalide')
-  }
-  // Le contenu lui-même est validé contre le schéma par l'AgentHost.
-  return { action, content: content as Record<string, unknown> | undefined }
 }
 
 // Nouveau canal : le ranger aussi dans `read-only-guard.ts` (sûr en lecture seule, ou il change le
@@ -347,7 +323,7 @@ export function createHandlers(
       /** Cycle complet d'un worktree (fiche 110). */
       worktree?: WorktreeCycleDeps
       /** Fusion de toutes les filles finies (fiche 120). */
-      childrenMerge?: Pick<ChildrenMerger, 'plan' | 'start' | 'stop' | 'commitMain'>
+      childrenMerge?: Pick<ChildrenMerger, 'plan' | 'start' | 'stop'>
       /** Aparté (fiche 180) : ce qu'il demande aux conversations ; sa vue part par `send`. */
       asides?: AsideConversations
       /** Message de commit rédigé par l'agent (fiche 246). */
@@ -363,6 +339,8 @@ export function createHandlers(
       memoryIpc?: MemoryIpcDeps
       /** Rôles (fiche 223). */
       roles?: RolesIpcDeps
+      /** Tour de table (fiche 285) ; absent : ses canaux refusent. */
+      roundtables?: RoundtableService
       /** Tâches planifiées (fiche 178). */
       scheduler?: Parameters<typeof scheduleHandlers>[0]
       /** Intégrité du profil : avis, corbeille, restauration (fiches 196, 197). */
@@ -370,7 +348,11 @@ export function createHandlers(
       /** Réglages de l'app ; la vue rendue après un changement vient des conversations. */
       settings: SettingsController
       /** Dialogue natif de choix de dossier (injecté : testable sans Electron). */
-      chooseDirectory: (options?: { title: string; buttonLabel: string }) => Promise<string | null>
+      chooseDirectory: (options?: {
+        title: string
+        buttonLabel: string
+        defaultPath?: string
+      }) => Promise<string | null>
       /** Dialogue natif d'enregistrement pour l'export (injecté) : chemin choisi, ou `null`. */
       saveFile?: (defaultName: string, format: ExportFormat) => Promise<string | null>
       /** Écriture de l'export (injectée pour les tests ; `writeFile` sinon). */
@@ -520,6 +502,7 @@ export function createHandlers(
     ...sentHistoryHandlers(c),
     ...memoryHandlers(deps.memory, deps.memoryIpc),
     ...rolesHandlers(deps.roles),
+    ...roundtableHandlers(deps.roundtables),
     ...documentsHandlers(c, {
       chooseFiles: deps.chooseFiles,
       chooseDirectory: deps.chooseDirectory,
@@ -529,7 +512,11 @@ export function createHandlers(
     ...scheduleHandlers(deps.scheduler),
     ...profileHandlers(deps.profile),
     ...handoverHandlers(c, () => deps.providers?.list() ?? []),
-    ...threadHandlers(deps.thread, (id) => c.workspaceOf(id)),
+    ...threadHandlers(
+      deps.thread,
+      (id) => c.workspaceOf(id),
+      (id) => c.view(id, true).summary.additionalDirectories ?? []
+    ),
     ...mcpHandlers(deps.mcp, c, settings),
     ...approvalRulesHandlers(deps.approvalRules, deps.changes.openPath),
     ...providersHandlers(deps.providers, deps.network, () =>
@@ -572,7 +559,7 @@ export function createHandlers(
       c.setPinned(str(id, 'id'), pinned)
       return undefined
     },
-    ...folderHandlers(c, deps.chooseDirectory),
+    ...folderHandlers(c, deps.chooseDirectory, (id) => extraFolderStartOf(c, id)),
     'conversations:search': async (query) =>
       typeof query === 'string' ? c.search(query.slice(0, 200)) : [],
     'agent:prompt': async (id, text, attachments, options) => {
@@ -776,16 +763,21 @@ export function createHandlers(
         await deps.changes.openExternal(href as string)
         return { kind: 'opened', path: href as string }
       }
+      const summary = c.view(conversationId, true).summary
       const outcome = await openFileLink(
         c.workspaceOf(conversationId),
         str(href, 'href'),
         {
           ...(typeof o.base === 'string' ? { base: o.base } : {}),
-          ...(o.reveal === true ? { reveal: true } : {})
+          ...(o.reveal === true ? { reveal: true } : {}),
+          // Autres dossiers de la conversation (fiche 179) : leurs fichiers aussi dans l'onglet.
+          roots: summary.additionalDirectories ?? []
         },
         {
           openPath: deps.changes.openPath,
           reveal: deps.changes.reveal,
+          // L'onglet Fichiers n'existe qu'en espace Code (Q4) : en Discussion, comme avant.
+          showFile: summary.space !== 'discussion',
           ...(deps.previewHtml && openTab ? { previewHtml: deps.previewHtml } : {})
         }
       )
@@ -858,6 +850,7 @@ export function createHandlers(
     },
     'workspace:pickFiles': (id) => deps.chooseFiles(c.workspaceOf(str(id, 'id'))),
     ...browserHandlers(deps.browser),
+    ...filesHandlers(c, deps.changes),
     'preview:list': (id) =>
       c.readFolder(str(id, 'id'), (folder) => deps.devServers.list(folder), []),
     'preview:stop': async (id, name) => {

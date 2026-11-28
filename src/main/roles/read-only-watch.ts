@@ -29,7 +29,31 @@ export interface ReadOnlyWatchDeps {
   summary: (id: string) => ConversationSummary
   run: Run
   /** Un écart constaté (fiche 265 : la carte du Code reviewer le dit aussi). */
-  changed?: (id: string) => void
+  changed?: (id: string, facts: ChangeFacts) => void
+  /**
+   * Groupe de conversations qui travaillent ensemble sur le même dossier (participants d'un même
+   * tour de table, fiche 285) : leurs outils ne rendent pas les tours des autres « partagés ».
+   */
+  group?: (id: string) => string | undefined
+  /** Le tour n'a pas pu être jugé (dossier partagé avec un autre écrivain, git en échec). */
+  unjudged?: (id: string) => void
+  /**
+   * Le dossier est dans un dépôt git ; sinon, rien n'est surveillé, sans avertissement : c'est un
+   * état attendu (lecture seule « non vérifiée », fiche 285). Défaut : oui.
+   */
+  inRepo?: (workspace: string) => boolean
+}
+
+/** Ce qu'on sait d'un écart, pour l'attribuer (participants d'un tour de table, fiche 285). */
+export interface ChangeFacts {
+  /**
+   * L'écart lui revient : il a lui-même lancé un outil qui peut écrire (`edit`, `delete`, `move`,
+   * `execute`) pendant ce tour. Rien d'autre, jamais le minutage (décision du tech lead du
+   * 2026-11-25 : « seul au travail » accusait à tort un participant sur une machine lente).
+   */
+  attributable: boolean
+  /** Son tour s'est arrêté ou a échoué (jamais marqué). */
+  stopped: boolean
 }
 
 interface Turn {
@@ -38,6 +62,10 @@ interface Turn {
   baseline: Promise<string | undefined>
   /** Une autre conversation du dossier a lancé un outil qui peut écrire pendant le tour. */
   shared: boolean
+  /** Groupe de la conversation (`group`) : ses outils ne rendent pas « partagés » les autres. */
+  group?: string
+  /** Elle a lancé elle-même un outil qui peut écrire pendant ce tour. */
+  wrote: boolean
 }
 
 /** Fille en lecture seule suivie ici : un rôle de conseil, ou le Code reviewer (fiche 265). */
@@ -67,8 +95,9 @@ export class ReadOnlyWatch {
     else if (event.type === 'turn-end' || event.type === 'turn-error') {
       const turn = this.turns.get(id)
       this.turns.delete(id)
+      const stopped = event.type === 'turn-error' || event.stopReason === 'cancelled'
       if (turn) {
-        const done = this.check(id, turn).catch((error: unknown) =>
+        const done = this.check(id, turn, stopped).catch((error: unknown) =>
           log.warn('Lecture seule : fin de tour non vérifiée :', messageOf(error))
         )
         this.checking.set(id, done)
@@ -95,7 +124,7 @@ export class ReadOnlyWatch {
    */
   async prepare(id: string): Promise<void> {
     const child = this.find(id)
-    if (!watched(child)) return
+    if (!watched(child) || !this.inRepo(child.workspace)) return
     const { workspace } = child
     const fingerprint = await folderFingerprint(this.deps.run, workspace).catch(
       (error: unknown) => {
@@ -116,6 +145,10 @@ export class ReadOnlyWatch {
     return this.turns.size
   }
 
+  private inRepo(workspace: string): boolean {
+    return this.deps.inRepo?.(workspace) ?? true
+  }
+
   private find(id: string): ConversationSummary | undefined {
     try {
       return this.deps.summary(id)
@@ -130,23 +163,34 @@ export class ReadOnlyWatch {
     const ready = this.prepared.get(id)
     this.prepared.delete(id)
     if (ready) {
-      this.turns.set(id, {
-        workspace: ready.workspace,
-        baseline: Promise.resolve(ready.fingerprint),
-        shared: false
-      })
+      this.begin(id, ready.workspace, Promise.resolve(ready.fingerprint))
       return
     }
     const child = this.find(id)
-    if (!watched(child)) return
+    if (!watched(child) || !this.inRepo(child.workspace)) return
     const { workspace } = child
-    this.turns.set(id, {
+    this.begin(
+      id,
       workspace,
-      baseline: folderFingerprint(this.deps.run, workspace).catch((error: unknown) => {
+      folderFingerprint(this.deps.run, workspace).catch((error: unknown) => {
         log.warn('Lecture seule : empreinte de départ impossible :', messageOf(error))
         return undefined
-      }),
-      shared: false
+      })
+    )
+  }
+
+  /**
+   * Tour suivi. Chaque participant d'un groupe juge seul son propre tour (empreinte de début et de
+   * fin) : un changement pendant son tour le concerne ; en dehors, il ne le concerne pas.
+   */
+  private begin(id: string, workspace: string, baseline: Promise<string | undefined>): void {
+    const group = this.deps.group?.(id)
+    this.turns.set(id, {
+      workspace,
+      baseline,
+      shared: false,
+      wrote: false,
+      ...(group ? { group } : {})
     })
   }
 
@@ -154,14 +198,23 @@ export class ReadOnlyWatch {
     if (this.turns.size === 0) return
     if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return
     if (!update.kind || !WRITING_KINDS.has(update.kind)) return
+    const own = this.turns.get(id)
+    if (own) own.wrote = true
     const workspace = this.find(id)?.workspace
+    // Même groupe (participants d'un tour de table) : pas « partagé » ; un changement du dossier
+    // sera dit à tous les tours qui se chevauchent (`check`).
+    const group = this.deps.group?.(id)
     for (const [childId, turn] of this.turns) {
-      if (childId !== id && turn.workspace === workspace) turn.shared = true
+      const sameGroup = group !== undefined && turn.group === group
+      if (childId !== id && turn.workspace === workspace && !sameGroup) turn.shared = true
     }
   }
 
-  private async check(id: string, turn: Turn): Promise<void> {
-    if (turn.shared) return
+  private async check(id: string, turn: Turn, stopped: boolean): Promise<void> {
+    if (turn.shared) {
+      this.deps.unjudged?.(id)
+      return
+    }
     const before = await turn.baseline
     const after = before
       ? await folderFingerprint(this.deps.run, turn.workspace).catch((error: unknown) => {
@@ -178,18 +231,20 @@ export class ReadOnlyWatch {
         level: 'warning',
         message: { key: 'roles.notice.watchFailed' }
       })
+      this.deps.unjudged?.(id)
       return
     }
     if (after === before) return
     log.warn(`Rôle en lecture seule (${id.slice(0, 8)}) : le dossier a changé pendant son tour`)
-    this.deps.changed?.(id)
+    this.deps.changed?.(id, { attributable: turn.wrote, stopped })
     this.deps.conversations.post(id, {
       type: 'notice',
       level: 'warning',
       message: { key: 'roles.notice.folderChanged' }
     })
     const motherId = child.startedFrom?.id
-    if (motherId && this.find(motherId)) {
+    // Participant d'un tour de table : un seul avis, sur la carte du tour (fiche 285, S1).
+    if (motherId && turn.group === undefined && this.find(motherId)) {
       this.deps.conversations.post(motherId, {
         type: 'notice',
         level: 'warning',

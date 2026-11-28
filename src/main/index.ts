@@ -17,6 +17,7 @@ import { findAndroidSdk } from './android/sdk'
 import { findAxe } from './simulator/axe'
 import { runCommand } from './simulator/run'
 import { gitRun } from './git/git-queue'
+import { committedSince } from './conversations/committed-since'
 import { encodeBgra, resizeJpeg } from './simulator/images'
 import { setupSimulator } from './simulator/simulator-setup'
 import { previewToolsModule } from './preview/preview-tools'
@@ -46,7 +47,6 @@ import {
   dialog,
   globalShortcut,
   ipcMain,
-  nativeImage,
   nativeTheme,
   powerMonitor,
   powerSaveBlocker,
@@ -83,6 +83,8 @@ import { HistoryWriter } from './conversations/history-writer'
 import { ConversationManager } from './conversations/manager'
 import type { ChildConversations } from './conversations/children'
 import { setupChildren } from './conversations/children-setup'
+import type { Roundtables } from './roundtable/roundtables'
+import { setupRoundtables } from './roundtable/setup'
 import { appLaunchFolder } from './conversations/launch-folder'
 import { childrenToolsModule } from './mcp/children-tools'
 import { appCommitDrafts } from './conversations/commit-draft-setup'
@@ -111,7 +113,8 @@ import { createMainBrowserWindow, createQuickWindow, loadRenderer } from './rend
 import { technicalFacts } from './about-window'
 import { appAboutWindow, appHelpWindow, helpIpc } from './secondary-windows'
 import { technicalInfo } from './technical-info'
-import { captureScreen, SCREEN_RECORDING_SETTINGS, screenAccessOf } from './screen-capture'
+import { SCREEN_RECORDING_SETTINGS, screenAccessOf } from './screen-capture'
+import { appCaptureScreen } from './screen-capture-app'
 import { HtmlPreviewServer } from './files/html-preview'
 import { QUICK_SHORTCUTS } from '@shared/quick-entry'
 import { initI18n, resolveLanguage, savedLanguage } from './i18n'
@@ -525,6 +528,8 @@ async function start(): Promise<void> {
   nativeTheme.themeSource = settings.preferences().theme
   // Mode présentation (fiche 159) : jamais enregistré ; le menu et les fenêtres le suivent.
   const presentation = new Presentation()
+  // Espace affiché (fiche 224) : dans une discussion, l'onglet Fichiers n'existe pas (fiche 271).
+  let space: 'code' | 'discussion' = 'code'
 
   // Menu macOS et raccourcis (fiche 027) : chaque entrée envoie sa commande à l'interface ;
   // reconstruit quand le raccourci de la fenêtre rapide ou la langue changent.
@@ -537,6 +542,7 @@ async function start(): Promise<void> {
       fullScreen: mainWindow?.isFullScreen() === true,
       toggleFullScreen: () => mainWindow?.setFullScreen(!mainWindow.isFullScreen()),
       presentation: { active: presentation.active, toggle: () => presentation.toggle() },
+      disabled: space === 'discussion' ? ['files', 'files-tree'] : [],
       showLog,
       about: () => about.show(),
       help: () => help.show(null, { search: true }),
@@ -566,6 +572,8 @@ async function start(): Promise<void> {
 
   // Conversations filles (fiche 097) : créées après le gestionnaire, dont elles ont besoin.
   let children: ChildConversations | undefined = undefined
+  // Tour de table (fiche 285) : créé après les filles, dont il a besoin.
+  let roundtables: Roundtables | undefined = undefined
   // Mémoire commune aux agents (fiche 182).
   const memory = appMemory(
     userData,
@@ -604,6 +612,8 @@ async function start(): Promise<void> {
     memory: memory.service,
     roles: roles.library,
     keepLive: (id) => children?.keepLive(id) ?? false,
+    settleLoaded: (id, items) => roundtables?.settleLoaded(id, items) ?? [],
+    roundtableStep: (id) => roundtables?.stepActive(id) ?? false,
     // Agents vivants au plus : le réglage, sauf `BOBINE_MAX_LIVE` (essais, e2e `filles`, fiche 102).
     maxLive: imposedLiveLimit(process.env),
     ...conversationRelease({ terminals, browser, browserTools }),
@@ -622,7 +632,9 @@ async function start(): Promise<void> {
     openExternal: (url) => void shell.openExternal(url),
     worktrees,
     approvals: () => approvals.view(),
-    quickEntryStatus: () => quickShortcut.state
+    quickEntryStatus: () => quickShortcut.state,
+    // « Repartir de ce message » : fichiers commités depuis (fiche 286).
+    committedSince: (workspace, paths, since) => committedSince(gitRun, workspace, paths, since)
   })
   // Résumés d'avant la fiche 266 : leur gratuité relue du fil, en arrière-plan.
   void conversations.settleFreeDigests()
@@ -694,6 +706,21 @@ async function start(): Promise<void> {
   // Plafond de coût par conversation (fiche 157, ADR-0035).
   const costCap = new CostCapGuard(conversations, () => settings.preferences())
   costCap.start()
+  // Tour de table (fiche 285, ADR-0072) : abonné après les filles et le plafond de coût.
+  roundtables = setupRoundtables(conversations, {
+    children: childConversations,
+    attention: () => attention.state(),
+    providers: () => providers.list(),
+    nativeRoleMode: roles.forChildren.nativeRoleMode,
+    checkModels: async (id) =>
+      (await conversations.checkAgent(id, { disposable })).snapshot?.controls,
+    dropHeld: (id, rt) =>
+      costCap.dropHeld(
+        id,
+        ({ from, roundtableQuestion }) =>
+          (from?.kind === 'roundtable' && from.id === rt) || roundtableQuestion === rt
+      )
+  })
   // Tâches planifiées (fiche 178, ADR-0039) : lancées tant que l'app est ouverte.
   // Ce que la lecture a mis de côté ou retrouvé (fiche 196, 197) : dit une fois.
   profile.loaded(approvals, historyStore, (status) => send('profile:changed', status))
@@ -802,6 +829,7 @@ async function start(): Promise<void> {
     cwd: neutralFolder,
     userData: app.getPath('userData'),
     workspaceOf: (id) => conversations.workspaceOf(id),
+    launchFolder: () => launch.pendingFolder,
     // Modèle de la puce de la conversation de l'accueil, pour l'essai (fiche 245, D16).
     modelOf: (id, profileId) =>
       conversations.profileOf(id)?.id === profileId
@@ -840,6 +868,11 @@ async function start(): Promise<void> {
         fonts: fontLister(fontSource(process.platform)),
         menu,
         presentation: { active: () => presentation.active, set: (on) => presentation.set(on) },
+        space: (next) => {
+          if (next === space) return
+          space = next
+          refreshMenu()
+        },
         showLog,
         alerts: failures.alertsIpc,
         onboarding,
@@ -891,42 +924,7 @@ async function start(): Promise<void> {
         previewHtml: (dir, file) => htmlPreview.urlFor(dir, file),
         thread: threadIpcDeps(),
         playSound: alerts.playSound,
-        captureScreen: () =>
-          captureScreen({
-            run: runCommand,
-            // BOBINE_SCREENCAPTURE : capture simulée (essais de bout en bout).
-            command: process.env['BOBINE_SCREENCAPTURE'] || 'screencapture',
-            decode: (data) => nativeImage.createFromBuffer(data),
-            access: () => screenAccessOf(process.env, systemPreferences),
-            // La fenêtre qui demande (et la fenêtre rapide) s'efface pendant la sélection.
-            hideWindows: () => {
-              // Fenêtre qui a le focus natif : `getFocusedWindow` passe par `isFocused`, que les
-              // essais forcent à vrai sur la fenêtre principale (fiche 119) ; on lit le focus réel.
-              const focusedContents = webContents.getFocusedWebContents()
-              const focused = focusedContents
-                ? BrowserWindow.fromWebContents(focusedContents)
-                : null
-              const hidden = BrowserWindow.getAllWindows().filter(
-                (w) => w.isVisible() && (w === focused || w !== mainWindow)
-              )
-              quickEntry.setCapturing(true)
-              for (const w of hidden) w.hide()
-              return () => {
-                // Essais (`BOBINE_SHOW_INACTIVE`, fiche 106) : remontrées sans prendre le focus de
-                // la machine. Avec `show()` et `focus()`, l'app d'essai passait au premier plan
-                // après chaque capture, et une frappe de l'utilisateur à côté tombait dans la
-                // fenêtre rapide (« plus tards » dans la suite `quick`).
-                for (const w of hidden) {
-                  if (!w.isDestroyed()) {
-                    if (SHOW_INACTIVE) w.showInactive()
-                    else w.show()
-                  }
-                }
-                if (focused && !focused.isDestroyed() && !SHOW_INACTIVE) focused.focus()
-                quickEntry.setCapturing(false)
-              }
-            }
-          }),
+        captureScreen: appCaptureScreen(quickEntry, () => mainWindow, SHOW_INACTIVE),
         openCaptureSettings: () => shell.openExternal(SCREEN_RECORDING_SETTINGS),
         diagnostics: {
           system: () =>
@@ -1002,6 +1000,7 @@ async function start(): Promise<void> {
         memory: memory.service,
         memoryIpc: memory.ipc,
         roles: roles.ipc,
+        roundtables,
         scheduler,
         // Après la garde du plafond de coût, qu'elle enchaîne (fiche 175).
         worktreeSetup: connectWorktreePreparation(conversations, preparation),

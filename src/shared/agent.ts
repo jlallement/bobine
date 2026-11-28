@@ -229,6 +229,11 @@ export interface SessionControl {
 export interface AgentCommand {
   name: string
   description: string
+  /**
+   * Commande de l'app pas possible pour le moment (tour de table en cours, fiche 285) : grisée
+   * dans le menu « / », avec cette raison courte ; rien ne part. Côté interface seulement.
+   */
+  unavailable?: string
   /** Indication de l'argument attendu, s'il y en a un. */
   hint?: string
   /**
@@ -474,6 +479,8 @@ export interface BranchPreview {
     status: 'restore' | 'unchanged' | 'conflict' | 'outside'
     /** Créé par l'agent : il sera supprimé. */
     created: boolean
+    /** À remettre, mais commité depuis le message (fiche 286) : la remise défairait ce commit. */
+    committedSince?: true
   }[]
   /** Commandes lancées depuis ce point (elles ne s'annulent pas). */
   commands: number
@@ -535,8 +542,15 @@ export type AgentEvent =
    * Le dernier message, refusé faute de connexion, renvoyé à l'agent (recette 0.9, D10) : il peut
    * figurer deux fois dans l'historique de l'agent, qu'un rejeu ne doit pas prendre pour un tour
    * venu d'ailleurs. `fresh` : dans une session neuve (ADR-0030), recopié après la bascule.
+   * `model`, `mode` : réglages de la session au renvoi (fiche 286) ; un autre modèle choisi sur la
+   * carte d'un modèle refusé est celui qui répond, et le tour est compté sous lui.
    */
-  | { type: 'resent'; fresh?: true }
+  | {
+      type: 'resent'
+      fresh?: true
+      model?: { id: string; name: string }
+      mode?: { id: string; name: string }
+    }
   /** `at` : heure de fin de la réponse (ms). */
   | {
       type: 'turn-end'
@@ -548,6 +562,12 @@ export type AgentEvent =
     }
   /** Coût cumulé de la session, obtenu hors protocole (ex. base locale de Bob). */
   | { type: 'usage-report'; cost: { amount: number; currency: string } }
+  /**
+   * Relecture du coût après un tour (agent au coût lu après coup, `session-cost.ts`) : commencée
+   * (`active`), puis finie, sur un changement relevé ou après la dernière relecture à heure fixe.
+   * `unknown` : la dernière lecture n'a rien rendu (source illisible) ; le coût connu n'est pas sûr.
+   */
+  | { type: 'cost-reading'; active: boolean; unknown?: true }
   /**
    * L'agent travaille encore après la fin du tour (fiche 255) : sous-agent en arrière-plan en
    * cours, ou réponse donnée hors tour à son rapport, jusqu'à quelques secondes de silence. À la
@@ -662,6 +682,11 @@ export type AgentEvent =
    * remplacée à chaque étape (même `reviewId`).
    */
   | { type: 'review'; review: import('./review').Review }
+  /**
+   * Tour de table (fiche 285), posé par l'app dans le fil de la conversation qui le lance, puis
+   * remplacé à chaque changement (même `roundtableId`).
+   */
+  | { type: 'roundtable'; roundtable: import('./roundtable').Roundtable }
   /**
    * Proposition de mémoire (fiche 182), posée par l'app dans le fil quand l'agent appelle `remember`
    * ou `forget`, puis remplacée à la décision de l'utilisateur (même `proposalId`).
@@ -784,6 +809,21 @@ export interface ConversationSummary {
   memoryPending?: number
   /** Espace Discussion (fiche 224) : dossier tenu par Bobine ; absent = espace Code. */
   space?: ConversationSpace
+  /**
+   * Participant d'un tour de table (fiche 285) : le tour, s'il est en cours (recueil ou réplique :
+   * la barre latérale ne montre le participant que tant qu'il l'est), et l'état de sa place (une
+   * place en erreur ou arrêtée avant sa question n'est jamais « finie »).
+   */
+  roundtable?: {
+    id: string
+    active: boolean
+    state?: import('./roundtable').RoundtableSeatState
+    /**
+     * Début du travail en cours de la place (ms) : l'avis, puis la réplique (recette réelle, G3) ;
+     * le chronomètre de Session › En cours part de là.
+     */
+    since?: number
+  }
 }
 
 /** Espace d'une conversation (fiche 224) : `code` (un dossier de projet) ou `discussion`. */

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, Lpart, check, sleep, withApp } from '../lib.mjs'
@@ -7,7 +7,8 @@ import { L, Lpart, check, sleep, withApp } from '../lib.mjs'
 /**
  * Cycle complet d'un worktree (fiche 110) : départ explicite dans le fil, commit des fichiers
  * cochés avec message proposé, « Ouvrir une PR » bloqué avec la raison, fusion dans `main` avec
- * conflit résolu par l'agent (scénario `conflits`), nettoyage, puis worktree orphelin dans les
+ * conflit résolu par l'agent (scénario `conflits`) puis arrêtée à relire et reprise au clic
+ * (fiche 289), nettoyage, puis worktree orphelin dans les
  * réglages. Vrai dépôt git local.
  */
 export async function worktreeCycleSuite(scheme) {
@@ -28,6 +29,12 @@ export async function worktreeCycleSuite(scheme) {
   git('config', 'user.email', 'e2e@example.invalid')
   // Une modification non commitée du dossier d'origine : pas dans le worktree, et dit.
   writeFileSync(join(workspace, 'notes.txt'), 'à faire\n')
+  /** Profil gardé d'un lancement à l'autre (fiche 289 : redémarrage avec une résolution à relire). */
+  const userData = mkdtempSync(join(tmpdir(), 'bob-e2e-cycle-data-'))
+  /** Verrou de démarrage de l'agent factice (`MOCK_AGENT_START_LOCK`) : son agent « démarre ». */
+  const startLock = join(userData, 'verrou-demarrage')
+  /** Ce qu'écrit le scénario `conflits` quand on lui demande de résoudre. */
+  const resolvedReadme = '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
   try {
     await withApp(
       scheme,
@@ -112,7 +119,10 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
-        await ui.waitFor(`!${ui.$('worktree-merge')}.disabled`)
+        // Grisé avec sa raison : `aria-disabled`, pas `disabled` (fiche 287).
+        await ui.waitFor(
+          `!${ui.$('worktree-merge')}.disabled && !${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`
+        )
         await ui.click(ui.$('worktree-merge'))
         // Le dossier principal a encore notes.txt (fiche 123) : la fusion ne part pas et le dit.
         await ui.waitFor(`!!${ui.$('main-dirty')}`)
@@ -129,8 +139,101 @@ export async function worktreeCycleSuite(scheme) {
         )
         await ui.shot('113-worktree-conflit')
         await ui.click(ui.$('worktree-merge-resolve'))
+        // Fiche 289 : la résolution de l'agent reste dans la branche, la barre demande une relecture ;
+        // rien n'entre dans main avant le clic suivant. Contrôles qui ne lèvent pas : sur une version
+        // sans le correctif, la fusion part d'elle-même et ils le disent.
+        const toReview = JSON.stringify(
+          L('worktreeCycle.merge.resolved', { files: 'README.md', base: 'main' })
+        )
+        const stopped = await ui
+          .waitFor(
+            `${ui.$('worktree-note')}?.innerText === ${toReview} || ${ui.$('worktree-state')}?.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`,
+            60000
+          )
+          .then(
+            () => true,
+            () => false
+          )
+        const branchReadme = git(
+          'show',
+          `${git('worktree', 'list', '--porcelain')
+            .split('\n')
+            .find((l) => l.startsWith('branch refs/heads/bobine/'))
+            ?.slice('branch refs/heads/'.length)}:README.md`
+        )
+        check(
+          stopped &&
+            (await ui.ev(`${ui.$('worktree-note')}?.innerText ?? ''`)) === JSON.parse(toReview),
+          'fiche 289 : « Laisser l’agent résoudre » s’arrête, résolution à relire dans la branche'
+        )
+        check(
+          git('log', '-1', '--format=%s', 'main') === 'v3' &&
+            branchReadme === resolvedReadme.trimEnd() &&
+            readFileSync(join(workspace, 'notes.txt'), 'utf8') === 'à faire\n' &&
+            git('stash', 'list') === '',
+          'fiche 289 : main n’a pas bougé ; la résolution est commitée dans la branche'
+        )
+        await ui.shot('289-worktree-a-relire')
+      },
+      userData,
+      'conflits',
+      { BOBINE_WORKSPACE: workspace }
+    )
+
+    // Fiche 289, limite assumée : une conversation en worktree sans mère perd la note « à relire » au
+    // redémarrage ; rien n'est fusionné pour autant, « Fusionner dans main » reste le seul chemin.
+    // rc.2, Mac de GitHub : l'agent qui démarre encore (verrou de démarrage de l'agent factice, ce
+    // qu'une machine lente fait d'elle-même) n'est pas un tour ; « Fusionner » n'est pas grisé.
+    await withApp(
+      scheme,
+      async (ui) => {
+        // Posé une fois l'app prête (son premier agent, dans le dossier principal, a démarré) : celui
+        // du worktree, lancé à l'ouverture de sa conversation, reste « au démarrage ».
+        writeFileSync(startLock, '')
         await ui.waitFor(
-          `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(`${L('worktreeCycle.merge.merge', { base: 'main' })} ${L('worktreeCycle.mainDirty.stashRestored', { count: 1 })}`)}`,
+          `document.querySelectorAll('[data-testid=history-item]').length > 0`,
+          20000
+        )
+        if (!(await ui.ev(`!!document.querySelector('.history-item.active')`))) {
+          const item = `document.querySelector('[data-testid=history-item]')`
+          await ui.click(`${item}.querySelector('.history-open') ?? ${item}`)
+        }
+        await ui.waitFor(`!!${ui.$('changes-toggle')}`, 20000)
+        if (!(await ui.ev(`!!${ui.$('changes-tab')}`))) await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!!${ui.$('changes-view-git')}`, 20000)
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(`!!${ui.$('worktree-merge')}`, 20000)
+        const starting = await ui.ev(
+          `window.api.conversations.get().then((s) => s.conversations.find((c) => c.id === document.querySelector('.history-item.active')?.dataset.id)?.status)`
+        )
+        const usable = await ui
+          .waitFor(`!${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`, 5000)
+          .then(
+            () => true,
+            () => false
+          )
+        check(
+          starting === 'starting' && usable,
+          `après redémarrage, l’agent encore au démarrage (${starting}) : « Fusionner dans main » n’est pas grisé`
+        )
+        check(
+          git('log', '-1', '--format=%s', 'main') === 'v3' &&
+            readFileSync(join(workspace, 'README.md'), 'utf8') !== resolvedReadme &&
+            git('stash', 'list') === '' &&
+            !(await ui.ev(`!!${ui.$('worktree-conflicts')}`)) &&
+            !(await ui.ev(`${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`)),
+          'après redémarrage (sans mère) : rien n’est fusionné ; « Fusionner dans main » reste le seul chemin'
+        )
+        // La fusion part sur un clic, par ses refus habituels : notes.txt est encore là.
+        await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty')}`)
+        await ui.click(ui.$('main-dirty-stash'))
+        // L'agent peut finir de démarrer : la suite (nettoyage, réglages) n'a plus besoin du verrou.
+        rmSync(startLock, { force: true })
+        // Fiche 289 : le commit de fusion est déjà dans la branche (fait à la résolution) ; main y
+        // avance en fast-forward, et l'historique est celui d'avant (le sujet « Merge branch… »).
+        await ui.waitFor(
+          `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(`${L('worktreeCycle.merge.fastForward', { base: 'main' })} ${L('worktreeCycle.mainDirty.stashRestored', { count: 1 })}`)}`,
           60000
         )
         const resolved = '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
@@ -154,9 +257,35 @@ export async function worktreeCycleSuite(scheme) {
             merged.notes === 'à faire\n' &&
             merged.stashes === '' &&
             merged.subject.startsWith('Merge branch'),
-          `l’agent a résolu le conflit, la fusion a repris : main a le README fusionné (${JSON.stringify(merged)})`
+          `l’agent a résolu le conflit, la fusion est partie au clic : main a le README fusionné (${JSON.stringify(merged)})`
         )
         await ui.shot('114-worktree-fusionne')
+
+        // « Nettoyer » qui perdrait un fichier non commité (recette du 2026-11-25, N1) : la question
+        // le dit et « Garder » est le bouton par défaut ; rien n'est supprimé.
+        const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        const worktreePath = git('worktree', 'list', '--porcelain')
+          .split('\n')
+          .filter((line) => line.startsWith('worktree ') && line.includes('.worktrees'))
+          .map((line) => line.slice('worktree '.length))[0]
+        writeFileSync(join(worktreePath, 'brouillon.txt'), 'à garder\n')
+        await ui.click(refresh)
+        await ui.click(ui.$('worktree-cleanup'))
+        await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
+        const lossSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-loss')}`, 10000).then(
+          () => true,
+          () => false
+        )
+        await ui.shot('115b-worktree-nettoyer-non-commite')
+        check(lossSaid, '« Nettoyer » avec un fichier non commité : la perte est dite')
+        check(
+          await ui.ev(`document.activeElement === ${ui.$('worktree-cleanup-keep')}`),
+          '« Nettoyer » avec un fichier non commité : « Garder » par défaut'
+        )
+        await ui.click(ui.$('worktree-cleanup-keep'))
+        check(existsSync(join(worktreePath, 'brouillon.txt')), 'Garder : le fichier est là')
+        rmSync(join(worktreePath, 'brouillon.txt'))
+        await ui.click(refresh)
 
         // Nettoyage : conversation archivée, worktree et branche supprimés.
         await ui.click(ui.$('worktree-cleanup'))
@@ -181,11 +310,12 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(ui.$('confirm-row-confirm'))
         await ui.waitFor(`!!${ui.$('orphans-none')}`)
       },
-      undefined,
+      userData,
       'conflits',
-      { BOBINE_WORKSPACE: workspace }
+      { BOBINE_WORKSPACE: workspace, MOCK_AGENT_START_LOCK: startLock }
     )
   } finally {
     rmSync(workspace, { recursive: true, force: true })
+    rmSync(userData, { recursive: true, force: true })
   }
 }

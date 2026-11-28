@@ -14,6 +14,11 @@ export type MergeRowState =
   | 'merging'
   /** Conflit : la consigne de la fiche 110 est partie à la fille, qui le résout. */
   | 'resolving'
+  /**
+   * Fiche 289 : son agent a résolu le conflit, la résolution est commitée dans sa branche ; rien
+   * n'est entré dans la base, la chaîne s'est arrêtée là pour une relecture.
+   */
+  | 'resolved'
   | 'merged'
   /** Rien à fusionner : la base avait déjà tout. */
   | 'up-to-date'
@@ -47,10 +52,12 @@ export interface ChildrenMergeRow {
 /**
  * - `running` : la chaîne avance ; `stopping` : « Arrêter » demandé, la fusion en cours finit.
  * - `done` : toutes les lignes traitées ; `stopped` : arrêtée, des lignes restent en attente ;
- *   `conflict` : arrêtée sur une fille encore en conflit ; `failed` : arrêtée sur une erreur.
+ *   `conflict` : arrêtée sur une fille encore en conflit ; `failed` : arrêtée sur une erreur ;
+ *   `review` : arrêtée sur un conflit que son agent a résolu, à relire avant de fusionner
+ *   (fiche 289). Pas « active » : elle survit telle quelle au redémarrage.
  */
 export type ChildrenMergeStatus =
-  'running' | 'stopping' | 'done' | 'stopped' | 'conflict' | 'failed'
+  'running' | 'stopping' | 'done' | 'stopped' | 'conflict' | 'failed' | 'review'
 
 /** Une fusion enchaînée : posée, puis remplacée à chaque étape, dans le fil de la mère. */
 export interface ChildrenMerge {
@@ -248,6 +255,43 @@ export function mergeSummary(plan: ChildrenMergePlan, titles: TitleList): Messag
   return sentences
 }
 
+/**
+ * Pourquoi « Fusionner … » ne part pas (fiche 287) : une phrase par cause, tirée du plan, jamais
+ * devinée. `chosen` : ce que le bouton fusionnerait. Vide : rien ne l'empêche (une action en cours
+ * de l'interface n'a rien à expliquer). Le refus « dossier principal non commité » a sa propre
+ * carte, à la place des boutons : il n'est pas répété ici.
+ */
+export function mergeBlockReasons(
+  plan: ChildrenMergePlan,
+  chosen: readonly string[],
+  titles: TitleList
+): Message[] {
+  if (plan.running) return [{ key: 'childrenMerge.why.running' }]
+  if (plan.blocked?.reason === 'base-elsewhere') {
+    return [
+      {
+        key: 'childrenMerge.why.baseElsewhere',
+        params: { base: plan.base, path: plan.blocked.path }
+      }
+    ]
+  }
+  if (chosen.length > 0) return []
+  const named = (state: MergeCandidateState) => {
+    const list = plan.children.filter((c) => c.state === state).map((c) => c.title)
+    return { count: list.length, titles: titles(list) }
+  }
+  const reasons: Message[] = []
+  const working = named('running')
+  if (working.count) reasons.push({ key: 'childrenMerge.why.working', params: working })
+  const waiting = named('waiting')
+  if (waiting.count) reasons.push({ key: 'childrenMerge.why.waiting', params: waiting })
+  const dirty = named('dirty')
+  if (dirty.count) reasons.push({ key: 'childrenMerge.why.dirty', params: dirty })
+  return reasons.length > 0
+    ? reasons
+    : [{ key: 'childrenMerge.why.nothing', params: { base: plan.base } }]
+}
+
 /** La fusion avance encore (dans le main). */
 export const mergeActive = (merge: Pick<ChildrenMerge, 'status'>): boolean =>
   merge.status === 'running' || merge.status === 'stopping'
@@ -280,6 +324,37 @@ export function lastChildrenMerge(items: readonly TranscriptItem[]): ChildrenMer
   const { kind: _kind, id: _id, ...merge } = item
   return merge
 }
+
+/**
+ * Fiche 289 : la ligne où la fusion s'est arrêtée sur un conflit résolu par son agent, tant que ce
+ * travail n'a pas été fusionné depuis (par sa vue Git, par exemple) ; `undefined` sinon.
+ */
+export function resolvedLeft(
+  merge: Pick<ChildrenMerge, 'status' | 'rows'> | undefined,
+  plan: Pick<ChildrenMergePlan, 'children'> | undefined
+): ChildrenMergeRow | undefined {
+  const row = resolvedRow(merge)
+  if (!row || !plan) return row
+  const candidate = plan.children.find((c) => c.id === row.childId)
+  return candidate && candidate.state !== 'merged' && candidate.state !== 'error' ? row : undefined
+}
+
+/**
+ * Fiche 289 (testeur, point 6) : la ligne « à relire » dont le dossier de travail ou la branche ont
+ * disparu depuis (supprimés à la main) — lu dans un plan qui ne la trouve plus.
+ */
+export function resolvedGone(
+  merge: Pick<ChildrenMerge, 'status' | 'rows'> | undefined,
+  plan: Pick<ChildrenMergePlan, 'children'> | undefined
+): ChildrenMergeRow | undefined {
+  const row = resolvedRow(merge)
+  if (!row || !plan) return undefined
+  const candidate = plan.children.find((c) => c.id === row.childId)
+  return !candidate || candidate.state === 'error' ? row : undefined
+}
+
+const resolvedRow = (merge: Pick<ChildrenMerge, 'status' | 'rows'> | undefined) =>
+  merge?.status === 'review' ? merge.rows.find((r) => r.state === 'resolved') : undefined
 
 /** Lignes fusionnées (ou déjà à jour) d'une fusion. */
 export const mergedRows = (merge: Pick<ChildrenMerge, 'rows'>): ChildrenMergeRow[] =>

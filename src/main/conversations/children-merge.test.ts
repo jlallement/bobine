@@ -1,166 +1,12 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { t } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentEvent, ConversationSummary } from '@shared/agent'
-import type { ChildrenMerge } from '@shared/children-merge'
-import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
-import { WorktreeCycle, type CycleTarget } from '../changes/worktree-cycle'
-import { Worktrees, type WorktreeInfo } from '../changes/worktrees'
-import { gitCommand, queuedGit } from '../git/git-queue'
-import { ChildrenMerger, type ChildrenMergeHost } from './children-merge'
+import type { ConversationSummary } from '@shared/agent'
 import { childrenMergeHandlers } from './children-merge-ipc'
+import { cleanupDirs, git, ids, last, setup, states, type Child } from './children-merge.fixture'
 
-const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
-
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
-
-interface Child {
-  id: string
-  title: string
-  worktree: WorktreeInfo
-  workspace: string
-  status: ConversationSummary['status']
-  archived?: boolean
-}
-
-/**
- * Un dépôt jetable sur `main`, une mère et ses filles, chacune dans un vrai worktree (fiche 036).
- * Le gestionnaire est simulé : le fil de la mère est réduit comme dans l'app, et `prompt` joue
- * l'agent de la fille (`resolve` : ce qu'il fait d'une consigne de conflit).
- */
-async function setup(titles: string[], launchOrder?: number[]) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'bob-fusion-')))
-  dirs.push(root)
-  writeFileSync(join(root, 'README.md'), '# Démo\n\nVersion 1\n')
-  git(root, 'init', '-q', '-b', 'main')
-  git(root, 'config', 'user.name', 't')
-  git(root, 'config', 'user.email', 't@example.invalid')
-  git(root, 'add', '.')
-  git(root, 'commit', '-q', '-m', 'init')
-  const worktrees = new Worktrees(queuedGit(gitCommand))
-  const children: Child[] = []
-  for (const [i, title] of titles.entries()) {
-    const { workspace, ...worktree } = await worktrees.create(root)
-    children.push({ id: `f${i + 1}`, title, worktree, workspace, status: 'ready' })
-  }
-  let mother: TranscriptState = emptyTranscript
-  const apply = (event: AgentEvent) => (mother = reduceTranscript(mother, event))
-  for (const i of launchOrder ?? children.map((_, i) => i)) {
-    const child = children[i] as Child
-    apply({
-      type: 'child-started',
-      child: { childId: child.id, title: child.title, prompt: 'Fais-le', at: i }
-    })
-  }
-  const merges: ChildrenMerge[] = []
-  const prompts: { id: string; text: string; from?: unknown }[] = []
-  const left: string[] = []
-  const options = {
-    /** Ce que fait l'agent de la fille d'une consigne de conflit : réécrit les fichiers. */
-    resolve: (child: Child, files: string[]) => {
-      for (const file of files) writeFileSync(join(child.worktree.path, file), 'résolu\n')
-    },
-    onPost: (_merge: ChildrenMerge) => {}
-  }
-  /** Autres conversations de la mère (Code reviewer d'un travail, fiche 265). */
-  const others: ConversationSummary[] = []
-  const host = {
-    state: () => ({
-      activeId: 'mere',
-      conversations: [
-        ...others,
-        ...children.map((c) => ({
-          id: c.id,
-          title: c.title,
-          profileId: 'mock',
-          profileLabel: 'Factice',
-          workspace: c.workspace,
-          updatedAt: '2026-10-22T10:00:00.000Z',
-          status: c.status,
-          draft: false,
-          branch: c.worktree.branch,
-          startedFrom: { id: 'mere', title: 'Mère' },
-          ...(c.archived ? { archived: true } : {})
-        }))
-      ]
-    }),
-    view: (id: string) => {
-      if (id !== 'mere') throw new Error('inconnue')
-      return { transcript: mother }
-    },
-    worktreeOf: (id: string): CycleTarget | null => {
-      const child = children.find((c) => c.id === id)
-      if (!child) throw new Error('inconnue')
-      if (left.includes(id)) return null
-      return { id, title: child.title, workspace: child.workspace, worktree: child.worktree }
-    },
-    post: (id: string, event: AgentEvent) => {
-      // Conversation inconnue : écarté, comme le gestionnaire (fiche 228).
-      if (id !== 'mere') return false
-      apply(event)
-      if (event.type === 'children-merge') {
-        merges.push(event.merge)
-        options.onPost(event.merge)
-      }
-      return true
-    },
-    prompt: async (id: string, text: string, _attachments?: unknown, opts?: { from?: unknown }) => {
-      prompts.push({ id, text, ...(opts?.from ? { from: opts.from } : {}) })
-      const child = children.find((c) => c.id === id) as Child
-      const files = [...text.matchAll(/^- (.+)$/gm)].map((m) => m[1] as string)
-      options.resolve(child, files)
-    },
-    leaveWorktree: (id: string) => {
-      const child = children.find((c) => c.id === id) as Child
-      left.push(id)
-      child.archived = true
-      return child.worktree
-    }
-  } as unknown as ChildrenMergeHost
-  const logged: string[] = []
-  /** Fiche 246, D4 : dépôts changés signalés (vues Git à relire). */
-  const changed: string[] = []
-  const cycle = new WorktreeCycle(gitCommand, { log: (_id, line) => logged.push(line) })
-  const merger = new ChildrenMerger({
-    conversations: host,
-    cycle,
-    worktrees,
-    log: (_id, line) => logged.push(line),
-    changed: (id) => changed.push(id)
-  })
-  /** Committe ce fichier dans le worktree de la fille. */
-  const commit = (child: Child, file: string, content: string) => {
-    writeFileSync(join(child.worktree.path, file), content)
-    git(child.worktree.path, 'add', '.')
-    git(child.worktree.path, 'commit', '-q', '-m', `feat: ${file}`)
-  }
-  const transcript = () => mother
-  return {
-    root,
-    children,
-    merger,
-    merges,
-    prompts,
-    logged,
-    changed,
-    options,
-    commit,
-    transcript,
-    left,
-    others
-  }
-}
-
-const ids = (children: Child[]) => children.map((c) => c.id)
-const last = (merges: ChildrenMerge[]) => merges.at(-1) as ChildrenMerge
-const states = (merge: ChildrenMerge) => merge.rows.map((r) => r.state)
+afterEach(cleanupDirs)
 
 describe('fusion de toutes les filles (fiche 120)', () => {
   // 30 s, processus lents à lancer sous Windows (fiche 229) : 68 git ;
@@ -216,6 +62,34 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     ])
   }, 30_000)
 
+  it('fiche 285 : un participant de tour de table ne se fusionne pas, et n’est pas dans le plan', async () => {
+    const env = await setup(['Travail', 'Participant'])
+    env.apply({
+      type: 'roundtable',
+      roundtable: {
+        roundtableId: 'rt',
+        question: 'Q',
+        synthesizer: { profileId: 'mock', label: 'Factice' },
+        seats: [
+          {
+            profileId: 'mock',
+            label: 'F',
+            agentLabel: 'F',
+            letter: 'A',
+            childId: 'f2',
+            state: 'answered'
+          }
+        ],
+        phase: 'synthesized',
+        at: 1
+      }
+    })
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'a.txt', 'a\n')
+    env.commit(b, 'b.txt', 'b\n')
+    expect((await env.merger.plan('mere')).children.map((c) => c.id)).toEqual(['f1'])
+  }, 30_000)
+
   it('recouvrement détecté : deux filles modifient le même fichier', async () => {
     const env = await setup(['A', 'B', 'C'])
     const [a, b, c] = env.children as [Child, Child, Child]
@@ -236,13 +110,16 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     expect((await env.merger.plan('mere', [])).children).toEqual([])
   })
 
-  it('conflit sur la deuxième : la fille le résout, la fusion reprend, la troisième suit', async () => {
+  // Fiche 289 (journal Bricole, 21:16-21:17) : la résolution de l'agent n'entre pas dans la base
+  // sans clic ; elle est commitée dans sa branche, la chaîne s'arrête, la carte demande une relecture.
+  it('conflit sur la deuxième : la fille le résout dans sa branche, la chaîne s’arrête à relire ; la fusion part au clic (fiche 289)', async () => {
     const env = await setup(['A', 'B', 'C'])
     const [a, b, c] = env.children as [Child, Child, Child]
     env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
     env.commit(b, 'README.md', '# Démo\n\nVersion B\n')
     env.commit(c, 'c.txt', 'c\n')
-    await env.merger.start('mere', ids(env.children), false)
+    const bBefore = git(env.root, 'rev-parse', b.worktree.branch)
+    await env.merger.start('mere', ids(env.children), true)
     await env.merger.settled('mere')
 
     expect(env.prompts).toHaveLength(1)
@@ -253,12 +130,126 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     expect(env.prompts[0]?.from).toEqual({ kind: 'merge', id: 'mere', title: 'Mère' })
     const resolving = env.merges.find((m) => m.rows[1]?.state === 'resolving')
     expect(resolving?.rows[1]?.files).toEqual(['README.md'])
+    const review = last(env.merges)
+    expect(review.status).toBe('review')
+    expect(states(review)).toEqual(['merged', 'resolved', 'pending'])
+    expect(review.rows[1]?.files).toEqual(['README.md'])
+    expect(review.endedAt).toBeDefined()
+    // La base n'a reçu que A ; « Puis nettoyer » ne touche qu'A, fusionnée.
+    const mainAfterA = git(env.root, 'rev-parse', 'main')
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion A\n')
+    expect(existsSync(join(env.root, 'c.txt'))).toBe(false)
+    expect(review.rows.map((r) => !!r.cleaned)).toEqual([true, false, false])
+    // La résolution est commitée dans la branche de B : commit de fusion, la base en premier parent
+    // (le même historique qu'avant, seulement décalé au clic).
+    expect(git(b.worktree.path, 'status', '--porcelain')).toBe('')
+    expect(git(b.worktree.path, 'show', 'HEAD:README.md')).toBe('résolu')
+    const resolution = git(env.root, 'rev-parse', b.worktree.branch)
+    expect(git(env.root, 'log', '-1', '--format=%P', resolution)).toBe(`${mainAfterA} ${bBefore}`)
+    const plan = await env.merger.plan('mere')
+    expect(plan.children.map((x) => x.state)).toEqual(['ready', 'ready'])
+    expect(env.logged).toContain('children merge: review')
+
+    // Le clic de l'utilisateur : B (déjà résolue) et C entrent, sans nouvelle consigne à l'agent.
+    await env.merger.start('mere', ['f2', 'f3'], true)
+    await env.merger.settled('mere')
     const done = last(env.merges)
     expect(done.status).toBe('done')
-    expect(states(done)).toEqual(['merged', 'merged', 'merged'])
+    expect(states(done)).toEqual(['merged', 'merged'])
+    expect(done.rows.every((r) => r.cleaned)).toBe(true)
+    expect(env.prompts).toHaveLength(1)
     expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('résolu\n')
     expect(existsSync(join(env.root, 'c.txt'))).toBe(true)
-  })
+    // La résolution est entrée telle quelle, sur la ligne principale de main : A, B, puis C.
+    expect(git(env.root, 'log', '--first-parent', '--format=%H', 'main').split('\n')).toEqual(
+      expect.arrayContaining([mainAfterA, resolution])
+    )
+    expect(git(env.root, 'status', '--porcelain')).toBe('')
+  }, 30_000)
+
+  it('fiche 289 : un clic tombé entre « à relire » et la fin de la chaîne est refusé, rien ne part', async () => {
+    const env = await setup(['A', 'B'])
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
+    env.commit(b, 'README.md', '# Démo\n\nVersion B\n')
+    // « Mettre de côté » : la chaîne a encore à remettre le dossier principal après l'arrêt.
+    writeFileSync(join(env.root, 'note.txt'), 'n\n')
+    let early: Promise<unknown> | undefined
+    env.options.onPost = (merge) => {
+      if (merge.status === 'review' && !early) {
+        early = env.merger.start('mere', ['f2'], false, { stash: true }).then(
+          () => 'parti',
+          (error: unknown) => (error instanceof Error ? error.message : String(error))
+        )
+      }
+    }
+    await env.merger.start('mere', ids(env.children), false, { stash: true })
+    await env.merger.settled('mere')
+    expect(await early).toBe(t('childrenMerge.error.running'))
+    expect(last(env.merges).status).toBe('review')
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion A\n')
+    expect(readFileSync(join(env.root, 'note.txt'), 'utf8')).toBe('n\n')
+  }, 30_000)
+
+  it('consigne restée sans effet, conflit fini à la main puis « Réessayer » : à relire, car l’agent a été sollicité (fiche 289)', async () => {
+    const env = await setup(['A', 'B'])
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
+    env.commit(b, 'README.md', '# Démo\n\nVersion B\n')
+    // L'agent ne retire pas les marqueurs : la chaîne s'arrête sur le conflit.
+    env.options.resolve = () => {}
+    await env.merger.start('mere', ids(env.children), false)
+    await env.merger.settled('mere')
+    expect(last(env.merges).status).toBe('conflict')
+    const before = git(env.root, 'rev-parse', 'main')
+    // L'utilisateur finit dans le worktree, puis « Réessayer » : l'agent a pu y toucher pendant son
+    // tour, la règle de la marque vaut (testeur, T3) ; pas de nouvelle consigne.
+    writeFileSync(join(b.worktree.path, 'README.md'), 'A et B, à la main\n')
+    await env.merger.start('mere', ['f2'], false)
+    await env.merger.settled('mere')
+    expect(env.prompts).toHaveLength(1)
+    expect(last(env.merges)).toMatchObject({ status: 'review' })
+    expect(git(env.root, 'rev-parse', 'main')).toBe(before)
+    // Le clic suivant fusionne ; la marque tombe.
+    await env.merger.start('mere', ['f2'], false)
+    await env.merger.settled('mere')
+    expect(states(last(env.merges))).toEqual(['merged'])
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('A et B, à la main\n')
+  }, 30_000)
+
+  it('l’agent a commité la fusion lui-même (malgré la consigne) : à relire aussi, base intacte (fiche 289)', async () => {
+    const env = await setup(['A', 'B'])
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
+    env.commit(b, 'README.md', '# Démo\n\nVersion B\n')
+    env.options.resolve = (child, files) => {
+      for (const file of files) writeFileSync(join(child.worktree.path, file), 'A et B\n')
+      git(child.worktree.path, 'add', '.')
+      git(child.worktree.path, '-c', 'core.editor=true', 'commit', '-q', '--no-edit')
+    }
+    await env.merger.start('mere', ids(env.children), false)
+    await env.merger.settled('mere')
+    expect(last(env.merges).status).toBe('review')
+    expect(states(last(env.merges))).toEqual(['merged', 'resolved'])
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion A\n')
+  }, 30_000)
+
+  it('fusion abandonnée pendant le tour de l’agent : rien n’entre dans la base, et c’est dit (fiche 289)', async () => {
+    const env = await setup(['A', 'B'])
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
+    env.commit(b, 'README.md', '# Démo\n\nVersion B\n')
+    env.options.resolve = (child) => void git(child.worktree.path, 'merge', '--abort')
+    await env.merger.start('mere', ids(env.children), false)
+    await env.merger.settled('mere')
+    const stopped = last(env.merges)
+    expect(stopped.status).toBe('failed')
+    expect(states(stopped)).toEqual(['merged', 'failed'])
+    expect(stopped.rows[1]?.error).toBe(
+      t('childrenMerge.error.notResolved', { title: 'B', base: 'main' })
+    )
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion A\n')
+  }, 30_000)
 
   // 30 s, processus lents à lancer sous Windows (fiche 229) : 98 git ;
   // 6,7 s sur x64, 8,8 s au pire (arm64).
@@ -281,10 +272,16 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     const plan = await env.merger.plan('mere')
     expect(plan.children.map((x) => x.state)).toEqual(['merged', 'conflict', 'ready'])
 
-    // « Réessayer » : la chaîne reprend à B ; cette fois la fille résout.
+    // « Réessayer » : la chaîne reprend à B ; cette fois la fille résout, et la chaîne s'arrête à
+    // relire (fiche 289) ; un second clic la fusionne.
     env.options.resolve = (child, files) => {
       for (const file of files) writeFileSync(join(child.worktree.path, file), 'A et B\n')
     }
+    await env.merger.start('mere', ['f2', 'f3'], false)
+    await env.merger.settled('mere')
+    expect(last(env.merges).status).toBe('review')
+    expect(states(last(env.merges))).toEqual(['resolved', 'pending'])
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nVersion A\n')
     await env.merger.start('mere', ['f2', 'f3'], false)
     await env.merger.settled('mere')
     expect(states(last(env.merges))).toEqual(['merged', 'merged'])
@@ -544,7 +541,7 @@ describe('dossier principal non commité (fiche 123)', () => {
     env.commit(b, 'b.txt', 'b\n')
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nbrouillon\n')
     writeFileSync(join(env.root, 'note.txt'), 'n\n')
-    const first = await env.merger.start('mere', ids(env.children), false, true)
+    const first = await env.merger.start('mere', ids(env.children), false, { stash: true })
     expect(first.stash).toEqual({ state: 'kept', count: 2 })
     await env.merger.settled('mere')
     const done = last(env.merges)
@@ -564,7 +561,7 @@ describe('dossier principal non commité (fiche 123)', () => {
     const [a] = env.children as [Child]
     env.commit(a, 'README.md', '# Démo\n\nVersion A\n')
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nbrouillon\n')
-    await env.merger.start('mere', ['f1'], false, true)
+    await env.merger.start('mere', ['f1'], false, { stash: true })
     await env.merger.settled('mere')
     const done = last(env.merges)
     expect(done.status).toBe('done')
@@ -581,10 +578,12 @@ describe('dossier principal non commité (fiche 123)', () => {
     writeFileSync(join(a.worktree.path, 'en-cours.txt'), 'x\n')
     writeFileSync(join(env.root, 'plan.md'), 'plan\n')
     writeFileSync(join(env.root, '.env'), 'SECRET=1\n')
-    await env.merger.commitMain('mere', { message: 'feat: plan', files: ['plan.md'] })
-    expect(git(env.root, 'status', '--porcelain')).toBe('?? .env')
-    await env.merger.start('mere', ['f1'], false, true)
+    await env.merger.start('mere', ['f1'], false, {
+      stash: true,
+      commit: { message: 'feat: plan', files: ['plan.md'] }
+    })
     await env.merger.settled('mere')
+    expect(git(env.root, 'log', '--format=%s', '-1', 'main')).toBe('feat: plan')
     const done = last(env.merges)
     expect(states(done)).toEqual(['dirty'])
     expect(done.stash).toEqual({ state: 'restored', count: 1 })
@@ -593,23 +592,102 @@ describe('dossier principal non commité (fiche 123)', () => {
     expect(git(env.root, 'log', '--all', '--name-only', '--format=')).not.toContain('.env')
   })
 
-  it('« Committer d’abord » : commit dans le dossier principal, puis la fusion part', async () => {
+  it('« Committer puis fusionner » : commit dans le dossier principal, puis la fusion part', async () => {
     const env = await setup(['A'])
     const [a] = env.children as [Child]
     env.commit(a, 'a.txt', 'a\n')
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
-    const commit = await env.merger.commitMain('mere', {
-      message: 'feat: mère',
-      files: ['README.md']
+    await env.merger.start('mere', ['f1'], false, {
+      commit: { message: 'feat: mère', files: ['README.md'] }
     })
-    expect(git(env.root, 'log', '--format=%s', '-1')).toBe('feat: mère')
-    expect(commit.short).toHaveLength(7)
-    expect((await env.merger.plan('mere')).blocked).toBeUndefined()
-    await env.merger.start('mere', ['f1'], false)
     await env.merger.settled('mere')
+    expect(git(env.root, 'log', '--format=%s', 'main').split('\n')).toContain('feat: mère')
     expect(last(env.merges).status).toBe('done')
     expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nmère\n')
     expect(existsSync(join(env.root, 'a.txt'))).toBe(true)
+  })
+})
+
+/** La mère, dans le dossier principal du dépôt (hors worktree), à tel statut. */
+const motherIn = (root: string, status: ConversationSummary['status']): ConversationSummary => ({
+  id: 'mere',
+  title: 'Mère',
+  profileId: 'mock',
+  profileLabel: 'Factice',
+  workspace: root,
+  updatedAt: '2026-11-26T10:00:00.000Z',
+  status,
+  draft: false
+})
+
+describe('« Committer puis fusionner » refusé avant tout commit (fiche 287)', () => {
+  // Recette Bricole, 21:55 : la mère écrivait encore dans le dossier principal ; le commit partait,
+  // puis la fusion était refusée (« le dossier principal a 6 modifications non commitées »).
+  it('un tour de la mère dans le dossier principal : refusé, rien de commité ni de fusionné', async () => {
+    const env = await setup(['A'])
+    const [a] = env.children as [Child]
+    env.commit(a, 'a.txt', 'a\n')
+    env.others.push(motherIn(env.root, 'busy'))
+    writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
+    const before = git(env.root, 'rev-parse', 'main')
+    await expect(
+      env.merger.start('mere', ['f1'], false, {
+        commit: { message: 'feat: mère', files: ['README.md'] }
+      })
+    ).rejects.toThrow(t('worktreeCycle.error.turnRunning', { title: 'Mère' }))
+    expect(git(env.root, 'rev-parse', 'main')).toBe(before)
+    expect(git(env.root, 'status', '--porcelain')).toBe('M README.md')
+    expect(env.merges).toHaveLength(0)
+    expect(env.merger.running('mere')).toBe(false)
+  })
+
+  it('la mère attend un accord : refusé de même ; finie, le même geste passe', async () => {
+    const env = await setup(['A'])
+    const [a] = env.children as [Child]
+    env.commit(a, 'a.txt', 'a\n')
+    const mother = motherIn(env.root, 'needs-action')
+    env.others.push(mother)
+    writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
+    const request = { commit: { message: 'feat: mère', files: ['README.md'] } }
+    await expect(env.merger.start('mere', ['f1'], false, request)).rejects.toThrow('Mère')
+    mother.status = 'ready'
+    await env.merger.start('mere', ['f1'], false, request)
+    await env.merger.settled('mere')
+    expect(last(env.merges).status).toBe('done')
+    expect(git(env.root, 'log', '--format=%s', 'main').split('\n')).toContain('feat: mère')
+  })
+
+  it('un travail qui répond encore : refusé avant le commit (plus après)', async () => {
+    const env = await setup(['A'])
+    const [a] = env.children as [Child]
+    env.commit(a, 'a.txt', 'a\n')
+    a.status = 'busy'
+    writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
+    const before = git(env.root, 'rev-parse', 'main')
+    await expect(
+      env.merger.start('mere', ['f1'], false, {
+        commit: { message: 'feat: mère', files: ['README.md'] }
+      })
+    ).rejects.toThrow('travaille encore')
+    expect(git(env.root, 'rev-parse', 'main')).toBe(before)
+    expect(git(env.root, 'status', '--porcelain')).toBe('M README.md')
+  })
+
+  it('d’autres fichiers écrits depuis le choix : refusé avant le commit, ils sont nommés', async () => {
+    const env = await setup(['A'])
+    const [a] = env.children as [Child]
+    env.commit(a, 'a.txt', 'a\n')
+    writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
+    // Écrit après que l'utilisateur a coché README.md (un agent, un outil).
+    writeFileSync(join(env.root, 'niveaux.ts'), 'export {}\n')
+    const before = git(env.root, 'rev-parse', 'main')
+    await expect(
+      env.merger.start('mere', ['f1'], false, {
+        commit: { message: 'feat: mère', files: ['README.md'] }
+      })
+    ).rejects.toThrow('niveaux.ts')
+    expect(git(env.root, 'rev-parse', 'main')).toBe(before)
+    expect(env.merges).toHaveLength(0)
   })
 })
 
@@ -633,11 +711,7 @@ describe('canaux IPC de la fusion des filles (fiche 120)', () => {
           startedAt: 0
         }
       },
-      stop: (id) => void calls.push(['stop', id]),
-      commitMain: async (...args) => {
-        calls.push(['commitMain', ...args])
-        return { hash: 'deadbeef', short: 'deadbee' }
-      }
+      stop: (id) => void calls.push(['stop', id])
     })
     expect(await handlers['children:mergePlan']('mere')).toMatchObject({ base: 'mere' })
     expect(() => handlers['children:mergePlan']('')).toThrow('motherId')
@@ -654,19 +728,23 @@ describe('canaux IPC de la fusion des filles (fiche 120)', () => {
     })
     expect(handlers['children:mergeStop']('mere')).toBeUndefined()
     await handlers['children:merge']('mere', ['f1'], { cleanup: false, stash: true })
-    expect(() => handlers['children:commitMain']('mere', { message: 'm', files: [''] })).toThrow(
-      'files'
-    )
-    expect(await handlers['children:commitMain']('mere', { message: 'm', files: ['a'] })).toEqual({
-      hash: 'deadbeef',
-      short: 'deadbee'
+    // « Committer puis fusionner » (fiche 287) : le commit va avec la fusion, vérifié.
+    expect(() =>
+      handlers['children:merge']('mere', ['f1'], {
+        cleanup: false,
+        commit: { message: 'm', files: [''] }
+      })
+    ).toThrow('files')
+    await handlers['children:merge']('mere', ['f1'], {
+      cleanup: false,
+      commit: { message: 'm', files: ['a'] }
     })
     expect(calls).toEqual([
-      ['mere', ['f1'], true, false],
-      ['mere', ['f1'], false, false],
+      ['mere', ['f1'], true, { stash: false }],
+      ['mere', ['f1'], false, { stash: false }],
       ['stop', 'mere'],
-      ['mere', ['f1'], false, true],
-      ['commitMain', 'mere', { message: 'm', files: ['a'] }]
+      ['mere', ['f1'], false, { stash: true }],
+      ['mere', ['f1'], false, { stash: false, commit: { message: 'm', files: ['a'] } }]
     ])
     expect(() => childrenMergeHandlers(undefined)['children:mergePlan']('mere')).toThrow(
       t('ipc.unavailable.childrenMerge')
