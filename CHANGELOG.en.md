@@ -15,9 +15,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
-- **Browser: scaled-down page drawn too small**: when the agent tried two screen sizes of the same
-  proportions in a row (for example 390 × 844 then 375 × 812), the page could stay drawn too small
-  in its frame, and a click missed. It now fills its frame.
+- **Browser: scaled-down page drawn too small**: under a screen size set by the agent, the page
+  could stay drawn too small in its frame (two sizes of the same proportions in a row, going to
+  another site, reloading after a crash), and a click missed. It now fills its frame.
 - **Browser: page crashed during an alert**: a page that crashed while a dialog (`alert`,
   `confirm`…) was open no longer answered the agent’s tools until the conversation was closed; it
   now works again after a reload.

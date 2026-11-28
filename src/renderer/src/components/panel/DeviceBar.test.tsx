@@ -133,11 +133,24 @@ describe('bouton « Appareil » (fiche 295)', () => {
     expect(lastSent()).toEqual(RESPONSIVE)
   })
 
+  it('barre fermée, ouverture refusée : une puce de l’adresse le dit ; un clic l’efface', async () => {
+    await shownWith({ ...base, conversationId: 'c-closed' })
+    api.setDevice.mockRejectedValueOnce(new Error('Onglet inconnu : t1'))
+    fireEvent.click(screen.getByTestId('browser-device'))
+    const chip = await screen.findByTestId('device-refused-chip')
+    expect(chip.getAttribute('aria-label')).toBe(t('browser.device.refused'))
+    expect(document.querySelector('.browser-error')).toBeNull()
+    fireEvent.click(chip)
+    expect(screen.queryByTestId('device-refused-chip')).toBeNull()
+  })
+
   it('un refus du main se voit, il n’est jamais avalé', async () => {
     await shownWith(withDevice(IPHONE_14))
     api.setDevice.mockRejectedValueOnce(new Error('Onglet inconnu : t1'))
     fireEvent.click(screen.getByTestId('device-rotate'))
-    await waitFor(() => expect(screen.getByText(/Onglet inconnu/)).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByTestId('device-refused').textContent).toBe(t('browser.device.refused'))
+    )
   })
 })
 

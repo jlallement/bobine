@@ -37,7 +37,6 @@ import {
   parseSizeField
 } from '@shared/browser-devices'
 import { Tip } from '../common/Menus'
-import { ipcErrorText } from '../../ipc-errors'
 import {
   agentHolds,
   agentWhat,
@@ -61,22 +60,29 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const RESPONSIVE: BrowserDeviceRequest = { kind: 'responsive', colorScheme: null }
 
-/** Ce qui dit un refus du main à l'utilisateur (la ligne d'erreur de l'onglet). */
-export type DeviceError = (message: string) => void
+/**
+ * Issue d'un geste envoyé au main : accepté (`true`) ou refusé (`false`). Un refus se voit dans la
+ * barre (ou une puce de l'adresse, barre fermée), dit avec les mots de l'interface ; le geste
+ * accepté suivant l'efface (revue du quatrième passage).
+ */
+export type DeviceReport = (accepted: boolean) => void
 
 /**
  * Envoie le réglage au main pour l'onglet regardé (tout geste y efface l'essai de l'agent). Le
  * dernier réglage de la conversation est tenu par le main (`BrowserState.lastDevice`), qui ne garde
- * que ce qu'il a accepté ; un refus est dit, jamais avalé.
+ * que ce qu'il a accepté ; un refus est dit, jamais avalé. Le texte brut du main (français,
+ * identifiants internes) n'est jamais montré : un onglet fermé par l'agent pendant le geste suffit
+ * à le provoquer.
  */
-function sendDevice(
+export function sendDevice(
   state: BrowserState,
   device: BrowserDeviceRequest | null,
-  onError: DeviceError
+  report: DeviceReport
 ): Promise<void> {
-  return window.api.browser
-    .setDevice(state.conversationId, state.activeTab, device)
-    .catch((error: unknown) => onError(ipcErrorText(error)))
+  return window.api.browser.setDevice(state.conversationId, state.activeTab, device).then(
+    () => report(true),
+    () => report(false)
+  )
 }
 
 /**
@@ -85,10 +91,10 @@ function sendDevice(
  */
 export function DeviceButton({
   state,
-  onError
+  report
 }: {
   state: BrowserState | null
-  onError: DeviceError
+  report: DeviceReport
 }) {
   const { t } = useTranslation()
   const open = !!state?.device
@@ -102,7 +108,7 @@ export function DeviceButton({
         aria-label={t('browser.device.button')}
         onClick={() => {
           if (!state) return
-          void sendDevice(state, open ? null : (state.lastDevice ?? RESPONSIVE), onError)
+          void sendDevice(state, open ? null : (state.lastDevice ?? RESPONSIVE), report)
         }}
         data-testid="browser-device"
       >
@@ -121,10 +127,13 @@ export function DeviceButton({
  */
 export function DeviceBar({
   state: received,
-  onError
+  report,
+  refused = false
 }: {
   state: BrowserState
-  onError: DeviceError
+  report: DeviceReport
+  /** Le dernier geste a été refusé par le main : dit dans la barre jusqu'au prochain accepté. */
+  refused?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const tr = t as unknown as Translate
@@ -154,7 +163,7 @@ export function DeviceBar({
     if (!next) return
     setPending(next)
     // L'état du main arrive avant la réponse de l'appel (même canal, dans l'ordre).
-    void sendDevice(state, next, onError).finally(() =>
+    void sendDevice(state, next, report).finally(() =>
       setPending((current) => (current === next ? undefined : current))
     )
   }
@@ -218,7 +227,14 @@ export function DeviceBar({
   const sentence = what !== undefined ? t('browser.device.agentTip', { what }) : undefined
   const bar = useRef<HTMLDivElement>(null)
   const takeBack = useRef<HTMLButtonElement>(null)
-  useModeFocus(agentMode, bar, takeBack, revert)
+  // Saisie en cours quand l'agent prend la main : abandonnée (décision du tech lead : l'agent a la
+  // main), mais dite aux lecteurs d'écran, pas perdue en silence (revue du quatrième passage).
+  const [dropped, setDropped] = useState(false)
+  const pendingInput = Object.keys(drafts).length > 0 || invalid !== undefined
+  useModeFocus(agentMode, bar, takeBack, () => {
+    setDropped(agentMode && pendingInput)
+    revert()
+  })
 
   return (
     <>
@@ -236,7 +252,7 @@ export function DeviceBar({
             what={what}
             scale={scale}
             takeBackRef={takeBack}
-            onTakeBack={() => void sendDevice(state, device, onError)}
+            onTakeBack={() => void sendDevice(state, device, report)}
           />
         ) : (
           <>
@@ -278,7 +294,13 @@ export function DeviceBar({
               </Tip>
             )}
             <div className="device-status" data-testid="device-status">
-              {state.unapplied && (
+              {refused && (
+                <span className="device-refused" data-testid="device-refused">
+                  <CircleExclamationPoint size={13} className="device-status-icon" aria-hidden />
+                  <span className="device-status-text">{t('browser.device.refused')}</span>
+                </span>
+              )}
+              {!refused && state.unapplied && (
                 <>
                   <CircleExclamationPoint size={13} className="device-status-icon" aria-hidden />
                   <span className="device-status-text" id={statusId}>
@@ -291,7 +313,7 @@ export function DeviceBar({
                       aria-describedby={statusId}
                       onClick={() => {
                         trigger.current?.focus()
-                        void sendDevice(state, device, onError)
+                        void sendDevice(state, device, report)
                       }}
                       aria-label={t('browser.device.retry')}
                       data-testid="device-retry"
@@ -308,16 +330,27 @@ export function DeviceBar({
             <ThemeChoices value={theme} onChange={(next) => send(withTheme(device, next))} />
           </>
         )}
-        {/* Annonce discrète : l'essai de l'agent (une fois, à son début), sinon le réglage. */}
+        {/*
+          Annonce discrète : l'essai de l'agent (une fois, à son début ; la saisie abandonnée s'il
+          y en avait une), un refus, sinon le réglage. En Adaptatif, sans la taille de la zone,
+          qui change à chaque pixel quand on tire le panneau.
+        */}
         <span className="sr-only" role="status" data-testid="device-announce">
-          {sentence ??
-            t('browser.device.announce', {
-              name: deviceLabel(device, tr),
-              size: t('browser.device.size', {
-                width: shown.width ?? '',
-                height: shown.height ?? ''
-              })
-            })}
+          {sentence !== undefined
+            ? dropped
+              ? t('browser.device.agentDropped', { sentence })
+              : sentence
+            : refused
+              ? t('browser.device.refused')
+              : device.kind === 'responsive'
+                ? deviceLabel(device, tr)
+                : t('browser.device.announce', {
+                    name: deviceLabel(device, tr),
+                    size: t('browser.device.size', {
+                      width: shown.width ?? '',
+                      height: shown.height ?? ''
+                    })
+                  })}
         </span>
       </div>
       {invalid && (

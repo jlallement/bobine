@@ -15,9 +15,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
-- **Navigateur : page réduite mal dessinée** : quand l’agent enchaînait deux tailles d’écran de
-  même proportion (par exemple 390 × 844 puis 375 × 812), la page pouvait rester dessinée trop
-  petite dans son cadre, et un clic tombait à côté. Elle remplit maintenant son cadre.
+- **Navigateur : page réduite mal dessinée** : sous une taille d’écran imposée par l’agent, la
+  page pouvait rester dessinée trop petite dans son cadre (deux tailles de même proportion à la
+  suite, navigation vers un autre site, rechargement après un plantage), et un clic tombait à
+  côté. Elle remplit maintenant son cadre.
 - **Navigateur : page plantée pendant une alerte** : une page qui plantait pendant qu’une boîte
   (`alert`, `confirm`…) était ouverte ne répondait plus aux outils de l’agent jusqu’à la fermeture
   de la conversation ; elle reprend après rechargement.

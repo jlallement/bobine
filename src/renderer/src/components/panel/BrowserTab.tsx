@@ -21,7 +21,7 @@ import { ipcErrorText } from '../../ipc-errors'
 import { AnnotateHint, PageAnnotator, PageNotesBar } from './PageAnnotator'
 import { CertificateWarning } from './CertificateWarning'
 import { usePageAnnotation } from '../../usePageAnnotation'
-import { DeviceBar, DeviceButton } from './DeviceBar'
+import { DeviceBar, DeviceButton, sendDevice, type DeviceReport } from './DeviceBar'
 import { agentChip } from './device-bar-model'
 
 /** Durée du bandeau d'un téléchargement terminé (fiche 094). */
@@ -73,6 +73,11 @@ export function BrowserTab({
   const [address, setAddress] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Dernier geste de taille ou de thème refusé par le main (fiche 295) : dit dans la barre « Appareil »
+  // ou par une puce de l'adresse, jusqu'au prochain accepté ; jamais une rangée sous la barre.
+  const [refusedIn, setRefusedIn] = useState<string | null>(null)
+  const deviceRefused = refusedIn === conversationId
+  const reportDevice = (accepted: boolean) => setRefusedIn(accepted ? null : conversationId)
   const [download, setDownload] = useState<BrowserDownload | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -274,10 +279,15 @@ export function BrowserTab({
             data-testid="browser-address"
           />
           {hasPage && state && (
-            <PageChips conversationId={conversationId} state={state} onError={setError} />
+            <PageChips
+              conversationId={conversationId}
+              state={state}
+              report={reportDevice}
+              refused={deviceRefused}
+            />
           )}
         </span>
-        <DeviceButton state={state} onError={setError} />
+        <DeviceButton state={state} report={reportDevice} />
         {onSendNotes && (
           <Tip label={t('browser.annotate.button')}>
             <button
@@ -303,7 +313,7 @@ export function BrowserTab({
           />
         )}
       </form>
-      {state?.device && <DeviceBar state={state} onError={setError} />}
+      {state?.device && <DeviceBar state={state} report={reportDevice} refused={deviceRefused} />}
       {annotating && <AnnotateHint />}
       {error && <div className="browser-error">{error}</div>}
       {download && (
@@ -349,6 +359,11 @@ export function BrowserTab({
       {onSendNotes && <PageNotesBar annotation={annotation} />}
     </div>
   )
+}
+
+/** L'agent tient la taille ou le thème : la barre ne montre que sa ligne. */
+function agentHolding(state: BrowserState): boolean {
+  return state.control?.screen === 'agent' || state.control?.colorScheme === 'agent'
 }
 
 /** Recharger la page, ou l'arrêter pendant qu'elle se charge. */
@@ -428,11 +443,14 @@ function BrowserTabsStrip({
 function PageChips({
   conversationId,
   state,
-  onError
+  report,
+  refused
 }: {
   conversationId: string
   state: BrowserState
-  onError: (message: string) => void
+  report: DeviceReport
+  /** Geste de la barre refusé : dit ici quand la barre ne le montre pas (fermée, essai de l'agent). */
+  refused: boolean
 }) {
   const { t } = useTranslation()
   const zoom = Math.round(state.zoom * 100)
@@ -450,13 +468,27 @@ function PageChips({
             className="browser-chip"
             aria-label={`${chip} — ${tip}`}
             onClick={() =>
-              void window.api.browser
-                .clearEmulation(conversationId)
-                .catch((e: unknown) => onError(ipcErrorText(e)))
+              void window.api.browser.clearEmulation(conversationId).then(
+                () => report(true),
+                () => report(false)
+              )
             }
             data-testid="browser-emulation"
           >
             {chip}
+          </button>
+        </Tip>
+      )}
+      {refused && (!state.device || agentHolding(state)) && (
+        <Tip label={t('browser.device.refused')}>
+          <button
+            type="button"
+            className="browser-chip browser-unapplied"
+            aria-label={t('browser.device.refused')}
+            onClick={() => report(true)}
+            data-testid="device-refused-chip"
+          >
+            <CircleExclamationPoint size={12} />
           </button>
         </Tip>
       )}
@@ -466,11 +498,7 @@ function PageChips({
             type="button"
             className="browser-chip browser-unapplied"
             aria-label={t('browser.emulation.unapplied')}
-            onClick={() =>
-              void window.api.browser
-                .setDevice(conversationId, state.activeTab, null)
-                .catch((e: unknown) => onError(ipcErrorText(e)))
-            }
+            onClick={() => void sendDevice(state, null, report)}
             data-testid="browser-unapplied"
           >
             <CircleExclamationPoint size={12} />

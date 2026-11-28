@@ -26,10 +26,15 @@ export interface AgentTurnsTarget {
  * réémis n'ouvre rien (revue du troisième passage : sinon un tour fantôme, qui resterait ouvert si
  * la connexion était coupée à cet instant). Une nouvelle tentative (fiche 142) reste « répond » :
  * même tour ; « Réessayer » ou un renvoi après connexion (« prêt » ou « action requise » puis
- * « répond »), la file d'attente (« prêt » puis « répond ») : un nouveau tour.
+ * « répond »), la file d'attente (« prêt » puis « répond ») : un nouveau tour. Agent changé ou
+ * relancé : le nouvel `AgentHost` commence toujours par « démarrage » (`start` :
+ * `setStatus('starting')`), et ce que l'ancien émet après son remplacement n'est plus transmis
+ * (`ConversationManager` : `conversation.host === host`) ; le « démarrage » ferme donc un tour resté
+ * ouvert, et le premier « répond » du nouvel hôte en ouvre un.
  */
 export function agentTurnsForBrowser(browser: AgentTurnsTarget): {
   event: (payload: { conversationId: string; event: AgentEvent }) => void
+  deleted: (conversationId: string) => void
 } {
   const last = new Map<string, string>()
   return {
@@ -46,6 +51,8 @@ export function agentTurnsForBrowser(browser: AgentTurnsTarget): {
       } else if (event.type === 'turn-end' || event.type === 'turn-error') {
         void browser.endAgentTurn(conversationId).catch(() => {})
       }
-    }
+    },
+    // Conversation supprimée : rien d'elle ne reste ici.
+    deleted: (conversationId) => void last.delete(conversationId)
   }
 }

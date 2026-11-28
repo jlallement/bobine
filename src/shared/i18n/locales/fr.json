@@ -2373,6 +2373,7 @@
       "reload": "Une page qui cherche le tactile en se chargeant ne le voit qu’une fois rechargée.",
       "agent": "L’agent essaie {{what}}",
       "agentTip": "L’agent essaie {{what}} jusqu’à la fin de son tour",
+      "agentDropped": "{{sentence}}. Votre saisie en cours est abandonnée.",
       "agentScale": "affichée à {{percent}} %",
       "agentThemeDark": "le thème sombre",
       "agentThemeLight": "le thème clair",
@@ -2384,6 +2385,7 @@
       "agentAuto": "{{what}} avec le thème du système",
       "takeBack": "Reprendre la main",
       "unapplied": "Réglage non appliqué à la page",
+      "refused": "Réglage refusé : réessayez",
       "retry": "Réessayer",
       "announce": "{{name}}, {{size}}"
     },

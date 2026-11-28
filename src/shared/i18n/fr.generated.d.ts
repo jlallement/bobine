@@ -2330,6 +2330,7 @@ export type FrResources = {
       readonly reload: 'Une page qui cherche le tactile en se chargeant ne le voit qu’une fois rechargée.'
       readonly agent: 'L’agent essaie {{what}}'
       readonly agentTip: 'L’agent essaie {{what}} jusqu’à la fin de son tour'
+      readonly agentDropped: '{{sentence}}. Votre saisie en cours est abandonnée.'
       readonly agentScale: 'affichée à {{percent}} %'
       readonly agentThemeDark: 'le thème sombre'
       readonly agentThemeLight: 'le thème clair'
@@ -2341,6 +2342,7 @@ export type FrResources = {
       readonly agentAuto: '{{what}} avec le thème du système'
       readonly takeBack: 'Reprendre la main'
       readonly unapplied: 'Réglage non appliqué à la page'
+      readonly refused: 'Réglage refusé : réessayez'
       readonly retry: 'Réessayer'
       readonly announce: '{{name}}, {{size}}'
     }

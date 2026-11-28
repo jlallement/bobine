@@ -107,4 +107,27 @@ describe('tours de l’agent pour le navigateur', () => {
     send(status('busy')) // `resendTurn` (« Réessayer »)
     expect(calls).toEqual(['begin c1', 'end c1', 'begin c1', 'end c1', 'begin c1'])
   })
+
+  it('agent relancé en plein tour : « démarrage » du nouvel hôte ferme, son « répond » ouvre', () => {
+    // `restart` : l'ancien hôte n'est plus transmis (son « au repos » est perdu), le nouveau émet
+    // `setStatus('starting')` dans `start`, puis « prêt », puis « répond » au prochain message.
+    const { browser, calls } = target()
+    const subscriber = agentTurnsForBrowser(browser)
+    const send = (event: AgentEvent) => subscriber.event({ conversationId: 'c1', event })
+    send(status('busy'))
+    send(status('starting'))
+    send(status('ready'))
+    send(status('busy'))
+    expect(calls).toEqual(['begin c1', 'end c1', 'begin c1'])
+  })
+
+  it('conversation supprimée puis même identifiant : son premier « répond » ouvre un tour', () => {
+    const { browser, calls } = target()
+    const subscriber = agentTurnsForBrowser(browser)
+    subscriber.event({ conversationId: 'c1', event: status('busy') })
+    void browser.endAgentTurn('c1')
+    subscriber.deleted('c1')
+    subscriber.event({ conversationId: 'c1', event: status('busy') })
+    expect(calls).toEqual(['begin c1', 'end c1', 'begin c1'])
+  })
 })

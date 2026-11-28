@@ -146,3 +146,21 @@ describe('boîte de la page oubliée quand elle ne peut plus bloquer (fiche 295,
     }
   )
 })
+
+describe('dimensions prises par Chromium (`metricsTaken`, revue du quatrième passage)', () => {
+  it('comptées à chaque taille, type d’écran, réduction ou effacement neufs ; jamais pour le thème', async () => {
+    const { contents: page } = contents([])
+    const tab = new CdpTab(page)
+    await tab.emulate(IPHONE)
+    expect(tab.metricsTaken).toBe(1)
+    await tab.emulate(IPHONE)
+    await tab.setColorScheme('dark')
+    expect(tab.metricsTaken).toBe(1)
+    await tab.emulate({ ...IPHONE, mobile: false })
+    expect(tab.metricsTaken).toBe(2)
+    await tab.emulate({ ...IPHONE, mobile: false, scale: 0.7 })
+    expect(tab.metricsTaken).toBe(3)
+    await tab.emulate(undefined)
+    expect(tab.metricsTaken).toBe(4)
+  })
+})

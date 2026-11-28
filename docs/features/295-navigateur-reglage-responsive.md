@@ -99,6 +99,7 @@ l'app) est relevé par l'e2e `browser-device` (lot 1), pas par la sonde.
 | S22 | Boîte de la page ouverte, débogueur détaché puis rattaché (revue du second passage, sonde jetable) | La boîte reste affichée ; Chromium ne la redit pas au rattachement (pas de `javascriptDialogOpening`, `Page.handleJavaScriptDialog` répond « No dialog is showing ») ; `Page.enable` et les commandes d'émulation attendent sa fermeture ; à la fermeture, `Page.javascriptDialogClosed` arrive bien sur la session rattachée, puis tout répond. |
 | S23 | Page plantée, boîte ouverte ou non (sonde jetable, revue du second passage) | `setDeviceMetricsOverride` répond tout de suite ; `setTouchEmulationEnabled`, `setEmulatedMedia` et `Runtime.evaluate` attendent le rechargement puis échouent (« Target crashed ») : la reprise unique du moteur les pose sur le nouveau document. Un réglage changé pendant le plantage n'aboutit donc qu'au rechargement (l'interface n'attend pas l'appel). |
 | S24 | Taille changée sans que les bornes de la vue changent (même rapport, autre réduction : 390 × 844 puis 375 × 812 dans une zone limitée par la hauteur ; revue du troisième passage, puis sonde jetable du 2026-11-28 sur une `WebContentsView` seule) | La page se lit juste (`innerWidth` 375, `visualViewport.scale` 1, `Page.getLayoutMetrics`), mais l'image reste à l'ancienne échelle : une barre `position: fixed; width: 100%` ne couvre que 0,851 de la vue, encore 5 s après ; un clic de l'utilisateur sur ce qu'il voit tombe à côté. Sans effet : `setBounds` aux mêmes bornes, `webContents.invalidate()`, `Emulation.resetPageScaleFactor`, effacer la taille avant de la poser, passer par une réduction de 1, `Emulation.setVisibleSize`, les paramètres `screenWidth` / `viewport` de `setDeviceMetricsOverride`. Réparent : des bornes différentes ; `setVisible(false)` puis `true` (mais la page se voit cachée) ; `setBounds(+1 px)` puis `setBounds` dans la même tâche (retenu, `view-pose.ts`). |
+| S25 | Suite adverse `browser-device-revue-4` sur le Mac de GitHub (2026-11-28, runs 46167265647 avec la secousse liée à la clé de taille, 46167260023 sans) | Mêmes résultats avec et sans : page dessinée à ≈ la réduction de sa vue après une navigation vers un autre site (127.0.0.1 → localhost, autre processus : 0,818 pour une réduction de 0,8187) et après plantage puis rechargement (0,818) ; type d'écran seul (mobile → non mobile) : 0,816 pour 0,851 ; onglet de fond et panneau élargi pendant l'essai de l'agent : 1. Le 0,816 de l'étape 1 n'est **pas expliqué** par une mesure : il vaut 0,851 × 360 / 375, ce que donnerait une barre de défilement classique de 15 px CSS dans la page non mobile (la barre rouge `width: 100%` ne la couvre pas) — hypothèse ; les essais rapportent désormais le remplissage à la largeur utile. |
 
 **Ce que la sonde change au plan** (rien ne contredit la maquette ni les décisions) :
 
@@ -638,6 +639,41 @@ de votre écran ».
    (`TurnQuiet.calm`) n'ouvre plus rien. Essai qui rejoue l'ordre relevé dans `agent-host.ts`.
    Essai existant modifié : `agent-turns.test.ts` (« prêt » ajouté après `turn-error`, comme
    `afterTurn`).
+
+## Quatrième passage de la revue adverse (2026-11-28)
+
+- **Pose de la vue liée à l'évènement** (S25 ; remplace la clé « largeur × hauteur @ réduction » du
+  troisième passage, qui oubliait des chemins) : `view-pose.ts` redimensionne vraiment la vue
+  (aller-retour d'un pixel, même tâche) chaque fois que Chromium prend des dimensions neuves
+  (`CdpTab.metricsTaken` : taille, type d'écran, réduction, effacement — donc aussi le débogueur
+  rattaché, qui repose tout) aux mêmes bornes que **la dernière pose par nous** (jamais
+  `getBounds()`, arrondi autrement sous Windows 125 % ou Linux), et chaque fois qu'un nouveau
+  document arrive sous une taille émulée (`did-navigate`, `dom-ready`, `did-finish-load` : autre
+  site, rechargement après plantage). Rien au repos, rien pour un thème seul, rien pendant qu'on tire
+  le panneau (les bornes changent déjà) ; ne prévient pas l'hôte, ne relance aucun passage.
+  **Prouvé sans fenêtre** seulement : essais unitaires et du gestionnaire (évènements simulés) ; la
+  suite `browser-device-revue-4` (gardée, permanente) reste à faire passer sur GitHub.
+- **1.2** (lecture de `~/Dev/bobine-oss-wt/v1.2`, rien modifié) : `emulate` pose la surcharge puis
+  `layout` aux mêmes bornes ; une navigation (`did-navigate`) n'émet que l'état, ne repose rien.
+  Avec le même Electron 45.4.1, un essai mobile réduit de l'agent suivi d'une navigation vers un
+  autre site ou d'un rechargement après plantage devrait donc montrer le défaut ; non mesuré.
+- **Refus dans la barre** (V1, V2) : un geste refusé par le main se dit dans la barre (« Réglage
+  refusé : réessayez », clés fr / en, jamais le texte brut du main) ou, barre fermée ou pendant
+  l'essai de l'agent, par une puce de l'adresse ; jamais une rangée sous la barre ; effacé au
+  geste accepté suivant (ou d'un clic sur la puce).
+- **Annonce** (V3) : en Adaptatif, sans la taille de la zone (elle changeait à chaque pixel quand
+  on tire le panneau).
+- **Saisie abandonnée quand l'agent prend la main** (V4) : décision du tech lead, voulu (l'agent a
+  la main) ; l'annonce le dit (« … Votre saisie en cours est abandonnée. »). V4 gardé, adapté à
+  cette décision.
+- **Tours** : agent changé ou relancé — le nouvel `AgentHost` commence par « démarrage », ce que
+  l'ancien émet ensuite n'est plus transmis ; couvert par un essai. `last` vidé à la suppression.
+- **Essais d'échelle** : préconditions dites à part (mêmes bornes, réduction < 0,95) dans
+  `sameRatio`, `browser-device-revue-scale` B et D ; remplissage rapporté à la largeur utile.
+- **E2e anglais rouge sur GitHub** (`browser-device-bar`, après « panneau rouvert ») : `send`
+  comptait les messages de l'ancien fil (cinq) juste après « Nouvelle conversation », et attendait
+  un sixième qui ne vient pas dans le nouveau fil. L'essai attend maintenant que le fil affiché soit
+  vide. Lu dans le code, non rejoué.
 
 ## Journal
 

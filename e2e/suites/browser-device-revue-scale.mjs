@@ -1,5 +1,6 @@
 // Revue adverse fiche 295, troisième passage, gardée comme essai permanent (assertions intactes) :
-// la page remplit-elle sa vue réduite ?
+// la page remplit-elle sa vue réduite ? Ajouts du quatrième passage : préconditions de B et D dites à
+// part, remplissage rapporté à la largeur utile (sans barre de défilement classique).
 import { createServer } from 'node:http'
 import { check, mainProcess, sleep, withApp, MAIN_PORT } from '../lib.mjs'
 import { DEVICE_PAGE } from '../pages.mjs'
@@ -49,9 +50,9 @@ export async function revueScaleSuite(scheme) {
               `(() => { const r = ${ui.$('browser-page')}.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) } })()`
             )
             const px = await main.evaluate(
-              `(async () => { const v = ${VIEW}; await v.webContents.executeJavaScript("(() => { let b = document.getElementById('revue-bar'); if (!b) { b = document.createElement('div'); b.id = 'revue-bar'; b.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:14px;background:#f00;z-index:2147483647'; document.body.appendChild(b) } return true })()"); await new Promise((r) => setTimeout(r, 250)); const img = await v.webContents.capturePage(); const sz = img.getSize(); const bmp = img.toBitmap(); let red = 0; const y = 2; for (let x = 0; x < sz.width; x++) { const i = (y * sz.width + x) * 4; if (bmp[i + 2] > 200 && bmp[i + 1] < 70 && bmp[i] < 70) red++ } return { w: sz.width, red } })()`
+              `(async () => { const v = ${VIEW}; const useful = await v.webContents.executeJavaScript("(() => { let b = document.getElementById('revue-bar'); if (!b) { b = document.createElement('div'); b.id = 'revue-bar'; b.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:14px;background:#f00;z-index:2147483647'; document.body.appendChild(b) } return document.documentElement.clientWidth / innerWidth })()"); await new Promise((r) => setTimeout(r, 250)); const img = await v.webContents.capturePage(); const sz = img.getSize(); const bmp = img.toBitmap(); let red = 0; const y = 2; for (let x = 0; x < sz.width; x++) { const i = (y * sz.width + x) * 4; if (bmp[i + 2] > 200 && bmp[i + 1] < 70 && bmp[i] < 70) red++ } return { w: sz.width, red, useful } })()`
             )
-            const fill = +(px.red / px.w).toFixed(3)
+            const fill = +(px.red / px.w / px.useful).toFixed(3)
             console.log(
               `    ${label}: page ${JSON.stringify(page)} · CDP ${JSON.stringify(lm)} · vue ${view.width}×${view.height} · zone ${area.w}×${area.h} · état ${JSON.stringify(s.emulation)} · remplissage (pixels rouges / largeur de l'image de la vue) ${fill} ${JSON.stringify(px)}`
             )
@@ -118,10 +119,17 @@ export async function revueScaleSuite(scheme) {
           // B. 390×844 → 375×812 : mêmes bornes de vue (319×691).
           await set(custom(390, 844))
           await sleep(2000)
-          await probe('B 390×844')
+          const b0 = await probe('B 390×844')
           await set(custom(375, 812))
           await sleep(2000)
           const b1 = await probe('B 390×844 → 375×812')
+          // Précondition à part (quatrième passage) : sinon l'étape ne dit rien du défaut.
+          const pre = (a, b) =>
+            JSON.stringify(a.view) === JSON.stringify(b.view) && b.s.emulation?.scale < 0.95
+          check(
+            pre(b0, b1),
+            `B, précondition : mêmes bornes de vue et réduction < 0,95 (${JSON.stringify(b0.view)} → ${JSON.stringify(b1.view)}, ${b1.s.emulation?.scale})`
+          )
           await clickProbe('B (cassé ?)')
           await ui.shot('revue-scale-B-casse')
           check(b1.fill > 0.97, `B : mêmes bornes de vue, la page remplit (${b1.fill})`)
@@ -137,9 +145,14 @@ export async function revueScaleSuite(scheme) {
           // D. Reste stable 5 s ?
           await set(custom(390, 844))
           await sleep(1500)
+          const d0 = await probe('D 390×844')
           await set(custom(375, 812))
           await sleep(5000)
           const d1 = await probe('D 5 s après')
+          check(
+            pre(d0, d1),
+            `D, précondition : mêmes bornes de vue et réduction < 0,95 (${JSON.stringify(d0.view)} → ${JSON.stringify(d1.view)}, ${d1.s.emulation?.scale})`
+          )
           check(d1.fill > 0.97, `D : 5 s après, la page remplit (${d1.fill})`)
           // E. Expériences de cause : invalider, puis secouer les bornes d'un pixel.
           await main.evaluate(`(${VIEW}.webContents.invalidate(), true)`)

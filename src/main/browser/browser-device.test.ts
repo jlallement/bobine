@@ -127,6 +127,10 @@ class FakeContents {
    * Page plantée : une boîte ouverte disparaît avec elle, sans `javascriptDialogClosed` ; taille,
    * tactile et thème restent attachés à la cible (sonde S12).
    */
+  /** Évènement d'Electron sur la page (`did-navigate`, `dom-ready`…). */
+  fire(event: string) {
+    for (const listener of this.listeners.get(event) ?? []) listener({}, 'http://localhost/')
+  }
   crash() {
     if (this.destroyed) return
     this.setDialog(false)
@@ -986,6 +990,42 @@ describe('pose de la vue, même rapport (revue du troisième passage, S24)', () 
     manager.show('c1', { x: 0, y: 0, width: 600, height: 700 })
     await idle(manager)
     expect(view.poses.every((b) => b.width === before.width)).toBe(true)
+  })
+
+  it('type d’écran seul, mêmes taille et bornes : aller-retour (revue du quatrième passage, étape 1)', async () => {
+    const { manager, tabs } = await withTabs(1)
+    const custom = (mobile: boolean) =>
+      ({ kind: 'custom', width: 375, height: 812, mobile, colorScheme: null }) as const
+    await manager.setDevice('c1', tabs[0].id, custom(true))
+    await idle(manager)
+    const view = tabs[0].view
+    const before = view.getBounds()
+    view.poses.length = 0
+    await manager.setDevice('c1', tabs[0].id, custom(false))
+    await idle(manager)
+    expect(view.poses).toContainEqual({ ...before, width: before.width + 1 })
+  })
+
+  it('nouveau document sous une taille émulée (autre site, rechargement) : aller-retour ; sans taille : rien', async () => {
+    const { manager, tabs } = await withTabs(1)
+    const view = tabs[0].view
+    const contents = contentsOf(tabs[0])
+    view.poses.length = 0
+    contents.fire('did-navigate')
+    expect(view.poses).toEqual([])
+    await manager.setDevice('c1', tabs[0].id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const posed = view.getBounds()
+    view.poses.length = 0
+    for (const event of ['did-navigate', 'dom-ready', 'did-finish-load']) contents.fire(event)
+    expect(view.poses).toEqual([
+      { ...posed, width: posed.width + 1 },
+      posed,
+      { ...posed, width: posed.width + 1 },
+      posed,
+      { ...posed, width: posed.width + 1 },
+      posed
+    ])
   })
 })
 

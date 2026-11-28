@@ -48,7 +48,7 @@ import { createDriver, historyStep, loadWithin } from './browser-driver'
 import { CdpTab } from './cdp-tab'
 import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { saveDownload } from './downloads'
-import { poseView } from './view-pose'
+import { poseView, reshape, type PoseMemory } from './view-pose'
 import { PageLayer, pageSnapshot } from './page-layer'
 import { CertificateGuard } from './certificate-guard'
 import { certificateSite, type CertificateMemory } from './certificate-exceptions'
@@ -95,8 +95,8 @@ interface Tab {
   certificate?: BrowserCertificateProblem | undefined
   /** Exceptions que Chromium a vraiment utilisées dans ce document (fiche 269). */
   usedCertificates: CertificateException[]
-  /** Taille émulée de la dernière pose de la vue (`view-pose.ts`). */
-  posed?: string
+  /** Dernière pose de la vue par nous (`view-pose.ts`). */
+  pose: PoseMemory
 }
 
 /** Navigateur d'une conversation : ses onglets, l'actif, et où l'afficher. */
@@ -561,6 +561,7 @@ export class BrowserManager {
       userInputAt: 0,
       blockedPopups: [],
       usedCertificates: [],
+      pose: {},
       layer: new PageLayer(
         cdp,
         (message) => {
@@ -735,7 +736,7 @@ export class BrowserManager {
       const shown = !!browser.bounds && tab.id === browser.active && !tab.certificate
       if (browser.bounds) {
         const bounds = this.frameOf(tab, browser.bounds)
-        tab.posed = poseView(tab.view, bounds, tab.cdp.emulation, tab.posed)
+        poseView(tab.view, bounds, tab.cdp.metricsTaken, tab.pose)
       }
       tab.view.setVisible(shown)
     }
@@ -813,6 +814,11 @@ export class BrowserManager {
     this.certificates.watch(conversationId, tab)
     // Nouveau document : le script du mode Annoter est à remettre (fiche 146).
     contents.on('did-navigate', () => tab.layer.navigated())
+    // Nouveau document sous une taille émulée (autre site, rechargement après plantage) : Chromium
+    // y reprend la surcharge sans que les bornes changent ; la vue est vraiment redimensionnée.
+    for (const event of ['did-navigate', 'dom-ready', 'did-finish-load'] as const) {
+      contents.on(event as 'dom-ready', () => reshape(tab.view, tab.pose, !!tab.cdp.emulation))
+    }
     contents.on('dom-ready', () => void tab.layer.documentReady())
     // Raccourcis de navigateur quand la page a le focus ; ils l'emportent sur ceux du menu.
     contents.on('before-input-event', (event, input) => {

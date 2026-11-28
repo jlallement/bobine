@@ -107,6 +107,11 @@ export class CdpTab {
    * qui change ce qui est noté, jamais sinon (l'état de l'interface suit aussitôt).
    */
   onTaken: (() => void) | undefined
+  /**
+   * Nombre de fois où Chromium a pris des dimensions neuves (taille, type d'écran, réduction, ou
+   * leur effacement) : la vue doit alors être vraiment redimensionnée (`view-pose.ts`).
+   */
+  metricsTaken = 0
   private listening = false
   /** Références données à l'agent (`ref_N` ↔ nœud DOM de Chromium), valables jusqu'à la navigation. */
   private refs = new Map<string, number>()
@@ -514,6 +519,7 @@ export class CdpTab {
           a.scale === b.scale)
       if (!same) {
         this.emulation = b
+        this.metricsTaken++
         changed = true
       }
     }

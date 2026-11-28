@@ -704,6 +704,15 @@ export const SUITES = [
     sources: ['src/main/browser/', 'e2e/pages.mjs']
   },
   {
+    // Revue adverse, quatrième passage (fiche 295) : la page remplit sa vue (type d'écran seul,
+    // autre site, plantage puis rechargement, onglet de fond, agent seul et panneau élargi).
+    name: 'browser-device-revue-4',
+    file: 'browser-device-revue-4.mjs',
+    run: 'revue4Suite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
     name: 'browser-device-revue-ui',
     file: 'browser-device-revue-ui.mjs',
     run: 'revueUiSuite',

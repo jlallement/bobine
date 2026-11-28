@@ -154,13 +154,15 @@ function tools(ui, main) {
   /**
    * La page **dessinée** remplit sa vue (revue du troisième passage) : une barre rouge en
    * `position: fixed; width: 100%` posée un instant dans la page, comptée en pixels sur l'image de
-   * la vue (`capturePage`). Les bornes de la vue et ce que la page lit d'elle-même peuvent être
+   * la vue (`capturePage`), rapportés à la largeur utile de la page. Les bornes de la vue et ce que la page lit d'elle-même peuvent être
    * justes alors que l'image est restée à l'ancienne échelle (Electron 45.4.1, `view-pose.ts`).
    */
   const fillRatio = () =>
     main.evaluate(`(async () => {
       const view = ${VIEW}
-      await view.webContents.executeJavaScript("(() => { const b = document.createElement('div'); b.id = 'essai-remplissage'; b.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:14px;background:#f00;z-index:2147483647'; document.body.appendChild(b); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))) })()")
+      // Largeur utile : sans une barre de défilement classique (≈ 15 px CSS dans une page non mobile),
+      // que la barre rouge \`width: 100%\` ne couvre pas.
+      const useful = await view.webContents.executeJavaScript("(() => { const b = document.createElement('div'); b.id = 'essai-remplissage'; b.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:14px;background:#f00;z-index:2147483647'; document.body.appendChild(b); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.documentElement.clientWidth / innerWidth)))) })()")
       const image = await view.webContents.capturePage()
       await view.webContents.executeJavaScript("document.getElementById('essai-remplissage')?.remove(); true")
       const size = image.getSize()
@@ -170,7 +172,7 @@ function tools(ui, main) {
         const i = (2 * size.width + x) * 4
         if (bitmap[i + 2] > 200 && bitmap[i + 1] < 70 && bitmap[i] < 70) red++
       }
-      return Math.round((red / size.width) * 1000) / 1000
+      return Math.round((red / size.width / useful) * 1000) / 1000
     })()`)
   /** Page, état et vue disent `want` : taille (ou largeur du panneau), thème ; page dessinée entière. */
   const settledOn = (want, ms) =>
@@ -511,9 +513,17 @@ async function sameRatio(ui, env, dark) {
     field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     return true
   })()`)
+  // Précondition à part : mêmes bornes de vue et page vraiment réduite ; sinon l'étape ne dit rien
+  // du défaut (revue du quatrième passage).
+  const target = await env.until(async () => (await env.state()).emulation?.width === 375)
+  const after = (await geometry()).view
+  const scale = (await env.state()).emulation?.scale ?? 1
   check(
-    (await settledOn({ w: 375, h: 812, dark })) &&
-      JSON.stringify((await geometry()).view) === JSON.stringify(before),
+    target && JSON.stringify(after) === JSON.stringify(before) && scale < 0.95,
+    `même rapport, précondition : mêmes bornes de vue (${JSON.stringify(before)} → ${JSON.stringify(after)}) et réduction < 0,95 (${scale}) — sinon l’étape ne dit rien du défaut`
+  )
+  check(
+    await settledOn({ w: 375, h: 812, dark }),
     `même rapport (390 × 844 → 375 × 812, mêmes bornes de vue) : la page dessinée remplit sa vue (${show()})`
   )
   await ui.shot('29-appareil-07b-meme-rapport')
@@ -729,6 +739,12 @@ async function agentAndTabs(ui, main, env, url) {
   const first = await id()
   await ui.click(ui.$('new-conversation'))
   await until(async () => (await id()) !== first)
+  // Le fil affiché doit être celui de la nouvelle conversation (vide) avant d'envoyer : `send`
+  // compte les messages déjà là ; lu sur l'ancien fil (cinq messages), il attendait un sixième
+  // qui ne viendra jamais (rouge sur le Mac de GitHub, passe anglaise de `13ef1b52`).
+  await ui.waitFor(
+    `document.querySelectorAll('.msg-user').length === 0 && !!${ui.$('composer-input')}`
+  )
   await ui.send('/scenario navigateur-vue')
   await ui.ready()
   check(
