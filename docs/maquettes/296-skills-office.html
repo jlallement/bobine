@@ -710,10 +710,7 @@
       /* ===== Nouveau (fiche 296) : la ligne « Outils pour les documents Office » ===== */
       /* Ligne d'état sous l'aide : au poids de .mcp-test et de la ligne d'état de la fiche 293. */
       .office-state {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0 6px;
+        display: block;
         margin-top: 4px;
         font-size: 11.5px;
         line-height: 1.45;
@@ -741,6 +738,9 @@
         display: inline-flex;
         gap: 6px;
         white-space: nowrap;
+      }
+      .office-state .sep {
+        color: var(--muted);
       }
       .office-state code {
         font-family: var(--font-mono);
@@ -772,6 +772,46 @@
       }
       .office-row .confirm-row > span {
         flex: 1 1 240px;
+      }
+      .office-row .switch {
+        align-self: flex-start;
+        margin-top: 2px;
+      }
+      .switch.off span {
+        background: var(--border-strong);
+      }
+      .switch.off span::after {
+        transform: none;
+      }
+      /* Commande à coller : en entier, sélectionnable, « Copier » à côté. */
+      .cmd {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .cmd pre {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background: var(--code-bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        /* Jamais de ligature (« >= » doit rester « >= ») : on voit ce qu'on colle. */
+        font-variant-ligatures: none;
+        font-feature-settings:
+          'calt' 0,
+          'liga' 0;
+      }
+      .cmd-copy {
+        flex-shrink: 0;
       }
       .office-row .btn {
         align-self: flex-start;
@@ -919,26 +959,27 @@
     <div class="page">
       <h1>Skills Office — maquettes</h1>
       <p>
-        Fiche <code>docs/features/296-skills-office.md</code> (statut : spec). Réglages ›
-        Conversations, nouvelle partie « Discussion » : une ligne « Outils pour les documents Office
-        » et sa ligne d'état, au gabarit de la fiche 293 (un état = une ligne, actions en liens).
-        Puis ce que voit l'utilisateur dans une Discussion.
+        Fiche <code>docs/features/296-skills-office.md</code> (statut : spec, révisée après les
+        décisions de Jérôme du 2026-11-28 : « Bobine vérifie, tu installes »). Réglages ›
+        Conversations, nouvelle partie « Discussion » : une ligne « Skills Office », un
+        interrupteur, et une ligne d’état au gabarit de la fiche 293 (un état = une ligne, actions
+        en liens). Puis ce que voit l’utilisateur dans une Discussion.
       </p>
       <ul>
         <li>
           Fenêtre des Réglages à sa largeur réelle (940 px) puis à la plus étroite (736 px). Fond de
-          la fenêtre principale autour. Fil de la Discussion à 640 px, et 420 px pour l'étroit.
+          la fenêtre principale autour. Fil de la Discussion à 640 px, et 420 px pour l’étroit.
         </li>
         <li>
-          Les planches montrent l'écran tel qu'il serait, sans aucune annotation dessinée. Ce qui
+          Les planches montrent l’écran tel qu’il serait, sans aucune annotation dessinée. Ce qui
           est nouveau est dit dans la légende de chaque planche.
         </li>
         <li>
-          Tailles : « ≈ 250 Mo » est le relevé du 2026-11-28 (quatre skills, Python 3.15) ; la
-          taille réelle pour Word et Excel est à relever (R6). « 96 sur 250 Mo », « ≈ 40 Mo » :
-          valeurs d'exemple.
+          Bobine n’installe ni ne télécharge rien : elle pose les skills qu’elle livre, vérifie les
+          outils et, s’il en manque, montre la commande à coller dans Terminal. « Python 3.13 » :
+          valeur d’exemple.
         </li>
-        <li>Textes en français ; les clés et l'anglais sont dans la fiche.</li>
+        <li>Textes en français ; les clés et l’anglais sont dans la fiche.</li>
       </ul>
       <div class="theme-switch">
         <button class="btn small" data-set-theme="light">Clair</button>
@@ -950,6 +991,7 @@
     <script>
       const ICONS = {
         x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
         check: '<path d="M20 6 9 17l-5-5"/>',
         'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
         'circle-x': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
@@ -1052,32 +1094,37 @@
       const ADVANCED = `<div class="settings-advanced">${icon('chevron-right', 13)}Avancé<small> · Travaux délégués, conversations gardées actives</small></div>`
 
       const HINT =
-        'Pour que l’agent lise et produise des Word et Excel propres : les skills publiés par Anthropic sous licence Apache 2.0, et les bibliothèques Python qu’ils utilisent.'
+        'Pour que l’agent lise et produise des Word, Excel, PowerPoint et PDF propres : les skills publiés par Anthropic sous licence Apache 2.0.'
 
       /** Une ligne d'état : classe, icône, texte, actions en liens. */
-      const stateLine = (cls, ic, text, actions = [], extra = '', title = '') => {
+      const stateLine = (cls, ic, text, actions = [], title = '') => {
+        // Le premier « · » colle au texte (aucune coupure avant lui) ; les liens restent ensemble.
         const acts = actions.length
-          ? `<span class="act"><span class="sep">·</span>${actions
+          ? `<span class="sep">&nbsp;·</span> <span class="act">${actions
               .map(
                 (a, i) =>
                   `${i ? '<span class="sep">·</span>' : ''}<button class="link">${a}</button>`
               )
               .join('')}</span>`
           : ''
-        return `<div class="office-state ${cls}" role="status" aria-live="polite"${title ? ` title="${title}"` : ''}><span class="st">${ic}${text}</span>${extra}${acts}</div>`
+        return `<div class="office-state ${cls}" role="status" aria-live="polite"${title ? ` title="${title}"` : ''}><span class="st">${ic}${text}</span>${acts}</div>`
       }
 
-      /** La ligne « Outils pour les documents Office ». */
-      const officeRow = (lines, button = '', confirm = '') => `<h3>Discussion</h3>
+      /** Interrupteur de la ligne (comme celui d'un serveur MCP). */
+      const toggle = (on) =>
+        `<button class="switch${on ? '' : ' off'}" role="switch" aria-checked="${on}" aria-label="Activer les skills Office"><span></span></button>`
+
+      /** La ligne « Skills Office ». */
+      const officeRow = (on, lines, extra = '') => `<h3>Discussion</h3>
         <div class="settings-card">
-          <div class="settings-row office-row${confirm ? ' wrap' : ''}">
+          <div class="settings-row office-row">
             <div class="settings-row-text">
-              <div class="settings-row-label">Outils pour les documents Office</div>
+              <div class="settings-row-label">Skills Office</div>
               <div class="settings-row-hint">${HINT}</div>
               ${lines}
+              ${extra}
             </div>
-            ${button}
-            ${confirm}
+            ${on === null ? '' : toggle(on)}
           </div>
         </div>`
 
@@ -1085,23 +1132,31 @@
         info: icon('info', 12),
         ok: icon('circle-check', 12),
         warn: icon('triangle-alert', 12),
-        err: icon('circle-x', 12),
-        spin: icon('loader-circle', 12, 'spin')
+        err: icon('circle-x', 12)
       }
-      const LO_MISSING = stateLine(
+      const TOOLS = '~/Library/Application Support/Bobine/office-tools'
+      const CMD =
+        'python3 -c \'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10 or newer is required")\' &amp;&amp; python3 -m venv "$HOME/Library/Application Support/Bobine/office-tools/python" &amp;&amp; "$HOME/Library/Application Support/Bobine/office-tools/python/bin/python" -m pip install --only-binary :all: openpyxl pandas lxml defusedxml pypdf pdfplumber reportlab python-pptx pillow &amp;&amp; npm install --prefix "$HOME/Library/Application Support/Bobine/office-tools/node" --ignore-scripts --no-audit --no-fund docx pptxgenjs'
+      const commandBlock = `<div class="cmd"><pre tabindex="0" aria-label="Commande à coller dans Terminal">${CMD}</pre>
+          <button class="btn small cmd-copy">${icon('copy', 13)}Copier</button></div>`
+      const READY = stateLine(
+        'ok',
+        I.ok,
+        'Prêts · Python 3.13 et bibliothèques trouvés',
+        ['Licences', 'Vérifier'],
+        'Skills du 16 novembre 2026 (e4bb5d9) · outils dans ' + TOOLS
+      )
+      const NO_LO = stateLine(
         '',
         I.info,
         'Sans LibreOffice : ni aperçu PDF, ni recalcul des formules',
         ['Pourquoi ?']
       )
-      const LO_FOUND = stateLine('ok', I.ok, 'LibreOffice trouvé : aperçus et recalcul possibles')
-      const INSTALLED = stateLine(
-        'ok',
-        I.ok,
-        'Installé · Word, Excel',
-        ['Licences', 'Désinstaller'],
+      const NO_NODE = stateLine(
         '',
-        'Skills du 16 novembre 2026 (e4bb5d9) · Python 3.13 · dans les données de Bobine'
+        I.info,
+        'Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque',
+        ['Pourquoi ?']
       )
 
       const PLANCHES = [
@@ -1112,58 +1167,92 @@
           body: () => `${NEW_CONVERSATION}${ADVANCED}`
         },
         {
-          id: 'absent',
-          title: '1 — Pas installé',
+          id: 'desactive',
+          title: '1 — Désactivé',
           legend:
-            '<strong>Nouveau</strong> : la partie « Discussion » et sa ligne. Seul bouton plein du parcours : « Installer ». La ligne d’état dit ce qui sera téléchargé, d’où, et la place prise. Rien ne part sans ce clic.',
+            '<strong>Nouveau</strong> : la partie « Discussion » et la ligne « Skills Office », avec un interrupteur comme celui d’un serveur MCP (« Activer » / « Désactiver ») : Bobine n’installe rien, elle pose ou cesse de poser des fichiers qu’elle livre. Aucun outil n’est vérifié tant que c’est éteint.',
           body: () =>
             `${NEW_CONVERSATION}${officeRow(
+              false,
               stateLine(
                 '',
                 I.info,
-                'Word et Excel · ≈ 250 Mo sur ce Mac · téléchargés depuis GitHub et PyPI'
-              ),
-              '<button class="btn primary small">Installer</button>'
-            )}${ADVANCED}`
-        },
-        {
-          id: 'en-cours',
-          title: '2 — Installation en cours',
-          legend:
-            'Bouton remplacé par la ligne : progression (barre de 80 px, <code>role="progressbar"</code>), puis « Vérification… » et « Installation… » à la place du pourcentage. « Annuler » ne laisse aucun fichier partiel. Une seule installation à la fois.',
-          body: () =>
-            `${NEW_CONVERSATION}${officeRow(
-              stateLine(
-                '',
-                I.spin,
-                'Téléchargement · 38 % · 96 sur 250 Mo',
-                ['Annuler'],
-                ' <span class="bar" role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" aria-label="Téléchargement des outils Office"><i style="width:38%"></i></span>'
+                'Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s’installent à part'
               )
             )}${ADVANCED}`
         },
         {
-          id: 'installe',
-          title: '3 — Installé (LibreOffice absent)',
+          id: 'manquants',
+          title: '2 — Activé, outils manquants (la commande)',
           legend:
-            'Info-bulle de la ligne : date et commit des skills, version de Python, emplacement. « Licences » ouvre les textes livrés (fiche 217). Deuxième ligne : ce qui manque sans LibreOffice, dit une fois ; « Pourquoi ? » ouvre l’aide. LibreOffice n’est jamais installé ni proposé au téléchargement (D3).',
-          body: () => `${NEW_CONVERSATION}${officeRow(INSTALLED + LO_MISSING)}${ADVANCED}`
+            'Juste après l’activation sur un Mac sans les outils. La commande s’affiche en entier, pour qu’on voie ce qu’on colle ; elle est constante (aucun nom de dossier ni valeur de l’utilisateur). « Copier » la met dans le presse-papiers. Les skills sont posés quand même. « Vérifier » relance la vérification, sans rien installer.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('warn', I.warn, 'Outils manquants : openpyxl, pandas, lxml, pypdf…', [
+                'Vérifier'
+              ]),
+              commandBlock
+            )}${ADVANCED}`
         },
         {
-          id: 'installe-lo',
-          title: '4 — Installé, LibreOffice trouvé',
+          id: 'copiee',
+          title: '3 — Commande copiée',
           legend:
-            'LibreOffice trouvé dans <code>/Applications</code> : l’agent de la Discussion reçoit son chemin (D3-A). Rien d’autre ne change.',
-          body: () => `${NEW_CONVERSATION}${officeRow(INSTALLED + LO_FOUND)}${ADVANCED}`
+            'Après « Copier ». Rien n’est lancé par Bobine. Une fois la commande passée dans Terminal, « Vérifier » mène à la planche 5.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('ok', I.ok, 'Commande copiée : collez-la dans Terminal, puis vérifiez.', [
+                'Vérifier'
+              ]),
+              commandBlock
+            )}${ADVANCED}`
+        },
+        {
+          id: 'sans-python',
+          title: '4 — Python 3.10 ou plus introuvable',
+          legend:
+            'Le Python de macOS est en 3.9, trop ancien pour les skills (relevé) ; Bobine ne l’appelle jamais. Pas de commande : elle échouerait. « python.org » ouvre la page de téléchargement dans le navigateur ; Bobine ne télécharge rien.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('warn', I.warn, 'Python 3.10 ou plus introuvable sur ce Mac', [
+                'python.org',
+                'Vérifier'
+              ])
+            )}${ADVANCED}`
+        },
+        {
+          id: 'prets',
+          title: '5 — Activé, outils complets (LibreOffice absent)',
+          legend:
+            'Info-bulle : date et commit des skills, emplacement des outils. « Licences » ouvre les textes livrés (fiche 217). Deuxième ligne : ce qui manque sans LibreOffice, facultatif, jamais installé ni proposé au téléchargement.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY + NO_LO)}${ADVANCED}`
+        },
+        {
+          id: 'prets-lo',
+          title: '6 — Activé, outils complets, LibreOffice trouvé',
+          legend:
+            'LibreOffice trouvé dans <code>/Applications</code> : l’agent de la Discussion reçoit son chemin. Une seule ligne.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY)}${ADVANCED}`
+        },
+        {
+          id: 'sans-node',
+          title: '7 — Activé, Python complet, Node absent',
+          legend:
+            'Node est facultatif : sans lui, l’agent crée les Word et PowerPoint neufs à sa façon (qualité à relever, R9) et retouche les existants en Python. Quand Node est absent, la commande proposée n’a pas sa partie <code>npm</code>.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY + NO_NODE + NO_LO)}${ADVANCED}`
         },
         {
           id: 'meme-nom',
-          title: '5 — Installé, un skill du même nom existe déjà',
+          title: '8 — Un skill du même nom existe déjà',
           legend:
             'Bobine regarde seulement si <code>~/.agents/skills/xlsx</code> (ou <code>~/.claude/skills</code>, <code>~/.bob/skills</code>…) existe, sans le lire ni le toucher. « pourrait » tant que la règle de priorité n’est pas relevée (R4).',
           body: () =>
             `${NEW_CONVERSATION}${officeRow(
-              INSTALLED +
+              true,
+              READY +
                 stateLine(
                   'warn',
                   I.warn,
@@ -1172,63 +1261,27 @@
             )}${ADVANCED}`
         },
         {
-          id: 'incomplet',
-          title: '6 — Outil manquant (installation abîmée)',
+          id: 'desactive-apres',
+          title: '9 — Désactivé après usage',
           legend:
-            'Vu au contrôle léger du démarrage d’une session de Discussion (fichier attendu absent). « Réparer » réinstalle ; en attendant, l’agent travaille comme aujourd’hui, sans les skills.',
+            'Pas de confirmation : rien n’est perdu. Les skills sont retirés de chaque discussion à sa session suivante. Les outils, installés par l’utilisateur, restent où ils sont : Bobine ne les supprime jamais et dit où ils sont.',
           body: () =>
             `${NEW_CONVERSATION}${officeRow(
-              stateLine('warn', I.warn, 'Installation incomplète (Python introuvable)', [
-                'Réparer',
-                'Désinstaller'
-              ])
-            )}${ADVANCED}`
-        },
-        {
-          id: 'echec',
-          title: '7 — Échec',
-          legend:
-            'Autres raisons, même ligne : « Fichier inattendu (empreinte différente) », « Place insuffisante (250 Mo) », « Le proxy a refusé la connexion », « Installation interrompue ». Rien n’est gardé ; « Réessayer » repart de zéro. « Réglages réseau » seulement pour une raison de réseau.',
-          body: () =>
-            `${NEW_CONVERSATION}${officeRow(
-              stateLine('err', I.err, 'Pas de réseau', ['Réglages réseau']),
-              '<button class="btn small">Réessayer</button>'
-            )}${ADVANCED}`
-        },
-        {
-          id: 'mise-a-jour',
-          title: '8 — Mise à jour disponible',
-          legend:
-            'Après une nouvelle version de Bobine dont le manifeste diffère de l’installation. Aucun serveur interrogé, jamais de mise à jour toute seule. En attendant, l’installation en place continue de servir.',
-          body: () =>
-            `${NEW_CONVERSATION}${officeRow(
-              stateLine('ok', I.ok, 'Installé · Mise à jour (≈ 40 Mo)', ['Désinstaller']) +
-                LO_MISSING,
-              '<button class="btn small">Mettre à jour</button>'
-            )}${ADVANCED}`
-        },
-        {
-          id: 'desinstaller',
-          title: '9 — Désinstaller (confirmation dans la ligne)',
-          legend:
-            'Confirmation de la fiche 126, sous la ligne ; le focus va sur « Annuler », Échap annule. Supprime le dossier des outils seulement ; les skills posés dans les discussions partent à leur prochaine session.',
-          body: () =>
-            `${NEW_CONVERSATION}${officeRow(
-              stateLine('ok', I.ok, 'Installé · Word, Excel', [
-                'Licences',
-                '<span style="color:var(--err);text-decoration:underline">Désinstaller</span>'
-              ]),
-              '',
-              `<div class="confirm-row"><span>Supprimer les outils Office (250 Mo) ? Les discussions et leurs documents restent.</span>
-                <button class="btn small danger">Supprimer</button><button class="btn small ghost">Annuler</button></div>`
+              false,
+              stateLine(
+                '',
+                I.info,
+                `Plus posés dans les discussions · les outils restent dans <code>${TOOLS}</code>`,
+                ['Afficher dans le Finder']
+              )
             )}${ADVANCED}`
         },
         {
           id: 'plateforme',
-          title: '10 — Pas sur cette plateforme (Linux, Windows en préversion)',
-          legend: 'Tant que R15 n’est pas relevé. Pas de bouton.',
+          title: '10 — Linux, Windows (préversion)',
+          legend: 'Tant que R15 n’est pas relevé : pas d’interrupteur.',
           body: () =>
-            `${NEW_CONVERSATION}${officeRow(stateLine('', I.info, 'Pas encore disponible sur Linux et Windows'))}${ADVANCED}`
+            `${NEW_CONVERSATION}${officeRow(null, stateLine('', I.info, 'Pas encore disponible sur Linux et Windows'))}${ADVANCED}`
         }
       ]
 
@@ -1271,8 +1324,8 @@
             <div class="placeholder">Posez une question, demandez un texte, joignez un document…</div>
             <div class="composer-foot">${icon('paperclip', 15)}<span class="grow"></span>OpenCode · Big Pickle<span class="send">${icon('arrow-up', 15)}</span></div>
           </div>
-          <div class="composer-tip" role="note"><span>Pour des Word et Excel plus propres, installez les outils Office.</span>
-            <span class="act"><button class="link">Installer…</button><span class="sep">·</span><button class="link">Plus tard</button></span></div>
+          <div class="composer-tip" role="note"><span>Pour des documents Office plus propres, activez les skills Office.</span>
+            <span class="act"><button class="link">Réglages…</button><span class="sep">·</span><button class="link">Plus tard</button></span></div>
         </div></div>`
 
       const root = document.getElementById('planches')
@@ -1283,12 +1336,12 @@
           <div class="frame-label">Fenêtre la plus étroite (736 px)</div><div class="frame" data-shot="${p.id}-736">${dialog(736, p.body())}</div></section>`
       }
       html += `<section class="planche" id="fil"><h2>11 — Dans une Discussion : le skill dans le fil, avant / après</h2>
-        <p class="legend"><strong>Nouveau</strong> : seulement le titre de la première carte, « skill · xlsx » au lieu de « skill » (D7 ; nom lu dans l’entrée de l’appel, champ à relever : R2). Bob titre déjà « Using skill xlsx » : rien ne change pour lui. Les commandes et la carte du document produit sont celles d’aujourd’hui (fiche 224). Texte de l’agent : exemple.</p>
+        <p class="legend"><strong>Nouveau</strong> : seulement le titre de la première carte, « skill · xlsx » au lieu de « skill » (nom lu dans l’entrée de l’appel, champ à relever : R2). Bob titre déjà « Using skill xlsx » : rien ne change pour lui. Les commandes et la carte du document produit sont celles d’aujourd’hui (fiche 224). Texte de l’agent : exemple.</p>
         <div class="frame-label">Avant (OpenCode 2.3.0, relevé du 2026-11-28)</div><div class="frame" data-shot="fil-avant-640">${thread(SKILL_BEFORE)}</div>
         <div class="frame-label">Après</div><div class="frame" data-shot="fil-apres-640">${thread(SKILL_AFTER)}</div>
         <div class="frame-label">Après, fil étroit (420 px)</div><div class="frame" data-shot="fil-apres-420">${thread(SKILL_AFTER, true)}</div></section>`
       html += `<section class="planche" id="astuce"><h2>12 — Dans une Discussion : la ligne « une fois »</h2>
-        <p class="legend"><strong>Nouveau</strong> (D8) : quand un <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code> ou <code>.pdf</code> est joint et que les outils ne sont pas installés, une ligne sous la saisie, une seule fois. « Installer… » ouvre Réglages › Conversations sur la ligne ; « Plus tard » la fait disparaître pour de bon. <code>role="note"</code>, jamais de focus volé.</p>
+        <p class="legend"><strong>Nouveau</strong> : quand un <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code> ou <code>.pdf</code> est joint et que les skills sont désactivés ou leurs outils manquent, une ligne sous la saisie, une seule fois. « Réglages… » ouvre Réglages › Conversations sur la ligne ; « Plus tard » la fait disparaître pour de bon. <code>role="note"</code>, jamais de focus volé.</p>
         <div class="frame-label">Saisie de la Discussion (640 px)</div><div class="frame" data-shot="astuce-640">${composer()}</div>
         <div class="frame-label">Étroite (420 px)</div><div class="frame" data-shot="astuce-420">${composer(true)}</div></section>`
       root.innerHTML = html

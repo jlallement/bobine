@@ -1,9 +1,10 @@
 # 296 — Skills Office : des Word, Excel, PowerPoint et PDF propres dans une Discussion
 
-- **Statut** : spec (2026-11-28) ; maquette à valider par Jérôme ; décisions D1 à D9 à trancher ;
-  ADR-0079 proposé ; aucun code
+- **Statut** : spec (2026-11-28) ; décisions de Jérôme du 2026-11-28 prises en compte (forme
+  validée, « Bobine vérifie, tu installes », skills dans le dossier de chaque discussion, les
+  quatre skills, Discussion seule) ; maquette révisée à revoir ; ADR-0079 proposé ; aucun code
 - **Dépend de** : 224 et 230 (espace Discussion, ADR-0048), 217 (avis de licence des composants
-  livrés), 017 (menu « / »), 275 (réglages réseau, proxy), 126 (confirmation dans la ligne)
+  livrés), 017 (menu « / »), 293 (commande copiée, ligne d'état), 025 (interrupteur d'une ligne)
 - **Agents** : les deux, sans rien de propre à un agent. Les skills sont posés dans un emplacement
   que Bob et OpenCode lisent tous deux d'après `docs/acp.md` (`.agents/skills` du dossier), et les
   outils sont de simples programmes que l'agent lance par ses commandes. **Utile surtout à
@@ -15,7 +16,8 @@
   étroite ; 640 et 420 = colonne du fil)
 - **Essai réel qui fonde la fiche** : 2026-11-28, OpenCode 2.3.0, modèle gratuit, profil isolé,
   dossier `~/Dev/bobine-oss-wt/essai-skills-office/` (hors dépôt : `LISEZMOI.md`, `journal/`,
-  `sorties/`, `rendus/`)
+  `sorties/`, `rendus/`). Word et Excel seulement : **PowerPoint et PDF sont à confirmer par
+  l'essai** que lance le tech lead à part ; rien n'est promis pour eux d'ici là.
 
 ## Pourquoi
 
@@ -29,9 +31,9 @@ bibliothèques (Python, et Node pour créer un Word ou une présentation). Avec 
 l'essai a donné un tableau Word valide, une synthèse Word avec de vrais styles, et un classeur
 Excel à formules réussi deux fois sur deux.
 
-Bobine doit donc proposer, en un geste et sans rien promettre de plus que ce qui est relevé :
-« installer les outils Office », pour que l'agent d'une Discussion lise et produise des documents
-propres.
+Bobine pose donc les skills pour l'agent de la Discussion, **vérifie** que leurs outils sont là,
+et, s'il en manque, **donne la commande** que l'utilisateur colle dans un terminal. Bobine
+n'installe ni ne télécharge aucun programme (décision de Jérôme, 2026-11-28).
 
 ## Ce qui est déjà établi (essai réel du 2026-11-28, à ne pas refaire)
 
@@ -75,434 +77,356 @@ propres.
 10. **Bobine ne peut pas servir de Node** : l'app packagée verrouille `runAsNode: false`
     (`electron-builder.yml`, « fuses ») ; le rouvrir affaiblirait un verrou de sécurité.
 
-## Ce que voit l'utilisateur (proposition, voir la maquette)
+## Décisions de Jérôme (2026-11-28)
 
-**Réglages › Conversations**, nouvelle partie **« Discussion »** (maquette, planches 1 à 11) :
-une carte, une ligne « Outils pour les documents Office », une phrase d'aide, un bouton à droite,
-et **une ligne d'état** sous l'aide, au gabarit de la fiche 293 (icône + texte court, actions en
-liens séparées par « · », détail en info-bulle).
+1. **Forme** : la ligne « Outils pour les documents Office » dans Réglages › Conversations, un
+   état à la fois, actions en liens. Validée.
+2. **Outils** : « Bobine vérifie, tu installes ». Bobine pose les skills et vérifie les outils ;
+   s'il en manque, elle affiche la commande à copier. Bobine ne télécharge aucun programme.
+   *Écartée pour l'instant* : l'installation des outils en un clic par Bobine (Python autonome et
+   bibliothèques téléchargés et vérifiés par l'app), qui faisait de Bobine la responsable de
+   versions tierces.
+3. **Emplacement** : dans le dossier de chaque discussion, `.agents/skills/`, recopiés à chaque
+   session.
+4. **Périmètre** : les quatre skills (Word, Excel, PowerPoint, PDF), dans l'espace Discussion
+   seulement ; PowerPoint et PDF à confirmer par l'essai.
 
-Pourquoi là : c'est le seul endroit des Réglages qui parle des conversations ; Réglages › Agents
-est par agent (ce serait propre à un agent) ; Réglages › Commandes ne liste que les commandes
-« / » de l'utilisateur. Une page « Discussion » à part pour une seule ligne serait trop.
+## Ce que voit l'utilisateur (voir la maquette)
 
-| État | Bouton à droite | Ligne d'état | Ce que fait Bobine |
+**Réglages › Conversations**, nouvelle partie **« Discussion »** : une carte, une ligne « Skills
+Office », une phrase d'aide, **un interrupteur** à droite, et sous l'aide **une ligne d'état**
+au gabarit de la fiche 293 (icône + texte court, actions en liens séparées par « · », détail en
+info-bulle). Quand une commande est à copier, elle s'affiche en entier sous la ligne d'état, dans
+un bloc de code, pour que l'utilisateur voie ce qu'il colle.
+
+**Le mot du contrôle : un interrupteur « Activer / Désactiver », plus de bouton « Installer ».**
+Bobine n'installe plus rien : elle pose des fichiers qu'elle livre déjà et cesse de les poser
+quand on l'éteint ; rien n'est perdu, rien à confirmer. C'est exactement ce que fait
+l'interrupteur d'un serveur MCP (fiche 025 : `mcp.server.enable` « Activer » / « Turn on »,
+`mcp.server.disable` « Désactiver » / « Turn off ») et celui d'un fournisseur (`settings.providers`
+« Activer » / « Enable »). « Installer » mentirait (rien n'est installé) ; « Ajouter » ferait
+croire à une liste. Libellé de la ligne : « Skills Office » (le glossaire garde « skill » tel quel,
+déjà affiché : « Skills » de Mon activité) ; nom accessible de l'interrupteur : « Activer les
+skills Office ».
+
+**Pourquoi là** : c'est le seul endroit des Réglages qui parle des conversations ; Réglages ›
+Agents est par agent (ce serait propre à un agent) ; Réglages › Commandes ne liste que les
+commandes « / » de l'utilisateur.
+
+| État (une ligne) | Interrupteur | Ligne d'état | Ce que fait Bobine |
 |---|---|---|---|
-| **Pas installé** | **Installer** (bouton plein) | ⓘ Word et Excel · ≈ 250 Mo sur ce Mac · téléchargés depuis GitHub et PyPI | Rien de lancé |
-| **Installation en cours** | — | ◌ Téléchargement · 38 % · 96 sur 250 Mo · *Annuler* (puis « Vérification… », « Installation… ») | Télécharge, vérifie chaque empreinte, installe ; un seul à la fois |
-| **Installé** | — | ✓ Installé · Word, Excel · *Licences* · *Désinstaller* (info-bulle : date et commit des skills, version de Python, emplacement) | Pose les skills dans chaque nouvelle session de Discussion |
-| **Installé, LibreOffice absent** | — | 2ᵉ ligne : ⓘ Sans LibreOffice : ni aperçu PDF, ni recalcul des formules · *Pourquoi ?* | Rien ; vérifié au lancement des réglages |
-| **Installé, LibreOffice trouvé** | — | 2ᵉ ligne : ✓ LibreOffice trouvé : aperçus et recalcul possibles | Dit à l'agent où il est (D3) |
-| **Skill du même nom** | — | 2ᵉ ligne : ⚠ Un skill « xlsx » existe déjà dans `~/.agents/skills` : l'agent pourrait prendre le vôtre | Existence seulement (aucune lecture du contenu) ; règle de priorité : R4 |
-| **Outil manquant** (installation abîmée) | — | ⚠ Installation incomplète (Python introuvable) · *Réparer* · *Désinstaller* | Contrôle léger au démarrage d'une session ; « Réparer » = réinstaller |
-| **Échec** | **Réessayer** | ✕ Pas de réseau · *Réglages réseau* — autres raisons : « Fichier inattendu (empreinte différente) », « Place insuffisante (250 Mo) », « Le proxy a refusé la connexion », « Installation interrompue » | Rien de gardé : fichiers partiels supprimés |
-| **Mise à jour disponible** (après une nouvelle version de Bobine) | **Mettre à jour** | ✓ Installé · Mise à jour (≈ 40 Mo) · *Désinstaller* | Manifeste de l'app plus récent que l'installation ; jamais de mise à jour seule |
-| **Désinstaller** (confirmation dans la ligne, fiche 126) | — | Supprimer les outils Office (250 Mo) ? Les discussions et leurs documents restent. **Supprimer** · *Annuler* | Supprime `<données>/outils/office/` ; les skills déjà posés dans les discussions sont retirés à leur prochaine session |
-| **Pas sur cette plateforme** (Linux, Windows en préversion) | — | ⓘ Pas encore disponible sur Linux et Windows | Rien |
+| **Désactivé** | éteint | ⓘ Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s'installent à part | Rien |
+| **Activé, outils complets** | allumé | ✓ Prêts · Python 3.13 et bibliothèques trouvés · *Licences* · *Vérifier* | Pose les skills à chaque session de Discussion ; donne à l'agent le chemin des outils |
+| **Activé, outils manquants** | allumé | ⚠ Outils manquants : openpyxl, pandas, lxml… · *Vérifier* ; dessous, la commande en entier (bloc de code sans ligatures : « >= » reste « >= ») et son bouton **Copier** | Pose quand même les skills (ils améliorent déjà la forme des Word, relevé 3) |
+| **Commande copiée** | allumé | ✓ Commande copiée : collez-la dans Terminal, puis *Vérifier* | Presse-papiers ; rien lancé |
+| **Python absent ou trop ancien** | allumé | ⚠ Python 3.10 ou plus introuvable sur ce Mac · *python.org* · *Vérifier* | Rien : la commande ne servirait à rien sans Python ; le lien ouvre la page de téléchargement de python.org dans le navigateur |
+| **Facultatif manquant : LibreOffice** (2ᵉ ligne, avec « Prêts ») | allumé | ⓘ Sans LibreOffice : ni aperçu PDF, ni recalcul des formules · *Pourquoi ?* | Rien ; jamais installé ni proposé au téléchargement |
+| **Facultatif manquant : Node** (2ᵉ ligne) | allumé | ⓘ Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque · *Pourquoi ?* | Commande sans la partie Node |
+| **Skill du même nom** (2ᵉ ligne) | allumé | ⚠ Un skill « xlsx » existe déjà dans `~/.agents/skills` : l'agent pourrait prendre le vôtre | Existence seulement, ni lecture ni modification ; priorité : R4 |
+| **Désactivé après usage** | éteint | ⓘ Plus posés dans les discussions · les outils restent dans `~/Library/Application Support/Bobine/office-tools` · *Afficher dans le Finder* | Retire les skills de chaque discussion à sa session suivante ; ne touche jamais aux outils (Bobine ne les a pas installés) |
+| **Linux, Windows** (préversion) | absent | ⓘ Pas encore disponible sur Linux et Windows | Rien, tant que R15 n'est pas fait |
 
-**Dans une Discussion** (planches 12 à 14) :
+Retirés depuis la première version : « téléchargement en cours », « échec du téléchargement »,
+« mise à jour des outils », « installation incomplète » (ils ne concernaient que des outils
+installés par Bobine ; un outil disparu se voit maintenant comme « outils manquants »). La mise à
+jour des **skills** suit les versions de Bobine sans aucun état : la session suivante reçoit la
+nouvelle copie.
+
+**Quand Bobine vérifie** : à l'ouverture de la page, sur « Vérifier », et au démarrage de chaque
+session de Discussion (pour le chemin donné à l'agent). Jamais en boucle ni en tâche de fond.
+
+**Dans une Discussion** :
 
 - la carte de l'outil dit **quel skill** : « skill · xlsx » (au lieu de « skill »), comme
   « figma · whoami » de la fiche 293 ; Bob, qui titre déjà « Using skill xlsx », ne change pas ;
-- les commandes de l'agent restent des cartes ordinaires ;
-- le document produit arrive dans la carte « Documents créés ou modifiés » qui existe déjà (fiche
-  224) : rien de nouveau ;
-- **une seule fois**, quand un document Office est joint et que les outils ne sont pas installés :
-  une ligne sous la saisie, « Pour des Word et Excel plus propres, installez les outils Office.
-  *Installer…* · *Plus tard* » (D8). « Installer… » ouvre Réglages › Conversations sur la ligne.
+- les commandes de l'agent et la carte « Documents créés ou modifiés » sont celles d'aujourd'hui
+  (fiche 224) ;
+- **une seule fois**, quand un `.docx`, `.xlsx`, `.pptx` ou `.pdf` est joint et que les skills
+  sont désactivés **ou** leurs outils manquent : une ligne sous la saisie, « Pour des documents
+  Office plus propres, activez les skills Office. *Réglages…* · *Plus tard* ». « Réglages… » ouvre
+  Réglages › Conversations sur la ligne ; « Plus tard » la fait disparaître pour de bon.
 
-Clavier et lecteur d'écran : voir « Accessibilité ».
+## La commande à copier (macOS)
 
-## Décisions à faire trancher par Jérôme
+Une seule ligne, **constante** : elle ne contient aucune valeur venue de l'utilisateur ni de la
+machine (pas de nom de dossier, pas de chemin détecté), seulement `$HOME`, développé par le shell
+de l'utilisateur. Elle ne peut donc pas être détournée par un nom de dossier (leçon de la fiche
+293). Deux variantes, choisies par Bobine : avec la partie Node si `node` et `npm` sont trouvés,
+sans sinon.
 
-Chaque option : impact, risque, gain. La recommandation est la première.
+Avec Node :
 
-### D1 — Où vivent les skills
+```sh
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10 or newer is required")' && python3 -m venv "$HOME/Library/Application Support/Bobine/office-tools/python" && "$HOME/Library/Application Support/Bobine/office-tools/python/bin/python" -m pip install --only-binary :all: openpyxl pandas lxml defusedxml pypdf pdfplumber reportlab python-pptx pillow && npm install --prefix "$HOME/Library/Application Support/Bobine/office-tools/node" --ignore-scripts --no-audit --no-fund docx pptxgenjs
+```
 
-- **A. Dans le dossier de chaque discussion, `.agents/skills/` (recommandé).** Bobine y recopie,
-  au démarrage de chaque session de Discussion, les skills de sa copie de référence, et remet un
-  fichier changé (empreintes). *Impact* : seul l'agent lancé par Bobine dans une Discussion les
-  voit ; rien dans le dossier personnel ; emplacement documenté pour les deux agents (`docs/acp.md`).
-  *Risque* : Bob ne lit le dossier que s'il est approuvé (R3) ; l'agent peut modifier ces fichiers
-  (écritures accordées dans le dossier), d'où la remise à chaque session ; ≈ 2,4 Mo par discussion
-  pour `docx` + `xlsx` (≈ 3,8 Mo pour les quatre), effacés avec la discussion ; un dossier caché
-  (`.agents`) n'est pas un document (fiche 230 : premier niveau, fichiers ordinaires) mais à
-  vérifier dans le panneau Documents. *Gain* : générique, isolé, réversible, sans conflit avec les
-  autres outils de l'utilisateur.
-- **B. Dans le dossier personnel partagé, `~/.agents/skills`.** *Impact* : un seul exemplaire, vu
-  par OpenCode, Bob, et d'autres applications de l'utilisateur. *Risque* : Bobine écrit dans le
-  dossier personnel de l'utilisateur et change le comportement d'autres outils, hors de Bobine,
-  y compris dans l'espace Code ; écrase ou masque un skill du même nom ; la désinstallation doit
-  savoir ce qui est à elle. *Gain* : le plus simple à faire, et vaut aussi dans Code.
-- **C. Un dossier propre à Bobine passé par l'environnement de l'agent.** OpenCode : seule
-  variable relevée, `XDG_CONFIG_HOME`, qui déplacerait **toute** sa configuration (comptes,
-  serveurs MCP) ; une autre variable reste à trouver dans sa documentation publique (R3) ; Bob :
-  rien de documenté. *Risque* : propre à un agent (ADR-0011), et rien pour Bob. *Gain* : un seul
-  exemplaire, invisible ailleurs.
+Sans Node : la même, arrêtée avant `&& npm install …`.
 
-**Un skill du même nom existe déjà** (`~/.agents/skills/xlsx`, `~/.claude/skills/xlsx`,
-`~/.bob/skills/xlsx`…) : Bobine ne le touche jamais. Elle regarde seulement s'il existe (pas de
-lecture du contenu) et le dit dans la ligne d'état. Qui l'emporte, dossier ou global, et pour quel
-agent : R4 ; la phrase affichée sera ajustée au relevé (« pourrait » tant qu'il n'est pas fait).
-Renommer les skills de Bobine (`bobine-xlsx`) est écarté : il faudrait modifier les fichiers
-(Apache 2.0 l'autorise avec mention), et la consigne du skill se réfère à son nom.
+**Ce qu'elle installe, et où** :
 
-### D2 — Les outils (≈ 250 Mo)
+- un **environnement Python dédié** (`venv`) dans
+  `~/Library/Application Support/Bobine/office-tools/python`, créé à partir du `python3` de
+  l'utilisateur ; rien dans le Python du système ni dans celui de l'utilisateur ;
+- les bibliothèques des quatre skills, depuis PyPI, par le `pip` de cet environnement (donc avec
+  le proxy et les certificats que l'utilisateur a déjà réglés pour son terminal) ;
+  `--only-binary :all:` : rien n'est compilé, aucun script d'installation de paquet ne s'exécute ;
+- avec Node : `docx` et `pptxgenjs` dans `…/office-tools/node/node_modules`, sans scripts
+  d'installation (`--ignore-scripts`) ;
+- non installés : `markitdown` (exige des paquets lourds, relevé de l'essai), LibreOffice,
+  Poppler, Tesseract, `react`, `react-icons`, `sharp` (icônes de `pptx`, module natif).
 
-- **A. Bobine télécharge un Python autonome figé et les bibliothèques figées, à la demande
-  (recommandé).** Python : archive « install_only » du projet public
-  `astral-sh/python-build-standalone` (versions publiées sur GitHub, empreintes SHA-256 publiées) ;
-  bibliothèques : roues binaires de PyPI (`files.pythonhosted.org`). Toutes les adresses et
-  empreintes sont **écrites dans Bobine** (manifeste versionné, relu en revue). Tout est téléchargé
-  par le main avec `net.fetch` (proxy et certificats du système, comme l'avis de nouvelle version),
-  vérifié, puis installé **hors ligne** (`pip install --no-index --require-hashes --only-binary
-  :all:` depuis les roues déjà vérifiées) dans `<données>/outils/office/`. *Impact* : rien
-  n'est exigé sur la machine, rien n'est écrit ailleurs, aucun droit d'administrateur.
-  *Risque* : Bobine devient responsable de versions tierces (mises à jour de sécurité de Python et
-  des bibliothèques à suivre à chaque version de Bobine) ; dépendance à GitHub et PyPI au moment de
-  l'installation ; exécution d'un Python non notarisé par Apple sur un Mac (R11) ; tailles à
-  relever (R6). *Gain* : une installation qui marche chez tout le monde, vérifiable octet par
-  octet, désinstallable d'un geste.
-- **B. Même chose par `uv`** (outil d'Astral, licences MIT/Apache) : Bobine télécharge le binaire
-  `uv` (GitHub, empreinte figée), qui télécharge à son tour Python et les roues. *Risque* : un
-  programme de plus, qui fait son propre réseau (proxy et certificats à régler à part :
-  `UV_NATIVE_TLS`, variables de proxy) ; deux chemins réseau au lieu d'un. *Gain* : résolution et
-  installation rapides, vérification des empreintes intégrée.
-- **C. Exiger un Python ≥ 3.10 sur la machine** (celui de macOS est 3.9, trop ancien : relevé),
-  puis environnement isolé et roues de PyPI. *Risque* : la plupart des utilisateurs visés n'en ont
-  pas ; versions de Python différentes chez chacun, roues à choisir à chaque fois. *Gain* : rien de
-  Python à télécharger.
-- **D. Seulement vérifier et signaler** ce qui manque, avec une commande à copier. *Risque* : le
-  public de la Discussion (fiche 224, moins technique) n'ira pas au bout. *Gain* : aucun code de
-  téléchargement ; rien dont Bobine soit responsable.
+Le dossier est **fixe**, le même quel que soit le profil de Bobine (`--profil-temporaire`
+compris) : c'est ce qui garde la commande constante. « Recommencer à neuf » efface les données de
+Bobine, donc ce dossier sur macOS : les outils réapparaissent alors comme manquants (dit dans la
+confirmation de la fiche 148, au lot 2).
 
-Dans tous les cas : **versions figées et empreintes** dans le manifeste de l'app ; **mise à jour**
-seulement avec une nouvelle version de Bobine (pas de serveur à interroger) ; **désinstallation**
-= suppression du dossier, rien d'autre sur la machine ; `pip` retiré de l'installation une fois
-finie et dossier mis en lecture seule (l'agent ne peut pas y ajouter de paquet).
+**Versions : non figées, et pourquoi.** Le Python de chaque machine est différent (3.10 à 3.15) ;
+une liste figée ne s'installe pas partout (celle de l'essai vaut pour 3.15 : pandas 3 ne
+s'installe pas sur les plus anciens). `pip` choisit donc les dernières versions compatibles avec
+ce Python. Risque : une version future casse un skill ; Bobine ne vérifie que leur présence, pas
+leur comportement (R6). Figer des bornes basses ou hautes se décidera sur relevé, pas avant.
 
-**Node** (créer un Word, `pptx`) : au lot 1, **celui de la machine s'il est là** (détecté comme
-LibreOffice, version ≥ 16 ; bibliothèques npm `docx` téléchargées et vérifiées comme les roues,
-installées sans scripts) ; sans Node, l'agent retouche les Word en Python et crée les nouveaux à
-sa façon (qualité à relever, R9). Télécharger un Node figé (nodejs.org, empreintes publiées, ≈ 50 Mo
-compressé) n'est proposé que si R9 le justifie.
+**Le Python qu'il faut** : `python3` ≥ 3.10 dans le `PATH` du terminal de l'utilisateur. Le
+`python3` de macOS (`/usr/bin/python3`, outils en ligne de commande d'Apple) est en 3.9 : trop
+ancien (relevé : `validate.py` en erreur de syntaxe). Il faut donc celui de python.org ou de
+Homebrew. La commande s'arrête avant d'écrire quoi que ce soit si la version est trop ancienne,
+avec « Python 3.10 or newer is required ». Bobine, de son côté, montre « Python 3.10 ou plus
+introuvable sur ce Mac » au lieu de la commande quand elle n'en trouve aucun (recherche : R16).
 
-### D3 — LibreOffice
+**Risque accepté de cette option** : l'utilisateur non technique de la Discussion doit ouvrir
+Terminal, coller une commande, parfois installer Python d'abord. Beaucoup s'arrêteront là ; sans
+outils, les skills n'améliorent que la forme des Word (relevé 3). La ligne le dit sans détour, et
+l'aide (« Pourquoi ? ») explique en trois phrases ce que fait la commande.
 
-- **A. Détecté s'il est là, jamais installé (recommandé).** Bobine cherche
-  `/Applications/LibreOffice.app/Contents/MacOS/soffice` (et `soffice` sur le `PATH`), le dit
-  dans la ligne d'état, et le met à disposition de l'agent de la Discussion (`PATH`, et chemin
-  dans la consigne). *Risque* : comportement de `soffice.py` avec le LibreOffice de macOS non
-  relevé (R13). *Gain* : aperçus et recalcul quand c'est possible, sans rien installer.
-- **B. Ignoré.** *Risque* : l'agent le cherche quand même (relevé : `ls /Applications`).
-  *Gain* : rien à faire.
-- **C. Proposé** : la ligne « Sans LibreOffice » ajoute un lien vers libreoffice.org. *Risque* :
-  ≈ 300 Mo d'une application à part, à la charge de l'utilisateur ; pas d'usine à gaz.
-  *Gain* : aperçus PDF et formules recalculées pour qui le veut.
+**Linux et Windows** (préversion, à essayer avant de les montrer, R15) — mêmes paquets, dossier
+de données de Bobine sur chaque système :
 
-Installer LibreOffice en silence est exclu.
+- Linux : `python3 -c '…' && python3 -m venv "$HOME/.config/Bobine/office-tools/python" && "$HOME/.config/Bobine/office-tools/python/bin/python" -m pip install --only-binary :all: … && npm install --prefix "$HOME/.config/Bobine/office-tools/node" --ignore-scripts --no-audit --no-fund docx pptxgenjs`
+- Windows (PowerShell) : `py -3 -m venv "$env:APPDATA\Bobine\office-tools\python"; if ($?) { & "$env:APPDATA\Bobine\office-tools\python\Scripts\python.exe" -m pip install --only-binary :all: … }` (la partie Node sur le même modèle).
 
-### D4 — Livrer les skills avec l'app ou les télécharger
+## Comment Bobine vérifie
 
-- **A. Livrés avec l'app, au commit figé (recommandé).** ≈ 2,4 Mo (`docx` + `xlsx`) ou 3,8 Mo
-  (les quatre) dans `Contents/Resources/skills/office/`, avec leurs `LICENSE.txt` ; ajoutés au
-  générateur de la fiche 217 (comme AXe et la police : nom, version = commit, licence Apache 2.0,
-  texte, provenance), et listés dans l'info-bulle « Licences » de la ligne. *Impact* : les skills
-  changent avec les versions de Bobine (relus à chaque montée de commit). *Risque* : Bobine
-  redistribue ces fichiers : Apache 2.0 le permet avec le texte de la licence ; statut des schémas
-  XSD (ISO/ECMA) à relire (R12). *Gain* : une source réseau de moins (GitHub reste pour Python),
-  rien à vérifier en ligne, contenu relu en revue.
-- **B. Téléchargés au premier usage** (archive du commit figé, empreinte figée). *Impact* : Bobine
-  ne redistribue rien des skills ; l'avis de licence s'affiche quand même. *Risque* : archive de
-  tout le dépôt (taille à relever) ou des centaines de fichiers à vérifier un par un ; une source
-  de plus qui peut changer ou tomber. *Gain* : application plus légère de quelques Mo.
+Sans rien exécuter du code des bibliothèques :
 
-### D5 — Périmètre
+1. **Python** : le fichier `…/office-tools/python/bin/python` existe ; Bobine le lance **une
+   fois** avec `-I` (isolé : ni variables `PYTHON*`, ni dossier courant, ni site de
+   l'utilisateur), sans shell, dossier courant temporaire, délai de 10 s, avec un court
+   programme qui imprime la version de Python et, pour chaque module (`openpyxl`, `pandas`,
+   `lxml`, `defusedxml`, `pypdf`, `pdfplumber`, `reportlab`, `pptx`, `PIL`), si
+   `importlib.util.find_spec` le trouve. `find_spec` d'un module de premier niveau le **localise
+   sans l'importer** : aucun code des paquets ne tourne. La sortie est lue comme des données
+   (JSON borné), jamais exécutée.
+2. **Node** : `node` trouvé par le même `PATH` que le lancement de l'agent (`shell-env.ts`) ;
+   présence de `…/office-tools/node/node_modules/docx/package.json` et
+   `…/pptxgenjs/package.json` (lecture de fichier seulement).
+3. **LibreOffice** : `/Applications/LibreOffice.app/Contents/MacOS/soffice` existe, ou `soffice`
+   sur le `PATH` (existence seulement, rien lancé).
+4. **Python de la machine**, quand l'environnement dédié manque : chercher un `python3` ≥ 3.10
+   pour choisir entre « commande » et « Python introuvable ». **Jamais `/usr/bin/python3`** : sur
+   un Mac sans les outils en ligne de commande, l'appeler ouvre la fenêtre d'installation d'Apple
+   (et il est en 3.9 de toute façon). Candidats et méthode : R16.
 
-- **A. `docx` et `xlsx` d'abord, espace Discussion seul (recommandé).** Ce sont les deux skills
-  essayés en réel ; Python seul pour tout sauf la création d'un Word (Node, D2). *Gain* : le plus
-  petit lot qui tienne ce qui a été relevé.
-- **B. Les quatre** : `pdf` (Python seul, pas encore essayé) et `pptx` (Node, `react`, `sharp`
-  natif : plus lourd et pas essayé). *Risque* : promettre ce qui n'est pas relevé.
-- **C. Aussi l'espace Code.** *Risque* : il faudrait écrire dans le dossier du projet de
-  l'utilisateur (ou dans son dossier personnel, D1-B) ; l'utilisateur de Code sait déjà poser un
-  skill lui-même. *Gain* : un seul geste pour tous.
+## Comment l'agent trouve les outils
 
-`pdf` peut suivre dans un lot à part dès qu'un essai réel l'a relevé.
-
-### D6 — La consigne « n'installe rien » des Discussions
-
-- **A. Elle reste (recommandé)**, complétée d'une phrase : les outils Office sont fournis par
-  Bobine (chemin du Python, de LibreOffice s'il est là), à utiliser tels quels. *Gain* : la règle
-  relevée comme respectée ne change pas ; l'agent sait où sont les outils.
-- **B. Elle est levée pour les bibliothèques Office.** *Risque* : l'agent installerait dans le
-  Python de l'utilisateur ou dans son dossier personnel. Écarté.
-
-« Pas même un fichier temporaire » : garder la phrase (recommandé) et accepter qu'un sous-dossier
-temporaire de l'agent apparaisse dans le dossier de la discussion (relevé : `.recalc_tmp`), ou
-donner à l'agent un `TMPDIR` dans les données de Bobine, hors du dossier (R14 : effet réel).
-
-### D7 — Affichage dans le fil et menu « / »
-
-- **A. « skill · xlsx » sur la carte (recommandé)**, le nom lu dans l'entrée de l'appel. Lire un
-  champ de l'entrée d'un outil est propre à l'agent : déclaré dans son profil (adaptateur, comme
-  `diffSource`), repère dans `docs/agents.md`. Bob titre déjà « Using skill xlsx » : rien à faire.
-- **B. Ne rien changer** (« skill » seul) : l'utilisateur ne sait pas ce que l'agent a ouvert.
-
-Menu « / » : rien tant que R1 n'a pas dit ce qu'OpenCode 2.3.0 annonce réellement. Si OpenCode
-n'annonce pas ses skills par ACP, Bobine ne les inventera pas (ce serait propre à un agent sans
-contrat).
-
-### D8 — Faire connaître la fonction dans la Discussion
-
-- **A. Une ligne, une fois (recommandé)**, sous la saisie, quand un `.docx`, `.xlsx`, `.pptx` ou
-  `.pdf` est joint et que les outils ne sont pas installés ; « Plus tard » la fait disparaître
-  pour de bon. *Gain* : le public de la Discussion découvre la fonction au bon moment.
-- **B. Rien hors des Réglages.** *Risque* : personne ne la trouve.
-- **C. Une ligne à chaque document Office.** *Risque* : insistant.
-
-### D9 — Pour quels agents
-
-- **A. Tous, sans distinction (recommandé)** : les skills sont posés pour l'agent de la Discussion
-  quel qu'il soit. Bob a `office-insights` ; ce qu'il fait des skills posés (s'il les prend, et
-  s'il demande une autorisation « Using skill » à chaque fois) se relève à la recette (R10). Si
-  c'est gênant, D9-B.
-- **B. Seulement pour les agents dont le profil le déclare** (repère `office-skills`, listé dans
-  Réglages › Agents, ADR-0011). *Risque* : propre à un agent sans relevé qui le justifie.
-
-## Sécurité
-
-**D'où vient chaque octet** (D2-A, D4-A) :
-
-| Quoi | Source | Vérification |
-|---|---|---|
-| Skills `docx`, `xlsx` | livrés dans l'app (commit `e4bb5d9…` du dépôt `anthropics/skills`) | relus en revue à chaque montée de commit ; empreintes dans le manifeste, revérifiées à chaque pose |
-| Python autonome | `github.com/astral-sh/python-build-standalone/releases/download/<version>/…` | SHA-256 écrite dans Bobine, comparée **avant** toute extraction |
-| Roues Python | `files.pythonhosted.org` (adresses exactes) | SHA-256 dans Bobine ; `pip --require-hashes --no-index` les revérifie |
-| Bibliothèques npm (si Node présent) | `registry.npmjs.org` (archives exactes) | `integrity` SHA-512 dans Bobine ; extraites sans scripts d'installation |
-
-Aucune adresse ne vient d'un fichier téléchargé, d'une réponse de serveur ou de l'agent. Une
-redirection n'est suivie que vers un hôte de la liste (GitHub sert ses fichiers depuis
-`objects.githubusercontent.com` : liste exacte à relever, R6). Une empreinte différente : fichier
-supprimé, installation arrêtée, raison dite (« Fichier inattendu »).
-
-**Extraction** : refus de tout chemin absolu, de `..`, et de tout lien qui sort du dossier
-d'installation ; pas d'exécution pendant l'extraction ; écriture dans un dossier temporaire de
-`<données>/outils/`, renommé seulement quand tout est vérifié (pas d'installation à moitié faite).
-
-**Ce qui s'exécute, avec quels droits** : pendant l'installation, `python -m pip` hors ligne, lancé
-par le main, avec les droits de l'utilisateur, sans `sudo`, sans réseau (`--no-index`) ; ensuite
-rien, sauf ce que l'agent lance lui-même dans une Discussion (ses commandes, déjà soumises aux
-règles de la fiche 224). Rien n'est ajouté au `PATH` de l'utilisateur ni à ses fichiers de shell :
-seul l'agent d'une Discussion reçoit le chemin.
-
-**Ce que l'agent peut lire ou écrire** : lire les outils (il les exécute) et les skills posés
-dans le dossier de la discussion ; écrire seulement dans ce dossier (ADR-0048 : accordé d'office
-si demandé, refusé ailleurs). Le dossier des outils est en lecture seule et sans `pip` : un agent
-qui écrit sans demander (OpenCode) ne peut pas y installer de paquet sans d'abord changer les
-droits, ce que la consigne lui interdit. Bobine ne prétend pas borner ce qu'un agent fait sans
-demander (ADR-0048) : dit tel quel dans l'aide. Les skills posés sont remis à chaque session
-(empreintes) : une modification par l'agent ne survit pas.
-
-**Hors ligne** : l'installation échoue proprement (« Pas de réseau »), rien de gardé ; une fois
-installés, les outils marchent sans réseau (rien ne se télécharge à l'usage).
-
-**Proxy d'entreprise** : `net.fetch` suit le proxy et les certificats du système (Chromium), comme
-l'avis de nouvelle version ; `pip` ne fait aucun réseau. Proxy avec authentification ou certificat
-d'inspection TLS : comportement à relever (R8) ; un refus est dit (« Le proxy a refusé la
-connexion · Réglages réseau »).
-
-**Ce qui n'est jamais fait** : installer LibreOffice ou Node, toucher au Python de l'utilisateur,
-écrire dans `~/.agents`, `~/.claude`, `~/.bob` ou `~/.config/opencode`, lire le contenu d'un skill
-de l'utilisateur, télécharger quoi que ce soit sans le geste « Installer » ou « Mettre à jour ».
+- **La consigne de la Discussion** (`DISCUSSION_CONTEXT`, anglais) gagne une phrase, seulement
+  quand les outils sont trouvés : « Office tools are provided: run Python as `<chemin absolu>`,
+  Node modules are in `<chemin>` (and LibreOffice as `<chemin>`). Use them as they are. » Le
+  chemin absolu marche quoi qu'il arrive au `PATH`.
+- **Le `PATH` du processus de l'agent de la Discussion** reçoit en tête `…/python/bin` et
+  `…/node/node_modules/.bin` (et `NODE_PATH`), **si R5** montre que ce `PATH` atteint ses
+  commandes (le `path_helper` de macOS le réordonne dans un shell de connexion ; l'essai a dû
+  passer par le `.zprofile` d'un HOME fictif). Un processus d'agent par conversation (architecture)
+  : le `PATH` de l'espace Code ne change pas.
+- La consigne **« n'installe rien »** reste, mot pour mot. Les skills disent « `pip install` si
+  l'import échoue » ; l'agent a suivi la consigne dans l'essai.
 
 ## Accessibilité
 
-- La ligne d'état est une région `aria-live="polite"` : « Téléchargement, 38 % » est annoncé par
-  paliers de 10 %, pas à chaque octet ; la fin (« Installé », « Échec : pas de réseau ») est
-  annoncée une fois.
-- Les actions en liens sont des `<button>` (Tab, Entrée ou Espace), contour au focus ; ordre de
-  tabulation : bouton plein, puis liens de la ligne dans l'ordre de lecture.
-- L'état ne repose jamais sur la seule couleur : icône et mot (« Installé », « Échec »).
-- Barre de progression : `role="progressbar"` avec `aria-valuenow`, libellé « Téléchargement des
-  outils Office ».
-- Confirmation de désinstallation : le focus va sur « Annuler » ; Échap annule (fiche 126).
+- Interrupteur : `role="switch"`, `aria-checked`, nom « Activer les skills Office » ; Espace le
+  bascule.
+- La ligne d'état est une région `aria-live="polite"` : le résultat d'une vérification est annoncé
+  une fois (« Outils manquants : openpyxl, pandas… »), pas à chaque ouverture de la page.
+- Les actions en liens sont des `<button>` (Tab, Entrée ou Espace), contour au focus ; ordre :
+  interrupteur, liens dans l'ordre de lecture, bloc de commande, puis « Copier ».
+- Le bloc de commande est un `<pre>` sélectionnable au clavier, nom « Commande à coller dans
+  Terminal » ; « Copier » annonce « Commande copiée ».
+- L'état ne repose jamais sur la seule couleur : icône et mot (« Prêts », « Outils manquants »).
 - Carte « skill · xlsx » : nom accessible « Skill xlsx, terminé ».
-- Ligne de la Discussion : `role="note"`, Échap ou « Plus tard » la ferme ; jamais de focus volé.
+- Ligne de la Discussion : `role="note"`, « Plus tard » la ferme ; jamais de focus volé.
 
 ## Textes (clés proposées, ADR-0014)
 
-Glossaire (`docs/traduction.md`) : « skill » reste « skill » en français comme en anglais (déjà
-employé : `usage….skill` « Skills ») ; ligne à ajouter au glossaire avec la fiche.
+Glossaire (`docs/traduction.md`) : « skill » reste « skill » ; « Activer / Désactiver » = « Turn
+on / Turn off », comme les serveurs MCP. La commande et la consigne de l'agent ne se traduisent
+pas.
 
 | Clé | Français | English |
 |---|---|---|
 | `settings.conversation.discussion` | Discussion | Chat |
-| `settings.conversation.officeTools.label` | Outils pour les documents Office | Tools for Office documents |
-| `settings.conversation.officeTools.hint` | Pour que l’agent lise et produise des Word et Excel propres : les skills publiés par Anthropic sous licence Apache 2.0, et les bibliothèques Python qu’ils utilisent. | So the agent reads and writes clean Word and Excel files: the skills published by Anthropic under the Apache 2.0 license, and the Python libraries they use. |
-| `….install` | Installer | Install |
-| `….notInstalled` | Word et Excel · ≈ {{size}} sur ce Mac · téléchargés depuis GitHub et PyPI | Word and Excel · about {{size}} on this Mac · downloaded from GitHub and PyPI |
-| `….downloading` | Téléchargement · {{percent}} % · {{done}} sur {{total}} | Downloading · {{percent}}% · {{done}} of {{total}} |
-| `….verifying` | Vérification… | Verifying… |
-| `….installing` | Installation… | Installing… |
-| `….cancel` | Annuler | Cancel |
-| `….installed` | Installé · {{skills}} | Installed · {{skills}} |
-| `….uninstall` | Désinstaller | Uninstall |
-| `….uninstallConfirm` | Supprimer les outils Office ({{size}}) ? Les discussions et leurs documents restent. | Remove the Office tools ({{size}})? Chats and their documents stay. |
-| `….remove` | Supprimer | Remove |
-| `….libreOfficeMissing` | Sans LibreOffice : ni aperçu PDF, ni recalcul des formules | Without LibreOffice: no PDF preview, no formula recalculation |
-| `….libreOfficeFound` | LibreOffice trouvé : aperçus et recalcul possibles | LibreOffice found: previews and recalculation available |
+| `settings.conversation.officeSkills.label` | Skills Office | Office skills |
+| `….hint` | Pour que l’agent lise et produise des Word, Excel, PowerPoint et PDF propres : les skills publiés par Anthropic sous licence Apache 2.0. | So the agent reads and writes clean Word, Excel, PowerPoint and PDF files: the skills published by Anthropic under the Apache 2.0 license. |
+| `….turnOn` (nom de l'interrupteur) | Activer les skills Office | Turn on Office skills |
+| `….off` | Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s’installent à part | Word, Excel, PowerPoint and PDF · added to each chat; their tools are installed separately |
+| `….ready` | Prêts · Python {{version}} et bibliothèques trouvés | Ready · Python {{version}} and libraries found |
+| `….missing` | Outils manquants : {{names}} | Missing tools: {{names}} |
+| `….commandLabel` | Commande à coller dans Terminal | Command to paste in Terminal |
+| `….copy` | Copier | Copy |
+| `….copied` | Commande copiée : collez-la dans Terminal, puis vérifiez. | Command copied: paste it in Terminal, then check again. |
+| `….check` | Vérifier | Check |
+| `….noPython` | Python 3.10 ou plus introuvable sur ce Mac | Python 3.10 or newer not found on this Mac |
+| `….pythonOrg` | python.org | python.org |
+| `….noLibreOffice` | Sans LibreOffice : ni aperçu PDF, ni recalcul des formules | Without LibreOffice: no PDF preview, no formula recalculation |
+| `….noNode` | Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque | Without Node: new Word and PowerPoint files are made without their library |
 | `….why` | Pourquoi ? | Why? |
 | `….sameName` | Un skill « {{name}} » existe déjà dans {{place}} : l’agent pourrait prendre le vôtre | A “{{name}}” skill already exists in {{place}}: the agent may use yours |
-| `….broken` | Installation incomplète ({{reason}}) | Incomplete installation ({{reason}}) |
-| `….repair` | Réparer | Repair |
-| `….retry` | Réessayer | Retry |
-| `….error.offline` | Pas de réseau | No network |
-| `….error.checksum` | Fichier inattendu (empreinte différente) | Unexpected file (checksum mismatch) |
-| `….error.space` | Place insuffisante ({{size}}) | Not enough space ({{size}}) |
-| `….error.proxy` | Le proxy a refusé la connexion | The proxy refused the connection |
-| `….error.interrupted` | Installation interrompue | Installation interrupted |
-| `….networkSettings` | Réglages réseau | Network settings |
-| `….update` | Mettre à jour | Update |
-| `….updateAvailable` | Mise à jour (≈ {{size}}) | Update (about {{size}}) |
-| `….unsupported` | Pas encore disponible sur Linux et Windows | Not available on Linux and Windows yet |
+| `….turnedOff` | Plus posés dans les discussions · les outils restent dans {{path}} | No longer added to chats · the tools stay in {{path}} |
+| `….reveal` | Afficher dans le Finder | Show in Finder |
 | `….licenses` | Licences | Licenses |
-| `discussion.officeTip.text` | Pour des Word et Excel plus propres, installez les outils Office. | For cleaner Word and Excel files, install the Office tools. |
-| `discussion.officeTip.install` | Installer… | Install… |
+| `….unsupported` | Pas encore disponible sur Linux et Windows | Not available on Linux and Windows yet |
+| `discussion.officeTip.text` | Pour des documents Office plus propres, activez les skills Office. | For cleaner Office documents, turn on Office skills. |
+| `discussion.officeTip.settings` | Réglages… | Settings… |
 | `discussion.officeTip.later` | Plus tard | Not now |
 | `thread.tool.skill` | skill · {{name}} | skill · {{name}} |
 
-La consigne jointe à l'agent (anglais, non traduite) est écrite au lot 2.
+## Sécurité
+
+- **Bobine ne télécharge rien et n'exécute aucun programme d'installation.** Le réseau, le proxy
+  et les sources (PyPI, npm) sont ceux du terminal de l'utilisateur, qui lance la commande lui-même
+  et voit ce qu'il colle.
+- **Skills** : livrés dans l'app (commit `e4bb5d9…`, relus en revue à chaque montée de commit,
+  empreintes dans l'app), recopiés dans `<dossier de la discussion>/.agents/skills/` ; un fichier
+  changé par l'agent est remis à la session suivante. Ils ne font aucun appel réseau ni aucune
+  installation (relevé 8).
+- **Commande** : constante, sans valeur de l'utilisateur ; `--only-binary :all:` et
+  `--ignore-scripts` : aucun code de paquet n'est exécuté à l'installation ; tout dans un dossier
+  dédié, rien dans le Python du système, aucun `sudo`.
+- **Vérification** : un seul lancement du Python dédié, isolé (`-I`), sans shell, délai borné,
+  sortie lue comme données ; `find_spec` n'importe pas les paquets. `/usr/bin/python3` jamais
+  appelé. Node et LibreOffice : existence de fichiers seulement.
+- **Ce que l'agent peut lire ou écrire** : lire les outils (il les exécute) et les skills posés ;
+  écrire seulement dans le dossier de la discussion (ADR-0048 : accordé d'office si demandé,
+  refusé ailleurs). Bobine ne prétend pas borner ce qu'un agent fait sans demander (OpenCode) : il
+  pourrait écrire dans `office-tools` ; la consigne le lui interdit. Dit tel quel dans l'aide.
+- **Hors ligne** : rien ne change pour Bobine ; la commande échoue dans le terminal de
+  l'utilisateur, qui le voit.
+- **Jamais** : installer quoi que ce soit, toucher au Python de l'utilisateur, écrire dans
+  `~/.agents`, `~/.claude`, `~/.bob` ou `~/.config/opencode`, lire le contenu d'un skill de
+  l'utilisateur, supprimer `office-tools`.
 
 ## Critères d'acceptation
 
-- [ ] Réglages › Conversations › Discussion montre la ligne « Outils pour les documents Office »
-      dans chacun des états du tableau, au gabarit de la maquette validée (clair, sombre, 736 px).
-- [ ] « Installer » télécharge par `net.fetch` les seuls fichiers du manifeste, refuse toute
-      empreinte différente (rien de gardé, raison dite) et toute redirection hors liste ; installe
-      hors ligne dans `<données>/outils/office/` ; « Annuler » ne laisse aucun fichier partiel.
-- [ ] Hors ligne : échec « Pas de réseau », « Réessayer » repart de zéro ; aucun téléchargement
-      hors du geste de l'utilisateur.
-- [ ] Une session de Discussion démarrée avec les outils installés trouve `docx` et `xlsx` dans
-      `<dossier>/.agents/skills/`, identiques au manifeste (un fichier changé est remis) ; la
-      consigne de la discussion nomme le Python fourni (et LibreOffice s'il est trouvé) et garde
-      « n'installe rien ».
-- [ ] Désinstaller supprime le dossier des outils et rien d'autre ; les skills posés disparaissent
-      à la session suivante de chaque discussion.
-- [ ] Un skill du même nom dans un emplacement global est signalé, jamais modifié ni lu.
-- [ ] Le fil montre « skill · xlsx » quand l'agent ouvre un skill (si R2 le permet).
-- [ ] Les skills livrés figurent dans `THIRD-PARTY-NOTICES.md` (fiche 217) et dans les licences
-      livrées ; `pnpm third-party-notices --check` vert.
-- [ ] Testé contre l'agent factice, jamais contre un vrai modèle ni le vrai réseau : manifeste
-      d'essai servi par un serveur local (`127.0.0.1`) avec de petites archives fabriquées
-      (installation réussie, empreinte fausse, coupure au milieu, annulation, redirection hors
-      liste, archive avec `..` ou lien sortant) ; scénario d'agent factice `skills-office` (lit
-      `.agents/skills/xlsx/SKILL.md`, appel « skill » avec le nom dans son entrée, écrit un
-      `.xlsx`) : carte « skill · xlsx » puis carte du document.
-- [ ] Recette réelle (à la main, hors essais automatiques) : OpenCode 2.3.0, modèle gratuit, les
-      quatre tâches de l'essai du 2026-11-28 ; Bob à la recette courte (R10).
+- [ ] Réglages › Conversations › Discussion montre la ligne « Skills Office » dans chacun des états
+      du tableau, au gabarit de la maquette validée (clair, sombre, 736 px).
+- [ ] Activé : une session de Discussion trouve les quatre skills dans `<dossier>/.agents/skills/`,
+      identiques à la copie livrée (un fichier changé est remis) ; désactivé : ils sont retirés à
+      la session suivante. Rien n'est posé dans l'espace Code.
+- [ ] La commande copiée est l'une des deux constantes de la fiche, octet pour octet (test).
+- [ ] Vérification : outils présents, absents, partiels, Python dédié cassé (lien vers un Python
+      disparu), délai dépassé → l'état juste ; aucun module importé ; `/usr/bin/python3` jamais
+      lancé (test).
+- [ ] Outils trouvés : la consigne de la Discussion donne leur chemin absolu et garde « n'installe
+      rien » ; `PATH` de l'agent de la Discussion seulement si R5 le permet.
+- [ ] Un skill du même nom dans un emplacement global est signalé, jamais lu ni modifié.
+- [ ] Le fil montre « skill · xlsx » quand l'agent ouvre un skill (selon R2).
+- [ ] Les skills livrés figurent dans `THIRD-PARTY-NOTICES.md` et les licences livrées (fiche
+      217) ; `pnpm third-party-notices --check` vert.
+- [ ] Testé contre l'agent factice, jamais contre un vrai modèle : faux dossier `office-tools`
+      (faux `python` qui répond la sortie attendue, ou rien) ; scénario d'agent factice
+      `skills-office` (lit `.agents/skills/xlsx/SKILL.md`, appel « skill » avec le nom dans son
+      entrée, écrit un `.xlsx`) : carte « skill · xlsx » puis carte du document.
+- [ ] Recette réelle (à la main) : OpenCode 2.3.0, modèle gratuit, commande collée sur un Mac avec
+      un Python de python.org, les quatre tâches de l'essai ; PowerPoint et PDF selon l'essai à
+      part ; Bob à la recette courte (R10).
 
 ## Relevés
 
 **Faits** : voir « Ce qui est déjà établi » (1 à 10).
 
-**À relever** (aucun n'est supposé ; chacun avant le lot qu'il conditionne) :
+**À relever** (aucun n'est supposé) :
 
 - **R1** — Ce qu'OpenCode 2.3.0 annonce dans `available_commands_update` quand des skills sont
-  posés (le menu « / » de Bobine n'en montre aucun). Trace ACP brute.
-- **R2** — L'appel « skill » d'OpenCode 2.3.0 par ACP : `title`, `kind`, `rawInput` (le nom du
-  skill y est-il, sous quel champ ?).
-- **R3** — Skills posés dans `<données>/discussions/<id>/.agents/skills/` : chargés par OpenCode
-  (documenté pour un dossier) ; par Bob, à quelle condition d'« approbation » du dossier en
-  `bob acp`. Autre variable d'environnement d'OpenCode pour un dossier de skills (documentation
-  publique seulement), pour l'option D1-C.
+  posés (le menu « / » de Bobine n'en montre aucun).
+- **R2** — L'appel « skill » d'OpenCode 2.3.0 par ACP : `title`, `kind`, `rawInput` (champ du nom).
+- **R3** — Skills posés dans `<données>/discussions/<id>/.agents/skills/` : chargés par OpenCode ;
+  par Bob, à quelle condition d'« approbation » du dossier en `bob acp`.
 - **R4** — Même nom dans le dossier et dans `~/.agents/skills` (ou `~/.claude/skills`) : lequel
   l'emporte, chez OpenCode et chez Bob.
 - **R5** — Un `PATH` posé dans l'environnement du processus de l'agent atteint-il ses commandes
-  (shell d'OpenCode, `execute_command` de Bob), alors que `/etc/zprofile` (`path_helper`) remet les
-  chemins du système en tête dans un shell de connexion ? L'essai a dû passer par le `.zprofile`
-  d'un HOME fictif. Sinon : chemin absolu dans la consigne seulement.
-- **R6** — Liste exacte des roues pour la version de Python retenue (3.13 ou 3.14 : la liste
-  relevée vaut pour 3.15), pour `docx` + `xlsx` seuls et pour les quatre ; tailles téléchargées et
-  sur le disque ; architectures publiées par Bobine ; hôtes de redirection de GitHub.
-- **R7** — `pip install --no-index --require-hashes` avec le Python autonome, réseau coupé :
-  aucun accès réseau tenté.
-- **R8** — Téléchargement derrière un proxy d'entreprise (authentification, inspection TLS) avec
-  `net.fetch` ; lien avec les réglages réseau de la fiche 275.
-- **R9** — Créer un Word avec le skill `docx` **sans** Node : qualité (styles, listes, tableaux),
-  comparée à l'essai avec Node.
-- **R10** — Bob 2.x avec les skills posés : les prend-il plutôt qu'`office-insights` ? Autorisation
-  « Using skill » à chaque fois dans une Discussion ? (Recette courte, en bobcoins.)
-- **R11** — Le Python autonome téléchargé par Bobine (non notarisée) s'exécute-t-il sans
-  avertissement de Gatekeeper (attribut de quarantaine, signature ad hoc) sur un Mac neuf ?
+  (shell d'OpenCode, `execute_command` de Bob) malgré `path_helper` ? Sinon : chemin absolu dans
+  la consigne seulement.
+- **R6** — La commande sur un Mac propre avec Python 3.10, 3.12 et 3.14 de python.org : durée,
+  taille, versions choisies par `pip`, roues binaires disponibles pour toutes (`--only-binary`).
+- **R7** — La commande derrière un proxy d'entreprise : messages de `pip` et `npm` (à expliquer
+  dans l'aide, pas à corriger par Bobine).
+- **R8** — PowerPoint et PDF avec leurs outils : l'essai à part du tech lead (qualité, et si
+  `pptx` se passe de `react`, `react-icons`, `sharp`).
+- **R9** — Créer un Word avec le skill `docx` **sans** Node : qualité comparée à l'essai avec Node.
+- **R10** — Bob 2.x avec les skills posés : les prend-il plutôt qu'`office-insights` ?
+  Autorisation « Using skill » à chaque fois dans une Discussion ? (Recette courte, en bobcoins.)
+- **R11** — Le court programme de vérification (`-I`, `find_spec`) sur un environnement dédié
+  dont le Python d'origine a été désinstallé : erreur propre, pas de blocage.
 - **R12** — Statut de redistribution des schémas XSD (ISO/IEC 29500, ECMA-376) recopiés dans
-  `scripts/office/schemas` des skills (sous le `LICENSE.txt` Apache 2.0 du dossier ?).
-- **R13** — `soffice.py` avec le LibreOffice de macOS (`soffice` dans `LibreOffice.app`) mis sur
-  le `PATH` de l'agent : rendu PDF et recalcul `recalc.py`. LibreOffice n'est pas sur la machine
-  de l'essai.
-- **R14** — Avec un `TMPDIR` donné par Bobine hors du dossier de la discussion : l'agent
-  l'utilise-t-il, et que reste-t-il dans le dossier ? Un sous-dossier caché resté dans le dossier
-  (`.recalc_tmp`) apparaît-il dans le panneau Documents ?
-- **R15** — Linux et Windows (préversion) : Python autonome et roues disponibles, emplacements des
-  skills ; tant que ce n'est pas relevé, la ligne dit « Pas encore disponible ».
+  `scripts/office/schemas` des skills, livrés avec l'app.
+- **R13** — `soffice.py` avec le LibreOffice de macOS mis à disposition de l'agent : rendu PDF et
+  `recalc.py`. LibreOffice n'est pas sur la machine de l'essai.
+- **R14** — Fichiers temporaires : un sous-dossier laissé par l'agent (`.recalc_tmp`) apparaît-il
+  dans le panneau Documents ?
+- **R15** — Linux et Windows : les deux commandes proposées, emplacements des skills ; tant que ce
+  n'est pas fait, la ligne dit « Pas encore disponible ».
+- **R16** — Trouver un `python3` ≥ 3.10 sans jamais lancer `/usr/bin/python3` : candidats
+  (`PATH` du shell de connexion, `/opt/homebrew/bin`, `/usr/local/bin`,
+  `/Library/Frameworks/Python.framework/Versions/*/bin`) et lecture de la version sans exécuter
+  ce Python si possible.
 
 ## Risques
 
-- **Responsabilité de versions tierces** : Python et ses bibliothèques reçoivent des correctifs de
-  sécurité ; Bobine doit monter son manifeste (et le dire dans les nouveautés). Parade : manifeste
-  relu à chaque version mineure, comme le plancher d'Electron (ADR-0074).
-- **Sources externes** : GitHub ou PyPI indisponibles, adresse retirée → l'installation échoue
-  proprement ; rien ne casse dans l'app.
-- **Taille** : ≈ 250 Mo (relevé pour les quatre, Python 3.15) ; à afficher avant l'installation.
-- **Promesse** : « propres » se limite à ce qui est relevé (tableau Word valide, styles, classeur
-  à formules). Sans LibreOffice, pas de recalcul ni d'aperçu : dit dans la ligne. Un classeur de
-  suivi a été raté sur le fond sans outils ; avec, réussi deux fois sur deux, sur un seul modèle.
+- **L'utilisateur non technique** n'ira souvent pas au bout de la commande (risque accepté par la
+  décision 2) ; sans outils, les skills n'améliorent que la forme des Word.
+- **Versions non figées** : une version future d'une bibliothèque peut casser un skill ; Bobine
+  ne le verrait pas (elle vérifie la présence, pas le comportement).
+- **Promesse** : « propres » se limite à ce qui est relevé (tableau Word valide, styles, classeur à
+  formules, un seul modèle). PowerPoint et PDF : rien de promis avant l'essai (R8). Sans
+  LibreOffice, ni recalcul ni aperçu : dit dans la ligne.
 - **Agent qui écrit sans demander** : il peut modifier les skills posés (remis à chaque session)
   et lire hors du dossier (relevé) ; Bobine ne le borne pas, elle le dit.
-- **Les skills disent « `pip install` si l'import échoue »** : en conflit avec la consigne de la
-  Discussion, que l'agent a respectée dans l'essai ; à surveiller à la recette.
-- **Copie par discussion** (D1-A) : quelques Mo par discussion ; à revoir si l'usage le montre.
-- **Gatekeeper** : un Python non notarisé pourrait être bloqué (R11) ; aucune notarisation ne
-  sera proposée pour y parer.
+- **Les skills disent « `pip install` si l'import échoue »** : en conflit avec la consigne, que
+  l'agent a respectée ; à surveiller à la recette.
+- **Copie par discussion** : ≈ 3,8 Mo par discussion pour les quatre skills, effacés avec elle.
+- **« Recommencer à neuf »** efface aussi `office-tools` (macOS) : à dire dans sa confirmation.
 
-## Plan (par lots, après validation de la maquette et des décisions)
+## Plan (par lots, après validation de la maquette)
 
-- **Lot 0 — relevés** (sans code d'app, scripts d'essai hors dépôt) : R1 à R5, R7, R9, R11, R12,
-  R14 ; R6 en figeant le manifeste ; R8, R13 si une machine s'y prête ; R10 à la recette Bob.
-- **Lot 1 — moteur (main)** : `src/main/office-tools/` : manifeste versionné (adresses, tailles,
-  SHA-256 ; skills livrés avec leurs empreintes), téléchargement par `net.fetch` (liste d'hôtes,
-  annulation, place disque), extraction sûre, installation hors ligne, lecture seule, état
-  (`absent | installing | installed | broken | failed | update`), désinstallation ; canaux IPC
-  typés dans `src/shared/` ; tests unitaires contre un serveur local et des archives fabriquées.
-  **Pas de nouvelle dépendance npm** : extraction `tar` à trancher au lot 1 (outil `tar` du système
-  ou petit lecteur maison borné) — si une dépendance s'impose, elle est dite ici et dans l'ADR.
-- **Lot 2 — Discussion** : pose des skills dans `.agents/skills/` au démarrage d'une session de
-  Discussion (empreintes, remise), phrase ajoutée à `DISCUSSION_CONTEXT` (chemins), `PATH` du
-  processus de l'agent de la Discussion si R5 le permet, LibreOffice détecté ; scénario d'agent
-  factice `skills-office` ; e2e de la Discussion.
-- **Lot 3 — interface** : ligne de Réglages › Conversations (états, confirmation, accessibilité),
-  ligne une fois dans la Discussion (D8), carte « skill · nom » (D7, adaptateur du profil, repère
-  dans `docs/agents.md` si propre à un agent), clés fr/en, recherche des réglages.
-- **Lot 4 — clôture** : avis de licence (fiche 217), `docs/architecture.md`, `docs/acp.md`,
-  `docs/agents.md`, aide, `CHANGELOG.md` et `CHANGELOG.en.md`, recette réelle OpenCode.
+Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réelle, en trois lots.
 
-Fichiers touchés prévus (lots 1 à 3) : `src/main/office-tools/*` (nouveau),
-`src/main/conversations/discussion-space.ts`, le lancement de l'agent de la Discussion, `src/shared/`
-(types, IPC), `src/preload/`, `src/renderer/src/components/settings/ConversationSettings.tsx`,
-`settings-search.ts`, le fil (carte d'outil), `discussion/`, `locales/fr.json` et `en.json`,
-`scripts/third-party/*`, `electron-builder.yml` (ressources des skills), `mock-agent`.
+- **Lot 0 — relevés** (sans code d'app) : R1 à R5, R11, R16 ; R6 et R7 en essayant la commande ;
+  R8 par l'essai du tech lead ; R10 à la recette Bob. ≈ ½ jour.
+- **Lot 1 — main** : skills livrés (`electron-builder.yml`, ressources ; avis de licence de la
+  fiche 217), pose et retrait dans `.agents/skills` au démarrage d'une session de Discussion
+  (empreintes), vérification des outils (`src/main/office-skills/`), phrase de la consigne,
+  `PATH` selon R5, canaux IPC typés ; tests unitaires ; scénario d'agent factice
+  `skills-office`. Aucune dépendance npm. ≈ 1 jour.
+- **Lot 2 — interface et clôture** : ligne de Réglages › Conversations (interrupteur, états,
+  commande, accessibilité, recherche des réglages), ligne « une fois » de la Discussion, carte
+  « skill · nom » (adaptateur du profil si R2 l'exige, repère dans `docs/agents.md`), clés fr/en,
+  `docs/architecture.md`, `docs/acp.md`, aide, `CHANGELOG.md` et `CHANGELOG.en.md` ; e2e de la
+  Discussion. ≈ 1 jour, plus la recette réelle.
 
 ## Hors périmètre
 
-- l'espace Code (D5-C) ; d'autres skills que les quatre d'Anthropic ; un catalogue ou une
-  galerie de skills ;
-- installer LibreOffice, Node, Poppler, Tesseract, pandoc ou markitdown ;
+- l'espace Code ; d'autres skills que les quatre d'Anthropic ; un catalogue de skills ;
+- installer ou télécharger quoi que ce soit (Python, bibliothèques, Node, LibreOffice) ;
+- supprimer les outils installés par l'utilisateur ;
 - un aperçu des documents produit par Bobine (le panneau Documents existe, fiche 224) ;
-- des coûts ou des temps d'installation affichés ailleurs que dans la ligne ;
 - toute notarisation ;
 - Linux et Windows tant que R15 n'est pas fait (préversion).
 
 ## Journal
 
-- **2026-11-28** — Fiche et maquette rédigées (aucun code), d'après l'essai réel du jour. Décisions
-  D1 à D9 et ADR-0079 (proposé) en attente de Jérôme. Relevés R1 à R15 à faire.
+- **2026-11-28** — Première version : fiche, maquette, ADR-0079 « outils téléchargés par
+  Bobine » (proposé). Aucun code.
+- **2026-11-28** — Décisions de Jérôme : « Bobine vérifie, tu installes », dossier de chaque
+  discussion, les quatre skills, Discussion seule, forme validée. Fiche, maquette et ADR-0079
+  réécrits : interrupteur « Activer » à la place d'« Installer », commande constante à copier,
+  vérification sans import ; états de téléchargement, d'échec, de mise à jour et d'installation
+  incomplète retirés ; ADR-0079 recentré sur la livraison des skills et leur pose dans les
+  discussions. Plan ramené à trois lots.
