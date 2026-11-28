@@ -92,6 +92,9 @@ l'app) est relevé par l'e2e `browser-device` (lot 1), pas par la sonde.
 | S16 | Avertissement de certificat (HTTPS auto-signé local) | Refus : `ERR_CERT_AUTHORITY_INVALID`, débogueur attaché ; accepté puis chargé : taille, tactile et thème **toujours appliqués** ; page suivante après un refus : appliqués. |
 | S17 | Zoom de l'interface à 80 et 150 % avec une taille réglée | Non relevé par la sonde (pas de CDP en jeu) : essai e2e `browser-device`. |
 | S18 | Annoter sur une page réduite | Non relevé par la sonde : `page-layer.ts` lit `cdp.emulation`, quelle qu'en soit la source ; essai e2e (capture figée : fenêtre = taille émulée). |
+| S19 | Débogueur détaché (`debugger.detach()`, revue du lot 1) | Évènement `detach` (« target closed ») ; Chromium efface tactile et thème **tout de suite**, et la taille (la page reprend la largeur de la vue à sa prochaine mise en page, au plus tard au rechargement) ; rien n'est reposé au rattachement. |
+| S20 | `scale` 0 ou négatif, largeur décimale | Refusés par Chromium (« scale must be positive, not greater than 10 », « Invalid parameters »). Une zone de 0 px n'en donne jamais : `windowBounds` la borne à 1 px, donc `scale` > 0. |
+| S21 | Boîte de la page ouverte (`alert`), commandes d'émulation envoyées | Taille, tactile et thème restent **en attente** tant que la boîte est ouverte, puis sont pris à sa fermeture. `page-dialogs.ts` rejette la commande tout de suite (pas d'outil figé) ; une commande déjà partie quand la boîte s'ouvre est donc prise plus tard. |
 
 **Ce que la sonde change au plan** (rien ne contredit la maquette ni les décisions) :
 
@@ -434,7 +437,7 @@ Maquette et quatre réponses arbitrées le 2026-11-28 ; rien n'est codé avant l
 | `src/shared/browser.ts` | `BrowserDeviceRequest` (seul objet envoyé par l'interface), `BrowserAgentTrial`, `EmulatedScreen`, `BrowserColorScheme` ; `BrowserState` gagne `colorScheme` (posé), `device` (couche de l'utilisateur), `agent` (essai de l'onglet actif), `control` (`user` / `agent`) ; `emulation` = taille **posée**, quelle qu'en soit la couche. |
 | `src/main/browser/page-view.ts` | `appliedSettings` (pur) : champ par champ, essai de l'agent, sinon réglage, sinon panneau ; `sameEmulation`. |
 | `src/main/browser/device-emulation.ts` (nouveau) | Les deux couches et leur pose : une file par onglet (un passage à la fois, demandes en attente regroupées, chaque passage recalcule ce qui doit s'appliquer), rien d'envoyé si c'est déjà posé, onglet « à reposer en entier » après un échec ; l'état relit `CdpTab.emulation` / `colorScheme`. |
-| `src/main/browser/browser-manager.ts` | `setDevice(conversation, onglet, réglage)`, essai de l'agent (`emulate`, `agentColorScheme`), `endAgentTurn` qui n'efface que les essais, `clearEmulation` (puce : taille de l'agent seule, comme avant), nouvel onglet réglé, conversation fermée oubliée, réduction suivie par la file, reprise après une boîte de la page. Plus court qu'avant (`emitTab` retiré). |
+| `src/main/browser/browser-manager.ts` | `setDevice(conversation, onglet, réglage)`, essai de l'agent (`emulate`, `agentColorScheme`, lié au tour : `agentTurn`), `endAgentTurn` qui n'efface que les essais (et clôt le tour), `clearEmulation` (puce : tout l'essai de l'agent), nouvel onglet réglé, conversation fermée oubliée, réduction suivie par la file (jamais sous une boîte de la page), reprise à la fermeture d'une boîte et au détachement du débogueur. `emitTab` retiré. |
 | `src/main/browser/cdp-tab.ts` | `emulate` note la taille dès que Chromium l'a prise, avant le tactile. |
 | `src/main/browser/browser-driver.ts`, `resize-result.ts` (nouveau, sorti de `browser-tools.ts` pour son plafond de lignes), `browser-tools.ts` | Thème de l'agent par le moteur ; `userDevice` ; phrase ajoutée au résultat de `browser_resize` ; bornes partagées. Description de l'outil **inchangée**. |
 | `src/shared/browser-ipc.ts`, `src/main/browser/browser-ipc.ts`, `browser-controller.ts`, `browser-setup.ts`, `src/preload/api.ts`, `src/main/read-only-guard.ts` | Canal `browser:setDevice(id, tabId, réglage \| null)` : `parseDeviceRequest` strict, classé sûr en lecture seule. |
@@ -450,6 +453,14 @@ référence écrit d'après la fiche ; au repos : la page a pris ce que la fiche
 et la vue native est posée sur l'écran réduit. Mutations des gardes : 50 sur 50 tuées (script
 jetable, voir le compte rendu).
 
+**Après la revue adverse** (même jour) : l'essai compare au **dernier état émis** (ce que voit le
+renderer), tire aussi des boîtes de la page (le vrai `DialogWatch`, commandes d'émulation tenues
+jusqu'à la fermeture comme en S21) et des débogueurs détachés (rattachement parfois refusé une
+fois), des zones de 0 px, vérifie le tactile à chaque relevé, n'a plus de passe forcée avant le
+repos, et son modèle de référence est écrit d'après la fiche sans rien importer du code. Le faux
+débogueur répond dans l'ordre d'envoi (S9) et refuse, comme Chromium, une taille non entière ou
+une réduction hors de ]0, 10] (S20).
+
 ## Écarts au plan (lot 1)
 
 - **`browser:setDevice(id, tabId, réglage | null)`** au lieu de `(id, réglage)` : « Reprendre la
@@ -460,18 +471,43 @@ jetable, voir le compte rendu).
   que son identifiant et `landscape` : le main tire la taille de la liste (le renderer ne peut pas
   dire « iPhone 14 » avec une autre taille). Taille libre : entiers bornés et `mobile`.
 - **Reprendre la main = renvoyer le réglage** par `browser:setDevice` (tout geste de
-  l'utilisateur efface l'essai de l'onglet regardé) : pas de second canal. `browser:clearEmulation`
-  (la puce) garde son effet d'avant : il n'efface que la **taille** de l'agent, pas son thème.
+  l'utilisateur efface l'essai de l'onglet regardé) : pas de second canal.
+- **La puce de l'adresse (`browser:clearEmulation`) efface tout l'essai de l'agent pour l'onglet,
+  taille et thème** (décision du tech lead, revue du lot 1). **Changement d'un comportement
+  existant** : en 1.2, elle n'effaçait que la taille, et un thème forcé par l'agent restait sans
+  rien qui le montre. Au lot 2, la puce ne concerne que l'essai de l'agent (`control.screen` ou
+  `control.colorScheme` à `agent`) et dit « · sombre » quand il force le thème.
 - **Couches champ par champ** : un thème seul essayé par l'agent laisse la taille de l'utilisateur.
-- **`control`** ajouté à `BrowserState` ; `agent` vaut `{ screen?: écran | 'panel', colorScheme?:
-  thème | 'auto' }` (`desktop` et `auto` de l'agent sont des essais).
-- **`cdp-tab.ts` touché** (le plan disait « rien, sauf si la sonde l'exige ») : c'est l'invariant
-  qui l'exige, voir ci-dessus.
-- **Reste un écart connu** : si le tactile échoue après une taille prise (onglet qui meurt entre les
-  deux commandes), l'état annonce la taille posée et `mobile`, sans le tactile, jusqu'au passage
-  suivant (forcé). Taille et réduction, elles, sont toujours justes.
-- **Boîte de la page ouverte** (`alert`…) : les commandes du CDP sont refusées par
-  `page-dialogs.ts` ; la pose est reprise à la fermeture de la boîte (non prévu au plan).
+- **`control` par champ** : `{ screen?: 'user' | 'agent', colorScheme?: 'user' | 'agent' }` —
+  qui tient la taille, qui tient le thème. L'agent pour ce qu'il essaie, sinon l'utilisateur s'il a
+  un réglage (barre ouverte), sinon absent. L'interface ne grise que ce que l'agent tient. `agent`
+  vaut `{ screen?: écran | 'panel', colorScheme?: thème | 'auto' }`.
+- **`touch`** ajouté à `BrowserState` : le tactile est noté à part de la taille (S2 : ce sont deux
+  commandes) ; l'état n'annonce jamais un tactile non pris.
+- **`cdp-tab.ts` touché** (le plan disait « rien, sauf si la sonde l'exige ») : taille, tactile et
+  thème notés champ par champ dès la réponse de Chromium (`onTaken`), commande prise après la
+  fermeture d'une boîte notée à ce moment (S21), tout effacé au détachement du débogueur (S19).
+- **Ce qui se passe après un refus du CDP** (revue du lot 1, point 5) : les champs sont posés
+  indépendamment (un tactile refusé n'empêche pas le thème) ; l'état dit ce qui a été pris ;
+  **une** reprise est programmée au tour suivant de la boucle d'évènements, qui repose tout.
+  Si elle échoue aussi, plus rien n'est tenté jusqu'au prochain évènement extérieur (réglage,
+  outil de l'agent, fin de tour, panneau, onglet, boîte fermée, débogueur détaché) : l'état reste
+  juste (il dit ce qui est pris), la page n'a simplement pas le réglage. Refus par une boîte de la
+  page : aucune reprise, l'onglet est « bloqué » et la mise en page n'en redemande plus ; la
+  fermeture de la boîte repose tout.
+- **Essai de l'agent atomique et lié à son tour** (revue, points 2 et 3) : refusé par le CDP, il
+  est retiré (l'essai d'avant revient) et l'outil reçoit l'erreur, comme en 1.2 ; `browser_resize`
+  relève le numéro de tour en partant (`agentTurn`), et une pose venue d'un tour fini (terminé, en
+  erreur, annulé) est ignorée sans rien poser ni ouvrir d'onglet.
+- **`browser_resize`** : un préréglage est une clé **propre** de `PRESETS` (`Object.hasOwn`) ;
+  `constructor`, `toString`… sont refusés (revue, point 4). Ses arguments et sa phrase sont dans
+  `resize-result.ts`. Une largeur décimale reste acceptée par l'outil, comme en 1.2, et refusée par
+  Chromium (S20) : l'agent reçoit l'erreur et rien ne reste de son essai.
+- **`ontouchstart`** (revue, point 8) : le moteur ne recharge jamais la page et n'expose rien de
+  plus ; l'interface du lot 2 dira par une phrase fixe que certaines pages ne voient le tactile
+  qu'après rechargement. Écarté : savoir « le mode mobile a changé depuis le chargement » en notant
+  le tactile à chaque nouveau document — la navigation et la pose du tactile se croisent sans ordre
+  garanti, et lire la page elle-même est refusé tant qu'une boîte est ouverte : ni simple, ni sûr.
 - Collage « 390x844 » : pas dans le moteur, au lot 2 (interface).
 - **E2e** : nouvelle suite `browser-device` (et non une extension de `browser-view`, laissé
   intact) : elle appelle le canal comme le fera la barre ; le lot 3 y ajoutera l'interface.
@@ -509,3 +545,28 @@ jetable, voir le compte rendu).
   réelle. À noter pour le lot 2 : la puce existante de l'adresse montre aussi la taille réglée par
   l'utilisateur (`emulation` = taille posée) et son clic n'y efface rien (seule la taille de
   l'agent) : la barre doit la remplacer ou la réserver à l'agent (`control === 'agent'`).
+- 2026-11-28 : **revue adverse du lot 1** (testeur indépendant) : « pas prêt pour l'interface ».
+  Trouvé et corrigé à la cause :
+  1. **bloquant, régression du défaut 1.2** : boîte de la page ouverte + taille posée (par
+     l'utilisateur ou l'agent seul) + zone changée → le main se figeait (passe refusée → mise en
+     page → nouvelle passe, en micro-tâches, sans fin ; prouvé dans le vrai Electron, « MUET »).
+     Corrigé par la structure (en tête de `device-emulation.ts`) : l'hôte n'est prévenu que de ce
+     que Chromium a pris (`CdpTab.onTaken`), jamais d'un échec ; un onglet refusé par une boîte est
+     « bloqué » et la mise en page ne redemande rien ; une seule reprise, au tour de boucle suivant,
+     après un autre refus ; un passage réussi ne se relance que si la zone ou les couches ont changé
+     pendant qu'il tournait. E2e `browser-device` : boîte + zoom 80 / 100 %, essai de l'agent seul
+     et réglage de l'utilisateur, l'IPC répond cinq fois de suite (et l'essai échoue, « MUET », si
+     l'on remet l'ancien enchaînement) ;
+  2. `browser_resize` refusé appliqué plus tard → essai atomique ;
+  3. essai survivant à la fin du tour → numéro de tour ;
+  4. `preset: "constructor"` → `Object.hasOwn` ;
+  5. tactile refusé : `mobile` annoncé sans tactile, thème jamais posé → champs notés et posés
+     indépendamment, une reprise ;
+  6. débogueur détaché (tout effacé par Chromium, S19) → noté et reposé ; zone de 0 px : écarté par
+     essai (S20, `scale` > 0) ;
+  7. essais renforcés (voir « Lot 1 ») ; essais de la revue copiés dans
+     `browser-device-revue.test.ts` ;
+  8. `control` par champ, puce qui efface tout l'essai, phrase fixe pour `ontouchstart`.
+  Trouvé en plus pendant la correction : une commande partie avant l'ouverture d'une boîte est
+  prise par Chromium à sa fermeture (S21) : notée à ce moment ; une zone changée pendant un passage
+  alors que le panneau a été masqué entre-temps laissait une réduction périmée : un passage de plus.

@@ -11,6 +11,7 @@ import type {
   BrowserAgentTrial,
   BrowserBounds,
   BrowserColorScheme,
+  BrowserControl,
   BrowserDeviceRequest,
   BrowserEmulation,
   BrowserZoom,
@@ -56,7 +57,7 @@ export type EmulatedSize = EmulatedScreen
 export interface AppliedSettings {
   screen?: EmulatedScreen
   colorScheme?: BrowserColorScheme
-  control?: 'user' | 'agent'
+  control?: BrowserControl
 }
 
 /**
@@ -82,8 +83,16 @@ export function appliedSettings(
       : agentScheme === 'auto'
         ? undefined
         : agentScheme
-  const control =
-    agentScreen !== undefined || agentScheme !== undefined ? 'agent' : user ? 'user' : undefined
+  const holder = (agentHolds: boolean) => (agentHolds ? 'agent' : user ? 'user' : undefined)
+  const screenHolder = holder(agentScreen !== undefined)
+  const schemeHolder = holder(agentScheme !== undefined)
+  const control: BrowserControl | undefined =
+    screenHolder || schemeHolder
+      ? {
+          ...(screenHolder ? { screen: screenHolder } : {}),
+          ...(schemeHolder ? { colorScheme: schemeHolder } : {})
+        }
+      : undefined
   return {
     ...(screen
       ? { screen: { width: screen.width, height: screen.height, mobile: screen.mobile } }

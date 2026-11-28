@@ -1,6 +1,6 @@
 /** Phrase rendue par `browser_resize` (fiches 129, 295) : en anglais, pour l'agent (ADR-0014). */
-import { describe, expect, it } from 'vitest'
-import { resizeResult } from './resize-result'
+import { describe, expect, it, vi } from 'vitest'
+import { browserResize, resizeResult } from './resize-result'
 
 describe('résultat de `browser_resize`', () => {
   it('sans réglage de l’utilisateur : la phrase d’avant, mot pour mot', () => {
@@ -23,4 +23,36 @@ describe('résultat de `browser_resize`', () => {
       "Fenêtre : 612×740 px. The user's own screen size and theme settings for this browser come back at the end of your turn."
     )
   })
+})
+
+describe('`browser_resize` (fiche 295, revue du lot 1)', () => {
+  function page() {
+    return {
+      emulate: vi.fn(async () => {}),
+      colorScheme: vi.fn(async () => {}),
+      agentTurn: () => 7,
+      viewport: () => ({ width: 375, height: 812 }),
+      emulation: () => undefined,
+      userDevice: () => false
+    }
+  }
+
+  it('taille et thème posés pour le tour relevé au départ', async () => {
+    const p = page()
+    await browserResize(p, { preset: 'mobile', color_scheme: 'dark' })
+    expect(p.emulate).toHaveBeenCalledWith({ width: 375, height: 812, mobile: true }, 7)
+    expect(p.colorScheme).toHaveBeenCalledWith('dark', 7)
+    await browserResize(p, { preset: 'desktop', color_scheme: 'auto' })
+    expect(p.emulate).toHaveBeenLastCalledWith(undefined, 7)
+    expect(p.colorScheme).toHaveBeenLastCalledWith(undefined, 7)
+  })
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])(
+    'préréglage « %s » refusé, rien de posé',
+    async (preset) => {
+      const p = page()
+      await expect(browserResize(p, { preset })).rejects.toThrow('preset')
+      expect(p.emulate).not.toHaveBeenCalled()
+    }
+  )
 })

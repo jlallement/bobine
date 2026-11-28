@@ -35,10 +35,14 @@ export interface BrowserState {
   /** Essai de l'agent sur l'onglet actif, jusqu'à la fin de son tour (fiche 295) ; absent : aucun. */
   agent?: BrowserAgentTrial
   /**
-   * Qui a la main sur l'onglet actif (fiche 295, ADR-0078) : l'agent pendant son essai, sinon
-   * l'utilisateur s'il a un réglage ; absent : ni l'un ni l'autre (largeur du panneau, thème Auto).
+   * Qui tient quoi sur l'onglet actif (fiche 295, ADR-0078), champ par champ : la taille, le thème.
+   * L'agent pendant son essai de ce champ, sinon l'utilisateur s'il a un réglage (barre ouverte) ;
+   * absent : ni l'un ni l'autre (largeur du panneau, thème Auto). L'interface ne grise que ce que
+   * l'agent tient.
    */
-  control?: 'user' | 'agent'
+  control?: BrowserControl
+  /** Tactile posé sur la page de l'onglet actif (mode mobile) ; absent : non. */
+  touch?: true
   /**
    * Certificat refusé pour la page de l'onglet actif (fiche 269, ADR-0064) : l'onglet montre
    * l'avertissement à la place de la page.
@@ -142,6 +146,12 @@ export type BrowserDeviceRequest =
 export interface BrowserAgentTrial {
   screen?: EmulatedScreen | 'panel'
   colorScheme?: BrowserColorScheme | 'auto'
+}
+
+/** Qui tient la taille et le thème d'un onglet (fiche 295) ; un champ absent : personne. */
+export interface BrowserControl {
+  screen?: 'user' | 'agent'
+  colorScheme?: 'user' | 'agent'
 }
 
 /** Demande de la page à l'onglet du panneau (fiche 129) : ⌘L tapé dans la page. */

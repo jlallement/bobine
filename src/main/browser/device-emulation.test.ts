@@ -1,11 +1,14 @@
 /**
- * Deux couches (fiche 295, ADR-0078) : ce qui s'applique (fonction pure) et la file des poses d'un
- * onglet (rien d'envoyé si c'est déjà posé, demandes en attente regroupées, tout reposé après un
- * échec), contre un faux `CdpTab`.
+ * Deux couches (fiche 295, ADR-0078) : ce qui s'applique (fonction pure), qui tient quoi (champ par
+ * champ), et la file des poses d'un onglet contre un faux `CdpTab` : rien d'envoyé si c'est déjà
+ * posé, demandes en attente regroupées, champs posés indépendamment, une seule reprise après un
+ * refus (aucune après un refus par une boîte de la page), l'hôte prévenu seulement de ce qui a été
+ * pris, essai de l'agent lié à sa pose et à son tour.
  */
 import { describe, expect, it } from 'vitest'
 import type { BrowserDeviceRequest, BrowserEmulation } from '@shared/browser'
 import { DeviceEmulation } from './device-emulation'
+import { PageDialogOpen } from './page-dialogs'
 import { appliedSettings, sameEmulation } from './page-view'
 
 const IPHONE: BrowserDeviceRequest = {
@@ -21,63 +24,78 @@ const FREE: BrowserDeviceRequest = {
   mobile: false,
   colorScheme: null
 }
+const SE = { width: 375, height: 667, mobile: true }
 
-describe('ce qui s’applique (fiche 295)', () => {
+describe('ce qui s’applique, et qui tient quoi (fiche 295)', () => {
   it.each([
     ['rien', undefined, undefined, {}],
     [
       'réglage seul',
       IPHONE,
       undefined,
-      { screen: { width: 375, height: 667, mobile: true }, colorScheme: 'dark', control: 'user' }
+      { screen: SE, colorScheme: 'dark', control: { screen: 'user', colorScheme: 'user' } }
     ],
     [
       'Adaptatif sombre',
       { kind: 'responsive', colorScheme: 'dark' },
       undefined,
-      { colorScheme: 'dark', control: 'user' }
+      { colorScheme: 'dark', control: { screen: 'user', colorScheme: 'user' } }
     ],
     [
       'barre ouverte, Adaptatif, Auto',
       { kind: 'responsive', colorScheme: null },
       undefined,
-      { control: 'user' }
+      { control: { screen: 'user', colorScheme: 'user' } }
     ],
     [
-      'agent seul',
+      'agent seul, taille',
       undefined,
       { screen: { width: 768, height: 1024, mobile: true } },
-      { screen: { width: 768, height: 1024, mobile: true }, control: 'agent' }
+      { screen: { width: 768, height: 1024, mobile: true }, control: { screen: 'agent' } }
     ],
     [
-      'agent devant le réglage',
+      'agent devant le réglage, taille',
       IPHONE,
       { screen: { width: 768, height: 1024, mobile: true } },
-      { screen: { width: 768, height: 1024, mobile: true }, colorScheme: 'dark', control: 'agent' }
+      {
+        screen: { width: 768, height: 1024, mobile: true },
+        colorScheme: 'dark',
+        control: { screen: 'agent', colorScheme: 'user' }
+      }
     ],
     [
       '`desktop` de l’agent devant le réglage',
       IPHONE,
       { screen: 'panel' },
-      { colorScheme: 'dark', control: 'agent' }
+      { colorScheme: 'dark', control: { screen: 'agent', colorScheme: 'user' } }
     ],
     [
       '`auto` de l’agent devant le réglage',
       IPHONE,
       { colorScheme: 'auto' },
-      { screen: { width: 375, height: 667, mobile: true }, control: 'agent' }
+      { screen: SE, control: { screen: 'user', colorScheme: 'agent' } }
     ],
     [
       'thème de l’agent, taille de l’utilisateur',
       FREE,
       { colorScheme: 'light' },
-      { screen: { width: 600, height: 400, mobile: false }, colorScheme: 'light', control: 'agent' }
+      {
+        screen: { width: 600, height: 400, mobile: false },
+        colorScheme: 'light',
+        control: { screen: 'user', colorScheme: 'agent' }
+      }
+    ],
+    [
+      'thème de l’agent sans réglage',
+      undefined,
+      { colorScheme: 'dark' },
+      { colorScheme: 'dark', control: { colorScheme: 'agent' } }
     ],
     [
       'essai vide : l’utilisateur',
       IPHONE,
       {},
-      { screen: { width: 375, height: 667, mobile: true }, colorScheme: 'dark', control: 'user' }
+      { screen: SE, colorScheme: 'dark', control: { screen: 'user', colorScheme: 'user' } }
     ]
   ] as const)('%s', (_label, user, agent, want) => {
     expect(appliedSettings(user as BrowserDeviceRequest | undefined, agent)).toEqual(want)
@@ -94,40 +112,64 @@ describe('ce qui s’applique (fiche 295)', () => {
   })
 })
 
-/** Faux `CdpTab` : ce qui est posé, les appels, une réponse qu'on libère à la main. */
+type Refusal = 'none' | 'touch' | 'metrics' | 'scheme' | 'dialog' | 'all'
+
+/** Faux `CdpTab` : ce qui est noté (comme le vrai), les appels, des refus réglables. */
 function fakeTab() {
   const calls: string[] = []
   let gate: (() => void) | undefined
-  let fail = false
-  const wait = async () => {
-    if (gate !== undefined) return
-    await new Promise<void>((resolve) => (gate = resolve))
-    gate = undefined
+  let hold = false
+  let refuse: Refusal = 'none'
+  let destroyed = false
+  const refused = (what: 'touch' | 'metrics' | 'scheme') => {
+    if (refuse === 'dialog') return new PageDialogOpen({ type: 'alert', message: 'x' })
+    if (refuse === 'all' || refuse === what) return new Error(`refused: ${what}`)
+    return undefined
   }
   const tab = {
     cdp: {
       emulation: undefined as BrowserEmulation | undefined,
+      touch: false,
       colorScheme: undefined as 'light' | 'dark' | undefined,
+      contents: { isDestroyed: () => destroyed },
+      onTaken: undefined as (() => void) | undefined,
       async emulate(emulation: BrowserEmulation | undefined) {
         calls.push(`emulate ${emulation ? `${emulation.width}x${emulation.height}` : 'none'}`)
-        if (hold) await wait()
-        if (fail) throw new Error('target closed')
-        tab.cdp.emulation = emulation
+        if (hold) {
+          await new Promise<void>((resolve) => (gate = resolve))
+          gate = undefined
+        }
+        const metrics = refused('metrics')
+        if (metrics) throw metrics
+        if (!sameEmulation(tab.cdp.emulation, emulation)) {
+          tab.cdp.emulation = emulation
+          tab.cdp.onTaken?.()
+        }
+        const touch = refused('touch')
+        if (touch) throw touch
+        if (tab.cdp.touch !== !!emulation?.mobile) {
+          tab.cdp.touch = !!emulation?.mobile
+          tab.cdp.onTaken?.()
+        }
       },
       async setColorScheme(scheme: 'light' | 'dark' | undefined) {
         calls.push(`scheme ${scheme ?? 'auto'}`)
-        if (fail) throw new Error('target closed')
-        tab.cdp.colorScheme = scheme
+        const error = refused('scheme')
+        if (error) throw error
+        if (tab.cdp.colorScheme !== scheme) {
+          tab.cdp.colorScheme = scheme
+          tab.cdp.onTaken?.()
+        }
       }
     }
   }
-  let hold = false
   return {
     tab,
     calls,
     hold: (on: boolean) => (hold = on),
     release: () => gate?.(),
-    failing: (on: boolean) => (fail = on)
+    refuse: (what: Refusal) => (refuse = what),
+    destroy: () => (destroyed = true)
   }
 }
 
@@ -138,6 +180,11 @@ function engine() {
     changed: (id) => changed.push(id)
   })
   return { devices, changed }
+}
+
+/** Assez de tours de boucle pour qu'une reprise programmée soit passée. */
+async function loopTurns(n = 5) {
+  for (let i = 0; i < n; i++) await new Promise<void>((resolve) => setImmediate(resolve))
 }
 
 describe('file des poses d’un onglet (fiche 295)', () => {
@@ -151,12 +198,14 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     await devices.sync('c1', tab)
     await devices.sync('c1', tab)
     expect(calls).toEqual(['emulate 375x667', 'scheme dark'])
-    expect(changed).toEqual(['c1'])
+    // Une prise par champ : taille, tactile, thème.
+    expect(changed).toEqual(['c1', 'c1', 'c1'])
     expect(devices.view('c1', tab)).toEqual({
-      emulation: { width: 375, height: 667, mobile: true, scale: 1 },
+      emulation: { ...SE, scale: 1 },
+      touch: true,
       colorScheme: 'dark',
       device: IPHONE,
-      control: 'user'
+      control: { screen: 'user', colorScheme: 'user' }
     })
   })
 
@@ -169,7 +218,12 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     await Promise.resolve()
     devices.setDevice('c1', FREE)
     const second = devices.sync('c1', f.tab)
-    devices.setDevice('c1', { kind: 'preset', id: 'pixel-7', landscape: false, colorScheme: null })
+    devices.setDevice('c1', {
+      kind: 'preset',
+      id: 'pixel-7',
+      landscape: false,
+      colorScheme: null
+    })
     const third = devices.sync('c1', f.tab)
     expect(third).toBe(second)
     f.hold(false)
@@ -179,20 +233,74 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     expect(f.tab.cdp.emulation).toMatchObject({ width: 412, height: 915 })
   })
 
-  it('échec : rejetée, l’état dit ce qui a été pris, et le passage suivant repose tout', async () => {
+  it('tactile refusé : la taille et le thème sont pris, l’état le dit, une reprise pose le tactile', async () => {
     const { devices, changed } = engine()
     const f = fakeTab()
     devices.setDevice('c1', IPHONE)
-    f.failing(true)
-    await expect(devices.sync('c1', f.tab)).rejects.toThrow('target closed')
+    f.refuse('touch')
+    await expect(devices.sync('c1', f.tab)).rejects.toThrow('refused: touch')
+    // Pris : la taille et le thème ; pas le tactile. L'état ne l'annonce pas.
+    expect(devices.view('c1', f.tab)).toMatchObject({ emulation: SE, colorScheme: 'dark' })
+    expect(devices.view('c1', f.tab).touch).toBeUndefined()
+    expect(changed).toEqual(['c1', 'c1'])
+    f.refuse('none')
+    await loopTurns()
+    await devices.settled(f.tab)
+    expect(devices.view('c1', f.tab).touch).toBe(true)
+    expect(f.calls).toEqual(['emulate 375x667', 'scheme dark', 'emulate 375x667', 'scheme dark'])
+  })
+
+  it('un refus qui dure : une seule reprise, puis plus rien ; l’hôte n’est jamais relancé', async () => {
+    const { devices, changed } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('all')
+    await expect(devices.sync('c1', f.tab)).rejects.toThrow('refused')
+    await loopTurns(20)
+    await devices.settled(f.tab)
+    expect(f.calls).toEqual(['emulate 375x667', 'scheme dark', 'emulate 375x667', 'scheme dark'])
+    expect(changed).toEqual([])
     expect(devices.view('c1', f.tab).emulation).toBeUndefined()
-    expect(changed).toEqual(['c1'])
-    await expect(devices.settled(f.tab)).resolves.toBeUndefined()
-    f.failing(false)
-    f.tab.cdp.emulation = { width: 375, height: 667, mobile: true, scale: 1 }
+  })
+
+  it('refus par une boîte de la page : aucune reprise, onglet bloqué jusqu’à la prochaine demande', async () => {
+    const { devices, changed } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('dialog')
+    await expect(devices.sync('c1', f.tab)).rejects.toBeInstanceOf(PageDialogOpen)
+    await loopTurns(20)
+    expect(f.calls).toEqual(['emulate 375x667', 'scheme dark'])
+    expect(devices.blocked(f.tab)).toBe(true)
+    expect(changed).toEqual([])
+    f.refuse('none')
+    await devices.sync('c1', f.tab)
+    expect(devices.blocked(f.tab)).toBe(false)
+    expect(devices.view('c1', f.tab)).toMatchObject({ emulation: SE, touch: true })
+  })
+
+  it('onglet fermé : aucune reprise', async () => {
+    const { devices } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('all')
+    f.destroy()
+    await expect(devices.sync('c1', f.tab)).rejects.toThrow('refused')
+    await loopTurns(20)
+    expect(f.calls).toEqual(['emulate 375x667', 'scheme dark'])
+  })
+
+  it('après un refus, tout est reposé au passage suivant, puis plus rien', async () => {
+    const { devices } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('dialog')
+    await expect(devices.sync('c1', f.tab)).rejects.toThrow()
+    f.refuse('none')
+    f.tab.cdp.emulation = { ...SE, scale: 1 }
+    f.tab.cdp.touch = true
     f.tab.cdp.colorScheme = 'dark'
     f.calls.length = 0
-    // Rien ne diffère en apparence, mais l'échec impose de tout reposer.
     await devices.sync('c1', f.tab)
     expect(f.calls).toEqual(['emulate 375x667', 'scheme dark'])
     f.calls.length = 0
@@ -207,16 +315,40 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     await devices.sync('gone', f.tab)
     expect(f.calls).toEqual([])
   })
+})
 
-  it('essai de l’agent : effacer la taille seule garde son thème ; un essai vide n’existe pas', () => {
+describe('essai de l’agent (fiche 295)', () => {
+  it('refusé : retiré, l’essai d’avant revient, l’erreur remonte', async () => {
+    const { devices } = engine()
+    const f = fakeTab()
+    devices.setTrial(f.tab, { colorScheme: 'light' })
+    f.refuse('dialog')
+    await expect(
+      devices.agentTrial('c1', f.tab, { screen: { width: 500, height: 500, mobile: false } }, 0)
+    ).rejects.toBeInstanceOf(PageDialogOpen)
+    expect(devices.trial(f.tab)).toEqual({ colorScheme: 'light' })
+  })
+
+  it('venu d’un tour fini : ignoré, rien n’est posé ni noté', async () => {
+    const { devices, changed } = engine()
+    const f = fakeTab()
+    const turn = devices.turn('c1')
+    devices.nextTurn('c1')
+    await devices.agentTrial('c1', f.tab, { colorScheme: 'dark' }, turn)
+    expect(devices.trial(f.tab)).toBeUndefined()
+    expect(f.calls).toEqual([])
+    expect(changed).toEqual([])
+    await devices.agentTrial('c1', f.tab, { colorScheme: 'dark' }, devices.turn('c1'))
+    expect(f.tab.cdp.colorScheme).toBe('dark')
+  })
+
+  it('la puce efface tout l’essai (taille et thème) ; un essai vide n’existe pas', () => {
     const { devices } = engine()
     const { tab } = fakeTab()
     expect(devices.clearTrial(tab)).toBe(false)
     devices.setTrial(tab, { screen: 'panel' })
     devices.setTrial(tab, { colorScheme: 'light' })
-    expect(devices.clearTrial(tab, 'screen')).toBe(true)
-    expect(devices.trial(tab)).toEqual({ colorScheme: 'light' })
-    expect(devices.clearTrial(tab, 'screen')).toBe(false)
+    expect(devices.trial(tab)).toEqual({ screen: 'panel', colorScheme: 'light' })
     expect(devices.clearTrial(tab)).toBe(true)
     expect(devices.trial(tab)).toBeUndefined()
     devices.setTrial(tab, {})
@@ -232,9 +364,11 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     const view = devices.view('c1', tab)
     ;(view.device as { id: string }).id = 'ipad-pro'
     ;(view.agent?.screen as { width: number }).width = 9
+    ;(view.control as { screen: string }).screen = 'user'
     expect(devices.view('c1', tab)).toMatchObject({
       device: IPHONE,
-      agent: { screen: { width: 500 } }
+      agent: { screen: { width: 500 } },
+      control: { screen: 'agent' }
     })
   })
 })

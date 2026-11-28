@@ -19,6 +19,10 @@ const MEASURE = `({
   path: location.pathname
 })`
 
+/** Qui tient quoi (fiche 295) : l'utilisateur tout ; l'agent la taille, l'utilisateur le thème. */
+const USER = { screen: 'user', colorScheme: 'user' }
+const AGENT_SIZE = { screen: 'agent', colorScheme: 'user' }
+
 const IPHONE_14 = { kind: 'preset', id: 'iphone-14', landscape: false, colorScheme: 'dark' }
 const IPAD_PRO = { kind: 'preset', id: 'ipad-pro', landscape: false, colorScheme: null }
 
@@ -124,7 +128,7 @@ async function deviceChecks(ui, main, url) {
       s = await state()
       g = await geometry()
       if (!m || m.w !== want.w || m.h !== want.h || m.dark !== want.dark) return false
-      if (s.control !== want.control) return false
+      if (JSON.stringify(s.control) !== JSON.stringify(want.control)) return false
       return want.panel ? !s.emulation : framed(g, s, want.w, want.h)
     }, ms)
 
@@ -135,10 +139,27 @@ async function deviceChecks(ui, main, url) {
     `sans réglage : ni réglage, ni essai, ni taille posée (${JSON.stringify(s)})`
   )
 
+  // Comportement d'avant (1.2), sans réglage : essai de l'agent seul, boîte de la page ouverte,
+  // zone changée : le main répond toujours (revue du lot 1, bloquant 1).
+  const card = `document.querySelector('[data-testid=permission]')`
+  await ui.send('/scenario navigateur-mobile')
+  await ui.waitFor(`!!${card}`)
+  await until(async () => (await state()).emulation?.width === 375)
+  await dialogAndZoom(ui, main, id, state, until, 'essai de l’agent seul')
+  await ui.click(`${card}.querySelector('button[data-kind=allow_once]')`)
+  await ui.ready()
+  check(
+    await until(async () => {
+      const after = await state()
+      return !after.emulation && !after.control && !after.agent
+    }),
+    `fin de ce tour : rien ne reste de l’essai de l’agent (${JSON.stringify((await state()).emulation)})`
+  )
+
   // iPhone 14, sombre : taille, thème et tactile pris par la page, sans recharger (sonde S2).
   check((await setDevice(IPHONE_14)) === 'ok', 'réglage « iPhone 14 », sombre : accepté')
   check(
-    (await settledOn({ w: 390, h: 844, dark: true, control: 'user' })) &&
+    (await settledOn({ w: 390, h: 844, dark: true, control: USER })) &&
       m.coarse &&
       m.hoverNone &&
       m.touchPoints >= 1 &&
@@ -153,7 +174,7 @@ async function deviceChecks(ui, main, url) {
   await ui.ev(`window.api.browser.go(${JSON.stringify(id)}, 'reload')`)
   check(
     (await until(async () => (await measure())?.loads === loads + 1)) &&
-      (await settledOn({ w: 390, h: 844, dark: true, control: 'user' })) &&
+      (await settledOn({ w: 390, h: 844, dark: true, control: USER })) &&
       m.ontouchstart,
     `rechargée : réglage gardé, \`ontouchstart\` présent (${show(m, s)})`
   )
@@ -162,7 +183,7 @@ async function deviceChecks(ui, main, url) {
   await ui.ev(`window.api.browser.navigate(${JSON.stringify(id)}, ${JSON.stringify(`${url}deux`)})`)
   check(
     (await until(async () => (await measure())?.path === '/deux')) &&
-      (await settledOn({ w: 390, h: 844, dark: true, control: 'user' })),
+      (await settledOn({ w: 390, h: 844, dark: true, control: USER })),
     `autre page : réglage gardé (${show(m, s)})`
   )
   await ui.ev(`window.api.browser.go(${JSON.stringify(id)}, 'back')`)
@@ -171,7 +192,7 @@ async function deviceChecks(ui, main, url) {
   // Paysage : largeur et hauteur échangées.
   await setDevice({ ...IPHONE_14, landscape: true })
   check(
-    await settledOn({ w: 844, h: 390, dark: true, control: 'user' }),
+    await settledOn({ w: 844, h: 390, dark: true, control: USER }),
     `iPhone 14, paysage : 844 × 390 (${show(m, s, g)})`
   )
 
@@ -179,7 +200,7 @@ async function deviceChecks(ui, main, url) {
   await setDevice(IPAD_PRO)
   const dark = await systemDark()
   check(
-    (await settledOn({ w: 1032, h: 1376, dark, control: 'user' })) &&
+    (await settledOn({ w: 1032, h: 1376, dark, control: USER })) &&
       s.emulation.scale < 1 &&
       !s.colorScheme,
     `iPad Pro : réduit à ${Math.round((s?.emulation?.scale ?? 0) * 100)} % pour tenir, thème du système (${show(m, s, g)})`
@@ -197,7 +218,7 @@ async function deviceChecks(ui, main, url) {
     `page réduite par le réglage : l’agent clique juste (${reply.replace(/\s+/g, ' ').slice(0, 160)})`
   )
   check(
-    await settledOn({ w: 1032, h: 1376, dark, control: 'user' }),
+    await settledOn({ w: 1032, h: 1376, dark, control: USER }),
     `fin de ce tour : le réglage reste (${show(m, s)})`
   )
 
@@ -213,6 +234,7 @@ async function deviceChecks(ui, main, url) {
   await uiZoom(ui, main, settledOn, () => show(m, s, g), dark)
   await agentTurns(ui, setDevice, settledOn, () => show(m, s, g))
   await newTab(ui, main, id, url, state, measure, until)
+  await dialogAndZoom(ui, main, id, state, until, 'réglage iPhone 14')
 
   // Refus du main, par le vrai canal : rien ne change.
   const refusals = [
@@ -225,7 +247,7 @@ async function deviceChecks(ui, main, url) {
   check(
     refusals.slice(0, 4).every((r) => r.includes('device')) &&
       refusals[4].includes('onglet-999') &&
-      (await settledOn({ w: 390, h: 844, dark: true, control: 'user' })),
+      (await settledOn({ w: 390, h: 844, dark: true, control: USER })),
     `refus du main (199 px, décimale, appareil inconnu, échelle, onglet d’ailleurs) : réglage inchangé (${refusals.join(' | ')})`
   )
 
@@ -282,14 +304,14 @@ async function uiZoom(ui, main, settledOn, show, dark) {
       await ui.waitFor(`!!${ui.$('browser-page')}`)
     }
     check(
-      await settledOn({ w: 1032, h: 1376, dark, control: 'user' }),
+      await settledOn({ w: 1032, h: 1376, dark, control: USER }),
       `interface à ${zoom * 100} % : vue posée sur l’écran réduit, réglage inchangé (${show()})`
     )
     if (zoom === 1.5) await ui.shot('29c-reglage-interface-150')
   }
   await main.evaluate(`(${WIN}.webContents.setZoomFactor(1), true)`)
   check(
-    await settledOn({ w: 1032, h: 1376, dark, control: 'user' }),
+    await settledOn({ w: 1032, h: 1376, dark, control: USER }),
     `interface à 100 % : la réduction suit (${show()})`
   )
 }
@@ -300,7 +322,7 @@ async function agentTurns(ui, setDevice, settledOn, show) {
   const allow = `${card}.querySelector('button[data-kind=allow_once]')`
   await setDevice(IPHONE_14)
   check(
-    await settledOn({ w: 390, h: 844, dark: true, control: 'user' }),
+    await settledOn({ w: 390, h: 844, dark: true, control: USER }),
     `iPhone 14 réglé avant le tour de l’agent (${show()})`
   )
   await ui.send('/scenario navigateur-mobile')
@@ -313,19 +335,19 @@ async function agentTurns(ui, setDevice, settledOn, show) {
     `l’agent essaie 375 × 812 et apprend que le réglage reviendra (${text.replace(/\s+/g, ' ').slice(0, 260)})`
   )
   check(
-    await settledOn({ w: 375, h: 812, dark: true, control: 'agent' }),
+    await settledOn({ w: 375, h: 812, dark: true, control: AGENT_SIZE }),
     `pendant son tour : l’essai de l’agent s’applique, le thème de l’utilisateur reste (${show()})`
   )
   // « Reprendre la main » : le réglage de l'utilisateur, renvoyé tel quel, efface l'essai tout de suite.
   await setDevice(IPHONE_14)
   check(
-    await settledOn({ w: 390, h: 844, dark: true, control: 'user' }),
+    await settledOn({ w: 390, h: 844, dark: true, control: USER }),
     `« Reprendre la main » pendant le tour : le réglage revient tout de suite (${show()})`
   )
   await ui.click(allow)
   await ui.ready()
   check(
-    await settledOn({ w: 390, h: 844, dark: true, control: 'user' }),
+    await settledOn({ w: 390, h: 844, dark: true, control: USER }),
     `fin du tour : le réglage est toujours là (${show()})`
   )
 
@@ -333,15 +355,87 @@ async function agentTurns(ui, setDevice, settledOn, show) {
   await ui.send('/scenario navigateur-mobile')
   await ui.waitFor(`!!${card}`)
   check(
-    await settledOn({ w: 375, h: 812, dark: true, control: 'agent' }),
+    await settledOn({ w: 375, h: 812, dark: true, control: AGENT_SIZE }),
     `second tour : l’essai de l’agent s’applique (${show()})`
   )
   await ui.shot('29d-essai-agent-pendant-reglage')
   await ui.click(allow)
   await ui.ready()
   check(
-    await settledOn({ w: 390, h: 844, dark: true, control: 'user' }),
+    await settledOn({ w: 390, h: 844, dark: true, control: USER }),
     `fin du second tour : le réglage de l’utilisateur revient exactement (${show()})`
+  )
+
+  // Tour annulé (bouton Arrêter) : l'essai de l'agent s'efface aussi (`turn-end`, `cancelled`).
+  await ui.send('/scenario navigateur-mobile')
+  await ui.waitFor(`!!${card}`)
+  check(
+    await settledOn({ w: 375, h: 812, dark: true, control: AGENT_SIZE }),
+    `troisième tour : l’essai de l’agent s’applique (${show()})`
+  )
+  await ui.click(ui.$('stop'))
+  await ui.ready()
+  check(
+    await settledOn({ w: 390, h: 844, dark: true, control: USER }),
+    `tour annulé : le réglage de l’utilisateur revient exactement (${show()})`
+  )
+}
+
+/**
+ * Boîte de la page ouverte (alert) pendant qu'une taille est posée, puis la zone change (zoom de
+ * l'interface) : le main répond toujours à l'IPC, rien n'est posé tant que la boîte est là, et la
+ * taille est reposée à la bonne réduction quand elle se ferme (revue du lot 1, bloquant 1).
+ */
+async function dialogAndZoom(ui, main, id, state, until, label) {
+  const responds = (ms) =>
+    Promise.race([state().then(() => 'répond'), sleep(ms).then(() => 'MUET')])
+  const before = await state()
+  // La boîte, vue par le protocole de la page (l'évènement que suit `page-dialogs.ts`).
+  await main.evaluate(`(() => {
+    globalThis.__pageDialog = false
+    ${VIEW}.webContents.debugger.on('message', (_e, method) => {
+      if (method === 'Page.javascriptDialogOpening') globalThis.__pageDialog = true
+      if (method === 'Page.javascriptDialogClosed') globalThis.__pageDialog = false
+    })
+    return true
+  })()`)
+  await main.evaluate(
+    `${VIEW}.webContents.executeJavaScript("setTimeout(() => alert('boîte'), 50); true")`
+  )
+  check(
+    await until(
+      async () =>
+        (await main.evaluate('globalThis.__pageDialog')) && (await responds(3000)) === 'répond'
+    ),
+    `${label} : la boîte de la page est ouverte, le main répond`
+  )
+  for (const zoom of [0.8, 1]) {
+    await main.evaluate(`(${WIN}.webContents.setZoomFactor(${zoom}), true)`)
+    // Le main doit répondre à l'IPC tout de suite, plusieurs fois de suite, la boîte toujours là.
+    const answers = []
+    for (let i = 0; i < 5; i++) answers.push(await responds(3000))
+    check(
+      answers.every((a) => a === 'répond'),
+      `${label}, boîte ouverte, interface à ${zoom * 100} % : le main répond à l’IPC (${answers.join(', ')})`
+    )
+  }
+  await main.evaluate(
+    `${VIEW}.webContents.debugger.sendCommand('Page.handleJavaScriptDialog', { accept: true }).then(() => true, () => false)`
+  )
+  await until(async () => !(await main.evaluate('globalThis.__pageDialog')))
+  check(
+    await until(async () => {
+      const s = await state()
+      const g = await main.evaluate(`${VIEW}?.getBounds() ?? null`)
+      return (
+        !!s.emulation &&
+        s.emulation.width === before.emulation.width &&
+        s.control?.screen === before.control?.screen &&
+        !!g &&
+        Math.abs(g.width - s.emulation.width * s.emulation.scale) <= 2
+      )
+    }),
+    `${label} : boîte fermée, la taille est reposée à la réduction de la zone (${JSON.stringify((await state()).emulation)})`
   )
 }
 

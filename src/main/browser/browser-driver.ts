@@ -158,9 +158,10 @@ export function createDriver(manager: BrowserManager, conversationId: string): B
     dialog: () => manager.currentTab(conversationId)?.cdp.dialogs.current,
     certificateProblem: () => manager.currentTab(conversationId)?.certificate,
     dialogAnswers: () => manager.currentTab(conversationId)?.cdp.dialogs.takeAnswers() ?? [],
-    emulate: (size) => manager.emulate(conversationId, size),
+    emulate: (size, turn) => manager.emulate(conversationId, size, turn),
     emulation: () => manager.currentTab(conversationId)?.cdp.emulation,
-    colorScheme: (scheme) => manager.agentColorScheme(conversationId, scheme),
+    colorScheme: (scheme, turn) => manager.agentColorScheme(conversationId, scheme, turn),
+    agentTurn: () => manager.agentTurn(conversationId),
     userDevice: () => manager.hasDevice(conversationId),
     tabs: () => manager.tabs(conversationId),
     newTab: async () => {

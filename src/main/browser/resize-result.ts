@@ -1,8 +1,11 @@
 /**
- * Outil `browser_resize` de l'agent (fiches 031, 129) : ses préréglages et la phrase qu'il rend.
- * Sorti de `browser-tools.ts` (taille bornée, fiche 089). En anglais, non traduit : c'est pour
- * l'agent (ADR-0014).
+ * Outil `browser_resize` de l'agent (fiches 031, 129, 295) : ses préréglages, ses arguments et la
+ * phrase qu'il rend. Sorti de `browser-tools.ts` (taille bornée, fiche 089). En anglais, non
+ * traduit : c'est pour l'agent (ADR-0014).
  */
+import { SCREEN_SIZE_MAX, SCREEN_SIZE_MIN } from '@shared/browser-devices'
+import type { ToolArgs } from '../mcp/tools'
+import type { BrowserDriver } from './browser-tools'
 
 /** Préréglages de `browser_resize` (ceux de l'agent ; pas la liste d'appareils de l'utilisateur). */
 export const PRESETS: Record<
@@ -33,4 +36,47 @@ export function resizeResult(
     ? " The user's own screen size and theme settings for this browser come back at the end of your turn."
     : ''
   return `Fenêtre : ${width}×${height} px.${note}${back}`
+}
+
+/** Nombre borné d'un argument (comme `num` de `browser-tools.ts`). */
+function bounded(args: ToolArgs, key: string, fallback: number): number {
+  const value = args[key]
+  if (value === undefined) return fallback
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    throw new Error(`\`${key}\` : nombre attendu`)
+  return Math.min(SCREEN_SIZE_MAX, Math.max(SCREEN_SIZE_MIN, value))
+}
+
+/**
+ * `browser_resize` : taille (préréglage ou libre) puis thème, posés pour le tour relevé au départ
+ * (une fin de tour pendant l'appel les rend sans effet). Un préréglage est une clé **propre** de
+ * `PRESETS` : `constructor`, `toString`… sont refusés (revue du lot 1).
+ */
+export async function browserResize(
+  page: Pick<
+    BrowserDriver,
+    'emulate' | 'colorScheme' | 'agentTurn' | 'viewport' | 'emulation' | 'userDevice'
+  >,
+  args: ToolArgs
+): Promise<string> {
+  const preset = typeof args['preset'] === 'string' ? args['preset'] : undefined
+  if (preset !== undefined && !Object.hasOwn(PRESETS, preset)) {
+    throw new Error('`preset` : mobile, tablet ou desktop')
+  }
+  const custom =
+    args['width'] !== undefined || args['height'] !== undefined
+      ? {
+          width: bounded(args, 'width', 375),
+          height: bounded(args, 'height', 812),
+          mobile: args['mobile'] === true
+        }
+      : undefined
+  const turn = page.agentTurn?.()
+  const at: [] | [number] = turn === undefined ? [] : [turn]
+  if (preset !== undefined || custom)
+    await page.emulate(custom ?? PRESETS[preset ?? 'desktop'], ...at)
+  const scheme = args['color_scheme']
+  if (scheme === 'light' || scheme === 'dark') await page.colorScheme(scheme, ...at)
+  else if (scheme === 'auto') await page.colorScheme(undefined, ...at)
+  return resizeResult(page.viewport(), page.emulation?.(), page.userDevice?.() === true)
 }

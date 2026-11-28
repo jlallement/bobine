@@ -11,7 +11,7 @@ import type { BrowserEmulation } from '@shared/browser'
 import type { MouseButton, Point } from './browser-tools'
 import { findInAxTree, formatAxTree, type AXNode } from './ax-tree'
 import { ISOLATED_WORLD } from './page-script'
-import { DialogWatch } from './page-dialogs'
+import { DialogWatch, PageDialogOpen } from './page-dialogs'
 import { cdpMethodAllowed } from './certificate-exceptions'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { delay } from '../delay'
@@ -94,7 +94,19 @@ export class CdpTab {
   private readonly consoleEntries: ConsoleEntry[] = []
   private readonly requests = new Map<string, NetworkEntry>()
   emulation: Emulation | undefined
+  /** Tactile pris par Chromium (`setTouchEmulationEnabled`), noté à part de la taille (fiche 295). */
+  touch = false
   colorScheme: 'light' | 'dark' | undefined
+  /**
+   * Débogueur détaché (DevTools ouverts sur la page, onglet fermé…) : Chromium a effacé taille,
+   * tactile et thème (relevé sur Electron 45.4.1, fiche 295) ; ce qui était noté l'est aussi.
+   */
+  onDetached: (() => void) | undefined
+  /**
+   * Taille, tactile ou thème notés ont changé (fiche 295) : prévenu à chaque réponse de Chromium
+   * qui change ce qui est noté, jamais sinon (l'état de l'interface suit aussitôt).
+   */
+  onTaken: (() => void) | undefined
   private listening = false
   /** Références données à l'agent (`ref_N` ↔ nœud DOM de Chromium), valables jusqu'à la navigation. */
   private refs = new Map<string, number>()
@@ -433,27 +445,91 @@ export class CdpTab {
    */
   async emulate(emulation: Emulation | undefined): Promise<void> {
     if (emulation) {
-      await this.send('Emulation.setDeviceMetricsOverride', {
-        width: emulation.width,
-        height: emulation.height,
-        deviceScaleFactor: 0,
-        mobile: emulation.mobile,
-        scale: emulation.scale
-      })
-      this.emulation = emulation
-      await this.send('Emulation.setTouchEmulationEnabled', { enabled: emulation.mobile })
+      await this.sendEmulation(
+        'Emulation.setDeviceMetricsOverride',
+        {
+          width: emulation.width,
+          height: emulation.height,
+          deviceScaleFactor: 0,
+          mobile: emulation.mobile,
+          scale: emulation.scale
+        },
+        () => this.note({ emulation })
+      )
+      await this.sendEmulation(
+        'Emulation.setTouchEmulationEnabled',
+        { enabled: emulation.mobile },
+        () => this.note({ touch: emulation.mobile })
+      )
     } else {
-      await this.send('Emulation.clearDeviceMetricsOverride')
-      this.emulation = undefined
-      await this.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+      await this.sendEmulation('Emulation.clearDeviceMetricsOverride', {}, () =>
+        this.note({ emulation: undefined })
+      )
+      await this.sendEmulation('Emulation.setTouchEmulationEnabled', { enabled: false }, () =>
+        this.note({ touch: false })
+      )
     }
   }
 
+  /**
+   * Commande d'émulation, notée quand Chromium l'a prise (`taken`). Une boîte de la page ouverte
+   * pendant qu'elle attend la fait rejeter tout de suite (`page-dialogs.ts`), mais Chromium la
+   * garde et la prend à la fermeture de la boîte (relevé sur Electron 45.4.1, revue du lot 1) :
+   * elle est alors notée à ce moment-là, sans rien laisser de pendant.
+   */
+  private async sendEmulation(method: string, params: object, taken: () => void): Promise<void> {
+    if (!cdpMethodAllowed(method)) throw new Error(`CDP method refused: ${method}`)
+    await this.whenReady()
+    if (!this.contents.debugger.isAttached()) await this.attachDebugger()
+    let sent: Promise<unknown> | undefined
+    try {
+      await this.dialogs.guard(() => (sent = this.contents.debugger.sendCommand(method, params)))
+    } catch (error) {
+      if (error instanceof PageDialogOpen && sent) void sent.then(taken, () => {})
+      throw error
+    }
+    taken()
+  }
+
+  /** Note ce que Chromium a pris, champ par champ ; prévient (`onTaken`) seulement si ça change. */
+  private note(taken: {
+    emulation?: Emulation | undefined
+    touch?: boolean
+    colorScheme?: 'light' | 'dark' | undefined
+  }): void {
+    let changed = false
+    if ('emulation' in taken) {
+      const [a, b] = [this.emulation, taken.emulation]
+      const same =
+        a === b ||
+        (!!a &&
+          !!b &&
+          a.width === b.width &&
+          a.height === b.height &&
+          a.mobile === b.mobile &&
+          a.scale === b.scale)
+      if (!same) {
+        this.emulation = b
+        changed = true
+      }
+    }
+    if (taken.touch !== undefined && taken.touch !== this.touch) {
+      this.touch = taken.touch
+      changed = true
+    }
+    if ('colorScheme' in taken && taken.colorScheme !== this.colorScheme) {
+      this.colorScheme = taken.colorScheme
+      changed = true
+    }
+    if (changed) this.onTaken?.()
+  }
+
   async setColorScheme(scheme: 'light' | 'dark' | undefined): Promise<void> {
-    await this.send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-color-scheme', value: scheme ?? '' }]
-    })
-    this.colorScheme = scheme
+    await this.sendEmulation(
+      'Emulation.setEmulatedMedia',
+      { features: [{ name: 'prefers-color-scheme', value: scheme ?? '' }] },
+      () => this.note({ colorScheme: scheme })
+    )
   }
 
   console(): ConsoleEntry[] {
@@ -488,6 +564,10 @@ export class CdpTab {
     if (!this.listening) {
       this.listening = true
       dbg.on('message', (_event, method, params) => this.onMessage(method, params))
+      dbg.on('detach', () => {
+        this.note({ emulation: undefined, touch: false, colorScheme: undefined })
+        this.onDetached?.()
+      })
     }
     await dbg.sendCommand('Runtime.enable')
     await dbg.sendCommand('Network.enable')

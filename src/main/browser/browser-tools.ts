@@ -5,8 +5,7 @@
  * Écrits contre `BrowserDriver` (une page par conversation) : testables sans Electron.
  */
 import { normalizeUrl, pageSiteToApprove, siteToApprove } from '@shared/browser'
-import { SCREEN_SIZE_MAX, SCREEN_SIZE_MIN } from '@shared/browser-devices'
-import { PRESETS, resizeResult } from './resize-result'
+import { browserResize } from './resize-result'
 import {
   dialogAnswerText,
   dialogOpenText,
@@ -91,10 +90,18 @@ export interface BrowserDriver {
    * Taille d'écran émulée, réduite pour tenir dans le panneau et annulée à la fin du tour (fiche
    * 129) ; `undefined` = taille réelle du panneau.
    */
-  emulate: (size: { width: number; height: number; mobile: boolean } | undefined) => Promise<void>
+  emulate: (
+    size: { width: number; height: number; mobile: boolean } | undefined,
+    turn?: number
+  ) => Promise<void>
   /** Taille émulée en cours et sa réduction à l'affichage. */
   emulation?: () => { width: number; height: number; scale: number } | undefined
-  colorScheme: (scheme: 'light' | 'dark' | undefined) => Promise<void>
+  colorScheme: (scheme: 'light' | 'dark' | undefined, turn?: number) => Promise<void>
+  /**
+   * Tour de l'agent en cours (fiche 295) : `browser_resize` le relève en partant ; une pose qui
+   * arrive après la fin de ce tour est ignorée.
+   */
+  agentTurn?: () => number
   /**
    * L'utilisateur a réglé lui-même la taille ou le thème (fiche 295) : il reviendra à la fin du
    * tour. L'agent n'apprend rien d'autre de ce réglage, et ne peut pas le changer.
@@ -515,26 +522,7 @@ function createTools(
             : JSON.stringify(value, null, 2)
       return [{ type: 'text', text: truncate(text ?? String(value)) }]
     },
-    browser_resize: async (args) => {
-      const preset = typeof args['preset'] === 'string' ? args['preset'] : undefined
-      if (preset !== undefined && !(preset in PRESETS)) {
-        throw new Error('`preset` : mobile, tablet ou desktop')
-      }
-      const custom =
-        args['width'] !== undefined || args['height'] !== undefined
-          ? {
-              width: num(args, 'width', 375, SCREEN_SIZE_MIN, SCREEN_SIZE_MAX),
-              height: num(args, 'height', 812, SCREEN_SIZE_MIN, SCREEN_SIZE_MAX),
-              mobile: args['mobile'] === true
-            }
-          : undefined
-      if (preset !== undefined || custom) await page.emulate(custom ?? PRESETS[preset ?? 'desktop'])
-      const scheme = args['color_scheme']
-      if (scheme === 'light' || scheme === 'dark') await page.colorScheme(scheme)
-      else if (scheme === 'auto') await page.colorScheme(undefined)
-      const text = resizeResult(page.viewport(), page.emulation?.(), page.userDevice?.() === true)
-      return [{ type: 'text', text }]
-    },
+    browser_resize: async (args) => [{ type: 'text', text: await browserResize(page, args) }],
     browser_tabs: async (args) => {
       const action = typeof args['action'] === 'string' ? args['action'] : 'list'
       if (action === 'new') {

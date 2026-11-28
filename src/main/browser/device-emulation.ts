@@ -4,12 +4,24 @@
  * l'**essai de l'agent** (`browser_resize`), par onglet, jusqu'à la fin de son tour. Ce qui
  * s'applique est calculé ici (`appliedSettings`, pur) ; seul ce module le pose par le CDP.
  *
- * Aucun état caché : `CdpTab.emulation` et `CdpTab.colorScheme` sont ce que Chromium a pris
- * (notés après sa réponse) ; l'état de l'interface les lit tels quels. Les poses d'un onglet passent
- * une à une dans une file, et chaque passage recalcule ce qui doit s'appliquer au moment où il
- * part : une demande arrivée pendant un passage en fait un autre, et plusieurs demandes en attente
- * n'en font qu'un (sonde S9 : l'ordre des réponses du CDP est sûr, pas la page remise en page). Un
- * échec laisse l'onglet « à reposer en entier » au passage suivant.
+ * Aucun état caché : `CdpTab.emulation`, `touch` et `colorScheme` sont ce que Chromium a pris
+ * (notés après sa réponse, champ par champ) ; l'état de l'interface les lit tels quels. Les poses
+ * d'un onglet passent une à une dans une file, et chaque passage recalcule ce qui doit s'appliquer
+ * au moment où il part : une demande arrivée pendant un passage en fait un autre, et plusieurs
+ * demandes en attente n'en font qu'un (sonde S9).
+ *
+ * **Aucune boucle sans rendre la main**, par construction (revue du lot 1) :
+ *  1. un passage ne prévient l'hôte (`changed` : mise en page, état émis) que si Chromium a
+ *     vraiment pris quelque chose de neuf ; un passage refusé ou sans effet ne relance rien ;
+ *  2. un passage refusé parce qu'une boîte de la page est ouverte bloque l'onglet (`blocked`) :
+ *     plus aucune demande ne vient de la mise en page, la reprise vient de la fermeture de la boîte ;
+ *  3. un autre refus programme **une** reprise, après un tour de la boucle d'évènements ; une
+ *     reprise n'en programme jamais d'autre ;
+ *  4. un passage réussi n'en demande un autre que si ce qui doit s'appliquer a changé pendant
+ *     qu'il tournait (zone, couches : un évènement extérieur) ;
+ *  5. tout autre passage part d'un évènement extérieur (geste, outil de l'agent, fin de tour,
+ *     panneau, onglet neuf, boîte fermée, débogueur détaché) : chaque chaîne de passages est donc
+ *     finie, et rend la main à la boucle d'évènements.
  *
  * Rien n'est écrit sur le disque : la mémoire dure jusqu'à la fermeture de la conversation ou de
  * l'app (fiche 295, question 4).
@@ -22,13 +34,19 @@ import type {
   BrowserEmulation,
   BrowserState
 } from '@shared/browser'
+import { PageDialogOpen } from './page-dialogs'
 import { appliedSettings, emulationFrame, sameEmulation } from './page-view'
 
 /** Ce que le moteur demande à un onglet : son CDP (`CdpTab`). */
 export interface EmulationTarget {
   cdp: {
     emulation: BrowserEmulation | undefined
+    touch: boolean
     colorScheme: BrowserColorScheme | undefined
+    /** Page fermée : rien à reprendre. */
+    contents?: { isDestroyed(): boolean }
+    /** Posé par ce module : Chromium a pris quelque chose de neuf (voir `CdpTab.onTaken`). */
+    onTaken?: (() => void) | undefined
     emulate(emulation: BrowserEmulation | undefined): Promise<void>
     setColorScheme(scheme: BrowserColorScheme | undefined): Promise<void>
   }
@@ -50,7 +68,7 @@ export interface WantedEmulation {
 /** Partie de l'état de l'interface que ce module tient (voir `BrowserState`). */
 export type DeviceView = Pick<
   BrowserState,
-  'emulation' | 'colorScheme' | 'device' | 'agent' | 'control'
+  'emulation' | 'touch' | 'colorScheme' | 'device' | 'agent' | 'control'
 >
 
 /**
@@ -81,12 +99,19 @@ class TabQueue {
   }
 }
 
+/** Un tour de la boucle d'évènements : une reprise ne part jamais dans la même suite de micro-tâches. */
+const nextTurnOfLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
+
 export class DeviceEmulation<T extends EmulationTarget> {
   private readonly devices = new Map<string, BrowserDeviceRequest>()
   private readonly trials = new WeakMap<T, BrowserAgentTrial>()
   private readonly queues = new WeakMap<T, TabQueue>()
+  /** Tours de l'agent, par conversation : un essai venu d'un tour fini est ignoré. */
+  private readonly turns = new Map<string, number>()
   /** Onglets dont une pose a échoué : tout est reposé au passage suivant. */
   private readonly dirty = new WeakSet<T>()
+  /** Onglets dont la pose a été refusée par une boîte de la page : repris à sa fermeture. */
+  private readonly dialogBlocked = new WeakSet<T>()
   private readonly host: DeviceEmulationHost
 
   constructor(host: DeviceEmulationHost) {
@@ -108,6 +133,16 @@ export class DeviceEmulation<T extends EmulationTarget> {
     this.devices.delete(conversationId)
   }
 
+  /** Numéro du tour de l'agent en cours pour la conversation. */
+  turn(conversationId: string): number {
+    return this.turns.get(conversationId) ?? 0
+  }
+
+  /** Fin d'un tour (terminé, en erreur, annulé) : les essais encore en route sont ignorés. */
+  nextTurn(conversationId: string): void {
+    this.turns.set(conversationId, this.turn(conversationId) + 1)
+  }
+
   /** Essai de l'agent sur l'onglet ; `undefined` : aucun. */
   trial(tab: T): BrowserAgentTrial | undefined {
     const trial = this.trials.get(tab)
@@ -119,18 +154,44 @@ export class DeviceEmulation<T extends EmulationTarget> {
     this.trials.set(tab, { ...this.trials.get(tab), ...patch })
   }
 
-  /** Efface l'essai de l'agent (ou seulement sa taille) ; vrai s'il y avait quelque chose. */
-  clearTrial(tab: T, only?: 'screen'): boolean {
-    const trial = this.trial(tab)
-    if (!trial) return false
-    if (only === 'screen') {
-      if (trial.screen === undefined) return false
-      const { screen: _screen, ...rest } = trial
-      this.trials.set(tab, rest)
-      return true
+  /**
+   * Essai de l'agent, lié à son tour et à sa pose : venu d'un tour fini, il est ignoré et rien
+   * n'est posé ; refusé par le CDP, il est retiré (l'essai d'avant revient) et l'erreur remonte à
+   * l'outil, comme en 1.2 où un refus ne changeait rien.
+   */
+  async agentTrial(
+    conversationId: string,
+    tab: T,
+    patch: BrowserAgentTrial,
+    turn: number | undefined
+  ): Promise<void> {
+    if (turn !== undefined && turn !== this.turn(conversationId)) return
+    const before = this.trials.get(tab)
+    const next = { ...before, ...patch }
+    this.trials.set(tab, next)
+    this.host.changed(conversationId)
+    try {
+      await this.sync(conversationId, tab)
+    } catch (error) {
+      if (this.trials.get(tab) === next) {
+        if (before) this.trials.set(tab, before)
+        else this.trials.delete(tab)
+        this.host.changed(conversationId)
+      }
+      throw error
     }
+  }
+
+  /** Efface tout l'essai de l'agent sur l'onglet ; vrai s'il y avait quelque chose. */
+  clearTrial(tab: T): boolean {
+    const had = this.trial(tab) !== undefined
     this.trials.delete(tab)
-    return true
+    return had
+  }
+
+  /** Pose refusée par une boîte de la page : la mise en page n'en redemande pas. */
+  blocked(tab: T): boolean {
+    return this.dialogBlocked.has(tab)
   }
 
   /** Ce qui doit être posé sur l'onglet maintenant, réduit pour tenir dans `area`. */
@@ -144,15 +205,10 @@ export class DeviceEmulation<T extends EmulationTarget> {
 
   /**
    * Pose sur l'onglet ce qui doit s'appliquer (rien si c'est déjà posé). Rejetée si le CDP refuse
-   * (onglet fermé…) ; l'état dit alors ce qui a vraiment été pris.
+   * (boîte de la page, onglet fermé…) ; l'état dit alors ce qui a vraiment été pris.
    */
   sync(conversationId: string, tab: T): Promise<void> {
-    let queue = this.queues.get(tab)
-    if (!queue) {
-      queue = new TabQueue()
-      this.queues.set(tab, queue)
-    }
-    return queue.request(() => this.reconcile(conversationId, tab))
+    return this.queue(tab, conversationId).request(() => this.reconcile(conversationId, tab, false))
   }
 
   /** Les poses demandées pour l'onglet sont passées (jamais rejetée). */
@@ -160,7 +216,7 @@ export class DeviceEmulation<T extends EmulationTarget> {
     return this.queues.get(tab)?.settled() ?? Promise.resolve()
   }
 
-  /** Ce que l'état de l'interface dit de l'onglet : posé (CDP), couches, qui a la main. */
+  /** Ce que l'état de l'interface dit de l'onglet : posé (CDP), couches, qui tient quoi. */
   view(conversationId: string, tab: T): DeviceView {
     const device = this.devices.get(conversationId)
     const agent = this.trial(tab)
@@ -169,35 +225,73 @@ export class DeviceEmulation<T extends EmulationTarget> {
     const colorScheme = tab.cdp.colorScheme
     return {
       ...(emulation ? { emulation } : {}),
+      ...(tab.cdp.touch ? { touch: true as const } : {}),
       ...(colorScheme ? { colorScheme } : {}),
       ...(device ? { device: { ...device } } : {}),
       ...(agent ? { agent: copyTrial(agent) } : {}),
-      ...(control ? { control } : {})
+      ...(control ? { control: { ...control } } : {})
     }
   }
 
-  private async reconcile(conversationId: string, tab: T): Promise<void> {
+  /**
+   * File de l'onglet, créée au premier passage ; l'hôte est prévenu à chaque prise de Chromium
+   * (et seulement alors), même au milieu d'un passage : l'état émis suit la page.
+   */
+  private queue(tab: T, conversationId: string): TabQueue {
+    let queue = this.queues.get(tab)
+    if (!queue) {
+      queue = new TabQueue()
+      this.queues.set(tab, queue)
+      tab.cdp.onTaken = () => this.host.changed(conversationId)
+    }
+    return queue
+  }
+
+  /**
+   * Un passage : taille et tactile, puis thème, posés indépendamment (un refus de l'un n'empêche
+   * pas l'autre). Voir en tête du module pour ce qu'un passage relance, et ce qu'il ne relance pas.
+   */
+  private async reconcile(conversationId: string, tab: T, retry: boolean): Promise<void> {
+    if (retry) await nextTurnOfLoop()
     const area = this.host.area(conversationId)
     if (!area) return
     const wanted = this.wanted(conversationId, tab, area)
     const force = this.dirty.has(tab)
-    let touched = false
-    try {
-      if (force || !sameEmulation(tab.cdp.emulation, wanted.emulation)) {
-        touched = true
-        await tab.cdp.emulate(wanted.emulation)
-      }
-      if (force || tab.cdp.colorScheme !== wanted.colorScheme) {
-        touched = true
-        await tab.cdp.setColorScheme(wanted.colorScheme)
-      }
-      this.dirty.delete(tab)
-    } catch (error) {
-      this.dirty.add(tab)
-      throw error
-    } finally {
-      if (touched) this.host.changed(conversationId)
+    const errors: unknown[] = []
+    const wantTouch = !!wanted.emulation?.mobile
+    if (
+      force ||
+      !sameEmulation(tab.cdp.emulation, wanted.emulation) ||
+      tab.cdp.touch !== wantTouch
+    ) {
+      await tab.cdp.emulate(wanted.emulation).catch((error: unknown) => errors.push(error))
     }
+    if (force || tab.cdp.colorScheme !== wanted.colorScheme) {
+      await tab.cdp.setColorScheme(wanted.colorScheme).catch((error: unknown) => errors.push(error))
+    }
+    if (errors.length === 0) {
+      this.dirty.delete(tab)
+      this.dialogBlocked.delete(tab)
+      // La zone a changé pendant le passage (panneau masqué entre-temps : la mise en page ne le
+      // redemandera pas) : un passage de plus, avec la zone d'à présent. Fini : il part d'un
+      // évènement extérieur (la zone changée) et ne se relance que si elle change encore.
+      const now = this.host.area(conversationId)
+      const again = now && this.wanted(conversationId, tab, now).emulation
+      if (now && !sameEmulation(again, wanted.emulation)) {
+        void this.sync(conversationId, tab).catch(() => {})
+      }
+    } else {
+      this.dirty.add(tab)
+      const byDialog = errors.some((error) => error instanceof PageDialogOpen)
+      if (byDialog) this.dialogBlocked.add(tab)
+      const alive = !tab.cdp.contents?.isDestroyed()
+      if (!retry && !byDialog && alive) {
+        void this.queue(tab, conversationId)
+          .request(() => this.reconcile(conversationId, tab, true))
+          .catch(() => {})
+      }
+    }
+    if (errors.length > 0) throw errors[0]
   }
 }
 

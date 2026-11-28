@@ -350,26 +350,35 @@ export class BrowserManager {
    * Essai de l'agent (`browser_resize`) sur l'onglet actif, réduit pour tenir dans la zone ;
    * `undefined` (préréglage `desktop`) : la largeur du panneau, devant le réglage de l'utilisateur.
    */
-  async emulate(conversationId: string, size: EmulatedSize | undefined): Promise<void> {
-    await this.agentTrial(conversationId, { screen: size ? { ...size } : 'panel' })
+  async emulate(
+    conversationId: string,
+    size: EmulatedSize | undefined,
+    turn?: number
+  ): Promise<void> {
+    await this.agentTrial(conversationId, { screen: size ? { ...size } : 'panel' }, turn)
   }
 
   /** Thème essayé par l'agent ; `undefined` (`auto`) : celui du système, devant le réglage. */
   async agentColorScheme(
     conversationId: string,
-    scheme: BrowserColorScheme | undefined
+    scheme: BrowserColorScheme | undefined,
+    turn?: number
   ): Promise<void> {
-    await this.agentTrial(conversationId, { colorScheme: scheme ?? 'auto' })
+    await this.agentTrial(conversationId, { colorScheme: scheme ?? 'auto' }, turn)
+  }
+
+  /** Tour de l'agent en cours (outil `browser_resize`) : son essai n'est pris que dans ce tour. */
+  agentTurn(conversationId: string): number {
+    return this.devices.turn(conversationId)
   }
 
   private async agentTrial(
     conversationId: string,
-    patch: Parameters<DeviceEmulation<Tab>['setTrial']>[1]
+    patch: Parameters<DeviceEmulation<Tab>['setTrial']>[1],
+    turn: number | undefined
   ): Promise<void> {
-    const tab = this.activeTab(conversationId)
-    this.devices.setTrial(tab, patch)
-    this.emit(conversationId)
-    await this.devices.sync(conversationId, tab)
+    if (turn !== undefined && turn !== this.devices.turn(conversationId)) return
+    await this.devices.agentTrial(conversationId, this.activeTab(conversationId), patch, turn)
   }
 
   /**
@@ -377,6 +386,8 @@ export class BrowserManager {
    * l'utilisateur revient tel quel (fiche 295) ; sans réglage, la largeur du panneau et le thème Auto.
    */
   async endAgentTurn(conversationId: string): Promise<void> {
+    // Un `browser_resize` encore en route appartient au tour fini : ignoré (revue du lot 1).
+    this.devices.nextTurn(conversationId)
     const browser = this.browsers.get(conversationId)
     if (!browser) return
     const tabs = browser.tabs.filter((tab) => this.devices.clearTrial(tab))
@@ -386,10 +397,13 @@ export class BrowserManager {
     await Promise.allSettled(tabs.map((tab) => this.devices.sync(conversationId, tab)))
   }
 
-  /** L'utilisateur rend la page à son réglage (puce de la taille imposée par l'agent). */
+  /**
+   * Puce de l'essai de l'agent : l'utilisateur efface **tout** l'essai de l'onglet, taille et thème
+   * (fiche 295 ; avant, la taille seule, et un thème forcé restait sans rien qui le montre).
+   */
   async clearEmulation(conversationId: string): Promise<void> {
     const tab = this.currentTab(conversationId)
-    if (!tab || !this.devices.clearTrial(tab, 'screen')) return
+    if (!tab || !this.devices.clearTrial(tab)) return
     this.emit(conversationId)
     await this.devices.sync(conversationId, tab)
   }
@@ -526,6 +540,13 @@ export class BrowserManager {
     tab.cdp.dialogs.onChange = (dialog) => {
       this.options.onWaiting?.(conversationId, `dialog-${tab.id}`, !!dialog, 'page-dialog')
       if (!dialog) void this.devices.sync(conversationId, tab).catch(() => {})
+    }
+    // Débogueur détaché : Chromium a effacé taille et thème, `CdpTab` aussi ce qu'il notait ;
+    // l'état le dit, puis tout ce qui diffère est reposé (le débogueur se rattache à l'envoi).
+    tab.cdp.onDetached = () => {
+      if (view.webContents?.isDestroyed() !== false) return
+      this.relayout(conversationId)
+      void this.devices.sync(conversationId, tab).catch(() => {})
     }
     this.watch(conversationId, tab)
     this.layout(browser)
@@ -705,7 +726,9 @@ export class BrowserManager {
     if (!current) return area
     const frame = emulationFrame(area, current)
     const owner = this.ownerOf(tab.view.webContents)?.conversationId
-    if (owner && Math.abs(frame.emulation.scale - current.scale) > 0.001) {
+    // Jamais tant qu'une boîte de la page refuse les poses : sa fermeture les reprend.
+    const stale = Math.abs(frame.emulation.scale - current.scale) > 0.001
+    if (owner && stale && !this.devices.blocked(tab)) {
       void this.devices.sync(owner, tab).catch(() => {})
     }
     return frame.bounds
