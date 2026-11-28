@@ -18,7 +18,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   connexion (en cours, connecté, expirée, erreur) et permet de se déconnecter. Une fois connecté,
   les outils de Figma sont disponibles dans les nouvelles conversations. Le jeton reste chez
   OpenCode. Figma n’accepte pas IBM Bob : son onglet dit pourquoi.
-- **Le nom des outils appelés par OpenCode** : dans le fil, une carte « execute » d’OpenCode finie porte le nom des outils qu’elle a appelés (« figma · whoami », « Cherche parmi les outils de figma ») ; le titre d’OpenCode reste au survol.
+- **Le nom des outils appelés par OpenCode** : dans le fil, une carte « execute » d’OpenCode finie
+  porte le nom des outils qu’elle a appelés (« figma · whoami », « Cherche parmi les outils de
+  figma ») ; le titre d’OpenCode reste au survol.
 
 ### Corrections
 
