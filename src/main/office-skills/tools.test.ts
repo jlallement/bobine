@@ -1,7 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -18,7 +21,6 @@ import {
   findOnPath,
   machineHasPython,
   parsePythonReport,
-  pythonCandidates,
   pythonVersionOf,
   runPython,
   sameNameSkill,
@@ -296,32 +298,35 @@ describe.skipIf(!POSIX_MODES)('Python de la machine, sans le lancer (fiche 296, 
     expect(pythonVersionOf(join(dir, 'absent'))).toBeUndefined()
   })
 
-  it('candidats : PATH, Homebrew, python.org ; jamais `/usr/bin/python3`', () => {
-    const frameworks = temp('frameworks-')
-    mkdirSync(join(frameworks, 'Python.framework', 'Versions', '3.12'), { recursive: true })
-    mkdirSync(join(frameworks, 'Python.framework', 'Versions', '3.14'), { recursive: true })
-    const candidates = pythonCandidates('/usr/bin:/mon/bin:relatif', frameworks)
-    expect(candidates).not.toContain('/usr/bin/python3')
-    expect(candidates).toEqual([
-      '/mon/bin/python3',
-      '/opt/homebrew/bin/python3',
-      '/usr/local/bin/python3',
-      join(frameworks, 'Python.framework', 'Versions', '3.14', 'bin', 'python3'),
-      join(frameworks, 'Python.framework', 'Versions', '3.12', 'bin', 'python3')
-    ])
+  it('celui de la commande : le premier `python3` du PATH (Terminal), jamais lancé', () => {
+    const first = temp('premier-')
+    const second = temp('second-')
+    executable(join(first, 'python3'), 'echo lancé > "$0.lance"')
+    executable(join(second, 'python3'))
+    const seen: string[] = []
+    const versionOf = (v: Record<string, string | null>) => (candidate: string) => {
+      seen.push(candidate)
+      return v[candidate]
+    }
+    const path = `relatif:${first}:${second}`
+    const p1 = join(first, 'python3')
+    const p2 = join(second, 'python3')
+    expect(machineHasPython(path, versionOf({ [p1]: '3.12', [p2]: '3.9' }))).toBe(true)
+    // Le premier décide, même si un meilleur suit : la commande lancera celui-là.
+    expect(machineHasPython(path, versionOf({ [p1]: '3.9', [p2]: '3.13' }))).toBe(false)
+    expect(machineHasPython(path, versionOf({ [p1]: null }))).toBe(true)
+    expect(seen.every((c) => c === p1)).toBe(true)
+    expect(existsSync(`${p1}.lance`)).toBe(false)
+    expect(machineHasPython('/nulle-part', versionOf({}))).toBe(false)
   })
 
-  it('un Python 3.10 ou plus, ou de version inconnue, suffit ; 3.9 seul, non', () => {
-    const seen: string[] = []
-    const versions = (v: string | null | undefined) => (candidate: string) => {
-      seen.push(candidate)
-      return candidate === '/mon/bin/python3' ? v : undefined
-    }
-    expect(machineHasPython('/mon/bin', versions('3.10'), '/nulle-part')).toBe(true)
-    expect(machineHasPython('/mon/bin', versions(null), '/nulle-part')).toBe(true)
-    expect(machineHasPython('/mon/bin', versions('3.9'), '/nulle-part')).toBe(false)
-    expect(machineHasPython('/usr/bin', versions('3.13'), '/nulle-part')).toBe(false)
-    expect(seen).not.toContain('/usr/bin/python3')
+  it('Python d’Apple premier du PATH : trop ancien, jamais lancé', () => {
+    const dir = temp('py-')
+    const candidate = executable(join(dir, 'python3'))
+    expect(
+      pythonVersionOf(candidate, () => '/Library/Developer/CommandLineTools/usr/bin/python3.9')
+    ).toBeUndefined()
+    expect(pythonVersionOf('/usr/bin/python3', () => '/usr/bin/python3')).toBeUndefined()
   })
 
   it('`findOnPath` : exécutables seulement, chemins absolus seulement', () => {
@@ -356,4 +361,64 @@ describe.skipIf(!POSIX_MODES)('skill du même nom ailleurs (fiche 296)', () => {
       chmodSync(join(claude, 'pdf'), 0o755)
     }
   })
+})
+
+/**
+ * Pythons réels (revue de la fiche 296) : `BOBINE_REVUE_PYTHONS` (séparés par `:`), sinon ceux de
+ * la machine d'essai s'ils existent ; jamais `/usr/bin/python3`. Un venv sans réseau (`--without-pip`)
+ * où chaque paquet, son `.pth` et son paquet parent piégés crieraient s'ils étaient exécutés.
+ */
+const realPythons = (
+  process.env['BOBINE_REVUE_PYTHONS']?.split(':') ?? [
+    '/Library/Developer/CommandLineTools/usr/bin/python3',
+    '/opt/homebrew/bin/python3'
+  ]
+).filter((p) => p && p !== '/usr/bin/python3' && existsSync(p))
+
+describe.skipIf(!POSIX_MODES || realPythons.length === 0)('Python réel (fiche 296)', () => {
+  it.each(realPythons)(
+    '%s : modules trouvés, aucun importé, aucun `.pth` exécuté',
+    async (python) => {
+      const root = temp('venv-')
+      const venv = join(root, 'Application Support', 'python')
+      execFileSync(python, ['-m', 'venv', '--without-pip', venv])
+      const libs = join(venv, 'lib')
+      const site = join(libs, readdirSync(libs)[0] ?? '', 'site-packages')
+      const trap = join(root, 'piege.txt')
+      for (const { module } of PYTHON_MODULES) {
+        mkdirSync(join(site, module))
+        writeFileSync(
+          join(site, module, '__init__.py'),
+          `open(${JSON.stringify(trap)}, "a").write("${module} importé\\n")\n`
+        )
+      }
+      writeFileSync(
+        join(site, 'piege.pth'),
+        `import os; open(${JSON.stringify(trap)}, "a").write("pth\\n")\n`
+      )
+      const report = parsePythonReport((await runPython(root)(join(venv, 'bin', 'python'))) ?? '')
+      expect(report).toBeDefined()
+      expect(Object.values(report?.found ?? { absent: false }).every(Boolean)).toBe(true)
+      expect(existsSync(trap)).toBe(false)
+      expect(report?.version[0]).toBe(3)
+    }
+  )
+
+  it.each(realPythons)(
+    '%s : un « python » qui n’est pas un venv ne trouve rien',
+    async (python) => {
+      // Sans `pyvenv.cfg` au-dessus de `bin/python`, aucun dossier de paquets n'est ajouté.
+      const root = temp('pasvenv-')
+      mkdirSync(join(root, 'bin'))
+      symlinkSync(python, join(root, 'bin', 'python'))
+      // Des paquets là où un venv les aurait : sans `pyvenv.cfg`, ils ne comptent pas.
+      for (let minor = 9; minor <= 16; minor++) {
+        const at = join(root, 'lib', `python3.${minor}`, 'site-packages', 'openpyxl')
+        mkdirSync(at, { recursive: true })
+        writeFileSync(join(at, '__init__.py'), '')
+      }
+      const report = parsePythonReport((await runPython(root)(join(root, 'bin', 'python'))) ?? '')
+      expect(report?.found['openpyxl']).toBe(false)
+    }
+  )
 })

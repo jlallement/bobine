@@ -23,7 +23,7 @@ const READY = JSON.stringify({
  * skill comme OpenCode 2.3.0 (scénario `skills-office`), outils factices (Python dédié qui ne fait
  * rien : sa réponse est simulée).
  */
-function launch(enabled: { on: boolean }) {
+function launch(enabled: { on: boolean }, contextText?: () => Promise<string>) {
   const root = tempDir('office-')
   const home = mkdtempSync(join(tmpdir(), 'maison-'))
   const bundle = join(root, 'livres')
@@ -75,9 +75,10 @@ function launch(enabled: { on: boolean }) {
     emit: (event) => events.push(event),
     emitList: () => {},
     agentHome: home,
-    officeSkills
+    officeSkills,
+    ...(contextText ? { contextText } : {})
   })
-  return { manager, workspace, toolsDir }
+  return { manager, workspace, toolsDir, officeSkills }
 }
 
 async function waitUntil(test: () => boolean, ms = 10_000): Promise<void> {
@@ -152,14 +153,12 @@ describe.skipIf(!POSIX_MODES)('skills Office dans une Discussion (fiche 296)', (
 
   it('activés pendant qu’une discussion attend (agent déjà lancé) : relancée, son message a les skills', async () => {
     const enabled = { on: false }
-    const { manager } = launch(enabled)
+    const { manager, officeSkills } = launch(enabled)
     const listeners: (() => void)[] = []
     relaunchDiscussionsOnToggle({
-      settings: {
-        onChange: (l) => listeners.push(l),
-        preferences: () => ({ officeSkills: enabled.on })
-      },
-      conversations: manager
+      settings: { onChange: (l) => listeners.push(l) },
+      conversations: manager,
+      skills: officeSkills
     })
     const view = await manager.create({ space: 'discussion' })
     const { id, workspace } = view.summary
@@ -175,6 +174,45 @@ describe.skipIf(!POSIX_MODES)('skills Office dans une Discussion (fiche 296)', (
     )
     await manager.prompt(id, 'Fais un classeur.')
     expect(replies(manager, id)).toContain('J’ai créé **Budget_suivi.xlsx**')
+    manager.stopAll()
+  })
+
+  it('basculé pendant qu’un message se prépare : le message part, la relance attend la fin du tour', async () => {
+    const enabled = { on: false }
+    let release: (text: string) => void = () => {}
+    const slow = new Promise<string>((resolve) => (release = resolve))
+    let reading = false
+    const { manager, officeSkills } = launch(enabled, () => {
+      reading = true
+      return slow
+    })
+    const listeners: (() => void)[] = []
+    relaunchDiscussionsOnToggle({
+      settings: { onChange: (l) => listeners.push(l) },
+      conversations: manager,
+      skills: officeSkills
+    })
+    const view = await manager.create({ space: 'discussion' })
+    const { id, workspace } = view.summary
+    await waitUntil(
+      () => manager.state().conversations.find((c) => c.id === id)?.status === 'ready'
+    )
+    // `@terminal` lu par le main pendant la préparation : la préparation dure jusqu'à `release`.
+    const sent = manager.prompt(id, 'Fais un classeur.', [{ kind: 'context', source: 'terminal' }])
+    // L'hôte prépare le message (il lit `@terminal`) : toujours « prêt », mais pas au repos.
+    await waitUntil(() => reading)
+    enabled.on = true
+    for (const l of listeners) l()
+    // La relance refusée l'est tout de suite (`onlyIfIdle`) : rien n'a été relancé ni posé.
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(existsSync(join(workspace, '.agents'))).toBe(false)
+    expect(manager.state().conversations.find((c) => c.id === id)?.status).toBe('ready')
+    release('sortie du terminal')
+    await sent
+    // Le message est parti (sans les skills : posés avant le lancement seulement)…
+    expect(replies(manager, id)).toContain('Aucun skill « xlsx »')
+    // … puis, l'agent redevenu prêt, il est relancé avec les skills.
+    await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
     manager.stopAll()
   })
 })

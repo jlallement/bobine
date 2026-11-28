@@ -102,6 +102,9 @@ describe('Réglages › Conversations : skills Office (fiche 296)', () => {
     const command = screen.getByLabelText('Commande à coller dans Terminal')
     expect(command.textContent).toBe(OFFICE_COMMAND_WITH_NODE)
     expect(command.tabIndex).toBe(0)
+    expect(text(screen.getByTestId('office-skills-python-note'))).toBe(
+      'La commande utilise le python3 que trouve le Terminal.'
+    )
     expect(announced()).toBe('')
     await act(async () => {
       fireEvent.click(screen.getByTestId('office-skills-copy'))
@@ -154,7 +157,7 @@ describe('Réglages › Conversations : skills Office (fiche 296)', () => {
     mock({ tools: { state: 'noPython' } })
     card(true)
     expect(text(await screen.findByTestId('office-skills-no-python'))).toContain(
-      'Python 3.10 ou plus introuvable sur ce Mac'
+      'Le python3 du Terminal est absent ou plus ancien que 3.10'
     )
     expect(screen.queryByTestId('office-skills-command')).toBeNull()
     fireEvent.click(screen.getByTestId('office-skills-python-org'))

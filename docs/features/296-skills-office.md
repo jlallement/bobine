@@ -121,7 +121,7 @@ commandes « / » de l'utilisateur.
 | **Activé, outils complets** | allumé | ✓ Prêts · Python 3.13 et bibliothèques trouvés · *Licences* · *Vérifier* | Pose les skills à chaque session de Discussion ; donne à l'agent le chemin des outils |
 | **Activé, outils manquants** | allumé | ⚠ Outils manquants : openpyxl, pandas, lxml… · *Vérifier* ; dessous, la commande en entier (bloc de code sans ligatures : « >= » reste « >= ») et son bouton **Copier** | Pose quand même les skills (ils améliorent déjà la forme des Word, relevé 3) |
 | **Commande copiée** | allumé | ✓ Commande copiée : collez-la dans Terminal, puis *Vérifier* | Presse-papiers ; rien lancé |
-| **Python absent ou trop ancien** | allumé | ⚠ Python 3.10 ou plus introuvable sur ce Mac · *python.org* · *Vérifier* | Rien : la commande ne servirait à rien sans Python ; le lien ouvre la page de téléchargement de python.org dans le navigateur |
+| **Python absent ou trop ancien** | allumé | ⚠ Le python3 du Terminal est absent ou plus ancien que 3.10 · *python.org* · *Vérifier* | Rien : la commande ne servirait à rien sans Python ; le lien ouvre la page de téléchargement de python.org dans le navigateur |
 | **Facultatif manquant : LibreOffice** (2ᵉ ligne, avec « Prêts ») | allumé | ⓘ Sans LibreOffice : ni aperçu PDF, ni recalcul des formules · *Pourquoi ?* | Rien ; jamais installé ni proposé au téléchargement |
 | **Facultatif manquant : Node** (2ᵉ ligne) | allumé | ⓘ Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque · *Pourquoi ?* | Commande sans la partie Node |
 | **Skill du même nom** (2ᵉ ligne) | allumé | ⚠ Un skill « xlsx » existe déjà dans `~/.agents/skills` : l'agent pourrait prendre le vôtre | Existence seulement, ni lecture ni modification ; priorité : R4 |
@@ -275,7 +275,7 @@ pas.
 | `….copy` | Copier | Copy |
 | `….copied` | Commande copiée : collez-la dans Terminal, puis vérifiez. | Command copied: paste it in Terminal, then check again. |
 | `….check` | Vérifier | Check |
-| `….noPython` | Python 3.10 ou plus introuvable sur ce Mac | Python 3.10 or newer not found on this Mac |
+| `….noPython` | Le python3 du Terminal est absent ou plus ancien que 3.10 | Terminal’s python3 is missing or older than 3.10 |
 | `….pythonOrg` | python.org | python.org |
 | `….noLibreOffice` | Sans LibreOffice : ni aperçu PDF, ni recalcul des formules | Without LibreOffice: no PDF preview, no formula recalculation |
 | `….noNode` | Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque | Without Node: new Word and PowerPoint files are made without their library |
@@ -374,6 +374,9 @@ pas.
   `toolCall`) ; « skill · » en gris, le nom en clair, comme la maquette.
 - **Copie refusée par le système** : un état de plus, « Copie impossible : sélectionnez la commande
   et copiez-la. » (non dessiné).
+- **Python introuvable** (revue du testeur) : « Le python3 du Terminal est absent ou plus ancien
+  que 3.10 » au lieu de « Python 3.10 ou plus introuvable sur ce Mac », et sous la commande une
+  ligne « La commande utilise le python3 que trouve le Terminal. » (non dessinée).
 - **Pendant la vérification**, rien n'est affiché sous l'aide (≈ 0,1 s) ; pas d'état « en cours ».
 - **Ligatures** : le bloc de commande pose le réglage des ligatures du code (garde-fou de la fiche
   145), puis l'annule par `font-feature-settings` (`'liga' 0, 'calt' 0`) : jamais de ligature,
@@ -553,3 +556,56 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
   prêts, mais une discussion dont l'agent tourne déjà ne reçoit leur chemin (consigne, `PATH`)
   qu'au prochain lancement de son agent (nouvelle discussion, « Relancer », réveil) — relancer
   aussi sur « Vérifier » quand les outils deviennent prêts ? Non codé.
+- **2026-11-28** — Revue adverse du testeur (`40b69e68`), corrigée à la cause ; ses 13 essais
+  gardés tels quels (`src/main/office-skills/revue-296.test.ts`, deux `!` remplacés sans rien
+  affaiblir) :
+  1. **Bloquant, vérification fausse sur Python 3.9 et 3.10** : sans `site`, `sysconfig` rendait
+     les dossiers du Python d'origine. `CHECK_PROGRAM` prend maintenant le venv au-dessus de
+     `sys.executable`, reconnu à son `pyvenv.cfg`, et ses chemins par
+     `get_paths(scheme="posix_prefix", vars={base, platbase})` ; un « python » qui n'est pas un
+     venv ne trouve rien. Prouvé sur cette machine avec Python 3.9.6 (outils d'Apple, lancé
+     directement par l'essai, jamais `/usr/bin/python3`) et 3.15.2 (Homebrew) : modules trouvés,
+     aucun importé, aucun `.pth` exécuté (paquets piégés). **Pas de 3.10 à 3.14 ici** : workflow
+     `office-pythons.yml` (à la main, macOS, `setup-python` 3.10 à 3.14, à épingler par SHA).
+  2. **Variables d'essai lues dans l'app packagée** : `BOBINE_OFFICE_MACHINE_PYTHON` et
+     `BOBINE_OFFICE_LIBREOFFICE` ignorées quand `app.isPackaged`. Et tout chemin écrit dans la
+     consigne passe par `agentPath` : absolu, sans caractère de contrôle ni accent grave, sinon
+     rien n'est écrit (la phrase des outils disparaît si le chemin de Python est refusé).
+  3. **Retrait trop large** : Bobine marque les dossiers qu'elle crée (`.bobine-office-created`
+     dans `.agents` et `.agents/skills`) et ne retire que ceux-là, vides ; les dossiers de travail
+     repris sont seulement ceux au nom exact de Bobine, et seulement là où elle a posé quelque
+     chose. Jamais activés : ni écriture ni suppression.
+  4. **Relance pendant qu'un message se prépare** : `restart(id, onlyIfIdle)` (manager) s'en
+     remet à `AgentHost.idle` (prêt et rien en préparation, comme `afterTurnLimit`). Essai : un
+     `@terminal` lent garde le message en préparation pendant la bascule ; le message part, la
+     relance suit la fin du tour.
+  5. **Deux bascules rapides** : la relance rejoint le réglage. Le service retient, par dossier,
+     le réglage de chaque lancement (`followsSetting`) ; à chaque changement du réglage et chaque
+     fois qu'un agent de discussion redevient prêt, ceux qui ne le suivent pas sont relancés
+     (une seule relance à la fois). Plus de dépendance à la seule bascule.
+  6. **Délai non tenu** : un minuteur à part tue le Python dédié par `SIGKILL` au délai et rend
+     « rien » ; une sortie arrivée après n'est jamais acceptée.
+  7. **Textes** : « Pourquoi ? » de LibreOffice ne promet plus que ce qui est vrai (chemin donné
+     quand les outils Python sont prêts). Python de la machine : Bobine regarde maintenant le
+     `python3` que la commande utilisera, le premier du `PATH` du shell de connexion (jamais
+     lancé ; celui d'Apple compte comme trop ancien) ; ligne « Le python3 du Terminal est absent
+     ou plus ancien que 3.10 », et sous la commande « La commande utilise le python3 que trouve
+     le Terminal. ». Limite : un Python installé pendant que Bobine tourne n'est vu qu'après
+     « Relire le PATH » (Réglages › Agents) ou un relancement de Bobine.
+  - **M3** : l'essai du testeur le tue (course simulée entre `lstat` et le vrai chemin) ; mon
+    rapport disait le contraire. **Course restante** : après ce contrôle, les écritures passent
+    par des chemins, pas par des descripteurs. Acceptable : la pose se fait juste avant le
+    lancement de l'agent de la discussion, l'ancien processus arrêté ; Bobine elle-même n'écrit
+    pas ailleurs en même temps. Restent un aparté de la même discussion lancé pendant que son
+    agent travaille, et un agent qui écrit partout sans demander : au pire, des copies des
+    fichiers publics des skills arrivent là où mène un lien posé à cet instant, sans rien écraser
+    (`COPYFILE_EXCL`, dossier neuf) ; aucune suppression ne suit un lien (`rename` et `rmSync`
+    agissent sur le lien lui-même).
+  - Le dossier `.agents/skills` créé par Bobine porte un fichier caché de plus : OpenCode ne lit
+    que les sous-dossiers à `SKILL.md` (R3 relevé sans ce fichier : à revoir à la recette).
+  - Mutations après la revue (journal `296-code/mutations-journal.txt`) : 47, toutes tuées, dont
+    les 15 nouvelles (programme sans base imposée, sans `pyvenv.cfg`, minuteur, variables dans
+    l'app packagée, chemin piégé, dossiers de l'utilisateur, relance pendant une préparation,
+    rattrapage, une relance à la fois, premier `python3` du `PATH`, note de la commande). Trois
+    ont d'abord survécu parce qu'une autre défense les couvrait (variables et chemin piégé,
+    marque et ménage, `pyvenv.cfg` sans paquets à côté) : chaque défense a maintenant son essai.

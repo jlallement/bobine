@@ -894,9 +894,13 @@ export class ConversationManager {
     this.liveHost(id).retryTurn()
   }
 
-  /** « Relancer » après une panne : même session, fil de l'app gardé tel quel. */
-  async restart(id: string): Promise<void> {
+  /**
+   * « Relancer » après une panne : même session, fil de l'app gardé tel quel. `onlyIfIdle` : rien
+   * si l'agent n'est pas prêt ou qu'un message se prépare (skills Office, fiche 296).
+   */
+  async restart(id: string, onlyIfIdle = false): Promise<void> {
     const conversation = this.get(id)
+    if (onlyIfIdle && !conversation.host?.idle) return
     // La file d'attente passe au nouvel hôte (fiche 043) ; elle repart à la demande de l'utilisateur.
     const old = conversation.host
     const queued = old?.takeQueued() ?? []

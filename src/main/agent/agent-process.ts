@@ -14,7 +14,7 @@ import { startProcess } from '../process-tree'
 import { acpExchanges } from './acp-exchanges'
 import { AcpLog, formatDuration, type Direction } from './acp-log'
 import { ProgressLines } from './agent-progress'
-import { spawnError } from './process-utils'
+import { errorMessage, spawnError } from './process-utils'
 import type { AgentProfile } from './profiles'
 import { t } from 'i18next'
 
@@ -195,4 +195,18 @@ export async function launchInputs(options: {
   const credentials = (await options.credentials?.()) ?? {}
   const env = (await options.beforeLaunch?.()) ?? {}
   return { credentials, env }
+}
+
+/**
+ * Message d'un tour en échec. Licence refusée au tour (Bob 2.0.9 la demande par un formulaire au
+ * premier message, fiche 163) : une explication plutôt que l'erreur brute. Sorti de l'hôte (taille
+ * bornée, fiche 089).
+ */
+export function turnErrorMessage(
+  error: unknown,
+  profile: Pick<AgentProfile, 'license' | 'label'>
+): string {
+  const message = errorMessage(error)
+  if (!profile.license?.pattern.test(message)) return message
+  return t('agentHost.licenseAtPrompt', { name: profile.label })
 }

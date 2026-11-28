@@ -43,6 +43,18 @@ export const PLACED_MARK = '.bobine-office-skill'
 /** Préfixe des dossiers de travail (copie en cours, ancienne copie) dans `.agents/skills`. */
 const WORK_PREFIX = '.bobine-'
 
+/**
+ * Nom exact d'un dossier de travail de Bobine : seuls ceux-là sont repris après un arrêt brutal ;
+ * un `.bobine-…` de l'utilisateur n'est jamais touché.
+ */
+const WORK_NAME = /^\.bobine-(new|old)-(docx|xlsx|pptx|pdf)-\d+-[0-9a-f]{8}$/
+
+/**
+ * Marque d'un dossier (`.agents`, `.agents/skills`) que Bobine a créé : seul un dossier marqué, et
+ * vide de tout le reste, est retiré avec les skills. Un dossier de l'utilisateur ne l'est jamais.
+ */
+export const CREATED_MARK = '.bobine-office-created'
+
 /** Ce que la pose a fait. */
 export interface PlaceOutcome {
   /** Skills posés ou remis (copie changée ou absente). */
@@ -79,6 +91,7 @@ function skillsDir(folder: string, create: boolean): { dir: string } | { refused
     if (!stat) {
       if (!create) return { refused: `${part} absent` }
       mkdirSync(dir)
+      closeSync(openSync(join(dir, CREATED_MARK), 'wx'))
       continue
     }
     // Un lien symbolique (ou un fichier) à la place du dossier : jamais suivi.
@@ -183,7 +196,7 @@ function install(bundle: string, dir: string, skill: OfficeSkill, replace: boole
 /** Dossiers de travail laissés par un arrêt brutal (copie à moitié faite) : retirés. */
 function sweepWork(dir: string): void {
   for (const name of readdirSync(dir)) {
-    if (!name.startsWith(WORK_PREFIX)) continue
+    if (!WORK_NAME.test(name)) continue
     const path = join(dir, name)
     if (isRealDir(lstatOrUndefined(path))) rmSync(path, { recursive: true, force: true })
   }
@@ -222,29 +235,43 @@ export function placeOfficeSkills(folder: string, bundle: string): PlaceOutcome 
   }
 }
 
+/** Dossier créé par Bobine (marqué) et vide de tout le reste : retiré ; sinon laissé. */
+function removeIfOursAndEmpty(dir: string): void {
+  const mark = join(dir, CREATED_MARK)
+  if (!lstatOrUndefined(mark)?.isFile()) return
+  const rest = readdirSync(dir).filter((name) => name !== CREATED_MARK)
+  if (rest.length > 0) return
+  rmSync(mark, { force: true })
+  try {
+    rmdirSync(dir)
+  } catch {
+    // Quelque chose y est arrivé entre-temps : laissé.
+  }
+}
+
 /**
  * Retire les skills posés par Bobine (marqués) ; un dossier du même nom sans marque reste. Puis
- * `.agents/skills` et `.agents`, s'ils sont vides. Ne lève jamais.
+ * `.agents/skills` et `.agents`, seulement si Bobine les a créés et qu'ils sont vides. Rien n'a
+ * jamais été posé : rien n'est écrit ni supprimé. Ne lève jamais.
  */
 export function removeOfficeSkills(folder: string): OfficeSkill[] {
   const removed: OfficeSkill[] = []
   try {
     const found = skillsDir(folder, false)
     if ('refused' in found) return removed
-    sweepWork(found.dir)
+    // Dossiers de travail repris seulement là où Bobine a posé quelque chose (dossier créé par
+    // elle, ou un skill marqué) : jamais activés, rien n'est touché.
+    const ours =
+      !!lstatOrUndefined(join(found.dir, CREATED_MARK))?.isFile() ||
+      OFFICE_SKILLS.some((skill) => placedByBobine(join(found.dir, skill)) === true)
+    if (ours) sweepWork(found.dir)
     for (const skill of OFFICE_SKILLS) {
       const target = join(found.dir, skill)
       if (placedByBobine(target) !== true) continue
       rmSync(target, { recursive: true, force: true })
       removed.push(skill)
     }
-    for (const dir of [found.dir, join(folder, '.agents')]) {
-      try {
-        rmdirSync(dir)
-      } catch {
-        // Pas vide (autre chose dedans) : laissé.
-      }
-    }
+    for (const dir of [found.dir, join(folder, '.agents')]) removeIfOursAndEmpty(dir)
   } catch (error) {
     log.warn('Skills Office non retirés :', error)
   }

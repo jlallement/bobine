@@ -48,6 +48,14 @@ export interface OfficeLaunch {
  * Les schémas XSD des skills ne sont pas livrés (R12) : `validate.py` signale chaque partie en
  * erreur ; l'agent le sait plutôt que de « réparer » un fichier valide.
  */
+/**
+ * Un chemin qu'on peut écrire dans la consigne de l'agent : absolu, sans caractère de contrôle (ni
+ * retour à la ligne), sans accent grave ; sinon `undefined` (refusé plutôt qu'échappé à moitié).
+ */
+export function agentPath(path: string): string | undefined {
+  return path.startsWith('/') && !/[\u0000-\u001f\u007f-\u009f`]/.test(path) ? path : undefined
+}
+
 export function officeContext(
   report: ToolsReport | undefined,
   paths: ReturnType<typeof toolsPaths>,
@@ -61,11 +69,16 @@ export function officeContext(
           'The Office skills in .agents/skills (docx, xlsx, pptx, pdf) come without their XSD schemas:',
           'scripts/office/validate.py reports every part as an error, so do not rely on it.'
         ]
-  if (report?.tools.state === 'ready') {
-    const node = report.nodeModules ? `, Node modules are in \`${paths.nodeModules}\`` : ''
-    const soffice = report.soffice ? ` and LibreOffice as \`${report.soffice}\`` : ''
+  // Chemins mis dans la consigne : seulement des chemins absolus sans caractère de contrôle ni
+  // accent grave (un nom de dossier piégé n'y écrit jamais d'instruction) ; sinon, rien.
+  const python = agentPath(paths.python)
+  if (report?.tools.state === 'ready' && python) {
+    const modules = report.nodeModules ? agentPath(paths.nodeModules) : undefined
+    const soffice = report.soffice ? agentPath(report.soffice) : undefined
+    const node = modules ? `, Node modules are in \`${modules}\`` : ''
+    const office = soffice ? ` and LibreOffice as \`${soffice}\`` : ''
     lines.push(
-      `Office tools are provided: run Python as \`${paths.python}\`${node}${soffice}. Use them as they are.`
+      `Office tools are provided: run Python as \`${python}\`${node}${office}. Use them as they are.`
     )
   }
   return lines.length ? lines.join('\n') : undefined
@@ -73,6 +86,8 @@ export function officeContext(
 
 export class OfficeSkills {
   private readonly deps: OfficeSkillsDeps
+  /** Par dossier de discussion : skills activés ou non au dernier lancement de son agent. */
+  private readonly prepared = new Map<string, boolean>()
 
   constructor(deps: OfficeSkillsDeps) {
     this.deps = deps
@@ -91,6 +106,15 @@ export class OfficeSkills {
       ...(hasMachinePython ? { hasMachinePython } : {}),
       ...(libreOfficeApp ? { libreOfficeApp } : {})
     })
+  }
+
+  /**
+   * Le dernier lancement de l'agent de ce dossier a-t-il suivi le réglage actuel ? `undefined` :
+   * aucun lancement préparé ici (rien à rattraper).
+   */
+  followsSetting(folder: string): boolean | undefined {
+    const at = this.prepared.get(folder)
+    return at === undefined ? undefined : at === this.deps.enabled()
   }
 
   /** Texte de la licence des skills livrés (les quatre sont identiques, Apache 2.0). */
@@ -135,7 +159,9 @@ export class OfficeSkills {
   async prepare(folder: string, basePath: string | undefined): Promise<OfficeLaunch> {
     const { supported, enabled, bundle } = this.deps
     if (!supported) return { env: {} }
-    if (!enabled()) {
+    const on = enabled()
+    this.prepared.set(folder, on)
+    if (!on) {
       removeOfficeSkills(folder)
       return { env: {} }
     }

@@ -633,7 +633,7 @@ async function start(): Promise<void> {
     committedSince: (workspace, paths, since) => committedSince(gitRun, workspace, paths, since)
   })
   // Skills Office (fiche 296, R3b) : interrupteur changé, agents de discussion au repos relancés.
-  relaunchDiscussionsOnToggle({ settings, conversations })
+  relaunchDiscussionsOnToggle({ settings, conversations, skills: officeSkills.service })
   // Résumés d'avant la fiche 266 : leur gratuité relue du fil, en arrière-plan.
   void conversations.settleFreeDigests()
 

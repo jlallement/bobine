@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OFFICE_SKILLS } from '@shared/office-skills'
-import { PLACED_MARK, placeOfficeSkills, removeOfficeSkills } from './place'
+import { CREATED_MARK, PLACED_MARK, placeOfficeSkills, removeOfficeSkills } from './place'
 import { POSIX_MODES } from '../test-platform'
 
 const made: string[] = []
@@ -67,7 +67,7 @@ describe.skipIf(!POSIX_MODES)('pose des skills Office dans une discussion (fiche
       expect(lstatSync(join(target, PLACED_MARK)).isFile()).toBe(true)
     }
     // Aucun dossier de travail laissé.
-    expect(readdirSync(skillsOf(folder)).sort()).toEqual([...OFFICE_SKILLS].sort())
+    expect(readdirSync(skillsOf(folder)).sort()).toEqual([CREATED_MARK, ...OFFICE_SKILLS].sort())
   })
 
   it('deuxième lancement : rien à refaire ; un fichier changé ou ajouté par l’agent est remis', () => {
@@ -181,7 +181,7 @@ describe.skipIf(!POSIX_MODES)('pose des skills Office dans une discussion (fiche
     const source = bundle()
     const folder = temp('discussion-')
     placeOfficeSkills(folder, source)
-    const leftover = join(skillsOf(folder), '.bobine-new-xlsx-1-abcd')
+    const leftover = join(skillsOf(folder), '.bobine-new-xlsx-1-abcd1234')
     mkdirSync(leftover)
     writeFileSync(join(leftover, 'SKILL.md'), 'à moitié')
     placeOfficeSkills(folder, source)
@@ -192,7 +192,7 @@ describe.skipIf(!POSIX_MODES)('pose des skills Office dans une discussion (fiche
     const folder = temp('discussion-')
     const outcome = placeOfficeSkills(folder, join(temp('vide-'), 'absent'))
     expect(outcome.refused).toBe('erreur')
-    expect(readdirSync(skillsOf(folder))).toEqual([])
+    expect(readdirSync(skillsOf(folder))).toEqual([CREATED_MARK])
   })
 })
 
@@ -212,12 +212,42 @@ describe.skipIf(!POSIX_MODES)('retrait des skills Office (fiche 296)', () => {
     placeOfficeSkills(folder, source)
     mkdirSync(join(skillsOf(folder), 'autre'))
     removeOfficeSkills(folder)
-    expect(readdirSync(skillsOf(folder))).toEqual(['autre'])
+    expect(readdirSync(skillsOf(folder)).sort()).toEqual([CREATED_MARK, 'autre'])
   })
 
   it('sans `.agents` : rien à faire, rien créé', () => {
     const folder = temp('discussion-')
     expect(removeOfficeSkills(folder)).toEqual([])
     expect(readdirSync(folder)).toEqual([])
+  })
+
+  it('`.agents` de l’utilisateur : gardé ; seul `.agents/skills`, créé par Bobine, s’en va', () => {
+    const source = bundle()
+    const folder = temp('discussion-')
+    mkdirSync(join(folder, '.agents'))
+    placeOfficeSkills(folder, source)
+    expect(readdirSync(join(folder, '.agents'))).toEqual(['skills'])
+    removeOfficeSkills(folder)
+    expect(readdirSync(join(folder, '.agents'))).toEqual([])
+  })
+
+  it('jamais activés : un `.agents/skills` de l’utilisateur n’est ni modifié ni retiré', () => {
+    const folder = temp('discussion-')
+    const own = join(skillsOf(folder), '.bobine-new-xlsx-1-abcd1234')
+    mkdirSync(own, { recursive: true })
+    // Même un nom de dossier de travail : sans `.agents/skills` créé par Bobine, il reste.
+    expect(removeOfficeSkills(folder)).toEqual([])
+    expect(existsSync(own)).toBe(true)
+  })
+
+  it('un `.bobine-…` de l’utilisateur à côté des skills de Bobine : jamais repris', () => {
+    const source = bundle()
+    const folder = temp('discussion-')
+    placeOfficeSkills(folder, source)
+    const own = join(skillsOf(folder), '.bobine-mes-notes')
+    mkdirSync(own)
+    placeOfficeSkills(folder, source)
+    removeOfficeSkills(folder)
+    expect(existsSync(own)).toBe(true)
   })
 })

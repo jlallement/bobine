@@ -49,8 +49,9 @@ export function appOfficeSkills(
     },
     run: runPython(tmpdir()),
     // Essais de bout en bout seulement : Python de la machine et LibreOffice imposés (`oui` /
-    // `non`, chemin de `soffice`), jamais ceux de la machine d'essai.
-    ...imposedForTests(process.env)
+    // `non`, chemin de `soffice`), jamais ceux de la machine d'essai. Ignorés dans l'app
+    // packagée (comme `BOBINE_FAKE_MCP_AUTH`, fiche 293).
+    ...imposedForTests(process.env, app.isPackaged)
   })
   return {
     service,
@@ -65,8 +66,10 @@ export function appOfficeSkills(
 
 /** Ce que les essais imposent (`BOBINE_OFFICE_MACHINE_PYTHON`, `BOBINE_OFFICE_LIBREOFFICE`). */
 export function imposedForTests(
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  packaged: boolean
 ): Pick<OfficeSkillsDeps, 'hasMachinePython' | 'libreOfficeApp'> {
+  if (packaged) return {}
   const machine = env['BOBINE_OFFICE_MACHINE_PYTHON']
   const soffice = env['BOBINE_OFFICE_LIBREOFFICE']
   return {

@@ -5,30 +5,24 @@
  * - **Python dédié** (`<outils>/python/bin/python`, posé par la commande de l'utilisateur) : lancé
  *   **une fois**, sans shell, isolé (`-I` : ni variables `PYTHON*`, ni dossier courant, ni site de
  *   l'utilisateur ; `-S` : pas de `site`, donc aucun fichier `.pth` des paquets exécuté), dossier
- *   courant temporaire, environnement réduit, délai de 10 s, sortie bornée et lue comme des
- *   données. Le court programme cherche chaque module par `importlib.util.find_spec`, qui localise
- *   un module de premier niveau **sans l'importer**.
+ *   courant temporaire, environnement réduit, sortie bornée et lue comme des données. Délai de
+ *   10 s tenu : au-delà, le processus est tué (`SIGKILL`) et sa sortie n'est jamais acceptée. Le
+ *   court programme cherche chaque module par `importlib.util.find_spec`, qui localise un module
+ *   de premier niveau **sans l'importer**.
  * - **Node** : `node` et `npm` cherchés dans le `PATH` des agents (fichiers exécutables, rien
  *   lancé) ; bibliothèques : présence de leur `package.json`.
  * - **LibreOffice** : présence de `soffice` (dans `/Applications` ou le `PATH`), rien lancé.
  * - **Python de la machine** (quand le dédié manque, pour choisir entre la commande et « Python
- *   introuvable », R16) : jamais exécuté. Les candidats sont lus par leur vrai chemin, qui porte la
- *   version (`…/python3.13`, `…/Versions/3.12/…`). **`/usr/bin/python3` n'est jamais lancé ni
- *   retenu** : sur un Mac sans les outils d'Apple, il ouvre une fenêtre d'installation, et il est
- *   en 3.9.
+ *   introuvable », R16) : celui qu'utilisera la commande, le premier `python3` du `PATH` du shell
+ *   de connexion (celui du Terminal), **jamais exécuté** : sa version est lue dans son vrai chemin
+ *   (`…/python3.13`, `…/Versions/3.12/…`). Celui d'Apple (`/usr/bin/python3`, outils en ligne de
+ *   commande, Xcode) compte comme trop ancien (3.9) ; il n'est jamais lancé (sur un Mac sans les
+ *   outils d'Apple, il ouvre une fenêtre d'installation).
  * - **Même nom** : un skill `docx`, `xlsx`, `pptx` ou `pdf` dans un emplacement global qu'un profil
  *   d'agent déclare (`globalSkillDirs`) : existence seulement (`lstat`), jamais lu.
  */
 import { execFile } from 'node:child_process'
-import {
-  accessSync,
-  constants,
-  existsSync,
-  lstatSync,
-  readdirSync,
-  realpathSync,
-  statSync
-} from 'node:fs'
+import { accessSync, constants, existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   MIN_PYTHON,
@@ -48,14 +42,19 @@ const MAX_OUTPUT = 4096
 
 /**
  * Programme lancé par le Python dédié. Sans `site` (`-S`), le dossier des paquets du venv est
- * ajouté à la main (`sysconfig`, préfixe du venv connu dès le démarrage par `pyvenv.cfg`) ;
- * `find_spec` ne fait que localiser les modules de premier niveau.
+ * calculé à la main : le venv est le dossier au-dessus de `bin/python` (`sys.executable`), reconnu
+ * à son `pyvenv.cfg` ; ses chemins viennent de `sysconfig` avec le schéma `posix_prefix` et ce
+ * dossier pour base. Sans schéma ni base imposés, un Python 3.9 ou 3.10 (et le Python « framework »
+ * d'Apple) donnerait ceux du Python d'origine (revue de la fiche 296). `find_spec` ne fait que
+ * localiser les modules de premier niveau : aucun n'est importé.
  */
 export const CHECK_PROGRAM = [
-  'import importlib.util, json, sys, sysconfig',
-  'paths = sysconfig.get_paths()',
-  'for key in ("purelib", "platlib"):',
-  '    if paths.get(key) and paths[key] not in sys.path: sys.path.append(paths[key])',
+  'import importlib.util, json, os, sys, sysconfig',
+  'venv = os.path.dirname(os.path.dirname(sys.executable))',
+  'if os.path.isfile(os.path.join(venv, "pyvenv.cfg")):',
+  '    paths = sysconfig.get_paths(scheme="posix_prefix", vars={"base": venv, "platbase": venv})',
+  '    for key in ("purelib", "platlib"):',
+  '        if paths.get(key) and paths[key] not in sys.path: sys.path.append(paths[key])',
   `mods = ${JSON.stringify(PYTHON_MODULES.map((m) => m.module))}`,
   'found = {m: importlib.util.find_spec(m) is not None for m in mods}',
   'print(json.dumps({"version": list(sys.version_info[:3]), "found": found}))'
@@ -104,27 +103,38 @@ export const runPython =
   (cwd: string, timeout = PYTHON_CHECK_TIMEOUT_MS): RunPython =>
   (python) =>
     new Promise((resolve) => {
-      execFile(
+      let settled = false
+      const done = (out: string | undefined) => {
+        if (settled) return
+        settled = true
+        clearTimeout(deadline)
+        resolve(out)
+      }
+      const child = execFile(
         python,
         ['-I', '-S', '-c', CHECK_PROGRAM],
         {
           cwd,
           // Rien de l'environnement de l'app : ni PYTHON*, ni proxy, ni clé.
           env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' },
-          timeout,
           maxBuffer: MAX_OUTPUT,
           windowsHide: true,
           shell: false
         },
         (error, stdout) => {
-          if (error) {
+          if (error)
             log.info(`Outils Office : Python dédié en échec (${error.message.split('\n')[0]})`)
-            resolve(undefined)
-            return
-          }
-          resolve(stdout)
+          done(error ? undefined : stdout)
         }
       )
+      // Délai tenu par ce minuteur seul : `SIGKILL` (un `SIGTERM` peut être ignoré), et rien
+      // d'accepté après lui.
+      const deadline = setTimeout(() => {
+        child.kill('SIGKILL')
+        log.info('Outils Office : Python dédié trop lent, abandonné')
+        done(undefined)
+      }, timeout)
+      deadline.unref()
     })
 
 const isExecutableFile = (path: string): boolean => {
@@ -173,49 +183,22 @@ export function pythonVersionOf(
   return match ? `${match[1]}.${match[2]}` : null
 }
 
-/** Candidats `python3` de la machine (R16), dans l'ordre : `PATH`, Homebrew, python.org. */
-export function pythonCandidates(
-  path: string | undefined,
-  frameworks = '/Library/Frameworks'
-): string[] {
-  const fromPath = (path ?? '')
-    .split(':')
-    .filter((dir) => dir.startsWith('/'))
-    .map((dir) => join(dir, 'python3'))
-  let versions: string[] = []
-  try {
-    versions = readdirSync(join(frameworks, 'Python.framework', 'Versions'))
-      .sort()
-      .reverse()
-  } catch {
-    // Pas de Python de python.org.
-  }
-  return [
-    ...new Set([
-      ...fromPath,
-      '/opt/homebrew/bin/python3',
-      '/usr/local/bin/python3',
-      ...versions.map((v) => join(frameworks, 'Python.framework', 'Versions', v, 'bin', 'python3'))
-    ])
-  ].filter((candidate) => candidate !== '/usr/bin/python3')
-}
-
 /**
- * Un Python 3.10 ou plus semble là : version lue et assez récente, ou version inconnue (la commande
- * s'arrête d'elle-même avec « Python 3.10 or newer is required »).
+ * Le `python3` qu'utilisera la commande est-il en 3.10 ou plus ? Le premier du `PATH` (celui du
+ * Terminal), jamais exécuté : version lue, ou inconnue (la commande s'arrête d'elle-même avec
+ * « Python 3.10 or newer is required ») ; celui d'Apple compte comme trop ancien ; aucun : non.
  */
 export function machineHasPython(
   path: string | undefined,
-  versionOf: (candidate: string) => string | null | undefined = pythonVersionOf,
-  frameworks?: string
+  versionOf: (candidate: string) => string | null | undefined = pythonVersionOf
 ): boolean {
-  return pythonCandidates(path, frameworks).some((candidate) => {
-    const version = versionOf(candidate)
-    if (version === undefined) return false
-    if (version === null) return true
-    const [major, minor] = version.split('.').map(Number)
-    return atLeast(major ?? 0, minor ?? 0)
-  })
+  const first = findOnPath('python3', path)
+  if (!first) return false
+  const version = versionOf(first)
+  if (version === undefined) return false
+  if (version === null) return true
+  const [major, minor] = version.split('.').map(Number)
+  return atLeast(major ?? 0, minor ?? 0)
 }
 
 /** Où sont les outils (dossier fixe, le même pour tous les profils de Bobine). */

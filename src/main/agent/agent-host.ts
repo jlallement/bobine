@@ -42,7 +42,7 @@ import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
 import type { ChildSession, SubagentStream } from './adapters'
-import { launchAgent, launchInputs, type AgentProcess } from './agent-process'
+import { launchAgent, launchInputs, turnErrorMessage, type AgentProcess } from './agent-process'
 import { AppToolsBridge } from './app-tools-bridge'
 import { AppToolsEndpoint, type AppToolsEndpointOptions } from './app-tools-endpoint'
 import { announcementOf, type AgentAnnouncement } from './capabilities'
@@ -727,27 +727,27 @@ export class AgentHost {
         this.setStatus('needs-action')
         return false
       }
-      this.options.emit({ type: 'turn-error', message: this.turnErrorMessage(error) })
+      this.options.emit({
+        type: 'turn-error',
+        message: turnErrorMessage(error, this.options.profile)
+      })
     }
     return false
   }
 
   /**
-   * Message d'un tour en échec. Licence refusée au tour (Bob 2.0.9 la demande par un formulaire
-   * au premier message, fiche 163) : une explication plutôt que l'erreur brute.
+   * Prêt et aucun message en préparation (pièces jointes, rejeu, contexte) : un « Relancer » ne
+   * perdrait rien (fiche 296 : relance des discussions à l'interrupteur des skills Office).
    */
-  private turnErrorMessage(error: unknown): string {
-    const message = errorMessage(error)
-    if (!this.options.profile.license?.pattern.test(message)) return message
-    return t('agentHost.licenseAtPrompt', { name: this.options.profile.label })
+  get idle(): boolean {
+    return this.is('ready') && !this.preparing
   }
 
   /** Nouvelle tentative du tour (fiche 142) : l'agent répond de nouveau au même message. */
   private resendTurn(blocks: ContentBlock[]): void {
     const { connection, sessionId } = this
-    const idle = this.is('ready') && !this.preparing
-    if (!connection || !sessionId || !(this.is('busy') || idle)) return this.retry.clear()
-    if (idle) this.setStatus('busy')
+    if (!connection || !sessionId || !(this.is('busy') || this.idle)) return this.retry.clear()
+    if (this.idle) this.setStatus('busy')
     void this.runTurn(connection, sessionId, blocks)
   }
 

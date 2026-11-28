@@ -269,6 +269,10 @@ function CommandBlock({ command, onCopy }: { command: string; onCopy: () => void
         <Copy size={13} aria-hidden />
         {t('settings.conversation.officeSkills.copy')}
       </button>
+      {/* Ce que la commande utilisera, dit sans détour (revue de la fiche 296). */}
+      <p className="office-why office-command-note" data-testid="office-skills-python-note">
+        {t('settings.conversation.officeSkills.pythonNote')}
+      </p>
     </div>
   )
 }

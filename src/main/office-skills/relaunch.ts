@@ -1,36 +1,56 @@
 /**
- * Interrupteur des skills Office changé (fiche 296) : les agents de discussion vivants et au repos
- * sont relancés (« Relancer », même session), pour que leur prochain message ait — ou n'ait plus —
- * les skills. Relevé R3b (OpenCode 2.3.0, 2026-11-28) : des skills posés après le lancement de
- * l'agent ne sont pas chargés (« Unable to load skill xlsx ») ; la pose se fait donc avant chaque
- * lancement. Un agent au travail n'est jamais interrompu : il les aura à son prochain lancement.
+ * Le réglage des skills Office et l'état réel des discussions se rejoignent (fiche 296) : un agent
+ * de discussion vivant, au repos (prêt, aucun message en préparation), dont le dernier lancement a
+ * suivi l'autre valeur du réglage est relancé (« Relancer », même session) — pour que son prochain
+ * message ait, ou n'ait plus, les skills. Relevé R3b (OpenCode 2.3.0, 2026-11-28) : des skills
+ * posés après le lancement de l'agent ne sont pas chargés ; la pose se fait donc avant chaque
+ * lancement.
+ *
+ * Quand : à chaque changement du réglage, et chaque fois qu'un agent de discussion redevient prêt
+ * (fin de son démarrage ou d'un tour). Un agent qui démarre, travaille ou prépare un message n'est
+ * jamais interrompu : il est rattrapé quand il redevient prêt (deux bascules rapides comprises).
+ * Pas de boucle : une relance prépare l'agent avec le réglage du moment, qui suit alors.
  */
-import type { ConversationsState } from '@shared/agent'
+import type { AgentEvent, ConversationsState } from '@shared/agent'
 import { log } from '../log'
 
 export interface ToggleDeps {
-  settings: {
-    onChange: (listener: () => void) => unknown
-    preferences: () => { officeSkills: boolean }
-  }
+  settings: { onChange: (listener: () => void) => unknown }
   conversations: {
     state: () => ConversationsState
-    restart: (id: string) => Promise<void>
+    /** `onlyIfIdle` : rien si l'agent n'est pas prêt ou qu'un message se prépare. */
+    restart: (id: string, onlyIfIdle: boolean) => Promise<void>
+    subscribe: (listeners: {
+      event?: (payload: { conversationId: string; event: AgentEvent }) => void
+    }) => unknown
   }
+  skills: { followsSetting: (folder: string) => boolean | undefined }
 }
 
-export function relaunchDiscussionsOnToggle({ settings, conversations }: ToggleDeps): void {
-  let last = settings.preferences().officeSkills
-  settings.onChange(() => {
-    const now = settings.preferences().officeSkills
-    if (now === last) return
-    last = now
+export function relaunchDiscussionsOnToggle({ settings, conversations, skills }: ToggleDeps): void {
+  /** Relances en cours : une seule à la fois par conversation. */
+  const relaunching = new Set<string>()
+  const reconcile = (only?: string) => {
     for (const c of conversations.state().conversations) {
-      // Seulement un agent vivant et au repos : ni endormi (il le sera au réveil), ni au travail.
-      if (c.space !== 'discussion' || c.status !== 'ready') continue
-      conversations.restart(c.id).catch((error: unknown) => {
-        log.warn(`Skills Office : relance de la discussion ${c.id.slice(0, 8)} impossible :`, error)
-      })
+      if (only !== undefined && c.id !== only) continue
+      if (c.space !== 'discussion' || c.status !== 'ready' || relaunching.has(c.id)) continue
+      if (skills.followsSetting(c.workspace) !== false) continue
+      relaunching.add(c.id)
+      conversations
+        .restart(c.id, true)
+        .catch((error: unknown) => {
+          log.warn(
+            `Skills Office : relance de la discussion ${c.id.slice(0, 8)} impossible :`,
+            error
+          )
+        })
+        .finally(() => relaunching.delete(c.id))
+    }
+  }
+  settings.onChange(() => reconcile())
+  conversations.subscribe({
+    event: ({ conversationId, event }) => {
+      if (event.type === 'status' && event.snapshot.status === 'ready') reconcile(conversationId)
     }
   })
 }

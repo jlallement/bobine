@@ -78,9 +78,15 @@
 /* Commande à coller : en entier, sélectionnable, « Copier » à côté. */
 .office-command {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   margin-top: 8px;
+}
+/* « La commande utilise le python3 que trouve le Terminal. », sous le bloc, toute la largeur. */
+.office-command-note {
+  flex-basis: 100%;
+  margin: 0;
 }
 .office-command pre {
   flex: 1;

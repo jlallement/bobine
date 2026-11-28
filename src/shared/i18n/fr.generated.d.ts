@@ -1233,17 +1233,18 @@ export type FrResources = {
         readonly copied: 'Commande copiée : collez-la dans Terminal, puis vérifiez.'
         readonly copyFailed: 'Copie impossible : sélectionnez la commande et copiez-la.'
         readonly check: 'Vérifier'
-        readonly noPython: 'Python 3.10 ou plus introuvable sur ce Mac'
+        readonly noPython: 'Le python3 du Terminal est absent ou plus ancien que 3.10'
         readonly pythonOrg: 'python.org'
         readonly noLibreOffice: 'Sans LibreOffice : ni aperçu PDF, ni recalcul des formules'
         readonly noNode: 'Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque'
         readonly why: 'Pourquoi ?'
-        readonly whyLibreOffice: 'Les skills se servent de LibreOffice pour convertir un document en PDF ou en image et pour recalculer les formules d’un classeur. Sans lui, l’agent produit le document mais ne peut pas le relire ainsi. Bobine ne l’installe pas ; s’il est dans Applications, l’agent reçoit son chemin.'
+        readonly whyLibreOffice: 'Les skills se servent de LibreOffice pour convertir un document en PDF ou en image et pour recalculer les formules d’un classeur. Sans lui, l’agent produit le document mais ne peut pas le relire ainsi. Bobine ne l’installe pas ; quand il est là et que les outils Python sont prêts, l’agent reçoit son chemin.'
         readonly whyNode: 'Les skills Word et PowerPoint créent un document neuf avec une bibliothèque de Node (docx, pptxgenjs). Sans Node, l’agent le fait autrement, et retouche les documents existants en Python. La commande ajoute ces bibliothèques quand Node est là.'
         readonly sameName: 'Un skill « {{name}} » existe déjà dans {{place}} : l’agent pourrait prendre le vôtre'
         readonly turnedOff: 'Plus posés dans les discussions · les outils restent dans {{path}}'
         readonly licenses: 'Licences'
         readonly unsupported: 'Pas encore disponible sur Linux et Windows'
+        readonly pythonNote: 'La commande utilise le python3 que trouve le Terminal.'
       }
     }
     readonly apiKeys: {

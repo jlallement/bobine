@@ -1188,17 +1188,18 @@
         "copied": "Command copied: paste it in Terminal, then check again.",
         "copyFailed": "Could not copy: select the command and copy it.",
         "check": "Check",
-        "noPython": "Python 3.10 or newer not found on this Mac",
+        "noPython": "Terminal’s python3 is missing or older than 3.10",
         "pythonOrg": "python.org",
         "noLibreOffice": "Without LibreOffice: no PDF preview, no formula recalculation",
         "noNode": "Without Node: new Word and PowerPoint files are made without their library",
         "why": "Why?",
-        "whyLibreOffice": "The skills use LibreOffice to convert a document to PDF or images and to recalculate a workbook’s formulas. Without it, the agent makes the document but cannot check it that way. Bobine does not install it; if it is in Applications, the agent gets its path.",
+        "whyLibreOffice": "The skills use LibreOffice to convert a document to PDF or images and to recalculate a workbook’s formulas. Without it, the agent makes the document but cannot check it that way. Bobine does not install it; when it is there and the Python tools are ready, the agent gets its path.",
         "whyNode": "The Word and PowerPoint skills create a new document with a Node library (docx, pptxgenjs). Without Node, the agent does it another way, and edits existing documents in Python. The command adds these libraries when Node is there.",
         "sameName": "A “{{name}}” skill already exists in {{place}}: the agent may use yours",
         "turnedOff": "No longer added to chats · the tools stay in {{path}}",
         "licenses": "Licenses",
-        "unsupported": "Not available on Linux and Windows yet"
+        "unsupported": "Not available on Linux and Windows yet",
+        "pythonNote": "The command uses the python3 that Terminal finds."
       }
     },
     "apiKeys": {
