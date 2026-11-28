@@ -1050,6 +1050,7 @@ export type FrResources = {
       readonly appToolsNext_other: 'Au prochain démarrage de l’agent : {{count}} outils'
       readonly appToolsRestart: 'Les réglages ont changé · Redémarrer l’agent pour les appliquer'
       readonly agentAuth: 'connexion par {{agent}}'
+      readonly connectedNew: 'connecté, outils dans les nouvelles conversations'
     }
     readonly title: 'Réglages · {{agent}}'
   }
@@ -2144,6 +2145,7 @@ export type FrResources = {
       readonly reopen: 'Rouvrir la page'
       readonly connected: 'Connecté par {{agent}}'
       readonly connectedTip: 'Le jeton reste chez {{agent}} : Bobine ne le voit jamais.'
+      readonly connectedNew: 'Les outils de {{name}} sont disponibles dans les nouvelles conversations.'
       readonly disconnect: 'Se déconnecter'
       readonly disconnectAsk: 'Se déconnecter de {{name}} ? {{agent}} oubliera l’accès ; il faudra vous reconnecter.'
       readonly expired: 'Connexion expirée'

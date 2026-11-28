@@ -75,7 +75,11 @@ if (first === 'auth' && second === 'list') {
     out('└  Failed')
     process.exit(1)
   }
-  if (state.logout !== 'keep') delete state.connected[server]
+  if (state.logout !== 'keep') {
+    state.connected = Object.fromEntries(
+      Object.entries(state.connected).filter(([s]) => s !== server)
+    )
+  }
   write(state)
   out(`◇  Removed account from ${server}`)
   out('│')
