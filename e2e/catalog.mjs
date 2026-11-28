@@ -653,6 +653,88 @@ export const SUITES = [
     ]
   },
   {
+    // Taille d'écran et thème réglés par l'utilisateur, essai de l'agent devant pendant son tour,
+    // réglage rendu à la fin (fiche 295, ADR-0078). Rendu sombre vérifié (ADR-0071) : le thème
+    // « Auto » de la page suit celui que l'app donne à Chromium (`nativeTheme.themeSource`).
+    name: 'browser-device',
+    file: 'browser-device.mjs',
+    run: 'browserDeviceSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}panel/BrowserTab.tsx`,
+      `${C}panel/SidePanel.tsx`,
+      'src/main/browser/',
+      'src/main/read-only-guard.ts',
+      'src/shared/browser.ts',
+      'src/shared/browser-devices.ts',
+      'src/shared/browser-ipc.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
+    // Barre « Appareil » du navigateur intégré (fiche 295, lots 2 et 3) : planches de la maquette
+    // en captures, clavier, agent pendant un réglage, zone indépendante de l'état, poses au repos.
+    // Rendu sombre vérifié (ADR-0071) : barre, menu et page en sombre regardés.
+    name: 'browser-device-bar',
+    file: 'browser-device-bar.mjs',
+    run: 'browserDeviceBarSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}panel/BrowserTab.tsx`,
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      `${C}panel/SidePanel.tsx`,
+      'src/renderer/src/device-bar.css',
+      'src/main/browser/',
+      'src/shared/browser.ts',
+      'src/shared/browser-devices.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
+    // Revue adverse du troisième passage (fiche 295), gardée : page dessinée entière quand la taille
+    // change sans que la vue change, boîte du nouveau document ; IPC hostile, rafale, collages,
+    // rien après redémarrage.
+    name: 'browser-device-revue-scale',
+    file: 'browser-device-revue-scale.mjs',
+    run: 'revueScaleSuite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    // Revue adverse, cinquième passage (fiche 295) : quel évènement repose la vue sur un nouveau
+    // document (did-navigate, dom-ready, did-finish-load).
+    name: 'browser-device-revue-5',
+    file: 'browser-device-revue-5.mjs',
+    run: 'revue5Suite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    // Revue adverse, quatrième passage (fiche 295) : la page remplit sa vue (type d'écran seul,
+    // autre site, plantage puis rechargement, onglet de fond, agent seul et panneau élargi).
+    name: 'browser-device-revue-4',
+    file: 'browser-device-revue-4.mjs',
+    run: 'revue4Suite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    name: 'browser-device-revue-ui',
+    file: 'browser-device-revue-ui.mjs',
+    run: 'revueUiSuite',
+    themes: ['light'],
+    sources: [
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      'src/main/browser/',
+      'src/shared/browser-ipc.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
     // Annoter la page au clic, façon Figma (fiche 132), page vivante (fiche 146).
     name: 'browser-annotate',
     file: 'browser-annotate.mjs',

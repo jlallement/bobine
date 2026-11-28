@@ -1,0 +1,334 @@
+/*
+ * Barre « Appareil » du navigateur intégré (fiche 295, maquette validée
+ * `docs/maquettes/295-navigateur-responsive.html`, classes `device-…`).
+ *
+ * Hauteur fixe, une seule ligne, rien ne passe à la ligne : la zone de la page, posée par le main
+ * sous la barre, ne dépend jamais de ce que dit l'état (essai de l'agent, réglage non appliqué,
+ * valeurs). Repli par requêtes de conteneur sur la largeur de la barre, pas de la fenêtre.
+ */
+.device-bar {
+  container: device-bar / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 37px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.device-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.device-trigger[data-state='open'] {
+  border-color: var(--border-strong);
+}
+
+.device-trigger:focus-visible,
+.device-field:focus-visible,
+.device-status-action:focus-visible,
+.device-theme button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.device-bar .device-trigger-icon {
+  display: none;
+  color: var(--text-2);
+}
+
+.device-trigger-chevron {
+  color: var(--muted);
+}
+
+.device-trigger.agent,
+.device-trigger:disabled {
+  color: var(--muted);
+  background: var(--surface-2);
+  border-color: transparent;
+  cursor: default;
+}
+
+.device-trigger:disabled .device-trigger-chevron {
+  opacity: 0.4;
+}
+
+.device-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.device-field {
+  width: 50px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+
+.device-field:focus {
+  border-color: var(--accent);
+}
+
+/* Adaptatif : la taille de la zone, en gris ; la page suit le panneau. */
+.device-field.auto {
+  color: var(--muted);
+  background: transparent;
+}
+
+/* Tenu par l'agent : grisé, ses valeurs. */
+.device-field.agent,
+.device-field:disabled {
+  color: var(--muted);
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.device-field[aria-invalid='true'] {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+.device-scale {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Ce que l'état dit en plus (essai de l'agent, réglage non appliqué) : dans la ligne, jamais dessous. */
+.device-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--text-2);
+}
+
+.device-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-status-icon {
+  flex-shrink: 0;
+  color: var(--err);
+}
+
+.device-status-action {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.device-theme {
+  flex-shrink: 0;
+}
+
+.device-theme[aria-disabled='true'] button {
+  cursor: default;
+  color: var(--muted);
+}
+
+.device-bar .device-theme-compact,
+.device-bar .device-status-action-icon {
+  display: none;
+}
+
+/* Menu d'appareils : la coche à gauche, la taille en gris à droite, la limite en bas. */
+.device-menu {
+  min-width: 260px;
+}
+
+.device-menu-check {
+  width: 14px;
+  display: inline-grid;
+  flex-shrink: 0;
+}
+
+.device-menu-size {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.device-menu-foot {
+  padding: 6px 10px 4px;
+  max-width: 300px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.device-menu-foot p {
+  margin: 0;
+}
+
+.device-menu-foot p + p {
+  margin-top: 4px;
+}
+
+/* La phrase de l'agent ne tient que dans une barre large ; sinon le lien seul, phrase en infobulle. */
+@container device-bar (max-width: 719px) {
+  .device-status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Essai de l'agent (décision du 2026-11-28) : la barre ne contient que sa ligne. La phrase se
+ * raccourcit avec la largeur — longue avec l'échelle (au-delà de 460 px), longue, courte (sous 420 px) (« 375 × 812 »), puis
+ * « Reprendre la main » en icône nommée au plus étroit —, jamais plus haute que la barre.
+ */
+.device-agent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+
+.device-agent-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.device-agent-long,
+.device-agent-short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-agent-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.device-agent-scale {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-agent-scale::before {
+  content: '· ';
+}
+
+.device-bar .device-agent-short {
+  display: none;
+}
+
+@container device-bar (max-width: 459px) {
+  .device-bar .device-agent-scale {
+    display: none;
+  }
+}
+
+@container device-bar (max-width: 419px) {
+  .device-bar .device-agent-long {
+    display: none;
+  }
+  .device-bar .device-agent-short {
+    display: inline;
+  }
+}
+
+/* Essai de l'agent au plus étroit : « Reprendre la main » en icône nommée (aria-label). */
+@container device-bar (max-width: 329px) {
+  .device-bar[data-agent] .device-status-action-icon {
+    display: inline-grid;
+  }
+  .device-bar[data-agent] .device-status-action-text {
+    display: none;
+  }
+  .device-bar[data-agent] .device-status-action {
+    width: 26px;
+    height: 26px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+}
+
+/* Barre étroite (≤ 420 px, planche 9) : l'appareil en icône, le thème en bouton, l'échelle en infobulle. */
+@container device-bar (max-width: 420px) {
+  .device-bar .device-trigger {
+    gap: 2px;
+    padding: 0 4px 0 6px;
+  }
+  .device-bar .device-trigger-icon,
+  .device-bar .device-theme-compact,
+  .device-bar:not([data-agent]) .device-status-action-icon {
+    display: inline-grid;
+  }
+  .device-bar .device-trigger-text,
+  .device-bar .device-scale,
+  .device-bar .device-theme,
+  .device-bar:not([data-agent]) .device-status-action-text {
+    display: none;
+  }
+  .device-bar:not([data-agent]) .device-status-action {
+    width: 26px;
+    height: 26px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+  .device-field {
+    width: 46px;
+  }
+  .device-status-icon {
+    display: none;
+  }
+}
+
+/* Sous une taille réglée, le fond autour de la page réduite (sinon elle se perd sur le blanc). */
+.browser-page.emulated {
+  background: var(--surface-2);
+}

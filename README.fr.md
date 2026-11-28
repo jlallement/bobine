@@ -306,4 +306,6 @@ Bobine est un projet indépendant. Elle n'est ni affiliée à IBM, au projet Ope
 ni approuvée ou parrainée par eux. IBM et IBM Bob sont des marques d'International Business
 Machines Corporation. OpenCode, Claude et ChatGPT sont des noms ou marques de leurs propriétaires
 respectifs. Ces noms ne servent qu'à dire avec quels agents Bobine peut travailler, ou quels
-produits l'ont inspirée.
+produits l'ont inspirée. iPhone, iPad et iPad mini sont des marques d'Apple Inc. ; Pixel est une
+marque de Google LLC. Ces noms ne servent qu'à désigner des tailles d'écran que le navigateur
+intégré peut imiter.

@@ -111,8 +111,18 @@ Before opening a site, it asks for your approval (see
 -->
 - **Zoom.** With the page focused: ⌘+, ⌘− and ⌘0. A “110%” chip in the address bar resets the
   page to 100% in one click. Other shortcuts: [Keyboard shortcuts](raccourcis.md#navigateur).
-- **Screen size.** When the agent sets a size (mobile…), a chip in the address bar says so; a
-  click cancels it. It’s also cancelled at the end of the agent’s turn.
+- **Screen size and theme.** The **Device** button in the address bar opens a bar: pick a device
+  (iPhone SE, iPhone 14, iPad mini, Laptop…, with its size), a custom width × height (200 to
+  4,000 px; pasting “390x844” fills both fields; ↑ / ↓ by 1, ⇧ by 10; Esc cancels), rotate the
+  screen, and force the page theme (Auto, Light, Dark). A page larger than the panel is scaled
+  down to fit (the scale is shown). The setting applies to every tab of the conversation until
+  Bobine quits; closing the bar gives back the panel width and the Auto theme. Only the screen
+  size is imitated, as a touch screen: it is not the real device (same browser, same pixel
+  density), and a page that checks for touch while loading only sees it once reloaded.
+- **When the agent tries a size.** During its turn, the agent can try another size or theme: a
+  chip in the address bar says so (“375 × 812 · dark”), the bar shows its values greyed out, and
+  **Take over** (or a click on the chip) gives your setting back at once. Otherwise it comes back
+  by itself at the end of the agent’s turn.
 - **Attach this page to the message**: this toolbar icon attaches a screenshot of the page to
   your next message.
 - **Downloads.** Each file asks “Save As”, even when the agent is the one clicking: nothing is

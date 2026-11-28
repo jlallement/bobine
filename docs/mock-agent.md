@@ -295,6 +295,7 @@ profil factice déclare alors `roleExport` comme Bob ou OpenCode et passe ces op
 | `certificat` | Ouvre `MOCK_BROWSER_URL` (HTTPS au certificat auto-signé) puis lit la page, et répète ce que les outils ont répondu : sous l’avertissement, ils échouent et disent que seul l’utilisateur peut continuer (fiche 269) |
 | `navigateur-clic` | Clique au centre de `#cible` par coordonnées CSS (lues dans la page), capture, puis dit les clics reçus et la fenêtre CSS : juste même page zoomée (fiche 129) |
 | `navigateur-mobile` | `browser_resize` mobile, clic sur `#cible`, défilement, puis une demande d'autorisation qui garde le tour ouvert ; la taille s'annule à la fin du tour (fiche 129) |
+| `navigateur-sombre` | `browser_resize` mobile **et** `color_scheme: dark`, lit le thème vu par la page, puis une demande d'autorisation qui garde le tour ouvert ; taille et thème s'annulent à la fin du tour (fiche 295 : ligne de l'agent « … en sombre », puce « 375 × 812 · sombre ») |
 | `popup` | Clique sur un bouton de la page `MOCK_BROWSER_URL` + `popup` qui ouvre une fenêtre de connexion : l'app la bloque et le dit à l'agent (fiche 072) |
 | `changement-de-site` | Ouvre `MOCK_BROWSER_URL`, puis `browser_javascript` `location.href = MOCK_FOREIGN_URL` : l'app arrête la navigation vers ce site non accordé et le dit à l'agent (fiche 249) |
 | `page-affichee` | Lit le texte de la page affichée : sur un site non accordé, la carte d'accord vient d'abord ; refusé, rien n'est lu (fiche 249) |

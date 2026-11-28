@@ -5,6 +5,7 @@
  * Écrits contre `BrowserDriver` (une page par conversation) : testables sans Electron.
  */
 import { normalizeUrl, pageSiteToApprove, siteToApprove } from '@shared/browser'
+import { browserResize } from './resize-result'
 import {
   dialogAnswerText,
   dialogOpenText,
@@ -89,10 +90,23 @@ export interface BrowserDriver {
    * Taille d'écran émulée, réduite pour tenir dans le panneau et annulée à la fin du tour (fiche
    * 129) ; `undefined` = taille réelle du panneau.
    */
-  emulate: (size: { width: number; height: number; mobile: boolean } | undefined) => Promise<void>
+  emulate: (
+    size: { width: number; height: number; mobile: boolean } | undefined,
+    turn?: number
+  ) => Promise<void>
   /** Taille émulée en cours et sa réduction à l'affichage. */
   emulation?: () => { width: number; height: number; scale: number } | undefined
-  colorScheme: (scheme: 'light' | 'dark' | undefined) => Promise<void>
+  colorScheme: (scheme: 'light' | 'dark' | undefined, turn?: number) => Promise<void>
+  /**
+   * Tour de l'agent en cours (fiche 295) : `browser_resize` le relève en partant ; `undefined` :
+   * aucun tour ne tourne, l'appel est refusé ; une pose qui arrive après la fin de ce tour aussi.
+   */
+  agentTurn?: () => number | undefined
+  /**
+   * L'utilisateur a réglé lui-même la taille ou le thème (fiche 295) : il reviendra à la fin du
+   * tour. L'agent n'apprend rien d'autre de ce réglage, et ne peut pas le changer.
+   */
+  userDevice?: () => boolean
   /** Popups demandées par les actions de l'agent et bloquées depuis la dernière fois (fiche 072). */
   blockedPopups?: () => string[]
   /** Navigations vers un site non accordé, arrêtées pendant ses actions (fiche 249). */
@@ -116,12 +130,6 @@ export interface BrowserDriver {
   closeTab: (id: string) => void
 }
 
-/** Préréglages de `browser_resize`. */
-const PRESETS: Record<string, { width: number; height: number; mobile: boolean } | undefined> = {
-  mobile: { width: 375, height: 812, mobile: true },
-  tablet: { width: 768, height: 1024, mobile: true },
-  desktop: undefined
-}
 const OUTPUT_MAX_CHARS = 20_000
 
 const truncate = (text: string) =>
@@ -514,30 +522,7 @@ function createTools(
             : JSON.stringify(value, null, 2)
       return [{ type: 'text', text: truncate(text ?? String(value)) }]
     },
-    browser_resize: async (args) => {
-      const preset = typeof args['preset'] === 'string' ? args['preset'] : undefined
-      if (preset !== undefined && !(preset in PRESETS)) {
-        throw new Error('`preset` : mobile, tablet ou desktop')
-      }
-      const custom =
-        args['width'] !== undefined || args['height'] !== undefined
-          ? {
-              width: num(args, 'width', 375, 200, 4000),
-              height: num(args, 'height', 812, 200, 4000),
-              mobile: args['mobile'] === true
-            }
-          : undefined
-      if (preset !== undefined || custom) await page.emulate(custom ?? PRESETS[preset ?? 'desktop'])
-      const scheme = args['color_scheme']
-      if (scheme === 'light' || scheme === 'dark') await page.colorScheme(scheme)
-      else if (scheme === 'auto') await page.colorScheme(undefined)
-      const { width, height } = page.viewport()
-      const emulation = page.emulation?.()
-      const note = emulation
-        ? ` Shown at ${Math.round(emulation.scale * 100)}% to fit the panel; screenshots and click coordinates use these ${width}×${height} CSS pixels. The size is reset at the end of your turn.`
-        : ''
-      return [{ type: 'text', text: `Fenêtre : ${width}×${height} px.${note}` }]
-    },
+    browser_resize: async (args) => [{ type: 'text', text: await browserResize(page, args) }],
     browser_tabs: async (args) => {
       const action = typeof args['action'] === 'string' ? args['action'] : 'list'
       if (action === 'new') {

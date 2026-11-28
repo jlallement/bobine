@@ -2238,7 +2238,56 @@
     },
     "emulation": {
       "chip": "{{width}} × {{height}}",
-      "tip": "Screen size set by the agent until the end of its turn, shown at {{percent}}% to fit. Click to give the page the panel’s width again"
+      "tip": "Agent’s test until the end of its turn, shown at {{percent}}% to fit. Click to clear it",
+      "tipTheme": "Theme tried by the agent until the end of its turn. Click to clear it",
+      "chipTheme": "{{size}} · {{theme}}",
+      "dark": "dark",
+      "light": "light",
+      "unapplied": "Screen size not applied to the page. Click to try again"
+    },
+    "device": {
+      "button": "Screen size and theme",
+      "bar": "Device",
+      "menu": "Device: {{name}}",
+      "responsive": "Responsive",
+      "responsiveHint": "panel width",
+      "custom": "Custom size",
+      "landscape": "{{name}}, landscape",
+      "laptop": "Laptop",
+      "desktop": "Desktop",
+      "size": "{{width}} × {{height}}",
+      "width": "Width (px)",
+      "height": "Height (px)",
+      "times": "×",
+      "rotate": "Rotate the screen",
+      "invalid": "Between {{min}} and {{max}} px.",
+      "scale": "{{percent}}%",
+      "scaleTip": "Shown at {{percent}}% to fit the panel",
+      "theme": "Page theme",
+      "themeCurrent": "Page theme: {{theme}}",
+      "themeAuto": "Auto",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeTip": "Only pages that follow the system theme change",
+      "honest": "Only the screen size is imitated, as a touch screen. It is not the real device: same browser, your Mac’s pixel density.",
+      "reload": "A page that checks for touch while loading only sees it once reloaded.",
+      "agent": "The agent is trying {{what}}",
+      "agentTip": "The agent is trying {{what}} until the end of its turn",
+      "agentDropped": "{{sentence}}. Your entry in progress was dropped.",
+      "agentScale": "shown at {{percent}}%",
+      "agentThemeDark": "the dark theme",
+      "agentThemeLight": "the light theme",
+      "agentThemeAuto": "the system theme",
+      "agentIcon": "The agent is trying",
+      "agentPanel": "the panel width",
+      "agentDark": "{{what}} in dark mode",
+      "agentLight": "{{what}} in light mode",
+      "agentAuto": "{{what}} with the system theme",
+      "takeBack": "Take over",
+      "unapplied": "Setting not applied to the page",
+      "refused": "Setting refused: try again",
+      "retry": "Try again",
+      "announce": "{{name}}, {{size}}"
     },
     "annotate": {
       "button": "Annotate the page: a comment where you click",
@@ -5820,6 +5869,9 @@
       "browser": {
         "download": {
           "show": "Show in the file manager"
+        },
+        "device": {
+          "honest": "Only the screen size is imitated, as a touch screen. It is not the real device: same browser, your screen’s pixel density."
         }
       },
       "document": {
