@@ -123,9 +123,21 @@ describe('bouton « Appareil » (fiche 295)', () => {
     push({ ...withDevice(pixel as BrowserDeviceRequest), conversationId: 'c-memory' })
     fireEvent.click(screen.getByTestId('browser-device'))
     expect(lastSent()).toBeNull()
-    push({ ...base, conversationId: 'c-memory' })
+    // Le main tient le dernier réglage (`lastDevice`) ; le bouton le rend.
+    push({ ...base, conversationId: 'c-memory', lastDevice: pixel as BrowserDeviceRequest })
     fireEvent.click(screen.getByTestId('browser-device'))
     expect(lastSent()).toEqual(pixel)
+    // Conversation fermée puis rouverte : le main l'a oublié, la barre repart en Adaptatif.
+    push({ ...base, conversationId: 'c-memory' })
+    fireEvent.click(screen.getByTestId('browser-device'))
+    expect(lastSent()).toEqual(RESPONSIVE)
+  })
+
+  it('un refus du main se voit, il n’est jamais avalé', async () => {
+    await shownWith(withDevice(IPHONE_14))
+    api.setDevice.mockRejectedValueOnce(new Error('Onglet inconnu : t1'))
+    fireEvent.click(screen.getByTestId('device-rotate'))
+    await waitFor(() => expect(screen.getByText(/Onglet inconnu/)).toBeTruthy())
   })
 })
 
@@ -187,6 +199,13 @@ describe('barre « Appareil » : menu, champs, rotation (fiche 295)', () => {
       mobile: true,
       colorScheme: null
     })
+  })
+
+  it('Adaptatif, zone hors bornes (page zoomée à 500 %) : l’autre champ est ramené à 200', async () => {
+    await shownWith(withDevice(RESPONSIVE, { areaSize: { width: 95, height: 138 } }))
+    fireEvent.change(field('width'), { target: { value: '390' } })
+    fireEvent.keyDown(field('width'), { key: 'Enter' })
+    expect(lastSent()).toMatchObject({ kind: 'custom', width: 390, height: 200 })
   })
 
   it('Adaptatif : une valeur tapée garde la taille de la zone dans l’autre champ, pas mobile', async () => {

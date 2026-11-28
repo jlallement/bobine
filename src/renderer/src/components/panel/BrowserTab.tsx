@@ -273,9 +273,11 @@ export function BrowserTab({
             onChange={(e) => setAddress(e.target.value)}
             data-testid="browser-address"
           />
-          {hasPage && state && <PageChips conversationId={conversationId} state={state} />}
+          {hasPage && state && (
+            <PageChips conversationId={conversationId} state={state} onError={setError} />
+          )}
         </span>
-        <DeviceButton state={state} />
+        <DeviceButton state={state} onError={setError} />
         {onSendNotes && (
           <Tip label={t('browser.annotate.button')}>
             <button
@@ -301,7 +303,7 @@ export function BrowserTab({
           />
         )}
       </form>
-      {state?.device && <DeviceBar state={state} />}
+      {state?.device && <DeviceBar state={state} onError={setError} />}
       {annotating && <AnnotateHint />}
       {error && <div className="browser-error">{error}</div>}
       {download && (
@@ -423,7 +425,15 @@ function BrowserTabsStrip({
  * entier ; taille non appliquée, barre fermée (« Réessayer »). Le réglage de l'utilisateur est dit
  * par la barre « Appareil », pas par une puce.
  */
-function PageChips({ conversationId, state }: { conversationId: string; state: BrowserState }) {
+function PageChips({
+  conversationId,
+  state,
+  onError
+}: {
+  conversationId: string
+  state: BrowserState
+  onError: (message: string) => void
+}) {
   const { t } = useTranslation()
   const zoom = Math.round(state.zoom * 100)
   const chip = agentChip(state, t as unknown as Parameters<typeof agentChip>[1])
@@ -439,7 +449,11 @@ function PageChips({ conversationId, state }: { conversationId: string; state: B
             type="button"
             className="browser-chip"
             aria-label={`${chip} — ${tip}`}
-            onClick={() => void window.api.browser.clearEmulation(conversationId)}
+            onClick={() =>
+              void window.api.browser
+                .clearEmulation(conversationId)
+                .catch((e: unknown) => onError(ipcErrorText(e)))
+            }
             data-testid="browser-emulation"
           >
             {chip}
@@ -455,7 +469,7 @@ function PageChips({ conversationId, state }: { conversationId: string; state: B
             onClick={() =>
               void window.api.browser
                 .setDevice(conversationId, state.activeTab, null)
-                .catch(() => undefined)
+                .catch((e: unknown) => onError(ipcErrorText(e)))
             }
             data-testid="browser-unapplied"
           >

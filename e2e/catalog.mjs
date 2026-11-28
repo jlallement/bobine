@@ -694,6 +694,29 @@ export const SUITES = [
     ]
   },
   {
+    // Revue adverse du troisième passage (fiche 295), gardée : page dessinée entière quand la taille
+    // change sans que la vue change, boîte du nouveau document ; IPC hostile, rafale, collages,
+    // rien après redémarrage.
+    name: 'browser-device-revue-scale',
+    file: 'browser-device-revue-scale.mjs',
+    run: 'revueScaleSuite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    name: 'browser-device-revue-ui',
+    file: 'browser-device-revue-ui.mjs',
+    run: 'revueUiSuite',
+    themes: ['light'],
+    sources: [
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      'src/main/browser/',
+      'src/shared/browser-ipc.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
     // Annoter la page au clic, façon Figma (fiche 132), page vivante (fiche 146).
     name: 'browser-annotate',
     file: 'browser-annotate.mjs',

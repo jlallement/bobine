@@ -98,15 +98,20 @@ function mobileOf(device: BrowserDeviceRequest | undefined): boolean {
 
 /**
  * Taille libre à partir du réglage : la valeur tapée dans un champ, l'autre champ garde ce qu'il
- * montrait (la taille de la zone en Adaptatif). `undefined` si l'autre n'est pas connu.
+ * montrait (la taille de la zone en Adaptatif), dans les bornes. `undefined` si l'autre n'est pas
+ * connu.
  */
 export function customFrom(
   device: BrowserDeviceRequest,
   shown: ShownSize,
   size: Partial<EmulatedScreen>
 ): BrowserDeviceRequest | undefined {
-  const width = size.width ?? shown.width
-  const height = size.height ?? shown.height
+  // L'autre champ garde ce qu'il montrait, ramené dans les bornes : la zone peut en sortir (page
+  // zoomée à 500 %, très grand écran à 25 %), le main refuserait (revue du troisième passage).
+  const kept = (value: number | undefined) =>
+    value === undefined ? undefined : Math.min(SCREEN_SIZE_MAX, Math.max(SCREEN_SIZE_MIN, value))
+  const width = size.width ?? kept(shown.width)
+  const height = size.height ?? kept(shown.height)
   if (width === undefined || height === undefined) return undefined
   return {
     kind: 'custom',

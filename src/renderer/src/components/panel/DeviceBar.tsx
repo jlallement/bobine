@@ -37,6 +37,7 @@ import {
   parseSizeField
 } from '@shared/browser-devices'
 import { Tip } from '../common/Menus'
+import { ipcErrorText } from '../../ipc-errors'
 import {
   agentHolds,
   agentWhat,
@@ -58,27 +59,37 @@ import '../../device-bar.css'
 /** `t` des fonctions pures du modèle : clés construites à partir de la liste d'appareils. */
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
-/**
- * Dernier réglage de chaque conversation (fiche 295, mémoire jusqu'à la fermeture de l'app) :
- * refermer la barre le retire du main (largeur du panneau, thème Auto) ; la rouvrir le rend.
- */
-const lastDevices = new Map<string, BrowserDeviceRequest>()
 const RESPONSIVE: BrowserDeviceRequest = { kind: 'responsive', colorScheme: null }
 
-/** Envoie le réglage au main pour l'onglet regardé (tout geste y efface l'essai de l'agent). */
-function sendDevice(state: BrowserState, device: BrowserDeviceRequest | null): Promise<void> {
-  if (device) lastDevices.set(state.conversationId, device)
-  // Un refus du main laisse l'état tel qu'il est : la barre montre toujours ce qui est posé.
+/** Ce qui dit un refus du main à l'utilisateur (la ligne d'erreur de l'onglet). */
+export type DeviceError = (message: string) => void
+
+/**
+ * Envoie le réglage au main pour l'onglet regardé (tout geste y efface l'essai de l'agent). Le
+ * dernier réglage de la conversation est tenu par le main (`BrowserState.lastDevice`), qui ne garde
+ * que ce qu'il a accepté ; un refus est dit, jamais avalé.
+ */
+function sendDevice(
+  state: BrowserState,
+  device: BrowserDeviceRequest | null,
+  onError: DeviceError
+): Promise<void> {
   return window.api.browser
     .setDevice(state.conversationId, state.activeTab, device)
-    .catch(() => undefined)
+    .catch((error: unknown) => onError(ipcErrorText(error)))
 }
 
 /**
  * Bouton « Appareil » de la barre d'adresse (fiche 295) : enfoncé tant que la barre est ouverte ;
  * la barre **est** le réglage (fermée : largeur du panneau, thème Auto).
  */
-export function DeviceButton({ state }: { state: BrowserState | null }) {
+export function DeviceButton({
+  state,
+  onError
+}: {
+  state: BrowserState | null
+  onError: DeviceError
+}) {
   const { t } = useTranslation()
   const open = !!state?.device
   return (
@@ -91,10 +102,7 @@ export function DeviceButton({ state }: { state: BrowserState | null }) {
         aria-label={t('browser.device.button')}
         onClick={() => {
           if (!state) return
-          void sendDevice(
-            state,
-            open ? null : (lastDevices.get(state.conversationId) ?? RESPONSIVE)
-          )
+          void sendDevice(state, open ? null : (state.lastDevice ?? RESPONSIVE), onError)
         }}
         data-testid="browser-device"
       >
@@ -111,7 +119,13 @@ export function DeviceButton({ state }: { state: BrowserState | null }) {
  * (sinon chaque prise de Chromium referait la mise en page). Seule une saisie invalide, geste de
  * l'utilisateur, ajoute sa ligne d'erreur dessous.
  */
-export function DeviceBar({ state: received }: { state: BrowserState }) {
+export function DeviceBar({
+  state: received,
+  onError
+}: {
+  state: BrowserState
+  onError: DeviceError
+}) {
   const { t, i18n } = useTranslation()
   const tr = t as unknown as Translate
   // Réglage parti, pas encore revenu du main : la barre part de lui (deux gestes rapides, collage
@@ -140,7 +154,7 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
     if (!next) return
     setPending(next)
     // L'état du main arrive avant la réponse de l'appel (même canal, dans l'ordre).
-    void sendDevice(state, next).finally(() =>
+    void sendDevice(state, next, onError).finally(() =>
       setPending((current) => (current === next ? undefined : current))
     )
   }
@@ -222,7 +236,7 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
             what={what}
             scale={scale}
             takeBackRef={takeBack}
-            onTakeBack={() => void sendDevice(state, device)}
+            onTakeBack={() => void sendDevice(state, device, onError)}
           />
         ) : (
           <>
@@ -277,7 +291,7 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
                       aria-describedby={statusId}
                       onClick={() => {
                         trigger.current?.focus()
-                        void sendDevice(state, device)
+                        void sendDevice(state, device, onError)
                       }}
                       aria-label={t('browser.device.retry')}
                       data-testid="device-retry"

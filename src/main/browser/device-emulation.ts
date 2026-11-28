@@ -68,7 +68,14 @@ export interface WantedEmulation {
 /** Partie de l'état de l'interface que ce module tient (voir `BrowserState`). */
 export type DeviceView = Pick<
   BrowserState,
-  'emulation' | 'touch' | 'colorScheme' | 'device' | 'agent' | 'control' | 'unapplied'
+  | 'emulation'
+  | 'touch'
+  | 'colorScheme'
+  | 'device'
+  | 'agent'
+  | 'control'
+  | 'unapplied'
+  | 'lastDevice'
 >
 
 /**
@@ -120,6 +127,12 @@ const nextTurnOfLoop = () => new Promise<void>((resolve) => setImmediate(resolve
 
 export class DeviceEmulation<T extends EmulationTarget> {
   private readonly devices = new Map<string, BrowserDeviceRequest>()
+  /**
+   * Dernier réglage de chaque conversation, rendu quand la barre se rouvre (fiche 295 : par
+   * conversation, jusqu'à sa fermeture). Seul un réglage accepté par le main y entre ; oublié avec
+   * la conversation (supprimée, archivée, évincée).
+   */
+  private readonly lastDevices = new Map<string, BrowserDeviceRequest>()
   private readonly trials = new WeakMap<T, BrowserAgentTrial>()
   private readonly queues = new WeakMap<T, TabQueue>()
   /**
@@ -149,13 +162,16 @@ export class DeviceEmulation<T extends EmulationTarget> {
   }
 
   setDevice(conversationId: string, device: BrowserDeviceRequest | undefined): void {
-    if (device) this.devices.set(conversationId, device)
-    else this.devices.delete(conversationId)
+    if (device) {
+      this.devices.set(conversationId, device)
+      this.lastDevices.set(conversationId, device)
+    } else this.devices.delete(conversationId)
   }
 
   /** Conversation fermée : son réglage et son tour s'en vont avec elle. */
   forget(conversationId: string): void {
     this.devices.delete(conversationId)
+    this.lastDevices.delete(conversationId)
     this.turns.delete(conversationId)
   }
 
@@ -269,6 +285,9 @@ export class DeviceEmulation<T extends EmulationTarget> {
       ...(tab.cdp.touch ? { touch: true as const } : {}),
       ...(colorScheme ? { colorScheme } : {}),
       ...(device ? { device: { ...device } } : {}),
+      ...(!device && this.lastDevices.has(conversationId)
+        ? { lastDevice: { ...(this.lastDevices.get(conversationId) as BrowserDeviceRequest) } }
+        : {}),
       ...(agent ? { agent: copyTrial(agent) } : {}),
       ...(control ? { control: { ...control } } : {}),
       ...(this.unapplied.has(tab) ? { unapplied: true as const } : {})

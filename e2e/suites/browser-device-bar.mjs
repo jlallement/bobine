@@ -150,19 +150,43 @@ function tools(ui, main) {
       Math.abs(g.view.y - g.area.y * z) <= 1.5
     )
   }
-  let m, s, g
-  /** Page, état et vue disent `want` : taille (ou largeur du panneau), thème. */
+  let m, s, g, f
+  /**
+   * La page **dessinée** remplit sa vue (revue du troisième passage) : une barre rouge en
+   * `position: fixed; width: 100%` posée un instant dans la page, comptée en pixels sur l'image de
+   * la vue (`capturePage`). Les bornes de la vue et ce que la page lit d'elle-même peuvent être
+   * justes alors que l'image est restée à l'ancienne échelle (Electron 45.4.1, `view-pose.ts`).
+   */
+  const fillRatio = () =>
+    main.evaluate(`(async () => {
+      const view = ${VIEW}
+      await view.webContents.executeJavaScript("(() => { const b = document.createElement('div'); b.id = 'essai-remplissage'; b.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:14px;background:#f00;z-index:2147483647'; document.body.appendChild(b); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))) })()")
+      const image = await view.webContents.capturePage()
+      await view.webContents.executeJavaScript("document.getElementById('essai-remplissage')?.remove(); true")
+      const size = image.getSize()
+      const bitmap = image.toBitmap()
+      let red = 0
+      for (let x = 0; x < size.width; x++) {
+        const i = (2 * size.width + x) * 4
+        if (bitmap[i + 2] > 200 && bitmap[i + 1] < 70 && bitmap[i] < 70) red++
+      }
+      return Math.round((red / size.width) * 1000) / 1000
+    })()`)
+  /** Page, état et vue disent `want` : taille (ou largeur du panneau), thème ; page dessinée entière. */
   const settledOn = (want, ms) =>
     until(async () => {
       m = await measure()
       s = await state()
       g = await geometry()
+      f = undefined
       if (!m || m.dark !== want.dark) return false
       if (want.panel) return !s.emulation && Math.abs(m.w - g.area.width * g.uiZoom) <= 1
-      return m.w === want.w && m.h === want.h && framed(g, want.w, want.h)
+      if (!(m.w === want.w && m.h === want.h && framed(g, want.w, want.h))) return false
+      f = await fillRatio()
+      return f > 0.97
     }, ms)
   const show = () =>
-    `page ${JSON.stringify(m)}, état ${JSON.stringify({ e: s?.emulation, d: s?.device, c: s?.control })}, vue ${JSON.stringify(g?.view)}, zone ${JSON.stringify(g?.area)}`
+    `page ${JSON.stringify(m)}, état ${JSON.stringify({ e: s?.emulation, d: s?.device, c: s?.control })}, vue ${JSON.stringify(g?.view)}, zone ${JSON.stringify(g?.area)}, remplissage ${f}`
   const systemDark = () => main.evaluate(`require('electron').nativeTheme.shouldUseDarkColors`)
   const openMenu = async () => {
     await ui.click(ui.$('device-menu'))
@@ -180,6 +204,7 @@ function tools(ui, main) {
     await ui.type(text)
   }
   return {
+    fillRatio,
     id,
     state,
     inPage,
@@ -375,6 +400,7 @@ async function planches(ui, main, env) {
   )
   await ui.shot('29-appareil-07-rotation')
   await ui.click(ui.$('device-rotate'))
+  await sameRatio(ui, env, dark)
 
   // Thème sombre forcé (page seule), au clavier dans le groupe.
   await ui.click(ui.$('device-theme-light'))
@@ -467,6 +493,39 @@ const handle = (ui) =>
   ui.ev(
     `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
   )
+
+/**
+ * Même rapport, autre réduction (revue du troisième passage, étapes B et D) : iPhone 14
+ * (390 × 844) puis 375 × 812, dans une zone limitée par la hauteur, gardent les mêmes bornes de
+ * vue ; la page dessinée doit remplir sa vue tout de suite, et encore cinq secondes après.
+ */
+async function sameRatio(ui, env, dark) {
+  const { settledOn, show, fillRatio, geometry } = env
+  check(await settledOn({ w: 390, h: 844, dark }), `iPhone 14 avant le même rapport (${show()})`)
+  const before = (await geometry()).view
+  await ui.ev(`(() => {
+    const field = ${ui.$('device-width')}
+    field.focus()
+    const data = new DataTransfer()
+    data.setData('text', '375x812')
+    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    return true
+  })()`)
+  check(
+    (await settledOn({ w: 375, h: 812, dark })) &&
+      JSON.stringify((await geometry()).view) === JSON.stringify(before),
+    `même rapport (390 × 844 → 375 × 812, mêmes bornes de vue) : la page dessinée remplit sa vue (${show()})`
+  )
+  await ui.shot('29-appareil-07b-meme-rapport')
+  await sleep(5000)
+  const later = await fillRatio()
+  check(later > 0.97, `même rapport, cinq secondes après : toujours entière (${later})`)
+  await env.choose('iphone-14')
+  check(
+    await settledOn({ w: 390, h: 844, dark }),
+    `retour à iPhone 14 (mêmes bornes) : la page dessinée remplit sa vue (${show()})`
+  )
+}
 
 /** Molette native sur la page réduite, jusqu'en bas (fiche 129). */
 async function wheelToBottom(main, { inPage, until }) {
@@ -635,10 +694,23 @@ async function agentAndTabs(ui, main, env, url) {
     'plusieurs onglets : une seule barre'
   )
   const s = await state()
+  // Onglet de fond : sa taille change sans que ses bornes changent (même rapport) ; revenu devant,
+  // sa page dessinée remplit sa vue.
+  const custom = { kind: 'custom', width: 375, height: 812, mobile: true, colorScheme: 'dark' }
+  await ui.ev(
+    `window.api.browser.setDevice(${JSON.stringify(await id())}, ${JSON.stringify(s.activeTab)}, ${JSON.stringify(custom)})`
+  )
+  check(await settledOn({ w: 375, h: 812, dark: true }), `onglet de devant : 375 × 812 (${show()})`)
   await ui.ev(
     `window.api.browser.selectTab(${JSON.stringify(await id())}, ${JSON.stringify(s.tabs[0].id)})`
   )
-  check(await settledOn({ w: 390, h: 844, dark: true }), `onglet choisi : même réglage (${show()})`)
+  check(
+    await settledOn({ w: 375, h: 812, dark: true }),
+    `onglet de fond revenu devant, même rapport : page dessinée entière (${show()})`
+  )
+  await choose('iphone-14')
+  await ui.click(ui.$('device-theme-dark'))
+  check(await settledOn({ w: 390, h: 844, dark: true }), `onglet choisi : iPhone 14 (${show()})`)
   await ui.ev(
     `window.api.browser.closeTab(${JSON.stringify(await id())}, ${JSON.stringify(s.tabs.at(-1).id)})`
   )

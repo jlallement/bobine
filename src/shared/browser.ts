@@ -38,6 +38,11 @@ export interface BrowserState {
   colorScheme?: BrowserColorScheme
   /** Réglage de l'utilisateur pour la conversation (fiche 295) ; absent : barre fermée. */
   device?: BrowserDeviceRequest
+  /**
+   * Barre fermée : le dernier réglage de la conversation, que le bouton « Appareil » rend à la
+   * réouverture (fiche 295) ; tenu par le main, oublié avec la conversation.
+   */
+  lastDevice?: BrowserDeviceRequest
   /** Essai de l'agent sur l'onglet actif, jusqu'à la fin de son tour (fiche 295) ; absent : aucun. */
   agent?: BrowserAgentTrial
   /**

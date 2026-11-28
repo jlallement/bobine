@@ -35,6 +35,8 @@ describe('tours de l’agent pour le navigateur', () => {
     send(status('ready'))
     send(status('busy'))
     send({ type: 'turn-error', message: 'x' } as AgentEvent)
+    // Comme `afterTurn` : « prêt » après un tour en échec, avant le suivant.
+    send(status('ready'))
     send(status('busy'))
     send({ type: 'turn-end', stopReason: 'cancelled', at: 2 } as AgentEvent)
     expect(calls).toEqual(['begin c1', 'end c1', 'begin c1', 'end c1', 'begin c1', 'end c1'])
@@ -56,5 +58,53 @@ describe('tours de l’agent pour le navigateur', () => {
     subscriber.event({ conversationId: 'c2', event: status('ready') })
     expect(browser.agentTurnRunning('c1')).toBe(true)
     expect(calls).toEqual(['begin c1'])
+  })
+
+  /*
+   * Ordre réel des évènements d'`agent-host.ts` (relevé dans le code, 2026-11-28) : `prompt` émet
+   * `setStatus('busy')` (« répond ») puis `user-message` ; `runTurn` émet `turn-end` dans son `try`,
+   * puis, dans `finally`, `quiet.calm()` réémet l'instantané « répond » (`changed` :
+   * `this.is('busy') && this.emitSnapshot()`, si un bandeau de silence était là) ; enfin
+   * `afterTurn` passe « prêt » (`setStatus('ready')`), sauf connexion coupée.
+   */
+  it('« répond » réémis après la fin du tour : aucun tour fantôme, même si « prêt » ne vient pas', () => {
+    const { browser, calls } = target()
+    const subscriber = agentTurnsForBrowser(browser)
+    const send = (event: AgentEvent) => subscriber.event({ conversationId: 'c1', event })
+    send(status('busy'))
+    send({ type: 'user-message', text: 'x', at: 0 } as unknown as AgentEvent)
+    send({ type: 'turn-end', stopReason: 'end_turn', at: 1 } as AgentEvent)
+    send(status('busy')) // `quiet.calm()` dans le `finally` de `runTurn`
+    expect(browser.agentTurnRunning('c1')).toBe(false)
+    send(status('ready')) // `afterTurn`
+    expect(calls).toEqual(['begin c1', 'end c1'])
+    // File d'attente : « prêt » puis « répond » ouvre le tour suivant.
+    send(status('busy'))
+    expect(calls).toEqual(['begin c1', 'end c1', 'begin c1'])
+  })
+
+  it('nouvelle tentative (fiche 142) : « répond » sans fin de tour, même tour', () => {
+    const { browser, calls } = target()
+    const subscriber = agentTurnsForBrowser(browser)
+    const send = (event: AgentEvent) => subscriber.event({ conversationId: 'c1', event })
+    send(status('busy'))
+    send({ type: 'attempt-failed' } as AgentEvent)
+    send(status('busy')) // `retry.changed` réémet l'instantané
+    send(status('busy'))
+    expect(calls).toEqual(['begin c1'])
+  })
+
+  it('connexion à refaire puis renvoi : un nouveau tour ; « Réessayer » après une erreur aussi', () => {
+    const { browser, calls } = target()
+    const subscriber = agentTurnsForBrowser(browser)
+    const send = (event: AgentEvent) => subscriber.event({ conversationId: 'c1', event })
+    send(status('busy'))
+    send(status('needs-action')) // `turnFailed` : connexion refusée, pas de `turn-error`
+    send(status('busy')) // `resendBlocked`
+    send({ type: 'turn-error', message: 'x' } as AgentEvent)
+    send(status('busy')) // réémis avant « prêt »
+    send(status('ready'))
+    send(status('busy')) // `resendTurn` (« Réessayer »)
+    expect(calls).toEqual(['begin c1', 'end c1', 'begin c1', 'end c1', 'begin c1'])
   })
 })

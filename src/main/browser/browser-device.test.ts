@@ -247,8 +247,11 @@ class FakeView {
     // Sonde S13 : après `close()`, `view.webContents` vaut `undefined`.
     return this.contents && !this.contents.destroyed ? this.contents : (undefined as never)
   }
+  /** Toutes les poses, dans l'ordre (aller-retour d'un pixel compris, `view-pose.ts`). */
+  readonly poses: BrowserBounds[] = []
   setBounds(bounds: BrowserBounds) {
     this.bounds = { ...bounds }
+    this.poses.push({ ...bounds })
   }
   getBounds() {
     return { ...this.bounds }
@@ -392,6 +395,8 @@ interface Model {
   trials: Map<string, AgentTrial>
   /** Conversations dont un tour de l'agent tourne (fiche 295 : un essai n'est pris que pendant). */
   running: Set<string>
+  /** Dernier réglage accepté de chaque conversation, rendu à la réouverture de la barre. */
+  last: Map<string, BrowserDeviceRequest>
 }
 
 /** « Ce qui s'applique » (fiche, « Qui a la main ») : l'essai de l'agent, sinon le réglage. */
@@ -503,6 +508,9 @@ function checkAlways(
     expect(state.device, `${where} état.réglage`).toEqual(want.device)
     expect(state.agent, `${where} état.agent`).toEqual(want.trial)
     expect(state.control, `${where} état.qui tient quoi`).toEqual(want.control)
+    expect(state.lastDevice, `${where} état.dernier réglage`).toEqual(
+      want.device ? undefined : model.last.get(conversationId)
+    )
     expect(state.unapplied ?? false, `${where} état.non appliqué`).toBe(
       engine(manager).view(conversationId, active).unapplied ?? false
     )
@@ -613,8 +621,10 @@ function drawStep(
           ).rejects.toThrow('Onglet inconnu')
           return
         }
-        if (device) model.devices.set(conversationId, device)
-        else model.devices.delete(conversationId)
+        if (device) {
+          model.devices.set(conversationId, device)
+          model.last.set(conversationId, device)
+        } else model.devices.delete(conversationId)
         model.trials.delete(tabId)
         await manager.setDevice(conversationId, tabId, device)
       }
@@ -711,6 +721,7 @@ function drawStep(
       label: `close ${conversationId}`,
       action: () => {
         model.devices.delete(conversationId)
+        model.last.delete(conversationId)
         model.running.delete(conversationId)
         for (const tab of browserNow()?.tabs ?? []) model.trials.delete(tab.id)
         manager.close(conversationId)
@@ -834,7 +845,12 @@ async function runSequence(seed: number, steps: number, options: { user: boolean
   world.durable = false
   const random = rng(seed)
   const { manager, window, emitted } = setup()
-  const model: Model = { devices: new Map(), trials: new Map(), running: new Set() }
+  const model: Model = {
+    devices: new Map(),
+    trials: new Map(),
+    running: new Set(),
+    last: new Map()
+  }
   const pending: Promise<unknown>[] = []
   const log: string[] = []
 
@@ -939,6 +955,39 @@ const IPHONE_TRUTH = {
   touch: true,
   scheme: 'dark'
 }
+
+describe('pose de la vue, même rapport (revue du troisième passage, S24)', () => {
+  it('taille neuve aux mêmes bornes : aller-retour d’un pixel ; rien au repos ni pour un thème', async () => {
+    const { manager, tabs } = await withTabs(1)
+    await manager.setDevice('c1', tabs[0].id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const view = tabs[0].view
+    const before = view.getBounds()
+    view.poses.length = 0
+    await manager.setDevice('c1', tabs[0].id, {
+      kind: 'custom',
+      width: 375,
+      height: 812,
+      mobile: true,
+      colorScheme: null
+    })
+    await idle(manager)
+    expect(view.getBounds()).toEqual(before)
+    expect(view.poses).toContainEqual({ ...before, width: before.width + 1 })
+    view.poses.length = 0
+    // Thème seul, zone redemandée telle quelle : aucune secousse.
+    await manager.setDevice('c1', tabs[0].id, {
+      kind: 'custom',
+      width: 375,
+      height: 812,
+      mobile: true,
+      colorScheme: 'dark'
+    })
+    manager.show('c1', { x: 0, y: 0, width: 600, height: 700 })
+    await idle(manager)
+    expect(view.poses.every((b) => b.width === before.width)).toBe(true)
+  })
+})
 
 describe('deux couches (fiche 295)', () => {
   it('le réglage vaut pour tous les onglets, et pour un onglet ouvert ensuite', async () => {

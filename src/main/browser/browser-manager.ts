@@ -48,6 +48,7 @@ import { createDriver, historyStep, loadWithin } from './browser-driver'
 import { CdpTab } from './cdp-tab'
 import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { saveDownload } from './downloads'
+import { poseView } from './view-pose'
 import { PageLayer, pageSnapshot } from './page-layer'
 import { CertificateGuard } from './certificate-guard'
 import { certificateSite, type CertificateMemory } from './certificate-exceptions'
@@ -94,6 +95,8 @@ interface Tab {
   certificate?: BrowserCertificateProblem | undefined
   /** Exceptions que Chromium a vraiment utilisées dans ce document (fiche 269). */
   usedCertificates: CertificateException[]
+  /** Taille émulée de la dernière pose de la vue (`view-pose.ts`). */
+  posed?: string
 }
 
 /** Navigateur d'une conversation : ses onglets, l'actif, et où l'afficher. */
@@ -730,7 +733,10 @@ export class BrowserManager {
     for (const tab of browser.tabs) {
       // Sous un avertissement de certificat (fiche 269), la page laisse voir l'interface.
       const shown = !!browser.bounds && tab.id === browser.active && !tab.certificate
-      if (browser.bounds) tab.view.setBounds(this.frameOf(tab, browser.bounds))
+      if (browser.bounds) {
+        const bounds = this.frameOf(tab, browser.bounds)
+        tab.posed = poseView(tab.view, bounds, tab.cdp.emulation, tab.posed)
+      }
       tab.view.setVisible(shown)
     }
   }

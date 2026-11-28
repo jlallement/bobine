@@ -98,6 +98,7 @@ l'app) est relevé par l'e2e `browser-device` (lot 1), pas par la sonde.
 | S21 | Boîte de la page ouverte (`alert`), commandes d'émulation envoyées | Taille, tactile et thème restent **en attente** tant que la boîte est ouverte, puis sont pris à sa fermeture. `page-dialogs.ts` rejette la commande tout de suite (pas d'outil figé) ; une commande déjà partie quand la boîte s'ouvre est donc prise plus tard. |
 | S22 | Boîte de la page ouverte, débogueur détaché puis rattaché (revue du second passage, sonde jetable) | La boîte reste affichée ; Chromium ne la redit pas au rattachement (pas de `javascriptDialogOpening`, `Page.handleJavaScriptDialog` répond « No dialog is showing ») ; `Page.enable` et les commandes d'émulation attendent sa fermeture ; à la fermeture, `Page.javascriptDialogClosed` arrive bien sur la session rattachée, puis tout répond. |
 | S23 | Page plantée, boîte ouverte ou non (sonde jetable, revue du second passage) | `setDeviceMetricsOverride` répond tout de suite ; `setTouchEmulationEnabled`, `setEmulatedMedia` et `Runtime.evaluate` attendent le rechargement puis échouent (« Target crashed ») : la reprise unique du moteur les pose sur le nouveau document. Un réglage changé pendant le plantage n'aboutit donc qu'au rechargement (l'interface n'attend pas l'appel). |
+| S24 | Taille changée sans que les bornes de la vue changent (même rapport, autre réduction : 390 × 844 puis 375 × 812 dans une zone limitée par la hauteur ; revue du troisième passage, puis sonde jetable du 2026-11-28 sur une `WebContentsView` seule) | La page se lit juste (`innerWidth` 375, `visualViewport.scale` 1, `Page.getLayoutMetrics`), mais l'image reste à l'ancienne échelle : une barre `position: fixed; width: 100%` ne couvre que 0,851 de la vue, encore 5 s après ; un clic de l'utilisateur sur ce qu'il voit tombe à côté. Sans effet : `setBounds` aux mêmes bornes, `webContents.invalidate()`, `Emulation.resetPageScaleFactor`, effacer la taille avant de la poser, passer par une réduction de 1, `Emulation.setVisibleSize`, les paramètres `screenWidth` / `viewport` de `setDeviceMetricsOverride`. Réparent : des bornes différentes ; `setVisible(false)` puis `true` (mais la page se voit cachée) ; `setBounds(+1 px)` puis `setBounds` dans la même tâche (retenu, `view-pose.ts`). |
 
 **Ce que la sonde change au plan** (rien ne contredit la maquette ni les décisions) :
 
@@ -610,6 +611,34 @@ de votre écran ».
 - **Coche à gauche, taille à droite** : comme la maquette ; la sélection (fond) suit le clavier,
   pas la coche.
 
+## Troisième passage de la revue adverse (2026-11-28)
+
+1. **Bloquant — page dessinée à l'échelle²** (S24). Correction : `view-pose.ts`, appelé par
+   `BrowserManager.layout` : quand Chromium a pris une taille neuve (largeur, hauteur ou réduction)
+   depuis la dernière pose de la vue et que les bornes sont les mêmes, un aller-retour d'un pixel
+   dans la même tâche, puis les bornes. Jamais au repos ni pour un thème seul ; ne prévient pas
+   l'hôte, ne relance aucun passage. Chemins couverts : réglage de même rapport, essai de l'agent
+   puis « Reprendre la main » et fin de tour (iPhone 14 et `mobile` sont de même rapport), onglet de
+   fond changé puis revenu devant (e2e) ; plantage et détachement passent par une largeur du
+   panneau (bornes changées) ; rotation d'un carré : rien n'est envoyé. Essai permanent : `framed()`
+   de `browser-device-bar` compte aussi les pixels rouges de la page dessinée (`fillRatio`), étapes
+   B et D (`sameRatio`), et les suites du testeur sont gardées (`browser-device-revue-scale`,
+   `browser-device-revue-ui`). **1.2** : même chemin (`emulate` puis `layout` aux mêmes bornes),
+   même Electron 45.4.1 : un agent qui enchaîne deux tailles de même rapport (ex. 390 × 844 puis
+   `mobile` 375 × 812) dans un panneau limité par la hauteur doit avoir le défaut ; déduit du code
+   de la 1.2 et de la sonde, **pas mesuré** dans l'app 1.2.
+2. **Gênant — taille tapée en Adaptatif refusée sans rien dire.** L'autre champ est ramené dans les
+   bornes (`customFrom`) ; le dernier réglage est tenu par le main (`BrowserState.lastDevice`, seul
+   ce qu'il a accepté) ; tout refus du main (`browser:setDevice`, puce de l'agent, puce « non
+   appliqué ») s'affiche dans la ligne d'erreur de l'onglet au lieu d'être avalé.
+3. **Mineur — mémoire du renderer jamais vidée.** Elle n'existe plus : `lastDevice` vient du main,
+   oublié avec la conversation (supprimée, archivée, évincée : `forget`).
+4. **Mineur — tour fantôme.** Un tour ne commence que sur un « répond » qui suit un autre statut
+   (ou le premier) ; le « répond » que `runTurn` réémet dans son `finally` après `turn-end`
+   (`TurnQuiet.calm`) n'ouvre plus rien. Essai qui rejoue l'ordre relevé dans `agent-host.ts`.
+   Essai existant modifié : `agent-turns.test.ts` (« prêt » ajouté après `turn-error`, comme
+   `afterTurn`).
+
 ## Journal
 
 - 2026-11-28 : fiche et maquette (BA / UX). Relevé du code à `34f9f5be` ; captures « avant » par la
@@ -687,3 +716,5 @@ de votre écran ».
   `color_scheme: dark`) : « en sombre » prouvé en e2e (page, ligne, puce). Mutations de cette
   partie : 12 / 12 tuées. Vu sur les captures, non corrigé (en cours de mesure par le testeur) :
   page réduite quand c'est la hauteur qui limite, contenu à ≈ échelle² dans sa vue.
+- 2026-11-28 : **troisième passage de la revue adverse** (voir la section du même nom). Relu en plus
+  des barres : la page elle-même sur chaque capture (remplissage de sa vue).

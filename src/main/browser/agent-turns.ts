@@ -17,15 +17,30 @@ export interface AgentTurnsTarget {
   endAgentTurn(conversationId: string): Promise<void>
 }
 
-/** Abonné aux évènements des conversations (`ConversationManager.subscribe`). */
+/**
+ * Abonné aux évènements des conversations (`ConversationManager.subscribe`).
+ *
+ * Un tour ne commence que sur un statut « répond » qui **suit** un autre statut (ou le premier
+ * relevé) : `agent-host.ts` réémet l'instantané « répond » dans le `finally` de `runTurn`, après
+ * `turn-end` et avant que `afterTurn` passe « prêt » (`TurnQuiet.calm`, fiche 194) ; ce « répond »
+ * réémis n'ouvre rien (revue du troisième passage : sinon un tour fantôme, qui resterait ouvert si
+ * la connexion était coupée à cet instant). Une nouvelle tentative (fiche 142) reste « répond » :
+ * même tour ; « Réessayer » ou un renvoi après connexion (« prêt » ou « action requise » puis
+ * « répond »), la file d'attente (« prêt » puis « répond ») : un nouveau tour.
+ */
 export function agentTurnsForBrowser(browser: AgentTurnsTarget): {
   event: (payload: { conversationId: string; event: AgentEvent }) => void
 } {
+  const last = new Map<string, string>()
   return {
     event: ({ conversationId, event }) => {
       if (event.type === 'status') {
-        if (event.snapshot.status === 'busy') browser.beginAgentTurn(conversationId)
-        else if (browser.agentTurnRunning(conversationId)) {
+        const status = event.snapshot.status
+        const before = last.get(conversationId)
+        last.set(conversationId, status)
+        if (status === 'busy') {
+          if (before !== 'busy') browser.beginAgentTurn(conversationId)
+        } else if (browser.agentTurnRunning(conversationId)) {
           void browser.endAgentTurn(conversationId).catch(() => {})
         }
       } else if (event.type === 'turn-end' || event.type === 'turn-error') {
