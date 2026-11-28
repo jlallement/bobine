@@ -366,6 +366,14 @@
         "fetch": "Web page"
       }
     },
+    "calledTools": {
+      "search": "Searches <code>{{server}}</code>’s tools",
+      "searchAny": "Searches tools",
+      "more": "+{{n}}",
+      "failed": "(failed)",
+      "calls_one": "{{count}} call",
+      "calls_other": "{{count}} calls"
+    },
     "untitled": "Tool",
     "todos": {
       "done": "Done:",
@@ -986,7 +994,9 @@
       "appToolsTokens": "≈ {{tokens}} tokens",
       "appToolsNext_one": "At the agent’s next start: {{count}} tool",
       "appToolsNext_other": "At the agent’s next start: {{count}} tools",
-      "appToolsRestart": "Settings changed · Restart the agent to apply them"
+      "appToolsRestart": "Settings changed · Restart the agent to apply them",
+      "agentAuth": "sign-in through {{agent}}",
+      "connectedNew": "signed in, tools in new conversations"
     },
     "title": "Settings · {{agent}}"
   },
@@ -2015,7 +2025,13 @@
       "unknown": "not tested yet",
       "testing": "testing",
       "ok": "reachable",
-      "error": "error"
+      "error": "error",
+      "toConnect": "not signed in",
+      "connecting": "signing in",
+      "connected": "signed in",
+      "expired": "sign-in expired",
+      "authUnknown": "sign-in status unknown",
+      "authError": "sign-in error"
     },
     "files": {
       "global": "Declared in {{agent}}’s files: <code>{{global}}</code> (all folders). They also apply when you use {{agent}} in a terminal. A change applies to new conversations; restart an open conversation for it to take effect.",
@@ -2050,6 +2066,69 @@
       "settingOff": "Off",
       "settingPath": {
         "memory": "Settings › Memory"
+      }
+    },
+    "preset": {
+      "figma": {
+        "name": "Figma",
+        "summary": "Figma’s official server. You sign in in your browser, through {{agent}}."
+      },
+      "connect": "Connect {{name}}",
+      "notOffered": "{{name}}: not available for {{agent}}. {{name}} only accepts the apps on its list; Bobine can only connect it through {{agents}}.",
+      "listLink": "{{name}}’s list",
+      "listLinkTip": "Opens {{name}}’s list in your browser"
+    },
+    "auth": {
+      "toConnect": "Not signed in",
+      "byAgent": "Sign-in through {{agent}}",
+      "toConnectTip": "You sign in in your browser, through {{agent}}.",
+      "connect": "Sign in",
+      "pending": "Signing in ({{host}})",
+      "pendingTip": "Sign-in page opened in your browser: allow access, then come back here. With no answer, it stops after {{minutes}} min.",
+      "reopen": "Reopen the page",
+      "connected": "Signed in through {{agent}}",
+      "connectedTip": "The token stays with {{agent}}: Bobine never sees it.",
+      "connectedNew": "{{name}}’s tools are available in new conversations.",
+      "disconnect": "Sign out",
+      "disconnectAsk": "Sign out of {{name}}? {{agent}} will forget the access; you will need to sign in again.",
+      "expired": "Sign-in expired",
+      "expiredTip": "{{agent}} asks for a new sign-in.",
+      "reconnect": "Sign in again",
+      "failedTip": "Sign-in did not complete: {{detail}}",
+      "reason": {
+        "timeout": "No answer within {{minutes}} min",
+        "unexpectedPage": "Unexpected page (<host>{{host}}</host>)",
+        "stopped": "{{agent}} stopped",
+        "failed": "Sign-in did not complete"
+      },
+      "reasonTip": {
+        "timeout": "{{agent}} did not get the approval within {{minutes}} min; the command was stopped.",
+        "unexpectedPage": "the page offered was not on {{expected}}; nothing was opened, the command was stopped.",
+        "stopped": "{{agent}} stopped without saying whether sign-in completed.",
+        "failed": "{{agent}} reported a failure."
+      },
+      "retry": "Try again",
+      "noPage": "No sign-in page",
+      "noPageTip": "{{agent}} did not offer a sign-in page.",
+      "inTerminal": "In a terminal",
+      "inTerminalTip": "Copies “{{command}}”; in a terminal, {{agent}} opens the page itself.",
+      "copied": "Copied: <code>{{command}}</code>",
+      "copiedLines": "Copied ({{lines}} lines): <code>{{command}}</code>",
+      "copiedTip": "Paste it in a terminal: {{agent}} opens the {{name}} page there.",
+      "copyFailed": "Could not copy",
+      "retryHere": "Try again here",
+      "unknown": "Sign-in status unknown",
+      "unknownTip": "The status could not be read from {{agent}}.",
+      "busy": "A sign-in is already in progress.",
+      "agentMissing": "{{agent}} is not installed.",
+      "disabled": "Server turned off: turn it on to sign in.",
+      "notOffered": "{{agent}} cannot connect this server.",
+      "removeAskConnected": "Delete the “{{name}}” server? {{agent}} keeps the access until you sign out.",
+      "signOut": {
+        "timeout": "No answer from {{agent}} to sign out",
+        "failed": "Could not sign out: {{agent}} could not start",
+        "stillConnected": "Still signed in according to {{agent}}",
+        "unconfirmed": "Sign-out not confirmed: status unreadable"
       }
     }
   },
@@ -3410,6 +3489,10 @@
       "label": "Errors of tools called from code",
       "detail": "When {{agent}} calls tools through its `execute` tool, it says the card finished even if one of them failed; the app reads the error it notes separately (`rawOutput.metadata.toolCalls`) and marks the card failed."
     },
+    "executeToolNames": {
+      "label": "Names of tools called from code",
+      "detail": "When {{agent}} calls tools through its `execute` tool, the card only says “execute”; when it ends, the app reads the tools it names (`rawOutput.metadata.toolCalls[].tool`) and titles the card after them (“figma · whoami”)."
+    },
     "agentLog": {
       "label": "Agent log",
       "detail": "{{agent}} writes its own log in `{{path}}` (one file per launch). With Settings › Diagnostics › Log set to Trace, it logs in full detail."
@@ -3452,6 +3535,10 @@
       "bob": "the folder’s `.bob/mcp.json`, `~/.bob/settings/mcp.json` for all folders",
       "opencode": "the project’s `opencode.json`, `~/.config/opencode/opencode.json` for all folders (OpenCode 1 and 2 formats)",
       "detail": "In the agent’s files: {{files}}."
+    },
+    "mcpOAuth": {
+      "label": "Remote MCP server sign-in",
+      "detail": "Through `{{command}}`; the token stays with {{agent}}."
     },
     "apiKey": {
       "label": "API key instead of sign-in",
@@ -3644,6 +3731,14 @@
     "folderMissing": "This folder no longer exists: {{folder}}. Was it moved or deleted?",
     "failed": "git failed",
     "statusFailed": "git status failed"
+  },
+  "mcpOAuth": {
+    "error": {
+      "notOffered": "{{agent}} cannot sign in to a remote MCP server by itself.",
+      "namesTaken": "The names “{{first}}” to “{{last}}” are already taken: rename a server.",
+      "unavailable": "MCP server sign-in is not available.",
+      "noTest": "“{{name}}” signs in through {{agent}}: no test by Bobine, its status comes from {{agent}}."
+    }
   },
   "mcpFiles": {
     "invalidJson": "{{file}}: invalid JSON{{where}} — fix it by hand, the app doesn’t touch it.",

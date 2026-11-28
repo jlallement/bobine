@@ -1150,6 +1150,15 @@ details.tool > summary.tool-row:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Outils appelés par du code (fiche 293) : chaque nom est une donnée, en `<code>` ; le séparateur
+   et « +N » en retrait ; un appel qui n'a pas réussi dit « (échec) », en couleur d'erreur aussi. */
+.tool-called-sep,
+.tool-called-more {
+  color: var(--muted);
+}
+.tool-called-failed {
+  color: var(--err);
+}
 
 /*
  * Libellé d'un outil de fichier (fiche 203, correctif de recette) : « Création de » et le texte
@@ -8625,6 +8634,12 @@ kbd {
   50% {
     opacity: 0.35;
   }
+}
+/* État de connexion dans le menu « Réglages de la session » (fiche 293) : toujours une ligne. */
+.session-mcp-auth {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .session-mcp-dot {
   display: inline-flex;

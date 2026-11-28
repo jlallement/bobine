@@ -12,6 +12,13 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   pour tous les onglets de la conversation ; refermer la barre rend la largeur du panneau. Quand
   l’agent essaie une autre taille pendant son tour, la barre le montre, « Reprendre la main » vous
   la rend, et votre réglage revient de lui-même à la fin de son tour.
+- **Figma en un clic, avec OpenCode** : Réglages › Serveurs MCP › OpenCode propose « Connecter
+  Figma ». Le serveur officiel de Figma est ajouté pour tous les dossiers, et la page de connexion
+  de Figma s’ouvre dans votre navigateur : vous autorisez l’accès, Bobine montre où en est la
+  connexion (en cours, connecté, expirée, erreur) et permet de se déconnecter. Une fois connecté,
+  les outils de Figma sont disponibles dans les nouvelles conversations. Le jeton reste chez
+  OpenCode. Figma n’accepte pas IBM Bob : son onglet dit pourquoi.
+- **Le nom des outils appelés par OpenCode** : dans le fil, une carte « execute » d’OpenCode finie porte le nom des outils qu’elle a appelés (« figma · whoami », « Cherche parmi les outils de figma ») ; le titre d’OpenCode reste au survol.
 
 ### Corrections
 
