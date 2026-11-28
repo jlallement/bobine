@@ -16,7 +16,7 @@ involved (Bob, OpenCode, or none), steps to reproduce, and what an attacker coul
 | Version | Fixes |
 |---|---|
 | 1.x, latest stable release | ✅ |
-| Betas and release candidates of a coming version (1.1, 1.2) | the latest one of that version only, until it is final |
+| Betas and release candidates of a coming version, if any | the latest one of that version only, until it is final |
 | older 1.x releases, older betas and release candidates, 0.x | ❌ |
 
 Only the latest release gets fixes: a fix ships as a new release, there is no backport to an

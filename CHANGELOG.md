@@ -4,6 +4,22 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## 1.2.0 — 28 novembre 2026
 
+Depuis la 1.0, la 1.2 réunit ce qu’ont apporté les versions candidates de la 1.1 et les
+préversions de la 1.2. L’essentiel :
+
+- **Onglet Fichiers** : l’arbre du dossier de la conversation dans le panneau de droite, chaque
+  fichier ouvert en lecture seule ; une remarque sur une ligne part à l’agent.
+- **Tour de table** (`/roundtable`) : la même question part à deux à cinq modèles, sans qu’aucun
+  voie les autres, puis la conversation rend une synthèse. La carte du tour dit sur une seule ligne
+  ce qu’il a consommé, avec un total qui se recoupe avec Mon activité.
+- **Autres dossiers** : dans l’onglet Session, un chemin tapé ou collé, ou un dossier glissé ; un
+  chemin refusé dit pourquoi.
+- **Conflit résolu par un travail** : la résolution reste dans sa branche et la fusion s’arrête ;
+  rien n’entre dans la branche principale sans votre clic.
+- **Travaux et fusions** : nettoyer un travail qui a des fichiers non commités dit ce qui serait
+  perdu, et « Committer puis fusionner » est refusé tant qu’un agent écrit encore dans le dossier
+  principal.
+
 ### Amélioré
 
 - **La zone de saisie s’aligne sur la conversation** : ce que vous tapez commence là où commence

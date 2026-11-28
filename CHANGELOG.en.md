@@ -4,6 +4,21 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## 1.2.0 — November 28, 2026
 
+Since 1.0, 1.2 brings together what the 1.1 release candidates and the 1.2 pre-releases added.
+The essentials:
+
+- **Files tab**: the tree of the conversation’s folder in the right panel, each file opened
+  read-only; a comment on a line goes to the agent.
+- **Roundtable** (`/roundtable`): the same question goes to two to five models, none seeing the
+  others, then the conversation gives a synthesis. The round’s card shows what it used on a
+  single line, with a total that matches My activity.
+- **Other folders**: in the Session tab, a typed or pasted path, or a dragged folder; a refused
+  path says why.
+- **Conflict resolved by a task**: the resolution stays on its branch and the merge stops;
+  nothing goes into the main branch until you click.
+- **Tasks and merges**: cleaning up a task with uncommitted files says what would be lost, and
+  “Commit, then merge” is refused while an agent is still writing in the main folder.
+
 ### Improved
 
 - **The message box lines up with the conversation**: what you type starts where the agent’s
