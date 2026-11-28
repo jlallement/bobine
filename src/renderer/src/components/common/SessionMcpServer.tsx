@@ -8,6 +8,7 @@
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { useTranslation } from 'react-i18next'
 import type { McpAuthState, McpServerEntry } from '@shared/mcp'
+import { mcpJustConnected } from '../../mcp-auth'
 import { mcpKey, mcpStatus } from '../../mcp-status'
 import { McpAuthDot, dotOf } from '../settings/McpAuth'
 import { McpDot } from '../settings/McpSettings'
@@ -36,11 +37,16 @@ export function SessionMcpServer({
   if (server.authPreset) {
     const state = auth?.[server.name]
     const dot = dotOf(server, state)
+    // Connexion qui vient d'aboutir dans cette fenêtre : ses outils sont pour les nouvelles
+    // conversations (relevé R3), dit ici aussi, dans la même ligne.
+    const fresh = state?.status === 'connected' && mcpJustConnected(profileId, server.name)
     const said = !server.enabled
       ? t('sessionSettings.mcp.disabled')
-      : state
-        ? t(`mcp.state.${dot.label}`)
-        : t('sessionSettings.mcp.agentAuth', { agent })
+      : fresh
+        ? t('sessionSettings.mcp.connectedNew')
+        : state
+          ? t(`mcp.state.${dot.label}`)
+          : t('sessionSettings.mcp.agentAuth', { agent })
     const desc = `${said} · ${scope}`
     return (
       <Dropdown.Item

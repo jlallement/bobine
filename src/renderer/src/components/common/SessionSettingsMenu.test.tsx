@@ -2,7 +2,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { McpAgentView, McpAuthState, McpAuthView } from '@shared/mcp'
-import { resetMcpAuthStore } from '../../mcp-auth'
+import { readMcpAuth, resetMcpAuthStore } from '../../mcp-auth'
 import type { RuleFileView } from '@shared/rules'
 import { SessionSettingsMenu } from './Menus'
 
@@ -316,6 +316,38 @@ describe('menu « Réglages de la session » : serveurs connectés par l’agent
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('connexion qui vient d’aboutir dans la fenêtre : « connecté, outils dans les nouvelles conversations » (relevé R3)', async () => {
+    let emit: (state: McpAuthState) => void = () => {}
+    const onAuthState = (listener: (state: McpAuthState) => void) => {
+      emit = listener
+      return () => {}
+    }
+    setup(async () => read('connected'))
+    window.api = {
+      ...window.api,
+      mcp: { ...window.api.mcp, onAuthState }
+    } as unknown as Window['api']
+    // Écoute posée par une première relecture (comme l'onglet des Réglages).
+    await act(async () => void (await readMcpAuth('opencode')))
+    const state = (status: McpAuthState['status']): McpAuthState => ({
+      profileId: 'opencode',
+      name: 'figma',
+      status
+    })
+    await act(async () => emit(state('connecting')))
+    await act(async () => emit(state('connected')))
+    fireEvent.keyDown(screen.getByTestId('session-settings'), { key: 'Enter' })
+    await act(async () => {})
+    const row = screen.getByTestId('session-mcp')
+    expect(nbsp(row.textContent)).toBe(
+      'figmaconnecté, outils dans les nouvelles conversations · tous les dossiers'
+    )
+    expect(nbsp(row.querySelector('.menu-desc')?.getAttribute('title') ?? '')).toBe(
+      'connecté, outils dans les nouvelles conversations · tous les dossiers'
+    )
+    expect(row.dataset['state']).toBe('ok')
   })
 
   it('relecture d’un autre dossier que celui de la vue : jamais montrée', async () => {

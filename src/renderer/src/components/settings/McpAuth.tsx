@@ -123,6 +123,11 @@ interface Line {
   text: ReactNode
   tip?: string | undefined
   actions: Action[]
+  /**
+   * Ligne de plus sous l'état, courte, en couleur discrète : où arrivent les outils d'une connexion
+   * qui vient d'aboutir (relevé R3). Hors de la ligne d'état, qui reste « un état = une ligne ».
+   */
+  hint?: string
 }
 
 /**
@@ -169,45 +174,54 @@ export function McpAuthLine({
     first.focus()
   }, [signature, model, server])
   if (!line) return null
-  const { tone, icon: Icon, spin, text, tip, actions } = line
+  const { tone, icon: Icon, spin, text, tip, actions, hint } = line
   return (
-    <div
-      ref={root}
-      className={`mcp-auth${tone ? ` ${tone}` : ''}${line.copied ? ' copied' : ''}`}
-      title={tip}
-      tabIndex={-1}
-      role="group"
-      aria-labelledby={`mcp-auth-${server.scope}-${server.name}`}
-      data-testid="mcp-auth"
-      data-status={status}
-    >
-      {/* L'état est annoncé quand il change (lecteur d'écran), sans voler le focus. */}
-      <span className="st" role="status" aria-live="polite" aria-description={tip}>
-        <Icon size={12} className={spin ? 'spin' : undefined} aria-hidden="true" />
-        <span id={`mcp-auth-${server.scope}-${server.name}`} data-testid="mcp-auth-text">
-          {text}
-        </span>
-        {actions.length > 0 && <Sep />}
-      </span>
-      {actions.map((action, i) => (
-        <Fragment key={action.id}>
-          {/* Seule occasion de passer à la ligne : entre deux éléments, jamais avant un « · ». */}{' '}
-          <span className="act">
-            <ReasonButton
-              className="link"
-              reason={action.reason}
-              tip={action.tip}
-              aria-expanded={action.expanded}
-              onClick={action.run}
-              data-testid={`mcp-auth-${action.id}`}
-            >
-              {action.label}
-            </ReasonButton>
-            {i < actions.length - 1 && <Sep />}
+    <>
+      <div
+        ref={root}
+        className={`mcp-auth${tone ? ` ${tone}` : ''}${line.copied ? ' copied' : ''}`}
+        title={tip}
+        tabIndex={-1}
+        role="group"
+        aria-labelledby={`mcp-auth-${server.scope}-${server.name}`}
+        data-testid="mcp-auth"
+        data-status={status}
+      >
+        {/* L'état est annoncé quand il change (lecteur d'écran), sans voler le focus. */}
+        <span className="st" role="status" aria-live="polite" aria-description={tip}>
+          <Icon size={12} className={spin ? 'spin' : undefined} aria-hidden="true" />
+          <span id={`mcp-auth-${server.scope}-${server.name}`} data-testid="mcp-auth-text">
+            {text}
           </span>
-        </Fragment>
-      ))}
-    </div>
+          {/* La ligne de plus est lue avec l'état (même annonce), affichée à part. */}
+          {hint && <span className="sr-only">{` ${hint}`}</span>}
+          {actions.length > 0 && <Sep />}
+        </span>
+        {actions.map((action, i) => (
+          <Fragment key={action.id}>
+            {/* Seule occasion de passer à la ligne : entre deux éléments, jamais avant un « · ». */}{' '}
+            <span className="act">
+              <ReasonButton
+                className="link"
+                reason={action.reason}
+                tip={action.tip}
+                aria-expanded={action.expanded}
+                onClick={action.run}
+                data-testid={`mcp-auth-${action.id}`}
+              >
+                {action.label}
+              </ReasonButton>
+              {i < actions.length - 1 && <Sep />}
+            </span>
+          </Fragment>
+        ))}
+      </div>
+      {hint && (
+        <div className="mcp-auth-hint" aria-hidden="true" data-testid="mcp-auth-hint">
+          {hint}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -316,8 +330,13 @@ function useLine(
   })
   // Refus ou échec d'une action (déconnexion non confirmée, connexion refusée) : dit à la place
   // du texte de l'état, avec les mêmes actions, tant que l'état ne change pas.
-  return note?.kind === 'problem'
-    ? { ...line, tone: 'err', icon: X, spin: false, text: note.text, tip: line.tip }
+  if (note?.kind === 'problem') {
+    return { ...line, tone: 'err', icon: X, spin: false, text: note.text, tip: line.tip }
+  }
+  // Connexion qui vient d'aboutir dans cette fenêtre : ses outils sont pour les nouvelles
+  // conversations, pas pour celles déjà ouvertes (relevé R3, 2026-11-28). Dit une fois, ici.
+  return state.status === 'connected' && model.justConnected(name)
+    ? { ...line, hint: t('mcp.auth.connectedNew', { name: presetName }) }
     : line
 }
 

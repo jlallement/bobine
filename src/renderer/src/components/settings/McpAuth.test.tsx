@@ -322,6 +322,89 @@ describe('ligne d’état d’un serveur connecté par l’agent : un état = un
     expect(within(row('figma')).getByTestId('mcp-dot').dataset['state']).toBe('ok')
   })
 
+  it('connexion qui vient d’aboutir (en cours, puis connecté) : une ligne de plus, où arrivent les outils (relevé R3)', async () => {
+    const NEW = 'Les outils de Figma sont disponibles dans les nouvelles conversations.'
+    const hint = () => within(row('figma')).queryByTestId('mcp-auth-hint')
+    setup({ views: [opencode([figma()])], states: [state('to-connect')] })
+    const view = await open()
+    await act(async () => emit(state('connecting', { host: 'www.figma.com' })))
+    expect(hint()).toBeNull()
+    world.states = [state('connected')]
+    await act(async () => emit(state('connected')))
+    // La ligne d'état reste la même (un état = une ligne) ; la mention est à part, lue avec l'état.
+    expect(text()).toBe('Connecté par OpenCode')
+    expect(links()).toEqual(['Se déconnecter'])
+    expect(nbsp(line().title)).toBe('Le jeton reste chez OpenCode : Bobine ne le voit jamais.')
+    expect(hint()?.textContent).toBe(NEW)
+    expect(hint()?.getAttribute('aria-hidden')).toBe('true')
+    expect(nbsp(within(line()).getByRole('status').textContent ?? '')).toContain(NEW)
+    // Réglages fermés puis rouverts : toujours dit (même fenêtre), la relecture le garde.
+    view.unmount()
+    await open()
+    expect(hint()?.textContent).toBe(NEW)
+    // L'état change (déconnexion) : oublié ; reconnecté sans « en cours » vu ici (terminal) : rien.
+    world.states = [state('to-connect')]
+    await act(async () => emit(state('to-connect')))
+    expect(hint()).toBeNull()
+    world.states = [state('connected')]
+    await act(async () => emit(state('connected')))
+    expect(text()).toBe('Connecté par OpenCode')
+    expect(hint()).toBeNull()
+  })
+
+  it('connecté relu sans tentative vue : rien de plus ; relecture « à connecter » : la mention part', async () => {
+    const hint = () => within(row('figma')).queryByTestId('mcp-auth-hint')
+    setup({ views: [opencode([figma()])], states: [state('connected')] })
+    const view = await open()
+    expect(text()).toBe('Connecté par OpenCode')
+    expect(hint()).toBeNull()
+    await act(async () => emit(state('connecting', { host: 'www.figma.com' })))
+    await act(async () => emit(state('connected')))
+    expect(hint()).not.toBeNull()
+    // Déconnecté ailleurs (terminal) : la relecture le dit, la mention part avec l'état.
+    world.states = [state('to-connect')]
+    view.unmount()
+    const again = await open()
+    expect(text()).toBe('À connecter')
+    world.states = [state('connected')]
+    again.unmount()
+    await open()
+    expect(text()).toBe('Connecté par OpenCode')
+    expect(hint()).toBeNull()
+  })
+
+  it('note d’une action en échec : dite à la place de l’état, sans la mention', async () => {
+    setup({
+      views: [opencode([figma()])],
+      states: [state('to-connect')],
+      disconnect: { done: false, reason: 'still-connected' }
+    })
+    await open()
+    await act(async () => emit(state('connecting', { host: 'www.figma.com' })))
+    world.states = [state('connected')]
+    await act(async () => emit(state('connected')))
+    await click(screen.getByTestId('mcp-auth-disconnect'))
+    await click(within(row('figma')).getByTestId('confirm-row-confirm'))
+    expect(text()).toBe('Toujours connecté selon OpenCode')
+    expect(within(row('figma')).queryByTestId('mcp-auth-hint')).toBeNull()
+  })
+
+  it('anglais : la même mention, nom du préréglage traduit', async () => {
+    const { default: i18n } = await import('i18next')
+    await i18n.changeLanguage('en')
+    try {
+      setup({ views: [opencode([figma()])], states: [state('to-connect')] })
+      await open()
+      await act(async () => emit(state('connecting', { host: 'www.figma.com' })))
+      await act(async () => emit(state('connected')))
+      expect(within(row('figma')).getByTestId('mcp-auth-hint').textContent).toBe(
+        'Figma’s tools are available in new conversations.'
+      )
+    } finally {
+      await i18n.changeLanguage('fr')
+    }
+  })
+
   it('relecture plus ancienne qu’un événement : l’événement l’emporte', async () => {
     const mcp = setup({ views: [opencode([figma()])], states: [state('to-connect')] })
     let release: (view: McpAuthView) => void = () => {}

@@ -1063,7 +1063,8 @@
       "appToolsNext_many": "Au prochain démarrage de l’agent : {{count}} outils",
       "appToolsNext_other": "Au prochain démarrage de l’agent : {{count}} outils",
       "appToolsRestart": "Les réglages ont changé · Redémarrer l’agent pour les appliquer",
-      "agentAuth": "connexion par {{agent}}"
+      "agentAuth": "connexion par {{agent}}",
+      "connectedNew": "connecté, outils dans les nouvelles conversations"
     },
     "title": "Réglages · {{agent}}"
   },
@@ -2184,6 +2185,7 @@
       "reopen": "Rouvrir la page",
       "connected": "Connecté par {{agent}}",
       "connectedTip": "Le jeton reste chez {{agent}} : Bobine ne le voit jamais.",
+      "connectedNew": "Les outils de {{name}} sont disponibles dans les nouvelles conversations.",
       "disconnect": "Se déconnecter",
       "disconnectAsk": "Se déconnecter de {{name}} ? {{agent}} oubliera l’accès ; il faudra vous reconnecter.",
       "expired": "Connexion expirée",

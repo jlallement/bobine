@@ -995,7 +995,8 @@
       "appToolsNext_one": "At the agent’s next start: {{count}} tool",
       "appToolsNext_other": "At the agent’s next start: {{count}} tools",
       "appToolsRestart": "Settings changed · Restart the agent to apply them",
-      "agentAuth": "sign-in through {{agent}}"
+      "agentAuth": "sign-in through {{agent}}",
+      "connectedNew": "signed in, tools in new conversations"
     },
     "title": "Settings · {{agent}}"
   },
@@ -2087,6 +2088,7 @@
       "reopen": "Reopen the page",
       "connected": "Signed in through {{agent}}",
       "connectedTip": "The token stays with {{agent}}: Bobine never sees it.",
+      "connectedNew": "{{name}}’s tools are available in new conversations.",
       "disconnect": "Sign out",
       "disconnectAsk": "Sign out of {{name}}? {{agent}} will forget the access; you will need to sign in again.",
       "expired": "Sign-in expired",

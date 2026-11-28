@@ -175,17 +175,23 @@ export async function mcpFigmaSuite(scheme) {
           `Réglages fermés puis rouverts : « en cours » dès la réouverture, pendant la relecture (${during})`
         )
 
-        // 3. Accord sur la page (simulé) : « Connecté par OpenCode ».
+        // 3. Accord sur la page (simulé) : « Connecté par OpenCode », et dessous, la connexion
+        // venant d'aboutir ici, où arrivent les outils (relevé R3).
         setState({ approve: true })
         await h.waitStatus('connected')
+        const hint = `${h.row()}?.querySelector('[data-testid=mcp-auth-hint]')`
+        await ui.waitFor(`!!${hint}`)
         check(
           (await h.text()) === L('mcp.auth.connected', { agent: 'OpenCode' }) &&
             (await h.links()).join() === L('mcp.auth.disconnect') &&
-            (await h.dot()) === 'ok',
-          'connecté : « Connecté par OpenCode · Se déconnecter », pastille verte'
+            (await h.dot()) === 'ok' &&
+            (await ui.ev(`${hint}.innerText`)) ===
+              L('mcp.auth.connectedNew', { name: L('mcp.preset.figma.name') }),
+          'connecté : « Connecté par OpenCode · Se déconnecter », pastille verte, et « Les outils de Figma sont disponibles dans les nouvelles conversations. » dessous'
         )
         await h.oneLine()
         await h.contrast('état connecté (vert)', `${h.row()}.querySelector('.st')`)
+        await h.contrast('mention des nouvelles conversations', hint)
         await h.shots('c2-figma-connecte')
 
         // 4. Se déconnecter : confirmation dans la ligne (fiche 126), puis état relu.
@@ -511,6 +517,8 @@ export async function mcpFigmaSuite(scheme) {
         check(
           connected.state === 'ok' &&
             connected.text.includes(L('mcp.state.connected')) &&
+            // Connexion relue, pas vue aboutir dans cette fenêtre : rien sur les nouvelles conversations.
+            !connected.text.includes(L('sessionSettings.mcp.connectedNew')) &&
             !connected.text.includes(L('sessionSettings.mcp.testing')) &&
             connected.h === before.h,
           `menu ⚙ après la relecture : « ${connected.text} », hauteur ${before.h} → ${connected.h} px`

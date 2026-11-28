@@ -558,6 +558,13 @@
       .mcp-auth .sep {
         color: var(--muted);
       }
+      /* Ligne de plus quand la connexion vient d'aboutir (relevé R3) : hors de la ligne d'état. */
+      .mcp-auth-hint {
+        margin-top: 1px;
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
       /* Le point reste en fin de ligne, avec ce qui le précède : jamais un « · » en début de ligne. */
       .mcp-auth .act {
         display: inline-flex;
@@ -1056,7 +1063,7 @@
       const TIP_PENDING =
         'Page de connexion ouverte dans votre navigateur : autorisez l’accès sur la page de Figma, puis revenez ici. Sans réponse, abandon au bout de 10 min.'
       const TIP_CONNECTED =
-        'Le jeton reste chez OpenCode : Bobine ne le voit jamais. Vaut pour les nouvelles conversations ; relancez une conversation ouverte pour qu’elle reçoive ces outils.'
+        'Le jeton reste chez OpenCode : Bobine ne le voit jamais.'
       const TIP_TERMINAL =
         'Copie « opencode mcp auth figma » ; dans un terminal, OpenCode ouvre lui-même la page de Figma.'
 
@@ -1140,21 +1147,23 @@
         },
         {
           id: 'connecte',
-          title: '4 — Connecté',
+          title: '4 — Connecté (juste après la connexion)',
           legend:
-            '<strong>Nouveau</strong> : « ✓ Connecté par OpenCode · Se déconnecter ». État relu chez OpenCode (<code>opencode auth list</code>). « Bobine ne voit jamais le jeton » et « vaut pour les nouvelles conversations » sont dans l’info-bulle (cette dernière est déjà dite dans « Fichiers d’OpenCode »).',
+            '<strong>Nouveau</strong> : « ✓ Connecté par OpenCode · Se déconnecter », et dessous, une seule fois, quand la connexion vient d’aboutir dans cette fenêtre : « Les outils de Figma sont disponibles dans les nouvelles conversations. » (relevé R3 du 2026-11-28 : une conversation déjà ouverte ne reçoit pas les outils, une nouvelle les a, sans redémarrer l’agent ni l’app ; un seul passage, un seul modèle). La ligne part quand l’état change, ou à la relance de l’app. Le menu ⚙ de la conversation dit de même « connecté, outils dans les nouvelles conversations ». État relu chez OpenCode (<code>opencode auth list</code>) ; « Bobine ne voit jamais le jeton » dans l’info-bulle.',
           body: () =>
             opencodeTab(
               recherche +
                 figma({
                   dot: 'ok',
-                  auth: auth(
-                    'ok',
-                    'check',
-                    'Connecté par OpenCode',
-                    [link('Se déconnecter')],
-                    TIP_CONNECTED
-                  )
+                  auth:
+                    auth(
+                      'ok',
+                      'check',
+                      'Connecté par OpenCode',
+                      [link('Se déconnecter')],
+                      TIP_CONNECTED
+                    ) +
+                    '<div class="mcp-auth-hint new">Les outils de Figma sont disponibles dans les nouvelles conversations.</div>'
                 })
             )
         },
@@ -1162,7 +1171,7 @@
           id: 'deconnexion',
           title: '4 bis — Se déconnecter : confirmation dans la ligne',
           legend:
-            '<strong>Nouveau</strong> : le texte de la confirmation ; le gabarit est celui de toute révocation des Réglages (fiche 126). Puis <code>opencode mcp logout figma</code> ; le serveur reste déclaré, état « à connecter ».',
+            '<strong>Nouveau</strong> : le texte de la confirmation ; le gabarit est celui de toute révocation des Réglages (fiche 126). Puis <code>opencode auth logout</code> de chaque connexion lue dans <code>opencode auth list</code> (<code>opencode mcp logout</code> ne trouve pas le serveur, relevé du 2026-11-28) ; le serveur reste déclaré, état « à connecter » relu.',
           body: () =>
             opencodeTab(
               recherche +
@@ -1200,24 +1209,10 @@
             )
         },
         {
-          id: 'refuse',
-          title: '6 — Accès refusé sur la page de Figma',
-          legend:
-            '<strong>Nouveau</strong> : « Accès refusé sur la page de Figma · Réessayer ». Texte de la sortie d’OpenCode à relever (R2).',
-          body: () =>
-            opencodeTab(
-              recherche +
-                figma({
-                  dot: 'error',
-                  auth: auth('err', 'x', 'Accès refusé sur la page de Figma', [link('Réessayer')])
-                })
-            )
-        },
-        {
           id: 'erreur',
-          title: '6 bis — Erreur (délai, page inattendue, OpenCode arrêté)',
+          title: '6 — Erreur (délai, page inattendue, OpenCode arrêté)',
           legend:
-            '<strong>Nouveau</strong> : « Pas de réponse en 10 min · Réessayer · Dans un terminal » ; la raison est courte, le détail (sans l’adresse) dans l’info-bulle. « Dans un terminal » copie la commande (planche 6 ter bis).',
+            '<strong>Nouveau</strong> : « Pas de réponse en 10 min · Réessayer · Dans un terminal » ; la raison est courte, le détail (sans l’adresse) dans l’info-bulle. « Dans un terminal » copie la commande (planche 6 ter).',
           body: () =>
             opencodeTab(
               recherche +
@@ -1235,7 +1230,7 @@
         },
         {
           id: 'commande-non-reconnue',
-          title: '6 ter — Commande non reconnue (OpenCode trop ancien, ou sortie qui a changé)',
+          title: '6 bis — Commande non reconnue (OpenCode trop ancien, ou sortie qui a changé)',
           legend:
             '<strong>Nouveau</strong> : « Pas de page de connexion · Dans un terminal · Réessayer ». Aucune adresse lue en 30 s, ou commande inconnue : rien d’ouvert. Pas de version minimale supposée.',
           body: () =>
@@ -1254,7 +1249,7 @@
         },
         {
           id: 'commande-copiee',
-          title: '6 ter bis — Après « Dans un terminal »',
+          title: '6 ter — Après « Dans un terminal »',
           legend:
             '<strong>Nouveau</strong> : la commande copiée est montrée en clair, sur la même ligne, pour qu’on sache quoi coller ; « à coller dans un terminal » est dans l’info-bulle (dans un vrai terminal, OpenCode ouvre lui-même la page).',
           body: () =>

@@ -50,6 +50,11 @@ export interface McpAuthModel {
   reopen: (name: string) => Promise<void>
   disconnect: (name: string) => Promise<void>
   copyCommand: (name: string) => Promise<void>
+  /**
+   * La connexion de ce serveur vient d'aboutir dans cette fenêtre (« en cours » puis « connecté »,
+   * relevé R3 : ses outils arrivent dans les nouvelles conversations).
+   */
+  justConnected: (name: string) => boolean
   /** Le focus est-il à rendre à la ligne de ce serveur (une action partie d'elle) ? */
   focusPending: (name: string) => boolean
   focusDone: (name: string) => void
@@ -93,6 +98,13 @@ let events = 0
 const eventOf = new Map<string, number>()
 /** Dernier état reçu par événement, par serveur (agent et nom). */
 const lastEvent = new Map<string, McpAuthState>()
+/**
+ * Serveurs dont la connexion vient d'aboutir dans cette fenêtre : un événement « connecté » juste
+ * après « en cours ». Oublié dès que l'état n'est plus « connecté » (événement ou relecture).
+ * Relevé R3 (2026-11-28) : les outils du serveur n'arrivent pas dans une conversation déjà
+ * ouverte, ils sont là dans une nouvelle ; Réglages et menu ⚙ le disent à ce moment-là.
+ */
+const fresh = new Set<string>()
 /** Dernière relecture demandée par agent : une réponse plus ancienne ne range rien. */
 let requests = 0
 /** Dernière relecture partie par agent (gardée : une plus ancienne qui finit après lui cède). */
@@ -119,6 +131,9 @@ function listen(): void {
   if (unsubscribe) return
   unsubscribe = window.api.mcp.onAuthState((state) => {
     const key = keyOf(state.profileId, state.name)
+    const before = lastEvent.get(key)
+    if (state.status !== 'connected') fresh.delete(key)
+    else if (before?.status === 'connecting') fresh.add(key)
     eventOf.set(key, ++events)
     lastEvent.set(key, state)
     for (const [context, entry] of entries) {
@@ -128,6 +143,11 @@ function listen(): void {
     }
     changed()
   })
+}
+
+/** La connexion de ce serveur vient-elle d'aboutir dans cette fenêtre (voir `fresh`) ? */
+export function mcpJustConnected(profileId: string, name: string): boolean {
+  return fresh.has(keyOf(profileId, name))
 }
 
 /** État connu des serveurs d'un agent pour ce dossier (lecture synchrone, sans abonnement). */
@@ -178,6 +198,7 @@ function read(profileId: string): Promise<McpAuthEntry> {
         const key = keyOf(profileId, name)
         const event = lastEvent.get(key)
         if (event && (eventOf.get(key) ?? 0) > since) next[name] = event
+        if (next[name]?.status !== 'connected') fresh.delete(key)
       }
       const entry: McpAuthEntry = {
         workspace: view.workspace,
@@ -213,6 +234,7 @@ export function resetMcpAuthStore(): void {
   entries.clear()
   eventOf.clear()
   lastEvent.clear()
+  fresh.clear()
   pending.clear()
   inflight.clear()
   changed()
@@ -389,6 +411,7 @@ export function useMcpAuth(view: McpAgentView, workspace: string): McpAuthModel 
     ),
     busy: Object.values(states).some((s) => s.status === 'connecting'),
     error,
+    justConnected: (name) => mcpJustConnected(profileId, name),
     focusPending: (name) => focusWanted.current.has(name),
     focusDone: (name) => void focusWanted.current.delete(name),
     connect: (name) =>
