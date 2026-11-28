@@ -784,3 +784,15 @@ Windows et Linux, en particulier avec une mise à l'échelle fractionnaire (125 
   `loadURL`, résolu à `did-finish-load`), et l'essai l'attendait, donc ne mesurait qu'après les
   trois évènements. Navigation non attendue, et image bloquante rendue par le serveur d'essai
   seulement sur ordre de l'essai : précondition tenue par construction (lu, non rejoué en local).
+- 2026-11-28 : **`browser-device-revue-5` jouée seulement par son nom** (décision du tech lead,
+  après un second échec de sa mise en place sur le Mac de GitHub, run 46187142285 : « évaluation
+  dans le process principal : délai dépassé (30 s) »). C'est une expérience (lequel des évènements
+  de `RESHAPE_EVENTS` est nécessaire), pas une vérification du produit : marque `byName` du
+  catalogue, lue par `e2e/run.mjs` ; ni `pnpm e2e` sans argument, ni `--changed`, ni les passes de
+  `e2e.yml` ne la jouent ; `pnpm e2e browser-device-revue-5` la joue. La question reste ouverte et
+  les trois évènements sont gardés. Cause probable, lue, non vérifiée : la mesure lance un
+  `executeJavaScript` dans la page pendant qu'elle charge encore (image tenue par l'essai) ; Electron
+  semble attendre la fin du chargement pour l'exécuter, qui ne vient qu'à la libération de l'image,
+  laquelle n'a lieu qu'après cette mesure. Aucune vérification du produit retirée :
+  `browser-device`, `browser-device-bar`, `browser-device-revue-scale`, `browser-device-revue-4`
+  restent bloquantes.

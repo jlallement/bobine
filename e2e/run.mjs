@@ -182,6 +182,15 @@ if (quarantined.length) {
   }
 }
 
+// Suites jouées seulement par leur nom (`byName` du catalogue, fiche 295) : des expériences, pas
+// des vérifications du produit ; ni `pnpm e2e` sans argument, ni `--changed`, ni les passes de
+// GitHub ne les jouent, et elles ne comptent pas contre une suite complète.
+const byName = SUITES.filter((s) => s.byName && !options.suites.includes(s.name)).map((s) => s.name)
+if (byName.length && (names ?? SUITES.map(({ name }) => name)).some((n) => byName.includes(n))) {
+  names = (names ?? SUITES.map(({ name }) => name)).filter((n) => !byName.includes(n))
+  for (const n of byName) console.log(`↷ ${n} jouée seulement par son nom (expérience)`)
+}
+
 // Capacités de la plateforme (fiche 145) : celles de l'app lancée par les essais, `BOBINE_PLATFORM`
 // compris. Une suite qui demande une capacité absente est sautée, et dite.
 const features = currentPlatformFeatures(process.env, process.platform)
