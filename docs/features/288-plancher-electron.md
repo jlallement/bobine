@@ -162,4 +162,5 @@ Pas de nouvelle dépendance (`yaml`, déjà là, pour la configuration temporair
 - Fusionner `1.2-electron-plancher` dans `1.2` : d'ici là, la nuit (qui joue `1.2`) s'arrête à
   l'étape « Plancher défini sur cette branche ».
 - Première exécution de `electron-floor.yml` sur GitHub, puis cocher dans le journal.
-- Quand la 1.2 deviendra `main` : retirer la branche `1.2` en dur du `checkout` de la nuit.
+- ~~Quand la 1.2 deviendra `main` : retirer la branche `1.2` en dur du `checkout` de la nuit.~~
+  Fait le 2026-11-28 (ADR-0080) : plus de `ref` au `checkout`, la nuit joue `main`.

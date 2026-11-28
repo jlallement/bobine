@@ -119,6 +119,16 @@ Fichiers :
   `actionlint` propre (hors l'étiquette de runner `ubuntu-26.04`, inconnue de sa version
   locale). Avis de nouvelle version : aucun changement (constat dans l'ADR-0073). Non prouvé sur
   GitHub : premier tag `v1.2.*`, après que ces changements sont dans `1.2`.
+- 2026-11-28 — `main` porte la stable (ADR-0080, décision de Jérôme ; remplace les ADR-0068 et
+  0073 pour la table) : `1.2` fusionnée dans `main` (arbre identique à `v1.2.0`). `guard` :
+  `v1.2.*` ← `main` ; préversions `v1.3.*-<suffixe>` ← `1.3` ; finale `v1.3.*` refusée depuis
+  `1.3` (la finale d'une ligne se fusionne dans `main` et la table passe `v1.3.*` à `main`) ;
+  `v1.0.*` et `v1.1.*` refusés (lignes closes) ; toute autre ligne refusée. `ci.yml` sur les
+  poussées de `main` et `1.3` (plus `1.1` ni `1.2`). `publish` : finale marquée « Latest »
+  explicitement (`--latest`), préversion toujours `--prerelease --latest=false`. Essai :
+  `scripts/release-lines.test.ts` joue le vrai script du `guard` (bash, `git` simulé) pour
+  chaque cas, et lit les déclencheurs de `ci.yml`, `e2e.yml`, `electron-floor.yml`. Non prouvé
+  sur GitHub : premier tag `v1.2.*` depuis `main`, premier tag `v1.3.*` depuis `1.3`.
 
 ## Écarts au plan
 
