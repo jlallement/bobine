@@ -2,7 +2,7 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
-## Prochaine version
+## 1.3.0-beta.1 — 28 novembre 2026
 
 ### Nouveau
 
