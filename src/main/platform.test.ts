@@ -22,7 +22,8 @@ describe('capacités de la plateforme (fiche 145)', () => {
       commandKey: false,
       overlayScrollbars: false,
       glass: false,
-      hiddenPaint: false
+      hiddenPaint: false,
+      officeSkills: false
     })
   })
 
@@ -83,7 +84,8 @@ describe('argument du renderer', () => {
       commandKey: false,
       overlayScrollbars: false,
       glass: false,
-      hiddenPaint: false
+      hiddenPaint: false,
+      officeSkills: false
     })
   })
 
@@ -103,7 +105,8 @@ describe('argument du renderer', () => {
       commandKey: false,
       overlayScrollbars: false,
       glass: false,
-      hiddenPaint: false
+      hiddenPaint: false,
+      officeSkills: false
     })
   })
 })

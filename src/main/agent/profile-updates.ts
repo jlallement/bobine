@@ -9,10 +9,14 @@ import type { ToolCallLocation, SessionUpdate, ToolCallUpdate } from '../../shar
 import type { AgentProfile } from './profiles'
 import { SubagentMarker } from './subagent-marks'
 import { existsOnDisk, noteProposedFiles, withNewFiles, type FileExists } from './new-files'
-import { ToolCallMemory, withPermissionDiffs } from './tool-call-memory'
+import { ToolCallMemory, withPermissionDiffs, type ToolCallSoFar } from './tool-call-memory'
+import { SKILL_META } from '@shared/office-skills'
 
 /** Ce que l'adaptation reprend du profil (l'hôte passe le profil entier, le rejeu une partie). */
-export type UpdateAdapters = Pick<AgentProfile, 'diffSource' | 'toolStatus' | 'subagentFormat'>
+export type UpdateAdapters = Pick<
+  AgentProfile,
+  'diffSource' | 'toolStatus' | 'subagentFormat' | 'skillCalls'
+>
 
 /** Fin d'un appel d'outil : il n'y a plus rien à compléter. */
 const ENDED = new Set(['completed', 'failed', 'cancelled'])
@@ -58,7 +62,25 @@ export class ProfileUpdates {
     ) {
       this.calls.forget(update.toolCallId)
     }
-    return this.marker.mark(toolStatus?.correct(completed) ?? completed)
+    return this.marker.mark(this.skillMarked(toolStatus?.correct(completed) ?? completed, soFar))
+  }
+
+  /**
+   * Skill ouvert (fiche 296) : son nom en marque générique, d'après ce que le profil sait lire ; une
+   * marque envoyée par l'agent lui-même est retirée (seul le main la pose).
+   */
+  private skillMarked(update: SessionUpdate, soFar: ToolCallSoFar | undefined): SessionUpdate {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') {
+      return update
+    }
+    const { [SKILL_META]: _sent, ...meta } = update._meta ?? {}
+    const name = this.profile.skillCalls?.skillOf(
+      update.title ?? soFar?.title,
+      update.kind ?? soFar?.kind,
+      soFar?.rawInput ?? update.rawInput
+    )
+    if (!name && !(update._meta && SKILL_META in update._meta)) return update
+    return { ...update, _meta: name ? { ...meta, [SKILL_META]: name } : meta }
   }
 
   /**

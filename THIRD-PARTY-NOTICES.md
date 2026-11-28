@@ -230,6 +230,16 @@ texts ship with them: `Contents/Resources/axe/LICENSES.txt` (in the repository:
 license and NOTICE ship unchanged in
 `Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/`.
 
+## Office skills (macOS app only)
+
+The `docx`, `xlsx`, `pptx` and `pdf` skills published by Anthropic under the Apache
+License 2.0 (https://github.com/anthropics/skills, commit
+`e4bb5d960d87126ff3b3a8af1a104b7db67560ba`, 2026-11-16) ship unmodified in `Contents/Resources/office-skills/`, each
+with its `LICENSE.txt` (Apache-2.0: [T4](#t4)).
+Their XSD schemas (`scripts/office/schemas`) are not shipped.
+When the user turns them on, Bobine copies them into each chat's folder. Their tools (Python and
+its libraries, Node modules, LibreOffice) are not shipped: the user installs them.
+
 ## MesloLGS Nerd Font
 
 One font is embedded: MesloLGS Nerd Font Regular, from the
@@ -552,7 +562,7 @@ SOFTWARE.
 
 ### T4
 
-Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17.
+Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17, Office skills (Anthropic).
 
 ```text
 

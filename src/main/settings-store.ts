@@ -134,7 +134,10 @@ export class SettingsStore {
       memoryEnabled: s.memoryEnabled ?? DEFAULT_PREFERENCES.memoryEnabled,
       commitDraftEnabled: s.commitDraftEnabled ?? DEFAULT_PREFERENCES.commitDraftEnabled,
       updateCheck: s.updateCheck ?? DEFAULT_PREFERENCES.updateCheck,
-      roundtableParticipants: s.roundtableParticipants ?? DEFAULT_PREFERENCES.roundtableParticipants
+      roundtableParticipants:
+        s.roundtableParticipants ?? DEFAULT_PREFERENCES.roundtableParticipants,
+      officeSkills: s.officeSkills ?? DEFAULT_PREFERENCES.officeSkills,
+      officeTipSeen: s.officeTipSeen ?? DEFAULT_PREFERENCES.officeTipSeen
     }
   }
 

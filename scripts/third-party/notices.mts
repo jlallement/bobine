@@ -99,6 +99,30 @@ export function axeVersion(root: string): string {
 }
 
 /**
+ * Skills Office livrés (fiche 296) : source et commit de `vendor/office-skills.json`, texte de
+ * licence de leurs `LICENSE.txt` (les quatre identiques, vérifié par `office-skills.test.ts`).
+ */
+export function officeSkillsNotices(root: string): NoticesInput['officeSkills'] {
+  const manifest = JSON.parse(readFileSync(join(root, 'vendor', 'office-skills.json'), 'utf8')) as {
+    repository: string
+    commit: string
+    date: string
+    excluded: string[]
+  }
+  return {
+    repository: manifest.repository,
+    commit: manifest.commit,
+    date: manifest.date,
+    schemasExcluded: manifest.excluded.length > 0,
+    license: {
+      name: 'Office skills (Anthropic)',
+      license: 'Apache-2.0',
+      texts: [readText(join(root, 'vendor', 'office-skills', 'xlsx', 'LICENSE.txt'))]
+    }
+  }
+}
+
+/**
  * Polices embarquées : Meslo (version, jeux d'icônes), Inter et JetBrains Mono ; textes
  * lus dans le dépôt.
  */
@@ -147,6 +171,7 @@ export function noticesFor(
       version: electronRuntime
     },
     axeVersion: axeVersion(root),
+    officeSkills: officeSkillsNotices(root),
     font: fontNotices(root)
   })
 }

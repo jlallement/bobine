@@ -295,6 +295,13 @@ export function specificItems(profile: AgentProfile): CapabilityItem[] {
       detail: t('capabilities.executeErrors.detail', { agent: name })
     })
   }
+  if (profile.skillCalls?.id === 'opencode-skill') {
+    items.push({
+      id: 'skill-names',
+      label: t('capabilities.skillNames.label'),
+      detail: t('capabilities.skillNames.detail', { agent: name })
+    })
+  }
   if (profile.childModelChoice) {
     items.push({
       id: 'child-model',

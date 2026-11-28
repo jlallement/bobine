@@ -43,7 +43,9 @@ export function platformFeatures(platform: string): PlatformFeatures {
     // Sous Linux (job de la CI, X11 et openbox), la fenêtre rapide transparente créée cachée a
     // chargé sa page sans jamais la peindre : pas de `ready-to-show` (fiches 062 et 250). Windows,
     // non observé, prend le chemin sûr.
-    hiddenPaint: mac
+    hiddenPaint: mac,
+    // Skills Office (fiche 296) : commandes et emplacements relevés sur macOS seulement (R15).
+    officeSkills: mac
   }
 }
 

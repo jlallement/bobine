@@ -436,6 +436,8 @@ export type FrResources = {
       readonly shownLines_many: 'Commande de {{n}} lignes : seules les {{shown}} premières sont affichées. « Copier » copie toute la commande.'
       readonly hintMore: '… (ouvrir la ligne pour tout lire)'
     }
+    readonly skill: 'skill · {{name}}'
+    readonly skillWord: 'skill ·'
   }
   readonly usage: {
     readonly label: 'Consommation de la conversation'
@@ -1217,6 +1219,32 @@ export type FrResources = {
         readonly whenFitting: 'Quand ça s’y prête'
         readonly always: 'Toujours demander'
       }
+      readonly discussion: 'Discussion'
+      readonly officeSkills: {
+        readonly label: 'Skills Office'
+        readonly hint: 'Des documents Office propres : les skills publiés par Anthropic sous licence Apache 2.0.'
+        readonly turnOn: 'Activer les skills Office'
+        readonly off: 'Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s’installent à part'
+        readonly ready: 'Prêts · Python {{version}} et bibliothèques trouvés'
+        readonly readyTitle: 'Skills du {{date}} ({{commit}}) · outils dans {{path}}'
+        readonly missing: 'Outils manquants : {{names}}'
+        readonly commandLabel: 'Commande à coller dans Terminal'
+        readonly copy: 'Copier'
+        readonly copied: 'Commande copiée : collez-la dans Terminal, puis vérifiez.'
+        readonly copyFailed: 'Copie impossible : sélectionnez la commande et copiez-la.'
+        readonly check: 'Vérifier'
+        readonly noPython: 'Python 3.10 ou plus introuvable sur ce Mac'
+        readonly pythonOrg: 'python.org'
+        readonly noLibreOffice: 'Sans LibreOffice : ni aperçu PDF, ni recalcul des formules'
+        readonly noNode: 'Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque'
+        readonly why: 'Pourquoi ?'
+        readonly whyLibreOffice: 'Les skills se servent de LibreOffice pour convertir un document en PDF ou en image et pour recalculer les formules d’un classeur. Sans lui, l’agent produit le document mais ne peut pas le relire ainsi. Bobine ne l’installe pas ; s’il est dans Applications, l’agent reçoit son chemin.'
+        readonly whyNode: 'Les skills Word et PowerPoint créent un document neuf avec une bibliothèque de Node (docx, pptxgenjs). Sans Node, l’agent le fait autrement, et retouche les documents existants en Python. La commande ajoute ces bibliothèques quand Node est là.'
+        readonly sameName: 'Un skill « {{name}} » existe déjà dans {{place}} : l’agent pourrait prendre le vôtre'
+        readonly turnedOff: 'Plus posés dans les discussions · les outils restent dans {{path}}'
+        readonly licenses: 'Licences'
+        readonly unsupported: 'Pas encore disponible sur Linux et Windows'
+      }
     }
     readonly apiKeys: {
       readonly state: {
@@ -1814,6 +1842,8 @@ export type FrResources = {
     readonly roles: 'rôles équipe expert spécialiste reviewer tech lead agents sous-agents modes @'
     readonly commitDraft: 'commit message git agent rédaction conventional commits mémoire'
     readonly updates: 'mise à jour version nouvelle version github vérifier'
+    readonly discussion: 'discussion chat espace documents'
+    readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
   }
   readonly diagnostics: {
     readonly group: {
@@ -3415,6 +3445,10 @@ export type FrResources = {
     readonly writesWithoutAsking: {
       readonly label: 'Écrit sans demander'
       readonly detail: '{{agent}} modifie les fichiers sans demander d’autorisation (réglage par défaut) : la lecture seule d’un rôle n’y est que demandée, même dans un mode natif ; Bobine signale tout changement du dossier.'
+    }
+    readonly skillNames: {
+      readonly label: 'Nom du skill ouvert'
+      readonly detail: 'Quand {{agent}} ouvre un skill, sa carte s’appelle seulement « skill » ; l’app lit le nom dans l’entrée de l’outil (`rawInput.id`) et titre la carte « skill · xlsx ».'
     }
   }
   readonly permissionOption: {
@@ -5797,6 +5831,11 @@ export type FrResources = {
       readonly details: 'Détails techniques'
     }
     readonly requestedOnlyHint: '{{agent}} écrit sans demander d’autorisation : rester dans les documents de la discussion lui est seulement demandé.'
+    readonly officeTip: {
+      readonly text: 'Pour des documents Office plus propres, activez les skills Office.'
+      readonly settings: 'Réglages…'
+      readonly later: 'Plus tard'
+    }
   }
   readonly keys: {
     readonly ctrl: 'Ctrl'

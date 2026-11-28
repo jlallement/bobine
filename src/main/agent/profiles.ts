@@ -28,6 +28,7 @@ import type {
   SubagentFormat,
   SubagentStream,
   RetryStatusSource,
+  SkillCallSource,
   ToolStatusSource
 } from './adapters'
 import {
@@ -50,6 +51,7 @@ import {
 } from './opencode-contract'
 import { OPENCODE_DIFF_SOURCE } from './opencode-diffs'
 import { OPENCODE_RETRY_STATUS } from './opencode-retry'
+import { OPENCODE_SKILL_CALLS } from './opencode-skills'
 import { OPENCODE_SUBAGENT_FORMAT } from './opencode-subagents'
 import { describeCapabilities, type AgentAnnouncement } from './capabilities'
 import { t } from 'i18next'
@@ -138,6 +140,11 @@ export interface AgentProfile {
    */
   toolStatus?: ToolStatusSource
   /**
+   * Skill ouvert par un appel d'outil, que l'agent ne nomme qu'à sa façon (OpenCode 2.3.0 :
+   * `rawInput.id` d'un outil « skill », fiche 296) : carte « skill · xlsx ».
+   */
+  skillCalls?: SkillCallSource
+  /**
    * Reprises que l'agent annonce quand il ne joint pas son modèle (OpenCode 2.3.0 :
    * `_meta["opencode/retry"]`, fiche 275) : bandeau « n'arrive pas à joindre son modèle ».
    */
@@ -183,6 +190,11 @@ export interface AgentProfile {
   alwaysScope?: AlwaysScope
   /** Où l'agent lit ses règles (fiche 056) : montrées dans « Règles actives » (fiche 140). */
   rules?: RulesSource
+  /**
+   * Dossiers globaux où l'agent lit des skills (`docs/acp.md`, ligne « Skills ») : un skill Office
+   * du même nom y est signalé (fiche 296), par son existence seulement, jamais lu.
+   */
+  globalSkillDirs?: (home: string, xdgConfigHome: string | undefined) => string[]
   /**
    * Règles d'approbation globales de l'agent (fiche 215, ADR-0044 ; Bob : section `approval` de
    * `~/.bob/settings/settings.json`, partagée avec Bob IDE et Bob Shell), lues et écrites par
@@ -324,6 +336,24 @@ export function mockAgentWanted(ctx: Pick<ProfileContext, 'isPackaged' | 'env'>)
   )
 }
 
+/** Skills globaux de Bob (`docs/acp.md`, relevé du 2026-10-13) ; ceux de `.bob/plugins` non regardés. */
+const bobSkillDirs = (home: string): string[] => [
+  join(home, '.bob', 'skills'),
+  join(home, '.agents', 'skills'),
+  join(home, '.claude', 'skills')
+]
+
+/** Skills globaux d'OpenCode (`docs/acp.md`, 1.19 et 2.3.0) : `$XDG_CONFIG_HOME/opencode/skill(s)`. */
+const openCodeSkillDirs = (home: string, xdg: string | undefined): string[] => {
+  const config = join(xdg ?? join(home, '.config'), 'opencode')
+  return [
+    join(home, '.agents', 'skills'),
+    join(home, '.claude', 'skills'),
+    join(config, 'skills'),
+    join(config, 'skill')
+  ]
+}
+
 /**
  * Langue de l'agent factice (fiche 167) : celle des essais (`MOCK_AGENT_LANG`, posée par
  * `pnpm e2e --lang`), jamais celle de l'interface, qui n'a aucun effet sur les agents (ADR-0014).
@@ -424,6 +454,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       compactCommand: '/compact',
       // Règles et serveurs MCP lus comme Bob (fiches 056, 060).
       rules: BOB_RULES,
+      // Skills globaux : le seul emplacement commun (essais du skill du même nom, fiche 296).
+      globalSkillDirs: (home) => [join(home, '.agents', 'skills')],
       mcpConfig: BOB_MCP,
       // Fichiers d'exclusion lus comme Bob (fiche 155).
       exclusions: BOB_EXCLUSIONS,
@@ -497,6 +529,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // Comme OpenCode 2 : diffs d'un « patch » rejoué retrouvés dans sa sortie (fiche 096).
       diffSource: OPENCODE_DIFF_SOURCE,
       toolStatus: OPENCODE_TOOL_STATUS,
+      // Comme OpenCode 2.3.0 : le skill ouvert nommé dans l'entrée de l'outil « skill » (fiche 296).
+      skillCalls: OPENCODE_SKILL_CALLS,
       // Comme OpenCode 2.3.0 : reprises quand le modèle est injoignable (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
       // Pas d'invitation à `/scenario` dans les captures de la vitrine (fiche 225).
@@ -572,6 +606,7 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       logFiles: '~/.bob/logs/shell/',
       mcpConfig: BOB_MCP,
       rules: BOB_RULES,
+      globalSkillDirs: bobSkillDirs,
       exclusions: BOB_EXCLUSIONS,
       // Règles d'approbation globales, comme Bob IDE (fiche 215, ADR-0044).
       approvalRules: BOB_APPROVAL_RULES,
@@ -635,6 +670,7 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // Points d'accès compatibles OpenAI (modèles internes) dans `opencode.json` (fiche 104).
       providers: OPENCODE_PROVIDERS,
       rules: OPENCODE_RULES,
+      globalSkillDirs: openCodeSkillDirs,
       // Rôles installés comme agents (fiche 223, ADR-0047 ; 2.2.5, `pnpm opencode-probe --offline`).
       roleExport: OPENCODE_AGENTS,
       // 1.19 et 2.0.31 : essais réels (fiches 056, 078) ; 2.0.32 : `scripts/opencode-probe.expected.json`.
@@ -648,6 +684,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       subagentStream: OPENCODE_SUBAGENT_STREAM,
       diffSource: OPENCODE_DIFF_SOURCE,
       toolStatus: OPENCODE_TOOL_STATUS,
+      // 2.3.0 : le skill ouvert n'est nommé que dans `rawInput.id` (fiche 296, R2).
+      skillCalls: OPENCODE_SKILL_CALLS,
       // 2.3.0 qui ne joint pas son modèle : reprises sans fin, dites seulement en `_meta` (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
       emptySessionTitle: EMPTY_SESSION_TITLE,

@@ -84,6 +84,10 @@ export interface Settings {
   updateCheck?: boolean
   /** Participants retenus du tour de table (fiche 285) ; aucun si absent. */
   roundtableParticipants?: Preferences['roundtableParticipants']
+  /** Skills Office de la Discussion (fiche 296) ; non si absent. */
+  officeSkills?: boolean
+  /** Ligne « une fois » des skills Office, sous la saisie d'une Discussion, déjà montrée (fiche 296). */
+  officeTipSeen?: boolean
   /** Réglages d'une nouvelle conversation. */
   newConversation?: NewConversationDefaults
   /** Outils « toujours autorisés », par profil d'agent (fiche 042). */
@@ -172,6 +176,8 @@ const KNOWN: Record<keyof Settings, true> = {
   commitDraftEnabled: true,
   updateCheck: true,
   roundtableParticipants: true,
+  officeSkills: true,
+  officeTipSeen: true,
   versionNotices: true,
   extra: true
 }

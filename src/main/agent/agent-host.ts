@@ -42,7 +42,7 @@ import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
 import type { ChildSession, SubagentStream } from './adapters'
-import { launchAgent, type AgentProcess } from './agent-process'
+import { launchAgent, launchInputs, type AgentProcess } from './agent-process'
 import { AppToolsBridge } from './app-tools-bridge'
 import { AppToolsEndpoint, type AppToolsEndpointOptions } from './app-tools-endpoint'
 import { announcementOf, type AgentAnnouncement } from './capabilities'
@@ -164,6 +164,11 @@ export interface AgentHostOptions {
    * l'environnement de l'agent, relues à chaque lancement.
    */
   credentials?: () => Promise<EnvChanges>
+  /**
+   * Juste avant chaque lancement de l'agent (fiche 296, Discussion) : prépare son dossier (skills
+   * Office) et rend les variables ajoutées à son environnement (`PATH` des outils), sans secret.
+   */
+  beforeLaunch?: () => Promise<EnvChanges>
   /** État de la clé d'API de l'agent, proposée dans « Connexion requise » (sans sa valeur). */
   apiKeyInfo?: () => ApiKeyInfo | undefined
   /** Contenu de `@git-changes` / `@terminal` (fiche 057), lu à l'envoi du message. */
@@ -990,13 +995,15 @@ export class AgentHost {
     // Clés d'API déchiffrées (trousseau, asynchrone) : un arrêt pendant ce temps annule le lancement.
     const token = {}
     this.launchToken = token
-    const credentials = (await this.options.credentials?.()) ?? {}
+    // Puis l'environnement du lancement (fiche 296), même annulation.
+    const { credentials, env } = await launchInputs(this.options)
     if (this.launchToken !== token) return
     const launched = launchAgent({
       profile,
       cwd: workspace,
       extraArgs: this.extraArgs,
       credentials,
+      env,
       scope: this.logScope(),
       label: scopeText(this.logScope()),
       onActivity: (progress) => this.quiet.note(progress)

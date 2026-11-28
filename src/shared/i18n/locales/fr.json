@@ -435,7 +435,9 @@
       "shownLines_other": "Commande de {{n}} lignes : seules les {{shown}} premières sont affichées. « Copier » copie toute la commande.",
       "shownLines_many": "Commande de {{n}} lignes : seules les {{shown}} premières sont affichées. « Copier » copie toute la commande.",
       "hintMore": "… (ouvrir la ligne pour tout lire)"
-    }
+    },
+    "skill": "skill · {{name}}",
+    "skillWord": "skill ·"
   },
   "usage": {
     "label": "Consommation de la conversation",
@@ -1244,6 +1246,32 @@
         "never": "Jamais",
         "whenFitting": "Quand ça s’y prête",
         "always": "Toujours demander"
+      },
+      "discussion": "Discussion",
+      "officeSkills": {
+        "label": "Skills Office",
+        "hint": "Des documents Office propres : les skills publiés par Anthropic sous licence Apache 2.0.",
+        "turnOn": "Activer les skills Office",
+        "off": "Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s’installent à part",
+        "ready": "Prêts · Python {{version}} et bibliothèques trouvés",
+        "readyTitle": "Skills du {{date}} ({{commit}}) · outils dans {{path}}",
+        "missing": "Outils manquants : {{names}}",
+        "commandLabel": "Commande à coller dans Terminal",
+        "copy": "Copier",
+        "copied": "Commande copiée : collez-la dans Terminal, puis vérifiez.",
+        "copyFailed": "Copie impossible : sélectionnez la commande et copiez-la.",
+        "check": "Vérifier",
+        "noPython": "Python 3.10 ou plus introuvable sur ce Mac",
+        "pythonOrg": "python.org",
+        "noLibreOffice": "Sans LibreOffice : ni aperçu PDF, ni recalcul des formules",
+        "noNode": "Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque",
+        "why": "Pourquoi ?",
+        "whyLibreOffice": "Les skills se servent de LibreOffice pour convertir un document en PDF ou en image et pour recalculer les formules d’un classeur. Sans lui, l’agent produit le document mais ne peut pas le relire ainsi. Bobine ne l’installe pas ; s’il est dans Applications, l’agent reçoit son chemin.",
+        "whyNode": "Les skills Word et PowerPoint créent un document neuf avec une bibliothèque de Node (docx, pptxgenjs). Sans Node, l’agent le fait autrement, et retouche les documents existants en Python. La commande ajoute ces bibliothèques quand Node est là.",
+        "sameName": "Un skill « {{name}} » existe déjà dans {{place}} : l’agent pourrait prendre le vôtre",
+        "turnedOff": "Plus posés dans les discussions · les outils restent dans {{path}}",
+        "licenses": "Licences",
+        "unsupported": "Pas encore disponible sur Linux et Windows"
       }
     },
     "apiKeys": {
@@ -1851,7 +1879,9 @@
     "trash": "corbeille supprimées effacer définitivement récupérer restaurer",
     "roles": "rôles équipe expert spécialiste reviewer tech lead agents sous-agents modes @",
     "commitDraft": "commit message git agent rédaction conventional commits mémoire",
-    "updates": "mise à jour version nouvelle version github vérifier"
+    "updates": "mise à jour version nouvelle version github vérifier",
+    "discussion": "discussion chat espace documents",
+    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic"
   },
   "diagnostics": {
     "group": {
@@ -3566,6 +3596,10 @@
     "writesWithoutAsking": {
       "label": "Écrit sans demander",
       "detail": "{{agent}} modifie les fichiers sans demander d’autorisation (réglage par défaut) : la lecture seule d’un rôle n’y est que demandée, même dans un mode natif ; Bobine signale tout changement du dossier."
+    },
+    "skillNames": {
+      "label": "Nom du skill ouvert",
+      "detail": "Quand {{agent}} ouvre un skill, sa carte s’appelle seulement « skill » ; l’app lit le nom dans l’entrée de l’outil (`rawInput.id`) et titre la carte « skill · xlsx »."
     }
   },
   "permissionOption": {
@@ -5982,7 +6016,12 @@
       "executeSub": "Il attend votre accord. Le détail technique est dessous, si vous voulez le lire.",
       "details": "Détails techniques"
     },
-    "requestedOnlyHint": "{{agent}} écrit sans demander d’autorisation : rester dans les documents de la discussion lui est seulement demandé."
+    "requestedOnlyHint": "{{agent}} écrit sans demander d’autorisation : rester dans les documents de la discussion lui est seulement demandé.",
+    "officeTip": {
+      "text": "Pour des documents Office plus propres, activez les skills Office.",
+      "settings": "Réglages…",
+      "later": "Plus tard"
+    }
   },
   "keys": {
     "ctrl": "Ctrl",

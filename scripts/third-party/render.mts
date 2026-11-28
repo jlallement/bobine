@@ -18,6 +18,15 @@ export interface NoticesInput {
   electron: PackageLicense
   /** Version d'AXe livrée avec l'app macOS. */
   axeVersion: string
+  /** Skills Office livrés avec l'app macOS (fiche 296) : source, commit, licence. */
+  officeSkills: {
+    repository: string
+    commit: string
+    date: string
+    /** Schémas XSD non livrés (R12) : dit dans l'avis. */
+    schemasExcluded: boolean
+    license: ExtraComponent
+  }
   font: {
     nerdFontsVersion: string
     /** Tableau « Icon sets » du README de la police, tel quel. */
@@ -123,6 +132,22 @@ license and NOTICE ship unchanged in
 \`Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/\`.`
 }
 
+function officeSkillsSection(input: NoticesInput, textIds: Map<string, number>): string {
+  const { repository, commit, date, schemasExcluded, license } = input.officeSkills
+  const id = textIds.get(license.name)
+  const schemas = schemasExcluded
+    ? '\nTheir XSD schemas (`scripts/office/schemas`) are not shipped.'
+    : ''
+  return `## Office skills (macOS app only)
+
+The \`docx\`, \`xlsx\`, \`pptx\` and \`pdf\` skills published by Anthropic under the Apache
+License 2.0 (${repository}, commit
+\`${commit}\`, ${date}) ship unmodified in \`Contents/Resources/office-skills/\`, each
+with its \`LICENSE.txt\` (${license.license}: [T${id}](#t${id})).${schemas}
+When the user turns them on, Bobine copies them into each chat's folder. Their tools (Python and
+its libraries, Node modules, LibreOffice) are not shipped: the user installs them.`
+}
+
 function fontSection(input: NoticesInput, textIds: Map<string, number>): string {
   const ref = (name: string): string => {
     const id = textIds.get(name)
@@ -208,6 +233,7 @@ export function renderNotices(input: NoticesInput): string {
     { label: label(input.electron), texts: input.electron.texts },
     ...input.packages.map((p) => ({ label: label(p), texts: [...p.texts, ...p.notices] })),
     ...[
+      input.officeSkills.license,
       input.font.meslo,
       input.font.nerdFonts,
       input.font.ccBy,
@@ -229,6 +255,7 @@ export function renderNotices(input: NoticesInput): string {
       packagesSection(input, textIds),
       choicesSection(input.packages),
       axeSection(input.axeVersion),
+      officeSkillsSection(input, textIds),
       fontSection(input, textIds),
       bundledFontsSection(input, textIds),
       OTHER,

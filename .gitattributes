@@ -1,0 +1,3 @@
+# Skills Office livrés (fiche 296) : octet pour octet ceux du commit publié, jamais convertis
+# (fins de ligne comprises) ; vérifiés par `src/shared/office-skills.test.ts`.
+vendor/office-skills/** -text

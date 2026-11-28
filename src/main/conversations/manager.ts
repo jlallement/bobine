@@ -191,6 +191,8 @@ export interface ConversationManagerOptions {
   subagentFollowMs?: AgentHostOptions['subagentFollowMs']
   /** Mémoire commune (fiche 182) : index joint au début de chaque session qui a reçu `remember`. */
   memory?: Pick<import('../memory/service').MemoryService, 'sessionContext'>
+  /** Skills Office de la Discussion (fiche 296) : posés et vérifiés avant chaque lancement. */
+  officeSkills?: Pick<import('../office-skills/service').OfficeSkills, 'prepare'>
   /** Conversation supprimée (pour libérer ce qui lui est attaché : page du navigateur…). */
   onDeleted?: (id: string) => void
   /**

@@ -36,6 +36,7 @@ import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
 import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
+import { OFFICE_SKILLS_CHANNELS, type OfficeSkillsIpcContract } from './office-skills-ipc'
 import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
@@ -154,6 +155,7 @@ export interface IpcInvokeContract
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
+    OfficeSkillsIpcContract,
     BrowserIpcContract,
     FilesIpcContract {
   'app:getInfo': { args: []; result: AppInfo }
@@ -1105,6 +1107,7 @@ export const IPC_CHANNELS = [
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
   ...DOCUMENTS_CHANNELS,
+  ...OFFICE_SKILLS_CHANNELS,
   ...BROWSER_CHANNELS,
   ...APP_MENU_CHANNELS,
   ...USAGE_CHANNELS,

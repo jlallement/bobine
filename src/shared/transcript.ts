@@ -65,6 +65,7 @@ import type { Handover } from './handover'
 import type { WorktreeStart } from './worktree-cycle'
 import { reduceWorktreeSetup, type WorktreeSetup } from './worktree-setup'
 import { contentOrKept } from './tool-call-kept'
+import { withToolMarks } from './tool-marks'
 import { compactionReply } from './compaction-reply'
 import { withCompactionDone, withUsageUpdate } from './context-estimate'
 import { keptOnReset, withSentEntry } from './transcript-kept'
@@ -133,6 +134,8 @@ export type TranscriptItem =
       args?: ToolArg[]
       /** L'outil lance un sous-agent (Bob, OpenCode : voir `subagent.ts`). */
       subagent?: Subagent
+      /** Skill ouvert par l'outil, nommé par la marque du main (fiche 296) : « skill · xlsx ». */
+      skill?: string
       /** Ce que l'app a vu du sous-agent en direct : début, fin, coût (fiche 053). */
       subagentRun?: SubagentRun
       /**
@@ -768,7 +771,7 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
         ...(planOf(update.rawInput) ? { plan: planOf(update.rawInput) } : {}),
         ...withCommand(update.rawInput),
         ...withTodos(update.rawInput, undefined, update.kind),
-        ...withSubagent(update)
+        ...withToolMarks(update)
       }
       if (index === -1) return push(state, item)
       // La demande de permission peut arriver avant ce `tool_call` : on la conserve.
@@ -793,14 +796,14 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
           ...(toolInputOf(update.rawInput) ? { input: toolInputOf(update.rawInput) } : {}),
           ...withCommand(update.rawInput),
           ...withTodos(update.rawInput, undefined, update.kind),
-          ...withSubagent(update)
+          ...withToolMarks(update)
         })
       }
       return replaceAt(state, index, (current) => {
         const tool = current as Extract<TranscriptItem, { kind: 'tool' }>
         return {
           ...tool,
-          ...withSubagent(update, tool.subagent),
+          ...withToolMarks(update, tool),
           title: update.title ?? tool.title,
           toolKind: update.kind ?? tool.toolKind,
           status: toolStatus(state, tool, update.status),

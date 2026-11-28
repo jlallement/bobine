@@ -89,6 +89,8 @@ import { appLaunchFolder } from './conversations/launch-folder'
 import { childrenToolsModule } from './mcp/children-tools'
 import { appCommitDrafts } from './conversations/commit-draft-setup'
 import { appMemory } from './memory/setup'
+import { appOfficeSkills } from './office-skills/app'
+import { relaunchDiscussionsOnToggle } from './office-skills/relaunch'
 import { appRoles } from './roles/setup'
 import { conversationRelease } from './conversation-release'
 import { backupProfile } from './conversations/backup'
@@ -102,7 +104,7 @@ import { requestedModel } from './onboarding/agent-readiness'
 import { quickEntryDeps } from './quick-entry-deps'
 import { createHandlers, registerIpcHandlers, type SendEvent } from './ipc'
 import { broadcast, trustedSender } from './app-windows'
-import { applyShellEnv, readUserEnv } from './shell-env'
+import { ShellEnvReader } from './shell-env'
 import { oldAppStillOpen } from './old-app'
 import { agentGroup, systemGroups } from './diagnostics'
 import { QuickEntry, QuickShortcutRegistrar } from './quick-entry'
@@ -313,18 +315,9 @@ async function start(): Promise<void> {
   if (windowsProcesses) await windowsProcesses
   // Lancée depuis le Finder, l'app n'a qu'un environnement minimal : on reprend celui du shell
   // (PATH, et où OpenCode range sa configuration globale et ses skills).
-  // Dernière lecture, pour le diagnostic (fiche 061).
-  let shellProblem: string | undefined
-  const readShellEnv = async (): Promise<string | undefined> => {
-    // Sous Windows, variables enregistrées au lieu du shell de connexion (ADR-0050).
-    const shell = await readUserEnv(processes)
-    applyShellEnv(shell.values, process.env, processes)
-    if (shell.problem) log.warn(`${shell.source} : ${shell.problem}`)
-    else log.info(`${shell.read} en ${shell.ms} ms`)
-    shellProblem = shell.problem
-    return shell.problem
-  }
-  await readShellEnv()
+  // Dernière lecture, pour le diagnostic (fiche 061) ; sous Windows, variables enregistrées.
+  const shellEnv = new ShellEnvReader(processes)
+  await shellEnv.read()
   freshStart.isolateAgents(process.env)
 
   // Dossier neutre où lancer un agent hors conversation (diagnostic, sessions à reprendre) ; celui
@@ -587,6 +580,8 @@ async function start(): Promise<void> {
     locations: agentFiles
   })
   const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups)
+  // Skills Office de la Discussion (fiche 296) : même dossier personnel que les agents.
+  const officeSkills = appOfficeSkills(configHome, features, settings, profiles)
   const conversations = new ConversationManager({
     settings,
     trash: profile.trash,
@@ -610,6 +605,7 @@ async function start(): Promise<void> {
       memory.tools
     ],
     memory: memory.service,
+    officeSkills: officeSkills.service,
     roles: roles.library,
     keepLive: (id) => children?.keepLive(id) ?? false,
     settleLoaded: (id, items) => roundtables?.settleLoaded(id, items) ?? [],
@@ -636,6 +632,8 @@ async function start(): Promise<void> {
     // « Repartir de ce message » : fichiers commités depuis (fiche 286).
     committedSince: (workspace, paths, since) => committedSince(gitRun, workspace, paths, since)
   })
+  // Skills Office (fiche 296, R3b) : interrupteur changé, agents de discussion au repos relancés.
+  relaunchDiscussionsOnToggle({ settings, conversations })
   // Résumés d'avant la fiche 266 : leur gratuité relue du fil, en arrière-plan.
   void conversations.settleFreeDigests()
 
@@ -916,7 +914,7 @@ async function start(): Promise<void> {
         // « Relire le PATH » (Réglages › Agents, fiche 043) : l'agent était installé après le
         // lancement, ou le shell n'avait pas répondu à temps.
         reloadShellEnv: async () => {
-          const problem = await readShellEnv()
+          const problem = await shellEnv.read()
           if (problem) throw new Error(problem)
           if (!quitting) broadcast('settings:changed', conversations.settingsView())
         },
@@ -939,7 +937,7 @@ async function start(): Promise<void> {
               home: homedir(),
               shell: {
                 path: process.env['SHELL'] || '/bin/zsh',
-                ...(shellProblem ? { problem: shellProblem } : {})
+                ...(shellEnv.problem ? { problem: shellEnv.problem } : {})
               },
               run: runCommand,
               ...(features.simulator ? { xcrun } : {}),
@@ -999,6 +997,7 @@ async function start(): Promise<void> {
         costCap,
         memory: memory.service,
         memoryIpc: memory.ipc,
+        officeSkills: officeSkills.ipc,
         roles: roles.ipc,
         roundtables,
         scheduler,

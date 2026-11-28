@@ -87,6 +87,7 @@ import { t } from 'i18next'
 import { folderHandlers } from './conversations/additional-directories-ipc'
 import { extraFolderStartOf } from './conversations/additional-directories'
 import { memoryHandlers, type MemoryIpcDeps } from './memory/memory-ipc'
+import { officeSkillsHandlers, type OfficeSkillsIpcDeps } from './office-skills/ipc'
 import type { MemoryService } from './memory/service'
 import { rolesHandlers, type RolesIpcDeps } from './roles/ipc'
 import { roundtableHandlers, type RoundtableService } from './roundtable/ipc'
@@ -337,6 +338,8 @@ export function createHandlers(
       /** Mémoire commune aux agents (fiche 182) et ses dialogues. */
       memory?: MemoryService
       memoryIpc?: MemoryIpcDeps
+      /** Skills Office de la Discussion (fiche 296) ; absent : ses canaux refusent. */
+      officeSkills?: OfficeSkillsIpcDeps
       /** Rôles (fiche 223). */
       roles?: RolesIpcDeps
       /** Tour de table (fiche 285) ; absent : ses canaux refusent. */
@@ -503,6 +506,7 @@ export function createHandlers(
     ...memoryHandlers(deps.memory, deps.memoryIpc),
     ...rolesHandlers(deps.roles),
     ...roundtableHandlers(deps.roundtables),
+    ...officeSkillsHandlers(deps.officeSkills),
     ...documentsHandlers(c, {
       chooseFiles: deps.chooseFiles,
       chooseDirectory: deps.chooseDirectory,

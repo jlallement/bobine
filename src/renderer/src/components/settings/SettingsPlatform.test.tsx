@@ -33,7 +33,8 @@ const LINUX: PlatformFeatures = {
   commandKey: false,
   overlayScrollbars: false,
   glass: false,
-  hiddenPaint: false
+  hiddenPaint: false,
+  officeSkills: false
 }
 const WINDOWS: PlatformFeatures = { ...LINUX, explorer: true, windowsPaths: true }
 
