@@ -379,7 +379,7 @@ function DeviceMenu({
   const footId = useId()
   const custom = device.kind === 'custom' ? device : undefined
   return (
-    <Dropdown.Root>
+    <Dropdown.Root modal={false}>
       <Dropdown.Trigger
         ref={triggerRef}
         className={`device-trigger${agent ? ' agent' : ''}`}
@@ -618,7 +618,7 @@ function ThemeChoices({
           ))}
         </div>
       </Tip>
-      <Dropdown.Root>
+      <Dropdown.Root modal={false}>
         <Tip label={t('browser.device.themeCurrent', { theme: tr(current.key) })}>
           <Dropdown.Trigger
             className="icon-button small device-theme-compact"
