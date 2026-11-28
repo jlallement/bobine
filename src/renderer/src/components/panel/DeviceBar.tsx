@@ -17,6 +17,7 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -84,7 +85,7 @@ export function DeviceButton({ state }: { state: BrowserState | null }) {
     <Tip label={t('browser.device.button')}>
       <button
         type="button"
-        className={`icon-button small${open ? ' active' : ''}`}
+        className={`icon-button small browser-device-toggle${open ? ' active' : ''}`}
         disabled={!state}
         aria-pressed={open}
         aria-label={t('browser.device.button')}
@@ -119,7 +120,6 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
   const state =
     pending && agentHolds(received).screen === false ? { ...received, device: pending } : received
   const device = state.device ?? RESPONSIVE
-  const holds = agentHolds(state)
   const shown = shownSize(state)
   const theme = shownTheme(state)
   const scale = scalePercent(state)
@@ -129,17 +129,13 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
   const trigger = useRef<HTMLButtonElement>(null)
   const [drafts, setDrafts] = useState<{ width?: string; height?: string }>({})
   const [invalid, setInvalid] = useState<'width' | 'height' | undefined>(undefined)
-  const focusTrigger = useFocusWhenEnabled(trigger)
+  const focusTrigger = () => trigger.current?.focus()
 
   const number = new Intl.NumberFormat(i18n.language)
   const edited =
     (drafts.width !== undefined && drafts.width !== String(shown.width ?? '')) ||
     (drafts.height !== undefined && drafts.height !== String(shown.height ?? ''))
-  const label = holds.screen
-    ? t('browser.device.agentLabel')
-    : edited
-      ? t('browser.device.custom')
-      : deviceLabel(device, tr)
+  const label = edited ? t('browser.device.custom') : deviceLabel(device, tr)
   const send = (next: BrowserDeviceRequest | undefined) => {
     if (!next) return
     setPending(next)
@@ -172,7 +168,6 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
       value={shown[name]}
       auto={shown.auto}
       draft={drafts[name]}
-      disabled={holds.screen}
       invalid={invalid === name}
       errorId={errorId}
       tip={scale !== undefined ? t('browser.device.scaleTip', { percent: scale }) : undefined}
@@ -205,121 +200,110 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
     />
   )
 
+  const agentMode = what !== undefined
+  const sentence = what !== undefined ? t('browser.device.agentTip', { what }) : undefined
+  const bar = useRef<HTMLDivElement>(null)
+  const takeBack = useRef<HTMLButtonElement>(null)
+  useModeFocus(agentMode, bar, takeBack, revert)
+
   return (
     <>
       <div
+        ref={bar}
         className="device-bar"
         role="toolbar"
         aria-label={t('browser.device.bar')}
         data-testid="device-bar"
-        data-status={what !== undefined || state.unapplied ? '' : undefined}
+        data-status={!agentMode && state.unapplied ? '' : undefined}
+        data-agent={agentMode ? '' : undefined}
       >
-        <DeviceMenu
-          triggerRef={trigger}
-          device={device}
-          label={label}
-          agent={holds.screen}
-          onChoose={(value) => {
-            revert()
-            send(chosen(value, device.colorScheme))
-          }}
-        />
-        <span className="device-size">
-          {field('width')}
-          <span aria-hidden="true">{t('browser.device.times')}</span>
-          {field('height')}
-        </span>
-        <Tip label={t('browser.device.rotate')}>
-          <button
-            type="button"
-            className="icon-button small"
-            aria-label={t('browser.device.rotate')}
-            disabled={holds.screen || device.kind === 'responsive'}
-            onClick={() => send(rotated(device))}
-            data-testid="device-rotate"
-          >
-            <RotateCcwSquare size={15} />
-          </button>
-        </Tip>
-        {scale !== undefined && (
-          <Tip label={t('browser.device.scaleTip', { percent: scale })}>
-            <span
-              className="device-scale"
-              aria-label={t('browser.device.scaleTip', { percent: scale })}
-              data-testid="device-scale"
-            >
-              {t('browser.device.scale', { percent: scale })}
+        {what !== undefined ? (
+          <AgentLine
+            what={what}
+            scale={scale}
+            takeBackRef={takeBack}
+            onTakeBack={() => void sendDevice(state, device)}
+          />
+        ) : (
+          <>
+            <DeviceMenu
+              triggerRef={trigger}
+              device={device}
+              label={label}
+              onChoose={(value) => {
+                revert()
+                send(chosen(value, device.colorScheme))
+              }}
+            />
+            <span className="device-size">
+              {field('width')}
+              <span aria-hidden="true">{t('browser.device.times')}</span>
+              {field('height')}
             </span>
-          </Tip>
+            <Tip label={t('browser.device.rotate')}>
+              <button
+                type="button"
+                className="icon-button small"
+                aria-label={t('browser.device.rotate')}
+                disabled={device.kind === 'responsive'}
+                onClick={() => send(rotated(device))}
+                data-testid="device-rotate"
+              >
+                <RotateCcwSquare size={15} />
+              </button>
+            </Tip>
+            {scale !== undefined && (
+              <Tip label={t('browser.device.scaleTip', { percent: scale })}>
+                <span
+                  className="device-scale"
+                  aria-label={t('browser.device.scaleTip', { percent: scale })}
+                  data-testid="device-scale"
+                >
+                  {t('browser.device.scale', { percent: scale })}
+                </span>
+              </Tip>
+            )}
+            <div className="device-status" data-testid="device-status">
+              {state.unapplied && (
+                <>
+                  <CircleExclamationPoint size={13} className="device-status-icon" aria-hidden />
+                  <span className="device-status-text" id={statusId}>
+                    {t('browser.device.unapplied')}
+                  </span>
+                  <Tip label={t('browser.device.unapplied')}>
+                    <button
+                      type="button"
+                      className="link-button device-status-action"
+                      aria-describedby={statusId}
+                      onClick={() => {
+                        trigger.current?.focus()
+                        void sendDevice(state, device)
+                      }}
+                      aria-label={t('browser.device.retry')}
+                      data-testid="device-retry"
+                    >
+                      <span className="device-status-action-icon" aria-hidden="true">
+                        <RotateCw size={14} />
+                      </span>
+                      <span className="device-status-action-text">{t('browser.device.retry')}</span>
+                    </button>
+                  </Tip>
+                </>
+              )}
+            </div>
+            <ThemeChoices value={theme} onChange={(next) => send(withTheme(device, next))} />
+          </>
         )}
-        <div className="device-status" data-testid="device-status">
-          {what !== undefined ? (
-            <>
-              <span className="device-status-text" id={statusId}>
-                {t('browser.device.agent', { what })}
-              </span>
-              <Tip label={t('browser.device.agent', { what })}>
-                <button
-                  type="button"
-                  className="link-button device-status-action"
-                  aria-describedby={statusId}
-                  onClick={() => {
-                    revert()
-                    focusTrigger()
-                    void sendDevice(state, device)
-                  }}
-                  aria-label={t('browser.device.takeBack')}
-                  data-testid="device-take-back"
-                >
-                  <span className="device-status-action-icon" aria-hidden="true">
-                    <Hand size={14} />
-                  </span>
-                  <span className="device-status-action-text">{t('browser.device.takeBack')}</span>
-                </button>
-              </Tip>
-            </>
-          ) : state.unapplied ? (
-            <>
-              <CircleExclamationPoint size={13} className="device-status-icon" aria-hidden />
-              <span className="device-status-text" id={statusId}>
-                {t('browser.device.unapplied')}
-              </span>
-              <Tip label={t('browser.device.unapplied')}>
-                <button
-                  type="button"
-                  className="link-button device-status-action"
-                  aria-describedby={statusId}
-                  onClick={() => {
-                    focusTrigger()
-                    void sendDevice(state, device)
-                  }}
-                  aria-label={t('browser.device.retry')}
-                  data-testid="device-retry"
-                >
-                  <span className="device-status-action-icon" aria-hidden="true">
-                    <RotateCw size={14} />
-                  </span>
-                  <span className="device-status-action-text">{t('browser.device.retry')}</span>
-                </button>
-              </Tip>
-            </>
-          ) : null}
-        </div>
-        <ThemeChoices
-          value={theme}
-          disabled={holds.colorScheme}
-          onChange={(next) => send(withTheme(device, next))}
-        />
-        <span className="sr-only" aria-live="polite" data-testid="device-announce">
-          {what !== undefined
-            ? t('browser.device.agent', { what })
-            : t('browser.device.announce', {
-                name: deviceLabel(device, tr),
-                size: t('browser.device.size', {
-                  width: shown.width ?? '',
-                  height: shown.height ?? ''
-                })
-              })}
+        {/* Annonce discrète : l'essai de l'agent (une fois, à son début), sinon le réglage. */}
+        <span className="sr-only" role="status" data-testid="device-announce">
+          {sentence ??
+            t('browser.device.announce', {
+              name: deviceLabel(device, tr),
+              size: t('browser.device.size', {
+                width: shown.width ?? '',
+                height: shown.height ?? ''
+              })
+            })}
         </span>
       </div>
       {invalid && (
@@ -335,23 +319,89 @@ export function DeviceBar({ state: received }: { state: BrowserState }) {
 }
 
 /**
- * Le focus va au menu d'appareils dès qu'il le peut : tout de suite, ou une fois rendu à
- * l'utilisateur (« Reprendre la main » : le menu, tenu par l'agent, était désactivé).
+ * Le focus ne se perd jamais quand la barre change de forme (fiche 295) : s'il était sur un
+ * élément qui disparaît, il va sur « Reprendre la main » au début de l'essai de l'agent, et sur le
+ * bouton « Appareil » à sa fin. Un brouillon de saisie est abandonné au changement.
  */
-function useFocusWhenEnabled(target: RefObject<HTMLButtonElement | null>): () => void {
-  const pending = useRef(false)
+function useModeFocus(
+  agentMode: boolean,
+  bar: RefObject<HTMLDivElement | null>,
+  takeBack: RefObject<HTMLButtonElement | null>,
+  revert: () => void
+): void {
+  const last = useRef<Element | null>(null)
+  const mode = useRef(agentMode)
   useEffect(() => {
-    const element = target.current
-    if (pending.current && element && !element.disabled) {
-      pending.current = false
-      element.focus()
-    }
+    const root = bar.current
+    if (!root) return
+    const note = (event: FocusEvent) => (last.current = event.target as Element)
+    root.addEventListener('focusin', note)
+    return () => root.removeEventListener('focusin', note)
+  }, [bar])
+  useLayoutEffect(() => {
+    if (mode.current === agentMode) return
+    mode.current = agentMode
+    revert()
+    const lost =
+      !!last.current &&
+      !last.current.isConnected &&
+      (document.activeElement === null || document.activeElement === document.body)
+    if (!lost) return
+    if (agentMode) takeBack.current?.focus()
+    else
+      bar.current
+        ?.closest('.browser-tab')
+        ?.querySelector<HTMLButtonElement>('.browser-device-toggle')
+        ?.focus()
   })
-  return () => {
-    const element = target.current
-    if (element && !element.disabled) element.focus()
-    else pending.current = true
-  }
+}
+
+/**
+ * Pendant l'essai de l'agent (décision de Jérôme, 2026-11-28) : la barre ne dit que lui — l'icône,
+ * ce qu'il essaie (taille, thème, échelle si la page est réduite) et « Reprendre la main ». La
+ * phrase se raccourcit avec la largeur (requêtes de conteneur) ; le bouton reste toujours là.
+ */
+function AgentLine({
+  what,
+  scale,
+  takeBackRef,
+  onTakeBack
+}: {
+  what: string
+  scale: number | undefined
+  takeBackRef: RefObject<HTMLButtonElement | null>
+  onTakeBack: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="device-agent" data-testid="device-agent">
+      <Tip label={t('browser.device.agentTip', { what })}>
+        <span className="device-agent-text" aria-hidden="true">
+          <Bot size={14} className="device-agent-icon" />
+          <span className="device-agent-long">{t('browser.device.agent', { what })}</span>
+          <span className="device-agent-short">{what}</span>
+          {scale !== undefined && (
+            <span className="device-agent-scale">
+              {t('browser.device.agentScale', { percent: scale })}
+            </span>
+          )}
+        </span>
+      </Tip>
+      <button
+        ref={takeBackRef}
+        type="button"
+        className="link-button device-status-action"
+        aria-label={t('browser.device.takeBack')}
+        onClick={onTakeBack}
+        data-testid="device-take-back"
+      >
+        <span className="device-status-action-icon" aria-hidden="true">
+          <Hand size={14} />
+        </span>
+        <span className="device-status-action-text">{t('browser.device.takeBack')}</span>
+      </button>
+    </div>
+  )
 }
 
 /** Icône du choix : téléphone ou tablette, écran d'ordinateur, ou les deux (Adaptatif). */
@@ -365,13 +415,11 @@ function DeviceMenu({
   triggerRef,
   device,
   label,
-  agent,
   onChoose
 }: {
   triggerRef: RefObject<HTMLButtonElement | null>
   device: BrowserDeviceRequest
   label: string
-  agent: boolean
   onChoose: (value: string) => void
 }) {
   const { t } = useTranslation()
@@ -382,13 +430,12 @@ function DeviceMenu({
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger
         ref={triggerRef}
-        className={`device-trigger${agent ? ' agent' : ''}`}
-        disabled={agent}
+        className="device-trigger"
         aria-label={t('browser.device.menu', { name: label })}
         data-testid="device-menu"
       >
         <span className="device-trigger-icon" aria-hidden="true">
-          {agent ? <Bot size={14} /> : deviceIcon(device)}
+          {deviceIcon(device)}
         </span>
         <span className="device-trigger-text">{label}</span>
         <ChevronDown size={13} className="device-trigger-chevron" aria-hidden="true" />
@@ -466,7 +513,6 @@ function SizeField({
   value,
   auto,
   draft,
-  disabled,
   invalid,
   errorId,
   tip,
@@ -482,7 +528,6 @@ function SizeField({
   value: number | undefined
   auto: boolean
   draft: string | undefined
-  disabled: boolean
   invalid: boolean
   errorId: string
   /** Échelle de la page, dite ici quand la barre est trop étroite pour l'afficher. */
@@ -518,12 +563,11 @@ function SizeField({
   }
   const input = (
     <input
-      className={`device-field${auto && draft === undefined ? ' auto' : ''}${disabled ? ' agent' : ''}`}
+      className={`device-field${auto && draft === undefined ? ' auto' : ''}`}
       value={draft ?? (value === undefined ? '' : String(value))}
       inputMode="numeric"
       autoComplete="off"
       spellCheck={false}
-      disabled={disabled}
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? errorId : undefined}
@@ -562,11 +606,9 @@ const THEMES: { value: ThemeChoice; key: string; icon: ReactNode }[] = [
  */
 function ThemeChoices({
   value,
-  disabled,
   onChange
 }: {
   value: ThemeChoice
-  disabled: boolean
   onChange: (value: ThemeChoice) => void
 }) {
   const { t } = useTranslation()
@@ -594,7 +636,6 @@ function ThemeChoices({
           className="segmented device-theme"
           role="radiogroup"
           aria-label={t('browser.device.theme')}
-          aria-disabled={disabled || undefined}
           data-testid="device-theme"
         >
           {THEMES.map((theme, i) => (
@@ -607,7 +648,6 @@ function ThemeChoices({
               role="radio"
               aria-checked={theme.value === value}
               tabIndex={theme.value === value ? 0 : -1}
-              disabled={disabled}
               className={theme.value === value ? 'active' : ''}
               onClick={() => onChange(theme.value)}
               onKeyDown={(event) => move(event, i)}
@@ -622,7 +662,6 @@ function ThemeChoices({
         <Tip label={t('browser.device.themeCurrent', { theme: tr(current.key) })}>
           <Dropdown.Trigger
             className="icon-button small device-theme-compact"
-            disabled={disabled}
             aria-label={t('browser.device.themeCurrent', { theme: tr(current.key) })}
             data-testid="device-theme-menu"
           >

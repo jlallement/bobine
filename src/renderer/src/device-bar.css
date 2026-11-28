@@ -216,25 +216,83 @@
 }
 
 /*
- * Une ligne d'état (essai de l'agent, réglage non appliqué) prend sa place dans la barre : sous
- * 720 px, le thème passe en bouton à icône, et sous 560 px le nom de l'appareil aussi, pour que
- * « Reprendre la main » ou « Réessayer » tienne toujours, sans rien pousser sous la barre.
+ * Essai de l'agent (décision du 2026-11-28) : la barre ne contient que sa ligne. La phrase se
+ * raccourcit avec la largeur — longue avec l'échelle (au-delà de 460 px), longue, courte (sous 420 px) (« 375 × 812 »), puis
+ * « Reprendre la main » en icône nommée au plus étroit —, jamais plus haute que la barre.
  */
-@container device-bar (max-width: 719px) {
-  .device-bar[data-status] .device-theme {
+.device-agent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+
+.device-agent-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.device-agent-long,
+.device-agent-short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-agent-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.device-agent-scale {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-agent-scale::before {
+  content: '· ';
+}
+
+.device-bar .device-agent-short {
+  display: none;
+}
+
+@container device-bar (max-width: 459px) {
+  .device-bar .device-agent-scale {
     display: none;
-  }
-  .device-bar[data-status] .device-theme-compact {
-    display: inline-grid;
   }
 }
 
-@container device-bar (max-width: 559px) {
-  .device-bar[data-status] .device-trigger-text {
+@container device-bar (max-width: 419px) {
+  .device-bar .device-agent-long {
     display: none;
   }
-  .device-bar[data-status] .device-trigger-icon {
+  .device-bar .device-agent-short {
+    display: inline;
+  }
+}
+
+/* Essai de l'agent au plus étroit : « Reprendre la main » en icône nommée (aria-label). */
+@container device-bar (max-width: 329px) {
+  .device-bar[data-agent] .device-status-action-icon {
     display: inline-grid;
+  }
+  .device-bar[data-agent] .device-status-action-text {
+    display: none;
+  }
+  .device-bar[data-agent] .device-status-action {
+    width: 26px;
+    height: 26px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
   }
 }
 
@@ -246,16 +304,16 @@
   }
   .device-bar .device-trigger-icon,
   .device-bar .device-theme-compact,
-  .device-bar .device-status-action-icon {
+  .device-bar:not([data-agent]) .device-status-action-icon {
     display: inline-grid;
   }
   .device-bar .device-trigger-text,
   .device-bar .device-scale,
   .device-bar .device-theme,
-  .device-bar .device-status-action-text {
+  .device-bar:not([data-agent]) .device-status-action-text {
     display: none;
   }
-  .device-bar .device-status-action {
+  .device-bar:not([data-agent]) .device-status-action {
     width: 26px;
     height: 26px;
     display: inline-grid;

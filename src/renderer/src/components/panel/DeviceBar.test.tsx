@@ -334,47 +334,95 @@ describe('qui a la main (fiche 295)', () => {
     }
   )
 
-  it('l’agent tient la taille : ses valeurs, grisées ; le thème reste à l’utilisateur', async () => {
+  /** Ce que la ligne de l'agent montre (texte visible, sans l'annonce). */
+  const agentLine = () => screen.getByTestId('device-agent').textContent ?? ''
+
+  it('l’agent tient la taille : une seule ligne, plus de menu, de champs ni de thème', async () => {
     await shownWith(agentSize)
-    expect(field('width').value).toBe('768')
-    expect(field('width').disabled).toBe(true)
-    const menu = screen.getByTestId('device-menu') as HTMLButtonElement
-    expect(menu.disabled).toBe(true)
-    expect(menu.textContent).toContain(t('browser.device.agentLabel'))
-    expect((screen.getByTestId('device-rotate') as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByTestId('device-theme-dark') as HTMLButtonElement).disabled).toBe(false)
+    for (const gone of ['device-menu', 'device-width', 'device-rotate', 'device-theme']) {
+      expect(screen.queryByTestId(gone), gone).toBeNull()
+    }
     const what = t('browser.device.size', { width: 768, height: 1024 })
-    expect(screen.getByTestId('device-status').textContent).toContain(
-      t('browser.device.agent', { what })
-    )
+    expect(agentLine()).toContain(t('browser.device.agent', { what }))
+    expect(agentLine()).toContain(t('browser.device.agentScale', { percent: 65 }))
+    expect(screen.getByTestId('device-take-back').textContent).toBe(t('browser.device.takeBack'))
+    // Annoncée en région « status », la phrase entière (jusqu'à la fin de son tour).
+    const status = screen.getByTestId('device-announce')
+    expect(status.getAttribute('role')).toBe('status')
+    expect(status.textContent).toBe(t('browser.device.agentTip', { what }))
     // La puce de l'adresse : l'essai de l'agent seulement.
     expect(screen.getByTestId('browser-emulation').textContent).toBe(
       t('browser.emulation.chip', { width: 768, height: 1024 })
     )
   })
 
-  it('« Reprendre la main » renvoie le réglage ; le focus revient au menu une fois rendu', async () => {
+  it('la ligne n’est pas réannoncée à chaque rendu', async () => {
     await shownWith(agentSize)
-    fireEvent.click(screen.getByTestId('device-take-back'))
-    expect(lastSent()).toEqual({ ...IPHONE_14, colorScheme: 'dark' })
-    push(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
-    expect(screen.queryByTestId('device-take-back')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByTestId('device-menu'))
-    expect(screen.queryByTestId('browser-emulation')).toBeNull()
+    const status = screen.getByTestId('device-announce')
+    const text = status.textContent
+    const node = status.firstChild
+    push({ ...agentSize, loading: true })
+    push({ ...agentSize, loading: false })
+    expect(status.textContent).toBe(text)
+    expect(status.firstChild).toBe(node)
   })
 
-  it('l’agent tient le thème seul : le thème grisé à sa valeur, la taille à l’utilisateur ; puce « sombre »', async () => {
+  it('le thème seul : « L’agent essaie le thème sombre » ; taille et thème : « 768 × 1024 en sombre »', async () => {
     await shownWith(
       withDevice(IPHONE_14, {
         agent: { colorScheme: 'dark' },
         control: { screen: 'user', colorScheme: 'agent' }
       })
     )
-    expect(field('width').disabled).toBe(false)
-    const dark = screen.getByTestId('device-theme-dark') as HTMLButtonElement
-    expect(dark.getAttribute('aria-checked')).toBe('true')
-    expect(dark.disabled).toBe(true)
+    expect(screen.queryByTestId('device-width')).toBeNull()
+    expect(agentLine()).toContain(
+      t('browser.device.agent', { what: t('browser.device.agentThemeDark') })
+    )
     expect(screen.getByTestId('browser-emulation').textContent).toBe(t('browser.emulation.dark'))
+    push(
+      withDevice(IPHONE_14, {
+        agent: { screen: { width: 768, height: 1024, mobile: true }, colorScheme: 'light' },
+        control: { screen: 'agent', colorScheme: 'agent' }
+      })
+    )
+    const size = t('browser.device.size', { width: 768, height: 1024 })
+    expect(agentLine()).toContain(
+      t('browser.device.agent', { what: t('browser.device.agentLight', { what: size }) })
+    )
+  })
+
+  it('« Reprendre la main » renvoie le réglage ; au retour, le focus va au bouton « Appareil »', async () => {
+    await shownWith(agentSize)
+    const takeBack = screen.getByTestId('device-take-back')
+    takeBack.focus()
+    fireEvent.click(takeBack)
+    expect(lastSent()).toEqual({ ...IPHONE_14, colorScheme: 'dark' })
+    push(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
+    expect(screen.queryByTestId('device-take-back')).toBeNull()
+    expect(screen.getByTestId('device-menu')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByTestId('browser-device'))
+    expect(screen.queryByTestId('browser-emulation')).toBeNull()
+  })
+
+  it('focus dans un champ quand l’essai commence : il va sur « Reprendre la main »', async () => {
+    await shownWith(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
+    field('width').focus()
+    fireEvent.change(field('width'), { target: { value: '5' } })
+    push(agentSize)
+    expect(document.activeElement).toBe(screen.getByTestId('device-take-back'))
+    // Le brouillon est abandonné : à la fin, le champ montre le réglage.
+    push(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
+    expect(field('width').value).toBe('390')
+  })
+
+  it('focus ailleurs quand la forme change : il n’est pas déplacé', async () => {
+    await shownWith(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
+    const address = screen.getByTestId('browser-address')
+    address.focus()
+    push(agentSize)
+    expect(document.activeElement).toBe(address)
+    push(withDevice({ ...IPHONE_14, colorScheme: 'dark' }))
+    expect(document.activeElement).toBe(address)
   })
 
   it('sans réglage, taille et thème de l’agent : puce « 375 × 812 · sombre », pas de barre', async () => {

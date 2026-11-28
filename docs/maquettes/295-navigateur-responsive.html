@@ -425,6 +425,29 @@
         background: var(--text);
         vertical-align: -2px;
       }
+      /* Essai de l'agent (décision du 2026-11-28) : la barre ne contient que sa ligne. */
+      .device-agent {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-2);
+      }
+      .device-agent .text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .device-agent .text svg,
+      .device-agent .scale {
+        color: var(--muted);
+        flex-shrink: 0;
+      }
       .device-scale {
         color: var(--muted);
         font-size: 11.5px;
@@ -740,7 +763,8 @@
         check: '<path d="M20 6 9 17l-5-5"/>',
         sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
         moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
-        contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>'
+        contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+        bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>'
       }
       const ic = (n, s = 15) =>
         `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
@@ -811,6 +835,8 @@
 
       function deviceBar(o) {
         if (!o.bar) return ''
+        if (o.agentLine)
+          return `<div class="device-bar"><div class="device-agent"><span class="text">${ic('bot', 14)}<span>${o.agentLine}</span><span class="scale" data-agent-scale></span></span><button class="link-button">Reprendre la main</button></div></div>`
         const label = o.label || 'Adaptatif'
         const trigger = o.compact
           ? `<button class="device-trigger compact${o.menu ? ' open' : ''}" aria-label="Appareil : ${label}">${ic(o.label ? 'phone' : 'device', 14)}<span class="chev">${ic('chev', 13)}</span></button>`
@@ -1004,15 +1030,12 @@
         P_(
           'p10',
           '10 — L’agent redimensionne pendant que l’utilisateur a un réglage',
-          'L’utilisateur a choisi « iPhone 14 » ; pendant son tour, l’agent appelle browser_resize en tablette (768 × 1024). Son essai s’applique ; la barre le montre en lecture seule avec « Reprendre la main », la puce de l’adresse reste. À la fin du tour, « iPhone 14 » revient tel quel ; « Reprendre la main » le rend tout de suite.',
+          'L’utilisateur a choisi « iPhone 14 » ; pendant son tour, l’agent appelle browser_resize en tablette (768 × 1024). Son essai s’applique. Décision de Jérôme (2026-11-28) : pendant l’essai, la barre ne contient qu’une ligne, à la place des champs grisés — l’icône de l’agent, ce qu’il essaie (taille, thème, échelle si la page est réduite) et « Reprendre la main » ; même hauteur, la page ne bouge pas. La puce de l’adresse reste. En panneau étroit, la phrase se raccourcit (« 768 × 1024 »), puis « Reprendre la main » devient une icône nommée. À la fin du tour, « iPhone 14 » revient tel quel ; « Reprendre la main » le rend tout de suite.',
           V('', {
             bar: true,
-            label: 'Essai de l’agent',
-            agent: true,
+            agentLine: 'L’agent essaie 768 × 1024',
             chip: '768 × 1024',
             size: [768, 1024],
-            fields: { w: 768, h: 1024, cls: 'agent' },
-            note: '<span class="grow">L’agent essaie 768 × 1024 jusqu’à la fin de son tour</span><button class="link-button">Reprendre la main</button>',
             pageAuto: true
           })
         ),
@@ -1071,6 +1094,9 @@
           vp.style.transform = `scale(${s})`
           vp.style.left = `${Math.floor((aw - Math.round(w * s)) / 2)}px`
           if (scaleEl) scaleEl.textContent = s < 0.995 ? `${Math.round(s * 100)} %` : ''
+          const agentScale = frame.querySelector('[data-agent-scale]')
+          if (agentScale)
+            agentScale.textContent = s < 0.995 ? `· affichée à ${Math.round(s * 100)} %` : ''
         }
         // Menu sous le bouton d'appareil, dans le panneau.
         for (const m of document.querySelectorAll('[data-menu]')) {

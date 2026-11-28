@@ -447,6 +447,21 @@ async function planches(ui, main, env) {
   await ui.waitFor(`!${ui.$('side-panel')}.classList.contains('maximized')`)
 }
 
+/**
+ * La ligne de l'agent tient dans la barre : texte et « Reprendre la main » visibles entiers ;
+ * `details` : ce qu'elle montre (phrase courte visible, nom du bouton).
+ */
+function lineFits(ui, details = false) {
+  return ui.ev(`(() => {
+    const bar = ${ui.$('device-bar')}.getBoundingClientRect()
+    const b = ${ui.$('device-take-back')}.getBoundingClientRect()
+    const shown = (e) => !!e && e.offsetParent !== null && e.getBoundingClientRect().width > 0
+    const short = document.querySelector('[data-testid=device-agent] .device-agent-short')
+    const ok = b.width >= 20 && b.left >= bar.left && b.right <= bar.right + 0.5 && bar.height === 37 && ${ui.$('device-bar')}.scrollWidth <= ${ui.$('device-bar')}.clientWidth
+    return ${details} ? { ok, width: bar.width, short: shown(short) ? short.innerText : null, name: ${ui.$('device-take-back')}.getAttribute('aria-label') } : ok
+  })()`)
+}
+
 /** Poignée de la colonne du panneau. */
 const handle = (ui) =>
   ui.ev(
@@ -493,22 +508,19 @@ async function agentAndTabs(ui, main, env, url) {
     (await settledOn({ w: 375, h: 812, dark: true })) &&
       (await until(() =>
         ui.ev(
-          `${ui.$('device-width')}.disabled && ${ui.$('device-menu')}.disabled && !${ui.$('device-theme-dark')}.disabled && !!${ui.$('device-take-back')} && ${ui.$('browser-emulation')}?.innerText === ${JSON.stringify(L('browser.emulation.chip', { width: 375, height: 812 }))}`
+          `!${ui.$('device-width')} && !${ui.$('device-menu')} && !${ui.$('device-theme')} && ${ui.$('device-agent')}?.innerText.includes(${JSON.stringify(L('browser.device.agent', { what: L('browser.device.size', { width: 375, height: 812 }) }))}) && !!${ui.$('device-take-back')} && ${ui.$('browser-emulation')}?.innerText === ${JSON.stringify(L('browser.emulation.chip', { width: 375, height: 812 }))}`
         )
       )),
-    `l’agent essaie 375 × 812 : barre à ses valeurs, grisée pour la taille seule, puce, « Reprendre la main » (${show()})`
+    `l’agent essaie 375 × 812 : une seule ligne (icône, phrase, « Reprendre la main »), puce (${show()})`
   )
-  const clear = await ui.ev(`(() => {
-    const bar = ${ui.$('device-bar')}.getBoundingClientRect()
-    const slot = ${ui.$('device-status')}.getBoundingClientRect()
-    const b = ${ui.$('device-take-back')}.getBoundingClientRect()
-    return b.width > 0 && b.left >= slot.left - 0.5 && b.right <= slot.right + 0.5 && b.right <= bar.right
-  })()`)
-  check(clear, '« Reprendre la main » entier et visible dans la barre, à cette largeur')
+  check(
+    await lineFits(ui),
+    `ligne de l’agent : rien ne déborde, « Reprendre la main » entier (${JSON.stringify(await lineFits(ui, true))})`
+  )
   zones.push(JSON.stringify(await rect('browser-page')))
   await env.inPage(`scrollTo({ top: 0, behavior: 'instant' })`)
   await note(ui, 'reprendre', '[data-testid=device-take-back]')
-  await note(ui, 'champAgent', '[data-testid=device-width]')
+  await note(ui, 'ligneAgent', '[data-testid=device-agent] .device-agent-long')
   await note(ui, 'puce', '[data-testid=browser-emulation]')
   await ui.shot('29-appareil-10-agent-essaie')
   // Panneau au plus étroit pendant l'essai : « Reprendre la main » (icône) tient encore.
@@ -518,14 +530,12 @@ async function agentAndTabs(ui, main, env, url) {
   await until(
     async () => (await ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)) < 290
   )
-  const narrowClear = await ui.ev(`(() => {
-    const slot = ${ui.$('device-status')}.getBoundingClientRect()
-    const b = ${ui.$('device-take-back')}.getBoundingClientRect()
-    return { ok: b.width >= 20 && b.left >= slot.left - 0.5 && b.right <= slot.right + 0.5, name: ${ui.$('device-take-back')}.getAttribute('aria-label') }
-  })()`)
+  const narrow = await lineFits(ui, true)
   check(
-    narrowClear.ok && narrowClear.name === L('browser.device.takeBack'),
-    `panneau étroit pendant l’essai : « Reprendre la main » en icône, entier, nommé (${JSON.stringify(narrowClear)})`
+    narrow.ok &&
+      narrow.short === L('browser.device.size', { width: 375, height: 812 }) &&
+      narrow.name === L('browser.device.takeBack'),
+    `panneau étroit pendant l’essai : phrase courte, « Reprendre la main » en icône nommée, rien ne déborde (${JSON.stringify(narrow)})`
   )
   await ui.shot('29-appareil-10b-agent-essaie-etroit')
   const back = await handle(ui)
@@ -543,10 +553,10 @@ async function agentAndTabs(ui, main, env, url) {
     (await settledOn({ w: 390, h: 844, dark: true })) &&
       (await until(() =>
         ui.ev(
-          `!${ui.$('browser-emulation')} && !${ui.$('device-take-back')} && document.activeElement === ${ui.$('device-menu')}`
+          `!${ui.$('browser-emulation')} && !${ui.$('device-take-back')} && document.activeElement === ${ui.$('browser-device')}`
         )
       )),
-    `« Reprendre la main » : le réglage revient tout de suite, le focus au menu (focus ${await ui.ev(`document.activeElement?.dataset?.testid ?? document.activeElement?.tagName`)} ; ${show()})`
+    `« Reprendre la main » : le réglage revient tout de suite, le focus au bouton « Appareil » (focus ${await ui.ev(`document.activeElement?.dataset?.testid ?? document.activeElement?.tagName`)} ; ${show()})`
   )
   zones.push(JSON.stringify(await rect('browser-page')))
   await ui.click(allow)
@@ -570,6 +580,36 @@ async function agentAndTabs(ui, main, env, url) {
     )
     zones.push(JSON.stringify(await rect('browser-page')))
   }
+  // Thème seul essayé par l'agent par-dessus un thème clair : prouvé dans la page (fiche 295).
+  await ui.click(ui.$('device-theme-light'))
+  await settledOn({ w: 390, h: 844, dark: false })
+  await ui.send('/scenario navigateur-sombre')
+  await ui.waitFor(`!!${card}`)
+  const darkWhat = L('browser.device.agentDark', {
+    what: L('browser.device.size', { width: 375, height: 812 })
+  })
+  check(
+    (await settledOn({ w: 375, h: 812, dark: true })) &&
+      (await until(() =>
+        ui.ev(
+          `${ui.$('device-agent')}?.innerText.includes(${JSON.stringify(darkWhat)}) && ${ui.$('browser-emulation')}?.innerText === ${JSON.stringify(L('browser.emulation.chipTheme', { size: L('browser.emulation.chip', { width: 375, height: 812 }), theme: L('browser.emulation.dark') }))}`
+        )
+      )) &&
+      (await ui.lastAgentText()).includes('Sombre : true'),
+    `l’agent essaie 375 × 812 en sombre : la page en sombre, la ligne et la puce le disent (${show()})`
+  )
+  zones.push(JSON.stringify(await rect('browser-page')))
+  await env.inPage(`scrollTo({ top: 0, behavior: 'instant' })`)
+  await ui.shot('29-appareil-10c-agent-sombre')
+  await ui.click(allow)
+  await ui.ready()
+  check(
+    (await settledOn({ w: 390, h: 844, dark: false })) && !(await state()).agent,
+    `fin du tour : le thème clair de l’utilisateur revient (${show()})`
+  )
+  zones.push(JSON.stringify(await rect('browser-page')))
+  await ui.click(ui.$('device-theme-dark'))
+  await settledOn({ w: 390, h: 844, dark: true })
   const cut = zones.indexOf('largeur')
   check(
     zones.slice(0, cut).every((z) => z === zone) &&

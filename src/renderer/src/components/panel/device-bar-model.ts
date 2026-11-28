@@ -151,13 +151,17 @@ export function agentWhat(
   if (!holds.screen && !holds.colorScheme) return undefined
   const trial = state.agent ?? {}
   const screen = holds.screen ? trial.screen : undefined
-  let what =
-    screen === undefined
-      ? t('browser.device.agentPage')
-      : screen === 'panel'
-        ? t('browser.device.agentPanel')
-        : t('browser.device.size', { width: screen.width, height: screen.height })
   const theme = holds.colorScheme ? trial.colorScheme : undefined
+  // Thème seul : « le thème sombre » ; avec la taille : « 375 × 812 en sombre ».
+  if (screen === undefined) {
+    if (theme === 'dark') return t('browser.device.agentThemeDark')
+    if (theme === 'light') return t('browser.device.agentThemeLight')
+    return t('browser.device.agentThemeAuto')
+  }
+  let what =
+    screen === 'panel'
+      ? t('browser.device.agentPanel')
+      : t('browser.device.size', { width: screen.width, height: screen.height })
   if (theme === 'dark') what = t('browser.device.agentDark', { what })
   else if (theme === 'light') what = t('browser.device.agentLight', { what })
   else if (theme === 'auto') what = t('browser.device.agentAuto', { what })
