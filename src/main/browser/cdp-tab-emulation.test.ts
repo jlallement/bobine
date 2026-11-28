@@ -63,3 +63,86 @@ describe('taille posée par le CDP (fiche 295)', () => {
     expect(tab.emulation).toEqual(IPHONE)
   })
 })
+
+/** Page simulée qui garde ses écouteurs (évènements d'Electron et du débogueur). */
+function listening() {
+  const on: Record<string, ((...args: unknown[]) => void)[]> = {}
+  const dbg: Record<string, ((...args: unknown[]) => void)[]> = {}
+  const fake = {
+    on: (event: string, listener: (...args: unknown[]) => void) => {
+      ;(on[event] ??= []).push(listener)
+      return fake
+    },
+    loadURL: vi.fn(async () => {}),
+    debugger: {
+      isAttached: () => true,
+      attach: () => {},
+      on: (event: string, listener: (...args: unknown[]) => void) => {
+        ;(dbg[event] ??= []).push(listener)
+      },
+      sendCommand: vi.fn(async () => ({}))
+    }
+  }
+  const fire = (event: string, ...args: unknown[]) => {
+    for (const listener of on[event] ?? []) listener(...args)
+  }
+  const fireDebugger = (event: string, ...args: unknown[]) => {
+    for (const listener of dbg[event] ?? []) listener(...args)
+  }
+  return { contents: fake as unknown as WebContents, fire, fireDebugger }
+}
+
+describe('l’hôte n’est prévenu que d’un vrai changement (fiche 295, revue du second passage)', () => {
+  it('la même taille, le même tactile, le même thème reposés : `onTaken` ne vient pas', async () => {
+    const { contents: page } = contents([])
+    const tab = new CdpTab(page)
+    const taken = vi.fn()
+    tab.onTaken = taken
+    await tab.emulate(IPHONE)
+    // Taille, puis tactile : deux prises neuves.
+    expect(taken).toHaveBeenCalledTimes(2)
+    await tab.emulate(IPHONE)
+    await tab.emulate({ ...IPHONE })
+    expect(taken).toHaveBeenCalledTimes(2)
+    await tab.setColorScheme('dark')
+    await tab.setColorScheme('dark')
+    expect(taken).toHaveBeenCalledTimes(3)
+    await tab.emulate(undefined)
+    await tab.emulate(undefined)
+    expect(taken).toHaveBeenCalledTimes(5)
+    await tab.setColorScheme(undefined)
+    await tab.setColorScheme(undefined)
+    expect(taken).toHaveBeenCalledTimes(6)
+  })
+})
+
+describe('boîte de la page oubliée quand elle ne peut plus bloquer (fiche 295, revue du second passage)', () => {
+  it.each([
+    ['page plantée', 'render-process-gone'],
+    ['nouveau document dans la frame principale', 'did-navigate'],
+    ['débogueur détaché', 'detach']
+  ])(
+    '%s : la boîte est oubliée, sans réponse inventée ; les commandes repartent',
+    async (_, event) => {
+      const { contents: page, fire, fireDebugger } = listening()
+      const tab = new CdpTab(page)
+      await tab.whenReady()
+      const changes: unknown[] = []
+      tab.dialogs.onChange = (dialog) => changes.push(dialog)
+      fireDebugger('message', {}, 'Page.javascriptDialogOpening', { type: 'alert', message: 'x' })
+      expect(tab.dialogs.current).toEqual({ type: 'alert', message: 'x' })
+      await expect(tab.emulate(IPHONE)).rejects.toThrow('alert')
+      if (event === 'detach') fireDebugger('detach', {}, 'target closed')
+      else fire(event, {}, 'http://127.0.0.1/autre')
+      expect(tab.dialogs.current).toBeUndefined()
+      expect(changes).toEqual([{ type: 'alert', message: 'x' }, undefined])
+      expect(tab.dialogs.takeAnswers()).toEqual([])
+      await tab.emulate(IPHONE)
+      expect(tab.emulation).toEqual(IPHONE)
+      // Sans boîte ouverte : rien à oublier, personne n'est prévenu.
+      if (event === 'detach') fireDebugger('detach', {}, 'target closed')
+      else fire(event, {}, 'http://127.0.0.1/autre')
+      expect(changes).toHaveLength(2)
+    }
+  )
+})

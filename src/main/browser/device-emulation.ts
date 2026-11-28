@@ -68,7 +68,7 @@ export interface WantedEmulation {
 /** Partie de l'état de l'interface que ce module tient (voir `BrowserState`). */
 export type DeviceView = Pick<
   BrowserState,
-  'emulation' | 'touch' | 'colorScheme' | 'device' | 'agent' | 'control'
+  'emulation' | 'touch' | 'colorScheme' | 'device' | 'agent' | 'control' | 'unapplied'
 >
 
 /**
@@ -99,6 +99,22 @@ class TabQueue {
   }
 }
 
+/**
+ * Essai de l'agent arrivé quand aucun de ses tours ne tourne pour la conversation (appel d'outil
+ * en retard sur la fin du tour, ou tour fini pendant l'appel) : refusé, rien n'est posé. En
+ * anglais : c'est pour l'agent (ADR-0014).
+ */
+export class AgentTurnOver extends Error {
+  constructor() {
+    super(
+      'browser_resize arrived after the end of your turn in this conversation: nothing was changed. Screen size and theme only apply during a turn.'
+    )
+  }
+}
+
+/** Numéros de tour uniques dans tout le main : un numéro n'est jamais repris, même après `forget`. */
+let lastTurn = 0
+
 /** Un tour de la boucle d'évènements : une reprise ne part jamais dans la même suite de micro-tâches. */
 const nextTurnOfLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
 
@@ -106,12 +122,21 @@ export class DeviceEmulation<T extends EmulationTarget> {
   private readonly devices = new Map<string, BrowserDeviceRequest>()
   private readonly trials = new WeakMap<T, BrowserAgentTrial>()
   private readonly queues = new WeakMap<T, TabQueue>()
-  /** Tours de l'agent, par conversation : un essai venu d'un tour fini est ignoré. */
+  /**
+   * Tour de l'agent **en cours**, par conversation (numéroté à son début, retiré à sa fin) : un
+   * essai qui ne vient pas du tour en cours est refusé.
+   */
   private readonly turns = new Map<string, number>()
   /** Onglets dont une pose a échoué : tout est reposé au passage suivant. */
   private readonly dirty = new WeakSet<T>()
   /** Onglets dont la pose a été refusée par une boîte de la page : repris à sa fermeture. */
   private readonly dialogBlocked = new WeakSet<T>()
+  /**
+   * Onglets où ce qui doit s'appliquer n'a pas été pris et où le moteur ne réessaiera plus de
+   * lui-même (refus qui dure, revue du second passage) : l'état le dit (`unapplied`), l'interface
+   * propose de réessayer. Retiré au premier passage réussi.
+   */
+  private readonly unapplied = new WeakSet<T>()
   private readonly host: DeviceEmulationHost
 
   constructor(host: DeviceEmulationHost) {
@@ -128,19 +153,25 @@ export class DeviceEmulation<T extends EmulationTarget> {
     else this.devices.delete(conversationId)
   }
 
-  /** Conversation fermée : son réglage s'en va avec elle. */
+  /** Conversation fermée : son réglage et son tour s'en vont avec elle. */
   forget(conversationId: string): void {
     this.devices.delete(conversationId)
+    this.turns.delete(conversationId)
   }
 
-  /** Numéro du tour de l'agent en cours pour la conversation. */
-  turn(conversationId: string): number {
-    return this.turns.get(conversationId) ?? 0
+  /** Numéro du tour de l'agent en cours pour la conversation ; `undefined` : aucun ne tourne. */
+  turn(conversationId: string): number | undefined {
+    return this.turns.get(conversationId)
   }
 
-  /** Fin d'un tour (terminé, en erreur, annulé) : les essais encore en route sont ignorés. */
-  nextTurn(conversationId: string): void {
-    this.turns.set(conversationId, this.turn(conversationId) + 1)
+  /** Début d'un tour de l'agent ; sans effet si un tour tourne déjà. */
+  beginTurn(conversationId: string): void {
+    if (!this.turns.has(conversationId)) this.turns.set(conversationId, ++lastTurn)
+  }
+
+  /** Fin d'un tour (terminé, en erreur, annulé) : un essai encore en route est refusé. */
+  endTurn(conversationId: string): void {
+    this.turns.delete(conversationId)
   }
 
   /** Essai de l'agent sur l'onglet ; `undefined` : aucun. */
@@ -155,9 +186,10 @@ export class DeviceEmulation<T extends EmulationTarget> {
   }
 
   /**
-   * Essai de l'agent, lié à son tour et à sa pose : venu d'un tour fini, il est ignoré et rien
-   * n'est posé ; refusé par le CDP, il est retiré (l'essai d'avant revient) et l'erreur remonte à
-   * l'outil, comme en 1.2 où un refus ne changeait rien.
+   * Essai de l'agent, lié à son tour et à sa pose : s'il ne vient pas du tour en cours, il est
+   * refusé (`AgentTurnOver`) et rien n'est posé ; refusé par le CDP, il est retiré (l'essai d'avant
+   * revient) et l'erreur remonte à l'outil, comme en 1.2 où un refus ne changeait rien.
+   * `turn` absent : appel interne, sans tour (essais).
    */
   async agentTrial(
     conversationId: string,
@@ -165,7 +197,7 @@ export class DeviceEmulation<T extends EmulationTarget> {
     patch: BrowserAgentTrial,
     turn: number | undefined
   ): Promise<void> {
-    if (turn !== undefined && turn !== this.turn(conversationId)) return
+    if (turn !== undefined && turn !== this.turn(conversationId)) throw new AgentTurnOver()
     const before = this.trials.get(tab)
     const next = { ...before, ...patch }
     this.trials.set(tab, next)
@@ -192,6 +224,15 @@ export class DeviceEmulation<T extends EmulationTarget> {
   /** Pose refusée par une boîte de la page : la mise en page n'en redemande pas. */
   blocked(tab: T): boolean {
     return this.dialogBlocked.has(tab)
+  }
+
+  /**
+   * Boîte de la page fermée ou oubliée (plantage, navigation, débogueur détaché) : l'onglet n'est
+   * plus bloqué, tout ce qui diffère est reposé.
+   */
+  dialogGone(conversationId: string, tab: T): void {
+    this.dialogBlocked.delete(tab)
+    void this.sync(conversationId, tab).catch(() => {})
   }
 
   /** Ce qui doit être posé sur l'onglet maintenant, réduit pour tenir dans `area`. */
@@ -229,7 +270,8 @@ export class DeviceEmulation<T extends EmulationTarget> {
       ...(colorScheme ? { colorScheme } : {}),
       ...(device ? { device: { ...device } } : {}),
       ...(agent ? { agent: copyTrial(agent) } : {}),
-      ...(control ? { control: { ...control } } : {})
+      ...(control ? { control: { ...control } } : {}),
+      ...(this.unapplied.has(tab) ? { unapplied: true as const } : {})
     }
   }
 
@@ -272,6 +314,8 @@ export class DeviceEmulation<T extends EmulationTarget> {
     if (errors.length === 0) {
       this.dirty.delete(tab)
       this.dialogBlocked.delete(tab)
+      // Repris : l'état ne le dit plus (une fois, au passage qui le reprend).
+      if (this.unapplied.delete(tab)) this.host.changed(conversationId)
       // La zone a changé pendant le passage (panneau masqué entre-temps : la mise en page ne le
       // redemandera pas) : un passage de plus, avec la zone d'à présent. Fini : il part d'un
       // évènement extérieur (la zone changée) et ne se relance que si elle change encore.
@@ -289,6 +333,12 @@ export class DeviceEmulation<T extends EmulationTarget> {
         void this.queue(tab, conversationId)
           .request(() => this.reconcile(conversationId, tab, true))
           .catch(() => {})
+      } else if (retry && !byDialog && alive && !this.unapplied.has(tab)) {
+        // La reprise unique a échoué aussi : plus rien ne sera tenté de lui-même. L'état le dit,
+        // **une** fois (au changement) : la mise en page qui suit ne relance rien de neuf, puisque
+        // un nouveau refus ne change plus `unapplied` (règle 1 tenue).
+        this.unapplied.add(tab)
+        this.host.changed(conversationId)
       }
     }
     if (errors.length > 0) throw errors[0]

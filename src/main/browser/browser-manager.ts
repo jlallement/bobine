@@ -46,7 +46,7 @@ import type { PageFreeze, PageLayerEvent, PageLayerTheme, PagePin } from '@share
 import type { BrowserDriver, DownloadNote } from './browser-tools'
 import { createDriver, historyStep, loadWithin } from './browser-driver'
 import { CdpTab } from './cdp-tab'
-import { DeviceEmulation } from './device-emulation'
+import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { saveDownload } from './downloads'
 import { PageLayer, pageSnapshot } from './page-layer'
 import { CertificateGuard } from './certificate-guard'
@@ -367,9 +367,25 @@ export class BrowserManager {
     await this.agentTrial(conversationId, { colorScheme: scheme ?? 'auto' }, turn)
   }
 
-  /** Tour de l'agent en cours (outil `browser_resize`) : son essai n'est pris que dans ce tour. */
-  agentTurn(conversationId: string): number {
+  /**
+   * Tour de l'agent en cours (outil `browser_resize`) : son essai n'est pris que dans ce tour ;
+   * `undefined` : aucun tour ne tourne pour la conversation, l'essai est refusé.
+   */
+  agentTurn(conversationId: string): number | undefined {
     return this.devices.turn(conversationId)
+  }
+
+  /**
+   * Début d'un tour de l'agent de la conversation (statut « répond », fiche 295) : ce qu'il essaie
+   * à partir de maintenant vaut jusqu'à la fin de ce tour. Sans effet si un tour tourne déjà.
+   */
+  beginAgentTurn(conversationId: string): void {
+    this.devices.beginTurn(conversationId)
+  }
+
+  /** Un tour de l'agent tourne pour la conversation. */
+  agentTurnRunning(conversationId: string): boolean {
+    return this.devices.turn(conversationId) !== undefined
   }
 
   private async agentTrial(
@@ -377,7 +393,7 @@ export class BrowserManager {
     patch: Parameters<DeviceEmulation<Tab>['setTrial']>[1],
     turn: number | undefined
   ): Promise<void> {
-    if (turn !== undefined && turn !== this.devices.turn(conversationId)) return
+    if (turn !== undefined && turn !== this.devices.turn(conversationId)) throw new AgentTurnOver()
     await this.devices.agentTrial(conversationId, this.activeTab(conversationId), patch, turn)
   }
 
@@ -386,8 +402,8 @@ export class BrowserManager {
    * l'utilisateur revient tel quel (fiche 295) ; sans réglage, la largeur du panneau et le thème Auto.
    */
   async endAgentTurn(conversationId: string): Promise<void> {
-    // Un `browser_resize` encore en route appartient au tour fini : ignoré (revue du lot 1).
-    this.devices.nextTurn(conversationId)
+    // Un `browser_resize` encore en route, ou arrivé après, appartient au tour fini : refusé.
+    this.devices.endTurn(conversationId)
     const browser = this.browsers.get(conversationId)
     if (!browser) return
     const tabs = browser.tabs.filter((tab) => this.devices.clearTrial(tab))
@@ -536,10 +552,11 @@ export class BrowserManager {
     browser.tabs.push(tab)
     browser.active = tab.id
     // Boîte de la page (alert, confirm…) : la conversation attend l'utilisateur. Une taille posée
-    // pendant la boîte a été refusée (`page-dialogs.ts`) : reprise à sa fermeture (fiche 295).
+    // pendant la boîte a été refusée (`page-dialogs.ts`) : reprise à sa fermeture, ou quand elle
+    // est oubliée (page plantée, autre document, débogueur détaché : `DialogWatch.forget`).
     tab.cdp.dialogs.onChange = (dialog) => {
       this.options.onWaiting?.(conversationId, `dialog-${tab.id}`, !!dialog, 'page-dialog')
-      if (!dialog) void this.devices.sync(conversationId, tab).catch(() => {})
+      if (!dialog) this.devices.dialogGone(conversationId, tab)
     }
     // Débogueur détaché : Chromium a effacé taille et thème, `CdpTab` aussi ce qu'il notait ;
     // l'état le dit, puis tout ce qui diffère est reposé (le débogueur se rattache à l'envoi).

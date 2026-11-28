@@ -6,6 +6,7 @@
 import { SCREEN_SIZE_MAX, SCREEN_SIZE_MIN } from '@shared/browser-devices'
 import type { ToolArgs } from '../mcp/tools'
 import type { BrowserDriver } from './browser-tools'
+import { AgentTurnOver } from './device-emulation'
 
 /** Préréglages de `browser_resize` (ceux de l'agent ; pas la liste d'appareils de l'utilisateur). */
 export const PRESETS: Record<
@@ -49,7 +50,8 @@ function bounded(args: ToolArgs, key: string, fallback: number): number {
 
 /**
  * `browser_resize` : taille (préréglage ou libre) puis thème, posés pour le tour relevé au départ
- * (une fin de tour pendant l'appel les rend sans effet). Un préréglage est une clé **propre** de
+ * (une fin de tour pendant l'appel fait refuser ce qui n'est pas encore posé). Une largeur
+ * décimale n'est pas arrondie (contrat de la 1.2) : Chromium la refuse, l'agent reçoit l'erreur. Un préréglage est une clé **propre** de
  * `PRESETS` : `constructor`, `toString`… sont refusés (revue du lot 1).
  */
 export async function browserResize(
@@ -71,7 +73,10 @@ export async function browserResize(
           mobile: args['mobile'] === true
         }
       : undefined
+  // Tour en cours relevé au départ ; aucun (appel arrivé après la fin du tour) : refusé, rien de
+  // posé (revue du second passage). Pilote sans tour (essais) : sans contrôle.
   const turn = page.agentTurn?.()
+  if (page.agentTurn && turn === undefined) throw new AgentTurnOver()
   const at: [] | [number] = turn === undefined ? [] : [turn]
   if (preset !== undefined || custom)
     await page.emulate(custom ?? PRESETS[preset ?? 'desktop'], ...at)

@@ -26,6 +26,8 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { BrowserBounds, BrowserDeviceRequest, BrowserState } from '@shared/browser'
 import { emulationFrame, windowBounds } from './page-view'
+import { AgentTurnOver } from './device-emulation'
+import { browserResize } from './resize-result'
 
 const userData = mkdtempSync(join(tmpdir(), 'bobine-browser-device-'))
 afterAll(() => rmSync(userData, { recursive: true, force: true }))
@@ -66,7 +68,12 @@ const world = {
   failRate: 0,
   maxDelay: 3,
   /** Commandes réussies garanties après un refus : un refus est passager. */
-  grace: 6
+  grace: 6,
+  /**
+   * Refus qui dure : toute commande d'émulation est refusée, sans grâce (revue du second passage,
+   * R5) ; le moteur doit alors le dire (`unapplied`) au lieu de se taire.
+   */
+  durable: false
 }
 
 class FakeContents {
@@ -111,8 +118,19 @@ class FakeContents {
       this.command(method, params)
   }
   readonly navigationHistory = { canGoBack: () => false, canGoForward: () => false }
-  on() {
+  private readonly listeners = new Map<string, ((...args: unknown[]) => void)[]>()
+  on(event: string, listener: (...args: unknown[]) => void) {
+    this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener])
     return this
+  }
+  /**
+   * Page plantée : une boîte ouverte disparaît avec elle, sans `javascriptDialogClosed` ; taille,
+   * tactile et thème restent attachés à la cible (sonde S12).
+   */
+  crash() {
+    if (this.destroyed) return
+    this.setDialog(false)
+    for (const listener of this.listeners.get('render-process-gone') ?? []) listener({}, {})
   }
   once() {
     return this
@@ -163,7 +181,8 @@ class FakeContents {
     if (!this.attached) throw new Error('Debugger is not attached')
     let fails = false
     if (method.startsWith('Emulation.')) {
-      if (this.graceLeft > 0) this.graceLeft--
+      if (world.durable) fails = true
+      else if (this.graceLeft > 0) this.graceLeft--
       else if (world.random() < world.failRate) {
         fails = true
         this.graceLeft = world.grace
@@ -311,7 +330,14 @@ interface InnerBrowser {
 const inner = (manager: Manager) =>
   (manager as unknown as { browsers: Map<string, InnerBrowser> }).browsers
 const engine = (manager: Manager) =>
-  (manager as unknown as { devices: { settled(tab: InnerTab): Promise<void> } }).devices
+  (
+    manager as unknown as {
+      devices: {
+        settled(tab: InnerTab): Promise<void>
+        view(conversationId: string, tab: InnerTab): { unapplied?: true }
+      }
+    }
+  ).devices
 /** Ce qui doit exister pour continuer l'essai. */
 function must<T>(value: T | undefined | null, what: string): T {
   if (value === undefined || value === null) throw new Error(`${what} : absent`)
@@ -320,10 +346,14 @@ function must<T>(value: T | undefined | null, what: string): T {
 const contentsOf = (tab: InnerTab) => must(tab.view.contents, 'page')
 const truthOf = (tab: InnerTab) => contentsOf(tab).truth
 
-/** Boîte de la page ouverte ou fermée : vue par le vrai `DialogWatch` et par la page. */
+/**
+ * Boîte de la page ouverte ou fermée : vue par le vrai `DialogWatch` et par la page. Après un
+ * débogueur détaché, la boîte reste ouverte dans la page alors que `DialogWatch` l'a oubliée
+ * (relevé sur Electron 45.4.1, S22) : c'est la page qui dit si elle est ouverte.
+ */
 function toggleDialog(tab: InnerTab) {
   const contents = contentsOf(tab)
-  if (tab.cdp.dialogs.current) {
+  if (contents.dialogOpen || tab.cdp.dialogs.current) {
     contents.setDialog(false)
     tab.cdp.dialogs.closed({ result: true })
   } else {
@@ -360,6 +390,8 @@ type AgentTrial = { screen?: Screen | 'panel'; colorScheme?: 'light' | 'dark' | 
 interface Model {
   devices: Map<string, BrowserDeviceRequest>
   trials: Map<string, AgentTrial>
+  /** Conversations dont un tour de l'agent tourne (fiche 295 : un essai n'est pris que pendant). */
+  running: Set<string>
 }
 
 /** « Ce qui s'applique » (fiche, « Qui a la main ») : l'essai de l'agent, sinon le réglage. */
@@ -471,7 +503,26 @@ function checkAlways(
     expect(state.device, `${where} état.réglage`).toEqual(want.device)
     expect(state.agent, `${where} état.agent`).toEqual(want.trial)
     expect(state.control, `${where} état.qui tient quoi`).toEqual(want.control)
+    expect(state.unapplied ?? false, `${where} état.non appliqué`).toBe(
+      engine(manager).view(conversationId, active).unapplied ?? false
+    )
   }
+}
+
+/** La page de l'onglet a pris ce que la fiche dit (taille réduite pour tenir, tactile, thème). */
+function pageSettled(browser: InnerBrowser, model: Model, conversationId: string, tab: InnerTab) {
+  const want = expected(model, conversationId, tab.id)
+  const truth = truthOf(tab)
+  const frame = want.screen ? emulationFrame(browser.area, want.screen) : undefined
+  if (frame) {
+    if (!truth.metrics) return false
+    const { scale, ...size } = truth.metrics
+    const same = (Object.keys(size) as (keyof typeof size)[]).every(
+      (key) => size[key] === (want.screen as Screen)[key]
+    )
+    if (!same || Math.abs(scale - frame.emulation.scale) > 0.001) return false
+  } else if (truth.metrics) return false
+  return truth.touch === !!want.screen?.mobile && truth.scheme === (want.scheme ?? '')
 }
 
 function checkAtRest(manager: Manager, model: Model, where: string) {
@@ -548,6 +599,7 @@ function drawStep(
     const tabs = browserNow()?.tabs ?? []
     return tabs[Math.floor(pickTab * tabs.length)]
   }
+  if (random() < 0.16) return turnOrCrashStep(random, manager, model, conversationId, someTab)
   if (roll < 0.13 && options.user) {
     const device = randomDevice(random)
     const foreign = random() < 0.1
@@ -579,37 +631,28 @@ function drawStep(
           }
     return {
       label: `agent.resize ${conversationId} ${JSON.stringify(size)}`,
-      action: () => {
-        const promise = manager.emulate(conversationId, size)
-        return agentStep(
-          model,
-          must(activeOf(), 'onglet actif'),
-          { screen: size ?? 'panel' },
-          promise
-        )
-      }
+      action: () =>
+        agentTool(model, manager, conversationId, size ?? { preset: 'desktop' }, activeOf, {
+          screen: size ?? 'panel'
+        })
     }
   }
   if (roll < 0.37) {
     const scheme = pick(random, ['light', 'dark', undefined] as const)
     return {
       label: `agent.scheme ${conversationId} ${scheme}`,
-      action: () => {
-        const promise = manager.agentColorScheme(conversationId, scheme)
-        return agentStep(
-          model,
-          must(activeOf(), 'onglet actif'),
-          { colorScheme: scheme ?? 'auto' },
-          promise
-        )
-      }
+      action: () =>
+        agentTool(model, manager, conversationId, { color_scheme: scheme ?? 'auto' }, activeOf, {
+          colorScheme: scheme ?? 'auto'
+        })
     }
   }
   if (roll < 0.45) {
     return {
-      label: `endAgentTurn ${conversationId}`,
+      label: `endAgentTurn (fini, en erreur ou annulé) ${conversationId}`,
       action: () => {
         for (const tab of browserNow()?.tabs ?? []) model.trials.delete(tab.id)
+        model.running.delete(conversationId)
         return manager.endAgentTurn(conversationId)
       }
     }
@@ -668,6 +711,7 @@ function drawStep(
       label: `close ${conversationId}`,
       action: () => {
         model.devices.delete(conversationId)
+        model.running.delete(conversationId)
         for (const tab of browserNow()?.tabs ?? []) model.trials.delete(tab.id)
         manager.close(conversationId)
       }
@@ -700,7 +744,86 @@ function drawStep(
   return {
     label: 'flaky',
     action: () => {
-      world.failRate = world.failRate > 0 ? 0 : 0.3
+      // Sans refus → refus passagers → refus qui durent → sans refus.
+      if (world.durable) world.durable = false
+      else if (world.failRate > 0) {
+        world.failRate = 0
+        world.durable = true
+      } else world.failRate = 0.3
+    }
+  }
+}
+
+/**
+ * `browser_resize` de l'agent par le vrai outil (relève du tour, fiche 295) : hors tour, refusé
+ * sans rien poser ni ouvrir ; pendant le tour, noté dans le modèle quand il part.
+ */
+function agentTool(
+  model: Model,
+  manager: Manager,
+  conversationId: string,
+  args: Record<string, unknown>,
+  activeOf: () => string | undefined,
+  patch: AgentTrial
+): Promise<void> {
+  const running = model.running.has(conversationId)
+  const tabs = inner(manager).get(conversationId)?.tabs.length ?? 0
+  const promise = browserResize(manager.driverFor(conversationId), args).then(() => {})
+  if (!running) {
+    return expect(promise)
+      .rejects.toThrow(AgentTurnOver)
+      .then(() => expect(inner(manager).get(conversationId)?.tabs.length ?? 0).toBe(tabs))
+  }
+  return agentStep(model, must(activeOf(), 'onglet actif'), patch, promise)
+}
+
+/** Tours de l'agent et page plantée (revue du second passage). */
+function turnOrCrashStep(
+  random: () => number,
+  manager: Manager,
+  model: Model,
+  conversationId: string,
+  someTab: () => InnerTab | undefined
+): Step {
+  const roll = random()
+  if (roll < 0.55) {
+    return {
+      label: `beginAgentTurn ${conversationId}`,
+      action: () => {
+        model.running.add(conversationId)
+        manager.beginAgentTurn(conversationId)
+      }
+    }
+  }
+  if (roll < 0.75) {
+    // Appel d'outil en retard : relevé pendant le tour, posé après sa fin (MCP et ACP sans ordre).
+    const size = { width: 300 + Math.floor(random() * 900), height: 500, mobile: random() < 0.5 }
+    return {
+      label: `late browser_resize ${conversationId} ${JSON.stringify(size)}`,
+      action: async () => {
+        model.running.add(conversationId)
+        manager.beginAgentTurn(conversationId)
+        const turn = manager.agentTurn(conversationId)
+        expect(turn).toBeTypeOf('number')
+        for (const tab of inner(manager).get(conversationId)?.tabs ?? [])
+          model.trials.delete(tab.id)
+        model.running.delete(conversationId)
+        const ended = manager.endAgentTurn(conversationId)
+        const tabs = inner(manager).get(conversationId)?.tabs.length ?? 0
+        await expect(manager.emulate(conversationId, size, turn)).rejects.toThrow(AgentTurnOver)
+        await expect(manager.agentColorScheme(conversationId, 'dark', turn)).rejects.toThrow(
+          AgentTurnOver
+        )
+        expect(inner(manager).get(conversationId)?.tabs.length ?? 0).toBe(tabs)
+        await ended
+      }
+    }
+  }
+  return {
+    label: `crash ${conversationId}`,
+    action: () => {
+      const tab = someTab()
+      if (tab) contentsOf(tab).crash()
     }
   }
 }
@@ -708,9 +831,10 @@ function drawStep(
 async function runSequence(seed: number, steps: number, options: { user: boolean }) {
   world.random = rng(seed * 7919 + 13)
   world.failRate = 0
+  world.durable = false
   const random = rng(seed)
   const { manager, window, emitted } = setup()
-  const model: Model = { devices: new Map(), trials: new Map() }
+  const model: Model = { devices: new Map(), trials: new Map(), running: new Set() }
   const pending: Promise<unknown>[] = []
   const log: string[] = []
 
@@ -723,26 +847,50 @@ async function runSequence(seed: number, steps: number, options: { user: boolean
       .catch((error: unknown) => {
         // Refus du débogueur ou de la boîte, onglet fermé : l'outil ou l'interface le dirait.
         const known =
-          /refused|target closed|has been destroyed|not attached|already attached|dialog/
+          /refused|target closed|has been destroyed|not attached|already attached|dialog|after the end of your turn/
         if (!known.test(String(error))) throw error
       })
-    if (random() < 0.5) await promise
-    else pending.push(promise)
+    // Attendue parfois ; une pose tenue par une boîte restée ouverte dans la page après un
+    // débogueur détaché (S22) n'aboutit qu'à sa fermeture : elle rejoint les actions en cours.
+    if (random() < 0.5) {
+      let done = false
+      void promise.then(() => (done = true))
+      for (let i = 0; i < 60 && !done; i++) await tick()
+      if (!done) pending.push(promise)
+    } else pending.push(promise)
     // Relevé entre deux tours de boucle (jamais au milieu d'une suite de micro-tâches) : c'est
     // quand le renderer reçoit un état.
     for (let i = 1 + Math.floor(random() * 3); i > 0; i--) await tick()
     checkAlways(manager, emitted, model, where)
   }
-  await Promise.all(pending)
   // Au repos : plus de refus, les boîtes fermées (comme l'utilisateur) ; aucune passe forcée.
+  // Toutes les actions aboutissent alors (une commande tenue par une boîte est prise à sa fermeture).
   world.failRate = 0
+  world.durable = false
   for (const browser of inner(manager).values()) {
     for (const tab of browser.tabs) {
-      if (tab.cdp.dialogs.current) toggleDialog(tab)
+      if (tab.cdp.dialogs.current || contentsOf(tab).dialogOpen) toggleDialog(tab)
+    }
+  }
+  await Promise.all(pending)
+  await idle(manager)
+  const where = `graine ${seed}, au repos\n  ${log.slice(-8).join('\n  ')}\n`
+  // Jamais un réglage non posé sans que rien le dise (revue du second passage, R5) : une page qui
+  // n'a pas pris ce que la fiche dit est annoncée « non appliqué » ; l'utilisateur « Réessaie »
+  // (le même réglage, pour l'onglet qu'il regarde : son essai de l'agent s'efface, comme tout geste).
+  for (const [conversationId, browser] of inner(manager)) {
+    for (const tab of [...browser.tabs]) {
+      const unapplied = engine(manager).view(conversationId, tab).unapplied === true
+      if (!pageSettled(browser, model, conversationId, tab)) {
+        expect(unapplied, `${where} ${tab.id} pas posé et pas annoncé`).toBe(true)
+      }
+      if (!unapplied) continue
+      manager.selectTab(conversationId, tab.id)
+      model.trials.delete(tab.id)
+      await manager.setDevice(conversationId, tab.id, model.devices.get(conversationId) ?? null)
     }
   }
   await idle(manager)
-  const where = `graine ${seed}, au repos\n  ${log.slice(-8).join('\n  ')}\n`
   checkAlways(manager, emitted, model, where)
   checkAtRest(manager, model, where)
   return manager
@@ -1032,21 +1180,28 @@ describe('deux couches (fiche 295)', () => {
     expect(emitted.get('c1')).toMatchObject({ emulation: { width: 390 }, touch: true })
   })
 
-  it('essai venu d’un tour fini : ignoré, rien de posé, aucun onglet ouvert pour lui (revue 3)', async () => {
+  it('essai venu d’un tour fini : refusé, rien de posé, aucun onglet ouvert pour lui (revue 3)', async () => {
     const { manager, tabs } = await withTabs(1)
     await manager.setDevice('c1', tabs[0].id, IPHONE_14)
+    manager.beginAgentTurn('c1')
     const turn = manager.agentTurn('c1')
     await manager.endAgentTurn('c1')
-    await manager.emulate('c1', { width: 500, height: 500, mobile: false }, turn)
-    await manager.agentColorScheme('c1', 'light', turn)
+    await expect(
+      manager.emulate('c1', { width: 500, height: 500, mobile: false }, turn)
+    ).rejects.toThrow(AgentTurnOver)
+    await expect(manager.agentColorScheme('c1', 'light', turn)).rejects.toThrow(AgentTurnOver)
     expect(truthOf(tabs[0])).toEqual(IPHONE_TRUTH)
     expect(manager.state('c1')?.agent).toBeUndefined()
     // Conversation sans onglet : l'essai d'un tour fini n'en ouvre pas.
+    manager.beginAgentTurn('c2')
     const later = manager.agentTurn('c2')
     await manager.endAgentTurn('c2')
-    await manager.emulate('c2', { width: 500, height: 500, mobile: false }, later)
+    await expect(
+      manager.emulate('c2', { width: 500, height: 500, mobile: false }, later)
+    ).rejects.toThrow(AgentTurnOver)
     expect(inner(manager).get('c2')?.tabs.length ?? 0).toBe(0)
     // Le tour en cours, lui, est pris.
+    manager.beginAgentTurn('c1')
     await manager.agentColorScheme('c1', 'light', manager.agentTurn('c1'))
     expect(truthOf(tabs[0]).scheme).toBe('light')
   })

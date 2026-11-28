@@ -355,6 +355,8 @@ describe('revue 295', () => {
 
   it('H : fin de tour pendant un browser_resize (taille + thème) : aucun essai ne survit au tour', async () => {
     const { manager, tabs } = await withTabs(1)
+    // Un tour tourne : `browser_resize` n'est pris que pendant (revue du second passage).
+    manager.beginAgentTurn('c1')
     const resize = resizeTool(manager)
     world.maxDelay = 6
     try {
@@ -422,6 +424,8 @@ describe('revue 295', () => {
 
   it('D : preset « constructor » accepté par browser_resize : essai empoisonné jusqu’à la fin du tour', async () => {
     const { manager, tabs } = await withTabs(1)
+    // Un tour tourne : `browser_resize` n'est pris que pendant (revue du second passage).
+    manager.beginAgentTurn('c1')
     const resize = resizeTool(manager)
     const first = await resize({ preset: 'constructor' }).then(
       () => 'accepté',

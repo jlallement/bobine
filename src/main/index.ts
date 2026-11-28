@@ -1,4 +1,5 @@
 import type { BrowserManager } from './browser/browser-manager'
+import { agentTurnsForBrowser } from './browser/agent-turns'
 import { setupBrowser } from './browser/browser-setup'
 import { ApprovalStore } from './approvals'
 import { setupSelfInstall } from './self-install-setup'
@@ -673,14 +674,7 @@ async function start(): Promise<void> {
     event: (payload) => attention.onEvent(payload.conversationId, payload.event),
     deleted: (id) => attention.forget(id)
   })
-  // Fin d'un tour de l'agent : la taille d'écran qu'il a imposée à la page s'annule (fiche 129).
-  conversations.subscribe({
-    event: ({ conversationId, event }) => {
-      if (event.type === 'turn-end' || event.type === 'turn-error') {
-        void browser.endAgentTurn(conversationId).catch(() => {})
-      }
-    }
-  })
+  conversations.subscribe(agentTurnsForBrowser(browser))
   conversations.subscribe({
     event: (payload) => send('agent:event', payload),
     list: (state) => send('conversations:changed', state)

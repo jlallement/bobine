@@ -134,7 +134,11 @@ export class CdpTab {
       probe: (ms) => this.evaluateIsolated<boolean>(firstPaintScript(ms)),
       ...(options.reveal ? { reveal: options.reveal } : {})
     })
+    // Page plantée : une boîte ouverte a disparu avec elle, sans `javascriptDialogClosed`.
+    contents.on('render-process-gone', () => this.dialogs.forget())
     contents.on('did-navigate', (_event, url) => {
+      // Nouveau document dans la frame principale : aucune boîte de l'ancien ne bloque plus.
+      this.dialogs.forget()
       this.paint.navigated()
       this.pushConsole({ level: 'info', text: `— Navigation : ${url}` })
       this.refs = new Map()
@@ -565,6 +569,7 @@ export class CdpTab {
       this.listening = true
       dbg.on('message', (_event, method, params) => this.onMessage(method, params))
       dbg.on('detach', () => {
+        this.dialogs.forget()
         this.note({ emulation: undefined, touch: false, colorScheme: undefined })
         this.onDetached?.()
       })

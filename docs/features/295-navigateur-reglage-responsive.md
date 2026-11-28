@@ -95,6 +95,8 @@ l'app) est relevé par l'e2e `browser-device` (lot 1), pas par la sonde.
 | S19 | Débogueur détaché (`debugger.detach()`, revue du lot 1) | Évènement `detach` (« target closed ») ; Chromium efface tactile et thème **tout de suite**, et la taille (la page reprend la largeur de la vue à sa prochaine mise en page, au plus tard au rechargement) ; rien n'est reposé au rattachement. |
 | S20 | `scale` 0 ou négatif, largeur décimale | Refusés par Chromium (« scale must be positive, not greater than 10 », « Invalid parameters »). Une zone de 0 px n'en donne jamais : `windowBounds` la borne à 1 px, donc `scale` > 0. |
 | S21 | Boîte de la page ouverte (`alert`), commandes d'émulation envoyées | Taille, tactile et thème restent **en attente** tant que la boîte est ouverte, puis sont pris à sa fermeture. `page-dialogs.ts` rejette la commande tout de suite (pas d'outil figé) ; une commande déjà partie quand la boîte s'ouvre est donc prise plus tard. |
+| S22 | Boîte de la page ouverte, débogueur détaché puis rattaché (revue du second passage, sonde jetable) | La boîte reste affichée ; Chromium ne la redit pas au rattachement (pas de `javascriptDialogOpening`, `Page.handleJavaScriptDialog` répond « No dialog is showing ») ; `Page.enable` et les commandes d'émulation attendent sa fermeture ; à la fermeture, `Page.javascriptDialogClosed` arrive bien sur la session rattachée, puis tout répond. |
+| S23 | Page plantée, boîte ouverte ou non (sonde jetable, revue du second passage) | `setDeviceMetricsOverride` répond tout de suite ; `setTouchEmulationEnabled`, `setEmulatedMedia` et `Runtime.evaluate` attendent le rechargement puis échouent (« Target crashed ») : la reprise unique du moteur les pose sur le nouveau document. Un réglage changé pendant le plantage n'aboutit donc qu'au rechargement (l'interface n'attend pas l'appel). |
 
 **Ce que la sonde change au plan** (rien ne contredit la maquette ni les décisions) :
 
@@ -511,6 +513,52 @@ une réduction hors de ]0, 10] (S20).
 - Collage « 390x844 » : pas dans le moteur, au lot 2 (interface).
 - **E2e** : nouvelle suite `browser-device` (et non une extension de `browser-view`, laissé
   intact) : elle appelle le canal comme le fera la barre ; le lot 3 y ajoutera l'interface.
+
+## Second passage de la revue adverse (moteur, 2026-11-28)
+
+Quatre défauts trouvés par le testeur, corrigés à la cause ; ses essais sont gardés dans
+`browser-device-revue-2.test.ts` (assertions intactes, adaptations dites en tête du fichier).
+
+1. **`browser_resize` arrivé après la fin du tour** (R1). Le tour était numéroté à sa fin : un
+   appel parti après restait jusqu'au tour suivant. Le tour est désormais **numéroté à son début**
+   et n'existe que pendant qu'il tourne (`DeviceEmulation.beginTurn` / `endTurn`) ; hors d'un tour,
+   ou d'un autre tour que celui relevé au départ, l'essai est **refusé** (`AgentTurnOver`, message en
+   anglais rendu à l'outil : « browser_resize arrived after the end of your turn… nothing was
+   changed »), rien n'est posé ni ouvert. **Tour en cours** = l'agent de la conversation « répond »
+   (statut `busy`, `agent-turns.ts`) : début au premier `busy`, fin à `turn-end` (terminé, annulé),
+   `turn-error`, ou au premier statut qui n'est plus `busy` (connexion perdue, connexion à refaire :
+   ces chemins n'émettent pas de fin de tour). Les numéros sont uniques dans le main (jamais repris,
+   même après `forget`). **Plusieurs agents** : une conversation n'a qu'un agent et un tour à la
+   fois ; les sous-agents qu'il lance travaillent dans son tour (leurs appels après la fin sont
+   refusés comme les siens) ; une conversation fille (travaux, participants d'un tour de table) a son
+   identifiant, son navigateur et ses tours (fiche 097) : la fin du tour de l'une ne touche pas
+   l'autre (R6). Hors d'un tour, un `browser_resize` d'un agent qui travaille encore après son tour
+   (fiche 255) est refusé de même.
+2. **Boîte ouverte puis page plantée** : `DialogWatch.forget()` oublie la boîte, sans réponse
+   inventée pour l'agent, au plantage (`render-process-gone`), à la navigation de la frame principale
+   (`did-navigate`) et au détachement du débogueur ; la conversation n'attend plus, l'onglet n'est
+   plus bloqué et tout est reposé (`DeviceEmulation.dialogGone`). **Le même défaut existait en 1.2
+   pour les outils de l'agent** (toute commande refusée « boîte ouverte » pour toujours après un
+   plantage) : réparé aussi. Détachement avec une boîte encore affichée (S22) : les commandes
+   attendent la réponse de l'utilisateur, comme en 1.2 (le rattachement attendait déjà) ; la
+   fermeture arrive sur la session rattachée et tout repart. E2e `browser-device` : boîte, plantage,
+   rechargement, réglage pris.
+3. **Onglet resté « bloqué » sans boîte** (R4) : `dialogBlocked` est retiré à la fermeture (ou à
+   l'oubli) de la boîte, plus seulement après un passage réussi.
+4. **Réglage jamais posé sans que rien le dise** (R5) : `BrowserState.unapplied` (onglet actif) dit
+   que ce qui doit s'appliquer n'a pas été pris et que le moteur ne réessaiera plus de lui-même
+   (la reprise unique a échoué aussi). Dit **une fois**, au changement (l'hôte n'est prévenu qu'à
+   l'entrée et à la sortie de cet état : aucune boucle), retiré au premier passage réussi. Refus par
+   une boîte : jamais dit (sa fermeture reprend). L'interface redemande la pose en renvoyant le même
+   réglage (`browser:setDevice`, « Réessayer »), pas de nouveau canal.
+5. **Essais** : la suite tirée au sort tire aussi des refus qui durent (sans grâce), des pages
+   plantées boîte ouverte, et les tours (début, fin, annulation, appel tardif) par le vrai outil
+   `browser_resize` ; au repos, toute page qui n'a pas pris ce que la fiche dit doit être annoncée
+   `unapplied`, puis « Réessayer » la pose. `CdpTab` : l'hôte n'est prévenu que d'un vrai
+   changement (essai qui tue la mutation `note-always-onTaken`) ; boîte oubliée dans les trois cas.
+   `turns` vidé par `forget`.
+6. **Largeur décimale** dans `browser_resize` : contrat de la 1.2 gardé, pas d'arrondi ; Chromium la
+   refuse, l'agent reçoit l'erreur et rien ne reste de son essai.
 
 ## Journal
 

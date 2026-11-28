@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { BrowserDeviceRequest, BrowserEmulation } from '@shared/browser'
-import { DeviceEmulation } from './device-emulation'
+import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { PageDialogOpen } from './page-dialogs'
 import { appliedSettings, sameEmulation } from './page-view'
 
@@ -250,7 +250,7 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     expect(f.calls).toEqual(['emulate 375x667', 'scheme dark', 'emulate 375x667', 'scheme dark'])
   })
 
-  it('un refus qui dure : une seule reprise, puis plus rien ; l’hôte n’est jamais relancé', async () => {
+  it('un refus qui dure : une seule reprise, puis plus rien ; l’hôte prévenu une fois, pour le dire', async () => {
     const { devices, changed } = engine()
     const f = fakeTab()
     devices.setDevice('c1', IPHONE)
@@ -259,8 +259,61 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     await loopTurns(20)
     await devices.settled(f.tab)
     expect(f.calls).toEqual(['emulate 375x667', 'scheme dark', 'emulate 375x667', 'scheme dark'])
-    expect(changed).toEqual([])
+    // Une seule fois : l'état dit que le réglage n'est pas appliqué (revue du second passage, R5).
+    expect(changed).toEqual(['c1'])
     expect(devices.view('c1', f.tab).emulation).toBeUndefined()
+    expect(devices.view('c1', f.tab).unapplied).toBe(true)
+  })
+
+  it('réglage non appliqué : dit une fois, jamais de reprise en boucle ; « Réessayer » repose tout', async () => {
+    const { devices, changed } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('all')
+    await devices.sync('c1', f.tab).catch(() => {})
+    await loopTurns(20)
+    await devices.settled(f.tab)
+    expect(changed).toEqual(['c1'])
+    // Nouvelles demandes, toujours refusées (mise en page, « Réessayer ») : plus rien n'est dit,
+    // et chacune finit (une reprise au plus), rien ne se relance seul.
+    for (let i = 0; i < 3; i++) await devices.sync('c1', f.tab).catch(() => {})
+    await loopTurns(20)
+    await devices.settled(f.tab)
+    expect(changed).toEqual(['c1'])
+    expect(f.calls.length).toBe(2 * 2 + 3 * 2 * 2)
+    // « Réessayer » quand le CDP accepte de nouveau : tout est posé, l'état ne le dit plus.
+    f.refuse('none')
+    await devices.sync('c1', f.tab)
+    expect(devices.view('c1', f.tab)).toMatchObject({
+      emulation: SE,
+      touch: true,
+      colorScheme: 'dark'
+    })
+    expect(devices.view('c1', f.tab).unapplied).toBeUndefined()
+  })
+
+  it('refus par une boîte : jamais dit « non appliqué » (sa fermeture reprend) ; boîte oubliée : débloqué et reposé', async () => {
+    const { devices } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('dialog')
+    await devices.sync('c1', f.tab).catch(() => {})
+    await loopTurns(20)
+    expect(devices.view('c1', f.tab).unapplied).toBeUndefined()
+    expect(devices.blocked(f.tab)).toBe(true)
+    // Fermée (ou oubliée : page plantée…), mais la reprise est refusée deux fois : plus « bloqué »
+    // pour autant (revue du second passage, R4), la mise en page pourra redemander.
+    f.refuse('all')
+    devices.dialogGone('c1', f.tab)
+    await loopTurns(20)
+    await devices.settled(f.tab)
+    expect(devices.blocked(f.tab)).toBe(false)
+    expect(devices.view('c1', f.tab).unapplied).toBe(true)
+    f.refuse('none')
+    devices.dialogGone('c1', f.tab)
+    await loopTurns(5)
+    await devices.settled(f.tab)
+    expect(devices.view('c1', f.tab)).toMatchObject({ emulation: SE, touch: true })
   })
 
   it('refus par une boîte de la page : aucune reprise, onglet bloqué jusqu’à la prochaine demande', async () => {
@@ -277,6 +330,18 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     await devices.sync('c1', f.tab)
     expect(devices.blocked(f.tab)).toBe(false)
     expect(devices.view('c1', f.tab)).toMatchObject({ emulation: SE, touch: true })
+  })
+
+  it('taille déjà posée mais tactile absent (deux commandes, S2) : le passage pose le tactile', async () => {
+    const { devices } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.tab.cdp.emulation = { ...SE, scale: 1 }
+    f.tab.cdp.touch = false
+    f.tab.cdp.colorScheme = 'dark'
+    await devices.sync('c1', f.tab)
+    expect(f.calls).toEqual(['emulate 375x667'])
+    expect(f.tab.cdp.touch).toBe(true)
   })
 
   it('onglet fermé : aucune reprise', async () => {
@@ -324,22 +389,56 @@ describe('essai de l’agent (fiche 295)', () => {
     devices.setTrial(f.tab, { colorScheme: 'light' })
     f.refuse('dialog')
     await expect(
-      devices.agentTrial('c1', f.tab, { screen: { width: 500, height: 500, mobile: false } }, 0)
+      devices.agentTrial(
+        'c1',
+        f.tab,
+        { screen: { width: 500, height: 500, mobile: false } },
+        undefined
+      )
     ).rejects.toBeInstanceOf(PageDialogOpen)
     expect(devices.trial(f.tab)).toEqual({ colorScheme: 'light' })
   })
 
-  it('venu d’un tour fini : ignoré, rien n’est posé ni noté', async () => {
+  it('venu d’un tour fini : refusé, rien n’est posé ni noté', async () => {
     const { devices, changed } = engine()
     const f = fakeTab()
+    devices.beginTurn('c1')
     const turn = devices.turn('c1')
-    devices.nextTurn('c1')
-    await devices.agentTrial('c1', f.tab, { colorScheme: 'dark' }, turn)
+    devices.endTurn('c1')
+    await expect(devices.agentTrial('c1', f.tab, { colorScheme: 'dark' }, turn)).rejects.toThrow(
+      AgentTurnOver
+    )
     expect(devices.trial(f.tab)).toBeUndefined()
     expect(f.calls).toEqual([])
     expect(changed).toEqual([])
+    devices.beginTurn('c1')
     await devices.agentTrial('c1', f.tab, { colorScheme: 'dark' }, devices.turn('c1'))
     expect(f.tab.cdp.colorScheme).toBe('dark')
+  })
+
+  it('tour en cours : numéroté au début, absent entre deux tours, jamais repris (même après `forget`)', () => {
+    const { devices } = engine()
+    expect(devices.turn('c1')).toBeUndefined()
+    devices.beginTurn('c1')
+    const first = devices.turn('c1')
+    expect(first).toBeTypeOf('number')
+    // Déjà en cours : rien ne change (plusieurs « répond » de suite).
+    devices.beginTurn('c1')
+    expect(devices.turn('c1')).toBe(first)
+    // Une autre conversation a son propre tour.
+    devices.beginTurn('c2')
+    expect(devices.turn('c2')).not.toBe(first)
+    devices.endTurn('c2')
+    expect(devices.turn('c1')).toBe(first)
+    devices.endTurn('c1')
+    expect(devices.turn('c1')).toBeUndefined()
+    devices.beginTurn('c1')
+    const second = devices.turn('c1')
+    expect(second).not.toBe(first)
+    devices.forget('c1')
+    expect(devices.turn('c1')).toBeUndefined()
+    devices.beginTurn('c1')
+    expect([first, second]).not.toContain(devices.turn('c1'))
   })
 
   it('la puce efface tout l’essai (taille et thème) ; un essai vide n’existe pas', () => {

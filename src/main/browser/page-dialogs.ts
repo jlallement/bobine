@@ -93,6 +93,18 @@ export class DialogWatch {
     this.onChange?.(undefined)
   }
 
+  /**
+   * La boîte ne peut plus bloquer la page : page plantée, autre document dans la frame principale,
+   * débogueur détaché (`Page.javascriptDialogClosed` ne vient alors jamais). Oubliée sans réponse
+   * à dire à l'agent ; la conversation n'attend plus, les commandes repartent (fiche 295, revue du
+   * second passage ; même défaut en 1.2 pour les outils de l'agent).
+   */
+  forget(): void {
+    if (!this.current) return
+    this.current = undefined
+    this.onChange?.(undefined)
+  }
+
   /** Réponses données depuis la dernière lecture, à dire à l'agent. */
   takeAnswers(): DialogAnswer[] {
     return this.answers.splice(0)

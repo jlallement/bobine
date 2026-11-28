@@ -25,6 +25,7 @@ const AGENT_SIZE = { screen: 'agent', colorScheme: 'user' }
 
 const IPHONE_14 = { kind: 'preset', id: 'iphone-14', landscape: false, colorScheme: 'dark' }
 const IPAD_PRO = { kind: 'preset', id: 'ipad-pro', landscape: false, colorScheme: null }
+const IPAD_MINI_DARK = { kind: 'preset', id: 'ipad-mini', landscape: false, colorScheme: 'dark' }
 
 /**
  * Moteur du réglage de taille et de thème par l'utilisateur (fiche 295, lot 1, sans interface) :
@@ -235,6 +236,8 @@ async function deviceChecks(ui, main, url) {
   await agentTurns(ui, setDevice, settledOn, () => show(m, s, g))
   await newTab(ui, main, id, url, state, measure, until)
   await dialogAndZoom(ui, main, id, state, until, 'réglage iPhone 14')
+  await crashWithDialog(ui, main, id, state, measure, until)
+  await setDevice(IPHONE_14)
 
   // Refus du main, par le vrai canal : rien ne change.
   const refusals = [
@@ -436,6 +439,62 @@ async function dialogAndZoom(ui, main, id, state, until, label) {
       )
     }),
     `${label} : boîte fermée, la taille est reposée à la réduction de la zone (${JSON.stringify((await state()).emulation)})`
+  )
+}
+
+/**
+ * Boîte de la page ouverte, puis page plantée et rechargée (revue du second passage, point 2) :
+ * Chromium n'envoie jamais `javascriptDialogClosed` ; la boîte est oubliée, et un réglage suivant
+ * est pris par la page. Sans la correction, la page ne prenait plus aucun réglage (ni outil de
+ * l'agent, défaut déjà présent en 1.2).
+ */
+async function crashWithDialog(ui, main, id, state, measure, until) {
+  await main.evaluate(`(() => {
+    globalThis.__crashDialog = false
+    ${VIEW}.webContents.debugger.on('message', (_e, method) => {
+      if (method === 'Page.javascriptDialogOpening') globalThis.__crashDialog = true
+    })
+    return true
+  })()`)
+  await main.evaluate(
+    `${VIEW}.webContents.executeJavaScript("setTimeout(() => alert('avant plantage'), 50); true")`
+  )
+  check(
+    await until(() => main.evaluate('globalThis.__crashDialog')),
+    'boîte de la page ouverte avant le plantage'
+  )
+  await main.evaluate(`(${VIEW}.webContents.forcefullyCrashRenderer(), true)`)
+  check(
+    await until(() => main.evaluate(`${VIEW}.webContents.isCrashed()`)),
+    'page plantée, boîte ouverte'
+  )
+  // Pendant le plantage, avant tout rechargement : Chromium prend la taille tout de suite (S12) ;
+  // le tactile et le thème attendent le rechargement (relevé : « Target crashed » à ce moment, puis
+  // la reprise les pose), donc l'appel n'est pas attendu ici. Sans l'oubli de la boîte au plantage,
+  // le main refusait tout (« boîte ouverte »), pour toujours.
+  await ui.ev(
+    `(window.api.browser.setDevice(${JSON.stringify(id)}, ${JSON.stringify((await state()).activeTab)}, ${JSON.stringify(IPAD_MINI_DARK)}).catch(() => {}), 'envoyé')`
+  )
+  let m, s
+  check(
+    await until(async () => {
+      s = await state()
+      return s.emulation?.width === 768
+    }),
+    `page plantée, boîte oubliée : la taille suivante est prise (état ${JSON.stringify(s?.emulation)})`
+  )
+  await main.evaluate(`(${VIEW}.webContents.reload(), true)`)
+  check(
+    await until(async () => (await measure()) !== null, 15000),
+    'page rechargée après le plantage'
+  )
+  check(
+    await until(async () => {
+      m = await measure()
+      s = await state()
+      return m?.w === 768 && m.h === 1024 && m.dark && s.emulation?.width === 768
+    }),
+    `plantée avec une boîte ouverte, puis rechargée : la page a le réglage (iPad mini, sombre) (page ${JSON.stringify(m)}, état ${JSON.stringify(s?.emulation)})`
   )
 }
 

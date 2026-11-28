@@ -44,6 +44,12 @@ export interface BrowserState {
   /** Tactile posé sur la page de l'onglet actif (mode mobile) ; absent : non. */
   touch?: true
   /**
+   * Ce qui doit s'appliquer à l'onglet actif (réglage de l'utilisateur ou essai de l'agent) n'a
+   * pas été pris par la page, et le moteur ne réessaiera plus de lui-même (refus qui dure, fiche
+   * 295) : l'interface le dit et propose de réessayer (`browser:setDevice` du même réglage).
+   */
+  unapplied?: true
+  /**
    * Certificat refusé pour la page de l'onglet actif (fiche 269, ADR-0064) : l'onglet montre
    * l'avertissement à la place de la page.
    */

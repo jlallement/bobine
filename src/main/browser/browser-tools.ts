@@ -98,10 +98,10 @@ export interface BrowserDriver {
   emulation?: () => { width: number; height: number; scale: number } | undefined
   colorScheme: (scheme: 'light' | 'dark' | undefined, turn?: number) => Promise<void>
   /**
-   * Tour de l'agent en cours (fiche 295) : `browser_resize` le relève en partant ; une pose qui
-   * arrive après la fin de ce tour est ignorée.
+   * Tour de l'agent en cours (fiche 295) : `browser_resize` le relève en partant ; `undefined` :
+   * aucun tour ne tourne, l'appel est refusé ; une pose qui arrive après la fin de ce tour aussi.
    */
-  agentTurn?: () => number
+  agentTurn?: () => number | undefined
   /**
    * L'utilisateur a réglé lui-même la taille ou le thème (fiche 295) : il reviendra à la fin du
    * tour. L'agent n'apprend rien d'autre de ce réglage, et ne peut pas le changer.
