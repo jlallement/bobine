@@ -114,7 +114,9 @@ sign-in stands:
 
 - **Signing in (www.figma.com)**: the page is open; **Reopen the page** if you closed it,
   **Cancel** to stop. With no answer, the attempt stops after 10 min;
-- **Signed in through OpenCode**: **Sign out** makes OpenCode forget the access;
+- **Signed in through OpenCode**: **Sign out** makes OpenCode forget the access. Right after
+  signing in, a line below says it: Figma’s tools are available in new conversations; open one
+  to use them;
 - **Sign-in expired**: **Sign in again**;
 - an error, with its reason: **Try again**, or **In a terminal**, which copies OpenCode’s command
   (`opencode mcp auth figma`) to paste in a terminal.

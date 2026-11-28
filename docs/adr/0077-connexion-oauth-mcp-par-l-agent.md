@@ -1,6 +1,6 @@
 # ADR-0077 — Connexion OAuth d'un serveur MCP distant : faite par l'agent, Bobine ouvre la page
 
-- **Statut** : proposé (Jérôme ne l'a pas encore validé)
+- **Statut** : accepté (décision de Jérôme, 2026-11-28)
 - **Date** : 2026-11-27
 - **Fiches** : [293](../features/293-figma-en-un-clic.md), [025](../features/025-serveurs-mcp.md),
   [060](../features/060-mcp-tester.md)

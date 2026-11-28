@@ -1,9 +1,9 @@
 # 293 — Figma en un clic (serveur MCP distant connecté par l'agent)
 
-- **Statut** : spec et maquette validées par Jérôme le 2026-11-27 ; relevés R4, R5, R6 faits (R1,
-  R2, R3, R7 à R9 non) ; ADR-0077 proposé ; lot 1 (moteur, main) et lot 2 (interface) codés, en
-  attente de relecture ; lot 3 (fil) codé le 2026-11-28, en attente de relecture ; recette réelle
-  à faire
+- **Statut** : spec et maquette validées par Jérôme le 2026-11-27 ; relevés R2 à R6 faits (R1,
+  R7 à R9 non) ; ADR-0077 **accepté** par Jérôme le 2026-11-28 ; lots 1 (moteur), 2 (interface)
+  et 3 (fil) codés et relus ; mise en accord avec R2, R3 et la déconnexion relevée faite le
+  2026-11-28 (en attente de relecture) ; recette réelle à faire
 - **Dépend de** : 025 (serveurs MCP des agents), 060 (« Tester » un serveur), 079 et 122 (outil
   `execute` d'OpenCode 2), 126 (confirmation dans la ligne), 287 (raison d'un bouton grisé)
 - **Agents** : OpenCode seulement. La connexion OAuth au serveur de Figma est faite **par l'agent**,
@@ -22,7 +22,7 @@ Brancher Figma à son agent demande aujourd'hui trois commandes dans un terminal
 qui ne s'ouvre pas tout seul et une attente sans retour : on abandonne avant d'avoir vu un outil
 Figma. Pour l'utilisateur d'OpenCode qui travaille avec des maquettes Figma (développeur front,
 designer qui code), il faut un bouton « Connecter Figma » dans Réglages › Serveurs MCP, une page
-Figma qui s'ouvre, un état clair (« Connecté », « Expiré », « Refusé »), et des appels Figma
+Figma qui s'ouvre, un état clair (« Connecté », « Expiré », une erreur dite), et des appels Figma
 reconnaissables dans le fil.
 
 ## Périmètre
@@ -65,9 +65,14 @@ connecter que par OpenCode (Q3). Rien n'est dit, ni supposé, de ce que Bob saur
 4. L'utilisateur autorise l'accès sur la page de Figma. OpenCode reçoit le retour, écrit sa sortie
    (« Connected to figma »), finit. Bobine relit l'état chez OpenCode (source de vérité, voir
    « Source de l'état ») : **Connecté**.
-5. « Vaut pour les nouvelles conversations ; relancez une conversation ouverte » : dans l'info-bulle
-   de « Connecté par OpenCode », et déjà dit dans « Fichiers d'OpenCode » (texte existant) ; pas de
-   ligne de plus sous la liste (à revoir selon le relevé R3).
+5. Relevé R3 (2026-11-28) : les outils n'arrivent pas dans une conversation déjà ouverte ; une
+   **nouvelle** conversation les a, sans redémarrer l'agent ni l'app. Donc, quand la connexion
+   vient d'aboutir dans cette fenêtre (« en cours » puis « connecté »), **une ligne de plus**,
+   courte et discrète, sous la ligne d'état inchangée : « Les outils de Figma sont disponibles dans
+   les nouvelles conversations. » ; le menu ⚙ de la conversation dit « connecté, outils dans les
+   nouvelles conversations ». Elle part dès que l'état change (et à la relance de l'app). Rien n'est
+   promis d'une conversation déjà ouverte (un seul passage, un seul modèle). Pas de bouton
+   « Nouvelle conversation » ajouté (il demanderait une maquette).
 
 ### Reconnexion après expiration
 
@@ -82,8 +87,12 @@ connecter que par OpenCode (Q3). Rien n'est dit, ni supposé, de ce que Bob saur
 1. **Se déconnecter** (bouton discret de la ligne connectée) → confirmation dans la ligne
    (fiche 126) : « Se déconnecter de Figma ? OpenCode oubliera l'accès ; il faudra vous
    reconnecter. » · **Se déconnecter** · **Garder**.
-2. Bobine lance `opencode mcp logout figma --standalone`, puis relit l'état : **À connecter**. Le
-   serveur reste déclaré.
+2. Bobine lit les connexions (`opencode auth list --format json --standalone`), lance
+   `opencode auth logout <id de l'intégration> <id de la connexion> --standalone` pour chacune,
+   puis relit l'état : **À connecter**. Le serveur reste déclaré. (`opencode mcp logout figma`,
+   prévu d'abord, répond « MCP server not found » et garde la connexion : relevé du 2026-11-28.)
+   Si la connexion est toujours là à la relecture : « Toujours connecté selon OpenCode », en rouge,
+   jamais « fait ».
 
 ### Retrait
 
@@ -112,13 +121,20 @@ Seul bouton plein du parcours : « Connecter Figma ».
 | **Absent** | — : carte « Figma » sous la liste (logo officiel, boîte de 56 px, nom, une phrase, **Connecter Figma**, bouton plein) | — | Rien de lancé. Carte cachée si un serveur `https://mcp.figma.com/mcp` existe déjà dans un des deux fichiers |
 | **Ajouté, à connecter** | ⓘ À connecter · *Se connecter* — pastille grise ; crayon, copie, corbeille ; pas de « Tester » | La connexion se fait dans votre navigateur, avec OpenCode. | Lit l'état chez OpenCode : aucune connexion. Pas de test de Bobine (fiche 060) pour ce serveur : sans jeton, Figma répond toujours 401 (relevé) |
 | **Connexion en cours** | ◌ Connexion en cours (www.figma.com) · *Rouvrir la page* · *Annuler* — pastille ambre qui pulse ; « Se connecter » des autres serveurs grisé (« Une connexion est déjà en cours ») | Page ouverte dans votre navigateur : autorisez l'accès, puis revenez ici. Sans réponse, abandon au bout de 10 min. | Processus lancé, adresse gardée en mémoire du main, page ouverte une fois ; délai 10 min ; une seule connexion à la fois dans toute l'app |
-| **Connecté** | ✓ Connecté par OpenCode · *Se déconnecter* — pastille verte | Le jeton reste chez OpenCode : Bobine ne le voit jamais. Vaut pour les nouvelles conversations ; relancez une conversation ouverte. | État relu chez OpenCode (connexion présente, pas expirée) |
+| **Connecté** | ✓ Connecté par OpenCode · *Se déconnecter* — pastille verte ; juste après la connexion, dessous : « Les outils de Figma sont disponibles dans les nouvelles conversations. » (R3) | Le jeton reste chez OpenCode : Bobine ne le voit jamais. | État relu chez OpenCode (connexion présente, pas expirée) ; « connecté » vu juste après « en cours » dans la fenêtre : la ligne de plus |
 | **Expiré** | ⚠ Connexion expirée · *Se reconnecter* — pastille ambre | — | État relu : connexion « à renouveler » selon OpenCode (forme exacte : R1) |
-| **Refusé** | ✕ Accès refusé sur la page de Figma · *Réessayer* — pastille rouge | — | Sortie d'OpenCode qui dit le refus (forme exacte : R2) ; état relu : à connecter |
 | **Erreur** | ✕ <raison courte> · *Réessayer* · *Dans un terminal* — pastille rouge ; raisons : « Pas de réponse en 10 min », « Page inattendue (<hôte>) », « OpenCode s'est arrêté » | La connexion n'a pas abouti : <détail, sans adresse> | Délai dépassé, page refusée par la vérification d'hôte, processus mort : processus tué, état relu |
 | **Commande non reconnue** (agent trop ancien, ou sortie qui a changé) | ⓘ Pas de page de connexion · *Dans un terminal* · *Réessayer* | OpenCode n'a pas proposé de page de connexion. | Aucune adresse lue en 30 s, ou commande inconnue : processus tué. Pas de `minVersion` supposée : seule la 2.3.0 est relevée |
 | **Commande copiée** (après *Dans un terminal*) | ✓ Copiée : `opencode mcp auth figma` · *Réessayer ici* | À coller dans un terminal : OpenCode y ouvre lui-même la page de Figma. | Commande copiée dans le presse-papiers (et `cd` du dossier pour un serveur « ce dossier ») |
 | **Agent absent** | — : carte « Figma », bouton grisé, raison en clair dessous : « OpenCode n'est pas installé. » | même raison | `opencode` introuvable (même recherche que le lancement de l'agent) : rien de lancé |
+
+**Pas d'état « Refusé »** (relevé R2, 2026-11-28) : la page de Figma n'a qu'un bouton « Accepter &
+autoriser l'accès » ; refuser, c'est fermer l'onglet. OpenCode attend alors jusqu'à son expiration
+(≈ 618 s, « Authorization expired ») ou jusqu'à « Annuler » : la ligne reste « Connexion en cours
+(www.figma.com) · Rouvrir la page · Annuler », puis, au délai de Bobine (10 min, avant celui
+d'OpenCode), « Pas de réponse en 10 min · Réessayer · Dans un terminal ». Rien ne promet un refus,
+et le code ne garde aucun point d'extension pour lui (`McpAuthStatus` et `McpAuthLine` sans
+`refused`).
 
 Choix : « Bobine ne voit jamais le jeton » passe en **info-bulle** de « Connecté » (rassurant, pas
 une action ; dit aussi dans la fiche et l'aide) ; en cours, **seul l'hôte reste visible** (c'est la
@@ -140,7 +156,9 @@ ouvre lui-même le navigateur (relu dans son code : `process.stdin.isTTY && proc
   - `connect(server)` : commande et arguments (`['mcp', 'auth', name, '--standalone']`) ;
   - `readOutput(line)` : reconnaît l'adresse, la fin (« Connected to », « Authorization expired »,
     échec) ;
-  - `disconnect(server)` : `['mcp', 'logout', name, '--standalone']` ;
+  - `disconnectCommands(server, liste)` : d'après la sortie d'`auth list` lue juste avant, une
+    commande `['auth', 'logout', <id de l'intégration>, <id de la connexion>, '--standalone']` par
+    connexion `oauth` (ids vérifiés ; relevé du 2026-11-28) ;
   - `states()` : `opencode auth list --format json --standalone`, lu en connexions par nom de
     serveur ;
   - `version` relevée : 2.3.0.
@@ -285,28 +303,48 @@ Faits :
   (`sortie-reussie.txt`, `sortie-annulee.txt`, `LISEZMOI.md`), copiées telles quelles et rejouées
   par les essais du moteur. L'expiration n'a pas été gardée en octets (relevée à l'écran).
 
-**Pas faits** (ils demandent un clic de Jérôme, qui n'était plus devant le Mac) : **R2** (refus sur
-la page de Figma), **R3** (outils dans une conversation déjà ouverte). Pas faits non plus : **R1**
-(forme de l'état expiré dans `auth list`), **R7**, **R8**, **R9**. Le code n'en suppose rien :
+**Pas faits le 2026-11-27** : R2 et R3 (faits le 2026-11-28, ci-dessous), **R1** (forme de l'état
+expiré dans `auth list`), **R7**, **R8**, **R9**. Le code n'en suppose rien :
 
 - une fin de sortie non reconnue donne l'état générique **Erreur** ;
-- le **refus** n'est pas reconnu : `TODO(R2)` (2026-11-27), point d'extension prévu dans la lecture
-  de sortie de l'adaptateur (`McpAuthLine` `refused`), branché quand le relevé existera ; jusque-là
-  un refus finit en Erreur (« La connexion n'a pas abouti ») ;
 - `status.status === "needs_auth"` n'est lu que comme champ **facultatif** (type de l'API relu dans
   le code, jamais vu en sortie) : son absence ne change rien (essai).
+
+### Relevés du 2026-11-28 (R2, R3, déconnexion ; OpenCode 2.3.0)
+
+- **R2** (Jérôme devant le Mac, profil isolé `essai-figma-2`, Bobine 1.2.0-rc.2 installée) : la page
+  `https://www.figma.com/oauth/mcp` n'a **aucun bouton de refus** (titre « opencode souhaite accéder
+  à votre compte… », un seul bouton « Accepter & autoriser l'accès », « Changer de compte »).
+  Refuser = fermer l'onglet : `mcp auth` reste sur « Waiting for authorization... » jusqu'à
+  l'expiration (≈ 618 s, « Authorization expired » / « Failed », code 0) ou l'annulation
+  (« Cancelled »). Accepté (deux fois) : « Connected to figma » puis « Done », code 0.
+- **R3** (même séance, Big Pickle) : conversation A ouverte **avant** la connexion, « as-tu des
+  outils du serveur figma ? » → `NONE` ; connexion faite hors de Bobine pendant que A est ouverte ;
+  même question dans A → `NONE` (après deux appels `execute`) ; **nouvelle** conversation B, sans
+  redémarrer l'agent ni l'app → `whoami` rend le nom du compte. **Un seul passage par cas, un seul
+  modèle.**
+- **Déconnexion** (relevée par Jérôme pour un serveur déclaré dans le dossier, puis par la fille
+  sans Jérôme pour un serveur déclaré **pour tous les dossiers**, profil isolé `essai-figma`,
+  `XDG_*` seules, commandes sans modèle ; sorties assainies dans
+  `src/main/agent-config/fixtures/opencode-2.3.0-mcp-auth/`) :
+  - `opencode mcp logout figma --standalone` → sortie standard vide, erreur `Error: MCP server not
+    found: figma` (trace bun), connexion **gardée** (`auth list` inchangé), dans les deux cas
+    (dossier et global). Code de sortie relevé : **1** par la fille (les deux cas), **0** noté par
+    Jérôme (dossier) ; sans importance, la fin se juge à l'état relu ;
+  - `opencode auth logout <id de l'intégration> <id de la connexion> --standalone` (ids lus dans
+    `auth list --format json` ; l'id `mcp_…` de l'intégration plutôt que le nom, au choix d'OpenCode
+    « Integration ID or name ») → « Removed account from figma », « Done », code 0 ; `auth list` :
+    `[]`, dans le dossier global comme dans `projet/` ;
+  - la même commande une seconde fois → « No stored credentials for figma », « Failed », code 1 ;
+  - sans le second argument, `auth logout` ouvre un sélecteur (non lancé hors terminal).
+  - **Le profil `essai-figma` est déconnecté** par ce relevé : le reconnecter demande Jérôme.
 
 ### Restant à relever
 
 - **R1** — Forme de l'état « expiré » dans `auth list --format json` (le `status` prévu par le type
   apparaît-il sans tentative de connexion ?). Méthode : profil isolé, jeton laissé expirer ou
   révoqué depuis le compte Figma.
-- **R2** — Sortie et état quand l'utilisateur **refuse** sur la page de Figma (texte, code de
-  sortie, état relu).
-- **R3** — Les outils de Figma arrivent-ils dans une conversation **déjà ouverte** après la
-  connexion, ou faut-il relancer l'agent ? (Le texte « relancez une conversation ouverte » en
-  dépend.)
-- R4, R5, R6 : faits (ci-dessus).
+- R2, R3, R4, R5, R6 : faits (ci-dessus).
 - **R7** — Deux serveurs de même nom (global et dossier) : lequel `mcp auth` prend-il ?
 - **R8** — OpenCode 1.19 et 2.4.1 : `mcp auth --standalone` et `auth list --format json` existent-ils
   et rendent-ils la même chose ? (Sinon : état « commande non reconnue », pas de version imposée.)
@@ -356,12 +394,13 @@ connexion ») ; « serveur MCP » ; « tous les dossiers » / *all folders* ; «
 | `mcp.auth.pendingTip` | Page de connexion ouverte dans votre navigateur : autorisez l'accès, puis revenez ici. Sans réponse, abandon au bout de {{minutes}} min. | Sign-in page opened in your browser: allow access, then come back here. With no answer, it stops after {{minutes}} min. |
 | `mcp.auth.reopen` | Rouvrir la page | Reopen the page |
 | `mcp.auth.connected` | Connecté par {{agent}} | Signed in through {{agent}} |
-| `mcp.auth.connectedTip` | Le jeton reste chez {{agent}} : Bobine ne le voit jamais. Vaut pour les nouvelles conversations ; relancez une conversation ouverte pour qu'elle reçoive ces outils. | The token stays with {{agent}}: Bobine never sees it. Applies to new conversations; restart an open conversation for it to get these tools. |
+| `mcp.auth.connectedTip` | Le jeton reste chez {{agent}} : Bobine ne le voit jamais. | The token stays with {{agent}}: Bobine never sees it. |
+| `mcp.auth.connectedNew` (R3, ligne de plus) | Les outils de {{name}} sont disponibles dans les nouvelles conversations. | {{name}}’s tools are available in new conversations. |
+| `sessionSettings.mcp.connectedNew` (R3, menu ⚙) | connecté, outils dans les nouvelles conversations | signed in, tools in new conversations |
 | `mcp.auth.disconnect` | Se déconnecter | Sign out |
 | `mcp.auth.disconnectAsk` | Se déconnecter de {{name}} ? {{agent}} oubliera l'accès ; il faudra vous reconnecter. | Sign out of {{name}}? {{agent}} will forget the access; you will need to sign in again. |
 | `mcp.auth.expired` | Connexion expirée | Sign-in expired |
 | `mcp.auth.reconnect` | Se reconnecter | Sign in again |
-| `mcp.auth.refused` | Accès refusé sur la page de {{name}} | Access denied on the {{name}} page |
 | `mcp.auth.failedTip` | La connexion n'a pas abouti : {{detail}} | Sign-in did not complete: {{detail}} |
 | `mcp.auth.reason.timeout` | Pas de réponse en {{minutes}} min | No answer within {{minutes}} min |
 | `mcp.auth.reason.unexpectedPage` | Page inattendue ({{host}}) | Unexpected page ({{host}}) |
@@ -487,11 +526,13 @@ Figma cautionne Bobine.
 
 ## Écarts au plan (lot 2)
 
-- **Pas d'état « Refusé »** : le refus sur la page de Figma n'est pas relevé (R2) ; le main ne rend
+- **Pas d'état « Refusé »** (**remplacé le 2026-11-28** : R2 relevé, il n'y a pas de refus ;
+  `refused` retiré du code, voir « États ») : le refus sur la page de Figma n'est pas relevé (R2) ; le main ne rend
   jamais `refused`. S'il le rendait, la ligne dit l'échec générique (« La connexion n'a pas
   abouti »), sans texte inventé. La planche « refusé » de la maquette reste à brancher avec le
   relevé (`TODO(R2)` dans `McpAuth.tsx` et `opencode-mcp-auth.ts`).
-- **R3 non relevé** : rien n'affirme si les outils arrivent dans une conversation déjà ouverte.
+- **R3 non relevé** (**remplacé le 2026-11-28** : R3 relevé, ligne de plus « nouvelles
+  conversations », voir « Parcours », étape 5) : rien n'affirme si les outils arrivent dans une conversation déjà ouverte.
   L'info-bulle de « Connecté par OpenCode » dit seulement « Le jeton reste chez OpenCode : Bobine
   ne le voit jamais. » (la fin prévue, « Vaut pour les nouvelles conversations ; relancez… », est
   retirée de `mcp.auth.connectedTip`) ; le guide n'en dit rien non plus.
@@ -606,9 +647,10 @@ Réponses à ses questions, avec ses mots :
 
 ## Questions pour Jérôme
 
-- Valider l'ADR-0077 (proposé).
-- R2 (refus sur la page de Figma) et R3 (conversation déjà ouverte) : un clic de sa part, avec
-  le profil isolé, avant le lot 2 de préférence.
+- ~~Valider l'ADR-0077~~ : accepté le 2026-11-28.
+- ~~R2 et R3~~ : relevés avec lui le 2026-11-28.
+- Reconnecter le profil isolé `essai-figma` (déconnecté par le relevé de la déconnexion) si une
+  recette doit s'en servir.
 
 ## Critères d'acceptation
 
@@ -618,8 +660,9 @@ Réponses à ses questions, avec ses mots :
 - [x] La page n'est ouverte que si l'adresse lue est `https://www.figma.com/…`, sans identifiants ;
       toute autre adresse : rien d'ouvert, état Erreur avec l'hôte, processus tué.
 - [x] Chaque état du tableau s'affiche avec ses boutons, clair et sombre, français et anglais, à la
-      largeur réelle et étroite des Réglages ; rien de tronqué sans `title`. (Sauf « Refusé » : R2 ;
-      anglais vérifié par les essais unitaires et les textes, captures en français seulement.)
+      largeur réelle et étroite des Réglages ; rien de tronqué sans `title`. (Anglais vérifié par
+      les essais unitaires et les textes, captures en français seulement ; l'état « Refusé » est
+      retiré du tableau : il n'existe pas, relevé R2.)
 - [x] Une seule connexion à la fois (refus côté main, bouton grisé avec raison).
 - [x] « Annuler » ou quitter l'app tue l'arbre de processus (vérifié : plus de processus après
       2 s) ; fermer puis rouvrir les Réglages pendant la connexion retrouve l'état « en cours ».
@@ -647,14 +690,42 @@ Réponses à ses questions, avec ses mots :
 - [x] **E2e** contre une **fausse commande** (`e2e/fake-opencode-mcp.mjs`, imposée par une variable
       d'essai comme `BOBINE_GH`) : parcours connexion réussie, refus, délai (raccourci), page
       inattendue, déconnexion, retrait ; captures clair et sombre regardées. Jamais le vrai
-      OpenCode ni Figma en test automatisé. (Sans « refus » : R2 non relevé.)
+      OpenCode ni Figma en test automatisé. (« Refus » retiré : la page de Figma n'en a pas, R2.)
+- [x] **R3** : la connexion qui vient d'aboutir dit, une fois, que les outils sont disponibles dans
+      les nouvelles conversations (Réglages : ligne de plus sous l'état ; menu ⚙ : dans la ligne du
+      serveur) ; rien de dit pour un état « connecté » relu sans tentative vue (unitaires ; e2e
+      `mcp-figma` mis à jour, **à faire tourner sur GitHub**).
+- [x] **Déconnexion** : `auth logout` par connexion, ids lus dans `auth list`, pour un serveur
+      déclaré dans le dossier comme pour tous les dossiers ; « fait » seulement si l'état relu ne
+      montre plus la connexion, sinon dit en rouge (sorties réelles rejouées ; fausse commande e2e
+      qui imite aussi l'échec de `mcp logout`).
 - [ ] **Recette réelle manuelle** (Mac, OpenCode 2.3.0, profil isolé `XDG_*`, compte Figma de
       Jérôme) : connecter, appeler `whoami` dans une nouvelle conversation, se déconnecter,
       reconnecter ; R1 à R7 relevés et reportés ici et dans `docs/acp.md`.
 
+## Non vérifié (au 2026-11-28)
+
+- **Recette réelle avec le compte de Jérôme dans la vraie app de la branche** (connecter, `whoami`
+  dans une nouvelle conversation, ligne « nouvelles conversations », se déconnecter par `auth
+  logout` depuis l'app, reconnecter) : rien de cela n'a tourné dans l'app ; la déconnexion n'a été
+  relevée qu'en ligne de commande.
+- **E2e** `mcp-figma` (déconnexion, ligne R3, menu ⚙) : mis à jour, **pas lancés en local** (règle
+  du lot) ; à faire tourner sur le Mac de GitHub, en français puis en anglais. Windows et Linux
+  réels : jamais.
+- **fish réel** (commande « Dans un terminal ») : lecteur écrit d'après ses règles, fish absent des
+  machines d'essai.
+- **R1** (forme de l'état expiré dans `auth list`), **R7** (deux serveurs de même nom), **R8**
+  (autres versions d'OpenCode, dont `auth logout <intégration> <connexion>`), **R9** (Windows,
+  Linux).
+- **R3** : un seul passage, un seul modèle ; rien n'est affirmé d'une conversation déjà ouverte
+  au-delà de ce passage.
+- Largeur de la ligne de plus en anglais à 736 px : mesurée dans la maquette en français seulement
+  (2 lignes) ; l'anglais est plus court.
+
 ## Plan
 
-0. **Relevés R1 à R8** (essai réel, profil isolé ; R4, R5, R6 faits le 2026-11-27) ; puis ADR « connexion OAuth d'un serveur MCP
+0. **Relevés R1 à R8** (essai réel, profil isolé ; R4, R5, R6 faits le 2026-11-27, R2, R3 et la
+   déconnexion le 2026-11-28) ; puis ADR « connexion OAuth d'un serveur MCP
    par l'agent : Bobine ouvre une page lue dans sa sortie, après vérification d'hôte ».
 1. **Lot 1 — moteur (main)**, ≈ 1,5 j — **fait le 2026-11-27** (voir Journal et « Écarts ») :
    - `shared/mcp.ts` : `McpAuthState`, `oauth` sur `McpAgentView` ; `shared/mcp-presets.ts`
@@ -998,3 +1069,29 @@ Taille : ≈ 3 j avec le lot 3, relevés compris. **Aucune dépendance nouvelle.
   La minuscule de « sign-in through … » est voulue : même style que « signed in » dans le menu.
   Preuve : rouge en anglais avant, vert après en français et en anglais, clair et sombre, avec la
   commande ralentie à 0, 800 et 3 000 ms ; captures anglaises du fil et du menu regardées.
+- 2026-11-28 — **ADR-0077 accepté** par Jérôme. **Relevés R2, R3 et déconnexion** (voir « Contrat
+  réel ») ; code et documents mis en accord :
+  - **R2** : l'état « Refusé » sort de la fiche, de la maquette (planche retirée, captures
+    `refuse-*` supprimées) et du code (`refused` de `McpAuthStatus` et `McpAuthLine`, `TODO(R2)`
+    de `opencode-mcp-auth.ts` et `McpAuth.tsx`, texte du journal) ; aucune clé i18n n'existait.
+    Onglet fermé : « en cours » (Rouvrir la page, Annuler), puis « Pas de réponse en 10 min »
+    (essai : fin d'OpenCode par expiration → délai).
+  - **R3** : `mcp-auth.ts` retient, par fenêtre, une connexion vue aboutir (« connecté » juste
+    après « en cours ») et l'oublie dès que l'état change ; Réglages : ligne de plus sous la ligne
+    d'état (« Les outils de Figma sont disponibles dans les nouvelles conversations. », lue avec
+    l'état par un lecteur d'écran) ; menu ⚙ : « connecté, outils dans les nouvelles
+    conversations ». Première idée (« Connecté. Les outils… » à la place du texte de l'état)
+    mesurée dans la maquette (Chrome sans fenêtre, polices de l'app) : 2 lignes à 940 px et 4 à
+    736 px en français, contre la règle « une ligne à 940, deux au plus à 736 » ; d'où la ligne à
+    part, qui garde la ligne d'état intacte. Captures `connecte-*` refaites et regardées.
+  - **Déconnexion** : `mcp logout` ne déconnectait rien (dossier comme global) ; l'app le disait
+    déjà honnêtement (« Toujours connecté selon OpenCode », état relu, jamais « fait »), mais ne
+    pouvait pas déconnecter. Corrigé dans l'adaptateur d'OpenCode : `disconnectCommands(nom,
+    liste)` tire de `auth list` une commande `auth logout <intégration> <connexion>` par connexion
+    `oauth` (ids `^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`, jamais un tiret en tête) ; le moteur
+    (générique) lit la liste, lance ces commandes l'une après l'autre (la première qui ne finit
+    pas arrête la suite), puis relit l'état : la fin se juge toujours là. Liste illisible : rien de
+    lancé, « Déconnexion non confirmée ». Essais : sorties réelles rejouées (faite ; code 1 mais
+    plus de connexion : faite ; code 0 mais connexion gardée : « toujours connecté »), plusieurs
+    connexions, ids hostiles ; fausse commande e2e : `auth logout` relevé, et `mcp logout` qui
+    échoue comme le vrai (l'e2e rougirait si l'app y revenait).

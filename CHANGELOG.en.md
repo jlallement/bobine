@@ -9,7 +9,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Figma in one click, with OpenCode**: Settings › MCP servers › OpenCode offers “Connect Figma”.
   Figma’s official server is added for all folders, and Figma’s sign-in page opens in your
   browser: you allow access, Bobine shows where sign-in stands (signing in, signed in, expired,
-  error) and lets you sign out. The token stays with OpenCode. Figma doesn’t accept IBM Bob: its
+  error) and lets you sign out. Once signed in, Figma’s tools are available in new conversations.
+  The token stays with OpenCode. Figma doesn’t accept IBM Bob: its
   tab says why.
 - **The names of the tools OpenCode calls**: in the thread, a finished OpenCode “execute” card shows the names of the tools it called (“figma · whoami”, “Searches figma’s tools”); OpenCode’s title stays on hover.
 

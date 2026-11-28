@@ -114,7 +114,9 @@ l'adresse du serveur, une ligne dit où en est la connexion :
 
 - **Connexion en cours (www.figma.com)** : la page est ouverte ; **Rouvrir la page** si vous
   l'avez fermée, **Annuler** pour arrêter. Sans réponse, la tentative s'arrête au bout de 10 min ;
-- **Connecté par OpenCode** : **Se déconnecter** fait oublier l'accès à OpenCode ;
+- **Connecté par OpenCode** : **Se déconnecter** fait oublier l'accès à OpenCode. Juste après
+  la connexion, une ligne dessous le rappelle : les outils de Figma sont disponibles dans les
+  nouvelles conversations ; ouvrez-en une pour les utiliser ;
 - **Connexion expirée** : **Se reconnecter** ;
 - une erreur, avec sa raison : **Réessayer**, ou **Dans un terminal**, qui copie la commande
   d'OpenCode (`opencode mcp auth figma`) à coller dans un terminal.

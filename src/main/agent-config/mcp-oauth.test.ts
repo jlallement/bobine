@@ -619,6 +619,27 @@ describe('connexion d’un serveur MCP par l’agent : moteur (fiche 293, ADR-00
     expect(t.last()?.status).toBe('unknown')
   })
 
+  it('liste des connexions sans réponse : rien de lancé, « pas de réponse »', async () => {
+    const t = setup({ authList: CONNECTED })
+    let lists = 0
+    t.start.mockImplementation((_c, args, opts) => {
+      const child = new FakeChild(args, opts)
+      t.commands.push(child)
+      // La première liste (avant la déconnexion) ne répond jamais ; la relecture répond.
+      if (args.includes('list') && lists++ > 0) {
+        queueMicrotask(() => {
+          child.write(CONNECTED)
+          child.end(0)
+        })
+      }
+      return child as unknown as ChildProcess
+    })
+    const result = t.engine.disconnect('opencode', 'figma', t.workspace)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(await result).toEqual({ done: false, reason: 'timeout' })
+    expect(t.commands.filter((c) => c.args[1] === 'logout')).toHaveLength(0)
+  })
+
   it('deux connexions : deux `auth logout` ; la première sans réponse arrête la suite', async () => {
     const two = JSON.stringify([
       {

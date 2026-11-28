@@ -373,6 +373,20 @@ describe('ligne d’état d’un serveur connecté par l’agent : un état = un
     expect(hint()).toBeNull()
   })
 
+  it('magasin remis à zéro : plus de mention', async () => {
+    setup({ views: [opencode([figma()])], states: [state('to-connect')] })
+    const view = await open()
+    await act(async () => emit(state('connecting', { host: 'www.figma.com' })))
+    await act(async () => emit(state('connected')))
+    expect(within(row('figma')).queryByTestId('mcp-auth-hint')).not.toBeNull()
+    view.unmount()
+    resetMcpAuthStore()
+    setup({ views: [opencode([figma()])], states: [state('connected')] })
+    await open()
+    expect(text()).toBe('Connecté par OpenCode')
+    expect(within(row('figma')).queryByTestId('mcp-auth-hint')).toBeNull()
+  })
+
   it('note d’une action en échec : dite à la place de l’état, sans la mention', async () => {
     setup({
       views: [opencode([figma()])],
