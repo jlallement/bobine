@@ -99,7 +99,7 @@ l'app) est relevé par l'e2e `browser-device` (lot 1), pas par la sonde.
 | S22 | Boîte de la page ouverte, débogueur détaché puis rattaché (revue du second passage, sonde jetable) | La boîte reste affichée ; Chromium ne la redit pas au rattachement (pas de `javascriptDialogOpening`, `Page.handleJavaScriptDialog` répond « No dialog is showing ») ; `Page.enable` et les commandes d'émulation attendent sa fermeture ; à la fermeture, `Page.javascriptDialogClosed` arrive bien sur la session rattachée, puis tout répond. |
 | S23 | Page plantée, boîte ouverte ou non (sonde jetable, revue du second passage) | `setDeviceMetricsOverride` répond tout de suite ; `setTouchEmulationEnabled`, `setEmulatedMedia` et `Runtime.evaluate` attendent le rechargement puis échouent (« Target crashed ») : la reprise unique du moteur les pose sur le nouveau document. Un réglage changé pendant le plantage n'aboutit donc qu'au rechargement (l'interface n'attend pas l'appel). |
 | S24 | Taille changée sans que les bornes de la vue changent (même rapport, autre réduction : 390 × 844 puis 375 × 812 dans une zone limitée par la hauteur ; revue du troisième passage, puis sonde jetable du 2026-11-28 sur une `WebContentsView` seule) | La page se lit juste (`innerWidth` 375, `visualViewport.scale` 1, `Page.getLayoutMetrics`), mais l'image reste à l'ancienne échelle : une barre `position: fixed; width: 100%` ne couvre que 0,851 de la vue, encore 5 s après ; un clic de l'utilisateur sur ce qu'il voit tombe à côté. Sans effet : `setBounds` aux mêmes bornes, `webContents.invalidate()`, `Emulation.resetPageScaleFactor`, effacer la taille avant de la poser, passer par une réduction de 1, `Emulation.setVisibleSize`, les paramètres `screenWidth` / `viewport` de `setDeviceMetricsOverride`. Réparent : des bornes différentes ; `setVisible(false)` puis `true` (mais la page se voit cachée) ; `setBounds(+1 px)` puis `setBounds` dans la même tâche (retenu, `view-pose.ts`). |
-| S25 | Suite adverse `browser-device-revue-4` sur le Mac de GitHub (2026-11-28, runs 46167265647 avec la secousse liée à la clé de taille, 46167260023 sans) | Mêmes résultats avec et sans : page dessinée à ≈ la réduction de sa vue après une navigation vers un autre site (127.0.0.1 → localhost, autre processus : 0,818 pour une réduction de 0,8187) et après plantage puis rechargement (0,818) ; type d'écran seul (mobile → non mobile) : 0,816 pour 0,851 ; onglet de fond et panneau élargi pendant l'essai de l'agent : 1. Le 0,816 de l'étape 1 n'est **pas expliqué** par une mesure : il vaut 0,851 × 360 / 375, ce que donnerait une barre de défilement classique de 15 px CSS dans la page non mobile (la barre rouge `width: 100%` ne la couvre pas) — hypothèse ; les essais rapportent désormais le remplissage à la largeur utile. |
+| S25 | Suite adverse `browser-device-revue-4` sur le Mac de GitHub (2026-11-28, runs 46167265647 avec la secousse liée à la clé de taille, 46167260023 sans) | Mêmes résultats avec et sans : page dessinée à ≈ la réduction de sa vue après une navigation vers un autre site (127.0.0.1 → localhost, autre processus : 0,818 pour une réduction de 0,8187) et après plantage puis rechargement (0,818) ; type d'écran seul (mobile → non mobile) : 0,816 pour 0,851 ; onglet de fond et panneau élargi pendant l'essai de l'agent : 1. Le 0,816 de l'étape 1 (établi par le testeur, cinquième passage) : 0,851 × 0,96, c'est-à-dire **le défaut** (type d'écran seul, que la clé de taille d'alors oubliait) **plus** une barre de défilement classique de 15 px CSS que la barre rouge `width: 100%` ne couvre pas. Mon explication d'alors (« la barre de défilement seule ») était fausse. Les essais rapportent depuis le remplissage à la largeur utile. |
 
 **Ce que la sonde change au plan** (rien ne contredit la maquette ni les décisions) :
 
@@ -675,6 +675,27 @@ de votre écran ».
   un sixième qui ne vient pas dans le nouveau fil. L'essai attend maintenant que le fil affiché soit
   vide. Lu dans le code, non rejoué.
 
+## Cinquième passage de la revue adverse (2026-11-28)
+
+- **W1 — onglet peint hors de la fenêtre ramené sur l'interface** : `reshape` secouait la vue à ses
+  dernières bornes connues dans la zone, alors que `paintHidden` l'avait posée au coin bas-droit,
+  visible. Correction à la cause : toute pose de la vue passe par sa mémoire de pose (`placeView`
+  pour la pose initiale et `paintHidden`, aller et retour ; `poseView` pour `layout`) ; `reshape`
+  secoue donc **là où la vue est vraiment**. Au retour de la peinture, la vue change de bornes (du
+  dehors à sa place), donc vraiment redimensionnée : la page y est entière (essai du gestionnaire ;
+  pas vu dans la vraie app). Aucun autre endroit ne pose la vue (annotation, capture, agrandissement
+  du panneau, changement d'onglet passent par `layout`).
+- **Évènements de `reshape`** : une seule constante, `RESHAPE_EVENTS` (`view-pose.ts`). Lequel
+  suffit reste à mesurer : trois variantes à un seul évènement, et la suite permanente
+  `browser-device-revue-5` (image servie 6 s après le document ; remplissage après `dom-ready`, avant
+  et après `did-finish-load`). Tous trois restent tant que ce n'est pas tranché.
+- Essais du testeur gardés : W1 (`browser-device-revue-5.test.ts`, harnais réduit à ce qu'il utilise),
+  T1 (`agent-turns-revue-5.test.ts`).
+
+**Non vérifié** à ce jour : W1 dans la vraie app (agent qui agit panneau fermé avec une taille
+émulée) ; lecteur d'écran réel ; replis de la barre regardés à l'œil sur toutes les largeurs ;
+Windows et Linux, en particulier avec une mise à l'échelle fractionnaire (125 %).
+
 ## Journal
 
 - 2026-11-28 : fiche et maquette (BA / UX). Relevé du code à `34f9f5be` ; captures « avant » par la
@@ -754,3 +775,7 @@ de votre écran ».
   page réduite quand c'est la hauteur qui limite, contenu à ≈ échelle² dans sa vue.
 - 2026-11-28 : **troisième passage de la revue adverse** (voir la section du même nom). Relu en plus
   des barres : la page elle-même sur chaque capture (remplissage de sa vue).
+- 2026-11-28 : **cinquième passage de la revue adverse** (voir la section du même nom) : W1 corrigé,
+  évènements de `reshape` en une constante, relevé S25 corrigé (0,816 = défaut plus barre de
+  défilement, établi par le testeur), suite `browser-device-revue-5` et essais W1, T1 gardés.
+  Mutations de ce passage : 6 / 6 tuées.

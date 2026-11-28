@@ -27,7 +27,14 @@ export interface PosableView {
   setBounds(bounds: BrowserBounds): void
 }
 
-/** Ce qu'une vue garde de sa dernière pose par nous. */
+/**
+ * Évènements d'un nouveau document où la vue est vraiment redimensionnée sous une taille émulée.
+ * Lequel suffit n'est pas encore établi (revue du cinquième passage : variantes à un seul évènement
+ * mesurées sur le Mac de GitHub) ; tous trois restent tant que ce n'est pas tranché.
+ */
+export const RESHAPE_EVENTS = ['did-navigate', 'dom-ready', 'did-finish-load'] as const
+
+/** Ce qu'une vue garde de sa dernière pose par nous : où elle est vraiment. */
 export interface PoseMemory {
   bounds?: BrowserBounds
   /** `CdpTab.metricsTaken` à cette pose. */
@@ -61,9 +68,18 @@ export function poseView(
 }
 
 /**
+ * Déplace la vue sans toucher à ce que Chromium a pris (`paintHidden` : hors de la fenêtre, puis
+ * retour) : la mémoire suit, pour qu'un aller-retour la secoue là où elle est vraiment.
+ */
+export function placeView(view: PosableView, bounds: BrowserBounds, memory: PoseMemory): void {
+  view.setBounds(bounds)
+  memory.bounds = { ...bounds }
+}
+
+/**
  * Un nouveau document est arrivé (navigation, rechargement après plantage) : sous une taille
- * émulée, Chromium a repris la surcharge sur ce rendu ; la vue est vraiment redimensionnée, à ses
- * dernières bornes. Rien si la vue n'a jamais été posée ou si aucune taille n'est émulée.
+ * émulée, Chromium a repris la surcharge sur ce rendu ; la vue est vraiment redimensionnée, là où
+ * elle est (ses bornes courantes connues, hors de la fenêtre si elle s'y peint). Rien si la vue n'a jamais été posée ou si aucune taille n'est émulée.
  */
 export function reshape(view: PosableView, memory: PoseMemory, emulated: boolean): void {
   if (emulated && memory.bounds) shake(view, memory.bounds)

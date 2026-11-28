@@ -48,7 +48,7 @@ import { createDriver, historyStep, loadWithin } from './browser-driver'
 import { CdpTab } from './cdp-tab'
 import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { saveDownload } from './downloads'
-import { poseView, reshape, type PoseMemory } from './view-pose'
+import { RESHAPE_EVENTS, placeView, poseView, reshape, type PoseMemory } from './view-pose'
 import { PageLayer, pageSnapshot } from './page-layer'
 import { CertificateGuard } from './certificate-guard'
 import { certificateSite, type CertificateMemory } from './certificate-exceptions'
@@ -165,6 +165,8 @@ export class BrowserManager {
   private readonly certificates: CertificateGuard
   /** Taille d'écran et thème : réglage de l'utilisateur, essai de l'agent (fiche 295). */
   private readonly devices: DeviceEmulation<Tab>
+  /** Mémoire de pose de chaque vue (`view-pose.ts`), pour toute pose, `paintHidden` compris. */
+  private readonly poses = new WeakMap<WebContentsView, PoseMemory>()
 
   constructor(options: BrowserManagerOptions) {
     this.options = options
@@ -546,7 +548,10 @@ export class BrowserManager {
         zoomMode: 'isolated'
       }
     })
-    view.setBounds(browser.bounds ?? { x: 0, y: 0, ...DEFAULT_SIZE })
+    // Toute pose de la vue passe par sa mémoire de pose (`view-pose.ts`) : elle sait où est la vue.
+    const pose: PoseMemory = {}
+    this.poses.set(view, pose)
+    placeView(view, browser.bounds ?? { x: 0, y: 0, ...DEFAULT_SIZE }, pose)
     view.setVisible(false)
     view.setBackgroundColor('#ffffff')
     this.window.contentView.addChildView(view)
@@ -561,7 +566,7 @@ export class BrowserManager {
       userInputAt: 0,
       blockedPopups: [],
       usedCertificates: [],
-      pose: {},
+      pose,
       layer: new PageLayer(
         cdp,
         (message) => {
@@ -752,13 +757,16 @@ export class BrowserManager {
   private paintHidden(view: WebContentsView): (() => void) | undefined {
     const window = this.window
     if (view.getVisible() || !window || window.isDestroyed()) return undefined
+    const pose = this.poses.get(view) ?? {}
     const saved = view.getBounds()
     const content = window.getContentBounds()
-    view.setBounds({ ...saved, x: content.width - 1, y: content.height - 1 })
+    // Par la mémoire de pose : un nouveau document arrivé pendant ce temps secoue la vue là où
+    // elle est, hors de la fenêtre, jamais au milieu de la zone (revue du cinquième passage, W1).
+    placeView(view, { ...saved, x: content.width - 1, y: content.height - 1 }, pose)
     view.setVisible(true)
     return () => {
       if (view.webContents.isDestroyed()) return
-      view.setBounds(saved)
+      placeView(view, saved, pose)
       view.setVisible(false)
       const owner = this.ownerOf(view.webContents)?.conversationId
       const browser = owner ? this.browsers.get(owner) : undefined
@@ -816,7 +824,7 @@ export class BrowserManager {
     contents.on('did-navigate', () => tab.layer.navigated())
     // Nouveau document sous une taille émulée (autre site, rechargement après plantage) : Chromium
     // y reprend la surcharge sans que les bornes changent ; la vue est vraiment redimensionnée.
-    for (const event of ['did-navigate', 'dom-ready', 'did-finish-load'] as const) {
+    for (const event of RESHAPE_EVENTS) {
       contents.on(event as 'dom-ready', () => reshape(tab.view, tab.pose, !!tab.cdp.emulation))
     }
     contents.on('dom-ready', () => void tab.layer.documentReady())

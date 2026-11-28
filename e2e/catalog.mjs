@@ -704,6 +704,15 @@ export const SUITES = [
     sources: ['src/main/browser/', 'e2e/pages.mjs']
   },
   {
+    // Revue adverse, cinquième passage (fiche 295) : quel évènement repose la vue sur un nouveau
+    // document (did-navigate, dom-ready, did-finish-load).
+    name: 'browser-device-revue-5',
+    file: 'browser-device-revue-5.mjs',
+    run: 'revue5Suite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
     // Revue adverse, quatrième passage (fiche 295) : la page remplit sa vue (type d'écran seul,
     // autre site, plantage puis rechargement, onglet de fond, agent seul et panneau élargi).
     name: 'browser-device-revue-4',

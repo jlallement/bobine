@@ -992,6 +992,53 @@ describe('pose de la vue, même rapport (revue du troisième passage, S24)', () 
     expect(view.poses.every((b) => b.width === before.width)).toBe(true)
   })
 
+  it('onglet peint hors de la fenêtre, nouveau document : secoué là où il est, puis vraiment reposé à son retour', async () => {
+    const { manager, tabs } = await withTabs(2)
+    await manager.setDevice('c1', tabs[1].id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const back = tabs[0]
+    const saved = back.view.getBounds()
+    const restore = (
+      manager as unknown as { paintHidden(view: unknown): (() => void) | undefined }
+    ).paintHidden(back.view)
+    const outside = back.view.getBounds()
+    back.view.poses.length = 0
+    contentsOf(back).fire('did-navigate')
+    expect(back.view.poses).toEqual([{ ...outside, width: outside.width + 1 }, outside])
+    restore?.()
+    // Retour : des bornes différentes de celles du dehors, donc un vrai redimensionnement.
+    expect(back.view.getBounds()).toEqual(saved)
+    expect(back.view.poses).toContainEqual(saved)
+  })
+
+  it('panneau caché : retour de la peinture hors fenêtre noté ; un document suivant secoue la vue à sa place', async () => {
+    const { manager, tabs } = await withTabs(1)
+    await manager.setDevice('c1', tabs[0].id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    manager.hide()
+    const view = tabs[0].view
+    const saved = view.getBounds()
+    const restore = (
+      manager as unknown as { paintHidden(view: unknown): (() => void) | undefined }
+    ).paintHidden(view)
+    restore?.()
+    view.poses.length = 0
+    contentsOf(tabs[0]).fire('did-navigate')
+    expect(view.poses).toEqual([{ ...saved, width: saved.width + 1 }, saved])
+  })
+
+  it('onglet neuf, panneau caché : sa première pose est notée (un document arrivé secoue là où il est)', async () => {
+    const env = setup()
+    env.manager.newTab('c1')
+    const tab = must(inner(env.manager).get('c1')?.tabs[0], 'onglet')
+    await env.manager.setDevice('c1', tab.id, { ...IPHONE_14, colorScheme: null })
+    await idle(env.manager)
+    const first = tab.view.poses[0] as BrowserBounds
+    tab.view.poses.length = 0
+    contentsOf(tab).fire('did-navigate')
+    expect(tab.view.poses).toEqual([{ ...first, width: first.width + 1 }, first])
+  })
+
   it('type d’écran seul, mêmes taille et bornes : aller-retour (revue du quatrième passage, étape 1)', async () => {
     const { manager, tabs } = await withTabs(1)
     const custom = (mobile: boolean) =>
