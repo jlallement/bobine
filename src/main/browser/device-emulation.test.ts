@@ -292,6 +292,21 @@ describe('file des poses d’un onglet (fiche 295)', () => {
     expect(devices.view('c1', f.tab).unapplied).toBeUndefined()
   })
 
+  it('reprise unique refusée par une boîte ouverte entre-temps : « bloqué », jamais « non appliqué »', async () => {
+    const { devices, changed } = engine()
+    const f = fakeTab()
+    devices.setDevice('c1', IPHONE)
+    f.refuse('all')
+    await devices.sync('c1', f.tab).catch(() => {})
+    // La reprise part au tour de boucle suivant : une boîte s'ouvre avant.
+    f.refuse('dialog')
+    await loopTurns(20)
+    await devices.settled(f.tab)
+    expect(devices.blocked(f.tab)).toBe(true)
+    expect(devices.view('c1', f.tab).unapplied).toBeUndefined()
+    expect(changed).toEqual([])
+  })
+
   it('refus par une boîte : jamais dit « non appliqué » (sa fermeture reprend) ; boîte oubliée : débloqué et reposé', async () => {
     const { devices } = engine()
     const f = fakeTab()
