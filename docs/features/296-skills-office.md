@@ -1,8 +1,10 @@
 # 296 — Skills Office : des Word, Excel, PowerPoint et PDF propres dans une Discussion
 
-- **Statut** : spec (2026-11-28) ; décisions de Jérôme du 2026-11-28 prises en compte (forme
-  validée, « Bobine vérifie, tu installes », skills dans le dossier de chaque discussion, les
-  quatre skills, Discussion seule) ; maquette révisée à revoir ; ADR-0079 proposé ; aucun code
+- **Statut** : code fait (2026-11-28), lots 0, 1 et 2 ; `./scripts/verify` vert ; e2e à jouer
+  sur GitHub (`skills-office`, `parcours-reglages`) ; recette réelle à faire ; ADR-0079 toujours
+  proposé (R12 à trancher) ; décisions de Jérôme du 2026-11-28 prises en compte (forme validée,
+  « Bobine vérifie, tu installes », skills dans le dossier de chaque discussion, les quatre skills,
+  Discussion seule)
 - **Dépend de** : 224 et 230 (espace Discussion, ADR-0048), 217 (avis de licence des composants
   livrés), 017 (menu « / »), 293 (commande copiée, ligne d'état), 025 (interrupteur d'une ligne)
 - **Agents** : les deux, sans rien de propre à un agent. Les skills sont posés dans un emplacement
@@ -315,32 +317,116 @@ pas.
 
 ## Critères d'acceptation
 
-- [ ] Réglages › Conversations › Discussion montre la ligne « Skills Office » dans chacun des états
-      du tableau, au gabarit de la maquette validée (clair, sombre, 736 px).
-- [ ] Activé : une session de Discussion trouve les quatre skills dans `<dossier>/.agents/skills/`,
-      identiques à la copie livrée (un fichier changé est remis) ; désactivé : ils sont retirés à
-      la session suivante. Rien n'est posé dans l'espace Code.
-- [ ] La commande copiée est l'une des deux constantes de la fiche, octet pour octet (test).
-- [ ] Vérification : outils présents, absents, partiels, Python dédié cassé (lien vers un Python
+- [x] Réglages › Conversations › Discussion montre la ligne « Skills Office » dans chacun des états
+      du tableau — **preuve** : `OfficeSkillsRow.test.tsx` (13 essais : désactivé, désactivé après
+      usage, manquants + commande, copiée, copie refusée, Python introuvable, prêts, prêts sans
+      Node ni LibreOffice et « Pourquoi ? », même nom, Linux/Windows, « Vérifier », annonce après
+      un geste seulement) ; captures clair et sombre, et 800 px de fenêtre : e2e `skills-office`
+      **à jouer sur GitHub** (non regardées par moi). Écarts : voir « Écarts à la maquette ».
+- [x] Activé : une session de Discussion trouve les quatre skills dans `<dossier>/.agents/skills/`,
+      identiques à la copie livrée (un fichier changé est remis) ; désactivé : ils sont retirés au
+      lancement suivant de l'agent. Rien n'est posé dans l'espace Code — **preuve** :
+      `place.test.ts` (13), `service.test.ts`, `manager-office-skills.test.ts` (agent factice
+      réel : posés avant le lancement, espace Code intact, retrait après « Relancer »,
+      interrupteur changé pendant qu'une discussion attend → relancée, son message a les skills).
+- [x] La commande copiée est l'une des deux constantes de la fiche, octet pour octet —
+      **preuve** : `shared.test.ts` lit le bloc de cette fiche et compare ; `OfficeSkillsRow.test.tsx`
+      vérifie le texte copié ; e2e : presse-papiers relu par le main.
+- [x] Vérification : outils présents, absents, partiels, Python dédié cassé (lien vers un Python
       disparu), délai dépassé → l'état juste ; aucun module importé ; `/usr/bin/python3` jamais
-      lancé (test).
-- [ ] Outils trouvés : la consigne de la Discussion donne leur chemin absolu et garde « n'installe
-      rien » ; `PATH` de l'agent de la Discussion seulement si R5 le permet.
-- [ ] Un skill du même nom dans un emplacement global est signalé, jamais lu ni modifié.
-- [ ] Le fil montre « skill · xlsx » quand l'agent ouvre un skill (selon R2).
-- [ ] Les skills livrés figurent dans `THIRD-PARTY-NOTICES.md` et les licences livrées (fiche
-      217) ; `pnpm third-party-notices --check` vert.
-- [ ] Testé contre l'agent factice, jamais contre un vrai modèle : faux dossier `office-tools`
-      (faux `python` qui répond la sortie attendue, ou rien) ; scénario d'agent factice
-      `skills-office` (lit `.agents/skills/xlsx/SKILL.md`, appel « skill » avec le nom dans son
-      entrée, écrit un `.xlsx`) : carte « skill · xlsx » puis carte du document.
+      lancé — **preuve** : `tools.test.ts` (Python factice : arguments `-I -S -c`, dossier
+      courant, environnement réduit sans `PYTHONPATH` ni `HOME`, délai, sortie bornée ;
+      candidats sans `/usr/bin/python3`, Python d'Apple écarté) ; « aucun module importé » :
+      relevé à la main sur le venv de l'essai (Python 3.15.2, programme de `tools.ts` avec `-I
+      -S` : tous trouvés, `sys.modules` sans aucun d'eux), pas d'essai automatique (aucun Python
+      fiable en CI).
+- [x] Outils trouvés : la consigne de la Discussion donne leur chemin absolu et garde « n'installe
+      rien » ; `PATH` de l'agent de la Discussion (R5 : oui) — **preuve** : `service.test.ts`,
+      `manager-office-skills.test.ts` (l'agent factice dit « consigne : oui ; PATH : oui »).
+- [x] Un skill du même nom dans un emplacement global est signalé, jamais lu ni modifié —
+      **preuve** : `tools.test.ts` (dossier illisible quand même signalé), `place.test.ts` (même
+      nom dans le dossier de la discussion, fichier illisible : ni lu, ni modifié, ni retiré).
+- [x] Le fil montre « skill · xlsx » quand l'agent ouvre un skill (R2) — **preuve** : trace
+      réelle `opencode-2.3.0/skills-office-appel-skill.ndjson` rejouée (`opencode-skills.test.ts`),
+      `ToolCall.skill.test.tsx`, e2e.
+- [x] Les skills livrés figurent dans `THIRD-PARTY-NOTICES.md` — **preuve** : section « Office
+      skills », vérifiée par `scripts/third-party-notices.test.ts` ; `pnpm third-party-notices
+      --check` (après build) **non lancé par moi** : il tourne au début de `pnpm e2e`.
+- [x] Testé contre l'agent factice, jamais contre un vrai modèle (scénario `skills-office`) ; faux
+      `office-tools` dans les essais unitaires et l'e2e.
 - [ ] Recette réelle (à la main) : OpenCode 2.3.0, modèle gratuit, commande collée sur un Mac avec
       un Python de python.org, les quatre tâches de l'essai ; PowerPoint et PDF selon l'essai à
       part ; Bob à la recette courte (R10).
 
+## Écarts à la maquette
+
+- **Aide de la ligne raccourcie** : la règle des aides de réglage (une phrase de 90 caractères au
+  plus, fiche 133, `locales.test.ts`) refuse la phrase de la maquette (132 caractères). Texte :
+  « Des documents Office propres : les skills publiés par Anthropic sous licence Apache 2.0. »
+  (« Clean Office documents: the skills published by Anthropic under the Apache 2.0 license. ») ;
+  Word, Excel, PowerPoint et PDF restent nommés dans la ligne d'état « Désactivé ».
+- **« Pourquoi ? »** ouvre trois phrases sous la ligne (`aria-expanded`) ; la maquette ne dit pas
+  ce qu'il montre : textes à relire (`whyNode`, `whyLibreOffice`).
+- **« Licences »** ouvre le `LICENSE.txt` livré (Apache 2.0, identique pour les quatre skills) avec
+  l'app du système ; **« Afficher dans le Finder »** n'apparaît que si le dossier des outils
+  existe ; libellé repris de `workspaceMenu.revealFinder`.
+- **Clé `toolCall.skill`** au lieu de `thread.tool.skill` (les textes des cartes sont sous
+  `toolCall`) ; « skill · » en gris, le nom en clair, comme la maquette.
+- **Copie refusée par le système** : un état de plus, « Copie impossible : sélectionnez la commande
+  et copiez-la. » (non dessiné).
+- **Pendant la vérification**, rien n'est affiché sous l'aide (≈ 0,1 s) ; pas d'état « en cours ».
+- **Ligatures** : le bloc de commande pose le réglage des ligatures du code (garde-fou de la fiche
+  145), puis l'annule par `font-feature-settings` (`'liga' 0, 'calt' 0`) : jamais de ligature,
+  même si l'utilisateur les a choisies pour le code. Les chemins en `code` de la ligne d'état
+  suivent le réglage.
+- **« Une seule fois »** : la ligne sous la saisie paraît au premier document Office joint (et la
+  préférence `officeTipSeen` est posée tout de suite) ; elle reste tant que le document est joint,
+  puis s'en va pour de bon (envoi, retrait, « Plus tard », « Réglages… »).
+
 ## Relevés
 
 **Faits** : voir « Ce qui est déjà établi » (1 à 10).
+
+**Relevés du lot 0** (2026-11-28, OpenCode 2.3.0, `opencode/big-pickle`, profil jetable : `HOME`
+et `XDG_*` posés par Node dans l'environnement du seul processus `opencode acp`, dossier de
+travail = faux dossier de discussion hors git ; client ACP `sonde-296.mts` dans
+`~/Dev/bobine-oss-wt/essai-skills-office/sonde-296/`, sorties dans `sortie/`) :
+
+- **R1** : `available_commands_update` annonce `init`, `review`, `goal`, `compact` seulement ; les
+  skills posés ne sont **pas** des commandes « / » (trace `skills-office-commandes.ndjson`).
+- **R2** : `tool_call` `{ title: "skill", kind: "other", status: "pending", rawInput: {} }`, puis
+  `tool_call_update` `in_progress`, même titre, `rawInput: { "id": "xlsx" }` ; fin `completed`,
+  contenu `<skill_content name="xlsx">…`, `rawOutput.metadata: { name, directory:
+  "<dossier>/.agents/skills/xlsx", truncated }`. **Aucune demande d'autorisation.** Trace
+  `skills-office-appel-skill.ndjson`, rejouée par `opencode-skills.test.ts`.
+- **R3** : skills posés dans `.agents/skills` d'un dossier quelconque (pas un dépôt) **avant** le
+  lancement : chargés. **R3b** : posés **après** le lancement (session ouverte), avant le premier
+  message : **pas chargés** (`failed`, « Unable to load skill xlsx »). Conséquence codée : pose
+  avant chaque lancement, et l'interrupteur relance les agents de discussion au repos
+  (`office-skills/relaunch.ts`).
+- **R4** : un `xlsx` dans `~/.agents/skills` (HOME jetable) et un dans le dossier : celui du
+  **dossier** est ouvert (`directory` du résultat), une fois relevé. Bob : non relevé (R10). La
+  ligne « même nom » garde « pourrait » (vrai pour Bob tant que R10 n'est pas fait).
+- **R5** : un `PATH` posé dans l'environnement du processus d'OpenCode atteint ses commandes, dans
+  l'ordre (`command -v python3` → le faux `python3` en tête ; `$SHELL` `/bin/zsh`, pas de
+  `path_helper` vu) — HOME jetable sans fichiers du shell : un `~/.zshenv` de l'utilisateur
+  pourrait encore réordonner (non relevé). Codé : `PATH` (et `NODE_PATH`) des outils prêts, pour
+  l'agent de la Discussion seulement ; le chemin absolu reste dans la consigne.
+- **R12** (schémas XSD) : aucun en-tête de licence ni de copyright dans les 39 fichiers de
+  `scripts/office/schemas` (sauf `mce/mc.xsd`, « modified version » d'un fichier de docx4j, et
+  `xml.xsd` du W3C) ; `THIRD_PARTY_NOTICES.md` du dépôt ne les cite pas ; le `LICENSE.txt` de
+  chaque skill est l'Apache 2.0 générique. Statut **pas clair** : **non livrés**
+  (`XSD_SCHEMAS_SHIPPED = false`, manifeste `excluded`). Coût mesuré : `validate.py` échoue sur
+  chaque partie (« [Errno 2] No such file or directory: …/schemas/…xsd », code 1, sur un Word
+  valide qui passe avec les schémas) ; la consigne prévient l'agent de ne pas s'y fier.
+- **R16** : codé sans rien lancer — candidats `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`,
+  `/Library/Frameworks/Python.framework/Versions/*/bin` ; version lue dans le vrai chemin
+  (`python3.13`, `Versions/3.12`) ; inconnue (relais `pyenv`) : la commande est montrée (elle
+  s'arrête d'elle-même si Python est trop ancien) ; `/usr/bin/python3` et le Python d'Apple
+  (`CommandLineTools`, `Xcode`) jamais retenus.
+- **R11** : Python dédié dont le lien mène à un Python disparu : pas lancé (le fichier n'existe pas
+  pour `existsSync`), état « manquants » (essai). Note : la commande constante ne répare pas un
+  venv cassé (`venv` sans `--clear` garde le lien cassé) — à trancher.
 
 **À relever** (aucun n'est supposé) :
 
@@ -430,3 +516,37 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
   vérification sans import ; états de téléchargement, d'échec, de mise à jour et d'installation
   incomplète retirés ; ADR-0079 recentré sur la livraison des skills et leur pose dans les
   discussions. Plan ramené à trois lots.
+- **2026-11-28** — Lot 0, relevés sans fenêtre (client ACP `sonde-296.mts`, OpenCode 2.3.0,
+  profil jetable, modèle gratuit) : R1, R2, R3, R3b, R4, R5 (voir « Relevés ») ; trois traces
+  réelles nettoyées gardées dans `src/main/agent/__traces__/opencode-2.3.0/` et rejouées (la
+  quatrième, R5, garde un chemin temporaire coupé en morceaux par le modèle : restée hors du
+  dépôt, `sortie/` de la sonde). R12 lu dans les fichiers : statut pas clair, schémas non livrés,
+  coût mesuré sur `validate.py`. Bob : rien d'essayé (R10).
+- **2026-11-28** — Lot 1, main : skills livrés dans `vendor/office-skills/` (67 fichiers,
+  identifiants git égaux à ceux du commit `e4bb5d9`, `vendor/office-skills.json` ; `-text` dans
+  `.gitattributes`), ressource `office-skills` de l'app macOS (`electron-builder.yml`), section
+  des avis de licence (`render.mts`, `notices.mts`, `THIRD-PARTY-NOTICES.md` régénéré depuis
+  l'inventaire versionné) ; `main/office-skills/` (pose, vérification, service, canaux, relance à
+  l'interrupteur) ; `beforeLaunch` de l'hôte (`launchInputs`) et phrase de la consigne ;
+  préférences `officeSkills` et `officeTipSeen` ; capacité de plateforme `officeSkills` (macOS) ;
+  profil : `skillCalls` (OpenCode et agent factice), `globalSkillDirs` (Bob, OpenCode, factice) ;
+  canaux en lecture seule sûrs (fiche 196) ; scénario factice `skills-office`. Pour tenir les
+  plafonds de lignes (fiche 089), sortis de leur fichier : la lecture du shell (`ShellEnvReader`,
+  `shell-env.ts`, depuis `index.ts`), les marques des outils (`shared/tool-marks.ts`, depuis
+  `transcript.ts`), l'appel de `ComposerBelow` (objet). Aucune dépendance ajoutée.
+- **2026-11-28** — Lot 2, interface : ligne « Skills Office » (`OfficeSkillsRow.tsx`,
+  `office-skills.css`), recherche des réglages, ligne « une fois » (`OfficeTip.tsx`, sous la
+  saisie), carte « skill · xlsx » (`ToolCall.tsx`) ; clés fr et en ; e2e `skills-office` (neuve)
+  et une étape de `parcours-reglages`. Écarts : voir « Écarts à la maquette ».
+- **2026-11-28** — Mutations à la main (32, journal `296-code/mutations-journal.txt` du
+  scratchpad de la session) : 31 tuées ; survit **M3** (contrôle du vrai chemin de
+  `.agents/skills` retiré) : défense en profondeur, inatteignable sans course entre deux `lstat`
+  (un lien posé à cet instant). M14 survivait (`node` sans `npm`) : essai ajouté, tuée.
+- **Non vérifié** : aucune e2e lancée en local (règle du tech lead) : captures clair, sombre et
+  fenêtre étroite à regarder sur GitHub ; `pnpm third-party-notices --check` contre un build ;
+  l'app packagée (ressource `office-skills` présente et signée) ; Linux et Windows (préversion :
+  « Pas encore disponible ») ; Bob (R10) ; la commande réelle (R6, R7) ; R8, R9, R13, R14, R15.
+- **À trancher par Jérôme** : R12 (livrer les schémas XSD ou non ; le passage à « livrés » est une
+  constante et un dossier) ; ADR-0079 (proposé) ; la commande ne répare pas un venv cassé (sans
+  `--clear`) ; « Pourquoi ? » (textes) ; relance des agents de discussion au repos quand
+  l'interrupteur change (R3b), codée.

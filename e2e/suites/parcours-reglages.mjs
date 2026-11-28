@@ -208,6 +208,29 @@ export async function parcoursReglagesSuite(scheme) {
             )
           })
 
+          await journee.step(
+            'skills Office : les activer, l’état des outils se dit, puis les couper',
+            async () => {
+              // Fiche 296 : l'état dépend de la machine (outils, Python) ; une ligne d'état paraît.
+              await openSettings(ui, 'settings-conversation')
+              await ui.waitFor(`!!${ui.$('office-skills-switch')}`)
+              await ui.click(ui.$('office-skills-switch'))
+              const states = ['ready', 'missing', 'no-python'].map(
+                (s) => `!!${ui.$(`office-skills-${s}`)}`
+              )
+              await ui.waitFor(states.join(' || '))
+              await ui.click(ui.$('office-skills-switch'))
+              await ui.waitFor(
+                `!!${ui.$('office-skills-off')} || !!${ui.$('office-skills-turned-off')}`
+              )
+              check(
+                !(await ui.ev(`${ui.$('office-skills-switch')}.checked`)),
+                'skills Office activés : un état des outils ; coupés : la phrase d’aide revient'
+              )
+              await closeSettings(ui)
+            }
+          )
+
           await journee.step('la mémoire : retenir, puis la retrouver ailleurs', async () => {
             await ui.send('/scenario memoire-retient')
             await ui.ready()

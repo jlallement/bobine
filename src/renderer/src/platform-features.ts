@@ -24,3 +24,11 @@ export function revealLabelKey(
 export function commandPressed(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return platformFeatures().commandKey ? event.metaKey : event.ctrlKey
 }
+
+/**
+ * Canaux des skills Office (fiche 296) ; absents quand le preload ne les donne pas (essais de
+ * composants qui ne les simulent pas) : la ligne n'affiche alors aucun état.
+ */
+export function officeSkillsApi(): Window['api']['officeSkills'] | undefined {
+  return (window.api as Partial<Window['api']> | undefined)?.officeSkills
+}

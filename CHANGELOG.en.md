@@ -2,6 +2,17 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### New
+
+- **Office skills in a chat** (macOS): Settings › Conversations › Chat offers “Office skills”,
+  the skills published by Anthropic under the Apache 2.0 license, so the agent reads and writes
+  clean Word, Excel, PowerPoint and PDF files. Turned on, they are added to each chat’s folder.
+  Bobine checks their tools without installing anything: if some are missing, it shows the
+  command to paste in Terminal, with “Copy”. In the thread, the card says which skill the agent
+  opened (“skill · xlsx”), and an Office document attached to a chat suggests them once.
+
 ## 1.2.0 — November 28, 2026
 
 Since 1.0, 1.2 brings together what the 1.1 release candidates and the 1.2 pre-releases added.

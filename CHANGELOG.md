@@ -2,6 +2,18 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Nouveau
+
+- **Skills Office dans une Discussion** (macOS) : Réglages › Conversations › Discussion propose
+  « Skills Office », les skills publiés par Anthropic sous licence Apache 2.0 pour que l’agent
+  lise et produise des Word, Excel, PowerPoint et PDF propres. Activés, ils sont posés dans le
+  dossier de chaque discussion. Bobine vérifie leurs outils sans rien installer : s’il en manque,
+  elle montre la commande à coller dans Terminal, avec « Copier ». Dans le fil, la carte dit quel
+  skill l’agent a ouvert (« skill · xlsx »), et un document Office joint à une discussion le
+  propose une fois.
+
 ## 1.2.0 — 28 novembre 2026
 
 Depuis la 1.0, la 1.2 réunit ce qu’ont apporté les versions candidates de la 1.1 et les

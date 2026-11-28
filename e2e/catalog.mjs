@@ -1287,6 +1287,31 @@ export const SUITES = [
     ]
   },
   {
+    // Skills Office de la Discussion (fiche 296) : ligne de Réglages › Conversations dans ses
+    // états, ligne « une fois » sous la saisie, carte « skill · xlsx », skills posés.
+    name: 'skills-office',
+    file: 'skills-office.mjs',
+    run: 'skillsOfficeSuite',
+    themes: BOTH,
+    sources: [
+      `${C}settings/OfficeSkillsRow.tsx`,
+      `${C}settings/ConversationSettings.tsx`,
+      `${C}discussion/OfficeTip.tsx`,
+      `${C}thread/ToolCall.tsx`,
+      `${R}office-skills.css`,
+      `${R}open-settings.ts`,
+      'src/shared/office-skills.ts',
+      'src/shared/office-skills-ipc.ts',
+      'src/shared/tool-marks.ts',
+      'src/main/office-skills/',
+      'src/main/agent/opencode-skills.ts',
+      'src/main/agent/profile-updates.ts',
+      'src/main/conversations/host-options.ts',
+      'src/mock-agent/scenarios-skills-office.mts',
+      'vendor/office-skills/'
+    ]
+  },
+  {
     // Carte de groupe et fusion dans la carte (fiche 264) : captures `264-*` des écrans C et D ;
     // relecture d'un travail dans sa carte (fiche 265) : `265-relecture-travail`.
     name: 'travaux-groupe',

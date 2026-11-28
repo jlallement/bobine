@@ -29,6 +29,8 @@ import { useComposerHistory } from './useComposerHistory'
 import { LostAttachments, SentHistoryHint, SentHistoryPill } from './SentHistory'
 import { composerView, type ComposerView } from '../../composer-view'
 import { FileMenu, type MentionEntry } from './FileMenu'
+import { OfficeTip } from '../discussion/OfficeTip'
+import type { DraftAttachment } from '../../useAttachments'
 import { ComposerAttachments } from './ComposerAttachments'
 import { useScreenCapture } from './useScreenCapture'
 import { ComposerBar } from './ComposerBar'
@@ -642,10 +644,7 @@ export function Composer(props: Props) {
         <PlanHint id={planHintId} nextMode={view.nextModeName} />
       )}
       <ComposerBelow
-        props={props}
-        roleView={roleView}
-        roleCompose={roleCompose}
-        submit={submit}
+        {...{ props, roleView, roleCompose, submit, attachments: attachments.items }}
         profileId={snapshot?.info.profileId ?? settings?.profileId}
         agentLabel={agentLabel}
         locked={locked}
@@ -701,6 +700,7 @@ function ComposerBelow({
   roleView,
   roleCompose,
   submit,
+  attachments,
   profileId,
   agentLabel,
   locked,
@@ -711,6 +711,8 @@ function ComposerBelow({
   roleView: ReturnType<ReturnType<typeof useRoleCompose>['view']>
   roleCompose: ReturnType<typeof useRoleCompose>
   submit: () => void
+  /** Pièces jointes du message en cours (ligne des skills Office d'une Discussion, fiche 296). */
+  attachments: readonly DraftAttachment[]
   profileId: string | undefined
   agentLabel: string
   locked: boolean
@@ -789,6 +791,13 @@ function ComposerBelow({
         {...(props.onOpenTerminalHere ? { onOpenTerminalHere: props.onOpenTerminalHere } : {})}
         onFocusInput={focusInput}
       />
+      {/* Discussion (fiche 296) : skills Office proposés une fois, un document Office joint. */}
+      {props.discussion && (
+        <OfficeTip
+          names={attachments.flatMap((a) => (a.kind === 'file' ? [a.name] : []))}
+          preferences={settings?.preferences}
+        />
+      )}
       {(status === 'error' || status === 'exited') && (
         <div className="composer-status error">
           {/* Arrêté : le fil le dit déjà (une seule fois, fiche 272) ; ici, seulement « Relancer ». */}
