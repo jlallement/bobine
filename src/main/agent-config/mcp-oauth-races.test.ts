@@ -15,7 +15,7 @@ import { McpOAuth } from './mcp-oauth'
 const PAGE =
   'https://www.figma.com/oauth/mcp?response_type=code&client_id=FAKECLIENTID&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=FAKESTATE&code_challenge=FAKECHALLENGE'
 const CONNECTED = JSON.stringify([
-  { id: 'mcp_abc', name: 'figma', connections: [{ method: 'oauth' }] }
+  { id: 'mcp_abc', name: 'figma', connections: [{ id: 'cred_1', method: 'oauth' }] }
 ])
 const SECRETS = [
   'state=',
@@ -184,6 +184,8 @@ describe('A. une fin périmée n’émet rien et ne range rien', () => {
     await flush()
     expect(await w.engine.connect('opencode', 'figma', ws)).toMatchObject({ reason: 'busy' })
     expect(w.lists).toHaveLength(2)
+    w.releaseList('[]', 1) // connexions lues par la déconnexion : aucune à oublier
+    await flush()
     w.releaseList('[]', 1) // relecture de la déconnexion
     expect(await disconnect).toEqual({ done: true })
     const count = w.states.length
@@ -380,6 +382,8 @@ describe('E. déconnexion : jamais dite faite sans l’état relu', () => {
     const w = world(options)
     const result = w.engine.disconnect('opencode', 'figma', ws)
     await flush()
+    w.releaseList(CONNECTED) // connexions lues avant la déconnexion : une à oublier
+    await flush()
     if (!w.lists.length) await vi.advanceTimersByTimeAsync(30_000) // déconnexion sans réponse
     if (w.lists.length) w.releaseList(list)
     expect(await result).toMatchObject(expected)
@@ -392,9 +396,10 @@ describe('E. déconnexion : jamais dite faite sans l’état relu', () => {
 
   it('commande introuvable : l’état « agent absent » est émis une fois, pas deux', async () => {
     const w = world({ logout: 'missing' })
-    expect(await w.engine.disconnect('opencode', 'figma', ws)).toMatchObject({
-      reason: 'agent-missing'
-    })
+    const result = w.engine.disconnect('opencode', 'figma', ws)
+    await flush()
+    w.releaseList(CONNECTED)
+    expect(await result).toMatchObject({ reason: 'agent-missing' })
     await flush()
     expect(w.states).toEqual([{ profileId: 'opencode', name: 'figma', status: 'agent-missing' }])
   })

@@ -235,8 +235,8 @@ describe('ligne d’état d’un serveur connecté par l’agent : un état = un
       ['Réessayer', 'Dans un terminal'],
       undefined
     ],
-    // R2 non relevé : jamais d'état « refusé » inventé, l'échec générique.
-    [state('refused'), 'La connexion n’a pas abouti', ['Réessayer', 'Dans un terminal'], undefined],
+    // Erreur sans raison : l'échec générique (il n'y a pas d'état « refusé », relevé R2).
+    [state('error'), 'La connexion n’a pas abouti', ['Réessayer', 'Dans un terminal'], undefined],
     [
       state('no-page'),
       'Pas de page de connexion',

@@ -281,14 +281,12 @@ export interface ProvidersSource {
 /**
  * Ligne de la sortie de la commande de connexion, telle que l'adaptateur la reconnaît (fiche 293) :
  * `url` : une adresse seule sur sa ligne (vérifiée ensuite par le moteur, jamais ici) ; les autres :
- * une fin dite par l'agent. `refused` : point d'extension du refus sur la page, pas encore branché
- * (`TODO(R2)`, fiche 293 : aucune sortie relevée, rien d'inventé).
+ * une fin dite par l'agent. Pas de « refus » : la page de Figma n'en propose pas (relevé R2).
  */
 export type McpAuthLine =
   | { kind: 'url'; url: string }
   | { kind: 'connected' }
   | { kind: 'expired' }
-  | { kind: 'refused' }
   | { kind: 'failed' }
   | { kind: 'cancelled' }
 
@@ -308,8 +306,13 @@ export interface McpOAuthSource {
   version: string
   /** Arguments de la connexion d'un serveur (nom déjà vérifié par `MCP_NAME`). */
   connectArgs(name: string): string[]
-  /** Arguments de la déconnexion d'un serveur. */
-  disconnectArgs(name: string): string[]
+  /**
+   * Commandes de la déconnexion d'un serveur (arguments de chacune), d'après la sortie de
+   * `statesArgs` lue juste avant : l'agent peut demander les identifiants de ses connexions.
+   * `undefined` : sortie illisible, rien n'est lancé ; liste vide : rien à oublier. La fin se juge
+   * à l'état relu ensuite, jamais à leur code de sortie.
+   */
+  disconnectCommands(name: string, listing: string): string[][] | undefined
   /** Arguments qui listent les connexions de l'agent (sortie lue par `readStates`). */
   statesArgs(): string[]
   /** Commande à copier pour la faire dans un terminal (« Dans un terminal », lot 2). */

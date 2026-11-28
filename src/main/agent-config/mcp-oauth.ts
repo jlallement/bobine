@@ -133,7 +133,6 @@ type Target = { profile: AgentProfile; source: McpOAuthSource; preset: McpPreset
 const TOLD_TEXT: Record<keyof Told, string> = {
   connected: 'connexion dite faite',
   expired: 'expiration dite',
-  refused: 'refus dit',
   failed: 'échec dit',
   cancelled: 'annulation dite'
 }
@@ -165,7 +164,6 @@ export function attemptOutcome(
     case 'no-page':
       return { status: 'no-page' }
     case 'exit':
-      if (told.refused) return { status: 'refused' }
       if (told.expired) return error('timeout')
       if (!urlSeen) return { status: 'no-page' }
       return told.failed || told.connected || told.cancelled ? error('failed') : error('stopped')
@@ -306,8 +304,9 @@ export class McpOAuth {
   }
 
   /**
-   * « Se déconnecter » : commande de l'agent, puis état relu. Le résultat ne dit « fait » que si
-   * l'état relu ne montre plus la connexion ; le journal de même.
+   * « Se déconnecter » : état lu chez l'agent, commandes de déconnexion d'après lui (l'adaptateur
+   * peut y prendre les identifiants des connexions), puis état relu. Le résultat ne dit « fait »
+   * que si l'état relu ne montre plus la connexion ; le journal de même.
    */
   async disconnect(
     profileId: string,
@@ -343,8 +342,7 @@ export class McpOAuth {
     let stored: Stored
     let emitted = false
     try {
-      const args = target.source.disconnectArgs(name)
-      const outcome = await this.command(target.profile, args, workspace, env)
+      const outcome = await this.logoutCommands(target, name, workspace, env)
       if (outcome.kind === 'missing') {
         this.remember(id, this.missing(profileId, name))
         emitted = true
@@ -358,6 +356,34 @@ export class McpOAuth {
         this.deps.onState(this.shown(profileId, name, stored))
       }
     }
+  }
+
+  /**
+   * Liste des connexions, puis chaque commande de déconnexion que l'adaptateur en tire, l'une après
+   * l'autre ; la première qui ne finit pas (délai, lancement impossible, agent absent) arrête la
+   * suite. Rend la dernière issue : la liste elle-même si rien n'a été lancé.
+   */
+  private async logoutCommands(
+    target: Target,
+    name: string,
+    workspace: string,
+    env: NodeJS.ProcessEnv
+  ): Promise<CommandOutcome> {
+    const { profile, source } = target
+    const listing = await this.command(profile, source.statesArgs(), workspace, env)
+    if (listing.kind !== 'closed') return listing
+    const commands = source.disconnectCommands(name, listing.stdout)
+    if (!commands) {
+      log.warn(`MCP : « ${name} » : connexions de ${profile.label} illisibles, rien de lancé`)
+      return listing
+    }
+    log.info(`MCP : « ${name} » : ${commands.length} connexion(s) à oublier chez ${profile.label}`)
+    let outcome: CommandOutcome = listing
+    for (const args of commands) {
+      outcome = await this.command(profile, args, workspace, env)
+      if (outcome.kind !== 'closed') break
+    }
+    return outcome
   }
 
   /** Fermeture de l'app : tout s'arrête, plus rien n'est lancé ni émis. */

@@ -12,6 +12,7 @@ import { McpOAuth, attemptOutcome } from './mcp-oauth'
 
 const FIXTURES = join(__dirname, 'fixtures', 'opencode-2.3.0-mcp-auth')
 const SUCCESS = readFileSync(join(FIXTURES, 'sortie-reussie.txt'))
+const fixtureText = (name: string) => readFileSync(join(FIXTURES, name), 'utf8')
 const FIXTURE_PREFIX = 'https://www.figma.com/oauth/mcp?response_type=code&client_id=FAKECLIENTID'
 /** Adresse écrite par les essais : avec le retour local que le préréglage de Figma exige. */
 const PAGE_PREFIX = `${FIXTURE_PREFIX}&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback`
@@ -76,6 +77,11 @@ interface SetupOptions {
   servers?: McpServerEntry[]
   /** Sortie de `auth list` (fausse commande), modifiable en cours d'essai. */
   authList?: string
+  /**
+   * Déconnexion (fausse commande `auth logout`) : sortie, code de sortie et sortie de `auth list`
+   * qui la suit ; par défaut, rien d'écrit, code 0, `auth list` inchangé.
+   */
+  logout?: { stdout?: string; stderr?: string; code?: number; authList?: string }
 }
 
 function setup(options: SetupOptions = {}) {
@@ -97,7 +103,13 @@ function setup(options: SetupOptions = {}) {
       })
     } else if (args.includes('logout')) {
       commands.push(child)
-      queueMicrotask(() => child.end(0))
+      const logout = options.logout ?? {}
+      if (logout.authList !== undefined) world.authList = logout.authList
+      queueMicrotask(() => {
+        if (logout.stdout) child.write(logout.stdout)
+        if (logout.stderr) child.write(logout.stderr, 'stderr')
+        child.end(logout.code ?? 0)
+      })
     } else {
       attempts.push(child)
     }
@@ -539,13 +551,107 @@ describe('connexion d’un serveur MCP par l’agent : moteur (fiche 293, ADR-00
     expect((await t.engine.view('opencode', t.workspace)).servers[0]?.status).toBe('to-connect')
   })
 
-  it('« Se déconnecter » : commande de l’agent avec `--standalone`, puis état relu', async () => {
-    const t = setup({ authList: CONNECTED })
-    t.world.authList = '[]'
+  it('« Se déconnecter » : connexions lues, `auth logout` de chacune avec `--standalone`, état relu', async () => {
+    const t = setup({ authList: CONNECTED, logout: { authList: '[]' } })
     expect(await t.engine.disconnect('opencode', 'figma', t.workspace)).toEqual({ done: true })
-    expect(t.commands[0]?.args).toEqual(['mcp', 'logout', 'figma', '--standalone'])
-    expect(t.commands[1]?.args).toContain('list')
+    expect(t.commands.map((c) => c.args)).toEqual([
+      ['auth', 'list', '--format', 'json', '--standalone'],
+      ['auth', 'logout', 'mcp_abc', 'cred_1', '--standalone'],
+      ['auth', 'list', '--format', 'json', '--standalone']
+    ])
+    expect(t.commands.every((c) => c.options.cwd === t.workspace)).toBe(true)
     expect(t.last()).toEqual({ profileId: 'opencode', name: 'figma', status: 'to-connect' })
+  })
+
+  it('déconnexion relevée le 2026-11-28 (serveur pour tous les dossiers), rejouée : faite', async () => {
+    const t = setup({
+      authList: fixtureText('auth-list-connecte.json'),
+      logout: {
+        stdout: fixtureText('auth-logout-reussi.txt'),
+        authList: fixtureText('auth-list-apres-deconnexion.json')
+      }
+    })
+    expect(await t.engine.disconnect('opencode', 'figma', t.workspace)).toEqual({ done: true })
+    expect(t.commands[1]?.args).toEqual([
+      'auth',
+      'logout',
+      'mcp_FAKE0000000000000000000000',
+      'cred_FAKE0000000000000000000000',
+      '--standalone'
+    ])
+    expect(t.last()?.status).toBe('to-connect')
+  })
+
+  it('la fin se juge à l’état relu, jamais au code de sortie de la déconnexion', async () => {
+    // Code 1 (« No stored credentials », relevé) mais plus de connexion : faite.
+    const gone = setup({
+      authList: CONNECTED,
+      logout: { stdout: fixtureText('auth-logout-deja-fait.txt'), code: 1, authList: '[]' }
+    })
+    expect(await gone.engine.disconnect('opencode', 'figma', gone.workspace)).toEqual({
+      done: true
+    })
+    // Code 0 mais la connexion reste (cas de `mcp logout` relevé) : dit, en échec.
+    const kept = setup({
+      authList: fixtureText('auth-list-connecte.json'),
+      logout: { stderr: fixtureText('mcp-logout-global.stderr.txt'), code: 0 }
+    })
+    expect(await kept.engine.disconnect('opencode', 'figma', kept.workspace)).toEqual({
+      done: false,
+      reason: 'still-connected'
+    })
+    expect(kept.last()?.status).toBe('connected')
+  })
+
+  it('aucune connexion à oublier : rien de lancé, état relu', async () => {
+    const t = setup({ authList: '[]' })
+    expect(await t.engine.disconnect('opencode', 'figma', t.workspace)).toEqual({ done: true })
+    expect(t.commands.map((c) => c.args[1])).toEqual(['list', 'list'])
+  })
+
+  it('liste des connexions illisible : rien de lancé, jamais dit fait', async () => {
+    const t = setup({ authList: 'No authenticated integrations' })
+    expect(await t.engine.disconnect('opencode', 'figma', t.workspace)).toEqual({
+      done: false,
+      reason: 'unconfirmed'
+    })
+    expect(t.commands.map((c) => c.args[1])).toEqual(['list', 'list'])
+    expect(t.last()?.status).toBe('unknown')
+  })
+
+  it('deux connexions : deux `auth logout` ; la première sans réponse arrête la suite', async () => {
+    const two = JSON.stringify([
+      {
+        id: 'mcp_abc',
+        name: 'figma',
+        connections: [
+          { id: 'cred_1', method: 'oauth' },
+          { id: 'cred_2', method: 'oauth' }
+        ]
+      }
+    ])
+    const t = setup({ authList: two, logout: { authList: '[]' } })
+    expect(await t.engine.disconnect('opencode', 'figma', t.workspace)).toEqual({ done: true })
+    expect(t.commands.filter((c) => c.args[1] === 'logout').map((c) => c.args[3])).toEqual([
+      'cred_1',
+      'cred_2'
+    ])
+    const hang = setup({ authList: two })
+    hang.start.mockImplementation((_c, args, opts) => {
+      const child = new FakeChild(args, opts)
+      hang.commands.push(child)
+      if (args.includes('list')) {
+        queueMicrotask(() => {
+          child.write(two)
+          child.end(0)
+        })
+      }
+      return child as unknown as ChildProcess
+    })
+    const result = hang.engine.disconnect('opencode', 'figma', hang.workspace)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(await result).toEqual({ done: false, reason: 'timeout' })
+    expect(hang.commands.filter((c) => c.args[1] === 'logout')).toHaveLength(1)
   })
 
   it('commande d’état sans réponse : arrêtée au délai, état inconnu ; sortie énorme : illisible', async () => {
@@ -608,9 +714,11 @@ describe('issue d’une tentative (fiche 293)', () => {
     expect(attemptOutcome({ kind: 'cancel' }, {}, true, 'none')).toEqual({ status: 'to-connect' })
     expect(attemptOutcome({ kind: 'cancel' }, {}, true, undefined)).toEqual({ status: 'unknown' })
     expect(attemptOutcome({ kind: 'cancel' }, {}, true, 'expired')).toEqual({ status: 'expired' })
-    expect(attemptOutcome({ kind: 'exit' }, { refused: true }, true, 'none')).toEqual({
-      status: 'refused'
-    })
+    // Onglet de Figma fermé (pas de bouton de refus, relevé R2) : OpenCode finit sur son
+    // expiration, dite comme le délai.
+    expect(attemptOutcome({ kind: 'exit' }, { expired: true, failed: true }, true, 'none')).toEqual(
+      { status: 'error', reason: 'timeout' }
+    )
     expect(attemptOutcome({ kind: 'spawn-failed', missing: false }, {}, false, 'none')).toEqual({
       status: 'error',
       reason: 'stopped'

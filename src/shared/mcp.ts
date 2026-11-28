@@ -61,7 +61,8 @@ export interface McpAgentView {
  * - `unknown` : l'état n'a pas pu être relu chez l'agent ;
  * - `to-connect`, `connected`, `expired` : relus chez l'agent (`auth list`) ;
  * - `connecting` : tentative en cours dans le main ;
- * - `refused`, `error`, `no-page` : fin de la dernière tentative ;
+ * - `error`, `no-page` : fin de la dernière tentative (pas de « refusé » : la page de Figma n'a
+ *   pas de bouton de refus, fermer l'onglet mène au délai ou à « Annuler », relevé R2) ;
  * - `agent-missing` : commande de l'agent introuvable, rien de lancé.
  */
 export type McpAuthStatus =
@@ -70,7 +71,6 @@ export type McpAuthStatus =
   | 'connecting'
   | 'connected'
   | 'expired'
-  | 'refused'
   | 'error'
   | 'no-page'
   | 'agent-missing'

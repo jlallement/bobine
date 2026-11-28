@@ -26,12 +26,6 @@ const URL_RELEVEE =
 describe('connexion d’un serveur MCP par OpenCode 2.3.0 (fiche 293, sorties relevées)', () => {
   it('arguments : `--standalone` toujours, sauf la commande à copier dans un terminal', () => {
     expect(OPENCODE_MCP_AUTH.connectArgs('figma')).toEqual(['mcp', 'auth', 'figma', '--standalone'])
-    expect(OPENCODE_MCP_AUTH.disconnectArgs('figma')).toEqual([
-      'mcp',
-      'logout',
-      'figma',
-      '--standalone'
-    ])
     expect(OPENCODE_MCP_AUTH.statesArgs()).toEqual([
       'auth',
       'list',
@@ -164,5 +158,76 @@ describe('état des connexions : `opencode auth list --format json` (fiche 293)'
     expect(OPENCODE_MCP_AUTH.readStates('No authenticated integrations')).toBeUndefined()
     expect(OPENCODE_MCP_AUTH.readStates('')).toBeUndefined()
     expect(OPENCODE_MCP_AUTH.readStates('{"figma": "stored"}')).toBeUndefined()
+  })
+})
+
+describe('déconnexion par OpenCode 2.3.0 (fiche 293, relevé du 2026-11-28)', () => {
+  const listed = fixture('auth-list-connecte.json').toString('utf8')
+  const LOGOUT = [
+    'auth',
+    'logout',
+    'mcp_FAKE0000000000000000000000',
+    'cred_FAKE0000000000000000000000',
+    '--standalone'
+  ]
+  const integration = (id: unknown, name: string, connections: unknown[]) => ({
+    id,
+    name,
+    connections
+  })
+  const oauth = (id: unknown) => ({ type: 'credential', id, label: 'x', method: 'oauth' })
+
+  it('`auth logout <intégration> <connexion> --standalone`, ids lus dans `auth list` relevé', () => {
+    expect(OPENCODE_MCP_AUTH.disconnectCommands('figma', listed)).toEqual([LOGOUT])
+  })
+
+  it('jamais `mcp logout` : relevé « MCP server not found », connexion gardée (dossier et global)', () => {
+    for (const name of ['mcp-logout-dossier.stderr.txt', 'mcp-logout-global.stderr.txt']) {
+      expect(fixture(name).toString('utf8')).toContain('Error: MCP server not found: figma')
+    }
+    const all = JSON.stringify(OPENCODE_MCP_AUTH.disconnectCommands('figma', listed))
+    expect(all).not.toContain('"mcp"')
+  })
+
+  it('rien à oublier : autre serveur, liste vide relevée après la déconnexion', () => {
+    expect(OPENCODE_MCP_AUTH.disconnectCommands('maquettes', listed)).toEqual([])
+    const after = fixture('auth-list-apres-deconnexion.json').toString('utf8')
+    expect(after.trim()).toBe('[]')
+    expect(OPENCODE_MCP_AUTH.disconnectCommands('figma', after)).toEqual([])
+  })
+
+  it('sortie illisible : `undefined`, rien de lancé', () => {
+    for (const out of ['No authenticated integrations', '', '{}', 'null', '[', '"figma"']) {
+      expect(OPENCODE_MCP_AUTH.disconnectCommands('figma', out), out).toBeUndefined()
+    }
+  })
+
+  it('une commande par connexion `oauth` ; ni fournisseur de modèles de même nom, ni autre méthode', () => {
+    const list = JSON.stringify([
+      integration('figma', 'figma', [oauth('cred_provider')]),
+      integration('mcp_a1', 'figma', [
+        oauth('cred_1'),
+        { type: 'credential', id: 'cred_key', method: 'api' },
+        oauth('cred_2'),
+        'pas un objet'
+      ]),
+      integration('mcp_b2', 'autre', [oauth('cred_3')])
+    ])
+    expect(OPENCODE_MCP_AUTH.disconnectCommands('figma', list)).toEqual([
+      ['auth', 'logout', 'mcp_a1', 'cred_1', '--standalone'],
+      ['auth', 'logout', 'mcp_a1', 'cred_2', '--standalone']
+    ])
+  })
+
+  it('ids inattendus jamais passés en argument (option, espace, longueur, type)', () => {
+    const bad = ['-x', '--standalone', 'cred 1', 'cred;1', '', 'c'.repeat(129), 7, null, 'créd']
+    const list = JSON.stringify([
+      integration('mcp_ok', 'figma', [...bad.map(oauth), oauth('c'.repeat(128))]),
+      integration('mcp_x/y', 'figma', [oauth('cred_1')]),
+      integration('mcp_a b', 'figma', [oauth('cred_1')])
+    ])
+    expect(OPENCODE_MCP_AUTH.disconnectCommands('figma', list)).toEqual([
+      ['auth', 'logout', 'mcp_ok', 'c'.repeat(128), '--standalone']
+    ])
   })
 })

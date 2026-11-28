@@ -12,7 +12,10 @@
  *   `approve: true`, la connexion est notée et « Connected to <nom> » ; `hang` : la page, puis
  *   rien (l'app arrête la commande : « Annuler », délai) ; `unexpected` : une page sur un autre
  *   hôte ; `unknown-command` : commande inconnue, sans page (OpenCode trop ancien) ;
- * - `mcp logout <nom> --standalone` : la connexion est oubliée (`logout: 'keep'` : gardée) ;
+ * - `auth logout <id de l'intégration> <id de la connexion> --standalone` : la connexion est oubliée
+ *   (`logout: 'keep'` : gardée), sortie et codes relevés le 2026-11-28 ;
+ * - `mcp logout <nom> --standalone` : comme OpenCode 2.3.0 relevé, « Error: MCP server not found »,
+ *   code 1, connexion gardée (l'app ne doit plus s'en servir) ;
  * - `auth list --format json --standalone` : les connexions notées, au format relevé (R5) ;
  *   `holdList: true` : la réponse attend que l'essai remette `holdList` à faux (relecture lente
  *   rejouée de façon déterministe, 25 s au plus).
@@ -57,11 +60,30 @@ if (first === 'auth' && second === 'list') {
     ]
   }))
   process.stdout.write(`${JSON.stringify(list)}\n`)
-} else if (first === 'mcp' && second === 'logout') {
+} else if (first === 'auth' && second === 'logout') {
+  const [, , target, credential] = args
   const state = note()
-  if (state.logout !== 'keep') delete state.connected?.[name]
+  const server = Object.keys(state.connected ?? {}).find(
+    (s) => `mcp_${s}` === target && `cred_${s}` === credential
+  )
+  const out = (line) => process.stdout.write(`${line}\n`)
+  out('┌  Log out of an account')
+  out('│')
+  if (!server) {
+    out(`■  No stored credentials for ${String(target).replace(/^mcp_/, '')}`)
+    out('│')
+    out('└  Failed')
+    process.exit(1)
+  }
+  if (state.logout !== 'keep') delete state.connected[server]
   write(state)
-  process.stdout.write(`Removed OAuth credentials for ${name}\n`)
+  out(`◇  Removed account from ${server}`)
+  out('│')
+  out('└  Done')
+} else if (first === 'mcp' && second === 'logout') {
+  note()
+  process.stderr.write(`Error: MCP server not found: ${name}\n`)
+  process.exit(1)
 } else if (first === 'mcp' && second === 'auth') {
   const { mode } = note()
   if (mode === 'unknown-command') {

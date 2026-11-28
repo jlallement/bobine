@@ -203,9 +203,10 @@ export async function mcpFigmaSuite(scheme) {
         await h.waitStatus('to-connect')
         check(
           !state().connected.figma &&
-            calls().some((c) => c.join(' ') === 'mcp logout figma --standalone') &&
+            calls().some((c) => c.join(' ') === 'auth logout mcp_figma cred_figma --standalone') &&
+            !calls().some((c) => c[0] === 'mcp' && c[1] === 'logout') &&
             (await h.text()) === L('mcp.auth.toConnect'),
-          'déconnecté : `mcp logout figma --standalone`, état relu « À connecter », serveur gardé'
+          'déconnecté : `auth logout <intégration> <connexion> --standalone` (ids lus dans `auth list`), état relu « À connecter », serveur gardé'
         )
         await h.oneLine()
         await h.shots('c4-figma-a-connecter')

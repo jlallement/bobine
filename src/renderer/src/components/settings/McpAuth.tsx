@@ -68,7 +68,6 @@ const DOTS: Record<McpAuthState['status'], { state: DotState; label: DotLabel }>
   connecting: { state: 'testing', label: 'connecting' },
   connected: { state: 'ok', label: 'connected' },
   expired: { state: 'warn', label: 'expired' },
-  refused: { state: 'error', label: 'authError' },
   error: { state: 'error', label: 'authError' },
   'no-page': { state: 'unknown', label: 'toConnect' },
   'agent-missing': { state: 'unknown', label: 'authUnknown' }
@@ -363,9 +362,7 @@ function errorTexts(
   parts: Pick<LineParts, 'agent' | 'minutes' | 'expected'>
 ): { text: ReactNode; detail: string } {
   const { agent, minutes } = parts
-  // TODO(R2) : le refus sur la page n'est pas relevé ; le main ne rend jamais `refused`
-  // aujourd'hui. S'il arrivait, il est dit comme l'échec générique, sans inventer de texte.
-  const reason = state.status === 'error' ? (state.reason ?? 'failed') : 'failed'
+  const reason = state.reason ?? 'failed'
   switch (reason) {
     case 'timeout':
       return {
@@ -435,7 +432,6 @@ function lineOf(state: McpAuthState, parts: LineParts): Line {
         tip: tr('mcp.auth.expiredTip', { agent }),
         actions: [parts.reconnect]
       }
-    case 'refused':
     case 'error': {
       const { text, detail } = errorTexts(state, parts)
       return {

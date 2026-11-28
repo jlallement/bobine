@@ -4,7 +4,8 @@
  * du processus, journal qui fuyait, déconnexion ratée dite faite). Seules retouches : imports
  * inutilisés retirés et `!` remplacé par `first()` (règles ESLint du dépôt) ; au second passage, R4
  * réécrit sur le contrat actuel, et les adresses de R1 à R3 dotées du `redirect_uri` local que le
- * préréglage exige (sans lui, ces essais ne pouvaient plus échouer).
+ * préréglage exige (sans lui, ces essais ne pouvaient plus échouer) ; le 2026-11-28, R4 répond
+ * d'abord à la liste des connexions que la déconnexion lit avant `auth logout` (assertions intactes).
  */
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -190,6 +191,14 @@ describe('REVUE 293 : preuves', () => {
     // pouvait plus échouer.
     const w = world2([figma()], true)
     const p = w.engine.disconnect('opencode', 'figma', tmpdir())
+    await flush()
+    // 2026-11-28 : la déconnexion lit d'abord les connexions (ids pour `auth logout`, relevé) ;
+    // seule retouche, la commande de déconnexion reste sans réponse.
+    w.releaseList(
+      JSON.stringify([
+        { id: 'mcp_a', name: 'figma', connections: [{ id: 'cred_1', method: 'oauth' }] }
+      ])
+    )
     await flush()
     await vi.advanceTimersByTimeAsync(30_000)
     if (w.lists.length) w.releaseList('[]')
