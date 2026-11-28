@@ -10,7 +10,9 @@ import {
   deviceColorScheme,
   deviceScreen,
   findDevice,
-  isScreenSize
+  isScreenSize,
+  parsePastedSize,
+  parseSizeField
 } from './browser-devices'
 
 describe('liste d’appareils (fiche 295)', () => {
@@ -109,5 +111,40 @@ describe('taille et thème d’un réglage (fiche 295)', () => {
     expect(deviceColorScheme(undefined)).toBeUndefined()
     expect(deviceColorScheme({ kind: 'responsive', colorScheme: null })).toBeUndefined()
     expect(deviceColorScheme({ kind: 'responsive', colorScheme: 'dark' })).toBe('dark')
+  })
+})
+
+describe('taille collée, valeur tapée (fiche 295, lot 2)', () => {
+  it.each([
+    ['390x844', { width: 390, height: 844 }],
+    ['390 × 844', { width: 390, height: 844 }],
+    ['390,844', { width: 390, height: 844 }],
+    ['390 844', { width: 390, height: 844 }],
+    [' 390X844 ', { width: 390, height: 844 }],
+    ['199x5000', { width: 199, height: 5000 }]
+  ])('« %s » remplit les deux champs', (text, size) => {
+    expect(parsePastedSize(text)).toEqual(size)
+  })
+
+  it.each(['390', 'abc', '390x', 'x844', '390x844x2', '390;844', '-390x844', '390.5x844', ''])(
+    '« %s » n’est pas une taille collée',
+    (text) => {
+      expect(parsePastedSize(text)).toBeUndefined()
+    }
+  )
+
+  it.each([
+    ['390', 390],
+    [' 844 ', 844],
+    ['390,6', 391],
+    ['390.4', 390],
+    ['0', 0],
+    ['4001', 4001]
+  ])('« %s » tapé vaut %d (bornes vérifiées à part)', (text, value) => {
+    expect(parseSizeField(text)).toBe(value)
+  })
+
+  it.each(['', 'abc', '3 90', '-5', '1e3', '390px'])('« %s » tapé n’est pas un nombre', (text) => {
+    expect(parseSizeField(text)).toBeUndefined()
   })
 })

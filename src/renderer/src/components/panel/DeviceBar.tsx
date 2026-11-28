@@ -1,0 +1,658 @@
+import * as Dropdown from '@radix-ui/react-dropdown-menu'
+import {
+  Bot,
+  Check,
+  ChevronDown,
+  CircleExclamationPoint,
+  Contrast,
+  Monitor,
+  MonitorSmartphone,
+  Hand,
+  Moon,
+  RotateCcwSquare,
+  RotateCw,
+  Smartphone,
+  Sun
+} from 'lucide-react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import type { BrowserDeviceRequest, BrowserState } from '@shared/browser'
+import {
+  BROWSER_DEVICES,
+  SCREEN_SIZE_MAX,
+  SCREEN_SIZE_MIN,
+  deviceScreen,
+  isScreenSize,
+  parsePastedSize,
+  parseSizeField
+} from '@shared/browser-devices'
+import { Tip } from '../common/Menus'
+import {
+  agentHolds,
+  agentWhat,
+  chosen,
+  customFrom,
+  deviceLabel,
+  menuValue,
+  presetName,
+  rotated,
+  scalePercent,
+  shownSize,
+  shownTheme,
+  stepped,
+  withTheme,
+  type ThemeChoice
+} from './device-bar-model'
+import '../../device-bar.css'
+
+/** `t` des fonctions pures du modèle : clés construites à partir de la liste d'appareils. */
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+/**
+ * Dernier réglage de chaque conversation (fiche 295, mémoire jusqu'à la fermeture de l'app) :
+ * refermer la barre le retire du main (largeur du panneau, thème Auto) ; la rouvrir le rend.
+ */
+const lastDevices = new Map<string, BrowserDeviceRequest>()
+const RESPONSIVE: BrowserDeviceRequest = { kind: 'responsive', colorScheme: null }
+
+/** Envoie le réglage au main pour l'onglet regardé (tout geste y efface l'essai de l'agent). */
+function sendDevice(state: BrowserState, device: BrowserDeviceRequest | null): Promise<void> {
+  if (device) lastDevices.set(state.conversationId, device)
+  // Un refus du main laisse l'état tel qu'il est : la barre montre toujours ce qui est posé.
+  return window.api.browser
+    .setDevice(state.conversationId, state.activeTab, device)
+    .catch(() => undefined)
+}
+
+/**
+ * Bouton « Appareil » de la barre d'adresse (fiche 295) : enfoncé tant que la barre est ouverte ;
+ * la barre **est** le réglage (fermée : largeur du panneau, thème Auto).
+ */
+export function DeviceButton({ state }: { state: BrowserState | null }) {
+  const { t } = useTranslation()
+  const open = !!state?.device
+  return (
+    <Tip label={t('browser.device.button')}>
+      <button
+        type="button"
+        className={`icon-button small${open ? ' active' : ''}`}
+        disabled={!state}
+        aria-pressed={open}
+        aria-label={t('browser.device.button')}
+        onClick={() => {
+          if (!state) return
+          void sendDevice(
+            state,
+            open ? null : (lastDevices.get(state.conversationId) ?? RESPONSIVE)
+          )
+        }}
+        data-testid="browser-device"
+      >
+        <MonitorSmartphone size={15} />
+      </button>
+    </Tip>
+  )
+}
+
+/**
+ * Barre « Appareil » (fiche 295, maquette validée) : menu d'appareils, largeur × hauteur,
+ * rotation, échelle, thème. **Hauteur fixe** : rien de ce que dit l'état (essai de l'agent,
+ * réglage non appliqué, valeurs) ne change la zone de la page, posée par le main sous la barre
+ * (sinon chaque prise de Chromium referait la mise en page). Seule une saisie invalide, geste de
+ * l'utilisateur, ajoute sa ligne d'erreur dessous.
+ */
+export function DeviceBar({ state: received }: { state: BrowserState }) {
+  const { t, i18n } = useTranslation()
+  const tr = t as unknown as Translate
+  // Réglage parti, pas encore revenu du main : la barre part de lui (deux gestes rapides, collage
+  // puis ↑, ne repartent pas de l'ancien). Retiré dès que le main a répondu.
+  const [pending, setPending] = useState<BrowserDeviceRequest | undefined>(undefined)
+  const state =
+    pending && agentHolds(received).screen === false ? { ...received, device: pending } : received
+  const device = state.device ?? RESPONSIVE
+  const holds = agentHolds(state)
+  const shown = shownSize(state)
+  const theme = shownTheme(state)
+  const scale = scalePercent(state)
+  const what = agentWhat(state, tr)
+  const errorId = useId()
+  const statusId = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [drafts, setDrafts] = useState<{ width?: string; height?: string }>({})
+  const [invalid, setInvalid] = useState<'width' | 'height' | undefined>(undefined)
+  const focusTrigger = useFocusWhenEnabled(trigger)
+
+  const number = new Intl.NumberFormat(i18n.language)
+  const edited =
+    (drafts.width !== undefined && drafts.width !== String(shown.width ?? '')) ||
+    (drafts.height !== undefined && drafts.height !== String(shown.height ?? ''))
+  const label = holds.screen
+    ? t('browser.device.agentLabel')
+    : edited
+      ? t('browser.device.custom')
+      : deviceLabel(device, tr)
+  const send = (next: BrowserDeviceRequest | undefined) => {
+    if (!next) return
+    setPending(next)
+    // L'état du main arrive avant la réponse de l'appel (même canal, dans l'ordre).
+    void sendDevice(state, next).finally(() =>
+      setPending((current) => (current === next ? undefined : current))
+    )
+  }
+  /** Applique une taille tapée, collée ou pas à pas ; invalide : rien ne part. */
+  const apply = (size: { width?: number; height?: number }, field: 'width' | 'height') => {
+    const values = [size.width, size.height].filter((v) => v !== undefined)
+    if (!values.every((v) => isScreenSize(v))) {
+      setInvalid(field)
+      return false
+    }
+    setInvalid(undefined)
+    setDrafts({})
+    send(customFrom(device, shown, size))
+    return true
+  }
+  const revert = () => {
+    setDrafts({})
+    setInvalid(undefined)
+  }
+
+  const field = (name: 'width' | 'height') => (
+    <SizeField
+      name={name}
+      label={t(name === 'width' ? 'browser.device.width' : 'browser.device.height')}
+      value={shown[name]}
+      auto={shown.auto}
+      draft={drafts[name]}
+      disabled={holds.screen}
+      invalid={invalid === name}
+      errorId={errorId}
+      tip={scale !== undefined ? t('browser.device.scaleTip', { percent: scale }) : undefined}
+      onDraft={(text) => setDrafts((d) => ({ ...d, [name]: text }))}
+      onCommit={(text) => {
+        const value = parseSizeField(text)
+        if (value === undefined) {
+          setInvalid(name)
+          return false
+        }
+        return apply({ [name]: value }, name)
+      }}
+      onPastePair={(pair) => {
+        setDrafts({ width: String(pair.width), height: String(pair.height) })
+        return apply(pair, name)
+      }}
+      onStep={(delta) => {
+        const base = parseSizeField(drafts[name] ?? '') ?? shown[name]
+        if (base !== undefined) apply({ [name]: stepped(base, delta) }, name)
+      }}
+      onCancel={() => {
+        revert()
+        focusTrigger()
+      }}
+      onLeave={(text) => {
+        const value = parseSizeField(text)
+        if (value === undefined || !isScreenSize(value)) revert()
+        else apply({ [name]: value }, name)
+      }}
+    />
+  )
+
+  return (
+    <>
+      <div
+        className="device-bar"
+        role="toolbar"
+        aria-label={t('browser.device.bar')}
+        data-testid="device-bar"
+        data-status={what !== undefined || state.unapplied ? '' : undefined}
+      >
+        <DeviceMenu
+          triggerRef={trigger}
+          device={device}
+          label={label}
+          agent={holds.screen}
+          onChoose={(value) => {
+            revert()
+            send(chosen(value, device.colorScheme))
+          }}
+        />
+        <span className="device-size">
+          {field('width')}
+          <span aria-hidden="true">{t('browser.device.times')}</span>
+          {field('height')}
+        </span>
+        <Tip label={t('browser.device.rotate')}>
+          <button
+            type="button"
+            className="icon-button small"
+            aria-label={t('browser.device.rotate')}
+            disabled={holds.screen || device.kind === 'responsive'}
+            onClick={() => send(rotated(device))}
+            data-testid="device-rotate"
+          >
+            <RotateCcwSquare size={15} />
+          </button>
+        </Tip>
+        {scale !== undefined && (
+          <Tip label={t('browser.device.scaleTip', { percent: scale })}>
+            <span
+              className="device-scale"
+              aria-label={t('browser.device.scaleTip', { percent: scale })}
+              data-testid="device-scale"
+            >
+              {t('browser.device.scale', { percent: scale })}
+            </span>
+          </Tip>
+        )}
+        <div className="device-status" data-testid="device-status">
+          {what !== undefined ? (
+            <>
+              <span className="device-status-text" id={statusId}>
+                {t('browser.device.agent', { what })}
+              </span>
+              <Tip label={t('browser.device.agent', { what })}>
+                <button
+                  type="button"
+                  className="link-button device-status-action"
+                  aria-describedby={statusId}
+                  onClick={() => {
+                    revert()
+                    focusTrigger()
+                    void sendDevice(state, device)
+                  }}
+                  aria-label={t('browser.device.takeBack')}
+                  data-testid="device-take-back"
+                >
+                  <span className="device-status-action-icon" aria-hidden="true">
+                    <Hand size={14} />
+                  </span>
+                  <span className="device-status-action-text">{t('browser.device.takeBack')}</span>
+                </button>
+              </Tip>
+            </>
+          ) : state.unapplied ? (
+            <>
+              <CircleExclamationPoint size={13} className="device-status-icon" aria-hidden />
+              <span className="device-status-text" id={statusId}>
+                {t('browser.device.unapplied')}
+              </span>
+              <Tip label={t('browser.device.unapplied')}>
+                <button
+                  type="button"
+                  className="link-button device-status-action"
+                  aria-describedby={statusId}
+                  onClick={() => {
+                    focusTrigger()
+                    void sendDevice(state, device)
+                  }}
+                  aria-label={t('browser.device.retry')}
+                  data-testid="device-retry"
+                >
+                  <span className="device-status-action-icon" aria-hidden="true">
+                    <RotateCw size={14} />
+                  </span>
+                  <span className="device-status-action-text">{t('browser.device.retry')}</span>
+                </button>
+              </Tip>
+            </>
+          ) : null}
+        </div>
+        <ThemeChoices
+          value={theme}
+          disabled={holds.colorScheme}
+          onChange={(next) => send(withTheme(device, next))}
+        />
+        <span className="sr-only" aria-live="polite" data-testid="device-announce">
+          {what !== undefined
+            ? t('browser.device.agent', { what })
+            : t('browser.device.announce', {
+                name: deviceLabel(device, tr),
+                size: t('browser.device.size', {
+                  width: shown.width ?? '',
+                  height: shown.height ?? ''
+                })
+              })}
+        </span>
+      </div>
+      {invalid && (
+        <div className="browser-error" id={errorId} role="alert" data-testid="device-invalid">
+          {t('browser.device.invalid', {
+            min: number.format(SCREEN_SIZE_MIN),
+            max: number.format(SCREEN_SIZE_MAX)
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * Le focus va au menu d'appareils dès qu'il le peut : tout de suite, ou une fois rendu à
+ * l'utilisateur (« Reprendre la main » : le menu, tenu par l'agent, était désactivé).
+ */
+function useFocusWhenEnabled(target: RefObject<HTMLButtonElement | null>): () => void {
+  const pending = useRef(false)
+  useEffect(() => {
+    const element = target.current
+    if (pending.current && element && !element.disabled) {
+      pending.current = false
+      element.focus()
+    }
+  })
+  return () => {
+    const element = target.current
+    if (element && !element.disabled) element.focus()
+    else pending.current = true
+  }
+}
+
+/** Icône du choix : téléphone ou tablette, écran d'ordinateur, ou les deux (Adaptatif). */
+function deviceIcon(device: BrowserDeviceRequest): ReactNode {
+  if (device.kind === 'responsive') return <MonitorSmartphone size={14} />
+  const mobile = deviceScreen(device)?.mobile ?? false
+  return mobile ? <Smartphone size={14} /> : <Monitor size={14} />
+}
+
+function DeviceMenu({
+  triggerRef,
+  device,
+  label,
+  agent,
+  onChoose
+}: {
+  triggerRef: RefObject<HTMLButtonElement | null>
+  device: BrowserDeviceRequest
+  label: string
+  agent: boolean
+  onChoose: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  const tr = t as unknown as Translate
+  const footId = useId()
+  const custom = device.kind === 'custom' ? device : undefined
+  return (
+    <Dropdown.Root>
+      <Dropdown.Trigger
+        ref={triggerRef}
+        className={`device-trigger${agent ? ' agent' : ''}`}
+        disabled={agent}
+        aria-label={t('browser.device.menu', { name: label })}
+        data-testid="device-menu"
+      >
+        <span className="device-trigger-icon" aria-hidden="true">
+          {agent ? <Bot size={14} /> : deviceIcon(device)}
+        </span>
+        <span className="device-trigger-text">{label}</span>
+        <ChevronDown size={13} className="device-trigger-chevron" aria-hidden="true" />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          className="menu device-menu"
+          align="start"
+          side="bottom"
+          sideOffset={6}
+          collisionPadding={12}
+          aria-describedby={footId}
+          data-testid="device-menu-list"
+        >
+          <Dropdown.RadioGroup value={menuValue(device)} onValueChange={onChoose}>
+            <MenuChoice value="responsive" name={t('browser.device.responsive')}>
+              {t('browser.device.responsiveHint')}
+            </MenuChoice>
+            <Dropdown.Separator className="menu-separator" />
+            {BROWSER_DEVICES.map((preset) => (
+              <MenuChoice key={preset.id} value={preset.id} name={presetName(preset, tr)}>
+                {t('browser.device.size', { width: preset.width, height: preset.height })}
+              </MenuChoice>
+            ))}
+            {custom && (
+              <MenuChoice value="custom" name={t('browser.device.custom')}>
+                {t('browser.device.size', { width: custom.width, height: custom.height })}
+              </MenuChoice>
+            )}
+          </Dropdown.RadioGroup>
+          <Dropdown.Separator className="menu-separator" />
+          <div className="menu-foot device-menu-foot" id={footId}>
+            <p>{t('browser.device.honest')}</p>
+            <p>{t('browser.device.reload')}</p>
+          </div>
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  )
+}
+
+function MenuChoice({
+  value,
+  name,
+  children
+}: {
+  value: string
+  name: string
+  children: ReactNode
+}) {
+  return (
+    <Dropdown.RadioItem
+      value={value}
+      className="menu-item device-menu-item"
+      data-testid={`device-choice-${value}`}
+    >
+      <span className="device-menu-check">
+        <Dropdown.ItemIndicator>
+          <Check size={14} className="menu-check" />
+        </Dropdown.ItemIndicator>
+      </span>
+      <span className="menu-text">{name}</span>
+      <span className="menu-value device-menu-size">{children}</span>
+    </Dropdown.RadioItem>
+  )
+}
+
+/**
+ * Champ de largeur ou de hauteur (fiche 295) : Entrée ou sortie appliquent, Échap rend la dernière
+ * valeur appliquée, ↑ / ↓ ± 1 et Maj ± 10 tout de suite, « 390x844 » collé remplit les deux.
+ */
+function SizeField({
+  name,
+  label,
+  value,
+  auto,
+  draft,
+  disabled,
+  invalid,
+  errorId,
+  tip,
+  onDraft,
+  onCommit,
+  onPastePair,
+  onStep,
+  onCancel,
+  onLeave
+}: {
+  name: 'width' | 'height'
+  label: string
+  value: number | undefined
+  auto: boolean
+  draft: string | undefined
+  disabled: boolean
+  invalid: boolean
+  errorId: string
+  /** Échelle de la page, dite ici quand la barre est trop étroite pour l'afficher. */
+  tip: string | undefined
+  onDraft: (text: string) => void
+  onCommit: (text: string) => boolean
+  onPastePair: (pair: { width: number; height: number }) => boolean
+  onStep: (delta: number) => void
+  onCancel: () => void
+  onLeave: (text: string) => void
+}) {
+  const cancelled = useRef(false)
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (draft !== undefined) onCommit(draft)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelled.current = true
+      onCancel()
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      const step = event.shiftKey ? 10 : 1
+      onStep(event.key === 'ArrowUp' ? step : -step)
+    }
+  }
+  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pair = parsePastedSize(event.clipboardData.getData('text'))
+    if (!pair) return
+    event.preventDefault()
+    onPastePair(pair)
+  }
+  const input = (
+    <input
+      className={`device-field${auto && draft === undefined ? ' auto' : ''}${disabled ? ' agent' : ''}`}
+      value={draft ?? (value === undefined ? '' : String(value))}
+      inputMode="numeric"
+      autoComplete="off"
+      spellCheck={false}
+      disabled={disabled}
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorId : undefined}
+      onChange={(event) => onDraft(event.target.value)}
+      onKeyDown={onKeyDown}
+      onPaste={onPaste}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={() => {
+        if (cancelled.current) {
+          cancelled.current = false
+          return
+        }
+        if (draft !== undefined) onLeave(draft)
+      }}
+      data-testid={`device-${name}`}
+    />
+  )
+  return tip ? (
+    <Tip label={tip} className="device-field-tip">
+      {input}
+    </Tip>
+  ) : (
+    input
+  )
+}
+
+const THEMES: { value: ThemeChoice; key: string; icon: ReactNode }[] = [
+  { value: 'auto', key: 'browser.device.themeAuto', icon: <Contrast size={14} /> },
+  { value: 'light', key: 'browser.device.themeLight', icon: <Sun size={14} /> },
+  { value: 'dark', key: 'browser.device.themeDark', icon: <Moon size={14} /> }
+]
+
+/**
+ * Thème de la page : Auto, Clair, Sombre (groupe de boutons, flèches comme des boutons radio) ;
+ * barre étroite : un bouton à icône qui ouvre le même choix en menu.
+ */
+function ThemeChoices({
+  value,
+  disabled,
+  onChange
+}: {
+  value: ThemeChoice
+  disabled: boolean
+  onChange: (value: ThemeChoice) => void
+}) {
+  const { t } = useTranslation()
+  const tr = t as unknown as Translate
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const index = THEMES.findIndex((theme) => theme.value === value)
+  const move = (event: KeyboardEvent, from: number) => {
+    const delta =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? -1
+          : 0
+    if (!delta) return
+    event.preventDefault()
+    const next = (from + delta + THEMES.length) % THEMES.length
+    buttons.current[next]?.focus()
+    onChange((THEMES[next] as (typeof THEMES)[number]).value)
+  }
+  const current = THEMES[index] ?? (THEMES[0] as (typeof THEMES)[number])
+  return (
+    <>
+      <Tip label={t('browser.device.themeTip')}>
+        <div
+          className="segmented device-theme"
+          role="radiogroup"
+          aria-label={t('browser.device.theme')}
+          aria-disabled={disabled || undefined}
+          data-testid="device-theme"
+        >
+          {THEMES.map((theme, i) => (
+            <button
+              key={theme.value}
+              ref={(element) => {
+                buttons.current[i] = element
+              }}
+              type="button"
+              role="radio"
+              aria-checked={theme.value === value}
+              tabIndex={theme.value === value ? 0 : -1}
+              disabled={disabled}
+              className={theme.value === value ? 'active' : ''}
+              onClick={() => onChange(theme.value)}
+              onKeyDown={(event) => move(event, i)}
+              data-testid={`device-theme-${theme.value}`}
+            >
+              {tr(theme.key)}
+            </button>
+          ))}
+        </div>
+      </Tip>
+      <Dropdown.Root>
+        <Tip label={t('browser.device.themeCurrent', { theme: tr(current.key) })}>
+          <Dropdown.Trigger
+            className="icon-button small device-theme-compact"
+            disabled={disabled}
+            aria-label={t('browser.device.themeCurrent', { theme: tr(current.key) })}
+            data-testid="device-theme-menu"
+          >
+            {current.icon}
+          </Dropdown.Trigger>
+        </Tip>
+        <Dropdown.Portal>
+          <Dropdown.Content className="menu" align="end" sideOffset={6} collisionPadding={12}>
+            <Dropdown.RadioGroup
+              value={value}
+              onValueChange={(next) => onChange(next as ThemeChoice)}
+            >
+              {THEMES.map((theme) => (
+                <Dropdown.RadioItem
+                  key={theme.value}
+                  value={theme.value}
+                  className="menu-item device-menu-item"
+                >
+                  <span className="device-menu-check">
+                    <Dropdown.ItemIndicator>
+                      <Check size={14} className="menu-check" />
+                    </Dropdown.ItemIndicator>
+                  </span>
+                  <span className="menu-text">{tr(theme.key)}</span>
+                </Dropdown.RadioItem>
+              ))}
+            </Dropdown.RadioGroup>
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+    </>
+  )
+}

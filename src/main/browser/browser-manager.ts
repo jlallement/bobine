@@ -53,6 +53,7 @@ import { CertificateGuard } from './certificate-guard'
 import { certificateSite, type CertificateMemory } from './certificate-exceptions'
 import { agentActive, guardNavigations, stopsAgentNavigation } from './navigation-guard'
 import {
+  cssViewport,
   emulationFrame,
   nextZoom,
   pageShortcut,
@@ -103,6 +104,10 @@ interface Browser {
   bounds: BrowserBounds | undefined
   /** Dernier emplacement connu : la taille imposée par l'agent s'y ajuste, panneau fermé. */
   area: BrowserBounds
+  /** Taille de la zone annoncée à l'interface (`BrowserState.areaSize`), pour ne l'émettre qu'au changement. */
+  areaKey?: string
+  /** La zone a été mesurée par l'interface au moins une fois (sinon `area` est la taille par défaut). */
+  areaKnown?: boolean
 }
 
 export interface BrowserManagerOptions {
@@ -207,7 +212,15 @@ export class BrowserManager {
     const browser = this.browser(conversationId)
     browser.bounds = windowBounds(bounds, this.uiZoom())
     browser.area = browser.bounds
+    browser.areaKnown = true
     this.layout(browser)
+    // Taille de la zone (champs de la barre « Appareil » en Adaptatif, fiche 295) : annoncée quand
+    // elle change. L'interface n'en change pas sa mise en page (zone indépendante de l'état).
+    const key = JSON.stringify(this.areaSize(conversationId))
+    if (key !== browser.areaKey) {
+      browser.areaKey = key
+      this.emit(conversationId)
+    }
     // Onglet ouvert par l'utilisateur : le clavier va à la page (seconde chasse rc.4).
     if (focus) this.currentTab(conversationId)?.view.webContents.focus()
   }
@@ -319,10 +332,22 @@ export class BrowserManager {
       canGoBack: contents.navigationHistory.canGoBack(),
       canGoForward: contents.navigationHistory.canGoForward(),
       zoom: contents.getZoomFactor(),
+      ...(this.areaSize(conversationId) ? { areaSize: this.areaSize(conversationId) } : {}),
       ...this.devices.view(conversationId, tab),
       ...(tab.certificate ? { certificate: tab.certificate } : {}),
       ...this.certificates.insecureOf(tab)
     }
+  }
+
+  /**
+   * Taille de la zone de la page, en pixels CSS de la page de l'onglet actif (son zoom compris) :
+   * ce que la page aurait sans taille réglée (fiche 295). Absente tant que la zone n'est pas connue.
+   */
+  private areaSize(conversationId: string): { width: number; height: number } | undefined {
+    const browser = this.browsers.get(conversationId)
+    const tab = this.currentTab(conversationId)
+    if (!browser?.areaKnown || !tab) return undefined
+    return cssViewport(browser.area, tab.view.webContents.getZoomFactor())
   }
 
   /* ---------- Zoom et taille de la page (fiche 129) ---------- */

@@ -2295,7 +2295,50 @@ export type FrResources = {
     }
     readonly emulation: {
       readonly chip: '{{width}} × {{height}}'
-      readonly tip: 'Taille d’écran imposée par l’agent jusqu’à la fin de son tour, affichée à {{percent}} % pour tenir. Cliquer pour rendre à la page la largeur du panneau'
+      readonly tip: 'Essai de l’agent jusqu’à la fin de son tour, affiché à {{percent}} % pour tenir. Cliquer pour l’effacer'
+      readonly tipTheme: 'Thème essayé par l’agent jusqu’à la fin de son tour. Cliquer pour l’effacer'
+      readonly chipTheme: '{{size}} · {{theme}}'
+      readonly dark: 'sombre'
+      readonly light: 'clair'
+      readonly unapplied: 'Taille d’écran non appliquée à la page. Cliquer pour réessayer'
+    }
+    readonly device: {
+      readonly button: 'Taille d’écran et thème'
+      readonly bar: 'Appareil'
+      readonly menu: 'Appareil : {{name}}'
+      readonly responsive: 'Adaptatif'
+      readonly responsiveHint: 'largeur du panneau'
+      readonly custom: 'Taille libre'
+      readonly landscape: '{{name}}, paysage'
+      readonly laptop: 'Portable'
+      readonly desktop: 'Bureau'
+      readonly size: '{{width}} × {{height}}'
+      readonly width: 'Largeur (px)'
+      readonly height: 'Hauteur (px)'
+      readonly times: '×'
+      readonly rotate: 'Tourner l’écran'
+      readonly invalid: 'Entre {{min}} et {{max}} px.'
+      readonly scale: '{{percent}} %'
+      readonly scaleTip: 'Affichée à {{percent}} % pour tenir dans le panneau'
+      readonly theme: 'Thème de la page'
+      readonly themeCurrent: 'Thème de la page : {{theme}}'
+      readonly themeAuto: 'Auto'
+      readonly themeLight: 'Clair'
+      readonly themeDark: 'Sombre'
+      readonly themeTip: 'Seules les pages qui suivent le thème du système changent'
+      readonly honest: 'Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de l’écran du Mac.'
+      readonly reload: 'Une page qui cherche le tactile en se chargeant ne le voit qu’une fois rechargée.'
+      readonly agent: 'L’agent essaie {{what}} jusqu’à la fin de son tour'
+      readonly agentPanel: 'la largeur du panneau'
+      readonly agentPage: 'la page'
+      readonly agentDark: '{{what}} en sombre'
+      readonly agentLight: '{{what}} en clair'
+      readonly agentAuto: '{{what}} avec le thème du système'
+      readonly agentLabel: 'Essai de l’agent'
+      readonly takeBack: 'Reprendre la main'
+      readonly unapplied: 'Réglage non appliqué à la page'
+      readonly retry: 'Réessayer'
+      readonly announce: '{{name}}, {{size}}'
     }
     readonly annotate: {
       readonly button: 'Annoter la page : une remarque là où vous cliquez'
@@ -5876,6 +5919,9 @@ export type FrResources = {
       }
       readonly browser: {
         readonly download: { readonly show: 'Afficher dans le gestionnaire de fichiers' }
+        readonly device: {
+          readonly honest: 'Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de votre écran.'
+        }
       }
       readonly document: { readonly reveal: 'Montrer dans le gestionnaire de fichiers' }
       readonly discussion: {

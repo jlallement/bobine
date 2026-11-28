@@ -2,6 +2,23 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### New
+
+- **Browser: screen size and theme**: the “Device” button in the address bar opens a bar to see
+  the page as on a phone, a tablet or a laptop (iPhone 14, iPad mini, Laptop…), at a custom size,
+  rotated, and in a light or dark theme. The setting applies to every tab of the conversation;
+  closing the bar gives back the panel width. When the agent tries another size during its turn,
+  the bar shows it, “Take over” gives it back to you, and your setting comes back by itself at
+  the end of its turn.
+
+### Fixes
+
+- **Browser: page crashed during an alert**: a page that crashed while a dialog (`alert`,
+  `confirm`…) was open no longer answered the agent’s tools until the conversation was closed; it
+  now works again after a reload.
+
 ## 1.2.0-rc.2 — November 27, 2026
 
 ### New

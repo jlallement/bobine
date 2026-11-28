@@ -293,4 +293,6 @@ Bobine is an independent project. It is not affiliated with, endorsed by or spon
 the OpenCode project or Anthropic. IBM and IBM Bob are trademarks of International
 Business Machines Corporation. OpenCode, Claude and ChatGPT are names or trademarks of their
 respective owners. These names are used only to say which agents Bobine can work with, or which
-products inspired it.
+products inspired it. iPhone, iPad and iPad mini are trademarks of Apple Inc.; Pixel is a
+trademark of Google LLC. These names are used only to name the screen sizes the built-in browser
+can imitate.

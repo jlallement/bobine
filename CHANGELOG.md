@@ -2,6 +2,23 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Nouveau
+
+- **Navigateur : taille d’écran et thème** : le bouton « Appareil » de la barre d’adresse ouvre
+  une barre pour voir la page comme sur un téléphone, une tablette ou un portable (iPhone 14,
+  iPad mini, Portable…), à une taille libre, tournée, et en thème clair ou sombre. Le réglage vaut
+  pour tous les onglets de la conversation ; refermer la barre rend la largeur du panneau. Quand
+  l’agent essaie une autre taille pendant son tour, la barre le montre, « Reprendre la main » vous
+  la rend, et votre réglage revient de lui-même à la fin de son tour.
+
+### Corrections
+
+- **Navigateur : page plantée pendant une alerte** : une page qui plantait pendant qu’une boîte
+  (`alert`, `confirm`…) était ouverte ne répondait plus aux outils de l’agent jusqu’à la fermeture
+  de la conversation ; elle reprend après rechargement.
+
 ## 1.2.0-rc.2 — 27 novembre 2026
 
 ### Nouveau

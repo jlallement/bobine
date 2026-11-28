@@ -23,6 +23,12 @@ export interface BrowserState {
   /** Zoom de la page de l'onglet actif (1 = 100 %), propre à l'onglet (fiche 129). */
   zoom: number
   /**
+   * Taille de la zone de la page en pixels CSS de la page de l'onglet actif : celle qu'elle a sans
+   * taille réglée (champs de la barre « Appareil » en Adaptatif, fiche 295) ; absente tant que le
+   * panneau ne l'a pas mesurée.
+   */
+  areaSize?: { width: number; height: number }
+  /**
    * Taille d'écran **posée** sur la page de l'onglet actif, et sa réduction pour tenir dans la zone :
    * celle de l'essai de l'agent (`browser_resize`, jusqu'à la fin de son tour) ou du réglage de
    * l'utilisateur (fiche 295) ; absente : la page suit la largeur du panneau.

@@ -131,3 +131,24 @@ export function deviceColorScheme(
 ): BrowserColorScheme | undefined {
   return device?.colorScheme ?? undefined
 }
+
+/**
+ * Taille collée dans un champ de la barre « Appareil » : « 390x844 », « 390 × 844 », « 390,844 »
+ * ou « 390 844 » remplissent les deux champs ; tout autre texte : `undefined` (saisie ordinaire).
+ * Les bornes sont vérifiées ensuite, comme pour une saisie.
+ */
+export function parsePastedSize(text: string): { width: number; height: number } | undefined {
+  const match = /^\s*(\d{1,6})\s*(?:[x×,]|\s)\s*(\d{1,6})\s*$/i.exec(text)
+  if (!match) return undefined
+  return { width: Number(match[1]), height: Number(match[2]) }
+}
+
+/**
+ * Valeur tapée dans un champ : un entier, décimales arrondies (« 390,6 » ou « 390.6 » → 391) ;
+ * `undefined` si ce n'est pas un nombre (vide, « abc »). Les bornes sont vérifiées à part.
+ */
+export function parseSizeField(text: string): number | undefined {
+  const match = /^\s*(\d{1,6})(?:[.,](\d+))?\s*$/.exec(text)
+  if (!match) return undefined
+  return Math.round(Number(`${match[1]}.${match[2] ?? '0'}`))
+}

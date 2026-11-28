@@ -113,8 +113,19 @@ Avant d'ouvrir un site, il demande votre accord (voir
 -->
 - **Zoom.** La page ayant le focus : ⌘+, ⌘− et ⌘0. Une puce « 110 % » dans l'adresse remet la page
   à 100 % d'un clic. Les autres raccourcis : [Raccourcis clavier](raccourcis.md#navigateur).
-- **Taille d'écran.** Quand l'agent impose une taille (mobile…), une puce dans l'adresse le dit ;
-  un clic l'annule. Elle s'annule aussi à la fin de son tour.
+- **Taille d'écran et thème.** Le bouton **Appareil** de la barre d'adresse ouvre une barre :
+  choisissez un appareil (iPhone SE, iPhone 14, iPad mini, Portable…, avec sa taille), une
+  largeur × hauteur libre (bornes 200 à 4 000 px ; « 390x844 » collé remplit les deux champs ;
+  ↑ / ↓ par 1, ⇧ par 10 ; Échap annule), tournez l'écran, et forcez le thème de la page (Auto,
+  Clair, Sombre). Une page plus grande que le panneau est réduite pour tenir (l'échelle s'affiche).
+  Le réglage vaut pour tous les onglets de la conversation, jusqu'à la fermeture de Bobine ;
+  refermer la barre rend la largeur du panneau et le thème Auto. Seule la taille de l'écran est
+  imitée, en tactile : ce n'est pas le vrai appareil (même navigateur, même densité d'écran), et
+  une page qui cherche le tactile en se chargeant ne le voit qu'une fois rechargée.
+- **Quand l'agent essaie une taille.** Pendant son tour, l'agent peut essayer une autre taille ou
+  un autre thème : une puce dans l'adresse le dit (« 375 × 812 · sombre »), la barre montre ses
+  valeurs grisées, et **Reprendre la main** (ou un clic sur la puce) rend votre réglage tout de
+  suite. Sinon il revient seul à la fin de son tour.
 - **Joindre cette page au message** : l'icône de la barre d'outils joint une capture de la page à
   votre prochain message.
 - **Téléchargements.** Chaque fichier demande « Enregistrer sous », même quand c'est l'agent qui

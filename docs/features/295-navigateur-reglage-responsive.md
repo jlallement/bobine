@@ -1,7 +1,8 @@
 # 295 — Navigateur intégré : taille d'écran et thème réglés par l'utilisateur
 
-- **Statut** : en cours (1.3) — maquette validée et ADR-0078 accepté par Jérôme le 2026-11-28 ;
-  lots 0 (sonde) et 1 (moteur, main) en cours
+- **Statut** : fait (1.3), en relecture — maquette validée et ADR-0078 accepté par Jérôme le
+  2026-11-28 ; lots 0 (sonde), 1 (moteur), 2 (interface) et 3 (e2e, docs) faits ; second passage
+  de la revue adverse corrigé
 - **Dépend de** : 007 (navigateur intégré), 031 (`browser_resize`, CDP, ADR-0006), 129 (page
   réduite pour tenir, fin de tour, ADR-0026), 072 et 249 (autorisations du navigateur), 132 et 146
   (Annoter), 269 (avertissement de certificat)
@@ -309,38 +310,38 @@ Mac. » Rien sur Safari, iOS ou Android.
 
 ## Critères d'acceptation
 
-- [ ] Bouton « Appareil » dans la barre d'adresse ; barre repliée par défaut ; ouverte, elle montre
+- [x] Bouton « Appareil » dans la barre d'adresse ; barre repliée par défaut ; ouverte, elle montre
       menu, largeur × hauteur, rotation, thème ; fermée, la page reprend la largeur du panneau et
       le thème Auto.
-- [ ] Choisir « iPhone 14 » : `innerWidth` de la page = 390, `innerHeight` = 844, la page est
+- [x] Choisir « iPhone 14 » : `innerWidth` de la page = 390, `innerHeight` = 844, la page est
       centrée en haut de la zone ; `matchMedia('(prefers-color-scheme: dark)')` suit le thème choisi.
-- [ ] iPad Pro dans une zone plus petite : page entière, réduite, échelle affichée et juste (± 1 %) ;
+- [x] iPad Pro dans une zone plus petite : page entière, réduite, échelle affichée et juste (± 1 %) ;
       panneau agrandi : échelle recalculée, 100 % au plus, et elle disparaît à 100 %.
-- [ ] Bornes : 199, 4 001, vide, « abc » refusés (rouge, message, page inchangée) ; « 390x844 »
+- [x] Bornes : 199, 4 001, vide, « abc » refusés (rouge, message, page inchangée) ; « 390x844 »
       collé remplit les deux champs ; Entrée, Échap, ↑ / ↓, Maj+↑ / ↓ comme décrit.
-- [ ] Rotation : 390 × 844 → 844 × 390, `innerWidth` = 844.
+- [x] Rotation : 390 × 844 → 844 × 390, `innerWidth` = 844.
 - [ ] Le réglage vaut pour un onglet ouvert ensuite ; changer de conversation montre le réglage de
-      l'autre ; une branche ne le reprend pas ; rien n'en reste après un redémarrage.
-- [ ] Agent pendant un réglage (scénario factice `navigateur-mobile`) : son essai s'applique, la
+      l'autre ; une branche ne le reprend pas ; rien n'en reste après un redémarrage. *(onglet ouvert ensuite, autre conversation : e2e ; branche : unitaire ; redémarrage : par construction, rien n'est écrit, pas d'essai qui relance l'app)*
+- [x] Agent pendant un réglage (scénario factice `navigateur-mobile`) : son essai s'applique, la
       barre le montre avec « Reprendre la main », la puce dit la taille (et « sombre » s'il force
       le thème) ; à la fin du tour le réglage de l'utilisateur revient exactement ;
-      « Reprendre la main » pendant le tour efface l'essai tout de suite.
-- [ ] Clics de l'agent justes sur une page réduite par le réglage de l'utilisateur (même essai que
+      « Reprendre la main » pendant le tour efface l'essai tout de suite. *(« sombre » dans la puce : unitaire seulement, aucun scénario factice ne force le thème)*
+- [x] Clics de l'agent justes sur une page réduite par le réglage de l'utilisateur (même essai que
       la fiche 129, à 150 % de zoom de la page aussi).
-- [ ] Panneau à 280 px : la barre tient sur une ligne, aucun texte coupé, le menu ne déborde pas de
+- [x] Panneau à 280 px : la barre tient sur une ligne, aucun texte coupé, le menu ne déborde pas de
       la fenêtre.
 - [x] Profil en lecture seule : le réglage marche (canal classé sûr ; `browser-ipc.test.ts`).
 - [x] Le main refuse un `browser:setDevice` mal formé (essai unitaire de `browser-ipc.ts` ; et par le
       vrai canal, e2e `browser-device`).
-- [ ] **Essais** : unitaires (`page-view.test.ts` : couche en vigueur ; `browser-devices.test.ts` :
+- [x] **Essais** : unitaires (`page-view.test.ts` : couche en vigueur ; `browser-devices.test.ts` :
       liste, bornes, collage ; `browser-ipc` : analyse ; `browser-manager.test.ts` : fin de tour ;
       `BrowserTab` / barre : clavier, erreurs) ; e2e contre une **page locale servie par l'essai**
       (jamais un vrai site) qui affiche `innerWidth`, `innerHeight`, le thème et
       `'ontouchstart' in window` ; agent factice seulement ; **clair et sombre, français et
       anglais** (`--lang en`), captures regardées.
-- [ ] Textes : aucun en dur, clés fr / en ci-dessous, glossaire respecté ; noms d'appareils identiques dans les deux langues.
+- [x] Textes : aucun en dur, clés fr / en ci-dessous, glossaire respecté ; noms d'appareils identiques dans les deux langues.
 - [x] `browser-devices.test.ts` : chaque appareil nomme son entrée DevTools (sauf « Bureau », conventionnel) et reste dans les bornes.
-- [ ] ADR-0078 accepté, statut de l'ADR-0026 mis à jour ; `docs/architecture.md` (ligne du navigateur), `CHANGELOG.md` et
+- [x] ADR-0078 accepté, statut de l'ADR-0026 mis à jour ; `docs/architecture.md` (ligne du navigateur), `CHANGELOG.md` et
       `CHANGELOG.en.md` à jour.
 
 ## Textes (clés i18n proposées)
@@ -560,6 +561,53 @@ Quatre défauts trouvés par le testeur, corrigés à la cause ; ses essais sont
 6. **Largeur décimale** dans `browser_resize` : contrat de la 1.2 gardé, pas d'arrondi ; Chromium la
    refuse, l'agent reçoit l'erreur et rien ne reste de son essai.
 
+## Lots 2 et 3 — l'interface et ses essais (2026-11-28)
+
+| Module | Rôle |
+|---|---|
+| `components/panel/DeviceBar.tsx` (nouveau) | Bouton « Appareil » (`aria-pressed`, dernier réglage de la conversation rendu à la réouverture, en mémoire du renderer) et barre : menu d'appareils (Radix, coche, taille à droite, « Taille libre » cochée quand elle est en vigueur, limite et rechargement en bas), champs (Entrée, sortie, Échap, ↑ / ↓ et Maj, collage « 390x844 », saisie invalide en rouge avec `role="alert"`), rotation, échelle, thème (groupe radio au clavier, ou bouton à icône), ligne d'état (essai de l'agent et « Reprendre la main », réglage non appliqué et « Réessayer »), annonce discrète (`aria-live`). Un geste rapide après un autre part du dernier envoyé (réglage en attente du main), pas de l'ancien. |
+| `components/panel/device-bar-model.ts` (nouveau) | Pur : ce que montrent les champs, le thème, le libellé, la puce de l'agent, la phrase de l'agent ; réglage qu'envoie un geste (appareil, taille libre qui garde le type d'écran d'où elle part, rotation, thème). |
+| `device-bar.css` (nouveau) | Barre de 37 px, une ligne, `overflow: hidden` ; requêtes de conteneur : sous 720 px avec une ligne d'état, le thème en icône ; sous 560 px avec une ligne d'état, l'appareil en icône ; sous 420 px, repli de la planche 9 (« Reprendre la main » en icône nommée). Fond gris (`--surface-2`) autour de la page réduite. |
+| `BrowserTab.tsx` | Bouton, barre sous la barre d'adresse, fond gris ; puce de l'adresse **réservée à l'essai de l'agent** (« 375 × 812 · sombre »), puce « non appliqué » barre fermée ; bandeau d'onglets et bouton recharger sortis (plafonds ESLint). |
+| `browser-manager.ts`, `shared/browser.ts` | `BrowserState.areaSize` : taille de la zone en pixels CSS de la page (champs en Adaptatif), émise quand elle change. |
+| `shared/browser-devices.ts` | `parsePastedSize`, `parseSizeField` (purs, testés). |
+| `locales/fr.json`, `en.json` | Clés `browser.device.*`, `browser.emulation.chipTheme` / `dark` / `light` / `tipTheme` / `unapplied` ; `browser.emulation.tip` réécrit (la puce efface l'essai de l'agent) ; variante hors du Mac de `browser.device.honest` (`systemTexts.withoutFinder`, « densité de votre écran »). |
+
+**La zone de la page ne dépend jamais de l'état.** La barre a une hauteur fixe ; la ligne de
+l'agent et « non appliqué » prennent leur place **dans** la barre (pas une rangée de plus) ;
+seule une saisie invalide, geste de l'utilisateur, ajoute la ligne d'erreur dessous. Essais :
+unitaire (`DeviceBar.test.tsx` : les rangées entre la barre d'adresse et la page sont les mêmes
+dans cinq états) ; e2e `browser-device-bar` (zone mesurée identique pendant le réglage, l'essai de
+l'agent, après « Reprendre la main », fins de tour et annulation) ; une minute de repos avec un
+réglage : **0** commande d'émulation et **0** vue reposée.
+
+**Contrastes mesurés** (e2e, texte sur son premier fond opaque, clair / sombre) : nom de
+l'appareil, valeurs des champs, thème choisi 14,36 / 11,38 ; thème non choisi 7,51 / 7,7 ; champs
+en Adaptatif, « × » 5,06 / 6,01 ; tailles et limite du menu 5,33 / 5,24 ; message d'erreur 5,49 /
+5,39 ; champ invalide 6,54 / 5,43 ; « Reprendre la main » 4,57 / 5,25 ; puce de l'agent 7,51 /
+7,7 ; champs grisés de l'agent (désactivés, exemptés) 4,59 / 4,66.
+
+**Phrase de bas de menu** (décision du tech lead) : la phrase validée, plus « Une page qui cherche
+le tactile en se chargeant ne le voit qu'une fois rechargée. » (sonde S2) ; hors du Mac, « densité
+de votre écran ».
+
+## Écarts à la maquette
+
+- **Ligne de l'agent dans la barre, pas dessous** (planche 10) : la maquette ajoutait une rangée
+  de 28 px ; elle déplacerait la zone de la page à chaque essai (et chaque prise de Chromium
+  referait la mise en page). La phrase « L'agent essaie … jusqu'à la fin de son tour » est montrée
+  dans la barre quand elle est large (≥ 720 px), sinon en infobulle et pour les lecteurs d'écran ;
+  « Reprendre la main » est toujours visible (lien, ou icône nommée au plus étroit), le thème
+  passe en icône sous 720 px et l'appareil (« Essai de l'agent ») en icône sous 560 px tant que la
+  ligne est là.
+- **Panneau de 479 px** dans les captures e2e (fenêtre d'essai de 1 280 px : la conversation garde
+  sa largeur minimale), au lieu de 558 dans la maquette.
+- **Page en sombre sous « Auto » dans les captures claires** : Auto suit le thème du système de la
+  machine d'essai (sombre ici), pas celui de l'interface ; voulu (« thème Auto = celui du
+  système »).
+- **Coche à gauche, taille à droite** : comme la maquette ; la sélection (fond) suit le clavier,
+  pas la coche.
+
 ## Journal
 
 - 2026-11-28 : fiche et maquette (BA / UX). Relevé du code à `34f9f5be` ; captures « avant » par la
@@ -618,3 +666,17 @@ Quatre défauts trouvés par le testeur, corrigés à la cause ; ses essais sont
   Trouvé en plus pendant la correction : une commande partie avant l'ouverture d'une boîte est
   prise par Chromium à sa fermeture (S21) : notée à ce moment ; une zone changée pendant un passage
   alors que le panneau a été masqué entre-temps laissait une réduction périmée : un passage de plus.
+- 2026-11-28 : **second passage de la revue adverse** (moteur, voir la section du même nom) :
+  commit à part. Essais existants **modifiés** (dits au tech lead) : `device-emulation.test.ts`
+  (refus qui dure : l'hôte prévenu une fois ; essai d'un tour fini : refusé au lieu d'ignoré ; un
+  tour passé `undefined`), `browser-device.test.ts` (suite tirée au sort : tours par le vrai outil,
+  refus qui durent, plantages ; boîte lue dans la page ; essai d'un tour fini refusé),
+  `browser-device-revue.test.ts` (H et D ouvrent un tour), `BrowserTab.test.tsx` (la puce ne dit
+  plus que l'essai de l'agent). Mutations du testeur : 31 / 31 tuées (7 motifs adaptés au code
+  corrigé) ; mutations des corrections : 23 / 24 tuées, la dernière équivalente.
+- 2026-11-28 : **lots 2 et 3** (interface, e2e, docs) : voir « Lots 2 et 3 » et « Écarts à la
+  maquette ». Trouvé par l'e2e et corrigé : à 480 px, l'essai de l'agent poussait « Reprendre la
+  main » hors de la barre (repli dédié) ; un collage suivi aussitôt de ↑ repartait de l'ancienne
+  taille (réglage en attente). Mutations de l'interface (renderer, essais unitaires) : 29 / 29
+  tuées. Non vérifié : Windows et Linux réels (barres classiques et textes
+  hors du Mac seulement simulés, `BOBINE_PLATFORM=linux`) ; lecteur d'écran réel.

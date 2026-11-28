@@ -673,6 +673,27 @@ export const SUITES = [
     ]
   },
   {
+    // Barre « Appareil » du navigateur intégré (fiche 295, lots 2 et 3) : planches de la maquette
+    // en captures, clavier, agent pendant un réglage, zone indépendante de l'état, poses au repos.
+    // Rendu sombre vérifié (ADR-0071) : barre, menu et page en sombre regardés.
+    name: 'browser-device-bar',
+    file: 'browser-device-bar.mjs',
+    run: 'browserDeviceBarSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}panel/BrowserTab.tsx`,
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      `${C}panel/SidePanel.tsx`,
+      'src/renderer/src/device-bar.css',
+      'src/main/browser/',
+      'src/shared/browser.ts',
+      'src/shared/browser-devices.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
     // Annoter la page au clic, façon Figma (fiche 132), page vivante (fiche 146).
     name: 'browser-annotate',
     file: 'browser-annotate.mjs',

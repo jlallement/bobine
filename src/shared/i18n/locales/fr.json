@@ -2338,7 +2338,50 @@
     },
     "emulation": {
       "chip": "{{width}} × {{height}}",
-      "tip": "Taille d’écran imposée par l’agent jusqu’à la fin de son tour, affichée à {{percent}} % pour tenir. Cliquer pour rendre à la page la largeur du panneau"
+      "tip": "Essai de l’agent jusqu’à la fin de son tour, affiché à {{percent}} % pour tenir. Cliquer pour l’effacer",
+      "tipTheme": "Thème essayé par l’agent jusqu’à la fin de son tour. Cliquer pour l’effacer",
+      "chipTheme": "{{size}} · {{theme}}",
+      "dark": "sombre",
+      "light": "clair",
+      "unapplied": "Taille d’écran non appliquée à la page. Cliquer pour réessayer"
+    },
+    "device": {
+      "button": "Taille d’écran et thème",
+      "bar": "Appareil",
+      "menu": "Appareil : {{name}}",
+      "responsive": "Adaptatif",
+      "responsiveHint": "largeur du panneau",
+      "custom": "Taille libre",
+      "landscape": "{{name}}, paysage",
+      "laptop": "Portable",
+      "desktop": "Bureau",
+      "size": "{{width}} × {{height}}",
+      "width": "Largeur (px)",
+      "height": "Hauteur (px)",
+      "times": "×",
+      "rotate": "Tourner l’écran",
+      "invalid": "Entre {{min}} et {{max}} px.",
+      "scale": "{{percent}} %",
+      "scaleTip": "Affichée à {{percent}} % pour tenir dans le panneau",
+      "theme": "Thème de la page",
+      "themeCurrent": "Thème de la page : {{theme}}",
+      "themeAuto": "Auto",
+      "themeLight": "Clair",
+      "themeDark": "Sombre",
+      "themeTip": "Seules les pages qui suivent le thème du système changent",
+      "honest": "Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de l’écran du Mac.",
+      "reload": "Une page qui cherche le tactile en se chargeant ne le voit qu’une fois rechargée.",
+      "agent": "L’agent essaie {{what}} jusqu’à la fin de son tour",
+      "agentPanel": "la largeur du panneau",
+      "agentPage": "la page",
+      "agentDark": "{{what}} en sombre",
+      "agentLight": "{{what}} en clair",
+      "agentAuto": "{{what}} avec le thème du système",
+      "agentLabel": "Essai de l’agent",
+      "takeBack": "Reprendre la main",
+      "unapplied": "Réglage non appliqué à la page",
+      "retry": "Réessayer",
+      "announce": "{{name}}, {{size}}"
     },
     "annotate": {
       "button": "Annoter la page : une remarque là où vous cliquez",
@@ -6067,6 +6110,9 @@
       "browser": {
         "download": {
           "show": "Afficher dans le gestionnaire de fichiers"
+        },
+        "device": {
+          "honest": "Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de votre écran."
         }
       },
       "document": {
