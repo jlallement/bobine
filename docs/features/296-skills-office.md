@@ -1,6 +1,7 @@
 # 296 — Skills Office : des Word, Excel, PowerPoint et PDF propres dans une Discussion
 
-- **Statut** : code fait (2026-11-28), lots 0, 1 et 2 ; `./scripts/verify` vert ; e2e à jouer
+- **Statut** : code fait (2026-11-28), lots 0, 1 et 2 ; remis sur la 1.3 (fusion de `origin/1.3`,
+  2026-11-29) et défauts de la chasse 1.3 corrigés ; `./scripts/verify` vert ; e2e à jouer
   sur GitHub (`skills-office`, `parcours-reglages`) ; recette réelle à faire ; ADR-0079 accepté
   (2026-11-29) ; R12 levé (schémas XSD livrés, 2026-11-29) ; décisions de Jérôme du 2026-11-28 prises en compte (forme validée,
   « Bobine vérifie, tu installes », skills dans le dossier de chaque discussion, les quatre skills,
@@ -726,3 +727,54 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
   - Non prouvé : la validation complète d'un document par `validate.py` avec cet arbre n'est pas
     rejouée ici (le vérificateur l'a faite sur le même arbre : « All validations PASSED ») ; aucun
     e2e local ; recette réelle avec un agent à faire.
+- **2026-11-29** — **Remis sur la 1.3** : la branche partait par erreur de la 1.2.0. Fusion (pas
+  de rebase, branche publiée) de `origin/1.3` (`60d9ca7c` : 1.3.0-beta.1, Figma 293, navigateur
+  responsive 295, 299, 300). Conflits tranchés en gardant les deux côtés : marque du skill
+  (`bobine/skill`) **et** marque des outils appelés (`bobine/calledTools`, 293) sur les cartes
+  d'outil (`transcript.ts`, `profile-updates.ts` : le skill est marqué avant que la marque des
+  outils appelés soit retirée puis posée ; titre de `ToolCall.tsx` : skill, sinon outils appelés,
+  sinon `agentToolTitle` de la 1.3) ; les deux adaptateurs d'OpenCode dans les profils, Réglages ›
+  Agents et la matrice de `docs/agents.md` ; index des ADR (0077 à 0080) et des fiches ; section
+  des skills Office du CHANGELOG sous « Prochaine version » (pas dans 1.3.0-beta.1).
+  `AppInfo`, `InstalledFonts` et `UiErrorReport` passent dans `shared/app-info.ts` (réexportés
+  par `ipc.ts`, resté sous 800 lignes).
+- **2026-11-29** — **Défauts de la chasse 1.3 corrigés** (essai rouge sur le code d'avant, vert
+  après ; journaux dans le dossier du lot) :
+  - *Régression, relance pendant un travail en arrière-plan* : basculer l'interrupteur relançait
+    un agent dont un sous-agent d'OpenCode travaillait encore après le tour (fiche 255), et le
+    tuait. `restartable` (`agent-host.ts`) exige maintenant qu'aucun travail ne suive le tour
+    (`SubagentTracker.workingAfterTurn`, lu sur `BackgroundWork.active`) ; `relaunch.ts` écoute
+    aussi `background-work` retombé (l'agent, resté « prêt », redevient relançable sans nouveau
+    « prêt »). Essais : `agent-host-background-restart.test.ts` (séquence réelle OpenCode 2.3.0
+    rejouée), `relaunch.test.ts`, et de bout en bout dans le gestionnaire
+    (`manager-office-skills.test.ts` : « fond », « fond fini », puis seulement la relance).
+    `mcpServers` d'`agent-host.ts` passe dans `appToolsServers` (`mcp/tools.ts`) pour rester sous
+    le plafond de lignes.
+  - *Perte de données, « Repartir » dans une Discussion* (défaut antérieur, fiches 023/224) :
+    « Remettre les fichiers » remettait les documents de la discussion **d'origine** avant de les
+    copier. La branche est maintenant ouverte d'abord (dossier et copie des documents), et la
+    remise se fait dans sa copie, chemins reportés d'un dossier à l'autre (`openBranch`,
+    `changesIn` de `branching.ts`) ; espace Code inchangé (même dossier). Essais :
+    `manager-branch-discussion.test.ts` (originale intacte, avec ou sans remise, deux branches,
+    conflit, message refusé sans rien créer), table de chemins de `changesIn`.
+  - *Remise des fichiers* (`restore-files.ts`) : un tube, un périphérique ou un fichier à liens
+    physiques multiples n'est plus lu ni écrit (« hors du dossier : pas touché ») ; un dossier à
+    la place du fichier garde son comportement d'avant (essai de caractérisation).
+  - *Sauvegarde du profil* (`backup.ts`) : les skills posés par Bobine (marqués), les dossiers de
+    travail d'une pose et `.agents` / `.agents/skills` créés par Bobine sans rien d'autre ne sont
+    plus copiés (`reposedByBobine` de `place.ts`) ; reposés au lancement. Ce que l'utilisateur
+    met là reste sauvegardé (`backup-office-skills.test.ts`).
+  - *Réglages* (`OfficeSkillsRow.tsx`) : une vérification plus ancienne qui répond tard est
+    ignorée (numéro de demande).
+  - *Astuce sous la saisie* : « installez les outils des skills Office » quand ils sont activés et
+    que leurs outils manquent (`discussion.officeTip.textTools`), « activez… » sinon.
+  - *« Licences »* : ouvre les avis livrés avec l'app (`THIRD-PARTY-NOTICES.md`, dans
+    `Resources/licenses` de l'app packagée), qui portent la licence des skills et les mentions
+    Ecma, Microsoft et W3C des schémas ; à défaut (absents, aucune app pour les ouvrir), le texte
+    Apache 2.0 comme avant. Fichier unique et déjà vérifié par `--check` : pas de second avis à
+    tenir à jour.
+  - *Recommencer à neuf* : la confirmation dit que les outils installés (`office-tools`) partent
+    aussi quand ils sont dans le dossier de données (même dossier, comparé par inode : volume
+    insensible à la casse ; ni lien, ni homonyme) — `holdsOfficeTools` de `reset.ts`.
+  - Non prouvé : aucun e2e local (méthode « marché ») ; ouverture réelle de
+    `THIRD-PARTY-NOTICES.md` par macOS (une app pour le `.md`) non essayée, le repli est testé.

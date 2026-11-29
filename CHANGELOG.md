@@ -19,7 +19,12 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 - **Remise des fichiers en état** : remettre des fichiers en état (en modifiant un message pour
   repartir de là, ou par « Annuler cette modification ») n’écrit plus jamais hors du dossier de la
-  conversation, même par un lien symbolique ; un tel fichier n’est pas touché, et le fil le dit.
+  conversation, même par un lien symbolique ou physique ; un tel fichier n’est pas touché, et le
+  fil le dit. Un tube nommé à la place d’un fichier ne bloque plus « Repartir de ce message » ni
+  l’annulation.
+- **Repartir d’un message dans une Discussion** : la case « Remettre … dans leur état d’alors »
+  remet les documents de la nouvelle discussion ; ceux de la discussion d’origine ne bougent plus
+  (ils étaient remis en arrière, et les documents créés depuis, effacés).
 - **Fusion pendant que l’agent travaille** : fusionner des sous-tâches (même avec « Mettre de
   côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
   dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
