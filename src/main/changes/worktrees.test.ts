@@ -61,9 +61,10 @@ describe('worktrees', () => {
     writeFileSync(join(info.workspace, 'nouveau.txt'), 'x\n')
     expect(await worktrees.status(info)).toMatchObject({ dirty: 1, ahead: 1 })
 
-    // Modifications non commitées : refus sans `force`, puis suppression forcée.
+    // Modifications non commitées : refus sans `force`, puis suppression forcée. Fiche 301 : le
+    // commit « modif » n'est gardé nulle part ailleurs, sa perte est confirmée (`lost: 1`).
     await expect(worktrees.remove(info)).rejects.toThrow()
-    await worktrees.remove(info, { force: true })
+    await worktrees.remove(info, { force: true, lost: 1 })
     expect(existsSync(info.path)).toBe(false)
     expect(git(root, 'branch', '--list', info.branch)).toBe('')
     // Une seconde fois : exclusion déjà là, pas de doublon.

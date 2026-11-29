@@ -3713,6 +3713,12 @@ export type FrResources = {
       readonly dirty_other: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
     }
     readonly folderGone: 'Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.'
+    readonly lostCommits_one: '{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.'
+    readonly lostCommits_many: '{{count}} commits de la branche {{branch}} seraient perdus : ils ne sont gardés par aucune autre branche. Rien n’a été supprimé.'
+    readonly lostCommits_other: '{{count}} commits de la branche {{branch}} seraient perdus : ils ne sont gardés par aucune autre branche. Rien n’a été supprimé.'
+    readonly nested_one: 'Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.'
+    readonly nested_many: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
+    readonly nested_other: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -3916,6 +3922,7 @@ export type FrResources = {
       readonly wake: 'Tous les travaux ont répondu : l’agent reprend avec leurs réponses.'
       readonly merge: 'Consigne de la fusion lancée depuis « {{title}} »'
       readonly roundtable: 'Tour de table · {{title}}'
+      readonly mergeShow: 'Voir la consigne envoyée à l’agent (en anglais)'
     }
     readonly leftBehind: {
       readonly tag_one: 'Sans {{count}} modification non commitée'
@@ -3986,6 +3993,9 @@ export type FrResources = {
       readonly mainChanged_one: 'Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly mainChanged_many: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
+      readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
+      readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
+      readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
     }
     readonly pr: {
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
@@ -4043,6 +4053,7 @@ export type FrResources = {
       readonly merging_one: 'Fusion arrêtée : {{count}} fichier en conflit.'
       readonly merging_other: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly merging_many: 'Fusion arrêtée : {{count}} fichiers en conflit.'
+      readonly baseMissing: 'Branche de base « {{base}} » introuvable (renommée ou supprimée)'
     }
     readonly commit: {
       readonly action: 'Committer'
@@ -4098,8 +4109,14 @@ export type FrResources = {
       readonly retry: 'Réessayer'
       readonly abort: 'Abandonner'
       readonly aborted: 'Fusion abandonnée : la branche est comme avant.'
-      readonly resolved: 'Conflit dans {{files}} résolu par l’agent et commité dans la branche ; rien n’est entré dans {{base}}. Relisez-le (onglet Conversation, « Faire relire… ») avant de fusionner.'
+      readonly resolved: 'Conflit dans {{files}} résolu et commité dans la branche ; rien n’est entré dans {{base}}. Relisez la résolution (onglet Conversation, « Faire relire… ») avant de fusionner.'
       readonly turn: 'Son agent travaille encore : la fusion attend la fin de son tour.'
+      readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : impossible d’y fusionner.'
+      readonly undecided: 'Pas de marqueurs à retirer (fichier binaire, ou supprimé d’un côté) : choisissez la version à garder.'
+      readonly keepBranch: 'Garder celle de la branche'
+      readonly keepBase: 'Garder celle de {{base}}'
+      readonly keepBranchFile: 'Garder la version de la branche pour {{file}}'
+      readonly keepBaseFile: 'Garder la version de {{base}} pour {{file}}'
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
@@ -4115,6 +4132,9 @@ export type FrResources = {
       readonly remoteKept: 'Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.'
       readonly remoteFailed: 'La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.'
       readonly dismiss: 'Masquer'
+      readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
+      readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
+      readonly lost_other: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'
@@ -4243,7 +4263,7 @@ export type FrResources = {
       readonly interrupted_many: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
       readonly conflict: 'Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.'
       readonly failed: 'Fusion arrêtée sur {{title}} : {{error}}'
-      readonly review: '{{title}} : conflit dans {{files}} résolu par son agent, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
+      readonly review: '{{title}} : conflit dans {{files}} résolu, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
       readonly reviewMerged_one: 'Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.'
       readonly reviewMerged_other: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'
       readonly reviewMerged_many: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'

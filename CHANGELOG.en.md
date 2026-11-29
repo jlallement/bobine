@@ -37,6 +37,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
   merge from the Git tab is no longer possible while an agent is replying in the project folder:
   the files it is writing are no longer set aside from under it. Try again once its turn ends.
+- **No commit lost when cleaning up**: cleaning up a worktree, deleting a worktree conversation or
+  leaving a conversation that never started no longer deletes a branch whose commits are kept
+  nowhere else without saying so (“3 commits would be lost”) and without your consent; a task that
+  started its own tasks no longer takes their worktrees with it.
+- **Merge conflicts**: a conflict on a file with an accented name (`café.txt`) can be concluded
+  normally; a conflict on a binary file, or one deleted on one side, is no longer silently settled
+  in favour of the task’s version: the Git tab offers to keep either version. “Conflict resolved”
+  no longer says “by the agent” when you resolved it yourself, and the instruction sent to the
+  agent is shown folded under a Bobine line, no longer as your message.
+- **Safer merges and clean-ups**: “Clean up” is greyed out while the agent is working; a base
+  branch that was renamed or deleted is reported instead of calling the work “merged”; two merges
+  started at the same time no longer overwrite each other; “Set aside” no longer touches your older
+  stashes when git stashed nothing.
 - **Denied commands**: a command you denied everywhere in the agent’s rules can no longer get
   through Bobine’s tools by hiding behind `&`, a line break, braces, parentheses or `$( … )`.
 - **Multi-line commands**: the agent can run a multi-line command in the terminal; the approval

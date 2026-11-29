@@ -2,6 +2,7 @@
  * Cycle complet d'un worktree (fiche 110, ADR-0022) : ce que le renderer montre et demande, et les
  * textes proposés (message de commit, PR, consigne de résolution) calculés sans l'agent.
  */
+import type { ConversationsState } from './agent'
 
 /** État d'un worktree pour la barre de la vue « Git » de l'onglet Modifications. */
 export interface WorktreeCycleView {
@@ -32,8 +33,18 @@ export interface WorktreeCycleView {
   unpushed?: number
   /** La base contient tout le travail de la branche (après « Fusionner », ou une PR fusionnée). */
   merged: boolean
-  /** Fusion en cours, arrêtée sur des conflits. */
-  merging?: { files: string[] }
+  /**
+   * Fusion en cours, arrêtée sur des conflits ; `undecided` (fiche 301) : conflits sans marqueurs
+   * (binaire, modifié/supprimé) dont l'utilisateur choisit le côté.
+   */
+  merging?: { files: string[]; undecided?: string[] }
+  /**
+   * Fiche 301 : la branche de base n'existe plus (renommée, supprimée) ; ni « fusionnée », ni
+   * fusion possible.
+   */
+  baseMissing?: true
+  /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
+  lost?: number
   /**
    * Fiche 289 : conflit résolu par l'agent (« Laisser l'agent résoudre », ou la fusion d'une carte),
    * commité dans la branche, à relire avant de fusionner ; lu dans le fil de la mère, d'où il survit
@@ -114,7 +125,16 @@ export type MergeOutcome =
   | { status: 'merged'; kind: 'fast-forward' | 'merge'; base: string; stash?: StashOutcome }
   /** Rien à fusionner : la base a déjà tout. */
   | { status: 'nothing'; base: string }
-  | { status: 'conflicts'; files: string[]; stash?: StashOutcome }
+  | {
+      status: 'conflicts'
+      files: string[]
+      /**
+       * Fiche 301 : parmi `files`, les conflits sans marqueurs (binaire, modifié d'un côté et
+       * supprimé de l'autre) encore indécis : l'utilisateur choisit le côté à garder.
+       */
+      undecided?: string[]
+      stash?: StashOutcome
+    }
   /**
    * Fiche 289 : le conflit avait été confié à l'agent ; sa résolution est commitée dans la branche,
    * rien n'est entré dans la base : à relire avant de fusionner.
@@ -136,7 +156,7 @@ export type ConcludeOutcome =
   /** Résolution commitée dans la branche (ou par l'agent) ; les fichiers qu'elle touche. */
   | { status: 'resolved'; files: string[] }
   /** Il reste des marqueurs dans ces fichiers (en conflit, indexés ou commités). */
-  | { status: 'conflicts'; files: string[] }
+  | { status: 'conflicts'; files: string[]; undecided?: string[] }
   /** Plus de fusion en cours, et la base n'est pas dans la branche : fusion abandonnée. */
   | { status: 'not-merging' }
   /** La tête d'avant le tour n'est plus dans la branche : l'agent a défait son travail. */
@@ -424,9 +444,10 @@ export function prBlocker(
 
 /** Pourquoi « Fusionner » n'est pas possible : à committer d'abord, ou rien à fusionner. */
 export function mergeBlocker(
-  info: Pick<WorktreeCycleView, 'merging' | 'dirty' | 'ahead' | 'turn'>
-): 'turn' | 'dirty' | 'nothing' | undefined {
+  info: Pick<WorktreeCycleView, 'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing'>
+): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | undefined {
   if (info.turn) return 'turn'
+  if (info.baseMissing) return 'baseMissing'
   if (info.merging) return undefined
   if (info.dirty > 0) return 'dirty'
   return info.ahead === 0 ? 'nothing' : undefined
@@ -437,6 +458,18 @@ export function mergeBlocker(
  * gardée parce qu'elle a reçu des commits après la fusion, ou l'erreur de git.
  */
 export type RemoteBranchOutcome = { deleted: true } | { kept: 'moved' } | { error: string }
+
+/**
+ * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations, et la branche distante.
+ * L'option `lost` (fiche 301) : commits que l'utilisateur a vus annoncés perdus, et acceptés.
+ */
+export interface WorktreeCleanup {
+  state: ConversationsState
+  remote?: RemoteBranchOutcome
+}
+
+/** Côté gardé d'un conflit sans marqueurs : la branche (le travail) ou la base (fiche 301). */
+export type ConflictSide = 'branch' | 'base'
 
 /**
  * Nom court d'une demande de fusion pour son lien (fiche 189, verdict UX) : `groupe/projet!1`

@@ -320,6 +320,7 @@ export const PROFILE_CHANGING = [
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',
+  'worktree:pickSide',
   'worktree:resolveWithAgent',
   'worktree:pullRequest',
   'worktree:cleanup',

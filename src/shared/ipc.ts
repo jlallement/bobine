@@ -53,7 +53,8 @@ import type {
   ResolveOutcome,
   OrphanWorktree,
   PrOutcome,
-  RemoteBranchOutcome,
+  ConflictSide,
+  WorktreeCleanup,
   WorktreeCycleView
 } from './worktree-cycle'
 import type { PrOptions, PrTrack } from './pr-tracking'
@@ -610,6 +611,11 @@ export interface IpcInvokeContract
   /** Abandonne une fusion arrêtée sur des conflits. */
   'worktree:mergeAbort': { args: [id: string]; result: undefined }
   /**
+   * Conflit sans marqueurs (binaire, modifié d'un côté et supprimé de l'autre) : garde la version
+   * de la branche ou celle de la base, indexée (fiche 301).
+   */
+  'worktree:pickSide': { args: [id: string, file: string, side: ConflictSide]; result: undefined }
+  /**
    * « Laisser l'agent résoudre » : envoie à la conversation les fichiers en conflit, attend la fin
    * de son tour, puis commite la résolution dans la branche (fiche 289) : la base n'avance qu'au
    * clic suivant. Sans conflit en cours (résolu à la main), reprend la fusion.
@@ -637,10 +643,7 @@ export interface IpcInvokeContract
    * Après la fusion : archive la conversation, supprime le worktree et la branche ; PR fusionnée,
    * aussi la branche distante (`remote`, 0.9.1, D19 ; son échec n'empêche pas le reste).
    */
-  'worktree:cleanup': {
-    args: [id: string]
-    result: { state: ConversationsState; remote?: RemoteBranchOutcome }
-  }
+  'worktree:cleanup': { args: [id: string, options?: { lost?: number }]; result: WorktreeCleanup }
   /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
   'worktree:orphans': { args: []; result: OrphanWorktree[] }
   /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
@@ -1035,6 +1038,7 @@ export const IPC_CHANNELS = [
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',
+  'worktree:pickSide',
   'worktree:resolveWithAgent',
   'worktree:pullRequest',
   'worktree:cleanup',

@@ -41,6 +41,19 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
   dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
   ses pieds. Réessayez à la fin de son tour.
+- **Aucun commit perdu en nettoyant** : « Nettoyer » un worktree, supprimer une conversation en
+  worktree ou quitter une conversation jamais commencée ne supprime plus une branche dont des
+  commits ne sont gardés nulle part ailleurs sans l’avoir dit (« 3 commits seraient perdus ») et
+  sans votre accord ; un travail qui a lancé ses propres travaux n’emporte plus leurs worktrees.
+- **Conflits de fusion** : un conflit sur un fichier au nom accentué (`café.txt`) se conclut
+  normalement ; un conflit sur un fichier binaire, ou supprimé d’un côté, n’est plus tranché en
+  silence pour la version du travail : l’onglet Git propose de garder l’une ou l’autre version.
+  « Conflit résolu » ne dit plus « par l’agent » quand vous l’avez résolu vous-même, et la consigne
+  envoyée à l’agent s’affiche repliée sous une ligne de Bobine, plus comme votre message.
+- **Fusions et nettoyage plus sûrs** : « Nettoyer » est grisé pendant que l’agent travaille ; une
+  branche de base renommée ou supprimée est dite au lieu d’annoncer le travail « fusionné » ; deux
+  fusions lancées en même temps ne s’écrasent plus ; « Mettre de côté » ne touche plus à vos
+  anciens stash quand git n’a rien mis de côté.
 - **Commandes refusées** : une commande que vous avez refusée partout dans les règles de l’agent
   ne passe plus par les outils de Bobine en la cachant derrière `&`, un retour à la ligne, des
   accolades, des parenthèses ou `$( … )`.

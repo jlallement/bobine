@@ -789,6 +789,20 @@ describe('IPC', () => {
       fromAgent: true,
       removeWorktree: true
     })
+    // Fiche 301 : commits annoncés perdus et acceptés, un entier positif ; le reste n'est pas transmis.
+    await call('conversation:delete', 'c1', { removeWorktree: true, worktreeLost: 3 })
+    expect(conversations.delete).toHaveBeenLastCalledWith('c1', {
+      fromAgent: true,
+      removeWorktree: true,
+      worktreeLost: 3
+    })
+    for (const worktreeLost of [0, -2, 1.5, '3', Number.NaN, null]) {
+      await call('conversation:delete', 'c1', { removeWorktree: true, worktreeLost } as never)
+      expect(conversations.delete).toHaveBeenLastCalledWith('c1', {
+        fromAgent: true,
+        removeWorktree: true
+      })
+    }
     // Les filles (fiche 228) : supprimées seulement sur demande explicite, des plus profondes d'abord.
     conversations.family.mockReturnValue([
       { id: 'pf', title: 'Petite-fille', motherId: 'f' },

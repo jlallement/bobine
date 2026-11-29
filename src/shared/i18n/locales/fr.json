@@ -3869,7 +3869,13 @@
       "dirty_many": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
       "dirty_other": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici."
     },
-    "folderGone": "Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier."
+    "folderGone": "Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.",
+    "lostCommits_one": "{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.",
+    "lostCommits_many": "{{count}} commits de la branche {{branch}} seraient perdus : ils ne sont gardés par aucune autre branche. Rien n’a été supprimé.",
+    "lostCommits_other": "{{count}} commits de la branche {{branch}} seraient perdus : ils ne sont gardés par aucune autre branche. Rien n’a été supprimé.",
+    "nested_one": "Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.",
+    "nested_many": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.",
+    "nested_other": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé."
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4074,7 +4080,8 @@
       "child": "Du travail « {{title}} »",
       "wake": "Tous les travaux ont répondu : l’agent reprend avec leurs réponses.",
       "merge": "Consigne de la fusion lancée depuis « {{title}} »",
-      "roundtable": "Tour de table · {{title}}"
+      "roundtable": "Tour de table · {{title}}",
+      "mergeShow": "Voir la consigne envoyée à l’agent (en anglais)"
     },
     "leftBehind": {
       "tag_one": "Sans {{count}} modification non commitée",
@@ -4144,7 +4151,10 @@
       "turnRunning": "« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.",
       "mainChanged_one": "Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "mainChanged_other": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
-      "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez."
+      "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
+      "notInConflict": "« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.",
+      "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.",
+      "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion."
     },
     "pr": {
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
@@ -4201,7 +4211,8 @@
       "merged": "Fusionné dans {{base}}.",
       "merging_one": "Fusion arrêtée : {{count}} fichier en conflit.",
       "merging_other": "Fusion arrêtée : {{count}} fichiers en conflit.",
-      "merging_many": "Fusion arrêtée : {{count}} fichiers en conflit."
+      "merging_many": "Fusion arrêtée : {{count}} fichiers en conflit.",
+      "baseMissing": "Branche de base « {{base}} » introuvable (renommée ou supprimée)"
     },
     "commit": {
       "action": "Committer",
@@ -4257,8 +4268,14 @@
       "retry": "Réessayer",
       "abort": "Abandonner",
       "aborted": "Fusion abandonnée : la branche est comme avant.",
-      "resolved": "Conflit dans {{files}} résolu par l’agent et commité dans la branche ; rien n’est entré dans {{base}}. Relisez-le (onglet Conversation, « Faire relire… ») avant de fusionner.",
-      "turn": "Son agent travaille encore : la fusion attend la fin de son tour."
+      "resolved": "Conflit dans {{files}} résolu et commité dans la branche ; rien n’est entré dans {{base}}. Relisez la résolution (onglet Conversation, « Faire relire… ») avant de fusionner.",
+      "turn": "Son agent travaille encore : la fusion attend la fin de son tour.",
+      "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : impossible d’y fusionner.",
+      "undecided": "Pas de marqueurs à retirer (fichier binaire, ou supprimé d’un côté) : choisissez la version à garder.",
+      "keepBranch": "Garder celle de la branche",
+      "keepBase": "Garder celle de {{base}}",
+      "keepBranchFile": "Garder la version de la branche pour {{file}}",
+      "keepBaseFile": "Garder la version de {{base}} pour {{file}}"
     },
     "cleanup": {
       "action": "Nettoyer",
@@ -4273,7 +4290,10 @@
       "doneRemote": "Worktree nettoyé ; branche <code>{{branch}}</code> supprimée aussi sur GitHub.",
       "remoteKept": "Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.",
       "remoteFailed": "La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.",
-      "dismiss": "Masquer"
+      "dismiss": "Masquer",
+      "lost_one": "{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.",
+      "lost_many": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
+      "lost_other": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder."
     },
     "mainDirty": {
       "title_one": "Fusion refusée : le dossier principal a une modification non commitée.",
@@ -4402,7 +4422,7 @@
       "interrupted_many": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
       "conflict": "Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.",
       "failed": "Fusion arrêtée sur {{title}} : {{error}}",
-      "review": "{{title}} : conflit dans {{files}} résolu par son agent, à relire avant de fusionner. Rien n’en est entré dans {{base}}.",
+      "review": "{{title}} : conflit dans {{files}} résolu, à relire avant de fusionner. Rien n’en est entré dans {{base}}.",
       "reviewMerged_one": "Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.",
       "reviewMerged_other": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",
       "reviewMerged_many": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",

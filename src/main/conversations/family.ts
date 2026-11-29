@@ -51,6 +51,29 @@ export function archiveMembers<
   ]
 }
 
+/**
+ * Conversations touchées par l'archivage de `id` (ou sa sortie), vérifiées d'abord : archiver est
+ * refusé (levé) si l'une répond encore, avant que quoi que ce soit change (fiche 301 : « Nettoyer »
+ * vérifie avant de sortir la conversation de son worktree).
+ */
+export function archiveTargets<
+  C extends {
+    record: Linked & Pick<ConversationRecord, 'archived' | 'archivedWith' | 'title'>
+    snapshot?: { status?: string } | undefined
+  }
+>(conversations: Iterable<C>, id: string, archived: boolean): C[] {
+  const all = [...conversations]
+  const byId = new Map(all.map((c) => [c.record.id, c]))
+  const members = archiveMembers(
+    all.map((c) => c.record),
+    id,
+    archived
+  ).flatMap((r) => byId.get(r.id) ?? [])
+  const busy = archived && members.find((c) => c.snapshot?.status === 'busy')
+  if (busy) throw new Error(busyArchiveError(busy.record, id))
+  return members
+}
+
 /** Archivage refusé : `record` répond encore (la conversation archivée, ou l'une de ses filles). */
 export function busyArchiveError(
   record: Pick<ConversationRecord, 'id' | 'title'>,

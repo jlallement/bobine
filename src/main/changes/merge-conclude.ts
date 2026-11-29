@@ -18,16 +18,11 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { t } from 'i18next'
 import { hasConflictMarkers, type ConcludeOutcome, type MergeOutcome } from '@shared/worktree-cycle'
-import type { RunResult } from '../simulator/run'
-import { markersLeft } from './commit-then-merge'
+import { openConflicts, unmergedFiles, zList, type GitIn } from './conflict-sides'
 import { mergeIntoBase } from './git'
 
 /** Git dans le worktree : la commande, et la même qui lève sur un échec. */
-export interface WorktreeGit {
-  cwd: string
-  run: (args: string[]) => Promise<RunResult>
-  exec: (args: string[], timeoutMs?: number) => Promise<string>
-}
+export type WorktreeGit = GitIn
 
 /** La marque, telle qu'elle est écrite dans le dossier git du worktree. */
 export interface AgentResolution {
@@ -43,8 +38,8 @@ export interface AgentResolution {
 
 const MARK = 'bobine-agent-resolution.json'
 
-const lines = (result: RunResult): string[] =>
-  result.code === 0 ? result.stdout.toString().split('\n').filter(Boolean) : []
+/** Noms de fichiers lus de git : toujours en `-z`, tels quels (fiche 301 : `café.txt`). */
+const lines = zList
 
 async function markPath(git: WorktreeGit): Promise<string> {
   return join((await git.exec(['rev-parse', '--absolute-git-dir'])).trim(), MARK)
@@ -137,7 +132,7 @@ async function markersAt(git: WorktreeGit, rev: string, files: readonly string[]
  */
 async function resolutionFiles(git: WorktreeGit, mark: AgentResolution): Promise<string[]> {
   const combined = lines(
-    await git.run(['diff-tree', '-r', '--cc', '--name-only', '--no-commit-id', 'HEAD'])
+    await git.run(['diff-tree', '-z', '-r', '--cc', '--name-only', '--no-commit-id', 'HEAD'])
   )
   return [...new Set([...mark.files, ...combined])].sort()
 }
@@ -161,15 +156,21 @@ export async function concludeAgentResolution(
   if (known && (await isAncestor(git, mark.head, base))) return { status: 'entered-base' }
   const merging = (await git.run(['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).code === 0
   if (merging) {
-    const unmerged = lines(await git.run(['diff', '--name-only', '--diff-filter=U']))
+    const unmerged = await unmergedFiles(git)
     const staged = lines(
-      await git.run(['diff', '--cached', '--name-only', '--diff-filter=d', 'HEAD'])
+      await git.run(['diff', '--cached', '--name-only', '-z', '--diff-filter=d', 'HEAD'])
     ).filter((f) => !unmerged.includes(f))
-    const left = [
-      ...(await markersLeft(git.cwd, unmerged)),
-      ...(await markersAt(git, '', staged))
-    ].sort()
-    if (left.length > 0) return { status: 'conflicts', files: left }
+    // Fiche 301 : un conflit sans marqueurs laissé tel quel (binaire, modifié/supprimé) reste à
+    // trancher par l'utilisateur, jamais « résolu » pour la version de la branche.
+    const open = await openConflicts(git, unmerged)
+    const left = [...(open?.files ?? []), ...(await markersAt(git, '', staged))].sort()
+    if (left.length > 0) {
+      return {
+        status: 'conflicts',
+        files: left,
+        ...(open?.undecided ? { undecided: open.undecided } : {})
+      }
+    }
     await commitMerge(git, unmerged)
     await mergeIntoBase((args) => git.exec(args), branch, base)
   } else if (!known) {
@@ -177,6 +178,7 @@ export async function concludeAgentResolution(
     const touched = lines(
       await git.run([
         'diff-tree',
+        '-z',
         '-r',
         '-m',
         '--name-only',
@@ -191,7 +193,7 @@ export async function concludeAgentResolution(
     if (!(await isAncestor(git, mark.baseTip, 'HEAD'))) return { status: 'not-merging' }
     // L'agent a commité lui-même : ce que son commit touche ne doit garder aucun marqueur.
     const touched = lines(
-      await git.run(['diff', '--name-only', '--diff-filter=d', mark.head, 'HEAD'])
+      await git.run(['diff', '--name-only', '-z', '--diff-filter=d', mark.head, 'HEAD'])
     )
     const left = await markersAt(git, 'HEAD', touched)
     if (left.length > 0) return { status: 'conflicts', files: left }

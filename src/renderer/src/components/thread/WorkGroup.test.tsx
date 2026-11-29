@@ -449,13 +449,14 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
     view(items, info([child('a'), child('b', { role: front })], { merge: actions, onReview }))
     const result = await screen.findByTestId('subtasks-merge-result')
     expect(result.dataset['status']).toBe('review')
-    // L'action d'abord, en gras ; puis ce qui est déjà dans main (revue UX/BA).
+    // L'action d'abord, en gras ; puis ce qui est déjà dans main (revue UX/BA). Fiche 301 : texte
+    // neutre, l'utilisateur a pu finir la résolution lui-même.
     expect(plain(result.textContent)).toBe(
-      '« Travail b » : conflit dans src/list.ts résolu par son agent, à relire avant de fusionner. ' +
+      '« Travail b » : conflit dans src/list.ts résolu, à relire avant de fusionner. ' +
         'Rien n’en est entré dans main. Déjà dans main : 1 travail fusionné ; les autres attendent.'
     )
     expect(plain(result.querySelector('strong')?.textContent)).toBe(
-      '« Travail b » : conflit dans src/list.ts résolu par son agent, à relire avant de fusionner. ' +
+      '« Travail b » : conflit dans src/list.ts résolu, à relire avant de fusionner. ' +
         'Rien n’en est entré dans main.'
     )
     // « Ne touchent pas les mêmes fichiers » contredirait le conflit : pas de résumé.

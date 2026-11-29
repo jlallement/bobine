@@ -167,6 +167,10 @@ export function DeleteDialog({
                 onConfirm({
                   fromAgent: fromAgent && agents.deleting.length > 0,
                   removeWorktree: !!conversation.branch && remove,
+                  // Fiche 301 : les commits annoncés perdus, acceptés en cochant ; au-delà, gardés.
+                  ...(conversation.branch && remove && worktree?.ahead
+                    ? { worktreeLost: worktree.ahead }
+                    : {}),
                   ...(family.length > 0 ? { children: withChildren ? 'delete' : 'keep' } : {})
                 })
               }}

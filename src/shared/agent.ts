@@ -861,6 +861,11 @@ export interface DeleteOptions {
   /** Le worktree de la conversation supprimée. */
   removeWorktree?: boolean
   /**
+   * Commits de sa branche annoncés perdus dans la boîte de suppression, et acceptés (fiche 301) :
+   * s'il y en a davantage au moment de supprimer, le worktree et la branche sont gardés.
+   */
+  worktreeLost?: number
+  /**
    * Ses filles : supprimées avec elle (`delete`), ou gardées en conversations ordinaires (`keep`,
    * par défaut : un appel sans avis ne supprime rien de plus que demandé).
    */

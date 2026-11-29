@@ -329,6 +329,34 @@ describe('conversations filles dans le fil de la mère (fiche 097)', () => {
     expect(screen.queryByTestId('message-edit')).toBeNull()
   })
 
+  it('consigne de conflit : repliée sous une ligne traduite, jamais une bulle dépliée en anglais (fiche 301)', () => {
+    render(
+      <Transcript
+        items={[
+          {
+            kind: 'user',
+            id: 1,
+            text: 'Merging the base branch `main` into `bobine/x` left conflicts…',
+            from: { kind: 'merge', id: 'c1', title: 'Essai' }
+          },
+          { kind: 'user', id: 2, text: 'Mon propre message' }
+        ]}
+        onRespondPermission={noop}
+        onRespondElicitation={noop}
+        messageActions={{ busy: false, onEdit: noop, onOpenConversation: noop }}
+      />
+    )
+    const folded = screen.getByTestId('merge-instruction') as HTMLDetailsElement
+    expect(folded.open).toBe(false)
+    expect(folded.querySelector('summary')?.textContent).toBe(
+      'Voir la consigne envoyée à l’agent (en anglais)'
+    )
+    expect(folded.textContent).toContain('Merging the base branch')
+    // Le message de l'utilisateur, lui, reste une bulle ordinaire, modifiable.
+    expect(screen.getAllByTestId('user-message')).toHaveLength(2)
+    expect(screen.queryAllByTestId('message-edit')).toHaveLength(1)
+  })
+
   it('compte rendu : la fin de la réponse rendue en Markdown, comme le fil', () => {
     render(
       view([
