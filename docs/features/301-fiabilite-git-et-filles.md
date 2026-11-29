@@ -31,6 +31,8 @@ l'utilisateur, en anglais).
   - Conversation en worktree jamais commencée, quittée ou à la fermeture de l'app : la branche n'est
     plus supprimée si elle porte des commits faits à la main.
   - « Puis nettoyer » d'une fusion enchaînée : un travail dont la branche serait perdue reste tel quel.
+  - PR fusionnée par squash ou rebase : sa tête (`mergedHead` du suivi des PR) garde ses commits
+    (`kept`) ; seuls les commits faits après la fusion comptent.
 - [x] **Worktrees imbriqués** : un worktree qui contient celui d'un travail lancé depuis lui (encore sur
   le disque) n'est jamais supprimé — « Nettoyer », « Puis nettoyer », suppression de la conversation,
   orphelin ; message « Ce worktree contient celui d'un travail lancé depuis ici… ».
@@ -85,3 +87,12 @@ l'utilisateur, en anglais).
   `main` (le cas `main` absent est désormais dit), branche changée par l'agent dans son worktree,
   « Repartir » dans une conversation en worktree, sous-modules, diff du message rédigé avec un nom
   « joker ».
+- 2026-11-29 (retour de GitHub) : (1) table de noms de l'essai — guillemets et tabulation seulement
+  hors Windows, où ils sont interdits ; (2) `worktree-guard.test.ts` — sous Windows, le nettoyage
+  attend que l'agent arrêté lâche le dossier (comme `manager.test.ts`) ; (3) e2e `worktree-cycle` —
+  la consigne repliée n'est plus une bulle `.msg-user` : l'étape lit `merge-instruction` ;
+  (4) régression du garde-fou après une PR fusionnée par squash (e2e `pr-ci`) : ses commits ne sont
+  gardés par aucune branche, mais leur contenu est dans la base ; la tête de la PR fusionnée est
+  désormais comptée comme gardée (`kept`), dans « Nettoyer » et dans le compte affiché. Reste : la
+  boîte de suppression (`worktreeStatus`) annonce encore ces commits comme perdus (comportement de la
+  fiche 280, inchangé ; la suppression passe si l'utilisateur coche).

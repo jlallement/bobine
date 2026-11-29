@@ -76,10 +76,16 @@ export function worktreeName(now = new Date(), random = randomBytes(2).toString(
  * que la conversation n'a pas fait. Les noms de branche ne contiennent ni `*`, ni `?`, ni `[`
  * (`git check-ref-format`) : `--exclude` les prend donc tels quels.
  */
-export function lostRevisions(branch: string, base?: string): string[] {
+export function lostRevisions(
+  branch: string,
+  base?: string,
+  kept: readonly string[] = []
+): string[] {
   return [
     branch,
     ...(base ? [`^${base}`] : []),
+    // Fiche 301 : tête d'une PR fusionnée (squash, rebase) — son contenu est dans la base.
+    ...kept.map((commit) => `^${commit}`),
     '--not',
     `--exclude=${branch}`,
     '--branches',
@@ -87,6 +93,15 @@ export function lostRevisions(branch: string, base?: string): string[] {
     '--remotes',
     '--'
   ]
+}
+
+/**
+ * Ce que l'utilisateur accepte ou ce qui est déjà sauf (fiche 301) : `lost`, commits annoncés perdus
+ * et confirmés ; `kept`, têtes de PR fusionnées (squash, rebase), dont les commits sont dans la base.
+ */
+export interface RemoveGuard {
+  lost?: number
+  kept?: readonly string[]
 }
 
 export class Worktrees {
@@ -302,8 +317,8 @@ export class Worktrees {
    * contient le worktree d'une autre conversation (une fille partie de ce worktree), que
    * `git worktree remove` emporterait avec lui, fichiers non commités compris.
    */
-  async assertRemovable(info: WorktreeInfo, options: { lost?: number } = {}): Promise<void> {
-    const lost = await this.lostCount(info)
+  async assertRemovable(info: WorktreeInfo, options: RemoveGuard = {}): Promise<void> {
+    const lost = await this.lostCount(info, options.kept ?? [])
     if (lost > Math.max(0, options.lost ?? 0)) {
       throw new Error(t('worktrees.lostCommits', { count: lost, branch: info.branch }))
     }
@@ -315,7 +330,7 @@ export class Worktrees {
    * Commits de la branche qui seraient perdus avec elle ; 0 si elle n'existe plus. Illisible : lève
    * (jamais « 0 » par défaut, qui laisserait tout supprimer).
    */
-  private async lostCount(info: WorktreeInfo): Promise<number> {
+  private async lostCount(info: WorktreeInfo, kept: readonly string[]): Promise<number> {
     const ref = await this.run(
       this.git,
       ['show-ref', '--verify', '--quiet', `refs/heads/${info.branch}`],
@@ -325,11 +340,25 @@ export class Worktrees {
       }
     )
     if (ref.code !== 0) return 0
-    const count = Number(
-      await this.exec(info.root, ['rev-list', '--count', ...lostRevisions(info.branch, info.base)])
-    )
+    const known = await this.knownCommits(info.root, kept)
+    const revisions = lostRevisions(info.branch, info.base, known)
+    const count = Number(await this.exec(info.root, ['rev-list', '--count', ...revisions]))
     if (!Number.isFinite(count)) throw new Error(t('worktrees.gitFailed', { command: 'rev-list' }))
     return count
+  }
+
+  /** Commits présents dans le dépôt, parmi ceux-là (une tête de PR jamais récupérée est ignorée). */
+  private async knownCommits(root: string, commits: readonly string[]): Promise<string[]> {
+    const known: string[] = []
+    for (const commit of commits) {
+      if (!/^[0-9a-f]{7,64}$/i.test(commit)) continue
+      const found = await this.run(this.git, ['cat-file', '-e', `${commit}^{commit}`], {
+        cwd: root,
+        timeoutMs: 10_000
+      })
+      if (found.code === 0) known.push(commit)
+    }
+    return known
   }
 
   /** Worktrees du dépôt rangés dans ce dossier (encore sur le disque), lui excepté. */
@@ -348,10 +377,7 @@ export class Worktrees {
    * commitées. Fiche 301 : refusé, sans rien toucher, si des commits seraient perdus au-delà de
    * `lost` (le compte confirmé par l'utilisateur), ou si un autre worktree est rangé dedans.
    */
-  async remove(
-    info: WorktreeInfo,
-    options: { force?: boolean; lost?: number } = {}
-  ): Promise<void> {
+  async remove(info: WorktreeInfo, options: RemoveGuard & { force?: boolean } = {}): Promise<void> {
     if (!isInside(join(info.root, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }

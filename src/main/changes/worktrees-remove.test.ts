@@ -286,3 +286,49 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
     expect(existsSync(`${a.path}-bis`)).toBe(true)
   })
 })
+
+describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (fiche 301)', () => {
+  /** Une branche de 3 commits, poussée puis fusionnée sur la forge : plus aucune référence locale. */
+  async function squashed() {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand)
+    const info = await made(worktrees, root)
+    for (const file of ['a.txt', 'b.txt', 'c.txt']) commit(info.path, file)
+    const prHead = git(info.path, 'rev-parse', 'HEAD')
+    return { root, worktrees, info, prHead }
+  }
+
+  it('tête de la PR fusionnée gardée : rien de perdu, supprimé sans confirmation', async () => {
+    const { root, worktrees, info, prHead } = await squashed()
+    await expect(worktrees.remove(info, { force: true })).rejects.toThrow(/3 commits/)
+    await worktrees.remove(info, { force: true, kept: [prHead] })
+    expect(existsSync(info.path)).toBe(false)
+    expect(branchExists(root, info.branch)).toBe(false)
+  })
+
+  it('un commit local fait après la fusion de la PR : lui seul compte', async () => {
+    const { root, worktrees, info, prHead } = await squashed()
+    commit(info.path, 'apres.txt')
+    await expect(worktrees.remove(info, { force: true, kept: [prHead] })).rejects.toThrow(
+      /1 commit/
+    )
+    await worktrees.remove(info, { force: true, kept: [prHead], lost: 1 })
+    expect(branchExists(root, info.branch)).toBe(false)
+  })
+
+  it('tête de PR inconnue du dépôt (ou vide) : ignorée, le garde-fou compte tout', async () => {
+    const { worktrees, info } = await squashed()
+    const unknown = 'f'.repeat(40)
+    await expect(worktrees.assertRemovable(info, { kept: [unknown] })).rejects.toThrow(/3 commits/)
+    await expect(worktrees.assertRemovable(info, { kept: [''] })).rejects.toThrow(/3 commits/)
+  })
+
+  it('tête de PR qui n’est pas dans la branche (autre historique) : rien de plus n’est gardé', async () => {
+    const { root, worktrees, info } = await squashed()
+    commit(root, 'ailleurs.txt')
+    const elsewhere = git(root, 'rev-parse', 'HEAD')
+    await expect(worktrees.assertRemovable(info, { kept: [elsewhere] })).rejects.toThrow(
+      /3 commits/
+    )
+  })
+})

@@ -358,6 +358,28 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     }
   })
 
+  it('PR fusionnée (squash, rebase) : sa tête va au garde-fou, à la suppression et à l’état (fiche 301)', async () => {
+    const merged = setup({ merged: true })
+    await merged.handlers['worktree:info']('c1')
+    expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { kept: ['h9'] })
+    await merged.handlers['worktree:info']('c1', { fresh: true })
+    expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { fresh: true, kept: ['h9'] })
+    await merged.handlers['worktree:cleanup']('c1', { lost: 1 })
+    expect(merged.worktrees.assertRemovable).toHaveBeenCalledWith(merged.target.worktree, {
+      lost: 1,
+      kept: ['h9']
+    })
+    expect(merged.worktrees.remove).toHaveBeenCalledWith(merged.target.worktree, {
+      force: true,
+      lost: 1,
+      kept: ['h9']
+    })
+    // Sans PR fusionnée : rien de gardé en plus, comme avant.
+    const plain = setup()
+    await plain.handlers['worktree:info']('c1')
+    expect(plain.cycle.info).toHaveBeenLastCalledWith(plain.target, {})
+  })
+
   it('nettoyage pendant un tour de la conversation (fiche 301) : refusé avant tout changement', async () => {
     const env = setup({ merged: true })
     env.conversations.state.mockReturnValue({

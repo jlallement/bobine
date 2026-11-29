@@ -55,6 +55,9 @@ import { RepoQueue } from './repo-queue'
  */
 const gitRelative = (from: string, to: string) => relative(from, to).split(sep).join('/')
 
+/** `fresh` : « Actualiser » ; `kept` : têtes de PR fusionnées, commits non perdus (fiche 301). */
+type InfoOptions = { fresh?: boolean; kept?: string[] }
+
 /** Ce que le cycle sait d'une conversation en worktree. */
 export interface CycleTarget {
   id: string
@@ -248,7 +251,7 @@ export class WorktreeCycle {
   }
 
   /** État du worktree pour la barre de la vue « Git ». */
-  async info(target: CycleTarget, options: { fresh?: boolean } = {}): Promise<WorktreeCycleView> {
+  async info(target: CycleTarget, options: InfoOptions = {}): Promise<WorktreeCycleView> {
     const { worktree } = target
     const base = await this.baseBranch(target)
     const porcelain = await this.gitRun(
@@ -274,7 +277,7 @@ export class WorktreeCycle {
       `${from}..${worktree.branch}`
     ])
     // Ce que « Nettoyer » perdrait : commits qu'aucune autre référence ne garde (fiche 301).
-    const lost = await shown(...lostRevisions(worktree.branch, worktree.base))
+    const lost = await shown(...lostRevisions(worktree.branch, worktree.base, options.kept))
     const pushed = await this.gitRun(worktree.path, [
       'rev-list',
       '--count',

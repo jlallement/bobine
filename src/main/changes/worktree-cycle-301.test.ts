@@ -4,11 +4,20 @@
  * marqueurs, « Mettre de côté » quand git n'a rien mis de côté.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
+import { ON_WINDOWS } from '../test-platform'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 
@@ -171,17 +180,19 @@ describe('noms de fichiers accentués (fiche 301, -z)', () => {
   })
 
   it('table de noms (accents, espaces, guillemets, emoji, sous-dossier) : listés tels quels', async () => {
+    // Accents, espaces, emoji, apostrophe, crochets : partout. Guillemets et tabulation : interdits
+    // dans un nom de fichier sous Windows, essayés seulement là où le système les permet.
     const names = [
       'été/rapport final.md',
-      'naïve "copie".txt',
       'Ωmega.txt',
       'données 🧪.csv',
-      'a\tb.txt'
+      'l’avis [1] (copie) #2.txt',
+      ...(ON_WINDOWS ? [] : ['naïve "copie".txt', 'a\tb.txt'])
     ]
     const root = repo()
     const target = await child(root)
     for (const name of names) {
-      execFileSync('mkdir', ['-p', join(target.worktree.path, name, '..')])
+      mkdirSync(join(target.worktree.path, name, '..'), { recursive: true })
       commitIn(target.worktree.path, name, `${name}\n`)
     }
     const cycle = new WorktreeCycle(run)
@@ -258,6 +269,21 @@ describe('base introuvable (fiche 301)', () => {
       lost: 0,
       ahead: 0
     })
+  })
+})
+
+describe('PR fusionnée par squash : rien de perdu à nettoyer (fiche 301)', () => {
+  it('tête de la PR gardée : `lost` 0 ; sans elle : les 2 commits', async () => {
+    const root = repo()
+    const target = await child(root)
+    commitIn(target.worktree.path, 'a.txt', 'a\n')
+    commitIn(target.worktree.path, 'b.txt', 'b\n')
+    const head = git(target.worktree.path, 'rev-parse', 'HEAD')
+    const cycle = new WorktreeCycle(run)
+    expect(await cycle.info(target)).toMatchObject({ lost: 2 })
+    expect(await cycle.info(target, { kept: [head] })).toMatchObject({ lost: 0 })
+    commitIn(target.worktree.path, 'c.txt', 'c\n')
+    expect(await cycle.info(target, { kept: [head] })).toMatchObject({ lost: 1 })
   })
 })
 

@@ -297,8 +297,10 @@ export function worktreeHandlers(
       const fresh = isFresh(options)
       if (fresh) available().cycle.forgetGh()
       // Fiche 289 : une résolution de l'agent à relire, dite chez la mère, revient dans la vue Git.
+      // Fiche 301 : une PR fusionnée (squash, rebase) garde ses commits ; « Nettoyer » ne les compte pas.
+      const kept = available().prs?.mergedHead(found.id)
       return available()
-        .cycle.info(found, fresh ? { fresh } : {})
+        .cycle.info(found, { ...(fresh ? { fresh } : {}), ...(kept ? { kept: [kept] } : {}) })
         .then((view) => {
           const review = new ChildMergeRecorder(available().conversations).review(found.id)
           const turn = ownTurn(found) ? { turn: true as const } : {}
@@ -404,12 +406,14 @@ export function worktreeHandlers(
       // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour de
       // la conversation (l'agent travaille dans ce worktree), des commits qui seraient perdus
       // au-delà du compte confirmé, le worktree d'une fille rangé dedans.
+      const head = available().prs?.mergedHead(conversation)
       const lost = lostOf(options)
+      // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
+      const guard = { ...(lost ? { lost } : {}), ...(head ? { kept: [head] } : {}) }
       if (found) {
         assertOwnIdle(found)
-        await worktrees.assertRemovable(found.worktree, lost ? { lost } : {})
+        await worktrees.assertRemovable(found.worktree, guard)
       }
-      const head = available().prs?.mergedHead(conversation)
       // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
       const recorder = new ChildMergeRecorder(conversations)
       const motherId = recorder.motherOf(conversation)
@@ -423,7 +427,7 @@ export function worktreeHandlers(
       }
       available().prs?.forget(conversation)
       const worktree = conversations.leaveWorktree(conversation)
-      await worktrees.remove(worktree, { force: true, ...(lost ? { lost } : {}) })
+      await worktrees.remove(worktree, { force: true, ...guard })
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state(), ...(remote ? { remote } : {}) }
     },
