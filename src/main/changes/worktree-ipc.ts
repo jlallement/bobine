@@ -61,6 +61,7 @@ export interface WorktreeCycleDeps {
     | 'markReviewed'
     | 'concludeAgent'
     | 'mergeAbort'
+    | 'pickSide'
     | 'pullRequest'
     | 'forgetGh'
     | 'deleteRemoteBranch'
@@ -81,8 +82,8 @@ export interface WorktreeCycleDeps {
     | 'forget'
   >
   conversations: WorktreeHost
-  /** Suppression d'un worktree et de sa branche (fiche 036). */
-  worktrees: Pick<Worktrees, 'remove'>
+  /** Suppression d'un worktree et de sa branche (fiche 036), et son garde-fou (fiche 301). */
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>
   /** Dossiers récents (Réglages) : des dépôts où chercher des orphelins. */
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
@@ -93,7 +94,7 @@ export interface WorktreeCycleDeps {
 export function worktreeCycleDeps(
   run: Run,
   conversations: WorktreeHost,
-  worktrees: Pick<Worktrees, 'remove'>,
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>,
   settings: { current: { recentWorkspaces: string[] } },
   /**
    * Évènements vers les fenêtres (`pr:changed`, fiche 176). Donné, le suivi des PR suit aussi le
@@ -336,6 +337,14 @@ export function worktreeHandlers(
       await available().cycle.mergeAbort(found)
       return undefined
     },
+    'worktree:pickSide': async (id, file, side) => {
+      const found = target(id)
+      // Comme « Abandonner » : réécrit un fichier du worktree, où l'agent écrirait encore.
+      assertOwnIdle(found)
+      if (side !== 'branch' && side !== 'base') throw new Error('Paramètre invalide : side')
+      await available().cycle.pickSide(found, str(file, 'file'), side)
+      return undefined
+    },
     'worktree:resolveWithAgent': async (id, options): Promise<ResolveOutcome> => {
       const { cycle, conversations } = available()
       const found = target(id)
@@ -351,7 +360,16 @@ export function worktreeHandlers(
       // Fiche 289 : le fait est enregistré avant que la consigne parte. Le tour est attendu
       // (`prompt` rend la main à sa fin) ; puis la conclusion s'arrête dans la branche, à relire.
       await cycle.markAgentResolution(found, files)
-      await conversations.prompt(found.id, conflictPrompt(info.baseBranch, info.branch, files))
+      // Fiche 301 : une consigne de Bobine, dite comme telle dans le fil (pas un message de
+      // l'utilisateur), comme celle d'une fusion lancée depuis la carte des travaux.
+      await conversations.prompt(
+        found.id,
+        conflictPrompt(info.baseBranch, info.branch, files),
+        [],
+        {
+          from: { kind: 'merge', id: found.id, title: found.title }
+        }
+      )
       return recorded(found, () => cycle.concludeAgent(found))
     },
     'worktree:pullRequest': (id, request) => {
@@ -376,13 +394,21 @@ export function worktreeHandlers(
     'pr:options': (id, options) => prs().setOptions(str(id, 'id'), parsePrOptions(options)),
     'pr:fixChecks': (id) => prs().fixChecks(str(id, 'id')),
     'pr:mergeNow': (id) => prs().mergeNow(str(id, 'id')),
-    'worktree:cleanup': async (id) => {
+    'worktree:cleanup': async (id, options) => {
       const { conversations, worktrees, cycle } = available()
       const conversation = str(id, 'id')
       // PR fusionnée : la branche distante part aussi, si elle porte encore le dernier commit
       // de la PR (0.9.1, D19) ; son échec est rendu, et le nettoyage local se fait quand même.
       let remote: RemoteBranchOutcome | undefined
       const found = conversations.worktreeOf(conversation)
+      // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour de
+      // la conversation (l'agent travaille dans ce worktree), des commits qui seraient perdus
+      // au-delà du compte confirmé, le worktree d'une fille rangé dedans.
+      const lost = lostOf(options)
+      if (found) {
+        assertOwnIdle(found)
+        await worktrees.assertRemovable(found.worktree, lost ? { lost } : {})
+      }
       const head = available().prs?.mergedHead(conversation)
       // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
       const recorder = new ChildMergeRecorder(conversations)
@@ -397,7 +423,7 @@ export function worktreeHandlers(
       }
       available().prs?.forget(conversation)
       const worktree = conversations.leaveWorktree(conversation)
-      await worktrees.remove(worktree, { force: true })
+      await worktrees.remove(worktree, { force: true, ...(lost ? { lost } : {}) })
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state(), ...(remote ? { remote } : {}) }
     },
@@ -461,6 +487,16 @@ const commitOf = (options: unknown): { message: string; files: string[] } | unde
   if (typeof options !== 'object' || options === null) return undefined
   const { commit } = options as { commit?: unknown }
   return commit === undefined ? undefined : parseCommit(commit)
+}
+
+/**
+ * Commits dont l'utilisateur a accepté la perte en confirmant « Nettoyer » (fiche 301) : un entier
+ * positif ; tout le reste vaut 0 (le garde-fou refuse alors s'il y en a).
+ */
+const lostOf = (options: unknown): number => {
+  if (typeof options !== 'object' || options === null) return 0
+  const { lost } = options as { lost?: unknown }
+  return typeof lost === 'number' && Number.isSafeInteger(lost) && lost > 0 ? lost : 0
 }
 
 /** « Mettre de côté » demandé (fiche 123) ; tout le reste vaut non. */

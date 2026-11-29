@@ -72,9 +72,14 @@ export async function commitThenMerge(
 ): Promise<MergeOutcome> {
   const state = await cycle.branchState(target)
   if (state.conflicts) {
-    // Fusion arrêtée sur des conflits : elle reprend seulement sans marqueur.
-    const left = await markersLeft(target.worktree.path, state.conflicts)
-    if (left.length > 0) return { status: 'conflicts', files: left }
+    // Fusion arrêtée sur des conflits : elle reprend seulement sans marqueur, et sans conflit sans
+    // marqueurs dont le côté reste à choisir (fiche 301).
+    const undecided = state.undecided ?? []
+    const others = state.conflicts.filter((f) => !undecided.includes(f))
+    const left = [...(await markersLeft(target.worktree.path, others)), ...undecided]
+    if (left.length > 0) {
+      return { status: 'conflicts', files: left, ...(undecided.length ? { undecided } : {}) }
+    }
   } else {
     if (state.dirty > 0) return { status: 'dirty', count: state.dirty }
     if (state.ahead === 0) return { status: 'nothing', base: state.base }

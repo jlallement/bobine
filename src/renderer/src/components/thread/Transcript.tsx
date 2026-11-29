@@ -545,6 +545,19 @@ const MessageItem = memo(function MessageItem({
   }
   // Message d'une autre conversation (fiche 097) : ni « Modifier » ni « Réessayer ».
   if (item.from?.kind === 'wake') return <WakeLine at={item.at} />
+  // Consigne de conflit envoyée par Bobine (fiche 301) : sa provenance, la consigne repliée — pas une
+  // bulle de l'utilisateur, ni un texte anglais déplié dans une interface française.
+  if (item.from?.kind === 'merge') {
+    return (
+      <div className="msg-user-group" data-testid="user-message" data-item-id={item.id}>
+        <MessageOrigin from={item.from} onOpen={actions?.onOpenConversation} />
+        <details className="merge-instruction" data-testid="merge-instruction">
+          <summary>{t('children.from.mergeShow')}</summary>
+          <UserMessage item={item} />
+        </details>
+      </div>
+    )
+  }
   const own = actions && !item.from ? actions : undefined
   return (
     <div className="msg-user-group" data-testid="user-message" data-item-id={item.id}>

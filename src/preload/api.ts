@@ -519,7 +519,11 @@ export function createApi(
         invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
       pullRequest: (id: string, request: { title: string; body: string }) =>
         invoke('worktree:pullRequest', id, request),
-      cleanup: (id: string) => invoke('worktree:cleanup', id),
+      cleanup: (id: string, options?: { lost?: number }) =>
+        invoke('worktree:cleanup', id, ...(options ? [options] : [])),
+      /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
+      pickSide: (id: string, file: string, side: 'branch' | 'base') =>
+        invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: { root: string; path: string; branch: string }) =>
         invoke('worktree:removeOrphan', orphan),

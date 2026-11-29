@@ -231,6 +231,13 @@ function str(value: unknown, name: string): string {
   return value
 }
 
+/** Commits annoncés perdus et acceptés (fiche 301) : un entier positif, sinon rien (vaut 0). */
+function lostCommits(value: unknown): { worktreeLost?: number } {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+    ? { worktreeLost: value }
+    : {}
+}
+
 function int(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value)) {
     throw new Error('Paramètre invalide : itemId')
@@ -470,6 +477,7 @@ export function createHandlers(
       return deleteConversation(c, str(id, 'id'), {
         fromAgent: o.fromAgent !== false,
         removeWorktree: o.removeWorktree === true,
+        ...lostCommits(o.worktreeLost),
         // Le sort des filles (fiche 228) : seulement ce qui est explicitement demandé.
         children: o.children === 'delete' ? 'delete' : 'keep',
         childWorktrees: o.childWorktrees === true

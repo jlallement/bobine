@@ -3699,7 +3699,11 @@
       "dirty_one": "{{count}} uncommitted change in the original folder is not here.",
       "dirty_other": "{{count}} uncommitted changes in the original folder are not here."
     },
-    "folderGone": "The folder “{{folder}}” no longer exists: no worktree can be created there. Choose another folder."
+    "folderGone": "The folder “{{folder}}” no longer exists: no worktree can be created there. Choose another folder.",
+    "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",
+    "lostCommits_other": "{{count}} commits on branch {{branch}} would be lost: no other branch keeps them. Nothing was deleted.",
+    "nested_one": "This worktree holds the worktree of a task started from here: clean it up or delete it first. Nothing was deleted.",
+    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -3893,7 +3897,8 @@
       "child": "From the task “{{title}}”",
       "wake": "All tasks have replied: the agent resumes with their responses.",
       "merge": "Instruction from the merge started in “{{title}}”",
-      "roundtable": "Roundtable · {{title}}"
+      "roundtable": "Roundtable · {{title}}",
+      "mergeShow": "Show the instruction sent to the agent"
     },
     "leftBehind": {
       "tag_one": "Without {{count}} uncommitted change",
@@ -3959,7 +3964,10 @@
       "emptyTitle_mr": "The MR title is empty.",
       "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
       "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
-      "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again."
+      "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
+      "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
+      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
+      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
@@ -4011,7 +4019,8 @@
       "dirty_other": "{{count}} files to commit",
       "merged": "Merged into {{base}}.",
       "merging_one": "Merge stopped: {{count}} conflicting file.",
-      "merging_other": "Merge stopped: {{count}} conflicting files."
+      "merging_other": "Merge stopped: {{count}} conflicting files.",
+      "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)"
     },
     "commit": {
       "action": "Commit",
@@ -4063,8 +4072,14 @@
       "retry": "Retry",
       "abort": "Abort",
       "aborted": "Merge aborted: the branch is as before.",
-      "resolved": "Conflict in {{files}} resolved by the agent and committed on the branch; nothing went into {{base}}. Review it (Conversation tab, “Request review…”) before merging.",
-      "turn": "Its agent is still working: the merge waits for its turn to end."
+      "resolved": "Conflict in {{files}} resolved and committed on the branch; nothing went into {{base}}. Review the resolution (Conversation tab, “Request review…”) before merging.",
+      "turn": "Its agent is still working: the merge waits for its turn to end.",
+      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): you can’t merge into it.",
+      "undecided": "No markers to remove (binary file, or deleted on one side): choose which version to keep.",
+      "keepBranch": "Keep the branch’s",
+      "keepBase": "Keep {{base}}’s",
+      "keepBranchFile": "Keep the branch’s version of {{file}}",
+      "keepBaseFile": "Keep {{base}}’s version of {{file}}"
     },
     "cleanup": {
       "action": "Clean up",
@@ -4078,7 +4093,9 @@
       "doneRemote": "Worktree cleaned up; branch <code>{{branch}}</code> deleted on GitHub too.",
       "remoteKept": "Worktree cleaned up. Branch <code>{{branch}}</code> is kept on GitHub: it got commits after the merge.",
       "remoteFailed": "Branch <code>{{branch}}</code> couldn’t be deleted on GitHub: {{message}} Delete it from the PR page.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
+      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them."
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",
@@ -4181,7 +4198,7 @@
       "interrupted_other": "Merge interrupted when the app was closed: {{count}} tasks merged into {{base}}.",
       "conflict": "Merge stopped on {{title}}: conflicts remain in {{files}}.",
       "failed": "Merge stopped on {{title}}: {{error}}",
-      "review": "{{title}}: its agent resolved the conflict in {{files}}; review it before merging. Nothing of it went into {{base}}.",
+      "review": "{{title}}: conflict in {{files}} resolved, to review before merging. Nothing from it went into {{base}}.",
       "reviewMerged_one": "Already in {{base}}: {{count}} task merged; the others are waiting.",
       "reviewMerged_other": "Already in {{base}}: {{count}} tasks merged; the others are waiting.",
       "reviewGone": "{{title}}: its working folder or branch no longer exists; its resolution can no longer be reviewed or merged."

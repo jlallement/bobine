@@ -86,6 +86,40 @@ describe('supprimer une conversation en worktree (fiche 036)', () => {
   })
 })
 
+describe('supprimer une conversation en worktree : commits annoncés (fiche 301)', () => {
+  const open = (status: { dirty: number; ahead: number }) => {
+    const onConfirm = vi.fn()
+    render(
+      <DeleteDialog
+        conversation={conversation({ branch: 'bobine/essai' })}
+        onWorktreeStatus={async () => ({ branch: 'bobine/essai', path: '/w/.wt', ...status })}
+        onClose={() => {}}
+        onConfirm={onConfirm}
+      />
+    )
+    return onConfirm
+  }
+
+  it('2 commits annoncés, l’utilisateur coche « supprimer le worktree » : le compte part avec', async () => {
+    const onConfirm = open({ dirty: 0, ahead: 2 })
+    await screen.findByTestId('delete-worktree-losses')
+    fireEvent.click(screen.getByTestId('delete-worktree'))
+    fireEvent.click(screen.getByTestId('delete-confirm'))
+    expect(onConfirm).toHaveBeenCalledWith({
+      fromAgent: false,
+      removeWorktree: true,
+      worktreeLost: 2
+    })
+  })
+
+  it('annoncés mais pas cochée : aucun compte transmis', async () => {
+    const onConfirm = open({ dirty: 0, ahead: 2 })
+    await screen.findByTestId('delete-worktree-losses')
+    fireEvent.click(screen.getByTestId('delete-confirm'))
+    expect(onConfirm).toHaveBeenCalledWith({ fromAgent: false, removeWorktree: false })
+  })
+})
+
 describe('supprimer une mère : ses filles (fiche 228)', () => {
   const family = [
     { id: 'pf', title: 'Relire les tests', motherId: 'f2', profileLabel: 'Agent factice' },

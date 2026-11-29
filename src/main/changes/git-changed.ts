@@ -19,6 +19,7 @@ export const REPO_CHANGING_CHANNELS = [
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',
+  'worktree:pickSide',
   'worktree:cleanup',
   'changes:commit',
   'changes:undoCommit',

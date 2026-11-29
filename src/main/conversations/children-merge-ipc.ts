@@ -17,7 +17,7 @@ import { ChildrenMerger, type ChildrenMergeHost } from './children-merge'
 export function childrenMerger(
   run: Run,
   conversations: ChildrenMergeHost,
-  worktrees: Pick<Worktrees, 'remove'>,
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>,
   attention: () => AttentionState,
   changed?: (motherId: string) => void
 ): ChildrenMerger {

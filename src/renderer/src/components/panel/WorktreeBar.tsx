@@ -28,6 +28,7 @@ import { usePrTrack } from '../../usePrTrack'
 import { CommitForm } from './CommitForm'
 import { ReasonButton } from '../common/ReasonButton'
 import { MainDirtyCard, stashSentence } from './MainDirtyCard'
+import { conflictsMode, SidePicker, withoutFile } from './WorktreeConflicts'
 import { PrCard } from './PrCard'
 import { useTipsContext } from '../../useTips'
 import { TipTab } from '../tips/TipTab'
@@ -53,11 +54,23 @@ type Note =
   | { kind: 'resolved'; files: string[]; base: string }
   | { kind: 'pr'; url: string; existed: boolean; noun?: 'mr' }
 
+/** « Nettoyer », avec les commits annoncés perdus et acceptés dans la question (fiche 301). */
+function cleanupCall(id: string, lost: number) {
+  const api = window.api.worktree
+  return lost > 0 ? api.cleanup(id, { lost }) : api.cleanup(id)
+}
+
+/** Le côté de ce fichier est choisi : il sort du formulaire des conflits (fiche 301). */
+function dropConflict(mode: Mode | null, file: string): Mode | null {
+  return mode?.kind === 'conflicts' ? { kind: 'conflicts', ...withoutFile(mode, file) } : mode
+}
+
 /** Formulaire ou question ouverts sous les boutons. */
 type Mode =
   | { kind: 'commit' }
   | { kind: 'pr'; title: string; body: string; noun?: 'mr' }
-  | { kind: 'conflicts'; files: string[] }
+  /** `undecided` (fiche 301) : conflits sans marqueurs dont l'utilisateur choisit le côté. */
+  | { kind: 'conflicts'; files: string[]; undecided?: string[] }
   | { kind: 'cleanup' }
 
 type Busy = 'commit' | 'pr' | 'merge' | 'resolve' | 'cleanup' | null
@@ -70,6 +83,7 @@ interface Actions {
   retry: () => void
   abort: () => void
   cleanup: () => void
+  pick: (file: string, side: 'branch' | 'base') => void
   close: () => void
 }
 
@@ -101,9 +115,7 @@ export function WorktreeBar({
   resetKey?: number
 }) {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<Mode | null>(
-    info.merging ? { kind: 'conflicts', files: info.merging.files } : null
-  )
+  const [mode, setMode] = useState<Mode | null>(info.merging ? conflictsMode(info.merging) : null)
   const { note, error, setNote, setError, current } = useWorktreeOutcome(
     conversationId,
     info,
@@ -165,7 +177,7 @@ export function WorktreeBar({
     }
     if (outcome.status === 'conflicts') {
       setNote(null)
-      setMode({ kind: 'conflicts', files: outcome.files })
+      setMode(conflictsMode(outcome))
       if (outcome.stash && !outcome.stash.restored) setError(stashSentence(outcome.stash))
     } else if (outcome.status === 'merged') {
       setMode(null)
@@ -226,8 +238,13 @@ export function WorktreeBar({
       onChanged()
     },
     cleanup: async () => {
-      const done = await run('cleanup', () => api.cleanup(conversationId))
+      const done = await run('cleanup', () => cleanupCall(conversationId, info.lost ?? 0))
       if (done?.value.remote) onCleaned?.(info.branch, done.value.remote)
+    },
+    pick: async (file, side) => {
+      if (!(await run('merge', () => api.pickSide(conversationId, file, side)))) return
+      setMode((now) => dropConflict(now, file))
+      onChanged()
     },
     close: () => setMode(null)
   }
@@ -319,7 +336,9 @@ export function WorktreeBar({
         {(info.merged || prMerged) && (
           <button
             className="btn small"
-            disabled={busy !== null}
+            // Fiche 301 : pas pendant un tour, l'agent travaille dans ce worktree.
+            disabled={busy !== null || !!info.turn}
+            title={info.turn ? t('worktreeCycle.merge.turn') : undefined}
             onClick={() => setMode({ kind: 'cleanup' })}
             data-testid="worktree-cleanup"
           >
@@ -362,6 +381,8 @@ export function WorktreeBar({
           branch={info.branch}
           remoteToo={prMerged}
           dirty={info.dirty}
+          lost={info.lost ?? 0}
+          base={info.baseBranch}
           actions={actions}
         />
       )}
@@ -437,9 +458,11 @@ function WorktreeStart({ info }: { info: WorktreeCycleView }) {
       <div className="worktree-state muted" data-testid="worktree-state">
         {info.merging
           ? t('worktreeCycle.state.merging', { count: info.merging.files.length })
-          : info.merged
-            ? t('worktreeCycle.state.merged', { base: info.baseBranch })
-            : state.join(' · ')}
+          : info.baseMissing
+            ? t('worktreeCycle.state.baseMissing', { base: info.baseBranch })
+            : info.merged
+              ? t('worktreeCycle.state.merged', { base: info.baseBranch })
+              : state.join(' · ')}
       </div>
     </>
   )
@@ -454,6 +477,8 @@ function WorktreeForm({
   branch,
   remoteToo,
   dirty,
+  lost,
+  base,
   actions
 }: {
   mode: Mode
@@ -466,6 +491,10 @@ function WorktreeForm({
   remoteToo: boolean
   /** Fichiers non commités du worktree : « Nettoyer » les supprimerait (N1). */
   dirty: number
+  /** Commits que « Nettoyer » perdrait, gardés par aucune autre branche (fiche 301). */
+  lost: number
+  /** Branche de base : le côté « base » d'un conflit sans marqueurs (fiche 301). */
+  base: string
   actions: Actions
 }) {
   const { t } = useTranslation()
@@ -473,11 +502,13 @@ function WorktreeForm({
   // « Nettoyer » qui perdrait des fichiers : « Garder » prend le focus, même si le compte arrive
   // après l'ouverture de la question (relecture du dépôt en cours, N1).
   const keepRef = useRef<HTMLButtonElement>(null)
-  const losing = mode.kind === 'cleanup' && dirty > 0
+  const losing = mode.kind === 'cleanup' && (dirty > 0 || lost > 0)
   useEffect(() => {
     if (losing) keepRef.current?.focus()
   }, [losing])
-  const current = draft.kind === mode.kind ? draft : mode
+  // Seul le formulaire de PR garde une saisie ; les autres suivent `mode` (fiche 301 : la liste des
+  // conflits change après « Réessayer » ou un côté choisi).
+  const current = draft.kind === 'pr' && mode.kind === 'pr' ? draft : mode
   const cancel = (
     <button className="btn small ghost" onClick={actions.close}>
       {t('worktreeCycle.commit.cancel')}
@@ -542,6 +573,14 @@ function WorktreeForm({
             {current.files.map((file) => (
               <li key={file} data-testid="worktree-conflict-file">
                 {file}
+                {current.undecided?.includes(file) && (
+                  <SidePicker
+                    file={file}
+                    base={base}
+                    disabled={busy !== null}
+                    onPick={(side) => actions.pick(file, side)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -596,9 +635,19 @@ function WorktreeForm({
               {t('worktreeCycle.cleanup.loss', { count: dirty })}
             </span>
           )}
+          {/* Fiche 301 : des commits qu'aucune autre branche ne garde seraient perdus. */}
+          {lost > 0 && (
+            <span
+              className="worktree-cleanup-loss"
+              role="alert"
+              data-testid="worktree-cleanup-lost"
+            >
+              {t('worktreeCycle.cleanup.lost', { count: lost })}
+            </span>
+          )}
           <div className="worktree-form-actions">
             <button
-              className={`btn small ${dirty > 0 ? 'primary' : 'ghost'}`}
+              className={`btn small ${losing ? 'primary' : 'ghost'}`}
               onClick={actions.close}
               ref={keepRef}
               data-testid="worktree-cleanup-keep"
@@ -624,6 +673,8 @@ function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined 
   switch (mergeBlocker(info)) {
     case 'turn':
       return t('worktreeCycle.merge.turn')
+    case 'baseMissing':
+      return t('worktreeCycle.merge.baseMissing', { base: info.baseBranch })
     case 'dirty':
       return t('worktreeCycle.merge.dirty', { count: info.dirty })
     case 'nothing':

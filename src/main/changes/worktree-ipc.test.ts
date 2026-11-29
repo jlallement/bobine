@@ -18,6 +18,7 @@ function setup(
     merged?: boolean
     remoteError?: string
     remoteMoved?: boolean
+    unremovable?: string
   } = {}
 ) {
   const target = {
@@ -78,6 +79,7 @@ function setup(
       base: 'main'
     })),
     mergeAbort: vi.fn(async () => {}),
+    pickSide: vi.fn(async () => {}),
     pullRequest: vi.fn(async () => ({ url: 'https://x/pull/1', existed: false })),
     orphans: vi.fn(async (roots: readonly string[], known: ReadonlySet<string>) =>
       [...roots]
@@ -124,7 +126,13 @@ function setup(
     }),
     workspaceOf: vi.fn((id: string) => (id === 'c2' ? '/autre/app' : target.workspace))
   }
-  const worktrees = { remove: vi.fn(async () => {}) }
+  const worktrees = {
+    remove: vi.fn(async () => {}),
+    // Fiche 301 : garde-fou d'avant toute suppression ; refus imposé par `options.unremovable`.
+    assertRemovable: vi.fn(async () => {
+      if (options.unremovable) throw new Error(options.unremovable)
+    })
+  }
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
   const posted: ChildrenMerge[] = []
@@ -221,6 +229,11 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const text = String((conversations.prompt.mock.calls as unknown[][])[0]?.[1])
     expect(text).toContain('`main` into `bobine/x`')
     expect(text).toContain('- README.md\n- src/a.ts')
+    // Fiche 301 : une consigne de Bobine, dite comme telle dans le fil (pas un message de l'utilisateur).
+    expect((conversations.prompt.mock.calls as unknown[][])[0]?.slice(2)).toEqual([
+      [],
+      { from: { kind: 'merge', id: 'c1', title: 'Essai' } }
+    ])
     expect(posted.at(-1)).toMatchObject({
       status: 'review',
       base: 'main',
@@ -295,6 +308,77 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true })
     // PR pas fusionnée : la branche distante reste.
     expect(cycle.deleteRemoteBranch).not.toHaveBeenCalled()
+  })
+
+  it('choisir un côté d’un conflit sans marqueurs (fiche 301) : vérifié, refusé pendant un tour', async () => {
+    const { handlers, cycle, target } = setup()
+    await handlers['worktree:pickSide']('c1', 'image.bin', 'base')
+    expect(cycle.pickSide).toHaveBeenCalledWith(target, 'image.bin', 'base')
+    await expect(
+      handlers['worktree:pickSide']('c1', 'image.bin', 'theirs' as unknown as 'base')
+    ).rejects.toThrow('side')
+    await expect(handlers['worktree:pickSide']('c1', '', 'branch')).rejects.toThrow('file')
+    await expect(handlers['worktree:pickSide']('c2', 'image.bin', 'branch')).rejects.toThrow(
+      t('worktreeCycle.error.noWorktree')
+    )
+    expect(cycle.pickSide).toHaveBeenCalledTimes(1)
+    const busy = setup()
+    busy.conversations.state.mockReturnValue({
+      activeId: 'c1',
+      conversations: [{ id: 'c1', title: 'Essai', workspace: '/autre', status: 'busy' }]
+    } as never)
+    await expect(busy.handlers['worktree:pickSide']('c1', 'image.bin', 'base')).rejects.toThrow(
+      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
+    )
+    expect(busy.cycle.pickSide).not.toHaveBeenCalled()
+  })
+
+  it('nettoyage refusé par le garde-fou (fiche 301) : rien n’est touché, ni la branche distante', async () => {
+    const refused = setup({ merged: true, unremovable: '2 commits seraient perdus' })
+    await expect(refused.handlers['worktree:cleanup']('c1')).rejects.toThrow('2 commits')
+    expect(refused.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
+    expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
+    expect(refused.worktrees.remove).not.toHaveBeenCalled()
+    expect(refused.prs.forget).not.toHaveBeenCalled()
+  })
+
+  it('nettoyage confirmé avec des commits perdus : le compte vu va au garde-fou et à la suppression', async () => {
+    const { handlers, worktrees, target } = setup()
+    await handlers['worktree:cleanup']('c1', { lost: 3 })
+    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { lost: 3 })
+    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true, lost: 3 })
+  })
+
+  it('compte confirmé invalide (négatif, fractionnaire, texte, NaN) : vaut 0, jamais plus', async () => {
+    for (const lost of [-1, 1.5, '3', Number.NaN, Number.POSITIVE_INFINITY, null]) {
+      const { handlers, worktrees, target } = setup()
+      await handlers['worktree:cleanup']('c1', { lost } as unknown as { lost: number })
+      expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, {})
+      expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true })
+    }
+  })
+
+  it('nettoyage pendant un tour de la conversation (fiche 301) : refusé avant tout changement', async () => {
+    const env = setup({ merged: true })
+    env.conversations.state.mockReturnValue({
+      activeId: 'c1',
+      conversations: [
+        {
+          id: 'c1',
+          title: 'Essai',
+          workspace: '/autre',
+          branch: 'bobine/x',
+          status: 'busy',
+          startedFrom: { id: 'm', title: 'Mère' }
+        }
+      ]
+    } as never)
+    await expect(env.handlers['worktree:cleanup']('c1')).rejects.toThrow(
+      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
+    )
+    expect(env.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
+    expect(env.conversations.leaveWorktree).not.toHaveBeenCalled()
+    expect(env.worktrees.remove).not.toHaveBeenCalled()
   })
 
   it('nettoyage après une PR fusionnée : la branche distante part aussi (0.9.1, D19)', async () => {

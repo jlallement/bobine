@@ -16,7 +16,7 @@ import { attachmentName, type PromptAttachment } from '@shared/attachments'
 import { randomUUID } from 'node:crypto'
 import { join, relative } from 'node:path'
 import { ConversationTrash, TrashLink } from './trash'
-import { archiveMembers, busyArchiveError, descendants, memberOf, repairOrphans } from './family'
+import { archiveTargets, descendants, memberOf, repairOrphans } from './family'
 import type { FamilyMember } from '@shared/children'
 import type { ExclusionSource } from '../agent/adapters'
 import type {
@@ -32,6 +32,7 @@ import type {
   ConversationSummary,
   ConversationView,
   BranchPreview,
+  DeleteOptions,
   QueuedMessage,
   WorktreeStatusView
 } from '@shared/agent'
@@ -641,6 +642,8 @@ export class ConversationManager {
     const conversation = this.get(id)
     const { worktree, workspace } = conversation.record
     if (!worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
+    // Fiche 301 : un archivage refusé (tour en cours) l'est avant que rien change.
+    if (!conversation.record.archived) archiveTargets(this.conversations.values(), id, true)
     // Ressortie d'abord, archivée ensuite : la nouvelle conversation affichée à sa place part du
     // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21).
     conversation.record.workspace = join(worktree.root, relative(worktree.path, workspace))
@@ -1050,7 +1053,7 @@ export class ConversationManager {
    */
   async delete(
     id: string,
-    options: { fromAgent?: boolean; removeWorktree?: boolean; deletedWith?: string } = {}
+    options: DeleteOptions & { deletedWith?: string } = {}
   ): Promise<ConversationsState> {
     // Lecture seule (fiche 196) : refusé avant tout (rien chez l'agent, worktree gardé).
     this.trashed.writable()
@@ -1073,9 +1076,10 @@ export class ConversationManager {
       this.options.worktrees &&
       !sharesWorktree(conversation, this.conversations.values())
     ) {
-      await this.options.worktrees.remove(worktree, { force: true }).catch((error: unknown) => {
-        log.warn('Worktree non supprimé :', error)
-      })
+      // Fiche 301 : au plus les commits annoncés perdus dans la boîte de suppression.
+      const lost = options.worktreeLost ?? 0
+      const removing = this.options.worktrees.remove(worktree, { force: true, lost })
+      await removing.catch((error: unknown) => log.warn('Worktree non supprimé :', error))
     }
     this.conversations.delete(id)
     this.beside.delete(id)
@@ -1105,10 +1109,7 @@ export class ConversationManager {
   setArchived(id: string, archived: boolean): ConversationsState {
     if (this.get(id).draft) return this.state()
     // Sa descendance suit (fiche 228) : archivée avec elle, ressortie si elle l'a été avec elle.
-    const records = [...this.conversations.values()].map((c) => c.record)
-    const members = archiveMembers(records, id, archived).map((r) => this.get(r.id))
-    const busy = archived && members.find((c) => c.snapshot?.status === 'busy')
-    if (busy) throw new Error(busyArchiveError(busy.record, id))
+    const members = archiveTargets(this.conversations.values(), id, archived)
     for (const member of members) this.archiveOne(member, archived, id)
     this.indexChanged()
     this.releaseTranscripts()

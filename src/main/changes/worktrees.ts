@@ -296,13 +296,66 @@ export class Worktrees {
   }
 
   /**
-   * Supprime le worktree et sa branche. Sans `force`, git refuse s'il reste des modifications non
-   * commitées ; la branche est supprimée même si elle a des commits (l'utilisateur l'a demandé).
+   * Garde-fou de toute suppression (fiche 301), vérifié avant de toucher à quoi que ce soit : lève
+   * si la branche porte des commits qu'aucune autre référence ne garde, au-delà de `lost` — le
+   * compte que l'utilisateur a vu et accepté (« 3 commits seront perdus ») —, ou si le dossier
+   * contient le worktree d'une autre conversation (une fille partie de ce worktree), que
+   * `git worktree remove` emporterait avec lui, fichiers non commités compris.
    */
-  async remove(info: WorktreeInfo, options: { force?: boolean } = {}): Promise<void> {
+  async assertRemovable(info: WorktreeInfo, options: { lost?: number } = {}): Promise<void> {
+    const lost = await this.lostCount(info)
+    if (lost > Math.max(0, options.lost ?? 0)) {
+      throw new Error(t('worktrees.lostCommits', { count: lost, branch: info.branch }))
+    }
+    const nested = await this.nestedIn(info)
+    if (nested.length > 0) throw new Error(t('worktrees.nested', { count: nested.length }))
+  }
+
+  /**
+   * Commits de la branche qui seraient perdus avec elle ; 0 si elle n'existe plus. Illisible : lève
+   * (jamais « 0 » par défaut, qui laisserait tout supprimer).
+   */
+  private async lostCount(info: WorktreeInfo): Promise<number> {
+    const ref = await this.run(
+      this.git,
+      ['show-ref', '--verify', '--quiet', `refs/heads/${info.branch}`],
+      {
+        cwd: info.root,
+        timeoutMs: 10_000
+      }
+    )
+    if (ref.code !== 0) return 0
+    const count = Number(
+      await this.exec(info.root, ['rev-list', '--count', ...lostRevisions(info.branch, info.base)])
+    )
+    if (!Number.isFinite(count)) throw new Error(t('worktrees.gitFailed', { command: 'rev-list' }))
+    return count
+  }
+
+  /** Worktrees du dépôt rangés dans ce dossier (encore sur le disque), lui excepté. */
+  private async nestedIn(info: WorktreeInfo): Promise<string[]> {
+    // Sans `-z` (git 2.36 et plus seulement) : un chemin par ligne `worktree <chemin>`.
+    const list = await this.exec(info.root, ['worktree', 'list', '--porcelain'])
+    return list
+      .split('\n')
+      .filter((field) => field.startsWith('worktree '))
+      .map((field) => nativeGitPath(field.slice('worktree '.length)))
+      .filter((path) => isInside(info.path, path) && isDirectory(path))
+  }
+
+  /**
+   * Supprime le worktree et sa branche. Sans `force`, git refuse s'il reste des modifications non
+   * commitées. Fiche 301 : refusé, sans rien toucher, si des commits seraient perdus au-delà de
+   * `lost` (le compte confirmé par l'utilisateur), ou si un autre worktree est rangé dedans.
+   */
+  async remove(
+    info: WorktreeInfo,
+    options: { force?: boolean; lost?: number } = {}
+  ): Promise<void> {
     if (!isInside(join(info.root, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
+    await this.assertRemovable(info, options)
     const status = await this.status(info)
     if (!status.missing) {
       await this.beforeRemove?.(info).catch(() => {})
@@ -315,13 +368,32 @@ export class Worktrees {
 
   /**
    * Version immédiate de `remove`, sans `--force`, pour la fermeture de l'app : un worktree resté
-   * intact (conversation jamais commencée) disparaît ; un worktree modifié reste.
+   * intact (conversation jamais commencée) disparaît ; un worktree modifié reste, comme une branche
+   * qui porte des commits faits à la main (terminal, éditeur), ou dont le compte est illisible.
    */
   removeIfUntouchedSync(info: WorktreeInfo): void {
     if (!isInside(join(info.root, WORKTREES_DIR), info.path)) return
     try {
       // Windows (fiche 229) : environnement de git de l'app (chemins longs) ; Unix : comme avant.
       const env = this.system === 'windows' ? { env: gitEnv(process.env, 'windows') } : {}
+      const lost = execFileSync(
+        ...relayed(
+          this.git,
+          ['rev-list', '--count', ...lostRevisions(info.branch, info.base)],
+          process.env,
+          {
+            cwd: info.root
+          }
+        ),
+        {
+          cwd: info.root,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 10_000,
+          ...env
+        }
+      )
+      if (lost.trim() !== '0') return
       execFileSync(
         ...relayed(this.git, ['worktree', 'remove', info.path], process.env, {
           cwd: info.root

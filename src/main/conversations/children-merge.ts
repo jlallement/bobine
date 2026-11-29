@@ -71,7 +71,7 @@ export interface ChildrenMergeDeps {
     | 'worktreeHead'
   >
   /** Suppression d'un worktree et de sa branche (« Puis nettoyer »). */
-  worktrees: Pick<Worktrees, 'remove'>
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>
   /** Conversations qui attendent l'utilisateur (fiche 024) : une fille finie « à lire » compte. */
   attention?: () => AttentionState
   /** Une ligne du journal des commandes (`agents.log`, fiche 080). */
@@ -581,6 +581,9 @@ export class ChildrenMerger {
           this.deps.log?.(motherId, `children merge: cleanup skipped (${row.childId})`)
           continue
         }
+        // Fiche 301 : un worktree qui en contient un autre (petite-fille), ou une branche dont des
+        // commits seraient perdus, reste tel quel ; vérifié avant que la fille quitte le sien.
+        await this.deps.worktrees.assertRemovable(target.worktree)
         const worktree = this.deps.conversations.leaveWorktree(row.childId)
         await this.deps.worktrees.remove(worktree)
         row.cleaned = true
