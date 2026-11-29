@@ -15,7 +15,7 @@ const conversation = (patch: Partial<ConversationSummary>): ConversationSummary 
 })
 
 describe('tour en cours dans un dossier (fiche 287)', () => {
-  it('au travail, au démarrage ou en attente d’un accord ; pas finie, arrêtée ni en erreur', () => {
+  it('au travail, au démarrage ou en attente d’un accord ; pas finie, arrêtée ni en erreur (inTurn)', () => {
     expect(inTurn(conversation({ status: 'busy' }))).toBe(true)
     expect(inTurn(conversation({ status: 'starting' }))).toBe(true)
     expect(inTurn(conversation({ status: 'needs-action' }))).toBe(true)
@@ -27,7 +27,12 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
 
   it('dans le dossier principal ou un sous-dossier ; ni worktree, ni archivée, ni ailleurs', () => {
     const list = [
-      conversation({ id: 'w', status: 'busy', workspace: '/repo/.wt/x', branch: 'bobine/x' }),
+      conversation({
+        id: 'w',
+        status: 'busy',
+        workspace: '/repo/.worktrees/x',
+        branch: 'bobine/x'
+      }),
       conversation({ id: 'a', status: 'busy', archived: true }),
       conversation({ id: 'o', status: 'busy', workspace: '/repo-voisin' }),
       conversation({ id: 'r', status: 'ready' })
@@ -38,5 +43,28 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
     expect(turnInFolder([conversation({ id: 'd', status: 'busy', workspace: '' })], '/repo')).toBe(
       undefined
     )
+  })
+
+  it('fiche 300 : un agent qui démarre n’écrit rien, il ne compte pas', () => {
+    expect(turnInFolder([conversation({ status: 'starting' })], '/repo')).toBeUndefined()
+    expect(turnInFolder([conversation({ status: 'busy' })], '/repo')?.id).toBe('c')
+  })
+
+  it('fiche 300 : une mère en worktree compte dans son worktree ; les worktrees sous .worktrees non', () => {
+    const mother = conversation({
+      id: 'm',
+      status: 'busy',
+      workspace: '/repo/.worktrees/m/app',
+      branch: 'bobine/m'
+    })
+    expect(turnInFolder([mother], '/repo/.worktrees/m')?.id).toBe('m')
+    expect(turnInFolder([mother], '/repo')).toBeUndefined()
+    const nested = conversation({
+      id: 'n',
+      status: 'busy',
+      workspace: '/repo/.worktrees/m/.worktrees/n',
+      branch: 'bobine/n'
+    })
+    expect(turnInFolder([nested], '/repo/.worktrees/m')).toBeUndefined()
   })
 })

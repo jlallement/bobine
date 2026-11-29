@@ -559,6 +559,12 @@ describe('fusion depuis l’onglet Git pendant un tour dans le dossier principal
     expect(conversations.prompt).toHaveBeenCalledTimes(1)
   })
 
+  it('la mère dont l’agent démarre (redémarrage de l’app) : la fusion part', async () => {
+    const env = setup({ others: [{ ...mother, status: 'starting' }] })
+    await env.handlers['worktree:merge']('c1', { stash: true })
+    expect(env.cycle.merge).toHaveBeenCalledTimes(1)
+  })
+
   it('le tour fini, ou une conversation dans un autre dossier : la fusion part', async () => {
     const env = setup({ others: [{ ...mother, workspace: '/ailleurs' }] })
     await env.handlers['worktree:merge']('c1', { stash: true })

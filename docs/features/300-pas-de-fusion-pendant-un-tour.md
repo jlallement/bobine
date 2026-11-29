@@ -27,7 +27,7 @@ Git d'une fille (« Fusionner », « Reprendre la fusion »).
 - [x] Ce qui ne touche pas aux fichiers passe : commit, « Défaire » (`reset --soft`), consigne de
   conflit à l'agent de la fille (dans son worktree), conversations d'un autre dossier ou d'un
   autre worktree.
-- [x] Le tour fini, le même geste passe (mis de côté, fusionné, remis).
+- [x] Le tour fini, ou un agent qui ne fait que démarrer (redémarrage), le même geste passe (mis de côté, fusionné, remis).
 - [x] Testé : vrai dépôt git jetable (`children-merge-turn.test.ts`) et canaux IPC
   (`worktree-ipc.test.ts`), rouges sans le correctif.
 
@@ -53,3 +53,11 @@ Git d'une fille (« Fusionner », « Reprendre la fusion »).
   clic) ; la chaîne garde alors le stash jusqu'à sa fin, comme avant.
 - Tâches planifiées, tour de table, PR (`gh pr merge`, distant) : aucune opération git de Bobine
   sur le dossier de travail, rien à changer.
+- 2026-11-29 — e2e `filles-fusion` (Mac, clair) rouge sur `cddb4295`, aussi relevé par la chasse :
+  après redémarrage, la session de la mère se recharge (`starting`) et « Mettre de côté » était
+  refusé (« … répond encore »). `turnInFolder` passait par `inTurn`, qui compte `starting` ; un
+  agent qui démarre n'écrit rien (fiche 289, rc.2). Corrigé dans `turnInFolder` (vaut aussi pour
+  « Committer puis fusionner », fiche 287). Même lot : une mère elle-même en worktree (fille d'une
+  fille) était ignorée (`!c.branch`) alors que ses filles fusionnent dans son worktree ; le filtre
+  est maintenant « pas dans un worktree créé dessous » (`<racine>/.worktrees/`, seul endroit où
+  Bobine crée et supprime ses worktrees). Essais rouges sans, verts avec (dont celui de la chasse).

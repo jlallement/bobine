@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { t } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
+import { turnInFolder } from '../changes/folder-turn'
 import { cleanupDirs, git, last, setup, type Child } from './children-merge.fixture'
 
 afterEach(cleanupDirs)
@@ -101,6 +102,40 @@ describe('fusion des filles pendant un tour dans le dossier principal (fiche 300
     expect(existsSync(join(env.root, 'a.txt'))).toBe(true)
     expect(readFileSync(join(env.root, 'niveaux.ts'), 'utf8')).toBe('export {}\n')
     expect(git(env.root, 'stash', 'list')).toBe('')
+  })
+
+  // Chasse 1.3 et e2e `filles-fusion` (redémarrage) : la session de la mère se recharge
+  // (`starting`) ; un agent qui démarre n'écrit rien (fiche 289, rc.2), il ne bloque pas.
+  it('après un redémarrage, la mère dont l’agent démarre ne bloque pas la fusion', async () => {
+    const env = await setup(['A'])
+    const [a] = env.children as [Child]
+    env.commit(a, 'a.txt', 'a\n')
+    env.others.push(inRoot(env.root, 'starting'))
+    writeFileSync(join(env.root, 'niveaux.ts'), 'export {}\n')
+    await env.merger.start('mere', ['f1'], false, { stash: true })
+    await env.merger.settled('mere')
+    expect(last(env.merges)).toMatchObject({ status: 'done', stash: { state: 'restored' } })
+    expect(existsSync(join(env.root, 'a.txt'))).toBe(true)
+  })
+
+  it('une mère elle-même en worktree (fille d’une fille) : son tour bloque la fusion de ses filles', async () => {
+    const env = await setup(['Mère en worktree'])
+    const [m] = env.children as [Child]
+    const nested = await env.worktrees.create(m.workspace)
+    expect(nested.root).toBe(m.worktree.path)
+    const conversations = [
+      inRoot(m.workspace, 'busy', {
+        id: 'm',
+        title: 'Mère en worktree',
+        branch: m.worktree.branch
+      }),
+      inRoot(nested.workspace, 'ready', { id: 'pf', title: 'Petite-fille', branch: nested.branch })
+    ]
+    expect(turnInFolder(conversations, nested.root)?.title).toBe('Mère en worktree')
+    // Sa petite-fille, dans son propre worktree, n'écrit pas dans le dossier de la mère.
+    expect(
+      turnInFolder([{ ...conversations[1], status: 'busy' } as ConversationSummary], nested.root)
+    ).toBe(undefined)
   })
 
   it('une conversation qui travaille ailleurs (autre dossier, autre worktree) ne bloque pas', async () => {

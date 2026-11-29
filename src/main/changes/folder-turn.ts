@@ -6,7 +6,9 @@
 import type { AttentionState } from '@shared/attention'
 import type { ConversationSummary } from '@shared/agent'
 import { childState } from '@shared/children'
+import { join } from 'node:path'
 import { isInside } from '../agent/write-area'
+import { WORKTREES_DIR } from './worktrees'
 
 type Listed = Pick<
   ConversationSummary,
@@ -20,20 +22,25 @@ export function inTurn(conversation: Listed, attention: AttentionState = {}): bo
 }
 
 /**
- * Première conversation dont le tour écrit dans `root` (dossier principal d'un dépôt) : hors
- * worktree (un worktree est un autre dossier), non archivée, son dossier dans `root`, au travail.
+ * Première conversation dont le tour écrit dans `root` (dossier de travail d'un dépôt : le dossier
+ * principal, ou le worktree d'une mère elle-même en worktree, fiche 300) : non archivée, son
+ * dossier dans `root` mais pas dans un worktree créé dessous (`.worktrees/`, un autre dossier), au
+ * travail. Un agent qui démarre (`starting`, session rechargée au redémarrage de l'app) n'écrit
+ * rien : ce n'est pas un tour (fiche 289, rc.2 ; fiche 300, e2e `filles-fusion`).
  */
 export function turnInFolder<C extends Listed>(
   conversations: readonly C[],
   root: string,
   attention: AttentionState = {}
 ): C | undefined {
+  const nested = join(root, WORKTREES_DIR)
   return conversations.find(
     (c) =>
-      !c.branch &&
       !c.archived &&
       !!c.workspace &&
+      c.status !== 'starting' &&
       isInside(root, c.workspace) &&
+      !isInside(nested, c.workspace) &&
       inTurn(c, attention)
   )
 }
