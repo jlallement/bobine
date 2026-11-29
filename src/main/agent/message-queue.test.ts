@@ -108,4 +108,18 @@ describe('MessageQueue', () => {
     const [view] = queue.views()
     expect(view && queue.remove(view.id).text).toBe('/split Deux chantiers')
   })
+
+  it('lot : ses messages tels qu’écrits, pour un autre hôte (fiche 303)', () => {
+    const queue = new MessageQueue()
+    const parent = { kind: 'parent', id: 'm', title: 'Carnet' } as const
+    queue.add('a', files(1), parent)
+    queue.add('b', [], parent)
+    queue.add('c', [])
+    expect(queue.takeBatch()?.messages).toEqual([
+      { text: 'a', attachments: files(1), from: parent },
+      { text: 'b', attachments: [], from: parent }
+    ])
+    expect(queue.takeBatch()?.messages).toEqual([{ text: 'c', attachments: [] }])
+    expect(queue.takeBatch()).toBeUndefined()
+  })
 })

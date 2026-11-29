@@ -7,7 +7,7 @@
  * gardée (affichée, occupée, fille en cours, mère qui attend ses filles…) n'est jamais arrêtée,
  * quitte à dépasser le plafond.
  */
-import type { AgentSnapshot } from '@shared/agent'
+import type { AgentEvent, AgentSnapshot } from '@shared/agent'
 import type { AgentHost } from '../agent/agent-host'
 
 /** Plafond imposé au lancement par `BOBINE_MAX_LIVE` (essais), prioritaire sur le réglage. */
@@ -45,4 +45,13 @@ export function releaseAgent(conversation: { host?: AgentHost; snapshot?: AgentS
     ?.closeSession()
     .catch(() => {})
     .finally(() => host.stop())
+}
+
+/**
+ * Évènement d'un hôte remplacé ou arrêté qui passe quand même (fiche 303) : la fermeture d'une de
+ * ses cartes (autorisation, question), annulée à son arrêt. Sinon la carte restait « en attente »,
+ * avec des boutons qui ne pouvaient plus répondre. Ses identifiants sont propres à cet hôte.
+ */
+export function closesRequest(event: AgentEvent): boolean {
+  return event.type === 'permission-resolved' || event.type === 'elicitation-resolved'
 }

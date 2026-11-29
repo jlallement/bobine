@@ -640,7 +640,9 @@ describe('catalogue', () => {
     'modele-indisponible',
     'quota-gratuit',
     // Ne répond jamais (au-delà du délai de Bobine) : essayé par la rédaction (fiche 246).
-    'message-commit-lent'
+    'message-commit-lent',
+    // Attend « Arrêter » pour échouer (fiche 303) : essayé par l'hôte d'agent.
+    'reseau-apres-arret'
   ])
   it.each(Object.entries(scenarios).filter(([name, s]) => !s.session && !failing.has(name)))(
     '%s se joue sans erreur inattendue',

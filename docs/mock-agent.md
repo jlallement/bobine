@@ -242,6 +242,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `erreur` | Commence puis échoue avec une erreur JSON-RPC |
 | `reseau-instable` | Panne réseau passagère (fiche 142) : « Internal error » avec `data: { details: 'TypeError: fetch failed', cause: 'read ECONNRESET' }` les deux premières fois que la session le joue, puis répond : une reconnexion renvoie le même message (e2e `network`) |
 | `reseau-coupe` | Réseau coupé en plein flux (fiches 139, 142) : texte et lecture en cours, puis, sans pause, « Internal error » sans détail à chaque tentative, la cause (`getaddrinfo ENOTFOUND`) seulement sur la sortie d'erreur ; le processus reste vivant |
+| `reseau-apres-arret` | Commence à répondre, puis à Stop échoue en panne réseau (`fetch failed`) au lieu de répondre `cancelled` : l'arrêt ne doit pas être suivi d'une nouvelle tentative (fiche 303) |
 | `limite-debit` | Limite de débit (fiche 142) : « 429 Too Many Requests » (`data: { status: 429 }`) une fois, puis répond |
 | `budget-depasse` | Échoue comme Bob quand le budget est épuisé (forme supposée, non relevée en réel) : « Internal error », cause dans `data.details` (`BudgetExceededError: {"title":…,"description":…}`) |
 | `plantage` | Lance un outil puis le processus s'arrête net (code 3, message sur stderr) — fiche 041 |

@@ -8,7 +8,9 @@
  *   carte « Plafond atteint » quand le tour est fini, pour qu'elle vienne après lui dans le fil.
  * - Franchi hors d'un tour (jetons comptés à la fin, coût relu après coup) : la carte, sans plus.
  * - Tant que le plafond est atteint, un nouveau message est retenu (`promptGate`) avec une carte :
- *   « Continuer » relève le plafond et l'envoie, « Arrêter » ne l'envoie pas.
+ *   « Continuer » relève le plafond et l'envoie, « Arrêter » ne l'envoie pas. La file d'attente
+ *   ne part pas seule non plus (`queueGate`, fiche 303) : elle reste visible et repart quand le
+ *   plafond est relevé, ou sur « Envoyer maintenant ».
  *
  * Le réglage « Plafond par conversation » vaut pour les nouvelles : au premier message d'une
  * conversation, il est figé dans son fil (`settings`). L'état vit dans le fil (`costCap`, éléments
@@ -46,6 +48,8 @@ const HELD_PREVIEW = 300
 
 type Manager = Pick<ConversationManager, 'subscribe' | 'view' | 'post' | 'cancel' | 'prompt'> & {
   promptGate?: ConversationManager['promptGate']
+  queueGate?: ConversationManager['queueGate']
+  resumeQueue?: ConversationManager['resumeQueue']
 }
 
 interface Held {
@@ -104,6 +108,8 @@ export class CostCapGuard {
     this.manager.promptGate = (id, text, attachments = [], options = {}) =>
       (previous?.(id, text, attachments, options) ?? false) ||
       this.hold(id, { text, attachments, options })
+    const previousQueue = this.manager.queueGate
+    this.manager.queueGate = (id) => (previousQueue?.(id) ?? false) || this.reached(id)
     const stop = this.manager.subscribe({
       event: (payload) => this.onEvent(payload),
       deleted: (id) => {
@@ -115,6 +121,8 @@ export class CostCapGuard {
       stop()
       if (previous) this.manager.promptGate = previous
       else delete this.manager.promptGate
+      if (previousQueue) this.manager.queueGate = previousQueue
+      else delete this.manager.queueGate
     }
   }
 
@@ -162,6 +170,17 @@ export class CostCapGuard {
         ? this.manager.prompt(id, CONTINUE_PROMPT)
         : undefined
     send?.catch((error: unknown) => log.warn(`Envoi après le plafond impossible (${id}) :`, error))
+    // Rien à renvoyer : la file retenue au plafond repart (sinon, après le tour qui part).
+    if (!send) this.manager.resumeQueue?.(id)
+  }
+
+  /** Plafond de cette conversation atteint (la file d'attente ne part pas seule, fiche 303). */
+  private reached(id: string): boolean {
+    try {
+      return capReached(this.manager.view(id).transcript, this.preferences()) !== undefined
+    } catch {
+      return false // Conversation supprimée entre-temps.
+    }
   }
 
   /** Plafond atteint à l'envoi d'un message : il est retenu, et une carte demande quoi faire. */

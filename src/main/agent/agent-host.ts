@@ -20,8 +20,6 @@ import type {
 import type {
   AgentBlocker,
   AgentCommand,
-  ApiKeyInfo,
-  AgentEvent,
   AgentSnapshot,
   AgentStatus,
   ControlValue,
@@ -30,22 +28,17 @@ import type {
   TerminalStep
 } from '@shared/agent'
 import type { PromptAttachment, PromptCapabilities } from '@shared/attachments'
-import type { ContextSource } from '@shared/context-mentions'
-import type { TranscriptItem } from '@shared/transcript'
 import type { Handover } from '@shared/handover'
 import { rememberableTool } from '@shared/permissions'
-import { APP_TOOLS_SERVER_NAME, type AppToolModule } from '../mcp/tools'
-import type { EnvChanges } from '../agent-config/api-keys'
-import type { NetworkSource } from '../agent-config/network-env'
-import type { NetworkWatch } from '../network-watch'
+import { APP_TOOLS_SERVER_NAME } from '../mcp/tools'
 import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
 import type { ChildSession, SubagentStream } from './adapters'
 import { launchAgent, type AgentProcess } from './agent-process'
 import { AppToolsBridge } from './app-tools-bridge'
-import { AppToolsEndpoint, type AppToolsEndpointOptions } from './app-tools-endpoint'
-import { announcementOf, type AgentAnnouncement } from './capabilities'
+import { AppToolsEndpoint } from './app-tools-endpoint'
+import { announcementOf } from './capabilities'
 import { AgentIncompatible, refuseIncompatible } from './version-check'
 import {
   applyInitialSettings,
@@ -61,11 +54,9 @@ import { askReadOnly, automaticAnswer, hostRules, withKnownLocations } from './p
 import { permissionRisks } from './permission-risk'
 import { errorMessage, isDirectory, killTree, race, settleNotifications } from './process-utils'
 import { StopWatch } from './stop-watch'
-import type { SessionDirectories } from './additional-directories'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
-import { CHILDREN_REQUEST, originContext, type MessageOrigin } from '@shared/children'
-import type { AgentProfile } from './profiles'
-import { markRefused, noteAnswered, type RefusedModelsOfProfile } from './refused-models'
+import { CHILDREN_REQUEST, originContext } from '@shared/children'
+import { markRefused, noteAnswered } from './refused-models'
 import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
 import { routeUpdate, speaks } from './session-updates'
 import { SessionCost } from './session-cost'
@@ -87,163 +78,14 @@ import { sessionBlocker } from './session-blocker'
 import { TurnAuth, authExpiredNotice, turnAuthBlocker, type BlockedTurn } from './turn-auth'
 import { t } from 'i18next'
 
-export interface AgentHostOptions {
-  profile: AgentProfile
-  /** Dossier de travail de la session (`cwd` de `session/new`). */
-  workspace: string
-  /** Autres dossiers de la conversation (fiche 179) : à l'ouverture de session, puis au message. */
-  directories?: SessionDirectories
-  emit: (event: AgentEvent) => void
-  clientVersion?: string
-  /** Ouvre un lien dans le navigateur système (élicitation en mode URL). */
-  openExternal?: (url: string) => void
-  /**
-   * Réglages à appliquer à l'ouverture d'une session, relus à chaque ouverture (fiche 256) :
-   * `reopened` quand c'est la session rouverte elle-même, `new` pour une session neuve.
-   */
-  initialControls?: (session: 'new' | 'reopened') => Record<string, ControlValue> | undefined
-  /**
-   * Réglage que l'agent ne propose plus (fiche 266, D32) : nom retenu de la valeur, et valeur à ne
-   * plus renvoyer une fois l'avis donné (un seul avis par conversation).
-   */
-  controlNotices?: import('./initial-controls').ControlNotices
-  /**
-   * Session existante à rouvrir (conversation de l'historique) : `session/load` si l'agent sait la
-   * rejouer, sinon `session/resume`, sinon une session neuve qui reçoit l'échange d'avant au
-   * prochain message (ADR-0030). Absent : nouvelle session.
-   */
-  reopen?: {
-    sessionId: string
-    /**
-     * Garder le fil de l'app tel quel (« Relancer » après une panne) : `session/resume` si l'agent
-     * le permet, sinon `session/load` dont le rejeu est ignoré. Le fil de l'app contient aussi ce
-     * que l'agent n'a pas enregistré (tour interrompu, avis de panne).
-     */
-    keepTranscript?: boolean
-  }
-  /** Serveur MCP de l'app qui fournit ses outils à l'agent (fiches 028, 029). */
-  toolServer?: AppToolsEndpointOptions['server']
-  /** Conversation servie par cet agent (outils de l'app : un navigateur par conversation…). */
-  conversationId?: string
-  /**
-   * Partie d'une commande que les règles de l'agent refusent partout (fiche 215) : les outils de
-   * l'app ne la lancent pas. Absent : agent sans règles d'approbation.
-   */
-  deniedCommand?: (command: string) => string | undefined
-  /** Modules d'outils de l'app proposés en plus de `ask_user` (navigateur, simulateur…). */
-  toolModules?: readonly AppToolModule[]
-  /** Demander l'autorisation même pour les outils de l'app qui n'agissent que dans l'app. */
-  confirmAppTools?: boolean
-  /** Attente maximale d'une réponse à `ask_user` avant de laisser l'agent finir son tour. */
-  askUserWaitMs?: number
-  /**
-   * Outils autorisés d'office pour cet agent (« Toujours autoriser » retenu par l'app, fiche 042) :
-   * consultés à chaque demande, enrichis quand l'utilisateur choisit « Toujours autoriser ».
-   */
-  rememberedTools?: { has: (title: string) => boolean; add: (title: string) => void }
-  /** Modèles refusés faute de connexion avec ce profil (fiche 210), partagés par ses hôtes. */
-  refusedModels?: RefusedModelsOfProfile
-  /**
-   * Mode d'une nouvelle session (réglage « Nouvelle conversation ») : le mode plan de l'agent, ou
-   * son mode de travail ; appliqué après les réglages initiaux.
-   */
-  initialMode?: 'plan' | 'execute'
-  /**
-   * Fille d'un rôle en lecture seule (fiche 223) : demandes d'écriture refusées d'office ;
-   * `participant` (tour de table, fiche 285) : les commandes aussi.
-   */
-  readOnly?: boolean | 'participant'
-  /** Tour d'une étape du tour de table en cours (synthèse, décision, fiche 285) : relu à chaque demande. */
-  stepReadOnly?: () => boolean
-  /** Discussion (fiche 224) : écritures accordées dans ce dossier, refusées ailleurs. */
-  writeArea?: string
-  /** Délais de démarrage et d'arrêt (remplaçables pour les tests) ; voir `TIMEOUTS`. */
-  timeouts?: Partial<typeof TIMEOUTS>
-  /**
-   * Clés d'API enregistrées dans l'app (fiche 022) : variables posées ou retirées dans
-   * l'environnement de l'agent, relues à chaque lancement.
-   */
-  credentials?: () => Promise<EnvChanges>
-  /** État de la clé d'API de l'agent, proposée dans « Connexion requise » (sans sa valeur). */
-  apiKeyInfo?: () => ApiKeyInfo | undefined
-  /** Contenu de `@git-changes` / `@terminal` (fiche 057), lu à l'envoi du message. */
-  contextText?: (source: ContextSource) => Promise<string>
-  /**
-   * Texte joint avant le prochain message envoyé, lu à l'envoi (file d'attente comprise) :
-   * nouvelles des conversations filles (fiche 097).
-   */
-  /** `about` : travail visé par ce message (fiche 263). */
-  extraContext?: (text: string, tools: readonly string[], about?: string) => string | undefined
-  /**
-   * Texte joint au premier message de chaque session ouverte (nouvelle, rouverte, après un
-   * redémarrage) et après une compaction, d'après les outils de l'app qu'elle a reçus et le moment
-   * (fiche 223) : ce que l'app offre (fiche 118), index de la mémoire (fiche 182, asynchrone).
-   */
-  sessionContext?: SessionContext
-  /** Ce que l'agent annonce à `initialize` (fiche 054), à chaque démarrage. */
-  onAnnounced?: (announcement: AgentAnnouncement) => void
-  /**
-   * Session d'essai du diagnostic (fiche 061) : `if-deletable`, pas de session si l'agent ne sait
-   * pas la supprimer ensuite (elle resterait dans son historique) — prêt, sans session ; `never`
-   * (profil jetable sur les vrais agents, fiche 242) : jamais de session, l'agent est initialisé.
-   */
-  newSession?: 'always' | 'if-deletable' | 'never'
-  /** Relit la session d'un sous-agent (profil `subagentReplay`) : suit ceux en arrière-plan (fiche 122). */
-  loadSubagentWork?: (sessionId: string) => Promise<TranscriptItem[]>
-  /** Retour du réseau et sortie de veille : un tour en attente réessaie tout de suite (fiche 142). */
-  network?: NetworkWatch
-  /** Réseau d'entreprise d'un agent lancé maintenant, et ses changements (fiche 276). */
-  networkNow?: NetworkSource
-  /** Attentes avant chaque nouvelle tentative (remplaçables en test) ; voir `RETRY_DELAYS_MS`. */
-  retryDelaysMs?: readonly number[]
-  /** Attentes avant chaque relecture d'un sous-agent en arrière-plan (remplaçables en test) ; voir `FOLLOW_MS`. */
-  subagentFollowMs?: readonly number[]
-  /** Silence qui clôt le travail après le tour (remplaçable en test) ; voir `BACKGROUND_QUIET_MS`. */
-  backgroundQuietMs?: number
-}
-
-/**
- * Délais au-delà desquels l'agent est considéré comme bloqué. Larges : Bob met quelques secondes à
- * démarrer, et rejouer une longue conversation (`session/load`) peut prendre du temps.
- */
 /** Aucun agent lancé : rien ne peut le faire tomber. */
 const NEVER = new Promise<never>(() => {})
 
-export const TIMEOUTS = {
-  /** Réponse à `initialize`. */
-  initializeMs: 60_000,
-  /** Réponse à `session/new`, `session/load` ou `session/resume`. */
-  sessionMs: 120_000,
-  /**
-   * Réponse à `session/set_mode` ou `session/set_config_option` (fiche 253) : sans elle, un agent
-   * vivant mais muet bloquait le démarrage et le sélecteur sans fin. Changer un réglage est
-   * immédiat chez les agents connus ; 30 s laissent de la marge à un agent chargé.
-   */
-  controlMs: 30_000,
-  /** Après « Stop », le tour doit se terminer dans ce délai ; sinon le processus est arrêté. */
-  cancelGraceMs: 8_000,
-  /**
-   * Un message envoyé dès la relance attend au plus ce délai le rejeu de `session/load` (fil
-   * gardé, fiche 121) ; au-delà, il part quand même.
-   */
-  replayWaitMs: 2_000
-}
+/** Hôtes créés : préfixe des identifiants de leurs demandes, jamais deux fois le même (fiche 303). */
+let hostCount = 0
 
-export interface PromptOptions {
-  /** Texte envoyé à l'agent avant le message, sans apparaître dans le fil (branche, fiche 023). */
-  context?: string
-  /** Message d'une autre conversation, ou réveil de la mère (fiche 097). */
-  from?: MessageOrigin
-  /** `/split` (fiche 118) : demander de découper le message en conversations filles. */
-  askChildren?: boolean
-  /** Travail visé par ce message (fiche 263) : marqué dans le contexte joint (`extraContext`). */
-  about?: string
-  /**
-   * Question d'un participant de tour de table (fiche 285) : lue seulement par la garde du plafond,
-   * pour l'oublier si elle est retenue puis le tour arrêté, et la nommer sur la carte.
-   */
-  roundtableQuestion?: string
-}
+import { TIMEOUTS, type AgentHostOptions, type PromptOptions } from './agent-host-options'
+export { TIMEOUTS, type AgentHostOptions, type PromptOptions }
 
 /** Session à rouvrir (option `reopen`). */
 type Reopen = NonNullable<AgentHostOptions['reopen']>
@@ -292,6 +134,8 @@ export class AgentHost {
   private readonly queue = new MessageQueue()
   /** « Envoyer maintenant » : le tour en cours est annulé, puis la file part. */
   private sendNowPending = false
+  /** Lot de la file en préparation ; `taken` : rendu à l'hôte suivant (fiche 303). */
+  private inFlight: { messages: QueuedMessage[]; taken: boolean } | undefined
   /** Un message est en préparation (pièces jointes lues) : l'agent est encore « prêt ». */
   private preparing = false
   /**
@@ -299,6 +143,11 @@ export class AgentHost {
    * l'arrêt part juste après le message, au lieu d'être perdu.
    */
   private stopRequested = false
+  /**
+   * « Arrêter » demandé pendant ce tour (fiche 303) : une autorisation qui arrive ensuite, même déjà
+   * en route, est refusée d'office (ACP : le client répond `cancelled`), sans carte.
+   */
+  private turnCancelled = false
   /**
    * Contexte de session dû au prochain message (fiche 118), et à quel moment (fiche 223) : session
    * neuve, rouverte, ou compaction ; absent : rien à joindre.
@@ -344,7 +193,7 @@ export class AgentHost {
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
     })
-    this.requests = new PendingRequests(options.emit, options.openExternal)
+    this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
     this.updates = new ProfileUpdates(options.profile, options.workspace)
     this.subagents = new SubagentTracker(
@@ -530,7 +379,11 @@ export class AgentHost {
 
   /** Messages en attente retirés de cet hôte, pour le suivant (« Relancer », fiche 043). */
   takeQueued(): QueuedMessage[] {
-    return this.queue.drain()
+    // Lot en préparation (fiche 303) : rendu aussi, en premier ; il ne partira plus d'ici.
+    const flying = this.inFlight
+    this.inFlight = undefined
+    if (flying) flying.taken = true
+    return [...(flying?.messages ?? []), ...this.queue.drain()]
   }
 
   /** Messages en attente repris d'un hôte précédent ; ils partent à la demande de l'utilisateur. */
@@ -553,7 +406,7 @@ export class AgentHost {
   async sendNow(id: string): Promise<void> {
     this.queue.promote(id)
     if (this.status !== 'busy') {
-      this.flushQueue()
+      this.flushQueue(true)
       return
     }
     this.sendNowPending = true
@@ -567,6 +420,19 @@ export class AgentHost {
     attachments: PromptAttachment[] = [],
     options: PromptOptions = {}
   ): Promise<void> {
+    return this.promptTurn(text, attachments, options)
+  }
+
+  /**
+   * `claim` : message de la file ou réponse tardive, qui ne part que si `claim()` le permet encore
+   * (« Relancer » pendant sa préparation l'a rendu à l'hôte suivant, fiche 303).
+   */
+  private async promptTurn(
+    text: string,
+    attachments: PromptAttachment[],
+    options: PromptOptions,
+    claim?: () => boolean
+  ): Promise<void> {
     const { connection, sessionId } = this
     if (this.status !== 'ready' || !connection || !sessionId) {
       throw new Error(t('agentHost.notReady', { status: this.status }))
@@ -579,6 +445,7 @@ export class AgentHost {
     let built: Awaited<ReturnType<typeof buildPrompt>>
     let session: string | undefined
     let stopAtOnce = false
+    let refused = false
     try {
       ;[built, , session] = await Promise.all([
         buildPrompt(text, attachments, this.promptCaps, agentLabel, this.options.contextText),
@@ -586,15 +453,22 @@ export class AgentHost {
         this.replay.waitCalm(this.timeout('replayWaitMs'), scopeText(this.logScope())),
         sessionContextOf(this.options, this.appToolNames, this.sessionContextDue)
       ])
+    } catch (error) {
+      refused = true
+      throw error
     } finally {
       this.preparing = false
       stopAtOnce = this.stopRequested
       this.stopRequested = false
+      // Message refusé (pièce jointe…) : ce qui attendait sa préparation repart (fiche 303). Pas
+      // après un message de la file : il y est remis, et repartirait sans fin.
+      if (refused && !claim) this.flushWaiting()
     }
     // Arrêté ou relancé pendant l'attente du rejeu : ce message n'est plus pour cette session.
     if (this.connection !== connection || this.status !== 'ready') {
       throw new Error(t('agentHost.notReady', { status: this.status }))
     }
+    if (claim && !claim()) return
     const { views } = built
     // Tout ce que l'app joint part après le message (fiche 125 : un agent titre sa session d'après
     // le début du premier message, Bob) ; le contexte de session, au premier message de la session
@@ -638,6 +512,7 @@ export class AgentHost {
     stopAtOnce = false
   ): Promise<void> {
     this.retry.begin(blocks)
+    this.turnCancelled = false
     this.turnLimit.turnStarted(sessionId, blocks)
     this.appTools.turnStarted()
     // La file part seule après un tour terminé normalement ; après un arrêt ou une erreur, elle
@@ -707,7 +582,9 @@ export class AgentHost {
     // Connexion coupée : le processus est mort ou va l'être (`killIfConnectionLost`, fiche 195). Sa
     // sortie (statut `exited`, avec la fin de stderr) explique mieux qu'un « connection closed ».
     if (!connection.signal.aborted && this.connection === connection && this.is('busy')) {
-      if (this.retry.failed(error) === 'waiting') {
+      // Arrêt demandé pendant ce tour (fiche 303) : pas de nouvelle tentative, l'échec est dit.
+      if (this.turnCancelled) this.retry.clear()
+      else if (this.retry.failed(error) === 'waiting') {
         this.options.emit({ type: 'attempt-failed' })
         return true
       }
@@ -757,6 +634,7 @@ export class AgentHost {
    */
   private afterTurn(connection: ClientConnection, resumeQueue: boolean, readCost = false): void {
     this.stopWatch.clearCancel()
+    this.turnCancelled = false
     // Tour fini, arrêté ou en échec : ses sous-agents aussi, et ses cartes en cours.
     this.subagents.settle()
     this.appTools.turnEnded()
@@ -765,23 +643,46 @@ export class AgentHost {
       this.setStatus('ready')
     }
     if (readCost) this.cost.turnEnded() // Une fois prêt : plafond franchi hors tour (fiches 157, 235).
-    const sendQueue = resumeQueue || this.sendNowPending
+    // « Envoyer maintenant » : demandé par l'utilisateur, la file part même retenue (fiche 303).
+    const forced = this.sendNowPending
     this.sendNowPending = false
     this.flushLateAnswer()
-    if (sendQueue) this.flushQueue()
+    if (resumeQueue || forced) this.flushQueue(forced)
+  }
+
+  /** Après un message refusé à sa préparation : la réponse tardive, puis la file (fiche 303). */
+  private flushWaiting(): void {
+    if (this.connection === undefined) return
+    this.flushLateAnswer()
+    this.flushQueue()
+  }
+
+  /** La file repart si rien ne la retient plus (plafond relevé, fiche 303) et l'agent est prêt. */
+  resumeQueue(): void {
+    this.flushQueue()
   }
 
   /**
    * Envoie la file d'attente en un seul message (comme Claude Code), dans la limite des pièces
-   * jointes d'un message ; le reste part au tour suivant.
+   * jointes d'un message ; le reste part au tour suivant. Retenue (`holdQueue`), elle attend, sauf
+   * `force` (« Envoyer maintenant »).
    */
-  private flushQueue(): void {
+  private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
+    if (!force && this.options.holdQueue?.()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
-    const { text, attachments, restore: _restore, ...options } = batch
-    this.prompt(text, attachments, options).catch((error: unknown) => {
+    const { text, attachments, restore: _restore, messages, ...options } = batch
+    const flight = { messages, taken: false }
+    this.inFlight = flight
+    const claim = () => {
+      if (this.inFlight === flight) this.inFlight = undefined
+      return !flight.taken
+    }
+    this.promptTurn(text, attachments, options, claim).catch((error: unknown) => {
+      // Rendu à l'hôte suivant (« Relancer ») : ni remis ici, ni signalé.
+      if (!claim()) return
       // Rien n'est parti (pièce jointe refusée…) : les messages restent en attente.
       batch.restore()
       this.emitSnapshot()
@@ -802,7 +703,9 @@ export class AgentHost {
       this.options.emit({ type: 'turn-end', stopReason: 'cancelled', at: Date.now() })
       return this.afterTurn(connection, false)
     }
-    // ACP : en annulant un tour, le client répond `cancelled` à toutes les permissions en attente.
+    // ACP : en annulant un tour, le client répond `cancelled` à toutes les permissions en attente,
+    // et à celles qui arrivent encore (fiche 303).
+    this.turnCancelled = true
     this.requests.cancelAll()
     // Agent figé qui ignore `session/cancel` : arrêté passé le délai de grâce (« Relancer » reprend).
     if (child) {
@@ -1045,6 +948,8 @@ export class AgentHost {
     this.stopWatch.clearCancel()
     this.retry.clear()
     this.quiet.clear()
+    // Sous-agents en arrière-plan : plus personne ne les suit (fiche 303), sinon relus sans fin.
+    this.subagents.reset()
     this.setStatus('exited', this.stopWatch.exitReason(code, signal, this.stderrHint()))
   }
 
@@ -1056,7 +961,11 @@ export class AgentHost {
         // et les `session/update` ont des files distinctes : le `tool_call` reçu avant passe
         // d'abord (genre de l'outil retenu pour la lecture seule d'un rôle, fiche 223).
         .onRequest(methods.client.session.requestPermission, ({ params, signal }) =>
-          settleNotifications().then(() => this.onPermissionRequest(params, signal))
+          settleNotifications().then(() =>
+            this.turnCancelled && this.is('busy')
+              ? { outcome: { outcome: 'cancelled' as const } }
+              : this.onPermissionRequest(params, signal)
+          )
         )
         .onRequest(methods.client.elicitation.create, ({ params }) =>
           this.requests.fromAgent(params)
@@ -1451,7 +1360,7 @@ export class AgentHost {
     if (!this.is('ready') || this.preparing) return
     const next = this.lateAnswers.shift()
     if (!next) return
-    this.prompt(next).catch((error: unknown) => {
+    this.promptTurn(next, [], {}, () => true).catch((error: unknown) => {
       this.options.emit({ type: 'notice', level: 'error', message: errorMessage(error) })
     })
   }

@@ -11,14 +11,12 @@
  *
  * N'importe pas `electron` : testable sous Vitest contre l'agent factice.
  */
-import type { ApprovalsView } from '@shared/approvals'
 import { attachmentName, type PromptAttachment } from '@shared/attachments'
 import { randomUUID } from 'node:crypto'
 import { join, relative } from 'node:path'
 import { ConversationTrash, TrashLink } from './trash'
 import { archiveMembers, busyArchiveError, descendants, memberOf, repairOrphans } from './family'
 import type { FamilyMember } from '@shared/children'
-import type { ExclusionSource } from '../agent/adapters'
 import type {
   AgentConfigureRequest,
   AgentEvent,
@@ -26,7 +24,6 @@ import type {
   AgentSettingsView,
   AgentStatus,
   ControlValue,
-  ConversationEvent,
   ElicitationAnswer,
   ConversationsState,
   ConversationSummary,
@@ -55,13 +52,12 @@ import { readRuleDocument } from '../agent-config/rules'
 import { readMarkdown } from '../files/file-links'
 import type { MarkdownDocument } from '@shared/file-links'
 import type { RuleFileView } from '@shared/rules'
-import type { ContextSource } from '@shared/context-mentions'
 import type { AgentProfile } from '../agent/profiles'
 import { loadSettings } from '../settings'
 import { SettingsStore } from '../settings-store'
 import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
-import type { WorktreeInfo, Worktrees } from '../changes/worktrees'
+import type { WorktreeInfo } from '../changes/worktrees'
 import type { CycleTarget } from '../changes/worktree-cycle'
 import { log } from '../log'
 import { notifyAll } from './notify-safely'
@@ -103,10 +99,8 @@ import { discardDraft } from './draft-discard'
 import { draftConversation, type Conversation, type ConversationListeners } from './conversation'
 import * as ds from './discussion-space'
 import { answerTurnLimit, type TurnLimitAnswer } from './turn-limit'
-import { agentsToStop, releaseAgent } from './live-agents'
-import type { ApiKeyStore } from '../agent-config/api-keys'
+import { agentsToStop, closesRequest, releaseAgent } from './live-agents'
 import type { AgentCheck, AgentCheckRequest } from '../diagnostics'
-import type { QuickEntryStatus } from '@shared/quick-entry'
 import { t } from 'i18next'
 import type { Message } from '@shared/i18n/message'
 import { messageOf } from '@shared/errors'
@@ -114,113 +108,10 @@ import { settleFreeDigests, syncDigest } from './free-digests'
 import type { AppToolFamily, ConversationAppTools } from '@shared/mcp'
 import { appToolsCatalog, conversationAppTools, switchedOff } from '../mcp/catalog'
 import type { AppToolModule } from '../mcp/tools'
-import type { RoleLibrary } from '../roles/library'
 import { conversationToReopen, launchDraftTarget, shownToRemember } from './shown-at-launch'
 
-export interface ConversationManagerOptions {
-  profiles: AgentProfile[]
-  settingsFile: string
-  conversationsDir: string
-  /**
-   * Dossier d'une conversation quand rien n'est choisi, ou si le dossier choisi a disparu : pour les
-   * essais seulement. Absent (l'app), la conversation attend que l'utilisateur en choisisse un, sans
-   * démarrer d'agent (fiche 093).
-   */
-  defaultWorkspace?: string
-  /**
-   * Dossier neutre où lancer un agent hors conversation (diagnostic, sessions à reprendre) quand la
-   * conversation active n'a pas de dossier ; jamais celui d'une conversation (fiche 093).
-   */
-  neutralFolder: string
-  /** Sessions de l'agent à ne jamais proposer (essais du premier lancement, fiche 188). */
-  hiddenSessions?: (profileId: string) => readonly string[]
-  /** Dossier personnel où les agents rangent leurs fichiers (règles, fiche 056) ; `~` par défaut. */
-  agentHome?: string
-  /** Contenu de `@git-changes` / `@terminal` d'une conversation (fiche 057), lu à l'envoi. */
-  contextText?: (
-    conversationId: string,
-    workspace: string,
-    source: ContextSource,
-    /** Fichiers d'exclusion de l'agent (fiche 155), que `@git-changes` respecte. */
-    exclusions?: ExclusionSource
-  ) => Promise<string>
-  /**
-   * Réglages de l'app (fiche 089) ; absents, le gestionnaire les lit dans `settingsFile` et les fait
-   * écrire par son écrivain.
-   */
-  settings?: SettingsStore
-  /**
-   * Historique déjà ouvert (fiche 089) : son index et l'écrivain partagé avec les réglages ;
-   * absent, le gestionnaire les ouvre d'après `conversationsDir` et `settingsFile`.
-   */
-  history?: { store: ConversationStore; writer: HistoryWriter }
-  /** Clés d'API des agents, chiffrées (fiche 022) ; pour les réglages créés ici. */
-  apiKeys?: ApiKeyStore
-  /** Environnement de l'app (clés fournies hors de l'app) ; pour les réglages créés ici. */
-  env?: NodeJS.ProcessEnv
-  /** Valeurs imposées au lancement (variables d'environnement), prioritaires sur les réglages. */
-  overrides?: { profileId?: string; workspace?: string }
-  pathEnv: () => string | undefined
-  /** Évènement d'une conversation ; on peut aussi s'abonner (`subscribe`). */
-  emit?: (payload: ConversationEvent) => void
-  /** Liste des conversations changée ; on peut aussi s'abonner (`subscribe`). */
-  emitList?: (state: ConversationsState) => void
-  clientVersion?: string
-  /** Ouvre un lien https dans le navigateur système (élicitation en mode URL). */
-  openExternal?: (url: string) => void
-  /**
-   * Nombre maximal d'agents vivants imposé (`BOBINE_MAX_LIVE`, essais) : prioritaire sur le réglage
-   * « Conversations gardées actives » (fiche 102), qui vaut sinon.
-   */
-  maxLive?: number
-  /**
-   * Fils gardés en mémoire en plus de ceux des conversations affichées ou vivantes (défaut : 4,
-   * fiche 046) ; les autres sont relus sur le disque à la demande.
-   */
-  maxIdleTranscripts?: number
-  /** Serveur MCP de l'app et modules d'outils fournis aux agents (fiches 028, 029). */
-  toolServer?: AgentHostOptions['toolServer']
-  toolModules?: AgentHostOptions['toolModules']
-  /** Rôles actifs d'un dossier (fiche 223), pour le contexte de session et `@rôle`. */
-  roles?: Pick<RoleLibrary, 'active'>
-  /** Retour du réseau, pour les tours qui attendent de réessayer (fiche 142). */
-  networkWatch?: AgentHostOptions['network']
-  /** Attentes entre les tentatives (raccourcies en test, sinon `RETRY_DELAYS_MS`). */
-  retryDelaysMs?: AgentHostOptions['retryDelaysMs']
-  /** Relectures des sous-agents en arrière-plan (raccourcies en test, sinon `FOLLOW_MS`). */
-  subagentFollowMs?: AgentHostOptions['subagentFollowMs']
-  /** Mémoire commune (fiche 182) : index joint au début de chaque session qui a reçu `remember`. */
-  memory?: Pick<import('../memory/service').MemoryService, 'sessionContext'>
-  /** Conversation supprimée (pour libérer ce qui lui est attaché : page du navigateur…). */
-  onDeleted?: (id: string) => void
-  /**
-   * Conversation qui n'a plus d'agent (archivée, ou évincée pour faire de la place, fiche 043) :
-   * pour libérer ce qui lui est attaché (pages du navigateur, terminaux…).
-   */
-  onReleased?: (id: string, reason: 'archived' | 'evicted') => void
-  /** Réglage des notifications changé (fiche 024). */
-  onSettingsChanged?: () => void
-  /** Raccourci global de la fenêtre rapide, accepté ou non par macOS (fiche 062). */
-  quickEntryStatus?: () => QuickEntryStatus
-  /** Worktrees git des conversations en parallèle (fiche 036). */
-  worktrees?: Pick<Worktrees, 'create' | 'status' | 'remove' | 'removeIfUntouchedSync'>
-  /** Sites et commandes « toujours autorisés » de l'app, pour les Réglages (fiche 072). */
-  approvals?: () => ApprovalsView
-  /**
-   * Conversation à ne pas évincer (fiche 097) : une fille en cours, ou une mère qui attend ses
-   * filles (rouverte par `session/load`, elle perdrait les comptes rendus de son fil). `maxLive`
-   * reste une limite souple : ce sont les conversations ordinaires au repos qui laissent la place.
-   */
-  keepLive?: (id: string) => boolean
-  /** Demande d'un tour de table en cours dans cette conversation : son tour est en lecture seule. */
-  roundtableStep?: (id: string) => boolean
-  /** Fil lu du disque : évènements qui le règlent (tour de table interrompu, fiche 285). */
-  settleLoaded?: (id: string, items: readonly TranscriptItem[]) => AgentEvent[]
-  /** Corbeille des conversations supprimées (fiche 196) ; celle de `conversationsDir` sinon. */
-  trash?: ConversationTrash
-  /** Fichiers commités depuis un message, pour « Repartir de ce message » (fiche 286). */
-  committedSince?: import('./branching').CommittedSince
-}
+import type { ConversationManagerOptions } from './manager-options'
+export type { ConversationManagerOptions }
 
 const MAX_IDLE_TRANSCRIPTS = 4
 /** Démarrage d'un agent arrêté, puis `session/delete` : au-delà, on abandonne. */
@@ -669,6 +560,17 @@ export class ConversationManager {
 
   /** Garde avant chaque envoi (plafond de coût, fiche 157) : vrai si le message est retenu. */
   promptGate?: (...args: Parameters<ConversationManager['prompt']>) => boolean
+
+  /**
+   * Garde de la file d'attente (plafond de coût, fiche 303) : vrai si elle ne doit pas partir seule
+   * à la fin du tour. Elle reste visible ; « Envoyer maintenant » la fait partir.
+   */
+  queueGate?: (id: string) => boolean
+
+  /** La file d'attente repart si rien ne la retient plus (plafond relevé, fiche 303). */
+  resumeQueue(id: string): void {
+    this.conversations.get(id)?.host?.resumeQueue()
+  }
 
   async prompt(
     id: string,
@@ -1326,8 +1228,8 @@ export class ConversationManager {
       if (this.awaitsFolder(conversation)) throw new Error(t('conversations.error.noFolder'))
       const profile = this.profileOrDefault(conversation.record.profileId)
       const { sessionId } = conversation.record
-      const host: AgentHost = new AgentHost(
-        hostOptions({
+      const host: AgentHost = new AgentHost({
+        ...hostOptions({
           profile,
           record: conversation.record,
           // Modules d’outils sans les familles coupées par l’utilisateur (fiche 109).
@@ -1341,12 +1243,18 @@ export class ConversationManager {
             conversation.draft,
             !!options.keepTranscript || this.transcriptOf(conversation).items.length > 0
           ),
-          // Un hôte remplacé ou arrêté ne doit plus rien émettre.
+          // Un hôte remplacé ou arrêté n'émet plus rien, sauf la fermeture de ses cartes
+          // (fiche 303), et jamais dans une conversation supprimée.
           emit: (event) => {
-            if (conversation.host === host) this.onEvent(conversation, event)
+            const own = conversation.host === host
+            const closing =
+              closesRequest(event) &&
+              this.conversations.get(conversation.record.id) === conversation
+            if (own || closing) this.onEvent(conversation, event)
           }
-        })
-      )
+        }),
+        holdQueue: () => this.queueGate?.(conversation.record.id) ?? false
+      })
       conversation.host = host
       void host.start()
       // Jamais elle-même : son agent vient de démarrer (une fille lancée en arrière-plan, fiche 097).
