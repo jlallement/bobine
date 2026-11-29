@@ -7,7 +7,10 @@
  *   choisissent (Tab complète une commande sans l'envoyer), Échap referme le menu.
  * - Entrée envoie, Maj+Entrée insère un retour à la ligne (sauf composition IME en cours).
  * - Échap arrête la réponse ; ↑ dans une zone vide reprend le dernier message en attente.
- * - Maj+Tab passe au mode suivant, comme dans Claude Code.
+ * - Maj+Tab passe au mode suivant, comme dans Claude Code ; agent occupé, une carte du fil qui
+ *   attend l'utilisateur (plan, question, autorisation) : Maj+Tab y mène (fiche 304).
+ * - Composition IME en cours (japonais, dictée…) : aucune touche n'est prise par la saisie
+ *   (fiche 304) ; Échap annule la composition, il n'arrête pas la réponse.
  * - Historique de la saisie (fiche 227), après tout le reste : ↑ dans une saisie vide reprend le
  *   dernier message envoyé ; dans un message repris non modifié, ↑ depuis sa première ligne
  *   affichée passe au précédent (rien sur le premier), ↓ depuis sa dernière au suivant (après le
@@ -56,6 +59,8 @@ export interface ComposerKeyState {
   canCycleMode: boolean
   /** Absent : pas d'historique (saisie rapide). */
   history?: ComposerHistoryState
+  /** Une carte du fil attend l'utilisateur (fiche 304) : Maj+Tab y mène. */
+  cardWaiting?: boolean
 }
 
 export type ComposerKeyAction =
@@ -72,6 +77,8 @@ export type ComposerKeyAction =
   | { kind: 'cancel' }
   | { kind: 'edit-last-queued' }
   | { kind: 'next-mode' }
+  /** Le focus à la carte du fil qui attend l'utilisateur (fiche 304). */
+  | { kind: 'focus-card' }
   /** Message `index` de l'historique repris ; `from` : la flèche (où poser le curseur). */
   | { kind: 'history-move'; index: number; from: 'up' | 'down' }
   /** Hors de l'historique, saisie vidée. */
@@ -93,6 +100,8 @@ function menuAction(key: ComposerKey, menu: ComposerMenuState): MenuAction | und
 }
 
 export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): ComposerKeyAction {
+  // Composition IME : la touche est pour elle (Échap l'annule, Entrée la valide), jamais pour nous.
+  if (key.composing) return { kind: 'none' }
   if (state.mentions.open && !key.composing) {
     const action = menuAction(key, state.mentions)
     if (action?.kind === 'move') return { kind: 'mention-move', index: action.index }
@@ -114,6 +123,7 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
   if (key.key === 'ArrowUp' && state.empty && state.hasQueued) return { kind: 'edit-last-queued' }
   if (history) return history
   if (key.key === 'Tab' && key.shift && state.canCycleMode) return { kind: 'next-mode' }
+  if (key.key === 'Tab' && key.shift && state.cardWaiting) return { kind: 'focus-card' }
   return { kind: 'none' }
 }
 

@@ -70,6 +70,23 @@ describe('menu du titre (fiche 049)', () => {
     expect(t.onRename).not.toHaveBeenCalled()
   })
 
+  it('fiche 304 : composition IME — Échap ne quitte pas le renommage, Entrée n’enregistre pas', async () => {
+    const t = await setup()
+    t.open()
+    fireEvent.click(screen.getByTestId('title-rename'))
+    const input = screen.getByTestId('title-input') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'にほん' } })
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(input, { key: 'Process', keyCode: 229 })
+    expect(screen.getByTestId('title-input')).toBe(input)
+    expect(input.value).toBe('にほん')
+    expect(t.onRename).not.toHaveBeenCalled()
+    // Composition finie : Entrée enregistre.
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(t.onRename).toHaveBeenCalledWith('にほん')
+  })
+
   it('« Supprimer » demande la confirmation, la page reste cliquable (menu non modal) (git n° 5)', async () => {
     const t = await setup()
     t.open()

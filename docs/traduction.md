@@ -230,6 +230,7 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 | modification (d'un fichier) | change | |
 | annuler une modification | revert a change | Pas « cancel ». |
 | remettre dans son état d'avant | restore to its previous state | |
+| remis (état d'un fichier, onglet Modifications) | restored | L'état qui suit « Remettre » ; pas « annulée » (fiche 304). |
 | dépôt git, commit, worktree | git repository, commit, worktree | « worktree » ne se traduit pas. |
 | non commité | uncommitted | |
 | à pousser / à récupérer | to push / to pull | |

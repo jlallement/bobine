@@ -6,6 +6,7 @@ import { sizeText } from '../../acp-view'
 import { freshStartInfo, takeResetRequest, useFreshStart } from '../../fresh-start'
 import { ipcErrorText } from '../../ipc-errors'
 import { Row, SettingsCard, SettingsTitle } from './rows'
+import { isComposing } from '../../ime'
 
 /**
  * Réglages › Données › « Recommencer à neuf » (fiche 148) : essayer Bobine comme neuve (seconde
@@ -120,7 +121,7 @@ function ResetConfirm({ onCancel }: { onCancel: () => void }) {
       role="group"
       aria-label={t('settings.data.fresh.confirmTitle')}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape') return
+        if (event.key !== 'Escape' || isComposing(event)) return
         // Échap referme la confirmation, pas la fenêtre des réglages (comme `ConfirmRow`).
         event.stopPropagation()
         onCancel()

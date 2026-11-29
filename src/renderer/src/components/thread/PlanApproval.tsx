@@ -1,6 +1,7 @@
 import { Ban, Check, ChevronRight, ClipboardList, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TranscriptItem } from '@shared/transcript'
+import { takeFreeFocus } from './card-focus'
 import { Markdown } from './Markdown'
 import type { RespondPermission } from './ToolCall'
 import { useTranslation } from 'react-i18next'
@@ -30,12 +31,17 @@ export function PlanApproval({
   const { t } = useTranslation()
   const permission = item.permission
   const plan = planText(item)
-  const [focus, setFocus] = useState(0)
+  /**
+   * Option en surbrillance ; -1 : aucune tant que l'utilisateur n'a rien désigné (fiche 304, comme
+   * `QuestionCard`) : Entrée ne valide pas d'office la première, « accepter les modifications ».
+   */
+  const [focus, setFocus] = useState(-1)
   const card = useRef<HTMLDivElement>(null)
   const pending = permission?.state === 'pending'
 
+  // Focus pris seulement s'il est libre : jamais à la saisie où l'on écrit (fiche 304).
   useEffect(() => {
-    if (pending) card.current?.focus({ preventScroll: true })
+    if (pending) takeFreeFocus(card.current)
   }, [pending])
 
   if (!permission) return null
@@ -87,11 +93,18 @@ export function PlanApproval({
       choose(digit - 1)
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : options.length - 1
-      setFocus((f) => (f + step) % options.length)
+      const down = event.key === 'ArrowDown'
+      // Depuis « aucune » : ↓ mène à la première option, ↑ à la dernière.
+      setFocus((f) =>
+        f < 0
+          ? down
+            ? 0
+            : options.length - 1
+          : (f + (down ? 1 : options.length - 1)) % options.length
+      )
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      choose(focus)
+      if (focus >= 0) choose(focus)
     }
   }
 
@@ -101,6 +114,7 @@ export function PlanApproval({
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      data-awaiting=""
       data-testid="plan-approval"
     >
       <div className="pc-head">

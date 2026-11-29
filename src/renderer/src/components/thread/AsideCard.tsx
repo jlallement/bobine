@@ -10,6 +10,7 @@ import type { ComposerInbox } from '../../useFileDrop'
 import { SpoolMark } from '../common/SpoolMark'
 import { Markdown } from './Markdown'
 import '../../aside.css'
+import { isComposing } from '../../ime'
 
 /**
  * Carte « Aparté » au-dessus de la zone de saisie (fiche 180) : une question à côté, répondue dans
@@ -50,7 +51,7 @@ export function AsideCard({
     setDraft('')
   }
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape') return
+    if (event.key !== 'Escape' || isComposing(event)) return
     event.preventDefault()
     event.stopPropagation()
     aside.close()

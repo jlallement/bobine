@@ -388,6 +388,7 @@ export function App() {
       usage={transcript.usage}
       sentHistory={transcript.sentHistory}
       usageActions={guards.usageActions}
+      waiting={c.activeId ? c.attentionDetails?.[c.activeId]?.reason : undefined}
       autoFocus
       onSend={send}
       onSearchFiles={c.searchFiles}

@@ -93,6 +93,9 @@ describe('carte « Aparté » (fiche 180)', () => {
     expect(screen.queryByTestId('aside-quote')).toBeNull()
     fireEvent.change(screen.getByTestId('aside-input'), { target: { value: 'Autre' } })
     expect((screen.getByTestId('aside-ask') as HTMLButtonElement).disabled).toBe(true)
+    // Fiche 304 : Échap qui annule une composition IME ne ferme pas l'aparté.
+    fireEvent.keyDown(screen.getByTestId('aside-input'), { key: 'Escape', isComposing: true })
+    expect(aside.close).not.toHaveBeenCalled()
     fireEvent.keyDown(screen.getByTestId('aside-input'), { key: 'Escape' })
     expect(aside.close).toHaveBeenCalled()
   })

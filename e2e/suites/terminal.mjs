@@ -102,6 +102,7 @@ export async function terminalPanelSuite(scheme) {
         await ui.send('Lance la commande')
         await ui.waitFor(`!!${ui.$('questions')}`)
         // « Toujours cette commande ici » : retenu pour ce dossier, listé dans les Réglages.
+        await ui.toCard()
         await ui.press('2')
         await ui.ready()
         await ui.waitFor(`!!${ui.$('terminal-tab')}`)
@@ -151,6 +152,7 @@ export async function terminalPanelSuite(scheme) {
         await ui.ev(`${ui.$('composer-input')}.select()`)
         await ui.send('/scenario terminal-refus')
         await ui.waitFor(`!!${ui.$('questions')}`)
+        await ui.toCard()
         await ui.press('3')
         await ui.ready()
         const card = `[...document.querySelectorAll('[data-testid=tool]')].at(-1)`

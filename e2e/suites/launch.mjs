@@ -35,6 +35,7 @@ export async function launchSuite(scheme) {
         await ui.send('Lance l’app')
         await ui.waitFor(`!!${ui.$('questions')}`)
         await ui.shot('25-lancer-confirmation')
+        await ui.toCard()
         await ui.press('1')
         await ui.ready()
         const reply = await ui.lastAgentText()

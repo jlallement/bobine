@@ -3,7 +3,9 @@ import type { AgentCommand, ControlValue, SessionControl } from '@shared/agent'
 import { composerKeyAction, nextOption, type ComposerHistoryState } from '../../composer-keys'
 import type { useCommandMenu } from '../../useCommandMenu'
 import type { useMentions } from '../../useMentions'
+import { awaitingCardTarget, focusAwaitingCard } from '../thread/card-focus'
 import type { MentionEntry } from './FileMenu'
+import { isComposing } from '../../ime'
 
 /** Ce que les touches de la saisie lisent et déclenchent (`composerKeyDown`). */
 export interface KeyContext {
@@ -51,10 +53,10 @@ export function composerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>, c: Ke
   // cours de l'agent (il a son bouton).
   if (
     event.key === 'Escape' &&
+    !isComposing(event) &&
     c.roundtable?.active &&
     !mentions.open &&
-    !commandMenu.open &&
-    !event.nativeEvent.isComposing
+    !commandMenu.open
   ) {
     c.roundtable.escape()
     return event.preventDefault()
@@ -77,7 +79,9 @@ export function composerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>, c: Ke
       empty: !c.text,
       hasQueued: queued.length > 0,
       canCycleMode: !!modeControl && c.status === 'ready',
-      history: c.history(input, event.key)
+      history: c.history(input, event.key),
+      // Lu seulement pour Maj+Tab : pas de recherche dans le fil à chaque touche.
+      cardWaiting: event.key === 'Tab' && event.shiftKey && !!awaitingCardTarget(input)
     }
   )
   if (action.kind === 'none') return
@@ -115,5 +119,7 @@ export function composerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>, c: Ke
       return c.recall(action.index, action.from)
     case 'history-exit':
       return c.leaveHistory()
+    case 'focus-card':
+      return focusAwaitingCard(input)
   }
 }

@@ -7,7 +7,9 @@ import {
   type Question,
   type QuestionAnswer
 } from '@shared/questions'
+import { takeFreeFocus } from './card-focus'
 import { useTranslation } from 'react-i18next'
+import { isComposing } from '../../ime'
 
 interface Props {
   message: string
@@ -40,9 +42,10 @@ export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
   /** Le bouton envoie (dernière question, ou toutes les autres répondues) plutôt qu'il n'avance. */
   const sends = last || questions.every((q, i) => i === step || isAnswered(q, answers[q.key]))
 
-  // La carte prend le focus à l'apparition et à chaque question : on répond sans la souris.
+  // La carte prend le focus à l'apparition et à chaque question, s'il est libre ou déjà chez
+  // elle : jamais à la saisie où l'on écrit (fiche 304) ; on y vient par un clic ou Maj+Tab.
   useEffect(() => {
-    card.current?.focus({ preventScroll: true })
+    takeFreeFocus(card.current)
   }, [step])
 
   const update = (key: string, next: QuestionAnswer) => setAnswers((a) => ({ ...a, [key]: next }))
@@ -130,7 +133,7 @@ export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
       }
       setAnswers(next)
       advance(next)
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !isComposing(event)) {
       card.current?.focus()
     }
   }
@@ -141,6 +144,7 @@ export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      data-awaiting=""
       data-testid="questions"
     >
       {questions.length > 1 && (

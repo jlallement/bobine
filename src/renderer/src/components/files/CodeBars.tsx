@@ -4,6 +4,7 @@
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isComposing } from '../../ime'
 import { Tip } from '../common/Menus'
 
 /** Aller à la ligne (⌃G, menu de l'onglet). */
@@ -30,7 +31,7 @@ export function GotoBar({
         onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
         onBlur={() => onClose(false)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Escape' && !isComposing(e)) {
             e.preventDefault()
             e.stopPropagation()
             onClose(true)
@@ -112,7 +113,7 @@ export function FileFind({
         value={query}
         onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Escape' && !isComposing(e)) {
             e.preventDefault()
             e.stopPropagation()
             onClose(true)

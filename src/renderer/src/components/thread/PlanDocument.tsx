@@ -13,6 +13,7 @@ import { DiffView } from './DiffView'
 import { Markdown } from './Markdown'
 import { useTranslation } from 'react-i18next'
 import { folderName } from '@shared/windows-paths'
+import { isComposing } from '../../ime'
 
 export interface PlanActions {
   /** L'agent travaille : pas d'envoi ni d'exécution. */
@@ -256,11 +257,13 @@ export function PlanDocument({ plan, actions }: { plan: PlanVersion; actions?: P
                 value={editing.comment}
                 onChange={(e) => setEditing({ ...editing, comment: e.target.value })}
                 onKeyDown={(e) => {
+                  // Composition IME : Entrée la valide, Échap l'annule (fiche 304).
+                  if (isComposing(e)) return
+                  if (e.key === 'Escape') closeEditor()
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
                     addNote()
                   }
-                  if (e.key === 'Escape') closeEditor()
                 }}
                 data-testid="plan-note-input"
               />

@@ -24,6 +24,7 @@ import { approvalRulesErrorText, OneWordWarning } from '../thread/GlobalRuleSect
 import { ConfirmRow } from './ConfirmRow'
 import { SettingsCard, SettingsTitle } from './rows'
 import '../../approval-rules.css'
+import { isComposing } from '../../ime'
 
 /** Groupes dans l'ordre de Bob IDE ; ceux qui ont une aide la nomment. */
 const GROUPS: { id: ApprovalGroup; hint?: boolean; outside?: boolean }[] = [
@@ -453,7 +454,7 @@ function CommandsCard({
                       setEditing({ command, text: e.target.value })
                     }}
                     onKeyDown={(e) => {
-                      if (e.key !== 'Escape') return
+                      if (e.key !== 'Escape' || isComposing(e)) return
                       e.stopPropagation()
                       setEditing(null)
                     }}

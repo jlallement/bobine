@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Tip } from '../common/Menus'
 import { bubbleAt, frozenLayout, toAreaPoint, type Size } from '../../page-annotation'
 import type { PageAnnotation, PageDraft } from '../../usePageAnnotation'
+import { isComposing } from '../../ime'
 
 /**
  * Page figée le temps d'écrire une remarque (fiches 132 et 146) : la capture posée là où était la
@@ -50,7 +51,7 @@ export function PageAnnotator({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       event.stopPropagation()
       onCancel()

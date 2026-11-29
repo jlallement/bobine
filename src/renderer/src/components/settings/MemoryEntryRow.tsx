@@ -14,6 +14,7 @@ import { ipcErrorText } from '../../ipc-errors'
 import { Highlighted } from '../common/Highlighted'
 import { Markdown } from '../thread/Markdown'
 import { ConfirmRow } from './ConfirmRow'
+import { isComposing } from '../../ime'
 
 /**
  * Qui l'a proposé : l'agent (« OpenCode, conversation 1a2b3c4d » → « OpenCode »), vous, ou
@@ -71,7 +72,7 @@ export function MemoryEntryRow({
       data-testid="memory-entry"
       data-name={entry.name}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !open) return
+        if (event.key !== 'Escape' || !open || isComposing(event)) return
         // Échap replie le souvenir, pas la fenêtre des réglages.
         event.stopPropagation()
         setEditing(false)

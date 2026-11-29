@@ -5,6 +5,7 @@ import type { AppInfo } from '@shared/ipc'
 import { issueUrl, REPOSITORY_URL } from '@shared/issue-url'
 import { AppIcon } from '../common/SpoolMark'
 import { applyAppearance } from '../../appearance'
+import { isComposing } from '../../ime'
 
 export const LICENSE_URL = `${REPOSITORY_URL}/blob/main/LICENSE`
 
@@ -44,7 +45,7 @@ export function AboutWindow() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') void window.api.about.close()
+      if (event.key === 'Escape' && !isComposing(event)) void window.api.about.close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

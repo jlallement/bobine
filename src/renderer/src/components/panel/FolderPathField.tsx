@@ -14,6 +14,7 @@ import { currentHomeFolder, shortFolderPath } from '@shared/path-display'
 import { FILE_DRAG_TYPE } from '../../useFileDrop'
 import { Tip } from '../common/Menus'
 import { ReasonButton } from '../common/ReasonButton'
+import { isComposing } from '../../ime'
 
 /** Durée de la ligne « Ajouté » (fiche 290) : jusqu'à la frappe suivante, ou ce délai. */
 export const ADDED_NOTE_MS = 4000
@@ -119,11 +120,13 @@ export function FolderPathField(props: FolderPathFieldProps) {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Composition IME : Entrée la valide, Échap l'annule ; rien pour le champ (fiche 304).
+    if (isComposing(event)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       // Entrée sur un champ vide : rien (la raison `empty` n'est qu'une garde du main).
       if (text.trim()) void submit('typed', text)
-    } else if (event.key === 'Escape' && text) {
+    } else if (event.key === 'Escape' && text && !isComposing(event)) {
       // Vide le champ ; champ vide : l'évènement passe (raccourcis du panneau).
       event.preventDefault()
       event.stopPropagation()

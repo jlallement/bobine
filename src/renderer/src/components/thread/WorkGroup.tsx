@@ -22,6 +22,7 @@ import { SubtasksMergeFooter, useChildrenMerge, type ChildrenMergeState } from '
 import { RoleRequestBubble, useNow } from './WorkCard'
 import { LaunchedRow, type RowWork } from './WorkGroupRow'
 import { WorkLayoutContext } from './work-layout-context'
+import { takeFreeFocus } from './card-focus'
 import { currentReport, relayOf, workState, workUsage, type WorkState } from './work-card'
 
 /**
@@ -79,10 +80,11 @@ export function WorkGroup({
   const [starts] = useState<StartRegistry>(() => new Map())
   const card = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState(0)
-  // La carte prend le focus à l'apparition si elle attend une réponse : on répond sans la souris.
+  // La carte prend le focus à l'apparition si elle attend une réponse et qu'il est libre : jamais
+  // à la saisie où l'on écrit (fiche 304) ; on y vient par un clic ou Maj+Tab.
   const askedAtMount = useRef(pending.length > 0)
   useEffect(() => {
-    if (askedAtMount.current) card.current?.focus({ preventScroll: true })
+    if (askedAtMount.current) takeFreeFocus(card.current)
   }, [])
 
   const works = useRowWorks(group, info)
@@ -135,6 +137,7 @@ export function WorkGroup({
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      data-awaiting={pending.length > 0 ? '' : undefined}
       data-testid="work-group"
       data-pending={pending.length}
       data-stage={pending.length > 0 ? 'proposed' : works.length > 0 ? 'working' : 'decided'}

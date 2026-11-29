@@ -14,6 +14,7 @@ import { ConversationMenuItems } from './ConversationMenu'
 import { rowDay } from '../../time'
 import { RoleAvatar } from '../roles/RoleAvatar'
 import '../../memory.css'
+import { isComposing } from '../../ime'
 
 /** Place d'une fille sous sa mère : le lien part sous la mère, s'arrête au coude sous la dernière. */
 export interface ChildLinkPlace {
@@ -82,6 +83,8 @@ export function HistoryItem({
     if (save && draft.trim() && draft.trim() !== conversation.title) onRename(draft.trim())
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Composition IME : Entrée la valide, Échap l'annule ; rien pour le titre (fiche 304).
+    if (isComposing(event)) return
     if (event.key === 'Enter') finish(true)
     if (event.key === 'Escape') finish(false)
   }

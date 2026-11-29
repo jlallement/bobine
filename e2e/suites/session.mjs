@@ -214,6 +214,7 @@ export async function sessionSuite(scheme) {
         // Un serveur de dev lancé par l'agent.
         await ui.send('/scenario lancer-app')
         await ui.waitFor(`!!${ui.$('questions')}`)
+        await ui.toCard()
         await ui.press('1')
         await ui.ready()
         await h.showSession()

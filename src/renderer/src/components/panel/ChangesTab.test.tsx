@@ -732,6 +732,81 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
     expect(other?.querySelector('[data-testid=changes-revert]')).toBeTruthy()
   })
 
+  describe('« Remettre » un fichier (fiche 304)', () => {
+    const revert = vi.fn()
+    beforeEach(() => {
+      revert.mockReset().mockResolvedValue('restored')
+      window.api.changes = { ...window.api.changes, revert } as Window['api']['changes']
+    })
+    const two = () =>
+      show([
+        edit(1, '/depot/README.md', 'Version 1\n', 'Version 2\n'),
+        edit(2, '/depot/a.txt', 'x\ny\nz\n', 'X\nY\nZ\n')
+      ])
+    const file = (name: string) =>
+      screen
+        .getAllByTestId('changes-file')
+        .find((f) => f.querySelector('.changes-name')?.textContent === name) as HTMLElement
+    const putBack = async (name: string) => {
+      fireEvent.click(file(name).querySelector('[data-testid=changes-revert]') as HTMLElement)
+      fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+      await waitFor(() =>
+        expect(file(name).querySelector('[data-testid=changes-reverted]')).toBeTruthy()
+      )
+    }
+
+    it('caractérisation : avant, les deux fichiers comptent, chacun avec son « Annuler »', async () => {
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      expect(screen.getByTestId('changes-summary').textContent).toMatch(/2 fichiers.*\+4.*−4/)
+      expect(screen.queryAllByTestId('changes-revert')).toHaveLength(2)
+    })
+
+    it('remis : la ligne dit « remis », sort du total, et son diff ne montre plus le changement', async () => {
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      await putBack('README.md')
+      expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md')
+      const readme = file('README.md')
+      expect(readme.dataset['reverted']).toBe('true')
+      expect(readme.querySelector('[data-testid=changes-reverted]')?.textContent).toBe('remis')
+      expect(readme.querySelector('[data-testid=changes-revert]')).toBeNull()
+      // Le total ne compte plus que a.txt.
+      expect(screen.getByTestId('changes-summary').textContent).toMatch(/1 fichier\b.*\+3.*−3/)
+      // Déplié : la note, pas l'ancien diff « Version 1 → Version 2 ».
+      fireEvent.click(readme.querySelector('.changes-toggle') as HTMLElement)
+      const diff = readme.querySelector('[data-testid=changes-diff]') as HTMLElement
+      expect(diff.querySelector('[data-testid=changes-reverted-note]')).toBeTruthy()
+      expect(diff.textContent).not.toContain('Version 2')
+      // L'autre fichier n'a pas bougé.
+      expect(file('a.txt').dataset['reverted']).toBeUndefined()
+      expect(file('a.txt').querySelector('[data-testid=changes-revert]')).toBeTruthy()
+    })
+
+    it('tous remis : « 0 fichier » au total, les lignes restent visibles, remises', async () => {
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      await putBack('README.md')
+      await putBack('a.txt')
+      expect(names()).toEqual(['README.md', 'a.txt'])
+      expect(screen.getByTestId('changes-summary').textContent).toMatch(/0 fichier/)
+    })
+
+    it('échec (fichier modifié depuis) : rien n’est marqué remis, le total ne bouge pas', async () => {
+      revert.mockResolvedValue('conflict')
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      fireEvent.click(
+        file('README.md').querySelector('[data-testid=changes-revert]') as HTMLElement
+      )
+      fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+      await waitFor(() => expect(revert).toHaveBeenCalled())
+      await act(async () => {})
+      expect(file('README.md').dataset['reverted']).toBeUndefined()
+      expect(screen.getByTestId('changes-summary').textContent).toMatch(/2 fichiers/)
+    })
+  })
+
   it('« Ouvrir » un exécutable : l’onglet dit pourquoi il a été montré plutôt qu’ouvert', async () => {
     open.mockResolvedValue({
       kind: 'revealed',

@@ -1,3 +1,4 @@
+import type { AttentionReason } from '@shared/attention'
 import { History } from 'lucide-react'
 import type { RuleFileView } from '@shared/rules'
 import type { ConversationAppTools, McpAgentView } from '@shared/mcp'
@@ -162,6 +163,11 @@ interface Props {
   sentHistory?: unknown
   /** Tour de table (fiche 285) : participants retenus ; absent, pas de tour de table. */
   roundtable?: ComposerRoundtable
+  /**
+   * Ce qu'attend la conversation de l'utilisateur (fiche 304) : pendant une autorisation ou une
+   * question, l'invite dit de répondre dans la carte, pas d'« Ajouter une suite ».
+   */
+  waiting?: AttentionReason | undefined
 }
 
 /** Statuts qui ont leur propre texte d'invite (clé `composer.placeholder.<statut>`). */
@@ -175,7 +181,11 @@ const hasPlaceholder = (status: string): status is (typeof PLACEHOLDER_STATUSES)
  */
 function placeholderOf(
   view: ComposerView,
-  where: { fresh?: boolean | undefined; discussion?: boolean | undefined },
+  where: {
+    fresh?: boolean | undefined
+    discussion?: boolean | undefined
+    waiting?: AttentionReason | undefined
+  },
   profileLabel: string | undefined,
   /** Rôles visés par la saisie (fiche 272) : l'invite leur parle, pas à l'agent. */
   roles: readonly { label: string }[] = []
@@ -188,6 +198,10 @@ function placeholderOf(
   if (view.blocker?.kind === 'workspace') return i18next.t('composer.placeholder.needsFolder')
   const refused = refusedTurnText(view.blocker, 'placeholder')
   if (refused) return refused
+  // Une carte attend l'utilisateur (fiche 304) : y répondre, une suite reste possible.
+  if (status === 'busy' && (where.waiting === 'permission' || where.waiting === 'question')) {
+    return i18next.t('composer.placeholder.waiting')
+  }
   if (hasPlaceholder(status)) return i18next.t(`composer.placeholder.${status}`)
   const [role] = roles
   if (role && roles.length === 1)
