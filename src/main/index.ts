@@ -121,7 +121,7 @@ import { QUICK_SHORTCUTS } from '@shared/quick-entry'
 import { initI18n, resolveLanguage, savedLanguage } from './i18n'
 import { applySettingsChanges } from './settings-effects'
 import { freshStart, freshStartIpc, reportResetFailure } from './fresh-start-app'
-import { touchesRealAgents } from './fresh-start'
+import { AGENTS_HOME_LOG, touchesRealAgents } from './fresh-start'
 import { launchLanguage, syncNativeLanguage, systemAppLanguage } from './native-language'
 import { nativeCodec } from './filmstrip/native-codec'
 import { t } from 'i18next'
@@ -326,7 +326,9 @@ async function start(): Promise<void> {
     return shell.problem
   }
   await readShellEnv()
-  freshStart.isolateAgents(process.env)
+  // Ligne lue par `pnpm pilote lancer` pour annoncer le dossier personnel des agents (fiche 305).
+  const agentsHome = freshStart.isolateAgents(process.env)
+  if (agentsHome) log.info(`${AGENTS_HOME_LOG}${agentsHome}`)
 
   // Dossier neutre où lancer un agent hors conversation (diagnostic, sessions à reprendre) ; celui
   // des conversations sans dossier choisi pour les essais seulement (fiche 093).

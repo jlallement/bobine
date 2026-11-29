@@ -3,8 +3,10 @@
  *
  * - `--profil-temporaire` : dossier de données neuf dans les fichiers temporaires, supprimé à la
  *   fermeture ; Bobine s'y comporte comme une vraie première installation (pas comme un essai).
- * - `--agents-neufs` (avec le précédent) : les agents reçoivent un dossier personnel vide (`HOME`,
- *   `XDG_*`), posé après la lecture du shell, pour que le `PATH` reste celui de l'utilisateur.
+ * - `--agents-neufs` (avec le précédent, ou un dossier de données imposé `--user-data-dir`, fiche
+ *   305) : les agents reçoivent un dossier personnel vide (`HOME`, `XDG_*`, sous `maison/` du
+ *   dossier de données), posé après la lecture du shell, pour que le `PATH` reste celui de
+ *   l'utilisateur. Jamais sur le vrai profil de l'utilisateur.
  * - `--reinitialiser` : l'interface ouvre Réglages › Données sur la confirmation.
  *
  * Sans Electron ici (testé) : `fresh-start-app.ts` le branche.
@@ -25,6 +27,12 @@ import { detachedPowerShell, selfDeleting, windowsCleanupScript } from './reset-
 export const TEMPORARY_SWITCH = 'profil-temporaire'
 export const FRESH_AGENTS_SWITCH = 'agents-neufs'
 export const RESET_SWITCH = 'reinitialiser'
+/**
+ * Début de la ligne du journal qui donne le dossier personnel des agents isolés : `pnpm pilote`
+ * la lit (`scripts/pilote/instance.mjs`, même texte) pour l'annoncer, ou refuser un lancement
+ * où Bobine n'a pas isolé les agents demandés isolés (fiche 305).
+ */
+export const AGENTS_HOME_LOG = 'Agents isolés : dossier personnel '
 /** Préfixe des dossiers des profils temporaires, dans les fichiers temporaires. */
 export const TEMPORARY_PREFIX = 'bobine-profil-'
 
@@ -82,7 +90,7 @@ rm -rf -- "$dir"
  * Commande qui rouvre Bobine après une réinitialisation (fiche 187, D24) : `open -n <app>`, avec
  * le dossier de données imposé de ce lancement s'il y en a un — sinon la relance ouvrirait le vrai
  * profil de l'utilisateur. Un profil temporaire ne se réinitialise pas (il part à la fermeture) :
- * rien à rouvrir. `--agents-neufs` ne vaut qu'avec lui, il n'a donc rien à suivre ici.
+ * rien à rouvrir. `--agents-neufs` n'est pas suivi : la relance rend un Bobine ordinaire.
  */
 export function resetRelaunch(launch: {
   /** `/usr/bin/open`, ou l'enregistreur d'un essai (`BOBINE_RESET_RELAUNCH`). */
@@ -100,7 +108,7 @@ export function resetRelaunch(launch: {
 export interface FreshStart {
   /** Profil temporaire : dossier de données neuf, supprimé à la fermeture. */
   readonly temporary: boolean
-  /** Agents avec un dossier personnel vide (profil temporaire seulement). */
+  /** Agents avec un dossier personnel vide (profil temporaire ou dossier de données imposé). */
   readonly freshAgents: boolean
   /** `--reinitialiser` : l'interface ouvre la confirmation. */
   readonly askReset: boolean
@@ -137,14 +145,21 @@ const defaultIo = (): FreshStartIo => ({
 
 export function createFreshStart(app: FreshStartApp, io: FreshStartIo = defaultIo()): FreshStart {
   const temporary = app.hasSwitch(TEMPORARY_SWITCH)
+  const isolated = temporary || app.hasSwitch('user-data-dir')
   let folder: string | undefined
+  /** Dossier de données de ce lancement, une fois demandé : `maison/` des agents isolés y va. */
+  let dataDir: string | undefined
   return {
     temporary,
-    freshAgents: temporary && app.hasSwitch(FRESH_AGENTS_SWITCH),
+    // Jamais sur le vrai profil : seulement avec un dossier de données jetable ou imposé.
+    freshAgents: isolated && app.hasSwitch(FRESH_AGENTS_SWITCH),
     askReset: app.hasSwitch(RESET_SWITCH),
-    isolated: temporary || app.hasSwitch('user-data-dir'),
+    isolated,
     userData(defaultPath) {
-      if (!temporary) return defaultPath
+      if (!temporary) {
+        dataDir = defaultPath
+        return defaultPath
+      }
       if (!folder) {
         const created = mkdtempSync(join(io.tmp, TEMPORARY_PREFIX))
         folder = created
@@ -191,11 +206,12 @@ export function createFreshStart(app: FreshStartApp, io: FreshStartIo = defaultI
           ).unref()
         })
       }
+      dataDir = folder
       return folder
     },
     isolateAgents(env) {
-      if (!this.freshAgents || !folder) return undefined
-      const home = join(folder, 'maison')
+      if (!this.freshAgents || !dataDir) return undefined
+      const home = join(dataDir, 'maison')
       env['HOME'] = home
       for (const [name, dir] of Object.entries(XDG_DIRS)) {
         env[name] = join(home, dir)
