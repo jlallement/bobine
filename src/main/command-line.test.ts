@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   statSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -66,6 +67,64 @@ describe.runIf(POSIX_SHELL)('commandScript', () => {
     writeFileSync(file, script)
     execFileSync('sh', ['-n', file])
     expect(() => execFileSync('sh', [file, '/inexistant-bobine'], { stdio: 'pipe' })).toThrow()
+  })
+})
+
+/** Lance le script `bobine` (lanceur « binaire » qui note ses arguments) ; rend les arguments reçus. */
+function runScript(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): string[] {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'bobine-run-')))
+  const log = join(dir, 'args.txt')
+  const fake = join(dir, 'app')
+  writeFileSync(fake, `#!/bin/sh\nfor a in "$@"; do printf '[%s]' "$a"; done > '${log}'\n`, {
+    mode: 0o755
+  })
+  const file = join(dir, 'bobine')
+  writeFileSync(file, commandScript({ binary: fake }).replaceAll(' >/dev/null 2>&1 &', ''))
+  const { CDPATH: _ignored, ...base } = process.env
+  execFileSync('sh', [file, ...args], { cwd, env: { ...base, ...env }, stdio: 'pipe' })
+  return (readFileSync(log, 'utf8').match(/\[([^\]]*)\]/g) ?? []).map((a) => a.slice(1, -1))
+}
+
+// Fiche 302 : le dossier reçu par l'app est celui que l'utilisateur désigne, tel quel résolu.
+describe.runIf(POSIX_SHELL)('commande bobine : dossier résolu (fiche 302)', () => {
+  const base = () => realpathSync(mkdtempSync(join(tmpdir(), 'bobine-dir-')))
+  it('chemin absolu, relatif, avec espaces, « . » et message', () => {
+    const root = base()
+    mkdirSync(join(root, 'mon projet', 'sous'), { recursive: true })
+    expect(runScript('/', [join(root, 'mon projet')])).toEqual([join(root, 'mon projet')])
+    expect(runScript(root, ['mon projet'])).toEqual([join(root, 'mon projet')])
+    expect(runScript(join(root, 'mon projet'), ['.'])).toEqual([join(root, 'mon projet')])
+    expect(runScript(join(root, 'mon projet'), ['sous/..'])).toEqual([join(root, 'mon projet')])
+    expect(runScript(root, ['mon projet', 'corrige', 'le test'])).toEqual([
+      join(root, 'mon projet'),
+      '--',
+      'corrige le test'
+    ])
+  })
+  it('lien symbolique : le dossier réel (pwd -P)', () => {
+    const root = base()
+    mkdirSync(join(root, 'vrai'))
+    symlinkSync(join(root, 'vrai'), join(root, 'lien'))
+    expect(runScript(root, ['lien'])).toEqual([join(root, 'vrai')])
+  })
+  it('CDPATH exporté : ./projet, pas le projet de CDPATH, et sur une seule ligne', () => {
+    const root = base()
+    mkdirSync(join(root, 'ici', 'projet'), { recursive: true })
+    mkdirSync(join(root, 'ailleurs', 'projet'), { recursive: true })
+    expect(runScript(join(root, 'ici'), ['projet'], { CDPATH: join(root, 'ailleurs') })).toEqual([
+      join(root, 'ici', 'projet')
+    ])
+    // Sans dossier du même nom ici, rien de CDPATH non plus : « n'est pas un dossier ».
+    expect(() => runScript(root, ['projet'], { CDPATH: join(root, 'ailleurs') })).toThrow()
+  })
+  it('dossier dont le nom commence par « - » (ou « - » seul) : un dossier, pas une option', () => {
+    const root = base()
+    mkdirSync(join(root, '-P'))
+    mkdirSync(join(root, '-'))
+    mkdirSync(join(root, 'autre'))
+    const inRoot = join(root, 'autre', '..')
+    expect(runScript(inRoot, ['-P'])).toEqual([join(root, '-P')])
+    expect(runScript(inRoot, ['-'], { OLDPWD: join(root, 'autre') })).toEqual([join(root, '-')])
   })
 })
 
