@@ -1,6 +1,6 @@
 /**
  * La bobine se pose à la fin d'un tour (fiche 306) : seulement à une vraie fin de tour vue dans la
- * conversation ouverte, décorative, sans place dans le fil, retirée à la fin de son animation (ou
+ * conversation ouverte, décorative, à la place de l'indicateur, retirée à la fin de son animation (ou
  * peu après) ; rien avec « Réduire les animations ».
  */
 import { act, render, screen } from '@testing-library/react'
@@ -58,7 +58,7 @@ function animationEnd(name: string) {
 }
 
 describe('la bobine se pose (fiche 306)', () => {
-  it('fin du tour : la bobine se pose, décorative, dans un conteneur sans hauteur, au mouvement « settle »', () => {
+  it('fin du tour : la bobine se pose, décorative, à la place de l’indicateur, au mouvement « settle »', () => {
     const { rerender } = render(footer('busy'))
     expect(screen.getByTestId('working')).toBeTruthy()
     expect(screen.queryByTestId('working-settle')).toBeNull()

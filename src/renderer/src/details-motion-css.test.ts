@@ -71,13 +71,26 @@ describe('petits détails : « Réduire les animations » (fiche 306)', () => {
     expect(layer?.style.getPropertyValue('pointer-events')).toBe('none')
   })
 
-  it('la bobine qui se pose ne prend pas de place dans le fil', () => {
-    const anchor = rulesOf(motion).find((r) => r.selector === '.working-settle' && !r.media)
-    expect(anchor?.style.getPropertyValue('height')).toBe('0px')
+  it('la bobine qui se pose garde la place de l’indicateur (mêmes marges)', () => {
+    const settle = rulesOf(motion).find((r) => r.selector === '.working-settle' && !r.media)
+    expect(settle?.style.getPropertyValue('margin')).toBe('6px 0px 28px')
   })
 
   it('les lignes repliées sont vraiment cachées (le `display` de la liste ne l’emporte pas)', () => {
     const hidden = rulesOf(fold).find((r) => r.selector === '.work-group-rows[hidden]')
     expect(hidden?.style.getPropertyValue('display')).toBe('none')
+  })
+})
+
+// e2e browser (GitHub, 2026-11-29) : la bobine posée en absolu sous un conteneur sans hauteur
+// dépassait du bas du fil (dernier enfant de la colonne) ; le fil n'était plus « en bas » le temps
+// du geste. Elle occupe la place de l'indicateur, qu'elle remplace : rien ne dépasse.
+describe('la bobine qui se pose ne dépasse pas du fil', () => {
+  it('aucune position absolue, aucune hauteur nulle : la place de l’indicateur', () => {
+    const rules = rulesOf(motion).filter((r) => !r.media && r.selector.includes('working-settle'))
+    for (const r of rules) {
+      expect(r.style.getPropertyValue('position'), r.selector).not.toBe('absolute')
+      expect(r.style.getPropertyValue('height'), r.selector).not.toBe('0px')
+    }
   })
 })

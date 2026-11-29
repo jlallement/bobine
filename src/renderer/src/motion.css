@@ -115,19 +115,20 @@
 }
 
 /*
- * La bobine se pose à la fin d'un tour (fiche 306) : là où était l'indicateur (même décalage), sans
- * prendre de place — le fil ne bouge pas. Un dernier quart de tour qui ralentit, le fil qui finit
- * de s'enrouler, puis elle s'efface. Rien du tout quand on réduit les animations.
+ * La bobine se pose à la fin d'un tour (fiche 306) : à la place de l'indicateur qu'elle remplace
+ * (mêmes marges, même hauteur), dans le flux — rien ne dépasse du bas du fil, qui reste « en
+ * bas ». Un dernier quart de tour qui ralentit, le fil qui finit de s'enrouler, puis elle
+ * s'efface. Rien du tout quand on réduit les animations.
  */
 .working-settle {
-  position: relative;
-  height: 0;
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+  margin: 6px 0 28px;
+  color: var(--accent);
 }
 
 .working-settle .spool-mark {
-  position: absolute;
-  top: 6px;
-  left: 0;
   transform-origin: 50% 55%;
   animation: spool-settle 360ms var(--ease-out) both;
 }

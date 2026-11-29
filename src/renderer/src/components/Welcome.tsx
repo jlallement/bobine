@@ -78,7 +78,7 @@ interface Props {
   onShowTerminal: () => void
   /** « Pendant votre absence » (fiche 306), sous la salutation ; rien si rien n'attend. */
   away?: ReactNode
-  /** Astuce du jour (fiche 306), sous les suggestions. */
+  /** Astuce du jour (fiche 306), sous les suggestions, à la place de l'astuce du profil. */
   tip?: ReactNode
 }
 
@@ -156,11 +156,14 @@ export function Welcome(props: Props) {
           <span>{t('onboarding.home.help')}</span>
         </p>
       )}
-      {props.tip}
-      {props.welcomeHint && (
+      {/* L'astuce du jour prend la place de celle du profil (fiche 306) : l'accueil, centré, garde
+          sa hauteur, et la place au-dessus de la saisie (menu des participants) ne change pas. */}
+      {props.welcomeHint ? (
         <p className="welcome-hint">
           <CodeText text={props.welcomeHint} />
         </p>
+      ) : (
+        props.tip
       )}
     </div>
   )
