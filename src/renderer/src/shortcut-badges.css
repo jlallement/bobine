@@ -1,0 +1,39 @@
+/*
+ * Pastilles de raccourci (fiche 306) : maintenir ⌘ les montre au coin des boutons qui ont un
+ * raccourci. Couche fixe qui ne prend jamais le pointeur ; fondu court, coupé quand on réduit les
+ * animations.
+ */
+.shortcut-badges {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.shortcut-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-ui, inherit);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  animation: shortcut-badge-in 120ms ease-out;
+}
+
+@keyframes shortcut-badge-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-badge {
+    animation: none;
+  }
+}

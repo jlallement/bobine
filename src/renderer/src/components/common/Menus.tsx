@@ -45,7 +45,7 @@ import { useTranslation } from 'react-i18next'
 import { useDisplayPath } from '../../presentation'
 import { platformFeatures, revealLabelKey } from '../../platform-features'
 import i18next from 'i18next'
-import { SHORTCUTS, type MenuCommand } from '@shared/shortcuts'
+import { ariaKeyShortcut, SHORTCUTS, type MenuCommand } from '@shared/shortcuts'
 import { folderName } from '@shared/windows-paths'
 import { controlName } from '../../control-name'
 
@@ -95,7 +95,8 @@ export function Tip({
   className?: string
   children: ReactNode
 }) {
-  const keys = command && SHORTCUTS.find((shortcut) => shortcut.command === command)?.keys
+  const shortcut = command ? SHORTCUTS.find((s) => s.command === command) : undefined
+  const keys = shortcut?.keys
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const focusOpenedAt = useRef(0)
@@ -119,7 +120,17 @@ export function Tip({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <Tooltip.Trigger asChild ref={trigger}>
+      {/* Raccourci annoncé par le bouton, et montré en pastille quand on maintient ⌘ (fiche 306). */}
+      <Tooltip.Trigger
+        asChild
+        ref={trigger}
+        {...(shortcut
+          ? {
+              'aria-keyshortcuts': ariaKeyShortcut(shortcut.accelerator),
+              'data-shortcut-keys': shortcut.keys
+            }
+          : {})}
+      >
         {children}
       </Tooltip.Trigger>
       {/* Sans texte, pas d'infobulle : l'élément garde la même enveloppe (un menu ouvert ne se

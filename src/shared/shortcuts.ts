@@ -56,6 +56,44 @@ export const keyNotation: PostProcessorModule = {
   process: (value) => displayKeys(value)
 }
 
+/** Touches d'un accélérateur d'Electron dans la syntaxe `aria-keyshortcuts` (noms de `KeyboardEvent.key`). */
+const ARIA_KEYS: Record<string, string> = {
+  cmd: 'Meta',
+  command: 'Meta',
+  ctrl: 'Control',
+  control: 'Control',
+  alt: 'Alt',
+  option: 'Alt',
+  shift: 'Shift',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  space: 'Space',
+  enter: 'Enter',
+  return: 'Enter',
+  esc: 'Escape',
+  escape: 'Escape'
+}
+
+/**
+ * Raccourci d'un bouton tel que les lecteurs d'écran l'annoncent (`aria-keyshortcuts`, fiche 306) :
+ * `CmdOrCtrl+Shift+A` → `Meta+Shift+A` sur macOS (`command`), `Control+Shift+A` ailleurs. Pur.
+ */
+export function ariaKeyShortcut(accelerator: string, command: boolean = commandKey): string {
+  if (!accelerator) return ''
+  // `+` seul comme touche (`CmdOrCtrl++`) : le dernier morceau vide redevient `+`.
+  const parts = accelerator.split('+')
+  if (parts.at(-1) === '' && parts.length > 1) parts.splice(-2, 2, '+')
+  return parts
+    .map((part) => {
+      const lower = part.toLowerCase()
+      if (lower === 'cmdorctrl' || lower === 'commandorcontrol') return command ? 'Meta' : 'Control'
+      return ARIA_KEYS[lower] ?? (part.length === 1 ? part.toUpperCase() : part)
+    })
+    .join('+')
+}
+
 /** Commande envoyée par le menu au renderer. */
 export type MenuCommand =
   | 'new-conversation'
