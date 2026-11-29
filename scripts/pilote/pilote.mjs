@@ -2,7 +2,7 @@
  * Pilote de Bobine (fiche 206) : lit l'écran de Bobine en texte, attend sans rien coûter, agit en
  * secours et tient le journal du testeur. Voir docs/pilote.md.
  *
- *   pnpm pilote lancer [--app <.app|dossier>] [--dossier <d>] [--profil <d>] [--port N] …
+ *   pnpm pilote lancer [--app <.app|dossier>] [--dossier <d>] [--profil <d>] [--agents-reels] …
  *   pnpm pilote etat [--json] [--long]
  *   pnpm pilote attendre [--max 20m] [--calme 3m]
  *   pnpm pilote capture [--demi] [--zone fil|carte|panneau|fenetre]
@@ -15,7 +15,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { answerCard, CARD, clickLabel, openPanel, sendMessage } from './actions.mjs'
-import { formatDuration, GRAVITES, parseArgs, parseDuration, ZONES } from './args.mjs'
+import {
+  checkLaunchOptions,
+  formatDuration,
+  GRAVITES,
+  parseArgs,
+  parseDuration,
+  ZONES
+} from './args.mjs'
 import { connect, sleep } from './cdp.mjs'
 import { formatState } from './etat.mjs'
 import { launch, readInstance, stop } from './instance.mjs'
@@ -202,12 +209,14 @@ async function main(argv) {
       console.log(HELP.trim())
       return 0
     case 'lancer': {
+      checkLaunchOptions(options)
       const instance = await launch(options)
       appendEntry(instance.journal, {
         type: 'debut',
-        texte: `Bobine lancée (pid ${instance.pid}, port ${instance.port}, profil ${instance.profil})`
+        texte: `Bobine lancée (pid ${instance.pid}, port ${instance.port}, profil ${instance.profil}). ${instance.agents}`
       })
       console.log(`Bobine lancée : pid ${instance.pid}, port ${instance.port}`)
+      console.log(instance.agents)
       console.log(`Journal : ${instance.journal}`)
       console.log(await stateText())
       return 0
@@ -257,6 +266,6 @@ main(process.argv.slice(2)).then(
   (code) => process.exit(code),
   (error) => {
     console.error(`pilote : ${error.message}`)
-    process.exit(error.message.startsWith('commande inconnue') ? 2 : 1)
+    process.exit(error.exitCode ?? (error.message.startsWith('commande inconnue') ? 2 : 1))
   }
 )

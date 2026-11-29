@@ -97,7 +97,7 @@ un dossier de profil jetable (`pnpm pilote lancer --profil …`), créé vide, s
 ```bash
 PASSAGE=~/Development/bobine-recette/poc-<version>-<agent>
 mkdir -p "$PASSAGE/profil"
-BOBINE_ONBOARDING=1 pnpm pilote lancer --app /Applications/Bobine.app --profil "$PASSAGE/profil" --journal "$PASSAGE/pilote"
+BOBINE_ONBOARDING=1 pnpm pilote lancer --app /Applications/Bobine.app --profil "$PASSAGE/profil" --agents-reels --journal "$PASSAGE/pilote"
 ```
 
 - `BOBINE_ONBOARDING=1` (constaté le 2026-11-17) : un `--user-data-dir` hors profil temporaire compte
@@ -105,7 +105,8 @@ BOBINE_ONBOARDING=1 pnpm pilote lancer --app /Applications/Bobine.app --profil "
   (`src/main/onboarding/onboarding-state.ts`). Inutile à la relance de l'étape 8.2 (marque posée).
 - Le pilote ajoute le trousseau simulé (`--use-mock-keychain`) : Bobine ne touche pas au vrai
   trousseau.
-- **Pas** de `--agents-neufs` : les agents doivent trouver la connexion faite par l'utilisateur.
+- **`--agents-reels`** (le pilote isole les agents par défaut, fiche 305) : les agents doivent
+  trouver la connexion faite par l'utilisateur ; la sortie du lancement le rappelle.
 - Avec un profil donné par `--profil`, le premier « Choisir… » de l'accueil ouvre la vraie fenêtre
   de macOS (pas de dossier préréglé) : computer use, ou un humain.
 - Avec un profil isolé, **le journal est dans le profil** : `$PASSAGE/profil/logs/main.log` et
@@ -566,7 +567,7 @@ tests pour chaque route de l'API »). Pendant le tour : **⌘Q**. Le dialogue «
 encore » doit s'afficher : **Quitter**. Puis :
 
 ```bash
-pnpm pilote lancer --app /Applications/Bobine.app --profil "$PASSAGE/profil" --journal "$PASSAGE/pilote"
+pnpm pilote lancer --app /Applications/Bobine.app --profil "$PASSAGE/profil" --agents-reels --journal "$PASSAGE/pilote"
 ```
 
 Attendu : aucun processus d'agent restant après la fermeture

@@ -135,6 +135,36 @@ describe('recommencer à neuf : options de lancement (fiche 148)', () => {
     expect(existsSync(join(folder, 'maison', '.cache'))).toBe(true)
   })
 
+  // Fiche 305 : `pnpm pilote lancer --profil <d> --agents-neufs` laissait le vrai HOME aux agents.
+  it('dossier de données imposé et `--agents-neufs` : HOME et XDG_* dans ce dossier', () => {
+    const userData = mkdtempSync(join(tmpdir(), 'impose-'))
+    const { fresh } = setup(['user-data-dir', FRESH_AGENTS_SWITCH])
+    expect(fresh.freshAgents).toBe(true)
+    expect(fresh.userData(userData)).toBe(userData)
+    const env: NodeJS.ProcessEnv = { HOME: '/Users/ada', PATH: '/usr/bin' }
+    const home = fresh.isolateAgents(env)
+    expect(home).toBe(join(userData, 'maison'))
+    expect(env['HOME']).toBe(home)
+    expect(env['XDG_STATE_HOME']).toBe(join(userData, 'maison', '.local/state'))
+    expect(existsSync(join(userData, 'maison', '.config'))).toBe(true)
+    expect(env['PATH']).toBe('/usr/bin')
+    // Relancé sur le même dossier : le même HOME, sans erreur (dossiers déjà là).
+    const again = setup(['user-data-dir', FRESH_AGENTS_SWITCH]).fresh
+    again.userData(userData)
+    expect(again.isolateAgents({})).toBe(home)
+    // Profil imposé, mais rien de plus : rien d'isolé (usage existant gardé).
+    const plain = setup(['user-data-dir']).fresh
+    plain.userData(userData)
+    const untouched: NodeJS.ProcessEnv = { HOME: '/Users/ada' }
+    expect(plain.freshAgents).toBe(false)
+    expect(plain.isolateAgents(untouched)).toBeUndefined()
+    expect(untouched).toEqual({ HOME: '/Users/ada' })
+    // Dossier de données pas encore demandé : rien d'isolé plutôt qu'un HOME au hasard.
+    expect(setup(['user-data-dir', FRESH_AGENTS_SWITCH]).fresh.isolateAgents({})).toBeUndefined()
+    // Ni profil temporaire ni dossier imposé : jamais (le vrai profil de l'utilisateur).
+    expect(setup([FRESH_AGENTS_SWITCH, RESET_SWITCH]).fresh.freshAgents).toBe(false)
+  })
+
   it('seconde Bobine : lancée détachée, sans le mode Node, avec ses options', () => {
     const dev = setup([])
     dev.fresh.openTemporary(false)

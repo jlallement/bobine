@@ -27,7 +27,7 @@ détail) : `capture --demi` pour vérifier, taille réelle pour juger.
 
 ```bash
 pnpm pilote lancer [--app <Bobine.app | exécutable ou dossier Linux | dossier buildé>] [--dossier <projet>]
-                   [--profil <dossier> | (profil temporaire par défaut)] [--agents-neufs]
+                   [--profil <dossier> | (profil temporaire par défaut)] [--agents-reels]
                    [--port N] [--lang fr|en] [--journal <dossier>] [--agent-factice <scénario>]
                    [--vrai-trousseau] [--verif-versions]
 pnpm pilote etat [--json] [--long]
@@ -50,7 +50,20 @@ pnpm pilote arreter
   Linux pour l'app packagée : son exécutable (`/opt/Bobine/bobine` du `.deb`) ou son dossier
   (`/opt/Bobine`, `dist/linux-arm64-unpacked`), fiche 145. **Toujours
   un profil temporaire** (`--profil-temporaire` de Bobine, fiche 148 : vraie première
-  installation, effacée à la fermeture), sauf `--profil <dossier>` donné explicitement. Trousseau
+  installation, effacée à la fermeture), sauf `--profil <dossier>` donné explicitement. **Agents
+  toujours isolés** (fiche 305) : avec ou sans `--profil`, ils reçoivent un dossier personnel
+  jetable (`HOME`, `XDG_*` sous `maison/` du profil ; le `PATH` reste le vôtre), et ni leurs
+  connexions ni leurs fichiers réels (`~/.bob`, configuration d'OpenCode…) ne sont touchés. Le
+  vrai dossier personnel seulement avec **`--agents-reels`** : recette réelle qui a besoin d'un
+  agent déjà connecté (OpenCode et son modèle, Bob et sa connexion). `--agents-neufs` est le
+  défaut (accepté, sans effet de plus) ; avec `--agents-reels`, erreur d'usage (sortie 2). Au
+  lancement, la sortie dit en clair le dossier personnel des agents (`Agents : dossier personnel
+  jetable …` ou `Agents : VRAI dossier personnel …`), repris dans le journal. Une app d'avant la
+  fiche 305 n'isole pas les agents avec `--profil` : le pilote le voit (Bobine n'écrit pas la
+  ligne `Agents isolés : …`), l'arrête et le dit. Comme pour `--agents-neufs` de Bobine (fiche
+  148), ce dossier personnel vaut pour toute l'instance : Git, `gh`, `glab` et `ssh` lancés par
+  Bobine n'y trouvent ni identité ni connexion ; une recette qui pousse vers un vrai dépôt prend
+  aussi `--agents-reels`. Trousseau
   simulé (`--use-mock-keychain`) sauf `--vrai-trousseau` : la boîte du trousseau bloquerait Bobine,
   et Claude n'y tape pas de mot de passe. `--agent-factice <scénario>` : l'agent factice imposé
   (build de développement seulement, jamais dans l'app packagée). Une seule instance pilotée à la
@@ -116,7 +129,8 @@ pnpm pilote arreter
 
 Dossier du pilote : `BOBINE_PILOTE_DIR`, sinon `.pilote/` à la racine du dépôt (ignoré par git).
 
-- `instance.json` : l'instance pilotée (pid, port, app, profil, dossier du journal).
+- `instance.json` : l'instance pilotée (pid, port, app, profil, dossier du journal, dossier
+  personnel des agents).
 - `sessions/<date>/journal.md` et `journal.jsonl` : le journal (lisible, et une entrée JSON par
   ligne pour le résumé). Le journal est l'état de la session : une session Claude interrompue
   reprend depuis lui (`lancer --journal <dossier>` pour continuer le même).
@@ -215,5 +229,6 @@ le nombre de remarques par gravité (« Remarques : 3 (1 haute, 2 basses) », «
 - `attendre` juge sur ce qui est à l'écran : un tour qui avance sans rien afficher ressemble à un
   tour figé (`calme`) ; régler `--calme` à la durée de la plus longue commande attendue.
 - L'agent factice n'existe pas dans l'app packagée : contre `dist/…/Bobine.app`, le pilote voit
-  les vrais agents de la machine (`--agents-neufs` pour leur donner un dossier personnel vide).
+  les vrais agents de la machine, isolés par défaut (`--agents-reels` pour leurs vraies
+  connexions).
 - Une seule instance pilotée à la fois.

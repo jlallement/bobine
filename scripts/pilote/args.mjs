@@ -15,6 +15,7 @@ export const COMMANDS = {
     lang: true,
     'agent-factice': true,
     'agents-neufs': false,
+    'agents-reels': false,
     'vrai-trousseau': false,
     'verif-versions': false
   },
@@ -68,6 +69,24 @@ export function parseArgs(argv) {
     }
   }
   return { command, options, text: words.join(' ') }
+}
+
+/** Erreur d'usage : la commande est mal formée, le pilote sort avec le code 2. */
+export class UsageError extends Error {
+  exitCode = 2
+}
+
+/**
+ * Options de `lancer` qui se contredisent (fiche 305) : refusées avant tout lancement, plutôt
+ * qu'une des deux ignorée sans le dire.
+ */
+export function checkLaunchOptions(options) {
+  if (options['agents-reels'] && options['agents-neufs']) {
+    throw new UsageError(
+      '--agents-reels et --agents-neufs se contredisent : les agents sont isolés par défaut, ' +
+        '--agents-reels leur donne le vrai dossier personnel'
+    )
+  }
 }
 
 /**
