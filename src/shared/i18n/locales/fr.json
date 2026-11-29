@@ -3093,7 +3093,7 @@
     "terminal": {
       "title": "Terminal",
       "summary": "Lancer des commandes dans le terminal de la conversation, lire ce qui s’y affiche, les arrêter.",
-      "approval": "Accord pour chaque nouvelle commande"
+      "approval": "Accord pour chaque nouvelle commande, et pour arrêter un programme dans vos onglets"
     },
     "ios-simulator": {
       "title": "Simulateur iOS",
@@ -3728,7 +3728,14 @@
       "question": "L’agent veut lancer dans le terminal : {{command}}",
       "header": "Terminal",
       "allow": "Lancer",
-      "allowDescription": "La commande s’exécute dans un onglet du terminal, visible ici."
+      "allowDescription": "La commande s’exécute dans un onglet du terminal, visible ici.",
+      "questionLines": "L’agent veut taper dans le terminal ces {{number}} lignes, chacune validée par Entrée :\n{{lines}}",
+      "inUserTab": "Dans votre onglet « {{title}} ».",
+      "inUserTabBusy": "Dans votre onglet où tourne « {{program}} » : c’est ce programme qui recevra ce texte, pas le shell.",
+      "stopQuestion": "L’agent veut envoyer Ctrl+C dans votre onglet « {{title}} » (ce que vous y tapez serait effacé).",
+      "stopQuestionBusy": "L’agent veut arrêter « {{program}} » (Ctrl+C) dans votre onglet.",
+      "stopAllow": "Arrêter",
+      "stopAllowDescription": "Ctrl+C est envoyé dans cet onglet, une fois."
     },
     "android": {
       "question": "L’agent veut compiler l’app Android ({{where}}) : {{command}}",

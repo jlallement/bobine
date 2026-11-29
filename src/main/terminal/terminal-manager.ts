@@ -67,6 +67,17 @@ interface Tab {
  */
 const AGENT_ENV = { PAGER: 'cat', GIT_PAGER: 'cat' }
 
+/** Onglet visé par une commande de l'agent, tel que la carte d'accord le décrit (fiche 302). */
+export interface TabTarget {
+  id: string
+  title: string
+  /** Ouvert par l'agent (`terminal_run`), pas par l'utilisateur. */
+  byAgent: boolean
+  closed: boolean
+  /** Programme au premier plan (`ssh`, `vim`…) ; absent à l'invite du shell. */
+  program?: string
+}
+
 export interface TerminalManagerOptions {
   spawn: SpawnPty
   shell?: string
@@ -229,6 +240,22 @@ export class TerminalManager {
     if (tab.exitCode !== undefined) throw new Error(`Terminal ${tab.id} is closed`)
     tab.pty.write(`${command}\r`)
     return this.info(tab)
+  }
+
+  /**
+   * Ce que la carte d'accord dit d'un onglet visé par l'agent (fiche 302) : son titre, s'il l'a
+   * ouvert lui-même, le programme au premier plan (absent à l'invite du shell), fermé ou non.
+   */
+  target(conversationId: string, tabId: string): TabTarget {
+    const tab = this.tab(conversationId, tabId)
+    this.follow(tab)
+    return {
+      id: tab.id,
+      title: this.title(tab),
+      byAgent: !!tab.byAgent,
+      closed: tab.exitCode !== undefined,
+      ...(tab.command ? { program: tab.command.name } : {})
+    }
   }
 
   /** Ctrl+C dans l'onglet. */

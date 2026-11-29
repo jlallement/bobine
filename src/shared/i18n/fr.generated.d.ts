@@ -2972,7 +2972,7 @@ export type FrResources = {
     readonly terminal: {
       readonly title: 'Terminal'
       readonly summary: 'Lancer des commandes dans le terminal de la conversation, lire ce qui s’y affiche, les arrêter.'
-      readonly approval: 'Accord pour chaque nouvelle commande'
+      readonly approval: 'Accord pour chaque nouvelle commande, et pour arrêter un programme dans vos onglets'
     }
     readonly 'ios-simulator': {
       readonly title: 'Simulateur iOS'
@@ -3578,6 +3578,13 @@ export type FrResources = {
       readonly header: 'Terminal'
       readonly allow: 'Lancer'
       readonly allowDescription: 'La commande s’exécute dans un onglet du terminal, visible ici.'
+      readonly questionLines: 'L’agent veut taper dans le terminal ces {{number}} lignes, chacune validée par Entrée :\n{{lines}}'
+      readonly inUserTab: 'Dans votre onglet « {{title}} ».'
+      readonly inUserTabBusy: 'Dans votre onglet où tourne « {{program}} » : c’est ce programme qui recevra ce texte, pas le shell.'
+      readonly stopQuestion: 'L’agent veut envoyer Ctrl+C dans votre onglet « {{title}} » (ce que vous y tapez serait effacé).'
+      readonly stopQuestionBusy: 'L’agent veut arrêter « {{program}} » (Ctrl+C) dans votre onglet.'
+      readonly stopAllow: 'Arrêter'
+      readonly stopAllowDescription: 'Ctrl+C est envoyé dans cet onglet, une fois.'
     }
     readonly android: {
       readonly question: 'L’agent veut compiler l’app Android ({{where}}) : {{command}}'

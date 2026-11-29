@@ -23,9 +23,17 @@ export interface CommandApproval {
   key: string
   /** Accords retenus d'un lancement à l'autre ; absent : pas de choix « toujours ». */
   always?: CommandMemory
+  /**
+   * La carte à chaque fois (fiche 302 : onglet de l'utilisateur occupé par un programme) : ni
+   * accord de la conversation ni « toujours » ne valent, et aucun n'est retenu.
+   */
+  askEveryTime?: boolean
   /** Textes pour l'agent. */
   texts: { retry: string; refusedByUser: string; pending: string; refused: string }
 }
+
+/** Préfixe d'un accord tardif qui vaut une seule fois (`askEveryTime`). */
+const ONCE = 'once\n'
 
 /** Choix « Toujours cette commande ici » (fiche 247), dans la langue courante. */
 export const alwaysInProject = () => t('approvals.alwaysInProject')
@@ -37,7 +45,7 @@ export async function approveCommand(
 ): Promise<ToolResult | undefined> {
   const { session, key, workspace, command } = approval
   // Fille en lecture seule (fiche 223) : un accord « toujours » ne vaut pas, et n'est pas proposé.
-  const always = context.readOnly ? undefined : approval.always
+  const always = context.readOnly || approval.askEveryTime ? undefined : approval.always
   // Refusée partout par les règles de l'agent : jamais lancée, même déjà autorisée ici (fiche 215).
   const denied = context.deniedCommand?.(command)
   if (denied !== undefined) {
@@ -46,12 +54,18 @@ export async function approveCommand(
         'it either. Do not try another way; tell the user it is denied and how to change the rule.'
     )
   }
-  if (session.has(key) || always?.has(workspace, command)) return undefined
+  const once = approval.askEveryTime === true
+  // Carte à chaque fois : seul un accord donné trop tard pour l'appel précédent vaut, une fois,
+  // pour la relance qu'il annonce à l'agent.
+  if (once) {
+    if (session.delete(ONCE + key)) return undefined
+  } else if (session.has(key) || always?.has(workspace, command)) return undefined
   const alwaysLabel = alwaysInProject()
   const accept = (choices: string[] | null) => {
     if (choices?.includes(alwaysLabel)) always?.add(workspace, command)
-    else if (choices?.includes(approval.allow)) session.add(key)
-    else return false
+    else if (choices?.includes(approval.allow)) {
+      if (!once) session.add(key)
+    } else return false
     return true
   }
   const answer = await context.ask(
@@ -74,8 +88,10 @@ export async function approveCommand(
       allowOther: false
     },
     (late) => {
-      if (accept(late)) context.tellAgent(approval.texts.retry)
-      else context.tellAgent(approval.texts.refusedByUser)
+      if (accept(late)) {
+        if (once) session.add(ONCE + key)
+        context.tellAgent(approval.texts.retry)
+      } else context.tellAgent(approval.texts.refusedByUser)
     }
   )
   if (answer === 'late') return textResult(approval.texts.pending)
