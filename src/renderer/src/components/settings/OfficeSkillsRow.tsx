@@ -314,18 +314,24 @@ export function OfficeSkillsCard({
   const gesture = useRef(false)
   const row = useRef<HTMLDivElement>(null)
 
+  // Numéro de la dernière vérification demandée : une réponse plus ancienne, arrivée tard (Python
+  // lent, délai de 10 s), est ignorée (chasse 1.3).
+  const asked = useRef(0)
+
   const refresh = useCallback(() => {
     if (!supported) return
     const api = officeSkillsApi()
     if (!api) return
+    const ask = ++asked.current
     void api.status().then(
       (next) => {
+        if (ask !== asked.current) return
         setStatus(next)
         setCopied(undefined)
         if (gesture.current) setAnnounced(announcement(next))
         gesture.current = false
       },
-      () => setStatus(undefined)
+      () => ask === asked.current && setStatus(undefined)
     )
   }, [supported])
 
