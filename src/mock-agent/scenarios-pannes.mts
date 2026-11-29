@@ -29,6 +29,27 @@ export const BACKGROUND_SLEEP = '41.3'
 export const DETACHED_SLEEP = '41.4'
 
 export const failureScenarios: Record<string, Scenario> = {
+  'reseau-apres-arret': {
+    description:
+      'Commence à répondre, puis à Stop échoue en panne réseau (« fetch failed ») au lieu de répondre cancelled (fiche 303)',
+    steps: [
+      // Un seul morceau, envoyé avant l'attente : l'arrêt ne peut tomber qu'après.
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text: 'Je commence… ' }
+        }
+      },
+      {
+        kind: 'fail-after-cancel',
+        fail: {
+          kind: 'fail',
+          data: { details: 'TypeError: fetch failed', cause: 'read ECONNRESET' }
+        }
+      }
+    ]
+  },
   'silence-annulable': {
     description:
       'Commence à répondre puis ne dit plus rien pendant 10 min, mais s’arrête à Stop (agent qui attend un modèle injoignable sans le dire ; fiche 275)',

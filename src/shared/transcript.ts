@@ -39,7 +39,7 @@ import {
   type SubagentRun
 } from './subagent'
 import { continuesText, messageMarkOf, type MessageMark } from './reply-boundary'
-import { resentTurn, replayTail } from './replay-tail'
+import { markResent, resentTurn, replayTail } from './replay-tail'
 import { renewalPending } from './session-renewal'
 import type * as Children from './children'
 import { reduceMemoryProposal } from './memory'
@@ -91,7 +91,7 @@ export type TranscriptItem =
       compaction?: true
       /** Travail visé par ce message (fiches 263, 265). */
       about?: string
-      /** Renvoyé après un refus de connexion (D10) : l'agent a pu le recevoir `1 + resent` fois. */
+      /** Renvoyé après un refus de connexion (D10) ou une tentative ratée (fiches 142, 303) : l’agent a pu le recevoir `1 + resent` fois. */
       resent?: number
     }
   | ({
@@ -391,8 +391,10 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return key ? push(ended, { kind: 'notice', level: 'info', message: { key } }) : ended
     }
     case 'attempt-failed':
-      // La nouvelle tentative repart de zéro : ce que l'agent avait commencé ne finira pas.
-      return closeUnfinishedTools(state, true)
+      // La nouvelle tentative repart de zéro : ce que l'agent avait commencé ne finira pas. Le
+      // message va être renvoyé tel quel : l'agent a pu le garder une fois de plus, qu'un rejeu ne
+      // doit pas prendre pour un tour venu d'ailleurs (fiche 303, comme les renvois D10).
+      return closeUnfinishedTools(markResent(state, false), true)
     case 'turn-error':
       return push(
         closeUnfinishedTools(withEndedTurn(withoutCancelling(withoutRefusal(state))), true),

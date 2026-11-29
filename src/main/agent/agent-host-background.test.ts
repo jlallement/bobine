@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +13,7 @@ import { OPENCODE_SUBAGENT_STREAM } from './opencode-contract'
 import { OPENCODE_SUBAGENT_FORMAT } from './opencode-subagents'
 import type { AgentProfile } from './profiles'
 import { replaySession } from './session-replay'
+import { POSIX_PROCESSES } from '../test-platform'
 
 /**
  * Travail après la fin du tour (fiche 255), contre l'agent factice qui rejoue la séquence réelle
@@ -33,8 +35,9 @@ afterEach(async () => {
   for (const store of stores.splice(0)) rmSync(store, { recursive: true, force: true })
 })
 
-function hostFor(events: AgentEvent[]): AgentHost {
+function hostFor(events: AgentEvent[], follows?: { count: number; store?: string }): AgentHost {
   const store = mkdtempSync(join(tmpdir(), 'host-background-'))
+  if (follows) follows.store = store
   stores.push(store)
   const profile: AgentProfile = {
     id: 'mock',
@@ -50,10 +53,12 @@ function hostFor(events: AgentEvent[]): AgentHost {
     profile,
     workspace: process.cwd(),
     emit: (e) => events.push(e),
-    loadSubagentWork: (sessionId) =>
-      replaySession({ profile, workspace: process.cwd(), sessionId, settleMs: 0 }).then((items) =>
-        items[0]?.kind === 'user' ? items.slice(1) : items
-      ),
+    loadSubagentWork: (sessionId) => {
+      if (follows) follows.count++
+      return replaySession({ profile, workspace: process.cwd(), sessionId, settleMs: 0 }).then(
+        (items) => (items[0]?.kind === 'user' ? items.slice(1) : items)
+      )
+    },
     subagentFollowMs: [150, 150, 60_000],
     backgroundQuietMs: QUIET_MS
   })
@@ -156,4 +161,37 @@ describe('AgentHost : travail après le tour (fiche 255)', () => {
     expect(stateOf(events).backgroundWork).toBeUndefined()
     expect(done(events)).toBeUndefined()
   }, 30_000)
+
+  // Fiche 303 : l'agent qui plante ne remettait pas le suivi à zéro ; la session du sous-agent était
+  // relue (un agent lancé à chaque fois) jusqu'à « Relancer » ou la fermeture de la conversation.
+  it.runIf(POSIX_PROCESSES)(
+    'agent qui plante pendant le travail : sous-agent perdu, plus aucune relecture',
+    async () => {
+      const events: AgentEvent[] = []
+      const follows = { count: 0 } as { count: number; store?: string }
+      const host = hostFor(events, follows)
+      try {
+        await host.start()
+        await host.prompt('Lance un sous-agent explore qui liste les endpoints REST')
+        expect(stateOf(events).backgroundWork).toBe(true)
+        // Le plus ancien processus lancé avec ce dossier : l'agent lui-même (pas une relecture).
+        const pid = Number(execFileSync('pgrep', ['-o', '-f', follows.store ?? '']).toString())
+        process.kill(pid, 'SIGKILL')
+        await waitFor(() => lastStatus(events) === 'exited', 10_000)
+        expect(events).toContainEqual({
+          type: 'subagent-run',
+          toolCallId: expect.any(String),
+          run: { lost: true }
+        })
+        expect(stateOf(events).backgroundWork).toBeUndefined()
+        const seen = follows.count
+        // Prouver qu'aucune relecture ne part : rien à attendre, une seconde bornée.
+        await waitFor(() => false, 1_000).catch(() => {})
+        expect(follows.count).toBe(seen)
+      } finally {
+        host.stop()
+      }
+    },
+    30_000
+  )
 })

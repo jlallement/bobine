@@ -60,6 +60,95 @@ function environment(
 const PREFS: CapPreferences = { costCapEnabled: true, costCapAmount: 1, costCapTokens: 1000 }
 
 describe('gardien du plafond de coût (fiche 157)', () => {
+  describe('file d’attente au plafond (fiche 303)', () => {
+    const queuedTexts = (manager: ConversationManager, id: string) =>
+      manager.view(id).snapshot?.queued.map((m) => m.text) ?? []
+    const sentTexts = (items: () => TranscriptItem[]) =>
+      items().flatMap((i) => (i.kind === 'user' ? [i.text] : []))
+
+    /** Un message mis en file pendant un tour qui finit au-delà du plafond (1 000 jetons). */
+    async function queuedWhileCrossing(prefs = PREFS) {
+      const env = environment('jetons-sans-cout', prefs, ['--sans-cout'])
+      await env.manager.startActive()
+      const first = env.manager.prompt(env.id, 'Réponds')
+      await waitFor(() => env.manager.view(env.id).snapshot?.status === 'busy')
+      await env.manager.prompt(env.id, 'Message en file')
+      expect(queuedTexts(env.manager, env.id)).toEqual(['Message en file'])
+      await first
+      return env
+    }
+
+    it('caractérisation : plafond non atteint, la file part seule à la fin du tour', async () => {
+      const env = await queuedWhileCrossing({ ...PREFS, costCapTokens: 1_000_000 })
+      await waitFor(() => sentTexts(env.items).includes('Message en file'))
+      await waitFor(() => env.manager.view(env.id).snapshot?.status === 'ready')
+      expect(env.card()).toBeUndefined()
+      expect(queuedTexts(env.manager, env.id)).toEqual([])
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('caractérisation : plafond désactivé, la file part seule', async () => {
+      const env = await queuedWhileCrossing({ ...PREFS, costCapEnabled: false })
+      await waitFor(() => sentTexts(env.items).includes('Message en file'))
+      expect(env.card()).toBeUndefined()
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('plafond franchi à la fin du tour : la file attend, visible, rien ne part sans accord', async () => {
+      const env = await queuedWhileCrossing()
+      await waitFor(() => !!env.card())
+      // Prouver qu'un envoi n'arrive pas : aucun évènement à attendre, une pause bornée.
+      // eslint-disable-next-line no-restricted-syntax -- absence d'envoi, rien à attendre
+      await new Promise((r) => setTimeout(r, 1000))
+      expect(sentTexts(env.items)).toEqual(['Réponds'])
+      expect(queuedTexts(env.manager, env.id)).toEqual(['Message en file'])
+      expect(env.manager.view(env.id).snapshot?.status).toBe('ready')
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('« Continuer » relève le plafond : la file part', async () => {
+      const env = await queuedWhileCrossing()
+      await waitFor(() => !!env.card())
+      env.guard.answer(env.id, env.card()?.id ?? 0, 'continue')
+      await waitFor(() => sentTexts(env.items).includes('Message en file'))
+      await waitFor(() => env.manager.view(env.id).snapshot?.status === 'ready')
+      expect(queuedTexts(env.manager, env.id)).toEqual([])
+      expect(sentTexts(env.items)).toEqual(['Réponds', 'Message en file'])
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('« Arrêter » : la file reste ; « Envoyer maintenant » la fait partir (choix de l’utilisateur)', async () => {
+      const env = await queuedWhileCrossing()
+      await waitFor(() => !!env.card())
+      env.guard.answer(env.id, env.card()?.id ?? 0, 'stop')
+      expect(queuedTexts(env.manager, env.id)).toEqual(['Message en file'])
+      const [queued] = env.manager.view(env.id).snapshot?.queued ?? []
+      await env.manager.sendNow(env.id, queued?.id ?? '')
+      await waitFor(() => sentTexts(env.items).includes('Message en file'))
+      await waitFor(() => env.manager.view(env.id).snapshot?.status === 'ready')
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('« Aucun » pour la conversation : la file retenue repart seulement à la demande, plus retenue ensuite', async () => {
+      const env = await queuedWhileCrossing()
+      await waitFor(() => !!env.card())
+      env.guard.setCap(env.id, 'none')
+      env.manager.resumeQueue(env.id)
+      await waitFor(() => sentTexts(env.items).includes('Message en file'))
+      env.manager.stopAll()
+    }, 30_000)
+
+    it('gardien arrêté : la garde de la file est retirée', () => {
+      const env = environment('echo', PREFS)
+      const stop = new CostCapGuard(env.manager, () => PREFS).start()
+      expect(env.manager.queueGate).toBeTypeOf('function')
+      stop()
+      // Celle du premier gardien (`environment`) est remise, pas supprimée.
+      expect(env.manager.queueGate).toBeTypeOf('function')
+      env.manager.stopAll()
+    })
+  })
+
   it('coût qui monte : attend la fin de l’outil en cours, interrompt, puis « Continuer » relance', async () => {
     // L'agent est tenu après la troisième lecture tant que ce verrou existe : la quatrième ne peut
     // pas partir avant l'interruption, quelle que soit la vitesse de la machine (CI Windows).

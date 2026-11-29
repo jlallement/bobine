@@ -164,4 +164,38 @@ describe('PendingRequests', () => {
     await expect(answered).resolves.toEqual({ action: 'accept' })
     expect(open).toHaveBeenCalledWith('https://x.test/')
   })
+
+  it('préfixe d’hôte (fiche 303) : identifiants propres à chaque hôte, sans préfixe ils restent tels quels', async () => {
+    const ask = (requests: PendingRequests) => {
+      void requests.permission({
+        sessionId: 's',
+        toolCall: { toolCallId: 't', title: 'Écrire' },
+        options: [{ optionId: 'ok', name: 'Autoriser', kind: 'allow_once' }]
+      })
+      void requests.elicitation({
+        mode: 'form',
+        message: 'Nom ?',
+        schema: { type: 'object', properties: {} }
+      })
+    }
+    const ids = (events: AgentEvent[]) =>
+      events.flatMap((e) =>
+        e.type === 'permission-request' || e.type === 'elicitation-request' ? [e.requestId] : []
+      )
+    const a: AgentEvent[] = []
+    const b: AgentEvent[] = []
+    const plain: AgentEvent[] = []
+    const first = new PendingRequests((e) => a.push(e), undefined, 'h1-')
+    const second = new PendingRequests((e) => b.push(e), undefined, 'h2-')
+    ask(first)
+    ask(second)
+    ask(new PendingRequests((e) => plain.push(e)))
+    expect(ids(a)).toEqual(['h1-permission-1', 'h1-elicitation-1'])
+    expect(ids(b)).toEqual(['h2-permission-1', 'h2-elicitation-1'])
+    expect(ids(plain)).toEqual(['permission-1', 'elicitation-1'])
+    // La carte du premier ne répond pas au second.
+    expect(() => second.respondPermission('h1-permission-1', 'ok')).toThrow('déjà traitée')
+    expect(() => second.respondElicitation('h1-elicitation-1', { action: 'cancel' })).toThrow()
+    expect(second.waiting()).toBe(true)
+  })
 })

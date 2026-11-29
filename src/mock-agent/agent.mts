@@ -21,6 +21,7 @@ import {
   LOGIN_MARKER,
   playSteps,
   TurnCancelled,
+  FailAfterCancel,
   writeBobTaskCostLogged,
   deleteBobTask,
   type Scenario,
@@ -836,6 +837,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         })
         return { stopReason, usage }
       } catch (error) {
+        if (error instanceof FailAfterCancel) throw error.failure
         if (error instanceof TurnCancelled || turn.signal.aborted) {
           if (options.slowCancelMs)
             await new Promise((resolve) => setTimeout(resolve, options.slowCancelMs))

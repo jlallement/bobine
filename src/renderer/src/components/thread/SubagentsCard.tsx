@@ -227,6 +227,12 @@ function SubagentDetails({ item, subagent }: { item: ToolItem; subagent: Subagen
         <div className="subagent-heading">{t('toolCall.subagent.prompt')}</div>
         <p className="subagent-prompt">{subagent.prompt ?? subagent.task}</p>
       </div>
+      {!answer && run?.background && run.endedAt !== undefined && (
+        // Suivi borné sans réponse (fiche 303) : dit tel quel, pas une réponse vide.
+        <p className="subagent-note" data-testid="subagent-no-answer">
+          {t('toolCall.subagent.noAnswer')}
+        </p>
+      )}
       {answer && (
         <div className="subagent-section">
           <div className="subagent-heading">{t('toolCall.subagent.answer')}</div>

@@ -290,6 +290,11 @@ export type Step =
     }
   /** Le processus reçoit un signal (fiche 195) : `SIGKILL`, `SIGSEGV`… mort sans un mot. */
   | { kind: 'signal'; signal: NodeJS.Signals }
+  /**
+   * Attend `session/cancel`, puis fait échouer le tour avec `fail` au lieu de répondre `cancelled`
+   * (fiche 303) : requête déjà en échec réseau quand l'arrêt arrive.
+   */
+  | { kind: 'fail-after-cancel'; fail: Extract<Step, { kind: 'fail' }> }
   /** Flot sur stderr (fiche 195) : `lines` lignes de `bytes` octets, puis le tour continue. */
   | { kind: 'stderr-flood'; lines: number; bytes: number }
   /**
@@ -443,6 +448,15 @@ export interface TurnContext {
 
 /** Levée quand le tour est annulé par le client (`session/cancel`). */
 export class TurnCancelled extends Error {}
+
+/** Échec qui passe même après `session/cancel` (étape `fail-after-cancel`, fiche 303). */
+export class FailAfterCancel extends Error {
+  readonly failure: unknown
+  constructor(failure: unknown) {
+    super('échec après l’arrêt')
+    this.failure = failure
+  }
+}
 
 export async function playSteps(steps: Step[], ctx: TurnContext): Promise<void> {
   for (const step of steps) {
@@ -675,6 +689,11 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
         ...(step.detached ? { detached: true } : {})
       }).unref()
       return
+    case 'fail-after-cancel': {
+      const { signal } = ctx
+      if (!signal.aborted) await new Promise((resolve) => signal.addEventListener('abort', resolve))
+      throw new FailAfterCancel(await playStep(step.fail, ctx).catch((error: unknown) => error))
+    }
     case 'signal':
       // Laisse partir les updates déjà écrites, comme `crash`.
       await new Promise((resolve) => setTimeout(resolve, 20))

@@ -43,6 +43,7 @@ export interface HostOptionsInput {
     | 'contextText'
     | 'networkWatch'
     | 'retryDelaysMs'
+    | 'askUserWaitMs'
     | 'subagentFollowMs'
     | 'memory'
     | 'agentHome'
@@ -250,6 +251,7 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
       : {}),
     ...(app.networkWatch ? { network: app.networkWatch } : {}),
     ...(app.retryDelaysMs ? { retryDelaysMs: app.retryDelaysMs } : {}),
+    ...(app.askUserWaitMs ? { askUserWaitMs: app.askUserWaitMs } : {}),
     ...(app.subagentFollowMs ? { subagentFollowMs: app.subagentFollowMs } : {}),
     reopen: input.reopen,
     emit

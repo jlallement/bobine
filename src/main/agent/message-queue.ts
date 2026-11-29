@@ -84,9 +84,10 @@ export class MessageQueue {
   /**
    * Retire les messages qui partent ensemble (comme Claude Code) : textes réunis, pièces jointes
    * dans la limite d'un message, et une seule provenance (fiche 097) ; le reste part au tour
-   * suivant. `restore` les remet en tête.
+   * suivant. `restore` les remet en tête ; `messages` : ceux du lot, tels qu'ils ont été écrits
+   * (rendus à un autre hôte si le lot ne part pas d'ici, fiche 303).
    */
-  takeBatch(): (QueuedMessage & { restore: () => void }) | undefined {
+  takeBatch(): (QueuedMessage & { restore: () => void; messages: QueuedMessage[] }) | undefined {
     const first = this.items[0]
     if (!first) return undefined
     const batch: Queued[] = []
@@ -111,7 +112,8 @@ export class MessageQueue {
       ...(first.from ? { from: first.from } : {}),
       ...(first.askChildren ? { askChildren: true } : {}),
       ...(first.about ? { about: first.about } : {}),
-      restore: () => this.items.unshift(...batch)
+      restore: () => this.items.unshift(...batch),
+      messages: batch.map(({ id: _id, ...message }) => message)
     }
   }
 

@@ -50,9 +50,20 @@ export class PendingRequests {
   private readonly emit: (event: AgentEvent) => void
   private readonly openExternal: ((url: string) => void) | undefined
 
-  constructor(emit: (event: AgentEvent) => void, openExternal?: (url: string) => void) {
+  /**
+   * Devant chaque identifiant (fiche 303) : celui de l'hôte, pour que la carte d'un hôte remplacé
+   * ne réponde jamais à une demande du suivant (chacun numérote à partir de 1).
+   */
+  private readonly prefix: string
+
+  constructor(
+    emit: (event: AgentEvent) => void,
+    openExternal?: (url: string) => void,
+    prefix = ''
+  ) {
     this.emit = emit
     this.openExternal = openExternal
+    this.prefix = prefix
   }
 
   /**
@@ -65,7 +76,7 @@ export class PendingRequests {
     risks: PermissionRisk[] = [],
     signal?: AbortSignal
   ): Promise<RequestPermissionResponse> {
-    const requestId = `permission-${this.nextPermission++}`
+    const requestId = `${this.prefix}permission-${this.nextPermission++}`
     return new Promise((resolve) => {
       this.permissions.set(requestId, {
         toolCall: params.toolCall,
@@ -138,7 +149,7 @@ export class PendingRequests {
 
   /** Formulaire ou page demandés à l'utilisateur ; la réponse résout la promesse. */
   elicitation(prompt: ElicitationPrompt): Promise<CreateElicitationResponse> {
-    const requestId = `elicitation-${this.nextElicitation++}`
+    const requestId = `${this.prefix}elicitation-${this.nextElicitation++}`
     return new Promise((resolve) => {
       this.elicitations.set(requestId, { prompt, resolve })
       this.emit({ type: 'elicitation-request', requestId, prompt, at: Date.now() })

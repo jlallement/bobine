@@ -41,6 +41,26 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Commande `bobine`** : `bobine projet` ouvre bien `./projet` même si vous exportez `CDPATH`, et
   un dossier dont le nom commence par « - » s’ouvre normalement (réinstallez la commande depuis
   Réglages › Général).
+- **Plafond de coût et file d’attente** : un message mis en attente pendant le tour qui franchit le
+  plafond ne part plus sans votre accord : il reste en attente, et part quand vous relevez le
+  plafond (« Continuer ») ou avec « Envoyer maintenant ».
+- **Sous-agent en arrière-plan** : un sous-agent qui finit sans réponse lisible (dernière commande
+  en échec…) n’est plus dit « en cours » pour toujours : au bout d’un moment sans rien de neuf, sa
+  carte le dit fini sans rapport lisible, et son travail reste consultable. Si l’agent s’arrête
+  brusquement, ses sous-agents ne sont plus suivis.
+- **Coupure réseau puis réouverture** : après des nouvelles tentatives d’envoi pendant une panne
+  réseau, rouvrir la conversation n’ajoute plus au fil des copies du message présentées comme une
+  « suite de la conversation ailleurs ».
+- **Questions et autorisations après « Relancer »** : une question ou une autorisation en attente
+  se ferme quand l’agent est relancé, archivé ou mis en veille, au lieu de garder des boutons qui
+  ne répondent plus ; elle ne peut plus répondre par erreur à une question du nouvel agent.
+- **« Arrêter » au moment d’une autorisation** : arrêter la réponse juste quand l’agent demande une
+  autorisation ne laisse plus de carte en attente ni l’agent arrêté de force au bout de quelques
+  secondes.
+- **File d’attente** : un message écrit pendant la préparation d’un message refusé (fichier
+  introuvable…) part aussitôt au lieu de rester en attente ; ajouter un dossier ou relancer
+  l’agent pendant que la file part ne perd plus ses messages ; après « Arrêter », une panne réseau
+  ne relance plus l’envoi.
 - **Cartes qui attendent votre réponse** : un plan à valider, une question de l’agent ou des
   travaux proposés ne prennent plus le focus de la zone de saisie quand ils apparaissent : ce que
   vous tapiez ne répond plus à leur place. Pour y aller au clavier, Maj+Tab depuis la zone de
