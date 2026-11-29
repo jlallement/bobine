@@ -215,6 +215,8 @@ export function ComposerBar(props: Props) {
               <button
                 type="submit"
                 className="send-button"
+                // L'infobulle n'est qu'une description : le nom accessible, pour VoiceOver (fiche 304).
+                aria-label={busy ? t('composer.send.queued') : t('composer.send.now')}
                 disabled={!props.canSend}
                 data-testid="send"
               >

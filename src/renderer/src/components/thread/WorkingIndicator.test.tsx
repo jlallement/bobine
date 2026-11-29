@@ -162,3 +162,48 @@ describe('ce que dit l’indicateur (base)', () => {
     expect(screen.getByTestId('spool-mark').getAttribute('data-motion')).toBe('none')
   })
 })
+
+/** Texte que lit un lecteur d'écran dans la région : sans ce qui est `aria-hidden`. */
+function announced(el: Element): string {
+  return [...el.childNodes]
+    .map((node) => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+      if (node instanceof Element && node.getAttribute('aria-hidden') !== 'true')
+        return announced(node)
+      return ''
+    })
+    .join('')
+}
+
+describe('région annoncée de l’indicateur (fiche 304)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 9, 20, 18, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('caractérisation : région polie, chrono visible qui avance chaque seconde', () => {
+    render(<WorkingIndicator conversationId="c-live" items={[user(1)]} />)
+    const live = screen.getByTestId('working')
+    expect(live.getAttribute('role')).toBe('status')
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    wait(3_000)
+    expect(elapsed()).toBe('3 s')
+    wait(1_000)
+    expect(elapsed()).toBe('4 s')
+  })
+
+  it('le chrono n’est plus annoncé chaque seconde ; le verbe d’activité, si', () => {
+    render(<WorkingIndicator conversationId="c-live-2" items={[user(1)]} />)
+    const live = screen.getByTestId('working')
+    const seen = new Set<string>()
+    for (let i = 0; i < 4; i++) {
+      seen.add(announced(live))
+      wait(1_000)
+    }
+    expect(seen.size).toBe(1)
+    expect([...seen][0]).not.toBe('')
+    // Le temps reste à l'écran et dans l'infobulle.
+    expect(elapsed()).toBe('4 s')
+  })
+})

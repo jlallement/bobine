@@ -183,7 +183,7 @@ export function WorkMergeBox({
   const { state, row, candidate, motherId, actions } = control
   const merge = state.merge
   const errorLine = control.error && (
-    <div className="browser-error git-error" data-testid="work-merge-error">
+    <div role="alert" className="browser-error git-error" data-testid="work-merge-error">
       {control.error}
     </div>
   )

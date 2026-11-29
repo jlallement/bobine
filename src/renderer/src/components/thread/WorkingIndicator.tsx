@@ -104,8 +104,10 @@ export function WorkingIndicator({
       <span className="working-label">
         {silent ? t('activity.silent') : activityLabel(activity)}
       </span>
+      {/* Les durées changent chaque seconde : visibles, pas annoncées (fiche 304). */}
       <span
         className="working-time"
+        aria-hidden="true"
         title={t('activity.turnStarted', { elapsed: elapsedLabel(now - start) })}
       >
         {elapsedLabel(now - start)}
@@ -113,6 +115,7 @@ export function WorkingIndicator({
       {step && (
         <span
           className="working-step"
+          aria-hidden="true"
           title={t('activity.stepStarted', { elapsed: step })}
           data-testid="working-step"
         >

@@ -139,7 +139,7 @@ export function ApiKeyRow(props: {
         editing && info.help && !keySave.timedOut && <div className="api-key-help">{info.help}</div>
       )}
       {error && (
-        <div className="api-key-error" data-testid="api-key-error">
+        <div role="alert" className="api-key-error" data-testid="api-key-error">
           {error}
         </div>
       )}

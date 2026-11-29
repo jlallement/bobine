@@ -805,6 +805,20 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       expect(file('README.md').dataset['reverted']).toBeUndefined()
       expect(screen.getByTestId('changes-summary').textContent).toMatch(/2 fichiers/)
     })
+
+    it('échec : la raison est annoncée (role « alert », fiche 304)', async () => {
+      revert.mockResolvedValue('conflict')
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      fireEvent.click(
+        file('README.md').querySelector('[data-testid=changes-revert]') as HTMLElement
+      )
+      fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent?.replace(/\u00a0/g, ' ')).toBe(
+        'Fichier modifié depuis (ou supprimé) : non touché.'
+      )
+    })
   })
 
   it('« Ouvrir » un exécutable : l’onglet dit pourquoi il a été montré plutôt qu’ouvert', async () => {

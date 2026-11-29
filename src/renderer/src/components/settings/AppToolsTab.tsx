@@ -34,7 +34,7 @@ export function AppToolsTab({
   const [changed, setChanged] = useState(false)
   if (error) {
     return (
-      <div className="settings-note error" data-testid="app-tools-error">
+      <div role="alert" className="settings-note error" data-testid="app-tools-error">
         {t('mcp.bobine.error', { error })}
       </div>
     )

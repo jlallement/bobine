@@ -40,12 +40,13 @@ function sidebar(
     space?: 'code' | 'discussion'
     onSpace?: (space: 'code' | 'discussion') => void
     snapshot?: AgentSnapshot
+    open?: boolean
   } = {}
 ) {
   return (
     <Tooltip.Provider>
       <Sidebar
-        open
+        open={extra.open ?? true}
         onToggle={vi.fn()}
         conversations={conversations}
         space={extra.space ?? 'code'}
@@ -766,6 +767,16 @@ describe('travail après le tour (fiche 255)', () => {
     view.rerender(sidebar([conversation('b', { status: 'ready' })], { snapshot, activeId: 'b' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Prêt')
     expect(document.querySelector('.status-dot.background')).toBeNull()
+  })
+
+  it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
+    const { container, rerender } = render(sidebar([conversation('a')], { open: false }))
+    const aside = container.querySelector('aside.sidebar') as HTMLElement
+    expect(aside.getAttribute('aria-hidden')).toBe('true')
+    expect(aside.hasAttribute('inert')).toBe(true)
+    rerender(sidebar([conversation('a')], { open: true }))
+    expect(aside.hasAttribute('inert')).toBe(false)
+    expect(aside.getAttribute('aria-hidden')).toBe('false')
   })
 
   describe('pied de la barre : ce qu’attend l’agent (fiche 304)', () => {

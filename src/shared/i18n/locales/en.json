@@ -2176,8 +2176,8 @@
       "discussion": "The agent hasn’t changed any document in this chat yet."
     },
     "sinceLastCommit": "· since the last commit",
-    "reverted": "restored",
-    "revertedNote": "Restored to its state before the conversation: this change is no longer in the file.",
+    "reverted": "reverted",
+    "revertedNote": "Reverted to its state before the conversation: this change is no longer in the file.",
     "revert": "Revert this change",
     "revertLabel": "Revert the change to {{path}}",
     "open": "Open in default app",

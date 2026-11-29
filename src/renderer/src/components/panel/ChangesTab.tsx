@@ -461,7 +461,7 @@ export function ChangesTab({
             done={toolsDone}
           />
           {error && (
-            <div className="browser-error">
+            <div role="alert" className="browser-error">
               <CommandText text={error} />
             </div>
           )}
@@ -471,11 +471,15 @@ export function ChangesTab({
             </div>
           )}
           {gitError && view === 'git' && (
-            <div className="browser-error">
+            <div role="alert" className="browser-error">
               <CommandText text={gitError} />
             </div>
           )}
-          {view === 'git' && cycle.error && <div className="browser-error">{cycle.error}</div>}
+          {view === 'git' && cycle.error && (
+            <div role="alert" className="browser-error">
+              {cycle.error}
+            </div>
+          )}
           {view === 'git' && cycle.info && (
             <WorktreeBar
               conversationId={conversationId}

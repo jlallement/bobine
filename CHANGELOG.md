@@ -13,6 +13,29 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
   dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
   ses pieds. Réessayez à la fin de son tour.
+- **Cartes qui attendent votre réponse** : un plan à valider, une question de l’agent ou des
+  travaux proposés ne prennent plus le focus de la zone de saisie quand ils apparaissent : ce que
+  vous tapiez ne répond plus à leur place. Pour y aller au clavier, Maj+Tab depuis la zone de
+  saisie ; le plan n’a plus de choix présélectionné.
+- **Ce qu’attend l’agent** : le pied de la barre latérale dit « Attend votre accord » ou « Attend
+  votre réponse » (comme le fil) au lieu de « Répond… », et « Nouvelle tentative… » quand le
+  réseau fait défaut ; pendant une question, la zone de saisie invite à répondre dans la carte.
+- **Saisie en japonais, chinois, coréen ou en dictée** : Échap pour annuler une composition
+  n’arrête plus la réponse de l’agent et n’efface plus le texte en cours (saisie, titres,
+  remarques, aparté…).
+- **« Remettre » un fichier** : dans l’onglet Modifications, le fichier remis est marqué
+  « remis », sort du total et ne montre plus l’ancien changement.
+- **Figma** : quand OpenCode dit « Connected » sans que l’état puisse être relu, la ligne dit
+  « État de la connexion inconnu » au lieu de « La connexion n’a pas abouti » ; le Diagnostic ne reste plus
+  bloqué sur « test… » pour un serveur connecté par l’agent.
+- **Réinitialiser Bobine** : la confirmation ne promet plus que « rien n’est perdu » : elle dit
+  que les clés d’API enregistrées dans Bobine seront à recoller.
+- **Moins de coûts à l’écran** : le coût n’apparaît plus sous chaque réponse, sur les cartes de
+  travaux, sur chaque exécution planifiée, dans l’essai de l’accueil ni dans les menus ; il reste
+  dans le détail de la zone de saisie, dans Mon activité et dans les plafonds.
+- **Lecteurs d’écran** : les boutons « Envoyer » et « Afficher le panneau » ont un nom, la barre
+  latérale masquée ne prend plus le focus, le chrono de l’agent n’est plus lu chaque seconde, et
+  les erreurs après une action (commit, fusion, clé d’API…) sont annoncées.
 
 ## 1.3.0-beta.1 — 28 novembre 2026
 

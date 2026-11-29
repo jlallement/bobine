@@ -574,6 +574,7 @@ export function App() {
                     >
                       <button
                         className="icon-button no-drag"
+                        aria-label={panel.open ? t('app.hidePanel') : t('app.showPanel')}
                         onClick={() => panel.update({ open: !panel.open })}
                         data-testid="panel-toggle"
                       >

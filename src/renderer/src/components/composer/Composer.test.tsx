@@ -755,3 +755,19 @@ describe('Composer : invite pendant une demande de l’agent (fiche 304)', () =>
     expect(ready.input.placeholder).toBe('Répondre à Agent factice…')
   })
 })
+
+describe('Composer : nom accessible d’« Envoyer » (fiche 304)', () => {
+  it('agent prêt : « Envoyer (Entrée) » ; pendant une réponse, « Envoyer à la fin de la réponse »', () => {
+    const ready = setup()
+    ready.type('Bonjour')
+    expect(screen.getByRole('button', { name: 'Envoyer (Entrée)' })).toBe(
+      screen.getByTestId('send')
+    )
+    cleanup()
+    const busy = setup({ status: 'busy' })
+    busy.type('Et aussi')
+    expect(screen.getByRole('button', { name: 'Envoyer à la fin de la réponse (Entrée)' })).toBe(
+      screen.getByTestId('send')
+    )
+  })
+})

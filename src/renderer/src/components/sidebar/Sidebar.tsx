@@ -161,12 +161,8 @@ export function Sidebar(props: Props) {
   }
   const { snapshot } = props
   const status = snapshot?.status ?? 'idle'
-  // Tour fini, l'agent de la conversation active travaille encore (fiche 255).
-  const afterTurn =
-    status === 'ready' &&
-    props.conversations.some((c) => c.id === props.activeId && c.backgroundWork)
+  const { afterTurn, statusText } = footerStatus(props)
   const agentLabel = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? t('sidebar.agent')
-  const statusText = footerStatusText(snapshot, afterTurn, props.activeId, props.attentionDetails)
   const launches = props.childLaunches ?? NO_LAUNCHES
   const listed = withChildLaunches(
     props.conversations.filter(
@@ -250,6 +246,7 @@ export function Sidebar(props: Props) {
     <aside
       className={`sidebar${props.open ? '' : ' collapsed'}`}
       aria-hidden={!props.open}
+      inert={!props.open} // repliée : rien n'y prend le focus (fiche 304)
       style={{ '--sidebar-width': `${shownWidth}px` } as CSSProperties}
     >
       <div
@@ -441,15 +438,23 @@ export function Sidebar(props: Props) {
   )
 }
 
-/** Pied de la barre : travail après le tour (fiche 255), sinon le statut de l'agent. */
-function footerStatusText(
-  snapshot: AgentSnapshot | null,
-  afterTurn: boolean,
-  activeId: string | null,
-  details: AttentionDetails | undefined
-): string {
-  if (afterTurn) return i18next.t('sidebar.status.background')
-  return agentStatusText(snapshot, activeId ? details?.[activeId] : undefined)
+/**
+ * Pied de la barre : travail après le tour (fiche 255 : tour fini, l'agent de la conversation
+ * active travaille encore), sinon le statut de l'agent.
+ */
+function footerStatus(
+  props: Pick<Props, 'snapshot' | 'conversations' | 'activeId' | 'attentionDetails'>
+): {
+  afterTurn: boolean
+  statusText: string
+} {
+  const { snapshot, activeId } = props
+  const afterTurn =
+    snapshot?.status === 'ready' &&
+    props.conversations.some((c) => c.id === activeId && c.backgroundWork)
+  if (afterTurn) return { afterTurn, statusText: i18next.t('sidebar.status.background') }
+  const waiting = activeId ? props.attentionDetails?.[activeId] : undefined
+  return { afterTurn, statusText: agentStatusText(snapshot, waiting) }
 }
 
 /**
