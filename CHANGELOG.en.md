@@ -4,6 +4,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### New
+
+- **Tip of the day**: the home screen shows a tip each day about a feature you haven’t tried yet
+  (roundtable, request review, starting over from a message, Quick Entry, help, annotating a page,
+  the browser’s screen size), with a link to try it. The “Bobine tips” setting turns it off.
+- **While you were away**: the home screen tells you what is waiting in your other conversations
+  (“2 unread responses · 1 conversation is waiting for you”); one click opens the conversation.
+- **Shortcuts at hand**: hold ⌘ (Ctrl on Linux and Windows) to see the shortcuts of the buttons
+  that have one; they fade as soon as you let go.
+- **Small touches**: the spool settles at the end of each response; “Copy” turns into a check mark
+  everywhere; once all its tasks are merged, a task card folds into its summary, with “Clean up”
+  to archive the ones with nothing left to keep. Nothing moves if you asked to reduce motion.
+
 ### Fixes
 
 - **Restoring files**: restoring files (by editing a message to start again from there, or with

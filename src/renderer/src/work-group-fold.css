@@ -1,0 +1,41 @@
+/*
+ * Carte de groupe repliée après sa fusion (fiche 306) : les lignes des travaux sous « Afficher les
+ * N travaux », le bilan au pied ; l'éclair des diffs (`diff-flash`) sur le bilan à l'instant de la
+ * fusion, coupé quand on réduit les animations.
+ */
+.work-group-rows[hidden] {
+  display: none;
+}
+
+.work-group-fold {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: -4px 14px 10px 38px;
+  font-size: 13px;
+}
+
+.work-group-fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.work-group-fold-sep {
+  color: var(--muted);
+}
+
+.work-group-fold + .browser-error {
+  margin: 0 14px 10px 38px;
+}
+
+.work-group.merged-in .subtasks-merge-result {
+  animation: diff-flash 1.5s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-group.merged-in .subtasks-merge-result {
+    animation: none;
+  }
+}

@@ -1,6 +1,6 @@
 # 306 — Petits détails d'interface
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture
 - **Dépend de** : 069 (bobine), 185 (mouvements), 191 (astuces), 024/149 (attentes), 027 (raccourcis), 264 (carte de groupe)
 - **Agents** : les deux (rien de propre à un agent : états et réglages déjà connus de l'app)
 
@@ -13,37 +13,37 @@ astuces ») : ce lot en prend six, petits, génériques, qui respectent « Rédu
 
 ## Critères d'acceptation
 
-- [ ] **Astuce du jour sur l'accueil** : une ligne calme « Astuce · texte, la touche en `<kbd>` ·
+- [x] **Astuce du jour sur l'accueil** : une ligne calme « Astuce · texte, la touche en `<kbd>` ·
   Essayer » sous les suggestions, tirée parmi les fonctions jamais utilisées (ce que la liste des
   conversations sait déjà : tour de table, relecture, branche d'un message), sinon en rotation ;
   une nouvelle par jour ; « Essayer » fait la chose (ou ouvre la page du guide quand la fonction a
   besoin d'une conversation en cours) ; coupée par « Astuces de Bobine ». Pas de bulle, pas de
   compteur, rien pendant un tour (l'accueil n'existe que sur une conversation vide), rien juste
   après l'accueil du premier lancement (ses deux liens suffisent).
-- [ ] **« Pendant votre absence »** sur l'accueil : « 2 réponses à lire · 1 vous attend », chaque
+- [x] **« Pendant votre absence »** sur l'accueil : « 2 réponses à lire · 1 conversation vous attend », chaque
   partie est un lien vers la conversation concernée ; rien si rien n'attend. Calculé depuis les
   attentes déjà connues (fiche 024).
-- [ ] **La bobine se pose** à la fin d'un tour : dernier enroulement qui ralentit (~300 ms), sans
+- [x] **La bobine se pose** à la fin d'un tour : dernier enroulement qui ralentit (~300 ms), sans
   décaler le fil ; rien du tout avec « Réduire les animations ».
-- [ ] **Maintenir ⌘** (Ctrl hors macOS) ~600 ms : pastilles de raccourci sur les boutons qui en ont
-  un, retirées au relâchement, à toute autre touche, au clic, au défilement, quand la fenêtre perd
-  le focus. Aucune touche avalée, aucun raccourci changé ; les boutons annoncent leur raccourci
+- [x] **Maintenir ⌘** (Ctrl hors macOS) ~600 ms : pastilles de raccourci sur les boutons qui en ont
+  un, retirées au relâchement, à toute autre touche, au clic, quand la fenêtre change de taille
+  ou perd le focus. Aucune touche avalée, aucun raccourci changé ; les boutons annoncent leur raccourci
   (`aria-keyshortcuts`), les pastilles sont décoratives (`aria-hidden`), sans focus.
-- [ ] **Copier → coche** : même retour partout (≈ 1,5 s), un seul crochet commun ; petite mise à
+- [x] **Copier → coche** : même retour partout (≈ 1,5 s), un seul crochet commun ; petite mise à
   l'échelle de la coche, coupée avec « Réduire les animations ».
-- [ ] **Fusion qui rentre** : après une fusion réussie de tous les travaux d'une carte de groupe,
+- [x] **Fusion qui rentre** : après une fusion réussie de tous les travaux d'une carte de groupe,
   leurs lignes se replient sous « Afficher les N travaux » ; reste le bilan « ✓ … fusionnés dans
   main » et « Nettoyer » (archiver et supprimer les dossiers de travail déjà fusionnés), avec
   l'éclair des diffs (`diff-flash`) à l'instant de la fusion.
-- [ ] Tests de composants pour chaque détail (apparition, disparition, animations réduites,
+- [x] Tests de composants pour chaque détail (apparition, disparition, animations réduites,
   clavier, accessibilité) ; tests de caractérisation d'abord.
 
 ## Plan
 
 1. Astuce du jour : `src/renderer/src/home-tips.ts` (catalogue, tirage pur), `components/home/HomeTip.tsx`,
-   clés `homeTip.*` fr/en, sujets d'aide `restart`, `annotate`, `devicePreview`, `quickEntry`
+   clés `homeTip.*` fr/en, sujets d'aide `restart`, `annotate`, `devicePreview`
    (`help-topics.ts`), canal `quick:show` (main, preload, garde lecture seule) pour « Essayer » de
-   la fenêtre rapide. Branché dans `Welcome` par une prop `extras` (App reste sous son plafond).
+   la fenêtre rapide. Branché dans `Welcome` par deux props `away` et `tip` (App reste sous son plafond).
 2. « Pendant votre absence » : `components/home/AwayLine.tsx` sur `inboxEntries` (`@shared/inbox`).
 3. Bobine qui se pose : `TurnFooter` (fin de tour vue), `SpoolMark` (`motion="settle"`), CSS.
 4. Pastilles ⌘ : `Tip` (`data-shortcut-keys`, `aria-keyshortcuts`), `ariaKeyShortcuts` dans
@@ -57,3 +57,47 @@ Pas de nouvelle dépendance.
 ## Journal
 
 - 2026-11-29 : fiche ouverte, plan écrit.
+- 2026-11-29 : fait, en six petits morceaux, tous génériques (aucun code propre à un agent).
+  - **Astuce du jour** (`home-tips.ts`, `components/home/`) : catalogue de 7 astuces, chacune
+    vérifiée dans le code et le guide — tour de table (`/roundtable`, Code seulement), faire
+    relire (onglet Modifications, `⇧⌘D` lu dans `SHORTCUTS`), repartir d'un message (Modifier /
+    Réessayer), fenêtre rapide (le raccourci réglé et accepté, lu dans `settings.quickEntry` ;
+    absente si « Désactivé » ou refusé), aide (`⌘?`), annoter une page et taille d'écran du
+    navigateur (Code seulement). « Déjà utilisée » lu dans la liste des conversations
+    (`roundtable`, `reviewOf`, `branchedFrom`) ; les autres tournent. Tirage pur : numéro du jour
+    local modulo les astuces possibles. « Essayer » : `/roundtable ` dans la saisie (comme les
+    suggestions, sans envoyer), la fenêtre rapide (nouveau canal `quick:show`), l'aide ; pour les
+    fonctions qui demandent une conversation en cours, « Voir comment » ouvre la page du guide
+    (sujets d'aide `restart`, `annotate`, `devicePreview`). Pas de fermeture ni de compteur : le
+    réglage « Astuces de Bobine » la coupe ; rien juste après l'accueil du premier lancement.
+  - **« Pendant votre absence »** (`AwayLine`) : sur `inboxEntries` (fiches 024, 149), groupé
+    par attente (vous attend, en erreur, réponses à lire), dans l'espace courant, sans brouillon,
+    archive, conversation ouverte ni participant de tour de table ; le lien ouvre la plus ancienne.
+  - **Bobine qui se pose** (`SpoolSettle`, `motion="settle"`) : seulement au passage `busy` →
+    `ready` dans la même conversation ; ancrée sans hauteur (le fil ne bouge pas), décorative,
+    retirée à la fin de son animation ou 600 ms après ; rien avec « Réduire les animations » (ni
+    montée, ni CSS), ni pour une erreur, un agent arrêté ou une action demandée.
+  - **Pastilles ⌘** (`ShortcutBadges`, monté dans `main.tsx`) : `Tip` porte maintenant
+    `aria-keyshortcuts` (`ariaKeyShortcut`, `@shared/shortcuts`) et `data-shortcut-keys` sur les
+    boutons qui ont une commande du menu. 600 ms d'appui sur ⌘ seul (Ctrl hors macOS) ; retirées
+    au relâchement, à toute autre touche, au clic, au redimensionnement, à la perte du focus.
+    Écouteurs passifs en capture : aucune touche empêchée ni arrêtée. Conflits vérifiés : tous
+    les accélérateurs du menu ont une touche en plus du modificateur ; seul autre geste sur un
+    modificateur seul, Alt du menu ☰ (fiche 145), indépendant.
+  - **Copier → coche** (`useCopyFeedback`) : `CopyButton` (1,2 s → 1,5 s), la commande d'une
+    carte et « Copier tout » partagent le crochet ; presse-papiers absent : échec dit, pas
+    d'exception ; copie finie après démontage : rien. Coche `copy-check` (mise à l'échelle 120 ms).
+    « Copier les infos techniques » d'À propos garde ses 2 s (fixées par son essai), coche comprise.
+  - **Fusion qui rentre** (`WorkGroupFold`) : la carte de groupe se replie quand ses travaux
+    lancés (deux au moins) sont dans la base par la même fusion finie et le sont encore (les
+    autres lignes : refusées, faites ici ou expirées) ; les lignes restent dans la page (`hidden`).
+    « Nettoyer » passe par le même canal que l'onglet Git (`worktree:cleanup`), seulement pour les
+    travaux dont la branche est entièrement dans la base et le dossier sans modification ; un par
+    un, un refus arrête la suite et se dit. Éclair `diff-flash` sur le bilan, seulement quand la
+    fusion réussit sous les yeux.
+  - Écarts au plan : la phrase « ✓ 2 travaux fusionnés » reste celle du bilan existant (au pied,
+    même texte, même `data-testid`) plutôt qu'une nouvelle ligne ; « Nettoyer » ne relance pas une
+    fusion (elle aurait posé « 0 fusionné, 2 déjà à jour » dans le fil). Les canaux de la fenêtre
+    rapide sont sortis dans `quick-ipc.ts` (plafond de 800 lignes d'`ipc.ts`). La configuration
+    des essais lit trois feuilles de plus en `?raw` (`vitest.config.ts`) pour vérifier « Réduire
+    les animations » dans la cascade.

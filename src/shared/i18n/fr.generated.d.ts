@@ -6480,6 +6480,13 @@ export type FrResources = {
     readonly relayPending: 'Réponses pas encore transmises à {{agent}} — elles le seront avec votre prochain message'
     readonly relayPendingWake: 'Réponses pas encore transmises à {{agent}} — elles le seront quand ses travaux auront tous répondu, ou avec votre prochain message'
     readonly relayDone: 'Réponses transmises à {{agent}}'
+    readonly fold: {
+      readonly show_one: 'Afficher le travail'
+      readonly show_other: 'Afficher les {{count}} travaux'
+      readonly show_many: 'Afficher les {{count}} travaux'
+      readonly hide: 'Replier'
+      readonly clean: 'Nettoyer'
+    }
   }
   readonly workMerge: {
     readonly action: 'Fusionner dans {{base}}'

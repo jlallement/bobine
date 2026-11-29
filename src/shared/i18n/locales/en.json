@@ -6411,7 +6411,13 @@
     "changes": "View changes",
     "relayPending": "Responses not yet passed to {{agent}} — they will be with your next message",
     "relayPendingWake": "Responses not yet passed to {{agent}} — they will be once all its tasks have replied, or with your next message",
-    "relayDone": "Responses passed to {{agent}}"
+    "relayDone": "Responses passed to {{agent}}",
+    "fold": {
+      "show_one": "Show the task",
+      "show_other": "Show the {{count}} tasks",
+      "hide": "Collapse",
+      "clean": "Clean up"
+    }
   },
   "workMerge": {
     "action": "Merge into {{base}}",

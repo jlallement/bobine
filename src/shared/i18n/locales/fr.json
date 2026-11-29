@@ -6695,7 +6695,14 @@
     "changes": "Voir les modifications",
     "relayPending": "Réponses pas encore transmises à {{agent}} — elles le seront avec votre prochain message",
     "relayPendingWake": "Réponses pas encore transmises à {{agent}} — elles le seront quand ses travaux auront tous répondu, ou avec votre prochain message",
-    "relayDone": "Réponses transmises à {{agent}}"
+    "relayDone": "Réponses transmises à {{agent}}",
+    "fold": {
+      "show_one": "Afficher le travail",
+      "show_other": "Afficher les {{count}} travaux",
+      "show_many": "Afficher les {{count}} travaux",
+      "hide": "Replier",
+      "clean": "Nettoyer"
+    }
   },
   "workMerge": {
     "action": "Fusionner dans {{base}}",
