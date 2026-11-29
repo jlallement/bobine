@@ -34,7 +34,7 @@ import type { ContextSource } from '@shared/context-mentions'
 import type { TranscriptItem } from '@shared/transcript'
 import type { Handover } from '@shared/handover'
 import { rememberableTool } from '@shared/permissions'
-import { APP_TOOLS_SERVER_NAME, type AppToolModule } from '../mcp/tools'
+import { appToolsServers, type AppToolModule } from '../mcp/tools'
 import type { EnvChanges } from '../agent-config/api-keys'
 import type { NetworkSource } from '../agent-config/network-env'
 import type { NetworkWatch } from '../network-watch'
@@ -42,7 +42,8 @@ import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
 import type { ChildSession, SubagentStream } from './adapters'
-import { launchAgent, type AgentProcess } from './agent-process'
+import { launchAgent, launchInputs, turnErrorMessage, type AgentProcess } from './agent-process'
+import { agentInfo } from './agent-info'
 import { AppToolsBridge } from './app-tools-bridge'
 import { AppToolsEndpoint, type AppToolsEndpointOptions } from './app-tools-endpoint'
 import { announcementOf, type AgentAnnouncement } from './capabilities'
@@ -164,6 +165,11 @@ export interface AgentHostOptions {
    * l'environnement de l'agent, relues à chaque lancement.
    */
   credentials?: () => Promise<EnvChanges>
+  /**
+   * Juste avant chaque lancement de l'agent (fiche 296, Discussion) : prépare son dossier (skills
+   * Office) et rend les variables ajoutées à son environnement (`PATH` des outils), sans secret.
+   */
+  beforeLaunch?: () => Promise<EnvChanges>
   /** État de la clé d'API de l'agent, proposée dans « Connexion requise » (sans sa valeur). */
   apiKeyInfo?: () => ApiKeyInfo | undefined
   /** Contenu de `@git-changes` / `@terminal` (fiche 057), lu à l'envoi du message. */
@@ -295,6 +301,11 @@ export class AgentHost {
   /** Un message est en préparation (pièces jointes lues) : l'agent est encore « prêt ». */
   private preparing = false
   /**
+   * Fin de tour en cours (`afterTurn`) : « prêt » est déjà dit, mais coût du tour, réponse tardive
+   * et file d'attente ne sont pas encore partis (fiche 296, revue).
+   */
+  private settling = false
+  /**
    * « Arrêter » pendant cette préparation (fiche 278) : le tour n'est pas encore chez l'agent ;
    * l'arrêt part juste après le message, au lieu d'être perdu.
    */
@@ -375,20 +386,10 @@ export class AgentHost {
   }
 
   snapshot(): AgentSnapshot {
-    const { profile, workspace } = this.options
     return {
       status: this.status,
       detail: this.detail,
-      info: {
-        profileId: profile.id,
-        profileLabel: profile.label,
-        // Un seul nom pour l'agent, partout : celui du profil (recette 0.11, C4), pas le titre
-        // qu'il annonce à `initialize` (« Bob » pour le profil « IBM Bob »).
-        agentName: this.options.profile.label,
-        workspace,
-        ...(profile.alwaysScope ? { alwaysScope: profile.alwaysScope } : {}),
-        ...(profile.welcomeHint ? { welcomeHint: profile.welcomeHint } : {})
-      },
+      info: agentInfo(this.options.profile, this.options.workspace),
       controls: markRefused(
         buildControls(this.modes, this.configOptions),
         this.options.refusedModels
@@ -722,27 +723,41 @@ export class AgentHost {
         this.setStatus('needs-action')
         return false
       }
-      this.options.emit({ type: 'turn-error', message: this.turnErrorMessage(error) })
+      this.options.emit({
+        type: 'turn-error',
+        message: turnErrorMessage(error, this.options.profile)
+      })
     }
     return false
   }
 
   /**
-   * Message d'un tour en échec. Licence refusée au tour (Bob 2.0.9 la demande par un formulaire
-   * au premier message, fiche 163) : une explication plutôt que l'erreur brute.
+   * Prêt et aucun message en préparation (pièces jointes, rejeu, contexte) : un « Relancer » ne
+   * perdrait rien (fiche 296 : relance des discussions à l'interrupteur des skills Office).
    */
-  private turnErrorMessage(error: unknown): string {
-    const message = errorMessage(error)
-    if (!this.options.profile.license?.pattern.test(message)) return message
-    return t('agentHost.licenseAtPrompt', { name: this.options.profile.label })
+  get idle(): boolean {
+    return this.is('ready') && !this.preparing
+  }
+
+  /**
+   * Relance automatique sans rien perdre ni changer (skills Office, fiche 296) : au repos, fin de
+   * tour finie (`afterTurn`), file d'attente et réponses tardives vides. Le « prêt » d'une fin de
+   * tour part avant la file ; une relance à ce moment l'aurait passée au nouvel hôte, où elle
+   * attend l'utilisateur (fiche 043), et aurait arrêté l'hôte en pleine fin de tour. Fin de tour
+   * réglée sans rien envoyer : « prêt » est redit (`afterTurn`), la relance a lieu alors. Travail
+   * encore en cours après le tour (sous-agent en arrière-plan d'OpenCode, fiche 255) : la relance
+   * l'arrêterait ; elle attend sa fin (évènement `background-work` retombé).
+   */
+  get restartable(): boolean {
+    const drained = this.queue.length === 0 && this.lateAnswers.length === 0
+    return this.idle && !this.settling && drained && !this.subagents.workingAfterTurn
   }
 
   /** Nouvelle tentative du tour (fiche 142) : l'agent répond de nouveau au même message. */
   private resendTurn(blocks: ContentBlock[]): void {
     const { connection, sessionId } = this
-    const idle = this.is('ready') && !this.preparing
-    if (!connection || !sessionId || !(this.is('busy') || idle)) return this.retry.clear()
-    if (idle) this.setStatus('busy')
+    if (!connection || !sessionId || !(this.is('busy') || this.idle)) return this.retry.clear()
+    if (this.idle) this.setStatus('busy')
     void this.runTurn(connection, sessionId, blocks)
   }
 
@@ -756,6 +771,9 @@ export class AgentHost {
    * tardive et, si `resumeQueue` ou « Envoyer maintenant », la file d'attente.
    */
   private afterTurn(connection: ClientConnection, resumeQueue: boolean, readCost = false): void {
+    // Sans `finally` : une exception ici laisse `settling` levé, et bloque seulement la relance
+    // automatique (rien n'est perdu) ; le « prêt » redit à la fin ne part pas non plus.
+    this.settling = true
     this.stopWatch.clearCancel()
     // Tour fini, arrêté ou en échec : ses sous-agents aussi, et ses cartes en cours.
     this.subagents.settle()
@@ -769,6 +787,10 @@ export class AgentHost {
     this.sendNowPending = false
     this.flushLateAnswer()
     if (sendQueue) this.flushQueue()
+    this.settling = false
+    // Rien n'est parti (ni file, ni réponse tardive) : le « prêt » de fin de tour est redit, pour
+    // qui l'attendait sans pouvoir agir pendant la fin de tour (relance des skills Office).
+    if (this.restartable) this.emitSnapshot()
   }
 
   /**
@@ -990,13 +1012,15 @@ export class AgentHost {
     // Clés d'API déchiffrées (trousseau, asynchrone) : un arrêt pendant ce temps annule le lancement.
     const token = {}
     this.launchToken = token
-    const credentials = (await this.options.credentials?.()) ?? {}
+    // Puis l'environnement du lancement (fiche 296), même annulation.
+    const { credentials, env } = await launchInputs(this.options)
     if (this.launchToken !== token) return
     const launched = launchAgent({
       profile,
       cwd: workspace,
       extraArgs: this.extraArgs,
       credentials,
+      env,
       scope: this.logScope(),
       label: scopeText(this.logScope()),
       onActivity: (progress) => this.quiet.note(progress)
@@ -1443,8 +1467,7 @@ export class AgentHost {
 
   /** Serveurs MCP fournis à l'agent : les outils de l'app, si l'agent accepte le HTTP. */
   private mcpServers(): McpServer[] {
-    const url = this.appEndpoint.url
-    return url ? [{ type: 'http', name: APP_TOOLS_SERVER_NAME, url, headers: [] }] : []
+    return appToolsServers(this.appEndpoint.url)
   }
 
   private flushLateAnswer(): void {

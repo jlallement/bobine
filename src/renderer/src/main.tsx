@@ -19,6 +19,7 @@ import './profile.css'
 import './onboarding.css'
 import './roles.css'
 import './discussion.css'
+import './office-skills.css'
 
 // Fenêtre d'aide (fiche 186) : son code, son style et le guide restent hors du morceau principal.
 const HelpWindow = lazy(() =>

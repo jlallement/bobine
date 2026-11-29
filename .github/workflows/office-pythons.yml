@@ -1,0 +1,52 @@
+# Skills Office (fiche 296, revue du 2026-11-28) : la vérification des outils (`CHECK_PROGRAM`,
+# `src/main/office-skills/tools.ts`) contre de vrais Pythons de python.org, de 3.10 à 3.14, sur un
+# Mac de GitHub. Chaque Python crée un venv sans réseau (`--without-pip`) où des paquets piégés
+# diraient s'ils étaient importés ; l'essai attend qu'ils soient tous trouvés, aucun importé.
+# Rien n'est installé dans le dépôt ni téléchargé par l'app : `setup-python` pose le Python du
+# runner, comme le ferait l'installeur de python.org.
+#
+# À la main seulement (onglet Actions, sur une branche de travail) : pas un garde-fou de chaque
+# poussée. Vert sur 3.10 à 3.14 le 2026-11-28 (branche jetable du tech lead).
+name: Skills Office — Pythons
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: vérification des outils (Python ${{ matrix.python }})
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - id: python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # Le Python posé (jamais /usr/bin/python3), essayé par l'essai du testeur et par le nôtre.
+      - name: Vérification réelle sur un venv
+        env:
+          BOBINE_REVUE_PYTHONS: ${{ steps.python.outputs.python-path }}
+        run: |
+          "$BOBINE_REVUE_PYTHONS" -c 'import sys; print(sys.version)'
+          pnpm vitest run --reporter verbose src/main/office-skills/revue-296.test.ts src/main/office-skills/tools.test.ts

@@ -12,6 +12,7 @@ import { createFreshStart, resetRelaunch } from './fresh-start'
 import { log } from './log'
 import { launchSystem } from './process-launch'
 import {
+  holdsOfficeTools,
   launchReset,
   RESET_FAILURE_NAME,
   resetFolderName,
@@ -87,8 +88,11 @@ function trashOf(userData: string): { trashDir: string; recycle?: boolean } {
   return { trashDir: imposed ?? join(homedir(), '.Trash') }
 }
 
-/** `confirmQuit` : quitter sans la question des conversations en cours (déjà confirmé). */
-export function freshStartIpc(confirmQuit: () => void): FreshStartIpc {
+/**
+ * `confirmQuit` : quitter sans la question des conversations en cours (déjà confirmé).
+ * `officeTools` : dossier des outils des skills Office (fiche 296), dit s'il part aussi.
+ */
+export function freshStartIpc(confirmQuit: () => void, officeTools?: string): FreshStartIpc {
   const { isolated } = freshStart
   const userData = () => app.getPath('userData')
   // Dossier de données imposé : le journal y est déjà ; le vrai, et l'ancien dossier, sont à
@@ -114,7 +118,10 @@ export function freshStartIpc(confirmQuit: () => void): FreshStartIpc {
       // dossier de données qui part à la corbeille ; sous Linux, rien n'efface l'entrée du trousseau
       // de la session : ne pas l'annoncer (fiche 229).
       keychain: !isolated && process.platform === 'darwin',
-      canUninstall: !!bundle()
+      canUninstall: !!bundle(),
+      ...(officeTools && (await holdsOfficeTools(userData(), officeTools))
+        ? { officeTools: true }
+        : {})
     }),
     reset: (uninstall) => {
       if (freshStart.temporary) throw new Error(t('settings.data.fresh.temporaryNoReset'))

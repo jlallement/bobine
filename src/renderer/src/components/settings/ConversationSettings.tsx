@@ -11,6 +11,7 @@ import type { AgentSettingsView, NewConversationDefaults } from '@shared/agent'
 import { CHILD_PROPOSALS } from '@shared/children'
 import { useTranslation } from 'react-i18next'
 import { Advanced, Row, SettingsCard, SettingsTitle, SizeStepper } from './rows'
+import { OfficeSkillsCard } from './OfficeSkillsRow'
 
 /** Valeur spéciale de la liste des dossiers : ouvre le choix d'un dossier. */
 const CHOOSE_FOLDER = '\u0000choisir'
@@ -23,7 +24,8 @@ const NEW_MODES = [
 ] as const
 
 /**
- * Réglages › Conversations (fiche 136) : comment part une nouvelle conversation, les sous-tâches
+ * Réglages › Conversations (fiche 136) : comment part une nouvelle conversation, la Discussion
+ * (skills Office, fiche 296), les sous-tâches
  * (conversations filles), pendant la réponse (fiche 157), et dans « Avancé » le nombre de
  * conversations gardées actives.
  */
@@ -41,6 +43,8 @@ export function ConversationSettings({
   return (
     <section>
       <NewConversationCard settings={settings} onNewConversation={onNewConversation} />
+      {/* Discussion (fiche 296) : skills Office, posés dans le dossier de chaque discussion. */}
+      <OfficeSkillsCard preferences={preferences} onPreferences={onPreferences} />
       <SettingsTitle>{t('settings.conversation.children')}</SettingsTitle>
       <SettingsCard>
         <Row

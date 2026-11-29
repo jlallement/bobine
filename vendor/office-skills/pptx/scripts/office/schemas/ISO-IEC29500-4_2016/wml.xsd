@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Entry point written for Bobine (feature 296): it loads the W3C xml.xsd, then includes
+     the Ecma schema ../ecma/transitional/wml.xsd, distributed unmodified (ECMA-376 5th
+     edition, Part 4, December 2016). The validators of the skill load this path. -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" targetNamespace="http://schemas.openxmlformats.org/wordprocessingml/2006/main" elementFormDefault="qualified">
+  <xsd:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="xml.xsd"/>
+  <xsd:include schemaLocation="../ecma/transitional/wml.xsd"/>
+</xsd:schema>

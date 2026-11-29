@@ -14,7 +14,7 @@ import { startProcess } from '../process-tree'
 import { acpExchanges } from './acp-exchanges'
 import { AcpLog, formatDuration, type Direction } from './acp-log'
 import { ProgressLines } from './agent-progress'
-import { spawnError } from './process-utils'
+import { errorMessage, spawnError } from './process-utils'
 import type { AgentProfile } from './profiles'
 import { t } from 'i18next'
 
@@ -30,14 +30,18 @@ const STDERR_TAIL = 2000
  */
 export function spawnAgent(
   profile: AgentProfile,
-  options: { cwd: string; extraArgs?: string[]; credentials?: EnvChanges }
+  options: { cwd: string; extraArgs?: string[]; credentials?: EnvChanges; env?: EnvChanges }
 ): ChildProcessWithoutNullStreams {
   const args = [...profile.args, ...(options.extraArgs ?? [])]
   const { child } = startProcess(profile.command, args, {
     cwd: options.cwd,
     // Journal sur Trace : celui de l'agent aussi, si son profil sait le régler (fiche 165).
+    // `env` (fiche 296 : outils Office d'une discussion) avant les clés, qui l'emportent.
     env: withEnvChanges(
-      { ...process.env, ...profile.env, ...(logs('trace') ? profile.traceEnv : {}) },
+      withEnvChanges(
+        { ...process.env, ...profile.env, ...(logs('trace') ? profile.traceEnv : {}) },
+        options.env ?? {}
+      ),
       options.credentials ?? {}
     ),
     stdio: ['pipe', 'pipe', 'pipe']
@@ -52,6 +56,8 @@ export interface LaunchOptions {
   extraArgs: string[]
   /** Clés d'API posées ou retirées dans l'environnement de l'agent ; masquées dans le journal. */
   credentials: EnvChanges
+  /** Variables ajoutées pour ce lancement, sans secret (fiche 296 : `PATH` des outils Office). */
+  env?: EnvChanges
   /** D'où viennent les lignes d'`agents.log`. */
   scope: LogScope
   /** Désignation de l'agent dans `main.log`, ex. « (mock, 1a2b3c4d) ». */
@@ -91,10 +97,10 @@ export interface AgentProcess {
  * l'appelant, et ses écouteurs `exit` (journal, puis `failed`) passent avant ceux qu'il ajoute.
  */
 export function launchAgent(options: LaunchOptions): AgentProcess {
-  const { profile, cwd, extraArgs, credentials, scope, label } = options
+  const { profile, cwd, extraArgs, credentials, env, scope, label } = options
   // Les clés données à l'agent ne s'écrivent jamais dans le journal (fiche 080).
   for (const value of Object.values(credentials)) if (typeof value === 'string') addSecret(value)
-  const child = spawnAgent(profile, { cwd, extraArgs, credentials })
+  const child = spawnAgent(profile, { cwd, extraArgs, credentials, ...(env ? { env } : {}) })
   const startedAt = Date.now()
   log.info(
     `Agent lancé ${label} : ${[profile.command, ...profile.args, ...extraArgs].join(' ')} dans ${cwd} (pid ${child.pid ?? '?'})`
@@ -175,4 +181,32 @@ export function launchAgent(options: LaunchOptions): AgentProcess {
     stderrMark: () => stderrTotal,
     stderrSince: (mark) => stderr.slice(stderr.length - Math.min(stderrTotal - mark, stderr.length))
   }
+}
+
+/**
+ * Avant chaque lancement : les clés de l'agent (fiche 022), puis les variables du lancement et la
+ * préparation de son dossier (fiche 296 : skills Office d'une discussion). Sortie de l'hôte
+ * (taille bornée, fiche 089).
+ */
+export async function launchInputs(options: {
+  credentials?: () => Promise<EnvChanges>
+  beforeLaunch?: () => Promise<EnvChanges>
+}): Promise<{ credentials: EnvChanges; env: EnvChanges }> {
+  const credentials = (await options.credentials?.()) ?? {}
+  const env = (await options.beforeLaunch?.()) ?? {}
+  return { credentials, env }
+}
+
+/**
+ * Message d'un tour en échec. Licence refusée au tour (Bob 2.0.9 la demande par un formulaire au
+ * premier message, fiche 163) : une explication plutôt que l'erreur brute. Sorti de l'hôte (taille
+ * bornée, fiche 089).
+ */
+export function turnErrorMessage(
+  error: unknown,
+  profile: Pick<AgentProfile, 'license' | 'label'>
+): string {
+  const message = errorMessage(error)
+  if (!profile.license?.pattern.test(message)) return message
+  return t('agentHost.licenseAtPrompt', { name: profile.label })
 }

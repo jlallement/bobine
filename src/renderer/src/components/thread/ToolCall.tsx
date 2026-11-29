@@ -278,6 +278,19 @@ export function ToolCall({
     : undefined
   const title = appTitle ? (
     <span title={show(item.title)}>{show(appTitle)}</span>
+  ) : item.skill ? (
+    // Skill ouvert (fiche 296) : « skill · xlsx », le nom venu de l'agent rendu comme du texte ;
+    // le titre de l'agent en infobulle.
+    <span
+      title={show(item.title)}
+      aria-label={t('toolCall.skill', { name: item.skill })}
+      data-testid="tool-skill"
+    >
+      <span className="tool-skill-word" aria-hidden>
+        {t('toolCall.skillWord')}
+      </span>{' '}
+      <span aria-hidden>{item.skill}</span>
+    </span>
   ) : called ? (
     <CalledToolsTitle mark={called} agentTitle={item.title} show={show} />
   ) : (

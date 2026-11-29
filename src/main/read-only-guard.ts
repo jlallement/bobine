@@ -220,6 +220,10 @@ export const READ_ONLY_SAFE = [
   'roles:exportPreview',
   'roles:exportStatus',
   'roles:exportOrphans',
+  // Skills Office (fiche 296) : vérifier les outils, montrer un dossier, ouvrir une page ; rien
+  // n'est écrit dans le profil (l'interrupteur est une préférence, refusée par son propre canal).
+  'officeSkills:status',
+  'officeSkills:open',
   // Tour de table (fiche 285) : seuls les canaux déclarés sûrs par le contrat.
   ...ROUNDTABLE_READ_ONLY_SAFE
 ] as const satisfies readonly IpcChannel[]

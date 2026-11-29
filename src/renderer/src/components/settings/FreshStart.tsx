@@ -160,6 +160,11 @@ function ResetConfirm({ onCancel }: { onCancel: () => void }) {
             {plan.keychain && (
               <div className="fresh-confirm-note">{t('settings.data.fresh.keychain')}</div>
             )}
+            {plan.officeTools && (
+              <div className="fresh-confirm-note" data-testid="fresh-start-office-tools">
+                {t('settings.data.fresh.officeTools')}
+              </div>
+            )}
           </div>
           <div>
             <div className="fresh-confirm-head">

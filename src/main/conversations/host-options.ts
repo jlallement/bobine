@@ -5,7 +5,7 @@
  * offre, fiche 118), session à rouvrir.
  */
 import type { ControlValue } from '@shared/agent'
-import { DISCUSSION_CONTEXT, ensureDiscussionFolder } from './discussion-space'
+import { discussionContext, ensureDiscussionFolder } from './discussion-space'
 import {
   capabilitiesReminder,
   childContext,
@@ -48,6 +48,7 @@ export interface HostOptionsInput {
     | 'agentHome'
     | 'roles'
     | 'roundtableStep'
+    | 'officeSkills'
   > &
     Partial<Pick<ConversationManagerOptions, 'conversationsDir'>>
   settings: SettingsStore
@@ -112,6 +113,8 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     if (settings.claimVersionNotice(profile.id, notice.key)) input.emit(notice.event)
   }
   const mode = settings.current.newConversation?.mode
+  // Ce que la dernière préparation d'un lancement a dit à l'agent de la Discussion (fiche 296).
+  const office: { context?: string } = {}
   // Rôles actifs du dossier de la conversation, relus à chaque envoi (fichiers changés à chaud).
   const roles = () => app.roles?.active(record.workspace) ?? []
   const mentionReminder = (text: string) => {
@@ -170,6 +173,7 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
       warned: (controlId, value) => warnedOf(record).add(`${controlId}=${value}`)
     },
     credentials: () => settings.credentials(profile),
+    ...officeLaunch(profile, record, app.officeSkills, office),
     networkNow: { env: () => settings.networkEnv(), onChange: (l) => settings.onChange(l) },
     apiKeyInfo: () => settings.keyInfo(profile)[0],
     onAnnounced: (announcement) => {
@@ -209,7 +213,8 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     // un relecteur, famille « Mémoire » pas coupée).
     sessionContext: (tools, moment) => {
       // Discussion (fiche 224) : ni filles ni mémoire ; seulement où elle se passe.
-      if (record.space === 'discussion') return DISCUSSION_CONTEXT
+      // Skills Office posés (fiche 296) : où sont leurs outils, dans la même consigne.
+      if (record.space === 'discussion') return discussionContext(office.context)
       const capabilities = tools.includes('start_child')
         ? childrenSessionContext(settings.preferences().childProposals, moment, roles())
         : undefined
@@ -259,4 +264,28 @@ export function roleToolModules(
   const wanted = role?.mcp
   if (!modules || !wanted) return modules
   return modules.filter((m) => ROLE_KEPT_FAMILIES.includes(m.id) || wanted.includes(m.id))
+}
+
+/**
+ * Discussion (fiche 296) : avant chaque lancement de son agent, skills Office posés ou retirés
+ * dans son dossier, outils vérifiés ; leur chemin part dans son `PATH` et sa consigne. Rien dans
+ * l'espace Code.
+ */
+function officeLaunch(
+  profile: AgentProfile,
+  record: ConversationRecord,
+  skills: ConversationManagerOptions['officeSkills'],
+  office: { context?: string }
+): Pick<AgentHostOptions, 'beforeLaunch'> {
+  if (record.space !== 'discussion' || !skills) return {}
+  return {
+    beforeLaunch: async () => {
+      const launch = await skills.prepare(
+        record.workspace,
+        profile.env['PATH'] ?? process.env['PATH']
+      )
+      office.context = launch.context
+      return launch.env
+    }
+  }
 }

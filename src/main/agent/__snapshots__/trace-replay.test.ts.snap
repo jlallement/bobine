@@ -383,6 +383,26 @@ exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/sessions.ndjson : le 
 
 exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/sessions-2.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.3.0/sessions-2.ndjson 1`] = `[]`;
 
+exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/skills-office-appel-skill.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.3.0/skills-office-appel-skill.ndjson 1`] = `
+[
+  "utilisateur : Load the skill named "xlsx" with your skill tool. Do not run any comma…",
+  "outil [completed] skill (other)",
+  "réflexion : The first Markdown heading of the loaded skill. The skill content star…",
+  "agent : The first Markdown heading is “# Skill: xlsx”.",
+]
+`;
+
+exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/skills-office-commandes.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.3.0/skills-office-commandes.ndjson 1`] = `[]`;
+
+exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/skills-office-meme-nom.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.3.0/skills-office-meme-nom.ndjson 1`] = `
+[
+  "utilisateur : Load the skill named "xlsx" with your skill tool. Do not run any comma…",
+  "outil [completed] skill (other)",
+  "réflexion : The first Markdown heading of the loaded skill is "# Skill: xlsx" — bu…",
+  "agent : The first Markdown heading is “# XLSX creation, editing, and analysis”…",
+]
+`;
+
 exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/sous-agent.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.3.0/sous-agent.ndjson 1`] = `
 [
   "utilisateur : Lance un sous-agent (outil subagent, agent « explore ») pour lire le f…",

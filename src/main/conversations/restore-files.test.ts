@@ -1,8 +1,15 @@
+import { execFileSync } from 'node:child_process'
 import {
+  closeSync,
+  constants,
   existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
@@ -165,5 +172,118 @@ describe.skipIf(process.platform === 'win32')('liens symboliques (fiche 299)', (
     const { restored } = await applyRestore(alias, [change])
     expect(restored).toEqual([join(alias, 'src', 'a.txt')])
     expect(readFileSync(join(real, 'src', 'a.txt'), 'utf8')).toBe('avant')
+  })
+})
+
+/** Fichiers non ordinaires et liens physiques (chasse 1.3, fiche 296 : remise des fichiers). */
+describe.skipIf(process.platform === 'win32')('fichiers non ordinaires, liens physiques', () => {
+  const room = () => mkdtempSync(join(tmpdir(), 'restore-'))
+  /** Débloque un `open` resté en attente d'écrivain sur le tube (sinon l'essai ne finit pas). */
+  const unblock = (fifo: string) => {
+    try {
+      closeSync(openSync(fifo, constants.O_WRONLY | constants.O_NONBLOCK))
+    } catch {
+      // Aucun lecteur en attente : rien n'est resté bloqué.
+    }
+  }
+
+  it('tube nommé à la place du fichier : ni bloqué, ni lu, ni écrit (« pas touché »)', async () => {
+    const root = room()
+    const fifo = join(root, 'notes.md')
+    execFileSync('mkfifo', [fifo])
+    const change = full(fifo, 'avant', 'après')
+    // Borne d'un blocage (le défaut attendait sans fin), pas une attente : le résultat arrive tout
+    // de suite quand rien ne bloque.
+    const blocked = () =>
+      // eslint-disable-next-line no-restricted-syntax -- borne d'un blocage, jamais attendue si tout va bien
+      new Promise<string>((done) => setTimeout(() => done('bloqué'), 1500).unref())
+    const outcome = await Promise.race([
+      planRestore(root, [change]).then((p) => p[0]?.status ?? 'vide'),
+      blocked()
+    ])
+    unblock(fifo)
+    expect(outcome).toBe('outside')
+    const applied = await Promise.race([applyRestore(root, [change]), blocked()])
+    unblock(fifo)
+    expect(applied).toEqual({ restored: [], skipped: [fifo] })
+    expect(lstatSync(fifo).isFIFO()).toBe(true)
+  })
+
+  it('tube nommé « créé » par l’agent : jamais supprimé', async () => {
+    const root = room()
+    const fifo = join(root, 'cree.md')
+    execFileSync('mkfifo', [fifo])
+    const change = full(fifo, null, 'nouveau')
+    expect((await planRestore(root, [change]))[0]?.status).toBe('outside')
+    await applyRestore(root, [change])
+    expect(lstatSync(fifo).isFIFO()).toBe(true)
+  })
+
+  it('dossier à la place du fichier : inchangé (comme avant), jamais touché', async () => {
+    const root = room()
+    mkdirSync(join(root, 'f.txt'))
+    const created = full(join(root, 'f.txt'), null, 'nouveau')
+    const edited = full(join(root, 'f.txt'), 'avant', 'après')
+    expect((await planRestore(root, [created, edited])).map((p) => p.status)).toEqual([
+      'unchanged',
+      'conflict'
+    ])
+    await applyRestore(root, [created, edited])
+    expect(lstatSync(join(root, 'f.txt')).isDirectory()).toBe(true)
+  })
+
+  it('lien physique vers un fichier hors du dossier : jamais réécrit ni supprimé', async () => {
+    const outsideDir = mkdtempSync(join(tmpdir(), 'restore-dehors-'))
+    const outside = join(outsideDir, 'perso.txt')
+    writeFileSync(outside, 'après')
+    const root = room()
+    const inner = join(root, 'doc.txt')
+    linkSync(outside, inner)
+    const changes = [full(inner, 'avant', 'après')]
+    expect((await planRestore(root, changes))[0]?.status).toBe('outside')
+    expect(await applyRestore(root, changes)).toEqual({ restored: [], skipped: [inner] })
+    expect(readFileSync(outside, 'utf8')).toBe('après')
+    // « Créé » par l'agent : pas supprimé non plus (l'autre nom resterait, mais le dossier change).
+    const created = [full(inner, null, 'après')]
+    await applyRestore(root, created)
+    expect(existsSync(inner)).toBe(true)
+  })
+
+  it('lien physique entre deux fichiers du dossier : pas touché non plus (l’autre changerait)', async () => {
+    const root = room()
+    writeFileSync(join(root, 'a.txt'), 'après')
+    linkSync(join(root, 'a.txt'), join(root, 'b.txt'))
+    const change = full(join(root, 'a.txt'), 'avant', 'après')
+    expect((await planRestore(root, [change]))[0]?.status).toBe('outside')
+    await applyRestore(root, [change])
+    expect(readFileSync(join(root, 'b.txt'), 'utf8')).toBe('après')
+  })
+
+  it('lien physique retiré (nlink revenu à 1) : remise normale', async () => {
+    const root = room()
+    writeFileSync(join(root, 'a.txt'), 'après')
+    linkSync(join(root, 'a.txt'), join(root, 'b.txt'))
+    rmSync(join(root, 'b.txt'))
+    const change = full(join(root, 'a.txt'), 'avant', 'après')
+    expect(await applyRestore(root, [change])).toEqual({
+      restored: [join(root, 'a.txt')],
+      skipped: []
+    })
+    expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('avant')
+  })
+
+  it('fichier ordinaire voisin d’un tube : remis normalement, le tube laissé', async () => {
+    const root = room()
+    writeFileSync(join(root, 'ok.txt'), 'après')
+    execFileSync('mkfifo', [join(root, 'tube')])
+    const changes = [
+      full(join(root, 'ok.txt'), 'avant', 'après'),
+      full(join(root, 'tube'), 'x', 'y')
+    ]
+    expect((await planRestore(root, changes)).map((p) => p.status)).toEqual(['restore', 'outside'])
+    const { restored, skipped } = await applyRestore(root, changes)
+    expect(restored).toEqual([join(root, 'ok.txt')])
+    expect(skipped).toEqual([join(root, 'tube')])
+    expect(readFileSync(join(root, 'ok.txt'), 'utf8')).toBe('avant')
   })
 })

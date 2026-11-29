@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { t } from 'i18next'
 import { initLog, setVerbosity } from '../log'
-import { launchAgent, type LaunchOptions } from './agent-process'
+import { launchAgent, launchInputs, type LaunchOptions } from './agent-process'
 import type { AgentProfile } from './profiles'
 
 /** « Agent » écrit en JavaScript, lancé par Node. */
@@ -154,5 +154,41 @@ describe('processus d’un agent', () => {
     } finally {
       setVerbosity('normal')
     }
+  })
+})
+
+describe('environnement du lancement (fiche 296)', () => {
+  it('variables du lancement posées par-dessus le profil, les clés l’emportent', async () => {
+    const { launched } = launch(
+      scriptProfile(
+        "process.stdout.write([process.env.OUTILS, process.env.CLE, process.env.PROFIL].join(','))",
+        { PROFIL: 'profil' }
+      ),
+      {
+        env: { OUTILS: '/outils/bin', CLE: 'remplacée', PROFIL: 'lancement' },
+        credentials: { CLE: 'clé' }
+      }
+    )
+    const done = closed(launched.child)
+    const output = readAll(launched.fromAgent)
+    await done
+    expect(await output).toBe('/outils/bin,clé,lancement')
+  })
+
+  it('les clés d’abord, puis la préparation du lancement ; rien demandé : rien posé', async () => {
+    const order: string[] = []
+    const inputs = await launchInputs({
+      credentials: async () => {
+        order.push('clés')
+        return { CLE: 'x' }
+      },
+      beforeLaunch: async () => {
+        order.push('préparation')
+        return { PATH: '/outils' }
+      }
+    })
+    expect(order).toEqual(['clés', 'préparation'])
+    expect(inputs).toEqual({ credentials: { CLE: 'x' }, env: { PATH: '/outils' } })
+    expect(await launchInputs({})).toEqual({ credentials: {}, env: {} })
   })
 })

@@ -16,6 +16,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import { pathKey, relayed, windowsPowerShell, type ProcessSystem } from './process-launch'
+import { log } from './log'
 
 const MARKER = '__BOBINE_ENV__'
 /** Attente maximale du shell de connexion. */
@@ -324,5 +325,30 @@ export async function readUserEnv(
     ...result,
     source: 'Shell de connexion',
     read: `Environnement du shell de connexion lu${fallback}`
+  }
+}
+
+/**
+ * Lecture de l'environnement de l'utilisateur appliquée à `process.env` (au lancement, et sur
+ * « Relire le PATH », fiche 043), dite au journal ; `problem` : la raison de la dernière lecture
+ * incomplète, pour le diagnostic (fiche 061). Sortie de `index.ts` (taille bornée, fiche 089).
+ */
+export class ShellEnvReader {
+  problem: string | undefined
+  private readonly system: ProcessSystem
+
+  constructor(system: ProcessSystem) {
+    this.system = system
+  }
+
+  /** Relit et applique ; rend la raison d'une lecture incomplète. */
+  async read(): Promise<string | undefined> {
+    // Sous Windows, variables enregistrées au lieu du shell de connexion (ADR-0050).
+    const shell = await readUserEnv(this.system)
+    applyShellEnv(shell.values, process.env, this.system)
+    if (shell.problem) log.warn(`${shell.source} : ${shell.problem}`)
+    else log.info(`${shell.read} en ${shell.ms} ms`)
+    this.problem = shell.problem
+    return shell.problem
   }
 }

@@ -3,7 +3,8 @@
  * depuis le point de départ d'une branche, ses modifications sont défaites à partir du contenu
  * actuel (`undoEdits` : diffs complets de Bob, extraits d'OpenCode). Si ce n'est pas possible sans
  * risque — quelqu'un l'a modifié depuis —, le fichier n'est pas touché. Rien hors du dossier de la
- * conversation, même par un lien symbolique (fiche 299).
+ * conversation, même par un lien symbolique ou physique (fiche 299, chasse 1.3) ; un tube ou un
+ * périphérique n'est jamais lu ni écrit.
  */
 import { constants } from 'node:fs'
 import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -37,7 +38,7 @@ function inside(root: string, path: string): boolean {
 /**
  * Fiche 299 : la garde textuelle ne suffit pas. Le dossier parent, une fois ses liens symboliques
  * résolus, doit être dans le dossier de la conversation (résolu lui aussi), et le fichier ne doit
- * pas être lui-même un lien. Un parent absent n'est pas « dehors » : rien ne peut y être écrit
+ * pas être lui-même un lien (symbolique ou physique), ni un fichier spécial. Un parent absent n'est pas « dehors » : rien ne peut y être écrit
  * (l'écriture échouera, le fichier sera « non touché »).
  */
 async function insideForReal(root: string, path: string): Promise<boolean> {
@@ -50,11 +51,13 @@ async function insideForReal(root: string, path: string): Promise<boolean> {
     const rel = relative(realRoot, parent)
     if (rel.startsWith('..') || isAbsolute(rel)) return false
   }
-  const link = await lstat(path).then(
-    (s) => s.isSymbolicLink(),
-    () => false
-  )
-  return !link
+  // Absent (ou illisible) : rien à suivre. Un dossier : la lecture échoue et il n'est pas touché,
+  // comme avant. Sinon seul un fichier ordinaire à un seul nom passe : ni lien symbolique, ni tube
+  // ou périphérique (la lecture attendrait sans fin), ni lien physique (l'écriture changerait
+  // aussi l'autre nom, peut-être hors du dossier) — chasse 1.3.
+  const stat = await lstat(path).catch(() => undefined)
+  if (!stat || stat.isDirectory()) return true
+  return stat.isFile() && stat.nlink === 1
 }
 
 /**

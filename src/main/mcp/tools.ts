@@ -9,8 +9,14 @@ import type { AskUserArgs } from '@shared/ask-user'
 import type { ChildDecision, ChildProposal } from '@shared/children'
 import { APP_TOOLS_SERVER_NAME } from '@shared/mcp'
 import type { PanelTab } from '@shared/panel'
+import type { McpServer } from '../../shared/acp-sdk.mts'
 
 export { APP_TOOLS_SERVER_NAME }
+
+/** Serveurs MCP fournis à l'agent : celui des outils de l'app, s'il écoute (`url`). */
+export function appToolsServers(url: string | undefined): McpServer[] {
+  return url ? [{ type: 'http', name: APP_TOOLS_SERVER_NAME, url, headers: [] }] : []
+}
 
 export type ToolContent =
   { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }

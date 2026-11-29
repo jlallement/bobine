@@ -1,10 +1,24 @@
-import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
-import { branchTitle, prepareBranch, previewBranch, revertChange } from './branching'
+import {
+  branchFields,
+  branchTitle,
+  changesIn,
+  prepareBranch,
+  previewBranch,
+  revertChange
+} from './branching'
 
 const end: AgentEvent = { type: 'turn-end', stopReason: 'end_turn' }
 const reply = (text: string): AgentEvent => ({
@@ -194,4 +208,67 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       expect(readFileSync(join(outside, 'f.txt'), 'utf8')).toBe('après')
     }
   )
+})
+
+describe('modifications reportées sur la copie d’une branche de discussion (chasse 1.3)', () => {
+  const edits = [{ oldText: 'a', newText: 'b' }]
+  const from = mkdtempSync(join(tmpdir(), 'origine-'))
+  const to = mkdtempSync(join(tmpdir(), 'copie-'))
+
+  it.each([
+    ['fichier du dossier', join(from, 'README.md'), join(to, 'README.md')],
+    ['sous-dossier', join(from, 'src', 'app.js'), join(to, 'src', 'app.js')],
+    ['chemin relatif', 'notes.md', join(to, 'notes.md')],
+    [
+      'nom avec espaces et accents',
+      join(from, 'Note de réunion.md'),
+      join(to, 'Note de réunion.md')
+    ],
+    ['« .. » qui revient dedans', join(from, 'src', '..', 'a.md'), join(to, 'a.md')],
+    ['hors du dossier : tel quel', join(tmpdir(), 'ailleurs.md'), join(tmpdir(), 'ailleurs.md')],
+    ['« .. » qui sort : tel quel', join(from, '..', 'voisin.md'), join(from, '..', 'voisin.md')],
+    ['le dossier lui-même : tel quel', from, from],
+    ['préfixe trompeur : tel quel', `${from}-bis/x.md`, `${from}-bis/x.md`]
+  ])('%s', (_, path, expected) => {
+    expect(changesIn([{ path, edits }], from, to)).toEqual([{ path: expected, edits }])
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'dossier atteint par un lien (vrai chemin dans les diffs) : reporté aussi',
+    () => {
+      const alias = join(mkdtempSync(join(tmpdir(), 'alias-')), 'lien')
+      symlinkSync(from, alias)
+      const real = join(realpathSync(from), 'doc.md')
+      expect(changesIn([{ path: real, edits }], alias, to)[0]?.path).toBe(join(to, 'doc.md'))
+    }
+  )
+
+  it('liste vide : vide ; dossier d’origine absent : chemins textuels seulement', () => {
+    expect(changesIn([], from, to)).toEqual([])
+    const gone = join(tmpdir(), 'jamais-cree-xyz')
+    expect(changesIn([{ path: join(gone, 'a.md'), edits }], gone, to)[0]?.path).toBe(
+      join(to, 'a.md')
+    )
+  })
+})
+
+describe('ce qu’une branche reprend de l’originale (fiche 023)', () => {
+  it('origine, réglages copiés (pas partagés), worktree et espace', () => {
+    const controls = { mode: 'plan' } as never
+    const fields = branchFields({
+      id: 'a',
+      title: 'T',
+      controls,
+      worktree: { path: '/w' } as never,
+      space: 'discussion'
+    })
+    expect(fields).toEqual({
+      branchedFrom: { id: 'a', title: 'T' },
+      controls,
+      worktree: { path: '/w' },
+      space: 'discussion'
+    })
+    expect(fields.controls).not.toBe(controls)
+    expect(branchFields({ id: 'b', title: 'U' })).toEqual({ branchedFrom: { id: 'b', title: 'U' } })
+  })
 })

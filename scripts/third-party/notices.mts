@@ -99,6 +99,60 @@ export function axeVersion(root: string): string {
 }
 
 /**
+ * Skills Office livrés (fiche 296) : source et commit de `vendor/office-skills.json`, texte de
+ * licence de leurs `LICENSE.txt` (les quatre identiques, vérifié par `office-skills.test.ts`) ;
+ * schémas XSD (R12) : ceux d'Ecma et les points d'entrée de Bobine décrits par
+ * `vendor/office-schemas.json`, ceux de Microsoft et `xml.xsd` (W3C) repris du commit.
+ */
+export function officeSkillsNotices(root: string): NoticesInput['officeSkills'] {
+  const read = (name: string): unknown =>
+    JSON.parse(readFileSync(join(root, 'vendor', name), 'utf8'))
+  const manifest = read('office-skills.json') as {
+    repository: string
+    commit: string
+    date: string
+    files: Record<string, string>
+  }
+  const schemas = read('office-schemas.json') as {
+    skills: string[]
+    ecma: { sources: { standard: string; inner: string }[]; files: Record<string, string> }
+    bobine: Record<string, string>
+  }
+  const prefix = `${schemas.skills[0]}/scripts/office/schemas/`
+  const text = (name: string, license: string, file: string): ExtraComponent => ({
+    name,
+    license,
+    texts: [readText(join(root, TEXTS, file))]
+  })
+  return {
+    repository: manifest.repository,
+    commit: manifest.commit,
+    date: manifest.date,
+    license: {
+      name: 'Office skills (Anthropic)',
+      license: 'Apache-2.0',
+      texts: [readText(join(root, 'vendor', 'office-skills', 'xlsx', 'LICENSE.txt'))]
+    },
+    schemas: {
+      skills: schemas.skills,
+      ecmaSources: schemas.ecma.sources,
+      ecmaFiles: Object.entries(schemas.ecma.files),
+      fromCommit: Object.keys(manifest.files)
+        .filter((name) => name.startsWith(prefix))
+        .map((name) => name.slice(prefix.length)),
+      entryPoints: Object.keys(schemas.bobine),
+      ecma: text('ECMA-376 XML Schema files', 'Ecma', 'ECMA-376-copyright-license.txt'),
+      microsoft: text(
+        'Microsoft Open Specifications schemas',
+        'Microsoft Open Specifications',
+        'microsoft-open-specifications-ipr.txt'
+      ),
+      w3c: text('W3C xml.xsd', 'W3C-2023', 'W3C-software-document-license-2023.txt')
+    }
+  }
+}
+
+/**
  * Polices embarquées : Meslo (version, jeux d'icônes), Inter et JetBrains Mono ; textes
  * lus dans le dépôt.
  */
@@ -147,6 +201,7 @@ export function noticesFor(
       version: electronRuntime
     },
     axeVersion: axeVersion(root),
+    officeSkills: officeSkillsNotices(root),
     font: fontNotices(root)
   })
 }

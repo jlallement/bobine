@@ -48,3 +48,30 @@ export function onNetworkReveal(reveal: () => void): () => void {
   window.addEventListener(NETWORK_EVENT, show)
   return () => window.removeEventListener(NETWORK_EVENT, show)
 }
+
+const OFFICE_EVENT = 'bobine:reveal-office-skills'
+
+/** Ligne des skills Office demandée, pas encore montrée (Réglages pas encore affichés). */
+let officePending = false
+
+/**
+ * « Réglages… » de la ligne « une fois » d'une Discussion (fiche 296) : Réglages › Conversations,
+ * la ligne « Skills Office » à l'écran.
+ */
+export function requestOfficeSkillsSettings(): void {
+  officePending = true
+  requestSettings('conversation')
+  window.dispatchEvent(new Event(OFFICE_EVENT))
+}
+
+/** Ligne des skills Office : à montrer maintenant ou à la demande ; désabonnement. */
+export function onOfficeSkillsReveal(reveal: () => void): () => void {
+  const show = () => {
+    if (!officePending) return
+    officePending = false
+    reveal()
+  }
+  show()
+  window.addEventListener(OFFICE_EVENT, show)
+  return () => window.removeEventListener(OFFICE_EVENT, show)
+}

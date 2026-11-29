@@ -1,0 +1,148 @@
+/*
+ * Skills Office (fiche 296) : la ligne « Skills Office » de Réglages › Conversations (état, liens,
+ * commande à coller), la ligne « une fois » sous la saisie d'une Discussion, et la carte
+ * « skill · xlsx » du fil. Au gabarit de la maquette `docs/maquettes/296-skills-office.html`.
+ */
+
+/* Interrupteur en haut de la ligne (l'aide et l'état passent dessous, sur plusieurs lignes). */
+.office-row {
+  align-items: flex-start;
+}
+.office-row .office-switch {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Ligne d'état sous l'aide : au poids du résultat de « Tester » d'un serveur MCP. */
+.office-state {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.office-state-text svg {
+  vertical-align: -2px;
+  margin-right: 5px;
+}
+.office-state.ok .office-state-text {
+  color: var(--ok);
+}
+.office-state.warn .office-state-text {
+  color: var(--warn);
+}
+.office-state-actions {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.office-state-sep {
+  color: var(--muted);
+}
+.office-state code {
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: 11px;
+  background: var(--surface-2);
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Action en lien : un vrai bouton (Tab, Entrée, Espace), contour au focus. */
+.office-link {
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--accent);
+  font-weight: 500;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+.office-link:hover {
+  text-decoration: underline;
+}
+.office-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* « Pourquoi ? » ouvert : trois phrases, au poids de l'aide. */
+.office-why {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Commande à coller : en entier, sélectionnable, « Copier » à côté. */
+.office-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* « La commande utilise le python3 que trouve le Terminal. », sous le bloc, toute la largeur. */
+.office-command-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.office-command pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  /*
+   * Jamais de ligature (« >= » doit rester « >= ») : on voit ce qu'on colle. Le réglage des
+   * ligatures du code est posé comme partout (garde-fou de la fiche 145), puis volontairement
+   * annulé par `font-feature-settings`, qui l'emporte : ici, la commande se lit caractère par
+   * caractère, même quand l'utilisateur a choisi les ligatures pour le code (fiche 296).
+   */
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+.office-command pre:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 2px;
+}
+.office-command-copy {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Ligne « une fois » sous la saisie d'une Discussion, au poids d'une aide. */
+.composer-office-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 8px 6px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.composer-office-tip-actions {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Carte du fil « skill · xlsx » : le mot « skill · » en retrait, le nom du skill en clair. */
+.tool-skill-word {
+  color: var(--muted);
+}

@@ -28,6 +28,7 @@ import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
 import type { CommitRequest } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
+import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
 import type { CheckRequest } from '@shared/onboarding'
 import type { ConversationCap } from '@shared/cost-cap'
@@ -678,6 +679,11 @@ export function createApi(
         invoke('documents:preview', conversationId, name),
       continueInProject: (conversationId: string, options: { copyDocuments: boolean }) =>
         invoke('discussion:continueInProject', conversationId, options)
+    },
+    /** Skills Office de la Discussion (fiche 296) : ligne de Réglages › Conversations. */
+    officeSkills: {
+      status: () => invoke('officeSkills:status'),
+      open: (target: OfficeOpenTarget) => invoke('officeSkills:open', target)
     },
     /** Mémoire commune aux agents (fiche 182) : carte du fil, Réglages › Mémoire. */
     memory: {

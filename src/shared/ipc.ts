@@ -9,7 +9,7 @@ import type { UpdateView } from './update-check'
 import type { HintId, TipAction, TipId, TipsView } from './tips'
 import type { HelpTarget, HelpTopic } from './help-topics'
 import type { ScheduledTask, ScheduledTaskInput } from './schedule'
-import type { FreshStartInfo, ResetPlan } from './fresh-start'
+import type { ResetPlan } from './fresh-start'
 import type { InstallOffer, InstallScope } from './install'
 import type {
   ExcludedPaths,
@@ -36,7 +36,9 @@ import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
 import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
+import { OFFICE_SKILLS_CHANNELS, type OfficeSkillsIpcContract } from './office-skills-ipc'
 import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
+import type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
 import type { EditorInfo, EditorOpenOutcome } from './editors'
@@ -113,39 +115,7 @@ import type {
   WorktreeStatusView
 } from './agent'
 
-/** Erreur survenue dans l'interface (renderer), pour le journal. */
-export interface UiErrorReport {
-  /** `error`, `unhandledrejection`, `react`. */
-  source: string
-  message: string
-  stack?: string
-}
-
-export interface AppInfo {
-  name: string
-  version: string
-  electron: string
-  platform: string
-  /** Jour du build, `AAAA-MM-JJ` (fiche 116) ; en développement, le jour du lancement. */
-  buildDate: string
-  /** Commit court du build (`dev` en développement) : copié, jamais affiché (fiche 116). */
-  commit: string
-  /**
-   * Langue des fenêtres de macOS et de Chromium pour ce lancement (fiche 074) ; absente quand
-   * l'app ne la règle pas (développement).
-   */
-  nativeLanguage?: Language
-  /** Profil temporaire, `--reinitialiser` (fiche 148). */
-  freshStart?: FreshStartInfo
-  /** Système encore en préversion (Windows, fiche 229) : dit dans l'À propos. */
-  preview?: 'windows'
-}
-
-/** Polices installées sur le Mac (fiche 136) : toutes les familles, et celles à chasse fixe. */
-export interface InstalledFonts {
-  families: string[]
-  monospace: string[]
-}
+export type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 
 /** Canaux "invoke" : le renderer demande, le main répond. */
 export interface IpcInvokeContract
@@ -158,6 +128,7 @@ export interface IpcInvokeContract
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
+    OfficeSkillsIpcContract,
     BrowserIpcContract,
     FilesIpcContract {
   'app:getInfo': { args: []; result: AppInfo }
@@ -1138,6 +1109,7 @@ export const IPC_CHANNELS = [
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
   ...DOCUMENTS_CHANNELS,
+  ...OFFICE_SKILLS_CHANNELS,
   ...BROWSER_CHANNELS,
   ...APP_MENU_CHANNELS,
   ...USAGE_CHANNELS,

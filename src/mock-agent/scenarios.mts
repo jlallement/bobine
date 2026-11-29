@@ -16,6 +16,7 @@ import { childScenarios } from './scenarios-filles.mts'
 import { roleScenarios } from './scenarios-roles.mts'
 import { showcaseScenarios } from './scenarios-vitrine.mts'
 import { discussionScenarios } from './scenarios-discussion.mts'
+import { skillsOfficeScenarios } from './scenarios-skills-office.mts'
 import { reviewScenarios } from './scenarios-relecture.mts'
 import { commitScenarios } from './scenarios-commit.mts'
 import { filesScenarios } from './scenarios-fichiers.mts'
@@ -3286,6 +3287,8 @@ export const scenarios: Record<string, Scenario> = {
   ...roundtableScenarios,
   // Espace Discussion (fiche 224) : documents lus et écrits, écriture hors du dossier refusée.
   ...discussionScenarios,
+  // Skills Office de la Discussion (fiche 296) : l'outil « skill » d'OpenCode 2.3.0.
+  ...skillsOfficeScenarios,
   // Vitrine du README (fiche 225).
   ...showcaseScenarios
 }

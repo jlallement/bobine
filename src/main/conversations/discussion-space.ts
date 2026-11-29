@@ -467,6 +467,16 @@ export const DISCUSSION_CONTEXT = [
 ].join('\n')
 
 /**
+ * Consigne de la Discussion avec des phrases en plus, dans la balise (fiche 296 : skills Office
+ * posés, chemin des outils) ; sans rien en plus, `DISCUSSION_CONTEXT` tel quel.
+ */
+export function discussionContext(extra: string | undefined): string {
+  if (!extra) return DISCUSSION_CONTEXT
+  const close = '</bobine_discussion>'
+  return `${DISCUSSION_CONTEXT.slice(0, -close.length)}${extra}\n${close}`
+}
+
+/**
  * Branche d'une discussion (« Repartir d'un message », fiche 023) : son propre dossier, avec une
  * copie des documents de l'originale — jamais le même dossier (l'effacer emporterait l'autre).
  */

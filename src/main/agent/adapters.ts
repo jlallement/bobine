@@ -159,6 +159,23 @@ export interface RetryStatusSource {
   read(update: SessionUpdate): AgentUnreachableView | null | undefined
 }
 
+/**
+ * Skill ouvert par un appel d'outil, que l'agent ne nomme qu'à sa façon (fiche 296 ; OpenCode
+ * 2.3.0 : titre « skill », `kind: other`, `rawInput: { id: "xlsx" }`). Le main pose le nom en
+ * marque générique (`_meta["bobine/skill"]`, `shared/office-skills.ts`) ; le fil titre alors la
+ * carte « skill · xlsx ». Bob titre déjà « Using skill xlsx » : rien à lire.
+ */
+export interface SkillCallSource {
+  /** Repère de la fonction dans « Propre à <agent> » et `docs/agents.md`. */
+  id: 'opencode-skill'
+  /** Nom du skill ouvert, d'après le titre (le dernier annoncé), le genre et l'entrée brute. */
+  skillOf(
+    title: string | undefined,
+    kind: string | undefined,
+    rawInput: unknown
+  ): string | undefined
+}
+
 /** Ce dont une lecture de quota a besoin, fourni par l'app (fiche 091, ADR-0017). */
 export interface QuotaContext {
   /** Dossier vide réservé à ces lectures : tout ce que l'agent y crée est à supprimer. */

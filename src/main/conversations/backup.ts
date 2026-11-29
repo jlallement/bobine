@@ -15,12 +15,13 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve, sep, type PlatformPath } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { t } from 'i18next'
 import type { BackupCheck } from '@shared/profile'
 import { PROFILE_FILE, PROFILE_FORMAT_VERSION, readProfileMark } from '../profile-format'
 import { fsyncDir } from '../storage'
+import { reposedByBobine } from '../office-skills/place'
 
 /** Fichier qui décrit une sauvegarde. */
 export const BACKUP_MANIFEST = 'bobine-sauvegarde.json'
@@ -176,12 +177,16 @@ export async function backupProfile(
         filter: (source) => !source.endsWith('.tmp')
       })
     }
-    // Discussions : leurs documents, sans lien symbolique (une sauvegarde n'en a jamais).
+    // Discussions : leurs documents, sans lien symbolique (une sauvegarde n'en a jamais), ni les
+    // skills Office posés par Bobine (copie de l'app, reposée au lancement : fiche 296).
     const discussions = join(userData, 'discussions')
     if (existsSync(discussions)) {
       await cp(discussions, join(partial, 'discussions'), {
         recursive: true,
-        filter: (source) => !source.endsWith('.tmp') && !lstatSync(source).isSymbolicLink()
+        filter: (source) =>
+          !source.endsWith('.tmp') &&
+          !lstatSync(source).isSymbolicLink() &&
+          !placedSkills(discussions, source)
       })
     }
     for (const name of ['approvals.json', 'scheduled-tasks.json', 'memory.approved.json']) {
@@ -208,6 +213,25 @@ export async function backupProfile(
     await rm(partial, { recursive: true, force: true }).catch(() => {})
     throw error
   }
+}
+
+/**
+ * `source` découpé sous `discussions` : identifiant de la discussion et chemin dans son dossier, par
+ * composants (séparateur du système : `\\` sous Windows) ; `undefined` hors d'une discussion.
+ */
+export function discussionPath(
+  discussions: string,
+  source: string,
+  path: Pick<PlatformPath, 'relative' | 'sep'> = { relative, sep }
+): { id: string; rel: string[] } | undefined {
+  const [id, ...rel] = path.relative(discussions, source).split(path.sep)
+  return id && id !== '..' && rel.length > 0 ? { id, rel } : undefined
+}
+
+/** `source`, sous `discussions/<id>/`, est-il ce que Bobine y a posé (skills Office) ? */
+function placedSkills(discussions: string, source: string): boolean {
+  const found = discussionPath(discussions, source)
+  return !!found && reposedByBobine(join(discussions, found.id), found.rel)
 }
 
 /** Un fichier facultatif absent n'est pas une erreur ; tout le reste en est une. */

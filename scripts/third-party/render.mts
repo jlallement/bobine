@@ -18,6 +18,15 @@ export interface NoticesInput {
   electron: PackageLicense
   /** Version d'AXe livrée avec l'app macOS. */
   axeVersion: string
+  /** Skills Office livrés avec l'app macOS (fiche 296) : source, commit, licence. */
+  officeSkills: {
+    repository: string
+    commit: string
+    date: string
+    license: ExtraComponent
+    /** Schémas XSD des skills docx, pptx et xlsx (R12, 2026-11-29). */
+    schemas: OfficeSchemas
+  }
   font: {
     nerdFontsVersion: string
     /** Tableau « Icon sets » du README de la police, tel quel. */
@@ -31,6 +40,22 @@ export interface NoticesInput {
     inter: ExtraComponent
     jetbrainsMono: ExtraComponent
   }
+}
+
+/** Schémas XSD livrés avec les skills Office (fiche 296, R12). */
+export interface OfficeSchemas {
+  skills: string[]
+  /** Normes et archives Ecma d'où viennent les fichiers. */
+  ecmaSources: { standard: string; inner: string }[]
+  /** Fichiers Ecma (chemin sous `schemas/`, SHA-256). */
+  ecmaFiles: [string, string][]
+  /** Schémas repris du commit des skills (Microsoft, `xml.xsd`). */
+  fromCommit: string[]
+  /** Points d'entrée écrits pour Bobine. */
+  entryPoints: string[]
+  ecma: ExtraComponent
+  microsoft: ExtraComponent
+  w3c: ExtraComponent
 }
 
 interface TextGroup {
@@ -123,6 +148,59 @@ license and NOTICE ship unchanged in
 \`Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/\`.`
 }
 
+function officeSkillsSection(input: NoticesInput, textIds: Map<string, number>): string {
+  const { repository, commit, date, license } = input.officeSkills
+  const id = textIds.get(license.name)
+  return `## Office skills (macOS app only)
+
+The \`docx\`, \`xlsx\`, \`pptx\` and \`pdf\` skills published by Anthropic under the Apache
+License 2.0 (${repository}, commit
+\`${commit}\`, ${date}) ship unmodified in \`Contents/Resources/office-skills/\`, each
+with its \`LICENSE.txt\` (${license.license}: [T${id}](#t${id})), except their XSD schemas,
+described below.
+When the user turns them on, Bobine copies them into each chat's folder. Their tools (Python and
+its libraries, Node modules, LibreOffice) are not shipped: the user installs them.
+
+${officeSchemasSection(input.officeSkills.schemas, textIds)}`
+}
+
+function officeSchemasSection(schemas: OfficeSchemas, textIds: Map<string, number>): string {
+  const ref = (c: ExtraComponent): string => {
+    const id = textIds.get(c.name)
+    return `[T${id}](#t${id})`
+  }
+  const code = (names: string[]): string => names.map((n) => `\`${n}\``).join(', ')
+  const microsoft = schemas.fromCommit.filter((n) => n.startsWith('microsoft/'))
+  const w3c = schemas.fromCommit.filter((n) => !n.startsWith('microsoft/'))
+  const files = schemas.ecmaFiles.map(([name, hash]) => `| \`${name}\` | \`${hash}\` |`)
+  return `### XSD schemas
+
+In \`scripts/office/schemas/\` of the ${code(schemas.skills)} skills:
+
+- **ECMA-376 5th edition, Part 2 (December 2021) and Part 4 (December 2016), XML Schema files,
+  © Ecma International**, distributed unmodified (byte for byte, line endings included), as
+  extracted from ${code(schemas.ecmaSources.map((s) => s.inner))}, in \`ecma/fouth-edition/\`
+  and \`ecma/transitional/\`. Ecma's Copyright License and Disclaimer: ${ref(schemas.ecma)}.
+  Files and their SHA-256:
+
+| File | SHA-256 |
+|---|---|
+${files.join('\n')}
+
+- **Microsoft** schemas from the skills' commit, unmodified: ${code(microsoft)}. They belong to
+  the Microsoft Open Specifications ([MS-DOCX] Word Extensions to the Office Open XML (.docx)
+  File Format,
+  https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/b839fe1f-e1ca-4fa6-8c26-5954d0abbccd),
+  whose Intellectual Property Rights Notice for Open Specifications Documentation allows
+  distributing their schemas in an implementation: ${ref(schemas.microsoft)}.
+- **W3C** ${code(w3c)} (schema for the XML namespace), from the skills' commit, unmodified.
+  Copyright © 2001 World Wide Web Consortium. https://www.w3.org/copyright/software-license-2023/
+  (the file itself carries no notice: this short notice applies): ${ref(schemas.w3c)}.
+- **Written for Bobine**, under Bobine's license: the entry points ${code(schemas.entryPoints)}.
+  Each one imports \`xml.xsd\` and includes the Ecma schema of the same name, unmodified.
+- Not shipped: the skills' other copies of the ISO/IEC 29500-4 schemas and \`mce/mc.xsd\`.`
+}
+
 function fontSection(input: NoticesInput, textIds: Map<string, number>): string {
   const ref = (name: string): string => {
     const id = textIds.get(name)
@@ -212,6 +290,10 @@ export function renderNotices(input: NoticesInput): string {
     { label: label(input.electron), texts: input.electron.texts },
     ...input.packages.map((p) => ({ label: label(p), texts: [...p.texts, ...p.notices] })),
     ...[
+      input.officeSkills.license,
+      input.officeSkills.schemas.ecma,
+      input.officeSkills.schemas.microsoft,
+      input.officeSkills.schemas.w3c,
       input.font.meslo,
       input.font.nerdFonts,
       input.font.ccBy,
@@ -233,6 +315,7 @@ export function renderNotices(input: NoticesInput): string {
       packagesSection(input, textIds),
       choicesSection(input.packages),
       axeSection(input.axeVersion),
+      officeSkillsSection(input, textIds),
       fontSection(input, textIds),
       bundledFontsSection(input, textIds),
       OTHER,

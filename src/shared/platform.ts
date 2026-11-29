@@ -48,7 +48,13 @@ export const PLATFORM_FEATURES = [
    * fenêtre rapide attend ce signal pour se montrer (fiche 062). Ailleurs, montrée à la fin du
    * chargement de sa page, `ready-to-show` pouvant ne jamais venir (fiche 250).
    */
-  'hiddenPaint'
+  'hiddenPaint',
+  /**
+   * Skills Office de la Discussion (fiche 296) : macOS seulement tant que les commandes et les
+   * emplacements de Linux et de Windows ne sont pas relevés (R15) ; ailleurs, « Pas encore
+   * disponible ».
+   */
+  'officeSkills'
 ] as const
 
 export type PlatformFeature = (typeof PLATFORM_FEATURES)[number]
@@ -70,7 +76,8 @@ export const ALL_FEATURES: PlatformFeatures = {
   commandKey: true,
   overlayScrollbars: true,
   glass: true,
-  hiddenPaint: true
+  hiddenPaint: true,
+  officeSkills: true
 }
 
 export const FEATURES_ARG = '--bobine-features='

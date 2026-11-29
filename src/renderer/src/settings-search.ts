@@ -104,6 +104,8 @@ const INDEX: readonly IndexedSetting[] = [
   ['conversation', 'settings.conversation.agent.label', 'settingsSearch.agent'],
   ['conversation', 'settings.conversation.folder.label', 'settingsSearch.folder'],
   ['conversation', 'settings.conversation.mode.label', 'settingsSearch.mode'],
+  ['conversation', 'settings.conversation.discussion', 'settingsSearch.discussion'],
+  ['conversation', 'settings.conversation.officeSkills.label', 'settingsSearch.officeSkills'],
   ['conversation', 'settings.conversation.children', 'settingsSearch.children'],
   ['conversation', 'settings.conversation.maxChildren.label', 'settingsSearch.maxChildren'],
   ['conversation', 'settings.conversation.childProposals.label', 'settingsSearch.childProposals'],

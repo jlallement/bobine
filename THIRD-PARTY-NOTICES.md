@@ -230,6 +230,72 @@ texts ship with them: `Contents/Resources/axe/LICENSES.txt` (in the repository:
 license and NOTICE ship unchanged in
 `Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/`.
 
+## Office skills (macOS app only)
+
+The `docx`, `xlsx`, `pptx` and `pdf` skills published by Anthropic under the Apache
+License 2.0 (https://github.com/anthropics/skills, commit
+`e4bb5d960d87126ff3b3a8af1a104b7db67560ba`, 2026-11-16) ship unmodified in `Contents/Resources/office-skills/`, each
+with its `LICENSE.txt` (Apache-2.0: [T4](#t4)), except their XSD schemas,
+described below.
+When the user turns them on, Bobine copies them into each chat's folder. Their tools (Python and
+its libraries, Node modules, LibreOffice) are not shipped: the user installs them.
+
+### XSD schemas
+
+In `scripts/office/schemas/` of the `docx`, `pptx`, `xlsx` skills:
+
+- **ECMA-376 5th edition, Part 2 (December 2021) and Part 4 (December 2016), XML Schema files,
+  © Ecma International**, distributed unmodified (byte for byte, line endings included), as
+  extracted from `OfficeOpenXML-XMLSchema-Transitional.zip`, `OpenPackagingConventions-XMLSchema.zip`, in `ecma/fouth-edition/`
+  and `ecma/transitional/`. Ecma's Copyright License and Disclaimer: [T81](#t81).
+  Files and their SHA-256:
+
+| File | SHA-256 |
+|---|---|
+| `ecma/fouth-edition/opc-contentTypes.xsd` | `49ec1c03440a9b5590e69acdf92b200fe133697de0b05f43a129fb94d1885026` |
+| `ecma/fouth-edition/opc-coreProperties.xsd` | `69688ea15f82a870053b9a60c79359063dbcfeec9cdabafabad51a53934bc35b` |
+| `ecma/fouth-edition/opc-digSig.xsd` | `ee7e7e1b9a1340536e25e87c8650a2b90a43b0e67d02d6746cd430048b3c1439` |
+| `ecma/fouth-edition/opc-relationships.xsd` | `607ffb6879cf5d5d765bfdfb2548f3f427ea964ddee6d08a15f0dc781749866d` |
+| `ecma/transitional/dml-chart.xsd` | `4de4390a26e7e44e682ed98b39872cce2620f807f5b0de421567a43f74526388` |
+| `ecma/transitional/dml-chartDrawing.xsd` | `3fd0586f2637b98bb9886f0e0b67d89e1cc987c2d158cc7deb5f5b9890ced412` |
+| `ecma/transitional/dml-diagram.xsd` | `809f77f658f71e10f5cfbf99e25c895a23a4e62c81210b59a2fe8c7fb24849d2` |
+| `ecma/transitional/dml-lockedCanvas.xsd` | `5cb76dabd8b97d1e9308a1700b90c20139be4d50792d21a7f09789f5cccd6026` |
+| `ecma/transitional/dml-main.xsd` | `6978ba7e889070b0c3cb5b546b23e5a6c3516134afc53b87a21f482ca33f3858` |
+| `ecma/transitional/dml-picture.xsd` | `5d389d42befbebd91945d620242347caecd3367f9a3a7cf8d97949507ae1f53c` |
+| `ecma/transitional/dml-spreadsheetDrawing.xsd` | `b4532b6d258832953fbb3ee4c711f4fe25d3faf46a10644b2505f17010d01e88` |
+| `ecma/transitional/dml-wordprocessingDrawing.xsd` | `2dbfd4719505bf39b568005994a433997cbeac59cebc9d4867d564c94e9ba03a` |
+| `ecma/transitional/pml.xsd` | `39c6396b7b1f096885c3ceba5dab30e3ee14291c45a1d6fa6038ec4db69d88d0` |
+| `ecma/transitional/shared-additionalCharacteristics.xsd` | `3c6709101c6aaa82888df5d8795c33f9e857196790eb320d9194e64be2b6bdd8` |
+| `ecma/transitional/shared-bibliography.xsd` | `0b364451dc36a48dd6dae0f3b6ada05fd9b71e5208211f8ee5537d7e51a587e2` |
+| `ecma/transitional/shared-commonSimpleTypes.xsd` | `48675c4f82f6b097434d4b7e313635b790257cca58fa90dd0e8f19c9affa18ed` |
+| `ecma/transitional/shared-customXmlDataProperties.xsd` | `0ef4bb354ff44b923564c4ddbdda5987919d220225129ec94614a618ceafc281` |
+| `ecma/transitional/shared-customXmlSchemaProperties.xsd` | `0d103b99a4a8652f8871552a69d42d2a3760ac6a5e3ef02d979c4273257ff6a4` |
+| `ecma/transitional/shared-documentPropertiesCustom.xsd` | `9c085407751b9061c1f996f6c39ce58451be22a8d334f09175f0e89e42736285` |
+| `ecma/transitional/shared-documentPropertiesExtended.xsd` | `bc92e36ccd233722d4c5869bec71ddc7b12e2df56059942cce5a39065cc9c368` |
+| `ecma/transitional/shared-documentPropertiesVariantTypes.xsd` | `7b5b7413e2c895b1e148e82e292a117d53c7ec65b0696c992edca57b61b4a74b` |
+| `ecma/transitional/shared-math.xsd` | `132e44dc10f2959e3f585584e5d82e7b2e329691e3010646e497710bd9774152` |
+| `ecma/transitional/shared-relationshipReference.xsd` | `12264f3c03d738311cd9237d212f1c07479e70f0cbe1ae725d29b36539aef637` |
+| `ecma/transitional/sml.xsd` | `495debc8fa967b77ed37799747b049832f2c95b2ecdb9f19ddcd68f8c9f96ab9` |
+| `ecma/transitional/vml-main.xsd` | `335e9ecd40bb594ec4b916ac8c7b9eead4e16fe1b79f9d4105fdb1c43b66bb1c` |
+| `ecma/transitional/vml-officeDrawing.xsd` | `585bedc1313b40888dcc544cb74cd939a105ee674f3b1d3aa1cc6d34f70ff155` |
+| `ecma/transitional/vml-presentationDrawing.xsd` | `133c9f64a5c5d573b78d0a474122b22506d8eadb5e063f67cdbbb8fa2f161d0e` |
+| `ecma/transitional/vml-spreadsheetDrawing.xsd` | `6bdeb169c3717eb01108853bd9fc5a3750fb1fa5b82abbdd854d49855a40f519` |
+| `ecma/transitional/vml-wordprocessingDrawing.xsd` | `475dcae1e7d1ea46232db6f8481040c15e53a52a3c256831d3df204212b0e831` |
+| `ecma/transitional/wml.xsd` | `0f7784b36ddc42950e5ff354cd608b83b60e4de39325d5568913f1225365029b` |
+
+- **Microsoft** schemas from the skills' commit, unmodified: `microsoft/wml-2010.xsd`, `microsoft/wml-2012.xsd`, `microsoft/wml-2018.xsd`, `microsoft/wml-cex-2018.xsd`, `microsoft/wml-cid-2016.xsd`, `microsoft/wml-sdtdatahash-2020.xsd`, `microsoft/wml-symex-2015.xsd`. They belong to
+  the Microsoft Open Specifications ([MS-DOCX] Word Extensions to the Office Open XML (.docx)
+  File Format,
+  https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/b839fe1f-e1ca-4fa6-8c26-5954d0abbccd),
+  whose Intellectual Property Rights Notice for Open Specifications Documentation allows
+  distributing their schemas in an implementation: [T82](#t82).
+- **W3C** `ISO-IEC29500-4_2016/xml.xsd` (schema for the XML namespace), from the skills' commit, unmodified.
+  Copyright © 2001 World Wide Web Consortium. https://www.w3.org/copyright/software-license-2023/
+  (the file itself carries no notice: this short notice applies): [T83](#t83).
+- **Written for Bobine**, under Bobine's license: the entry points `ISO-IEC29500-4_2016/dml-chart.xsd`, `ISO-IEC29500-4_2016/dml-main.xsd`, `ISO-IEC29500-4_2016/pml.xsd`, `ISO-IEC29500-4_2016/shared-commonSimpleTypes.xsd`, `ISO-IEC29500-4_2016/shared-documentPropertiesCustom.xsd`, `ISO-IEC29500-4_2016/shared-documentPropertiesExtended.xsd`, `ISO-IEC29500-4_2016/sml.xsd`, `ISO-IEC29500-4_2016/wml.xsd`.
+  Each one imports `xml.xsd` and includes the Ecma schema of the same name, unmodified.
+- Not shipped: the skills' other copies of the ISO/IEC 29500-4 schemas and `mce/mc.xsd`.
+
 ## MesloLGS Nerd Font
 
 One font is embedded: MesloLGS Nerd Font Regular, from the
@@ -237,8 +303,8 @@ One font is embedded: MesloLGS Nerd Font Regular, from the
 by the terminal panel only for icons missing from the other fonts. The font file is shipped as
 published, unmodified.
 
-- Meslo LG (Copyright 2009, 2010, 2013 André Berg), Apache-2.0: [T81](#t81).
-- Nerd Fonts patcher (Copyright (c) 2014 Ryan L McIntyre), MIT: [T82](#t82).
+- Meslo LG (Copyright 2009, 2010, 2013 André Berg), Apache-2.0: [T84](#t84).
+- Nerd Fonts patcher (Copyright (c) 2014 Ryan L McIntyre), MIT: [T85](#t85).
 - Icon sets merged into the font by Nerd Fonts, each under its own license (table from the font's
   README):
 
@@ -262,9 +328,9 @@ published, unmodified.
 Attributions. The Codicons glyphs are © Microsoft Corporation and the Font Awesome glyphs are
 © Fonticons, Inc. (https://fontawesome.com); both are licensed under the Creative Commons
 Attribution 4.0 International license (https://creativecommons.org/licenses/by/4.0/,
-[T83](#t83)). Nerd Fonts rescaled and repositioned these glyphs to fit the font; Bobine
+[T86](#t86)). Nerd Fonts rescaled and repositioned these glyphs to fit the font; Bobine
 does not modify them further. Pomicons (Reserved Font Name "Pomicons") and Weather Icons are
-licensed under the SIL Open Font License 1.1 ([T84](#t84)). The other icon sets are under
+licensed under the SIL Open Font License 1.1 ([T87](#t87)). The other icon sets are under
 the licenses listed in the table.
 
 ## Inter and JetBrains Mono
@@ -272,10 +338,10 @@ the licenses listed in the table.
 Two font families are embedded in the app, as published, unmodified (WOFF2 web fonts).
 
 - [Inter](https://github.com/rsms/inter) 4.1 (interface text; variable, upright and italic),
-  Copyright (c) 2016 The Inter Project Authors, OFL-1.1: [T85](#t85).
+  Copyright (c) 2016 The Inter Project Authors, OFL-1.1: [T88](#t88).
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) 2.304 (code blocks and diffs;
   Regular, Italic, Medium, SemiBold, Bold), Copyright 2020 The JetBrains Mono Project Authors,
-  OFL-1.1: [T86](#t86).
+  OFL-1.1: [T89](#t89).
 
 ## Interface fonts, icons and artwork
 
@@ -556,7 +622,7 @@ SOFTWARE.
 
 ### T4
 
-Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17.
+Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17, Office skills (Anthropic).
 
 ```text
 
@@ -5334,6 +5400,99 @@ SOFTWARE.
 
 ### T81
 
+Used by: ECMA-376 XML Schema files.
+
+```text
+"COPYRIGHT NOTICE
+© 2015 Ecma International
+This document may be copied, published and distributed to others, and certain derivative works of it
+may be prepared, copied, published, and distributed, in whole or in part, provided that the above
+copyright notice and this Copyright License and Disclaimer are included on all such copies and
+derivative works. The only derivative works that are permissible under this Copyright License and
+Disclaimer are:
+(i) works which incorporate all or portion of this document for the purpose of providing commentary or
+explanation (such as an annotated version of the document),
+(ii) works which incorporate all or portion of this document for the purpose of incorporating features
+that provide accessibility,
+(iii) translations of this document into languages other than English and into different formats and
+(iv) works by making use of this specification in standard conformant products by implementing (e.g.
+by copy and paste wholly or partly) the functionality therein.
+However, the content of this document itself may not be modified in any way, including by removing the
+copyright notice or references to Ecma International, except as required to translate it into languages
+other than English or into a different format.
+The official version of an Ecma International document is the English language version on the Ecma
+International website. In the event of discrepancies between a translated version and the official
+version, the official version shall govern.
+The limited permissions granted above are perpetual and will not be revoked by Ecma International or
+its successors or assigns.
+This document and the information contained herein is provided on an "AS IS" basis and ECMA
+INTERNATIONAL DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE
+ANY OWNERSHIP RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR
+A PARTICULAR PURPOSE."
+```
+
+### T82
+
+Used by: Microsoft Open Specifications schemas.
+
+```text
+Intellectual Property Rights Notice for Open Specifications Documentation
+
+Technical Documentation. Microsoft publishes Open Specifications documentation (“this documentation”) for protocols, file formats, data portability, computer languages, and standards support. Additionally, overview documents cover inter-protocol relationships and interactions.
+
+Copyrights. This documentation is covered by Microsoft copyrights. Regardless of any other terms that are contained in the terms of use for the Microsoft website that hosts this documentation, you can make copies of it in order to develop implementations of the technologies that are described in this documentation and can distribute portions of it in your implementations that use these technologies or in your documentation as necessary to properly document the implementation. You can also distribute in your implementation, with or without modification, any schemas, IDLs, or code samples that are included in the documentation. This permission also applies to any documents that are referenced in the Open Specifications documentation.
+
+No Trade Secrets. Microsoft does not claim any trade secret rights in this documentation.
+
+Patents. Microsoft has patents that might cover your implementations of the technologies described in the Open Specifications documentation. Neither this notice nor Microsoft's delivery of this documentation grants any licenses under those patents or any other Microsoft patents. However, a given Open Specifications document might be covered by the Microsoft Open Specifications Promise or the Microsoft Community Promise. If you would prefer a written license, or if the technologies described in this documentation are not covered by the Open Specifications Promise or Community Promise, as applicable, patent licenses are available by contacting iplg@microsoft.com.
+
+License Programs. To see all of the protocols in scope under a specific license program and the associated patents, visit the Patent Map.
+
+Trademarks. The names of companies and products contained in this documentation might be covered by trademarks or similar intellectual property rights. This notice does not grant any licenses under those rights. For a list of Microsoft trademarks, visit www.microsoft.com/trademarks.
+
+Fictitious Names. The example companies, organizations, products, domain names, email addresses, logos, people, places, and events that are depicted in this documentation are fictitious. No association with any real company, organization, product, domain name, email address, logo, person, place, or event is intended or should be inferred.
+
+Reservation of Rights. All other rights are reserved, and this notice does not grant any rights other than as specifically described above, whether by implication, estoppel, or otherwise.
+
+Tools. The Open Specifications documentation does not require the use of Microsoft programming tools or programming environments in order for you to develop an implementation. If you have access to Microsoft programming tools and environments, you are free to take advantage of them. Certain Open Specifications documents are intended for use in conjunction with publicly available standards specifications and network programming art and, as such, assume that the reader either is familiar with the aforementioned material or has immediate access to it.
+
+Support. For questions and support, please contact dochelp@microsoft.com.
+```
+
+### T83
+
+Used by: W3C xml.xsd.
+
+```text
+Software and Document license - 2023 version
+https://www.w3.org/copyright/software-license-2023/
+
+This work is being provided by the copyright holders under the following license.
+
+License
+
+By obtaining and/or copying this work, you (the licensee) agree that you have read, understood, and will comply with the following terms and conditions.
+
+Permission to copy, modify, and distribute this work, with or without modification, for any purpose and without fee or royalty is hereby granted, provided that you include the following on ALL copies of the work or portions thereof, including modifications:
+
+The full text of this NOTICE in a location viewable to users of the redistributed or derivative work.
+
+Any pre-existing intellectual property disclaimers, notices, or terms and conditions. If none exist, the W3C software and document short notice should be included.
+
+Notice of any changes or modifications, through a copyright statement on the new code or document such as "This software or document includes material copied from or derived from [title and URI of the W3C document]. Copyright © [$year-of-document] World Wide Web Consortium. https://www.w3.org/copyright/software-license-2023/"
+
+Disclaimers
+
+THIS WORK IS PROVIDED "AS IS," AND COPYRIGHT HOLDERS MAKE NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO, WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE SOFTWARE OR DOCUMENT WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+COPYRIGHT HOLDERS WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF ANY USE OF THE SOFTWARE OR DOCUMENT.
+
+The name and trademarks of copyright holders may NOT be used in advertising or publicity pertaining to the work without specific, written prior permission. Title to copyright in this work will at all times remain with copyright holders.
+```
+
+### T84
+
 Used by: Meslo LG.
 
 ```text
@@ -5557,7 +5716,7 @@ limitations under the License.
    limitations under the License.
 ```
 
-### T82
+### T85
 
 Used by: Nerd Fonts.
 
@@ -5585,7 +5744,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T83
+### T86
 
 Used by: Codicons and Font Awesome glyphs.
 
@@ -5987,7 +6146,7 @@ public licenses.
 Creative Commons may be contacted at creativecommons.org.
 ```
 
-### T84
+### T87
 
 Used by: Pomicons and Weather Icons glyphs.
 
@@ -6080,7 +6239,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-### T85
+### T88
 
 Used by: Inter.
 
@@ -6179,7 +6338,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-### T86
+### T89
 
 Used by: JetBrains Mono.
 

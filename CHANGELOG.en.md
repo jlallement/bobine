@@ -4,11 +4,26 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### New
+
+- **Office skills in a chat** (macOS): Settings › Conversations › Chat offers “Office skills”,
+  the skills published by Anthropic under the Apache 2.0 license, so the agent reads and writes
+  clean Word, Excel, PowerPoint and PDF files. Turned on, they are added to each chat’s folder.
+  Bobine checks their tools without installing anything: if some are missing, it shows the
+  command to paste in Terminal, with “Copy”. In the thread, the card says which skill the agent
+  opened (“skill · xlsx”), and an Office document attached to a chat suggests them once. The
+  Office format validation schemas (Ecma) ship with them: the agent can check the documents it
+  writes.
+
 ### Fixes
 
 - **Restoring files**: restoring files (by editing a message to start again from there, or with
   “Revert this change”) never writes outside the conversation’s folder any more, not even through
-  a symbolic link; such a file is left untouched, and the thread says so.
+  a symbolic or hard link; such a file is left untouched, and the thread says so. A named pipe in
+  place of a file no longer blocks “Branch from this message” or the revert.
+- **Branching from a message in a chat**: the “Restore … to their state at that point” box
+  restores the new chat’s documents; the original chat’s documents no longer change (they used to
+  be rolled back, and documents created since were deleted).
 - **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
   merge from the Git tab is no longer possible while an agent is replying in the project folder:
   the files it is writing are no longer set aside from under it. Try again once its turn ends.

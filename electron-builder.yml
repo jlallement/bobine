@@ -99,6 +99,12 @@ mac:
   extraResources:
     - from: vendor/axe
       to: axe
+    # Skills Office de la Discussion (fiche 296, ADR-0079) : les quatre skills publiés par
+    # Anthropic sous licence Apache 2.0, au commit figé de `vendor/office-skills.json`, avec les
+    # schémas XSD de `vendor/office-schemas.json` (Ecma intacts, points d'entrée de Bobine, R12) ;
+    # copiés dans le dossier d'une discussion quand ils sont activés.
+    - from: vendor/office-skills
+      to: office-skills
     # Langues de l'app déclarées à AppKit (fiche 272, recette : « Close All », « Enter Full Screen »
     # restaient en anglais) : `fr.lproj` / `en.lproj` dans Contents/Resources, avec
     # CFBundleLocalizations, pour que les éléments de menu ajoutés par macOS suivent la langue.

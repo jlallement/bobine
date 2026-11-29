@@ -154,6 +154,8 @@ export interface LabelledTool {
   status?: string
   /** Autorisation de la carte : en attente, la carte dit déjà ce qu'on demande (fiche 128). */
   permission?: { state: unknown }
+  /** Skill ouvert, nommé par la marque du main (fiche 296) : « skill · xlsx ». */
+  skill?: string
   /** Contenu de la carte : un diff sans ancien texte fait une création (fiche 203). */
   content?: readonly LabelledContent[]
 }
@@ -489,6 +491,8 @@ function commandLabel(item: LabelledTool, workspace: string | undefined): ToolLa
 
 /** Ce que la carte affiche : le libellé, sinon le titre de l'agent nettoyé (fiche 125). */
 export function toolText(item: LabelledTool, workspace?: string, rootName?: string): string {
+  // Skill ouvert (fiche 296) : le même texte que sa carte, partout (groupe, travail en cours).
+  if (item.skill) return t('toolCall.skill', { name: item.skill })
   return toolLabel(item, workspace, rootName)?.text ?? cleanTitle(item.title, workspace)
 }
 

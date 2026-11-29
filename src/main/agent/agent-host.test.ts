@@ -835,6 +835,57 @@ describe('AgentHost', () => {
       await t.until(() => t.host.snapshot().status === 'ready')
       t.stop()
     })
+
+    it('réponse tardive pendant que l’agent travaille encore : partie à la fin du tour ; au « prêt » de la fin de tour, pas relançable (fiche 296)', async () => {
+      // Au « prêt » émis par la fin de tour, avant la réponse tardive : une relance des skills
+      // Office décidée là l'aurait perdue (hôte arrêté en pleine fin de tour).
+      const atReady: boolean[] = []
+      const events: AgentEvent[] = []
+      let wasBusy = false
+      const seen: { host?: AgentHost } = {}
+      const t = await withAppTools('question-bob', {
+        askUserWaitMs: 100,
+        profile: mockProfile('question-bob', 150),
+        emit: (event) => {
+          events.push(event)
+          if (event.type !== 'status') return
+          if (event.snapshot.status === 'busy') wasBusy = true
+          else if (wasBusy && event.snapshot.status === 'ready' && seen.host) {
+            atReady.push(seen.host.restartable)
+          }
+        }
+      })
+      seen.host = t.host
+      const question = () =>
+        events.find(
+          (e): e is Extract<AgentEvent, { type: 'elicitation-request' }> =>
+            e.type === 'elicitation-request'
+        )
+      const turn = t.host.prompt('Fais un script')
+      await waitFor(() => !!question())
+      // La question a expiré (100 ms) : l'agent écrit le résultat de l'outil, encore au travail
+      // (150 ms par morceau) ; une réponse donnée maintenant est tardive.
+      await waitFor(() =>
+        events
+          .reduce(reduceTranscript, emptyTranscript)
+          .items.some((i) => i.kind === 'agent' && i.text.includes('Résultat de l’outil'))
+      )
+      expect(t.host.snapshot().status).toBe('busy')
+      t.host.respondElicitation(question()?.requestId ?? '', {
+        action: 'accept',
+        content: { answer: 'zsh' }
+      })
+      await turn
+      const late = () =>
+        events.filter((e) => e.type === 'user-message' && e.text.startsWith('Réponse à ta'))
+      await waitFor(() => late().length === 1)
+      await waitFor(() => t.host.snapshot().status === 'ready' && t.host.restartable)
+      // Premier « prêt » (émis par la fin du tour, réponse tardive pas encore partie) : pas
+      // relançable. Dernier (redit après la fin du tour de la réponse, plus rien à envoyer) : oui.
+      expect(atReady[0]).toBe(false)
+      expect(atReady.at(-1)).toBe(true)
+      t.stop()
+    }, 30_000)
   })
 
   describe('outils de l’app (fiche 029)', () => {

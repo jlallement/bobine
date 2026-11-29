@@ -1,0 +1,1361 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skills Office — maquettes (fiche 296)</title>
+    <style>
+      /*
+       * Fiche 296 (gabarit repris de la maquette 293). Fichier autonome : jetons, classes et mesures recopiés de l'app
+       * (src/renderer/src/themes.generated.css, styles.css : .settings-*, .mcp-*, .btn, .switch,
+       * .segmented, .tool-row, .msg-user), icônes Lucide de l'app en SVG brut. Polices livrées
+       * avec l'app, par chemin relatif dans le dépôt ; polices du système en repli.
+       * Thème : celui du système, ou forcé par les boutons en haut (data-theme).
+       */
+      :root {
+        --bg: #faf9f5;
+        --sidebar: #f3f1ea;
+        --surface: #ffffff;
+        --surface-2: #f0eee6;
+        --surface-3: #e8e5db;
+        --border: #e3e0d6;
+        --border-strong: #8f8b81;
+        --text: #2b2a26;
+        --text-2: #4d4b45;
+        --muted: #6d6b64;
+        --accent: #b75534;
+        --accent-hover: #a34c2e;
+        --on-accent: #ffffff;
+        --ok: #22683a;
+        --ok-soft: #e6f4ea;
+        --warn: #905f18;
+        --warn-soft: #fbf1df;
+        --err: #b3261e;
+        --err-soft: #fbe7e4;
+        --code-bg: #f4f2ec;
+        --backdrop: #b4b3ad;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #262624;
+          --sidebar: #1f1e1d;
+          --surface: #30302e;
+          --surface-2: #383835;
+          --surface-3: #42413d;
+          --border: #3e3d39;
+          --border-strong: #7d7b74;
+          --text: #f0eee6;
+          --text-2: #d4d1c7;
+          --muted: #a6a39a;
+          --accent: #db8062;
+          --accent-hover: #e3937a;
+          --on-accent: #1a1918;
+          --ok: #7fcb93;
+          --ok-soft: #233a2a;
+          --warn: #e0a84f;
+          --warn-soft: #3d3222;
+          --err: #f08a7a;
+          --err-soft: #432a27;
+          --code-bg: #1f1e1d;
+          --backdrop: #121211;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme='dark'] {
+        --bg: #262624;
+        --sidebar: #1f1e1d;
+        --surface: #30302e;
+        --surface-2: #383835;
+        --surface-3: #42413d;
+        --border: #3e3d39;
+        --border-strong: #7d7b74;
+        --text: #f0eee6;
+        --text-2: #d4d1c7;
+        --muted: #a6a39a;
+        --accent: #db8062;
+        --accent-hover: #e3937a;
+        --on-accent: #1a1918;
+        --ok: #7fcb93;
+        --ok-soft: #233a2a;
+        --warn: #e0a84f;
+        --warn-soft: #3d3222;
+        --err: #f08a7a;
+        --err-soft: #432a27;
+        --code-bg: #1f1e1d;
+        --backdrop: #121211;
+        color-scheme: dark;
+      }
+      :root {
+        --radius-xs: 4px;
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 20px;
+        --radius-pill: 999px;
+        --density-tool-pad: 6px;
+        --font-ui:
+          'Bobine Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        --font-mono: 'Bobine JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+      }
+      @font-face {
+        font-family: 'Bobine Inter';
+        src: url('../../src/renderer/src/assets/fonts/InterVariable.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'Bobine JetBrains Mono';
+        src: url('../../src/renderer/src/assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-ui);
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        padding: 24px 16px 64px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        border: none;
+        background: none;
+        padding: 0;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      svg.i {
+        width: var(--s, 15px);
+        height: var(--s, 15px);
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+
+      /* ===== Page de la maquette ===== */
+      .page {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+      .page > h1 {
+        font-size: 20px;
+        margin: 0 0 6px;
+      }
+      .page > p,
+      .page > ul {
+        color: var(--text-2);
+        line-height: 1.55;
+        max-width: 820px;
+        margin: 6px 0;
+      }
+      .theme-switch {
+        display: flex;
+        gap: 6px;
+        margin: 14px 0 6px;
+      }
+      .planche {
+        margin: 40px 0 0;
+        padding: 18px 0 0;
+        border-top: 1px solid var(--border);
+      }
+      .planche > h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .planche > .legend {
+        color: var(--text-2);
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 0 0 12px;
+        max-width: 860px;
+      }
+      .legend code,
+      .page code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        background: var(--code-bg);
+        padding: 1px 4px;
+        border-radius: var(--radius-xs);
+      }
+      .frame-label {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 14px 0 6px;
+      }
+      .new {
+        outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+        outline-offset: 3px;
+        border-radius: var(--radius-sm);
+      }
+      /* Annotations : seulement sur demande (« Montrer ce qui change »), jamais dans les captures. */
+      body:not(.show-marks) .new {
+        outline: none;
+      }
+      /* Fond de la fenêtre principale derrière la feuille des Réglages. */
+      .shot {
+        display: inline-block;
+        padding: 18px;
+        background: var(--backdrop);
+        border-radius: 10px;
+      }
+      .shot.thread-shot {
+        background: var(--bg);
+        border: 1px solid var(--border);
+      }
+
+      /* ===== Réglages (copie de styles.css) ===== */
+      .settings-dialog {
+        display: flex;
+        overflow: clip;
+        background: var(--surface);
+        border-radius: 14px;
+        box-shadow: 0 10px 40px rgb(0 0 0 / 0.18);
+        min-height: 470px;
+      }
+      .settings-nav {
+        width: 210px;
+        flex-shrink: 0;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        padding: 18px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .settings-title {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 8px 12px;
+      }
+      .settings-search {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0 2px 10px;
+        padding: 6px 9px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .settings-nav-gap {
+        height: 14px;
+      }
+      .settings-nav-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--text-2);
+        font-size: 13.5px;
+        padding: 7px 10px;
+        border-radius: var(--radius-sm);
+      }
+      .settings-nav-item.active {
+        background: var(--surface-3);
+        color: var(--text);
+        font-weight: 500;
+      }
+      .settings-nav-item.active svg {
+        color: var(--accent);
+      }
+      .settings-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .settings-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 14px 10px 32px;
+      }
+      .settings-heading {
+        flex: 1;
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .settings-body {
+        flex: 1;
+        padding: 6px 32px 32px;
+      }
+      .icon-button {
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius-sm);
+        display: inline-grid;
+        place-items: center;
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+      .icon-button.small {
+        width: 26px;
+        height: 26px;
+      }
+      .settings-fold {
+        margin: 4px 0 10px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .settings-row-hint {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin: 3px 0 0;
+        line-height: 1.45;
+      }
+      .settings-row-hint a {
+        color: var(--accent);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .settings-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+      }
+      .settings-list li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 16px;
+        font-size: 13.5px;
+      }
+      .settings-list li + li {
+        border-top: 1px solid var(--border);
+      }
+      .settings-list li.wrap {
+        flex-wrap: wrap;
+      }
+      .confirm-row {
+        flex: 1 1 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        background: var(--err-soft);
+        font-size: 12.5px;
+      }
+      .confirm-row > span {
+        flex: 1 1 auto;
+        min-width: 0;
+        color: var(--text);
+      }
+      .icon-button.pressed {
+        background: var(--surface-3);
+        color: var(--err);
+      }
+      .segmented {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+      }
+      .segmented button {
+        white-space: nowrap;
+        color: var(--text-2);
+        font-size: 12px;
+        padding: 3px 10px;
+        border-radius: var(--radius-sm);
+      }
+      .segmented button.active {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow:
+          0 1px 2px rgb(0 0 0 / 0.12),
+          inset 0 0 0 1px var(--border);
+      }
+      .segmented .count {
+        color: var(--muted);
+        margin-left: 3px;
+      }
+      .switch {
+        position: relative;
+        display: inline-block;
+        width: 38px;
+        height: 22px;
+        flex-shrink: 0;
+      }
+      .switch span {
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-pill);
+        background: var(--accent);
+      }
+      .switch span::after {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: var(--radius-pill);
+        background: #fff;
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+        transform: translateX(16px);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 6px 14px;
+        border-radius: var(--radius-sm);
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        white-space: nowrap;
+      }
+      .btn.small {
+        padding: 4px 10px;
+        font-size: 12px;
+        min-height: 28px;
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      .btn.primary:disabled {
+        background: var(--surface-3);
+        border-color: var(--surface-3);
+        color: var(--muted);
+      }
+      .btn.ghost {
+        border-color: transparent;
+        background: transparent;
+        color: var(--text-2);
+      }
+      .btn.danger {
+        background: var(--err);
+        border-color: var(--err);
+        color: var(--surface);
+      }
+      .mcp-settings {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .mcp-settings > .settings-list,
+      .mcp-settings > .settings-row-hint {
+        align-self: stretch;
+      }
+      .mcp-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .mcp-server-text {
+        flex: 1;
+        min-width: 0;
+      }
+      .mcp-server-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+      }
+      .mcp-badge {
+        font-size: 11px;
+        font-weight: 400;
+        padding: 1px 6px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        color: var(--muted);
+      }
+      .mcp-server-detail {
+        font-size: 11.5px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: var(--font-mono);
+      }
+      .mcp-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: var(--radius-pill);
+        flex-shrink: 0;
+        background: var(--border-strong);
+      }
+      .mcp-dot.ok {
+        background: var(--ok);
+      }
+      .mcp-dot.error {
+        background: var(--err);
+      }
+      .mcp-dot.testing,
+      .mcp-dot.warn {
+        background: var(--warn);
+      }
+      .mcp-test {
+        display: flex;
+        align-items: flex-start;
+        gap: 5px;
+        margin-top: 2px;
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
+      .mcp-test.error {
+        color: var(--err);
+      }
+      .mcp-test.ok {
+        color: var(--ok);
+      }
+      .mcp-test svg {
+        margin-top: 2px;
+      }
+
+      .link {
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: var(--accent);
+        font-weight: 500;
+        border-radius: var(--radius-xs);
+        white-space: nowrap;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .link:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+        outline-offset: 2px;
+      }
+      .link.pressed {
+        color: var(--err);
+        text-decoration: underline;
+      }
+      .mcp-preset code {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        background: var(--surface-2);
+        padding: 1px 5px;
+        border-radius: var(--radius-xs);
+        color: var(--text);
+      }
+      .spin {
+        animation: spin 1.2s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .pulse {
+        animation: pulse 1s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      /* ===== Fil (copie de styles.css) ===== */
+      .thread {
+        width: 640px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        font-size: 15px;
+      }
+      .thread.narrow {
+        width: 420px;
+      }
+      .msg-user {
+        align-self: flex-end;
+        max-width: 85%;
+        padding: 10px 16px;
+        border-radius: var(--radius-lg);
+        background: var(--surface-2);
+        line-height: 1.5;
+        font-size: 14px;
+      }
+      .thought {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .tools {
+        display: flex;
+        flex-direction: column;
+      }
+      .tool-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: var(--density-tool-pad) 10px;
+        margin: 0 -10px;
+        border-radius: var(--radius-sm);
+        color: var(--text-2);
+        font-size: 13.5px;
+      }
+      .tool-icon {
+        color: var(--muted);
+      }
+      .tool-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tool-title .srv {
+        color: var(--muted);
+      }
+      .tool-state {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .msg-agent {
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      .side-by-side {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+
+      /* ===== Réglages : gabarit des lignes (copie de styles.css, fiche 136) ===== */
+      .settings-body h3 {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 22px 4px 8px;
+      }
+      .settings-body section > h3:first-child {
+        margin-top: 6px;
+      }
+      .settings-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+      }
+      .settings-row {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .settings-row:last-child {
+        border-bottom: 0;
+      }
+      .settings-row.wrap {
+        flex-wrap: wrap;
+      }
+      .settings-row-text {
+        flex: 1;
+        min-width: 0;
+      }
+      .settings-row-label {
+        font-size: 14px;
+      }
+      .settings-input {
+        width: 220px;
+        font: inherit;
+        font-size: 13px;
+        padding: 6px 9px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        display: inline-flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .settings-advanced {
+        margin-top: 22px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-2);
+      }
+      .settings-advanced small {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      /* ===== Nouveau (fiche 296) : la ligne « Outils pour les documents Office » ===== */
+      /* Ligne d'état sous l'aide : au poids de .mcp-test et de la ligne d'état de la fiche 293. */
+      .office-state {
+        display: block;
+        margin-top: 4px;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      /* Texte de l'état : du texte courant (il passe à la ligne mot par mot), icône en tête. */
+      .office-state .st {
+        display: inline;
+        min-width: 0;
+      }
+      .office-state .st > svg {
+        vertical-align: -2px;
+        margin-right: 5px;
+      }
+      .office-state.ok .st {
+        color: var(--ok);
+      }
+      .office-state.warn .st {
+        color: var(--warn);
+      }
+      .office-state.err .st {
+        color: var(--err);
+      }
+      .office-state .act {
+        display: inline-flex;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .office-state .sep {
+        color: var(--muted);
+      }
+      .office-state code {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        background: var(--surface-2);
+        padding: 0 4px;
+        border-radius: var(--radius-xs);
+        color: var(--text);
+        white-space: nowrap;
+      }
+      .office-state svg {
+        flex-shrink: 0;
+      }
+      /* Barre de progression, dans la ligne (80 px). */
+      .bar {
+        display: inline-block;
+        width: 80px;
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: var(--surface-3);
+        overflow: hidden;
+        vertical-align: middle;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: inherit;
+      }
+      .office-row .confirm-row > span {
+        flex: 1 1 240px;
+      }
+      .office-row .switch {
+        align-self: flex-start;
+        margin-top: 2px;
+      }
+      .switch.off span {
+        background: var(--border-strong);
+      }
+      .switch.off span::after {
+        transform: none;
+      }
+      /* Commande à coller : en entier, sélectionnable, « Copier » à côté. */
+      .cmd {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .cmd pre {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background: var(--code-bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        /* Jamais de ligature (« >= » doit rester « >= ») : on voit ce qu'on colle. */
+        font-variant-ligatures: none;
+        font-feature-settings:
+          'calt' 0,
+          'liga' 0;
+      }
+      .cmd-copy {
+        flex-shrink: 0;
+      }
+      .office-row .btn {
+        align-self: flex-start;
+        margin-top: 2px;
+      }
+
+      /* ===== Discussion : fil, cartes, saisie (copie de styles.css et discussion.css) ===== */
+      .thread .msg-user .attach {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 4px 9px;
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 12.5px;
+        color: var(--text-2);
+      }
+      .msg-user .attach-wrap {
+        display: block;
+      }
+      .tool-row .tool-cmd {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+      }
+      .document-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 2px 0 6px;
+      }
+      .document-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        max-width: 560px;
+      }
+      .document-icon {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+        color: var(--accent);
+      }
+      .document-text {
+        flex: 1;
+        min-width: 0;
+      }
+      .document-name {
+        font-weight: 600;
+        font-size: 14px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .document-meta {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .composer {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: 0 1px 6px rgb(0 0 0 / 0.06);
+        padding: 12px 10px 8px 16px;
+      }
+      .composer .placeholder {
+        color: var(--muted);
+        font-size: 14px;
+        padding: 4px 0 14px;
+      }
+      .composer .chips {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .composer .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--bg);
+        font-size: 12.5px;
+      }
+      .composer .chip small {
+        color: var(--muted);
+      }
+      .composer-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .composer-foot .grow {
+        flex: 1;
+      }
+      .send {
+        width: 30px;
+        height: 30px;
+        border-radius: var(--radius-pill);
+        background: var(--accent);
+        color: var(--on-accent);
+        display: grid;
+        place-items: center;
+      }
+      /* Ligne « une fois » sous la saisie (D8), au poids d'une aide. */
+      .composer-tip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 6px;
+        margin: 8px 6px 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .composer-tip .act {
+        display: inline-flex;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .composer-tip .link {
+        font-size: 12px;
+      }
+      .discussion-shot {
+        width: 640px;
+      }
+      .discussion-shot.narrow {
+        width: 420px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>Skills Office — maquettes</h1>
+      <p>
+        Fiche <code>docs/features/296-skills-office.md</code> (statut : spec, révisée après les
+        décisions de Jérôme du 2026-11-28 : « Bobine vérifie, tu installes »). Réglages ›
+        Conversations, nouvelle partie « Discussion » : une ligne « Skills Office », un
+        interrupteur, et une ligne d’état au gabarit de la fiche 293 (un état = une ligne, actions
+        en liens). Puis ce que voit l’utilisateur dans une Discussion.
+      </p>
+      <ul>
+        <li>
+          Fenêtre des Réglages à sa largeur réelle (940 px) puis à la plus étroite (736 px). Fond de
+          la fenêtre principale autour. Fil de la Discussion à 640 px, et 420 px pour l’étroit.
+        </li>
+        <li>
+          Les planches montrent l’écran tel qu’il serait, sans aucune annotation dessinée. Ce qui
+          est nouveau est dit dans la légende de chaque planche.
+        </li>
+        <li>
+          Bobine n’installe ni ne télécharge rien : elle pose les skills qu’elle livre, vérifie les
+          outils et, s’il en manque, montre la commande à coller dans Terminal. « Python 3.13 » :
+          valeur d’exemple.
+        </li>
+        <li>Textes en français ; les clés et l’anglais sont dans la fiche.</li>
+      </ul>
+      <div class="theme-switch">
+        <button class="btn small" data-set-theme="light">Clair</button>
+        <button class="btn small" data-set-theme="dark">Sombre</button>
+        <button class="btn small" data-set-theme="">Système</button>
+      </div>
+      <div id="planches"></div>
+    </div>
+    <script>
+      const ICONS = {
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        'circle-x': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+        'triangle-alert':
+          '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        'loader-circle': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+        wrench:
+          '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>',
+        'square-terminal':
+          '<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
+        'file-text':
+          '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        'folder-open':
+          '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+        eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+        paperclip:
+          '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+        'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        settings:
+          '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+        palette:
+          '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
+        bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+        keyboard:
+          '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+        'messages-square':
+          '<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/>',
+        bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+        users:
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+        bookmark:
+          '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>',
+        plug: '<path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/>',
+        'square-slash':
+          '<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="9" x2="15" y1="15" y2="9"/>',
+        shield:
+          '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+        'hard-drive':
+          '<path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/>',
+        stethoscope:
+          '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
+        sparkles:
+          '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+        search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+        'book-open':
+          '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'
+      }
+      const icon = (name, size = 15, cls = '') =>
+        `<svg class="i ${cls}" style="--s:${size}px" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ''}</svg>`
+
+      const NAV = [
+        ['settings', 'Général'],
+        ['palette', 'Apparence'],
+        ['bell', 'Notifications'],
+        ['keyboard', 'Raccourcis clavier'],
+        null,
+        ['messages-square', 'Conversations', true],
+        ['bot', 'Agents'],
+        ['users', 'Rôles'],
+        ['bookmark', 'Mémoire'],
+        ['plug', 'Serveurs MCP'],
+        ['square-slash', 'Commandes'],
+        null,
+        ['shield', 'Confidentialité'],
+        ['hard-drive', 'Données'],
+        ['stethoscope', 'Diagnostic'],
+        ['sparkles', 'Nouveautés']
+      ]
+
+      function dialog(width, body) {
+        const nav = NAV.map((item) =>
+          item
+            ? `<div class="settings-nav-item${item[2] ? ' active' : ''}">${icon(item[0], 16)}${item[1]}</div>`
+            : '<div class="settings-nav-gap"></div>'
+        ).join('')
+        return `<div class="shot"><div class="settings-dialog" style="width:${width}px">
+          <nav class="settings-nav"><div class="settings-title">Réglages</div>
+            <div class="settings-search">${icon('search', 14)}Rechercher</div>${nav}</nav>
+          <div class="settings-main">
+            <div class="settings-header"><h2 class="settings-heading">Conversations</h2>
+              <button class="icon-button" aria-label="Fermer les réglages">${icon('x', 16)}</button></div>
+            <div class="settings-body"><section>${body}</section></div>
+          </div></div></div>`
+      }
+
+      // Haut de la page, tel qu'aujourd'hui (ConversationSettings.tsx).
+      const select = (v) =>
+        `<span class="settings-input" style="width:190px">${v}${icon('chevron-down', 13)}</span>`
+      const NEW_CONVERSATION = `<h3>Nouvelle conversation</h3>
+        <div class="settings-card">
+          <div class="settings-row"><div class="settings-row-text"><div class="settings-row-label">Agent</div></div>${select('Comme maintenant')}</div>
+          <div class="settings-row"><div class="settings-row-text"><div class="settings-row-label">Dossier</div></div>${select('Comme maintenant')}</div>
+          <div class="settings-row"><div class="settings-row-text"><div class="settings-row-label">Mode</div>
+            <div class="settings-row-hint">Plan : l’agent prépare un plan sans rien modifier (Maj+Tab change en cours de route).</div></div>
+            <div class="segmented"><button class="active">Comme la dernière fois</button><button>Exécution</button><button>Plan</button></div></div>
+        </div>`
+      const ADVANCED = `<div class="settings-advanced">${icon('chevron-right', 13)}Avancé<small> · Travaux délégués, conversations gardées actives</small></div>`
+
+      const HINT =
+        'Pour que l’agent lise et produise des Word, Excel, PowerPoint et PDF propres : les skills publiés par Anthropic sous licence Apache 2.0.'
+
+      /** Une ligne d'état : classe, icône, texte, actions en liens. */
+      const stateLine = (cls, ic, text, actions = [], title = '') => {
+        // Le premier « · » colle au texte (aucune coupure avant lui) ; les liens restent ensemble.
+        const acts = actions.length
+          ? `<span class="sep">&nbsp;·</span> <span class="act">${actions
+              .map(
+                (a, i) =>
+                  `${i ? '<span class="sep">·</span>' : ''}<button class="link">${a}</button>`
+              )
+              .join('')}</span>`
+          : ''
+        return `<div class="office-state ${cls}" role="status" aria-live="polite"${title ? ` title="${title}"` : ''}><span class="st">${ic}${text}</span>${acts}</div>`
+      }
+
+      /** Interrupteur de la ligne (comme celui d'un serveur MCP). */
+      const toggle = (on) =>
+        `<button class="switch${on ? '' : ' off'}" role="switch" aria-checked="${on}" aria-label="Activer les skills Office"><span></span></button>`
+
+      /** La ligne « Skills Office ». */
+      const officeRow = (on, lines, extra = '') => `<h3>Discussion</h3>
+        <div class="settings-card">
+          <div class="settings-row office-row">
+            <div class="settings-row-text">
+              <div class="settings-row-label">Skills Office</div>
+              <div class="settings-row-hint">${HINT}</div>
+              ${lines}
+              ${extra}
+            </div>
+            ${on === null ? '' : toggle(on)}
+          </div>
+        </div>`
+
+      const I = {
+        info: icon('info', 12),
+        ok: icon('circle-check', 12),
+        warn: icon('triangle-alert', 12),
+        err: icon('circle-x', 12)
+      }
+      const TOOLS = '~/Library/Application Support/Bobine/office-tools'
+      const CMD =
+        'python3 -c \'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10 or newer is required")\' &amp;&amp; python3 -m venv "$HOME/Library/Application Support/Bobine/office-tools/python" &amp;&amp; "$HOME/Library/Application Support/Bobine/office-tools/python/bin/python" -m pip install --only-binary :all: openpyxl pandas lxml defusedxml pypdf pdfplumber reportlab python-pptx pillow &amp;&amp; npm install --prefix "$HOME/Library/Application Support/Bobine/office-tools/node" --ignore-scripts --no-audit --no-fund docx pptxgenjs'
+      const commandBlock = `<div class="cmd"><pre tabindex="0" aria-label="Commande à coller dans Terminal">${CMD}</pre>
+          <button class="btn small cmd-copy">${icon('copy', 13)}Copier</button></div>`
+      const READY = stateLine(
+        'ok',
+        I.ok,
+        'Prêts · Python 3.13 et bibliothèques trouvés',
+        ['Licences', 'Vérifier'],
+        'Skills du 16 novembre 2026 (e4bb5d9) · outils dans ' + TOOLS
+      )
+      const NO_LO = stateLine(
+        '',
+        I.info,
+        'Sans LibreOffice : ni aperçu PDF, ni recalcul des formules',
+        ['Pourquoi ?']
+      )
+      const NO_NODE = stateLine(
+        '',
+        I.info,
+        'Sans Node : Word et PowerPoint neufs faits sans leur bibliothèque',
+        ['Pourquoi ?']
+      )
+
+      const PLANCHES = [
+        {
+          id: 'avant',
+          title: '0 — Aujourd’hui : Réglages › Conversations',
+          legend: 'Pour comparer : la page telle qu’elle est dans la 1.2 (Avancé replié).',
+          body: () => `${NEW_CONVERSATION}${ADVANCED}`
+        },
+        {
+          id: 'desactive',
+          title: '1 — Désactivé',
+          legend:
+            '<strong>Nouveau</strong> : la partie « Discussion » et la ligne « Skills Office », avec un interrupteur comme celui d’un serveur MCP (« Activer » / « Désactiver ») : Bobine n’installe rien, elle pose ou cesse de poser des fichiers qu’elle livre. Aucun outil n’est vérifié tant que c’est éteint.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              false,
+              stateLine(
+                '',
+                I.info,
+                'Word, Excel, PowerPoint et PDF · posés dans chaque discussion ; leurs outils s’installent à part'
+              )
+            )}${ADVANCED}`
+        },
+        {
+          id: 'manquants',
+          title: '2 — Activé, outils manquants (la commande)',
+          legend:
+            'Juste après l’activation sur un Mac sans les outils. La commande s’affiche en entier, pour qu’on voie ce qu’on colle ; elle est constante (aucun nom de dossier ni valeur de l’utilisateur). « Copier » la met dans le presse-papiers. Les skills sont posés quand même. « Vérifier » relance la vérification, sans rien installer.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('warn', I.warn, 'Outils manquants : openpyxl, pandas, lxml, pypdf…', [
+                'Vérifier'
+              ]),
+              commandBlock
+            )}${ADVANCED}`
+        },
+        {
+          id: 'copiee',
+          title: '3 — Commande copiée',
+          legend:
+            'Après « Copier ». Rien n’est lancé par Bobine. Une fois la commande passée dans Terminal, « Vérifier » mène à la planche 5.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('ok', I.ok, 'Commande copiée : collez-la dans Terminal, puis vérifiez.', [
+                'Vérifier'
+              ]),
+              commandBlock
+            )}${ADVANCED}`
+        },
+        {
+          id: 'sans-python',
+          title: '4 — Python 3.10 ou plus introuvable',
+          legend:
+            'Le Python de macOS est en 3.9, trop ancien pour les skills (relevé) ; Bobine ne l’appelle jamais. Pas de commande : elle échouerait. « python.org » ouvre la page de téléchargement dans le navigateur ; Bobine ne télécharge rien.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              stateLine('warn', I.warn, 'Python 3.10 ou plus introuvable sur ce Mac', [
+                'python.org',
+                'Vérifier'
+              ])
+            )}${ADVANCED}`
+        },
+        {
+          id: 'prets',
+          title: '5 — Activé, outils complets (LibreOffice absent)',
+          legend:
+            'Info-bulle : date et commit des skills, emplacement des outils. « Licences » ouvre les textes livrés (fiche 217). Deuxième ligne : ce qui manque sans LibreOffice, facultatif, jamais installé ni proposé au téléchargement.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY + NO_LO)}${ADVANCED}`
+        },
+        {
+          id: 'prets-lo',
+          title: '6 — Activé, outils complets, LibreOffice trouvé',
+          legend:
+            'LibreOffice trouvé dans <code>/Applications</code> : l’agent de la Discussion reçoit son chemin. Une seule ligne.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY)}${ADVANCED}`
+        },
+        {
+          id: 'sans-node',
+          title: '7 — Activé, Python complet, Node absent',
+          legend:
+            'Node est facultatif : sans lui, l’agent crée les Word et PowerPoint neufs à sa façon (qualité à relever, R9) et retouche les existants en Python. Quand Node est absent, la commande proposée n’a pas sa partie <code>npm</code>.',
+          body: () => `${NEW_CONVERSATION}${officeRow(true, READY + NO_NODE + NO_LO)}${ADVANCED}`
+        },
+        {
+          id: 'meme-nom',
+          title: '8 — Un skill du même nom existe déjà',
+          legend:
+            'Bobine regarde seulement si <code>~/.agents/skills/xlsx</code> (ou <code>~/.claude/skills</code>, <code>~/.bob/skills</code>…) existe, sans le lire ni le toucher. « pourrait » tant que la règle de priorité n’est pas relevée (R4).',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              true,
+              READY +
+                stateLine(
+                  'warn',
+                  I.warn,
+                  'Un skill « xlsx » existe déjà dans <code>~/.agents/skills</code> : l’agent pourrait prendre le vôtre'
+                )
+            )}${ADVANCED}`
+        },
+        {
+          id: 'desactive-apres',
+          title: '9 — Désactivé après usage',
+          legend:
+            'Pas de confirmation : rien n’est perdu. Les skills sont retirés de chaque discussion à sa session suivante. Les outils, installés par l’utilisateur, restent où ils sont : Bobine ne les supprime jamais et dit où ils sont.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(
+              false,
+              stateLine(
+                '',
+                I.info,
+                `Plus posés dans les discussions · les outils restent dans <code>${TOOLS}</code>`,
+                ['Afficher dans le Finder']
+              )
+            )}${ADVANCED}`
+        },
+        {
+          id: 'plateforme',
+          title: '10 — Linux, Windows (préversion)',
+          legend: 'Tant que R15 n’est pas relevé : pas d’interrupteur.',
+          body: () =>
+            `${NEW_CONVERSATION}${officeRow(null, stateLine('', I.info, 'Pas encore disponible sur Linux et Windows'))}${ADVANCED}`
+        }
+      ]
+
+      // ===== Discussion =====
+      const toolRow = (ic, title, mono = false) =>
+        `<div class="tool-row"><span class="tool-icon">${icon(ic, 14)}</span><span class="tool-title${mono ? ' tool-cmd' : ''}">${title}</span><span class="tool-state">${icon('check', 13)}</span></div>`
+      const docCard = (
+        name,
+        kind
+      ) => `<div class="document-cards" aria-label="Documents créés ou modifiés">
+          <div class="document-card"><span class="document-icon">${icon('file-text', 18)}</span>
+            <span class="document-text"><div class="document-name">${name}</div><div class="document-meta">${kind}</div></span>
+            <button class="btn small">Ouvrir</button><button class="btn small ghost">Enregistrer une copie…</button>
+            <button class="icon-button small" aria-label="Afficher dans le Finder">${icon('folder-open', 15)}</button></div></div>`
+      const thread = (
+        skillTitle,
+        narrow = false
+      ) => `<div class="shot thread-shot"><div class="thread${narrow ? ' narrow' : ''}">
+          <div class="msg-user">Crée un classeur Excel de suivi mensuel à partir de Budget.xlsx, avec une feuille de synthèse dont les totaux sont des formules.
+            <span class="attach-wrap"><span class="attach">${icon('file-text', 13)}Budget.xlsx</span></span></div>
+          <div class="thought">${icon('chevron-right', 13)}Réflexion</div>
+          <div class="tools">
+            ${toolRow('wrench', skillTitle)}
+            ${toolRow('file-text', 'Lire .')}
+            ${toolRow('square-terminal', "python - &lt;&lt;'PY' from openpyxl import load_workbook …", true)}
+            ${toolRow('square-terminal', "python - &lt;&lt;'PY' import openpyxl; wb = Workbook() …", true)}
+            ${toolRow('square-terminal', 'python scripts/office/validate.py Budget_suivi_mensuel.xlsx', true)}
+          </div>
+          <div class="msg-agent">J’ai créé <strong>Budget_suivi_mensuel.xlsx</strong> : une feuille « Suivi » par mois et par poste, et une « Synthèse » dont les totaux sont des formules <code>SUMIFS</code>. Sans LibreOffice, je n’ai pas pu recalculer les formules pour les vérifier.</div>
+          ${docCard('Budget_suivi_mensuel.xlsx', 'XLSX')}
+        </div></div>`
+      const SKILL_BEFORE = 'skill'
+      const SKILL_AFTER = '<span class="srv">skill ·</span> xlsx'
+
+      const composer = (
+        narrow = false
+      ) => `<div class="shot thread-shot"><div class="discussion-shot${narrow ? ' narrow' : ''}">
+          <div class="composer">
+            <div class="chips"><span class="chip">${icon('file-text', 14)}Note.docx <small>DOCX · 24 Ko</small></span></div>
+            <div class="placeholder">Posez une question, demandez un texte, joignez un document…</div>
+            <div class="composer-foot">${icon('paperclip', 15)}<span class="grow"></span>OpenCode · Big Pickle<span class="send">${icon('arrow-up', 15)}</span></div>
+          </div>
+          <div class="composer-tip" role="note"><span>Pour des documents Office plus propres, activez les skills Office.</span>
+            <span class="act"><button class="link">Réglages…</button><span class="sep">·</span><button class="link">Plus tard</button></span></div>
+        </div></div>`
+
+      const root = document.getElementById('planches')
+      let html = ''
+      for (const p of PLANCHES) {
+        html += `<section class="planche" id="${p.id}"><h2>${p.title}</h2><p class="legend">${p.legend}</p>
+          <div class="frame-label">Largeur réelle (940 px)</div><div class="frame" data-shot="${p.id}-940">${dialog(940, p.body())}</div>
+          <div class="frame-label">Fenêtre la plus étroite (736 px)</div><div class="frame" data-shot="${p.id}-736">${dialog(736, p.body())}</div></section>`
+      }
+      html += `<section class="planche" id="fil"><h2>11 — Dans une Discussion : le skill dans le fil, avant / après</h2>
+        <p class="legend"><strong>Nouveau</strong> : seulement le titre de la première carte, « skill · xlsx » au lieu de « skill » (nom lu dans l’entrée de l’appel, champ à relever : R2). Bob titre déjà « Using skill xlsx » : rien ne change pour lui. Les commandes et la carte du document produit sont celles d’aujourd’hui (fiche 224). Texte de l’agent : exemple.</p>
+        <div class="frame-label">Avant (OpenCode 2.3.0, relevé du 2026-11-28)</div><div class="frame" data-shot="fil-avant-640">${thread(SKILL_BEFORE)}</div>
+        <div class="frame-label">Après</div><div class="frame" data-shot="fil-apres-640">${thread(SKILL_AFTER)}</div>
+        <div class="frame-label">Après, fil étroit (420 px)</div><div class="frame" data-shot="fil-apres-420">${thread(SKILL_AFTER, true)}</div></section>`
+      html += `<section class="planche" id="astuce"><h2>12 — Dans une Discussion : la ligne « une fois »</h2>
+        <p class="legend"><strong>Nouveau</strong> : quand un <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code> ou <code>.pdf</code> est joint et que les skills sont désactivés ou leurs outils manquent, une ligne sous la saisie, une seule fois. « Réglages… » ouvre Réglages › Conversations sur la ligne ; « Plus tard » la fait disparaître pour de bon. <code>role="note"</code>, jamais de focus volé.</p>
+        <div class="frame-label">Saisie de la Discussion (640 px)</div><div class="frame" data-shot="astuce-640">${composer()}</div>
+        <div class="frame-label">Étroite (420 px)</div><div class="frame" data-shot="astuce-420">${composer(true)}</div></section>`
+      root.innerHTML = html
+
+      for (const b of document.querySelectorAll('[data-set-theme]')) {
+        b.addEventListener('click', () => {
+          const v = b.dataset.setTheme
+          if (v) document.documentElement.dataset.theme = v
+          else delete document.documentElement.dataset.theme
+        })
+      }
+      // Pour les captures : ?theme=dark force le thème.
+      const forced = new URLSearchParams(location.search).get('theme')
+      if (forced) document.documentElement.dataset.theme = forced
+    </script>
+  </body>
+</html>

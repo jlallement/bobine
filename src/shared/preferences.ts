@@ -221,6 +221,17 @@ export interface Preferences {
    * saisie, 0 à 5 couples agent et modèle. Ni bouton « Enregistrer », ni entrée dans les Réglages.
    */
   roundtableParticipants: RoundtableChoice[]
+  /**
+   * Skills Office de la Discussion (fiche 296, ADR-0079) : posés dans le dossier de chaque
+   * discussion à chaque lancement de son agent ; coupés, retirés au lancement suivant. Les outils,
+   * installés par l'utilisateur, ne sont jamais touchés.
+   */
+  officeSkills: boolean
+  /**
+   * La ligne « Pour des documents Office plus propres… » de la saisie d'une Discussion a déjà été
+   * montrée (fiche 296) : une seule fois.
+   */
+  officeTipSeen: boolean
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -262,7 +273,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   // Activée par défaut (décision de l'utilisateur, ADR-0066).
   updateCheck: true,
   // Rien de présélectionné au premier usage (fiche 285) : « Choisir les participants ».
-  roundtableParticipants: []
+  roundtableParticipants: [],
+  // Désactivés par défaut : l'utilisateur les active (fiche 296).
+  officeSkills: false,
+  officeTipSeen: false
 }
 
 export const TERMINAL_FONT_SIZES = { min: 9, max: 24 }
@@ -336,7 +350,9 @@ const BOOLEAN_PREFERENCES = [
   'commitDraftEnabled',
   'tipsEnabled',
   'codeLigatures',
-  'updateCheck'
+  'updateCheck',
+  'officeSkills',
+  'officeTipSeen'
 ] as const
 
 /** Nombre fini dans ses bornes (entier si demandé) ; sinon `undefined`. */
