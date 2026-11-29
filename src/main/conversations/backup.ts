@@ -21,6 +21,7 @@ import { t } from 'i18next'
 import type { BackupCheck } from '@shared/profile'
 import { PROFILE_FILE, PROFILE_FORMAT_VERSION, readProfileMark } from '../profile-format'
 import { fsyncDir } from '../storage'
+import { reposedByBobine } from '../office-skills/place'
 
 /** Fichier qui décrit une sauvegarde. */
 export const BACKUP_MANIFEST = 'bobine-sauvegarde.json'
@@ -176,12 +177,16 @@ export async function backupProfile(
         filter: (source) => !source.endsWith('.tmp')
       })
     }
-    // Discussions : leurs documents, sans lien symbolique (une sauvegarde n'en a jamais).
+    // Discussions : leurs documents, sans lien symbolique (une sauvegarde n'en a jamais), ni les
+    // skills Office posés par Bobine (copie de l'app, reposée au lancement : fiche 296).
     const discussions = join(userData, 'discussions')
     if (existsSync(discussions)) {
       await cp(discussions, join(partial, 'discussions'), {
         recursive: true,
-        filter: (source) => !source.endsWith('.tmp') && !lstatSync(source).isSymbolicLink()
+        filter: (source) =>
+          !source.endsWith('.tmp') &&
+          !lstatSync(source).isSymbolicLink() &&
+          !placedSkills(discussions, source)
       })
     }
     for (const name of ['approvals.json', 'scheduled-tasks.json', 'memory.approved.json']) {
@@ -208,6 +213,12 @@ export async function backupProfile(
     await rm(partial, { recursive: true, force: true }).catch(() => {})
     throw error
   }
+}
+
+/** `source`, sous `discussions/<id>/`, est-il ce que Bobine y a posé (skills Office) ? */
+function placedSkills(discussions: string, source: string): boolean {
+  const [id, ...rel] = relative(discussions, source).split(sep)
+  return !!id && rel.length > 0 && reposedByBobine(join(discussions, id), rel)
 }
 
 /** Un fichier facultatif absent n'est pas une erreur ; tout le reste en est une. */

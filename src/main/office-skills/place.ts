@@ -111,6 +111,25 @@ function placedByBobine(target: string): boolean | undefined {
   return lstatOrUndefined(join(target, PLACED_MARK))?.isFile() ?? false
 }
 
+/**
+ * Ce que Bobine a posé dans le dossier d'une discussion et repose à chaque lancement de l'agent :
+ * `rel`, chemin sous `folder`, est un skill marqué de `.agents/skills`, un dossier de travail d'une
+ * pose, ou `.agents` / `.agents/skills` créés par Bobine qui ne contiennent rien d'autre. Ce que
+ * l'utilisateur ou l'agent y a mis n'en est jamais (sauvegarde du profil, chasse 1.3).
+ */
+export function reposedByBobine(folder: string, rel: readonly string[]): boolean {
+  const [agents, skills, name, ...deeper] = rel
+  if (agents !== '.agents' || deeper.length > 0) return false
+  if (skills !== undefined && skills !== 'skills') return false
+  const dir = join(folder, ...rel)
+  if (!isRealDir(lstatOrUndefined(dir))) return false
+  if (name !== undefined) return WORK_NAME.test(name) || placedByBobine(dir) === true
+  if (!lstatOrUndefined(join(dir, CREATED_MARK))?.isFile()) return false
+  return readdirSync(dir).every(
+    (entry) => entry === CREATED_MARK || reposedByBobine(folder, [...rel, entry])
+  )
+}
+
 /** Fichiers d'un dossier (chemins relatifs, séparateur `/`), en refusant tout lien symbolique. */
 function filesOf(dir: string, base = dir): Map<string, Stats> | undefined {
   const files = new Map<string, Stats>()
