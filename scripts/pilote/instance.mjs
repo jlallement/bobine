@@ -18,6 +18,7 @@ import {
 } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect, sleep } from './cdp.mjs'
@@ -141,7 +142,9 @@ export function launchArgs({ base, port, options }) {
   const args = [...base]
   if (options.profil) args.push(`--user-data-dir=${resolve(options.profil)}`)
   else args.push('--profil-temporaire')
-  if (options['agents-neufs'] && !options.profil) args.push('--agents-neufs')
+  // Agents toujours sur un dossier personnel jetable (fiche 305), avec ou sans `--profil` : le
+  // vrai seulement avec `--agents-reels`. `--agents-neufs` est le défaut (gardé pour les recettes).
+  if (!options['agents-reels']) args.push('--agents-neufs')
   args.push(`--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1')
   // Boutons cliquables par leur nom avec computer use (arbre d'accessibilité toujours construit).
   args.push('--force-renderer-accessibility')
@@ -176,6 +179,48 @@ export function launchEnv(env, options) {
   return out
 }
 
+/** Début de la ligne de Bobine qui donne le HOME des agents isolés (`AGENTS_HOME_LOG` de l'app). */
+const AGENTS_HOME_LOG = 'Agents isolés : dossier personnel '
+
+/** Dossier personnel des agents isolés, lu dans la sortie de Bobine (le dernier lancement). */
+export function agentsHomeFromLog(text) {
+  let home
+  for (const line of text.split('\n')) {
+    const at = line.indexOf(AGENTS_HOME_LOG)
+    if (at >= 0) home = line.slice(at + AGENTS_HOME_LOG.length).trimEnd()
+  }
+  return home || undefined
+}
+
+/**
+ * Ligne « Agents : … » écrite au lancement (fiche 305), et si le lancement peut rester : avec
+ * `--profil`, des agents demandés isolés sans la ligne de Bobine (app d'avant la fiche 305, qui
+ * ignore `--agents-neufs` avec un dossier de données imposé) recevraient le vrai dossier personnel.
+ * Sur le profil temporaire, l'isolation existe depuis la fiche 148 : seul le chemin manque.
+ */
+export function agentsHomeReport({ options, log, home }) {
+  if (options['agents-reels']) {
+    return {
+      ok: true,
+      text: `Agents : VRAI dossier personnel ${home} (--agents-reels : connexions et fichiers réels des agents)`
+    }
+  }
+  const isolated = agentsHomeFromLog(log)
+  if (isolated) return { ok: true, text: `Agents : dossier personnel jetable ${isolated}` }
+  if (!options.profil) {
+    return {
+      ok: true,
+      text: 'Agents : dossier personnel jetable, dans le profil temporaire (chemin non annoncé par cette version de Bobine)'
+    }
+  }
+  return {
+    ok: false,
+    text:
+      'Bobine n’a pas isolé les agents avec --profil (version d’avant la fiche 305 ?) : arrêtée. ' +
+      'Sans --profil, ou --agents-reels pour leur donner le vrai dossier personnel'
+  }
+}
+
 /** Prête : un point d'état d'agent posé, ou l'accueil (premier lancement) affiché. */
 const READY = `!!document.querySelector('.agent-avatar .status-dot, [data-testid=onboarding], [data-testid=welcome]')`
 
@@ -189,7 +234,10 @@ export async function launch(options) {
   const journal = resolve(options.journal ?? join(piloteDir(), 'sessions', stamp()))
   mkdirSync(join(journal, 'captures'), { recursive: true })
   const { command, args: base, packaged } = appCommand(options.app)
-  const log = openSync(join(journal, 'bobine.log'), 'a')
+  const logFile = join(journal, 'bobine.log')
+  // Sortie de ce lancement seulement (`--journal` peut reprendre un dossier déjà écrit).
+  const logStart = fileSize(logFile)
+  const log = openSync(logFile, 'a')
   const child = spawn(command, launchArgs({ base, port, options }), {
     env: launchEnv(process.env, options),
     detached: true,
@@ -215,7 +263,19 @@ export async function launch(options) {
     writeInstance({ ...instance, arretee: new Date().toISOString() })
     throw error
   }
-  return instance
+  const agents = agentsHomeReport({
+    options,
+    log: readFileSync(logFile).subarray(logStart).toString('utf8'),
+    home: homedir()
+  })
+  if (!agents.ok) {
+    killGroup(instance.pid)
+    writeInstance({ ...instance, arretee: new Date().toISOString() })
+    throw new Error(agents.text)
+  }
+  const ready = { ...instance, agents: agents.text }
+  writeInstance(ready)
+  return ready
 }
 
 /**

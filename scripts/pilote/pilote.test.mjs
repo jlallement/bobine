@@ -5,16 +5,30 @@
  */
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import { clickLabel } from './actions.mjs'
 import { frenchTypography as appTypography } from '../../src/shared/i18n/typography'
-import { formatDuration, parseArgs, parseDuration } from './args.mjs'
+import {
+  checkLaunchOptions,
+  formatDuration,
+  parseArgs,
+  parseDuration,
+  UsageError
+} from './args.mjs'
 import { excerpt, formatState, toolsLine, turnLine } from './etat.mjs'
-import { appCommand, launchArgs, launchEnv, ours } from './instance.mjs'
+import {
+  agentsHomeFromLog,
+  agentsHomeReport,
+  appCommand,
+  launchArgs,
+  launchEnv,
+  ours
+} from './instance.mjs'
 import { appendEntry, formatSummary, readEntries, summarize } from './journal.mjs'
 import { busy, EXIT_CODES, parseShownDuration, pendingReason, Watcher } from './raison.mjs'
 import { L, frenchTypography, panelTab } from './textes.mjs'
@@ -428,6 +442,8 @@ describe('textes et lancement', () => {
     expect(args).toEqual([
       '/app',
       '--profil-temporaire',
+      // Agents isolés par défaut (fiche 305).
+      '--agents-neufs',
       '--remote-debugging-port=9333',
       '--remote-debugging-address=127.0.0.1',
       '--force-renderer-accessibility',
@@ -447,8 +463,8 @@ describe('textes et lancement', () => {
     })
     expect(own).toContain(`--user-data-dir=${abs('/tmp/p')}`)
     expect(own).not.toContain('--profil-temporaire')
-    // `--agents-neufs` ne vaut qu'avec le profil temporaire (fiche 148).
-    expect(own).not.toContain('--agents-neufs')
+    // `--agents-neufs` vaut aussi avec `--profil` (fiche 305 ; avant, ignoré sans le dire).
+    expect(own).toContain('--agents-neufs')
     expect(own).not.toContain('--use-mock-keychain')
     expect(own.slice(-2)).toEqual(['--', abs('/tmp/projet')])
     expect(launchArgs({ base: [], port: 1, options: { 'agents-neufs': true } })).toContain(
@@ -601,5 +617,233 @@ describe('app lancée (`--app`)', () => {
       packaged: false
     })
     expect(() => appCommand(join(dir, 'vide'))).toThrow('pas de build')
+  })
+})
+
+/**
+ * Lancement (fiche 305) : toutes les combinaisons des options de `lancer`, sans rien lancer. Les
+ * essais de caractérisation fixent ce qui ne change pas (isolation des agents mise à part, essayée
+ * à part) ; `sansIsolation` retire ce seul argument pour les comparer en entier.
+ */
+describe('lancement : combinaisons d’options (fiche 305)', () => {
+  const sansIsolation = (args) => args.filter((a) => a !== '--agents-neufs')
+  const FIXED = [
+    '--remote-debugging-port=9333',
+    '--remote-debugging-address=127.0.0.1',
+    '--force-renderer-accessibility'
+  ]
+  const TAIL = ['-ApplePersistenceIgnoreState', 'YES']
+
+  it('lecture : chaque option de lancer, en deux mots ou avec =', () => {
+    const values = { app: '/a.app', dossier: '/d', profil: '/p', port: '9310', journal: '/j' }
+    for (const [name, value] of Object.entries(values)) {
+      expect(parseArgs(['lancer', `--${name}`, value]).options).toEqual({ [name]: value })
+      expect(parseArgs(['lancer', `--${name}=${value}`]).options).toEqual({ [name]: value })
+      expect(() => parseArgs(['lancer', `--${name}`])).toThrow('attend une valeur')
+    }
+    expect(parseArgs(['lancer', '--lang', 'en', '--agent-factice', 'permission']).options).toEqual({
+      lang: 'en',
+      'agent-factice': 'permission'
+    })
+    for (const flag of ['profil-temporaire', 'agents-neufs', 'vrai-trousseau', 'verif-versions']) {
+      expect(parseArgs(['lancer', `--${flag}`]).options).toEqual({ [flag]: true })
+    }
+    expect(() => parseArgs(['lancer', '--profile', '/p'])).toThrow('option inconnue')
+    expect(() => parseArgs(['lancer', '--agents-neuf'])).toThrow('option inconnue')
+  })
+
+  it('arguments : toutes les combinaisons de profil, dossier et trousseau', () => {
+    for (const profil of [undefined, abs('/tmp/p')]) {
+      for (const dossier of [undefined, abs('/tmp/projet')]) {
+        for (const trousseau of [false, true]) {
+          const options = {
+            ...(profil ? { profil } : {}),
+            ...(dossier ? { dossier } : {}),
+            ...(trousseau ? { 'vrai-trousseau': true } : {})
+          }
+          const args = launchArgs({ base: ['/electron', '/repo'], port: 9333, options })
+          expect(sansIsolation(args)).toEqual([
+            '/electron',
+            '/repo',
+            profil ? `--user-data-dir=${profil}` : '--profil-temporaire',
+            ...FIXED,
+            ...(trousseau ? [] : ['--use-mock-keychain']),
+            ...TAIL,
+            ...(dossier ? ['--', dossier] : [])
+          ])
+        }
+      }
+    }
+  })
+
+  it('arguments : chemins relatifs rendus absolus, port tel quel, app packagée sans base', () => {
+    const args = launchArgs({
+      base: [],
+      port: 9301,
+      options: { profil: 'profil-essai', dossier: 'projet' }
+    })
+    expect(args[0]).toBe(`--user-data-dir=${resolve('profil-essai')}`)
+    expect(args).toContain('--remote-debugging-port=9301')
+    expect(args.slice(-2)).toEqual(['--', resolve('projet')])
+    // Options sans effet sur les arguments (environnement ou pilote seulement).
+    const plain = sansIsolation(launchArgs({ base: [], port: 9301, options: {} }))
+    const others = { lang: 'en', 'agent-factice': 'permission', journal: '/j', port: '9301' }
+    expect(sansIsolation(launchArgs({ base: [], port: 9301, options: others }))).toEqual(plain)
+    expect(
+      sansIsolation(launchArgs({ base: [], port: 9301, options: { 'verif-versions': true } }))
+    ).toEqual(plain)
+    // `--profil-temporaire` du pilote : le défaut, rien de plus.
+    expect(
+      sansIsolation(launchArgs({ base: [], port: 9301, options: { 'profil-temporaire': true } }))
+    ).toEqual(plain)
+  })
+
+  it('environnement : combinaisons de langue, agent factice, dossier, profil et versions', () => {
+    for (const profil of [undefined, abs('/tmp/p')]) {
+      for (const dossier of [undefined, abs('/tmp/projet')]) {
+        for (const verif of [false, true]) {
+          const options = {
+            lang: 'en',
+            'agent-factice': 'permission',
+            ...(profil ? { profil } : {}),
+            ...(dossier ? { dossier } : {}),
+            ...(verif ? { 'verif-versions': true } : {})
+          }
+          expect(launchEnv({ PATH: '/bin', BOBINE_UPDATE_CHECK: 'on' }, options)).toEqual({
+            PATH: '/bin',
+            ...(verif ? {} : { BOBINE_UPDATE_CHECK: 'off' }),
+            ...(dossier && !profil ? { BOBINE_PRESET_FOLDER: dossier } : {}),
+            BOBINE_LANG: 'en',
+            MOCK_AGENT_LANG: 'en',
+            BOBINE_AGENT_PROFILE: 'mock',
+            MOCK_AGENT_SCENARIO: 'permission'
+          })
+        }
+      }
+    }
+    // L'environnement reçu n'est jamais modifié.
+    const env = { PATH: '/bin' }
+    launchEnv(env, { lang: 'fr' })
+    expect(env).toEqual({ PATH: '/bin' })
+  })
+})
+
+/**
+ * Isolation des agents par défaut (fiche 305) : incident du 2026-11-29, `--profil` avec
+ * `--agents-neufs` laissait le vrai dossier personnel aux agents, sans rien dire.
+ */
+describe('isolation des agents (fiche 305)', () => {
+  const run = (options) => launchArgs({ base: [], port: 9333, options })
+
+  it('par défaut, agents sur un dossier personnel jetable, avec ou sans --profil', () => {
+    expect(run({})).toContain('--agents-neufs')
+    expect(run({ profil: abs('/tmp/p') })).toContain('--agents-neufs')
+    // L'incident : les deux options ensemble.
+    expect(run({ profil: abs('/tmp/p'), 'agents-neufs': true })).toContain('--agents-neufs')
+    expect(run({ 'agents-neufs': true })).toContain('--agents-neufs')
+    // Une seule fois, avant le dossier (après `--`, ce serait un message pour Bobine).
+    const args = run({ profil: abs('/tmp/p'), dossier: abs('/tmp/projet'), 'agents-neufs': true })
+    expect(args.filter((a) => a === '--agents-neufs')).toHaveLength(1)
+    expect(args.indexOf('--agents-neufs')).toBeLessThan(args.indexOf('--'))
+  })
+
+  it('--agents-reels : le vrai dossier personnel, sur demande explicite seulement', () => {
+    expect(parseArgs(['lancer', '--agents-reels']).options).toEqual({ 'agents-reels': true })
+    expect(run({ 'agents-reels': true })).not.toContain('--agents-neufs')
+    expect(run({ 'agents-reels': true, profil: abs('/tmp/p') })).not.toContain('--agents-neufs')
+    // Rien d'autre ne change avec lui.
+    const without = (args) => args.filter((a) => a !== '--agents-neufs')
+    for (const options of [{}, { profil: abs('/tmp/p'), dossier: abs('/tmp/d') }]) {
+      expect(run({ ...options, 'agents-reels': true })).toEqual(without(run(options)))
+    }
+  })
+
+  it('--agents-reels avec --agents-neufs : erreur d’usage (sortie 2), dans les deux ordres', () => {
+    for (const argv of [
+      ['lancer', '--agents-reels', '--agents-neufs'],
+      ['lancer', '--agents-neufs', '--profil', '/p', '--agents-reels']
+    ]) {
+      const { options } = parseArgs(argv)
+      let error
+      try {
+        checkLaunchOptions(options)
+      } catch (e) {
+        error = e
+      }
+      expect(error).toBeInstanceOf(UsageError)
+      expect(error.exitCode).toBe(2)
+      expect(error.message).toMatch(/--agents-reels.*--agents-neufs/)
+    }
+    for (const options of [{}, { 'agents-neufs': true }, { 'agents-reels': true }]) {
+      expect(() => checkLaunchOptions(options)).not.toThrow()
+    }
+  })
+
+  it('commande : la contradiction sort avec 2 avant tout lancement, rien d’écrit', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pilote-305-'))
+    const script = fileURLToPath(new URL('./pilote.mjs', import.meta.url))
+    const child = spawn(
+      process.execPath,
+      [script, 'lancer', '--profil', dir, '--agents-neufs', '--agents-reels'],
+      { env: { ...process.env, BOBINE_PILOTE_DIR: join(dir, 'pilote') } }
+    )
+    let err = ''
+    child.stderr.on('data', (d) => (err += d))
+    const [code] = await once(child, 'exit')
+    expect(code).toBe(2)
+    expect(err).toContain('se contredisent')
+    expect(existsSync(join(dir, 'pilote'))).toBe(false)
+  }, 30_000)
+
+  it('dossier personnel des agents : lu dans la sortie de Bobine, ou annoncé', () => {
+    const line = (home) =>
+      `2026-11-29T21:00:00.000Z INFO  Agents isolés : dossier personnel ${home}\n`
+    expect(agentsHomeFromLog(line('/var/folders/x/bobine-profil-a b/maison'))).toBe(
+      '/var/folders/x/bobine-profil-a b/maison'
+    )
+    expect(agentsHomeFromLog(`Démarrage\n${line('C:\\Temp\\p\\maison')}autre\n`)).toBe(
+      'C:\\Temp\\p\\maison'
+    )
+    expect(agentsHomeFromLog('')).toBeUndefined()
+    expect(agentsHomeFromLog('Démarrage de Bobine\n')).toBeUndefined()
+    // Deux lancements dans le même journal : le dernier.
+    expect(agentsHomeFromLog(line('/a/maison') + line('/b/maison'))).toBe('/b/maison')
+  })
+
+  it('annonce au lancement : jetable, réel, ou isolation absente (refus)', () => {
+    expect(
+      agentsHomeReport({
+        options: {},
+        log: 'INFO  Agents isolés : dossier personnel /t/maison',
+        home: '/Users/ada'
+      })
+    ).toEqual({
+      ok: true,
+      text: 'Agents : dossier personnel jetable /t/maison'
+    })
+    const real = agentsHomeReport({
+      options: { 'agents-reels': true },
+      log: '',
+      home: '/Users/ada'
+    })
+    expect(real.ok).toBe(true)
+    expect(real.text).toContain('VRAI dossier personnel /Users/ada')
+    expect(real.text).toContain('--agents-reels')
+    // `--profil` sans la ligne de Bobine (app d'avant la fiche 305) : agents sur le vrai dossier
+    // personnel, refus.
+    for (const options of [{ profil: '/p' }, { profil: '/p', 'agents-neufs': true }]) {
+      const missing = agentsHomeReport({ options, log: 'Démarrage\n', home: '/Users/ada' })
+      expect(missing.ok).toBe(false)
+      expect(missing.text).toContain('--agents-reels')
+    }
+    // Profil temporaire d'une app plus ancienne : isolé depuis la fiche 148, chemin seul inconnu.
+    const older = agentsHomeReport({ options: {}, log: 'Démarrage\n', home: '/Users/ada' })
+    expect(older.ok).toBe(true)
+    expect(older.text).toContain('jetable')
+    expect(older.text).not.toContain('/Users/ada')
+    // `--profil --agents-reels` : rien à vérifier, le vrai dossier est annoncé.
+    expect(
+      agentsHomeReport({ options: { profil: '/p', 'agents-reels': true }, log: '', home: '/U/a' })
+    ).toMatchObject({ ok: true, text: expect.stringContaining('VRAI dossier personnel /U/a') })
   })
 })
