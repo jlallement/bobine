@@ -30,14 +30,20 @@ export function appOfficeSkills(
   features: Pick<PlatformFeatures, 'officeSkills'>,
   settings: Pick<SettingsStore, 'preferences'>,
   profiles: readonly Pick<AgentProfile, 'globalSkillDirs'>[]
-): { service: OfficeSkills; ipc: OfficeSkillsIpcDeps } {
+): { service: OfficeSkills; ipc: OfficeSkillsIpcDeps; toolsDir: string } {
   const home = configHome ?? homedir()
   const bundle = app.isPackaged
     ? join(process.resourcesPath, 'office-skills')
     : join(app.getAppPath(), 'vendor', 'office-skills')
+  // Avis de licence livrés (`electron-builder.yml`) ; en développement, ceux du dépôt.
+  const notices = app.isPackaged
+    ? join(process.resourcesPath, 'licenses', 'THIRD-PARTY-NOTICES.md')
+    : join(app.getAppPath(), 'THIRD-PARTY-NOTICES.md')
+  const toolsDir = officeToolsDir(home)
   const service = new OfficeSkills({
     bundle,
-    toolsDir: officeToolsDir(home),
+    notices,
+    toolsDir,
     home,
     supported: features.officeSkills,
     enabled: () => settings.preferences().officeSkills,
@@ -55,6 +61,7 @@ export function appOfficeSkills(
   })
   return {
     service,
+    toolsDir,
     ipc: {
       skills: service,
       openPath: (path) => shell.openPath(path),

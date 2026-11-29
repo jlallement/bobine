@@ -32,6 +32,11 @@ export interface OfficeSkillsDeps {
   run: RunPython
   hasMachinePython?: (path: string | undefined) => boolean
   libreOfficeApp?: string
+  /**
+   * Avis de licence livrés avec l'app (`THIRD-PARTY-NOTICES.md`) : licence des skills et mentions
+   * d'Ecma, de Microsoft et du W3C de leurs schémas (« Licences », chasse 1.3).
+   */
+  notices?: string
 }
 
 /** Ce que le lancement de l'agent d'une discussion reçoit. */
@@ -42,12 +47,6 @@ export interface OfficeLaunch {
   context?: string
 }
 
-/**
- * Consigne ajoutée (anglais, ce qui va à l'agent n'est pas traduit) : les outils trouvés, et,
- * quand des skills de Bobine sont posés, qu'ils viennent sans leurs schémas.
- * Les schémas XSD des skills ne sont pas livrés (R12) : `validate.py` signale chaque partie en
- * erreur ; l'agent le sait plutôt que de « réparer » un fichier valide.
- */
 /**
  * Un chemin qu'on peut écrire dans la consigne de l'agent : absolu, sans caractère de contrôle (ni
  * retour à la ligne), sans accent grave ; sinon `undefined` (refusé plutôt qu'échappé à moitié).
@@ -109,6 +108,12 @@ export class OfficeSkills {
   /** Texte de la licence des skills livrés (les quatre sont identiques, Apache 2.0). */
   licenseFile(): string {
     return join(this.deps.bundle, 'xlsx', 'LICENSE.txt')
+  }
+
+  /** Avis de licence livrés avec l'app, s'ils sont là (« Licences » les ouvre d'abord). */
+  noticesFile(): string | undefined {
+    const { notices } = this.deps
+    return notices && existsSync(notices) ? notices : undefined
   }
 
   /** Dossier des outils, s'il existe (« Afficher dans le Finder ») ; Bobine n'y touche pas. */

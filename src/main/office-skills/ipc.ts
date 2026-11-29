@@ -10,7 +10,8 @@ type OfficeChannel = Extract<keyof IpcHandlers, `officeSkills:${string}`>
 
 /** Ce que les liens demandent au système (injecté : testable sans Electron). */
 export interface OfficeSkillsIpcDeps {
-  skills: Pick<OfficeSkills, 'status' | 'licenseFile' | 'existingToolsDir'>
+  skills: Pick<OfficeSkills, 'status' | 'licenseFile' | 'existingToolsDir'> &
+    Partial<Pick<OfficeSkills, 'noticesFile'>>
   /** Ouvre un fichier avec son app ; rend un message d'erreur, vide s'il s'est ouvert. */
   openPath: (path: string) => Promise<string>
   /** Montre un dossier dans le Finder. */
@@ -45,8 +46,13 @@ export function officeSkillsHandlers(
           d.reveal(dir)
           return true
         }
-        case 'licenses':
-          return (await d.openPath(d.skills.licenseFile())) === ''
+        case 'licenses': {
+          // Les avis livrés (skills et mentions de leurs schémas), sinon le texte Apache 2.0.
+          for (const file of [d.skills.noticesFile?.(), d.skills.licenseFile()]) {
+            if (file && (await d.openPath(file)) === '') return true
+          }
+          return false
+        }
         case 'python':
           d.openExternal(PYTHON_ORG_URL)
           return true
