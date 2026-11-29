@@ -5,17 +5,19 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, relative, sep, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { OFFICE_SKILLS } from '@shared/office-skills'
 import { CREATED_MARK, PLACED_MARK, placeOfficeSkills } from '../office-skills/place'
-import { backupProfile } from './backup'
+import { backupProfile, discussionPath } from './backup'
 
-/** Fichiers d'un dossier, chemins relatifs triés. */
+/** Fichiers d'un dossier, chemins relatifs triés, séparés par `/` quel que soit le système. */
 const files = (dir: string, base = dir): string[] =>
   readdirSync(dir, { withFileTypes: true })
     .flatMap((e) =>
-      e.isDirectory() ? files(join(dir, e.name), base) : [join(dir, e.name).slice(base.length + 1)]
+      e.isDirectory()
+        ? files(join(dir, e.name), base)
+        : [relative(base, join(dir, e.name)).split(sep).join('/')]
     )
     .sort()
 
@@ -138,5 +140,42 @@ describe('sauvegarde du profil : skills Office posés par Bobine (chasse 1.3)', 
     const folder = discussion(userData)
     expect(existsSync(join(folder, '.agents'))).toBe(false)
     expect((await save(userData))()).toEqual(['Budget.xlsx'])
+  })
+})
+
+/**
+ * Le filtre de la sauvegarde découpe le chemin avec le séparateur du système : sous Windows (`\\`),
+ * un skill posé par Bobine est reconnu exactement comme sur Mac (CI Windows, chasse 1.3).
+ */
+describe('découpage du chemin pour le filtre de la sauvegarde, Windows et POSIX', () => {
+  const winRoot = 'C:\\Users\\léa\\AppData\\Roaming\\Bobine\\discussions'
+  it.each([
+    ['skill posé', `${winRoot}\\abc\\.agents\\skills\\xlsx`, ['.agents', 'skills', 'xlsx']],
+    ['« .agents »', `${winRoot}\\abc\\.agents`, ['.agents']],
+    ['« .agents/skills »', `${winRoot}\\abc\\.agents\\skills`, ['.agents', 'skills']],
+    ['séparateurs mêlés', `${winRoot}/abc/.agents/skills/docx`, ['.agents', 'skills', 'docx']],
+    [
+      'casse du lecteur différente',
+      `c:\\Users\\léa\\AppData\\Roaming\\Bobine\\discussions\\abc\\.agents`,
+      ['.agents']
+    ]
+  ])('Windows : %s', (_, source, rel) => {
+    expect(discussionPath(winRoot, source, win32)).toEqual({ id: 'abc', rel })
+  })
+
+  it('POSIX : même découpage', () => {
+    const root = '/Users/léa/Library/Application Support/Bobine/discussions'
+    expect(discussionPath(root, `${root}/abc/.agents/skills/xlsx`, posix)).toEqual({
+      id: 'abc',
+      rel: ['.agents', 'skills', 'xlsx']
+    })
+  })
+
+  it.each([
+    ['le dossier des discussions lui-même', winRoot],
+    ['le dossier d’une discussion', `${winRoot}\\abc`],
+    ['hors des discussions', 'C:\\Users\\léa\\Documents\\x\\.agents']
+  ])('Windows : %s, rien', (_, source) => {
+    expect(discussionPath(winRoot, source, win32)).toBeUndefined()
   })
 })

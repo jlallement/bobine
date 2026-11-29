@@ -15,7 +15,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve, sep, type PlatformPath } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { t } from 'i18next'
 import type { BackupCheck } from '@shared/profile'
@@ -215,10 +215,23 @@ export async function backupProfile(
   }
 }
 
+/**
+ * `source` découpé sous `discussions` : identifiant de la discussion et chemin dans son dossier, par
+ * composants (séparateur du système : `\\` sous Windows) ; `undefined` hors d'une discussion.
+ */
+export function discussionPath(
+  discussions: string,
+  source: string,
+  path: Pick<PlatformPath, 'relative' | 'sep'> = { relative, sep }
+): { id: string; rel: string[] } | undefined {
+  const [id, ...rel] = path.relative(discussions, source).split(path.sep)
+  return id && id !== '..' && rel.length > 0 ? { id, rel } : undefined
+}
+
 /** `source`, sous `discussions/<id>/`, est-il ce que Bobine y a posé (skills Office) ? */
 function placedSkills(discussions: string, source: string): boolean {
-  const [id, ...rel] = relative(discussions, source).split(sep)
-  return !!id && rel.length > 0 && reposedByBobine(join(discussions, id), rel)
+  const found = discussionPath(discussions, source)
+  return !!found && reposedByBobine(join(discussions, found.id), found.rel)
 }
 
 /** Un fichier facultatif absent n'est pas une erreur ; tout le reste en est une. */
