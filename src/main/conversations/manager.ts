@@ -67,7 +67,7 @@ import { log } from '../log'
 import { notifyAll } from './notify-safely'
 import { ContentSearch } from './content-search'
 import { HistoryWriter } from './history-writer'
-import { prepareBranch, previewBranch, revertChange } from './branching'
+import { branchFields, openBranch, previewBranch, revertChange } from './branching'
 import { ConversationStore, type ConversationRecord } from './store'
 import {
   loadedEvents,
@@ -818,30 +818,27 @@ export class ConversationManager {
     if (source.host && source.snapshot?.status === 'busy') {
       throw new Error(t('conversations.error.busyBranch'))
     }
-    const prepared = await prepareBranch(
-      {
-        id: source.record.id,
-        title: source.record.title,
-        workspace: source.record.workspace,
-        transcript: this.transcriptOf(source)
-      },
-      itemId,
-      text,
-      options
+    const { record } = source
+    // Branche ouverte : même dossier, ou copie des documents pour une discussion (fiche 224).
+    const open = (transcript: TranscriptState, title: string) => {
+      const opened = this.openNew(record.profileId, record.workspace, transcript, {
+        ...branchFields(record),
+        title
+      })
+      ds.forkDiscussionFolder(this.options.conversationsDir, opened.record, record.workspace)
+      return opened
+    }
+    const { prepared, conversation, early } = await openBranch(
+      { ...record, transcript: this.transcriptOf(source) },
+      { itemId, text, ...options },
+      open
     )
-
-    const { profileId, workspace, worktree, space } = source.record
-    // Même worktree que l'originale : il reste à elle (voir `sharesWorktree`). Même espace : une
-    // branche de discussion a son propre dossier, documents copiés (fiche 224).
-    const conversation = this.openNew(profileId, workspace, prepared.transcript, {
-      title: prepared.title,
-      branchedFrom: { id: source.record.id, title: source.record.title },
-      // Une branche continue l'originale : mêmes réglages (une conversation en Plan le reste).
-      ...(source.record.controls ? { controls: structuredClone(source.record.controls) } : {}),
-      ...(worktree ? { worktree } : {}),
-      ...(space ? { space } : {})
-    })
-    ds.forkDiscussionFolder(this.options.conversationsDir, conversation.record, workspace)
+    // Ouverte avant la remise des fichiers (discussion) : son fil et son titre, maintenant.
+    if (early) {
+      conversation.transcript = prepared.transcript
+      this.touch(conversation)
+      this.flush(conversation)
+    }
     this.activeId = conversation.record.id
     this.ensureLive(conversation)
     this.emitList()

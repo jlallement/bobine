@@ -3,7 +3,8 @@
  * la 043) : ce qui se calcule sur le fil et le dossier, sans toucher aux conversations. Sorti du
  * gestionnaire (fiche 089), qui garde l'orchestration (brouillon, agent, envoi, avis dans le fil).
  */
-import { relative } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { t } from 'i18next'
 import type { BranchPreview } from '@shared/agent'
 import type { AttachmentView, PromptAttachment } from '@shared/attachments'
@@ -13,12 +14,14 @@ import {
   branchPoint,
   commandsSince,
   fileChangesSince,
-  inheritedTranscript
+  inheritedTranscript,
+  type FileChange
 } from '@shared/branch'
 import { stripAppContext } from '@shared/app-context'
 import type { RevertOutcome } from '@shared/changes'
 import type { Message } from '@shared/i18n/message'
-import type { TranscriptItem, TranscriptState } from '@shared/transcript'
+import { emptyTranscript, type TranscriptItem, type TranscriptState } from '@shared/transcript'
+import type { ConversationRecord } from './store'
 import { applyRestore, planRestore } from './restore-files'
 
 /**
@@ -81,15 +84,48 @@ export interface PreparedBranch {
 }
 
 /**
+ * Chemin relatif d'un fichier dans `folder` (tel quel, ou atteint par son vrai chemin) ; `undefined`
+ * s'il est dehors.
+ */
+function relativeIn(folder: string, path: string): string | undefined {
+  const real = (() => {
+    try {
+      return realpathSync(folder)
+    } catch {
+      return folder
+    }
+  })()
+  for (const base of new Set([resolve(folder), real])) {
+    const rel = relative(base, resolve(folder, path))
+    if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel
+  }
+  return undefined
+}
+
+/**
+ * Modifications d'un dossier reportées sur sa copie (branche d'une discussion, fiche 224) : un
+ * fichier du dossier d'origine devient le même fichier de la copie ; un fichier hors du dossier
+ * reste tel quel (il sera « hors du dossier : pas touché »).
+ */
+export function changesIn(changes: readonly FileChange[], from: string, to: string): FileChange[] {
+  return changes.map((change) => {
+    const rel = relativeIn(from, change.path)
+    return rel === undefined ? change : { ...change, path: join(to, rel) }
+  })
+}
+
+/**
  * Prépare une branche depuis le message `itemId` de `source`, avec un nouveau texte. `restoreFiles` :
  * les fichiers modifiés par l'agent depuis ce point sont remis dans leur état d'alors (sur le
- * disque, tout de suite).
+ * disque, tout de suite) : dans le dossier de `source`, ou dans celui que rend `restoreIn` (appelé
+ * une fois, après les vérifications et seulement s'il y a des fichiers à remettre) — la copie
+ * d'une branche de discussion, jamais l'originale (chasse 1.3).
  */
 export async function prepareBranch(
   source: BranchSource,
   itemId: number,
   text: string,
-  options: { restoreFiles?: boolean } = {}
+  options: { restoreFiles?: boolean; restoreIn?: () => string } = {}
 ): Promise<PreparedBranch> {
   const { items } = source.transcript
   const point = branchPoint(items, itemId)
@@ -100,8 +136,9 @@ export async function prepareBranch(
 
   const changes = fileChangesSince(items, point.index)
   const restore = options.restoreFiles && changes.length > 0
+  const target = restore ? (options.restoreIn?.() ?? source.workspace) : source.workspace
   const { restored, skipped } = restore
-    ? await applyRestore(source.workspace, changes)
+    ? await applyRestore(target, changesIn(changes, source.workspace, target))
     : { restored: [], skipped: [] }
 
   const inherited = inheritedTranscript(source.transcript, point.index)
@@ -131,6 +168,49 @@ export async function prepareBranch(
     }),
     title: branchTitle(sourceTitle)
   }
+}
+
+/** Ce qu'une branche reprend de l'originale (fiche 023). */
+export function branchFields(record: {
+  id: string
+  title: string
+  controls?: ConversationRecord['controls']
+  worktree?: ConversationRecord['worktree']
+  space?: ConversationRecord['space']
+}): Partial<ConversationRecord> {
+  return {
+    branchedFrom: { id: record.id, title: record.title },
+    // Une branche continue l'originale : mêmes réglages (une conversation en Plan le reste).
+    ...(record.controls ? { controls: structuredClone(record.controls) } : {}),
+    // Même worktree que l'originale : il reste à elle (voir `sharesWorktree`). Même espace : une
+    // branche de discussion a son propre dossier, documents copiés (fiche 224).
+    ...(record.worktree ? { worktree: record.worktree } : {}),
+    ...(record.space ? { space: record.space } : {})
+  }
+}
+
+/**
+ * Prépare la branche et l'ouvre (`open`). Discussion : la branche a son propre dossier ; s'il y a
+ * des fichiers à remettre, elle est ouverte d'abord (fil vide), et la remise se fait dans sa
+ * copie, jamais dans les documents de l'originale (chasse 1.3) ; `early` : son fil reste à poser.
+ * Ailleurs : ouverte après, la remise se fait dans le dossier partagé, comme avant.
+ */
+export async function openBranch<C extends { record: { title: string; workspace: string } }>(
+  source: BranchSource & { space?: ConversationRecord['space'] },
+  request: { itemId: number; text: string; restoreFiles?: boolean },
+  open: (transcript: TranscriptState, title: string) => C
+): Promise<{ prepared: PreparedBranch; conversation: C; early: boolean }> {
+  let early: C | undefined
+  const restoreIn = (): string => (early = open(emptyTranscript, source.title)).record.workspace
+  const prepared = await prepareBranch(source, request.itemId, request.text, {
+    ...(request.restoreFiles !== undefined ? { restoreFiles: request.restoreFiles } : {}),
+    ...(source.space === 'discussion' ? { restoreIn } : {})
+  })
+  const opened = early as C | undefined
+  if (!opened)
+    return { prepared, conversation: open(prepared.transcript, prepared.title), early: false }
+  opened.record.title = prepared.title
+  return { prepared, conversation: opened, early: true }
 }
 
 export interface RevertResult {
