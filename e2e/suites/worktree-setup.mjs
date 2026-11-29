@@ -199,6 +199,9 @@ export async function worktreeSetupSuite(scheme) {
         await ui.waitFor(`!!${ui.$('history-delete')}`)
         await ui.click(ui.$('history-delete'))
         await ui.waitFor(`!!${ui.$('delete-dialog')}`)
+        // La case reste grisée tant que l'état du worktree n'est pas lu : un clic avant serait perdu,
+        // et la conversation partirait sans son worktree (ni la commande `archive`).
+        await ui.waitFor(`${ui.$('delete-worktree')}?.disabled === false`)
         if ((await ui.ev(`${ui.$('delete-worktree')}?.checked`)) === false) {
           await ui.click(ui.$('delete-worktree'))
         }

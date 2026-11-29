@@ -4,7 +4,7 @@
  * en worktree jamais commencée, quittée avec l'app, garde les commits faits à la main.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,24 +12,19 @@ import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { Worktrees } from '../changes/worktrees'
-import { ON_WINDOWS } from '../test-platform'
 import { ConversationManager } from './manager'
 
-const dirs: string[] = []
 const managers: ConversationManager[] = []
 afterEach(() => {
   for (const manager of managers.splice(0)) manager.stopAll()
-  // Sous Windows, le dossier courant d'un agent (ou d'un git) encore en train de s'arrêter ne se
-  // supprime pas (EPERM) : on attend qu'ils le lâchent, comme `vanish` de `manager.test.ts`. Un
-  // dossier toujours tenu au bout de 5 s fait échouer l'essai.
-  const wait = ON_WINDOWS ? { maxRetries: 50, retryDelay: 100 } : {}
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, ...wait })
+  // Pas d'effacement par essai, comme les autres essais du gestionnaire (`manager.test.ts`) : les
+  // dossiers jetables sont dans le dossier temporaire de ce passage de vitest, effacé à la fin
+  // (`scripts/vitest-tmp.ts`). Sous Windows, un dossier encore tenu par un processus qui s'arrête
+  // (agent factice, git) ne s'efface pas (EPERM), et ce n'est pas ce que ces essais vérifient.
 })
 
 const temp = (prefix: string) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
-  dirs.push(dir)
-  return dir
+  return realpathSync(mkdtempSync(join(tmpdir(), prefix)))
 }
 
 function waitFor(predicate: () => boolean, timeoutMs = 8000): Promise<void> {
@@ -64,6 +59,11 @@ function app() {
     args: [MOCK_AGENT_ENTRY, '--scenario', 'echo', '--delay', '2', '--store', join(root, 'store')],
     env: {}
   }
+  const worktrees = new Worktrees(queuedGit(gitCommand))
+  const archived: string[] = []
+  worktrees.beforeRemove = async (info) => {
+    archived.push(info.path)
+  }
   const manager = new ConversationManager({
     profiles: [profile],
     settingsFile: join(root, 'settings.json'),
@@ -73,7 +73,7 @@ function app() {
     pathEnv: () => process.env['PATH'],
     emit: () => {},
     emitList: () => {},
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees,
     agentHome: temp('wt-guard-home-')
   })
   managers.push(manager)
@@ -89,6 +89,7 @@ function app() {
     git,
     status,
     commit,
+    archived,
     ready: (id: string) => waitFor(() => status(id) === 'ready')
   }
 }
@@ -139,6 +140,30 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     await manager.delete(id, { removeWorktree: true })
     expect(existsSync(join(view.summary.workspace, 'travail.txt'))).toBe(true)
     expect(git(repo, 'branch', '--list', branch)).not.toBe('')
+  })
+
+  it('caractérisation (D6) : sans commit perdu, `archive` lancée et le worktree supprimé', async () => {
+    const { manager, ready, archived } = app()
+    const view = await manager.createInWorktree(manager.state().activeId)
+    const id = view.summary.id
+    await ready(id)
+    await manager.prompt(id, 'Bonjour')
+    writeFileSync(join(view.summary.workspace, 'brouillon.txt'), 'x\n')
+    await manager.delete(id, { removeWorktree: true })
+    expect(archived).toHaveLength(1)
+    expect(existsSync(view.summary.workspace)).toBe(false)
+  })
+
+  it('refusé par le garde-fou : `archive` jamais lancée', async () => {
+    const { manager, ready, archived, commit } = app()
+    const view = await manager.createInWorktree(manager.state().activeId)
+    const id = view.summary.id
+    await ready(id)
+    await manager.prompt(id, 'Bonjour')
+    commit(view.summary.workspace, 'travail.txt')
+    await manager.delete(id, { removeWorktree: true })
+    expect(archived).toEqual([])
+    expect(existsSync(view.summary.workspace)).toBe(true)
   })
 
   it('commits annoncés et acceptés (le compte de la boîte) : supprimés avec le worktree', async () => {

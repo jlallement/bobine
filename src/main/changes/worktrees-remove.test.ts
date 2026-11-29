@@ -332,3 +332,46 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
     )
   })
 })
+
+describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', () => {
+  it('worktree sans commit perdu (modifié, forcé) : `archive` lancée, puis supprimé', async () => {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand)
+    const seen: string[] = []
+    worktrees.beforeRemove = async (info) => {
+      seen.push(info.path)
+    }
+    const info = await made(worktrees, root)
+    writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
+    await worktrees.remove(info, { force: true, lost: 0 })
+    expect(seen).toEqual([info.path])
+    expect(existsSync(info.path)).toBe(false)
+  })
+
+  it('refusé par le garde-fou (commits perdus, worktree imbriqué) : `archive` jamais lancée', async () => {
+    const root = repo()
+    const worktrees = new Worktrees(queuedGit(gitCommand))
+    const seen: string[] = []
+    worktrees.beforeRemove = async (info) => {
+      seen.push(info.path)
+    }
+    const lost = await made(worktrees, root)
+    commit(lost.path, 'a.txt')
+    await expect(worktrees.remove(lost, { force: true })).rejects.toThrow(/1 commit/)
+    const { workspace: motherWs, ...mother } = await worktrees.create(root)
+    await made(worktrees, motherWs)
+    await expect(worktrees.remove(mother, { force: true })).rejects.toThrow(/travail lancé/)
+    expect(seen).toEqual([])
+  })
+
+  it('`archive` qui lève : la suppression se fait quand même (comme avant)', async () => {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand)
+    worktrees.beforeRemove = async () => {
+      throw new Error('archive en échec')
+    }
+    const info = await made(worktrees, root)
+    await worktrees.remove(info)
+    expect(existsSync(info.path)).toBe(false)
+  })
+})

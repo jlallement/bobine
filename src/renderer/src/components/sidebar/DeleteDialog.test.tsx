@@ -112,6 +112,29 @@ describe('supprimer une conversation en worktree : commits annoncés (fiche 301)
     })
   })
 
+  it('caractérisation : la case reste grisée tant que l’état du worktree n’est pas lu', async () => {
+    let resolve: (status: {
+      branch: string
+      path: string
+      dirty: number
+      ahead: number
+    }) => void = () => {}
+    const onConfirm = vi.fn()
+    render(
+      <DeleteDialog
+        conversation={conversation({ branch: 'bobine/essai' })}
+        onWorktreeStatus={() => new Promise((r) => (resolve = r))}
+        onClose={() => {}}
+        onConfirm={onConfirm}
+      />
+    )
+    const box = screen.getByTestId('delete-worktree') as HTMLInputElement
+    expect(box.disabled).toBe(true)
+    resolve({ branch: 'bobine/essai', path: '/w/.wt', dirty: 0, ahead: 0 })
+    await waitFor(() => expect(box.disabled).toBe(false))
+    expect(box.checked).toBe(true)
+  })
+
   it('annoncés mais pas cochée : aucun compte transmis', async () => {
     const onConfirm = open({ dirty: 0, ahead: 2 })
     await screen.findByTestId('delete-worktree-losses')
