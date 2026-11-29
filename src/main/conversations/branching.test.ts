@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -165,4 +165,33 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     expect(again).toMatchObject({ outcome: 'unchanged', notice: { level: 'info' } })
     await expect(revertChange(transcript.items, join(root, 'autre.txt'), root)).rejects.toThrow()
   })
+
+  // Fiche 299 : le dossier `d` est un lien vers l'extérieur ; l'annulation ne touche pas dehors.
+  it.skipIf(process.platform === 'win32')(
+    'annuler par un dossier lien symbolique : non touché, « hors du dossier »',
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'branche-'))
+      const outside = mkdtempSync(join(tmpdir(), 'branche-dehors-'))
+      symlinkSync(outside, join(root, 'd'))
+      writeFileSync(join(outside, 'f.txt'), 'après')
+      const f = join(root, 'd', 'f.txt')
+      const transcript = build(
+        { type: 'user-message', text: 'Modifie' },
+        edit('e1', f, 'avant', 'après'),
+        end
+      )
+      const result = await revertChange(transcript.items, f, root)
+      expect(result).toMatchObject({
+        outcome: 'outside',
+        notice: {
+          level: 'warning',
+          message: {
+            key: 'conversations.notice.untouched',
+            params: { why: { key: 'conversations.notice.why.outside' } }
+          }
+        }
+      })
+      expect(readFileSync(join(outside, 'f.txt'), 'utf8')).toBe('après')
+    }
+  )
 })

@@ -1,4 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -80,5 +87,83 @@ describe('remettre les fichiers dans leur état d’alors (fiche 023)', () => {
       full('../dehors.txt', 'a', 'b')
     ])
     expect(plan.map((p) => p.status)).toEqual(['restore', 'outside'])
+  })
+})
+
+// Fiche 299 : la garde ne compare pas que le texte des chemins. Un dossier (ou le fichier lui-même)
+// qui est un lien symbolique vers l'extérieur ne fait jamais écrire ni supprimer dehors. Sous
+// Windows, créer un lien symbolique demande des droits qu'on n'a pas toujours : ces essais sautent.
+describe.skipIf(process.platform === 'win32')('liens symboliques (fiche 299)', () => {
+  const scene = () => {
+    const root = mkdtempSync(join(tmpdir(), 'restore-'))
+    const outside = mkdtempSync(join(tmpdir(), 'restore-dehors-'))
+    symlinkSync(outside, join(root, 'd'))
+    return { root, outside }
+  }
+
+  it('dossier lien vers l’extérieur : le fichier remis n’est pas écrit dehors', async () => {
+    const { root, outside } = scene()
+    writeFileSync(join(outside, 'f.txt'), 'après')
+    const change = full(join(root, 'd', 'f.txt'), 'avant', 'après')
+    expect((await planRestore(root, [change]))[0]?.status).toBe('outside')
+    const { restored, skipped } = await applyRestore(root, [change])
+    expect(restored).toEqual([])
+    expect(skipped).toEqual([join(root, 'd', 'f.txt')])
+    expect(readFileSync(join(outside, 'f.txt'), 'utf8')).toBe('après')
+  })
+
+  it('dossier lien vers l’extérieur : le fichier « créé » n’est pas supprimé dehors', async () => {
+    const { root, outside } = scene()
+    writeFileSync(join(outside, 'nouveau.txt'), 'nouveau')
+    const change = full(join(root, 'd', 'nouveau.txt'), null, 'nouveau')
+    expect((await planRestore(root, [change]))[0]?.status).toBe('outside')
+    await applyRestore(root, [change])
+    expect(readFileSync(join(outside, 'nouveau.txt'), 'utf8')).toBe('nouveau')
+  })
+
+  it('lien à plusieurs niveaux (d/sous/f.txt) : refusé aussi', async () => {
+    const { root, outside } = scene()
+    mkdirSync(join(outside, 'sous'))
+    writeFileSync(join(outside, 'sous', 'f.txt'), 'après')
+    const change = full(join(root, 'd', 'sous', 'f.txt'), 'avant', 'après')
+    await applyRestore(root, [change])
+    expect(readFileSync(join(outside, 'sous', 'f.txt'), 'utf8')).toBe('après')
+  })
+
+  it('fichier lui-même lien symbolique (vers dehors ou dedans) : ni écrit ni supprimé', async () => {
+    const { root, outside } = scene()
+    writeFileSync(join(outside, 'cle.txt'), 'après')
+    symlinkSync(join(outside, 'cle.txt'), join(root, 'lien.txt'))
+    writeFileSync(join(root, 'vrai.txt'), 'après')
+    symlinkSync(join(root, 'vrai.txt'), join(root, 'lien-dedans.txt'))
+    writeFileSync(join(outside, 'cree.txt'), 'nouveau')
+    symlinkSync(join(outside, 'cree.txt'), join(root, 'lien-cree.txt'))
+    const changes = [
+      full(join(root, 'lien.txt'), 'avant', 'après'),
+      full(join(root, 'lien-dedans.txt'), 'avant', 'après'),
+      full(join(root, 'lien-cree.txt'), null, 'nouveau')
+    ]
+    expect((await planRestore(root, changes)).map((p) => p.status)).toEqual([
+      'outside',
+      'outside',
+      'outside'
+    ])
+    const { restored } = await applyRestore(root, changes)
+    expect(restored).toEqual([])
+    expect(readFileSync(join(outside, 'cle.txt'), 'utf8')).toBe('après')
+    expect(readFileSync(join(root, 'vrai.txt'), 'utf8')).toBe('après')
+    expect(existsSync(join(root, 'lien-cree.txt'))).toBe(true)
+  })
+
+  it('dossier de la conversation atteint par un lien : remise normale', async () => {
+    const real = mkdtempSync(join(tmpdir(), 'restore-vrai-'))
+    const alias = join(mkdtempSync(join(tmpdir(), 'restore-alias-')), 'projet')
+    symlinkSync(real, alias)
+    mkdirSync(join(real, 'src'))
+    writeFileSync(join(real, 'src', 'a.txt'), 'après')
+    const change = full(join(alias, 'src', 'a.txt'), 'avant', 'après')
+    const { restored } = await applyRestore(alias, [change])
+    expect(restored).toEqual([join(alias, 'src', 'a.txt')])
+    expect(readFileSync(join(real, 'src', 'a.txt'), 'utf8')).toBe('avant')
   })
 })

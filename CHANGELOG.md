@@ -2,6 +2,14 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Remise des fichiers en état** : remettre des fichiers en état (en modifiant un message pour
+  repartir de là, ou par « Annuler cette modification ») n’écrit plus jamais hors du dossier de la
+  conversation, même par un lien symbolique ; un tel fichier n’est pas touché, et le fil le dit.
+
 ## 1.3.0-beta.1 — 28 novembre 2026
 
 ### Nouveau

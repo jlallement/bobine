@@ -2,6 +2,14 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Restoring files**: restoring files (by editing a message to start again from there, or with
+  “Revert this change”) never writes outside the conversation’s folder any more, not even through
+  a symbolic link; such a file is left untouched, and the thread says so.
+
 ## 1.3.0-beta.1 — November 28, 2026
 
 ### New
