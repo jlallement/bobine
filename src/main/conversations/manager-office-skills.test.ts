@@ -6,6 +6,8 @@ import type { ConversationEvent } from '@shared/agent'
 import { OFFICE_SKILLS, PYTHON_MODULES } from '@shared/office-skills'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { OPENCODE_SKILL_CALLS } from '../agent/opencode-skills'
+import { OPENCODE_SUBAGENT_STREAM } from '../agent/opencode-contract'
+import { OPENCODE_SUBAGENT_FORMAT } from '../agent/opencode-subagents'
 import type { AgentProfile } from '../agent/profiles'
 import { OfficeSkills } from '../office-skills/service'
 import { relaunchDiscussionsOnToggle } from '../office-skills/relaunch'
@@ -24,7 +26,13 @@ const READY = JSON.stringify({
  * rien : sa réponse est simulée).
  */
 /** `delay` : pause de l'agent factice entre ses étapes (ms), pour écrire pendant un tour. */
-function launch(enabled: { on: boolean }, contextText?: () => Promise<string>, delay = '0') {
+/** `agent` : autre scénario de l'agent factice et champs de profil en plus (sous-agents). */
+function launch(
+  enabled: { on: boolean },
+  contextText?: () => Promise<string>,
+  delay = '0',
+  agent: { scenario?: string; profile?: Partial<AgentProfile>; followMs?: number[] } = {}
+) {
   const root = tempDir('office-')
   const home = mkdtempSync(join(tmpdir(), 'maison-'))
   const bundle = join(root, 'livres')
@@ -55,14 +63,15 @@ function launch(enabled: { on: boolean }, contextText?: () => Promise<string>, d
     args: [
       MOCK_AGENT_ENTRY,
       '--scenario',
-      'skills-office',
+      agent.scenario ?? 'skills-office',
       '--delay',
       delay,
       '--store',
       join(root, 's')
     ],
     env: {},
-    skillCalls: OPENCODE_SKILL_CALLS
+    skillCalls: OPENCODE_SKILL_CALLS,
+    ...agent.profile
   }
   const workspace = mkdtempSync(join(tmpdir(), 'projet-'))
   const events: ConversationEvent[] = []
@@ -77,7 +86,8 @@ function launch(enabled: { on: boolean }, contextText?: () => Promise<string>, d
     emitList: () => {},
     agentHome: home,
     officeSkills,
-    ...(contextText ? { contextText } : {})
+    ...(contextText ? { contextText } : {}),
+    ...(agent.followMs ? { subagentFollowMs: agent.followMs } : {})
   })
   return { manager, workspace, toolsDir, officeSkills }
 }
@@ -298,3 +308,64 @@ describe.skipIf(!POSIX_MODES)('revue 296 : interrupteur basculé autour d’une 
     manager.stopAll()
   }, 20_000)
 })
+
+/**
+ * Chasse 1.3 : un sous-agent d'OpenCode lancé en arrière-plan travaille encore après la fin du
+ * tour (fiche 255, séquence réelle 2.3.0) ; basculer l'interrupteur à ce moment ne doit pas
+ * arrêter l'agent (et son sous-agent) : la relance attend la fin de ce travail.
+ */
+describe.skipIf(!POSIX_MODES)(
+  'chasse 1.3 : interrupteur basculé pendant un travail en arrière-plan',
+  () => {
+    it('sous-agent encore au travail : pas de relance ; relancé quand ce travail retombe', async () => {
+      const enabled = { on: false }
+      const { manager, officeSkills } = launch(enabled, undefined, '0', {
+        scenario: 'sous-agent-hors-tour-explo-2-3',
+        profile: {
+          subagentFormat: OPENCODE_SUBAGENT_FORMAT,
+          subagentReplay: true,
+          subagentStream: OPENCODE_SUBAGENT_STREAM
+        },
+        followMs: [150, 150, 60_000]
+      })
+      // Abonné avant la relance : il voit la retombée avant le « démarre » qu'elle provoque.
+      const seen: string[] = []
+      let id = ''
+      manager.subscribe({
+        event: ({ conversationId, event }) => {
+          if (conversationId !== id) return
+          if (event.type === 'background-work') seen.push(event.active ? 'fond' : 'fond fini')
+          if (event.type === 'status' && event.snapshot.status === 'starting') seen.push('relance')
+        }
+      })
+      const listeners: (() => void)[] = []
+      relaunchDiscussionsOnToggle({
+        settings: { onChange: (l) => listeners.push(l) },
+        conversations: manager,
+        skills: officeSkills
+      })
+      const view = await manager.create({ space: 'discussion' })
+      id = view.summary.id
+      const { workspace } = view.summary
+      const statusOf = () => manager.state().conversations.find((c) => c.id === id)?.status
+      await waitUntil(() => statusOf() === 'ready')
+      seen.length = 0
+      await manager.prompt(id, 'Lance un sous-agent explore qui liste les endpoints REST')
+      expect(manager.view(id).transcript.backgroundWork).toBe(true)
+      enabled.on = true
+      for (const l of listeners) l()
+      await new Promise((resolve) => setImmediate(resolve))
+      // Prêt, mais un sous-agent travaille encore : rien n'est relancé ni posé.
+      expect(statusOf()).toBe('ready')
+      expect(existsSync(join(workspace, '.agents'))).toBe(false)
+      expect(seen).toEqual(['fond'])
+      // Le travail retombe (fin du sous-agent, puis silence) : la relance a lieu, avec les skills.
+      await waitUntil(
+        () => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')),
+        20_000
+      )
+      expect(seen.slice(0, 3)).toEqual(['fond', 'fond fini', 'relance'])
+      manager.stopAll()
+    }, 40_000)
+  }
+)

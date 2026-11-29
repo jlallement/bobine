@@ -34,7 +34,7 @@ import type { ContextSource } from '@shared/context-mentions'
 import type { TranscriptItem } from '@shared/transcript'
 import type { Handover } from '@shared/handover'
 import { rememberableTool } from '@shared/permissions'
-import { APP_TOOLS_SERVER_NAME, type AppToolModule } from '../mcp/tools'
+import { appToolsServers, type AppToolModule } from '../mcp/tools'
 import type { EnvChanges } from '../agent-config/api-keys'
 import type { NetworkSource } from '../agent-config/network-env'
 import type { NetworkWatch } from '../network-watch'
@@ -744,10 +744,13 @@ export class AgentHost {
    * tour finie (`afterTurn`), file d'attente et réponses tardives vides. Le « prêt » d'une fin de
    * tour part avant la file ; une relance à ce moment l'aurait passée au nouvel hôte, où elle
    * attend l'utilisateur (fiche 043), et aurait arrêté l'hôte en pleine fin de tour. Fin de tour
-   * réglée sans rien envoyer : « prêt » est redit (`afterTurn`), la relance a lieu alors.
+   * réglée sans rien envoyer : « prêt » est redit (`afterTurn`), la relance a lieu alors. Travail
+   * encore en cours après le tour (sous-agent en arrière-plan d'OpenCode, fiche 255) : la relance
+   * l'arrêterait ; elle attend sa fin (évènement `background-work` retombé).
    */
   get restartable(): boolean {
-    return this.idle && !this.settling && this.queue.length === 0 && this.lateAnswers.length === 0
+    const drained = this.queue.length === 0 && this.lateAnswers.length === 0
+    return this.idle && !this.settling && drained && !this.subagents.workingAfterTurn
   }
 
   /** Nouvelle tentative du tour (fiche 142) : l'agent répond de nouveau au même message. */
@@ -1464,8 +1467,7 @@ export class AgentHost {
 
   /** Serveurs MCP fournis à l'agent : les outils de l'app, si l'agent accepte le HTTP. */
   private mcpServers(): McpServer[] {
-    const url = this.appEndpoint.url
-    return url ? [{ type: 'http', name: APP_TOOLS_SERVER_NAME, url, headers: [] }] : []
+    return appToolsServers(this.appEndpoint.url)
   }
 
   private flushLateAnswer(): void {

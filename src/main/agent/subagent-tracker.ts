@@ -218,6 +218,14 @@ export class SubagentTracker {
     }
   }
 
+  /**
+   * Travail après la fin du tour en cours (fiche 255) : un sous-agent en arrière-plan travaille
+   * encore, ou l'agent vient de parler hors tour. Une relance l'arrêterait (fiche 296).
+   */
+  get workingAfterTurn(): boolean {
+    return this.options.afterTurn?.active ?? false
+  }
+
   /** Fin du tour (ou arrêt) : les sous-agents encore en cours sont terminés avec lui, sauf ceux en arrière-plan. */
   settle(): void {
     for (const item of this.tracked.values()) {

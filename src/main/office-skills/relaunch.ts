@@ -10,6 +10,8 @@
  * (fin de son démarrage ou d'un tour). Un agent qui démarre, travaille ou prépare un message n'est
  * jamais interrompu : il est rattrapé quand il redevient prêt (deux bascules rapides comprises).
  * Messages en file à la fin d'un tour : ils partent d'abord ; la relance attend le « prêt » suivant.
+ * Sous-agent encore au travail en arrière-plan après le tour (OpenCode, fiche 255) : la relance
+ * attend que ce travail retombe (évènement `background-work`), jamais elle ne l'arrête.
  * Pas de boucle : une relance prépare l'agent avec le réglage du moment, qui suit alors.
  */
 import type { AgentEvent, ConversationsState } from '@shared/agent'
@@ -22,7 +24,8 @@ export interface ToggleDeps {
     restart: (id: string) => Promise<void>
     /**
      * Relance sans rien perdre : agent prêt, aucun message en préparation, fin de tour finie, file
-     * d'attente vide (elle part d'abord, fiche 043). Lue juste avant `restart`, sans rien entre.
+     * d'attente vide (elle part d'abord, fiche 043), aucun travail après le tour (fiche 255). Lue
+     * juste avant `restart`, sans rien entre.
      */
     restartable: (id: string) => boolean
     subscribe: (listeners: {
@@ -59,6 +62,9 @@ export function relaunchDiscussionsOnToggle({ settings, conversations, skills }:
   conversations.subscribe({
     event: ({ conversationId, event }) => {
       if (event.type === 'status' && event.snapshot.status === 'ready') reconcile(conversationId)
+      // Travail après le tour retombé (sous-agent en arrière-plan fini, fiche 255) : l'agent,
+      // resté « prêt » pendant ce travail, devient relançable sans nouveau « prêt ».
+      if (event.type === 'background-work' && !event.active) reconcile(conversationId)
     }
   })
 }

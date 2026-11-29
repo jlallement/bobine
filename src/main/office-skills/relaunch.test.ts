@@ -37,7 +37,8 @@ function setup(
       conversationId: id,
       event: { type: 'status', snapshot: { status: 'ready' } } as unknown as AgentEvent
     })
-  return { changed, ready, restart }
+  const emit = (id: string, event: AgentEvent) => onEvent?.({ conversationId: id, event })
+  return { changed, ready, restart, emit }
 }
 
 describe('le réglage des skills Office et les discussions se rejoignent (fiche 296, R3b)', () => {
@@ -100,5 +101,48 @@ describe('le réglage des skills Office et les discussions se rejoignent (fiche 
     quiet = true
     ready('x')
     expect(restart.mock.calls).toEqual([['x']])
+  })
+
+  it('sous-agent encore au travail après le tour : rattrapé quand ce travail retombe (chasse 1.3)', () => {
+    let quiet = false
+    const { changed, ready, emit, restart } = setup(
+      [summary('x', {})],
+      { '/d/x': false },
+      () => quiet
+    )
+    changed()
+    ready('x')
+    emit('x', { type: 'background-work', active: true })
+    expect(restart).not.toHaveBeenCalled()
+    // Le travail retombe : l'hôte redevient relançable, sans nouveau « prêt ».
+    quiet = true
+    emit('x', { type: 'background-work', active: false, at: 1 })
+    expect(restart.mock.calls).toEqual([['x']])
+  })
+
+  it('travail qui reprend, ou autre évènement : jamais de relance hors du « prêt » et de la retombée', () => {
+    const { emit, restart } = setup([summary('x', {})], { '/d/x': false })
+    emit('x', { type: 'background-work', active: true })
+    emit('x', { type: 'turn-end' } as unknown as AgentEvent)
+    emit('x', { type: 'status', snapshot: { status: 'busy' } } as unknown as AgentEvent)
+    expect(restart).not.toHaveBeenCalled()
+  })
+
+  it('retombée d’une autre conversation, ou dans une conversation qui suit le réglage : rien', () => {
+    const { emit, restart } = setup([summary('x', {}), summary('y', {})], {
+      '/d/x': true,
+      '/d/y': false
+    })
+    emit('x', { type: 'background-work', active: false })
+    expect(restart).not.toHaveBeenCalled()
+    emit('y', { type: 'background-work', active: false })
+    expect(restart.mock.calls).toEqual([['y']])
+  })
+
+  it('retombée pendant une relance déjà en cours : une seule relance', () => {
+    const { changed, emit, restart } = setup([summary('x', {})], { '/d/x': false })
+    changed()
+    emit('x', { type: 'background-work', active: false })
+    expect(restart).toHaveBeenCalledTimes(1)
   })
 })
