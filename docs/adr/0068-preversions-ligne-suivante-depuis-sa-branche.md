@@ -1,6 +1,6 @@
 # ADR-0068 — Préversions de la ligne suivante publiées depuis sa branche
 
-- **Statut** : accepté (décision de Jérôme, 2026-11-23)
+- **Statut** : remplacé par ADR-0080 (décision de Jérôme, 2026-11-23 ; remplacé le 2026-11-28)
 - **Date** : 2026-11-23
 - **Fiches** : [059](../features/059-dmg-github.md), [218](../features/218-publication-preversion.md),
   [274](../features/274-avis-nouvelle-version.md) (avis de nouvelle version, ADR-0066)

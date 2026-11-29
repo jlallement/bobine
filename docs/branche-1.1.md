@@ -1,5 +1,9 @@
 # Branche `1.1`
 
+> **Historique.** Cette règle est remplacée : la 1.1 n'a pas eu de finale (son contenu est dans
+> la 1.2), sa ligne est close et la branche `1.1` reste en archive. Règle actuelle : `main` porte
+> la dernière version stable, une branche par version en préparation (ADR-0080).
+
 Créée le 2026-11-20 depuis la 1.0.0-rc.2 (`7ea2758`, « chore: release 1.0.0-rc.2 »), pour
 préparer la 1.1 sans déranger la sortie de la 1.0.
 

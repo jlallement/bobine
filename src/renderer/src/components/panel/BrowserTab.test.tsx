@@ -86,6 +86,7 @@ const api = {
   closeTab: vi.fn(),
   zoom: vi.fn(),
   clearEmulation: vi.fn(),
+  setDevice: vi.fn(),
   capture: vi.fn(),
   showDownload: vi.fn(),
   annotate: vi.fn(),
@@ -160,14 +161,17 @@ describe('barre du navigateur : puces de la page (fiche 129)', () => {
     expect(screen.queryByTestId('browser-zoom')).toBeNull()
   })
 
-  it('puce de taille imposée : la taille, et un clic rend la largeur du panneau', async () => {
+  it('puce de taille imposée par l’agent : la taille, et un clic efface son essai', async () => {
+    // Fiche 295 : la puce ne dit plus que l'essai de l'agent (`control`, `agent` dans l'état).
     await shownWith({
       ...base,
-      emulation: { width: 375, height: 812, mobile: true, scale: 0.6 }
+      emulation: { width: 375, height: 812, mobile: true, scale: 0.6 },
+      agent: { screen: { width: 375, height: 812, mobile: true } },
+      control: { screen: 'agent' }
     })
     const chip = screen.getByTestId('browser-emulation')
     expect(chip.textContent).toBe(t('browser.emulation.chip', { width: 375, height: 812 }))
-    expect(chip.getAttribute('aria-label')).toBe(t('browser.emulation.tip', { percent: 60 }))
+    expect(chip.getAttribute('aria-label')).toContain(t('browser.emulation.tip', { percent: 60 }))
     fireEvent.click(chip)
     expect(api.clearEmulation).toHaveBeenCalledWith(CONV)
     // L'émulation finie (fin du tour ou clic), la puce part.

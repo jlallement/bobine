@@ -15,6 +15,46 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   propose une fois. Les schémas de validation des formats Office (Ecma) sont livrés avec eux :
   l’agent peut vérifier les documents qu’il produit.
 
+### Corrections
+
+- **Remise des fichiers en état** : remettre des fichiers en état (en modifiant un message pour
+  repartir de là, ou par « Annuler cette modification ») n’écrit plus jamais hors du dossier de la
+  conversation, même par un lien symbolique ; un tel fichier n’est pas touché, et le fil le dit.
+- **Fusion pendant que l’agent travaille** : fusionner des sous-tâches (même avec « Mettre de
+  côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
+  dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
+  ses pieds. Réessayez à la fin de son tour.
+
+## 1.3.0-beta.1 — 28 novembre 2026
+
+### Nouveau
+
+- **Navigateur : taille d’écran et thème** : le bouton « Appareil » de la barre d’adresse ouvre
+  une barre pour voir la page comme sur un téléphone, une tablette ou un portable (iPhone 14,
+  iPad mini, Portable…), à une taille libre, tournée, et en thème clair ou sombre. Le réglage vaut
+  pour tous les onglets de la conversation ; refermer la barre rend la largeur du panneau. Quand
+  l’agent essaie une autre taille pendant son tour, la barre le montre, « Reprendre la main » vous
+  la rend, et votre réglage revient de lui-même à la fin de son tour.
+- **Figma en un clic, avec OpenCode** : Réglages › Serveurs MCP › OpenCode propose « Connecter
+  Figma ». Le serveur officiel de Figma est ajouté pour tous les dossiers, et la page de connexion
+  de Figma s’ouvre dans votre navigateur : vous autorisez l’accès, Bobine montre où en est la
+  connexion (en cours, connecté, expirée, erreur) et permet de se déconnecter. Une fois connecté,
+  les outils de Figma sont disponibles dans les nouvelles conversations. Le jeton reste chez
+  OpenCode. Figma n’accepte pas IBM Bob : son onglet dit pourquoi.
+- **Le nom des outils appelés par OpenCode** : dans le fil, une carte « execute » d’OpenCode finie
+  porte le nom des outils qu’elle a appelés (« figma · whoami », « Cherche parmi les outils de
+  figma ») ; le titre d’OpenCode reste au survol.
+
+### Corrections
+
+- **Navigateur : page réduite mal dessinée** : sous une taille d’écran imposée par l’agent, la
+  page pouvait rester dessinée trop petite dans son cadre (deux tailles de même proportion à la
+  suite, navigation vers un autre site, rechargement après un plantage), et un clic tombait à
+  côté. Elle remplit maintenant son cadre.
+- **Navigateur : page plantée pendant une alerte** : une page qui plantait pendant qu’une boîte
+  (`alert`, `confirm`…) était ouverte ne répondait plus aux outils de l’agent jusqu’à la fermeture
+  de la conversation ; elle reprend après rechargement.
+
 ## 1.2.0 — 28 novembre 2026
 
 Depuis la 1.0, la 1.2 réunit ce qu’ont apporté les versions candidates de la 1.1 et les

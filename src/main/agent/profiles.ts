@@ -15,6 +15,7 @@ import { BOB_EXCLUSIONS } from '../agent-config/bob-exclusions'
 import { BOB_APPROVAL_RULES } from '../agent-config/bob-approval-rules'
 import type { ApprovalRulesSource } from '../agent-config/approval-rules'
 import { OPENCODE_MCP } from '../agent-config/opencode-mcp'
+import { OPENCODE_MCP_AUTH } from '../agent-config/opencode-mcp-auth'
 import { OPENCODE_PROVIDERS } from '../agent-config/opencode-providers'
 import { OPENCODE_RULES } from '../agent-config/opencode-rules'
 import type {
@@ -22,6 +23,7 @@ import type {
   DiffSource,
   ExclusionSource,
   McpConfigSource,
+  McpOAuthSource,
   ProvidersSource,
   QuotaSource,
   RulesSource,
@@ -29,7 +31,8 @@ import type {
   SubagentStream,
   RetryStatusSource,
   SkillCallSource,
-  ToolStatusSource
+  ToolStatusSource,
+  CalledToolsSource
 } from './adapters'
 import {
   AUTH_REQUIRED_MESSAGE as BOB_AUTH_MESSAGE,
@@ -47,7 +50,8 @@ import {
   LOGIN_METHOD,
   MODEL_UNAVAILABLE,
   OPENCODE_SUBAGENT_STREAM,
-  OPENCODE_TOOL_STATUS
+  OPENCODE_TOOL_STATUS,
+  OPENCODE_CALLED_TOOLS
 } from './opencode-contract'
 import { OPENCODE_DIFF_SOURCE } from './opencode-diffs'
 import { OPENCODE_RETRY_STATUS } from './opencode-retry'
@@ -145,6 +149,11 @@ export interface AgentProfile {
    */
   skillCalls?: SkillCallSource
   /**
+   * Outils qu'un appel d'outil a appelés, que l'agent nomme à sa façon (OpenCode 2 : à la fin d'une
+   * carte `execute`, `rawOutput.metadata.toolCalls[].tool`, fiche 293) : titre de la carte.
+   */
+  calledTools?: CalledToolsSource
+  /**
    * Reprises que l'agent annonce quand il ne joint pas son modèle (OpenCode 2.3.0 :
    * `_meta["opencode/retry"]`, fiche 275) : bandeau « n'arrive pas à joindre son modèle ».
    */
@@ -177,6 +186,12 @@ export interface AgentProfile {
    * format (fiche 140).
    */
   mcpConfig?: McpConfigSource
+  /**
+   * Connexion OAuth d'un serveur MCP distant faite par l'agent (fiche 293, ADR-0077 ; OpenCode :
+   * `opencode mcp auth`) : « Se connecter » des préréglages dans Réglages › Serveurs MCP. Absent :
+   * rien n'est proposé ni lancé, rien n'est supposé de l'agent.
+   */
+  mcpOAuth?: McpOAuthSource
   /**
    * Format du fichier où l'agent déclare ses fournisseurs de modèles (fiche 104 : points d'accès
    * compatibles OpenAI), modifiables dans Réglages › Agents ; clé posée par `{env:VAR}`.
@@ -384,6 +399,22 @@ function mockRoleExportArgs(env: ProfileContext['env']): string[] {
   return home && kind && MOCK_ROLE_EXPORT[kind] ? ['--modes-installes', kind, '--perso', home] : []
 }
 
+/**
+ * Agent factice qui lit ses serveurs MCP et les connecte comme OpenCode (fiche 293, e2e du menu
+ * « Réglages de la session ») : jamais sans dossier personnel d'essai (`BOBINE_CONFIG_HOME`) ni sans
+ * la fausse commande de connexion (`BOBINE_FAKE_MCP_AUTH`, sinon l'exécutable de l'app serait
+ * lancé avec les arguments d'OpenCode).
+ */
+function mockMcpOAuth(
+  env: ProfileContext['env']
+): Pick<AgentProfile, 'mcpConfig' | 'mcpOAuth'> | Record<string, never> {
+  return env['MOCK_AGENT_MCP_OAUTH'] === 'opencode' &&
+    env['BOBINE_CONFIG_HOME'] &&
+    env['BOBINE_FAKE_MCP_AUTH'] !== undefined
+    ? { mcpConfig: OPENCODE_MCP, mcpOAuth: OPENCODE_MCP_AUTH }
+    : {}
+}
+
 export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
   const profiles: AgentProfile[] = []
   // Dossier personnel des agents : un autre pour les essais, jamais les vrais fichiers de Bob.
@@ -457,6 +488,9 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // Skills globaux : le seul emplacement commun (essais du skill du même nom, fiche 296).
       globalSkillDirs: (home) => [join(home, '.agents', 'skills')],
       mcpConfig: BOB_MCP,
+      // Serveurs MCP connectés comme OpenCode (`MOCK_AGENT_MCP_OAUTH=opencode`, fiche 293) :
+      // seulement avec un dossier personnel d'essai et la fausse commande de connexion.
+      ...mockMcpOAuth(ctx.env),
       // Fichiers d'exclusion lus comme Bob (fiche 155).
       exclusions: BOB_EXCLUSIONS,
       // Règles d'approbation écrites comme Bob (fiche 215), SEULEMENT dans un dossier personnel
@@ -531,6 +565,7 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       toolStatus: OPENCODE_TOOL_STATUS,
       // Comme OpenCode 2.3.0 : le skill ouvert nommé dans l'entrée de l'outil « skill » (fiche 296).
       skillCalls: OPENCODE_SKILL_CALLS,
+      calledTools: OPENCODE_CALLED_TOOLS,
       // Comme OpenCode 2.3.0 : reprises quand le modèle est injoignable (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
       // Pas d'invitation à `/scenario` dans les captures de la vitrine (fiche 225).
@@ -667,6 +702,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       env: {},
       compactCommand: '/compact',
       mcpConfig: OPENCODE_MCP,
+      // Connexion des serveurs MCP distants par `opencode mcp auth` (2.3.0, fiche 293).
+      mcpOAuth: OPENCODE_MCP_AUTH,
       // Points d'accès compatibles OpenAI (modèles internes) dans `opencode.json` (fiche 104).
       providers: OPENCODE_PROVIDERS,
       rules: OPENCODE_RULES,
@@ -686,6 +723,7 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       toolStatus: OPENCODE_TOOL_STATUS,
       // 2.3.0 : le skill ouvert n'est nommé que dans `rawInput.id` (fiche 296, R2).
       skillCalls: OPENCODE_SKILL_CALLS,
+      calledTools: OPENCODE_CALLED_TOOLS,
       // 2.3.0 qui ne joint pas son modèle : reprises sans fin, dites seulement en `_meta` (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
       emptySessionTitle: EMPTY_SESSION_TITLE,

@@ -7,7 +7,13 @@ import type { ScheduledTaskInput } from '@shared/schedule'
 import type { UserCommand } from '@shared/user-commands'
 import type { CustomAgentDraft } from '@shared/custom-agents'
 import type { PromptAttachment } from '@shared/attachments'
-import type { BrowserBounds, BrowserGo, BrowserZoom, CertificateException } from '@shared/browser'
+import type {
+  BrowserBounds,
+  BrowserDeviceRequest,
+  BrowserGo,
+  BrowserZoom,
+  CertificateException
+} from '@shared/browser'
 import type { PageLayerTheme, PagePin } from '@shared/page-notes'
 import type {
   AgentConfigureRequest,
@@ -231,7 +237,21 @@ export function createApi(
       appTools: () => invoke('mcp:appTools'),
       /** Coupe ou rallume une famille d'outils de Bobine (fiche 109). */
       setAppToolFamily: (id: string, enabled: boolean) =>
-        invoke('mcp:setAppToolFamily', id, enabled)
+        invoke('mcp:setAppToolFamily', id, enabled),
+      /** Préréglage ajouté pour tous les dossiers (fiche 293). */
+      addPreset: (profileId: string, presetId: string) =>
+        invoke('mcp:addPreset', profileId, presetId),
+      /** Connexion d'un serveur par l'agent (fiche 293) : états, lancer, annuler, rouvrir, défaire. */
+      authStates: (profileId: string) => invoke('mcp:authStates', profileId),
+      connect: (profileId: string, name: string) => invoke('mcp:connect', profileId, name),
+      cancelConnect: (profileId: string, name: string) =>
+        invoke('mcp:cancelConnect', profileId, name),
+      reopenPage: (profileId: string, name: string) => invoke('mcp:reopenPage', profileId, name),
+      disconnect: (profileId: string, name: string) => invoke('mcp:disconnect', profileId, name),
+      /** Liste publique du préréglage, ouverte par le main dans le navigateur. */
+      openPresetList: (presetId: string) => invoke('mcp:openPresetList', presetId),
+      onAuthState: (listener: (state: IpcEventContract['mcp:authState']) => void) =>
+        subscribe('mcp:authState', listener)
     },
     /**
      * Règles d'approbation globales d'un agent (fiche 215, ADR-0044 ; Bob : celles de Bob IDE et
@@ -770,6 +790,9 @@ export function createApi(
       /** Zoom de la page et taille imposée par l'agent (fiche 129). */
       zoom: (id: string, action: BrowserZoom) => invoke('browser:zoom', id, action),
       clearEmulation: (id: string) => invoke('browser:clearEmulation', id),
+      // Réglage de l'utilisateur, taille d'écran et thème (fiche 295) : revérifié dans le main.
+      setDevice: (id: string, tabId: string, device: BrowserDeviceRequest | null) =>
+        invoke('browser:setDevice', id, tabId, device),
       /** Page figée pour l'annoter (fiche 132). */
       freeze: (id: string) => invoke('browser:freeze', id),
       noteShot: (id: string) => invoke('browser:noteShot', id),

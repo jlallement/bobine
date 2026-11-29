@@ -66,6 +66,12 @@ export const READ_ONLY_SAFE = [
   'approvalRules:open',
   'mcp:test',
   'mcp:appTools',
+  // Connexion par l'agent (fiche 293) : lire l'état, rouvrir la page, annuler ne changent rien.
+  'mcp:authStates',
+  'mcp:reopenPage',
+  'mcp:cancelConnect',
+  // Ouvre une page publique du préréglage dans le navigateur (fiche 293) : rien d'écrit.
+  'mcp:openPresetList',
   'providers:list',
   'providers:test',
   'providers:diagnose',
@@ -167,6 +173,8 @@ export const READ_ONLY_SAFE = [
   'browser:showDownload',
   'browser:zoom',
   'browser:clearEmulation',
+  // Réglage de taille et de thème (fiche 295) : en mémoire seulement, rien d'écrit.
+  'browser:setDevice',
   'browser:freeze',
   'browser:pagePins',
   // Avertissement de certificat (fiche 269) : comme une navigation ; une exception « retenue »
@@ -243,6 +251,10 @@ export const PROFILE_CHANGING = [
   'mcp:remove',
   'mcp:setEnabled',
   'mcp:setAppToolFamily',
+  // Écrivent le fichier ou la connexion de l'agent, comme `mcp:save` (fiche 293).
+  'mcp:addPreset',
+  'mcp:connect',
+  'mcp:disconnect',
   'providers:save',
   'providers:remove',
   'providers:setEnabled',

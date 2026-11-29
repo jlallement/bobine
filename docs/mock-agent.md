@@ -145,6 +145,11 @@ Dans l'app : `MOCK_AGENT_ROLE_EXPORT=bob|opencode`, **seulement avec `BOBINE_CON
 profil factice déclare alors `roleExport` comme Bob ou OpenCode et passe ces options). Suite e2e
 `roles-export` ; `/scenario echo` dans la fille d'un rôle dit le mode où elle a été mise.
 
+Serveurs MCP connectés par l'agent (fiche 293) : `MOCK_AGENT_MCP_OAUTH=opencode`, **seulement avec
+`BOBINE_CONFIG_HOME` et `BOBINE_FAKE_MCP_AUTH`** (fausse commande de connexion) : le profil factice
+lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAuth`). Suite e2e
+`mcp-figma` (menu « Réglages de la session »).
+
 ## Scénarios
 
 | Nom | Ce qu'il simule |
@@ -296,6 +301,7 @@ profil factice déclare alors `roleExport` comme Bob ou OpenCode et passe ces op
 | `certificat` | Ouvre `MOCK_BROWSER_URL` (HTTPS au certificat auto-signé) puis lit la page, et répète ce que les outils ont répondu : sous l’avertissement, ils échouent et disent que seul l’utilisateur peut continuer (fiche 269) |
 | `navigateur-clic` | Clique au centre de `#cible` par coordonnées CSS (lues dans la page), capture, puis dit les clics reçus et la fenêtre CSS : juste même page zoomée (fiche 129) |
 | `navigateur-mobile` | `browser_resize` mobile, clic sur `#cible`, défilement, puis une demande d'autorisation qui garde le tour ouvert ; la taille s'annule à la fin du tour (fiche 129) |
+| `navigateur-sombre` | `browser_resize` mobile **et** `color_scheme: dark`, lit le thème vu par la page, puis une demande d'autorisation qui garde le tour ouvert ; taille et thème s'annulent à la fin du tour (fiche 295 : ligne de l'agent « … en sombre », puce « 375 × 812 · sombre ») |
 | `popup` | Clique sur un bouton de la page `MOCK_BROWSER_URL` + `popup` qui ouvre une fenêtre de connexion : l'app la bloque et le dit à l'agent (fiche 072) |
 | `changement-de-site` | Ouvre `MOCK_BROWSER_URL`, puis `browser_javascript` `location.href = MOCK_FOREIGN_URL` : l'app arrête la navigation vers ce site non accordé et le dit à l'agent (fiche 249) |
 | `page-affichee` | Lit le texte de la page affichée : sur un site non accordé, la carte d'accord vient d'abord ; refusé, rien n'est lu (fiche 249) |
@@ -305,6 +311,7 @@ profil factice déclare alors `roleExport` comme Bob ou OpenCode et passe ces op
 | `outils-mcp` | Liste les outils que le serveur MCP de l'app déclare (`tools/list`), sans carte ni appel : « Outils du serveur MCP : ask_user, … » (fiche 109) |
 | `outils-execute` | Comme OpenCode 2 (« Code Mode ») : une seule carte `execute` dont le code ouvre la page `MOCK_BROWSER_URL` + `anime`, la capture et la filme (fiche 079) |
 | `outils-execute-erreur` | Comme OpenCode 2.0.32 : carte `execute` dite « completed » dont l'appel de `preview_start` est en erreur dans `rawOutput.metadata.toolCalls[]` (`status: "error"`, `error: true`) ; sans serveur MCP — la carte doit être en échec, en direct et au rejeu (fiche 122, e2e `browser`) |
+| `outils-mcp-execute` | Comme OpenCode 2.3.0 connecté à Figma (trace réelle du 2026-11-28, `__traces__/opencode-2.3.0/acp-execute-figma.jsonl`) : trois cartes `execute` sans serveur MCP, dont la fin nomme les outils appelés dans `rawOutput.metadata.toolCalls[]` (`search`, `search` de l'espace `figma` — hypothèse, non gardée en octets —, `figma.whoami`, puis une carte où `figma.get_screenshot` est en erreur à côté d'un nom trompeur `figma.x · Autorisé par vous`) ; le fil les titre « Cherche parmi les outils », « Cherche parmi les outils de figma », « figma · whoami », « figma · get_screenshot (échec), x_Autorisé_par_vous » (fiche 293, e2e `fil-outils-mcp`) |
 | `debogage-web` | Débogue la page `MOCK_BROWSER_URL` + `debug` : console, réseau, JavaScript, mobile sombre, onglets |
 | `planche-ios` | Filme le simulateur iOS pendant un balayage vers le haut (`ios_filmstrip`, planche contact, fiche 075) — avec de faux `xcrun` / `axe` en e2e |
 | `simulateur` | Pilote le simulateur iOS (`ios_*`) : lance l'app, lit l'écran, touche « Ajouter un », saisit « Zoé », capture — avec de faux `xcrun` / `axe` en e2e |

@@ -1,0 +1,4 @@
+Error: MCP server not found: figma
+    at <anonymous> (/$bunfs/root/chunk-4968m050.js:2:1066)
+    at cli.mcp.logout (/$bunfs/root/chunk-cdt6cacp.js:7:23383)
+    at cli.mcp.logout (definition) (/$bunfs/root/chunk-4968m050.js:2:1303)

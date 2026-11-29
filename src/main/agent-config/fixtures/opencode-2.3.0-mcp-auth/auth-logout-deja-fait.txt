@@ -1,0 +1,6 @@
+┌  Log out of an account
+│
+■  No stored credentials for figma
+│
+└  Failed
+

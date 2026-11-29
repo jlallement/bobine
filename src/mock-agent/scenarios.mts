@@ -25,6 +25,7 @@ import { limitScenarios } from './scenarios-limites.mts'
 import { commandScenarios } from './scenarios-commandes.mts'
 import { overflowScenarios } from './scenarios-debordements.mts'
 import { openCode23Scenarios } from './scenarios-opencode-2-3.mts'
+import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
@@ -2179,6 +2180,39 @@ export const scenarios: Record<string, Scenario> = {
       )
     ]
   },
+  'navigateur-sombre': {
+    description:
+      'Impose un écran mobile en thème sombre (`browser_resize` avec `color_scheme: dark`), lit le thème vu par la page, puis demande une autorisation (le tour reste ouvert, l’essai aussi) ; tout s’annule à la fin du tour (fiche 295)',
+    steps: [
+      { kind: 'text', text: 'J’essaie la page en mobile, en sombre. ' },
+      ...toolChain(
+        [
+          { tool: 'browser_resize', args: () => ({ preset: 'mobile', color_scheme: 'dark' }) },
+          {
+            tool: 'browser_javascript',
+            args: () => ({
+              code: "'Sombre : ' + matchMedia('(prefers-color-scheme: dark)').matches + ' · ' + innerWidth + '×' + innerHeight"
+            })
+          }
+        ],
+        (r) => [
+          { kind: 'text', text: `${r[0]}\n\n${r[1]}\n\n` },
+          {
+            kind: 'permission',
+            toolCall: { toolCallId: 'call_sombre', title: 'Garder l’essai sombre', kind: 'other' },
+            options: [
+              { optionId: 'allow', name: 'Autoriser', kind: 'allow_once' },
+              { optionId: 'reject', name: 'Refuser', kind: 'reject_once' }
+            ],
+            branches: {
+              allow: [{ kind: 'text', text: 'Fin du tour.' }],
+              reject: [{ kind: 'text', text: 'Fin du tour.' }]
+            }
+          }
+        ]
+      )
+    ]
+  },
   popup: {
     description:
       'Clique sur un bouton de MOCK_BROWSER_URL + "popup" qui ouvre une fenêtre de connexion (fiche 072)',
@@ -3235,6 +3269,7 @@ export const scenarios: Record<string, Scenario> = {
   ...overflowScenarios,
   // Sous-agents d’OpenCode 2.3.0, toujours en arrière-plan.
   ...openCode23Scenarios,
+  ...outilsMcpScenarios,
   ...consumptionScenarios,
   ...openCode23QuestionScenarios,
   ...failureScenarios,

@@ -216,6 +216,16 @@ export function worktreeHandlers(
     if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
   }
   /**
+   * Fiche 300 : la fusion fait avancer la base dans le dossier principal, et « Mettre de côté » y
+   * range les modifications (`git stash -u`) ; refusée tant qu'un tour y écrit (la mère, une fille
+   * en lecture seule…), avec ou sans commit d'abord.
+   */
+  const assertFolderIdle = (found: CycleTarget) => {
+    const { conversations } = available().conversations.state()
+    const busy = turnInFolder(conversations, found.worktree.root)
+    if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
+  }
+  /**
    * La conversation du worktree est-elle au travail (tour en cours, accord attendu) ? Un agent qui
    * démarre (`starting`, au redémarrage de l'app) n'écrit rien : ce n'est pas un tour (rc.2 : sur un
    * Mac lent, la vue Git lue à ce moment restait grisée).
@@ -304,6 +314,7 @@ export function worktreeHandlers(
     'worktree:merge': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)
+      assertFolderIdle(found)
       const stash = { stash: wantsStash(options) }
       const commit = commitOf(options)
       if (!commit) return recorded(found, () => available().cycle.merge(found, stash))
@@ -313,12 +324,16 @@ export function worktreeHandlers(
     'worktree:mergeContinue': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)
+      assertFolderIdle(found)
       return recorded(found, () =>
         available().cycle.mergeContinue(found, { stash: wantsStash(options) })
       )
     },
     'worktree:mergeAbort': async (id) => {
-      await available().cycle.mergeAbort(target(id))
+      const found = target(id)
+      // Fiche 300 : `git merge --abort` réécrit le dossier du worktree, où l'agent écrirait encore.
+      assertOwnIdle(found)
+      await available().cycle.mergeAbort(found)
       return undefined
     },
     'worktree:resolveWithAgent': async (id, options): Promise<ResolveOutcome> => {
@@ -330,6 +345,7 @@ export function worktreeHandlers(
       const files = info.merging?.files ?? []
       // Sans conflit en cours (résolu à la main) : la fusion reprend sur ce clic, comme avant.
       if (files.length === 0) {
+        assertFolderIdle(found)
         return recorded(found, () => cycle.mergeContinue(found, { stash: wantsStash(options) }))
       }
       // Fiche 289 : le fait est enregistré avant que la consigne parte. Le tour est attendu

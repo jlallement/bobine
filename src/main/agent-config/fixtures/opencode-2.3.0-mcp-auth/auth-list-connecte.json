@@ -1,0 +1,14 @@
+[
+  {
+    "id": "mcp_FAKE0000000000000000000000",
+    "name": "figma",
+    "connections": [
+      {
+        "type": "credential",
+        "id": "cred_FAKE0000000000000000000000",
+        "label": "FAKE LABEL",
+        "method": "oauth"
+      }
+    ]
+  }
+]

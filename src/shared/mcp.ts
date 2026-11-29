@@ -25,6 +25,14 @@ export interface McpServer {
 export interface McpServerEntry extends McpServer {
   scope: McpScope
   file: string
+  /**
+   * Serveur que l'agent connecte lui-même (fiche 293) : identifiant de son préréglage
+   * (`shared/mcp-presets.ts`). Posé par le main seulement pour un agent qui a la capacité, et
+   * seulement si toutes les déclarations de ce nom sont à l'adresse de ce préréglage. Pas de
+   * « Tester » de Bobine pour lui (sans le jeton de l'agent, il répond toujours 401) : son état
+   * vient de l'agent.
+   */
+  authPreset?: string
 }
 
 /** Configuration MCP d'un agent, pour les réglages. */
@@ -36,7 +44,101 @@ export interface McpAgentView {
   servers: McpServerEntry[]
   /** Fichier illisible (JSON invalide…) : affiché, et rien n'est écrit dedans. */
   error?: string
+  /**
+   * L'agent sait connecter lui-même un serveur distant par OAuth (fiche 293, ADR-0077) : posé par
+   * le main d'après le profil (`mcpOAuth`), jamais d'après un identifiant.
+   */
+  oauth?: true
+  /**
+   * Dossier pour lequel la vue a été lue (posé par le main pour un agent `oauth`) : l'état d'une
+   * connexion n'est montré que pour ce dossier (fiche 293).
+   */
+  workspace?: string
 }
+
+/**
+ * État de la connexion d'un serveur MCP distant connecté par l'agent (fiche 293) :
+ * - `unknown` : l'état n'a pas pu être relu chez l'agent ;
+ * - `to-connect`, `connected`, `expired` : relus chez l'agent (`auth list`) ;
+ * - `connecting` : tentative en cours dans le main ;
+ * - `error`, `no-page` : fin de la dernière tentative (pas de « refusé » : la page de Figma n'a
+ *   pas de bouton de refus, fermer l'onglet mène au délai ou à « Annuler », relevé R2) ;
+ * - `agent-missing` : commande de l'agent introuvable, rien de lancé.
+ */
+export type McpAuthStatus =
+  | 'unknown'
+  | 'to-connect'
+  | 'connecting'
+  | 'connected'
+  | 'expired'
+  | 'error'
+  | 'no-page'
+  | 'agent-missing'
+
+/**
+ * Raison courte d'une `error` : délai dépassé, page refusée par la vérification d'hôte, agent
+ * arrêté sans fin reconnue, fin d'échec dite par l'agent sans cause reconnue.
+ */
+export type McpAuthReason = 'timeout' | 'unexpected-page' | 'stopped' | 'failed'
+
+/** Ce que le renderer reçoit d'une connexion : jamais l'adresse complète de la page (ADR-0077). */
+export interface McpAuthState {
+  profileId: string
+  /** Nom du serveur dans le fichier de l'agent. */
+  name: string
+  status: McpAuthStatus
+  /** Hôte de la page : attendu (`connecting`) ou refusé (`error` `unexpected-page`). */
+  host?: string
+  reason?: McpAuthReason
+}
+
+/** États des serveurs connectables d'un agent, pour le dossier courant (fiche 293). */
+export interface McpAuthView {
+  profileId: string
+  /** Dossier pour lequel l'état a été relu (celui de la conversation affichée). */
+  workspace: string
+  /** Commande de l'agent trouvée, comme pour son lancement (sinon : « agent absent »). */
+  agentFound: boolean
+  /** Un état par serveur déclaré dont l'adresse est celle d'un préréglage. */
+  servers: McpAuthState[]
+  /**
+   * Par nom de serveur, la commande à copier pour se connecter dans un terminal (« Dans un
+   * terminal ») : celle de l'agent, sans `--standalone` ; précédée du `cd` du dossier si le serveur
+   * n'est déclaré que pour ce dossier.
+   */
+  terminal: Record<string, string>
+}
+
+/** Durée maximale d'une tentative de connexion (proche de celle d'OpenCode, ≈ 10 min, fiche 293). */
+export const MCP_AUTH_MINUTES = 10
+
+/**
+ * Réponse à « Se connecter » : lancé, ou pourquoi pas (refus côté main). `disabled` : le serveur
+ * est déclaré mais désactivé, rien n'est lancé.
+ */
+export type McpConnectResult =
+  | { started: true }
+  | { started: false; reason: 'busy' | 'not-offered' | 'agent-missing' | 'disabled' }
+
+/**
+ * Réponse à « Se déconnecter », sans rien enjoliver : `done` seulement si l'état relu chez l'agent
+ * ne montre plus de connexion. `timeout` : la commande n'a pas répondu ; `failed` : elle n'a pas pu
+ * être lancée ; `still-connected` : l'état relu montre encore la connexion ; `unconfirmed` : l'état
+ * n'a pas pu être relu.
+ */
+export type McpDisconnectResult =
+  | { done: true }
+  | {
+      done: false
+      reason:
+        | 'busy'
+        | 'not-offered'
+        | 'agent-missing'
+        | 'timeout'
+        | 'failed'
+        | 'still-connected'
+        | 'unconfirmed'
+    }
 
 /** Résultat de « Tester » (fiche 060) : l'app s'est connectée au serveur, ou pourquoi pas. */
 export type McpTestResult =

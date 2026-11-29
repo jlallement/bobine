@@ -15,6 +15,43 @@ What changes for you, version by version. Shown in Settings › What’s new.
   Office format validation schemas (Ecma) ship with them: the agent can check the documents it
   writes.
 
+### Fixes
+
+- **Restoring files**: restoring files (by editing a message to start again from there, or with
+  “Revert this change”) never writes outside the conversation’s folder any more, not even through
+  a symbolic link; such a file is left untouched, and the thread says so.
+- **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
+  merge from the Git tab is no longer possible while an agent is replying in the project folder:
+  the files it is writing are no longer set aside from under it. Try again once its turn ends.
+
+## 1.3.0-beta.1 — November 28, 2026
+
+### New
+
+- **Browser: screen size and theme**: the “Device” button in the address bar opens a bar to see
+  the page as on a phone, a tablet or a laptop (iPhone 14, iPad mini, Laptop…), at a custom size,
+  rotated, and in a light or dark theme. The setting applies to every tab of the conversation;
+  closing the bar gives back the panel width. When the agent tries another size during its turn,
+  the bar shows it, “Take over” gives it back to you, and your setting comes back by itself at
+  the end of its turn.
+- **Figma in one click, with OpenCode**: Settings › MCP servers › OpenCode offers “Connect Figma”.
+  Figma’s official server is added for all folders, and Figma’s sign-in page opens in your
+  browser: you allow access, Bobine shows where sign-in stands (signing in, signed in, expired,
+  error) and lets you sign out. Once signed in, Figma’s tools are available in new conversations.
+  The token stays with OpenCode. Figma doesn’t accept IBM Bob: its tab says why.
+- **The names of the tools OpenCode calls**: in the thread, a finished OpenCode “execute” card
+  shows the names of the tools it called (“figma · whoami”, “Searches figma’s tools”); OpenCode’s
+  title stays on hover.
+
+### Fixes
+
+- **Browser: scaled-down page drawn too small**: under a screen size set by the agent, the page
+  could stay drawn too small in its frame (two sizes of the same proportions in a row, going to
+  another site, reloading after a crash), and a click missed. It now fills its frame.
+- **Browser: page crashed during an alert**: a page that crashed while a dialog (`alert`,
+  `confirm`…) was open no longer answered the agent’s tools until the conversation was closed; it
+  now works again after a reload.
+
 ## 1.2.0 — November 28, 2026
 
 Since 1.0, 1.2 brings together what the 1.1 release candidates and the 1.2 pre-releases added.

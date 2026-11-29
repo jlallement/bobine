@@ -11,6 +11,7 @@ import type { AgentUnreachableView } from '@shared/agent'
 import type { McpServer } from '@shared/mcp'
 import type { ModelProvider } from '@shared/providers'
 import type { RuleFileView } from '@shared/rules'
+import type { CalledTool } from '@shared/called-tools'
 import type { Subagent } from '@shared/subagent'
 import type { AgentSpend } from '@shared/usage'
 import type { McpLocations } from '../agent-config/mcp-files'
@@ -121,6 +122,26 @@ export interface ToolStatusSource {
   id: 'opencode-tool-calls'
   /** La mise à jour, en échec si l'agent y décrit une erreur ; telle quelle sinon. */
   correct(update: SessionUpdate): SessionUpdate
+}
+
+/**
+ * Outils qu'un appel d'outil a appelés à son tour, que l'agent nomme à sa façon (OpenCode 2 : à la
+ * fin d'une carte de son outil `execute`, `rawOutput.metadata.toolCalls[].tool`, fiche 293). Le main
+ * en pose la marque générique `_meta["bobine/calledTools"]` (`shared/called-tools.ts`).
+ */
+export interface CalledToolsSource {
+  /** Repère de la fonction dans « Propre à <agent> » et `docs/agents.md`. */
+  id: 'opencode-called-tools'
+  /**
+   * Nom de l'outil qui appelle les autres (OpenCode : `execute`) : seule une carte annoncée sous ce
+   * nom (`tool_call` vu, champ `name`, sinon son titre) reçoit la marque (fiche 293, L2).
+   */
+  toolName: string
+  /**
+   * Les appels nommés par cette mise à jour (non nettoyés : le main borne et nettoie), avec leur
+   * nombre annoncé ; `undefined` si elle n'en nomme aucun.
+   */
+  read(update: SessionUpdate): { tools: CalledTool[]; total: number } | undefined
 }
 
 /**
@@ -272,4 +293,49 @@ export interface ProvidersSource {
   setOnly(text: string, data: Record<string, unknown>, only: boolean): string
   /** La clé sera lue dans la variable `env` : remplace une clé en clair ou absente. */
   useKeyVariable(text: string, data: Record<string, unknown>, id: string, env: string): string
+}
+
+/**
+ * Ligne de la sortie de la commande de connexion, telle que l'adaptateur la reconnaît (fiche 293) :
+ * `url` : une adresse seule sur sa ligne (vérifiée ensuite par le moteur, jamais ici) ; les autres :
+ * une fin dite par l'agent. Pas de « refus » : la page de Figma n'en propose pas (relevé R2).
+ */
+export type McpAuthLine =
+  | { kind: 'url'; url: string }
+  | { kind: 'connected' }
+  | { kind: 'expired' }
+  | { kind: 'failed' }
+  | { kind: 'cancelled' }
+
+/** État d'un serveur relu chez l'agent ; absent de la table : aucune connexion (à connecter). */
+export type McpAuthStored = 'connected' | 'expired' | 'unknown'
+
+/**
+ * Connexion OAuth d'un serveur MCP distant faite par l'agent (fiche 293, ADR-0077), telle que son
+ * profil la déclare. Arguments seuls : la commande est celle de l'agent (`AgentProfile.command`),
+ * trouvée et lancée comme lui. Le moteur (`agent-config/mcp-oauth.ts`) lance, lit, vérifie l'adresse,
+ * arrête ; l'adaptateur ne fait que dire les arguments et lire les sorties.
+ */
+export interface McpOAuthSource {
+  /** Repère de la fonction dans « Propre à <agent> » et `docs/agents.md`. */
+  id: 'opencode-mcp-auth'
+  /** Version de l'agent sur laquelle le contrat a été relevé. */
+  version: string
+  /** Arguments de la connexion d'un serveur (nom déjà vérifié par `MCP_NAME`). */
+  connectArgs(name: string): string[]
+  /**
+   * Commandes de la déconnexion d'un serveur (arguments de chacune), d'après la sortie de
+   * `statesArgs` lue juste avant : l'agent peut demander les identifiants de ses connexions.
+   * `undefined` : sortie illisible, rien n'est lancé ; liste vide : rien à oublier. La fin se juge
+   * à l'état relu ensuite, jamais à leur code de sortie.
+   */
+  disconnectCommands(name: string, listing: string): string[][] | undefined
+  /** Arguments qui listent les connexions de l'agent (sortie lue par `readStates`). */
+  statesArgs(): string[]
+  /** Commande à copier pour la faire dans un terminal (« Dans un terminal », lot 2). */
+  terminalArgs(name: string): string[]
+  /** Une ligne de sortie, déjà débarrassée des codes de terminal ; `undefined` : rien de reconnu. */
+  readLine(line: string): McpAuthLine | undefined
+  /** États par nom de serveur, d'après la sortie de `statesArgs` ; `undefined` : sortie illisible. */
+  readStates(stdout: string): Map<string, McpAuthStored> | undefined
 }

@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/en/demo.mp4">▶ Watch the 20-second demo</a></p>
 
-> **Version 1.2.0.** Bobine is used every day by its author, but by few people so far: expect rough
+> **Beta (1.3.0-beta.1).** Bobine is used every day by its author, but by few people so far: expect rough
 > edges and please [report them](https://github.com/jlallement/bobine/issues/new/choose). The app
 > is **not notarized by Apple**, so macOS asks for one extra step the first time you open it
 > ([see Install](#install)).
@@ -293,4 +293,6 @@ Bobine is an independent project. It is not affiliated with, endorsed by or spon
 the OpenCode project or Anthropic. IBM and IBM Bob are trademarks of International
 Business Machines Corporation. OpenCode, Claude and ChatGPT are names or trademarks of their
 respective owners. These names are used only to say which agents Bobine can work with, or which
-products inspired it.
+products inspired it. iPhone, iPad and iPad mini are trademarks of Apple Inc.; Pixel is a
+trademark of Google LLC. These names are used only to name the screen sizes the built-in browser
+can imitate.

@@ -404,6 +404,15 @@ export type FrResources = {
         readonly fetch: 'Page web'
       }
     }
+    readonly calledTools: {
+      readonly search: 'Cherche parmi les outils de <code>{{server}}</code>'
+      readonly searchAny: 'Cherche parmi les outils'
+      readonly more: '+{{n}}'
+      readonly failed: '(échec)'
+      readonly calls_one: '{{count}} appel'
+      readonly calls_many: '{{count}} appels'
+      readonly calls_other: '{{count}} appels'
+    }
     readonly untitled: 'Outil'
     readonly todos: {
       readonly done: 'Faite :'
@@ -1042,6 +1051,8 @@ export type FrResources = {
       readonly appToolsNext_many: 'Au prochain démarrage de l’agent : {{count}} outils'
       readonly appToolsNext_other: 'Au prochain démarrage de l’agent : {{count}} outils'
       readonly appToolsRestart: 'Les réglages ont changé · Redémarrer l’agent pour les appliquer'
+      readonly agentAuth: 'connexion par {{agent}}'
+      readonly connectedNew: 'connecté, outils dans les nouvelles conversations'
     }
     readonly title: 'Réglages · {{agent}}'
   }
@@ -2104,6 +2115,12 @@ export type FrResources = {
       readonly testing: 'test en cours'
       readonly ok: 'joignable'
       readonly error: 'en erreur'
+      readonly toConnect: 'à connecter'
+      readonly connecting: 'connexion en cours'
+      readonly connected: 'connecté'
+      readonly expired: 'connexion expirée'
+      readonly authUnknown: 'état de la connexion inconnu'
+      readonly authError: 'connexion en erreur'
     }
     readonly files: {
       readonly global: 'Déclarés dans les fichiers de {{agent}} : <code>{{global}}</code> (tous les dossiers). Ils valent aussi quand vous utilisez {{agent}} dans un terminal. Un changement compte pour les nouvelles conversations ; relancez une conversation ouverte pour qu’elle en tienne compte.'
@@ -2138,6 +2155,69 @@ export type FrResources = {
       readonly settingOn: 'Activée'
       readonly settingOff: 'Désactivée'
       readonly settingPath: { readonly memory: 'Réglages › Mémoire' }
+    }
+    readonly preset: {
+      readonly figma: {
+        readonly name: 'Figma'
+        readonly summary: 'Serveur officiel de Figma. La connexion se fait dans votre navigateur, avec {{agent}}.'
+      }
+      readonly connect: 'Connecter {{name}}'
+      readonly notOffered: '{{name}} : pas proposé pour {{agent}}. {{name}} n’accepte que les applications de sa liste ; Bobine ne sait le connecter que par {{agents}}.'
+      readonly listLink: 'Liste de {{name}}'
+      readonly listLinkTip: 'Ouvre la liste de {{name}} dans votre navigateur'
+    }
+    readonly auth: {
+      readonly toConnect: 'À connecter'
+      readonly byAgent: 'Connexion par {{agent}}'
+      readonly toConnectTip: 'La connexion se fait dans votre navigateur, avec {{agent}}.'
+      readonly connect: 'Se connecter'
+      readonly pending: 'Connexion en cours ({{host}})'
+      readonly pendingTip: 'Page de connexion ouverte dans votre navigateur : autorisez l’accès, puis revenez ici. Sans réponse, abandon au bout de {{minutes}} min.'
+      readonly reopen: 'Rouvrir la page'
+      readonly connected: 'Connecté par {{agent}}'
+      readonly connectedTip: 'Le jeton reste chez {{agent}} : Bobine ne le voit jamais.'
+      readonly connectedNew: 'Les outils de {{name}} sont disponibles dans les nouvelles conversations.'
+      readonly disconnect: 'Se déconnecter'
+      readonly disconnectAsk: 'Se déconnecter de {{name}} ? {{agent}} oubliera l’accès ; il faudra vous reconnecter.'
+      readonly expired: 'Connexion expirée'
+      readonly expiredTip: '{{agent}} demande une nouvelle connexion.'
+      readonly reconnect: 'Se reconnecter'
+      readonly failedTip: 'La connexion n’a pas abouti : {{detail}}'
+      readonly reason: {
+        readonly timeout: 'Pas de réponse en {{minutes}} min'
+        readonly unexpectedPage: 'Page inattendue (<host>{{host}}</host>)'
+        readonly stopped: '{{agent}} s’est arrêté'
+        readonly failed: 'La connexion n’a pas abouti'
+      }
+      readonly reasonTip: {
+        readonly timeout: '{{agent}} n’a pas reçu l’accord en {{minutes}} min ; la commande a été arrêtée.'
+        readonly unexpectedPage: 'la page proposée n’était pas sur {{expected}} ; rien n’a été ouvert, la commande a été arrêtée.'
+        readonly stopped: '{{agent}} s’est arrêté sans dire si la connexion avait abouti.'
+        readonly failed: '{{agent}} a signalé un échec.'
+      }
+      readonly retry: 'Réessayer'
+      readonly noPage: 'Pas de page de connexion'
+      readonly noPageTip: '{{agent}} n’a pas proposé de page de connexion.'
+      readonly inTerminal: 'Dans un terminal'
+      readonly inTerminalTip: 'Copie « {{command}} » ; dans un terminal, {{agent}} ouvre lui-même la page.'
+      readonly copied: 'Copiée : <code>{{command}}</code>'
+      readonly copiedLines: 'Copiée ({{lines}} lignes) : <code>{{command}}</code>'
+      readonly copiedTip: 'À coller dans un terminal : {{agent}} y ouvre lui-même la page de {{name}}.'
+      readonly copyFailed: 'Copie impossible'
+      readonly retryHere: 'Réessayer ici'
+      readonly unknown: 'État de la connexion inconnu'
+      readonly unknownTip: 'L’état n’a pas pu être relu chez {{agent}}.'
+      readonly busy: 'Une connexion est déjà en cours.'
+      readonly agentMissing: '{{agent}} n’est pas installé.'
+      readonly disabled: 'Serveur désactivé : activez-le pour vous connecter.'
+      readonly notOffered: '{{agent}} ne sait pas connecter ce serveur.'
+      readonly removeAskConnected: 'Supprimer le serveur « {{name}} » ? {{agent}} garde l’accès tant que vous ne vous déconnectez pas.'
+      readonly signOut: {
+        readonly timeout: 'Pas de réponse de {{agent}} pour la déconnexion'
+        readonly failed: 'Déconnexion impossible : {{agent}} n’a pas pu être lancé'
+        readonly stillConnected: 'Toujours connecté selon {{agent}}'
+        readonly unconfirmed: 'Déconnexion non confirmée : état illisible'
+      }
     }
   }
   readonly app: {
@@ -2326,7 +2406,56 @@ export type FrResources = {
     }
     readonly emulation: {
       readonly chip: '{{width}} × {{height}}'
-      readonly tip: 'Taille d’écran imposée par l’agent jusqu’à la fin de son tour, affichée à {{percent}} % pour tenir. Cliquer pour rendre à la page la largeur du panneau'
+      readonly tip: 'Essai de l’agent jusqu’à la fin de son tour, affiché à {{percent}} % pour tenir. Cliquer pour l’effacer'
+      readonly tipTheme: 'Thème essayé par l’agent jusqu’à la fin de son tour. Cliquer pour l’effacer'
+      readonly chipTheme: '{{size}} · {{theme}}'
+      readonly dark: 'sombre'
+      readonly light: 'clair'
+      readonly unapplied: 'Taille d’écran non appliquée à la page. Cliquer pour réessayer'
+    }
+    readonly device: {
+      readonly button: 'Taille d’écran et thème'
+      readonly bar: 'Appareil'
+      readonly menu: 'Appareil : {{name}}'
+      readonly responsive: 'Adaptatif'
+      readonly responsiveHint: 'largeur du panneau'
+      readonly custom: 'Taille libre'
+      readonly landscape: '{{name}}, paysage'
+      readonly laptop: 'Portable'
+      readonly desktop: 'Bureau'
+      readonly size: '{{width}} × {{height}}'
+      readonly width: 'Largeur (px)'
+      readonly height: 'Hauteur (px)'
+      readonly times: '×'
+      readonly rotate: 'Tourner l’écran'
+      readonly invalid: 'Entre {{min}} et {{max}} px.'
+      readonly scale: '{{percent}} %'
+      readonly scaleTip: 'Affichée à {{percent}} % pour tenir dans le panneau'
+      readonly theme: 'Thème de la page'
+      readonly themeCurrent: 'Thème de la page : {{theme}}'
+      readonly themeAuto: 'Auto'
+      readonly themeLight: 'Clair'
+      readonly themeDark: 'Sombre'
+      readonly themeTip: 'Seules les pages qui suivent le thème du système changent'
+      readonly honest: 'Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de l’écran du Mac.'
+      readonly reload: 'Une page qui cherche le tactile en se chargeant ne le voit qu’une fois rechargée.'
+      readonly agent: 'L’agent essaie {{what}}'
+      readonly agentTip: 'L’agent essaie {{what}} jusqu’à la fin de son tour'
+      readonly agentDropped: '{{sentence}}. Votre saisie en cours est abandonnée.'
+      readonly agentScale: 'affichée à {{percent}} %'
+      readonly agentThemeDark: 'le thème sombre'
+      readonly agentThemeLight: 'le thème clair'
+      readonly agentThemeAuto: 'le thème du système'
+      readonly agentIcon: 'L’agent essaie'
+      readonly agentPanel: 'la largeur du panneau'
+      readonly agentDark: '{{what}} en sombre'
+      readonly agentLight: '{{what}} en clair'
+      readonly agentAuto: '{{what}} avec le thème du système'
+      readonly takeBack: 'Reprendre la main'
+      readonly unapplied: 'Réglage non appliqué à la page'
+      readonly refused: 'Réglage refusé : réessayez'
+      readonly retry: 'Réessayer'
+      readonly announce: '{{name}}, {{size}}'
     }
     readonly annotate: {
       readonly button: 'Annoter la page : une remarque là où vous cliquez'
@@ -3363,6 +3492,10 @@ export type FrResources = {
       readonly label: 'Erreurs des outils appelés par du code'
       readonly detail: 'Quand {{agent}} appelle des outils par son outil `execute`, il dit la carte finie même si l’un d’eux a échoué ; l’app lit l’erreur qu’il note à part (`rawOutput.metadata.toolCalls`) et met la carte en échec.'
     }
+    readonly executeToolNames: {
+      readonly label: 'Nom des outils appelés par du code'
+      readonly detail: 'Quand {{agent}} appelle des outils par son outil `execute`, la carte ne dit que « execute » ; à sa fin, l’app lit les outils qu’il nomme (`rawOutput.metadata.toolCalls[].tool`) et titre la carte d’après eux (« figma · whoami »).'
+    }
     readonly agentLog: {
       readonly label: 'Journal de l’agent'
       readonly detail: '{{agent}} écrit son propre journal dans `{{path}}` (un fichier par lancement). Avec Réglages › Diagnostic › Journal sur Trace, il le tient au plus détaillé.'
@@ -3405,6 +3538,10 @@ export type FrResources = {
       readonly bob: '`.bob/mcp.json` du dossier, `~/.bob/settings/mcp.json` pour tous les dossiers'
       readonly opencode: '`opencode.json` du projet, `~/.config/opencode/opencode.json` pour tous les dossiers (formats d’OpenCode 1 et 2)'
       readonly detail: 'Dans les fichiers de l’agent : {{files}}.'
+    }
+    readonly mcpOAuth: {
+      readonly label: 'Connexion des serveurs MCP distants'
+      readonly detail: 'Par `{{command}}` ; le jeton reste chez {{agent}}.'
     }
     readonly apiKey: {
       readonly label: 'Clé d’API à la place de la connexion'
@@ -3595,6 +3732,14 @@ export type FrResources = {
     readonly folderMissing: 'Le dossier n’existe plus : {{folder}}. A-t-il été déplacé ou supprimé ?'
     readonly failed: 'git a échoué'
     readonly statusFailed: 'git status a échoué'
+  }
+  readonly mcpOAuth: {
+    readonly error: {
+      readonly notOffered: '{{agent}} ne sait pas connecter lui-même un serveur MCP distant.'
+      readonly namesTaken: 'Les noms « {{first}} » à « {{last}} » sont déjà pris : renommez un serveur.'
+      readonly unavailable: 'La connexion des serveurs MCP n’est pas disponible.'
+      readonly noTest: '« {{name}} » se connecte par {{agent}} : pas de test par Bobine, son état vient de {{agent}}.'
+    }
   }
   readonly mcpFiles: {
     readonly invalidJson: '{{file}} : JSON invalide{{where}} — corrigez-le à la main, l’app n’y touche pas.'
@@ -5916,6 +6061,9 @@ export type FrResources = {
       }
       readonly browser: {
         readonly download: { readonly show: 'Afficher dans le gestionnaire de fichiers' }
+        readonly device: {
+          readonly honest: 'Seule la taille de l’écran est imitée, en tactile. Ce n’est pas le vrai appareil : même navigateur, densité de votre écran.'
+        }
       }
       readonly document: { readonly reveal: 'Montrer dans le gestionnaire de fichiers' }
       readonly discussion: {

@@ -32,7 +32,9 @@ import { t } from 'i18next'
 import type {
   BrowserBounds,
   BrowserCertificateProblem,
+  BrowserColorScheme,
   BrowserCommand,
+  BrowserDeviceRequest,
   BrowserDownload,
   BrowserGo,
   BrowserState,
@@ -44,12 +46,15 @@ import type { PageFreeze, PageLayerEvent, PageLayerTheme, PagePin } from '@share
 import type { BrowserDriver, DownloadNote } from './browser-tools'
 import { createDriver, historyStep, loadWithin } from './browser-driver'
 import { CdpTab } from './cdp-tab'
+import { AgentTurnOver, DeviceEmulation } from './device-emulation'
 import { saveDownload } from './downloads'
+import { RESHAPE_EVENTS, placeView, poseView, reshape, type PoseMemory } from './view-pose'
 import { PageLayer, pageSnapshot } from './page-layer'
 import { CertificateGuard } from './certificate-guard'
 import { certificateSite, type CertificateMemory } from './certificate-exceptions'
 import { agentActive, guardNavigations, stopsAgentNavigation } from './navigation-guard'
 import {
+  cssViewport,
   emulationFrame,
   nextZoom,
   pageShortcut,
@@ -90,6 +95,8 @@ interface Tab {
   certificate?: BrowserCertificateProblem | undefined
   /** Exceptions que Chromium a vraiment utilisées dans ce document (fiche 269). */
   usedCertificates: CertificateException[]
+  /** Dernière pose de la vue par nous (`view-pose.ts`). */
+  pose: PoseMemory
 }
 
 /** Navigateur d'une conversation : ses onglets, l'actif, et où l'afficher. */
@@ -100,6 +107,10 @@ interface Browser {
   bounds: BrowserBounds | undefined
   /** Dernier emplacement connu : la taille imposée par l'agent s'y ajuste, panneau fermé. */
   area: BrowserBounds
+  /** Taille de la zone annoncée à l'interface (`BrowserState.areaSize`), pour ne l'émettre qu'au changement. */
+  areaKey?: string
+  /** La zone a été mesurée par l'interface au moins une fois (sinon `area` est la taille par défaut). */
+  areaKnown?: boolean
 }
 
 export interface BrowserManagerOptions {
@@ -152,9 +163,17 @@ export class BrowserManager {
   private readonly options: BrowserManagerOptions
   /** Certificats refusés et exceptions (fiche 269). */
   private readonly certificates: CertificateGuard
+  /** Taille d'écran et thème : réglage de l'utilisateur, essai de l'agent (fiche 295). */
+  private readonly devices: DeviceEmulation<Tab>
+  /** Mémoire de pose de chaque vue (`view-pose.ts`), pour toute pose, `paintHidden` compris. */
+  private readonly poses = new WeakMap<WebContentsView, PoseMemory>()
 
   constructor(options: BrowserManagerOptions) {
     this.options = options
+    this.devices = new DeviceEmulation<Tab>({
+      area: (conversationId) => this.browsers.get(conversationId)?.area,
+      changed: (conversationId) => this.relayout(conversationId)
+    })
     this.certificates = new CertificateGuard({
       memory: options.certificates,
       session: () => this.browserSession,
@@ -198,7 +217,15 @@ export class BrowserManager {
     const browser = this.browser(conversationId)
     browser.bounds = windowBounds(bounds, this.uiZoom())
     browser.area = browser.bounds
+    browser.areaKnown = true
     this.layout(browser)
+    // Taille de la zone (champs de la barre « Appareil » en Adaptatif, fiche 295) : annoncée quand
+    // elle change. L'interface n'en change pas sa mise en page (zone indépendante de l'état).
+    const key = JSON.stringify(this.areaSize(conversationId))
+    if (key !== browser.areaKey) {
+      browser.areaKey = key
+      this.emit(conversationId)
+    }
     // Onglet ouvert par l'utilisateur : le clavier va à la page (seconde chasse rc.4).
     if (focus) this.currentTab(conversationId)?.view.webContents.focus()
   }
@@ -310,10 +337,22 @@ export class BrowserManager {
       canGoBack: contents.navigationHistory.canGoBack(),
       canGoForward: contents.navigationHistory.canGoForward(),
       zoom: contents.getZoomFactor(),
-      ...(tab.cdp.emulation ? { emulation: tab.cdp.emulation } : {}),
+      ...(this.areaSize(conversationId) ? { areaSize: this.areaSize(conversationId) } : {}),
+      ...this.devices.view(conversationId, tab),
       ...(tab.certificate ? { certificate: tab.certificate } : {}),
       ...this.certificates.insecureOf(tab)
     }
+  }
+
+  /**
+   * Taille de la zone de la page, en pixels CSS de la page de l'onglet actif (son zoom compris) :
+   * ce que la page aurait sans taille réglée (fiche 295). Absente tant que la zone n'est pas connue.
+   */
+  private areaSize(conversationId: string): { width: number; height: number } | undefined {
+    const browser = this.browsers.get(conversationId)
+    const tab = this.currentTab(conversationId)
+    if (!browser?.areaKnown || !tab) return undefined
+    return cssViewport(browser.area, tab.view.webContents.getZoomFactor())
   }
 
   /* ---------- Zoom et taille de la page (fiche 129) ---------- */
@@ -338,41 +377,112 @@ export class BrowserManager {
   }
 
   /**
-   * Taille d'écran imposée par l'agent (`browser_resize`), réduite pour tenir dans la zone ;
-   * `undefined` : la page reprend la taille du panneau.
+   * Essai de l'agent (`browser_resize`) sur l'onglet actif, réduit pour tenir dans la zone ;
+   * `undefined` (préréglage `desktop`) : la largeur du panneau, devant le réglage de l'utilisateur.
    */
-  async emulate(conversationId: string, size: EmulatedSize | undefined): Promise<void> {
-    const browser = this.browser(conversationId)
-    const tab = this.activeTab(conversationId)
-    await tab.cdp.emulate(size ? emulationFrame(browser.area, size).emulation : undefined)
-    this.layout(browser)
-    this.emit(conversationId)
+  async emulate(
+    conversationId: string,
+    size: EmulatedSize | undefined,
+    turn?: number
+  ): Promise<void> {
+    await this.agentTrial(conversationId, { screen: size ? { ...size } : 'panel' }, turn)
   }
 
-  /** Fin d'un tour de l'agent : la taille et le thème qu'il a imposés s'annulent. */
+  /** Thème essayé par l'agent ; `undefined` (`auto`) : celui du système, devant le réglage. */
+  async agentColorScheme(
+    conversationId: string,
+    scheme: BrowserColorScheme | undefined,
+    turn?: number
+  ): Promise<void> {
+    await this.agentTrial(conversationId, { colorScheme: scheme ?? 'auto' }, turn)
+  }
+
+  /**
+   * Tour de l'agent en cours (outil `browser_resize`) : son essai n'est pris que dans ce tour ;
+   * `undefined` : aucun tour ne tourne pour la conversation, l'essai est refusé.
+   */
+  agentTurn(conversationId: string): number | undefined {
+    return this.devices.turn(conversationId)
+  }
+
+  /**
+   * Début d'un tour de l'agent de la conversation (statut « répond », fiche 295) : ce qu'il essaie
+   * à partir de maintenant vaut jusqu'à la fin de ce tour. Sans effet si un tour tourne déjà.
+   */
+  beginAgentTurn(conversationId: string): void {
+    this.devices.beginTurn(conversationId)
+  }
+
+  /** Un tour de l'agent tourne pour la conversation. */
+  agentTurnRunning(conversationId: string): boolean {
+    return this.devices.turn(conversationId) !== undefined
+  }
+
+  private async agentTrial(
+    conversationId: string,
+    patch: Parameters<DeviceEmulation<Tab>['setTrial']>[1],
+    turn: number | undefined
+  ): Promise<void> {
+    if (turn !== undefined && turn !== this.devices.turn(conversationId)) throw new AgentTurnOver()
+    await this.devices.agentTrial(conversationId, this.activeTab(conversationId), patch, turn)
+  }
+
+  /**
+   * Fin d'un tour de l'agent : ses essais s'effacent sur tous les onglets, et le réglage de
+   * l'utilisateur revient tel quel (fiche 295) ; sans réglage, la largeur du panneau et le thème Auto.
+   */
   async endAgentTurn(conversationId: string): Promise<void> {
+    // Un `browser_resize` encore en route, ou arrivé après, appartient au tour fini : refusé.
+    this.devices.endTurn(conversationId)
     const browser = this.browsers.get(conversationId)
     if (!browser) return
-    let changed = false
-    for (const tab of browser.tabs) {
-      if (!tab.cdp.emulation && !tab.cdp.colorScheme) continue
-      changed = true
-      try {
-        if (tab.cdp.emulation) await tab.cdp.emulate(undefined)
-        if (tab.cdp.colorScheme) await tab.cdp.setColorScheme(undefined)
-      } catch {
-        // Onglet fermé entre-temps : rien à rendre.
-      }
-    }
-    if (!changed || this.browsers.get(conversationId) !== browser) return
-    this.layout(browser)
+    const tabs = browser.tabs.filter((tab) => this.devices.clearTrial(tab))
+    if (tabs.length === 0) return
     this.emit(conversationId)
+    // Onglet fermé entre-temps : rien à rendre ; l'état dit ce qui a été pris.
+    await Promise.allSettled(tabs.map((tab) => this.devices.sync(conversationId, tab)))
   }
 
-  /** L'utilisateur rend sa largeur à la page (puce de la taille imposée). */
+  /**
+   * Puce de l'essai de l'agent : l'utilisateur efface **tout** l'essai de l'onglet, taille et thème
+   * (fiche 295 ; avant, la taille seule, et un thème forcé restait sans rien qui le montre).
+   */
   async clearEmulation(conversationId: string): Promise<void> {
-    if (this.currentTab(conversationId)?.cdp.emulation)
-      await this.emulate(conversationId, undefined)
+    const tab = this.currentTab(conversationId)
+    if (!tab || !this.devices.clearTrial(tab)) return
+    this.emit(conversationId)
+    await this.devices.sync(conversationId, tab)
+  }
+
+  /**
+   * Réglage de l'utilisateur pour la conversation (fiche 295, ADR-0078) : appliqué à tous ses
+   * onglets, nouveaux compris ; `null` : barre fermée (largeur du panneau, thème Auto). Geste de
+   * l'utilisateur : il reprend la main sur l'onglet qu'il regarde (`tabId`), dont l'essai de l'agent
+   * s'efface. Appelé seulement par l'IPC, qui a tout revérifié ; une pose refusée par le CDP ne fait
+   * pas échouer l'appel (l'état dit ce qui a été pris).
+   */
+  async setDevice(
+    conversationId: string,
+    tabId: string,
+    device: BrowserDeviceRequest | null
+  ): Promise<void> {
+    const browser = this.browsers.get(conversationId)
+    const tab = browser?.tabs.find((t) => t.id === tabId)
+    if (!browser || !tab) throw new Error(`Onglet inconnu : ${tabId}`)
+    this.devices.setDevice(conversationId, device ?? undefined)
+    this.devices.clearTrial(tab)
+    this.emit(conversationId)
+    await Promise.allSettled(browser.tabs.map((t) => this.devices.sync(conversationId, t)))
+  }
+
+  /** L'utilisateur a un réglage pour la conversation (phrase du résultat de `browser_resize`). */
+  hasDevice(conversationId: string): boolean {
+    return this.devices.device(conversationId) !== undefined
+  }
+
+  /** Le réglage de l'utilisateur est posé sur un onglet neuf (outil `browser_tabs new`). */
+  deviceSettled(tab: Tab): Promise<void> {
+    return this.devices.settled(tab)
   }
 
   private zoomTab(conversationId: string, tab: Tab, action: BrowserZoom): void {
@@ -438,7 +548,10 @@ export class BrowserManager {
         zoomMode: 'isolated'
       }
     })
-    view.setBounds(browser.bounds ?? { x: 0, y: 0, ...DEFAULT_SIZE })
+    // Toute pose de la vue passe par sa mémoire de pose (`view-pose.ts`) : elle sait où est la vue.
+    const pose: PoseMemory = {}
+    this.poses.set(view, pose)
+    placeView(view, browser.bounds ?? { x: 0, y: 0, ...DEFAULT_SIZE }, pose)
     view.setVisible(false)
     view.setBackgroundColor('#ffffff')
     this.window.contentView.addChildView(view)
@@ -453,6 +566,7 @@ export class BrowserManager {
       userInputAt: 0,
       blockedPopups: [],
       usedCertificates: [],
+      pose,
       layer: new PageLayer(
         cdp,
         (message) => {
@@ -471,12 +585,28 @@ export class BrowserManager {
     cdp.onBinding = (name, payload, contextId) => tab.layer.binding(name, payload, contextId)
     browser.tabs.push(tab)
     browser.active = tab.id
-    // Boîte de la page (alert, confirm…) : la conversation attend l'utilisateur.
-    tab.cdp.dialogs.onChange = (dialog) =>
+    // Boîte de la page (alert, confirm…) : la conversation attend l'utilisateur. Une taille posée
+    // pendant la boîte a été refusée (`page-dialogs.ts`) : reprise à sa fermeture, ou quand elle
+    // est oubliée (page plantée, autre document, débogueur détaché : `DialogWatch.forget`).
+    tab.cdp.dialogs.onChange = (dialog) => {
       this.options.onWaiting?.(conversationId, `dialog-${tab.id}`, !!dialog, 'page-dialog')
+      if (!dialog) this.devices.dialogGone(conversationId, tab)
+    }
+    // Débogueur détaché : Chromium a effacé taille et thème, `CdpTab` aussi ce qu'il notait ;
+    // l'état le dit, puis tout ce qui diffère est reposé (le débogueur se rattache à l'envoi).
+    tab.cdp.onDetached = () => {
+      if (view.webContents?.isDestroyed() !== false) return
+      this.relayout(conversationId)
+      void this.devices.sync(conversationId, tab).catch(() => {})
+    }
     this.watch(conversationId, tab)
     this.layout(browser)
     this.emit(conversationId)
+    // Le réglage de l'utilisateur vaut pour les onglets ouverts ensuite (l'émulation est par
+    // onglet, sonde S14) ; un échec est dit par l'état, l'onglet reposé au passage suivant.
+    if (this.devices.device(conversationId)) {
+      void this.devices.sync(conversationId, tab).catch(() => {})
+    }
     return tab
   }
 
@@ -525,6 +655,7 @@ export class BrowserManager {
     this.popups.delete(conversationId)
     this.agentDownloads.delete(conversationId)
     this.savedDownloads.delete(conversationId)
+    this.devices.forget(conversationId)
     const browser = this.browsers.get(conversationId)
     if (!browser) return
     this.browsers.delete(conversationId)
@@ -608,7 +739,10 @@ export class BrowserManager {
     for (const tab of browser.tabs) {
       // Sous un avertissement de certificat (fiche 269), la page laisse voir l'interface.
       const shown = !!browser.bounds && tab.id === browser.active && !tab.certificate
-      if (browser.bounds) tab.view.setBounds(this.frameOf(tab, browser.bounds))
+      if (browser.bounds) {
+        const bounds = this.frameOf(tab, browser.bounds)
+        poseView(tab.view, bounds, tab.cdp.metricsTaken, tab.pose)
+      }
       tab.view.setVisible(shown)
     }
   }
@@ -623,13 +757,16 @@ export class BrowserManager {
   private paintHidden(view: WebContentsView): (() => void) | undefined {
     const window = this.window
     if (view.getVisible() || !window || window.isDestroyed()) return undefined
+    const pose = this.poses.get(view) ?? {}
     const saved = view.getBounds()
     const content = window.getContentBounds()
-    view.setBounds({ ...saved, x: content.width - 1, y: content.height - 1 })
+    // Par la mémoire de pose : un nouveau document arrivé pendant ce temps secoue la vue là où
+    // elle est, hors de la fenêtre, jamais au milieu de la zone (revue du cinquième passage, W1).
+    placeView(view, { ...saved, x: content.width - 1, y: content.height - 1 }, pose)
     view.setVisible(true)
     return () => {
       if (view.webContents.isDestroyed()) return
-      view.setBounds(saved)
+      placeView(view, saved, pose)
       view.setVisible(false)
       const owner = this.ownerOf(view.webContents)?.conversationId
       const browser = owner ? this.browsers.get(owner) : undefined
@@ -637,16 +774,19 @@ export class BrowserManager {
     }
   }
 
-  /** Bornes de la vue dans la zone ; une taille imposée suit la zone (réduction recalculée). */
+  /**
+   * Bornes de la vue dans la zone ; une taille posée suit la zone : la réduction est recalculée et
+   * reposée par la file de l'onglet (`device-emulation.ts`), qui repose ensuite la vue.
+   */
   private frameOf(tab: Tab, area: BrowserBounds): BrowserBounds {
     const current = tab.cdp.emulation
     if (!current) return area
     const frame = emulationFrame(area, current)
-    if (Math.abs(frame.emulation.scale - current.scale) > 0.001) {
-      void tab.cdp
-        .emulate(frame.emulation)
-        .then(() => this.emitTab(tab))
-        .catch(() => {})
+    const owner = this.ownerOf(tab.view.webContents)?.conversationId
+    // Jamais tant qu'une boîte de la page refuse les poses : sa fermeture les reprend.
+    const stale = Math.abs(frame.emulation.scale - current.scale) > 0.001
+    if (owner && stale && !this.devices.blocked(tab)) {
+      void this.devices.sync(owner, tab).catch(() => {})
     }
     return frame.bounds
   }
@@ -659,11 +799,6 @@ export class BrowserManager {
   private emit(conversationId: string): void {
     const state = this.state(conversationId)
     if (state) this.options.emitState(state)
-  }
-
-  private emitTab(tab: Tab): void {
-    const conversationId = this.ownerOf(tab.view.webContents)?.conversationId
-    if (conversationId) this.emit(conversationId)
   }
 
   private watch(conversationId: string, tab: Tab): void {
@@ -687,6 +822,11 @@ export class BrowserManager {
     this.certificates.watch(conversationId, tab)
     // Nouveau document : le script du mode Annoter est à remettre (fiche 146).
     contents.on('did-navigate', () => tab.layer.navigated())
+    // Nouveau document sous une taille émulée (autre site, rechargement après plantage) : Chromium
+    // y reprend la surcharge sans que les bornes changent ; la vue est vraiment redimensionnée.
+    for (const event of RESHAPE_EVENTS) {
+      contents.on(event as 'dom-ready', () => reshape(tab.view, tab.pose, !!tab.cdp.emulation))
+    }
     contents.on('dom-ready', () => void tab.layer.documentReady())
     // Raccourcis de navigateur quand la page a le focus ; ils l'emportent sur ceux du menu.
     contents.on('before-input-event', (event, input) => {

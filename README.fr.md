@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/fr/demo.mp4">▶ Voir la démo de 20 secondes</a></p>
 
-> **Version 1.2.0.** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
+> **Version bêta (1.3.0-beta.1).** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
 > attendez-vous à des aspérités et [signalez-les](https://github.com/jlallement/bobine/issues/new/choose).
 > L'app n'est **pas notarisée par Apple** : macOS demande une étape de plus à la première
 > ouverture ([voir Installer](#installer)).
@@ -306,4 +306,6 @@ Bobine est un projet indépendant. Elle n'est ni affiliée à IBM, au projet Ope
 ni approuvée ou parrainée par eux. IBM et IBM Bob sont des marques d'International Business
 Machines Corporation. OpenCode, Claude et ChatGPT sont des noms ou marques de leurs propriétaires
 respectifs. Ces noms ne servent qu'à dire avec quels agents Bobine peut travailler, ou quels
-produits l'ont inspirée.
+produits l'ont inspirée. iPhone, iPad et iPad mini sont des marques d'Apple Inc. ; Pixel est une
+marque de Google LLC. Ces noms ne servent qu'à désigner des tailles d'écran que le navigateur
+intégré peut imiter.

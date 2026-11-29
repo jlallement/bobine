@@ -21,6 +21,8 @@ import { ipcErrorText } from '../../ipc-errors'
 import { AnnotateHint, PageAnnotator, PageNotesBar } from './PageAnnotator'
 import { CertificateWarning } from './CertificateWarning'
 import { usePageAnnotation } from '../../usePageAnnotation'
+import { DeviceBar, DeviceButton, sendDevice, type DeviceReport } from './DeviceBar'
+import { agentChip } from './device-bar-model'
 
 /** Durée du bandeau d'un téléchargement terminé (fiche 094). */
 const DOWNLOAD_NOTICE_MS = 8000
@@ -71,6 +73,11 @@ export function BrowserTab({
   const [address, setAddress] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Dernier geste de taille ou de thème refusé par le main (fiche 295) : dit dans la barre « Appareil »
+  // ou par une puce de l'adresse, jusqu'au prochain accepté ; jamais une rangée sous la barre.
+  const [refusedIn, setRefusedIn] = useState<string | null>(null)
+  const deviceRefused = refusedIn === conversationId
+  const reportDevice = (accepted: boolean) => setRefusedIn(accepted ? null : conversationId)
   const [download, setDownload] = useState<BrowserDownload | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -225,33 +232,7 @@ export function BrowserTab({
   return (
     <div className="browser-tab" data-testid="browser-tab">
       {state && state.tabs.length > 1 && (
-        <div className="browser-tabs" role="tablist" data-testid="browser-tabs">
-          {state.tabs.map((tab) => (
-            <div
-              key={tab.id}
-              className={`browser-tab-chip${tab.id === state.activeTab ? ' active' : ''}`}
-              data-testid="browser-tab-chip"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab.id === state.activeTab}
-                title={tab.url}
-                onClick={() => void window.api.browser.selectTab(conversationId, tab.id)}
-              >
-                {tab.title || tab.url || t('browser.newTab')}
-              </button>
-              <button
-                type="button"
-                className="browser-tab-close"
-                aria-label={t('browser.closeTab')}
-                onClick={() => void window.api.browser.closeTab(conversationId, tab.id)}
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
+        <BrowserTabsStrip conversationId={conversationId} state={state} />
       )}
       <form className="browser-bar" onSubmit={submit}>
         <Tip label={t('browser.back')}>
@@ -276,19 +257,7 @@ export function BrowserTab({
             <ArrowRight size={15} />
           </button>
         </Tip>
-        <Tip label={state?.loading ? t('browser.stop') : t('browser.reload')}>
-          <button
-            type="button"
-            className="icon-button small"
-            disabled={!hasPage}
-            onClick={() =>
-              void window.api.browser.go(conversationId, state?.loading ? 'stop' : 'reload')
-            }
-            aria-label={state?.loading ? t('browser.stop') : t('browser.reload')}
-          >
-            {state?.loading ? <X size={15} /> : <RotateCw size={14} />}
-          </button>
-        </Tip>
+        <ReloadButton conversationId={conversationId} state={state} hasPage={hasPage} />
         <span className="browser-address-field">
           {state?.insecure && hasPage && <InsecureChip exception={state.insecure} />}
           <input
@@ -309,8 +278,16 @@ export function BrowserTab({
             onChange={(e) => setAddress(e.target.value)}
             data-testid="browser-address"
           />
-          {hasPage && state && <PageChips conversationId={conversationId} state={state} />}
+          {hasPage && state && (
+            <PageChips
+              conversationId={conversationId}
+              state={state}
+              report={reportDevice}
+              refused={deviceRefused}
+            />
+          )}
         </span>
+        <DeviceButton state={state} report={reportDevice} />
         {onSendNotes && (
           <Tip label={t('browser.annotate.button')}>
             <button
@@ -336,6 +313,7 @@ export function BrowserTab({
           />
         )}
       </form>
+      {state?.device && <DeviceBar state={state} report={reportDevice} refused={deviceRefused} />}
       {annotating && <AnnotateHint />}
       {error && <div className="browser-error">{error}</div>}
       {download && (
@@ -349,7 +327,11 @@ export function BrowserTab({
         conversationId={conversationId}
         onOpen={(url) => void window.api.browser.navigate(conversationId, url)}
       />
-      <div className="browser-page" ref={area} data-testid="browser-page">
+      <div
+        className={`browser-page${state?.emulation ? ' emulated' : ''}`}
+        ref={area}
+        data-testid="browser-page"
+      >
         {draft && (
           <PageAnnotator
             key={draft.id}
@@ -379,28 +361,147 @@ export function BrowserTab({
   )
 }
 
+/** L'agent tient la taille ou le thème : la barre ne montre que sa ligne. */
+function agentHolding(state: BrowserState): boolean {
+  return state.control?.screen === 'agent' || state.control?.colorScheme === 'agent'
+}
+
+/** Recharger la page, ou l'arrêter pendant qu'elle se charge. */
+function ReloadButton({
+  conversationId,
+  state,
+  hasPage
+}: {
+  conversationId: string
+  state: BrowserState | null
+  hasPage: boolean
+}) {
+  const { t } = useTranslation()
+  const loading = !!state?.loading
+  const label = loading ? t('browser.stop') : t('browser.reload')
+  return (
+    <Tip label={label}>
+      <button
+        type="button"
+        className="icon-button small"
+        disabled={!hasPage}
+        onClick={() => void window.api.browser.go(conversationId, loading ? 'stop' : 'reload')}
+        aria-label={label}
+      >
+        {loading ? <X size={15} /> : <RotateCw size={14} />}
+      </button>
+    </Tip>
+  )
+}
+
+/** Bandeau des onglets de la page (fiche 031), dès qu'il y en a deux. */
+function BrowserTabsStrip({
+  conversationId,
+  state
+}: {
+  conversationId: string
+  state: BrowserState
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="browser-tabs" role="tablist" data-testid="browser-tabs">
+      {state.tabs.map((tab) => (
+        <div
+          key={tab.id}
+          className={`browser-tab-chip${tab.id === state.activeTab ? ' active' : ''}`}
+          data-testid="browser-tab-chip"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab.id === state.activeTab}
+            title={tab.url}
+            onClick={() => void window.api.browser.selectTab(conversationId, tab.id)}
+          >
+            {tab.title || tab.url || t('browser.newTab')}
+          </button>
+          <button
+            type="button"
+            className="browser-tab-close"
+            aria-label={t('browser.closeTab')}
+            onClick={() => void window.api.browser.closeTab(conversationId, tab.id)}
+          >
+            <X size={11} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
- * Puces du champ d'adresse (fiche 129) : zoom de la page hors de 100 %, taille d'écran imposée
- * par l'agent. Un clic revient à 100 %, ou à la largeur du panneau.
+ * Puces du champ d'adresse (fiches 129, 295) : zoom de la page hors de 100 % ; essai de l'agent
+ * seulement (sa taille, « · sombre » ou « · clair » s'il force le thème), qu'un clic efface en
+ * entier ; taille non appliquée, barre fermée (« Réessayer »). Le réglage de l'utilisateur est dit
+ * par la barre « Appareil », pas par une puce.
  */
-function PageChips({ conversationId, state }: { conversationId: string; state: BrowserState }) {
+function PageChips({
+  conversationId,
+  state,
+  report,
+  refused
+}: {
+  conversationId: string
+  state: BrowserState
+  report: DeviceReport
+  /** Geste de la barre refusé : dit ici quand la barre ne le montre pas (fermée, essai de l'agent). */
+  refused: boolean
+}) {
   const { t } = useTranslation()
   const zoom = Math.round(state.zoom * 100)
-  const { emulation } = state
+  const chip = agentChip(state, t as unknown as Parameters<typeof agentChip>[1])
+  const tip =
+    state.control?.screen === 'agent' && state.emulation
+      ? t('browser.emulation.tip', { percent: Math.round(state.emulation.scale * 100) })
+      : t('browser.emulation.tipTheme')
   return (
     <>
-      {emulation && (
-        <Tip label={t('browser.emulation.tip', { percent: Math.round(emulation.scale * 100) })}>
+      {chip && (
+        <Tip label={tip}>
           <button
             type="button"
             className="browser-chip"
-            aria-label={t('browser.emulation.tip', {
-              percent: Math.round(emulation.scale * 100)
-            })}
-            onClick={() => void window.api.browser.clearEmulation(conversationId)}
+            aria-label={`${chip} — ${tip}`}
+            onClick={() =>
+              void window.api.browser.clearEmulation(conversationId).then(
+                () => report(true),
+                () => report(false)
+              )
+            }
             data-testid="browser-emulation"
           >
-            {t('browser.emulation.chip', { width: emulation.width, height: emulation.height })}
+            {chip}
+          </button>
+        </Tip>
+      )}
+      {refused && (!state.device || agentHolding(state)) && (
+        <Tip label={t('browser.device.refused')}>
+          <button
+            type="button"
+            className="browser-chip browser-unapplied"
+            aria-label={t('browser.device.refused')}
+            onClick={() => report(true)}
+            data-testid="device-refused-chip"
+          >
+            <CircleExclamationPoint size={12} />
+          </button>
+        </Tip>
+      )}
+      {!state.device && state.unapplied && (
+        <Tip label={t('browser.emulation.unapplied')}>
+          <button
+            type="button"
+            className="browser-chip browser-unapplied"
+            aria-label={t('browser.emulation.unapplied')}
+            onClick={() => void sendDevice(state, null, report)}
+            data-testid="browser-unapplied"
+          >
+            <CircleExclamationPoint size={12} />
           </button>
         </Tip>
       )}

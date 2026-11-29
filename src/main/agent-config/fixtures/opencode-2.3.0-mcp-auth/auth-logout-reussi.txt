@@ -1,0 +1,6 @@
+┌  Log out of an account
+[?25l│
+◇  Removed account from figma
+[?25h│
+└  Done
+

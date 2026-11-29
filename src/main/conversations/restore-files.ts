@@ -3,10 +3,11 @@
  * depuis le point de départ d'une branche, ses modifications sont défaites à partir du contenu
  * actuel (`undoEdits` : diffs complets de Bob, extraits d'OpenCode). Si ce n'est pas possible sans
  * risque — quelqu'un l'a modifié depuis —, le fichier n'est pas touché. Rien hors du dossier de la
- * conversation.
+ * conversation, même par un lien symbolique (fiche 299).
  */
-import { readFile, rm, writeFile } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { constants } from 'node:fs'
+import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { undoEdits, type FileChange } from '@shared/branch'
 
 export type RestoreStatus =
@@ -33,6 +34,36 @@ function inside(root: string, path: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
 }
 
+/**
+ * Fiche 299 : la garde textuelle ne suffit pas. Le dossier parent, une fois ses liens symboliques
+ * résolus, doit être dans le dossier de la conversation (résolu lui aussi), et le fichier ne doit
+ * pas être lui-même un lien. Un parent absent n'est pas « dehors » : rien ne peut y être écrit
+ * (l'écriture échouera, le fichier sera « non touché »).
+ */
+async function insideForReal(root: string, path: string): Promise<boolean> {
+  const realRoot = await realpath(root).catch(() => resolve(root))
+  const parent = await realpath(dirname(path)).catch((e: NodeJS.ErrnoException) =>
+    e.code === 'ENOENT' ? null : undefined
+  )
+  if (parent === undefined) return false
+  if (parent !== null) {
+    const rel = relative(realRoot, parent)
+    if (rel.startsWith('..') || isAbsolute(rel)) return false
+  }
+  const link = await lstat(path).then(
+    (s) => s.isSymbolicLink(),
+    () => false
+  )
+  return !link
+}
+
+/**
+ * Écrit sans suivre de lien sur le fichier final (`O_NOFOLLOW`, POSIX ; absent sous Windows, où
+ * la vérification `lstat` qui précède reste la garde).
+ */
+const WRITE_NOFOLLOW =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0)
+
 export async function planRestore(
   root: string,
   changes: readonly FileChange[]
@@ -42,7 +73,9 @@ export async function planRestore(
       // Seul `null` est une création (fiche 203) : `oldText: ""` est un fichier vide existant.
       const created = change.edits[0]?.oldText === null
       const path = resolve(root, change.path)
-      if (!inside(root, change.path)) return { path, status: 'outside', created }
+      if (!inside(root, change.path) || !(await insideForReal(root, path))) {
+        return { path, status: 'outside', created }
+      }
       const current = await readFile(path, 'utf8').catch(() => null)
       const undone = undoEdits(current, change.edits)
       if (undone && 'deleted' in undone) return { path, status: 'restore', created, target: null }
@@ -77,8 +110,10 @@ export async function applyRestore(
       continue
     }
     try {
+      // Revérifié juste avant d'écrire : un dossier a pu devenir un lien depuis le plan.
+      if (!(await insideForReal(root, item.path))) throw new Error('outside')
       if (item.target === null) await rm(item.path, { force: true })
-      else await writeFile(item.path, item.target)
+      else await writeFile(item.path, item.target, { flag: WRITE_NOFOLLOW })
       restored.push(item.path)
     } catch {
       skipped.push(item.path)

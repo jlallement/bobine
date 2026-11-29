@@ -653,6 +653,91 @@ export const SUITES = [
     ]
   },
   {
+    // Taille d'écran et thème réglés par l'utilisateur, essai de l'agent devant pendant son tour,
+    // réglage rendu à la fin (fiche 295, ADR-0078). Rendu sombre vérifié (ADR-0071) : le thème
+    // « Auto » de la page suit celui que l'app donne à Chromium (`nativeTheme.themeSource`).
+    name: 'browser-device',
+    file: 'browser-device.mjs',
+    run: 'browserDeviceSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}panel/BrowserTab.tsx`,
+      `${C}panel/SidePanel.tsx`,
+      'src/main/browser/',
+      'src/main/read-only-guard.ts',
+      'src/shared/browser.ts',
+      'src/shared/browser-devices.ts',
+      'src/shared/browser-ipc.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
+    // Barre « Appareil » du navigateur intégré (fiche 295, lots 2 et 3) : planches de la maquette
+    // en captures, clavier, agent pendant un réglage, zone indépendante de l'état, poses au repos.
+    // Rendu sombre vérifié (ADR-0071) : barre, menu et page en sombre regardés.
+    name: 'browser-device-bar',
+    file: 'browser-device-bar.mjs',
+    run: 'browserDeviceBarSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}panel/BrowserTab.tsx`,
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      `${C}panel/SidePanel.tsx`,
+      'src/renderer/src/device-bar.css',
+      'src/main/browser/',
+      'src/shared/browser.ts',
+      'src/shared/browser-devices.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
+    // Revue adverse du troisième passage (fiche 295), gardée : page dessinée entière quand la taille
+    // change sans que la vue change, boîte du nouveau document ; IPC hostile, rafale, collages,
+    // rien après redémarrage.
+    name: 'browser-device-revue-scale',
+    file: 'browser-device-revue-scale.mjs',
+    run: 'revueScaleSuite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    // Revue adverse, cinquième passage (fiche 295) : quel évènement repose la vue sur un nouveau
+    // document (did-navigate, dom-ready, did-finish-load). Une expérience, pas une vérification du
+    // produit : jouée seulement par son nom (`pnpm e2e browser-device-revue-5`), décision du tech
+    // lead du 2026-11-28 après deux échecs de sa mise en place sur le Mac de GitHub.
+    name: 'browser-device-revue-5',
+    file: 'browser-device-revue-5.mjs',
+    run: 'revue5Suite',
+    byName: true,
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    // Revue adverse, quatrième passage (fiche 295) : la page remplit sa vue (type d'écran seul,
+    // autre site, plantage puis rechargement, onglet de fond, agent seul et panneau élargi).
+    name: 'browser-device-revue-4',
+    file: 'browser-device-revue-4.mjs',
+    run: 'revue4Suite',
+    themes: ['light'],
+    sources: ['src/main/browser/', 'e2e/pages.mjs']
+  },
+  {
+    name: 'browser-device-revue-ui',
+    file: 'browser-device-revue-ui.mjs',
+    run: 'revueUiSuite',
+    themes: ['light'],
+    sources: [
+      `${C}panel/DeviceBar.tsx`,
+      `${C}panel/device-bar-model.ts`,
+      'src/main/browser/',
+      'src/shared/browser-ipc.ts',
+      'e2e/pages.mjs'
+    ]
+  },
+  {
     // Annoter la page au clic, façon Figma (fiche 132), page vivante (fiche 146).
     name: 'browser-annotate',
     file: 'browser-annotate.mjs',
@@ -1583,7 +1668,60 @@ export const SUITES = [
       'src/main/agent-config/*-mcp.ts',
       ...APP_TOOLS,
       'src/shared/mcp.ts',
+      `${C}settings/McpAuth.tsx`,
+      `${R}mcp-auth.ts`,
+      `${R}mcp-auth.css`,
       'e2e/fixtures/mcp-serveur.mjs'
+    ]
+  },
+  {
+    // Nom des outils d'un serveur MCP tiers appelés par du code (fiche 293, lot 3) : cartes
+    // `execute` de l'agent factice à la forme relevée d'OpenCode 2.3.0, titrées d'après leurs outils.
+    name: 'fil-outils-mcp',
+    file: 'fil-outils-mcp.mjs',
+    run: 'filOutilsMcpSuite',
+    themes: BOTH,
+    dark: true,
+    sources: [
+      `${C}thread/ToolCall.tsx`,
+      `${C}thread/CalledToolsTitle.tsx`,
+      'src/shared/called-tools.ts',
+      'src/shared/called-tools-text.ts',
+      'src/main/agent/opencode-contract.ts',
+      'src/main/agent/profile-updates.ts',
+      'src/main/agent/profiles.ts',
+      'src/mock-agent/scenarios-outils-mcp.mts'
+    ]
+  },
+  {
+    // Figma en un clic (fiche 293, lot 2) : connexion d'un serveur MCP distant par l'agent, contre
+    // une fausse commande (`BOBINE_FAKE_MCP_AUTH`), page interceptée (`BOBINE_OPEN_LOG`).
+    name: 'mcp-figma',
+    file: 'mcp-figma.mjs',
+    run: 'mcpFigmaSuite',
+    themes: BOTH,
+    // Contrastes des états et des liens mesurés dans les deux thèmes.
+    dark: true,
+    sources: [
+      ...SETTINGS,
+      `${C}settings/McpSettings.tsx`,
+      `${C}settings/McpAuth.tsx`,
+      `${C}settings/ConfirmRow.tsx`,
+      `${C}common/SessionMcpServer.tsx`,
+      `${C}common/Menus.tsx`,
+      'src/main/agent/profiles.ts',
+      `${C}common/ReasonButton.tsx`,
+      `${R}mcp-auth.ts`,
+      `${R}mcp-auth.css`,
+      `${R}brand-logos.ts`,
+      `${R}mcp-status.ts`,
+      'src/renderer/src/assets/brands/',
+      'src/main/agent-config/mcp-*.ts',
+      'src/main/agent-config/opencode-mcp-auth.ts',
+      'src/main/file-openers.ts',
+      'src/shared/mcp.ts',
+      'src/shared/mcp-presets.ts',
+      'e2e/fake-opencode-mcp.mjs'
     ]
   },
   {
