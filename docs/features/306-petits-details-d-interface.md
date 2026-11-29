@@ -23,8 +23,8 @@ astuces ») : ce lot en prend six, petits, génériques, qui respectent « Rédu
 - [x] **« Pendant votre absence »** sur l'accueil : « 2 réponses à lire · 1 conversation vous attend », chaque
   partie est un lien vers la conversation concernée ; rien si rien n'attend. Calculé depuis les
   attentes déjà connues (fiche 024).
-- [x] **La bobine se pose** à la fin d'un tour : dernier enroulement qui ralentit (~300 ms), sans
-  décaler le fil ; rien du tout avec « Réduire les animations ».
+- [x] **La bobine se pose** à la fin d'un tour : dernier enroulement qui ralentit (~300 ms), à la
+  place de l'indicateur, sans dépasser du bas du fil ; rien du tout avec « Réduire les animations ».
 - [x] **Maintenir ⌘** (Ctrl hors macOS) ~600 ms : pastilles de raccourci sur les boutons qui en ont
   un, retirées au relâchement, à toute autre touche, au clic, quand la fenêtre change de taille
   ou perd le focus. Aucune touche avalée, aucun raccourci changé ; les boutons annoncent leur raccourci
@@ -74,7 +74,7 @@ Pas de nouvelle dépendance.
     par attente (vous attend, en erreur, réponses à lire), dans l'espace courant, sans brouillon,
     archive, conversation ouverte ni participant de tour de table ; le lien ouvre la plus ancienne.
   - **Bobine qui se pose** (`SpoolSettle`, `motion="settle"`) : seulement au passage `busy` →
-    `ready` dans la même conversation ; ancrée sans hauteur (le fil ne bouge pas), décorative,
+    `ready` dans la même conversation ; à la place de l'indicateur, dans le flux, décorative,
     retirée à la fin de son animation ou 600 ms après ; rien avec « Réduire les animations » (ni
     montée, ni CSS), ni pour une erreur, un agent arrêté ou une action demandée.
   - **Pastilles ⌘** (`ShortcutBadges`, monté dans `main.tsx`) : `Tip` porte maintenant
@@ -101,3 +101,16 @@ Pas de nouvelle dépendance.
     rapide sont sortis dans `quick-ipc.ts` (plafond de 800 lignes d'`ipc.ts`). La configuration
     des essais lit trois feuilles de plus en `?raw` (`vitest.config.ts`) pour vérifier « Réduire
     les animations » dans la cascade.
+- 2026-11-30 : deux défauts vus par la suite e2e complète sur GitHub, corrigés à la cause.
+  - `tour-de-table` (clair et sombre), « menu ancré au-dessus de la saisie » : l'accueil est centré
+    verticalement ; la ligne d'astuce sous les suggestions le remontait d'une demi-ligne, la place
+    au-dessus de la saisie (fenêtre de 820 px) passait sous le seuil du menu des participants
+    (260 px, `RoundtableLine`), qui s'ouvrait alors dessous, sur les suggestions et l'astuce.
+    Correction : l'astuce du jour prend la place de l'astuce du profil (`welcomeHint`, seulement
+    l'agent factice), comme le proposait l'expert UX ; même marge. L'accueil garde la hauteur
+    déjà validée. Conséquence : avec l'agent factice (essais e2e), pas d'astuce du jour.
+  - `browser`, « planche reçue : le fil reste en bas » : la bobine posée en absolu sous un
+    conteneur sans hauteur dépassait de 22 px du bas du fil (dernier enfant de la colonne, sans
+    marge basse) le temps du geste ; le fil n'était plus « en bas ». Correction : la bobine prend
+    la place de l'indicateur dans le flux (mêmes marges), rien ne dépasse.
+

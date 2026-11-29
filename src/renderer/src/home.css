@@ -22,7 +22,8 @@
 }
 
 .home-tip {
-  margin-top: 16px;
+  /* La place de l'astuce du profil (`.welcome-hint`), qu'elle remplace. */
+  margin-top: 14px;
 }
 
 .home-tip-icon {

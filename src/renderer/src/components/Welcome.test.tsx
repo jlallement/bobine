@@ -145,12 +145,8 @@ describe('accueil : lignes de la fiche 306', () => {
   const follows = (a: Node, b: Node) =>
     !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it('« Pendant votre absence » sous la salutation, avant la saisie ; l’astuce après les suggestions, avant l’astuce du profil', () => {
-    setup({
-      away: <p data-testid="away">absence</p>,
-      tip: <p data-testid="tip">astuce</p>,
-      welcomeHint: 'Tapez `/scenario demo`.'
-    })
+  it('« Pendant votre absence » sous la salutation, avant la saisie ; l’astuce après les suggestions', () => {
+    setup({ away: <p data-testid="away">absence</p>, tip: <p data-testid="tip">astuce</p> })
     const welcome = screen.getByTestId('welcome')
     const greeting = welcome.querySelector('h1.greeting') as Node
     const away = screen.getByTestId('away')
@@ -159,7 +155,23 @@ describe('accueil : lignes de la fiche 306', () => {
     expect(follows(greeting, away)).toBe(true)
     expect(follows(away, input)).toBe(true)
     expect(follows(screen.getByTestId('suggestions'), tip)).toBe(true)
-    expect(follows(tip, welcome.querySelector('.welcome-hint') as Node)).toBe(true)
+  })
+
+  // e2e tour-de-table (GitHub, 2026-11-29) : une ligne de plus sous la saisie remontait l'accueil
+  // centré ; la place au-dessus de la saisie passait sous le seuil du menu des participants, qui
+  // s'ouvrait alors dessous, sur les suggestions. L'astuce prend la place de la ligne du profil :
+  // l'accueil garde sa hauteur.
+  it('l’astuce du profil (agent factice) garde sa place : pas d’astuce du jour en plus', () => {
+    setup({ tip: <p data-testid="tip">astuce</p>, welcomeHint: 'Tapez `/scenario demo`.' })
+    expect(screen.queryByTestId('tip')).toBeNull()
+    expect(screen.getByTestId('welcome').querySelectorAll('.welcome-hint')).toHaveLength(1)
+  })
+
+  it('sans astuce du profil : l’astuce du jour à sa place, une seule ligne sous les suggestions', () => {
+    setup({ tip: <p data-testid="tip">astuce</p> })
+    const welcome = screen.getByTestId('welcome')
+    expect(welcome.lastElementChild).toBe(screen.getByTestId('tip'))
+    expect(welcome.querySelector('.welcome-hint')).toBeNull()
   })
 
   it('espace Discussion : les mêmes places', () => {

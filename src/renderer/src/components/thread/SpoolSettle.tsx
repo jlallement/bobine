@@ -33,9 +33,10 @@ export function useTurnSettle(conversationId: string | null | undefined, status?
 }
 
 /**
- * La bobine qui se pose à la fin d'un tour (fiche 306) : là où était l'indicateur, sans prendre de
- * place (le fil ne bouge pas), décorative (`aria-hidden`), retirée à la fin de son animation — ou
- * peu après, si l'animation ne se joue pas (fenêtre cachée).
+ * La bobine qui se pose à la fin d'un tour (fiche 306) : à la place de l'indicateur, dans le flux
+ * (mêmes marges : rien ne dépasse du bas du fil, qui reste « en bas »), décorative
+ * (`aria-hidden`), retirée à la fin de son animation — ou peu après, si l'animation ne se joue pas
+ * (fenêtre cachée).
  */
 export function SpoolSettle({ onDone }: { onDone: () => void }) {
   const done = useRef(onDone)
