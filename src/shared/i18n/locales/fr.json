@@ -1060,7 +1060,6 @@
       "appTools_many": "{{count}} outils dans cette conversation",
       "appTools_other": "{{count}} outils dans cette conversation",
       "appToolsShow": "Voir les outils",
-      "appToolsTokens": "≈ {{tokens}} jetons",
       "appToolsNext_one": "Au prochain démarrage de l’agent : {{count}} outil",
       "appToolsNext_many": "Au prochain démarrage de l’agent : {{count}} outils",
       "appToolsNext_other": "Au prochain démarrage de l’agent : {{count}} outils",
@@ -1211,7 +1210,7 @@
       },
       "commitDraft": {
         "label": "Message de commit rédigé par l’agent",
-        "hint": "Session à part, environ 10 000 jetons par commit (≈ 0,03 Bobcoin chez IBM Bob)."
+        "hint": "Une petite session à part, à chaque commit."
       }
     },
     "fontSize": {
@@ -4928,7 +4927,7 @@
     "placeholder": "Une question à côté, sans rien ajouter à la conversation…",
     "placeholderMore": "Une autre question à côté…",
     "question": "Question en aparté",
-    "withContext": "Joindre l’échange récent (≈ {{tokens}} jetons)",
+    "withContext": "Joindre l’échange récent",
     "ask": "Demander",
     "error": {
       "busy": "L’aparté répond encore : attendez sa réponse.",
@@ -5469,14 +5468,11 @@
       "title": "{{agent}} répond-il ?",
       "subtitle": "Un message d’essai très court, pour vérifier que tout marche de bout en bout.",
       "toSend": "Message à envoyer :",
-      "cost": "Coût : celui d’un message très court, rien avec un modèle gratuit. Le montant exact s’affiche après, si l’agent le donne.",
       "model": "Modèle : {{model}}",
       "send": "Envoyer le message d’essai",
       "waiting": "En attente de la réponse…",
       "waitingFor": "{{seconds}} s · {{max}} s au plus",
       "repliedTitle": "{{agent}} a répondu en {{seconds}} s",
-      "cost2": "Coût {{amount}}",
-      "tokens": "{{input}} jetons envoyés · {{output}} reçus",
       "toolRefused": "Il a voulu utiliser un outil : refusé pendant l’essai.",
       "cancelled": "Essai annulé. L’agent a été arrêté.",
       "modelMissed": "Répondu avec {{model}}, pas {{requested}} (celui de vos conversations) : {{agent}} ne l’a pas pris pour cet essai."

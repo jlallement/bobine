@@ -1046,7 +1046,6 @@ export type FrResources = {
       readonly appTools_many: '{{count}} outils dans cette conversation'
       readonly appTools_other: '{{count}} outils dans cette conversation'
       readonly appToolsShow: 'Voir les outils'
-      readonly appToolsTokens: '≈ {{tokens}} jetons'
       readonly appToolsNext_one: 'Au prochain démarrage de l’agent : {{count}} outil'
       readonly appToolsNext_many: 'Au prochain démarrage de l’agent : {{count}} outils'
       readonly appToolsNext_other: 'Au prochain démarrage de l’agent : {{count}} outils'
@@ -1192,7 +1191,7 @@ export type FrResources = {
       }
       readonly commitDraft: {
         readonly label: 'Message de commit rédigé par l’agent'
-        readonly hint: 'Session à part, environ 10 000 jetons par commit (≈ 0,03 Bobcoin chez IBM Bob).'
+        readonly hint: 'Une petite session à part, à chaque commit.'
       }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
@@ -4767,7 +4766,7 @@ export type FrResources = {
     readonly placeholder: 'Une question à côté, sans rien ajouter à la conversation…'
     readonly placeholderMore: 'Une autre question à côté…'
     readonly question: 'Question en aparté'
-    readonly withContext: 'Joindre l’échange récent (≈ {{tokens}} jetons)'
+    readonly withContext: 'Joindre l’échange récent'
     readonly ask: 'Demander'
     readonly error: {
       readonly busy: 'L’aparté répond encore : attendez sa réponse.'
@@ -5299,14 +5298,11 @@ export type FrResources = {
       readonly title: '{{agent}} répond-il ?'
       readonly subtitle: 'Un message d’essai très court, pour vérifier que tout marche de bout en bout.'
       readonly toSend: 'Message à envoyer :'
-      readonly cost: 'Coût : celui d’un message très court, rien avec un modèle gratuit. Le montant exact s’affiche après, si l’agent le donne.'
       readonly model: 'Modèle : {{model}}'
       readonly send: 'Envoyer le message d’essai'
       readonly waiting: 'En attente de la réponse…'
       readonly waitingFor: '{{seconds}} s · {{max}} s au plus'
       readonly repliedTitle: '{{agent}} a répondu en {{seconds}} s'
-      readonly cost2: 'Coût {{amount}}'
-      readonly tokens: '{{input}} jetons envoyés · {{output}} reçus'
       readonly toolRefused: 'Il a voulu utiliser un outil : refusé pendant l’essai.'
       readonly cancelled: 'Essai annulé. L’agent a été arrêté.'
       readonly modelMissed: 'Répondu avec {{model}}, pas {{requested}} (celui de vos conversations) : {{agent}} ne l’a pas pris pour cet essai.'

@@ -148,8 +148,9 @@ describe('menu « Réglages de la session »', () => {
     fireEvent.keyDown(screen.getByTestId('session-settings'), { key: 'Enter' })
     await act(async () => {})
     const row = screen.getByTestId('session-app-tools')
+    // Fiche 304 : sans « ≈ 610 jetons » (le poids reste dans Réglages › Serveurs MCP › bobine).
     expect(row.textContent).toBe(
-      'bobine · intégré3 outils dans cette conversation · ≈ 610 jetons · Voir les outils'
+      'bobine · intégré3 outils dans cette conversation · Voir les outils'
     )
     expect(row.title).toBe('ask_user, terminal_read, terminal_run')
     expect(screen.getByTestId('session-mcp-none').textContent).toContain('Aucun autre serveur MCP')

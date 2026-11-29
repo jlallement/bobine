@@ -30,7 +30,6 @@ import {
   type McpAgentView,
   type McpAuthState
 } from '@shared/mcp'
-import { formatTokens } from '@shared/usage'
 import { testMcpServers, useMcpStatuses } from '../../mcp-status'
 import { mcpAuthEntry, readMcpAuth } from '../../mcp-auth'
 import { BOBINE_TAB } from '../settings/McpSettings'
@@ -723,7 +722,7 @@ export function SessionSettingsMenu({
  * Section « Serveurs MCP » du menu (fiches 060, 099) : d'abord les outils de Bobine, ceux que la
  * conversation reçoit vraiment, puis les serveurs de l'agent pour ce dossier.
  */
-function SessionMcpSection({
+export function SessionMcpSection({
   mcp,
   auth,
   appTools,
@@ -756,12 +755,9 @@ function SessionMcpSection({
             <span className="menu-title-aside"> · {t('sessionSettings.mcp.builtIn')}</span>
           </div>
           <div className="menu-desc">
+            {/* Pas de poids en jetons ici (fiche 304) : il est dans Réglages › Serveurs MCP. */}
             {appTools &&
-              `${t('sessionSettings.mcp.appTools', { count: appTools.names.length })} · ${
-                appTools.tokens > 0
-                  ? `${t('sessionSettings.mcp.appToolsTokens', { tokens: formatTokens(appTools.tokens) })} · `
-                  : ''
-              }`}
+              `${t('sessionSettings.mcp.appTools', { count: appTools.names.length })} · `}
             {t('sessionSettings.mcp.appToolsShow')}
           </div>
         </span>

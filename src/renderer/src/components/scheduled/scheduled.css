@@ -188,8 +188,7 @@
   color: var(--warn);
 }
 
-.scheduled-run-tags,
-.scheduled-run-cost {
+.scheduled-run-tags {
   color: var(--muted);
 }
 

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { AgentConfigureRequest, ProfileSummary } from '@shared/agent'
 import { PROBE_PROMPT, REPLY_TIMEOUT_SECONDS, type AgentReadiness } from '@shared/onboarding'
 import { numberFormat } from '@shared/i18n/format'
-import { formatEstimate } from '@shared/usage'
 import { ipcErrorText } from '../../ipc-errors'
 import { CodeText } from '../common/CodeText'
 import { SpoolMark } from '../common/SpoolMark'
@@ -530,8 +529,7 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
               help={
                 <>
                   <span className="onboarding-prompt">« {PROBE_PROMPT} »</span>
-                  <br />
-                  {t('onboarding.trial.cost')}
+                  {/* Pas de coût ici (fiche 304) : un message très court. */}
                   {props.model && (
                     <>
                       <br />
@@ -556,14 +554,8 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
     }
     const { result } = check
     if (result.state === 'ready') {
+      // Ni coût ni jetons après l'essai (fiche 304) : « a répondu en … s » le dit assez.
       const facts = [
-        result.cost ? t('onboarding.trial.cost2', { amount: formatEstimate(result.cost) }) : null,
-        result.tokens
-          ? t('onboarding.trial.tokens', {
-              input: numberFormat().format(result.tokens.input),
-              output: numberFormat().format(result.tokens.output)
-            })
-          : null,
         result.model && !result.modelRequested
           ? t('onboarding.trial.model', { model: result.model })
           : null

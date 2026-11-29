@@ -8,6 +8,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import type { ReactNode } from 'react'
 import {
   act,
+  cleanup,
   fireEvent,
   render as testingRender,
   screen,
@@ -272,32 +273,33 @@ describe('carte de groupe : proposés (fiche 264, écran D, état 1)', () => {
 })
 
 describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 3)', () => {
-  it('total partiel : « ≈ … + coût inconnu », et combien manquent en bulle (revue UX, fiche 266)', async () => {
-    const items = working().map((item) =>
+  // Fiche 304 : plus de coût en tête de la carte de groupe (avant : total partiel « ≈ 0,05 $US
+  // + coût inconnu », « coût inconnu » pour un coût nul, « gratuit », fiche 266).
+  it('fiche 304 : aucun coût en tête du groupe, partiel, nul ou gratuit ; titre et comptes restent', async () => {
+    const partial = working().map((item) =>
       item.kind === 'child-report' ? { ...item, usage: { total: 1200 } } : item
     )
-    view(
-      [
-        ...items,
-        report(9, 'a', { usage: { cost: { amount: 0.05, currency: 'USD' }, free: false } })
-      ],
-      info([child('a'), child('b', { role: front })])
-    )
-    await act(async () => {})
-    const cost = screen.getByTestId('work-group-cost')
-    expect(cost.textContent).toMatch(/^≈\s0,05\s\$US \+ coût inconnu$/)
-    expect(cost.getAttribute('title')).toBe('Sans le coût de 1 travail')
-  })
-
-  it('coût nul d’un modèle payant (abonnement, D12) : « coût inconnu », jamais « gratuit » (fiche 266)', async () => {
-    const items = working().map((item) =>
+    const zero = working().map((item) =>
       item.kind === 'child-report'
         ? { ...item, usage: { cost: { amount: 0, currency: 'USD' } } }
         : item
     )
-    view(items, info([child('a', { status: 'busy' }), child('b', { role: front })]))
-    await act(async () => {})
-    expect(screen.getByTestId('work-group-cost').textContent).toBe('coût inconnu')
+    for (const items of [
+      [
+        ...partial,
+        report(9, 'a', { usage: { cost: { amount: 0.05, currency: 'USD' }, free: false } })
+      ],
+      zero,
+      working()
+    ]) {
+      view(items, info([child('a', { status: 'busy' }), child('b', { role: front })]))
+      await act(async () => {})
+      const group = screen.getByTestId('work-group')
+      expect(within(group).queryByTestId('work-group-cost')).toBeNull()
+      expect(within(group).getByTestId('work-group-title').textContent).toBe('3 travaux')
+      expect(group.textContent).not.toMatch(/\$US|coût inconnu|gratuit|jetons/)
+      cleanup()
+    }
   })
 
   it('« 3 travaux · 1 en cours, 1 a répondu », à la place des propositions ; rien de séparé', async () => {
@@ -310,7 +312,8 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
     expect(within(group).getByTestId('work-group-counts').textContent).toBe(
       '· 1 en cours, 1 a répondu, 1 refusé'
     )
-    expect(within(group).getByTestId('work-group-cost').textContent).toBe('gratuit')
+    // Fiche 304 : plus de coût en tête (avant : « gratuit »).
+    expect(within(group).queryByTestId('work-group-cost')).toBeNull()
     // Plus de « Sous-tâches », de lancement « L'agent a lancé… » ni de compte rendu séparé.
     expect(screen.queryByTestId('subtasks')).toBeNull()
     expect(screen.queryByTestId('child-started')).toBeNull()

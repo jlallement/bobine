@@ -34,26 +34,22 @@ describe('carte « Aparté » (fiche 180)', () => {
     render(
       <AsideCard
         aside={state({ ...answered, cost: { amount: 0, currency: 'USD' } })}
-        items={[]}
         inbox={new ComposerInbox()}
       />
     )
     expect(screen.getByTestId('aside-cost').textContent).toBe('coût inconnu')
   })
 
-  it('vide : champ prêt, estimation du fil joint, « Demander » quand la question est tapée', () => {
+  it('vide : champ prêt, « Joindre l’échange récent » (sans jetons, fiche 304), « Demander » quand la question est tapée', () => {
     const aside = state()
-    render(
-      <AsideCard
-        aside={aside}
-        items={[{ kind: 'user', id: 1, text: 'x'.repeat(400) }]}
-        inbox={new ComposerInbox()}
-      />
-    )
+    render(<AsideCard aside={aside} inbox={new ComposerInbox()} />)
     const input = screen.getByTestId('aside-input')
     expect(document.activeElement).toBe(input)
     expect(screen.getByRole('region', { name: i18next.t('aside.title') })).toBeTruthy()
-    expect(screen.getByText(/jetons/).textContent).toMatch(/≈ \d+ jetons/)
+    // Fiche 304 : la case dit ce qu'elle joint, sans son poids en jetons (avant : « ≈ 100 jetons »).
+    const context = screen.getByTestId('aside-with-context').closest('label') as HTMLElement
+    expect(context.textContent).toBe('Joindre l’échange récent')
+    expect(screen.queryByText(/jetons/)).toBeNull()
     const ask = screen.getByTestId('aside-ask') as HTMLButtonElement
     expect(ask.disabled).toBe(true)
     fireEvent.change(input, { target: { value: 'Quel flag ?' } })
@@ -67,7 +63,7 @@ describe('carte « Aparté » (fiche 180)', () => {
     const aside = state(answered)
     const inbox = new ComposerInbox()
     const prefill = vi.spyOn(inbox, 'prefill')
-    render(<AsideCard aside={aside} items={[]} inbox={inbox} />)
+    render(<AsideCard aside={aside} inbox={inbox} />)
     expect(screen.getByTestId('aside-answer').textContent).toContain('--trust')
     expect(screen.getByTestId('aside-refused').textContent).toBe(
       i18next.t('aside.refused', { count: 1 })
@@ -88,7 +84,7 @@ describe('carte « Aparté » (fiche 180)', () => {
       status: 'answering',
       exchanges: [{ question: 'Quel flag ?', answer: '', refused: 0, tools: 0 }]
     })
-    render(<AsideCard aside={aside} items={[]} inbox={new ComposerInbox()} />)
+    render(<AsideCard aside={aside} inbox={new ComposerInbox()} />)
     expect(screen.getByText(i18next.t('aside.answering'))).toBeTruthy()
     expect(screen.queryByTestId('aside-quote')).toBeNull()
     fireEvent.change(screen.getByTestId('aside-input'), { target: { value: 'Autre' } })

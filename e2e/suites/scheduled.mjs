@@ -179,11 +179,15 @@ export async function scheduledSuite(scheme) {
       )
       await ui.waitFor(`${outcomes(created)}[0] === 'capped'`, 30_000)
       check(true, 'plafond de la tâche franchi : exécution « arrêtée au plafond »')
+      // Fiche 304 : plus de coût sur chaque exécution ; l'estimation près du plafond reste.
       check(
-        /\$/.test(
-          await ui.ev(`${card(created)}.querySelector('.scheduled-run-cost')?.innerText ?? ''`)
-        ),
-        'coût réel de l’exécution affiché'
+        !(await ui.ev(`!!${card(created)}.querySelector('.scheduled-run-cost')`)) &&
+          /\$/.test(
+            await ui.ev(
+              `${card(created)}.querySelector('[data-testid=scheduled-cost]')?.innerText ?? ''`
+            )
+          ),
+        'pas de coût par exécution ; estimation et plafond en dollars près de la tâche'
       )
       await ui.shot('178-arretee-au-plafond')
 

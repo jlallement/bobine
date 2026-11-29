@@ -2,7 +2,6 @@ import type { DiffTarget } from '@shared/review'
 import { Check, ChevronDown, ChevronRight, ChevronUp, Send } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ConversationSummary } from '@shared/agent'
 import type { ReviewItem, WorkCardData } from '@shared/role-request'
 import type { RoleBadge } from '@shared/roles'
 import { RoleAvatar, useRoleStyle } from '../roles/RoleAvatar'
@@ -10,23 +9,19 @@ import type { TranscriptItem } from '@shared/transcript'
 import { messageTime, turnDuration } from '../../time'
 import { Markdown } from './Markdown'
 import { ReviewFindings } from './WorkReview'
-import { FileStats, useUsageText } from './Subtasks'
-import { withFree } from '@shared/usage'
+import { FileStats } from './Subtasks'
 import {
   answerText,
   currentReport,
-  exchangeUsage,
-  previousReport,
   relayOf,
   stepStart,
-  workUsage,
   type WorkChanges,
   type WorkState
 } from './work-card'
 
 /**
  * Réponses d'une carte-réponse (fiche 263) : chacune entière, en Markdown, repliée après une
- * dizaine de lignes, avec son pied (heure · durée de cet échange · coût de cet échange) ; les
+ * dizaine de lignes, avec son pied (heure · durée de cet échange ; plus de coût, fiche 304) ; les
  * bulles de suite (« Répondre à … ») entre elles.
  */
 
@@ -37,22 +32,17 @@ type Note = Extract<TranscriptItem, { kind: 'child-instruction' }>
 /** Réponses et suites du travail, dans l'ordre du fil. */
 export function WorkSteps({
   card,
-  child,
   items,
   state,
   agent,
   changes,
-  inGroup = false,
   onShowFile,
   requested = false,
   folded = false
 }: {
   card: WorkCardData
-  child: ConversationSummary | undefined
   items: readonly TranscriptItem[]
   state: WorkState
-  /** Dépliée dans une carte de groupe : son coût est dit une fois, en tête du groupe. */
-  inGroup?: boolean
   /** Nom de l'agent de la conversation : l'auteur des messages au travail (`message_child`). */
   agent: string
   /** Ce que sa branche apportera, pour la dernière réponse (`branchChanges`, fiche 264). */
@@ -76,12 +66,10 @@ export function WorkSteps({
           <WorkAnswer
             key={step.item.id}
             card={card}
-            child={child}
             report={step.item}
             relay={relayOf(step.item, items)}
             current={step.item.id === current?.id}
             state={state}
-            noCost={inGroup}
             folded={folded}
             {...(step.item.id === current?.id && card.review?.status === 'reported'
               ? { review: card.review, onShowFile, requested }
@@ -161,13 +149,11 @@ export function RoleMention({ role }: { role: RoleBadge }) {
 /** Une réponse du travail, son pied, et sa transmission si elle a déjà eu lieu. */
 function WorkAnswer({
   card,
-  child,
   report,
   relay,
   current,
   state,
   changes,
-  noCost = false,
   review,
   onShowFile,
   requested = false,
@@ -175,14 +161,12 @@ function WorkAnswer({
 }: {
   requested?: boolean
   folded?: boolean
-  noCost?: boolean
   /** Remarques structurées du Code reviewer (fiche 265), sur sa dernière réponse. */
   review?: ReviewItem | undefined
   onShowFile?: ((file: DiffTarget) => void) | undefined
   /** La branche lue (fiche 264) ; `null` : rien à dire ; absent : les fichiers de la réponse. */
   changes?: WorkChanges | null
   card: WorkCardData
-  child: ConversationSummary | undefined
   report: Report
   relay: ReturnType<typeof relayOf>
   current: boolean
@@ -236,9 +220,7 @@ function WorkAnswer({
           </div>
         )}
       {/* Code reviewer : sa méta est sur la ligne de ses boutons (revue UX, `WorkFoot`). */}
-      {!(current && (card.reviewOf || card.review)) && (
-        <AnswerFacts card={card} child={child} report={report} current={current} noCost={noCost} />
-      )}
+      {!(current && (card.reviewOf || card.review)) && <AnswerFacts card={card} report={report} />}
       {/* Transmise : dit sous chaque réponse d'avant ; la dernière, en bas de la carte. */}
       {relay?.sent && !current && (
         <div className="work-relayed" data-testid="work-relayed">
@@ -299,30 +281,13 @@ function AnswerBody({
   return <div className="work-note">{t('workCard.noReply')}</div>
 }
 
-export function AnswerFacts({
-  card,
-  child,
-  report,
-  current,
-  noCost
-}: {
-  card: WorkCardData
-  child: ConversationSummary | undefined
-  report: Report
-  current: boolean
-  noCost: boolean
-}) {
-  // Mode présentation (fiche 159) : aucun montant, pas même « gratuit » (`useUsageText`).
-  const usageText = useUsageText()
-  const usage = exchangeUsage(
-    current ? workUsage(report, child) : withFree(report.usage, child?.usage),
-    withFree(previousReport(card, report)?.usage, child?.usage)
-  )
+export function AnswerFacts({ card, report }: { card: WorkCardData; report: Report }) {
+  // Heure et durée de l'échange ; plus de coût (fiche 304) : il vit dans le détail de la saisie
+  // et Mon activité.
   const facts = [
     messageTime(report.at),
-    turnDuration(Math.max(0, report.at - stepStart(card, report))),
-    noCost ? undefined : usageText(usage)
-  ].filter(Boolean)
+    turnDuration(Math.max(0, report.at - stepStart(card, report)))
+  ]
   return (
     <div className="work-facts" data-testid="work-facts">
       {facts.join(' · ')}
