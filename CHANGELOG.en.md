@@ -12,6 +12,25 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
   merge from the Git tab is no longer possible while an agent is replying in the project folder:
   the files it is writing are no longer set aside from under it. Try again once its turn ends.
+- **Cost cap and message queue**: a message queued during the turn that goes over the cap no
+  longer goes out without your consent: it stays queued, and goes out when you raise the cap
+  (“Continue”) or with “Send now”.
+- **Background subagent**: a subagent that finishes without a readable response (last command
+  failed…) is no longer shown as running forever: after a while with nothing new, its card says it
+  finished without a readable report, and its work can still be viewed. If the agent stops
+  abruptly, its subagents are no longer followed.
+- **Network outage then reopening**: after retries during a network outage, reopening the
+  conversation no longer adds copies of the message to the thread as a “continued elsewhere”
+  part.
+- **Questions and permissions after “Restart”**: a pending question or permission is closed when
+  the agent is restarted, archived or put to sleep, instead of keeping buttons that no longer
+  answer; it can no longer answer a question from the new agent by mistake.
+- **“Stop” right as a permission arrives**: stopping the reply just as the agent asks for a
+  permission no longer leaves a pending card or the agent force-stopped a few seconds later.
+- **Message queue**: a message written while a refused message was being prepared (file not
+  found…) goes out right away instead of staying queued; adding a folder or restarting the agent
+  while the queue is going out no longer loses its messages; after “Stop”, a network failure no
+  longer resends the message.
 
 ## 1.3.0-beta.1 — November 28, 2026
 
