@@ -154,4 +154,25 @@ describe('Carte « Sous-agents » (fiche 117)', () => {
     expect(within(work).getAllByTestId('tool')).toHaveLength(1)
     expect(within(row).queryByTestId('subagent-work-show')).toBeNull()
   })
+
+  it('arrière-plan fini sans réponse lisible (fiche 303) : dit tel quel ; avec réponse ou en cours : rien', () => {
+    const background = (id: number, run: Record<string, unknown>) =>
+      subagent(id, {
+        subagentRun: { startedAt: 1000, sessionId: `ses_${id}`, background: true, ...run }
+      })
+    view([
+      { kind: 'user', id: 1, text: 'Explore' },
+      background(2, { endedAt: 9000 }),
+      background(3, { endedAt: 9000, answer: 'Rapport.' }),
+      background(4, {})
+    ])
+    const rows = within(screen.getByTestId('subagents')).getAllByTestId('subagent')
+    const note = (row: HTMLElement | undefined) => {
+      fireEvent.click(within(row as HTMLElement).getByTestId('subagent-toggle'))
+      return within(row as HTMLElement).queryByTestId('subagent-no-answer')?.textContent
+    }
+    expect(note(rows[0])).toContain('Fini sans rapport lisible')
+    expect(note(rows[1])).toBeUndefined()
+    expect(note(rows[2])).toBeUndefined()
+  })
 })

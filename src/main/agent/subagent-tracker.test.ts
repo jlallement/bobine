@@ -432,6 +432,127 @@ describe('sous-agent lancé en arrière-plan (OpenCode 2, fiche 122)', () => {
     tracker.note(launched('s1'))
     expect(events.at(-1)).toEqual(['s1', { sessionId: 'ses_fond' }])
   })
+
+  describe('borne des relectures (fiche 303)', () => {
+    const failed: TranscriptItem = {
+      kind: 'tool',
+      id: 2,
+      toolCallId: 'r',
+      title: 'read',
+      status: 'failed',
+      content: [],
+      locations: []
+    }
+    const ended = (t: ReturnType<typeof setupBackground>) =>
+      t.events.filter(([, run]) => run.endedAt !== undefined || run.lost)
+    const start = (t: ReturnType<typeof setupBackground>) => {
+      t.tracker.note(call('s1'))
+      t.tracker.note(launched('s1'))
+      t.tracker.settle()
+    }
+
+    it('caractérisation : sous-agent qui avance 40 min puis répond : fini avec sa réponse', async () => {
+      // Chaque relecture voit un travail différent (un outil de plus), puis la réponse deux fois.
+      const steps: TranscriptItem[][] = Array.from({ length: 90 }, (_, i) =>
+        Array.from({ length: i + 1 }, (_, j) => ({ ...tool('completed'), id: j + 10 }))
+      )
+      const t = setupBackground([...steps, [answer('Fini.')], [answer('Fini.')]])
+      start(t)
+      await vi.advanceTimersByTimeAsync(40 * 60_000)
+      expect(ended(t)).toEqual([])
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number), answer: 'Fini.' }]])
+    })
+
+    it('caractérisation : réponse qui change à chaque relecture : pas fini', async () => {
+      const t = setupBackground(
+        Array.from({ length: 20 }, (_, i) => [answer(`Étape ${i}`), tool('in_progress')])
+      )
+      start(t)
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(ended(t)).toEqual([])
+    })
+
+    it('session finie sur un outil en échec, rien en cours : fini sans rapport, relectures bornées', async () => {
+      const t = setupBackground([])
+      t.follow.mockImplementation(async () => [answer('Je lance la commande.'), failed])
+      start(t)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number) }]])
+      const calls = t.follow.mock.calls.length
+      expect(calls).toBeLessThanOrEqual(40)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(t.follow.mock.calls.length).toBe(calls)
+    })
+
+    it('relecture toujours en échec (session illisible) : fini sans rapport, borné', async () => {
+      const t = setupBackground([])
+      t.follow.mockImplementation(async () => {
+        throw new Error('session illisible')
+      })
+      start(t)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number) }]])
+    })
+
+    it('outil figé « en cours » : borne plus longue, puis fini sans rapport', async () => {
+      const t = setupBackground([])
+      t.follow.mockImplementation(async () => [
+        answer('Je lance la compilation.'),
+        tool('in_progress')
+      ])
+      start(t)
+      await vi.advanceTimersByTimeAsync(30 * 60_000)
+      expect(ended(t)).toEqual([])
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number) }]])
+    })
+
+    it('travail relayé en direct pendant l’attente : la borne repart de zéro', async () => {
+      const t = setupBackground([])
+      t.follow.mockImplementation(async () => [answer('Je lance la commande.'), failed])
+      start(t)
+      t.tracker.cardFor({ id: 'ses_fond', parentId: 'ses_parent', depth: 1 })
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(10 * 60_000)
+        t.tracker.cardFor({ id: 'ses_fond', parentId: 'ses_parent', depth: 1 })
+      }
+      expect(ended(t)).toEqual([])
+    })
+
+    it('« nudge » (l’agent parle) relance les relectures rapides sans repousser la borne', async () => {
+      const t = setupBackground([])
+      t.follow.mockImplementation(async () => [answer('Je lance la commande.'), failed])
+      start(t)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      t.tracker.nudge()
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number) }]])
+    })
+
+    it('borne remplaçable par le constructeur (harnais)', async () => {
+      const follow = vi.fn(async () => [failed])
+      const events: [string, SubagentRun][] = []
+      const tracker = marked(
+        new SubagentTracker({
+          emit: (id, run) => events.push([id, run]),
+          replay: true,
+          background: (update) =>
+            update.sessionUpdate === 'tool_call_update' &&
+            (update.rawOutput as { metadata?: { status?: string } } | undefined)?.metadata
+              ?.status === 'running',
+          follow,
+          followMs: [100],
+          followStallMs: 1_000
+        })
+      )
+      tracker.note(call('s3'))
+      tracker.note(launched('s3'))
+      tracker.settle()
+      await vi.advanceTimersByTimeAsync(1_500)
+      expect(events.at(-1)).toEqual(['s3', { endedAt: expect.any(Number) }])
+    })
+  })
 })
 
 describe('OpenCode 2.3.0 : rapport hors tour et travail relu (fiche 232)', () => {

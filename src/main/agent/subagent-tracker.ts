@@ -41,6 +41,8 @@ export interface SubagentTrackerOptions {
   follow?: (sessionId: string) => Promise<TranscriptItem[]>
   /** Attentes avant chaque relecture d'un sous-agent en arrière-plan ; voir `FOLLOW_MS`. */
   followMs?: readonly number[]
+  /** Session relue sans changement au-delà de laquelle il est dit fini ; voir `FOLLOW_STALL_MS`. */
+  followStallMs?: number
   /** Travail après la fin du tour (fiche 255) : sous-agents en arrière-plan, parole hors tour. */
   afterTurn?: BackgroundWork
 }
@@ -89,6 +91,9 @@ interface Detached {
   timer?: ReturnType<typeof setTimeout>
   /** Heure prévue de la prochaine relecture (`nudge` peut l'avancer). */
   dueAt?: number
+  /** Ce que la dernière relecture a vu (`workSignature`), et depuis quand rien n'a bougé. */
+  signature?: string
+  stalledSince: number
 }
 
 interface Tracked {
@@ -110,6 +115,29 @@ const SETTLE_MS = 1500
 const ROW_SLACK_MS = 2000
 /** Relectures d'un sous-agent en arrière-plan : vite au début, puis toutes les 30 s. */
 export const FOLLOW_MS: readonly number[] = [2000, 3000, 5000, 8000, 13_000, 20_000, 30_000]
+/**
+ * Session relue identique, sans travail relayé, pendant ce temps : le sous-agent est dit fini sans
+ * rapport lisible (fiche 303 : dernier outil en échec, session illisible…), au lieu d'être relu sans
+ * fin (chaque relecture lance un agent à part). Quatre fois plus long si un outil est encore en
+ * cours : une longue commande ne change rien à sa session.
+ */
+export const FOLLOW_STALL_MS = 15 * 60_000
+const RUNNING_STALL_FACTOR = 4
+
+/** Ce qu'une relecture montre de la session : ce qui change quand le sous-agent avance. */
+function workSignature(items: readonly TranscriptItem[] | undefined): string {
+  if (!items) return 'illisible'
+  return JSON.stringify(
+    items.map((i) => [
+      i.kind,
+      i.kind === 'tool' ? i.status : '',
+      i.kind === 'agent' || i.kind === 'thought' ? i.text.length : 0
+    ])
+  )
+}
+
+const running = (items: readonly TranscriptItem[] | undefined): boolean =>
+  !!items?.some((i) => i.kind === 'tool' && (i.status === 'pending' || i.status === 'in_progress'))
 
 /**
  * Réponse finale d'une session de sous-agent relue, ou `undefined` s'il travaille encore : elle
@@ -249,7 +277,7 @@ export class SubagentTracker {
       item.startedAt = this.now()
       this.options.emit(item.toolCallId, { startedAt: item.startedAt })
     }
-    item.detached = { sessionId, checks: 0, activity: 0, seen: 0 }
+    item.detached = { sessionId, checks: 0, activity: 0, seen: 0, stalledSince: Date.now() }
     // Sa session est connue : son travail relayé va à sa carte, même après un autre message, et
     // un sous-agent d'un tour suivant ne la prend pas pour la sienne (D25, fiche 127).
     item.childId ??= sessionId
@@ -269,7 +297,10 @@ export class SubagentTracker {
     detached.timer.unref?.()
   }
 
-  /** Relit la session : fini quand la même réponse revient sans travail relayé entre-temps. */
+  /**
+   * Relit la session : fini quand la même réponse revient sans travail relayé entre-temps ; fini
+   * sans rapport quand rien ne bouge plus au-delà de la borne (`FOLLOW_STALL_MS`, fiche 303).
+   */
   private async check(item: Tracked, detached: Detached): Promise<void> {
     const follow = this.options.follow
     if (!follow) return
@@ -283,10 +314,23 @@ export class SubagentTracker {
       this.end(item, answer, work)
       return
     }
+    const signature = workSignature(work)
+    if (signature !== detached.signature || !quiet) {
+      detached.signature = signature
+      detached.stalledSince = Date.now()
+    } else if (Date.now() - detached.stalledSince >= this.stallMs(work)) {
+      this.end(item, undefined, work)
+      return
+    }
     detached.answer = answer
     detached.seen = detached.activity
     detached.checks++
     this.followLater(item, detached)
+  }
+
+  private stallMs(work: readonly TranscriptItem[] | undefined): number {
+    const base = this.options.followStallMs ?? FOLLOW_STALL_MS
+    return running(work) ? base * RUNNING_STALL_FACTOR : base
   }
 
   private end(item: Tracked, answer?: string, work?: TranscriptItem[]): void {

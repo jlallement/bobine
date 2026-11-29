@@ -306,6 +306,7 @@
       "prompt": "Consigne",
       "answer": "Réponse",
       "noWork": "L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.",
+      "noAnswer": "Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.",
       "work": "Son travail",
       "nothingElse": "Rien d’autre que sa réponse.",
       "loading": "Relecture de sa session…",
