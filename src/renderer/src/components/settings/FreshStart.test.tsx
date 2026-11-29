@@ -71,6 +71,37 @@ describe('Réglages › Données › Recommencer à neuf (fiche 148)', () => {
     expect(api['reset']).not.toHaveBeenCalled()
   })
 
+  it('fiche 304 : la confirmation ne promet pas « rien n’est perdu » ; la clé du trousseau est dite supprimée', async () => {
+    mount()
+    render(<FreshStartCard />)
+    fireEvent.click(await screen.findByTestId('fresh-start-reset'))
+    await screen.findByTestId('fresh-start-trash')
+    const text = (screen.getByTestId('fresh-start-confirm').textContent ?? '').replace(/\s/g, ' ')
+    expect(text).not.toContain('rien n’est perdu')
+    // Récupérables depuis la corbeille, sauf les clés d'API : la clé qui les chiffre est supprimée.
+    expect(text).toContain('récupérables tant qu’elle n’est pas vidée')
+    expect(text).toContain('supprimée définitivement')
+    expect(text).toContain('à recoller')
+    fireEvent.click(screen.getByTestId('fresh-start-uninstall'))
+    const uninstalling = (screen.getByTestId('fresh-start-confirm').textContent ?? '').replace(
+      /\s/g,
+      ' '
+    )
+    expect(uninstalling).not.toContain('rien n’est perdu')
+    expect(uninstalling).toContain('supprimée définitivement')
+  })
+
+  it('fiche 304 : sans clé de trousseau (Linux, profil isolé), pas de mention de clés à recoller', async () => {
+    mount({}, { ...PLAN, keychain: false, canUninstall: false })
+    render(<FreshStartCard />)
+    fireEvent.click(await screen.findByTestId('fresh-start-reset'))
+    await screen.findByTestId('fresh-start-trash')
+    const text = (screen.getByTestId('fresh-start-confirm').textContent ?? '').replace(/\s/g, ' ')
+    expect(text).toContain('récupérables tant qu’elle n’est pas vidée')
+    expect(text).not.toContain('Bobine Safe Storage')
+    expect(text).not.toContain('à recoller')
+  })
+
   it('désinstaller : l’app passe du côté corbeille, le bouton le dit, puis confirmé', async () => {
     mount()
     render(<FreshStartCard />)

@@ -1573,9 +1573,9 @@
         "resetHint": "Everything Bobine keeps here goes to the Trash; projects and agents stay.",
         "resetAction": "Reset…",
         "confirmTitle": "Reset Bobine?",
-        "lead": "Bobine quits, moves its data to the Trash (nothing is lost until you empty it), then restarts like the first launch.",
-        "leadUninstall": "Bobine quits, moves its data to the Trash (nothing is lost until you empty it), then moves itself to the Trash too.",
-        "leadClose": "Bobine quits and moves its data to the Trash (nothing is lost until you empty it); open it again afterwards.",
+        "lead": "Bobine quits, moves its data to the Trash (recoverable until you empty it), then restarts like the first launch.",
+        "leadUninstall": "Bobine quits, moves its data to the Trash (recoverable until you empty it), then moves itself to the Trash too.",
+        "leadClose": "Bobine quits and moves its data to the Trash (recoverable until you empty it); open it again afterwards.",
         "trashHead": "Goes to the Trash",
         "keepHead": "Stays in place",
         "kind": {
@@ -1586,7 +1586,7 @@
           "other": "Logs, cache and the rest"
         },
         "countSize": "{{count}} · {{size}}",
-        "keychain": "And the “Bobine Safe Storage” keychain item, which encrypts the API keys.",
+        "keychain": "Except the “Bobine Safe Storage” keychain item, which encrypts the API keys: it is deleted for good. API keys saved in Bobine will have to be pasted again, even if you put its data back.",
         "keepProjects": "Your projects and their worktrees",
         "keepAgents": "Agents: their sign-ins, settings and sessions",
         "app": "The Bobine app",
@@ -1600,7 +1600,7 @@
         "temporaryNoReset": "A temporary profile isn’t reset: close it, it is erased.",
         "trashFolder": "Bobine — data from",
         "readmeName": "README.txt",
-        "readme": "Bobine data moved to the Trash by “Reset Bobine”. To get it back, quit Bobine and put each item back where it came from (“name  <-  where it came from”)."
+        "readme": "Bobine data moved to the Trash by “Reset Bobine”. To get it back, quit Bobine and put each item back where it came from (“name  <-  where it came from”). A “- Bobine Safe Storage” line at the end of the list: the keychain item that encrypted the API keys was deleted; paste your API keys again in Settings."
       },
       "restore": {
         "label": "Restore a backup",
@@ -1837,6 +1837,7 @@
       "file": "{{agent}}’s file",
       "fileFix": "Nothing is written to it while it’s unreadable: fix it.",
       "disabled": "off",
+      "byAgent": "connected through {{agent}}: status in Settings › MCP servers",
       "testing": "testing…",
       "errorFix": "Check its command or address in Settings › MCP servers.",
       "none": "no server configured",

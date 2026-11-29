@@ -108,7 +108,7 @@ The key is encrypted by Windows (DPAPI), never written to `opencode.json`.
 ## Connect Figma to OpenCode
 
 Settings › MCP servers › OpenCode › **Connect Figma**: Bobine adds Figma’s official server
-(`https://mcp.figma.com/mcp`) for all folders, then OpenCode opens Figma’s sign-in page in your
+(`https://mcp.figma.com/mcp`) for all folders, then Bobine opens Figma’s sign-in page in your
 browser. Allow access, then come back to Bobine. Under the server’s address, a line says where
 sign-in stands:
 
