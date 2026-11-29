@@ -113,3 +113,61 @@ describe('ligne des skills Office : une seule fois (fiche 296)', () => {
     expect(screen.queryByRole('note')).toBeNull()
   })
 })
+
+describe('ligne des skills Office : la phrase dit ce qui manque vraiment (chasse 1.3)', () => {
+  const textOf = async () => (await screen.findByRole('note')).textContent?.replace(/\s+/g, ' ')
+
+  it('activés, outils manquants : « installez leurs outils », pas « activez »', async () => {
+    mock('missing')
+    render(<OfficeTip names={['Budget.xlsx']} preferences={{ ...off, officeSkills: true }} />)
+    const text = await textOf()
+    expect(text).toContain(
+      'Pour des documents Office plus propres, installez les outils des skills Office.'
+    )
+    expect(text).not.toContain('activez')
+  })
+
+  it('activés, Python introuvable : aussi « installez leurs outils »', async () => {
+    mock('missing')
+    status.mockResolvedValueOnce({
+      supported: true,
+      enabled: true,
+      node: false,
+      libreOffice: false,
+      toolsDir: '~',
+      toolsDirExists: false,
+      tools: { state: 'noPython' }
+    })
+    render(<OfficeTip names={['Note.docx']} preferences={{ ...off, officeSkills: true }} />)
+    expect(await textOf()).toContain('installez les outils des skills Office')
+  })
+
+  it('désactivés : « activez les skills Office » (inchangé), sans vérifier les outils', async () => {
+    render(<OfficeTip names={['Note.docx']} preferences={off} />)
+    expect(await textOf()).toContain('activez les skills Office')
+    expect(status).not.toHaveBeenCalled()
+  })
+
+  it('activés, vérification en échec : rien de montré (rien d’affirmé à tort)', async () => {
+    mock('missing')
+    status.mockRejectedValueOnce(new Error('délai'))
+    const { container } = render(
+      <OfficeTip names={['Note.docx']} preferences={{ ...off, officeSkills: true }} />
+    )
+    await act(async () => {})
+    expect(container.textContent).toBe('')
+    expect(setPreferences).not.toHaveBeenCalled()
+  })
+
+  it('en anglais aussi, deux phrases distinctes', async () => {
+    const en = (await import('@shared/i18n/locales/en.json')).default as {
+      discussion: { officeTip: Record<string, string> }
+    }
+    expect(en.discussion.officeTip['text']).toBe(
+      'For cleaner Office documents, turn on Office skills.'
+    )
+    expect(en.discussion.officeTip['textTools']).toBe(
+      'For cleaner Office documents, install the Office skills’ tools.'
+    )
+  })
+})

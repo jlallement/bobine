@@ -896,7 +896,7 @@ async function start(): Promise<void> {
           reveal: (which) => withLogFile(which, (file) => shell.showItemInFolder(file))
         },
         relaunch: () => quit.relaunchAfterQuit(),
-        freshStart: freshStartIpc(() => quit.confirm()),
+        freshStart: freshStartIpc(() => quit.confirm(), officeSkills.toolsDir),
         mcp,
         approvalRules,
         providers,

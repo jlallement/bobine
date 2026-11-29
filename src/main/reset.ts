@@ -16,8 +16,8 @@ import {
   type SpawnSyncOptions
 } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { lstat, readdir } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { lstat, readdir, stat } from 'node:fs/promises'
+import { basename, join, sep } from 'node:path'
 import { launchSystem, relayed, windowsPowerShell, type ProcessSystem } from './process-launch'
 import {
   detachedPowerShell,
@@ -73,6 +73,20 @@ export async function resetInventory(
     f.endsWith('.json')
   ).length
   return [...totals.values()]
+}
+
+/**
+ * Les outils des skills Office installés par l'utilisateur (`toolsDir`, fiche 296) sont-ils dans le
+ * dossier de données, donc emportés par la réinitialisation ? C'est le cas sur un volume insensible
+ * à la casse (`Bobine/office-tools` dans `bobine`) : le même dossier, pas un lien ni un homonyme.
+ */
+export async function holdsOfficeTools(userData: string, toolsDir: string): Promise<boolean> {
+  const [inside, tools] = await Promise.all([
+    lstat(join(userData, basename(toolsDir))).catch(() => undefined),
+    stat(toolsDir).catch(() => undefined)
+  ])
+  if (!inside?.isDirectory() || !tools) return false
+  return inside.dev === tools.dev && inside.ino === tools.ino
 }
 
 /** Travail de l'assistant, passé en arguments de son script. */

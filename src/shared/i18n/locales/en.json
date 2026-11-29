@@ -1614,6 +1614,7 @@
         },
         "countSize": "{{count}} · {{size}}",
         "keychain": "And the “Bobine Safe Storage” keychain item, which encrypts the API keys.",
+        "officeTools": "And the Office skills tools you installed (office-tools folder): you will need to paste their command again.",
         "keepProjects": "Your projects and their worktrees",
         "keepAgents": "Agents: their sign-ins, settings and sessions",
         "app": "The Bobine app",
@@ -5917,6 +5918,7 @@
     "requestedOnlyHint": "{{agent}} writes without asking for permission: staying within the chat’s documents is only requested of it.",
     "officeTip": {
       "text": "For cleaner Office documents, turn on Office skills.",
+      "textTools": "For cleaner Office documents, install the Office skills’ tools.",
       "settings": "Settings…",
       "later": "Not now"
     }

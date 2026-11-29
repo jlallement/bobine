@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +18,7 @@ import {
   RESET_FAILURE_NAME,
   RESET_HELPER,
   resetFolderName,
+  holdsOfficeTools,
   resetInventory,
   resetHelperArgs,
   resetPaths,
@@ -295,6 +297,44 @@ describe('réinitialiser Bobine : l’assistant (fiches 148, 187)', () => {
       })
       expect(run.status, run.stderr).toBe(0)
       expect(readdirSync(trash).sort()).toEqual(['Bobine', 'Bobine 2'])
+    }
+  )
+})
+
+describe('outils des skills Office emportés par la réinitialisation ? (fiche 296, chasse 1.3)', () => {
+  const tools = (root: string) =>
+    join(root, 'Library', 'Application Support', 'Bobine', 'office-tools')
+
+  it('dans le dossier de données (même dossier, quel que soit le chemin) : oui', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'maison-'))
+    const dir = tools(home)
+    mkdirSync(dir, { recursive: true })
+    expect(await holdsOfficeTools(join(dir, '..'), dir)).toBe(true)
+  })
+
+  it('dossier de données ailleurs (profil imposé, volume sensible à la casse) : non', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'maison-'))
+    mkdirSync(tools(home), { recursive: true })
+    const other = mkdtempSync(join(tmpdir(), 'donnees-'))
+    expect(await holdsOfficeTools(other, tools(home))).toBe(false)
+    // Un autre « office-tools » dans le dossier de données : pas celui des outils.
+    mkdirSync(join(other, 'office-tools'))
+    expect(await holdsOfficeTools(other, tools(home))).toBe(false)
+  })
+
+  it('outils pas installés : non', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'maison-'))
+    expect(await holdsOfficeTools(join(tools(home), '..'), tools(home))).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'lien vers les outils dans le dossier de données : non (seul le lien partirait)',
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'maison-'))
+      mkdirSync(tools(home), { recursive: true })
+      const data = mkdtempSync(join(tmpdir(), 'donnees-'))
+      symlinkSync(tools(home), join(data, 'office-tools'))
+      expect(await holdsOfficeTools(data, tools(home))).toBe(false)
     }
   )
 })

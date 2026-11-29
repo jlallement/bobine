@@ -1691,6 +1691,7 @@
         },
         "countSize": "{{count}} · {{size}}",
         "keychain": "Et la clé « Bobine Safe Storage » du trousseau, qui chiffre les clés d’API.",
+        "officeTools": "Et les outils des skills Office que vous avez installés (dossier office-tools) : il faudra recoller leur commande.",
         "keepProjects": "Vos projets et leurs worktrees",
         "keepAgents": "Les agents : leurs connexions, réglages et sessions",
         "app": "L’app Bobine",
@@ -6165,6 +6166,7 @@
     "requestedOnlyHint": "{{agent}} écrit sans demander d’autorisation : rester dans les documents de la discussion lui est seulement demandé.",
     "officeTip": {
       "text": "Pour des documents Office plus propres, activez les skills Office.",
+      "textTools": "Pour des documents Office plus propres, installez les outils des skills Office.",
       "settings": "Réglages…",
       "later": "Plus tard"
     }

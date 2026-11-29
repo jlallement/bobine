@@ -27,4 +27,6 @@ export interface ResetPlan {
   keychain: boolean
   /** L'app installée peut partir à la corbeille avec ses données. */
   canUninstall: boolean
+  /** Les outils des skills Office installés (`office-tools`, fiche 296) partent aussi. */
+  officeTools?: boolean
 }

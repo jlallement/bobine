@@ -124,3 +124,36 @@ describe('Réglages › Données › Recommencer à neuf (fiche 148)', () => {
     expect(screen.queryByTestId('fresh-start-card')).toBeNull()
   })
 })
+
+describe('Recommencer à neuf : outils des skills Office (fiche 296, chasse 1.3)', () => {
+  const note = () => screen.queryByTestId('fresh-start-office-tools')
+
+  it('outils installés dans le dossier de données : la confirmation dit qu’ils partent aussi', async () => {
+    mount({}, { ...PLAN, officeTools: true })
+    render(<FreshStartCard />)
+    fireEvent.click(await screen.findByTestId('fresh-start-reset'))
+    await screen.findByTestId('fresh-start-trash')
+    expect(note()?.textContent).toContain('outils des skills Office')
+    expect(note()?.textContent).toContain('office-tools')
+  })
+
+  it('pas d’outils (ou ailleurs) : rien de dit, la confirmation comme avant', async () => {
+    for (const plan of [PLAN, { ...PLAN, officeTools: false }]) {
+      mount({}, plan)
+      const view = render(<FreshStartCard />)
+      fireEvent.click(await screen.findByTestId('fresh-start-reset'))
+      await screen.findByTestId('fresh-start-trash')
+      expect(note()).toBeNull()
+      expect(screen.getByText(/Bobine Safe Storage/)).toBeTruthy()
+      view.unmount()
+    }
+  })
+
+  it('désinstaller avec les outils : toujours dit', async () => {
+    mount({}, { ...PLAN, officeTools: true })
+    render(<FreshStartCard />)
+    fireEvent.click(await screen.findByTestId('fresh-start-reset'))
+    fireEvent.click(await screen.findByTestId('fresh-start-uninstall'))
+    expect(note()).not.toBeNull()
+  })
+})

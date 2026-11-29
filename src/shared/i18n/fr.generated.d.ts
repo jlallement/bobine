@@ -1653,6 +1653,7 @@ export type FrResources = {
         }
         readonly countSize: '{{count}} · {{size}}'
         readonly keychain: 'Et la clé « Bobine Safe Storage » du trousseau, qui chiffre les clés d’API.'
+        readonly officeTools: 'Et les outils des skills Office que vous avez installés (dossier office-tools) : il faudra recoller leur commande.'
         readonly keepProjects: 'Vos projets et leurs worktrees'
         readonly keepAgents: 'Les agents : leurs connexions, réglages et sessions'
         readonly app: 'L’app Bobine'
@@ -5979,6 +5980,7 @@ export type FrResources = {
     readonly requestedOnlyHint: '{{agent}} écrit sans demander d’autorisation : rester dans les documents de la discussion lui est seulement demandé.'
     readonly officeTip: {
       readonly text: 'Pour des documents Office plus propres, activez les skills Office.'
+      readonly textTools: 'Pour des documents Office plus propres, installez les outils des skills Office.'
       readonly settings: 'Réglages…'
       readonly later: 'Plus tard'
     }
