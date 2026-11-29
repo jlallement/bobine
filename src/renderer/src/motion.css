@@ -113,3 +113,77 @@
     animation: none;
   }
 }
+
+/*
+ * La bobine se pose à la fin d'un tour (fiche 306) : là où était l'indicateur (même décalage), sans
+ * prendre de place — le fil ne bouge pas. Un dernier quart de tour qui ralentit, le fil qui finit
+ * de s'enrouler, puis elle s'efface. Rien du tout quand on réduit les animations.
+ */
+.working-settle {
+  position: relative;
+  height: 0;
+}
+
+.working-settle .spool-mark {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  transform-origin: 50% 55%;
+  animation: spool-settle 360ms var(--ease-out) both;
+}
+
+.spool-settle .spool-thread-1 {
+  animation: spool-settle-thread 280ms var(--ease-out) both;
+}
+
+.spool-settle .spool-thread-2 {
+  animation: spool-settle-thread 280ms var(--ease-out) 40ms both;
+}
+
+@keyframes spool-settle {
+  0% {
+    transform: rotate(-90deg);
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes spool-settle-thread {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-settle {
+    display: none;
+  }
+}
+
+/* Copier → coche (fiche 306) : la coche se pose d'une petite mise à l'échelle, au même endroit. */
+@keyframes copy-check-in {
+  from {
+    transform: scale(0.8);
+    opacity: 0.4;
+  }
+}
+
+.copy-check {
+  animation: copy-check-in 120ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-check {
+    animation: none;
+  }
+}

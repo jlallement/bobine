@@ -10,6 +10,7 @@ import {
   type ReactNode
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useCopyFeedback } from '../common/useCopyFeedback'
 import {
   lineCount,
   outputCap,
@@ -23,9 +24,6 @@ import { sizeText } from '../../acp-view'
 import { findMatches } from '../../thread-find'
 import { EditorContext } from './OpenInEditor'
 import { useReveal } from './useReveal'
-
-/** Durée du « Copié » de « Copier tout ». */
-const COPIED_MS = 1500
 
 /**
  * Recherche dans le fil ouverte : ce qu'on cherche (fiche 086). Une sortie plafonnée montre alors
@@ -217,23 +215,13 @@ const Chunk = memo(
 /** « Copier tout » : la sortie entière ; « Copié » dit, et annoncé, pendant 1,5 s. */
 export function CopyAll({ text }: { text: string | (() => string) }) {
   const { t } = useTranslation()
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
-  useEffect(() => {
-    if (state === 'idle') return
-    const timer = setTimeout(() => setState('idle'), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [state])
+  const { state, copy } = useCopyFeedback()
   return (
     <button
       type="button"
       className="link-button cap-action"
       aria-live="polite"
-      onClick={() =>
-        navigator.clipboard.writeText(typeof text === 'string' ? text : text()).then(
-          () => setState('done'),
-          () => setState('failed')
-        )
-      }
+      onClick={() => copy(typeof text === 'string' ? text : text())}
       data-testid="cap-copy-all"
     >
       {state === 'done' ? t('copy.done') : state === 'failed' ? t('copy.failed') : t('cap.copyAll')}
