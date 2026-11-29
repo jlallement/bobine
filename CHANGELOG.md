@@ -6,6 +6,19 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Aucun commit perdu en nettoyant** : « Nettoyer » un worktree, supprimer une conversation en
+  worktree ou quitter une conversation jamais commencée ne supprime plus une branche dont des
+  commits ne sont gardés nulle part ailleurs sans l’avoir dit (« 3 commits seraient perdus ») et
+  sans votre accord ; un travail qui a lancé ses propres travaux n’emporte plus leurs worktrees.
+- **Conflits de fusion** : un conflit sur un fichier au nom accentué (`café.txt`) se conclut
+  normalement ; un conflit sur un fichier binaire, ou supprimé d’un côté, n’est plus tranché en
+  silence pour la version du travail : l’onglet Git propose de garder l’une ou l’autre version.
+  « Conflit résolu » ne dit plus « par l’agent » quand vous l’avez résolu vous-même, et la consigne
+  envoyée à l’agent s’affiche repliée sous une ligne de Bobine, plus comme votre message.
+- **Fusions et nettoyage plus sûrs** : « Nettoyer » est grisé pendant que l’agent travaille ; une
+  branche de base renommée ou supprimée est dite au lieu d’annoncer le travail « fusionné » ; deux
+  fusions lancées en même temps ne s’écrasent plus ; « Mettre de côté » ne touche plus à vos
+  anciens stash quand git n’a rien mis de côté.
 - **Remise des fichiers en état** : remettre des fichiers en état (en modifiant un message pour
   repartir de là, ou par « Annuler cette modification ») n’écrit plus jamais hors du dossier de la
   conversation, même par un lien symbolique ; un tel fichier n’est pas touché, et le fil le dit.

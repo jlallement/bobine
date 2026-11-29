@@ -1,0 +1,87 @@
+# 301 — Fiabilité de git et des travaux en worktree
+
+- **Statut** : fait, en relecture
+- **Dépend de** : 036, 110, 120, 123, 228, 264, 280, 287, 289, 300
+- **Agents** : les deux (générique : git en ligne de commande côté main, aucun appel ACP)
+
+## Pourquoi
+
+La chasse aux défauts de la 1.3 (`trouvailles/git-filles.md`, `trouvailles/app-reelle.md`) a
+trouvé plusieurs façons de **perdre du travail** autour des worktrees et des travaux délégués :
+« Nettoyer » ou une conversation quittée effaçait une branche portant des commits gardés nulle
+part ailleurs ; nettoyer un travail emportait le worktree des travaux qu'il avait lui-même lancés
+(rangés dans le sien) ; deux fusions simultanées s'écrasaient ; « Réessayer » sur un conflit sans
+marqueurs (binaire, modifié/supprimé) tranchait en silence pour la version du travail ; « Mettre de
+côté » pouvait appliquer puis supprimer un ancien stash de l'utilisateur. S'y ajoutaient un conflit
+sur un fichier accentué impossible à conclure, une base renommée prise pour « fusionnée », et deux
+textes trompeurs (« résolu par l'agent », consigne de conflit montrée comme un message de
+l'utilisateur, en anglais).
+
+## Critères d'acceptation
+
+- [x] **Garde-fou général** (`Worktrees.assertRemovable`, appelé par `remove`) : aucune
+  suppression de branche (`branch -D`) ni de worktree (`worktree remove --force`) si la branche
+  porte des commits qu'aucune autre branche, étiquette ou branche distante ne garde, au-delà du
+  compte que l'utilisateur a vu et accepté. Vérifié **avant** de toucher à quoi que ce soit.
+  - « Nettoyer » (vue Git) : la question dit « N commits … seraient perdus », « Garder » par défaut ;
+    le compte part avec la confirmation (`worktree:cleanup`, `{ lost }`) ; un commit de plus depuis :
+    refus, rien de touché (ni branche distante, ni archivage).
+  - Supprimer une conversation en worktree : le compte annoncé par la boîte (`worktreeLost`) ; au-delà,
+    la conversation part à la corbeille, le worktree et la branche restent.
+  - Conversation en worktree jamais commencée, quittée ou à la fermeture de l'app : la branche n'est
+    plus supprimée si elle porte des commits faits à la main.
+  - « Puis nettoyer » d'une fusion enchaînée : un travail dont la branche serait perdue reste tel quel.
+- [x] **Worktrees imbriqués** : un worktree qui contient celui d'un travail lancé depuis lui (encore sur
+  le disque) n'est jamais supprimé — « Nettoyer », « Puis nettoyer », suppression de la conversation,
+  orphelin ; message « Ce worktree contient celui d'un travail lancé depuis ici… ».
+- [x] **Noms de fichiers** lus de git en `-z` (conflits, fichiers d'une branche, conclusion de l'agent,
+  stash non remis) : `café.txt` se conclut, s'affiche et part tel quel dans la consigne.
+- [x] **« Nettoyer » pendant un tour** : refusé avant tout changement (la conversation garde son
+  worktree et son dossier, la branche distante n'est pas supprimée) ; bouton grisé pendant un tour.
+- [x] **Base introuvable** (renommée, supprimée, HEAD détachée sans `main`) : ni « fusionnée » ni
+  fusion ; « Branche de base … introuvable » dans l'état, « Fusionner » grisé avec sa raison ; la
+  fusion lève un refus dit, sans jamais recréer la base. `count()` ne rend plus 0 sur une erreur.
+- [x] **Fusions simultanées** d'un même dépôt : à la suite (file par dossier git commun) ; la base non
+  extraite n'avance que par comparer-échanger (`update-ref <base> <nouveau> <ancien>`), et seulement
+  si elle est dans la branche ; sinon refus dit (« … a reçu d'autres commits pendant la fusion »).
+- [x] **Conflits sans marqueurs** (binaire, modifié d'un côté et supprimé de l'autre) : jamais
+  comptés résolus tant que le fichier est absent ou identique à un des côtés ; la vue Git propose
+  « Garder celle de la branche » / « Garder celle de main » (`worktree:pickSide`) ; un `git add`/`git rm`
+  de l'utilisateur ou de l'agent, ou une autre version écrite, vaut décision. Débloque aussi le
+  modifié/supprimé résolu en effaçant le fichier (avant : bloqué pour toujours).
+- [x] **« Mettre de côté »** : l'entrée de Bobine est repérée par `refs/stash` relu avant et après le
+  `push` ; si git n'a rien mis de côté, aucune entrée n'est appliquée ni supprimée.
+- [x] **Textes** : « Conflit … résolu et commité dans la branche » (neutre, vue Git et carte des
+  travaux) ; la consigne de conflit de la vue Git porte sa provenance (« Consigne de la fusion lancée
+  depuis … ») et, comme celle de la carte, s'affiche repliée sous une ligne traduite.
+- [x] Testé : dépôts git jetables (`worktrees-remove.test.ts`, `worktree-cycle-301.test.ts`,
+  `children-merge.test.ts`), gestionnaire réel avec l'agent factice (`worktree-guard.test.ts`),
+  canaux IPC, composants (`WorktreeBar301.test.tsx`, `DeleteDialog.test.tsx`, `Transcript.test.tsx`).
+
+## Plan
+
+- `worktrees.ts` : `assertRemovable` (commits perdus, worktrees imbriqués), appelé par `remove` ;
+  `removeIfUntouchedSync` compte les commits avant `branch -D`.
+- `worktree-ipc.ts` : `worktree:cleanup` vérifie tour et garde-fou avant la branche distante et
+  l'archivage ; `worktree:pickSide` ; la consigne de conflit avec sa provenance.
+- `manager.ts` / `family.ts` : `archiveTargets` vérifie l'archivage avant que `leaveWorktree` change
+  le dossier ; `delete` transmet `worktreeLost`.
+- `worktree-cycle.ts` : `-z`, base introuvable, file des fusions (`repo-queue.ts`), comparer-échanger ;
+  sortis pour rester sous 800 lignes : `main-stash.ts` (mise de côté), `conflict-sides.ts` (noms `-z`,
+  conflits sans marqueurs, côté choisi), `worktree-orphans.ts`.
+- `merge-conclude.ts` : `-z`, conflits sans marqueurs.
+- Renderer : `WorktreeBar` (commits perdus, côté à choisir, base introuvable, « Nettoyer » grisé),
+  `DeleteDialog` (`worktreeLost`), `Transcript` (consigne repliée).
+- Aucune dépendance nouvelle.
+
+## Journal
+
+- 2026-11-29 : corrections 1 à 9 du lot. Essais rouges sur le code d'origine gardés dans
+  `scratchpad/lots-1.3/301/rouge-*.log`.
+- Écarts au plan : la cause des worktrees imbriqués (créés dans le worktree de la mère) n'est pas
+  changée — la suppression est refusée, ce qui suffit à ne rien perdre ; ranger tous les worktrees
+  sous le dépôt principal toucherait la création, la corbeille et les orphelins (plus tard).
+- Écartés (hors lot ou « plus tard » de la chasse) : fille partie d'une HEAD détachée fusionnée dans
+  `main` (le cas `main` absent est désormais dit), branche changée par l'agent dans son worktree,
+  « Repartir » dans une conversation en worktree, sous-modules, diff du message rédigé avec un nom
+  « joker ».
