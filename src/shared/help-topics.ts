@@ -27,7 +27,11 @@ export const HELP_TOPICS = {
   diagnostics: { page: 'depannage', anchor: 'diagnostic' },
   // Première conversation, juste après l'accueil du premier lancement (fiche 188).
   gettingStarted: { page: 'premiers-pas' },
-  permissions: { page: 'conversations', anchor: 'autorisations' }
+  permissions: { page: 'conversations', anchor: 'autorisations' },
+  // Astuce du jour de l'accueil (fiche 306) : les fonctions qui demandent une conversation en cours.
+  restart: { page: 'conversations', anchor: 'repartir' },
+  annotate: { page: 'panneaux', anchor: 'annoter' },
+  devicePreview: { page: 'panneaux', anchor: 'navigateur' }
 } as const satisfies Record<string, HelpTarget>
 
 export type HelpTopic = keyof typeof HELP_TOPICS

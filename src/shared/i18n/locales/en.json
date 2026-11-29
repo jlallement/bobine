@@ -5173,6 +5173,42 @@
       "plan": "Schedule…"
     }
   },
+  "homeTip": {
+    "label": "Tip",
+    "try": "Try it",
+    "learn": "Show me how",
+    "roundtable": {
+      "text": "A tricky question? Ask several models with <kbd>/roundtable</kbd>: they answer without seeing each other, then the conversation writes the synthesis."
+    },
+    "review": {
+      "text": "A big change? Have another agent or another model review it, from the Changes tab (<kbd>{{keys}}</kbd>)."
+    },
+    "restart": {
+      "text": "Not happy with a response? Hover your message: Edit or Try again starts over from there, in a new branch."
+    },
+    "quick": {
+      "text": "An idea on the go? <kbd>{{keys}}</kbd> opens Quick Entry from any app."
+    },
+    "help": {
+      "text": "The Bobine guide is one shortcut away: <kbd>{{keys}}</kbd>."
+    },
+    "annotate": {
+      "text": "In the built-in browser, annotate the page where something is off: the agent gets your comments, with a screenshot."
+    },
+    "device": {
+      "text": "See your page as on a phone: the Device button of the built-in browser changes the screen size and the theme."
+    }
+  },
+  "homeAway": {
+    "label": "While you were away:",
+    "open": "Open “{{title}}”",
+    "request_one": "{{count}} conversation is waiting for you",
+    "request_other": "{{count}} conversations are waiting for you",
+    "error_one": "{{count}} failed",
+    "error_other": "{{count}} failed",
+    "done_one": "{{count}} unread response",
+    "done_other": "{{count}} unread responses"
+  },
   "onboarding": {
     "timeout": {
       "reply": "The agent did not answer the test message",

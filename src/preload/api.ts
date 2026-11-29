@@ -286,6 +286,7 @@ export function createApi(
       send: (text: string, attachments: PromptAttachment[]) =>
         invoke('quick:send', text, attachments),
       hide: () => invoke('quick:hide'),
+      show: () => invoke('quick:show'),
       resize: (height: number) => invoke('quick:resize', height),
       onShown: (listener: () => void) => subscribe('quick:shown', () => listener())
     },

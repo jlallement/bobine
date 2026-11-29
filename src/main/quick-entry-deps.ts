@@ -10,7 +10,7 @@ import type { QuickEntry } from './quick-entry'
 
 export interface QuickEntryDepsInput {
   conversations: Pick<ConversationManager, 'newConversationTarget' | 'create' | 'prompt'>
-  quickEntry: Pick<QuickEntry, 'hide' | 'resize'>
+  quickEntry: Pick<QuickEntry, 'hide' | 'resize' | 'show'>
   focusMainWindow: () => void
   broadcast: <K extends 'app:openConversation' | 'app:prefill'>(
     channel: K,
@@ -46,6 +46,7 @@ export function quickEntryDeps({
       })
     },
     hide: () => quickEntry.hide(),
+    show: () => quickEntry.show(),
     resize: (height: number) => quickEntry.resize(height)
   }
 }

@@ -36,6 +36,7 @@ import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
 import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
+import { QUICK_CHANNELS, type QuickIpcContract } from './quick-ipc'
 import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
@@ -90,7 +91,6 @@ import type {
 import type { AsideRequest, AsideView } from './aside'
 import type { CommitDraftRequest, CommitDraftResult } from './commit-draft'
 import type { AgentReadiness, CheckRequest, FolderHints, OnboardingState } from './onboarding'
-import type { QuickEntryInfo } from './quick-entry'
 import type { ProfileStatus } from './profile'
 import { PROFILE_CHANNELS, type ProfileIpcContract } from './profile-ipc'
 import { APPROVAL_RULES_CHANNELS, type ApprovalRulesIpcContract } from './approval-rules-ipc'
@@ -158,6 +158,7 @@ export interface IpcInvokeContract
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
+    QuickIpcContract,
     BrowserIpcContract,
     FilesIpcContract {
   'app:getInfo': { args: []; result: AppInfo }
@@ -269,13 +270,6 @@ export interface IpcInvokeContract
    * (`trySession` : même s'il ne sait pas la supprimer ensuite).
    */
   'diagnostics:agent': { args: [profileId: string, trySession: boolean]; result: DiagnosticGroup }
-  /** Fenêtre rapide (fiche 062) : où partira le message (réglages « Nouvelle conversation »). */
-  'quick:info': { args: []; result: QuickEntryInfo }
-  /** Envoie le message dans une nouvelle conversation et ouvre la fenêtre principale dessus. */
-  'quick:send': { args: [text: string, attachments: PromptAttachment[]]; result: undefined }
-  'quick:hide': { args: []; result: undefined }
-  /** Hauteur voulue par le contenu de la fenêtre rapide. */
-  'quick:resize': { args: [height: number]; result: undefined }
   /** Fait entendre un son du système (réglage du son d'attente, fiche 068). */
   'sound:preview': { args: [sound: string]; result: undefined }
   /**
@@ -974,10 +968,6 @@ export const IPC_CHANNELS = [
   'acp:unwatch',
   'log:reveal',
   'diagnostics:agent',
-  'quick:info',
-  'quick:send',
-  'quick:hide',
-  'quick:resize',
   'capture:screen',
   'capture:openSettings',
   'sound:preview',
@@ -1138,6 +1128,7 @@ export const IPC_CHANNELS = [
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
   ...DOCUMENTS_CHANNELS,
+  ...QUICK_CHANNELS,
   ...BROWSER_CHANNELS,
   ...APP_MENU_CHANNELS,
   ...USAGE_CHANNELS,

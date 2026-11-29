@@ -76,6 +76,10 @@ interface Props {
   configure: (request: AgentConfigureRequest) => Promise<unknown> | undefined
   workspace: string
   onShowTerminal: () => void
+  /** « Pendant votre absence » (fiche 306), sous la salutation ; rien si rien n'attend. */
+  away?: ReactNode
+  /** Astuce du jour (fiche 306), sous les suggestions. */
+  tip?: ReactNode
 }
 
 /**
@@ -108,6 +112,7 @@ export function Welcome(props: Props) {
         <SpoolMark size={38} motion="intro" />
         {greeting(props.userName, undefined, props.discussion)}
       </h1>
+      {props.away}
       {props.asideCard}
       {props.composer}
       {props.discussion ? (
@@ -151,6 +156,7 @@ export function Welcome(props: Props) {
           <span>{t('onboarding.home.help')}</span>
         </p>
       )}
+      {props.tip}
       {props.welcomeHint && (
         <p className="welcome-hint">
           <CodeText text={props.welcomeHint} />
