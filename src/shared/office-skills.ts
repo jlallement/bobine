@@ -20,14 +20,6 @@ export const OFFICE_SKILLS_SOURCE = {
 } as const
 
 /**
- * Schémas XSD des skills (`scripts/office/schemas`, ISO/IEC 29500, ECMA-376, Microsoft) livrés ou
- * non (R12) : leur droit de redistribution n'est écrit nulle part dans les fichiers, ils ne le sont
- * pas tant que ce n'est pas tranché. Sans eux, `validate.py` signale chaque partie en erreur ;
- * l'agent en est prévenu par sa consigne. Un essai vérifie que `vendor/office-skills` suit.
- */
-export const XSD_SCHEMAS_SHIPPED = false
-
-/**
  * Modules Python vérifiés (`importlib.util.find_spec`, sans les importer) et le nom du paquet que
  * la commande installe (affiché quand il manque).
  */

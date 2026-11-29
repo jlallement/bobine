@@ -1,8 +1,8 @@
 # 296 — Skills Office : des Word, Excel, PowerPoint et PDF propres dans une Discussion
 
 - **Statut** : code fait (2026-11-28), lots 0, 1 et 2 ; `./scripts/verify` vert ; e2e à jouer
-  sur GitHub (`skills-office`, `parcours-reglages`) ; recette réelle à faire ; ADR-0079 toujours
-  proposé (R12 à trancher) ; décisions de Jérôme du 2026-11-28 prises en compte (forme validée,
+  sur GitHub (`skills-office`, `parcours-reglages`) ; recette réelle à faire ; ADR-0079 accepté
+  (2026-11-29) ; R12 levé (schémas XSD livrés, 2026-11-29) ; décisions de Jérôme du 2026-11-28 prises en compte (forme validée,
   « Bobine vérifie, tu installes », skills dans le dossier de chaque discussion, les quatre skills,
   Discussion seule)
 - **Dépend de** : 224 et 230 (espace Discussion, ADR-0048), 217 (avis de licence des composants
@@ -415,7 +415,8 @@ travail = faux dossier de discussion hors git ; client ACP `sonde-296.mts` dans
   `path_helper` vu) — HOME jetable sans fichiers du shell : un `~/.zshenv` de l'utilisateur
   pourrait encore réordonner (non relevé). Codé : `PATH` (et `NODE_PATH`) des outils prêts, pour
   l'agent de la Discussion seulement ; le chemin absolu reste dans la consigne.
-- **R12** (schémas XSD) : aucun en-tête de licence ni de copyright dans les 39 fichiers de
+- **R12** (schémas XSD) — **levé le 2026-11-29** (décision de Jérôme : livrés ; voir le journal).
+  Relevé d'origine : aucun en-tête de licence ni de copyright dans les 39 fichiers de
   `scripts/office/schemas` (sauf `mce/mc.xsd`, « modified version » d'un fichier de docx4j, et
   `xml.xsd` du W3C) ; `THIRD_PARTY_NOTICES.md` du dépôt ne les cite pas ; le `LICENSE.txt` de
   chaque skill est l'Apache 2.0 générique. Statut **pas clair** : **non livrés**
@@ -549,8 +550,8 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
   fenêtre étroite à regarder sur GitHub ; `pnpm third-party-notices --check` contre un build ;
   l'app packagée (ressource `office-skills` présente et signée) ; Linux et Windows (préversion :
   « Pas encore disponible ») ; Bob (R10) ; la commande réelle (R6, R7) ; R8, R9, R13, R14, R15.
-- **À trancher par Jérôme** : R12 (livrer les schémas XSD ou non ; le passage à « livrés » est une
-  constante et un dossier) ; ADR-0079 (proposé) ; la commande ne répare pas un venv cassé (sans
+- **À trancher par Jérôme** : ~~R12~~ (schémas livrés, 2026-11-29) ; ~~ADR-0079~~ (accepté,
+  2026-11-29) ; la commande ne répare pas un venv cassé (sans
   `--clear`) ; « Pourquoi ? » (textes) ; relance des agents de discussion au repos quand
   l'interrupteur change (R3b), codée ; **outils installés après coup** : « Vérifier » les montre
   prêts, mais une discussion dont l'agent tourne déjà ne reçoit leur chemin (consigne, `PATH`)
@@ -692,3 +693,36 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     envoyer).
   - **R12, schémas XSD : « Creuser la licence d'abord »** ; recherche menée à part. Rien ne change
     d'ici là : schémas non livrés (`XSD_SCHEMAS_SHIPPED = false`).
+- **2026-11-29** — **Schémas XSD livrés** (décision de Jérôme : « dans la bêta.2 », selon le
+  montage prouvé par le vérificateur ; R12 levé).
+  - Dans `scripts/office/schemas/` de `docx`, `pptx` et `xlsx` (46 fichiers chacun) :
+    les 26 XSD Transitional d'ECMA-376 5e éd. Partie 4 (déc. 2016) dans `ecma/transitional/` et
+    les 4 OPC de la Partie 2 (déc. 2021) dans `ecma/fouth-edition/` (nom imposé par
+    `validators/base.py`), **intacts octet pour octet** (CRLF compris), réextraits ici des zip
+    officiels (`~/Development/bobine-recette/ecma-376/zip/`, empreintes des archives d'accord avec
+    leur relevé au téléchargement) et confrontés un à un à la liste du vérificateur (90 sur 90) ;
+    les 7 de `microsoft/` et `ISO-IEC29500-4_2016/xml.xsd` du commit des skills, téléchargés par
+    l'API de GitHub et vérifiés par leur identifiant git ; huit points d'entrée écrits pour Bobine
+    (`wml`, `pml`, `sml`, `dml-chart`, `dml-main`, `shared-commonSimpleTypes`,
+    `shared-documentPropertiesExtended`, `shared-documentPropertiesCustom`) : import de `xml.xsd`
+    et `xsd:include` du schéma Ecma de même nom, commentaire en anglais. Écartés : les copies ISO
+    du commit et `mce/mc.xsd`. Même arbre que celui du vérificateur, aux commentaires près.
+  - Manifestes : `vendor/office-skills.json` (fichiers du commit, dont les schémas Microsoft et
+    `xml.xsd` ; `excluded` dit ce qui n'est pas repris) et `vendor/office-schemas.json` (sources
+    Ecma, empreintes SHA-256, points d'entrée). Constante `XSD_SCHEMAS_SHIPPED` et avertissement
+    de la consigne (« validate.py reports every part as an error ») retirés.
+  - Avis (`pnpm build && pnpm third-party-notices`, puis `--check` vert) : section « XSD schemas »
+    (Ecma © Ecma International, « distributed unmodified », fichiers et SHA-256 ; Microsoft, avis
+    IPR des Open Specifications de [MS-DOCX] ; W3C, licence 2023 et sa courte mention) ; textes
+    dans `scripts/third-party/texts/` (Ecma : texte de la Partie 3, page vii, tel qu'extrait du
+    PDF ; Microsoft et W3C : pages officielles relevées le 2026-11-29).
+  - Essais (`schemas.test.ts`) : empreinte officielle de chaque fichier Ecma, écrite dans l'essai
+    en plus du manifeste ; les huit points d'entrée (rien d'autre qu'un import et une inclusion) ;
+    chargement par lxml des 13 schémas de `SCHEMA_MAPPINGS`, sans réseau : 12 se chargent,
+    `opc-coreProperties` demande Dublin Core en ligne (erreur citant `purl.org/dc/terms`, que le
+    validateur ignore, comme chez Anthropic). Rouges vérifiés en retouchant une fin de ligne d'un
+    fichier Ecma et un point d'entrée. Le chargement ne tourne qu'avec `BOBINE_XSD_PYTHON` (un
+    Python avec lxml) : sauté ailleurs, dit ; joué ici avec le Python 3.15 de l'essai réel.
+  - Non prouvé : la validation complète d'un document par `validate.py` avec cet arbre n'est pas
+    rejouée ici (le vérificateur l'a faite sur le même arbre : « All validations PASSED ») ; aucun
+    e2e local ; recette réelle avec un agent à faire.

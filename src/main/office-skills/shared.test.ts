@@ -7,7 +7,6 @@ import {
   OFFICE_COMMAND_WITHOUT_NODE,
   OFFICE_SKILLS,
   OFFICE_SKILLS_SOURCE,
-  XSD_SCHEMAS_SHIPPED,
   isOfficeDocument,
   officeCommand,
   skillMarkOf,
@@ -87,10 +86,23 @@ describe('skills livrés (fiche 296, ADR-0079)', () => {
     expect(manifest.date).toBe(OFFICE_SKILLS_SOURCE.date)
   })
 
-  it('chaque fichier livré est celui du commit (identifiant git), sans modification ni ajout', () => {
+  it('chaque fichier livré est celui du commit (identifiant git) ou un schéma décrit à part, rien d’autre', () => {
+    // Schémas Ecma et points d'entrée de Bobine (R12) : vérifiés par `schemas.test.ts`.
+    const schemas = JSON.parse(
+      readFileSync(join(root, 'vendor', 'office-schemas.json'), 'utf8')
+    ) as {
+      skills: string[]
+      ecma: { files: Record<string, string> }
+      bobine: Record<string, string>
+    }
+    const added = schemas.skills.flatMap((skill) =>
+      [...Object.keys(schemas.ecma.files), ...Object.keys(schemas.bobine)].map(
+        (name) => `${skill}/scripts/office/schemas/${name}`
+      )
+    )
     const shipped = files(vendor).sort()
-    expect(shipped).toEqual(Object.keys(manifest.files).sort())
-    for (const name of shipped) {
+    expect(shipped).toEqual([...Object.keys(manifest.files), ...added].sort())
+    for (const name of shipped.filter((n) => !added.includes(n))) {
       expect([name, gitBlob(readFileSync(join(vendor, name)))]).toEqual([
         name,
         manifest.files[name]
@@ -108,12 +120,26 @@ describe('skills livrés (fiche 296, ADR-0079)', () => {
     }
   })
 
-  it('schémas XSD : livrés seulement si la constante le dit (R12)', () => {
+  it('schémas XSD du commit : seuls ceux de Microsoft et `xml.xsd` (W3C) sont repris (R12)', () => {
+    expect(manifest.excluded).toEqual([
+      '*/scripts/office/schemas/ISO-IEC29500-4_2016/ (except xml.xsd)',
+      '*/scripts/office/schemas/ecma/',
+      '*/scripts/office/schemas/mce/'
+    ])
+    const fromCommit = Object.keys(manifest.files).filter((n) => n.includes('/schemas/'))
     for (const skill of ['docx', 'xlsx', 'pptx']) {
-      expect(existsSync(join(vendor, skill, 'scripts', 'office', 'schemas'))).toBe(
-        XSD_SCHEMAS_SHIPPED
-      )
+      const mine = fromCommit.filter((n) => n.startsWith(`${skill}/`))
+      expect(mine.map((n) => n.replace(`${skill}/scripts/office/schemas/`, '')).sort()).toEqual([
+        'ISO-IEC29500-4_2016/xml.xsd',
+        'microsoft/wml-2010.xsd',
+        'microsoft/wml-2012.xsd',
+        'microsoft/wml-2018.xsd',
+        'microsoft/wml-cex-2018.xsd',
+        'microsoft/wml-cid-2016.xsd',
+        'microsoft/wml-sdtdatahash-2020.xsd',
+        'microsoft/wml-symex-2015.xsd'
+      ])
     }
-    expect(manifest.excluded).toEqual(XSD_SCHEMAS_SHIPPED ? [] : ['*/scripts/office/schemas/'])
+    expect(fromCommit.some((n) => n.startsWith('pdf/'))).toBe(false)
   })
 })

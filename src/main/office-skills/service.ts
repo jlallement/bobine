@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EnvChanges } from '../agent-config/api-keys'
-import { XSD_SCHEMAS_SHIPPED, type OfficeSkillsStatus } from '@shared/office-skills'
+import type { OfficeSkillsStatus } from '@shared/office-skills'
 import { abbreviateHome } from '@shared/presentation'
 import { placeOfficeSkills, removeOfficeSkills } from './place'
 import { checkTools, sameNameSkill, toolsPaths, type RunPython, type ToolsReport } from './tools'
@@ -58,17 +58,8 @@ export function agentPath(path: string): string | undefined {
 
 export function officeContext(
   report: ToolsReport | undefined,
-  paths: ReturnType<typeof toolsPaths>,
-  /** Au moins un skill de Bobine est posé dans le dossier. */
-  placed: boolean
+  paths: ReturnType<typeof toolsPaths>
 ): string | undefined {
-  const lines =
-    XSD_SCHEMAS_SHIPPED || !placed
-      ? []
-      : [
-          'The Office skills in .agents/skills (docx, xlsx, pptx, pdf) come without their XSD schemas:',
-          'scripts/office/validate.py reports every part as an error, so do not rely on it.'
-        ]
   // Chemins mis dans la consigne : seulement des chemins absolus sans caractère de contrôle ni
   // accent grave (un nom de dossier piégé n'y écrit jamais d'instruction) ; sinon, rien.
   const python = agentPath(paths.python)
@@ -77,11 +68,9 @@ export function officeContext(
     const soffice = report.soffice ? agentPath(report.soffice) : undefined
     const node = modules ? `, Node modules are in \`${modules}\`` : ''
     const office = soffice ? ` and LibreOffice as \`${soffice}\`` : ''
-    lines.push(
-      `Office tools are provided: run Python as \`${python}\`${node}${office}. Use them as they are.`
-    )
+    return `Office tools are provided: run Python as \`${python}\`${node}${office}. Use them as they are.`
   }
-  return lines.length ? lines.join('\n') : undefined
+  return undefined
 }
 
 export class OfficeSkills {
@@ -165,7 +154,7 @@ export class OfficeSkills {
       removeOfficeSkills(folder)
       return { env: {} }
     }
-    const placed = placeOfficeSkills(folder, bundle)
+    placeOfficeSkills(folder, bundle)
     const report = await this.check().catch(() => undefined)
     const ready = report?.tools.state === 'ready'
     const paths = this.paths
@@ -179,8 +168,7 @@ export class OfficeSkills {
           ...(report.nodeModules ? { NODE_PATH: paths.nodeModules } : {})
         }
       : {}
-    const posted = placed.refused === undefined && placed.kept.length < 4
-    const context = officeContext(report, paths, posted)
+    const context = officeContext(report, paths)
     return { env, ...(context ? { context } : {}) }
   }
 }

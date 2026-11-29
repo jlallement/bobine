@@ -1,0 +1,70 @@
+{
+  "note": "Schémas XSD ajoutés aux skills docx, pptx et xlsx (fiche 296, R12, décision du 2026-11-29) : schémas Ecma livrés sans modification (empreintes SHA-256 des fichiers des archives officielles), et points d'entrée écrits pour Bobine. Les empreintes des archives extérieures ont été relevées au téléchargement sur ecma-international.org (Ecma n'en publie pas).",
+  "skills": [
+    "docx",
+    "pptx",
+    "xlsx"
+  ],
+  "ecma": {
+    "sources": [
+      {
+        "standard": "ECMA-376 5th edition, Part 4 (December 2016)",
+        "archive": "ECMA-376-4_5th_edition_december_2016.zip",
+        "archiveSha256": "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd",
+        "inner": "OfficeOpenXML-XMLSchema-Transitional.zip",
+        "innerSha256": "d34187520749998af306faf1b730e568b0ca6d88ad24638a407c0a9bb4ca04fc",
+        "into": "ecma/transitional/"
+      },
+      {
+        "standard": "ECMA-376 5th edition, Part 2 (December 2021)",
+        "archive": "ECMA-376-2_5th_edition_december_2021.zip",
+        "archiveSha256": "1d489dc491168ea1f9e9a59063acc8dd5f02b4ad1d21aa7ec19ba9a58d020c70",
+        "inner": "OpenPackagingConventions-XMLSchema.zip",
+        "innerSha256": "e5a0a7c1f43ac8b8f66d850f48545c2ead09f6d632bb8539fab79962c7fd55df",
+        "into": "ecma/fouth-edition/"
+      }
+    ],
+    "files": {
+      "ecma/fouth-edition/opc-contentTypes.xsd": "49ec1c03440a9b5590e69acdf92b200fe133697de0b05f43a129fb94d1885026",
+      "ecma/fouth-edition/opc-coreProperties.xsd": "69688ea15f82a870053b9a60c79359063dbcfeec9cdabafabad51a53934bc35b",
+      "ecma/fouth-edition/opc-digSig.xsd": "ee7e7e1b9a1340536e25e87c8650a2b90a43b0e67d02d6746cd430048b3c1439",
+      "ecma/fouth-edition/opc-relationships.xsd": "607ffb6879cf5d5d765bfdfb2548f3f427ea964ddee6d08a15f0dc781749866d",
+      "ecma/transitional/dml-chart.xsd": "4de4390a26e7e44e682ed98b39872cce2620f807f5b0de421567a43f74526388",
+      "ecma/transitional/dml-chartDrawing.xsd": "3fd0586f2637b98bb9886f0e0b67d89e1cc987c2d158cc7deb5f5b9890ced412",
+      "ecma/transitional/dml-diagram.xsd": "809f77f658f71e10f5cfbf99e25c895a23a4e62c81210b59a2fe8c7fb24849d2",
+      "ecma/transitional/dml-lockedCanvas.xsd": "5cb76dabd8b97d1e9308a1700b90c20139be4d50792d21a7f09789f5cccd6026",
+      "ecma/transitional/dml-main.xsd": "6978ba7e889070b0c3cb5b546b23e5a6c3516134afc53b87a21f482ca33f3858",
+      "ecma/transitional/dml-picture.xsd": "5d389d42befbebd91945d620242347caecd3367f9a3a7cf8d97949507ae1f53c",
+      "ecma/transitional/dml-spreadsheetDrawing.xsd": "b4532b6d258832953fbb3ee4c711f4fe25d3faf46a10644b2505f17010d01e88",
+      "ecma/transitional/dml-wordprocessingDrawing.xsd": "2dbfd4719505bf39b568005994a433997cbeac59cebc9d4867d564c94e9ba03a",
+      "ecma/transitional/pml.xsd": "39c6396b7b1f096885c3ceba5dab30e3ee14291c45a1d6fa6038ec4db69d88d0",
+      "ecma/transitional/shared-additionalCharacteristics.xsd": "3c6709101c6aaa82888df5d8795c33f9e857196790eb320d9194e64be2b6bdd8",
+      "ecma/transitional/shared-bibliography.xsd": "0b364451dc36a48dd6dae0f3b6ada05fd9b71e5208211f8ee5537d7e51a587e2",
+      "ecma/transitional/shared-commonSimpleTypes.xsd": "48675c4f82f6b097434d4b7e313635b790257cca58fa90dd0e8f19c9affa18ed",
+      "ecma/transitional/shared-customXmlDataProperties.xsd": "0ef4bb354ff44b923564c4ddbdda5987919d220225129ec94614a618ceafc281",
+      "ecma/transitional/shared-customXmlSchemaProperties.xsd": "0d103b99a4a8652f8871552a69d42d2a3760ac6a5e3ef02d979c4273257ff6a4",
+      "ecma/transitional/shared-documentPropertiesCustom.xsd": "9c085407751b9061c1f996f6c39ce58451be22a8d334f09175f0e89e42736285",
+      "ecma/transitional/shared-documentPropertiesExtended.xsd": "bc92e36ccd233722d4c5869bec71ddc7b12e2df56059942cce5a39065cc9c368",
+      "ecma/transitional/shared-documentPropertiesVariantTypes.xsd": "7b5b7413e2c895b1e148e82e292a117d53c7ec65b0696c992edca57b61b4a74b",
+      "ecma/transitional/shared-math.xsd": "132e44dc10f2959e3f585584e5d82e7b2e329691e3010646e497710bd9774152",
+      "ecma/transitional/shared-relationshipReference.xsd": "12264f3c03d738311cd9237d212f1c07479e70f0cbe1ae725d29b36539aef637",
+      "ecma/transitional/sml.xsd": "495debc8fa967b77ed37799747b049832f2c95b2ecdb9f19ddcd68f8c9f96ab9",
+      "ecma/transitional/vml-main.xsd": "335e9ecd40bb594ec4b916ac8c7b9eead4e16fe1b79f9d4105fdb1c43b66bb1c",
+      "ecma/transitional/vml-officeDrawing.xsd": "585bedc1313b40888dcc544cb74cd939a105ee674f3b1d3aa1cc6d34f70ff155",
+      "ecma/transitional/vml-presentationDrawing.xsd": "133c9f64a5c5d573b78d0a474122b22506d8eadb5e063f67cdbbb8fa2f161d0e",
+      "ecma/transitional/vml-spreadsheetDrawing.xsd": "6bdeb169c3717eb01108853bd9fc5a3750fb1fa5b82abbdd854d49855a40f519",
+      "ecma/transitional/vml-wordprocessingDrawing.xsd": "475dcae1e7d1ea46232db6f8481040c15e53a52a3c256831d3df204212b0e831",
+      "ecma/transitional/wml.xsd": "0f7784b36ddc42950e5ff354cd608b83b60e4de39325d5568913f1225365029b"
+    }
+  },
+  "bobine": {
+    "ISO-IEC29500-4_2016/dml-chart.xsd": "d936648481e6668045017fff4f59ce90b015a55002623a854f3df43b1251d0c5",
+    "ISO-IEC29500-4_2016/dml-main.xsd": "660559772a0fc7bfbc896ca1687405722bedea543fdafbe5972d7dc13df5a2f5",
+    "ISO-IEC29500-4_2016/pml.xsd": "f7787191f4be7f83d6c7463a0f093acf1e525cc92255598b34f2b7e53ffec8fa",
+    "ISO-IEC29500-4_2016/shared-commonSimpleTypes.xsd": "a1302931bac7e86db18a1feef113378eeb187a32e3a636e9b388c8790651051c",
+    "ISO-IEC29500-4_2016/shared-documentPropertiesCustom.xsd": "baad7a6a02c07db4b194f053e2665b5adb35ff3d4e16503402e2814c7ce83ee6",
+    "ISO-IEC29500-4_2016/shared-documentPropertiesExtended.xsd": "8f07d23364a18e568ac599fefe5e71685f3299bbeb8d8b5ec1c1551e3bf4a73b",
+    "ISO-IEC29500-4_2016/sml.xsd": "cd1c5fb2b038b54aa5b9bdb9e6b4a97aea0535e3bf22768fa5af1971195c3c60",
+    "ISO-IEC29500-4_2016/wml.xsd": "8eeaca590ae4601e8bf4dd146745a698088551b770dbb3a642e8a7ae089ed246"
+  }
+}

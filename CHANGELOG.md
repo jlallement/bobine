@@ -12,7 +12,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   dossier de chaque discussion. Bobine vérifie leurs outils sans rien installer : s’il en manque,
   elle montre la commande à coller dans Terminal, avec « Copier ». Dans le fil, la carte dit quel
   skill l’agent a ouvert (« skill · xlsx »), et un document Office joint à une discussion le
-  propose une fois.
+  propose une fois. Les schémas de validation des formats Office (Ecma) sont livrés avec eux :
+  l’agent peut vérifier les documents qu’il produit.
 
 ## 1.2.0 — 28 novembre 2026
 

@@ -11,7 +11,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
   clean Word, Excel, PowerPoint and PDF files. Turned on, they are added to each chat’s folder.
   Bobine checks their tools without installing anything: if some are missing, it shows the
   command to paste in Terminal, with “Copy”. In the thread, the card says which skill the agent
-  opened (“skill · xlsx”), and an Office document attached to a chat suggests them once.
+  opened (“skill · xlsx”), and an Office document attached to a chat suggests them once. The
+  Office format validation schemas (Ecma) ship with them: the agent can check the documents it
+  writes.
 
 ## 1.2.0 — November 28, 2026
 

@@ -57,3 +57,12 @@ que Bobine télécharge ou installe des programmes (« Bobine vérifie, tu insta
   pour le Python de l'utilisateur) : Bobine vérifie leur présence, pas leur comportement.
 - Un utilisateur non technique peut ne pas aller au bout de la commande : risque accepté.
 - Linux et Windows : rien tant que ce n'est pas relevé (préversion).
+
+## Note du 2026-11-29
+
+Conséquence « statut des schémas XSD à relire » (R12) tranchée par Jérôme : les schémas sont
+livrés avec les skills `docx`, `pptx` et `xlsx`, sans en changer la décision. Ceux d'Ecma
+(ECMA-376 5e édition, Parties 2 et 4) intacts octet pour octet, sous la Copyright License and
+Disclaimer d'Ecma ; ceux de Microsoft et `xml.xsd` (W3C) repris du commit des skills ; huit points
+d'entrée écrits pour Bobine. Détail, empreintes et essais : fiche 296 ; avis :
+`THIRD-PARTY-NOTICES.md`.
