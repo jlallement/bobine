@@ -14,6 +14,18 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   skill l’agent a ouvert (« skill · xlsx »), et un document Office joint à une discussion le
   propose une fois. Les schémas de validation des formats Office (Ecma) sont livrés avec eux :
   l’agent peut vérifier les documents qu’il produit.
+- **Astuce du jour** : l’écran d’accueil propose chaque jour une astuce sur une fonction que vous
+  n’avez pas encore essayée (tour de table, faire relire, repartir d’un message, fenêtre rapide,
+  aide, annoter une page, taille d’écran du navigateur), avec un lien pour l’essayer. Le réglage
+  « Astuces de Bobine » la coupe.
+- **Pendant votre absence** : l’accueil dit ce qui attend dans vos autres conversations (« 2
+  réponses à lire · 1 conversation vous attend ») ; un clic ouvre la conversation.
+- **Raccourcis à portée de main** : maintenez ⌘ (Ctrl sous Linux et Windows) pour voir les
+  raccourcis des boutons qui en ont un ; ils s’effacent dès que vous relâchez.
+- **Petites finitions** : la bobine se pose à la fin de chaque réponse ; « Copier » devient une
+  coche partout ; une fois tous ses travaux fusionnés, une carte de travaux se replie sur son
+  bilan, avec « Nettoyer » pour archiver ceux qui n’ont plus rien à garder. Rien ne bouge si vous
+  avez demandé de réduire les animations.
 
 ### Corrections
 

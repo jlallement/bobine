@@ -32,6 +32,7 @@ import { useFileLinks } from './useFileLinks'
 import { useBeside } from './useBeside'
 import { focusComposer, useAside } from './useAside'
 import { TipsContext, useAppTips } from './useTips'
+import { useHomeExtras } from './components/home/useHomeExtras'
 import { AsideCard } from './components/thread/AsideCard'
 import { useMenuCommands } from './useMenuCommands'
 import { Tip } from './components/common/Menus'
@@ -302,6 +303,12 @@ export function App() {
 
   // Fichiers déposés n'importe où sur la conversation : joints au message en cours.
   const [composerInbox] = useState(() => new ComposerInbox())
+  const home = useHomeExtras({
+    ...c,
+    space: spaces.space,
+    fill: (text) => composerInbox.fill(text),
+    firstConversation: !!onboarding.hints
+  })
   // Message de la fenêtre rapide que l'agent n'a pas pu recevoir : dans la zone de saisie.
   useEffect(
     () => window.api.app.onPrefill((message) => composerInbox.prefill(message)),
@@ -616,6 +623,7 @@ export function App() {
                     configure={c.configure}
                     workspace={c.activeSummary?.workspace ?? ''}
                     onShowTerminal={panel.showTerminal}
+                    {...home}
                   />
                 ) : (
                   <>

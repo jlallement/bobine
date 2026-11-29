@@ -4,14 +4,15 @@ import { SPOOL_LOWER, SPOOL_UPPER } from '@shared/spool'
 /** Hauteur à partir de laquelle l'invite `>_` gravée dans la flasque reste lisible. */
 const PROMPT_MIN_SIZE = 28
 
-export type SpoolMotion = 'intro' | 'loop' | 'none'
+export type SpoolMotion = 'intro' | 'loop' | 'settle' | 'none'
 
 /**
  * La bobine de l'icône, d'une seule couleur (`currentColor`) : à côté du message d'accueil et
  * pendant que l'agent travaille (fiche 069). `intro` : le fil s'enroule une fois, puis le curseur
  * clignote ; `loop` : il s'enroule et se déroule tant que l'agent travaille. Chaque tour de fil est
  * révélé par un masque, un trait épais qui suit son milieu (animé en CSS, immobile si l'utilisateur
- * réduit les animations).
+ * réduit les animations). `settle` (fiche 306) : à la fin d'un tour, un dernier quart de tour qui
+ * ralentit et se pose, le fil enroulé, puis la bobine s'efface.
  */
 export function SpoolMark({
   size,

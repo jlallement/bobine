@@ -1395,3 +1395,223 @@ describe('cartes de travaux — remplaçants des e2e', () => {
     )
   })
 })
+
+describe('fusion qui rentre : la carte se replie (fiche 306)', () => {
+  const merged = (extra: Partial<ChildrenMerge> = {}, rows?: Partial<ChildrenMergeRow>[]) => [
+    ...working(),
+    report(9, 'a'),
+    mergeItem(
+      10,
+      'done',
+      rows ?? [
+        { childId: 'a', state: 'merged' },
+        { childId: 'b', state: 'merged' }
+      ],
+      { endedAt: T0 + 3000, ...extra }
+    )
+  ]
+  const kids = () => [child('a'), child('b', { role: front })]
+  const rowsOf = () => screen.getByTestId('work-group').querySelector('.work-group-rows')
+  // « Nettoyer » passe par le canal de l'onglet Git (`worktree:cleanup`).
+  const worktree = window.api.worktree
+  const cleanupWith = (cleanup?: (id: string) => Promise<unknown>) => {
+    window.api.worktree = { ...worktree, ...(cleanup ? { cleanup } : {}) } as typeof worktree
+  }
+  afterEach(() => {
+    window.api.worktree = worktree
+  })
+
+  it('fusion réussie de tous les travaux : lignes repliées, bilan au pied, « Afficher les 3 travaux »', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
+    view(merged(), info(kids(), { merge: actions }))
+    const result = await screen.findByTestId('subtasks-merge-result')
+    expect(result.dataset['status']).toBe('done')
+    const group = screen.getByTestId('work-group')
+    expect(group.hasAttribute('data-folded')).toBe(true)
+    expect(rowsOf()?.hasAttribute('hidden')).toBe(true)
+    const toggle = screen.getByTestId('work-group-fold-toggle')
+    expect(toggle.textContent).toBe('Afficher les 3 travaux')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // Ouverte avec la fusion déjà faite : pas d'éclair.
+    expect(group.classList.contains('merged-in')).toBe(false)
+    // Au clavier comme à la souris : un bouton qui déplie, puis replie.
+    fireEvent.click(toggle)
+    expect(rowsOf()?.hasAttribute('hidden')).toBe(false)
+    expect(toggle.textContent).toBe('Replier')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(group.hasAttribute('data-folded')).toBe(false)
+    fireEvent.click(toggle)
+    expect(rowsOf()?.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('la fusion réussit sous les yeux : l’éclair, retiré à la fin de son animation', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')], true)
+    const running = [
+      ...working(),
+      report(9, 'a'),
+      mergeItem(10, 'running', [
+        { childId: 'a', state: 'merged' },
+        { childId: 'b', state: 'merging' }
+      ])
+    ]
+    const { rerender } = view(running, info(kids(), { merge: actions }))
+    await screen.findByTestId('subtasks-merge-progress')
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+    actions.plan.mockImplementation(async (_m: string, ids?: string[]) => ({
+      base: 'main',
+      children: [candidate('a', 'merged'), candidate('b', 'merged')].filter(
+        (c) => !ids || ids.includes(c.id)
+      ),
+      overlaps: [],
+      running: false
+    }))
+    rerender(
+      <Transcript
+        items={merged()}
+        onRespondPermission={vi.fn()}
+        onRespondElicitation={vi.fn()}
+        subtasks={info(kids(), { merge: actions })}
+      />
+    )
+    await screen.findByTestId('work-group-fold')
+    const group = screen.getByTestId('work-group')
+    await waitFor(() => expect(group.classList.contains('merged-in')).toBe(true))
+    // Sans `AnimationEvent` (jsdom), React écoute `webkitAnimationEnd` ; Chromium, `animationend`.
+    const end = (name: string) => {
+      const event = new Event('webkitAnimationEnd', { bubbles: true })
+      Object.defineProperty(event, 'animationName', { value: name })
+      act(() => void screen.getByTestId('subtasks-merge-result').dispatchEvent(event))
+    }
+    end('other')
+    expect(group.classList.contains('merged-in')).toBe(true)
+    end('diff-flash')
+    expect(group.classList.contains('merged-in')).toBe(false)
+  })
+
+  it('pas replié : une partie seulement fusionnée, un conflit, un travail seul, une fusion en cours', async () => {
+    // Un seul des deux fusionné, l'autre encore prêt.
+    const partial = mergeActions([candidate('a', 'merged'), candidate('b', 'ready')])
+    const { unmount } = view(
+      merged({}, [{ childId: 'a', state: 'merged' }]),
+      info(kids(), { merge: partial })
+    )
+    await screen.findByTestId('subtasks-merge-result')
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+    expect(rowsOf()?.hasAttribute('hidden')).toBe(false)
+    unmount()
+    resetPlans()
+
+    // Conflit : rien de replié.
+    const conflict = mergeActions([candidate('a', 'merged'), candidate('b', 'conflict')])
+    const second = view(
+      [
+        ...working(),
+        report(9, 'a'),
+        mergeItem(10, 'conflict', [
+          { childId: 'a', state: 'merged' },
+          { childId: 'b', state: 'conflict', files: ['b.ts'] }
+        ])
+      ],
+      info(kids(), { merge: conflict })
+    )
+    await screen.findByTestId('subtasks-merge-result')
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+    second.unmount()
+    resetPlans()
+
+    // Un travail seul (une ligne lancée, une refusée) : la carte reste comme avant.
+    const lone = mergeActions([candidate('a', 'merged')])
+    view(
+      [
+        { kind: 'user', id: 1, text: 'Découpe' },
+        proposal(3, 'Doc', 'k-doc', 'decline'),
+        proposal(4, 'API', 'k-api'),
+        started(6, 'a', 'k-api'),
+        report(9, 'a'),
+        mergeItem(10, 'done', [{ childId: 'a', state: 'merged' }], { endedAt: T0 + 1000 })
+      ],
+      info([child('a')], { merge: lone })
+    )
+    await screen.findByTestId('subtasks-merge-result')
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+  })
+
+  it('un travail repris après la fusion (nouveaux commits) : la carte se rouvre', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'ready')])
+    view(merged(), info(kids(), { merge: actions }))
+    await screen.findByTestId('subtasks-merge-result')
+    await waitFor(() => expect(actions.plan).toHaveBeenCalled())
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+    expect(rowsOf()?.hasAttribute('hidden')).toBe(false)
+  })
+
+  it('« Nettoyer » : les travaux fusionnés sans rien à perdre, un par un, puis le plan relu', async () => {
+    const cleanup = vi.fn(async () => undefined)
+    cleanupWith(cleanup)
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
+    view(merged(), info(kids(), { merge: actions }))
+    const clean = await screen.findByTestId('work-group-fold-clean')
+    expect(clean.textContent).toBe('Nettoyer')
+    expect(clean.getAttribute('title')).toBeTruthy()
+    const reads = actions.plan.mock.calls.length
+    await act(async () => {
+      fireEvent.click(clean)
+      fireEvent.click(clean)
+    })
+    expect(cleanup.mock.calls).toEqual([['a'], ['b']])
+    await waitFor(() => expect(actions.plan.mock.calls.length).toBeGreaterThan(reads))
+  })
+
+  it('« Nettoyer » absent : déjà nettoyés, dossier modifié, pas de nettoyage possible ici', async () => {
+    const cleanup = vi.fn(async () => undefined)
+    cleanupWith(cleanup)
+    // Déjà nettoyés par « Puis nettoyer ».
+    const done = mergeActions([])
+    const first = view(
+      merged({ cleanup: true }, [
+        { childId: 'a', state: 'merged', cleaned: true },
+        { childId: 'b', state: 'merged', cleaned: true }
+      ]),
+      info(kids(), { merge: done })
+    )
+    await screen.findByTestId('work-group-fold')
+    expect(screen.queryByTestId('work-group-fold-clean')).toBeNull()
+    first.unmount()
+    resetPlans()
+
+    // Une modification dans un dossier de travail : seul l'autre se nettoie.
+    const dirty = mergeActions([
+      candidate('a', 'merged'),
+      { ...candidate('b', 'merged'), dirty: 1 }
+    ])
+    const second = view(merged(), info(kids(), { merge: dirty }))
+    const clean = await screen.findByTestId('work-group-fold-clean')
+    await act(async () => fireEvent.click(clean))
+    expect(cleanup.mock.calls).toEqual([['a']])
+    second.unmount()
+    resetPlans()
+
+    // Sans le canal (fenêtre qui ne l'a pas) : seulement « Afficher ».
+    window.api.worktree = { ...worktree, cleanup: undefined } as unknown as typeof worktree
+    view(
+      merged(),
+      info(kids(), { merge: mergeActions([candidate('a', 'merged'), candidate('b', 'merged')]) })
+    )
+    await screen.findByTestId('work-group-fold')
+    expect(screen.queryByTestId('work-group-fold-clean')).toBeNull()
+  })
+
+  it('« Nettoyer » refusé : la raison dite, la suite pas tentée, le bouton de nouveau utilisable', async () => {
+    const cleanup = vi.fn(async (id: string) => {
+      if (id === 'a') throw new Error('Le travail répond encore')
+    })
+    cleanupWith(cleanup)
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
+    view(merged(), info(kids(), { merge: actions }))
+    const clean = await screen.findByTestId('work-group-fold-clean')
+    await act(async () => fireEvent.click(clean))
+    expect(cleanup.mock.calls).toEqual([['a']])
+    expect(screen.getByTestId('work-group-fold-error').textContent).toContain('répond encore')
+    expect((screen.getByTestId('work-group-fold-clean') as HTMLButtonElement).disabled).toBe(false)
+  })
+})

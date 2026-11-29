@@ -131,7 +131,7 @@ export function AboutWindow() {
         >
           {copied ? (
             <>
-              <Check size={12} /> {t('aboutWindow.copied')}
+              <Check size={12} className="copy-check" /> {t('aboutWindow.copied')}
             </>
           ) : (
             t('aboutWindow.copyInfo')

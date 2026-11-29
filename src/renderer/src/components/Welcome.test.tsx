@@ -23,6 +23,8 @@ function setup(
     welcomeHint?: string
     discussion?: boolean
     asideCard?: ReactNode
+    away?: ReactNode
+    tip?: ReactNode
   } = {}
 ) {
   const open = vi.fn()
@@ -45,6 +47,8 @@ function setup(
       workspace="/tmp/projet"
       onShowTerminal={() => {}}
       {...(options.discussion ? { discussion: true } : {})}
+      {...(options.away ? { away: options.away } : {})}
+      {...(options.tip ? { tip: options.tip } : {})}
     />
   )
   return { fill, open }
@@ -134,5 +138,41 @@ describe('accueil d’une conversation vide', () => {
       card.compareDocumentPosition(screen.getByTestId('composer-input')) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+})
+
+describe('accueil : lignes de la fiche 306', () => {
+  const follows = (a: Node, b: Node) =>
+    !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('« Pendant votre absence » sous la salutation, avant la saisie ; l’astuce après les suggestions, avant l’astuce du profil', () => {
+    setup({
+      away: <p data-testid="away">absence</p>,
+      tip: <p data-testid="tip">astuce</p>,
+      welcomeHint: 'Tapez `/scenario demo`.'
+    })
+    const welcome = screen.getByTestId('welcome')
+    const greeting = welcome.querySelector('h1.greeting') as Node
+    const away = screen.getByTestId('away')
+    const input = screen.getByTestId('composer-input')
+    const tip = screen.getByTestId('tip')
+    expect(follows(greeting, away)).toBe(true)
+    expect(follows(away, input)).toBe(true)
+    expect(follows(screen.getByTestId('suggestions'), tip)).toBe(true)
+    expect(follows(tip, welcome.querySelector('.welcome-hint') as Node)).toBe(true)
+  })
+
+  it('espace Discussion : les mêmes places', () => {
+    setup({ discussion: true, away: <p data-testid="away" />, tip: <p data-testid="tip" /> })
+    expect(screen.getByTestId('away')).toBeTruthy()
+    expect(screen.getByTestId('tip')).toBeTruthy()
+  })
+
+  it('sans elles : l’accueil d’avant, rien de plus (mêmes enfants)', () => {
+    setup()
+    const children = [...screen.getByTestId('welcome').children].map(
+      (e) => e.tagName + '.' + e.className
+    )
+    expect(children).toEqual(['H1.greeting', 'TEXTAREA.', 'DIV.suggestions'])
   })
 })

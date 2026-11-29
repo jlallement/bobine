@@ -290,6 +290,8 @@ export function createHandlers(
         info: () => QuickEntryInfo
         send: (text: string, attachments: PromptAttachment[]) => Promise<void>
         hide: () => void
+        /** Ouvre la fenêtre rapide (fiche 306). */
+        show?: () => void
         resize: (height: number) => void
       }
       /** Joue un son du système (fiche 068). */
@@ -435,6 +437,12 @@ export function createHandlers(
     },
     'quick:hide': () => {
       quick().hide()
+      return undefined
+    },
+    'quick:show': () => {
+      const open = quick().show
+      if (!open) throw new Error(t('ipc.unavailable.quick'))
+      open()
       return undefined
     },
     'quick:resize': (height) => {

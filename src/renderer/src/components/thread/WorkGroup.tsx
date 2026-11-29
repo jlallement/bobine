@@ -21,6 +21,7 @@ import { RoleRequestBubble, useNow } from './WorkCard'
 import { LaunchedRow, type RowWork } from './WorkGroupRow'
 import { WorkLayoutContext } from './work-layout-context'
 import { takeFreeFocus } from './card-focus'
+import { cleanableWorks, mergedIn, useMergeFold, WorkGroupFoldLine } from './WorkGroupFold'
 import { currentReport, relayOf, workState, type WorkState } from './work-card'
 
 /**
@@ -117,13 +118,17 @@ export function WorkGroup({
   // Pas de coût sur la carte (fiche 304, avant : fiche 266) : il vit dans le détail de la saisie
   // et Mon activité ; les plafonds protègent.
   const head = groupCounts(group, works, (id) => rowMerge(merging, id, items).mergeState)
+  // Fusion réussie de tous ses travaux : la carte se replie (fiche 306).
+  const fold = useMergeFold(mergedIn(group, works, merging, items, pending.length))
   return (
     <div
-      className="work-group"
+      className={`work-group${fold.card.className}`}
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-awaiting={pending.length > 0 ? '' : undefined}
+      onAnimationEnd={fold.card.onAnimationEnd}
+      data-folded={fold.card.folded}
       data-testid="work-group"
       data-pending={pending.length}
       data-stage={pending.length > 0 ? 'proposed' : works.length > 0 ? 'working' : 'decided'}
@@ -149,7 +154,14 @@ export function WorkGroup({
         )}
       </div>
       {launch.place}
-      <div className="work-group-rows">
+      <WorkGroupFoldLine
+        fold={fold}
+        count={group.rows.length}
+        cleanable={cleanableWorks(works, merging, items)}
+        cleanup={window.api.worktree?.cleanup}
+        onCleaned={merging.refresh}
+      />
+      <div className="work-group-rows" hidden={fold.folded}>
         {group.rows.map((row) => {
           const work = works.find((w) => w.card.childId === row.work?.childId)
           if (work) {

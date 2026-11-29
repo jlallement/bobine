@@ -6,6 +6,7 @@ import { ErrorBoundary, reportGlobalErrors } from './components/common/ErrorBoun
 import { QuickEntry } from './components/composer/QuickEntry'
 import { AboutWindow } from './components/about/AboutWindow'
 import { AppAlertsBar } from './components/common/AppAlertsBar'
+import { ShortcutBadges } from './components/common/ShortcutBadges'
 import { setHomeFolder } from '@shared/path-display'
 import { initI18n, setLanguage } from './i18n'
 import { startPresentation } from './presentation'
@@ -66,6 +67,8 @@ createRoot(root).render(
           <App />
           {/* Avis de l'app (fiche 194) : hors de l'interface principale, qui peut tomber. */}
           <AppAlertsBar />
+          {/* Maintenir ⌘ montre les raccourcis des boutons (fiche 306). */}
+          <ShortcutBadges />
         </>
       )}
     </ErrorBoundary>

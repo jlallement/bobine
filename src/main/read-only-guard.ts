@@ -87,6 +87,7 @@ export const READ_ONLY_SAFE = [
   'acp:unwatch',
   'quick:info',
   'quick:hide',
+  'quick:show',
   'quick:resize',
   'capture:screen',
   'capture:openSettings',

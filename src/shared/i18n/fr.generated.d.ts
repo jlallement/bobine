@@ -5283,6 +5283,43 @@ export type FrResources = {
       readonly plan: 'Planifier…'
     }
   }
+  readonly homeTip: {
+    readonly label: 'Astuce'
+    readonly try: 'Essayer'
+    readonly learn: 'Voir comment'
+    readonly roundtable: {
+      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse.'
+    }
+    readonly review: {
+      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>).'
+    }
+    readonly restart: {
+      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche.'
+    }
+    readonly quick: {
+      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app.'
+    }
+    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>.' }
+    readonly annotate: {
+      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture.'
+    }
+    readonly device: {
+      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème.'
+    }
+  }
+  readonly homeAway: {
+    readonly label: 'Pendant votre absence :'
+    readonly open: 'Ouvrir « {{title}} »'
+    readonly request_one: '{{count}} conversation vous attend'
+    readonly request_other: '{{count}} conversations vous attendent'
+    readonly request_many: '{{count}} conversations vous attendent'
+    readonly error_one: '{{count}} en erreur'
+    readonly error_other: '{{count}} en erreur'
+    readonly error_many: '{{count}} en erreur'
+    readonly done_one: '{{count}} réponse à lire'
+    readonly done_other: '{{count}} réponses à lire'
+    readonly done_many: '{{count}} réponses à lire'
+  }
   readonly onboarding: {
     readonly timeout: {
       readonly reply: 'L’agent n’a pas répondu au message d’essai'
@@ -6493,6 +6530,13 @@ export type FrResources = {
     readonly relayPending: 'Réponses pas encore transmises à {{agent}} — elles le seront avec votre prochain message'
     readonly relayPendingWake: 'Réponses pas encore transmises à {{agent}} — elles le seront quand ses travaux auront tous répondu, ou avec votre prochain message'
     readonly relayDone: 'Réponses transmises à {{agent}}'
+    readonly fold: {
+      readonly show_one: 'Afficher le travail'
+      readonly show_other: 'Afficher les {{count}} travaux'
+      readonly show_many: 'Afficher les {{count}} travaux'
+      readonly hide: 'Replier'
+      readonly clean: 'Nettoyer'
+    }
   }
   readonly workMerge: {
     readonly action: 'Fusionner dans {{base}}'

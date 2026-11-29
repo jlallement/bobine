@@ -4,6 +4,7 @@ import { AgentUnreachableBanner } from './AgentUnreachableBanner'
 import { SilenceBanner } from './SilenceBanner'
 import { TurnRetryBanner } from './TurnRetryBanner'
 import { WorkingIndicator } from './WorkingIndicator'
+import { SpoolSettle, useTurnSettle } from './SpoolSettle'
 import { hasWorkingFoot } from './TurnSummary'
 import { useMemo } from 'react'
 import type { ComposerInbox } from '../../useFileDrop'
@@ -26,7 +27,7 @@ export function lastUserText(items: readonly TranscriptItem[]): string | undefin
  * bandeau de silence, qu'il explique mieux.
  * Bandeau de silence : l'indicateur ne dit plus de verbe (fiche 276, T13). Réglages réseau changés
  * depuis le lancement : « Relancer l'agent », et le message du tour revient dans la saisie, sans
- * partir (fiche 276, T4).
+ * partir (fiche 276, T4). À la fin du tour, la bobine de l'indicateur se pose (fiche 306).
  */
 export function TurnFooter({
   snapshot,
@@ -68,6 +69,10 @@ export function TurnFooter({
         }
       : undefined
   const networkStale = snapshot?.networkStale === true
+  // La bobine se pose à la fin du tour (fiche 306), si l'indicateur ne reste pas pour le travail
+  // après le tour.
+  const settling = useTurnSettle(conversationId, snapshot?.status)
+  const showSettle = !busy && settling.settle !== null && !(background && !saidByFoot)
   const restart =
     onRestart && conversationId
       ? () => {
@@ -102,6 +107,7 @@ export function TurnFooter({
           />
         )
       )}
+      {showSettle && <SpoolSettle key={settling.settle} onDone={settling.done} />}
       {busy && !unreachable && snapshot.silentSince !== undefined && (
         <SilenceBanner
           since={snapshot.silentSince}

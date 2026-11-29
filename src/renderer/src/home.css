@@ -1,0 +1,51 @@
+/*
+ * Accueil (fiche 306) : « Pendant votre absence » sous la salutation, l'astuce du jour sous les
+ * suggestions. Deux lignes calmes, au ton des aides de l'accueil (12,5 px, `--muted`) ; elles
+ * passent à la ligne en fenêtre étroite plutôt que de déborder.
+ */
+.home-away,
+.home-tip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+
+.home-away {
+  margin: -10px 0 14px;
+}
+
+.home-tip {
+  margin-top: 16px;
+}
+
+.home-tip-icon {
+  align-self: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.home-tip-label {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.home-tip-sep {
+  color: var(--muted);
+}
+
+.home-tip-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-tip-text kbd {
+  font-size: 11px;
+  white-space: nowrap;
+}

@@ -1,6 +1,7 @@
 import { ArrowDown, Check, Copy, Folder } from 'lucide-react'
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useCopyFeedback } from '../common/useCopyFeedback'
 import {
   commandFolderOf,
   commandLines,
@@ -18,9 +19,6 @@ import { countText } from '@shared/i18n/format'
 import { sizeText } from '../../acp-view'
 import { useDisplayText } from '../../presentation'
 import { DiscussionContext } from '../discussion/DocumentCards'
-
-/** Durée du « Copié ». */
-const COPIED_MS = 1500
 
 /**
  * Commande que l'agent lancera (0.11, M1, maquette validée) : brute, entière, sans coloration ni
@@ -244,26 +242,20 @@ function useDocumentsLabel(): string | undefined {
 /** « Copier » : la commande entière gardée, brute ; « Copié » dit pendant 1,5 s. */
 function CopyCommand({ text }: { text: string }) {
   const { t } = useTranslation()
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
-  useEffect(() => {
-    if (state === 'idle') return
-    const timer = setTimeout(() => setState('idle'), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [state])
+  const { state, copy } = useCopyFeedback()
   return (
     <button
       type="button"
       className="cmd-copy"
       aria-live="polite"
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(
-          () => setState('done'),
-          () => setState('failed')
-        )
-      }
+      onClick={() => copy(text)}
       data-testid="command-copy"
     >
-      {state === 'done' ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+      {state === 'done' ? (
+        <Check size={13} aria-hidden className="copy-check" />
+      ) : (
+        <Copy size={13} aria-hidden />
+      )}
       {state === 'done' ? t('copy.done') : state === 'failed' ? t('copy.failed') : t('copy.action')}
     </button>
   )

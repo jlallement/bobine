@@ -1,0 +1,50 @@
+import { useMemo, type ReactNode } from 'react'
+import type { AgentSettingsView, ConversationSpace, ConversationSummary } from '@shared/agent'
+import type { AttentionState } from '@shared/attention'
+import { localDay } from '@shared/tips'
+import { homeTipOfDay } from '../../home-tips'
+import { AwayLine, awayGroups } from './AwayLine'
+import { HomeTipLine } from './HomeTip'
+
+/**
+ * Lignes de l'accueil propres à la fiche 306, sorties d'`App.tsx` (plafond de lignes) :
+ * « Pendant votre absence » sous la salutation, l'astuce du jour sous les suggestions.
+ */
+export function useHomeExtras(c: {
+  list: readonly ConversationSummary[]
+  attention: AttentionState
+  activeId: string | null
+  settings: Pick<AgentSettingsView, 'preferences' | 'quickEntry'> | null
+  select: (id: string) => unknown
+  space: ConversationSpace
+  fill: (text: string) => void
+  /** Juste après l'accueil du premier lancement : ses deux liens d'aide suffisent. */
+  firstConversation: boolean
+}): { away: ReactNode; tip: ReactNode } {
+  const { list, attention, activeId, space, settings, firstConversation } = c
+  const groups = useMemo(
+    () => awayGroups(list, attention, activeId, space),
+    [list, attention, activeId, space]
+  )
+  const enabled = settings?.preferences.tipsEnabled ?? false
+  const tip = useMemo(
+    () =>
+      enabled && !firstConversation && settings
+        ? homeTipOfDay(
+            {
+              space,
+              conversations: list,
+              quickShortcut: settings.preferences.quickEntryShortcut,
+              quickStatus: settings.quickEntry
+            },
+            localDay(new Date())
+          )
+        : undefined,
+    [enabled, firstConversation, settings, space, list]
+  )
+  const { select, fill } = c
+  return {
+    away: <AwayLine groups={groups} onOpen={(id) => void select(id)} />,
+    tip: tip ? <HomeTipLine tip={tip} fill={fill} /> : null
+  }
+}
