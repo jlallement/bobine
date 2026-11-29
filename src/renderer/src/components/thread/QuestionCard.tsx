@@ -168,7 +168,7 @@ export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
           {questions.length === 1 && question.header && (
             <div className="question-header">{question.header}</div>
           )}
-          <div className="pc-title" data-testid="question-text">
+          <div className="pc-title question-text" data-testid="question-text">
             {question.text || message}
           </div>
           {question.multi && <div className="pc-sub">{t('question.multi')}</div>}

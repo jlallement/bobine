@@ -65,17 +65,21 @@ describe('outils du terminal', () => {
     expect(t.context.ask).toHaveBeenCalledTimes(1)
   })
 
-  it('commande refusée : rien ne part ; plusieurs lignes refusées', async () => {
+  it('commande refusée : rien ne part ; plusieurs lignes : montrées et tapées une à une', async () => {
     const t = setup(['Refuser'])
     expect(await t.call('terminal_run', { command: 'rm -rf build' })).toContain('refused')
     expect(t.ptys).toHaveLength(0)
-    expect(await setup().call('terminal_run', { command: 'a\nb' })).toContain('one command line')
+    // Fiche 302 : plusieurs lignes ne sont plus refusées (comme Claude Code), mais montrées.
+    const lines = setup()
+    expect(await lines.call('terminal_run', { command: 'a\nb' })).toContain('terminal tab 1')
+    expect(lines.ptys[0]?.written).toEqual(['a\rb\r'])
   })
 
-  it('arrêt : Ctrl+C dans l’onglet', async () => {
-    const t = setup()
+  it('arrêt : Ctrl+C dans l’onglet (de l’utilisateur : après son accord, fiche 302)', async () => {
+    const t = setup(['Arrêter'])
     t.manager.create('c1', '/projet')
     await t.call('terminal_stop')
+    expect(t.context.ask).toHaveBeenCalledTimes(1)
     expect(t.ptys[0]?.written).toEqual(['\x03'])
   })
 })

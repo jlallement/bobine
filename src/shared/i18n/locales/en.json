@@ -2981,7 +2981,7 @@
     "terminal": {
       "title": "Terminal",
       "summary": "Run commands in the conversation’s terminal, read what it shows, stop them.",
-      "approval": "Approval for each new command"
+      "approval": "Approval for each new command, and to stop a program in your tabs"
     },
     "ios-simulator": {
       "title": "iOS Simulator",
@@ -3607,7 +3607,14 @@
       "question": "The agent wants to run in the terminal: {{command}}",
       "header": "Terminal",
       "allow": "Run",
-      "allowDescription": "The command runs in a terminal tab, visible here."
+      "allowDescription": "The command runs in a terminal tab, visible here.",
+      "questionLines": "The agent wants to type these {{number}} lines in the terminal, each one entered with Return:\n{{lines}}",
+      "inUserTab": "In your “{{title}}” tab.",
+      "inUserTabBusy": "In your tab where “{{program}}” is running: that program receives this text, not the shell.",
+      "stopQuestion": "The agent wants to send Ctrl+C in your “{{title}}” tab (anything you are typing there would be cleared).",
+      "stopQuestionBusy": "The agent wants to stop “{{program}}” (Ctrl+C) in your tab.",
+      "stopAllow": "Stop",
+      "stopAllowDescription": "Ctrl+C is sent to this tab, once."
     },
     "android": {
       "question": "The agent wants to build the Android app ({{where}}): {{command}}",

@@ -36,6 +36,15 @@ function setup(questions: Question[]) {
 }
 
 describe('QuestionCard', () => {
+  it('texte de plusieurs lignes (commande, fiche 302) : fins de ligne gardées, affichées', () => {
+    const text = 'L’agent veut taper :\n1 │ npm test\n2 │ rm -rf build'
+    setup([{ ...couleur, text }])
+    const shown = screen.getByTestId('question-text')
+    expect(shown.textContent).toBe(text)
+    // `.question-text` : white-space pre-wrap (styles.css), une ligne par ligne.
+    expect(shown.classList.contains('question-text')).toBe(true)
+  })
+
   it('choix unique : un clic répond et envoie ; la carte a le focus clavier', () => {
     const { onSubmit } = setup([couleur])
     expect(document.activeElement).toBe(screen.getByTestId('questions'))

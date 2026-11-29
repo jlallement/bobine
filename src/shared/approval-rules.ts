@@ -4,6 +4,7 @@
  * settings.json`, section `approval`, format documenté par IBM : « approval settings »), partagées
  * avec Bob IDE et Bob Shell. Le main lit et écrit le fichier ; le renderer ne voit que ces types.
  */
+import { shellParts } from './shell-parts.ts'
 
 /** Groupes d'outils de Bob (documentation IBM, « approval settings »). */
 export const APPROVAL_GROUPS = [
@@ -247,7 +248,10 @@ export function deniedPart(
   lists: { allowed: readonly string[]; denied: readonly string[] },
   workspace?: string
 ): string | undefined {
-  return commandParts(command, workspace).find(
+  // Les parties telles que Bob les compare, puis toutes celles que le shell pourrait lancer
+  // (fiche 302) : `true & rm x`, `{ rm x; }`, `echo $(rm x)` ne cachent plus une partie refusée.
+  const strict = shellParts(command).filter((part) => !isCdTo(part, workspace))
+  return [...commandParts(command, workspace), ...strict].find(
     (part) => commandCoverage(part, lists.allowed, lists.denied) === 'denied'
   )
 }

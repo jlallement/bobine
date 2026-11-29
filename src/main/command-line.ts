@@ -46,7 +46,13 @@ if [ ! -d "$1" ]; then
   echo "bobine : « $1 » n'est pas un dossier." >&2
   exit 1
 fi
-dir=$(cd "$1" && pwd -P) || exit 1
+# CDPATH vidé : « bobine projet » ouvre ./projet, jamais un « projet » de CDPATH (que cd
+# imprimerait en plus) ; « ./ » devant un nom en « - » : un dossier, pas une option ni OLDPWD.
+case $1 in
+  -*) target=./$1 ;;
+  *) target=$1 ;;
+esac
+dir=$(CDPATH= cd -P -- "$target" && pwd -P) || exit 1
 shift
 if [ "$#" -gt 0 ]; then
   # « -- » : un message qui commence par « - » reste un message, pas une option.

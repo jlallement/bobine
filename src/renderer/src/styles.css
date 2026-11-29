@@ -3800,6 +3800,12 @@ a.btn {
   overflow-wrap: anywhere;
 }
 
+/* Fiche 302 : une commande de plusieurs lignes se lit ligne par ligne, espaces gardées. */
+.question-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .elicitation-answered {
   font-size: 13.5px;
   color: var(--text-2);

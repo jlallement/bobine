@@ -13,6 +13,18 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
   dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
   ses pieds. Réessayez à la fin de son tour.
+- **Commandes refusées** : une commande que vous avez refusée partout dans les règles de l’agent
+  ne passe plus par les outils de Bobine en la cachant derrière `&`, un retour à la ligne, des
+  accolades, des parenthèses ou `$( … )`.
+- **Commandes de plusieurs lignes** : l’agent peut lancer dans le terminal une commande de
+  plusieurs lignes ; la carte d’accord les montre toutes, numérotées, au lieu d’une seule ligne
+  trompeuse. Les caractères de contrôle invisibles sont refusés.
+- **Vos onglets de terminal** : quand l’agent veut taper dans un onglet que vous avez ouvert, la
+  carte d’accord le nomme et dit quel programme y tourne (ssh, vim…) ; dans ce cas elle est
+  demandée à chaque fois. L’agent demande aussi avant d’arrêter (Ctrl+C) un de vos onglets.
+- **Commande `bobine`** : `bobine projet` ouvre bien `./projet` même si vous exportez `CDPATH`, et
+  un dossier dont le nom commence par « - » s’ouvre normalement (réinstallez la commande depuis
+  Réglages › Général).
 
 ## 1.3.0-beta.1 — 28 novembre 2026
 
