@@ -81,8 +81,15 @@ export function ChangesFileList({
       {rows.map((row) => {
         const { dir, name } = splitPath(row.path)
         const expanded = open.has(row.key)
+        // Remis dans son état d'avant la conversation (fiche 304) : la ligne le montre, le diff aussi.
+        const putBack = view === 'conversation' && reverted.has(row.key)
         return (
-          <li key={row.key} className="changes-file" data-testid="changes-file">
+          <li
+            key={row.key}
+            className={`changes-file${putBack ? ' reverted' : ''}`}
+            data-reverted={putBack ? 'true' : undefined}
+            data-testid="changes-file"
+          >
             <div className="changes-row">
               {view === 'git' && (
                 <input
@@ -121,14 +128,14 @@ export function ChangesFileList({
                   </>
                 )}
               </span>
-              {view === 'conversation' && reverted.has(row.key) && (
+              {putBack && (
                 <span className="muted changes-reverted" data-testid="changes-reverted">
                   {t('changes.reverted')}
                 </span>
               )}
               {/* Actions de la ligne : au survol ou au clavier dans un panneau étroit (fiche 226). */}
               <span className="changes-actions">
-                {view === 'conversation' && !row.unknown && !reverted.has(row.key) && (
+                {view === 'conversation' && !row.unknown && !putBack && (
                   <Tip label={t('changes.revert')}>
                     <button
                       className={`icon-button small${reverting === row.key ? ' active' : ''}`}
@@ -190,7 +197,11 @@ export function ChangesFileList({
             )}
             {expanded && (
               <div className="changes-diff" data-testid="changes-diff">
-                {view === 'conversation' && row.unknown ? (
+                {putBack ? (
+                  <p className="muted changes-unknown" data-testid="changes-reverted-note">
+                    {t('changes.revertedNote')}
+                  </p>
+                ) : view === 'conversation' && row.unknown ? (
                   <p className="muted changes-unknown" data-testid="changes-unknown">
                     {t('changes.unknownDiff')}
                   </p>

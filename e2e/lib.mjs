@@ -1007,6 +1007,16 @@ export async function withApp(
         }
       },
       /**
+       * Va à la carte du fil qui attend l'utilisateur (plan, question, autorisation), comme lui au
+       * clavier : depuis la saisie, Maj+Tab (fiche 304). Une carte ne prend plus le focus de la
+       * saisie à son apparition ; sans ce geste, la touche suivante irait à la saisie.
+       */
+      toCard: async () => {
+        await ev(`${$('composer-input')}.focus(), true`)
+        await ui.press('Tab', 8)
+        await waitFor(`!!document.activeElement?.closest('[data-awaiting]')`, 5000)
+      },
+      /**
        * Flèche avec son code de touche (fiche 227) : le navigateur fait aussi son geste natif
        * (le curseur monte ou descend d'une ligne dans une zone de saisie) si la page ne l'empêche
        * pas. `press` envoie un code nul, sans geste natif.

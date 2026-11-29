@@ -1,9 +1,9 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { t } from 'i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSnapshot, ConversationSummary } from '@shared/agent'
-import type { AttentionDetails, AttentionState } from '@shared/attention'
+import type { AttentionDetail, AttentionDetails, AttentionState } from '@shared/attention'
 import type { ChildLaunch } from '@shared/children'
 import { Sidebar } from './Sidebar'
 import { SIDEBAR_WIDTH_KEY } from './sidebar-width'
@@ -40,12 +40,13 @@ function sidebar(
     space?: 'code' | 'discussion'
     onSpace?: (space: 'code' | 'discussion') => void
     snapshot?: AgentSnapshot
+    open?: boolean
   } = {}
 ) {
   return (
     <Tooltip.Provider>
       <Sidebar
-        open
+        open={extra.open ?? true}
         onToggle={vi.fn()}
         conversations={conversations}
         space={extra.space ?? 'code'}
@@ -766,6 +767,103 @@ describe('travail après le tour (fiche 255)', () => {
     view.rerender(sidebar([conversation('b', { status: 'ready' })], { snapshot, activeId: 'b' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Prêt')
     expect(document.querySelector('.status-dot.background')).toBeNull()
+  })
+
+  it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
+    const { container, rerender } = render(sidebar([conversation('a')], { open: false }))
+    const aside = container.querySelector('aside.sidebar') as HTMLElement
+    expect(aside.getAttribute('aria-hidden')).toBe('true')
+    expect(aside.hasAttribute('inert')).toBe(true)
+    rerender(sidebar([conversation('a')], { open: true }))
+    expect(aside.hasAttribute('inert')).toBe(false)
+    expect(aside.getAttribute('aria-hidden')).toBe('false')
+  })
+
+  describe('pied de la barre : ce qu’attend l’agent (fiche 304)', () => {
+    const snap = (change: Partial<AgentSnapshot> = {}) =>
+      ({
+        status: 'busy',
+        info: { profileId: 'mock', profileLabel: 'Agent factice', agentName: 'Agent factice' },
+        controls: [],
+        commands: [],
+        promptCapabilities: { image: false, embeddedContext: false },
+        queued: [],
+        ...change
+      }) as unknown as AgentSnapshot
+    const status = () => screen.getByTestId('agent-status').textContent
+    const waiting = (reason: AttentionDetail['reason']) => ({ b: { reason, since: 1 } })
+    const at = (snapshot: AgentSnapshot, details = {}, activeId = 'b') =>
+      render(sidebar([conversation('b', { status: 'busy' })], { snapshot, activeId, details }))
+
+    it('caractérisation : agent occupé sans attente → « Répond… » ; prêt → « Prêt »', () => {
+      at(snap())
+      expect(status()).toBe('Répond…')
+      cleanup()
+      at(snap({ status: 'ready' }), waiting('done'))
+      expect(status()).toBe('Prêt')
+    })
+
+    it('autorisation en attente → « Attend votre accord », comme le fil', () => {
+      at(snap(), waiting('permission'))
+      expect(status()).toBe('Attend votre accord')
+    })
+
+    it('question, connexion, dossier à approuver… → « Attend votre réponse »', () => {
+      for (const reason of ['question', 'auth', 'trust', 'save', 'page-dialog'] as const) {
+        at(snap(), waiting(reason))
+        expect(status(), reason).toBe('Attend votre réponse')
+        cleanup()
+      }
+    })
+
+    it('réponse à lire ou erreur d’une conversation : pas une demande, « Répond… » reste', () => {
+      for (const reason of ['done', 'error'] as const) {
+        at(snap(), waiting(reason))
+        expect(status(), reason).toBe('Répond…')
+        cleanup()
+      }
+    })
+
+    it('l’attente d’une autre conversation ne change pas le pied de celle qui est ouverte', () => {
+      at(snap(), { autre: { reason: 'permission', since: 1 } })
+      expect(status()).toBe('Répond…')
+    })
+
+    it('agent qui ne joint pas son modèle → « Nouvelle tentative… » ; tour à réessayer aussi', () => {
+      at(snap({ unreachable: { attempt: 3, at: Date.now() + 30_000 } }))
+      expect(status()).toBe('Nouvelle tentative…')
+      cleanup()
+      at(
+        snap({
+          status: 'ready',
+          retry: { cause: 'network', attempt: 2, max: 5, at: Date.now() + 10_000 }
+        })
+      )
+      expect(status()).toBe('Nouvelle tentative…')
+      cleanup()
+      // Tentatives épuisées (plus d'heure) : l'état ordinaire revient.
+      at(snap({ status: 'ready', retry: { cause: 'network', attempt: 5, max: 5 } }))
+      expect(status()).toBe('Prêt')
+    })
+
+    it('demande pendant une nouvelle tentative : la demande passe avant', () => {
+      at(snap({ unreachable: { attempt: 2 } }), waiting('permission'))
+      expect(status()).toBe('Attend votre accord')
+    })
+
+    it('connexion expirée en pleine conversation : son texte garde la priorité (recette 0.9)', () => {
+      at(
+        snap({
+          blocker: {
+            kind: 'auth',
+            atTurn: true,
+            methods: []
+          } as unknown as AgentSnapshot['blocker']
+        }),
+        waiting('permission')
+      )
+      expect(status()).toBe('Connexion expirée')
+    })
   })
 
   it('clic droit sur une ligne : le menu de ⋯, mêmes éléments dans le même ordre, sans menu natif (fiche 276)', () => {

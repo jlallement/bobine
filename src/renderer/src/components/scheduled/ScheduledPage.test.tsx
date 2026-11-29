@@ -72,9 +72,31 @@ describe('ScheduledPage (fiche 178)', () => {
     ])
     render(<ScheduledPage onOpenConversation={vi.fn()} profiles={profiles} />)
     await screen.findByText('Revue du matin')
-    expect(screen.getByTestId('scheduled-run-cost').textContent).toBe('coût inconnu')
+    // Fiche 304 : plus de coût par exécution (avant : « coût inconnu » sur la ligne) ; l'estimation
+    // près du plafond reste.
+    expect(screen.queryByTestId('scheduled-run-cost')).toBeNull()
     expect(screen.getByTestId('scheduled-cost').textContent).toContain('coût inconnu')
     expect(screen.getByTestId('scheduled-cost').textContent).not.toContain('0,00')
+  })
+
+  it('fiche 304 : aucune exécution n’affiche son coût (monnaie ou jetons) ; estimation et plafond restent', async () => {
+    api['list']?.mockResolvedValue([
+      {
+        ...task,
+        runs: [
+          { ...task.runs[0], cost: { amount: 0.3375, currency: 'USD' } },
+          { id: 'r2', at: '2026-11-04T08:00:00.000Z', outcome: 'capped', tokens: 12_000 },
+          { id: 'r0', at: '2026-11-05T08:00:00.000Z', outcome: 'skipped' }
+        ]
+      }
+    ])
+    render(<ScheduledPage onOpenConversation={vi.fn()} profiles={profiles} />)
+    await screen.findByText('Revue du matin')
+    expect(screen.queryAllByTestId('scheduled-run-cost')).toHaveLength(0)
+    const runs = screen.getAllByTestId('scheduled-run').map((r) => r.textContent ?? '')
+    expect(runs).toHaveLength(3)
+    for (const run of runs) expect(run).not.toMatch(/\$|0,3375|12\s?000|jetons/)
+    expect(screen.getByTestId('scheduled-cost').textContent).toMatch(/Plafond/)
   })
 
   it('actions : lancer maintenant, pause, suppression confirmée', async () => {

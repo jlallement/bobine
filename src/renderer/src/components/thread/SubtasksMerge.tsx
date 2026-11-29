@@ -394,7 +394,7 @@ export function SubtasksMergeFooter({
     }
   }
   const errorLine = error && (
-    <div className="browser-error git-error" data-testid="subtasks-merge-error">
+    <div role="alert" className="browser-error git-error" data-testid="subtasks-merge-error">
       {error}
     </div>
   )

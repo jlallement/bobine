@@ -6,8 +6,7 @@ import { conversationChanges } from '@shared/changes'
 import { endedBadly } from '@shared/turn-end'
 import type { TranscriptItem } from '@shared/transcript'
 import { turnTimes, type TurnTime } from '@shared/turn-duration'
-import { formatEstimate, turnCost, type ConversationUsage } from '@shared/usage'
-import { usePresentation } from '../../presentation'
+import { turnCost, type ConversationUsage } from '@shared/usage'
 import { turnDuration } from '../../time'
 import { CopyButton } from '../common/CopyButton'
 import { LineTotals } from '../common/LineTotals'
@@ -195,8 +194,6 @@ export function ReplyFoot({
   onOpenChanges?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
-  // Mode présentation (fiche 159) : aucun montant à l'écran.
-  const presenting = usePresentation()
   if (foot.kind === 'working') return <WorkingFoot since={foot.since} />
   const copy = <CopyButton text={text} label={t('transcript.copyReply')} testId="copy-reply" />
   const { facts } = foot
@@ -239,9 +236,7 @@ export function ReplyFoot({
       )
     })
   }
-  if (facts.cost && !presenting) {
-    parts.push({ key: 'cost', node: <span>{formatEstimate(facts.cost)}</span> })
-  }
+  // Pas de coût sous chaque réponse (fiche 304) : il vit dans le détail de la saisie et Mon activité.
   return (
     <div className="msg-agent-actions reply-foot" data-testid="turn-summary">
       {copy}

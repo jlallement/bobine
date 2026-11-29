@@ -189,14 +189,16 @@ describe('bilan du dernier tour (fiche 185, P4)', () => {
     presentation.on = false
   })
 
-  it('coût en dollars annoncé par l’agent : « ≈ » ; bobcoins de Bob : sans (fiche 245)', () => {
-    const facts = { ms: 5_000, files: 0, added: 0, removed: 0 }
-    renderFoot({ ...facts, cost: { amount: 0.12, currency: 'USD' } })
-    expect(footText()).toContain('≈ 0,12')
-    renderFoot({ ...facts, cost: { amount: 0.02, currency: 'bobcoins' } })
-    const bob = footText()
-    expect(bob).toContain('0,02')
-    expect(bob).not.toContain('≈')
+  it('fiche 304 : aucun coût sous la réponse, en dollars comme en bobcoins ; heure, durée et fichiers restent', () => {
+    // Avant la fiche 304 : « ≈ 0,12 $US » (fiche 245). Le coût vit dans le détail de la saisie
+    // (`UsageMeter`) et Mon activité, plus sous chaque réponse ; la donnée reste (`lastTurnFacts`).
+    const at = new Date().setHours(21, 17, 0, 0)
+    const facts = { ms: 5_000, files: 1, added: 3, removed: 1 }
+    renderFoot({ ...facts, cost: { amount: 0.12, currency: 'USD' } }, at)
+    expect(footText()).toBe('21:17 · 5 s · 1 fichier +3 −1')
+    renderFoot({ ...facts, cost: { amount: 0.02, currency: 'bobcoins' } }, at)
+    expect(footText()).toBe('21:17 · 5 s · 1 fichier +3 −1')
+    expect(footText()).not.toMatch(/0,02|Bobcoin|\$/)
   })
 })
 

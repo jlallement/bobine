@@ -166,7 +166,12 @@ export function attemptOutcome(
     case 'exit':
       if (told.expired) return error('timeout')
       if (!urlSeen) return { status: 'no-page' }
-      return told.failed || told.connected || told.cancelled ? error('failed') : error('stopped')
+      if (told.failed) return error('failed')
+      // Fiche 304 : « Connected » ou « Cancelled » dit sans état relu qui le confirme n'est pas un
+      // échec signalé : l'état relu, sinon inconnu ; « Connected » contredit par « aucune » aussi.
+      if (told.cancelled) return storedState(stored)
+      if (told.connected) return stored === 'none' ? { status: 'unknown' } : storedState(stored)
+      return error('stopped')
   }
 }
 

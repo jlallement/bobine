@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { ipcErrorText } from '../../ipc-errors'
 import { platformFeatures } from '../../platform-features'
+import { isComposing } from '../../ime'
 
 type Image = Extract<PromptAttachment, { kind: 'image' }>
 
@@ -149,7 +150,7 @@ export function QuickEntry() {
   const onKeyDown = (event: KeyboardEvent) => {
     // Touches de l'annotation (rendue dans un portail, ses évènements remontent jusqu'ici).
     if (annotating.current) return
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       void window.api.quick.hide()
     } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

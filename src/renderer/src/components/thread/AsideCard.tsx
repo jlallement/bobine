@@ -1,15 +1,15 @@
 import { MessageCircleQuestion, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HelpLink } from '../help/HelpLink'
-import { asideExcerpt, asideQuote, estimatedTokens, type AsideExchange } from '@shared/aside'
-import type { TranscriptItem } from '@shared/transcript'
-import { costText, formatTokens } from '@shared/usage'
+import { asideQuote, type AsideExchange } from '@shared/aside'
+import { costText } from '@shared/usage'
 import type { AsideState } from '../../useAside'
 import type { ComposerInbox } from '../../useFileDrop'
 import { SpoolMark } from '../common/SpoolMark'
 import { Markdown } from './Markdown'
 import '../../aside.css'
+import { isComposing } from '../../ime'
 
 /**
  * Carte « Aparté » au-dessus de la zone de saisie (fiche 180) : une question à côté, répondue dans
@@ -18,12 +18,9 @@ import '../../aside.css'
  */
 export function AsideCard({
   aside,
-  items,
   inbox
 }: {
   aside: AsideState
-  /** Fil de la conversation : estimation de ce que coûterait « Joindre l'échange récent ». */
-  items: readonly TranscriptItem[]
   /** Zone de saisie de la conversation, où « Ajouter au fil » pose la citation. */
   inbox: ComposerInbox
 }) {
@@ -31,7 +28,6 @@ export function AsideCard({
   const { view, withContext, focusTick } = aside
   const [draft, setDraft] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
-  const tokens = useMemo(() => estimatedTokens(asideExcerpt(items)), [items])
   const busy = view?.status === 'starting' || view?.status === 'answering'
   const exchanges = view?.exchanges ?? []
 
@@ -50,7 +46,7 @@ export function AsideCard({
     setDraft('')
   }
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape') return
+    if (event.key !== 'Escape' || isComposing(event)) return
     event.preventDefault()
     event.stopPropagation()
     aside.close()
@@ -168,7 +164,7 @@ export function AsideCard({
               onChange={(event) => aside.setWithContext(event.target.checked)}
               data-testid="aside-with-context"
             />
-            {t('aside.withContext', { tokens: formatTokens(tokens, true) })}
+            {t('aside.withContext')}
           </label>
           <button
             type="submit"

@@ -202,3 +202,67 @@ describe('historique de la saisie (fiche 227)', () => {
     })
   })
 })
+
+describe('fiche 304 : composition IME et cartes qui attendent', () => {
+  it('caractérisation : hors composition, Échap arrête la réponse, Maj+Tab change de mode, ↑ reprend la file', () => {
+    expect(composerKeyAction(key('Escape'), state({ busy: true }))).toEqual({ kind: 'cancel' })
+    expect(composerKeyAction(key('Escape'), state({ busy: false }))).toEqual({ kind: 'none' })
+    expect(composerKeyAction(key('Tab', { shift: true }), state({ canCycleMode: true }))).toEqual({
+      kind: 'next-mode'
+    })
+    expect(composerKeyAction(key('ArrowUp'), state({ empty: true, hasQueued: true }))).toEqual({
+      kind: 'edit-last-queued'
+    })
+    // Tab seul n'est jamais pris par la saisie.
+    expect(composerKeyAction(key('Tab'), state({ canCycleMode: true }))).toEqual({ kind: 'none' })
+  })
+
+  it('bug : Échap pendant une composition IME n’arrête pas le tour (ni Maj+Tab, ni ↑ ne font rien)', () => {
+    const composing = { composing: true }
+    expect(composerKeyAction(key('Escape', composing), state({ busy: true }))).toEqual({
+      kind: 'none'
+    })
+    expect(
+      composerKeyAction(key('Tab', { shift: true, composing: true }), state({ canCycleMode: true }))
+    ).toEqual({ kind: 'none' })
+    expect(
+      composerKeyAction(key('ArrowUp', composing), state({ empty: true, hasQueued: true }))
+    ).toEqual({ kind: 'none' })
+    // Composition dans un menu ouvert : le menu ne prend pas Échap non plus (déjà le cas).
+    const commands = { open: true, count: 2, active: 0 }
+    expect(composerKeyAction(key('Escape', composing), state({ commands, busy: true }))).toEqual({
+      kind: 'none'
+    })
+    // Historique repris : Échap en composition ne vide pas la saisie.
+    const history = { count: 2, index: 1, blank: false, firstLine: true, lastLine: true }
+    expect(composerKeyAction(key('Escape', composing), state({ history, busy: true }))).toEqual({
+      kind: 'none'
+    })
+  })
+
+  it('Maj+Tab avec une carte qui attend (agent occupé) : la carte ; sans carte : comportement natif', () => {
+    expect(
+      composerKeyAction(key('Tab', { shift: true }), state({ busy: true, cardWaiting: true }))
+    ).toEqual({ kind: 'focus-card' })
+    expect(composerKeyAction(key('Tab', { shift: true }), state({ busy: true }))).toEqual({
+      kind: 'none'
+    })
+    // Le changement de mode (agent prêt) garde la priorité, comme avant.
+    expect(
+      composerKeyAction(
+        key('Tab', { shift: true }),
+        state({ canCycleMode: true, cardWaiting: true })
+      )
+    ).toEqual({ kind: 'next-mode' })
+    // Tab seul, ou Maj+Tab en composition : rien.
+    expect(composerKeyAction(key('Tab'), state({ cardWaiting: true }))).toEqual({ kind: 'none' })
+    expect(
+      composerKeyAction(key('Tab', { shift: true, composing: true }), state({ cardWaiting: true }))
+    ).toEqual({ kind: 'none' })
+    // Menu « / » ouvert : Maj+Tab n'est pas pour lui (pas de choix avec Maj) et mène à la carte.
+    const commands = { open: true, count: 2, active: 0 }
+    expect(
+      composerKeyAction(key('Tab', { shift: true }), state({ commands, cardWaiting: true }))
+    ).toEqual({ kind: 'focus-card' })
+  })
+})

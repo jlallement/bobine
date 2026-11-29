@@ -163,10 +163,43 @@ describe('accueil du premier lancement (fiche 188)', () => {
     )
     rerender()
     const replied = screen.getByTestId('onboarding-replied').textContent ?? ''
-    expect(replied.replace(/[\u00a0\u202f]/g, ' ')).toContain('≈ 0,00 $US')
+    // Fiche 304 : plus de coût ni de jetons après l'essai (avant : « Coût ≈ 0,00 $US »).
+    expect(replied).not.toMatch(/Coût|\$US|jetons/)
     expect(screen.getByTestId('onboarding-model-missed').textContent).toContain(
       'Répondu avec opencode/Hy4 flash Free, pas openai/GPT-6.2 Astra'
     )
+  })
+
+  it('fiche 304 : étape Essai sans coût ni jetons, avant comme après ; le modèle reste dit', async () => {
+    const { rerender } = await setup()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-continue')))
+    await act(async () => resolveCheck({ state: 'ready', level: 'connect', ms: 900 }))
+    rerender()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-continue')))
+    rerender()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-trial-folder')))
+    rerender()
+    const before = screen.getByTestId('onboarding').textContent ?? ''
+    expect(before).not.toMatch(/Coût|coût|\$US|jetons/)
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () =>
+      resolveCheck({
+        state: 'ready',
+        level: 'reply',
+        ms: 700,
+        reply: 'OK',
+        cost: { amount: 0.0125, currency: 'USD' },
+        tokens: { input: 1091, output: 250 },
+        model: 'factice-rapide'
+      })
+    )
+    rerender()
+    const replied = (screen.getByTestId('onboarding-replied').textContent ?? '').replace(
+      /[\u00a0\u202f]/g,
+      ' '
+    )
+    expect(replied).not.toMatch(/Coût|0,0125|\$US|1 ?091|jetons/)
+    expect(replied).toContain('a répondu en')
   })
 
   it('étape Dossier : « avec votre accord » seulement pour un agent qui demande (fiche 259, D30)', async () => {

@@ -28,7 +28,12 @@ import { SpaceSwitcher } from '../discussion/SpaceSwitcher'
 import { spaceOf } from '../../useSpace'
 import type { AgentQuota } from '@shared/usage'
 import { AgentQuotaStatus } from './AgentQuotaStatus'
-import type { AttentionDetails, AttentionState } from '@shared/attention'
+import {
+  reasonKind,
+  type AttentionDetail,
+  type AttentionDetails,
+  type AttentionState
+} from '@shared/attention'
 import type { ChildLaunch } from '@shared/children'
 import { launchRowId, useChildVisibility, withChildLaunches } from './child-visibility'
 import type { ExportFormat } from '@shared/export'
@@ -156,12 +161,8 @@ export function Sidebar(props: Props) {
   }
   const { snapshot } = props
   const status = snapshot?.status ?? 'idle'
-  // Tour fini, l'agent de la conversation active travaille encore (fiche 255).
-  const afterTurn =
-    status === 'ready' &&
-    props.conversations.some((c) => c.id === props.activeId && c.backgroundWork)
+  const { afterTurn, statusText } = footerStatus(props)
   const agentLabel = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? t('sidebar.agent')
-  const statusText = afterTurn ? t('sidebar.status.background') : agentStatusText(snapshot)
   const launches = props.childLaunches ?? NO_LAUNCHES
   const listed = withChildLaunches(
     props.conversations.filter(
@@ -245,6 +246,7 @@ export function Sidebar(props: Props) {
     <aside
       className={`sidebar${props.open ? '' : ' collapsed'}`}
       aria-hidden={!props.open}
+      inert={!props.open} // repliée : rien n'y prend le focus (fiche 304)
       style={{ '--sidebar-width': `${shownWidth}px` } as CSSProperties}
     >
       <div
@@ -436,10 +438,40 @@ export function Sidebar(props: Props) {
   )
 }
 
-/** Statut de l'agent au pied de la barre ; connexion expirée en pleine conversation (recette 0.9, D10). */
-function agentStatusText(snapshot: AgentSnapshot | null): string {
+/**
+ * Pied de la barre : travail après le tour (fiche 255 : tour fini, l'agent de la conversation
+ * active travaille encore), sinon le statut de l'agent.
+ */
+function footerStatus(
+  props: Pick<Props, 'snapshot' | 'conversations' | 'activeId' | 'attentionDetails'>
+): {
+  afterTurn: boolean
+  statusText: string
+} {
+  const { snapshot, activeId } = props
+  const afterTurn =
+    snapshot?.status === 'ready' &&
+    props.conversations.some((c) => c.id === activeId && c.backgroundWork)
+  if (afterTurn) return { afterTurn, statusText: i18next.t('sidebar.status.background') }
+  const waiting = activeId ? props.attentionDetails?.[activeId] : undefined
+  return { afterTurn, statusText: agentStatusText(snapshot, waiting) }
+}
+
+/**
+ * Statut de l'agent au pied de la barre ; connexion expirée en pleine conversation (recette 0.9,
+ * D10). Fiche 304 : pendant un tour, ce qu'attend la conversation ouverte, dans les mots du fil
+ * (« Attend votre accord », « Attend votre réponse »), puis les nouvelles tentatives réseau ;
+ * « Répond… » seulement quand c'est vraiment l'agent qui travaille.
+ */
+function agentStatusText(snapshot: AgentSnapshot | null, waiting?: AttentionDetail): string {
   const refused = refusedTurnText(snapshot?.blocker, 'status')
   if (refused) return refused
+  if (snapshot?.status === 'busy' && waiting && reasonKind(waiting.reason) === 'request') {
+    return i18next.t(waiting.reason === 'permission' ? 'activity.permission' : 'activity.question')
+  }
+  if (snapshot?.unreachable || snapshot?.retry?.at !== undefined) {
+    return i18next.t('sidebar.status.retrying')
+  }
   return i18next.t(`sidebar.status.${snapshot?.status ?? 'idle'}`)
 }
 

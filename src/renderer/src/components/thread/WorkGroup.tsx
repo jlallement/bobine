@@ -4,9 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { childState, type ChildProposalItem, type ChildVerdict } from '@shared/children'
 import type { MergeRowState } from '@shared/children-merge'
 import type { TranscriptItem } from '@shared/transcript'
-import { costText, digestsPartial } from '@shared/usage'
 import { groupWorkIds, type WorkGroupData, type WorkGroupRow } from '@shared/work-groups'
-import { usePresentation } from '../../presentation'
 import { useChildTools } from '../roles/RoleWork'
 import { childModelAllowed, useMotherModel } from '../sidebar/child-options'
 import {
@@ -22,7 +20,8 @@ import { SubtasksMergeFooter, useChildrenMerge, type ChildrenMergeState } from '
 import { RoleRequestBubble, useNow } from './WorkCard'
 import { LaunchedRow, type RowWork } from './WorkGroupRow'
 import { WorkLayoutContext } from './work-layout-context'
-import { currentReport, relayOf, workState, workUsage, type WorkState } from './work-card'
+import { takeFreeFocus } from './card-focus'
+import { currentReport, relayOf, workState, type WorkState } from './work-card'
 
 /**
  * Carte de groupe (fiche 264, écran D des maquettes de la fiche 260) : les travaux proposés par
@@ -60,7 +59,6 @@ export function WorkGroup({
   onRespond: RespondElicitation
 }) {
   const { t } = useTranslation()
-  const presenting = usePresentation()
   const proposed = useMemo(
     () => group.rows.flatMap((row) => (row.proposal ? [row.proposal] : [])),
     [group.rows]
@@ -79,10 +77,11 @@ export function WorkGroup({
   const [starts] = useState<StartRegistry>(() => new Map())
   const card = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState(0)
-  // La carte prend le focus à l'apparition si elle attend une réponse : on répond sans la souris.
+  // La carte prend le focus à l'apparition si elle attend une réponse et qu'il est libre : jamais
+  // à la saisie où l'on écrit (fiche 304) ; on y vient par un clic ou Maj+Tab.
   const askedAtMount = useRef(pending.length > 0)
   useEffect(() => {
-    if (askedAtMount.current) card.current?.focus({ preventScroll: true })
+    if (askedAtMount.current) takeFreeFocus(card.current)
   }, [])
 
   const works = useRowWorks(group, info)
@@ -115,19 +114,8 @@ export function WorkGroup({
       if (row) starts.get(row.proposal.requestId)?.()
     }
   }
-  // Un coût par carte (fiche 266) : « gratuit » seulement si chaque travail l'est ; des travaux
-  // qui ont répondu sans coût connu : la somme connue, « + coût inconnu » (revue UX).
-  const digests = works
-    .filter((w) => !['running', 'waiting', 'pending'].includes(w.state))
-    .map((w) => workUsage(currentReport(w.card), w.child))
-  const partial = presenting ? undefined : digestsPartial(digests)
-  const cost = partial && costText(partial.total, partial.free)
-  const costLabel =
-    partial && partial.missing > 0 ? t('usage.costPartial', { cost: cost ?? '' }) : cost
-  const costTip =
-    partial && partial.missing > 0
-      ? t('usage.costPartialTip', { count: partial.missing })
-      : undefined
+  // Pas de coût sur la carte (fiche 304, avant : fiche 266) : il vit dans le détail de la saisie
+  // et Mon activité ; les plafonds protègent.
   const head = groupCounts(group, works, (id) => rowMerge(merging, id, items).mergeState)
   return (
     <div
@@ -135,6 +123,7 @@ export function WorkGroup({
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      data-awaiting={pending.length > 0 ? '' : undefined}
       data-testid="work-group"
       data-pending={pending.length}
       data-stage={pending.length > 0 ? 'proposed' : works.length > 0 ? 'working' : 'decided'}
@@ -156,12 +145,6 @@ export function WorkGroup({
         {head.length > 0 && (
           <span className="work-group-sub" data-testid="work-group-counts">
             · {head.map((c) => t(c.key, { count: c.count })).join(', ')}
-          </span>
-        )}
-        <span className="grow" />
-        {costLabel && (
-          <span className="work-group-cost" data-testid="work-group-cost" title={costTip}>
-            {costLabel}
           </span>
         )}
       </div>

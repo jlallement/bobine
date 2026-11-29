@@ -165,7 +165,11 @@ export function MemoryProposalCard({ item }: { item: MemoryProposalItem }) {
           </span>
         )}
       </div>
-      {error && <div className="memory-error">{error}</div>}
+      {error && (
+        <div role="alert" className="memory-error">
+          {error}
+        </div>
+      )}
     </div>
   )
 }

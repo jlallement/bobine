@@ -82,7 +82,7 @@ export function FolderCommitBar({
         />
       )}
       {error && (
-        <div className="browser-error git-error" data-testid="changes-commit-error">
+        <div role="alert" className="browser-error git-error" data-testid="changes-commit-error">
           <CommandText text={error} />
         </div>
       )}

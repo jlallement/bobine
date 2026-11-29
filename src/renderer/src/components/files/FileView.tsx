@@ -19,6 +19,7 @@ import { markdownSourceWanted, setMarkdownSourceWanted } from '../../files-state
 import { FileActionItems, FileActionsMenu, type FileActions } from './FileActions'
 import { CodeView, type CodeNotes } from './CodeView'
 import type { OpenContent } from './useFilesTab'
+import { isComposing } from '../../ime'
 
 interface Props {
   /**
@@ -435,7 +436,7 @@ function ImageView({ url, name, size }: { url: string; name: string; size: strin
   const dimensions = natural ? `${natural.width} × ${natural.height}` : undefined
   const scale = natural && !actual ? smallImageScale(natural.width, natural.height) : 1
   const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'Escape') setActual(false)
+    if (event.key === 'Escape' && !isComposing(event)) setActual(false)
   }
   return (
     <div className={`file-image${actual ? ' actual' : ''}`} data-testid="file-image">

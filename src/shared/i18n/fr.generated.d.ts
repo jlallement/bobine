@@ -7,6 +7,7 @@ export type FrResources = {
       readonly starting: 'Démarrage…'
       readonly ready: 'Prêt'
       readonly busy: 'Répond…'
+      readonly retrying: 'Nouvelle tentative…'
       readonly background: 'Travaille encore…'
       readonly error: 'Erreur'
       readonly exited: 'Arrêté (planté)'
@@ -233,6 +234,7 @@ export type FrResources = {
       readonly default: 'Répondre à l’agent…'
       readonly starting: 'Démarrage de l’agent…'
       readonly busy: 'Ajouter une suite (envoyée à la fin de la réponse)…'
+      readonly waiting: 'Répondez dans la carte ci-dessus (Maj+Tab), ou ajoutez une suite…'
       readonly error: 'L’agent n’a pas pu démarrer : écrivez pour réessayer'
       readonly exited: 'Écrivez pour relancer l’agent…'
       readonly 'needs-action': 'Action requise avant de commencer'
@@ -1044,7 +1046,6 @@ export type FrResources = {
       readonly appTools_many: '{{count}} outils dans cette conversation'
       readonly appTools_other: '{{count}} outils dans cette conversation'
       readonly appToolsShow: 'Voir les outils'
-      readonly appToolsTokens: '≈ {{tokens}} jetons'
       readonly appToolsNext_one: 'Au prochain démarrage de l’agent : {{count}} outil'
       readonly appToolsNext_many: 'Au prochain démarrage de l’agent : {{count}} outils'
       readonly appToolsNext_other: 'Au prochain démarrage de l’agent : {{count}} outils'
@@ -1190,7 +1191,7 @@ export type FrResources = {
       }
       readonly commitDraft: {
         readonly label: 'Message de commit rédigé par l’agent'
-        readonly hint: 'Session à part, environ 10 000 jetons par commit (≈ 0,03 Bobcoin chez IBM Bob).'
+        readonly hint: 'Une petite session à part, à chaque commit.'
       }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
@@ -1610,9 +1611,9 @@ export type FrResources = {
         readonly resetHint: 'Tout ce que Bobine garde ici part à la corbeille ; projets et agents ne bougent pas.'
         readonly resetAction: 'Réinitialiser…'
         readonly confirmTitle: 'Réinitialiser Bobine ?'
-        readonly lead: 'Bobine se ferme, met ses données à la corbeille (rien n’est perdu tant qu’elle n’est pas vidée), puis redémarre comme au premier lancement.'
-        readonly leadUninstall: 'Bobine se ferme, met ses données à la corbeille (rien n’est perdu tant qu’elle n’est pas vidée), puis part elle aussi à la corbeille.'
-        readonly leadClose: 'Bobine se ferme et met ses données à la corbeille (rien n’est perdu tant qu’elle n’est pas vidée) ; relancez-la ensuite.'
+        readonly lead: 'Bobine se ferme, met ses données à la corbeille (récupérables tant qu’elle n’est pas vidée), puis redémarre comme au premier lancement.'
+        readonly leadUninstall: 'Bobine se ferme, met ses données à la corbeille (récupérables tant qu’elle n’est pas vidée), puis part elle aussi à la corbeille.'
+        readonly leadClose: 'Bobine se ferme et met ses données à la corbeille (récupérables tant qu’elle n’est pas vidée) ; relancez-la ensuite.'
         readonly trashHead: 'Part à la corbeille'
         readonly keepHead: 'Reste en place'
         readonly kind: {
@@ -1623,7 +1624,7 @@ export type FrResources = {
           readonly other: 'Journaux, cache et le reste'
         }
         readonly countSize: '{{count}} · {{size}}'
-        readonly keychain: 'Et la clé « Bobine Safe Storage » du trousseau, qui chiffre les clés d’API.'
+        readonly keychain: 'Sauf la clé « Bobine Safe Storage » du trousseau, qui chiffre les clés d’API : elle est supprimée définitivement. Les clés d’API enregistrées dans Bobine seront à recoller, même si vous remettez ses données.'
         readonly keepProjects: 'Vos projets et leurs worktrees'
         readonly keepAgents: 'Les agents : leurs connexions, réglages et sessions'
         readonly app: 'L’app Bobine'
@@ -1637,7 +1638,7 @@ export type FrResources = {
         readonly temporaryNoReset: 'Un profil temporaire ne se réinitialise pas : fermez-le, il est effacé.'
         readonly trashFolder: 'Bobine — données du'
         readonly readmeName: 'LISEZ-MOI.txt'
-        readonly readme: 'Données de Bobine mises à la corbeille par « Réinitialiser Bobine ». Pour les récupérer, quittez Bobine et remettez chaque élément à l’endroit indiqué (« nom  <-  d’où il vient »).'
+        readonly readme: 'Données de Bobine mises à la corbeille par « Réinitialiser Bobine ». Pour les récupérer, quittez Bobine et remettez chaque élément à l’endroit indiqué (« nom  <-  d’où il vient »). Une ligne « - Bobine Safe Storage » en fin de liste : la clé du trousseau qui chiffrait les clés d’API a été supprimée ; recollez vos clés d’API dans Réglages.'
       }
       readonly restore: {
         readonly label: 'Restaurer une sauvegarde'
@@ -1880,6 +1881,7 @@ export type FrResources = {
       readonly file: 'Fichier de {{agent}}'
       readonly fileFix: 'Rien n’y est écrit tant qu’il est illisible : corrigez-le.'
       readonly disabled: 'désactivé'
+      readonly byAgent: 'connexion par {{agent}} : état dans Réglages › Serveurs MCP'
       readonly testing: 'test…'
       readonly errorFix: 'Vérifiez sa commande ou son adresse dans Réglages › Serveurs MCP.'
       readonly none: 'aucun serveur configuré'
@@ -2232,7 +2234,8 @@ export type FrResources = {
       readonly discussion: 'L’agent n’a encore modifié aucun document de cette discussion.'
     }
     readonly sinceLastCommit: '· depuis le dernier commit'
-    readonly reverted: 'annulée'
+    readonly reverted: 'remis'
+    readonly revertedNote: 'Remis dans son état d’avant la conversation : ce changement n’est plus dans le fichier.'
     readonly revert: 'Annuler cette modification'
     readonly revertLabel: 'Annuler la modification de {{path}}'
     readonly open: 'Ouvrir avec l’app par défaut'
@@ -4770,7 +4773,7 @@ export type FrResources = {
     readonly placeholder: 'Une question à côté, sans rien ajouter à la conversation…'
     readonly placeholderMore: 'Une autre question à côté…'
     readonly question: 'Question en aparté'
-    readonly withContext: 'Joindre l’échange récent (≈ {{tokens}} jetons)'
+    readonly withContext: 'Joindre l’échange récent'
     readonly ask: 'Demander'
     readonly error: {
       readonly busy: 'L’aparté répond encore : attendez sa réponse.'
@@ -5302,14 +5305,11 @@ export type FrResources = {
       readonly title: '{{agent}} répond-il ?'
       readonly subtitle: 'Un message d’essai très court, pour vérifier que tout marche de bout en bout.'
       readonly toSend: 'Message à envoyer :'
-      readonly cost: 'Coût : celui d’un message très court, rien avec un modèle gratuit. Le montant exact s’affiche après, si l’agent le donne.'
       readonly model: 'Modèle : {{model}}'
       readonly send: 'Envoyer le message d’essai'
       readonly waiting: 'En attente de la réponse…'
       readonly waitingFor: '{{seconds}} s · {{max}} s au plus'
       readonly repliedTitle: '{{agent}} a répondu en {{seconds}} s'
-      readonly cost2: 'Coût {{amount}}'
-      readonly tokens: '{{input}} jetons envoyés · {{output}} reçus'
       readonly toolRefused: 'Il a voulu utiliser un outil : refusé pendant l’essai.'
       readonly cancelled: 'Essai annulé. L’agent a été arrêté.'
       readonly modelMissed: 'Répondu avec {{model}}, pas {{requested}} (celui de vos conversations) : {{agent}} ne l’a pas pris pour cet essai.'

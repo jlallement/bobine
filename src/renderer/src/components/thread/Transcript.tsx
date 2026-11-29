@@ -64,6 +64,7 @@ import { TurnLimitCard } from './TurnLimitCard'
 import { entryKey, entryKind, ItemBoundary } from '../common/SafeBoundary'
 import { Compaction, HandoverDivider } from './ThreadMarkers'
 import { useRoundtableThread } from './RoundtableTurn'
+import { isComposing } from '../../ime'
 
 /** Avis de l'app qui renvoient au journal (fiche 194) : un lien « Afficher le journal ». */
 const SHOW_LOG_NOTICES: ReadonlySet<string> = new Set(['appTools.serverDown'])
@@ -522,7 +523,7 @@ const MessageItem = memo(function MessageItem({
               e.preventDefault()
               submit()
             }
-            if (e.key === 'Escape') setEditing(null)
+            if (e.key === 'Escape' && !isComposing(e)) setEditing(null)
           }}
           data-testid="message-edit-input"
         />

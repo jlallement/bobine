@@ -210,13 +210,16 @@ describe('connexion d’un serveur MCP par l’agent : moteur (fiche 293, ADR-00
     expect(t.last()?.status).toBe('connected')
   })
 
-  it('« Connected to » sans connexion relue : erreur, pas « connecté »', async () => {
+  it('« Connected to » sans connexion relue : pas « connecté » (fiche 304 : état inconnu, pas « échec »)', async () => {
     const t = setup()
     await t.engine.connect('opencode', 'figma', t.workspace)
     t.attempt().write(SUCCESS)
     t.attempt().end(0)
     await flush()
-    expect(t.last()).toMatchObject({ status: 'error', reason: 'failed' })
+    expect(t.last()?.status).not.toBe('connected')
+    // Avant la fiche 304 : `error`/`failed`, « OpenCode a signalé un échec », qu'il n'avait pas dit.
+    expect(t.last()).toMatchObject({ status: 'unknown' })
+    expect(t.last()).not.toHaveProperty('reason')
   })
 
   it('expiration relevée : « Authorization expired », « Failed », code 0 → pas de réponse', async () => {
@@ -744,5 +747,76 @@ describe('issue d’une tentative (fiche 293)', () => {
       status: 'error',
       reason: 'stopped'
     })
+  })
+})
+
+/**
+ * Fiche 304 (chasse 1.3, Figma 21:09) : OpenCode dit « Connected » (ou « Cancelled ») mais l'état
+ * n'a pas pu être relu, ou dit le contraire : jamais « La connexion n'a pas abouti · OpenCode a
+ * signalé un échec », qu'il n'a pas dit.
+ */
+describe('fin dite par OpenCode, état relu (fiche 304)', () => {
+  const exit = { kind: 'exit' } as const
+  it('caractérisation : échec dit → échec ; rien dit → arrêtée ; pas de page → pas de page', () => {
+    expect(attemptOutcome(exit, { failed: true }, true, 'none')).toEqual({
+      status: 'error',
+      reason: 'failed'
+    })
+    expect(attemptOutcome(exit, { failed: true }, true, undefined)).toEqual({
+      status: 'error',
+      reason: 'failed'
+    })
+    expect(attemptOutcome(exit, {}, true, 'none')).toEqual({ status: 'error', reason: 'stopped' })
+    expect(attemptOutcome(exit, { connected: true }, false, undefined)).toEqual({
+      status: 'no-page'
+    })
+    expect(attemptOutcome(exit, { connected: true }, true, 'connected')).toEqual({
+      status: 'connected'
+    })
+  })
+
+  it('« Connected » dit, état illisible ou inconnu → état inconnu', () => {
+    expect(attemptOutcome(exit, { connected: true }, true, undefined)).toEqual({
+      status: 'unknown'
+    })
+    expect(attemptOutcome(exit, { connected: true }, true, 'unknown')).toEqual({
+      status: 'unknown'
+    })
+  })
+
+  it('« Connected » dit mais état relu « aucune » : contradiction → état inconnu, pas « échec »', () => {
+    expect(attemptOutcome(exit, { connected: true }, true, 'none')).toEqual({ status: 'unknown' })
+  })
+
+  it('« Connected » dit, état relu « expirée » : l’état relu', () => {
+    expect(attemptOutcome(exit, { connected: true }, true, 'expired')).toEqual({
+      status: 'expired'
+    })
+  })
+
+  it('« Cancelled » dit : comme « Annuler » (aucune → à connecter, illisible → inconnu)', () => {
+    expect(attemptOutcome(exit, { cancelled: true }, true, 'none')).toEqual({
+      status: 'to-connect'
+    })
+    expect(attemptOutcome(exit, { cancelled: true }, true, undefined)).toEqual({
+      status: 'unknown'
+    })
+  })
+
+  it('échec dit avec « Connected » : l’échec l’emporte (OpenCode l’a dit)', () => {
+    expect(attemptOutcome(exit, { connected: true, failed: true }, true, 'none')).toEqual({
+      status: 'error',
+      reason: 'failed'
+    })
+  })
+
+  it('bout en bout : « Connected to figma », `auth list` illisible → ligne « état inconnu »', async () => {
+    const t = setup()
+    await t.engine.connect('opencode', 'figma', t.workspace)
+    t.attempt().write(SUCCESS)
+    t.world.authList = 'pas du JSON'
+    t.attempt().end(0)
+    await flush()
+    expect(t.last()?.status).toBe('unknown')
   })
 })

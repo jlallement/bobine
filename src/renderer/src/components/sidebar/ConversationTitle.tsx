@@ -4,6 +4,7 @@ import { useState, type KeyboardEvent } from 'react'
 import type { ConversationSummary } from '@shared/agent'
 import { ConversationMenuItems, type ConversationActions } from './ConversationMenu'
 import { useTranslation } from 'react-i18next'
+import { isComposing } from '../../ime'
 
 /**
  * Titre de la conversation dans la barre de titre (fiche 049), aligné à gauche : un clic ouvre le
@@ -34,6 +35,8 @@ export function ConversationTitle({
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+          // Composition IME : Entrée la valide, Échap l'annule ; rien pour le titre (fiche 304).
+          if (isComposing(e)) return
           if (e.key === 'Enter') finish(true)
           if (e.key === 'Escape') finish(false)
         }}

@@ -140,6 +140,7 @@ export async function parcoursOutilsSuite(scheme) {
             await ui.send('/scenario terminal')
             // La commande est montrée avant de partir : « Lancer » (1).
             await ui.waitFor(`!!${ui.$('questions')}`)
+            await ui.toCard()
             await ui.press('1')
             await ui.ready()
             await ui.waitFor(`${TERMINAL_TEXT}.includes('bonjour du terminal 42')`)

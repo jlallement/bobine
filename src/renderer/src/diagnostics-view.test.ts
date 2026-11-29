@@ -38,6 +38,51 @@ describe('diagnostic — serveurs MCP (fiche 061)', () => {
     expect(group.checks[1]?.action).toBe('open-mcp-settings')
   })
 
+  it('fiche 304 : serveur connecté par l’agent — jamais « test… » ni compté en cours, affiché comme tel', () => {
+    const figma = {
+      ...server('figma'),
+      transport: 'http',
+      url: 'https://mcp.figma.com/mcp',
+      authPreset: 'figma'
+    } as McpServerEntry
+    const opencode: McpAgentView = {
+      ...view,
+      profileId: 'opencode',
+      label: 'OpenCode',
+      servers: [figma]
+    }
+    const group = mcpGroup(
+      [opencode],
+      () => undefined,
+      (e) => e
+    )
+    // Typographie française : espace insécable avant « : ».
+    const plain = (text: string | undefined) => text?.replace(/\u00a0/g, ' ')
+    expect(group.checks.map((c) => [c.label, c.level, plain(c.detail)])).toEqual([
+      [
+        'figma (OpenCode, global)',
+        'optional',
+        'connexion par OpenCode : état dans Réglages › Serveurs MCP'
+      ]
+    ])
+    expect(group.checks[0]?.action).toBe('open-mcp-settings')
+    expect(group.checks.some((c) => c.level === 'pending')).toBe(false)
+    // Désactivé : « désactivé », comme les autres.
+    const off = mcpGroup(
+      [{ ...opencode, servers: [{ ...figma, enabled: false }] }],
+      () => undefined,
+      (e) => e
+    )
+    expect(off.checks[0]?.detail).toBe('désactivé')
+    // Un résultat de test ancien (avant la fiche 293) n'est pas repris pour lui.
+    const stale = mcpGroup(
+      [opencode],
+      () => ({ ok: false, error: '401', ms: 1 }),
+      (e) => e
+    )
+    expect(stale.checks[0]?.level).toBe('optional')
+  })
+
   it('aucun serveur, lecture, fichier illisible', () => {
     expect(
       mcpGroup(

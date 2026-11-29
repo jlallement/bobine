@@ -120,6 +120,17 @@ describe('Réglages › page de l’agent : clé d’API', () => {
     expect(state()).toBe('Aucune')
   })
 
+  it('fiche 304 : la clé refusée est annoncée aux lecteurs d’écran (role « alert »)', async () => {
+    const save = vi.fn(async () => {
+      throw new Error('Clé invalide : elle contient des espaces.')
+    })
+    render(<Harness initial={KEY} save={save} />)
+    type('cle avec espaces')
+    const error = await screen.findByTestId('api-key-error')
+    expect(error.getAttribute('role')).toBe('alert')
+    expect(screen.getByRole('alert').textContent).toBe('Clé invalide : elle contient des espaces.')
+  })
+
   it('clé illisible (nom de l’app changé) : dit, puis ressaisie, de nouveau « Enregistrée »', async () => {
     render(
       <Harness initial={{ ...KEY, stored: true, unreadable: true }} save={vi.fn(async () => {})} />

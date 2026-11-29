@@ -388,10 +388,12 @@ async function siteGuard(ui, foreign) {
     'page affichée sur un site non accordé : carte d’accord avant que l’agent la lise'
   )
   await ui.shot('28h-site-affiche-accord')
+  await ui.toCard()
   await ui.press('3')
   await ui.ready()
   await ui.send('/scenario page-affichee')
   await ui.waitFor(`!!${ui.$('questions')}`)
+  await ui.toCard()
   await ui.press('1')
   await ui.ready()
 }

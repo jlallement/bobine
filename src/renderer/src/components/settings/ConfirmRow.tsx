@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isComposing } from '../../ime'
 
 /**
  * Confirmation d'une suppression ou d'une révocation, dans la ligne même (fiche 126) : une phrase,
@@ -27,7 +28,7 @@ export function ConfirmRow({
       role="group"
       aria-label={message}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape') return
+        if (event.key !== 'Escape' || isComposing(event)) return
         // Échap referme la confirmation, pas la fenêtre des réglages.
         event.stopPropagation()
         onCancel()

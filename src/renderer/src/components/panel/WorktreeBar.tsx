@@ -387,7 +387,7 @@ export function WorktreeBar({
         />
       )}
       {error && (
-        <div className="browser-error git-error" data-testid="worktree-error">
+        <div role="alert" className="browser-error git-error" data-testid="worktree-error">
           <CommandText text={error} />
         </div>
       )}

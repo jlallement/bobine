@@ -9333,6 +9333,12 @@ kbd {
   font-size: 12px;
   padding: 0 4px;
 }
+/* Fichier remis dans son état d'avant (fiche 304) : nom et totaux barrés, hors du total. */
+.changes-file.reverted .changes-name,
+.changes-file.reverted .changes-stats {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
 
 /* ===== Puce de branche dans la zone de saisie (fiches 037, 049) ===== */
 

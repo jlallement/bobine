@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tip } from '../common/Menus'
+import { isComposing } from '../../ime'
 
 /**
  * Barre de recherche dans la conversation (fiche 086), en haut à droite du fil : Entrée suivant,
@@ -41,7 +42,7 @@ export function FindBar({
       event.preventDefault()
       if (event.shiftKey) onPrevious()
       else onNext()
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       onClose()
     }

@@ -73,7 +73,7 @@ export function InstallDialog() {
             ))}
           </div>
           {error && (
-            <p className="confirm-text install-error" data-testid="install-error">
+            <p role="alert" className="confirm-text install-error" data-testid="install-error">
               {error}
             </p>
           )}

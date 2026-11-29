@@ -26,8 +26,9 @@ export async function onboardingSuite(scheme) {
 
 /**
  * Coût de l'essai pour un agent qui ne le donne pas par ACP mais l'écrit dans sa base, comme Bob
- * (recette 0.10, D10) : montré sur l'écran de succès et gardé dans le journal de consommation,
- * bien que la suppression de la session d'essai efface sa ligne dans la base de l'agent.
+ * (recette 0.10, D10) : gardé dans le journal de consommation (plus montré sur l'écran de succès
+ * depuis la fiche 304), bien que la suppression de la session d'essai efface sa ligne dans la base
+ * de l'agent.
  */
 async function bobCost(scheme) {
   const { userData, trial } = fresh()

@@ -341,9 +341,7 @@ export function App() {
   }
   // Aparté (fiche 180) : au-dessus de la saisie, dans le fil comme sur l'accueil d'une conversation
   // vide (sinon l'aparté répondait, et se payait, sans carte où le lire).
-  const asideCard = aside.visible && (
-    <AsideCard aside={aside} items={transcript.items} inbox={composerInbox} />
-  )
+  const asideCard = aside.visible && <AsideCard aside={aside} inbox={composerInbox} />
   // Rôles (fiche 223) : menu `@`, une fille par rôle cité ; « + Nouveau rôle » ouvre l'assistant
   // prérempli du nom tapé, « Gérer » Réglages › Rôles.
   const composerRoles = useComposerRoles(c.activeSummary, c.settings?.profiles ?? [], c.warn, {
@@ -388,6 +386,7 @@ export function App() {
       usage={transcript.usage}
       sentHistory={transcript.sentHistory}
       usageActions={guards.usageActions}
+      waiting={c.activeId ? c.attentionDetails?.[c.activeId]?.reason : undefined}
       autoFocus
       onSend={send}
       onSearchFiles={c.searchFiles}
@@ -575,6 +574,7 @@ export function App() {
                     >
                       <button
                         className="icon-button no-drag"
+                        aria-label={panel.open ? t('app.hidePanel') : t('app.showPanel')}
                         onClick={() => panel.update({ open: !panel.open })}
                         data-testid="panel-toggle"
                       >

@@ -15,6 +15,7 @@ import type { CodeLine } from '../../code-lines'
 import { placeNotes } from '../../file-notes'
 import { FILE_FIND_EVENT, FILE_GOTO_EVENT } from '../../files-state'
 import { FileFind, GotoBar } from './CodeBars'
+import { isComposing } from '../../ime'
 
 /** Remarques sur ce fichier (fiche 271, L3) : celles de la file commune (fiche 085). */
 export interface CodeNotes {
@@ -164,7 +165,7 @@ function DraftEditor({
   const { t } = useTranslation()
   const [text, setText] = useState(draft.text)
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       event.stopPropagation()
       onCancel()

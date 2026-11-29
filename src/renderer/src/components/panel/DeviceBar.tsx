@@ -54,6 +54,7 @@ import {
   type ThemeChoice
 } from './device-bar-model'
 import '../../device-bar.css'
+import { isComposing } from '../../ime'
 
 /** `t` des fonctions pures du modèle : clés construites à partir de la liste d'appareils. */
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -588,10 +589,12 @@ function SizeField({
 }) {
   const cancelled = useRef(false)
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Composition IME : Entrée la valide, Échap l'annule (fiche 304).
+    if (isComposing(event)) return
     if (event.key === 'Enter') {
       event.preventDefault()
       if (draft !== undefined) onCommit(draft)
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       event.stopPropagation()
       cancelled.current = true

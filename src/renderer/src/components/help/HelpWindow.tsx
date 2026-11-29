@@ -11,6 +11,7 @@ import { queryTerms, searchGuide, type SearchResult } from '../../help/search'
 import { firstMatch, highlightTerms } from '../../help/page-highlight'
 import { HelpMarkdown } from './HelpMarkdown'
 import '../../help.css'
+import { isComposing } from '../../ime'
 
 const PLACE_KEY = 'bobine-help-place'
 
@@ -278,7 +279,7 @@ export function HelpWindow() {
                     : searchGuide(guide.sections, guide.titles, query)
                 const result = fresh[searched === query ? selected : 0]
                 if (result) openResult(result)
-              } else if (e.key === 'Escape' && query) {
+              } else if (e.key === 'Escape' && query && !isComposing(e)) {
                 e.preventDefault()
                 clearSearch()
               }

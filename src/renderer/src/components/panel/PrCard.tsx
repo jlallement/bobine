@@ -228,7 +228,7 @@ export function PrCard({
         </div>
       )}
       {error && (
-        <div className="browser-error git-error" data-testid="pr-action-error">
+        <div role="alert" className="browser-error git-error" data-testid="pr-action-error">
           {error}
         </div>
       )}

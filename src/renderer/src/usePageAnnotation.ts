@@ -18,6 +18,7 @@ import {
 import { ipcErrorText } from './ipc-errors'
 import { composePageImage } from './page-annotation'
 import { pageNotes, usePageNotes } from './page-notes-store'
+import { isComposing } from './ime'
 
 /** Couleurs si le thème n'en donne pas. */
 const FALLBACK: PageLayerTheme = {
@@ -163,7 +164,7 @@ export function usePageAnnotation(
   useEffect(() => {
     if (!annotating) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event)) return
       const target = event.target instanceof Element ? event.target : null
       if (target && target !== document.body && !target.closest('[data-testid="browser-tab"]')) {
         return

@@ -24,6 +24,7 @@ import type { FileActions } from './FileActions'
 import { FileTree, type TreeRow } from './FileTree'
 import type { FilesTabModel } from './useFilesTab'
 import type { FilterHit } from './useFileFilter'
+import { isComposing } from '../../ime'
 
 /** Touches d'un raccourci du menu, telles qu'affichées. */
 export const shortcutKeys = (command: MenuCommand) =>
@@ -65,7 +66,7 @@ export function TreePane(props: {
     else open(hit)
   }
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       event.stopPropagation()
       if (search.query) search.setQuery('')

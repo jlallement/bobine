@@ -76,6 +76,20 @@ describe('QuestionCard', () => {
     expect(onSubmit).toHaveBeenCalledWith({ couleur_custom: 'vert' })
   })
 
+  it('« Autre » (fiche 304) : en composition IME, Échap reste dans le champ, Entrée n’envoie pas', () => {
+    const { onSubmit } = setup([couleur])
+    const other = screen.getByTestId('choice-other') as HTMLInputElement
+    other.focus()
+    fireEvent.change(other, { target: { value: 'みどり' } })
+    fireEvent.keyDown(other, { key: 'Escape', isComposing: true })
+    expect(document.activeElement).toBe(other)
+    fireEvent.keyDown(other, { key: 'Enter', isComposing: true })
+    expect(onSubmit).not.toHaveBeenCalled()
+    // Hors composition : Échap rend le focus à la carte, comme avant.
+    fireEvent.keyDown(other, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByTestId('questions'))
+  })
+
   it('choix multiple : cocher plusieurs options puis « Envoyer » ; « Passer » saute', () => {
     const { onSubmit, onSkip } = setup([garnitures])
     fireEvent.click(screen.getByText('Olives'))

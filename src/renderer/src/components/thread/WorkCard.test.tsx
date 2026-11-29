@@ -7,7 +7,14 @@
  */
 import * as Tooltip from '@radix-ui/react-tooltip'
 import type { ReactNode } from 'react'
-import { act, fireEvent, render as testingRender, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as testingRender,
+  screen,
+  within
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
 import type { IpcEventContract } from '@shared/ipc'
@@ -373,27 +380,22 @@ describe('bulle et carte-réponse (fiche 263)', () => {
     expect(within(card).getByTestId('work-live-text').getAttribute('title')).toBeNull()
   })
 
-  it('coût nul d’un modèle payant (abonnement, D12) : « coût inconnu » dans le pied (fiche 266)', () => {
-    fakeAgent()
-    view(answered({ usage: usd(0) }), info([child('a', ux)]))
-    const facts =
-      within(screen.getByTestId('work-card')).getByTestId('work-facts').textContent ?? ''
-    expect(facts).toContain('coût inconnu')
-    expect(facts).not.toContain('gratuit')
-    expect(facts).not.toContain('$')
+  // Fiche 304 : plus de coût au pied d'une réponse de travail (avant : « coût inconnu » pour un
+  // coût nul, fiche 266 ; « ≈ 0,0125 $US », e2e `filles.mjs` n° 5). Heure et durée restent.
+  it('fiche 304 : pied « heure · durée », sans coût, qu’il soit nul ou en dollars', () => {
+    for (const usage of [usd(0), usd(0.0125)]) {
+      fakeAgent()
+      view(answered({ usage }), info([child('a', ux)]))
+      const facts =
+        within(screen.getByTestId('work-card')).getByTestId('work-facts').textContent ?? ''
+      expect(facts).toMatch(HH_MM)
+      expect(facts.replace(HH_MM, '')).toBe('1 min 38 s')
+      expect(facts).not.toMatch(/coût|gratuit|\$/)
+      cleanup()
+    }
   })
 
-  // Remplace `e2e/suites/filles.mjs` n° 5 : le coût en dollars de la fille, estimé, au pied.
-  it('coût en dollars de la fille : « ≈ » au pied de sa réponse', () => {
-    fakeAgent()
-    view(answered({ usage: usd(0.0125) }), info([child('a', ux)]))
-    const facts = (
-      within(screen.getByTestId('work-card')).getByTestId('work-facts').textContent ?? ''
-    ).replace(/[\u00a0\u202f]/g, ' ')
-    expect(facts).toContain('≈ 0,0125 $US')
-  })
-
-  it('a répondu : la réponse entière, repliée, « Lire la suite » ; pied « heure · durée · gratuit »', () => {
+  it('a répondu : la réponse entière, repliée, « Lire la suite » ; pied « heure · durée » (fiche 304 : sans « gratuit »)', () => {
     fakeAgent()
     overflowing()
     view(answered({ usage: free() }), info([child('a', ux)]))
@@ -416,7 +418,7 @@ describe('bulle et carte-réponse (fiche 263)', () => {
     expect(within(card).getByTestId('work-more').getAttribute('aria-expanded')).toBe('true')
     const facts = within(card).getByTestId('work-facts').textContent ?? ''
     expect(facts).toMatch(HH_MM)
-    expect(facts.replace(HH_MM, '')).toBe('1 min 38 s · gratuit')
+    expect(facts.replace(HH_MM, '')).toBe('1 min 38 s')
     expect(within(card).getByTestId('work-relay').textContent).toBe(
       'Pas encore transmise à OpenCode — elle le sera avec votre prochain message'
     )
@@ -604,7 +606,7 @@ describe('bulle et carte-réponse (fiche 263)', () => {
     expect(screen.getByTestId('work-apply')).toBeTruthy()
   })
 
-  it('deux échanges : chacun son pied et son coût ; la première transmise, la dernière pas encore', () => {
+  it('deux échanges : chacun son pied (sans coût, fiche 304) ; la première transmise, la dernière pas encore', () => {
     fakeAgent()
     view(
       [
@@ -622,9 +624,10 @@ describe('bulle et carte-réponse (fiche 263)', () => {
     const facts = within(card)
       .getAllByTestId('work-facts')
       .map((f) => (f.textContent ?? '').replace(HH_MM, ''))
-    expect(facts[0]).toMatch(/^1 min 38 s · ≈ 0,10\s\$US$/)
-    // Le second échange : sa durée (depuis la suite) et son coût seul (0,25 − 0,10).
-    expect(facts[1]).toMatch(/^1 min 0 s · ≈ 0,15\s\$US$/)
+    // Fiche 304 : sans coût (avant : « ≈ 0,10 $US », puis 0,25 − 0,10 pour le second échange).
+    expect(facts[0]).toBe('1 min 38 s')
+    // Le second échange : sa durée, depuis la suite.
+    expect(facts[1]).toBe('1 min 0 s')
     expect(within(answers[0] as HTMLElement).getByTestId('work-relayed').textContent).toMatch(
       /^Transmise · [^·]*\d\d:\d\d$/
     )

@@ -22,6 +22,29 @@ What changes for you, version by version. Shown in Settings › What’s new.
   asks before stopping (Ctrl+C) one of your tabs.
 - **`bobine` command**: `bobine project` opens `./project` even if you export `CDPATH`, and a
   folder whose name starts with “-” opens normally (reinstall the command from Settings › General).
+- **Cards waiting for your answer**: a plan to approve, a question from the agent or proposed
+  work no longer take focus from the message box when they appear: what you were typing no longer
+  answers for you. To reach them from the keyboard, Shift+Tab from the message box; the plan no
+  longer has a preselected choice.
+- **What the agent is waiting for**: the sidebar footer says “Waiting for your approval” or
+  “Waiting for your answer” (like the thread) instead of “Responding…”, and “Retrying…” when the
+  network fails; during a question, the message box invites you to answer in the card.
+- **Typing in Japanese, Chinese, Korean or with dictation**: Escape to cancel a composition no
+  longer stops the agent’s reply nor clears the text being typed (message box, titles, notes,
+  side question…).
+- **“Revert” a file**: in the Changes tab, the reverted file is marked “reverted”, leaves the
+  total and no longer shows the old change.
+- **Figma**: when OpenCode says “Connected” but the state cannot be read back, the line says
+  “Sign-in status unknown” instead of “Sign-in did not complete”; Diagnostics no longer stays stuck on
+  “testing…” for a server connected through the agent.
+- **Reset Bobine**: the confirmation no longer promises that “nothing is lost”: it says API keys
+  saved in Bobine will have to be pasted again.
+- **Fewer costs on screen**: the cost no longer appears under each reply, on work cards, on each
+  scheduled run, in the onboarding trial or in menus; it stays in the message box detail, in My
+  activity and in caps.
+- **Screen readers**: the “Send” and “Show panel” buttons have a name, the hidden sidebar no
+  longer takes focus, the agent’s timer is no longer read every second, and errors after an action
+  (commit, merge, API key…) are announced.
 
 ## 1.3.0-beta.1 — November 28, 2026
 

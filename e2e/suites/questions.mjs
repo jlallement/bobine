@@ -16,6 +16,7 @@ export async function questionsSuite(scheme) {
     await ui.send('/scenario questions')
     await ui.waitFor(`!!${ui.$('questions')}`)
     await ui.shot('10-questions')
+    await ui.toCard()
     await ui.press('2') // « Coloré » → question suivante
     await ui.waitFor(`${ui.$('question-text')}.innerText.includes('pages')`)
     const choice = (label) =>
@@ -44,6 +45,7 @@ export async function questionsSuite(scheme) {
     await ui.send('/scenario plan-a-valider')
     await ui.waitFor(`!!${ui.$('plan-approval')}`)
     await ui.shot('12-plan')
+    await ui.toCard()
     await ui.press('3')
     await ui.ready()
     check(
@@ -63,12 +65,14 @@ export async function questionsSuite(scheme) {
     // Question obligatoire au format générique, puis plan dans rawInput (fiche 140)
     await ui.send('/scenario question-plan')
     await ui.waitFor(`!!${ui.$('questions')}`)
+    await ui.toCard()
     await ui.press('1')
     await ui.waitFor(`!!${ui.$('plan-approval')}`)
     check(
       (await ui.ev(`${ui.$('plan-doc')}.innerText`)).includes('hello.sh'),
       'plan (rawInput.plan) affiché'
     )
+    await ui.toCard()
     await ui.press('1')
     await ui.ready()
 
@@ -81,6 +85,7 @@ export async function questionsSuite(scheme) {
       'ask_user (MCP) : carte de questions, sans demande d’autorisation'
     )
     await ui.shot('21-question-bob')
+    await ui.toCard()
     await ui.press('2')
     await ui.ready()
     check(

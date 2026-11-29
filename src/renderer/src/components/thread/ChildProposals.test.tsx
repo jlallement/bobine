@@ -330,6 +330,28 @@ describe('carte « Tâches proposées » (fiche 112)', () => {
     expect(onRespond).toHaveBeenCalledWith('r2', expect.objectContaining({ action: 'accept' }))
   })
 
+  it('fiche 304 : on écrit dans la saisie → la carte ne prend pas le focus, Entrée ne lance rien', async () => {
+    const input = document.createElement('textarea')
+    document.body.append(input)
+    input.focus()
+    const onRespond = await show([proposal(1, 'Un'), proposal(2, 'Deux')])
+    const card = screen.getByTestId('work-group')
+    expect(document.activeElement).toBe(input)
+    expect(card.hasAttribute('data-awaiting')).toBe(true)
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Enter' })
+    expect(onRespond).not.toHaveBeenCalled()
+    // L'utilisateur y va : le clavier marche comme avant.
+    card.focus()
+    fireEvent.keyDown(card, { key: 'Enter' })
+    expect(onRespond).toHaveBeenCalledWith('r1', expect.objectContaining({ action: 'accept' }))
+    input.remove()
+  })
+
+  it('fiche 304 : plus rien à décider → plus de marque `data-awaiting`', async () => {
+    await show([proposal(1, 'Lancée', { state: 'decline' })])
+    expect(screen.getByTestId('work-group').hasAttribute('data-awaiting')).toBe(false)
+  })
+
   it('arrivée pendant le tour : sous les lignes affichées, la ligne dépliée ne bouge pas (fiche 124)', async () => {
     const onRespond = vi.fn()
     const { rerender } = render(

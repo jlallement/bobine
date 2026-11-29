@@ -88,7 +88,10 @@ export async function usageBobSuite(scheme) {
         await sleep(1500)
         const after = await turnFooters(ui)
         check(
-          before?.summary?.includes('Bobcoins') &&
+          // Fiche 304 : le pied du tour n'a plus de coût (il vit dans le détail de la puce, vérifié
+          // plus haut par `checkCost`) ; bilan, durées et puce gardés à l'identique.
+          !!before?.summary &&
+            !before.summary.includes('Bobcoin') &&
             before.durations.length === 2 &&
             JSON.stringify(after) === JSON.stringify(before),
           `rouverte (session/load, rejeu tardif comme Bob) : bilan du dernier tour et durée de chaque tour gardés (${JSON.stringify(after)})`

@@ -108,7 +108,7 @@ La clé est chiffrée par Windows (DPAPI), jamais écrite dans `opencode.json`.
 ## Connecter Figma à OpenCode
 
 Réglages › Serveurs MCP › OpenCode › **Connecter Figma** : Bobine ajoute le serveur officiel de
-Figma (`https://mcp.figma.com/mcp`) pour tous les dossiers, puis OpenCode ouvre la page de
+Figma (`https://mcp.figma.com/mcp`) pour tous les dossiers, puis Bobine ouvre la page de
 connexion de Figma dans votre navigateur. Autorisez l'accès, puis revenez dans Bobine. Sous
 l'adresse du serveur, une ligne dit où en est la connexion :
 

@@ -20,6 +20,7 @@ import i18next from 'i18next'
 import { EditorContext, OpenInEditorButton } from './OpenInEditor'
 import { CappedRows } from './DiffCap'
 import { countText } from '@shared/i18n/format'
+import { isComposing } from '../../ime'
 
 /**
  * Remarques sur ce diff (fiche 085) : « + » au survol de chaque ligne (Maj-clic sur une autre ligne
@@ -171,7 +172,7 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !isComposing(event)) {
       event.preventDefault()
       setDraft(null)
     } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {

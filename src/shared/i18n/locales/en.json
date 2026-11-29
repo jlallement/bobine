@@ -5,6 +5,7 @@
       "starting": "Starting…",
       "ready": "Ready",
       "busy": "Responding…",
+      "retrying": "Retrying…",
       "background": "Still working…",
       "error": "Error",
       "exited": "Stopped (crashed)",
@@ -204,6 +205,7 @@
       "default": "Reply to the agent…",
       "starting": "Starting the agent…",
       "busy": "Add a follow-up (sent when the response ends)…",
+      "waiting": "Answer in the card above (Shift+Tab), or add a follow-up…",
       "error": "The agent couldn’t start: write to try again",
       "exited": "Type to restart the agent…",
       "needs-action": "Action required before you start",
@@ -991,7 +993,6 @@
       "appTools_one": "{{count}} tool in this conversation",
       "appTools_other": "{{count}} tools in this conversation",
       "appToolsShow": "See the tools",
-      "appToolsTokens": "≈ {{tokens}} tokens",
       "appToolsNext_one": "At the agent’s next start: {{count}} tool",
       "appToolsNext_other": "At the agent’s next start: {{count}} tools",
       "appToolsRestart": "Settings changed · Restart the agent to apply them",
@@ -1135,7 +1136,7 @@
       },
       "commitDraft": {
         "label": "Commit message written by the agent",
-        "hint": "Separate session, about 10,000 tokens per commit (≈ 0.03 bobcoin with IBM Bob)."
+        "hint": "A small separate session, at each commit."
       }
     },
     "fontSize": {
@@ -1571,9 +1572,9 @@
         "resetHint": "Everything Bobine keeps here goes to the Trash; projects and agents stay.",
         "resetAction": "Reset…",
         "confirmTitle": "Reset Bobine?",
-        "lead": "Bobine quits, moves its data to the Trash (nothing is lost until you empty it), then restarts like the first launch.",
-        "leadUninstall": "Bobine quits, moves its data to the Trash (nothing is lost until you empty it), then moves itself to the Trash too.",
-        "leadClose": "Bobine quits and moves its data to the Trash (nothing is lost until you empty it); open it again afterwards.",
+        "lead": "Bobine quits, moves its data to the Trash (recoverable until you empty it), then restarts like the first launch.",
+        "leadUninstall": "Bobine quits, moves its data to the Trash (recoverable until you empty it), then moves itself to the Trash too.",
+        "leadClose": "Bobine quits and moves its data to the Trash (recoverable until you empty it); open it again afterwards.",
         "trashHead": "Goes to the Trash",
         "keepHead": "Stays in place",
         "kind": {
@@ -1584,7 +1585,7 @@
           "other": "Logs, cache and the rest"
         },
         "countSize": "{{count}} · {{size}}",
-        "keychain": "And the “Bobine Safe Storage” keychain item, which encrypts the API keys.",
+        "keychain": "Except the “Bobine Safe Storage” keychain item, which encrypts the API keys: it is deleted for good. API keys saved in Bobine will have to be pasted again, even if you put its data back.",
         "keepProjects": "Your projects and their worktrees",
         "keepAgents": "Agents: their sign-ins, settings and sessions",
         "app": "The Bobine app",
@@ -1598,7 +1599,7 @@
         "temporaryNoReset": "A temporary profile isn’t reset: close it, it is erased.",
         "trashFolder": "Bobine — data from",
         "readmeName": "README.txt",
-        "readme": "Bobine data moved to the Trash by “Reset Bobine”. To get it back, quit Bobine and put each item back where it came from (“name  <-  where it came from”)."
+        "readme": "Bobine data moved to the Trash by “Reset Bobine”. To get it back, quit Bobine and put each item back where it came from (“name  <-  where it came from”). A “- Bobine Safe Storage” line at the end of the list: the keychain item that encrypted the API keys was deleted; paste your API keys again in Settings."
       },
       "restore": {
         "label": "Restore a backup",
@@ -1835,6 +1836,7 @@
       "file": "{{agent}}’s file",
       "fileFix": "Nothing is written to it while it’s unreadable: fix it.",
       "disabled": "off",
+      "byAgent": "connected through {{agent}}: status in Settings › MCP servers",
       "testing": "testing…",
       "errorFix": "Check its command or address in Settings › MCP servers.",
       "none": "no server configured",
@@ -2175,6 +2177,7 @@
     },
     "sinceLastCommit": "· since the last commit",
     "reverted": "reverted",
+    "revertedNote": "Reverted to its state before the conversation: this change is no longer in the file.",
     "revert": "Revert this change",
     "revertLabel": "Revert the change to {{path}}",
     "open": "Open in default app",
@@ -4728,7 +4731,7 @@
     "placeholder": "A side question, without adding anything to the conversation…",
     "placeholderMore": "Another side question…",
     "question": "Side question",
-    "withContext": "Include the recent exchange (≈ {{tokens}} tokens)",
+    "withContext": "Include the recent exchange",
     "ask": "Ask",
     "error": {
       "busy": "The aside is still answering: wait for its answer.",
@@ -5239,14 +5242,11 @@
       "title": "Does {{agent}} reply?",
       "subtitle": "A very short test message, to check that everything works end to end.",
       "toSend": "Message to send:",
-      "cost": "Cost: that of a very short message, nothing with a free model. The exact amount shows afterwards, if the agent reports it.",
       "model": "Model: {{model}}",
       "send": "Send the test message",
       "waiting": "Waiting for the reply…",
       "waitingFor": "{{seconds}} s · {{max}} s at most",
       "repliedTitle": "{{agent}} replied in {{seconds}} s",
-      "cost2": "Cost {{amount}}",
-      "tokens": "{{input}} tokens sent · {{output}} received",
       "toolRefused": "It tried to use a tool: refused during the test.",
       "cancelled": "Test cancelled. The agent was stopped.",
       "modelMissed": "Answered with {{model}}, not {{requested}} (the one your conversations use): {{agent}} did not take it for this trial."

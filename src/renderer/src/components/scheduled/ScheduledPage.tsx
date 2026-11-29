@@ -29,7 +29,7 @@ import {
   type ScheduledTaskInput,
   type TaskRun
 } from '@shared/schedule'
-import { costText, isEstimate } from '@shared/usage'
+import { isEstimate } from '@shared/usage'
 import { ipcErrorText } from '../../ipc-errors'
 import { useProfileStatus } from '../common/Profile'
 import { codeProject } from './task-folder'
@@ -101,12 +101,8 @@ function RunRow({ run, onOpen }: { run: TaskRun; onOpen: (id: string) => void })
     ...(run.setupNotApproved ? [t('scheduled.setupNotApproved')] : []),
     ...(run.missed && run.missed > 1 ? [t('scheduled.missedCount', { count: run.missed })] : [])
   ]
-  // Le modèle d'une exécution n'est pas gardé : un coût nul en monnaie est « coût inconnu ».
-  const cost = run.cost
-    ? costText(run.cost, false)
-    : run.tokens !== undefined
-      ? formatCap(run.tokens, TOKEN_UNIT)
-      : undefined
+  // Pas de coût par exécution (fiche 304) : l'estimation près du plafond suffit ; le détail est
+  // dans Mon activité.
   return (
     <li className="scheduled-run" data-testid="scheduled-run" data-outcome={run.outcome}>
       <span className="scheduled-run-time">{dateTime(new Date(run.at))}</span>
@@ -115,11 +111,6 @@ function RunRow({ run, onOpen }: { run: TaskRun; onOpen: (id: string) => void })
       </span>
       {tags.length > 0 && <span className="scheduled-run-tags">{tags.join(' · ')}</span>}
       <span className="grow" />
-      {cost && (
-        <span className="scheduled-run-cost" data-testid="scheduled-run-cost">
-          {cost}
-        </span>
-      )}
       {run.conversationId && (
         <button
           className="btn small ghost"

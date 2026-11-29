@@ -270,12 +270,10 @@ export function WorkCard({
       <LeftBehindLine card={card} />
       <WorkSteps
         card={card}
-        child={child}
         items={items}
         state={state}
         agent={agent}
         changes={changes}
-        inGroup={inGroup}
         onShowFile={showFile}
         requested={!!askedAbout(card, items)}
         folded={!!layout?.reviews.get(card.childId)?.length}
@@ -342,7 +340,7 @@ function reviewFacts(
   report: Report | undefined
 ): ReactNode {
   if (!report || !(card.reviewOf || card.review)) return undefined
-  return <AnswerFacts card={card} child={child} report={report} current noCost={false} />
+  return <AnswerFacts card={card} report={report} />
 }
 
 /** « Voir sur le diff » (fiche 265) : la plus grave de ses remarques, depuis le point relu. */

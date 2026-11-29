@@ -193,6 +193,11 @@ interface ChangesTabProps {
   agentStatus?: 'busy' | 'request' | undefined
 }
 
+/** Lignes comptées au total : sans les fichiers remis dans leur état d'avant (fiche 304). */
+function countedRows(view: View, rows: Row[], reverted: ReadonlySet<string>): Row[] {
+  return view === 'git' ? rows : rows.filter((row) => !reverted.has(row.key))
+}
+
 /**
  * Onglet « Modifications » (fiche 021), comme le panneau de diff de Claude Code Desktop : ce que
  * l'agent a modifié dans la conversation (diffs ACP), ou l'état du dépôt git par rapport au
@@ -343,7 +348,7 @@ export function ChangesTab({
           added: file.added,
           removed: file.removed
         }))
-  const summary = changesSummary(rows)
+  const summary = changesSummary(countedRows(view, rows, reverted))
   const checked = (git?.files ?? []).filter((f) => !unchecked.has(f.path))
   const check = (path: string, on: boolean) =>
     setUnchecked((all) => {
@@ -456,7 +461,7 @@ export function ChangesTab({
             done={toolsDone}
           />
           {error && (
-            <div className="browser-error">
+            <div role="alert" className="browser-error">
               <CommandText text={error} />
             </div>
           )}
@@ -466,11 +471,15 @@ export function ChangesTab({
             </div>
           )}
           {gitError && view === 'git' && (
-            <div className="browser-error">
+            <div role="alert" className="browser-error">
               <CommandText text={gitError} />
             </div>
           )}
-          {view === 'git' && cycle.error && <div className="browser-error">{cycle.error}</div>}
+          {view === 'git' && cycle.error && (
+            <div role="alert" className="browser-error">
+              {cycle.error}
+            </div>
+          )}
           {view === 'git' && cycle.info && (
             <WorktreeBar
               conversationId={conversationId}

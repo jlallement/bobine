@@ -7,6 +7,7 @@ import { ConfirmRow, useConfirm } from './ConfirmRow'
 import { Row, SettingsTitle } from './rows'
 import { lastSegment } from '@shared/windows-paths'
 import { notifyTrashChanged } from '../../trash-events'
+import { isComposing } from '../../ime'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -56,7 +57,7 @@ export function RestoreRow({ readOnly }: { readOnly: boolean }) {
           role="group"
           aria-label={t('settings.data.restore.label')}
           onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
+            if (event.key !== 'Escape' || isComposing(event)) return
             // Échap referme la confirmation, pas la fenêtre des réglages.
             event.stopPropagation()
             setCheck(null)

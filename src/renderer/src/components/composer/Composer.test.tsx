@@ -691,3 +691,83 @@ describe('Composer — remplaçants des e2e', () => {
     expect(screen.getByTestId('attach')).toBeTruthy()
   })
 })
+
+describe('Composer : fiche 304 (IME, carte qui attend)', () => {
+  it('caractérisation : Échap pendant une réponse arrête le tour', () => {
+    const t = setup({ status: 'busy' })
+    fireEvent.keyDown(t.input, { key: 'Escape' })
+    expect(t.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('bug : Échap pendant une composition IME n’arrête pas le tour et garde le texte', () => {
+    const t = setup({ status: 'busy' })
+    t.type('にほん')
+    fireEvent.keyDown(t.input, { key: 'Escape', isComposing: true })
+    expect(t.onCancel).not.toHaveBeenCalled()
+    expect(t.input.value).toBe('にほん')
+    // La composition finie, Échap arrête bien le tour.
+    fireEvent.keyDown(t.input, { key: 'Escape' })
+    expect(t.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('Maj+Tab, agent occupé, carte qui attend dans le fil : le focus va à la carte', () => {
+    const scroll = document.createElement('div')
+    scroll.className = 'scroll'
+    scroll.innerHTML = '<div data-testid="carte" tabindex="-1" data-awaiting></div>'
+    document.body.append(scroll)
+    const t = setup({ status: 'busy' })
+    t.input.focus()
+    const shiftTab = fireEvent.keyDown(t.input, { key: 'Tab', shiftKey: true })
+    expect(shiftTab).toBe(false) // geste natif empêché
+    expect(document.activeElement).toBe(screen.getByTestId('carte'))
+    scroll.remove()
+  })
+
+  it('Maj+Tab, agent occupé, rien n’attend : geste natif laissé au navigateur', () => {
+    const t = setup({ status: 'busy' })
+    t.input.focus()
+    expect(fireEvent.keyDown(t.input, { key: 'Tab', shiftKey: true })).toBe(true)
+    expect(t.onSetControl).not.toHaveBeenCalled()
+  })
+})
+
+describe('Composer : invite pendant une demande de l’agent (fiche 304)', () => {
+  it('caractérisation : agent occupé → « Ajouter une suite… »', () => {
+    const t = setup({ status: 'busy' })
+    expect(t.input.placeholder).toBe('Ajouter une suite (envoyée à la fin de la réponse)…')
+  })
+
+  it('question ou autorisation en attente → répondre dans la carte (Maj+Tab), ou une suite', () => {
+    for (const waiting of ['question', 'permission'] as const) {
+      const t = setup({ status: 'busy' }, { waiting })
+      expect(t.input.placeholder, waiting).toBe(
+        'Répondez dans la carte ci-dessus (Maj+Tab), ou ajoutez une suite…'
+      )
+      cleanup()
+    }
+  })
+
+  it('autre attente (réponse à lire, erreur) ou agent prêt : l’invite ordinaire', () => {
+    const busy = setup({ status: 'busy' }, { waiting: 'done' })
+    expect(busy.input.placeholder).toBe('Ajouter une suite (envoyée à la fin de la réponse)…')
+    cleanup()
+    const ready = setup({ status: 'ready' }, { waiting: 'question' })
+    expect(ready.input.placeholder).toBe('Répondre à Agent factice…')
+  })
+})
+
+describe('Composer : nom accessible d’« Envoyer » (fiche 304)', () => {
+  it('agent prêt : « Envoyer (Entrée) » ; pendant une réponse, « Envoyer à la fin de la réponse »', () => {
+    const ready = setup()
+    ready.type('Bonjour')
+    expect(screen.getByRole('button', { name: 'Envoyer (Entrée)' })).toBe(
+      screen.getByTestId('send')
+    )
+    cleanup()
+    const busy = setup({ status: 'busy' })
+    busy.type('Et aussi')
+    expect(screen.getByRole('button', { name: 'Envoyer à la fin de la réponse (Entrée)' })).toBe(
+      screen.getByTestId('send')
+    )
+  })
+})

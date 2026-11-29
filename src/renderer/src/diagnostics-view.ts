@@ -65,6 +65,16 @@ export function mcpGroup(
       const result = status(id)
       if (!server.enabled) {
         checks.push({ id, label, level: 'optional', detail: t('diagnostics.mcp.disabled') })
+      } else if (server.authPreset) {
+        // Connecté par l'agent (fiche 293) : jamais testé par Bobine (`testMcpServers`), donc jamais
+        // « test… » ni compté en cours (fiche 304) ; son état est dans Réglages › Serveurs MCP.
+        checks.push({
+          id,
+          label,
+          level: 'optional',
+          detail: t('diagnostics.mcp.byAgent', { agent: view.label }),
+          action: 'open-mcp-settings'
+        })
       } else if (result === undefined || result === 'testing') {
         checks.push({ id, label, level: 'pending', detail: t('diagnostics.mcp.testing') })
       } else if (result.ok) {

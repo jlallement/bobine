@@ -104,7 +104,11 @@ export function DocumentTab({
           </button>
         </Tip>
       </div>
-      {error && <div className="browser-error">{error}</div>}
+      {error && (
+        <div role="alert" className="browser-error">
+          {error}
+        </div>
+      )}
       <div className="document-body msg-agent" data-testid="document-body">
         <FileLinksContext.Provider value={onOpenLink}>
           <FileExistsContext.Provider value={checkFiles}>

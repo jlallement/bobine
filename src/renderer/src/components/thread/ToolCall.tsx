@@ -551,6 +551,7 @@ export function PermissionView({
       className="permission-card"
       ref={card}
       data-testid="permission"
+      data-awaiting=""
       data-armed={armed ? '' : undefined}
     >
       <div className="pc-head">
