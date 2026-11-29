@@ -2,6 +2,14 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
+  merge from the Git tab is no longer possible while an agent is replying in the project folder:
+  the files it is writing are no longer set aside from under it. Try again once its turn ends.
+
 ## 1.3.0-beta.1 — November 28, 2026
 
 ### New

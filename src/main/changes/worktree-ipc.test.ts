@@ -530,6 +530,58 @@ describe('« Committer puis fusionner » depuis l’onglet Git (fiche 287)', () 
   })
 })
 
+describe('fusion depuis l’onglet Git pendant un tour dans le dossier principal (fiche 300)', () => {
+  const mother = { id: 'm', title: 'Mère', workspace: '/repo', status: 'busy' }
+  const why = t('worktreeCycle.error.turnRunning', { title: 'Mère' })
+
+  it('« Fusionner » (avec ou sans « Mettre de côté ») et « Reprendre » : refusés, rien ne part', async () => {
+    const { handlers, cycle } = setup({ others: [mother] })
+    expect(() => handlers['worktree:merge']('c1', { stash: true })).toThrow(why)
+    expect(() => handlers['worktree:merge']('c1')).toThrow(why)
+    expect(() => handlers['worktree:mergeContinue']('c1', { stash: true })).toThrow(why)
+    expect(cycle.merge).not.toHaveBeenCalled()
+    expect(cycle.mergeContinue).not.toHaveBeenCalled()
+  })
+
+  it('« Laisser l’agent résoudre » sans conflit restant (la fusion reprendrait) : refusé', async () => {
+    const { handlers, cycle } = setup({ others: [mother], merging: [] })
+    await expect(handlers['worktree:resolveWithAgent']('c1', { stash: true })).rejects.toThrow(why)
+    expect(cycle.mergeContinue).not.toHaveBeenCalled()
+  })
+
+  it('ce qui ne touche pas au dossier principal passe : commit, « Défaire », consigne de conflit', async () => {
+    const { handlers, cycle, conversations } = setup({ others: [mother], merging: ['README.md'] })
+    await handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
+    await handlers['worktree:undoCommit']('c1', 'deadbeef')
+    await handlers['worktree:resolveWithAgent']('c1')
+    expect(cycle.commit).toHaveBeenCalledTimes(1)
+    expect(cycle.undoCommit).toHaveBeenCalledTimes(1)
+    expect(conversations.prompt).toHaveBeenCalledTimes(1)
+  })
+
+  it('le tour fini, ou une conversation dans un autre dossier : la fusion part', async () => {
+    const env = setup({ others: [{ ...mother, workspace: '/ailleurs' }] })
+    await env.handlers['worktree:merge']('c1', { stash: true })
+    expect(env.cycle.merge).toHaveBeenCalledTimes(1)
+    const done = setup({ others: [{ ...mother, status: 'ready' }] })
+    await done.handlers['worktree:merge']('c1', { stash: true })
+    expect(done.cycle.merge).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Abandonner la fusion » pendant un tour de la conversation du worktree : refusé', async () => {
+    const env = setup()
+    const own = env.conversations.state().conversations[0] as { status: string }
+    env.conversations.state.mockReturnValue({
+      activeId: 'c1',
+      conversations: [{ ...own, status: 'busy' } as never]
+    })
+    await expect(env.handlers['worktree:mergeAbort']('c1')).rejects.toThrow(
+      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
+    )
+    expect(env.cycle.mergeAbort).not.toHaveBeenCalled()
+  })
+})
+
 describe('fusion et nettoyage depuis l’onglet Git, dits chez la mère (fiche 287)', () => {
   it('fusionnée : une ligne « fusionné » chez la mère ; nettoyée : la même ligne, nettoyée', async () => {
     const env = setup()

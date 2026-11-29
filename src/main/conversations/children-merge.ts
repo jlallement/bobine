@@ -14,8 +14,9 @@
  * - `stop` : la fusion en cours finit (jamais de base à moitié avancée), les autres attendent.
  * - Fiche 123 : le dossier principal non commité (la base y est extraite) refuse la fusion d'avance ;
  *   `start(…, { commit })` y committe d'abord (« Committer puis fusionner »), seulement si rien ne
- *   refuse la fusion (fiche 287 : tour en cours dans le dossier, travail au travail…) ;
+ *   refuse la fusion (fiche 287 : travail au travail, base extraite ailleurs…) ;
  *   `start(…, { stash })` le met de côté le temps de la chaîne (`git stash -u`), puis le remet.
+ *   Fiche 300 : rien de tout cela ne part tant qu'un tour écrit dans le dossier principal.
  *
  * L'état est posé dans le fil de la mère (évènement `children-merge`, remplacé à chaque étape) :
  * il part au renderer par l'évènement de conversation habituel et survit au redémarrage.
@@ -320,6 +321,11 @@ export class ChildrenMerger {
     const reviewed = chosen.find((c) => this.reviewing(c.id))
     if (reviewed) throw new Error(t('childrenMerge.error.reviewing', { title: reviewed.title }))
     const first = targets[0] as CycleTarget
+    // Fiche 300 : un tour écrit dans le dossier principal (la mère, une fille en lecture seule…) ;
+    // ni commit, ni mise de côté (`git stash -u` lui retirerait ses fichiers), ni base qui y avance.
+    const { conversations } = this.deps.conversations.state()
+    const writing = turnInFolder(conversations, first.worktree.root, this.deps.attention?.() ?? {})
+    if (writing) throw new Error(t('worktreeCycle.error.turnRunning', { title: writing.title }))
     this.starting.add(motherId)
     let base: string
     let kept: StashHandle | undefined
@@ -371,17 +377,15 @@ export class ChildrenMerger {
 
   /**
    * « Committer puis fusionner » (fiche 287) : les refus qui tomberaient après le commit sont lus
-   * avant — un tour écrit dans le dossier principal, la base extraite ailleurs, d'autres fichiers
-   * que les cochés —, puis le commit. Les travaux au travail ou en relecture sont déjà refusés.
+   * avant — la base extraite ailleurs, d'autres fichiers que les cochés —, puis le commit. Les
+   * travaux au travail ou en relecture, et un tour dans le dossier principal (fiche 300), sont
+   * déjà refusés par `start`.
    */
   private async commitFirst(
     first: CycleTarget,
     commit: CommitRequest,
     stash: boolean
   ): Promise<void> {
-    const { conversations } = this.deps.conversations.state()
-    const busy = turnInFolder(conversations, first.worktree.root, this.deps.attention?.() ?? {})
-    if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
     const elsewhere = await this.deps.cycle.baseElsewhere(first)
     if (elsewhere) throw new Error(t('worktreeCycle.error.baseElsewhere', { path: elsewhere }))
     await assertOnlyChecked(this.deps.cycle, first, commit.files, stash)

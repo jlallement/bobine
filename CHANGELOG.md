@@ -2,6 +2,15 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Fusion pendant que l’agent travaille** : fusionner des sous-tâches (même avec « Mettre de
+  côté ») ou reprendre une fusion depuis l’onglet Git n’est plus possible tant qu’un agent répond
+  dans le dossier du projet : ses fichiers en cours d’écriture ne sont plus rangés de côté sous
+  ses pieds. Réessayez à la fin de son tour.
+
 ## 1.3.0-beta.1 — 28 novembre 2026
 
 ### Nouveau
