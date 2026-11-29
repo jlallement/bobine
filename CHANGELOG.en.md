@@ -12,6 +12,16 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Merging while the agent is working**: merging subtasks (even with “Set aside”) or resuming a
   merge from the Git tab is no longer possible while an agent is replying in the project folder:
   the files it is writing are no longer set aside from under it. Try again once its turn ends.
+- **Denied commands**: a command you denied everywhere in the agent’s rules can no longer get
+  through Bobine’s tools by hiding behind `&`, a line break, braces, parentheses or `$( … )`.
+- **Multi-line commands**: the agent can run a multi-line command in the terminal; the approval
+  card shows every line, numbered, instead of one misleading line. Invisible control characters
+  are refused.
+- **Your terminal tabs**: when the agent wants to type in a tab you opened, the approval card
+  names it and says which program runs there (ssh, vim…); then it asks every time. The agent also
+  asks before stopping (Ctrl+C) one of your tabs.
+- **`bobine` command**: `bobine project` opens `./project` even if you export `CDPATH`, and a
+  folder whose name starts with “-” opens normally (reinstall the command from Settings › General).
 
 ## 1.3.0-beta.1 — November 28, 2026
 
