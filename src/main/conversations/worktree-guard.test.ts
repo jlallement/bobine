@@ -12,13 +12,18 @@ import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { Worktrees } from '../changes/worktrees'
+import { ON_WINDOWS } from '../test-platform'
 import { ConversationManager } from './manager'
 
 const dirs: string[] = []
 const managers: ConversationManager[] = []
 afterEach(() => {
   for (const manager of managers.splice(0)) manager.stopAll()
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  // Sous Windows, le dossier courant d'un agent (ou d'un git) encore en train de s'arrêter ne se
+  // supprime pas (EPERM) : on attend qu'ils le lâchent, comme `vanish` de `manager.test.ts`. Un
+  // dossier toujours tenu au bout de 5 s fait échouer l'essai.
+  const wait = ON_WINDOWS ? { maxRetries: 50, retryDelay: 100 } : {}
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, ...wait })
 })
 
 const temp = (prefix: string) => {

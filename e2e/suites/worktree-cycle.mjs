@@ -241,8 +241,9 @@ export async function worktreeCycleSuite(scheme) {
           `${ui.$('worktree-state')}.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`
         )
         const merged = {
+          // Fiche 301 : la consigne de Bobine est repliée sous sa provenance (plus une bulle dépliée).
           asked: await ui.ev(
-            `[...document.querySelectorAll('.msg-user')].some((m) => m.innerText.includes('left conflicts'))`
+            `[...document.querySelectorAll('[data-testid=merge-instruction]')].some((m) => m.textContent.includes('left conflicts'))`
           ),
           readme: readFileSync(join(workspace, 'README.md'), 'utf8'),
           status: git('status', '--porcelain', '--untracked-files=no'),
