@@ -10,12 +10,7 @@ import {
   type TipsState,
   type TipsView
 } from '@shared/tips'
-import {
-  parseAttachments,
-  type PromptAttachment,
-  type ScreenCaptureResult,
-  type WorkspaceFile
-} from '@shared/attachments'
+import { parseAttachments, type ScreenCaptureResult, type WorkspaceFile } from '@shared/attachments'
 import { exclusionsFor } from './agent-config/exclusions'
 import { worktreeSetupHandlers, type WorktreeSetupControl } from './changes/worktree-setup-ipc'
 import { deviceHandlers, type AndroidController, type SimulatorController } from './device-ipc'
@@ -77,7 +72,7 @@ import { appHandlers, type AppIpcDeps } from './app-ipc'
 import { acpExchanges, type AcpExchanges } from './agent/acp-exchanges'
 import { acpExchangeHandlers } from './agent/acp-exchanges-ipc'
 import { diagnosticsHandlers, type DiagnosticsIpcDeps } from './diagnostics-ipc'
-import type { QuickEntryInfo } from '@shared/quick-entry'
+import { quickHandlers, type QuickIpcDeps } from './quick-ipc'
 import { ATTENTION_SOUNDS } from '@shared/preferences'
 import { usageHandlers, type UsageIpcDeps } from './usage/usage-ipc'
 import { exportConversation, exportFileName, type ExportFormat } from '@shared/export'
@@ -293,14 +288,7 @@ export function createHandlers(
       /** Relit l'environnement du shell de connexion (PATH…) ; rejette si le shell ne répond pas. */
       reloadShellEnv?: () => Promise<void>
       /** Fenêtre rapide (fiche 062, injectée : fenêtres, conversations). */
-      quick?: {
-        info: () => QuickEntryInfo
-        send: (text: string, attachments: PromptAttachment[]) => Promise<void>
-        hide: () => void
-        /** Ouvre la fenêtre rapide (fiche 306). */
-        show?: () => void
-        resize: (height: number) => void
-      }
+      quick?: QuickIpcDeps
       /** Joue un son du système (fiche 068). */
       playSound?: (sound: (typeof ATTENTION_SOUNDS)[number]) => void
       /** Adresse d'aperçu d'une page HTML, servie depuis son dossier (fiche 064). */
@@ -417,10 +405,6 @@ export function createHandlers(
 ): IpcHandlers {
   const c = deps.conversations
   const { settings } = deps
-  const quick = () => {
-    if (!deps.quick) throw new Error(t('ipc.unavailable.quick'))
-    return deps.quick
-  }
   const approvals = () => {
     if (!deps.approvals) throw new Error(t('ipc.unavailable.approvals'))
     return deps.approvals
@@ -434,31 +418,7 @@ export function createHandlers(
       ...(deps.saveCsv ? { saveCsv: deps.saveCsv } : {}),
       ...(deps.writeExport ? { write: deps.writeExport } : {})
     }),
-    'quick:info': () => quick().info(),
-    'quick:send': async (text, attachments) => {
-      if (typeof text !== 'string') throw new Error('Message invalide')
-      const files = parseAttachments(attachments)
-      if (!text.trim() && files.length === 0) throw new Error(t('ipc.emptyMessage'))
-      await quick().send(text, files)
-      return undefined
-    },
-    'quick:hide': () => {
-      quick().hide()
-      return undefined
-    },
-    'quick:show': () => {
-      const open = quick().show
-      if (!open) throw new Error(t('ipc.unavailable.quick'))
-      open()
-      return undefined
-    },
-    'quick:resize': (height) => {
-      if (typeof height !== 'number' || !Number.isFinite(height)) {
-        throw new Error('Paramètre invalide : height')
-      }
-      quick().resize(height)
-      return undefined
-    },
+    ...quickHandlers(deps.quick),
     'sound:preview': (sound) => {
       const known = ATTENTION_SOUNDS.find((s) => s === sound)
       if (!known) throw new Error('Paramètre invalide : sound')
