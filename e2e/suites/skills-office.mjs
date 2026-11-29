@@ -199,14 +199,20 @@ export async function skillsOfficeSuite(scheme) {
           await ui.send('Fais un classeur de suivi à partir de Budget.xlsx.')
           await ui.waitFor(`!!${ui.$('tool-skill')}`, 20000)
           await ui.ready()
-          // La carte peut être rangée dans un groupe d'outils replié (`<details>` fermé) : là,
-          // `innerText` ne rend rien. Le groupe est ouvert comme le ferait l'utilisateur, pour la
-          // capture, et le texte lu par `textContent` (ce que dit la carte, ouverte ou non).
-          const group = `${ui.$('tool-skill')}.closest('details:not([open])')`
-          if (await ui.ev(`!!${group}`)) {
-            await ui.click(`${group}.querySelector('summary')`)
-            await ui.waitFor(`!${group}`)
+          // Tour fini, la carte du skill est rangée dans le groupe d'outils replié (skill puis
+          // écriture du classeur : deux outils de suite, fiche 047) ; elle est elle-même un
+          // `<details>` fermé (contenu du skill), et son titre est dans son propre `<summary>`.
+          // `closest('details:not([open])')` rendait donc la carte, pas le groupe : son résumé,
+          // dans le groupe fermé, n'est pas affiché, et le clic tombait sur le fil (CI macOS,
+          // 87da8c4b). On ouvre ce qui la cache vraiment — le `<details>` fermé qui la contient
+          // hors de son résumé, le plus extérieur d'abord —, comme l'utilisateur, par son résumé.
+          const card = ui.$('tool-skill')
+          const hiding = `[...document.querySelectorAll('details:not([open])')].filter((d) => d.contains(${card}) && !d.querySelector(':scope > summary')?.contains(${card}))`
+          for (let left = await ui.ev(`${hiding}.length`); left > 0; left--) {
+            await ui.click(`${hiding}[0].querySelector(':scope > summary')`)
+            await ui.waitFor(`${hiding}.length < ${left}`)
           }
+          await ui.waitFor(`${card}.checkVisibility()`)
           const thread = flat(await ui.ev(`${ui.$('thread')}.innerText`))
           check(
             flat(await ui.ev(`${ui.$('tool-skill')}.textContent`)) ===

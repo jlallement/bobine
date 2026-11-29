@@ -631,3 +631,27 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     le groupe (clic sur son résumé, comme l'utilisateur) et lit le texte de la carte. Au passage :
     la ligne du groupe et l'indicateur de travail disaient « skill » pendant l'appel ; `toolText`
     dit maintenant « skill · xlsx » comme la carte.
+- **2026-11-29** — GitHub sur `87da8c4b` : deux rouges, causes lues dans le code.
+  - CI Windows, `service.test.ts` « LibreOffice dans un dossier piégé » : `toolsPaths` construit
+    ses chemins par `path.join`, qui rend `\maison\office-tools\python\bin\python` sous Windows ;
+    `agentPath` n'accepte que des chemins absolus POSIX et le refuse, d'où une consigne vide.
+    Le code n'a pas tort : les skills Office n'existent que sur macOS (`officeSkills: mac`,
+    `platform.ts`), `officeContext` n'est jamais appelé ailleurs. Les deux cas qui passent par
+    `toolsPaths` sont sautés hors macOS/Linux (`MACOS_FEATURES`, raison en commentaire) ; le
+    second (« dossier des outils piégé ») passait sous Windows par hasard (refusé pour ses `\`,
+    pas pour son accent grave). Le cas `agentPath` sur des chaînes, valable partout, tourne
+    partout. Relu : aucun autre essai de `office-skills/*.test.ts` non marqué ne dépend des
+    séparateurs ou des droits Unix.
+  - E2e `skills-office` (light), ouverture du groupe : tour fini, la carte du skill est dans le
+    groupe replié (skill puis écriture : deux outils), et elle est elle-même un `<details>` fermé
+    (`LazyDetails`, le skill rend un contenu) dont le `<summary>` porte `tool-skill`.
+    `closest('details:not([open])')` rendait donc la carte, pas le groupe ; son résumé, dans le
+    groupe fermé, n'est pas affiché, et l'appui, le relâché et le clic tombaient sur le fil.
+    Échec déterministe, pas une carte qui bouge : rien à corriger dans le produit (l'utilisateur
+    ouvre le groupe par sa ligne). Vérifié sans fenêtre sur les vrais composants (`ToolGroup` en
+    jsdom, essai jetable) : l'ancien sélecteur rend le `details` de la carte, le nouveau le groupe.
+    L'essai ouvre maintenant, par un vrai clic sur leur résumé, les `<details>` fermés qui
+    contiennent la carte hors de leur résumé (le plus extérieur d'abord), puis attend que la carte
+    soit visible (`checkVisibility()`).
+  - Non prouvé tant que GitHub n'a pas tourné : la suite `skills-office` verte sur le Mac de
+    GitHub (aucun e2e local, méthode « marché »), et `verify (Windows)` vert.
