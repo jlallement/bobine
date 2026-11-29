@@ -895,12 +895,14 @@ export class ConversationManager {
   }
 
   /**
-   * « Relancer » après une panne : même session, fil de l'app gardé tel quel. `onlyIfIdle` : rien
-   * si l'agent n'est pas prêt ou qu'un message se prépare (skills Office, fiche 296).
+   * Relance automatique sans rien perdre possible maintenant (skills Office, fiche 296) : agent
+   * prêt, aucun message en préparation, fin de tour finie, file d'attente vide (`restartable`).
    */
-  async restart(id: string, onlyIfIdle = false): Promise<void> {
+  restartable = (id: string): boolean => !!this.conversations.get(id)?.host?.restartable
+
+  /** « Relancer » après une panne : même session, fil de l'app gardé tel quel. */
+  async restart(id: string): Promise<void> {
     const conversation = this.get(id)
-    if (onlyIfIdle && !conversation.host?.idle) return
     // La file d'attente passe au nouvel hôte (fiche 043) ; elle repart à la demande de l'utilisateur.
     const old = conversation.host
     const queued = old?.takeQueued() ?? []

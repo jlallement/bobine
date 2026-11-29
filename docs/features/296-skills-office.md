@@ -575,8 +575,9 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
      dans `.agents` et `.agents/skills`) et ne retire que ceux-là, vides ; les dossiers de travail
      repris sont seulement ceux au nom exact de Bobine, et seulement là où elle a posé quelque
      chose. Jamais activés : ni écriture ni suppression.
-  4. **Relance pendant qu'un message se prépare** : `restart(id, onlyIfIdle)` (manager) s'en
-     remet à `AgentHost.idle` (prêt et rien en préparation, comme `afterTurnLimit`). Essai : un
+  4. **Relance pendant qu'un message se prépare** : la relance s'en remet à
+     `AgentHost.restartable` (prêt, rien en préparation ; depuis le 2026-11-29, fin de tour finie
+     et file vide aussi). Essai : un
      `@terminal` lent garde le message en préparation pendant la bascule ; le message part, la
      relance suit la fin du tour.
   5. **Deux bascules rapides** : la relance rejoint le réglage. Le service retient, par dossier,
@@ -655,3 +656,31 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     soit visible (`checkVisibility()`).
   - Non prouvé tant que GitHub n'a pas tourné : la suite `skills-office` verte sur le Mac de
     GitHub (aucun e2e local, méthode « marché »), et `verify (Windows)` vert.
+- **2026-11-29** — Revue du testeur : régression de la file d'attente, corrigée à la cause.
+  - Défaut, prouvé par son essai rouge : un message mis en file pendant un tour ne partait plus si
+    l'interrupteur avait basculé pendant ce tour. Le « prêt » de fin de tour est émis par
+    `setStatus('ready')` dans `afterTurn`, **avant** le coût du tour, la réponse tardive et la
+    file ; la relance (`relaunch.ts`) réagissait à ce « prêt », `host.idle` était vrai, et
+    `restart` passait la file au nouvel hôte, où elle attend l'utilisateur (fiche 043) ; l'ancien
+    hôte, arrêté en pleine fin de tour, ne vidait plus rien.
+  - Correctif : l'hôte dit `restartable` (au repos, fin de tour finie, file et réponses tardives
+    vides) ; `afterTurn` lève un drapeau `settling` du début à la fin, et, quand rien n'est parti,
+    redit « prêt » (un instantané de plus) une fois fini. La relance lit `manager.restartable`
+    juste avant `restart(id)` (plus de paramètre `onlyIfIdle`), et **avant** de compter une relance
+    en cours : sinon le « prêt » redit, synchrone, trouvait une relance refusée encore comptée.
+    Sans `finally` : une exception dans la fin de tour laisse le drapeau levé, ce qui bloque
+    seulement la relance automatique (rien n'est perdu). Pour tenir sous 1050 lignes
+    (`agent-host.ts`, fiche 089), la partie `info` de l'instantané passe dans `agent-info.ts`. Si la file part, la relance
+    attend le « prêt » suivant. Rien de renvoyé à la main : la règle de la fiche 043 (« Relancer »
+    à la main) est inchangée. Aucun `setImmediate` : l'ordre est tenu par le drapeau.
+  - Essais (rouges en remettant l'ancienne garde, verts avec le correctif) : celui du testeur,
+    repris dans `manager-office-skills.test.ts` (même aide `launch`, plutôt qu'une copie dans un
+    second fichier), complété par la relance qui suit ; bascule au « prêt » même de la fin de tour,
+    file vide (pas de relance pendant la fin de tour, relance juste après) ; côté hôte, réponse
+    tardive donnée pendant que l'agent travaille : au « prêt » de fin de tour, pas relançable, et
+    la réponse part. Côté `relaunch.ts` : pas au repos, rien de compté en cours.
+  - Non prouvé : le coût du tour n'est essayé que par la garde (`cost.turnEnded` est dans la fin de
+    tour protégée) ; sa relecture asynchrone, qui continue après la fin de tour, peut encore être
+    coupée par la relance qui suit (comme par un « Relancer » à la main). Un message laissé en file
+    après « Arrêter » (qui ne part pas seul) retient la relance jusqu'à ce qu'il parte ou soit
+    retiré (le retrait redit l'état : relance alors). Aucun e2e local.

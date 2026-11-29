@@ -23,7 +23,8 @@ const READY = JSON.stringify({
  * skill comme OpenCode 2.3.0 (scénario `skills-office`), outils factices (Python dédié qui ne fait
  * rien : sa réponse est simulée).
  */
-function launch(enabled: { on: boolean }, contextText?: () => Promise<string>) {
+/** `delay` : pause de l'agent factice entre ses étapes (ms), pour écrire pendant un tour. */
+function launch(enabled: { on: boolean }, contextText?: () => Promise<string>, delay = '0') {
   const root = tempDir('office-')
   const home = mkdtempSync(join(tmpdir(), 'maison-'))
   const bundle = join(root, 'livres')
@@ -56,7 +57,7 @@ function launch(enabled: { on: boolean }, contextText?: () => Promise<string>) {
       '--scenario',
       'skills-office',
       '--delay',
-      '0',
+      delay,
       '--store',
       join(root, 's')
     ],
@@ -203,7 +204,7 @@ describe.skipIf(!POSIX_MODES)('skills Office dans une Discussion (fiche 296)', (
     await waitUntil(() => reading)
     enabled.on = true
     for (const l of listeners) l()
-    // La relance refusée l'est tout de suite (`onlyIfIdle`) : rien n'a été relancé ni posé.
+    // La relance refusée l'est tout de suite (`restartable`) : rien n'a été relancé ni posé.
     await new Promise((resolve) => setImmediate(resolve))
     expect(existsSync(join(workspace, '.agents'))).toBe(false)
     expect(manager.state().conversations.find((c) => c.id === id)?.status).toBe('ready')
@@ -215,4 +216,85 @@ describe.skipIf(!POSIX_MODES)('skills Office dans une Discussion (fiche 296)', (
     await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
     manager.stopAll()
   })
+})
+
+/**
+ * Revue de la fiche 296 (testeur, 2026-11-29) : le « prêt » de fin de tour part avant la file
+ * d'attente (`afterTurn`) ; une relance déclenchée par ce « prêt » passait la file au nouvel hôte,
+ * où elle attend l'utilisateur (fiche 043), et arrêtait l'hôte en pleine fin de tour.
+ */
+describe.skipIf(!POSIX_MODES)('revue 296 : interrupteur basculé autour d’une fin de tour', () => {
+  function withToggle(delay: string) {
+    const enabled = { on: false }
+    const launched = launch(enabled, undefined, delay)
+    const listeners: (() => void)[] = []
+    relaunchDiscussionsOnToggle({
+      settings: { onChange: (l) => listeners.push(l) },
+      conversations: launched.manager,
+      skills: launched.officeSkills
+    })
+    const toggle = () => {
+      enabled.on = true
+      for (const l of listeners) l()
+    }
+    return { ...launched, toggle }
+  }
+  const statusOf = (manager: ConversationManager, id: string) =>
+    manager.state().conversations.find((c) => c.id === id)?.status
+
+  it('message en file pendant le tour, basculé pendant le tour : la file part d’elle-même, puis la relance', async () => {
+    const { manager, toggle } = withToggle('40')
+    const view = await manager.create({ space: 'discussion' })
+    const { id, workspace } = view.summary
+    await waitUntil(() => statusOf(manager, id) === 'ready')
+    const first = manager.prompt(id, 'Premier message.')
+    await waitUntil(() => statusOf(manager, id) === 'busy')
+    // Un second message pendant le tour : mis en file, il doit partir à la fin du tour.
+    const second = manager.prompt(id, 'Second message, en file.')
+    await waitUntil(() => (manager.view(id).snapshot?.queued?.length ?? 0) > 0)
+    // L'utilisateur active les skills pendant le tour (agent au travail : pas de relance).
+    toggle()
+    await first
+    await second
+    // Fin du tour : le message en file est envoyé, comme sans bascule.
+    await waitUntil(
+      () =>
+        manager
+          .view(id)
+          .transcript.items.some((i) => i.kind === 'user' && i.text.includes('Second message')),
+      8000
+    )
+    // Puis, l'agent redevenu prêt après ce second tour, il est relancé avec les skills.
+    await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
+    expect(manager.view(id).snapshot?.queued ?? []).toEqual([])
+    manager.stopAll()
+  }, 20_000)
+
+  it('basculé au « prêt » même de la fin du tour, file vide : pas de relance pendant la fin de tour, relance juste après', async () => {
+    const { manager, toggle } = withToggle('0')
+    const view = await manager.create({ space: 'discussion' })
+    const { id, workspace } = view.summary
+    await waitUntil(() => statusOf(manager, id) === 'ready')
+    // Au premier « prêt » qui suit le tour (émis dans `afterTurn`), l'interrupteur bascule.
+    let busy = false
+    let atToggle: string | undefined
+    const unsubscribe = manager.subscribe({
+      event: ({ conversationId, event }) => {
+        if (conversationId !== id || event.type !== 'status') return
+        if (event.snapshot.status === 'busy') busy = true
+        else if (busy && event.snapshot.status === 'ready' && atToggle === undefined) {
+          toggle()
+          // Une relance faite ici (partie synchrone de `restart`) aurait déjà remplacé l'hôte.
+          atToggle = statusOf(manager, id)
+        }
+      }
+    })
+    await manager.prompt(id, 'Fais un classeur.')
+    unsubscribe()
+    expect(atToggle).toBe('ready')
+    expect(replies(manager, id)).toContain('Aucun skill « xlsx »')
+    // La fin de tour finie, rien en file : la relance a lieu (le « prêt » est redit).
+    await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
+    manager.stopAll()
+  }, 20_000)
 })

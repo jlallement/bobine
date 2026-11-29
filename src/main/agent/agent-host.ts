@@ -43,6 +43,7 @@ import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
 import type { ChildSession, SubagentStream } from './adapters'
 import { launchAgent, launchInputs, turnErrorMessage, type AgentProcess } from './agent-process'
+import { agentInfo } from './agent-info'
 import { AppToolsBridge } from './app-tools-bridge'
 import { AppToolsEndpoint, type AppToolsEndpointOptions } from './app-tools-endpoint'
 import { announcementOf, type AgentAnnouncement } from './capabilities'
@@ -300,6 +301,11 @@ export class AgentHost {
   /** Un message est en préparation (pièces jointes lues) : l'agent est encore « prêt ». */
   private preparing = false
   /**
+   * Fin de tour en cours (`afterTurn`) : « prêt » est déjà dit, mais coût du tour, réponse tardive
+   * et file d'attente ne sont pas encore partis (fiche 296, revue).
+   */
+  private settling = false
+  /**
    * « Arrêter » pendant cette préparation (fiche 278) : le tour n'est pas encore chez l'agent ;
    * l'arrêt part juste après le message, au lieu d'être perdu.
    */
@@ -380,20 +386,10 @@ export class AgentHost {
   }
 
   snapshot(): AgentSnapshot {
-    const { profile, workspace } = this.options
     return {
       status: this.status,
       detail: this.detail,
-      info: {
-        profileId: profile.id,
-        profileLabel: profile.label,
-        // Un seul nom pour l'agent, partout : celui du profil (recette 0.11, C4), pas le titre
-        // qu'il annonce à `initialize` (« Bob » pour le profil « IBM Bob »).
-        agentName: this.options.profile.label,
-        workspace,
-        ...(profile.alwaysScope ? { alwaysScope: profile.alwaysScope } : {}),
-        ...(profile.welcomeHint ? { welcomeHint: profile.welcomeHint } : {})
-      },
+      info: agentInfo(this.options.profile, this.options.workspace),
       controls: markRefused(
         buildControls(this.modes, this.configOptions),
         this.options.refusedModels
@@ -743,6 +739,17 @@ export class AgentHost {
     return this.is('ready') && !this.preparing
   }
 
+  /**
+   * Relance automatique sans rien perdre ni changer (skills Office, fiche 296) : au repos, fin de
+   * tour finie (`afterTurn`), file d'attente et réponses tardives vides. Le « prêt » d'une fin de
+   * tour part avant la file ; une relance à ce moment l'aurait passée au nouvel hôte, où elle
+   * attend l'utilisateur (fiche 043), et aurait arrêté l'hôte en pleine fin de tour. Fin de tour
+   * réglée sans rien envoyer : « prêt » est redit (`afterTurn`), la relance a lieu alors.
+   */
+  get restartable(): boolean {
+    return this.idle && !this.settling && this.queue.length === 0 && this.lateAnswers.length === 0
+  }
+
   /** Nouvelle tentative du tour (fiche 142) : l'agent répond de nouveau au même message. */
   private resendTurn(blocks: ContentBlock[]): void {
     const { connection, sessionId } = this
@@ -761,6 +768,9 @@ export class AgentHost {
    * tardive et, si `resumeQueue` ou « Envoyer maintenant », la file d'attente.
    */
   private afterTurn(connection: ClientConnection, resumeQueue: boolean, readCost = false): void {
+    // Sans `finally` : une exception ici laisse `settling` levé, et bloque seulement la relance
+    // automatique (rien n'est perdu) ; le « prêt » redit à la fin ne part pas non plus.
+    this.settling = true
     this.stopWatch.clearCancel()
     // Tour fini, arrêté ou en échec : ses sous-agents aussi, et ses cartes en cours.
     this.subagents.settle()
@@ -774,6 +784,10 @@ export class AgentHost {
     this.sendNowPending = false
     this.flushLateAnswer()
     if (sendQueue) this.flushQueue()
+    this.settling = false
+    // Rien n'est parti (ni file, ni réponse tardive) : le « prêt » de fin de tour est redit, pour
+    // qui l'attendait sans pouvoir agir pendant la fin de tour (relance des skills Office).
+    if (this.restartable) this.emitSnapshot()
   }
 
   /**

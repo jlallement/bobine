@@ -11,7 +11,11 @@ const summary = (id: string, over: Partial<ConversationSummary>) =>
     ...over
   }) as ConversationSummary
 
-function setup(conversations: ConversationSummary[], follows: Record<string, boolean | undefined>) {
+function setup(
+  conversations: ConversationSummary[],
+  follows: Record<string, boolean | undefined>,
+  restartable: (id: string) => boolean = () => true
+) {
   const listeners: (() => void)[] = []
   let onEvent: ((p: { conversationId: string; event: AgentEvent }) => void) | undefined
   const restart = vi.fn(async () => undefined)
@@ -20,6 +24,7 @@ function setup(conversations: ConversationSummary[], follows: Record<string, boo
     conversations: {
       state: () => ({ conversations, activeId: 'a' }),
       restart,
+      restartable,
       subscribe: (l) => {
         onEvent = l.event
       }
@@ -57,8 +62,8 @@ describe('le réglage des skills Office et les discussions se rejoignent (fiche 
       }
     )
     changed()
-    // `onlyIfIdle` : l'hôte refuse aussi s'il prépare un message.
-    expect(restart.mock.calls).toEqual([['a-ecart', true]])
+    // Seulement celles que l'hôte dit relançables (`restartable`).
+    expect(restart.mock.calls).toEqual([['a-ecart']])
   })
 
   it('agent qui démarrait ou travaillait : rattrapé quand il redevient prêt, pas avant', () => {
@@ -69,7 +74,7 @@ describe('le réglage des skills Office et les discussions se rejoignent (fiche 
     expect(restart).not.toHaveBeenCalled()
     conversations[0] = summary('x', {})
     ready('x')
-    expect(restart.mock.calls).toEqual([['x', true]])
+    expect(restart.mock.calls).toEqual([['x']])
   })
 
   it('une seule relance à la fois ; une fois relancé, il suit le réglage : plus rien', async () => {
@@ -83,5 +88,17 @@ describe('le réglage des skills Office et les discussions se rejoignent (fiche 
     follows['/d/x'] = true
     ready('x')
     expect(restart).toHaveBeenCalledTimes(1)
+  })
+
+  it('pas au repos (fin de tour pas finie, file à envoyer) : rien lancé ni compté en cours ; le « prêt » suivant relance', () => {
+    let quiet = false
+    const { changed, ready, restart } = setup([summary('x', {})], { '/d/x': false }, () => quiet)
+    changed()
+    ready('x')
+    expect(restart).not.toHaveBeenCalled()
+    // Fin de tour finie, file partie : le « prêt » redit, tout de suite (rien d'asynchrone entre).
+    quiet = true
+    ready('x')
+    expect(restart.mock.calls).toEqual([['x']])
   })
 })

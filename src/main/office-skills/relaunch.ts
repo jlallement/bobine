@@ -9,6 +9,7 @@
  * Quand : à chaque changement du réglage, et chaque fois qu'un agent de discussion redevient prêt
  * (fin de son démarrage ou d'un tour). Un agent qui démarre, travaille ou prépare un message n'est
  * jamais interrompu : il est rattrapé quand il redevient prêt (deux bascules rapides comprises).
+ * Messages en file à la fin d'un tour : ils partent d'abord ; la relance attend le « prêt » suivant.
  * Pas de boucle : une relance prépare l'agent avec le réglage du moment, qui suit alors.
  */
 import type { AgentEvent, ConversationsState } from '@shared/agent'
@@ -18,8 +19,12 @@ export interface ToggleDeps {
   settings: { onChange: (listener: () => void) => unknown }
   conversations: {
     state: () => ConversationsState
-    /** `onlyIfIdle` : rien si l'agent n'est pas prêt ou qu'un message se prépare. */
-    restart: (id: string, onlyIfIdle: boolean) => Promise<void>
+    restart: (id: string) => Promise<void>
+    /**
+     * Relance sans rien perdre : agent prêt, aucun message en préparation, fin de tour finie, file
+     * d'attente vide (elle part d'abord, fiche 043). Lue juste avant `restart`, sans rien entre.
+     */
+    restartable: (id: string) => boolean
     subscribe: (listeners: {
       event?: (payload: { conversationId: string; event: AgentEvent }) => void
     }) => unknown
@@ -35,9 +40,12 @@ export function relaunchDiscussionsOnToggle({ settings, conversations, skills }:
       if (only !== undefined && c.id !== only) continue
       if (c.space !== 'discussion' || c.status !== 'ready' || relaunching.has(c.id)) continue
       if (skills.followsSetting(c.workspace) !== false) continue
+      // Pas au repos (fin de tour pas finie, file à envoyer…) : rien de compté comme en cours ;
+      // le « prêt » suivant (redit en fin de tour, fiche 296) le rattrape.
+      if (!conversations.restartable(c.id)) continue
       relaunching.add(c.id)
       conversations
-        .restart(c.id, true)
+        .restart(c.id)
         .catch((error: unknown) => {
           log.warn(
             `Skills Office : relance de la discussion ${c.id.slice(0, 8)} impossible :`,
