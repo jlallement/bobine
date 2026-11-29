@@ -51,7 +51,8 @@ function environment(scenario: string, env: NodeJS.ProcessEnv = {}) {
       pathEnv: () => process.env['PATH'],
       emit: (e) => events.push(e),
       emitList: () => {},
-      agentHome
+      agentHome,
+      retryDelaysMs: [50, 50, 50, 50, 50]
     })
     const status = (id: string) => manager.view(id).snapshot?.status
     const ready = (id: string) => waitFor(() => status(id) === 'ready')
@@ -137,6 +138,38 @@ function expectSameChanges(
 }
 
 describe('après redémarrage de l’app : la conversation rouverte par session/load', () => {
+  it('tour en échec après les nouvelles tentatives (fiche 142), puis ⌘Q et relance : rien « venu d’ailleurs » (fiche 303)', async () => {
+    const env = environment('reseau-coupe')
+    const first = env.launch()
+    const id = first.manager.state().activeId
+    await first.manager.startActive()
+    await first.manager.prompt(id, 'Bonjour')
+    await waitFor(
+      () =>
+        first.status(id) === 'ready' &&
+        first.manager.view(id).transcript.items.some((i) => i.kind === 'notice'),
+      20_000
+    )
+    const live = first.manager.view(id).transcript.items
+    first.manager.stopAll()
+
+    const second = env.launch()
+    second.manager.select(id)
+    await second.ready(id)
+    // Le rejeu, réconcilié une fois calme (fiche 103) : c'est lui qui ajoutait les copies.
+    await waitFor(() => second.events.some((e) => e.event.type === 'replayed'))
+    const reopened = second.manager.view(id).transcript.items
+    second.manager.stopAll()
+    const users = (items: typeof live) => items.filter((i) => i.kind === 'user').map((i) => i.text)
+    const elsewhere = reopened.filter(
+      (i) => i.kind === 'notice' && i.message?.key === 'transcript.notice.continuedElsewhere'
+    )
+    expect({ users: users(reopened), elsewhere: elsewhere.length }).toEqual({
+      users: users(live),
+      elsewhere: 0
+    })
+  }, 40_000)
+
   it.each([false, true])(
     'patch d’OpenCode (fil perdu : %s) : mêmes fichiers et totaux qu’en direct, diff refait depuis le patch',
     async (loseTranscript) => {
