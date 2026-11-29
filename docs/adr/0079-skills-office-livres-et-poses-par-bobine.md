@@ -1,6 +1,6 @@
 # ADR-0079 — Skills Office tiers livrés avec l'app et posés dans chaque discussion ; outils vérifiés, jamais installés
 
-- **Statut** : proposé
+- **Statut** : accepté (2026-11-29 : réponse de Jérôme « Oui, accepté »)
 - **Date** : 2026-11-28
 - **Fiche** : 296 (skills Office)
 - **Précise** : ADR-0048 (espace Discussion), ADR-0011 (générique d'abord)

@@ -684,3 +684,11 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     coupée par la relance qui suit (comme par un « Relancer » à la main). Un message laissé en file
     après « Arrêter » (qui ne part pas seul) retient la relance jusqu'à ce qu'il parte ou soit
     retiré (le retrait redit l'état : relance alors). Aucun e2e local.
+- **2026-11-29** — Réponses de Jérôme, ce soir :
+  - **ADR-0079 accepté** (« Oui, accepté ») : statut passé à « accepté » dans l'ADR et dans
+    l'index `docs/adr/README.md`.
+  - **Relance des agents de discussion à la bascule de l'interrupteur : gardée** (« Oui,
+    relancer ») ; telle que corrigée plus haut (jamais avant la fin de tour ni avec une file à
+    envoyer).
+  - **R12, schémas XSD : « Creuser la licence d'abord »** ; recherche menée à part. Rien ne change
+    d'ici là : schémas non livrés (`XSD_SCHEMAS_SHIPPED = false`).
