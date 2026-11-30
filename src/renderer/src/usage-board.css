@@ -20,7 +20,9 @@
 .activity {
   max-width: 940px;
   margin: 0 auto;
-  padding: 4px 32px 48px;
+  /* 32 px sous la barre, comme le fil (fiche 311, 1) : plus que le fondu du haut (28 px), sous
+     lequel la première ligne ne doit pas commencer. */
+  padding: 32px 32px 48px;
   min-width: 0;
 }
 
@@ -565,7 +567,7 @@
 /* Largeur de la page, pas de la fenêtre : barre latérale et panneau ouverts, elle rétrécit. */
 @container activity (max-width: 760px) {
   .activity {
-    padding: 4px 20px 40px;
+    padding: 32px 20px 40px;
   }
 
   .usage-kpis {
@@ -579,7 +581,7 @@
 
 @container activity (max-width: 440px) {
   .activity {
-    padding: 4px 14px 32px;
+    padding: 32px 14px 32px;
   }
 
   .activity-nav b {
