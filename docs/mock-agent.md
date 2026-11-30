@@ -320,6 +320,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `android` | Pilote l'émulateur Android (`android_*`) : lance l'app, lit l'écran, touche « Ajouter un », saisit « Ada », capture — avec un faux SDK en e2e |
 | `terminal` | Lance une commande dans le terminal à côté de la conversation (`terminal_run`), puis relit l’écran jusqu’à la sortie attendue (le prompt peut arriver avant) |
 | `terminal-refus` | Demande `npm test -- --refus` dans le terminal (`terminal_run`) : refusée, l'outil rend une erreur et la carte dit « refusé », alors que l'agent la dit finie comme OpenCode (fiche 122, e2e `terminal`) |
+| `terminal-relance-en-attente` | Comme OpenCode 2.3.0 à la recette de la 1.3.0-beta.2 : `terminal_run` « node test.js » sans réponse à temps, `terminal_list`, puis la même commande rappelée avant la fin du tour ; une seule carte doit rester (fiche 307, T1) |
 | `terminal-refusee-partout` | Tente `node --version` par le terminal de l'app (`terminal_run`), comme Bob 2.1.0 après un « Refuser partout » (recette QA de la fiche 213) : refusée par les règles d'approbation du profil, sans question ni lancement ; avis dans le fil, outil « refusé » (fiche 215, e2e `regles-approbation`) |
 | `lancer-app` | Lance le serveur « web » du fichier de lancement (`preview_start`), lit son journal et la page |
 | `outil-app` | Appelle l'outil `screenshot` du serveur MCP de l'app, comme Bob (étape générique `mcp-tool` ; seul le texte du résultat est relayé, comme Bob) |

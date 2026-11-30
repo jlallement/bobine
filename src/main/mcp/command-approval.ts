@@ -35,6 +35,18 @@ export interface CommandApproval {
 /** Préfixe d'un accord tardif qui vaut une seule fois (`askEveryTime`). */
 const ONCE = 'once\n'
 
+/**
+ * Cartes encore ouvertes, par ensemble d'accords (une conversation) puis par clé (fiche 307) :
+ * l'agent qui rappelle la même commande pendant que sa carte attend l'utilisateur (OpenCode 2.3.0,
+ * après une réponse tardive) attend cette carte-là au lieu d'en ouvrir une seconde, identique, qui
+ * resterait armée après la réponse à la première.
+ */
+const shown = new WeakMap<Set<string>, Map<string, Promise<string[] | null | 'late'>>>()
+
+/** Appel en double d'une commande « carte à chaque fois » : il ne part pas, l'accord ne vaut qu'une fois. */
+const DUPLICATE_ONCE =
+  'An identical call was waiting for the same card: the approval covers one run only, and it went to that call. This one was not run.'
+
 /** Choix « Toujours cette commande ici » (fiche 247), dans la langue courante. */
 export const alwaysInProject = () => t('approvals.alwaysInProject')
 
@@ -61,6 +73,18 @@ export async function approveCommand(
     if (session.delete(ONCE + key)) return undefined
   } else if (session.has(key) || always?.has(workspace, command)) return undefined
   const alwaysLabel = alwaysInProject()
+  const allowed = (choices: string[] | null) =>
+    !!choices && (choices.includes(alwaysLabel) || choices.includes(approval.allow))
+  const open = shown.get(session) ?? new Map<string, Promise<string[] | null | 'late'>>()
+  shown.set(session, open)
+  // Même commande déjà sur une carte ouverte : sa décision vaut pour cet appel aussi.
+  const showing = open.get(key)
+  if (showing) {
+    const answer = await showing
+    if (answer === 'late') return textResult(approval.texts.pending)
+    if (!allowed(answer)) return refusedResult(approval.texts.refused)
+    return once ? textResult(DUPLICATE_ONCE, true) : undefined
+  }
   const accept = (choices: string[] | null) => {
     if (choices?.includes(alwaysLabel)) always?.add(workspace, command)
     else if (choices?.includes(approval.allow)) {
@@ -68,7 +92,7 @@ export async function approveCommand(
     } else return false
     return true
   }
-  const answer = await context.ask(
+  const asked = context.ask(
     {
       question: approval.question,
       header: approval.header,
@@ -88,13 +112,18 @@ export async function approveCommand(
       allowOther: false
     },
     (late) => {
+      // Carte répondue (ou fermée par un arrêt) : plus rien n'attend sur elle.
+      if (open.get(key) === asked) open.delete(key)
       if (accept(late)) {
         if (once) session.add(ONCE + key)
         context.tellAgent(approval.texts.retry)
       } else context.tellAgent(approval.texts.refusedByUser)
     }
   )
+  open.set(key, asked)
+  const answer = await asked
   if (answer === 'late') return textResult(approval.texts.pending)
+  if (open.get(key) === asked) open.delete(key)
   if (accept(answer)) return undefined
   return refusedResult(approval.texts.refused)
 }

@@ -2697,6 +2697,23 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'terminal-relance-en-attente': {
+    description:
+      'Comme OpenCode 2.3.0 à la recette de la 1.3.0-beta.2 (fiche 307, T1) : `terminal_run` « node test.js » encore sans réponse, l’agent liste les terminaux puis rappelle la même commande avant de finir son tour',
+    steps: [
+      { kind: 'text', text: 'Je lance les tests dans le terminal. ' },
+      ...toolChain(
+        [
+          { tool: 'terminal_run', args: () => ({ command: 'node test.js' }) },
+          { tool: 'terminal_list', args: () => ({}) },
+          { tool: 'terminal_run', args: () => ({ command: 'node test.js' }) }
+        ],
+        ([first, , second]) => [
+          { kind: 'text', text: `Premier appel : ${first}\n\nRappel : ${second}` }
+        ]
+      )
+    ]
+  },
   'terminal-refusee-partout': {
     description:
       'Tente « node --version » par le terminal de l’app (terminal_run), comme Bob après un « Refuser partout » : refusée par les règles de l’agent, sans question (fiche 215, recette QA)',

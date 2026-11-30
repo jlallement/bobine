@@ -131,6 +131,20 @@ describe('terminal (lecture de la sortie)', () => {
   })
 })
 
+describe('terminal-relance-en-attente (fiche 307, T1)', () => {
+  it('rappelle la même commande après la liste des terminaux, puis dit les deux réponses', () => {
+    const steps = scenarios['terminal-relance-en-attente']?.steps
+    if (!steps) throw new Error('Missing terminal-relance-en-attente scenario')
+    expect(walk(steps, ['attends', 'tab 1: shell', 'attends encore'])).toEqual([
+      'Je lance les tests dans le terminal. ',
+      'terminal_run',
+      'terminal_list',
+      'terminal_run',
+      'Premier appel : attends\n\nRappel : attends encore'
+    ])
+  })
+})
+
 describe('agent factice', () => {
   it('initialize annonce les capacités images et contexte intégré', async () => {
     const init = await withMockAgent({ scenario: 'demo' }, initialize)

@@ -137,3 +137,193 @@ describe('fille d’un rôle en lecture seule (relecture fiche 223)', () => {
     expect(asked?.options.map((o) => o.label)).not.toContain(alwaysInProject())
   })
 })
+
+/**
+ * Cartes d'une même commande (fiche 307, T1 de la recette 1.3.0-beta.2, OpenCode 2.3.0) : l'agent
+ * rappelle `terminal_run` avec la même commande alors que la première carte attend encore
+ * l'utilisateur (réponse tardive). Chaque appel ouvrait sa carte : deux cartes identiques, la
+ * seconde restait armée après « Lancer » sur la première et son « Refuser » relançait un tour.
+ */
+function deferred() {
+  const late: ((choices: string[] | null) => void)[] = []
+  const told: string[] = []
+  // Réponses des cartes, dans l'ordre ; une promesse en attente pour une carte encore ouverte.
+  const answers: (string[] | null | 'late' | Promise<string[] | null | 'late'>)[] = []
+  const ask = vi.fn(async (_args: unknown, onLate?: (choices: string[] | null) => void) => {
+    if (onLate) late.push(onLate)
+    return (await answers.shift()) ?? 'late'
+  })
+  const context: ToolContext = {
+    workspace: '/projet',
+    conversationId: 'c1',
+    ask,
+    proposeChild: async () => ({ action: 'refuse' as const }),
+    tellAgent: (text) => told.push(text)
+  }
+  const sessions = { c1: new Set<string>() }
+  const approval = (command: string, extra: Partial<CommandApproval> = {}): CommandApproval => ({
+    workspace: '/projet',
+    command,
+    question: `Lancer ${command} ?`,
+    header: 'Terminal',
+    allow: 'Lancer',
+    allowDescription: 'Dans un onglet du terminal.',
+    session: sessions.c1,
+    key: command,
+    texts: { retry: 'relance', refusedByUser: 'non', pending: 'attends', refused: 'refusé' },
+    ...extra
+  })
+  return { context, ask, approval, late, told, answers, sessions }
+}
+
+const PENDING = { content: [{ type: 'text', text: 'attends' }] }
+
+describe('approveCommand : réponses tardives (caractérisation, fiche 307)', () => {
+  it('tardive puis « Lancer » : l’agent est invité à relancer, la relance part sans carte', async () => {
+    const t = deferred()
+    t.answers.push('late')
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toEqual(PENDING)
+    t.late[0]?.(['Lancer'])
+    expect(t.told).toEqual(['relance'])
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toBeUndefined()
+    expect(t.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('tardive puis « Refuser » ou passée : l’agent est prévenu, une nouvelle demande montre une carte', async () => {
+    for (const answer of [['Refuser'], null]) {
+      const t = deferred()
+      t.answers.push('late', 'late')
+      await approveCommand(t.context, t.approval('node test.js'))
+      t.late[0]?.(answer)
+      expect(t.told).toEqual(['non'])
+      expect(await approveCommand(t.context, t.approval('node test.js'))).toEqual(PENDING)
+      expect(t.ask).toHaveBeenCalledTimes(2)
+    }
+  })
+
+  it('deux commandes différentes en attente : deux cartes, chacune sa réponse', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late')
+    await approveCommand(t.context, t.approval('node test.js'))
+    await approveCommand(t.context, t.approval('npm test'))
+    expect(t.ask).toHaveBeenCalledTimes(2)
+    t.late[1]?.(['Lancer'])
+    t.late[0]?.(['Refuser'])
+    expect(t.told).toEqual(['relance', 'non'])
+    expect(await approveCommand(t.context, t.approval('npm test'))).toBeUndefined()
+  })
+
+  it('carte à chaque fois (onglet occupé) : un accord tardif vaut pour une seule relance', async () => {
+    const t = deferred()
+    t.answers.push('late', ['Refuser'])
+    const once = { askEveryTime: true }
+    await approveCommand(t.context, t.approval('ls', once))
+    t.late[0]?.(['Lancer'])
+    expect(await approveCommand(t.context, t.approval('ls', once))).toBeUndefined()
+    expect(await approveCommand(t.context, t.approval('ls', once))).toMatchObject({
+      refused: true
+    })
+    expect(t.ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('même commande dans deux conversations : deux cartes indépendantes', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late')
+    const other = new Set<string>()
+    await approveCommand(t.context, t.approval('node test.js'))
+    await approveCommand(t.context, t.approval('node test.js', { session: other }))
+    expect(t.ask).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('approveCommand : une seule carte par commande en attente (fiche 307, T1)', () => {
+  it('rappel de la même commande pendant la carte tardive : pas de seconde carte, l’agent est prié d’attendre', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late')
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toEqual(PENDING)
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toEqual(PENDING)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+    // La seule carte, acceptée : un seul message à l'agent, la relance part sans carte.
+    t.late[0]?.(['Lancer'])
+    expect(t.told).toEqual(['relance'])
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toBeUndefined()
+    expect(t.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('trois rappels de suite : toujours une seule carte', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late', 'late')
+    for (let i = 0; i < 3; i++) await approveCommand(t.context, t.approval('node test.js'))
+    expect(t.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('carte refusée ensuite : la demande suivante montre une nouvelle carte', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late', 'late')
+    await approveCommand(t.context, t.approval('node test.js'))
+    await approveCommand(t.context, t.approval('node test.js'))
+    t.late[0]?.(['Refuser'])
+    expect(t.told).toEqual(['non'])
+    expect(await approveCommand(t.context, t.approval('node test.js'))).toEqual(PENDING)
+    expect(t.ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('deux appels en même temps, réponse à temps : une carte, la décision vaut pour les deux', async () => {
+    for (const [answer, expected] of [
+      [['Lancer'], undefined],
+      [['Refuser'], { refused: true }]
+    ] as const) {
+      const t = deferred()
+      let answerNow: (choices: string[]) => void = () => {}
+      t.answers.push(new Promise((resolve) => (answerNow = resolve)))
+      const first = approveCommand(t.context, t.approval('node test.js'))
+      const second = approveCommand(t.context, t.approval('node test.js'))
+      answerNow([...answer])
+      const results = await Promise.all([first, second])
+      expect(t.ask).toHaveBeenCalledTimes(1)
+      for (const result of results) {
+        if (expected) expect(result).toMatchObject(expected)
+        else expect(result).toBeUndefined()
+      }
+      expect(t.told).toEqual([])
+    }
+  })
+
+  it('carte à chaque fois : un appel en double pendant la carte n’ouvre pas de seconde carte et ne part pas', async () => {
+    const t = deferred()
+    let answerNow: (choices: string[]) => void = () => {}
+    t.answers.push(new Promise((resolve) => (answerNow = resolve)))
+    const once = { askEveryTime: true }
+    const first = approveCommand(t.context, t.approval('ls', once))
+    const second = approveCommand(t.context, t.approval('ls', once))
+    answerNow(['Lancer'])
+    expect(await first).toBeUndefined()
+    expect(await second).toMatchObject({ isError: true })
+    expect(t.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('carte à chaque fois, tardive : le rappel n’ouvre pas de seconde carte ; l’accord vaut une relance', async () => {
+    const t = deferred()
+    // Une seule carte ouverte pendant le rappel ; la suivante (après la relance) est refusée.
+    t.answers.push('late', ['Refuser'])
+    const once = { askEveryTime: true }
+    await approveCommand(t.context, t.approval('ls', once))
+    expect(await approveCommand(t.context, t.approval('ls', once))).toEqual(PENDING)
+    expect(t.ask).toHaveBeenCalledTimes(1)
+    t.late[0]?.(['Lancer'])
+    expect(t.told).toEqual(['relance'])
+    expect(await approveCommand(t.context, t.approval('ls', once))).toBeUndefined()
+    expect(await approveCommand(t.context, t.approval('ls', once))).toMatchObject({
+      refused: true
+    })
+  })
+
+  it('carte fermée par un arrêt (annulée) : la demande suivante montre une nouvelle carte', async () => {
+    const t = deferred()
+    t.answers.push('late', 'late')
+    await approveCommand(t.context, t.approval('node test.js'))
+    t.late[0]?.(null)
+    await approveCommand(t.context, t.approval('node test.js'))
+    expect(t.ask).toHaveBeenCalledTimes(2)
+  })
+})
