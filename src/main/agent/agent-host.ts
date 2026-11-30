@@ -650,9 +650,22 @@ export class AgentHost {
    * tardive et, si `resumeQueue` ou « Envoyer maintenant », la file d'attente.
    */
   private afterTurn(connection: ClientConnection, resumeQueue: boolean, readCost = false): void {
-    // Sans `finally` : une exception ici laisse `settling` levé, et bloque seulement la relance
-    // automatique (rien n'est perdu) ; le « prêt » redit à la fin ne part pas non plus.
+    // `settling` retombe quoi qu'il arrive (revue d'intégration) : une exception d'un abonné
+    // le laissait levé pour la vie de l'hôte, et plus aucune relance automatique n'avait lieu.
+    // Le « prêt » redit à la fin ne part qu'après une fin de tour sans exception.
     this.settling = true
+    try {
+      this.settleTurn(connection, resumeQueue, readCost)
+    } finally {
+      this.settling = false
+    }
+    // Rien n'est parti (ni file, ni réponse tardive) : le « prêt » de fin de tour est redit, pour
+    // qui l'attendait sans pouvoir agir pendant la fin de tour (relance des skills Office).
+    if (this.restartable) this.emitSnapshot()
+  }
+
+  /** Corps de `afterTurn`, dans le même ordre : prêt, coût, réponse tardive, file. */
+  private settleTurn(connection: ClientConnection, resumeQueue: boolean, readCost: boolean): void {
     this.stopWatch.clearCancel()
     this.turnCancelled = false
     // Tour fini, arrêté ou en échec : ses sous-agents aussi, et ses cartes en cours.
@@ -668,10 +681,6 @@ export class AgentHost {
     this.sendNowPending = false
     this.flushLateAnswer()
     if (resumeQueue || forced) this.flushQueue(forced)
-    this.settling = false
-    // Rien n'est parti (ni file, ni réponse tardive) : le « prêt » de fin de tour est redit, pour
-    // qui l'attendait sans pouvoir agir pendant la fin de tour (relance des skills Office).
-    if (this.restartable) this.emitSnapshot()
   }
 
   /**

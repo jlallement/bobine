@@ -103,3 +103,13 @@ Fichiers : `agent-host.ts`, `agent-host-options.ts` (nouveau), `message-queue.ts
 - **Remarqué, non corrigé** : « Continuer » relève le plafond d'un pas à partir de celui de la
   carte, même si l'utilisateur a posé entre-temps un plafond plus haut (il est alors abaissé).
 
+### 2026-11-30 — revue d'intégration (soupçon `afterTurn`)
+
+- **Prouvé puis corrigé** : une exception pendant la fin de tour (un abonné qui lève au « prêt »)
+  laissait `settling` levé pour la vie de l'hôte : plus jamais relançable (relance des skills
+  Office, fiche 296). `afterTurn` remet `settling` à faux dans un `finally` ; le corps est sorti
+  tel quel dans `settleTurn` (même ordre des évènements) ; le « prêt » redit ne part qu'après une
+  fin de tour sans exception, comme avant.
+- **Essai** (`agent-host-queue.test.ts`) : abonné qui lève une fois au « prêt » de fin de tour →
+  l'hôte est relançable, le tour suivant se passe normalement. Rouge sur le code d'origine.
+

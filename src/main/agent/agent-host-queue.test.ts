@@ -494,3 +494,35 @@ describe('message refusé : « prêt » redit au repos (revue d’intégration A
     t.host.stop()
   })
 })
+
+describe('fin de tour qui lève une exception (revue d’intégration, soupçon `afterTurn`)', () => {
+  it('l’hôte redevient relançable : `settling` n’est pas laissé levé', async () => {
+    let throwOnce = false
+    const { emit, until } = eventLog<AgentEvent>()
+    const host = new AgentHost({
+      profile: mockProfile('streaming-texte'),
+      workspace: process.cwd(),
+      emit: (event) => {
+        emit(event)
+        // Un abonné qui lève au « prêt » de fin de tour (écriture de l'index…), une seule fois.
+        if (throwOnce && event.type === 'status' && event.snapshot.status === 'ready') {
+          throwOnce = false
+          throw new Error('abonné en échec')
+        }
+      }
+    })
+    try {
+      await host.start()
+      throwOnce = true
+      await host.prompt('Un').catch(() => {})
+      await until(() => host.snapshot().status === 'ready')
+      expect(throwOnce).toBe(false)
+      expect(host.restartable).toBe(true)
+      // Et le tour suivant se passe normalement.
+      await host.prompt('Deux')
+      expect(host.restartable).toBe(true)
+    } finally {
+      host.stop()
+    }
+  })
+})
