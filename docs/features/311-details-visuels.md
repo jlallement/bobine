@@ -295,3 +295,17 @@ Un commit et un essai par point, `./scripts/verify` vert sur chacun.
   « Agent factice » entier à 700 px (87/87), 760 (127), 960 et 1 280 (167). Capture
   `pied-700-*` refaite (clair, sombre, Aurore nuit).
 
+
+### 2026-12-01 — cinquième revue UI (finitions)
+
+- **F1** `bb8a63f8` — un marqueur échappé, simple ou double (`\*`, `\**`, `\_`, `\~~`, `` \` ``),
+  n'ouvre ni ne ferme plus rien pendant l'écriture ; un `\\` est un antislash échappé, et
+  `\\*vrai` ouvre bien. `***gras-ita` se ferme par `***` (gras et italique ensemble), `___` de
+  même ; `***` seul en fin est retiré le temps que la suite arrive. `***a** b*` reste tel quel,
+  `**gras *ita` donne toujours `**gras *ita***`. 21 essais de plus, dont un rendu.
+- **F2** `14b82c5e` — scénario `ecriture-litterale` : les motifs de la première phrase sont en
+  code ; une ligne garde des astérisques littéraux à nu (`2**10`, `3 * 4`). `a*b*c` est retiré :
+  CommonMark le rend `a<em>b</em>c`. Un essai rend le texte final avec react-markdown et GFM et
+  vérifie qu'il n'y a que les trois emphases voulues. Rejoué en direct (profil temporaire, agent
+  factice) : 512 relevés en 9 s, aucune emphase « de passage », rendu final avec trois emphases
+  seulement, motifs en `<code>`, `2**10 = 1 024 et 3 * 4 = 12` droits. `pnpm e2e --changed` : 254/254.
