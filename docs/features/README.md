@@ -305,6 +305,7 @@ chaque création ou changement de statut.
 | [305](305-pilote-toujours-isole.md) | Le pilote isole toujours les agents : dossier personnel jetable par défaut, avec ou sans `--profil` (`--agents-neufs` n'est plus ignoré en silence), vrai dossier seulement avec `--agents-reels`, annoncé au lancement ; `--agents-neufs` de Bobine vaut aussi avec `--user-data-dir` (1.3) | fait, en relecture | P2 |
 | [306](306-petits-details-d-interface.md) | Petits détails d'interface : astuce du jour et « Pendant votre absence » sur l'accueil, bobine qui se pose à la fin du tour, pastilles de raccourci en maintenant ⌘, copier → coche partout, fusion d'une carte de groupe qui se replie (1.3) | fait, en relecture | P2 |
 | [307](307-recette-beta2-corrections.md) | Corrections de la recette réelle de la 1.3.0-beta.2 : une seule carte d'accord quand l'agent rappelle la même commande, carte de travaux repliée après des fusions en plusieurs fois, coche du « Copier » des skills Office, libellé d'une commande de terminal sur plusieurs lignes (1.3) | fait, en relecture | P2 |
+| [309](309-pied-compact.md) | Densité compacte : les actions au survol d'une réponse (copier, heure) ne chevauchent plus le résumé replié des outils qui suit (1.3) | fait, en relecture | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la

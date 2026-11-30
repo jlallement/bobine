@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- In compact density, the actions that appear when hovering a reply (copy, time) no longer overlap the tool summary that follows it (“4 reads and 4 commands”).
+
 ## 1.3.0-rc.1 — November 30, 2026
 
 Release candidate for 1.3.0: the content of 1.3.0-beta.3, unchanged.

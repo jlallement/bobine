@@ -9168,14 +9168,30 @@ kbd {
   background: var(--surface-3);
   color: var(--text);
 }
+/*
+ * Place des actions au survol d'une réponse (copier, heure), posées sous elle sans prendre de place
+ * dans le fil : elles tiennent dans l'écart entre les éléments et la marge haute de la ligne
+ * suivante (ligne d'outils, la plus serrée). En densité compacte (fiche 159), cet écart (10 px + 3 px)
+ * est plus petit que leurs 24 px : elles chevauchaient le résumé « 4 lectures et 4 commandes » qui
+ * suit (rc.1, recette). Le manque est réservé sous la réponse ; en densité normale, il est nul,
+ * rien ne bouge.
+ */
 .msg-agent-group {
+  --msg-actions-height: 24px;
+  --msg-actions-room: max(
+    0px,
+    calc(var(--msg-actions-height) - var(--density-thread-gap) - var(--density-tool-pad))
+  );
   position: relative;
 }
-/* Au survol, sous la réponse, sans prendre de place dans le fil. */
+.msg-agent-group:has(> .msg-agent-actions:not(.reply-foot)) {
+  padding-bottom: var(--msg-actions-room);
+}
+/* Au survol, sous la réponse, dans l'écart du fil (et la place réservée ci-dessus). */
 .msg-agent-actions {
   position: absolute;
   left: -6px;
-  bottom: -24px;
+  bottom: calc(var(--msg-actions-room) - var(--msg-actions-height));
   z-index: 1;
   display: flex;
   gap: 2px;
