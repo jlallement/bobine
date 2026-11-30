@@ -94,6 +94,7 @@
   --touch-ring: none;
   --touch-ring-border: var(--border-strong);
   --touch-ring-glow: var(--shadow);
+  --touch-fade: var(--bg);
   --touch-action: none;
   --touch-action-hover: none;
   --touch-pill: none;
@@ -227,6 +228,7 @@
     --touch-ring: none;
     --touch-ring-border: var(--border-strong);
     --touch-ring-glow: var(--shadow);
+    --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -356,6 +358,7 @@
     --touch-ring: none;
     --touch-ring-border: var(--border-strong);
     --touch-ring-glow: var(--shadow);
+    --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -485,6 +488,7 @@
     --touch-ring: none;
     --touch-ring-border: var(--border-strong);
     --touch-ring-glow: var(--shadow);
+    --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -614,6 +618,7 @@
     --touch-ring: none;
     --touch-ring-border: var(--border-strong);
     --touch-ring-glow: var(--shadow);
+    --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -746,6 +751,7 @@
     --touch-ring: linear-gradient(120deg, rgb(196 181 253 / 1), rgb(153 246 228 / 1));
     --touch-ring-border: transparent;
     --touch-ring-glow: 0 0 0 3px rgb(139 92 246 / 0.08), var(--shadow);
+    --touch-fade: #f8f8fe;
     --touch-action: linear-gradient(135deg, #b5502f, #a8426a);
     --touch-action-hover: linear-gradient(135deg, #a04628, #943a5d);
     --touch-pill: linear-gradient(90deg, rgb(236 230 253 / 1), rgb(231 244 244 / 1));
@@ -889,6 +895,7 @@
     --touch-ring: linear-gradient(120deg, rgb(167 139 250 / 0.7), rgb(45 212 191 / 0.55));
     --touch-ring-border: transparent;
     --touch-ring-glow: 0 0 0 3px rgb(139 92 246 / 0.1), var(--shadow);
+    --touch-fade: #171824;
     --touch-action: linear-gradient(135deg, #e8906f, #e88a9a);
     --touch-action-hover: linear-gradient(135deg, #eda287, #eb9ca9);
     --touch-pill: linear-gradient(90deg, rgb(139 92 246 / 0.16), rgb(45 212 191 / 0.07));
@@ -962,6 +969,7 @@
   :root[data-palette='aurora'] {
     --touch-sidebar: none;
     --touch-main: none;
+    --touch-fade: var(--bg);
     --touch-panel: none;
     --touch-panel-head: none;
     --touch-card: none;
@@ -1008,6 +1016,7 @@
   :root[data-palette='auroraNight'] {
     --touch-sidebar: none;
     --touch-main: none;
+    --touch-fade: var(--bg);
     --touch-panel: none;
     --touch-panel-head: none;
     --touch-card: none;

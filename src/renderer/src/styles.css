@@ -580,7 +580,9 @@ html.native-frame .side-panel-head.with-lights {
   /* Hérité de la barre (.drag) : sans cela, ce fondu sous la barre déplacerait la fenêtre au
      clic, par-dessus le haut du fil (ou le panneau agrandi, fiche 082). */
   -webkit-app-region: no-drag;
-  background: linear-gradient(to bottom, var(--bg) 15%, transparent);
+  /* La couleur du haut du volet : le fond, ou le lavis d'Aurore à cette hauteur (`--touch-fade`,
+     fiche 311) ; le fond uni y dessinait une bande sur le lavis. */
+  background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 15%, transparent);
   animation: fade-in linear both;
   animation-timeline: --thread;
   animation-range: 0 40px;

@@ -38,7 +38,7 @@ export interface Glow extends Layer {
 export const GLOW_FADE = 0.7
 
 /** Un dégradé vertical depuis `top` jusqu'au fond de la palette, atteint à `length` px. */
-interface Wash {
+export interface Wash {
   top: string
   length: number
 }
@@ -290,6 +290,7 @@ export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
   '--touch-ring': 'none',
   '--touch-ring-border': 'var(--border-strong)',
   '--touch-ring-glow': 'var(--shadow)',
+  '--touch-fade': 'var(--bg)',
   '--touch-action': 'none',
   '--touch-action-hover': 'none',
   '--touch-pill': 'none',
@@ -302,6 +303,21 @@ export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
   '--glass-nav': 'var(--sidebar)',
   '--glass-blur': 'none',
   '--glass-blur-sheet': 'none'
+}
+
+/**
+ * Milieu du fondu sous la barre de titre, en px depuis le haut du volet (barre de 52 px, fondu de
+ * 28 px) : là où le fondu prend la couleur du lavis (fiche 311, 2).
+ */
+export const FADE_MIDDLE = 52 + 28 / 2
+
+/**
+ * Couleur du lavis du haut (`--touch-main`, de `top` au fond en `length` px) à `y` px : le fondu
+ * sous la barre la reprend, sinon il dessine une bande du fond uni sur le lavis (couture).
+ */
+export function washAt(wash: Wash, bg: string, y: number): string {
+  const share = Math.max(0, Math.min(1, 1 - y / wash.length))
+  return mix(wash.top, Math.round(share * 100), bg)
 }
 
 const linear = (angle: string, stops: string[]) => `linear-gradient(${angle}, ${stops.join(', ')})`
@@ -335,6 +351,7 @@ function auroraVariables(palette: AuroraPalette, accent: AccentColor): Record<st
     '--touch-ring': linear('120deg', t.ring.map(rgba)),
     '--touch-ring-border': 'transparent',
     '--touch-ring-glow': `0 0 0 3px ${rgba(t.ringGlow)}, var(--shadow)`,
+    '--touch-fade': washAt(t.main, neutrals.bg, FADE_MIDDLE),
     '--touch-action': linear('135deg', [tint.accent, t.actionEnd[accent]]),
     '--touch-action-hover': linear('135deg', [tint.hover, actionEndHover(palette, accent)]),
     '--touch-pill': linear('90deg', t.pill.map(rgba)),
@@ -371,6 +388,7 @@ export function touchFallbackVariables(
   return {
     '--touch-sidebar': 'none',
     '--touch-main': 'none',
+    '--touch-fade': 'var(--bg)',
     '--touch-panel': 'none',
     '--touch-panel-head': 'none',
     '--touch-card': 'none',

@@ -39,4 +39,10 @@ describe('fondu du haut piloté par la page affichée (fiche 310)', () => {
     expect(fade).toContain('animation-range: 0 40px;')
     expect(block('.main-header::after,\n.thread-dock::before')).toContain('opacity: 0;')
   })
+
+  it('sa couleur suit le haut du volet (lavis d’Aurore), le fond ailleurs (fiche 311, 2)', () => {
+    expect(block('.main-header::after')).toContain(
+      'background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 15%, transparent);'
+    )
+  })
 })

@@ -5,10 +5,12 @@ import {
   AURORA_PALETTES,
   AURORA_TINTS,
   AURORA_TOUCHES,
+  FADE_MIDDLE,
   GLOW_FADE,
   NEUTRAL_TOUCHES,
   touchFallbackVariables,
   touchVariables,
+  washAt,
   type AuroraPalette,
   type Layer
 } from './theme-aurora'
@@ -205,5 +207,39 @@ describe('touches d’Aurore (fiche 226) : variables CSS', () => {
         if (stops) expect(stops[1], name).toBe(stops[2])
       }
     }
+  })
+})
+
+describe('fondu sous la barre de titre (fiche 311, 2)', () => {
+  it('Aurore : la couleur du lavis au milieu du fondu, jamais le fond uni (couture)', () => {
+    for (const palette of AURORA_PALETTES) {
+      const { main } = AURORA_TOUCHES[palette]
+      const { bg } = AURORA_TINTS[palette].neutrals
+      for (const accent of ACCENTS) {
+        const fade = touchVariables(palette, accent)['--touch-fade']
+        expect(fade, `${palette} ${accent}`).toBe(washAt(main, bg, FADE_MIDDLE))
+        expect(fade).not.toBe(bg)
+      }
+    }
+  })
+
+  it('le lavis à une hauteur : son haut en 0, le fond à sa fin et au-delà', () => {
+    const wash = { top: '#000000', length: 200 }
+    expect(washAt(wash, '#ffffff', 0)).toBe('#000000')
+    expect(washAt(wash, '#ffffff', 100)).toBe(mix('#000000', 50, '#ffffff'))
+    expect(washAt(wash, '#ffffff', 200)).toBe('#ffffff')
+    expect(washAt(wash, '#ffffff', 900)).toBe('#ffffff')
+    expect(washAt(wash, '#ffffff', -10)).toBe('#000000')
+  })
+
+  it('les autres thèmes et le repli d’Aurore : le fond de la fenêtre', () => {
+    expect(NEUTRAL_TOUCHES['--touch-fade']).toBe('var(--bg)')
+    for (const palette of AURORA_PALETTES) {
+      expect(touchFallbackVariables(palette, 'orange')['--touch-fade']).toBe('var(--bg)')
+    }
+  })
+
+  it('milieu du fondu : barre de 52 px et fondu de 28 px', () => {
+    expect(FADE_MIDDLE).toBe(66)
   })
 })
