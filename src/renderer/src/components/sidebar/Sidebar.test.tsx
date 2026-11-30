@@ -763,6 +763,9 @@ describe('travail après le tour (fiche 255)', () => {
     const working = conversation('b', { status: 'ready', backgroundWork: true })
     const view = render(sidebar([working], { snapshot, activeId: 'b' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Travaille encore…')
+    // Nom de l'agent sur une ligne, le nom entier en infobulle (troisième revue UI de la fiche 311).
+    const name = document.querySelector('.sidebar-footer .who .name')
+    expect(name?.getAttribute('title')).toBe(name?.textContent)
     expect(document.querySelector('.status-dot.ready.background')).toBeTruthy()
     view.rerender(sidebar([conversation('b', { status: 'ready' })], { snapshot, activeId: 'b' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Prêt')

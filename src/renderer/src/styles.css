@@ -384,6 +384,10 @@ html.native-frame .side-panel-head.with-lights {
 .sidebar-footer .who .name {
   font-weight: 500;
   font-size: 13px;
+  /* Barre étroite (700 px, troisième revue UI) : une ligne, ellipse, nom entier en infobulle. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-footer .who .sub {

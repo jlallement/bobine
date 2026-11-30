@@ -53,7 +53,9 @@ export function AgentQuotaStatus({
         aria-label={t('quota.label', { agent: agentLabel })}
         data-testid="agent-quota"
       >
-        <div className="name">{agentLabel}</div>
+        <div className="name" title={agentLabel}>
+          {agentLabel}
+        </div>
         <div className="sub" data-testid="agent-status">
           {t('quota.withStatus', { status, quota: short })}
         </div>

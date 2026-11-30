@@ -387,12 +387,7 @@ export function Sidebar(props: Props) {
             onRefresh={props.onRefreshQuota}
           />
         ) : (
-          <div className="who">
-            <div className="name">{agentLabel}</div>
-            <div className="sub" data-testid="agent-status">
-              {statusText}
-            </div>
-          </div>
+          <AgentWho label={agentLabel} status={statusText} />
         )}
         <Tip label={t('sidebar.settingsTip')} command="settings">
           <button
@@ -545,6 +540,23 @@ function SidebarFixed(
           <span className="label">{t('sidebar.scheduled')}</span>
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * Nom et état de l'agent au pied de la barre latérale. Le nom tient sur une ligne, coupé d'une
+ * ellipse en barre étroite, le nom entier en infobulle (troisième revue UI de la fiche 311).
+ */
+function AgentWho({ label, status }: { label: string; status: string }) {
+  return (
+    <div className="who">
+      <div className="name" title={label}>
+        {label}
+      </div>
+      <div className="sub" data-testid="agent-status">
+        {status}
+      </div>
     </div>
   )
 }
