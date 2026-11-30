@@ -612,7 +612,16 @@ html.native-frame .side-panel-head.with-lights {
   background: var(--bg);
 }
 
+/*
+ * Marge basse : la hauteur de la zone de saisie (ci-dessus). Barres superposées (macOS, réglage
+ * par défaut) : elles n'ont pas de gouttière, le pouce se dessine sur le bord droit du fil. La zone de saisie flotte sur le bas du fil (fiche 308) : sans
+ * place laissée, elle couvrait le pouce en fenêtre étroite, là où la colonne remplit le volet. Une
+ * marge de `--thread-overlay-bar` de chaque côté (posée par `useScrollbarGutter`, 0 avec des barres
+ * classiques), pour le fil comme pour la saisie : leurs bords restent alignés (fiche 294), et le
+ * pouce descend jusqu'en bas de la fenêtre sans rien sous lui. Fenêtre large : rien ne change.
+ */
 .main > .scroll > .column {
+  max-width: min(var(--column-width, 740px), calc(100% - 2 * var(--thread-overlay-bar, 0px)));
   padding-bottom: var(--thread-dock-height, 0px);
 }
 
@@ -762,9 +771,12 @@ button.main-title-origin:hover {
  */
 .scroll ~ .column,
 .main > .profile-notices {
-  max-width: min(var(--column-width, 740px), calc(100% - var(--thread-scrollbar, 0px)));
+  max-width: min(
+    var(--column-width, 740px),
+    calc(100% - var(--thread-scrollbar, 0px) - 2 * var(--thread-overlay-bar, 0px))
+  );
   margin-left: max(
-    0px,
+    var(--thread-overlay-bar, 0px),
     calc((100% - var(--thread-scrollbar, 0px) - var(--column-width, 740px)) / 2)
   );
   margin-right: 0;

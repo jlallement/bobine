@@ -63,3 +63,27 @@ describe('gouttière de la barre du fil (fiche 294)', () => {
     expect(pane.style.getPropertyValue('--thread-scrollbar')).toBe('')
   })
 })
+
+describe('place du pouce des barres superposées (fiche 308)', () => {
+  it('barres superposées : 16 px laissés au pouce ; classiques : rien, la gouttière suffit', () => {
+    box.width = 900
+    box.client = 900
+    const { getByTestId } = render(<Pane />)
+    const pane = getByTestId('pane')
+    expect(pane.style.getPropertyValue('--thread-overlay-bar')).toBe('16px')
+    box.client = 885
+    act(() => notify())
+    expect(pane.style.getPropertyValue('--thread-overlay-bar')).toBe('0px')
+    // Réglage du système changé en cours de route : superposées de nouveau.
+    box.client = 900
+    act(() => notify())
+    expect(pane.style.getPropertyValue('--thread-overlay-bar')).toBe('16px')
+  })
+
+  it('retirée avec la zone', () => {
+    const { getByTestId, unmount } = render(<Pane />)
+    const pane = getByTestId('pane')
+    unmount()
+    expect(pane.style.getPropertyValue('--thread-overlay-bar')).toBe('')
+  })
+})

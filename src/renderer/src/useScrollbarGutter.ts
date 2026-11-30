@@ -11,13 +11,24 @@ import { useLayoutEffect } from 'react'
  * les colonnes hors de la zone retranchent la même gouttière (`styles.css`). Avec des barres
  * superposées, elle vaut 0. `scrollbar-gutter: stable` la garde constante, que le fil défile ou non.
  */
+/**
+ * Place laissée au bord droit du fil pour une barre superposée (px) : son pouce, élargi au survol
+ * sous macOS, tient dans cette largeur. La zone de saisie flotte sur le bas du fil (fiche 308) et
+ * s'arrête avant elle ; le fil garde la même marge, pour rester aligné sur la saisie.
+ */
+export const OVERLAY_BAR_PX = 16
+
 export function useScrollbarGutter(scroller: { readonly current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const el = scroller.current
     const pane = el?.parentElement
     if (!el || !pane) return
-    const apply = () =>
-      pane.style.setProperty('--thread-scrollbar', `${el.offsetWidth - el.clientWidth}px`)
+    const apply = () => {
+      const gutter = el.offsetWidth - el.clientWidth
+      pane.style.setProperty('--thread-scrollbar', `${gutter}px`)
+      // Barres superposées : place laissée au pouce, que la saisie flottante ne couvre pas.
+      pane.style.setProperty('--thread-overlay-bar', `${gutter > 0 ? 0 : OVERLAY_BAR_PX}px`)
+    }
     apply()
     // La largeur utile change avec la fenêtre, et avec le style des barres (réglage du système).
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply)
@@ -25,6 +36,7 @@ export function useScrollbarGutter(scroller: { readonly current: HTMLElement | n
     return () => {
       resize?.disconnect()
       pane.style.removeProperty('--thread-scrollbar')
+      pane.style.removeProperty('--thread-overlay-bar')
     }
   }, [scroller])
 }

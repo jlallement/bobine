@@ -46,3 +46,14 @@ Aucune nouvelle dépendance.
   (820 px), la saisie de 222 px est réservée, la carte du plan finit au-dessus d'elle. E2e non
   lancées (méthode « marché ») ; suites touchées d'après `pnpm e2e --changed --dry-run`, à faire
   tourner sur GitHub.
+- 2026-11-30 — Relecture : avec les barres superposées de macOS (sans gouttière), la saisie
+  couvrait le pouce de la barre en fenêtre étroite, là où la colonne remplit le volet (mesuré :
+  bord droit de la saisie = bord droit du fil = 960 px, `offsetWidth - clientWidth` = 0). Corrigé :
+  `useScrollbarGutter` pose aussi `--thread-overlay-bar` (16 px avec des barres superposées, 0 avec
+  des classiques, qui ont leur gouttière) ; le fil et la saisie laissent cette marge de chaque
+  côté, et restent alignés (fiche 294). Fenêtre large : rien ne change. Mesures après correctif
+  (clair et sombre identiques) : volet de 1 280 px, saisie finie à 1 160 px ; volet de 960 px et de
+  760 px, saisie finie 16 px avant le bord, la barre (superposée) libre de 944 à 960 px (744 à
+  760 px). Captures fil en bas, pouce affiché : `captures-revue/apres2-barre-*`. Essais :
+  `useScrollbarGutter.test.tsx` (place du pouce, changement de réglage, retrait),
+  `thread-dock-css.test.ts` (même marge pour le fil et la saisie).

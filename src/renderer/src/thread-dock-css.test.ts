@@ -50,4 +50,21 @@ describe('zone de saisie au-dessus du fil (chasse 1.3)', () => {
     expect(rule('.scroll-to-bottom').bottom).toBe('calc(100% + 10px)')
     expect(rule('.thread-dock::before').bottom).toBe('100%')
   })
+
+  it('barres superposées : la saisie et le fil laissent la même place au pouce, à droite', () => {
+    // jsdom ne lit pas `2 * var(…)` dans `calc()` : la règle est relue dans le texte du CSS.
+    const block = (selector: string) => {
+      const at = styles.indexOf(`${selector} {`)
+      expect(at).toBeGreaterThanOrEqual(0)
+      return styles.slice(at, styles.indexOf('}', at)).replace(/\s+/g, ' ')
+    }
+    const outside = block('.scroll ~ .column,\n.main > .profile-notices')
+    expect(outside).toMatch(
+      /max-width: min\( var\(--column-width, 740px\), calc\(100% - var\(--thread-scrollbar, 0px\) - 2 \* var\(--thread-overlay-bar, 0px\)\) \);/
+    )
+    expect(outside).toMatch(/margin-left: max\( var\(--thread-overlay-bar, 0px\),/)
+    expect(block('.main > .scroll > .column')).toMatch(
+      /max-width: min\(var\(--column-width, 740px\), calc\(100% - 2 \* var\(--thread-overlay-bar, 0px\)\)\);/
+    )
+  })
 })
