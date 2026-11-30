@@ -4958,7 +4958,8 @@ a.btn {
   align-items: center;
   gap: 8px;
   /* Un peu plus bas qu'au ras du haut, comme les autres états vides (fiche 311, 8). */
-  margin-top: clamp(48px, 14vh, 120px);
+  --empty-top: clamp(48px, 14vh, 120px);
+  margin-top: var(--empty-top);
   color: var(--muted);
   text-align: center;
   font-size: 13.5px;
@@ -5000,6 +5001,8 @@ a.btn {
 .side-panel-empty p {
   margin: 0;
   max-width: 260px;
+  /* Pas de mot seul sur la dernière ligne (revue UI). */
+  text-wrap: balance;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -5008,6 +5011,27 @@ a.btn {
    phrase longue touche les bords du panneau (fiche 272, recette). */
 .side-panel-body.flush .side-panel-empty {
   padding: 0 16px;
+}
+
+/*
+ * Même place d'un onglet à l'autre (revue UI de la fiche 311) : sous la barre d'adresse, la marge
+ * partait plus bas que dans Tâches, et la pastille sautait de 24 px. L'état vide du navigateur se
+ * pose par rapport au corps du panneau, comme celui des onglets à marge (16 px + la même marge).
+ */
+.side-panel-body.flush {
+  position: relative;
+}
+
+.browser-page:has(> .side-panel-empty) {
+  position: static;
+}
+
+.browser-page > .side-panel-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(16px + var(--empty-top));
+  margin-top: 0;
 }
 
 .tasks-tab {
@@ -6751,6 +6775,8 @@ kbd {
   color: var(--muted);
   margin-top: 3px;
   line-height: 1.45;
+  /* Pas de mot seul sur la dernière ligne (« … de la liste. », revue UI de la fiche 311). */
+  text-wrap: pretty;
 }
 
 .settings-row-control {
@@ -11410,6 +11436,7 @@ html.about-page body {
 
 .empty-state-text {
   margin: 4px 0 0;
+  text-wrap: balance;
   max-width: 420px;
   font-size: 13px;
   line-height: 1.5;

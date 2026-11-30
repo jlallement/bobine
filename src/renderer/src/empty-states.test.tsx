@@ -48,3 +48,31 @@ describe('états vides unifiés (fiche 311, 8)', () => {
     }
   )
 })
+
+describe('états vides : même place et pas de mot seul (revue UI de la fiche 311)', () => {
+  const flat = styles.replace(/\s+/g, ' ')
+  const block = (selector: string) => {
+    const at = flat.indexOf(` ${selector} {`)
+    return at < 0 ? '' : flat.slice(at, flat.indexOf('}', at))
+  }
+
+  it('navigateur : posé par rapport au corps du panneau, à la place des onglets à marge', () => {
+    // Onglet à marge (Tâches) : 16 px de marge du corps, puis --empty-top.
+    expect(block('.side-panel-body')).toContain('padding: 16px;')
+    expect(block('.side-panel-empty')).toContain('margin-top: var(--empty-top);')
+    // Navigateur : la barre d'adresse ne décale plus rien.
+    const browser = block('.browser-page > .side-panel-empty')
+    expect(browser).toContain('position: absolute;')
+    expect(browser).toContain('top: calc(16px + var(--empty-top));')
+    expect(block('.side-panel-body.flush')).toContain('position: relative;')
+    expect(block('.browser-page:has(> .side-panel-empty)')).toContain('position: static;')
+  })
+
+  it.each(['.side-panel-empty p', '.empty-state-text'])('%s : texte équilibré', (selector) => {
+    expect(block(selector)).toContain('text-wrap: balance;')
+  })
+
+  it('aides des réglages : pas de mot seul en dernière ligne', () => {
+    expect(block('.settings-row-hint')).toContain('text-wrap: pretty;')
+  })
+})
