@@ -13,6 +13,7 @@ import { useInlineFiles } from './useInlineFiles'
 import { MermaidBlock } from './MermaidBlock'
 import { useTranslation } from 'react-i18next'
 import { rehypeKnownLanguage, rehypeRememberLanguage, textOf } from './code-language'
+import { closeOpenInline } from './streaming-markdown'
 import { rehypeRoundtableLetters } from '../roundtable/roundtable-letters'
 import { Tip } from '../common/Menus'
 
@@ -131,6 +132,8 @@ export const Markdown = memo(function Markdown({
 }) {
   // Code en ligne vers un fichier : lien seulement si le fichier existe (fiche 272, rc.3).
   const files = useInlineFiles(streaming)
+  // En cours d'écriture : la mise en forme ouverte est refermée à la fin (seconde revue UI, 311).
+  const shown = streaming ? closeOpenInline(text) : text
   const rendered = (
     <div className="markdown">
       <ReactMarkdown
@@ -139,7 +142,7 @@ export const Markdown = memo(function Markdown({
         urlTransform={keepFileUrls}
         remarkPlugins={french ? [remarkGfm, remarkFrenchSpaces] : [remarkGfm]}
         rehypePlugins={[
-          [rehypeKnownLanguage, { source: text, streaming }],
+          [rehypeKnownLanguage, { source: shown, streaming }],
           ...(highlight ? COLORED : []),
           rehypeRememberLanguage,
           // `fichier:ligne` en code : cliquable comme un lien de fichier, s'il existe (fiche 272).
@@ -156,7 +159,7 @@ export const Markdown = memo(function Markdown({
           ...(letters ? LETTER_COMPONENTS : {})
         }}
       >
-        {text}
+        {shown}
       </ReactMarkdown>
     </div>
   )
