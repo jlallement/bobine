@@ -6823,27 +6823,39 @@ kbd {
 }
 
 /*
- * Listes déroulantes (fiche 311, 10 ; revue UI) : de la famille des boutons voisins (`.btn` :
- * 32 px, bordure forte, fond au survol) et le chevron en trait de Lucide (`--select-chevron`, un
- * par thème, comme les « ⌄ » voisins). La liste qui s'ouvre reste celle du système (clavier,
- * VoiceOver, recherche par lettre) : seule la boîte fermée change.
+ * Champs des formulaires (fiche 311, 10 ; secondes revues UI). Une seule règle pour toute l'app :
+ * - champ texte et liste forment une famille : 30 px, bordure `--border`, fond des champs
+ *   (`--bg`), comme dans une carte de réglages où ils se suivent ;
+ * - dans une rangée où ils côtoient un bouton (`.btn`, 32 px), ils prennent la famille du bouton :
+ *   32 px, bordure forte, fond `--surface` (barre de Mon activité, ajout d'une règle d'accord).
+ * La liste garde partout le chevron en trait de Lucide (`--select-chevron`, un par thème) ; celle
+ * qui s'ouvre reste celle du système (clavier, VoiceOver, recherche par lettre).
  */
+input.settings-input,
+select.settings-input:not([multiple]) {
+  height: 30px;
+}
+
 select.settings-input:not([multiple]) {
   appearance: none;
-  height: 32px;
-  padding: 0 30px 0 10px;
-  border-color: var(--border-strong);
-  background-color: var(--surface);
+  padding: 0 30px 0 9px;
   background-image: var(--select-chevron);
   background-position: right 9px center;
   background-size: 13px;
   background-repeat: no-repeat;
   cursor: pointer;
-  transition: background-color var(--motion-fast, 120ms) ease;
+  transition: border-color var(--motion-fast, 120ms) ease;
 }
 
 select.settings-input:not([multiple]):hover:not(:disabled) {
-  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+:is(.activity-filters, .approvals-add)
+  :is(input.settings-input, select.settings-input:not([multiple])) {
+  height: 32px;
+  border-color: var(--border-strong);
+  background-color: var(--surface);
 }
 
 select.settings-input:disabled {
