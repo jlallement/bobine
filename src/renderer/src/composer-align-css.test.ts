@@ -32,4 +32,9 @@ describe('lignes sous la saisie (revue UI de la fiche 311)', () => {
     )
     expect(block('.composer-context .chip')).toContain('padding: 0 7px;')
   })
+
+  it('pas de mot seul en dernière ligne : aide du mode Plan et texte d’aide du plan (seconde revue)', () => {
+    expect(block('.composer-plan-hint')).toContain('text-wrap: pretty;')
+    expect(block('.plan-document-hint')).toContain('text-wrap: pretty;')
+  })
 })

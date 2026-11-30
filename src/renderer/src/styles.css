@@ -3107,6 +3107,8 @@ a.btn {
 
 .composer-plan-hint {
   margin: 6px 0 0 var(--composer-text-inset, 17px);
+  /* Pas de mot seul en dernière ligne (« … pour passer en / Code. », seconde revue UI). */
+  text-wrap: pretty;
   font-size: 12px;
   line-height: 1.4;
   color: var(--plan);
@@ -8100,6 +8102,7 @@ select.settings-input:disabled {
 .plan-document-hint {
   flex: 1 1 16ch;
   min-width: 16ch;
+  text-wrap: pretty;
   font-size: 12.5px;
   color: var(--muted);
 }
