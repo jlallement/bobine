@@ -51,7 +51,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
   started at the same time no longer overwrite each other; “Set aside” no longer touches your older
   stashes when git stashed nothing.
 - **Denied commands**: a command you denied everywhere in the agent’s rules can no longer get
-  through Bobine’s tools by hiding behind `&`, a line break, braces, parentheses or `$( … )`.
+  through Bobine’s tools by hiding behind `&`, a line break, braces, parentheses, `$( … )` or a
+  comment containing an apostrophe.
 - **Multi-line commands**: the agent can run a multi-line command in the terminal; the approval
   card shows every line, numbered, instead of one misleading line. Invisible control characters
   are refused, except Ctrl+D alone on its line (end of input, leaving an interpreter), shown as

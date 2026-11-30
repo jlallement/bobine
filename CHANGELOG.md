@@ -56,7 +56,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   anciens stash quand git n’a rien mis de côté.
 - **Commandes refusées** : une commande que vous avez refusée partout dans les règles de l’agent
   ne passe plus par les outils de Bobine en la cachant derrière `&`, un retour à la ligne, des
-  accolades, des parenthèses ou `$( … )`.
+  accolades, des parenthèses, `$( … )` ou un commentaire contenant une apostrophe.
 - **Commandes de plusieurs lignes** : l’agent peut lancer dans le terminal une commande de
   plusieurs lignes ; la carte d’accord les montre toutes, numérotées, au lieu d’une seule ligne
   trompeuse. Les caractères de contrôle invisibles sont refusés, sauf Ctrl+D seul sur sa ligne

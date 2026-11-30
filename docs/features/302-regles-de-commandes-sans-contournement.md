@@ -98,3 +98,24 @@ commandes dans les onglets de l'utilisateur restent permises, avec accord. Ce qu
   2000 entrées tirées au hasard, graine fixe) ; `terminal-run-approval.test.ts` (carte, frappe
   `\x04\r`, règles appelées, refus au milieu d'une ligne). Rouge sur le code d'origine : 5 essais.
 
+### 2026-11-30 — revue d'intégration (commentaires)
+
+- **Contournement prouvé puis corrigé** : un commentaire avec une apostrophe (`# it's`) ouvrait un
+  guillemet dans `shellParts` ; toute la suite du script restait dans une seule partie et
+  échappait aux règles « refusé partout » (`# it's\nrm -rf build` passait ; `commandParts` rend
+  la commande entière, qui commence par autre chose). Désormais un `#` en début de mot (début du
+  texte, après un blanc ou un métacaractère `;&|()<>` ou un accent grave) commence un commentaire
+  jusqu'à la fin de la ligne, ou jusqu'à l'accent grave fermant entre accents graves ; pas dans un
+  mot (`a#b`, URL), pas entre guillemets, pas dans `$#`, `${#x}`, ni échappé (`\#`).
+- **Deux lectures réunies** : zsh interactif (sans `interactive_comments`, son défaut, où tape
+  `terminal_run`) lit `#` à la lettre (`echo # ; rm x` y lance `rm x`) : `shellParts` fait la
+  lecture sans commentaires (celle d'avant, inchangée) et, si le texte contient `#`, celle avec ;
+  leurs parties sont réunies. Jamais moins strict qu'avant, par construction ; une partie de trop
+  ne coûte qu'une demande d'accord.
+- **Essais** : `shell-parts-comments.test.ts` (nouveau) : caractérisation (11 commandes sans faux
+  refus, 4 refus déjà trouvés), 15 cas du bug rouges sur le code d'origine (après `;`, `&`, `|`,
+  tabulation, dans `$( )`, `( )`, `{ }`, `if`, entre accents graves, sur la ligne d'un heredoc, CRLF,
+  guillemet double), lecture littérale de zsh, 7 commandes courantes sans faux refus nouveau,
+  parties exactes, 2000 commentaires tirés au hasard (graine fixe). La batterie du testeur B
+  (`zz-revue-b-302`) donne le même résultat qu'avant (2 refus déjà connus : glob zsh, `# cleanup; rm`).
+

@@ -9,6 +9,12 @@
  *
  * Restent dans leur partie : le texte entre guillemets simples, celui entre guillemets doubles
  * (hors substitutions), les redirections (`2>&1`, `&>`, `>&2`, `<&0`) et le corps d'un heredoc.
+ *
+ * Commentaires (revue d'intégration, 2026-11-30) : un `#` en début de mot commence un commentaire
+ * jusqu'à la fin de la ligne (bash, `sh -c`) ; une apostrophe dedans (`# it's`) n'ouvre aucun
+ * guillemet, sinon toute la suite du script restait dans une partie. Mais zsh interactif (sans
+ * `interactive_comments`, son défaut) lit `#` à la lettre : les deux lectures sont faites, leurs
+ * parties réunies (une partie de trop ne coûte qu'une demande d'accord).
  */
 
 type Context = 'code' | 'single' | 'double' | 'substitution' | 'subshell' | 'backtick'
@@ -34,6 +40,9 @@ const RESERVED = new Set([
 /** Affectation en tête de commande (`NODE_ENV=test npm test`), sans guillemets. */
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/
 
+/** Caractères après lesquels `#` commence un mot (métacaractères du shell, blancs). */
+const WORD_START = ' \t\n\r;&|()<>`'
+
 class Scanner {
   readonly parts: string[] = []
   private current = ''
@@ -42,9 +51,12 @@ class Scanner {
   private heredocs: { word: string; strip: boolean }[] = []
 
   private readonly text: string
+  /** `#` en début de mot commence un commentaire (lecture de bash), ou se lit à la lettre (zsh). */
+  private readonly comments: boolean
 
-  constructor(text: string) {
+  constructor(text: string, comments: boolean) {
     this.text = text
+    this.comments = comments
   }
 
   run(): string[] {
@@ -108,6 +120,9 @@ class Scanner {
   /** Hors guillemets (y compris dans une substitution ou un sous-shell). */
   private code(i: number, c: string): number {
     const text = this.text
+    if (this.comments && c === '#' && (i === 0 || WORD_START.includes(text[i - 1] ?? ''))) {
+      return this.commentEnd(i)
+    }
     if (c === '"' || c === "'") {
       this.stack.push(c === '"' ? 'double' : 'single')
       this.current += c
@@ -140,6 +155,17 @@ class Scanner {
     }
     this.current += c
     return i + 1
+  }
+
+  /**
+   * Fin d'un commentaire commencé en `i` : la fin de ligne (laissée à lire), ou entre accents
+   * graves l'accent fermant (le shell délimite leur contenu avant de le lire).
+   */
+  private commentEnd(i: number): number {
+    const stops = this.context === 'backtick' ? '\n\r`' : '\n\r'
+    let j = i
+    while (j < this.text.length && !stops.includes(this.text[j] ?? '')) j++
+    return j
   }
 
   /** Fin de `$(( … ))` (après ses parenthèses fermantes) ; non fermée : la fin du texte. */
@@ -202,8 +228,8 @@ function bare(part: string): string {
  * `if rm x` et `rm x`). Guillemet resté ouvert : ce qui a été lu compte quand même.
  */
 export function shellParts(command: string): string[] {
-  const parts = new Scanner(command)
-    .run()
+  const read = (comments: boolean) => new Scanner(command, comments).run()
+  const parts = [...read(false), ...(command.includes('#') ? read(true) : [])]
     .map((p) => p.trim().replace(/\s+/g, ' '))
     .filter(Boolean)
   const all = parts.flatMap((p) => [p, bare(p)]).filter(Boolean)
