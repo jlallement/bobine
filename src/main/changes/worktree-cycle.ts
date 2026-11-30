@@ -888,7 +888,9 @@ export class WorktreeCycle {
 
   /** Dépôt distant de la base, sinon `origin`, sinon le seul qu'il y a. */
   private async remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
-    const cwd = target.worktree.path
+    // Dépôt principal, même configuration que le worktree : lu aussi une fois le worktree supprimé
+    // (branche distante d'une PR fusionnée, supprimée après le nettoyage local, fiche 301).
+    const cwd = target.worktree.root
     const configured = await this.gitRun(cwd, ['config', '--get', `branch.${base}.remote`])
     if (configured.code === 0 && text(configured.stdout)) return text(configured.stdout)
     const remotes = lines((await this.gitRun(cwd, ['remote'])).stdout)

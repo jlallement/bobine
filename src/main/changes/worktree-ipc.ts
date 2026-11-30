@@ -400,7 +400,7 @@ export function worktreeHandlers(
       const { conversations, worktrees, cycle } = available()
       const conversation = str(id, 'id')
       // PR fusionnée : la branche distante part aussi, si elle porte encore le dernier commit
-      // de la PR (0.9.1, D19) ; son échec est rendu, et le nettoyage local se fait quand même.
+      // de la PR (0.9.1, D19), après le nettoyage local ; son échec est rendu.
       let remote: RemoteBranchOutcome | undefined
       const found = conversations.worktreeOf(conversation)
       // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour de
@@ -418,6 +418,14 @@ export function worktreeHandlers(
       const recorder = new ChildMergeRecorder(conversations)
       const motherId = recorder.motherOf(conversation)
       const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
+      available().prs?.forget(conversation)
+      const worktree = conversations.leaveWorktree(conversation)
+      await worktrees.remove(worktree, { force: true, ...guard })
+      // Branche distante après la suppression locale (revue d'intégration, A2) : avant, sa
+      // suppression retirait aussi `origin/<branche>`, seul gardien des commits poussés quand la
+      // tête de la PR n'est pas connue ici (« Update branch » de GitHub) ; la suppression locale
+      // refusait alors après coup, branche distante déjà partie. Elle ne part que si elle porte
+      // encore exactement la tête de la PR fusionnée (bail), que la forge garde avec la PR.
       if (found && head) {
         remote = await cycle.deleteRemoteBranch(found, head).then(
           (outcome) =>
@@ -425,9 +433,6 @@ export function worktreeHandlers(
           (error: unknown) => ({ error: messageOf(error) })
         )
       }
-      available().prs?.forget(conversation)
-      const worktree = conversations.leaveWorktree(conversation)
-      await worktrees.remove(worktree, { force: true, ...guard })
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state(), ...(remote ? { remote } : {}) }
     },

@@ -424,6 +424,33 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(refused.worktrees.remove).toHaveBeenCalled()
   })
 
+  it('bug A2 : PR fusionnée, la branche distante n’est supprimée qu’après la suppression locale', async () => {
+    const merged = setup({ merged: true })
+    const order: string[] = []
+    merged.worktrees.assertRemovable.mockImplementation(async () => void order.push('check'))
+    merged.conversations.leaveWorktree.mockImplementation(() => {
+      order.push('leave')
+      return merged.target.worktree
+    })
+    merged.worktrees.remove.mockImplementation(async () => void order.push('remove'))
+    merged.cycle.deleteRemoteBranch.mockImplementation(async () => {
+      order.push('remote')
+      return 'deleted' as const
+    })
+    const done = await merged.handlers['worktree:cleanup']('c1')
+    expect(order).toEqual(['check', 'leave', 'remove', 'remote'])
+    expect(done.remote).toEqual({ deleted: true })
+  })
+
+  it('bug A2 : suppression locale refusée au dernier moment : la branche distante reste, l’erreur est rendue', async () => {
+    const merged = setup({ merged: true })
+    merged.worktrees.remove.mockRejectedValue(
+      new Error('1 commit serait perdu. Rien n’a été supprimé.')
+    )
+    await expect(merged.handlers['worktree:cleanup']('c1')).rejects.toThrow('Rien n’a été supprimé')
+    expect(merged.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
+  })
+
   it('orphelins : dépôts des worktrees tenus, dossiers récents et dossiers des conversations', async () => {
     const { handlers, cycle } = setup()
     const found = await handlers['worktree:orphans']()

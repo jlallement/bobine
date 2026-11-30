@@ -96,3 +96,27 @@ l'utilisateur, en anglais).
   désormais comptée comme gardée (`kept`), dans « Nettoyer » et dans le compte affiché. Reste : la
   boîte de suppression (`worktreeStatus`) annonce encore ces commits comme perdus (comportement de la
   fiche 280, inchangé ; la suppression passe si l'utilisateur coche).
+
+### 2026-11-30 — revue d'intégration (A2)
+
+- **Régression corrigée** : « Nettoyer » après une PR fusionnée dont la tête n'est pas connue ici
+  (« Update branch » de GitHub, commit de suggestion, jamais récupérés) : la branche distante était
+  supprimée d'abord ; `git push --delete` retirait aussi `origin/<branche>`, seul gardien local des
+  commits poussés, et la suppression locale refusait ensuite (« 1 commit serait perdu… Rien n'a
+  été supprimé », faux : branche distante partie, conversation sortie du worktree, worktree
+  orphelin). Désormais : garde-fou, sortie du worktree, suppression locale (même vue que le
+  garde-fou), puis seulement la branche distante. Un refus de la suppression locale laisse la
+  branche distante intacte.
+- **Cohérence avec `prs.mergedHead`** : le garde-fou compte `origin/<branche>` et la tête de la PR
+  si elle est connue ici. La branche distante ne part ensuite que si elle porte exactement cette
+  tête (bail `--force-with-lease`, `ls-remote` avant) : ses commits sont ceux de la PR, que la forge
+  garde avec elle (`refs/pull/N/head` sur GitHub). Une branche qui a bougé depuis reste (« moved »),
+  comme avant. Pas de `fetch` ajouté.
+- **À côté** : `remoteOf` lit la configuration dans le dépôt principal (`worktree.root`, même
+  configuration) au lieu du dossier du worktree, qui n'existe plus à ce moment.
+- **Essais** : `worktree-ipc.test.ts` (ordre garde-fou → sortie → suppression locale → distant ;
+  refus local de dernier moment → distant intact) ; `worktree-cleanup-remote.test.ts` (nouveau,
+  vrai git, dépôt distant nu) : tête inconnue ici, tête connue, branche déjà supprimée par la
+  forge, branche qui a bougé, commit jamais poussé refusé sans rien toucher. Rouges sur le code
+  d'origine : 6 (dont 4 par l'ordre). Essais existants inchangés.
+
