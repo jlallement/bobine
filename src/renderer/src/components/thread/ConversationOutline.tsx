@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type { TranscriptItem } from '@shared/transcript'
 import { useTranslation } from 'react-i18next'
 import { OUTLINE_MAX_HEIGHT, outlineHeight, outlineLayout } from './outline-layout'
+import { threadBottomInset } from '../../useThreadDockInset'
 
 /** Place minimale à gauche du fil pour afficher le sommaire sans recouvrir le texte. */
 const MIN_GUTTER = 64
@@ -62,9 +63,11 @@ export function ConversationOutline({
       const column = el.querySelector('.column')
       const gutter = column ? (el.clientWidth - column.clientWidth) / 2 : 0
       setRoom(gutter >= MIN_GUTTER)
-      setHeight(outlineHeight(el.clientHeight))
+      // Zone visible : sans le bas du fil caché par la zone de saisie (chasse 1.3).
+      const visible = el.clientHeight - threadBottomInset(el)
+      setHeight(outlineHeight(visible))
       // Le message lu : le dernier dont le haut a passé le premier tiers de la zone visible.
-      const line = el.getBoundingClientRect().top + el.clientHeight / 3
+      const line = el.getBoundingClientRect().top + visible / 3
       let id: number | undefined
       const nodes = el.querySelectorAll<HTMLElement>(
         '[data-testid=user-message], [data-testid=role-request], [data-testid=roundtable-bubble]'

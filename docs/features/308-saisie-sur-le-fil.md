@@ -1,0 +1,48 @@
+# 308 — Zone de saisie qui flotte sur le bas du fil
+
+- **Statut** : fait, en relecture
+- **Dépend de** : 050 (flèche « Aller en bas »), 250 (hauteur gardée), 261 (`ThreadDock`, repère des travaux), 270 (fondus), 294 (gouttière de la barre)
+- **Agents** : les deux (interface seule, rien côté ACP)
+
+## Pourquoi
+
+Retour de l'utilisateur sur la 1.3.0-rc.1 : la barre de défilement du fil s'arrêtait au-dessus de
+la zone de saisie, qui était dans le flux sous le fil. Dans Claude Desktop, la saisie flotte sur le
+bas du fil, qui défile dessous, et la barre descend jusqu'en bas de la fenêtre.
+
+## Critères d'acceptation
+
+- [x] La zone qui défile va jusqu'en bas du volet ; la zone de saisie (`ThreadDock`) est posée par-dessus, sur un fond plein, même largeur et même centrage que le fil (la barre n'est pas couverte).
+- [x] La fin du fil (dernière réponse, carte du plan, autorisation, question) reste entièrement atteignable au-dessus de la saisie : la hauteur réelle de la zone de saisie, mesurée (`ResizeObserver`), est réservée en bas de la colonne du fil (`--thread-dock-height`).
+- [x] Cette hauteur suit la saisie (plusieurs lignes, pièces jointes, plan épinglé, aparté, repère) ; fil en bas, il y reste ; fil remonté, rien ne bouge.
+- [x] Ce qui amène un élément à l'écran (focus d'une carte, sommaire, recherche, repère) s'arrête au-dessus de la saisie (`scroll-padding-bottom`).
+- [x] « Vu » pour le repère des travaux (`isOnScreen`) et « message lu » du sommaire comptent la partie visible, sans le bas caché par la saisie.
+- [x] Flèche « Aller en bas », fondu du bas, suivi du bas et hauteur gardée (fiche 250) inchangés.
+- [x] Clair, sombre et fenêtre étroite (captures `captures-revue/avant-*`, `apres-*`).
+
+## Plan
+
+- `useThreadDockInset.ts` (nouveau) : mesure de la zone de saisie posée sur le volet ; `threadBottomInset` pour les calculs de visibilité.
+- `ThreadDock.tsx` : la mesure, `data-testid="thread-dock"`.
+- `styles.css` : `.main > .scroll ~ .thread-dock` en position absolue en bas, fond `--bg` ; marge basse de la colonne ; `scroll-padding-bottom`.
+- `work-cue.ts`, `ConversationOutline.tsx` : partie visible sans le bas caché.
+- Essais e2e `autorisation-commande` et `repere` : « à l'écran » s'arrête au haut de la saisie.
+
+Aucune nouvelle dépendance.
+
+## Journal
+
+- 2026-11-30 — Fait. La marge basse est une marge intérieure de la colonne (pas un élément
+  après elle) : la hauteur gardée de la fiche 250 (`scrollHeight` moins le haut de la colonne)
+  reste exacte. La mesure est posée dans un effet de mise en page de `ThreadDock`, qui passe avant
+  celui du suivi du bas (dans `App`) : la première image est déjà juste. Essais unitaires :
+  `useThreadDockInset.test.tsx` (mesure, suivi, retrait, sans `ResizeObserver`, valeurs illisibles),
+  `ThreadDock.test.tsx` (pose sur le volet, place dans le volet, flèche, démontage),
+  `thread-dock-css.test.ts` (règles de la cascade), `work-cue.test.ts` (carte sous la saisie),
+  `ConversationOutline.test.tsx` (premier tiers de la partie visible), `useThreadScroll.test.ts`
+  (saisie qui grandit fil en bas ou remonté, redescente à la main). Les essais existants sont
+  inchangés et verts. Vérifié dans une instance pilotée (profil temporaire, agent factice
+  `plan-long-opencode` de la branche `1.3-carte-plan`) : la zone qui défile va jusqu'en bas
+  (820 px), la saisie de 222 px est réservée, la carte du plan finit au-dessus d'elle. E2e non
+  lancées (méthode « marché ») ; suites touchées d'après `pnpm e2e --changed --dry-run`, à faire
+  tourner sur GitHub.

@@ -116,9 +116,9 @@ async function scrollUp(ui) {
   )
 }
 
-/** La carte est-elle à l'écran, dans le fil ? */
+/** La carte est-elle à l'écran, dans le fil, au-dessus de la zone de saisie qui flotte sur son bas ? */
 const onScreen = (element) =>
-  `(() => { const el = ${element}; if (!el) return false; const r = el.getBoundingClientRect(); const v = ${scroller}.getBoundingClientRect(); return r.bottom > v.top + 24 && r.top < v.bottom - 24 })()`
+  `(() => { const el = ${element}; if (!el) return false; const r = el.getBoundingClientRect(); const v = ${scroller}.getBoundingClientRect(); const d = document.querySelector('[data-testid=thread-dock]')?.getBoundingClientRect(); const bottom = Math.min(v.bottom, d ? d.top : Infinity); return r.bottom > v.top + 24 && r.top < bottom - 24 })()`
 
 const cueText = (ui) =>
   ui.ev(`document.querySelector('[data-testid=work-cue-text]')?.innerText.replace(/\\s+/g, ' ')`)

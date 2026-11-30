@@ -31,7 +31,10 @@ afterEach(() => {
  * Fil factice qui défile : 600 px de haut, 2000 px de contenu, une colonne de 600 px dans 1000 px
  * (place pour le sommaire). Les messages sont placés par `tops`.
  */
-function thread(scrollTop: number) {
+function thread(scrollTop: number, dock?: string) {
+  // Volet du fil : la zone de saisie qui flotte sur son bas y pose sa hauteur (chasse 1.3).
+  const pane = document.createElement('section')
+  if (dock) pane.style.setProperty('--thread-dock-height', dock)
   const scroller = document.createElement('div')
   const column = document.createElement('div')
   column.className = 'column'
@@ -51,7 +54,8 @@ function thread(scrollTop: number) {
   size(scroller, { clientHeight: 600, clientWidth: 1000, scrollHeight: 2000, scrollTop })
   size(column, { clientWidth: 600 })
   scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
-  document.body.append(scroller)
+  pane.append(scroller)
+  document.body.append(pane)
   return scroller
 }
 
@@ -73,6 +77,20 @@ it('plus haut dans le fil : le dernier message dont le haut a passé le premier 
   const ref = { current: thread(1000) }
   const { container } = render(<ConversationOutline items={items} scroller={ref} />)
   expect(currentBar(container)).toBe(1)
+})
+
+it('saisie sur le bas du fil (chasse 1.3) : le premier tiers est celui de la partie visible', () => {
+  // 600 px de fil dont 150 sous la saisie : tiers à 150 px, pas à 200 px. Le message 3 (à 180 px)
+  // n'est pas encore lu ; sans saisie mesurée, il l'est (premier tiers à 200 px).
+  tops = { 1: -900, 2: 100, 3: 180 }
+  const under = render(
+    <ConversationOutline items={items} scroller={{ current: thread(1000, '150px') }} />
+  )
+  expect(currentBar(under.container)).toBe(1)
+  under.unmount()
+  document.body.replaceChildren()
+  const bare = render(<ConversationOutline items={items} scroller={{ current: thread(1000) }} />)
+  expect(currentBar(bare.container)).toBe(2)
 })
 
 it('tour de table (fiche 285) : sa question marquée, jamais les demandes internes de l’app', async () => {

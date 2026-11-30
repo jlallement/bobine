@@ -634,3 +634,38 @@ function userScroll980(
   box.scrollTop = 980
   act(() => result.current.onScroll())
 }
+
+describe('zone de saisie qui flotte sur le bas du fil (chasse 1.3)', () => {
+  // La hauteur de la saisie est réservée en bas de la colonne (marge intérieure) : elle fait
+  // grandir ou rétrécir le contenu qui défile, observé comme le reste.
+  it('saisie qui grandit puis rétrécit, fil en bas : la fin reste au-dessus de la saisie', () => {
+    const { box, result } = setup()
+    expect(box.scrollTop).toBe(1000)
+    for (const height of [1080, 1160, 1080, 1000]) {
+      box.scrollHeight = height
+      act(() => resize?.())
+      expect(box.scrollTop).toBe(height)
+      expect(result.current.atBottom).toBe(true)
+    }
+  })
+
+  it('saisie qui grandit, fil remonté : rien ne bouge, la flèche reste', () => {
+    const { box, result, userScroll } = setup()
+    userScroll(300)
+    box.scrollHeight = 1160
+    act(() => resize?.())
+    expect(box.scrollTop).toBe(300)
+    expect(result.current.atBottom).toBe(false)
+  })
+
+  it('redescendu à la main jusqu’à la marge réservée : en bas, la flèche disparaît', () => {
+    const { box, result, userScroll } = setup()
+    box.scrollHeight = 1160
+    act(() => resize?.())
+    userScroll(200)
+    expect(result.current.atBottom).toBe(false)
+    // Le bas du défilement est la fin de la marge : la fin du fil est juste au-dessus de la saisie.
+    userScroll(box.scrollHeight - box.clientHeight)
+    expect(result.current.atBottom).toBe(true)
+  })
+})

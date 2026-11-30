@@ -140,3 +140,38 @@ describe('carte à l’écran (fiche 261)', () => {
     expect(isOnScreen(box(590, 600), view)).toBe(true)
   })
 })
+
+describe('carte à l’écran, sous la zone de saisie qui flotte sur le fil (chasse 1.3)', () => {
+  const box = (top: number, bottom: number) =>
+    ({ getBoundingClientRect: () => ({ top, bottom, height: bottom - top }) }) as unknown as Element
+  /** Fil de 0 à 600 px, dont le bas est caché par une zone de saisie de `dock` px. */
+  const viewUnder = (dock: string | null) => {
+    const pane = document.createElement('section')
+    if (dock !== null) pane.style.setProperty('--thread-dock-height', dock)
+    const scroller = document.createElement('div')
+    pane.appendChild(scroller)
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600, height: 600 }) as DOMRect
+    return scroller
+  }
+
+  it('entièrement sous la saisie : pas vue, même dans la zone qui défile', () => {
+    const view = viewUnder('150px')
+    expect(isOnScreen(box(460, 590), view)).toBe(false)
+    expect(isOnScreen(box(450, 600), view)).toBe(false)
+  })
+
+  it('assez au-dessus de la saisie : vue ; à peine au-dessus : pas vue', () => {
+    const view = viewUnder('150px')
+    expect(isOnScreen(box(400, 560), view)).toBe(true)
+    expect(isOnScreen(box(440, 560), view)).toBe(false)
+    expect(isOnScreen(box(100, 300), view)).toBe(true)
+  })
+
+  it('sans zone de saisie mesurée (ou valeur illisible) : tout le fil compte, comme avant', () => {
+    for (const dock of [null, '', 'abc', '-20px', '0px']) {
+      const view = viewUnder(dock)
+      expect(isOnScreen(box(460, 590), view)).toBe(true)
+      expect(isOnScreen(box(610, 800), view)).toBe(false)
+    }
+  })
+})

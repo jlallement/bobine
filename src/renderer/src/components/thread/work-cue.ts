@@ -7,6 +7,7 @@
  * adaptateur (`work-cue-targets.ts`), seul à connaître les cartes d'aujourd'hui : la fiche 263 le
  * rebranchera sur la carte-réponse.
  */
+import { threadBottomInset } from '../../useThreadDockInset'
 
 /** État d'une cible, vu du repère. */
 export type CueState = 'working' | 'replied' | 'finished' | 'idle'
@@ -139,7 +140,9 @@ export function isOnScreen(card: Element | null, scroller: Element | null): bool
   if (!card || !scroller) return false
   const box = card.getBoundingClientRect()
   const view = scroller.getBoundingClientRect()
-  const overlap = Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top)
+  // Le bas du fil passe sous la zone de saisie (chasse 1.3) : ce qui est dessous n'est pas vu.
+  const bottom = view.bottom - threadBottomInset(scroller)
+  const overlap = Math.min(box.bottom, bottom) - Math.max(box.top, view.top)
   return overlap > 0 && overlap >= Math.min(SEEN_PX, box.height)
 }
 

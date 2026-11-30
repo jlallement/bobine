@@ -1,0 +1,53 @@
+/**
+ * Zone de saisie qui flotte sur le bas du fil (chasse 1.3) : la barre de défilement du fil descend
+ * jusqu'en bas de la fenêtre, et la fin du fil reste atteignable au-dessus de la saisie. jsdom ne
+ * fait pas de mise en page mais lit la cascade : les règles qui le garantissent sont là.
+ */
+import { describe, expect, it } from 'vitest'
+import styles from './styles.css?raw'
+
+function rule(selector: string): CSSStyleDeclaration {
+  const style = document.createElement('style')
+  style.textContent = styles
+  document.head.appendChild(style)
+  try {
+    const found = [...(style.sheet?.cssRules ?? [])].find(
+      (r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText === selector
+    )
+    if (!found) throw new Error(`règle absente : ${selector}`)
+    return found.style
+  } finally {
+    style.remove()
+  }
+}
+
+describe('zone de saisie au-dessus du fil (chasse 1.3)', () => {
+  it('posée en bas du volet, hors du flux, sur un fond plein', () => {
+    const dock = rule('.main > .scroll ~ .thread-dock')
+    expect(dock.position).toBe('absolute')
+    expect(dock.bottom).toBe('0px')
+    expect(dock.left).toBe('0px')
+    expect(dock.background).toContain('var(--bg)')
+  })
+
+  it('sa hauteur mesurée est réservée en bas de la colonne du fil', () => {
+    expect(rule('.main > .scroll > .column').paddingBottom).toBe('var(--thread-dock-height, 0px)')
+  })
+
+  it('un élément amené à l’écran (focus, sommaire, recherche) s’arrête au-dessus d’elle', () => {
+    expect(rule('.main > .scroll').getPropertyValue('scroll-padding-bottom')).toContain(
+      'var(--thread-dock-height, 0px)'
+    )
+  })
+
+  it('même largeur et même centrage que le fil : la barre de défilement n’est pas couverte', () => {
+    const column = rule('.scroll ~ .column, .main > .profile-notices')
+    expect(column.maxWidth).toContain('var(--thread-scrollbar, 0px)')
+    expect(column.marginLeft).toContain('var(--thread-scrollbar, 0px)')
+  })
+
+  it('la flèche « Aller en bas » et le fondu restent posés au-dessus d’elle', () => {
+    expect(rule('.scroll-to-bottom').bottom).toBe('calc(100% + 10px)')
+    expect(rule('.thread-dock::before').bottom).toBe('100%')
+  })
+})

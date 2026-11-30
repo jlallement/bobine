@@ -509,10 +509,11 @@ html.native-frame .side-panel-head.with-lights {
 .main > .scroll {
   scroll-timeline: --thread block;
   /* Un défilement vers un élément (sommaire, message à rendre, focus, carte montrée) l'amène sous
-     le fondu du haut, pas dessous, et au-dessus de celui du bas (fiche 270). Le défilement à la
-     main n'en tient pas compte : le fondu garde son rôle. */
+     le fondu du haut, pas dessous, et au-dessus de celui du bas (fiche 270) et de la zone de
+     saisie qui flotte sur le bas du fil (chasse 1.3). Le défilement à la main n'en tient pas
+     compte : le fondu garde son rôle. */
   scroll-padding-top: calc(var(--thread-fade) + 8px);
-  scroll-padding-bottom: calc(var(--thread-fade) + 8px);
+  scroll-padding-bottom: calc(var(--thread-dock-height, 0px) + var(--thread-fade) + 8px);
 }
 
 .main-header {
@@ -591,10 +592,28 @@ html.native-frame .side-panel-head.with-lights {
   }
 }
 
-/* Zone de saisie sous le fil : porte le fondu du bas et la flèche « Aller en bas ». */
+/*
+ * Zone de saisie : porte le fondu du bas et la flèche « Aller en bas ». Elle flotte au-dessus du bas
+ * du fil (chasse 1.3, comme Claude Desktop) : le fil défile dessous et sa barre de défilement
+ * descend jusqu'en bas de la fenêtre. Sa hauteur, mesurée (`useThreadDockInset`), est réservée en
+ * bas de la colonne du fil : la fin du fil reste entièrement atteignable au-dessus d'elle. Fond
+ * plein : le fil ne se lit pas à travers, sous la saisie et ses lignes d'aide. Même largeur et même
+ * centrage que le fil (`.scroll ~ .column`) : elle ne couvre jamais la barre de défilement.
+ */
 .thread-dock {
   position: relative;
   z-index: 1;
+}
+
+.main > .scroll ~ .thread-dock {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: var(--bg);
+}
+
+.main > .scroll > .column {
+  padding-bottom: var(--thread-dock-height, 0px);
 }
 
 .scroll-to-bottom {

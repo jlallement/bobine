@@ -444,7 +444,10 @@ async function askAndCheck(ui, scenario, command, shot) {
     const r = last.getBoundingClientRect()
     const box = pre.getBoundingClientRect()
     const scroller = document.querySelector('[data-testid=thread]').closest('.scroll').getBoundingClientRect()
-    return r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.top >= scroller.top - 1 && r.bottom <= scroller.bottom + 1
+    // La zone de saisie flotte sur le bas du fil (chasse 1.3) : ce qui est dessous n'est pas vu.
+    const dock = document.querySelector('[data-testid=thread-dock]')?.getBoundingClientRect()
+    const bottom = Math.min(scroller.bottom, dock ? dock.top : Infinity)
+    return r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.top >= scroller.top - 1 && r.bottom <= bottom + 1
   })()`)
   const lastLine = command.split('\n').at(-1)
   check(

@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- La barre de défilement de la conversation descend jusqu’en bas de la fenêtre : la zone de saisie flotte au-dessus du fil, qui défile dessous. La fin de la conversation (dernière réponse, plan, autorisation, question) reste toujours entièrement visible au-dessus de la saisie, même sur plusieurs lignes.
+
 ## 1.3.0-rc.1 — 30 novembre 2026
 
 Version candidate de la 1.3.0 : le contenu de la 1.3.0-beta.3, sans changement.
