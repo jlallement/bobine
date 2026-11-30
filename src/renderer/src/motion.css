@@ -368,3 +368,24 @@
     transition: none;
   }
 }
+
+/*
+ * Changement de thème, d'accent ou de densité en fondu enchaîné (fiche 311, 13 ; `applyAppearance`).
+ * L'image de la transition ne prend pas les clics : un clic pendant le fondu atteint la page.
+ * Rien quand on réduit les animations (le script ne lance d'ailleurs pas la transition).
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

@@ -118,7 +118,63 @@ function applyPalette(): void {
     palette === 'light' || palette === 'dark' ? '' : palette
 }
 
+/** Ce qui change l'allure de toute la fenêtre : mode, thèmes, accent, densité (fiche 311, 13). */
+export function lookOf(
+  prefs: Pick<Preferences, 'theme' | 'lightTheme' | 'darkTheme' | 'accent' | 'density'>
+): string {
+  return [prefs.theme, prefs.lightTheme, prefs.darkTheme, prefs.accent, prefs.density].join('|')
+}
+
+/** Attente au plus du changement de mode par macOS (clair ↔ sombre), pendant le fondu. */
+export const MODE_SWITCH_WAIT_MS = 200
+
+/**
+ * Fondu enchaîné au changement d'allure (fiche 311, 13), par l'API View Transitions de Chromium :
+ * seulement quand une allure est déjà posée et que le geste de l'utilisateur la change (pas au
+ * premier affichage, ni pour la taille du texte ou la police), et jamais quand on réduit les
+ * animations. Le changement de mode clair ↔ sombre passe par macOS (`nativeTheme`) : le fondu
+ * attend qu'il arrive (au plus `MODE_SWITCH_WAIT_MS`), sinon il montrerait deux fois la même image.
+ */
+export function crossFades(before: Preferences | null, next: Preferences): boolean {
+  if (!before || lookOf(before) === lookOf(next)) return false
+  if (typeof document.startViewTransition !== 'function') return false
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Le mode affiché (sombre ?) attendu après ce choix ; `undefined` : celui de macOS, inconnu ici. */
+function expectedDark(theme: Preferences['theme']): boolean | undefined {
+  return theme === 'system' ? undefined : theme === 'dark'
+}
+
+/** Résolue quand le mode affiché a changé (ou est déjà le bon), au plus tard après l'attente. */
+function modeSettled(theme: Preferences['theme']): Promise<void> {
+  const query = darkQuery()
+  const wanted = expectedDark(theme)
+  if (!query || (wanted !== undefined && query.matches === wanted)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      query.removeEventListener('change', done)
+      resolve()
+    }
+    const timer = setTimeout(done, MODE_SWITCH_WAIT_MS)
+    query.addEventListener('change', done)
+  })
+}
+
 export function applyAppearance(source: AppearanceSource): void {
+  if (crossFades(current, source.preferences)) {
+    const modeChanges = current?.theme !== source.preferences.theme
+    document.startViewTransition(() => {
+      applyNow(source)
+      return modeChanges ? modeSettled(source.preferences.theme) : undefined
+    })
+    return
+  }
+  applyNow(source)
+}
+
+function applyNow(source: AppearanceSource): void {
   const prefs = source.preferences
   const root = document.documentElement.style
   root.setProperty('--conv-font', conversationFontCss(prefs.conversationFont))
