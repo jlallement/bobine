@@ -3829,6 +3829,28 @@ a.btn {
   max-width: 360px;
 }
 
+/*
+ * Formulaires de dialogue (troisième revue UI de la fiche 311) : champs d'une ligne et listes à
+ * 32 px, comme les boutons de ces dialogues, bords alignés sur une même ligne (une liste à 34,5 px
+ * et un champ d'heure à 36,2 px côte à côte). La liste prend le chevron de thème.
+ */
+input.field-input:not([type='checkbox'], [type='radio'], [type='range']),
+select.field-input:not([multiple]) {
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+select.field-input:not([multiple]) {
+  appearance: none;
+  padding-right: 30px;
+  background-image: var(--select-chevron);
+  background-position: right 9px center;
+  background-size: 13px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
 .field-input:focus {
   border-color: var(--accent);
 }
@@ -6825,12 +6847,15 @@ kbd {
 }
 
 /*
- * Champs des formulaires (fiche 311, 10 ; secondes revues UI). Une seule règle pour toute l'app :
- * - champ texte et liste forment une famille : 30 px, bordure `--border`, fond des champs
- *   (`--bg`), comme dans une carte de réglages où ils se suivent ;
- * - dans une rangée où ils côtoient un bouton (`.btn`, 32 px), ils prennent la famille du bouton :
- *   32 px, bordure forte, fond `--surface` (barre de Mon activité, ajout d'une règle d'accord).
- * La liste garde partout le chevron en trait de Lucide (`--select-chevron`, un par thème) ; celle
+ * Champs des formulaires (fiche 311, 10 ; revues UI). Une règle pour toute l'app, selon le
+ * contexte :
+ * - dans les Réglages (`.settings-input`), champ texte et liste forment une famille : 30 px,
+ *   bordure `--border`, fond des champs (`--bg`) — une carte de réglages ne côtoie pas de bouton ;
+ * - là où ils côtoient un bouton (`.btn`, 32 px), ils prennent la famille du bouton : 32 px, bordure
+ *   forte, fond `--surface` — barre de Mon activité, ajout et modification d'une règle d'accord, et
+ *   tous les formulaires de dialogue à `.field-input` (tâche planifiée, travail confié, relecture,
+ *   passage de relais, rôles, questions de l'agent), plus bas.
+ * Partout, la liste prend le chevron en trait de Lucide (`--select-chevron`, un par thème) ; celle
  * qui s'ouvre reste celle du système (clavier, VoiceOver, recherche par lettre).
  */
 input.settings-input,
