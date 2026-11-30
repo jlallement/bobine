@@ -2,6 +2,10 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.3.0-rc.1 — November 30, 2026
+
+Release candidate for 1.3.0: the content of 1.3.0-beta.3, unchanged.
+
 ## 1.3.0-beta.3 — November 30, 2026
 
 ### Fixes

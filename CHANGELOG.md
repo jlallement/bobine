@@ -2,6 +2,10 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.3.0-rc.1 — 30 novembre 2026
+
+Version candidate de la 1.3.0 : le contenu de la 1.3.0-beta.3, sans changement.
+
 ## 1.3.0-beta.3 — 30 novembre 2026
 
 ### Corrections
