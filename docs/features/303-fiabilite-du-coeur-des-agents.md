@@ -69,3 +69,17 @@ Fichiers : `agent-host.ts`, `agent-host-options.ts` (nouveau), `message-queue.ts
     temps du lot) ; réponse tardive qui remplace le message à renvoyer après une limite d'étapes
     (rare, soupçon).
   - Pas d'e2e local (méthode « marché ») : suites à lancer sur GitHub (voir le rapport du lot).
+
+### 2026-11-30 — revue d'intégration (A3)
+
+- **Régression corrigée** : après « Arrêter » ou un tour en échec, la file attend l'utilisateur
+  (fiches 020, 043) ; mais un message refusé à sa préparation (pièce jointe absente) la faisait
+  partir (`agent-host.ts`, `flushWaiting` sur tout refus). Désormais seule une file née pendant
+  cette préparation repart (cas visé par 303) ; une file déjà là avant attend, avec ce qui s'y est
+  ajouté pendant la préparation (dans l'ordre). La réponse tardive part comme avant.
+- **Essais** (`agent-host-queue.test.ts`, agent factice réel) : arrêt et échec, puis refus (deux
+  fois de suite) → rien ne part ; file laissée + message écrit pendant la préparation refusée →
+  tout attend dans l'ordre ; « Envoyer maintenant » ensuite → la file part ; caractérisation d'un
+  message accepté après l'arrêt. Rouges sur le code d'origine : 4. Inchangés et verts : l'essai de
+  303 « message mis en file pendant la préparation d'un message refusé : il part ».
+

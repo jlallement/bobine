@@ -397,3 +397,64 @@ describe('« Arrêter » puis panne réseau du tour (fiche 303)', () => {
     t.host.stop()
   })
 })
+
+describe('file laissée par un arrêt ou un échec, puis un message refusé (revue d’intégration A3)', () => {
+  /** Tour arrêté (ou en échec) avec un message en file : la file attend l'utilisateur. */
+  async function leftQueue(how: 'stop' | 'error') {
+    const t = createHost(how === 'stop' ? 'streaming-texte' : 'erreur', how === 'stop' ? 40 : 20)
+    await t.host.start()
+    const turn = t.host.prompt('Un')
+    await t.until(() => t.host.snapshot().status === 'busy')
+    await t.host.send('En file')
+    if (how === 'stop') await t.host.cancel()
+    await turn
+    await settle()
+    expect(t.host.snapshot()).toMatchObject({ status: 'ready', queued: [{ text: 'En file' }] })
+    return t
+  }
+
+  it.each(['stop', 'error'] as const)(
+    'bug (%s) : le message refusé ne fait pas partir la file à la place de l’utilisateur',
+    async (how) => {
+      const t = await leftQueue(how)
+      await expect(t.host.prompt('Autre', [ABSENT])).rejects.toThrow('Fichier introuvable')
+      await settle()
+      expect(t.sent()).toEqual(['Un'])
+      expect(t.host.snapshot()).toMatchObject({ status: 'ready', queued: [{ text: 'En file' }] })
+      // Deux refus de suite : toujours rien.
+      await expect(t.host.prompt('Encore', [ABSENT])).rejects.toThrow('Fichier introuvable')
+      await settle()
+      expect(t.sent()).toEqual(['Un'])
+      t.host.stop()
+    }
+  )
+
+  it('file laissée, et un message écrit pendant la préparation refusée : tout attend, dans l’ordre', async () => {
+    const t = await leftQueue('stop')
+    const refused = t.host.prompt('Autre', [ABSENT])
+    await t.host.send('Pendant')
+    await expect(refused).rejects.toThrow('Fichier introuvable')
+    await settle()
+    expect(t.sent()).toEqual(['Un'])
+    expect(t.host.snapshot().queued.map((m) => m.text)).toEqual(['En file', 'Pendant'])
+    t.host.stop()
+  })
+
+  it('file laissée : l’utilisateur la renvoie (« Envoyer maintenant ») après le refus, elle part', async () => {
+    const t = await leftQueue('stop')
+    await expect(t.host.prompt('Autre', [ABSENT])).rejects.toThrow('Fichier introuvable')
+    const id = t.host.snapshot().queued[0]?.id ?? ''
+    await t.host.sendNow(id)
+    await t.until(() => t.sent().length === 2 && t.host.snapshot().status === 'ready')
+    expect(t.sent()).toEqual(['Un', 'En file'])
+    expect(t.host.snapshot().queued).toEqual([])
+    t.host.stop()
+  })
+
+  it('caractérisation : file laissée, un message accepté part tout de suite', async () => {
+    const t = await leftQueue('stop')
+    await t.host.prompt('Autre')
+    expect(t.sent()[1]).toBe('Autre')
+    t.host.stop()
+  })
+})

@@ -438,6 +438,9 @@ export class AgentHost {
     // Pièces jointes refusées (format non accepté, fichier absent…) : erreur avant tout envoi.
     // Pendant la préparation, un autre message attend dans la file (`send`, `flushQueue`).
     this.preparing = true
+    // File déjà là (laissée par « Arrêter » ou un tour en échec) : elle attend l'utilisateur
+    // (fiches 020, 043), un refus de ce message ne la fait pas partir (revue d'intégration).
+    const queueWaited = this.queue.length > 0
     let built: Awaited<ReturnType<typeof buildPrompt>>
     let session: string | undefined
     let stopAtOnce = false
@@ -457,8 +460,9 @@ export class AgentHost {
       stopAtOnce = this.stopRequested
       this.stopRequested = false
       // Message refusé (pièce jointe…) : ce qui attendait sa préparation repart (fiche 303). Pas
-      // après un message de la file : il y est remis, et repartirait sans fin.
-      if (refused && !claim) this.flushWaiting()
+      // après un message de la file : il y est remis, et repartirait sans fin. Pas non plus une
+      // file déjà là avant (arrêt, échec) : elle attend l'utilisateur, avec ce qui s'y est ajouté.
+      if (refused && !claim) this.flushWaiting(!queueWaited)
     }
     // Arrêté ou relancé pendant l'attente du rejeu : ce message n'est plus pour cette session.
     if (this.connection !== connection || this.status !== 'ready') {
@@ -667,11 +671,14 @@ export class AgentHost {
     if (this.restartable) this.emitSnapshot()
   }
 
-  /** Après un message refusé à sa préparation : la réponse tardive, puis la file (fiche 303). */
-  private flushWaiting(): void {
+  /**
+   * Après un message refusé à sa préparation : la réponse tardive, puis la file née pendant cette
+   * préparation (`queue`, fiche 303).
+   */
+  private flushWaiting(queue: boolean): void {
     if (this.connection === undefined) return
     this.flushLateAnswer()
-    this.flushQueue()
+    if (queue) this.flushQueue()
   }
 
   /** La file repart si rien ne la retient plus (plafond relevé, fiche 303) et l'agent est prêt. */
