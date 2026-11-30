@@ -140,7 +140,9 @@ Dossier du pilote : `BOBINE_PILOTE_DIR`, sinon `.pilote/` à la racine du dépô
 
 Boucle type d'une étape :
 
-1. `pnpm pilote lancer --dossier ~/carnet` (ou l'app installée : `--app /Applications/Bobine.app`).
+1. `pnpm pilote lancer --dossier ~/carnet` (ou l'app installée : `--app /Applications/Bobine.app`) ;
+   avec un vrai agent déjà connecté (Bob, OpenCode et son modèle), ajouter `--agents-reels` : sans
+   lui, les agents ont un dossier personnel jetable, où ils ne sont pas connectés.
 2. Computer use : passer l'accueil (« Choisir… » prend le dossier de `--dossier`, sans fenêtre de
    macOS), taper la demande, Entrée.
 3. `pnpm pilote attendre` : rien ne se dépense pendant que l'agent travaille.

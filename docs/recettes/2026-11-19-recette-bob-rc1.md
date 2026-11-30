@@ -43,7 +43,7 @@ seul (sans computer use), sur le build du dépôt. Captures :
 
 | | |
 |---|---|
-| Bobine | `main` à `9071838` (en-tête de journal : 1.0.0-beta.9, Electron 45.3.4), build du dépôt (`pnpm build`), lancé par `pnpm pilote lancer --dossier …` |
+| Bobine | `main` à `9071838` (en-tête de journal : 1.0.0-beta.9, Electron 45.3.4), build du dépôt (`pnpm build`), lancé par `pnpm pilote lancer --dossier …` (vrai dossier personnel, le défaut d'alors). **Pour rejouer** (depuis le 2026-11-30) : `pnpm pilote lancer --dossier … --agents-reels` ; le pilote isole désormais les agents dans un dossier personnel jetable (fiche 305), et cette recette a besoin de Bob déjà connecté. |
 | Profil | **temporaire** (`--profil-temporaire`, vérifié dans la ligne de commande du processus ; effacé à la fermeture, vérifié) ; journal Détaillé |
 | Agent | IBM Bob — Bob Shell 2.1.0 (commit `8afc0007b`), `bob acp`, connexion SSO déjà faite par Jérôme |
 | Modèle principal | non communiqué par Bob |

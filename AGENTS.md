@@ -49,7 +49,7 @@ Lire avant toute tâche non triviale :
 | Déboguer avec un vrai agent (même l'app packagée) | Réglages › Diagnostic › Journal : Détaillé ou Trace, puis `~/Library/Logs/Bobine/agents.log` (échanges ACP, outils de l'app, sortie d'erreur) ; `BOBINE_LOG=trace` en développement — fiche 080 |
 | Sonde de suivi d'OpenCode (après chaque mise à jour d'OpenCode, modèle gratuit) | `pnpm opencode-probe` (`--offline` sans modèle, `--opencode <cmd>`) — voir `docs/acp.md` |
 | Avis de licence des composants livrés (après un ajout ou une montée de dépendance livrée) | `pnpm build && pnpm third-party-notices` ; vérifiés par `verify` (lockfile), `pnpm e2e` et `pnpm package` (`--check`, contre le build) — fiche 217 |
-| Piloter Bobine en texte (recette, session longue) | `pnpm pilote lancer` (profil temporaire), `etat`, `attendre` (sans rien coûter, raison en sortie), `note`, `intervention`, `journal --resume`, `arreter` — voir `docs/pilote.md` (fiche 206) |
+| Piloter Bobine en texte (recette, session longue) | `pnpm pilote lancer` (profil temporaire, agents isolés ; `--agents-reels` pour un vrai agent connecté), `etat`, `attendre` (sans rien coûter, raison en sortie), `note`, `intervention`, `journal --resume`, `arreter` — voir `docs/pilote.md` (fiche 206) |
 
 ## Définition de « fini »
 

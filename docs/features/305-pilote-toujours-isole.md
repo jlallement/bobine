@@ -78,3 +78,16 @@ annoncé » et continue (l'app installée 1.2 reste pilotable).
   e2e. Avec l'isolation par défaut du pilote, cet agent démarre désormais sur un dossier personnel
   jetable : plus rien de réel n'est touché.
 - Suites e2e concernées : `pilote` (lancement par défaut désormais avec `--agents-neufs`).
+
+### 2026-11-30 — revue d'intégration (B2)
+
+- **Décision du tech lead** : l'isolation par défaut des agents est gardée. Les procédures qui
+  supposaient le vrai dossier personnel sont mises à jour (docs seulement) : recettes Bob rc1
+  (`2026-11-19-recette-bob-rc1.md`), Bob 1.0 (`2026-11-24-recette-bob-1-0.md`), tour de table
+  (`2026-11-25-recette-tour-de-table.md` : environnement, contre-recette, variante pilotée),
+  exploration OpenCode (`2026-11-19-exploration-opencode-sol.md`), boucle « computer use » de
+  `docs/pilote.md`, et l'aide d'`AGENTS.md`. Chaque fois : `--agents-reels` ajouté là où un vrai
+  agent connecté est requis, avec la raison ; le texte d'origine (ce qui a été joué alors) reste.
+- Non modifiés : les fiches et recettes jouées avec l'agent factice (248, 269), ou qui ne font que
+  raconter un lancement passé (223, 238, 242, 2026-11-17) ; `scenario-poc-complet.md` l'avait déjà.
+

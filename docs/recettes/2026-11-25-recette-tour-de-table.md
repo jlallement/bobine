@@ -61,7 +61,7 @@ modifié. Captures : [2026-11-25-recette-tour-de-table/](2026-11-25-recette-tour
 
 | | |
 |---|---|
-| Bobine | branche `1.2` à `771ce682` (`package.json` : 1.1.0-rc.2 ; en-tête de journal : Electron 45.4.1), build du dépôt (`pnpm build`), lancé par `pnpm pilote lancer --dossier …` |
+| Bobine | branche `1.2` à `771ce682` (`package.json` : 1.1.0-rc.2 ; en-tête de journal : Electron 45.4.1), build du dépôt (`pnpm build`), lancé par `pnpm pilote lancer --dossier …` (vrai dossier personnel, le défaut d'alors). **Pour rejouer** (depuis le 2026-11-30) : `pnpm pilote lancer --dossier … --agents-reels` ; le pilote isole désormais les agents dans un dossier personnel jetable (fiche 305), et le tour de table a besoin de Bob et d'OpenCode déjà connectés. |
 | Profil | **temporaire** pour la partie A jusqu'au redémarrage ; puis **copie de ce profil** dans le dossier de travail (`--profil`), pour survivre à l'arrêt brutal (§ 8) et pour la partie B. Jamais le profil ni la fenêtre de l'utilisateur |
 | Journal | `BOBINE_LOG=detailed`, puis `BOBINE_LOG=trace` après le redémarrage |
 | OpenCode | 2.3.0 (`initialize` : « OpenCode 2.3.0 »), configuration réelle de la machine, rien d'ajouté ni de lu par nous. Modèles gratuits seulement |
@@ -639,7 +639,9 @@ de journal dit « Démarrage de Bobine 1.2.0-beta.1 (Electron 45.4.1) ». Jouée
 
 **Lancement.** `pnpm pilote lancer --app /Applications/Bobine.app`, qui lance l'exécutable de
 l'app avec `--profil-temporaire` et un port de débogage local. C'est l'équivalent piloté de
-`open -n -a Bobine --args --profil-temporaire`.
+`open -n -a Bobine --args --profil-temporaire`. Pour rejouer depuis le 2026-11-30, ajouter
+`--agents-reels` : le pilote isole désormais les agents par défaut (fiche 305), et cette
+contre-recette a besoin des vrais agents connectés.
 
 - Instance à part, identifiée par son pid et son port (9390), vérifiés avant l'arrêt brutal.
 - Aucune autre Bobine n'était ouverte. Pas de `--agents-neufs`.
@@ -799,8 +801,10 @@ Elle s'est fermée proprement, et le profil temporaire a bien été effacé.
   jour »). Pour l'éviter, la préfixer de `BOBINE_UPDATE_CHECK=off`.
 - **Garder l'essai d'un lancement à l'autre** : remplacer `--profil-temporaire` par
   `--user-data-dir=$HOME/Development/bobine-recette/essai-1-2`.
-- **Variante pilotée**, celle des deux recettes : `pnpm pilote lancer --dossier <projet>`, puis
-  `pnpm pilote arreter`.
+- **Variante pilotée**, celle des deux recettes : `pnpm pilote lancer --dossier <projet>
+  --agents-reels`, puis `pnpm pilote arreter`. `--agents-reels` (depuis le 2026-11-30, fiche 305) :
+  sans lui, le pilote donne aux agents un dossier personnel jetable, où Bob n'est pas connecté et
+  OpenCode n'a pas de configuration.
 
 Une configuration qui montre la fonction sous son meilleur jour :
 

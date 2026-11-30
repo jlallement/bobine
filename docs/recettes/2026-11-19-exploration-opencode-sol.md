@@ -10,7 +10,7 @@ Journal du pilote : `.pilote/sessions/2026-11-19-201025/journal.md`. Captures :
 | | |
 |---|---|
 | Bobine | 1.0.0-rc.1, build du dépôt (`main` a8373cf), Electron 45.4.1, macOS 27.2.1 |
-| Profil | temporaire (`pnpm pilote lancer --dossier …`), puis **copie** de ce profil relancée avec `--profil` pour l'essai « quitter et relancer » |
+| Profil | temporaire (`pnpm pilote lancer --dossier …` ; pour rejouer depuis le 2026-11-30, ajouter `--agents-reels`, le pilote isolant désormais les agents alors qu'OpenCode doit être déjà connecté, fiche 305), puis **copie** de ce profil relancée avec `--profil` pour l'essai « quitter et relancer » |
 | Agent | OpenCode 2.3.0 (IBM Bob 2.1.0 présent, non utilisé) |
 | Modèle | **openai/gpt-6.1-sol** — `gpt-6.2-sol` demandé, refusé puis plus proposé après connexion (voir O1) ; 6.1-sol est le `gpt-*-sol` le plus récent proposé |
 | Projet | copie de `~/Dev/carnet-maison` → `~/Development/bobine-recette/explo-sol` (Quarkus, dépôt git propre) |
