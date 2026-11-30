@@ -10,6 +10,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- Les formulaires des fenêtres (tâche planifiée, travail confié, relecture, rôle, questions de l’agent) ont des champs et des listes de la même hauteur que leurs boutons, avec le chevron de l’app.
+- Dans une fenêtre étroite, le nom de l’agent en bas de la barre latérale reste sur une ligne ; le nom complet s’affiche au survol.
 - Pendant qu’une réponse s’écrit, un gras ou un code pas encore fermé n’affiche plus ses astérisques ou ses accents graves.
 - En Aurore nuit, les infobulles ne sont plus un aplat presque blanc.
 - Le passage du clair au sombre (et l’inverse) se fait d’un seul geste : plus d’éclair sombre sur les listes ni de texte presque blanc dans les sélecteurs.

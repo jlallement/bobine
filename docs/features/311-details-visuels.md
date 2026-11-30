@@ -239,3 +239,43 @@ Un commit et un essai par point, `./scripts/verify` vert sur chacun.
   sans étape intermédiaire ; de même dans l'autre sens. Le Markdown pendant l'écriture n'a pas de
   capture (trop bref pour une image fiable) : 21 essais le couvrent.
 
+### 2026-11-30 — troisième revue UI (section « Troisième revue » du même rapport)
+
+Décision du chef d'équipe pour T3 : **étendre la règle unique** aux formulaires à `.field-input`.
+Un commit et un essai par point, `./scripts/verify` vert sur chacun.
+
+- **T1** `49ef0bfd` — `closeOpenInline` ferme aussi l'italique simple (`*…*`, `_…_`) : un ouvrant
+  suit un début de ligne, une espace ou une ponctuation et précède autre chose qu'une espace ;
+  jamais une puce (`* `, `- `), jamais un `_` dans un mot (`snake_case`, `__init__`), ni `2*3*4`,
+  ni le texte d'un code. Un marqueur seul en toute fin, après une espace, est retiré. 22 essais
+  de plus. Vérifié dans l'app : scénario `mise-en-forme` observé dans le DOM pendant l'écriture
+  (450 relevés en 8 s) : aucun marqueur à nu.
+- **T2** `0a5630e6` — `.approvals-edit` rejoint la règle « à côté d'un bouton » (`select-css.test.ts`
+  vérifie la liste exacte des rangées). Pas de vérification en direct : la page des approbations de
+  Bob lit et écrit la configuration partagée avec Bob (`~/.bob`), que ce travail ne touche pas.
+- **T3** `4d31a8ba` — formulaires à `.field-input` : champs d'une ligne et listes à 32 px (comme les
+  boutons de leurs dialogues), listes avec le chevron de thème ; zones de texte et cases exclues.
+  Le commentaire de la règle les nomme. Mesures dans l'app (`getBoundingClientRect`), clair, sombre
+  et Aurore nuit identiques :
+  - Nouvelle tâche planifiée : Nom 32,00 ; Agent (liste) et « Changer… » 437,00 → 469,00 ;
+    Fréquence (liste) et Heure 500,50 → 532,50 ; plafonds 643,40 → 675,40 ; boutons 32,00 ;
+  - Lancer en parallèle (travail confié) : deux listes 490,15 → 522,15 ;
+  - Faire relire : deux listes 466,25 → 498,25 ;
+  - Nouveau rôle : Nom et Identifiant 142,50 → 174,50 ;
+  - Question de l'agent (`bob-elicitation`) : liste et champs à 32,00, `appearance: none` ;
+  - Passage de relais (agent factice B) : aucun champ avec un seul modèle, boutons à 32,00.
+- **Nom accessible** `11e5a0ec` — « Réglages de la session » sur le bouton icône (clé existante
+  `sessionSettings.label`, fr « Réglages de la session », en « Session settings »).
+- **Pied de la barre latérale** `6373028a` — à 700 px, le nom de l'agent sur une ligne avec une
+  ellipse (« Agent facti… », 15,5 px de haut), le nom entier en infobulle (`title`).
+- **Champs jamais vus** : préparés dans le profil temporaire avec l'agent factice.
+  - Plafond de coût (`cout-qui-monte`, puis la jauge de la conversation) : les puces « Par
+    défaut » / « Aucun » faisaient 22,5 px à côté du champ de 30 ; à la même hauteur depuis
+    `df3b759f` (625,28 → 655,28 tous les trois).
+  - Édition d'un souvenir (`memoire-retient`, accepté, puis Réglages › Mémoire › Modifier) : champs
+    et listes à 30,00 (famille des Réglages), boutons à 32,00 sur leurs propres lignes : conforme,
+    rien à changer.
+- **Captures** (`apres-reel/`) : `dialogue-{tache-planifiee,travail-confie,relecture,relais,role,question-agent}-{light,dark}`
+  et `aurora-nuit-dialogue-*`, `plafond-cout-*`, `memoire-edition-*`, `pied-700-*` (et leurs
+  versions `aurora-nuit-*`).
+

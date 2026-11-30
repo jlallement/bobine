@@ -10,6 +10,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- Window forms (scheduled task, delegated task, review, role, agent questions) have fields and lists as tall as their buttons, with the app’s chevron.
+- In a narrow window, the agent’s name at the bottom of the sidebar stays on one line; the full name shows on hover.
 - While a reply is being written, an unfinished bold or inline code no longer shows its asterisks or backticks.
 - In Aurora night, tooltips are no longer a near-white block.
 - Switching between light and dark happens in one step: no more dark flash on dropdowns or nearly white text in segmented controls.
