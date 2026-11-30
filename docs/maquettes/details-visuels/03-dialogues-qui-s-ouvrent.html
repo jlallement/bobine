@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>03 · Réglages et dialogues qui s’ouvrent</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : voile et fenêtre apparaissent d'un coup (aucune animation sur .dialog). Proposé :
+       * le voile en fondu (160 ms), la fenêtre qui monte de 6 px et passe de 0,98 à 1 (180 ms,
+       * --ease-out) ; à la fermeture, un fondu de 120 ms. Rien avec « Réduire les animations ».
+       */
+      .stage {
+        position: relative;
+        height: 380px;
+        overflow: hidden;
+      }
+      .fake-app {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 150px 1fr;
+      }
+      .fake-app .side {
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+      }
+      .bar {
+        height: 10px;
+        border-radius: 5px;
+        background: var(--surface-3);
+        margin: 14px 16px 0;
+      }
+      .dialog-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgb(0 0 0 / 0.28);
+        opacity: 0;
+      }
+      .dialog {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 78%;
+        height: 300px;
+        translate: -50% -50%;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-menu);
+        display: grid;
+        grid-template-columns: 34% 1fr;
+        overflow: hidden;
+        opacity: 0;
+      }
+      .dialog nav {
+        background: var(--sidebar);
+        padding: 16px 10px;
+        font-size: 12.5px;
+      }
+      .dialog nav b {
+        display: block;
+        font-size: 14px;
+        margin: 0 6px 12px;
+      }
+      .dialog nav div {
+        padding: 6px;
+        border-radius: var(--radius-sm);
+        color: var(--text-2);
+      }
+      .dialog nav div.on {
+        background: var(--surface-3);
+        color: var(--text);
+      }
+      .dialog main {
+        padding: 18px 20px;
+      }
+      .dialog h3 {
+        margin: 0 0 14px;
+        font-size: 16px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-bottom: 0;
+        font-size: 13px;
+      }
+      .row:first-of-type {
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+      }
+      .row:last-of-type {
+        border-bottom: 1px solid var(--border);
+        border-radius: 0 0 var(--radius-md) var(--radius-md);
+      }
+
+      /* La proposition. */
+      .open .dialog-overlay {
+        animation: overlay-in 160ms ease-out both;
+      }
+      .open .dialog {
+        animation: dialog-in 180ms var(--ease-out) both;
+      }
+      .closing .dialog-overlay,
+      .closing .dialog {
+        animation: overlay-out 120ms ease-in both;
+      }
+      @keyframes overlay-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes dialog-in {
+        from {
+          opacity: 0;
+          transform: translateY(6px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes overlay-out {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dialog-overlay,
+        .dialog {
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="stage">
+        <div class="fake-app">
+          <div class="side">
+            <div class="bar"></div>
+            <div class="bar" style="width: 60%"></div>
+            <div class="bar" style="width: 70%"></div>
+          </div>
+          <div class="main" style="min-height: 0">
+            <div class="bar" style="width: 40%; margin-top: 20px"></div>
+          </div>
+        </div>
+        <div class="dialog-overlay"></div>
+        <div class="dialog" role="dialog" aria-label="Réglages">
+          <nav>
+            <b>Réglages</b>
+            <div class="on">Général</div>
+            <div>Apparence</div>
+            <div>Notifications</div>
+            <div>Agents</div>
+          </nav>
+          <main>
+            <h3>Général</h3>
+            <div class="row">Votre prénom<span style="color: var(--muted)">Facultatif</span></div>
+            <div class="row">Langue<span>Système</span></div>
+            <div class="row">
+              Astuces de Bobine<span class="switch on"><span></span></span>
+            </div>
+          </main>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      const stages = all('.stage')
+      loop(
+        [
+          [0, () => stages.forEach((s) => (s.className = 'stage open'))],
+          [1800, () => stages.forEach((s) => (s.className = 'stage closing'))],
+          [400, () => stages.forEach((s) => (s.className = 'stage'))]
+        ],
+        500
+      )
+    </script>
+  </body>
+</html>

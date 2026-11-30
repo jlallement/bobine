@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>09 · Diff pleine largeur dans les réponses</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : dans un bloc ```diff d'une réponse, .hljs-addition / .hljs-deletion sont des
+       * <span> en ligne : le fond s'arrête au bout du texte, en escalier. Proposé (syntax.css, et
+       * seulement sous `code.language-diff`) : chaque ligne +/− en bloc, sur toute la largeur du
+       * bloc, avec un liseré de 2 px à gauche dans la couleur de la ligne ; les en-têtes @@ en
+       * --muted. Même couleurs qu'aujourd'hui (--diff-new, --diff-old), aucune nouvelle couleur.
+       * Le bloc reste défilable horizontalement (pre ne passe jamais à la ligne).
+       * Dans l'app, où les lignes sont séparées par des « \n » : `display: inline-block;
+       * min-width: calc(100% + 32px); margin: 0 -16px` garde les retours à la ligne tels quels
+       * (un `display: block` ajouterait une ligne vide après chacune).
+       */
+      .wrap {
+        padding: 24px;
+        display: grid;
+        gap: 14px;
+      }
+      .lbl {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      pre {
+        margin: 0;
+        border-radius: var(--radius-md);
+        background: var(--code-bg);
+        overflow: auto;
+      }
+      pre code {
+        display: block;
+        padding: 14px 16px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: var(--code-fg);
+        white-space: pre;
+      }
+      .add {
+        color: var(--ok);
+        background: var(--diff-new);
+      }
+      .del {
+        color: var(--err);
+        background: var(--diff-old);
+      }
+      .meta {
+        color: var(--muted);
+      }
+      /* La proposition. */
+      .after .add,
+      .after .del,
+      .after .ctx,
+      .after .meta {
+        display: block;
+        margin: 0 -16px;
+        padding: 0 16px 0 14px;
+        border-left: 2px solid transparent;
+      }
+      .after .add {
+        border-left-color: color-mix(in srgb, var(--ok) 70%, transparent);
+      }
+      .after .del {
+        border-left-color: color-mix(in srgb, var(--err) 70%, transparent);
+      }
+      .after code {
+        white-space: normal;
+      }
+      .after code > span {
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div class="lbl">Aujourd’hui</div>
+        <pre><code><span class="del">- const port = 8080</span>
+<span class="add">+ const port = Number(process.env.PORT ?? 8080)</span></code></pre>
+        <div class="lbl">Proposé</div>
+        <pre
+          class="after"
+        ><code><span class="meta">@@ -3,2 +3,2 @@ export function load()</span><span class="ctx">  const text = await readFile(path, 'utf8')</span><span class="del">- const port = 8080</span><span class="add">+ const port = Number(process.env.PORT ?? 8080)</span><span class="ctx">  return { port, name }</span></code></pre>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

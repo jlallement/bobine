@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>07 · La coche du plan se dessine</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : une étape du plan passe de « en cours » (cercle qui tourne) à « faite » (cercle
+       * coché) d'un coup, et la barre « 3 / 3 tâches faites » du panneau Tâches saute. Proposé :
+       *  - la coche se trace (stroke-dashoffset, 260 ms), le libellé passe au gris en 200 ms ;
+       *  - la barre de progression glisse (width, 300 ms, --ease-out).
+       * Seulement au passage vu à l'écran (pas au chargement du fil). Rien avec « Réduire les
+       * animations » : l'état final, tout de suite.
+       */
+      .wrap {
+        padding: 28px 24px;
+        display: grid;
+        gap: 22px;
+      }
+      .plan {
+        padding: 12px 16px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+      .plan h4 {
+        margin: 0 0 6px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 14px;
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 14px;
+        line-height: 21px;
+        color: var(--text);
+        transition: color 200ms ease;
+      }
+      .step.done {
+        color: var(--muted);
+      }
+      .step svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .step .ring {
+        stroke: var(--border-strong);
+      }
+      .step.running .ring {
+        stroke: var(--accent);
+        stroke-dasharray: 44 20;
+        transform-origin: 12px 12px;
+        animation: spin 1s linear infinite;
+      }
+      .step.done .ring {
+        stroke: var(--ok);
+      }
+      .step .tick {
+        stroke: var(--ok);
+        stroke-dasharray: 12;
+        stroke-dashoffset: 12;
+      }
+      .step.done .tick {
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset 260ms var(--ease-out) 60ms;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .progress-lbl {
+        font-size: 12.5px;
+        color: var(--text-2);
+        margin-bottom: 6px;
+      }
+      .progress {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--surface-3);
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        width: 33%;
+        background: var(--ok);
+        border-radius: 2px;
+        transition: width 300ms var(--ease-out);
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div class="plan">
+          <h4>
+            <svg class="ico" viewBox="0 0 24 24">
+              <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" /></svg
+            >Plan
+          </h4>
+          <div class="step done" data-i="0">
+            <svg viewBox="0 0 24 24">
+              <circle class="ring" cx="12" cy="12" r="10" />
+              <path class="tick" d="m8 12.5 2.5 2.5L16 9.5" /></svg
+            >Analyser le projet
+          </div>
+          <div class="step" data-i="1">
+            <svg viewBox="0 0 24 24">
+              <circle class="ring" cx="12" cy="12" r="10" />
+              <path class="tick" d="m8 12.5 2.5 2.5L16 9.5" /></svg
+            >Modifier la configuration
+          </div>
+          <div class="step" data-i="2">
+            <svg viewBox="0 0 24 24">
+              <circle class="ring" cx="12" cy="12" r="10" />
+              <path class="tick" d="m8 12.5 2.5 2.5L16 9.5" /></svg
+            >Vérifier le résultat
+          </div>
+        </div>
+        <div>
+          <div class="progress-lbl">
+            <span class="n">1</span> / 3 tâches faites
+            <span style="color: var(--muted)">— panneau Tâches</span>
+          </div>
+          <div class="progress"><i></i></div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      const state = (i, cls) =>
+        all(`.step[data-i="${i}"]`).forEach((e) => (e.className = `step ${cls}`))
+      const count = (n) => {
+        all('.n').forEach((e) => (e.textContent = n))
+        all('.progress i').forEach((e) => (e.style.width = `${(n / 3) * 100}%`))
+      }
+      loop(
+        [
+          [0, () => state(1, 'running')],
+          [
+            1200,
+            () => {
+              state(1, 'done')
+              count(2)
+              state(2, 'running')
+            }
+          ],
+          [
+            1200,
+            () => {
+              state(2, 'done')
+              count(3)
+            }
+          ],
+          [
+            2000,
+            () => {
+              state(1, '')
+              state(2, '')
+              count(1)
+            }
+          ]
+        ],
+        400
+      )
+    </script>
+  </body>
+</html>

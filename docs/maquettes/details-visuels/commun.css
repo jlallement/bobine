@@ -1,0 +1,473 @@
+/*
+ * Maquettes « Détails visuels » (1.3) — socle commun.
+ * Jetons recopiés de src/renderer/src/themes.generated.css (accent orange par défaut), polices
+ * livrées avec l'app, et les styles des composants touchés, repris de styles.css / motion.css.
+ * Chaque thème est une classe de portée (.t-light, .t-dark, .t-aurora, .t-aurora-night) : une
+ * page montre le clair et le sombre côte à côte.
+ */
+@font-face {
+  font-family: 'Bobine Inter';
+  src: url('../../../src/renderer/src/assets/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Bobine JetBrains Mono';
+  src: url('../../../src/renderer/src/assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+
+:root {
+  --font-ui: 'Bobine Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'Bobine JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-serif: ui-serif, 'New York', Georgia, 'Times New Roman', serif;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+}
+
+.t-light,
+.t-aurora {
+  --bg: #faf9f5;
+  --sidebar: #f3f1ea;
+  --surface: #ffffff;
+  --surface-2: #f0eee6;
+  --surface-3: #e8e5db;
+  --border: #e3e0d6;
+  --border-strong: #8f8b81;
+  --text: #2b2a26;
+  --text-2: #4d4b45;
+  --muted: #6d6b64;
+  --accent: #b75534;
+  --accent-hover: #a34c2e;
+  --on-accent: #ffffff;
+  --plan: #7041c4;
+  --ok: #22683a;
+  --ok-soft: #e6f4ea;
+  --warn: #905f18;
+  --warn-soft: #fbf1df;
+  --err: #b3261e;
+  --err-soft: #fbe7e4;
+  --diff-old: #fbe7e4;
+  --diff-new: #e6f4ea;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.04);
+  --shadow-menu: 0 4px 24px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.06);
+  --code-bg: #f4f2ec;
+  --code-fg: #2b2a26;
+  --syn-keyword: #b3261e;
+  --syn-string: #22683a;
+  --syn-comment: #6d6b64;
+  --syn-function: #7041c4;
+  --touch-main: none;
+  color-scheme: light;
+}
+
+.t-dark,
+.t-aurora-night {
+  --bg: #262624;
+  --sidebar: #1f1e1d;
+  --surface: #30302e;
+  --surface-2: #383835;
+  --surface-3: #42413d;
+  --border: #3e3d39;
+  --border-strong: #7d7b74;
+  --text: #f0eee6;
+  --text-2: #d4d1c7;
+  --muted: #a6a39a;
+  --accent: #db8062;
+  --accent-hover: #e3937a;
+  --on-accent: #1a1918;
+  --plan: #c3a6f6;
+  --ok: #7fcb93;
+  --ok-soft: #233a2a;
+  --warn: #e0a84f;
+  --warn-soft: #3d3222;
+  --err: #f08a7a;
+  --err-soft: #432a27;
+  --diff-old: #432a27;
+  --diff-new: #233a2a;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.2);
+  --shadow-menu: 0 4px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  --code-bg: #1f1e1d;
+  --code-fg: #e8e6df;
+  --syn-keyword: #f08a7a;
+  --syn-string: #7fcb93;
+  --syn-comment: #a6a39a;
+  --syn-function: #c3a6f6;
+  --touch-main: none;
+  color-scheme: dark;
+}
+
+/* Aurore et Aurore nuit (fiche 226) : seulement ce que les maquettes utilisent. */
+.t-aurora {
+  --bg: #fbfcfe;
+  --sidebar: #f3f5fa;
+  --surface-2: #eef1f7;
+  --border: #e1e5ee;
+  --text: #1b1f2a;
+  --muted: #5c6372;
+  --accent: #b5502f;
+  --touch-main: linear-gradient(180deg, #f7f6fe 0, #fbfcfe 260px);
+  --touch-ring: linear-gradient(120deg, rgb(196 181 253), rgb(153 246 228));
+}
+.t-aurora-night {
+  --bg: #15171d;
+  --sidebar: #111318;
+  --surface: #1c1f27;
+  --surface-2: #232732;
+  --border: #2a2e39;
+  --text: #eef0f6;
+  --muted: #9ea4b3;
+  --accent: #e8906f;
+  --touch-main: linear-gradient(180deg, #181826 0, #15171d 260px);
+  --touch-ring: linear-gradient(120deg, rgb(139 92 246 / 0.9), rgb(45 212 191 / 0.8));
+}
+
+[class^='t-'],
+[class*=' t-'] {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* ===== Cadre des pages de maquette ===== */
+body.maquette {
+  margin: 0;
+  font-family: var(--font-ui);
+  background: #e9e7e0;
+}
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  min-height: 100vh;
+}
+.duo > section {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.duo > section > .tag {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  z-index: 50;
+  font: 11px var(--font-ui);
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+}
+@media (max-width: 760px) {
+  .duo {
+    grid-template-columns: 1fr;
+  }
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 2px;
+}
+.ico {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.ico.sm {
+  width: 14px;
+  height: 14px;
+}
+
+/* ===== Morceaux d'app ===== */
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100vh;
+  background-image: var(--touch-main);
+  background-repeat: no-repeat;
+}
+.main-header {
+  position: relative;
+  z-index: 1;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.main-header .grow {
+  flex: 1;
+}
+.icon-button {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.icon-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+.button:hover {
+  border-color: var(--border-strong);
+}
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.button.primary:hover {
+  background: var(--accent-hover);
+}
+.button.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.button.ghost:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.thread {
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 740px;
+  width: 100%;
+  margin: 0 auto;
+}
+.msg-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  line-height: 1.5;
+  font-size: 14px;
+}
+.msg-agent {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.msg-agent p {
+  margin: 0;
+}
+.reply-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tool-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.tool-line .ok {
+  margin-left: auto;
+  color: var(--ok);
+}
+
+.composer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 12px 10px 8px 16px;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.composer .ph {
+  color: var(--muted);
+  font-size: 14.5px;
+  min-height: 24px;
+}
+.composer .bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.composer .bar .grow {
+  flex: 1;
+}
+.composer .chip {
+  font-size: 13px;
+  color: var(--text-2);
+  padding: 4px 8px;
+}
+.send-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+.caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 18px;
+  background: var(--text);
+  vertical-align: -3px;
+  margin-right: 1px;
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.segmented button {
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+}
+.segmented button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--border);
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  transition: background 0.15s;
+}
+.switch span::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+.switch.on span {
+  background: var(--accent);
+}
+.switch.on span::after {
+  transform: translateX(16px);
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.side-panel {
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.side-panel-head {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.side-panel-head .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.side-panel-head .tab.on {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Réduire les animations : rien ne bouge dans les maquettes non plus. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

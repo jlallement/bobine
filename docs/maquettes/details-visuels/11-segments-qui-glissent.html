@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>11 · Segments et interrupteurs qui glissent</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : dans un .segmented (Semaine/Mois/Année, Normale/Compacte, Échanges/Temps/
+       * Jetons, vues de Modifications…), la pastille blanche saute d'un choix à l'autre ;
+       * l'interrupteur glisse en 150 ms linéaire. Proposé :
+       *  - une seule pastille (::before du .segmented) qui glisse sous le choix actif (200 ms,
+       *    --ease-out), positionnée par deux variables (--seg-x, --seg-w) posées par un petit crochet
+       *    `useSegmentPill` (mesure au rendu et au redimensionnement) ; le texte actif change de
+       *    couleur en même temps. Sans mesure (premier rendu), la pastille du bouton actif comme
+       *    aujourd'hui : rien ne clignote ;
+       *  - l'interrupteur : courbe --ease-out (180 ms) et le bouton s'élargit de 3 px pendant l'appui.
+       * Rôles inchangés (radiogroup / aria-pressed). Rien avec « Réduire les animations ».
+       */
+      .wrap {
+        padding: 30px 24px;
+        display: grid;
+        gap: 26px;
+      }
+      .lbl {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .seg2 {
+        position: relative;
+        display: inline-flex;
+        padding: 2px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+      }
+      .seg2::before {
+        content: '';
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        left: 0;
+        width: var(--seg-w, 0);
+        transform: translateX(var(--seg-x, 0));
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        box-shadow:
+          0 1px 2px rgb(0 0 0 / 0.12),
+          inset 0 0 0 1px var(--border);
+        transition:
+          transform 200ms var(--ease-out),
+          width 200ms var(--ease-out);
+      }
+      .seg2 button {
+        position: relative;
+        font-size: 12px;
+        padding: 3px 10px;
+        color: var(--text-2);
+        transition: color 200ms ease;
+      }
+      .seg2 button.active {
+        color: var(--text);
+      }
+      .switch2 span {
+        transition: background 180ms ease;
+      }
+      .switch2 span::after {
+        transition:
+          transform 180ms var(--ease-out),
+          width 120ms ease;
+      }
+      .switch2.press span::after {
+        width: 21px;
+      }
+      .switch2.on.press span::after {
+        transform: translateX(13px);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div>
+          <div class="lbl">Période (Mon activité)</div>
+          <div class="seg2 a" role="radiogroup">
+            <button class="active">Semaine</button><button>Mois</button><button>Année</button>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Mesure du graphique</div>
+          <div class="seg2 b">
+            <button class="active">Échanges</button><button>Temps</button><button>Jetons</button>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Interrupteur (Réglages)</div>
+          <div class="row">
+            <span class="switch switch2 sw"><span></span></span> Astuces de Bobine
+          </div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      const place = (seg) => {
+        const b = seg.querySelector('button.active')
+        seg.style.setProperty('--seg-x', `${b.offsetLeft}px`)
+        seg.style.setProperty('--seg-w', `${b.offsetWidth}px`)
+      }
+      const pick = (sel, i) =>
+        all(sel).forEach((seg) => {
+          ;[...seg.children].forEach((b, j) => b.classList.toggle('active', i === j))
+          place(seg)
+        })
+      document.fonts.ready.then(() => all('.seg2').forEach(place))
+      const sw = (on, press) =>
+        all('.sw').forEach((s) => {
+          s.classList.toggle('on', on)
+          s.classList.toggle('press', press)
+        })
+      loop(
+        [
+          [
+            0,
+            () => {
+              pick('.a', 1)
+              sw(false, true)
+            }
+          ],
+          [140, () => sw(true, false)],
+          [900, () => pick('.b', 2)],
+          [
+            900,
+            () => {
+              pick('.a', 2)
+              sw(true, true)
+            }
+          ],
+          [140, () => sw(false, false)],
+          [900, () => pick('.b', 0)],
+          [900, () => pick('.a', 0)]
+        ],
+        400
+      )
+    </script>
+  </body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>10 · Listes déroulantes habillées</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : les <select class="settings-input"> (Mon activité « Tous les agents », Langue,
+       * Fenêtre rapide, Éditeur, Police…) gardent l'apparence native (appearance: auto) : flèche
+       * double de macOS, hauteur 31,5 px, à côté de boutons de 30 px au chevron Lucide. Proposé :
+       * appearance: none, chevron-down Lucide (12 px, --muted) en image de fond, hauteur 30 px,
+       * survol en --border-strong, focus comme les autres champs. La liste qui s'ouvre reste celle
+       * du système (clavier, VoiceOver, recherche par lettre inchangés). Le chevron est dessiné en
+       * SVG `data:` dont la couleur suit le thème (deux images, clair / sombre).
+       */
+      .wrap {
+        padding: 28px 24px;
+        display: grid;
+        gap: 20px;
+      }
+      .lbl {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      select {
+        font: inherit;
+        font-size: 13px;
+        color: var(--text);
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 6px 9px;
+        min-width: 200px;
+      }
+      select.after {
+        appearance: none;
+        height: 30px;
+        padding: 0 30px 0 10px;
+        background-image: var(--chev);
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+        background-size: 12px;
+        transition: border-color var(--motion-fast) ease;
+        cursor: pointer;
+      }
+      select.after:hover {
+        border-color: var(--border-strong);
+      }
+      .t-light select.after {
+        --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d6b64' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      }
+      .t-dark select.after {
+        --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a39a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      }
+      .settings-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+      }
+      .settings-row small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 2px;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div>
+          <div class="lbl">Aujourd’hui — natif</div>
+          <div class="row">
+            <select>
+              <option>Tous les agents</option>
+              <option>Agent factice</option>
+            </select>
+            <button class="button">
+              <svg class="ico sm" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg
+              >Exporter…
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Proposé — même famille que les boutons voisins</div>
+          <div class="row">
+            <select class="after">
+              <option>Tous les agents</option>
+              <option>Agent factice</option>
+            </select>
+            <button class="button">
+              <svg class="ico sm" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg
+              >Exporter…
+            </button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
+            Éditeur<small>Pour « Ouvrir dans… » sur les fichiers du fil, à la bonne ligne.</small>
+          </div>
+          <select class="after">
+            <option>IntelliJ IDEA</option>
+            <option>VS Code</option>
+          </select>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

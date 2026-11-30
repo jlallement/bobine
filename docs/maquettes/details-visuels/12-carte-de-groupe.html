@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>12 · Carte de groupe : un seul bouton plein</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : « 3 travaux proposés » montre quatre boutons pleins à l'accent (trois
+       * « Lancer » + « Tout lancer ») et trois « Faire ici » cerclés : l'œil ne sait pas où aller.
+       * Proposé : « Tout lancer » seul en bouton plein, en bas à droite (là où finit la lecture) ;
+       * « Lancer » de chaque ligne en bouton cerclé, « Faire ici » et « Refuser » en boutons
+       * discrets. Mêmes libellés, même ordre au clavier, mêmes cibles pour les essais. Quand il ne
+       * reste qu'une ligne proposée, son « Lancer » redevient plein (« Tout lancer » disparaît déjà).
+       * Survol des lignes : fond --surface-2 à 50 % (120 ms), qui montre à quelle ligne s'adressent
+       * les boutons.
+       */
+      .wrap {
+        padding: 22px 20px;
+      }
+      .wg {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .wg-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        font-size: 13.5px;
+      }
+      .wg-head b {
+        font-weight: 600;
+      }
+      .wg-head span {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .wg-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--border);
+        transition: background-color var(--motion-fast) ease;
+      }
+      .wg-row:hover,
+      .wg-row.hover {
+        background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+      }
+      .wg-row .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .wg-row .txt b {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .wg-row .txt small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .wg-row .button {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 12.5px;
+      }
+      .role {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--plan) 18%, var(--surface));
+        flex-shrink: 0;
+      }
+      .wg-foot {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .wg-foot p {
+        flex: 1;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div class="wg">
+          <div class="wg-head">
+            <svg class="ico sm" viewBox="0 0 24 24" style="color: var(--accent)">
+              <circle cx="12" cy="18" r="3" />
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="18" cy="6" r="3" />
+              <path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9M12 12v3" /></svg
+            ><b>3 travaux proposés</b><span>· par Agent factice</span>
+          </div>
+          <div class="wg-row">
+            <span class="role"></span>
+            <div class="txt">
+              <b>Tri des articles par rayon</b
+              ><small>Architecte front-end · écrit dans sa branche</small>
+            </div>
+            <button class="button ghost">Refuser</button
+            ><button class="button ghost">Faire ici</button><button class="button">Lancer</button>
+          </div>
+          <div class="wg-row hover">
+            <span class="role" style="background: var(--surface-3)"></span>
+            <div class="txt">
+              <b>Tests de la sauvegarde locale</b><small>écrit dans sa branche</small>
+            </div>
+            <button class="button ghost">Refuser</button
+            ><button class="button ghost">Faire ici</button><button class="button">Lancer</button>
+          </div>
+          <div class="wg-row">
+            <span
+              class="role"
+              style="background: color-mix(in srgb, var(--accent) 18%, var(--surface))"
+            ></span>
+            <div class="txt">
+              <b>Relire l’accessibilité de l’écran</b><small>Expert UX/UI · lecture seule</small>
+            </div>
+            <button class="button ghost">Refuser</button
+            ><button class="button ghost">Faire ici</button><button class="button">Lancer</button>
+          </div>
+          <div class="wg-foot">
+            <p>
+              Chaque travail qui écrit part du dernier commit ; vos modifications non commitées
+              restent ici.
+            </p>
+            <button class="button primary">Tout lancer</button>
+          </div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

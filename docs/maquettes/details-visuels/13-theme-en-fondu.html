@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>13 · Changement de thème en fondu</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : choisir un thème, une couleur d'accent ou la densité dans Réglages › Apparence
+       * fait basculer toute la fenêtre d'un coup (flash). Proposé : un fondu enchaîné de 220 ms
+       * par l'API View Transitions de Chromium (`document.startViewTransition`, dans Electron
+       * sans dépendance) autour de l'écriture de data-palette / data-accent / data-density
+       * (appearance.ts). Instantané si « Réduire les animations », et quand macOS change seul de
+       * clair à sombre (pas de geste de l'utilisateur à accompagner).
+       * Ici, la transition est jouée par un fondu CSS des deux couches (même rendu).
+       */
+      .duo {
+        grid-template-columns: 1fr;
+      }
+      .stage {
+        position: relative;
+        height: 360px;
+        overflow: hidden;
+      }
+      .layer {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        transition: opacity 220ms ease;
+      }
+      .layer .side {
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        padding: 14px 10px;
+        font-size: 13px;
+      }
+      .layer .side div {
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        color: var(--text-2);
+      }
+      .layer .side div.on {
+        background: var(--surface-3);
+        color: var(--text);
+      }
+      .themes {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .th {
+        width: 58px;
+        height: 38px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        position: relative;
+        overflow: hidden;
+      }
+      .th.on {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .th.l {
+        background: #faf9f5;
+      }
+      .th.d {
+        background: #262624;
+      }
+      .th.a {
+        background: linear-gradient(180deg, #efeafe, #fbfcfe);
+      }
+      .th.n {
+        background: linear-gradient(180deg, #1f2130, #15171d);
+      }
+      .page {
+        padding: 26px 24px;
+      }
+      .page h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      .page small {
+        color: var(--muted);
+      }
+      .layer.top {
+        opacity: 0;
+      }
+      .stage.swap .layer.top {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light">
+    <template id="tpl">
+      <div class="stage">
+        <div class="layer t-light">
+          <div class="side">
+            <div>Général</div>
+            <div class="on">Apparence</div>
+            <div>Notifications</div>
+          </div>
+          <div class="page main" style="min-height: 0">
+            <h3>Apparence</h3>
+            <small>Thème</small>
+            <div class="themes">
+              <span class="th l on"></span><span class="th d"></span><span class="th a"></span
+              ><span class="th n"></span>
+            </div>
+            <div class="composer" style="margin-top: 26px">
+              <div class="ph">Voici la réponse de l’agent…</div>
+            </div>
+          </div>
+        </div>
+        <div class="layer t-dark top">
+          <div class="side">
+            <div>Général</div>
+            <div class="on">Apparence</div>
+            <div>Notifications</div>
+          </div>
+          <div class="page main" style="min-height: 0">
+            <h3>Apparence</h3>
+            <small>Thème</small>
+            <div class="themes">
+              <span class="th l"></span><span class="th d on"></span><span class="th a"></span
+              ><span class="th n"></span>
+            </div>
+            <div class="composer" style="margin-top: 26px">
+              <div class="ph">Voici la réponse de l’agent…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      all('.duo > section > .tag').forEach((t) => (t.textContent = 'Clair → Sombre → Clair'))
+      const stage = all('.stage')
+      loop(
+        [
+          [0, () => stage.forEach((s) => s.classList.add('swap'))],
+          [1800, () => stage.forEach((s) => s.classList.remove('swap'))],
+          [1800, () => {}]
+        ],
+        300
+      )
+    </script>
+  </body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>08 · États vides unifiés</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui, trois façons : Tâches planifiées (pictogramme accent, titre gras, phrase,
+       * centré), panneau Navigateur et panneau Tâches (pictogramme gris, phrase seule, collée à
+       * 48 px du haut). Proposé : un seul composant `EmptyState` — pictogramme de 18 px dans une
+       * pastille de 40 px teintée d'accent à 10 %, titre court (13,5 px, 600), phrase en --muted,
+       * centrés à un tiers de la hauteur. Aucun bouton ni texte nouveau : le titre reprend ce que dit
+       * déjà la phrase (« Aucune page ouverte », « Pas encore de tâches »), ou rien s'il n'y a rien
+       * de mieux à dire. Le pictogramme reste décoratif (aria-hidden).
+       */
+      .stage {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        height: 360px;
+      }
+      .side-panel {
+        min-height: 0;
+      }
+      .empty {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 0 22px;
+        margin-top: 22%;
+        text-align: center;
+        animation: empty-in 200ms ease-out both;
+      }
+      @keyframes empty-in {
+        from {
+          opacity: 0;
+        }
+      }
+      .empty .badge {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+        color: var(--accent);
+        margin-bottom: 12px;
+      }
+      .empty .badge svg {
+        width: 18px;
+        height: 18px;
+      }
+      .empty b {
+        font-size: 13.5px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .empty p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+        max-width: 250px;
+      }
+      .urlbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 10px;
+        color: var(--muted);
+        border-bottom: 1px solid var(--border);
+      }
+      .urlbar span {
+        flex: 1;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 3px 10px;
+        font-size: 12.5px;
+        color: var(--text-2);
+      }
+      .full {
+        grid-column: 1 / -1;
+        border-top: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="stage">
+        <div class="side-panel">
+          <div class="side-panel-head">
+            <span class="tab"
+              ><svg class="ico sm" viewBox="0 0 24 24">
+                <path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0" /></svg
+            ></span>
+            <span class="tab on"
+              ><svg class="ico sm" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg
+              >Navigateur</span
+            >
+          </div>
+          <div class="urlbar">‹ › ↻ <span>localhost:3000</span></div>
+          <div class="empty">
+            <div class="badge" aria-hidden="true">
+              <svg class="ico" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" />
+              </svg>
+            </div>
+            <b>Aucune page ouverte</b>
+            <p>
+              Les pages ouvertes par l’agent s’affichent ici. Vous pouvez aussi saisir une adresse.
+            </p>
+          </div>
+        </div>
+        <div class="side-panel">
+          <div class="side-panel-head">
+            <span class="tab on"
+              ><svg class="ico sm" viewBox="0 0 24 24">
+                <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" /></svg
+              >Tâches</span
+            >
+          </div>
+          <div class="empty" style="margin-top: 30%">
+            <div class="badge" aria-hidden="true">
+              <svg class="ico" viewBox="0 0 24 24">
+                <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" />
+              </svg>
+            </div>
+            <b>Pas encore de tâches</b>
+            <p>L’agent n’a pas encore de liste de tâches dans cette conversation.</p>
+          </div>
+        </div>
+      </div>
+      <div class="full main" style="min-height: 230px">
+        <div class="empty" style="margin-top: 36px">
+          <div class="badge" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24">
+              <path
+                d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5"
+              />
+              <circle cx="16" cy="16" r="6" />
+              <path d="M16 14v2l1 1" />
+            </svg>
+          </div>
+          <b>Aucune tâche planifiée</b>
+          <p style="max-width: 320px">
+            Une consigne qui part toute seule : une fois, chaque jour ou toutes les N heures.
+          </p>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

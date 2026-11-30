@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>14 · Suggestions de l’accueil équilibrées</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : panneau de droite ouvert (colonne de 660 px), les quatre suggestions passent
+       * en 3 + 1 : « Prépare un plan » seule sur sa ligne. Proposé : `text-wrap: balance` ne
+       * s'applique pas aux boîtes flex ; on passe à une grille de deux colonnes de largeur égale
+       * quand la rangée ne tient pas (requête de conteneur sur .welcome, sous ~720 px), 4 sur une
+       * ligne au-dessus. Survol inchangé (bordure forte, pictogramme à l'accent) ; à l'appui, la
+       * puce s'enfonce un peu (scale 0,97, 80 ms), comme le bouton d'envoi (P7, fiche 185).
+       */
+      .welcome {
+        container-type: inline-size;
+        padding: 30px 20px 26px;
+        max-width: 660px;
+      }
+      .suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      @container (max-width: 720px) {
+        .suggestions.after {
+          display: grid;
+          grid-template-columns: repeat(2, max-content);
+          justify-content: center;
+        }
+      }
+      .suggestion {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 13px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-2);
+        font-size: 13px;
+        transition:
+          border-color 0.12s,
+          color 0.12s,
+          transform 80ms ease;
+      }
+      .after .suggestion {
+        justify-content: center;
+      }
+      .suggestion svg {
+        color: var(--muted);
+      }
+      .suggestion:hover {
+        border-color: var(--border-strong);
+        color: var(--text);
+      }
+      .suggestion:hover svg {
+        color: var(--accent);
+      }
+      .suggestion:active {
+        transform: scale(0.97);
+      }
+      .lbl {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 0 0 10px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="welcome">
+        <div class="lbl">Aujourd’hui (colonne étroite)</div>
+        <div class="suggestions">
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+              /></svg
+            >Explique ce projet</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M12 20v-9M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zM14.12 3.88 16 2M8 2l1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13"
+              /></svg
+            >Trouve des bugs</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"
+              /></svg
+            >Écris des tests</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <rect width="8" height="4" x="8" y="2" rx="1" />
+              <path
+                d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"
+              /></svg
+            >Prépare un plan</span
+          >
+        </div>
+        <div class="lbl" style="margin-top: 26px">Proposé</div>
+        <div class="suggestions after">
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+              /></svg
+            >Explique ce projet</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M12 20v-9M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zM14.12 3.88 16 2M8 2l1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13"
+              /></svg
+            >Trouve des bugs</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <path
+                d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"
+              /></svg
+            >Écris des tests</span
+          >
+          <span class="suggestion"
+            ><svg class="ico sm" viewBox="0 0 24 24">
+              <rect width="8" height="4" x="8" y="2" rx="1" />
+              <path
+                d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"
+              /></svg
+            >Prépare un plan</span
+          >
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

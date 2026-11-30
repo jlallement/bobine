@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>04 · Saisie au focus</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui (thèmes hors Aurore) : au focus, la bordure passe à --border-strong (#8f8b81 /
+       * #7d7b74), un trait gris foncé qui alourdit l'accueil. Proposé : le liseré prend l’accent à
+       * 70 % et un halo de 3 px à 12 %, comme le fait déjà Aurore avec son dégradé (touche 3), en sobre.
+       * Seuls les jetons par défaut changent (--touch-ring-border, --touch-ring-glow, themes.ts) :
+       * Aurore, le mode Plan et la saisie vers un rôle gardent les leurs.
+       * Contraste du liseré contre le fond : ≥ 3:1 (accent 70 % mêlé à la bordure ≈ 3,2:1 en clair comme en sombre, autant que la bordure forte d’aujourd’hui).
+       */
+      .wrap {
+        padding: 36px 28px;
+        display: grid;
+        gap: 26px;
+      }
+      .lbl {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .composer.focus-before {
+        border-color: var(--border-strong);
+      }
+      .composer.focus-after {
+        border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+        box-shadow:
+          0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent),
+          var(--shadow);
+      }
+      .live .composer {
+        transition:
+          border-color 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="wrap">
+        <div>
+          <div class="lbl">Au repos (inchangé)</div>
+          <div class="composer">
+            <div class="ph">Que voulez-vous faire ?</div>
+            <div class="bar">
+              <svg class="ico" viewBox="0 0 24 24">
+                <path
+                  d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                />
+              </svg>
+              <span class="chip">Code</span><span class="grow"></span
+              ><span class="chip">Factice rapide ⌄</span>
+              <span class="send-button"
+                ><svg class="ico" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Au focus — proposé (le geste se rejoue)</div>
+          <div class="live">
+            <div class="composer focus-after">
+              <div class="ph"><span class="caret"></span>Que voulez-vous faire ?</div>
+              <div class="bar">
+                <svg class="ico" viewBox="0 0 24 24">
+                  <path
+                    d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                  />
+                </svg>
+                <span class="chip">Code</span><span class="grow"></span
+                ><span class="chip">Factice rapide ⌄</span>
+                <span class="send-button"
+                  ><svg class="ico" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Au focus — aujourd’hui</div>
+          <div class="composer focus-before">
+            <div class="ph">Que voulez-vous faire ?</div>
+            <div class="bar">
+              <span class="chip">Code</span><span class="grow"></span
+              ><span class="send-button"
+                ><svg class="ico" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      const live = all('.live .composer')
+      loop([
+        [0, () => live.forEach((c) => c.classList.remove('focus-after'))],
+        [900, () => live.forEach((c) => c.classList.add('focus-after'))],
+        [2200, () => {}]
+      ])
+    </script>
+  </body>
+</html>

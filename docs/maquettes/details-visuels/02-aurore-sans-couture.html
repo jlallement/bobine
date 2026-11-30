@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>02 · Aurore sans couture</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : le fondu sous la barre est une bande peinte en var(--bg) ; dans Aurore le fond
+       * de la fenêtre est un lavis (#f7f6fe → #fbfcfe), la bande se voit (couture à 52 px), même au
+       * repos sur l'accueil. Proposition : un masque sur la zone qui défile, pas une bande colorée :
+       * le texte s'efface vers ce qu'il y a derrière, quel que soit le thème.
+       */
+      .duo {
+        grid-template-columns: 1fr;
+      }
+      .stage {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        height: 330px;
+      }
+      .stage .main {
+        min-height: 0;
+        height: 330px;
+        overflow: hidden;
+      }
+      .scroll {
+        position: absolute;
+        inset: 52px 0 0 0;
+        overflow: hidden;
+        /* Le cœur de la proposition. Dans l'app : piloté par la timeline --thread, comme aujourd'hui. */
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+      }
+      .welcome {
+        text-align: center;
+        padding-top: 70px;
+      }
+      .welcome h1 {
+        font-family: var(--font-serif);
+        font-weight: 400;
+        font-size: 30px;
+        margin: 0 0 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .spool {
+        width: 26px;
+        height: 30px;
+        border-radius: 5px;
+        background: repeating-linear-gradient(170deg, var(--accent) 0 5px, transparent 5px 8px);
+      }
+      .away {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .away b {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .lbl {
+        position: absolute;
+        left: 12px;
+        bottom: 8px;
+        font: 11px var(--font-ui);
+        color: var(--muted);
+      }
+      .lines p {
+        margin: 0 24px 12px;
+        font-size: 15px;
+        line-height: 1.65;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="aurora aurora-night">
+    <template id="tpl">
+      <div class="stage">
+        <div class="main">
+          <div class="main-header"><span class="grow"></span></div>
+          <div class="scroll">
+            <div class="welcome">
+              <h1><span class="spool"></span>Bonsoir, on s’y met ?</h1>
+              <div class="away">Pendant votre absence : <b>1 conversation vous attend</b></div>
+            </div>
+          </div>
+          <span class="lbl">Accueil, au repos : plus de bande sous la barre</span>
+        </div>
+        <div class="main" style="border-left: 1px solid var(--border)">
+          <div class="main-header">/scenario demo<span class="grow"></span></div>
+          <div class="scroll lines" style="top: 40px">
+            <p>
+              réfléchis longuement… Je réfléchis longuement… Je réfléchis longuement… Je réfléchis
+            </p>
+            <p>
+              Configuration mise à jour. Le fichier <code>config.json</code> pointe sur db.interne.
+            </p>
+            <p>Terminé. Tapez /scenario pour voir les autres scénarios.</p>
+            <p>Les tests passent : 312 tests en 4,1 s.</p>
+          </div>
+          <span class="lbl">Fil qui défile : le texte se fond dans le lavis</span>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+    </script>
+  </body>
+</html>

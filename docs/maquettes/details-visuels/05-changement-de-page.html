@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>05 · Changement de page</title>
+    <link rel="stylesheet" href="commun.css" />
+    <style>
+      /*
+       * Aujourd'hui : passer d'une conversation à Mon activité, Tâches planifiées ou une autre
+       * conversation remplace la page d'un coup. Proposé : la nouvelle page arrive en fondu avec
+       * 4 px de montée (140 ms), une seule fois, l'ancienne disparaît tout de suite (pas de fondu
+       * croisé : rien ne se superpose, aucun délai avant de pouvoir cliquer). La barre latérale ne
+       * bouge pas. Rien avec « Réduire les animations ».
+       */
+      .stage {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        height: 360px;
+      }
+      .side {
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        padding: 14px 8px;
+        font-size: 13px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: var(--radius-sm);
+        color: var(--text-2);
+        transition: background-color var(--motion-fast) ease;
+      }
+      .nav.on {
+        background: var(--surface-3);
+        color: var(--text);
+      }
+      .view {
+        display: none;
+      }
+      .view.on {
+        display: block;
+        animation: page-in 140ms var(--ease-out);
+      }
+      @keyframes page-in {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+      .page {
+        padding: 32px 28px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .kpi {
+        padding: 12px 14px;
+      }
+      .kpi small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .kpi b {
+        display: block;
+        font-size: 22px;
+        margin-top: 2px;
+      }
+      .msg-user {
+        font-size: 13.5px;
+      }
+    </style>
+  </head>
+  <body class="maquette" data-themes="light dark">
+    <template id="tpl">
+      <div class="stage">
+        <div class="side">
+          <div class="nav" data-v="conv">/scenario demo</div>
+          <div class="nav" data-v="act">Mon activité</div>
+          <div class="nav" data-v="sched">Tâches planifiées</div>
+        </div>
+        <div class="main" style="min-height: 0">
+          <div class="view" data-v="conv">
+            <div class="main-header">/scenario demo</div>
+            <div class="thread" style="padding-top: 20px">
+              <div class="msg-user">/scenario demo</div>
+              <div class="msg-agent"><p>Configuration mise à jour.</p></div>
+              <div class="reply-foot">18:24 · &lt; 1 s</div>
+            </div>
+          </div>
+          <div class="view" data-v="act">
+            <div class="main-header">Mon activité</div>
+            <div class="page" style="padding-top: 20px">
+              <div class="segmented">
+                <button class="active">Semaine</button><button>Mois</button><button>Année</button>
+              </div>
+              <div class="kpis">
+                <div class="card kpi"><small>Échanges</small><b>12</b></div>
+                <div class="card kpi"><small>Temps de travail</small><b>2 min 11 s</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="view" data-v="sched">
+            <div class="main-header">Tâches planifiées</div>
+            <div class="page" style="padding-top: 20px; color: var(--muted); font-size: 13.5px">
+              À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne.
+              <div style="text-align: center; margin-top: 60px; color: var(--text)">
+                <b>Aucune tâche planifiée</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+    <script src="commun.js"></script>
+    <script>
+      duo()
+      const show = (v) =>
+        all('[data-v]').forEach((e) => e.classList.toggle('on', e.dataset.v === v))
+      show('conv')
+      loop(
+        [
+          [0, () => show('act')],
+          [1500, () => show('sched')],
+          [1500, () => show('conv')],
+          [1500, () => {}]
+        ],
+        0
+      )
+    </script>
+  </body>
+</html>
