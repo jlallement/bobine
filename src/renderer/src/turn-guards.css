@@ -69,7 +69,12 @@
 }
 
 .usage-cap-choice {
-  padding: 3px 8px;
+  /* Même hauteur que le champ du plafond sur sa ligne (30 px, règle des champs ; troisième
+     revue UI de la fiche 311) : bords haut et bas alignés. */
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: transparent;
