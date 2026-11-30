@@ -260,3 +260,37 @@
     animation: none;
   }
 }
+
+/*
+ * Message envoyé qui se pose, début de réponse en fondu (fiche 311, 6) : seulement ce qui arrive
+ * sous les yeux (`useArrivals`, classe `arrive`), jamais au chargement ni en remontant le fil.
+ * `transform` et `opacity` seuls : la hauteur du fil ne change pas, le suivi du bas n'est pas
+ * dérangé (fiche 250). Rien quand on réduit les animations.
+ */
+@keyframes msg-sent {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes reply-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.msg-user-group.arrive {
+  animation: msg-sent 180ms var(--ease-out);
+}
+
+.msg-agent-group.arrive > .msg-agent {
+  animation: reply-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-user-group.arrive,
+  .msg-agent-group.arrive > .msg-agent {
+    animation: none;
+  }
+}

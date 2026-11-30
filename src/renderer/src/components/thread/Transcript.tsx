@@ -1,4 +1,5 @@
 import { ReviewCard } from './ReviewCard'
+import { useArrivals } from './useArrivals'
 import { DocumentCards } from '../discussion/DocumentCards'
 import {
   BellRing,
@@ -252,6 +253,8 @@ export function Transcript({
       ) &&
       !layout.hidden.has(item.id)
   )
+  // Message envoyé et début de réponse sous les yeux : ils se posent (fiche 311, 6).
+  const arrivals = useArrivals(items, streaming)
   // Outils consécutifs regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée.
   const entries = groupTools(shown, (item) => planAt.has(item.id) || replaced.has(item.id))
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
@@ -385,6 +388,7 @@ export function Transcript({
           key={item.id}
           item={item}
           last={item.id === lastUser}
+          arrive={arrivals.has(item.id)}
           {...(messageActions
             ? {
                 busy: messageActions.busy,
@@ -405,6 +409,7 @@ export function Transcript({
         foot={feet.get(item.id)}
         onOpenChanges={onOpenChanges ? openChanges : undefined}
         streaming={item.id === writing}
+        arrive={arrivals.has(item.id)}
         onRespondPermission={respondPermission}
         onRespondElicitation={respondElicitation}
         letters={roundtables.letters(item.id)}
@@ -461,6 +466,7 @@ function PlanFoot({
 const MessageItem = memo(function MessageItem({
   item,
   last,
+  arrive = false,
   busy = false,
   refused = false,
   onEdit,
@@ -468,6 +474,8 @@ const MessageItem = memo(function MessageItem({
 }: {
   item: Extract<TranscriptItem, { kind: 'user' | 'branch' }>
   last: boolean
+  /** Message tout juste envoyé : il se pose (fiche 311, 6). */
+  arrive?: boolean
   busy?: boolean
   refused?: boolean
   onEdit?: (itemId: number, text: string) => void
@@ -561,7 +569,11 @@ const MessageItem = memo(function MessageItem({
   }
   const own = actions && !item.from ? actions : undefined
   return (
-    <div className="msg-user-group" data-testid="user-message" data-item-id={item.id}>
+    <div
+      className={arrive ? 'msg-user-group arrive' : 'msg-user-group'}
+      data-testid="user-message"
+      data-item-id={item.id}
+    >
       {item.from && <MessageOrigin from={item.from} onOpen={actions?.onOpenConversation} />}
       <UserMessage item={item} />
       <div className="msg-user-actions">
@@ -715,11 +727,14 @@ const Item = memo(function Item({
   foot,
   onOpenChanges,
   streaming,
+  arrive = false,
   onRespondPermission,
   onRespondElicitation,
   letters
 }: {
   item: TranscriptItem
+  /** Premier bloc d'une réponse qui commence sous les yeux : il arrive en fondu (fiche 311, 6). */
+  arrive?: boolean
   terminal?: TerminalState
   /** Dernière réponse d'un tour : sa durée (fiche 156). */
   duration?: number | undefined
@@ -743,7 +758,7 @@ const Item = memo(function Item({
       )
     case 'agent':
       return (
-        <div className="msg-agent-group">
+        <div className={arrive ? 'msg-agent-group arrive' : 'msg-agent-group'}>
           <div className="msg-agent">
             <Markdown text={item.text} streaming={streaming} letters={letters} />
           </div>
