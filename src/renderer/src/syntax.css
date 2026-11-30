@@ -84,3 +84,27 @@ code.hljs {
   color: var(--err);
   background: var(--diff-old);
 }
+
+/*
+ * Diff dans une réponse (fiche 311, 9) : chaque ligne + ou − sur toute la largeur du bloc, avec un
+ * liseré de 2 px dans sa couleur, au lieu d'un fond qui s'arrête au bout du texte. `inline-block`
+ * (pas `block`) : les retours à la ligne du bloc restent tels quels, sans ligne vide. Le bloc garde
+ * son défilement horizontal (une ligne plus longue dépasse, son fond avec elle).
+ */
+.markdown pre code.language-diff .hljs-addition,
+.markdown pre code.language-diff .hljs-deletion {
+  display: inline-block;
+  min-width: calc(100% + 32px);
+  margin: 0 -16px;
+  padding: 0 16px 0 14px;
+  border-left: 2px solid;
+  vertical-align: top;
+}
+
+.markdown pre code.language-diff .hljs-addition {
+  border-left-color: color-mix(in srgb, var(--ok) 70%, transparent);
+}
+
+.markdown pre code.language-diff .hljs-deletion {
+  border-left-color: color-mix(in srgb, var(--err) 70%, transparent);
+}
