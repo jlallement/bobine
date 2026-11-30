@@ -81,8 +81,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
   longer resends the message.
 - **Cards waiting for your answer**: a plan to approve, a question from the agent or proposed
   work no longer take focus from the message box when they appear: what you were typing no longer
-  answers for you. To reach them from the keyboard, Shift+Tab from the message box; the plan no
-  longer has a preselected choice.
+  answers for you. To reach them from the keyboard, Shift+Tab from the message box, even after
+  the reply has ended (before switching modes); the plan no longer has a preselected choice.
 - **What the agent is waiting for**: the sidebar footer says “Waiting for your approval” or
   “Waiting for your answer” (like the thread) instead of “Responding…”, and “Retrying…” when the
   network fails; during a question, the message box invites you to answer in the card.

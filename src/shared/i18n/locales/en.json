@@ -205,7 +205,7 @@
       "default": "Reply to the agent…",
       "starting": "Starting the agent…",
       "busy": "Add a follow-up (sent when the response ends)…",
-      "waiting": "Answer in the card above (Shift+Tab), or add a follow-up…",
+      "waiting": "Answer in the card above (⇧⇥), or add a follow-up…",
       "error": "The agent couldn’t start: write to try again",
       "exited": "Type to restart the agent…",
       "needs-action": "Action required before you start",

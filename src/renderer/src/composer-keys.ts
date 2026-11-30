@@ -7,8 +7,9 @@
  *   choisissent (Tab complète une commande sans l'envoyer), Échap referme le menu.
  * - Entrée envoie, Maj+Entrée insère un retour à la ligne (sauf composition IME en cours).
  * - Échap arrête la réponse ; ↑ dans une zone vide reprend le dernier message en attente.
- * - Maj+Tab passe au mode suivant, comme dans Claude Code ; agent occupé, une carte du fil qui
- *   attend l'utilisateur (plan, question, autorisation) : Maj+Tab y mène (fiche 304).
+ * - Maj+Tab passe au mode suivant, comme dans Claude Code ; une carte du fil qui attend
+ *   l'utilisateur (plan, question, autorisation, travaux proposés) : Maj+Tab y mène d'abord, que
+ *   l'agent soit occupé ou prêt (réponse tardive après la fin du tour, fiche 304).
  * - Composition IME en cours (japonais, dictée…) : aucune touche n'est prise par la saisie
  *   (fiche 304) ; Échap annule la composition, il n'arrête pas la réponse.
  * - Historique de la saisie (fiche 227), après tout le reste : ↑ dans une saisie vide reprend le
@@ -59,7 +60,7 @@ export interface ComposerKeyState {
   canCycleMode: boolean
   /** Absent : pas d'historique (saisie rapide). */
   history?: ComposerHistoryState
-  /** Une carte du fil attend l'utilisateur (fiche 304) : Maj+Tab y mène. */
+  /** Une carte du fil attend l'utilisateur (fiche 304) : Maj+Tab y mène, avant le mode. */
   cardWaiting?: boolean
 }
 
@@ -122,8 +123,10 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
   if (key.key === 'Escape' && state.busy) return { kind: 'cancel' }
   if (key.key === 'ArrowUp' && state.empty && state.hasQueued) return { kind: 'edit-last-queued' }
   if (history) return history
-  if (key.key === 'Tab' && key.shift && state.canCycleMode) return { kind: 'next-mode' }
+  // Une carte qui attend passe avant le mode, même tour fini (réponse tardive, fiche 304) : sinon,
+  // agent prêt avec des modes, Maj+Tab ne l'atteindrait jamais.
   if (key.key === 'Tab' && key.shift && state.cardWaiting) return { kind: 'focus-card' }
+  if (key.key === 'Tab' && key.shift && state.canCycleMode) return { kind: 'next-mode' }
   return { kind: 'none' }
 }
 

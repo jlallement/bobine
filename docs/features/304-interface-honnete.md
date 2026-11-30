@@ -108,3 +108,22 @@ Aucune nouvelle dépendance.
   de l'aparté, et l'issue Figma ci-dessus. e2e : `ui.toCard()` (Maj+Tab) avant les touches qui
   répondaient à une carte, dans `questions`, `browser`, `launch`, `parcours-outils`, `session`,
   `terminal` ; `usage` et `scheduled` vérifient ce qui reste affiché.
+
+### 2026-11-30 — revue d'intégration (B1)
+
+- **Régression corrigée** : une carte qui attend encore après la fin du tour (question
+  `ask_user`, accord d'un outil de l'app, travaux proposés passés en « réponse tardive » au bout
+  de 45 s, statut `ready`) n'était plus atteignable par Maj+Tab avec un agent à modes : le
+  changement de mode passait avant (`composer-keys.ts`). Désormais une carte qui attend passe
+  avant le mode ; sans carte, Maj+Tab change de mode comme avant. L'invite « Répondez dans la
+  carte… » s'affiche dès qu'une question ou un accord attend, quel que soit le statut (avant :
+  seulement `busy`, `Composer.tsx` `placeholderOf`), et son raccourci suit la notation de la
+  plateforme (`⇧⇥` traduit par `keyNotation` : « Maj+⇥ » hors macOS, comme la liste des
+  raccourcis) au lieu de « Maj+Tab » en dur.
+- **Essais modifiés (changement de comportement voulu)** : `composer-keys.test.ts` (« le
+  changement de mode garde la priorité » devient « la carte d'abord »), `Composer.test.tsx`
+  (agent prêt + question : invite de la carte ; texte `⇧⇥`). Ajoutés : preuve rouge → verte
+  (clé de touche, composant avec carte dans le DOM puis carte répondue → mode), caractérisation
+  du mode sans carte, cas voisins (historique repris, menu `@`, texte saisi, file d'attente, Tab
+  seul, IME, Entrée et Échap inchangés, raisons d'attente une par une, notation Linux).
+

@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentSettingsView, AgentSnapshot } from '@shared/agent'
 import i18next from 'i18next'
+import { setKeyNotation } from '@shared/shortcuts'
 import { ComposerInbox } from '../../useFileDrop'
 import { Composer } from './Composer'
 
@@ -723,6 +724,36 @@ describe('Composer : fiche 304 (IME, carte qui attend)', () => {
     scroll.remove()
   })
 
+  it('bug B1 : agent prêt à modes, carte qui attend encore (réponse tardive) : Maj+Tab va à la carte, pas au mode', () => {
+    const scroll = document.createElement('div')
+    scroll.className = 'scroll'
+    scroll.innerHTML = '<div data-testid="carte" tabindex="-1" data-awaiting></div>'
+    document.body.append(scroll)
+    try {
+      const t = setup({ status: 'ready', controls: modes('code') })
+      t.input.focus()
+      expect(fireEvent.keyDown(t.input, { key: 'Tab', shiftKey: true })).toBe(false)
+      expect(document.activeElement).toBe(screen.getByTestId('carte'))
+      expect(t.onSetControl).not.toHaveBeenCalled()
+      // La carte répondue (attribut parti) : Maj+Tab rechange de mode, comme avant.
+      screen.getByTestId('carte').removeAttribute('data-awaiting')
+      t.input.focus()
+      expect(fireEvent.keyDown(t.input, { key: 'Tab', shiftKey: true })).toBe(false)
+      expect(t.onSetControl).toHaveBeenCalledWith('mode', 'ask')
+      expect(document.activeElement).toBe(t.input)
+    } finally {
+      scroll.remove()
+    }
+  })
+
+  it('caractérisation : agent prêt à modes, rien n’attend : Maj+Tab passe au mode suivant', () => {
+    const t = setup({ status: 'ready', controls: modes('ask') })
+    t.input.focus()
+    fireEvent.keyDown(t.input, { key: 'Tab', shiftKey: true })
+    expect(t.onSetControl).toHaveBeenCalledTimes(1)
+    expect(t.onSetControl).toHaveBeenCalledWith('mode', 'plan')
+  })
+
   it('Maj+Tab, agent occupé, rien n’attend : geste natif laissé au navigateur', () => {
     const t = setup({ status: 'busy' })
     t.input.focus()
@@ -737,22 +768,57 @@ describe('Composer : invite pendant une demande de l’agent (fiche 304)', () =>
     expect(t.input.placeholder).toBe('Ajouter une suite (envoyée à la fin de la réponse)…')
   })
 
-  it('question ou autorisation en attente → répondre dans la carte (Maj+Tab), ou une suite', () => {
+  it('question ou autorisation en attente → répondre dans la carte (⇧⇥), ou une suite', () => {
     for (const waiting of ['question', 'permission'] as const) {
       const t = setup({ status: 'busy' }, { waiting })
       expect(t.input.placeholder, waiting).toBe(
-        'Répondez dans la carte ci-dessus (Maj+Tab), ou ajoutez une suite…'
+        'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
       )
       cleanup()
     }
   })
 
-  it('autre attente (réponse à lire, erreur) ou agent prêt : l’invite ordinaire', () => {
+  it('bug B1 : tour fini, la carte attend toujours (réponse tardive) → l’invite dit d’y répondre', () => {
+    for (const waiting of ['question', 'permission'] as const) {
+      for (const extra of [{}, { controls: modes('code') }, { controls: modes('plan') }]) {
+        const t = setup({ status: 'ready', ...extra }, { waiting })
+        expect(t.input.placeholder, `${waiting} ${JSON.stringify(extra)}`).toBe(
+          'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
+        )
+        cleanup()
+      }
+    }
+  })
+
+  it('raccourci de l’invite dans la notation de la plateforme : hors macOS, « Maj+⇥ »', () => {
+    setKeyNotation(false)
+    try {
+      const t = setup({ status: 'ready' }, { waiting: 'question' })
+      expect(t.input.placeholder).toBe(
+        'Répondez dans la carte ci-dessus (Maj+⇥), ou ajoutez une suite…'
+      )
+    } finally {
+      setKeyNotation(true)
+    }
+  })
+
+  it('autre attente (réponse à lire, erreur, connexion) ou rien : l’invite ordinaire', () => {
     const busy = setup({ status: 'busy' }, { waiting: 'done' })
     expect(busy.input.placeholder).toBe('Ajouter une suite (envoyée à la fin de la réponse)…')
     cleanup()
-    const ready = setup({ status: 'ready' }, { waiting: 'question' })
-    expect(ready.input.placeholder).toBe('Répondre à Agent factice…')
+    for (const waiting of [
+      'done',
+      'error',
+      'auth',
+      'trust',
+      'save',
+      'page-dialog',
+      undefined
+    ] as const) {
+      const ready = setup({ status: 'ready' }, { waiting })
+      expect(ready.input.placeholder, String(waiting)).toBe('Répondre à Agent factice…')
+      cleanup()
+    }
   })
 })
 

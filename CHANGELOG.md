@@ -89,7 +89,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Cartes qui attendent votre réponse** : un plan à valider, une question de l’agent ou des
   travaux proposés ne prennent plus le focus de la zone de saisie quand ils apparaissent : ce que
   vous tapiez ne répond plus à leur place. Pour y aller au clavier, Maj+Tab depuis la zone de
-  saisie ; le plan n’a plus de choix présélectionné.
+  saisie, même après la fin de la réponse (avant le changement de mode) ; le plan n’a plus de
+  choix présélectionné.
 - **Ce qu’attend l’agent** : le pied de la barre latérale dit « Attend votre accord » ou « Attend
   votre réponse » (comme le fil) au lieu de « Répond… », et « Nouvelle tentative… » quand le
   réseau fait défaut ; pendant une question, la zone de saisie invite à répondre dans la carte.

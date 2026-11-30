@@ -200,8 +200,9 @@ function placeholderOf(
   if (view.blocker?.kind === 'workspace') return i18next.t('composer.placeholder.needsFolder')
   const refused = refusedTurnText(view.blocker, 'placeholder')
   if (refused) return refused
-  // Une carte attend l'utilisateur (fiche 304) : y répondre, une suite reste possible.
-  if (status === 'busy' && (where.waiting === 'permission' || where.waiting === 'question')) {
+  // Une carte attend l'utilisateur (fiche 304) : y répondre, une suite reste possible. Quel que soit
+  // le statut : une question ou des travaux proposés survivent à la fin du tour (réponse tardive).
+  if (where.waiting === 'permission' || where.waiting === 'question') {
     return i18next.t('composer.placeholder.waiting')
   }
   if (hasPlaceholder(status)) return i18next.t(`composer.placeholder.${status}`)

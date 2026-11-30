@@ -234,7 +234,7 @@ export type FrResources = {
       readonly default: 'Répondre à l’agent…'
       readonly starting: 'Démarrage de l’agent…'
       readonly busy: 'Ajouter une suite (envoyée à la fin de la réponse)…'
-      readonly waiting: 'Répondez dans la carte ci-dessus (Maj+Tab), ou ajoutez une suite…'
+      readonly waiting: 'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
       readonly error: 'L’agent n’a pas pu démarrer : écrivez pour réessayer'
       readonly exited: 'Écrivez pour relancer l’agent…'
       readonly 'needs-action': 'Action requise avant de commencer'
