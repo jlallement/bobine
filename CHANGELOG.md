@@ -115,6 +115,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Mon activité en colonne étroite** : avec la barre latérale et le panneau ouverts, une semaine à
   cheval sur deux mois ou deux années (« 30 nov. – 6 déc. 2026 ») passe sur deux lignes au lieu de
   déborder et de couper la flèche de la période suivante ; un jour choisi dans la grille fait de même.
+- **Sommaire juste après une réponse** : un clic dans le sommaire dans la seconde qui suit la fin
+  d’une réponse amène bien au message ; le fil restait parfois en bas.
 
 ## 1.3.0-beta.1 — 28 novembre 2026
 

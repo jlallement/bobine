@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { ConversationOutline } from './ConversationOutline'
@@ -98,4 +98,41 @@ it('tour de table (fiche 285) : sa question marquée, jamais les demandes intern
     'Question 3',
     'Tour de table · Quelle file de tâches ?'
   ])
+})
+
+it('clic sur un message rendu : le suivi du bas est lâché avant le défilement doux (chasse 1.3)', () => {
+  tops = { 1: -900, 2: 100, 3: 450 }
+  const scroller = thread(1400)
+  const calls: string[] = []
+  const target = scroller.querySelector<HTMLElement>('[data-item-id="1"]')
+  if (!target) throw new Error('message absent')
+  target.scrollIntoView = ((options: ScrollIntoViewOptions) =>
+    calls.push(`scroll ${options.block} ${options.behavior}`)) as typeof target.scrollIntoView
+  const { getAllByTestId } = render(
+    <ConversationOutline
+      items={items}
+      scroller={{ current: scroller }}
+      onLeave={() => calls.push('leave')}
+      onGo={(id) => calls.push(`go ${id}`)}
+    />
+  )
+  fireEvent.click(getAllByTestId('outline-item')[0] as HTMLElement)
+  expect(calls).toEqual(['leave', 'scroll start smooth'])
+})
+
+it('clic sur un message pas encore rendu : le fil le rend (onGo), qui lâche lui-même le bas', () => {
+  tops = { 1: -900, 2: 100, 3: 450 }
+  const scroller = thread(1400)
+  scroller.querySelector('[data-item-id="1"]')?.remove()
+  const calls: string[] = []
+  const { getAllByTestId } = render(
+    <ConversationOutline
+      items={items}
+      scroller={{ current: scroller }}
+      onLeave={() => calls.push('leave')}
+      onGo={(id) => calls.push(`go ${id}`)}
+    />
+  )
+  fireEvent.click(getAllByTestId('outline-item')[0] as HTMLElement)
+  expect(calls).toEqual(['go 1'])
 })

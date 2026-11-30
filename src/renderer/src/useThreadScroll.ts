@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
+ * Aller à un message : sans image de défilement depuis ce délai (rien à défiler, ou fin sans
+ * `scrollend`), le suivi du bas se règle de nouveau d'après la place du fil.
+ */
+const LEAVE_IDLE_MS = 300
+
+/**
  * Suivi du bas du fil : il défile tout seul tant que l'utilisateur est en bas, et la flèche « Aller
  * en bas » (fiche 050) se montre quand on l'a remonté. `scroller` va sur l'élément qui défile.
  * Pointeur sur une carte marquée `data-scroll-hold` (propositions de filles, souvenir à décider) : le fil attend
@@ -68,6 +74,27 @@ export function useThreadScroll(options: {
     kept.current.style.minHeight = ''
     kept.current = null
   }, [])
+  /**
+   * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché
+   * jusqu'à la fin du défilement doux (`scrollend`). Ses premières images restent à moins de 60 px
+   * du bas : sans cela, elles le reprenaient, et un fil qui change de taille à ce moment-là (bobine
+   * de fin de tour retirée, image chargée) ramenait le fil en bas, loin du message visé.
+   */
+  const leaving = useRef(false)
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const stopLeaving = useCallback(() => {
+    clearTimeout(leaveTimer.current)
+    leaving.current = false
+  }, [])
+  useEffect(() => stopLeaving, [stopLeaving])
+  /** Plus aucune image de défilement depuis `LEAVE_IDLE_MS` : le défilement est fini. */
+  const armLeave = () => {
+    clearTimeout(leaveTimer.current)
+    leaveTimer.current = setTimeout(() => {
+      stopLeaving()
+      measureBottom()
+    }, LEAVE_IDLE_MS)
+  }
   // Message à rendre et à montrer, pour cette conversation seulement.
   const [reveal, setReveal] = useState<{ id: number; in: string | null }>()
   const measureBottom = useCallback(() => {
@@ -78,10 +105,11 @@ export function useThreadScroll(options: {
     // d'autorisation de la mère reste cachée sans aucun signe. Rien ne défile : la flèche est posée
     // sur le fil, la cible visée ne bouge pas.
     if (held.current || pressing.current) {
-      if (el) setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 60)
+      if (el) setAtBottom(!leaving.current && el.scrollHeight - el.scrollTop - el.clientHeight < 60)
       return
     }
-    stickToBottom.current = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 60
+    stickToBottom.current =
+      !leaving.current && (!el || el.scrollHeight - el.scrollTop - el.clientHeight < 60)
     lastScrollTop.current = el?.scrollTop ?? 0
     setAtBottom(stickToBottom.current)
   }, [])
@@ -96,8 +124,9 @@ export function useThreadScroll(options: {
   }, [])
   // Autre conversation : elle s'ouvre en bas de son fil.
   useLayoutEffect(() => {
+    stopLeaving()
     stickToBottom.current = true
-  }, [conversation])
+  }, [conversation, stopLeaving])
   useLayoutEffect(() => {
     const el = scroller.current
     noteScrolledUp()
@@ -219,8 +248,19 @@ export function useThreadScroll(options: {
     })
     observer.observe(el)
     if (el.firstElementChild) observer.observe(el.firstElementChild)
-    return () => observer.disconnect()
-  }, [empty, measureBottom, noteScrolledUp])
+    // Fin d'un défilement (doux ou non) : un message visé est atteint, le suivi se règle d'après la
+    // place réelle du fil (il reprend si le message était tout en bas).
+    const ended = () => {
+      if (!leaving.current) return
+      stopLeaving()
+      measureBottom()
+    }
+    el.addEventListener('scrollend', ended)
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scrollend', ended)
+    }
+  }, [empty, measureBottom, noteScrolledUp, stopLeaving])
   // Seul un défilement vers le haut décroche du bas du fil. Chromium décale aussi le défilement
   // quand un contenu grandit au-dessus (image chargée : il garde la place de ce qu'on lit) ; ce
   // décalage, vers le bas, ne doit pas arrêter le suivi, sinon la fin de la réponse reste cachée.
@@ -228,7 +268,12 @@ export function useThreadScroll(options: {
     const el = scroller.current
     if (!el) return
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight
-    if (gap < 60) stickToBottom.current = true
+    if (leaving.current) {
+      // Le défilement vers le message est en cours : sa fin (`scrollend`, ou plus aucune image
+      // depuis un moment) reprend le suivi.
+      armLeave()
+      stickToBottom.current = false
+    } else if (gap < 60) stickToBottom.current = true
     else if (el.scrollTop < lastScrollTop.current - 1) stickToBottom.current = false
     lastScrollTop.current = el.scrollTop
     setAtBottom(stickToBottom.current)
@@ -236,6 +281,7 @@ export function useThreadScroll(options: {
   const scrollToBottom = () => {
     const el = scroller.current
     if (!el) return
+    stopLeaving()
     stickToBottom.current = true
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }
@@ -246,15 +292,25 @@ export function useThreadScroll(options: {
     // Envoyé d'un clic : le `click` est parti, l'appui ne retient plus le fil.
     pressing.current = false
     freeHeight()
+    stopLeaving()
     sentAt.current = pointer.current
     stickToBottom.current = true
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
     measureBottom()
   }
-  const revealItem = (id: number) => {
+  /**
+   * Le fil va défiler vers un message : le suivi du bas est lâché jusqu'à la fin du défilement
+   * (`scrollend`, ou plus aucune image depuis `LEAVE_IDLE_MS` : message déjà à sa place).
+   */
+  const leave = () => {
     stickToBottom.current = false
     setAtBottom(false)
+    leaving.current = true
+    armLeave()
+  }
+  const revealItem = (id: number) => {
+    leave()
     setReveal({ id, in: conversation })
   }
   return {
@@ -263,6 +319,7 @@ export function useThreadScroll(options: {
     onScroll,
     scrollToBottom,
     followSent,
+    leave,
     reveal: { id: reveal?.in === conversation ? reveal.id : undefined, go: revealItem }
   }
 }

@@ -108,6 +108,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **My activity in a narrow column**: with the sidebar and the panel open, a week spanning two
   months or two years (“Nov 30 – Dec 6, 2026”) wraps onto two lines instead of overflowing and
   cutting off the next-period arrow; a day picked in the grid does the same.
+- **Outline right after a reply**: a click in the outline in the second after a reply ends now
+  reaches the message; the thread sometimes stayed at the bottom.
 
 ## 1.3.0-beta.1 — November 28, 2026
 

@@ -125,3 +125,30 @@ Pas de nouvelle dépendance.
   inversés), détail absent, vide ou périmé (comportement d'avant), crochet qui transmet le
   détail ; les essais existants inchangés.
 
+
+### 2026-11-30 — sommaire juste après une réponse (e2e `fun`, `degrade-haut` sur GitHub)
+
+- **Constat** : deux passes GitHub sur l'intégration, deux rouges différents du sommaire, chacun
+  dans un seul thème : `fun` (clic sur le 1er message : le fil reste en bas, capture à l'appui),
+  `degrade-haut` (message 41 à −4968 px : le fil est resté en bas). Les deux cliquent dans le
+  sommaire peu après la fin d'un tour.
+- **Cause** : le sommaire défile doucement vers le message (`scrollIntoView`). Ses premières
+  images restent à moins de 60 px du bas : `onScroll` reprenait alors le suivi du bas
+  (`useThreadScroll`), et un fil qui change de taille à ce moment-là le ramenait en bas, ce qui
+  arrêtait le défilement. Depuis `c34157b9`, la bobine qui se pose est dans le flux à la place de
+  l'indicateur : le bas du fil rétrécit 360 à 600 ms après la fin du tour, en plein dans ce
+  moment ; avant, il rétrécissait à la fin du tour. Le défaut existait déjà pour tout changement de
+  taille (image chargée, élément rendu) et pour « message à rendre » (fiche 193), qui lâchait le
+  suivi mais le voyait repris par la première image.
+- **Correctif** (`useThreadScroll.ts`, `ConversationOutline.tsx`, `App.tsx`) : `leave()` lâche le
+  suivi du bas jusqu'à la fin du défilement (`scrollend`, ou 300 ms sans image : rien à défiler) ;
+  pendant ce temps, ni `onScroll` ni la mesure ne le reprennent. Le sommaire l'appelle avant de
+  défiler, « message à rendre » aussi. Un message envoyé, « Aller en bas » ou une autre
+  conversation le reprennent tout de suite. La bobine n'a pas changé (sa place dans le flux évite
+  le débordement de 22 px corrigé par `c34157b9`).
+- **Essais** : `useThreadScroll.test.ts` (7 : preuve rouge par « message à rendre » sur le code
+  d'origine — fil ramené à 946 au lieu de 990 —, sommaire, fin près du bas, rien à défiler,
+  défilement lent sans `scrollend`, envoi et « Aller en bas » pendant le défilement, deux clics,
+  autre conversation, démontage), `ConversationOutline.test.tsx` (2 : `onLeave` avant le
+  défilement doux ; message à rendre par `onGo` seul). Le lien avec la bobine reste une
+  hypothèse appuyée sur le calendrier (rien ne la mesure hors de l'e2e).

@@ -491,3 +491,146 @@ describe('suivi du bas pendant un appui (fiche 250)', () => {
     }
   })
 })
+
+/**
+ * Aller à un message (sommaire, message à rendre) depuis le bas du fil (chasse 1.3) : les
+ * premières images du défilement doux restent à moins de 60 px du bas ; un fil qui change de
+ * taille à ce moment-là (la bobine de fin de tour retirée, une image chargée) le ramenait en bas,
+ * et le message visé n'était jamais atteint (e2e `fun` et `degrade-haut`, rouges sur GitHub).
+ */
+describe('aller à un message depuis le bas du fil (sommaire)', () => {
+  /** Départ en bas ; première image du défilement doux, encore près du bas. */
+  function leaving(go: (thread: ReturnType<typeof useThreadScroll>) => void) {
+    const t = setup()
+    expect(t.box.scrollTop).toBe(1000)
+    act(() => go(t.result.current))
+    t.userScroll(990)
+    return t
+  }
+  const scrollEnd = (el: HTMLElement) => act(() => el.dispatchEvent(new Event('scrollend')))
+
+  it('sommaire : le bas qui rétrécit au début du défilement ne ramène pas le fil en bas', () => {
+    const { box, el, result, rerender, userScroll } = leaving((thread) => thread.leave())
+    expect(result.current.atBottom).toBe(false)
+    box.scrollHeight = 946
+    act(() => resize?.())
+    expect(box.scrollTop).toBe(990)
+    // Un élément qui arrive pendant le défilement non plus.
+    rerender({ conversation: 'c1', items: [1, 2], empty: false })
+    expect(box.scrollTop).toBe(990)
+    userScroll(300)
+    scrollEnd(el)
+    expect(box.scrollTop).toBe(300)
+    expect(result.current.atBottom).toBe(false)
+    // Arrivé : le fil ne suit pas ce qui arrive en bas, la flèche le dit.
+    box.scrollHeight = 1200
+    act(() => resize?.())
+    expect(box.scrollTop).toBe(300)
+    expect(result.current.atBottom).toBe(false)
+  })
+
+  it('message à rendre (fiche 193) : même chose', () => {
+    const { box, result } = leaving((thread) => thread.reveal.go(7))
+    expect(result.current.reveal.id).toBe(7)
+    box.scrollHeight = 946
+    act(() => resize?.())
+    expect(box.scrollTop).toBe(990)
+    expect(result.current.atBottom).toBe(false)
+  })
+
+  it('arrivé près du bas (dernier message) : le suivi reprend à la fin du défilement', () => {
+    const { box, el, result } = leaving((thread) => thread.leave())
+    userScroll980(box, result)
+    scrollEnd(el)
+    expect(result.current.atBottom).toBe(true)
+    box.scrollHeight = 1300
+    act(() => resize?.())
+    expect(box.scrollTop).toBe(1300)
+  })
+
+  it('rien n’a défilé (message déjà à sa place) : le suivi reprend peu après', () => {
+    vi.useFakeTimers()
+    try {
+      const { box, result } = setup()
+      act(() => result.current.leave())
+      expect(result.current.atBottom).toBe(false)
+      act(() => vi.advanceTimersByTime(400))
+      box.scrollHeight = 1300
+      act(() => resize?.())
+      expect(box.scrollTop).toBe(1300)
+      expect(result.current.atBottom).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('défilement en cours, même lent : le suivi ne reprend qu’à sa fin, même sans « scrollend »', () => {
+    vi.useFakeTimers()
+    try {
+      const { box, result, userScroll } = leaving((thread) => thread.leave())
+      act(() => vi.advanceTimersByTime(250))
+      userScroll(985)
+      act(() => vi.advanceTimersByTime(250))
+      userScroll(980)
+      act(() => vi.advanceTimersByTime(250))
+      box.scrollHeight = 1000
+      act(() => resize?.())
+      expect(box.scrollTop).toBe(980)
+      expect(result.current.atBottom).toBe(false)
+      // Plus aucune image : fini, près du bas, le suivi reprend.
+      act(() => vi.advanceTimersByTime(300))
+      expect(result.current.atBottom).toBe(true)
+      box.scrollHeight = 1300
+      act(() => resize?.())
+      expect(box.scrollTop).toBe(1300)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('message envoyé ou « Aller en bas » pendant le défilement : retour en bas, suivi repris', () => {
+    const sent = leaving((thread) => thread.leave())
+    act(() => sent.result.current.followSent())
+    sent.box.scrollHeight = 1300
+    act(() => resize?.())
+    expect(sent.box.scrollTop).toBe(1300)
+    expect(sent.result.current.atBottom).toBe(true)
+
+    const down = leaving((thread) => thread.leave())
+    act(() => down.result.current.scrollToBottom())
+    down.box.scrollHeight = 1400
+    down.rerender({ conversation: 'c1', items: [1, 2], empty: false })
+    expect(down.box.scrollTop).toBe(1400)
+  })
+
+  it('deux clics de suite dans le sommaire, autre conversation, démontage : rien ne reste bloqué', () => {
+    vi.useFakeTimers()
+    try {
+      const t = leaving((thread) => thread.leave())
+      act(() => t.result.current.leave())
+      t.userScroll(500)
+      scrollEnd(t.el)
+      expect(t.result.current.atBottom).toBe(false)
+      // Autre conversation : elle s'ouvre en bas et suit.
+      act(() => t.result.current.leave())
+      t.box.scrollHeight = 1100
+      t.rerender({ conversation: 'c2', items: [1], empty: false })
+      expect(t.box.scrollTop).toBe(1100)
+      expect(t.result.current.atBottom).toBe(true)
+      act(() => t.result.current.leave())
+      t.unmount()
+      act(() => vi.advanceTimersByTime(1000))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+/** Fin du défilement à moins de 60 px du bas. */
+function userScroll980(
+  box: { scrollTop: number },
+  result: { current: ReturnType<typeof useThreadScroll> }
+) {
+  box.scrollTop = 980
+  act(() => result.current.onScroll())
+}

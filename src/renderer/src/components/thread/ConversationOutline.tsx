@@ -19,12 +19,18 @@ const atBottom = (el: HTMLElement) =>
 export function ConversationOutline({
   items,
   scroller,
-  onGo
+  onGo,
+  onLeave
 }: {
   items: readonly TranscriptItem[]
   scroller: RefObject<HTMLDivElement | null>
   /** Message `id` pas encore rendu (long fil ouvert par la fin, fiche 193) : le fil le rend. */
   onGo?: (id: number) => void
+  /**
+   * Message déjà rendu : le fil va défiler jusqu'à lui ; le suivi du bas est lâché d'abord, sans
+   * quoi un fil qui change de taille au début du défilement le ramène en bas (chasse 1.3).
+   */
+  onLeave?: () => void
 }) {
   const { t } = useTranslation()
   // Une demande à des rôles (bulle « @Rôle … », fiche 263) est un message de l'utilisateur ; sa
@@ -91,8 +97,10 @@ export function ConversationOutline({
   const currentIndex = messages.findIndex((m) => m.id === current)
   const go = (id: number) => {
     const target = scroller.current?.querySelector(`[data-item-id="${id}"]`)
-    if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    else onGo?.(id)
+    if (target) {
+      onLeave?.()
+      target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    } else onGo?.(id)
   }
   return (
     <nav

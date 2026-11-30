@@ -152,11 +152,12 @@ export function App() {
   }, [prefs])
 
   // Suivi du bas du fil, et l'élément qui défile (où cherche ⌘F).
-  const { scroller, atBottom, onScroll, scrollToBottom, followSent, reveal } = useThreadScroll({
-    conversation: c.activeId,
-    items: transcript.items,
-    empty
-  })
+  const { scroller, atBottom, onScroll, scrollToBottom, followSent, leave, reveal } =
+    useThreadScroll({
+      conversation: c.activeId,
+      items: transcript.items,
+      empty
+    })
   const aside = useAside(c.activeId, c.warn)
   // Astuces de Bobine (fiche 191) : aparté, « Faire relire », message répété.
   const { tips, startAside } = useAppTips(c, changes, {
@@ -631,6 +632,7 @@ export function App() {
                       items={transcript.items}
                       scroller={scroller}
                       onGo={reveal.go}
+                      onLeave={leave}
                     />
                     {find.open && (
                       <FindBar
