@@ -276,6 +276,36 @@ describe('terminal_run : plusieurs lignes et caractères de contrôle (fiche 302
     expect(s.ptys).toHaveLength(0)
   })
 
+  it('B3 : Ctrl+D seul sur sa ligne : carte « Ctrl+D », tapé dans le terminal, règles vérifiées', async () => {
+    const denied = vi.fn(() => undefined)
+    const s = setup({ denied })
+    const result = await s.call('terminal_run', { command: '\x04' })
+    expect(result.isError).toBe(false)
+    expect(s.asked()[0]?.question).toBe(t('approvals.terminal.question', { command: 'Ctrl+D' }))
+    expect(s.ptys[0]?.written).toEqual(['\x04\r'])
+    expect(denied).toHaveBeenCalled()
+  })
+
+  it('B3 : Ctrl+D après d’autres lignes (`cat > f`) : lignes numérotées, la dernière « Ctrl+D »', async () => {
+    const s = setup()
+    await s.call('terminal_run', { command: 'cat > notes.txt\nbonjour\n\x04' })
+    expect(s.asked()[0]?.question).toContain('3 │ Ctrl+D')
+    expect(s.ptys[0]?.written).toEqual(['cat > notes.txt\rbonjour\r\x04\r'])
+  })
+
+  it.each([
+    ['au milieu d’une commande', 'rm\x04 -rf x'],
+    ['en fin de ligne', 'ls\x04'],
+    ['avec Ctrl+C', '\x04\x03']
+  ])('B3 : Ctrl+D %s : refusé, ni carte ni frappe', async (_name, command) => {
+    const s = setup()
+    const result = await s.call('terminal_run', { command })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('control characters')
+    expect(s.ask).not.toHaveBeenCalled()
+    expect(s.ptys).toHaveLength(0)
+  })
+
   it('accents, emoji, guillemets typographiques : passent tels quels', async () => {
     const s = setup()
     await s.call('terminal_run', { command: 'git commit -m "café ✓ « ok » 🎉"' })

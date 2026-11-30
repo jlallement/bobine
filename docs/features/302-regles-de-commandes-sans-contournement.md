@@ -80,3 +80,21 @@ commandes dans les onglets de l'utilisateur restent permises, avec accord. Ce qu
     Réglages (accords retenus) ; non modifié.
 - Suites e2e à lancer sur GitHub : `terminal`, et celles des autorisations / règles d'approbation
   (`pnpm e2e --changed --dry-run` les liste).
+
+### 2026-11-30 — revue d'intégration (B3)
+
+- **Capacité rendue** : Ctrl+D (`\x04`, fin de saisie) part de nouveau au terminal par
+  `terminal_run` (avant le lot, `\x04` passait) : seul sur sa ligne, montré « Ctrl+D » sur la carte
+  (`visibleLine`), annoncé dans la description de l'outil et le message d'erreur. Jamais au milieu
+  d'une ligne : readline l'y avale (effacement d'un caractère) et `rm\x04 -rf x` taperait
+  `rm -rf x` sous les yeux de règles qui voient `rm\x04`. Contrôle testé sur le texte brut comme
+  avant (`trim` enlèverait saut de page et tabulation verticale).
+- **Restent refusés** : Ctrl+C (couvert par `terminal_stop`), Ctrl+L (efface l'écran sous les yeux
+  de l'utilisateur ; `clear` fait pareil et se lit sur la carte), Ctrl+Z (suspend le programme :
+  un éditeur arrêté perd son travail si l'onglet se ferme ; `terminal_stop` arrête), Échap et les
+  séquences d'échappement.
+- **Essais** : `terminal-command.test.ts` (nouveau : caractérisation des lignes, vides et
+  contrôles refusés ; Ctrl+D seul, en fin de `cat > f`, collé à autre chose refusé ; affichage ;
+  2000 entrées tirées au hasard, graine fixe) ; `terminal-run-approval.test.ts` (carte, frappe
+  `\x04\r`, règles appelées, refus au milieu d'une ligne). Rouge sur le code d'origine : 5 essais.
+

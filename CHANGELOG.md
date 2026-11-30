@@ -59,7 +59,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   accolades, des parenthèses ou `$( … )`.
 - **Commandes de plusieurs lignes** : l’agent peut lancer dans le terminal une commande de
   plusieurs lignes ; la carte d’accord les montre toutes, numérotées, au lieu d’une seule ligne
-  trompeuse. Les caractères de contrôle invisibles sont refusés.
+  trompeuse. Les caractères de contrôle invisibles sont refusés, sauf Ctrl+D seul sur sa ligne
+  (fin de saisie, quitter un interpréteur), montré « Ctrl+D » sur la carte.
 - **Vos onglets de terminal** : quand l’agent veut taper dans un onglet que vous avez ouvert, la
   carte d’accord le nomme et dit quel programme y tourne (ssh, vim…) ; dans ce cas elle est
   demandée à chaque fois. L’agent demande aussi avant d’arrêter (Ctrl+C) un de vos onglets.

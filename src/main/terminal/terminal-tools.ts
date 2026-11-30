@@ -114,7 +114,7 @@ function createTools(
       return textResult(
         parsed.error === 'empty'
           ? '`command` : a command is required.'
-          : '`command` contains terminal control characters (escape sequences): only printable text, tabs and line breaks can be typed.',
+          : '`command` contains terminal control characters (escape sequences): only printable text, tabs and line breaks can be typed, plus Ctrl+D (\\u0004) alone on its own line.',
         true
       )
     }
@@ -239,7 +239,7 @@ function createTools(
     ),
     tool(
       'terminal_run',
-      'Run a command in a terminal tab beside this conversation, where the user sees it (good for long-running commands: dev servers, watchers, test runs). Returns at once; read the output with terminal_read. Uses an idle tab you opened, or opens one (no pager there: git log and man print their whole output). Several lines are typed one after the other, each followed by Return. A tab_id of a tab the user opened types into whatever runs there (the user approves each time if a program runs in it).',
+      'Run a command in a terminal tab beside this conversation, where the user sees it (good for long-running commands: dev servers, watchers, test runs). Returns at once; read the output with terminal_read. Uses an idle tab you opened, or opens one (no pager there: git log and man print their whole output). Several lines are typed one after the other, each followed by Return; a line holding only Ctrl+D (\\u0004) sends end of input (closes `cat > file`, leaves a REPL). A tab_id of a tab the user opened types into whatever runs there (the user approves each time if a program runs in it).',
       {
         command: { type: 'string' },
         tab_id: { type: 'string', description: 'Tab to use (default: an idle one, or a new one).' }
