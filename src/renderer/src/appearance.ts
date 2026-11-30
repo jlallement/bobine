@@ -162,11 +162,26 @@ function modeSettled(theme: Preferences['theme']): Promise<void> {
   })
 }
 
+/**
+ * Fondu en cours de préparation : l'allure visée et la dernière demande, appliquée par le rappel
+ * de la transition. Un changement arrive deux fois (réglage posé ici, puis son écho par l'IPC) :
+ * la seconde demande, de même allure, ne relance pas de transition — elle aurait interrompu la
+ * première et fondu du nouveau vers le nouveau (revue UI de la fiche 311).
+ */
+let fading: { look: string; source: AppearanceSource } | null = null
+
 export function applyAppearance(source: AppearanceSource): void {
+  if (fading && fading.look === lookOf(source.preferences)) {
+    fading.source = source
+    return
+  }
   if (crossFades(current, source.preferences)) {
     const modeChanges = current?.theme !== source.preferences.theme
+    const pending = { look: lookOf(source.preferences), source }
+    fading = pending
     document.startViewTransition(() => {
-      applyNow(source)
+      if (fading === pending) fading = null
+      applyNow(pending.source)
       return modeChanges ? modeSettled(source.preferences.theme) : undefined
     })
     return

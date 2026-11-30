@@ -32,9 +32,16 @@ function media(reduced: boolean, dark: boolean) {
 }
 
 let transition: ReturnType<typeof vi.fn>
+/** Rappels des transitions pas encore jouées (le moteur les appelle plus tard, après la capture). */
+let deferred: (() => unknown)[] | null = null
 beforeEach(() => {
   vi.resetModules()
+  deferred = null
   transition = vi.fn((update: () => unknown) => {
+    if (deferred) {
+      deferred.push(update)
+      return {}
+    }
     const done = Promise.resolve(update())
     return { finished: done, updateCallbackDone: done, ready: done, skipTransition: () => {} }
   })
@@ -150,6 +157,44 @@ describe('changement d’allure en fondu (fiche 311, 13)', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(settled).toBe(true)
+  })
+})
+
+describe('un seul fondu par changement (revue UI de la fiche 311)', () => {
+  it('réglage posé puis son écho par l’IPC : une seule transition, la dernière demande appliquée', async () => {
+    media(false, false)
+    const { applyAppearance, prefs } = await load()
+    applyAppearance({ preferences: prefs() })
+    deferred = []
+    applyAppearance({ preferences: prefs({ accent: 'blue' }) })
+    applyAppearance({ preferences: prefs({ accent: 'blue', conversationFontSize: 16 }) })
+    expect(transition).toHaveBeenCalledTimes(1)
+    // Rien d'appliqué avant le rappel : l'image d'avant est encore l'ancienne allure.
+    expect(document.documentElement.dataset['accent']).not.toBe('blue')
+    deferred.splice(0).forEach((update) => update())
+    expect(document.documentElement.dataset['accent']).toBe('blue')
+    expect(document.documentElement.style.getPropertyValue('--conv-size')).toBe('16px')
+  })
+
+  it('autre allure demandée pendant le fondu : une transition de plus (pas d’allure perdue)', async () => {
+    media(false, false)
+    const { applyAppearance, prefs } = await load()
+    applyAppearance({ preferences: prefs() })
+    deferred = []
+    applyAppearance({ preferences: prefs({ accent: 'blue' }) })
+    applyAppearance({ preferences: prefs({ accent: 'green' }) })
+    expect(transition).toHaveBeenCalledTimes(2)
+    deferred.splice(0).forEach((update) => update())
+    expect(document.documentElement.dataset['accent']).toBe('green')
+  })
+
+  it('après le fondu, l’écho de la même allure ne relance rien', async () => {
+    media(false, false)
+    const { applyAppearance, prefs } = await load()
+    applyAppearance({ preferences: prefs() })
+    applyAppearance({ preferences: prefs({ density: 'compact' }) })
+    applyAppearance({ preferences: prefs({ density: 'compact' }) })
+    expect(transition).toHaveBeenCalledTimes(1)
   })
 })
 
