@@ -57,3 +57,15 @@ Aucune nouvelle dépendance.
   760 px). Captures fil en bas, pouce affiché : `captures-revue/apres2-barre-*`. Essais :
   `useScrollbarGutter.test.tsx` (place du pouce, changement de réglage, retrait),
   `thread-dock-css.test.ts` (même marge pour le fil et la saisie).
+- 2026-11-30 — Suite complète du lot (rc.2), `plan` rouge en fenêtre étroite : la marge de 16 px
+  laissée au pouce des barres superposées rend la colonne plus étroite ; le texte d'aide de la
+  carte du plan y passe sur une ligne de plus sans remarque qu'avec, la barre grandit, et ses
+  boutons, centrés verticalement, montaient de 29 px (14 px avant le lot, sous la moitié d'un
+  bouton). Cause dans la barre, pas dans la marge : les boutons sont posés en bas de la barre
+  (`align-items: flex-end`), le bas de la carte restant en place quand le fil est en bas ; mesuré :
+  577 → 577 px. Essai `plan-actions-css.test.ts` ; message de l'e2e `plan` complété (positions,
+  élément sous l'ancien bouton). `filles` (rouge une fois, intermittent) : la précondition « fil
+  en bas » était vérifiée après le dépliage, quand le fil est retenu par le pointeur (fiche 124) et
+  ne rattrape plus le bas par conception ; la zone de saisie grandit parfois d'une ligne (21 px)
+  pendant l'appui, et l'écart passait de 58 à 79 px. Mesuré sur 8 essais. Vérifiée avant l'appui,
+  ce qu'elle voulait dire.

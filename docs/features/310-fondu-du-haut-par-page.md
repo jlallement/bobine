@@ -70,4 +70,15 @@ l'opacité du fondu au repos ; ses essais ouvraient Mon activité sans regarder 
   assombrie au repos. L'e2e `degrade-haut` couvre les deux : ouverture à froid (verte avant et
   après), puis discussion défilée → page (rouge avant le correctif d'après ces mesures, verte
   après).
-
+- 2026-11-30 — Suite complète du lot (rc.2), `degrade-haut` rouge : la ligne de temps par page ne
+  suffisait pas. Mesuré image par image dans l'e2e (fenêtre visible) : Tâches planifiées ne défile
+  pas, sa ligne de temps est inactive (`currentTime` nul) et Chromium garde la valeur laissée par
+  le fil (opacité 1, indéfiniment) ; Mon activité gardait l'ancien état une image avant de passer à
+  0. Les mesures du pilote (fenêtre cachée) l'avaient masqué. Correction : `useTopFade` pose
+  `data-page-fades="on"` sur le volet seulement quand la zone de la page affichée existe et peut
+  défiler (`ResizeObserver` sur la zone et son contenu, `MutationObserver` sur les pages du
+  volet) ; sinon `animation: none` pour le fondu du haut et celui du bas du fil (même ligne de
+  temps : une conversation courte après une longue avait le même défaut). Changement de page :
+  animation retirée puis recréée (style relu entre les deux), elle repart de zéro. Mesuré après :
+  0 à toutes les images, à froid comme après la discussion. Essais `useTopFade.test.tsx` (5),
+  `top-fade-css.test.ts` mis à jour.

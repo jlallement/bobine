@@ -519,12 +519,14 @@ html.native-frame .side-panel-head.with-lights {
 }
 
 /*
- * Page sans zone qui défile sous la barre (accueil) : pas de fondu. Sans ligne de temps, Chromium
- * gardait l'état du fondu laissé par le fil (fil défilé : fondu plein) ; il restait affiché, au
- * repos, sur la page suivante (fiche 310, rc.1 : bande sombre sur la rangée d'outils de Mon
- * activité). Chaque page qui défile a sa ligne de temps (`.page-scroll`), les autres aucun fondu.
+ * Fondus seulement quand la zone de la page affichée peut défiler (`data-page-fades`, posé par
+ * `useTopFade`) ; sinon aucune animation, donc aucun fondu. Une ligne de temps inactive (page sans
+ * zone, zone qui ne défile pas) ou remplacée gardait l'état laissé par le fil (fil défilé : fondu
+ * plein) : il restait affiché, au repos, sur la page suivante (fiche 310 : bande sombre sur la
+ * rangée d'outils de Mon activité, sur l'intro de Tâches planifiées).
  */
-.main:not(:has(> .page-scroll)) > .main-header::after {
+.main:not([data-page-fades='on']) > .main-header::after,
+.main:not([data-page-fades='on']) > .thread-dock::before {
   animation: none;
 }
 
@@ -7912,9 +7914,16 @@ kbd {
   grid-column: 1 / -1;
 }
 
+/*
+ * Boutons posés en bas de la barre (et non centrés) : le texte d'aide change de longueur et de
+ * nombre de lignes (« 1 remarque », « Sélectionnez un passage… » sur deux ou trois lignes en
+ * fenêtre étroite) ; centrés, les boutons montaient ou descendaient avec lui, jusqu'à quitter le
+ * pointeur (fiche 124, rc.2 : 29 px en fenêtre étroite). Le bas de la carte, lui, reste en place
+ * quand le fil est en bas.
+ */
 .plan-document-actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
   padding: 10px 14px;
   border-top: 1px solid var(--border);

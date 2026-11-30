@@ -111,11 +111,12 @@ export async function planSuite(scheme) {
         await ui.waitFor(`!${ui.$('plan-notes')}`)
         const narrowHint = await buttons()
         await ui.shot('97-plan-barre-etroite')
+        const narrowUnder = await underOldSend(narrowHint, narrowNote)
         check(
           (await hint()) === L('planDocument.selectHint') &&
             sameColumns(narrowHint, narrowNote) &&
-            (await underOldSend(narrowHint, narrowNote)) === 'plan-send-notes',
-          'fenêtre étroite : boutons à la même place avec ou sans remarque'
+            narrowUnder === 'plan-send-notes',
+          `fenêtre étroite : boutons à la même place avec ou sans remarque (${JSON.stringify(narrowNote)} → ${JSON.stringify(narrowHint)}, sous l’ancien « Envoyer » : ${narrowUnder})`
         )
         await annotate('Utilise Vitest.')
         await ui.viewport()

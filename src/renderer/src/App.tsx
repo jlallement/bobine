@@ -25,6 +25,7 @@ import { Composer } from './components/composer/Composer'
 import { FindBar } from './components/thread/FindBar'
 import { useThreadFind } from './useThreadFind'
 import { useThreadScroll } from './useThreadScroll'
+import { useTopFade } from './useTopFade'
 import { usePanel } from './usePanel'
 import { useSessionRunning } from './useSessionRunning'
 import { excludedIn } from './useAttachments'
@@ -323,6 +324,9 @@ export function App() {
     })
   }, [composerInbox])
   // « Nouveautés » de la fenêtre À propos (fiche 116) : Réglages › À propos. Un seul abonnement.
+  // Fondus sous la barre et au-dessus de la saisie : seulement quand la page affichée défile.
+  const mainPane = useRef<HTMLElement>(null)
+  useTopFade(mainPane)
   const openSettings = useRef(dialogs.setSettingsSection)
   useEffect(() => {
     openSettings.current = dialogs.setSettingsSection
@@ -505,6 +509,7 @@ export function App() {
               loadSubagentWork={links.loadActiveSubagentWork}
             >
               <main
+                ref={mainPane}
                 className={`main file-drop${drop.dragging ? ' dragging' : ''}`}
                 {...drop.handlers}
                 inert={panel.maximized}

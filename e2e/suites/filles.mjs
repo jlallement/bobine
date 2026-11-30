@@ -423,12 +423,16 @@ async function agentChildren(ui, main) {
     )
   await ui.send('/scenario filles-rafale')
   await ui.waitFor(`!!${first}`, 30000)
-  await ui.click(`${first}.querySelector('[data-testid=proposal-title]')`)
-  await ui.waitFor(`!!${first}.querySelector('[data-testid=proposal-prompt]')`)
-  // Le fil suit le bas à ce moment-là : sans la pause sous le pointeur, il défilerait.
+  // Le fil suit le bas avant l'appui : sans la pause sous le pointeur, il défilerait. Vérifié
+  // avant l'appui, pas après le dépliage : pointeur sur la carte, le fil est retenu (fiche 124) et
+  // ne rattrape plus le bas ; ce qui grandit alors (la consigne dépliée, la zone de saisie qui
+  // prend une ligne pendant le tour) l'en éloigne, sans que rien ne bouge sous le pointeur
+  // (rc.2 : 58 px d'ordinaire, 79 px quand la saisie a grandi de 21 px pendant l'appui).
   await ui.waitFor(
     `(() => { const s = ${scroller}; return s.scrollHeight - s.scrollTop - s.clientHeight < 60 })()`
   )
+  await ui.click(`${first}.querySelector('[data-testid=proposal-title]')`)
+  await ui.waitFor(`!!${first}.querySelector('[data-testid=proposal-prompt]')`)
   // Ce que le pointeur survole à partir d'ici (fiche 181) : la fiche 143 avait vu, sous charge
   // avec le SDK ACP 2.0, la pause levée par un `pointerover` inattendu ; non reproduit depuis.
   // En cas d'échec, la trace dit quel élément l'a reçu, où, et la place de la zone de saisie.

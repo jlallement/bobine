@@ -21,10 +21,11 @@ describe('fondu du haut piloté par la page affichée (fiche 310)', () => {
     expect(page).toContain('scroll-padding-top: calc(var(--thread-fade) + 8px);')
   })
 
-  it('page sans zone qui défile : pas de fondu (il ne garde pas l’état de la discussion)', () => {
-    expect(block('.main:not(:has(> .page-scroll)) > .main-header::after')).toContain(
-      'animation: none;'
+  it('fondus seulement quand la page affichée défile (pas d’état gardé de la discussion)', () => {
+    const rule = block(
+      ".main:not([data-page-fades='on']) > .main-header::after,\n.main:not([data-page-fades='on']) > .thread-dock::before"
     )
+    expect(rule).toContain('animation: none;')
   })
 
   it('la ligne de temps n’est déclarée qu’une fois, sur `.page-scroll`', () => {
