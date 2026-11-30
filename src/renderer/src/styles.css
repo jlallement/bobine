@@ -2829,6 +2829,9 @@ a.btn {
 
 .composer-dock {
   padding: 0 0 18px;
+  /* Début du texte tapé dans le cadre (bord de 1 px + marge intérieure de 16 px) : les lignes sous
+     la saisie (dossier, mode Plan) s'alignent dessus (revue UI de la fiche 311). */
+  --composer-text-inset: 17px;
 }
 
 /*
@@ -3036,7 +3039,8 @@ a.btn {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  margin: 6px 0 0 6px;
+  /* L'icône de la première puce (après ses 7 px de marge) sur le texte de la saisie. */
+  margin: 6px 0 0 calc(var(--composer-text-inset, 17px) - 7px);
 }
 
 .composer-context .chip {
@@ -3099,7 +3103,7 @@ a.btn {
 }
 
 .composer-plan-hint {
-  margin: 6px 0 0 12px;
+  margin: 6px 0 0 var(--composer-text-inset, 17px);
   font-size: 12px;
   line-height: 1.4;
   color: var(--plan);
