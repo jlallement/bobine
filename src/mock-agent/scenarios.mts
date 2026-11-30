@@ -1282,12 +1282,14 @@ export const scenarios: Record<string, Scenario> = {
   },
   'ecriture-litterale': {
     description:
-      'Écriture lente d’un texte qui mêle astérisques et soulignés littéraux (motifs de fichiers, chemins, 2**10, tableau) et vraie emphase, pour relever le DOM pendant l’écriture (fiche 311)',
+      'Écriture lente d’un texte qui mêle astérisques et soulignés littéraux (motifs de fichiers en code, 2**10 et 3 * 4 à nu, tableau) et vraie emphase, pour relever le DOM pendant l’écriture (fiche 311)',
     steps: [
       {
         kind: 'text',
         text: [
-          'Je cherche les fichiers glob *.ts et **/*.test.ts sous /usr/*/bin, puis je calcule 2**10 et a*b*c.',
+          'Je cherche les fichiers `*.ts` et `**/*.test.ts` sous `/usr/*/bin`.',
+          '',
+          'Puis je calcule 2**10 = 1 024 et 3 * 4 = 12 sans code autour.',
           '',
           '| Motif | Rôle |',
           '| --- | --- |',
