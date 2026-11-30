@@ -15,7 +15,7 @@ function fitHeight(el: HTMLTextAreaElement) {
  * La hauteur suit aussi la largeur (fiche 167) : une conversation qui rétrécit replie le texte, ou
  * l'invite, sur une ligne de plus, qui serait sinon coupée à mi-hauteur. Et la taille du texte
  * (fiche 294) : le texte tapé suit celle de la conversation, réglage ou mode présentation changés
- * pendant qu'un texte attend.
+ * pendant qu'un texte attend. Et l'invite (zone vide), quand elle change seule.
  */
 export function useTextareaLayout(text: string) {
   const textarea = useRef<HTMLTextAreaElement>(null)
@@ -46,10 +46,21 @@ export function useTextareaLayout(text: string) {
       fitHeight(el)
     })
     resize.observe(el)
+    // L'invite change sans que le texte change (carte d'autorisation en attente : « Répondez dans
+    // la carte ci-dessus… ») : la hauteur suit, sinon sa seconde ligne est coupée à mi-hauteur
+    // (revue UI de la fiche 311).
+    const prompt =
+      typeof MutationObserver === 'undefined'
+        ? undefined
+        : new MutationObserver(() => {
+            if (!el.value) fitHeight(el)
+          })
+    prompt?.observe(el, { attributes: true, attributeFilter: ['placeholder'] })
     const refit = () => fitHeight(el)
     window.addEventListener(APPEARANCE_APPLIED, refit)
     return () => {
       resize.disconnect()
+      prompt?.disconnect()
       window.removeEventListener(APPEARANCE_APPLIED, refit)
     }
   }, [])
