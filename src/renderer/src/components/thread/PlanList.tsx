@@ -1,12 +1,25 @@
-import { CircleCheck, CircleDashed, CircleDot, LoaderCircle } from 'lucide-react'
+import { CircleDashed, CircleDot, createLucideIcon, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import type { PlanEntry } from '../../../../shared/acp-sdk.mts'
 import type { TranscriptItem } from '@shared/transcript'
 
+/** Tracé de la coche d'une tâche faite : de gauche à droite, comme un geste de la main. */
+export const PLAN_TICK = 'M8 12L10.5 14.5L16 9'
+
+/**
+ * Le cercle coché de Lucide (`circle-check`), redessiné pour que sa coche se trace (fiche 311, 7) :
+ * tracé de gauche à droite, longueur ramenée à 1 (`pathLength`) — `stroke-dasharray: 1` couvre
+ * toute la coche quelle que soit sa longueur réelle (≈ 11,3), au repos comme pendant le geste.
+ */
+export const PlanCheck = createLucideIcon('plan-check', [
+  ['circle', { cx: '12', cy: '12', r: '10', key: 'circle' }],
+  ['path', { d: PLAN_TICK, pathLength: '1', key: 'tick' }]
+])
+
 const PLAN_ICONS = {
   pending: CircleDashed,
   in_progress: CircleDot,
-  completed: CircleCheck
+  completed: PlanCheck
 } as const
 
 /** Icône d'une tâche ; `live` : l'agent y travaille en ce moment, le cercle tourne. */
