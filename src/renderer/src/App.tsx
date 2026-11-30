@@ -647,7 +647,7 @@ export function App() {
                         onClose={() => setFind((f) => ({ ...f, open: false }))}
                       />
                     )}
-                    <div className="scroll" ref={scroller} onScroll={onScroll}>
+                    <div className="scroll page-scroll" ref={scroller} onScroll={onScroll}>
                       <div className="column">
                         <GlobalRulesContext.Provider value={globalRules}>
                           <TurnControlsContext.Provider value={guards.turnControls}>

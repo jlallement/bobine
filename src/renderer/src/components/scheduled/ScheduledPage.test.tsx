@@ -51,6 +51,12 @@ afterEach(() => {
 })
 
 describe('ScheduledPage (fiche 178)', () => {
+  it('sa zone qui défile pilote le fondu de la barre de titre (fiche 310)', async () => {
+    render(<ScheduledPage onOpenConversation={vi.fn()} profiles={profiles} />)
+    expect(await screen.findByText('Revue du matin')).toBeTruthy()
+    expect(screen.getByTestId('scheduled-page').classList.contains('page-scroll')).toBe(true)
+  })
+
   it('liste la tâche : fréquence, prochaine échéance, coût estimé, plafond, exécutions', async () => {
     const onOpen = vi.fn()
     render(<ScheduledPage onOpenConversation={onOpen} profiles={profiles} />)

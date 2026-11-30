@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- My activity and Scheduled tasks no longer open with a dark band over their toolbar when you come from a scrolled conversation: the shade under the title bar only appears when the page itself scrolls.
+
 ## 1.3.0-rc.1 — November 30, 2026
 
 Release candidate for 1.3.0: the content of 1.3.0-beta.3, unchanged.

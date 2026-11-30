@@ -321,7 +321,7 @@ export function ScheduledPage({
   const edited = tasks?.find((task) => task.id === editing)
 
   return (
-    <div className="activity-scroll" data-testid="scheduled-page">
+    <div className="activity-scroll page-scroll" data-testid="scheduled-page">
       <section className="activity scheduled">
         <div className="scheduled-intro">
           <p>{t('scheduled.intro')}</p>

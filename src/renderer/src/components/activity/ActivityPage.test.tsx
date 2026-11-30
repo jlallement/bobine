@@ -205,6 +205,11 @@ async function shown(onOpen = vi.fn()) {
 }
 
 describe('Mon activité (fiches 137 et 144)', () => {
+  it('sa zone qui défile pilote le fondu de la barre de titre (fiche 310)', async () => {
+    await shown()
+    expect(screen.getByTestId('activity').classList.contains('page-scroll')).toBe(true)
+  })
+
   it('quatre chiffres clés, et l’écart à la semaine d’avant à date égale, en texte discret', async () => {
     await shown()
     expect(api['stats']).toHaveBeenCalledWith(WEEK)
