@@ -79,7 +79,14 @@ describe('barre du plan (fiches 040, 124)', () => {
     }
     // Le texte d'aide garde une largeur minimale (16ch) : en colonne étroite, ce sont les boutons
     // qui passent à la ligne, plutôt qu'un texte coupé au milieu des mots (revue UI, fiche 311).
-    expect(getComputedStyle(screen.getByTestId('plan-document-hint')).minWidth).not.toBe('0px')
+    // Largeur minimale et base de 16ch, déclarées telles quelles (jsdom ne sait pas convertir
+    // `ch` : la feuille est relue), et égales une fois calculées.
+    const hintRule = styles.slice(styles.indexOf('\n.plan-document-hint {'))
+    const hintBlock = hintRule.slice(0, hintRule.indexOf('}'))
+    expect(/min-width: ([^;]+);/.exec(hintBlock)?.[1]).toBe('16ch')
+    expect(/flex: 1 1 ([^;]+);/.exec(hintBlock)?.[1]).toBe('16ch')
+    const hintStyle = getComputedStyle(screen.getByTestId('plan-document-hint'))
+    expect(hintStyle.minWidth).toBe(hintStyle.flexBasis)
     expect(getComputedStyle(bar()).flexWrap).toBe('wrap')
     // « Exécuter le plan » reste tout à droite : un clic au même endroit n'exécute pas.
     fireEvent.click(before.send)
