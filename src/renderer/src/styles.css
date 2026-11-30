@@ -828,8 +828,6 @@ button.main-title-origin:hover {
   flex-direction: column;
   justify-content: center;
   padding-bottom: 12vh;
-  /* Largeur de l'accueil, pour ranger les suggestions (fiche 311, 14). */
-  container: welcome / inline-size;
 }
 
 .greeting {
@@ -9448,22 +9446,19 @@ select.settings-input:disabled {
 }
 
 /*
- * Accueil étroit (panneau ouvert, colonne étroite) : les quatre suggestions ne tiennent plus sur une
- * ligne (≈ 622 px en français dans une colonne à gouttières de 24 px) ; en deux colonnes égales
- * (2 × 2) plutôt qu'en 3 + 1 avec la dernière seule (fiche 311, 14). Même hauteur qu'avant : deux
- * lignes dans les deux cas. Seulement pour quatre suggestions : cinq (premier lancement, « Lance
- * les tests ») restent en rangée (3 + 2), une grille les mettrait sur trois lignes.
+ * Quatre suggestions qui ne tiennent pas sur une ligne : deux colonnes égales (2 × 2) plutôt que
+ * 3 + 1 avec la dernière seule (fiche 311, 14). Décidé sur le contenu (`useSuggestionGrid` : en
+ * rangée, la dernière passe-t-elle à la ligne ?), dans toutes les langues et toutes les tailles.
+ * Même hauteur qu'avant : deux lignes dans les deux cas.
  */
-@container welcome (max-width: 680px) {
-  .suggestions:has(> .suggestion:nth-child(4):last-child) {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    justify-content: center;
-  }
+.suggestions[data-grid] {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: center;
+}
 
-  .suggestions .suggestion {
-    justify-content: center;
-  }
+.suggestions[data-grid] .suggestion {
+  justify-content: center;
 }
 
 /* À l'appui, la puce s'enfonce un peu, comme le bouton d'envoi (P7, fiche 185). */

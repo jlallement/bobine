@@ -16,6 +16,7 @@ import i18next from 'i18next'
 import type { AgentConfigureRequest } from '@shared/agent'
 import { CodeText } from './common/CodeText'
 import { SpoolMark } from './common/SpoolMark'
+import { useSuggestionGrid } from '../useSuggestionGrid'
 import { openHelp } from './help/HelpLink'
 import { Onboarding } from './onboarding/Onboarding'
 import type { OnboardingController } from './onboarding/useOnboarding'
@@ -93,6 +94,7 @@ export function Welcome(props: Props) {
   const { clearHints } = onboarding
   // Les suggestions tirées du dossier ne servent qu'à la première conversation.
   useEffect(() => () => clearHints(), [clearHints])
+  const grid = useSuggestionGrid()
   if (onboarding.visible) {
     return (
       <Onboarding
@@ -118,7 +120,7 @@ export function Welcome(props: Props) {
       {props.discussion ? (
         <DiscussionSuggestions fill={props.fill} requestedOnly={props.requestedOnly} />
       ) : (
-        <div className="suggestions" data-testid="suggestions">
+        <div className="suggestions" data-testid="suggestions" ref={grid}>
           {testCommand && (
             <button
               className="suggestion"
@@ -178,9 +180,10 @@ function DiscussionSuggestions({
   requestedOnly?: string | undefined
 }) {
   const { t } = useTranslation()
+  const grid = useSuggestionGrid()
   return (
     <>
-      <div className="suggestions" data-testid="suggestions">
+      <div className="suggestions" data-testid="suggestions" ref={grid}>
         {DISCUSSION_SUGGESTIONS.map((s) => (
           <button
             key={s.id}
