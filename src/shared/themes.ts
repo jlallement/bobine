@@ -535,6 +535,19 @@ export function themeTokens(palette: Palette, accent: AccentColor): ThemeTokens 
   }
 }
 
+/**
+ * Chevron des listes déroulantes (revue UI de la fiche 311) : le `chevron-down` de Lucide en trait,
+ * comme les « ⌄ » voisins, dans la couleur atténuée du thème. Une image (une liste ne peut pas
+ * porter de pseudo-élément) : une par thème, donc dans les jetons.
+ */
+export function selectChevron(color: string): string {
+  const svg =
+    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' " +
+    `stroke='${color}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>` +
+    "<path d='m6 9 6 6 6-6'/></svg>"
+  return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`
+}
+
 /** Variables CSS d'un thème (`--surface-2`, `--syn-keyword`, `--ansi-3`…), sans `scheme`. */
 export function cssVariables(tokens: ThemeTokens): Record<string, string> {
   const variables: Record<string, string> = {}
@@ -546,6 +559,7 @@ export function cssVariables(tokens: ThemeTokens): Record<string, string> {
   tokens.ansi.forEach((color, i) => (variables[`--ansi-${i}`] = color))
   tokens.chart.forEach((color, i) => (variables[`--chart-${i + 1}`] = color))
   tokens.heat.forEach((color, i) => (variables[`--heat-${i + 1}`] = color))
+  variables['--select-chevron'] = selectChevron(tokens.muted)
   Object.assign(variables, tokens.touch)
   return variables
 }

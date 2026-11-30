@@ -34,6 +34,11 @@
   margin: 0 0 14px;
 }
 
+/* Liste et « Exporter… » côte à côte : même hauteur (32 px) et même police (12 px, `.btn.small`). */
+.activity-filters select.settings-input {
+  font-size: 12px;
+}
+
 .activity-filters-group {
   display: flex;
   align-items: center;

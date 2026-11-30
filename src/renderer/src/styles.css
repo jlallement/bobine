@@ -6787,29 +6787,27 @@ kbd {
 }
 
 /*
- * Listes déroulantes (fiche 311, 10) : de la famille des boutons voisins (30 px de haut, survol en
- * bordure forte), et un chevron dessiné aux couleurs du thème (deux dégradés en --muted : il suit
- * chaque palette, sans image). La liste qui s'ouvre reste celle du système (clavier, VoiceOver,
- * recherche par lettre) : seule la boîte fermée change.
+ * Listes déroulantes (fiche 311, 10 ; revue UI) : de la famille des boutons voisins (`.btn` :
+ * 32 px, bordure forte, fond au survol) et le chevron en trait de Lucide (`--select-chevron`, un
+ * par thème, comme les « ⌄ » voisins). La liste qui s'ouvre reste celle du système (clavier,
+ * VoiceOver, recherche par lettre) : seule la boîte fermée change.
  */
 select.settings-input:not([multiple]) {
   appearance: none;
-  height: 30px;
-  padding: 0 28px 0 9px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 15px) 50%,
-    calc(100% - 11px) 50%;
-  background-size: 4px 4px;
+  height: 32px;
+  padding: 0 30px 0 10px;
+  border-color: var(--border-strong);
+  background-color: var(--surface);
+  background-image: var(--select-chevron);
+  background-position: right 9px center;
+  background-size: 13px;
   background-repeat: no-repeat;
   cursor: pointer;
-  transition: border-color var(--motion-fast, 120ms) ease;
+  transition: background-color var(--motion-fast, 120ms) ease;
 }
 
 select.settings-input:not([multiple]):hover:not(:disabled) {
-  border-color: var(--border-strong);
+  background-color: var(--surface-2);
 }
 
 select.settings-input:disabled {

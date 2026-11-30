@@ -5,6 +5,7 @@ import {
   ACCENTS,
   accentOf,
   cssVariables,
+  selectChevron,
   DENSITY_TOKENS,
   densityVariables,
   PALETTES,
@@ -203,5 +204,28 @@ describe('jetons de rayon (fiche 170)', () => {
       '--radius-lg': '20px',
       '--radius-pill': '999px'
     })
+  })
+})
+
+describe('chevron des listes déroulantes (revue UI de la fiche 311)', () => {
+  it('le chevron en trait de Lucide, dans la couleur atténuée de chaque thème', () => {
+    for (const palette of PALETTES) {
+      for (const accent of ACCENTS) {
+        const tokens = themeTokens(palette, accent)
+        const url = cssVariables(tokens)['--select-chevron'] ?? ''
+        const svg = decodeURIComponent(/data:image\/svg\+xml,([^"]+)/.exec(url)?.[1] ?? '')
+        expect(svg, palette).toContain(`stroke='${tokens.muted}'`)
+        expect(svg).toContain("d='m6 9 6 6 6-6'")
+        expect(svg).toContain("fill='none'")
+      }
+    }
+  })
+
+  it('une URL CSS valide : guillemets doubles, aucun guillemet simple ni dièse en clair', () => {
+    const url = selectChevron('#6d6b64')
+    expect(url.startsWith('url("data:image/svg+xml,')).toBe(true)
+    expect(url.endsWith('")')).toBe(true)
+    const body = url.slice(5, -2)
+    expect(body).not.toMatch(/['#"]/)
   })
 })
