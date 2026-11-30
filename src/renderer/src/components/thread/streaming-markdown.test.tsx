@@ -41,6 +41,49 @@ describe('closeOpenInline', () => {
   })
 })
 
+describe('italique simple (troisième revue UI)', () => {
+  it.each([
+    ['et de se demander : *par où commencer ?', 'et de se demander : *par où commencer ?*'],
+    ['un _mot', 'un _mot_'],
+    ['un *', 'un '],
+    ['un _', 'un '],
+    ['*début', '*début*'],
+    ['(*entre', '(*entre*'],
+    ['**gras** et *ital', '**gras** et *ital*'],
+    ['*ital et **gras', '*ital et **gras***'],
+    ['**gras *ital', '**gras *ital***'],
+    ['`a*b` et *x', '`a*b` et *x*']
+  ])('%j → %j', (input, output) => {
+    expect(closeOpenInline(input)).toBe(output)
+  })
+
+  it.each([
+    '* une puce',
+    'Liste :\n* un\n* deux',
+    '- une puce',
+    'snake_case et autre_nom',
+    'un __init__ propre',
+    '2*3*4 = 24',
+    'a * b * c',
+    '*déjà fermé* et _aussi_',
+    '`*code`',
+    'fin de phrase *',
+    'mot_'
+  ])('inchangé : %j', (input) => {
+    const out = closeOpenInline(input)
+    if (input === 'fin de phrase *') expect(out).toBe('fin de phrase ')
+    else expect(out).toBe(input)
+  })
+
+  it('rendu : pas d’astérisque à nu dans une phrase en cours, l’italique est déjà là', () => {
+    const { container } = render(
+      <Markdown text="et de se demander : *par où commencer ?" streaming />
+    )
+    expect(container.textContent).not.toContain('*')
+    expect(container.querySelector('em')?.textContent).toBe('par où commencer ?')
+  })
+})
+
 describe('Markdown en cours d’écriture', () => {
   it('pas d’astérisques affichées pour un gras pas encore fermé', () => {
     const { container } = render(<Markdown text="Voici **en" streaming />)

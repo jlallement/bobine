@@ -45,6 +45,35 @@ export function closeOpenInline(text: string): string {
       tail = tail.slice(0, at) + tail.slice(at + marker.length)
     else closers.push({ at, marker })
   }
+  // Italique simple (`*…*`, `_…_`, troisième revue) : un ouvrant est précédé d'un début de ligne,
+  // d'une espace ou d'une ponctuation et suivi d'autre chose qu'une espace ; jamais une puce de
+  // liste (`* ` suivi d'une espace), jamais un `_` au milieu d'un mot (`snake_case`). Les doubles
+  // marqueurs et les codes en ligne sont masqués avant.
+  const masked = tail
+    .replace(/`[^`]*`?/g, (span) => ' '.repeat(span.length))
+    .replace(/\*\*|__|~~/g, '  ')
+  const word = (c: string) => /[\p{L}\p{N}]/u.test(c)
+  for (const marker of ['*', '_'] as const) {
+    let open = -1
+    for (let i = 0; i < masked.length; i++) {
+      if (masked[i] !== marker) continue
+      const prev = i > 0 ? (masked[i - 1] ?? '') : ''
+      const next = masked[i + 1] ?? ''
+      if (open >= 0 && prev && !/\s/.test(prev) && !(marker === '_' && word(next))) {
+        open = -1
+        continue
+      }
+      if (next && !/\s/.test(next) && !word(prev)) open = i
+    }
+    // Marqueur seul en toute fin, après une espace : un ouvrant dont la suite n'est pas arrivée.
+    const last = tail.trimEnd().length - 1
+    if (open < 0 && masked[last] === marker && (last === 0 || /\s/.test(masked[last - 1] ?? ''))) {
+      open = last
+    }
+    if (open < 0) continue
+    if (open === tail.trimEnd().length - 1) tail = tail.slice(0, open) + tail.slice(open + 1)
+    else closers.push({ at: open, marker })
+  }
   // Fermés dans l'ordre inverse de leur ouverture : `**gras ~~barré` → `**gras ~~barré~~**`.
   closers.sort((a, b) => b.at - a.at)
   const end = tail.trimEnd()
