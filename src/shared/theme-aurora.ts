@@ -277,6 +277,11 @@ export function actionEndHover(palette: AuroraPalette, accent: AccentColor): str
  * Variables neutres, celles de tous les thèmes sans touches : `aurora.css` les lit sans rien
  * changer à l'aspect (aucune image de fond, les fonds et ombres d'avant).
  */
+/** Part de l'accent dans le liseré de la saisie au focus, hors Aurore (fiche 311, 4). */
+export const RING_ACCENT = 80
+/** Opacité (%) du halo de 3 px autour de la saisie au focus, hors Aurore. */
+export const RING_GLOW = 12
+
 export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
   '--touch-sidebar': 'none',
   '--touch-main': 'none',
@@ -288,8 +293,10 @@ export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
   '--touch-card-shadow': 'var(--shadow)',
   '--touch-bubble': 'none',
   '--touch-ring': 'none',
-  '--touch-ring-border': 'var(--border-strong)',
-  '--touch-ring-glow': 'var(--shadow)',
+  // Saisie au focus (fiche 311, 4) : liseré à l'accent mêlé à la bordure (contraste ≥ 3:1, essayé
+  // pour chaque thème et accent) et halo de 3 px, l'équivalent sobre de la touche 3 d'Aurore.
+  '--touch-ring-border': `color-mix(in srgb, var(--accent) ${RING_ACCENT}%, var(--border))`,
+  '--touch-ring-glow': `0 0 0 3px color-mix(in srgb, var(--accent) ${RING_GLOW}%, transparent), var(--shadow)`,
   '--touch-fade': 'var(--bg)',
   '--touch-action': 'none',
   '--touch-action-hover': 'none',

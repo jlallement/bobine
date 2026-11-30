@@ -8,6 +8,8 @@ import {
   FADE_MIDDLE,
   GLOW_FADE,
   NEUTRAL_TOUCHES,
+  RING_ACCENT,
+  RING_GLOW,
   touchFallbackVariables,
   touchVariables,
   washAt,
@@ -241,5 +243,36 @@ describe('fondu sous la barre de titre (fiche 311, 2)', () => {
 
   it('milieu du fondu : barre de 52 px et fondu de 28 px', () => {
     expect(FADE_MIDDLE).toBe(66)
+  })
+})
+
+describe('saisie au focus hors Aurore (fiche 311, 4)', () => {
+  const others = PALETTES.filter((p) => !(AURORA_PALETTES as readonly string[]).includes(p))
+
+  it('liseré à l’accent mêlé à la bordure, halo de 3 px à l’accent', () => {
+    expect(NEUTRAL_TOUCHES['--touch-ring-border']).toBe(
+      `color-mix(in srgb, var(--accent) ${RING_ACCENT}%, var(--border))`
+    )
+    expect(NEUTRAL_TOUCHES['--touch-ring-glow']).toBe(
+      `0 0 0 3px color-mix(in srgb, var(--accent) ${RING_GLOW}%, transparent), var(--shadow)`
+    )
+  })
+
+  it('le liseré se voit : ≥ 3:1 sur la saisie et sur le fond, chaque thème et chaque accent', () => {
+    for (const palette of others) {
+      for (const accent of ACCENTS) {
+        const t = themeTokens(palette, accent)
+        const ring = mix(t.accent, RING_ACCENT, t.border)
+        expect(contrastRatio(ring, t.surface), `${palette} ${accent}`).toBeGreaterThanOrEqual(3)
+        expect(contrastRatio(ring, t.bg), `${palette} ${accent}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  it('Aurore garde son liseré dégradé et son halo (touche 3)', () => {
+    for (const palette of AURORA_PALETTES) {
+      expect(touchVariables(palette, 'orange')['--touch-ring-border']).toBe('transparent')
+      expect(touchVariables(palette, 'orange')['--touch-ring-glow']).not.toContain('var(--accent)')
+    }
   })
 })

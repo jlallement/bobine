@@ -92,8 +92,8 @@
   --touch-card-shadow: var(--shadow);
   --touch-bubble: none;
   --touch-ring: none;
-  --touch-ring-border: var(--border-strong);
-  --touch-ring-glow: var(--shadow);
+  --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
+  --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
   --touch-fade: var(--bg);
   --touch-action: none;
   --touch-action-hover: none;
@@ -226,8 +226,8 @@
     --touch-card-shadow: var(--shadow);
     --touch-bubble: none;
     --touch-ring: none;
-    --touch-ring-border: var(--border-strong);
-    --touch-ring-glow: var(--shadow);
+    --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
+    --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
@@ -356,8 +356,8 @@
     --touch-card-shadow: var(--shadow);
     --touch-bubble: none;
     --touch-ring: none;
-    --touch-ring-border: var(--border-strong);
-    --touch-ring-glow: var(--shadow);
+    --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
+    --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
@@ -486,8 +486,8 @@
     --touch-card-shadow: var(--shadow);
     --touch-bubble: none;
     --touch-ring: none;
-    --touch-ring-border: var(--border-strong);
-    --touch-ring-glow: var(--shadow);
+    --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
+    --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
@@ -616,8 +616,8 @@
     --touch-card-shadow: var(--shadow);
     --touch-bubble: none;
     --touch-ring: none;
-    --touch-ring-border: var(--border-strong);
-    --touch-ring-glow: var(--shadow);
+    --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
+    --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
     --touch-action: none;
     --touch-action-hover: none;
