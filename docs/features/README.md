@@ -306,6 +306,7 @@ chaque création ou changement de statut.
 | [306](306-petits-details-d-interface.md) | Petits détails d'interface : astuce du jour et « Pendant votre absence » sur l'accueil, bobine qui se pose à la fin du tour, pastilles de raccourci en maintenant ⌘, copier → coche partout, fusion d'une carte de groupe qui se replie (1.3) | fait, en relecture | P2 |
 | [307](307-recette-beta2-corrections.md) | Corrections de la recette réelle de la 1.3.0-beta.2 : une seule carte d'accord quand l'agent rappelle la même commande, carte de travaux repliée après des fusions en plusieurs fois, coche du « Copier » des skills Office, libellé d'une commande de terminal sur plusieurs lignes (1.3) | fait, en relecture | P2 |
 | [308](308-saisie-sur-le-fil.md) | Zone de saisie qui flotte sur le bas du fil, comme dans Claude Desktop : la barre de défilement descend jusqu'en bas de la fenêtre, la fin du fil reste atteignable au-dessus de la saisie (1.3) | fait, en relecture | P2 |
+| [309](309-pied-compact.md) | Densité compacte : les actions au survol d'une réponse (copier, heure) ne chevauchent plus le résumé replié des outils qui suit (1.3) | fait, en relecture | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la

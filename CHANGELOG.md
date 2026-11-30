@@ -7,6 +7,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Corrections
 
 - La barre de défilement de la conversation descend jusqu’en bas de la fenêtre : la zone de saisie flotte au-dessus du fil, qui défile dessous. La fin de la conversation (dernière réponse, plan, autorisation, question) reste toujours entièrement visible au-dessus de la saisie, même sur plusieurs lignes.
+- En densité compacte, les actions qui apparaissent au survol d’une réponse (copier, heure) ne chevauchent plus le résumé des outils qui la suit (« 4 lectures et 4 commandes »).
 
 ## 1.3.0-rc.1 — 30 novembre 2026
 
