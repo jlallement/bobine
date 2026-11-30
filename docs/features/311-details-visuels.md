@@ -187,3 +187,55 @@ par correctif, `./scripts/verify` vert sur chaque commit (dans un worktree à pa
   anglais (`en-*`), texte agrandi (`grand-*`), saisie avec une carte en attente
   (`saisie-attente-*`) et diff dont une ligne dépasse, défilé à droite (`diff-long-*` : bandes de
   925 px pour un cadre de 580, la ligne « − » couverte jusqu'au bord). `index.html` les montre.
+
+### 2026-11-30 — seconde revue UI (section « Seconde revue » du même rapport)
+
+Un commit et un essai par point, `./scripts/verify` vert sur chacun.
+
+- **S6** `3099e101` — `PlanDocument.test.tsx` : l'assertion négative devient stricte. jsdom ne sait
+  pas convertir `ch` (il rend 100 px) : la feuille est relue (`min-width: 16ch`, `flex: 1 1 16ch`)
+  et les deux valeurs calculées doivent être égales.
+- **S4** `56d8a8ba` — `text-wrap: pretty` sur `.composer-plan-hint` et `.plan-document-hint`.
+- **S3** `d445f81b` — `usePixelSnap` écoute `matchMedia('(resolution: Ndppx)')`, réarmée sur la
+  nouvelle densité à chaque changement (essai : ×2 → ×1 à taille égale, recalage de 0,5 px).
+- **S1** `dd687d4c` — `holdTransitions` pose `appearance-switching` sur `<html>`
+  (`transition: none !important` sur tout) pendant un changement d'allure : à chaque `applyNow`,
+  et jusqu'au passage de macOS quand le mode change (puis deux images) ; aussi quand macOS change
+  seul de mode. Les listes et le texte des segments ne rejouent plus leur transition de couleur
+  après le fondu. Essais : classe posée puis retirée après deux images ; gardée jusqu'au passage
+  clair → sombre ; posée au changement venu de macOS. Vérifié au film (captures `bascule-*`).
+- **S2** `f1c8e684` — **règle des champs, pour toute l'app** : champ texte et liste forment une
+  famille (30 px, bordure `--border`, fond des champs `--bg`), comme dans une carte de réglages où
+  ils se suivent ; **dans une rangée où ils côtoient un bouton** (`.btn`, 32 px), ils prennent la
+  famille du bouton (32 px, bordure forte, `--surface`) : barre de Mon activité, ajout d'une règle
+  d'accord. Choix : un réglage ne côtoie pas de bouton, ses champs doivent se ressembler entre
+  eux ; une barre d'outils, elle, aligne liste et bouton. Passer tous les champs à 32 px et à la
+  bordure forte aurait alourdi toutes les cartes de réglages. Le survol d'une liste prend la bordure
+  forte (elle s'ouvre au clic, un champ texte non).
+- **S7, carte de groupe** `394fcec7` — un travail sans rôle garde la place de l'avatar (22 px,
+  décorative) : titre et méta sur la même verticale, comme les lignes avec rôle (méta à 44 px =
+  chevron 14 + 4 + 22 + 4, vérifié par essai). `roles.css` lisible par `?raw` dans les essais.
+- **S7, Markdown brut pendant l'écriture** `6ba1c80d` — **cause** : un gras, un barré ou un code en
+  ligne ouvert mais pas encore fermé (`**en`) s'affiche tel quel jusqu'au morceau qui le ferme.
+  Ce n'est **pas** le fondu du premier bloc (proposition 6) : `Markdown.tsx` est identique sur
+  `8be63f2b` (`git diff 8be63f2b` vide sur ce fichier), et l'essai qui rend `Voici **en` en
+  écriture y montre les astérisques. Correctif : `closeOpenInline`, pendant l'écriture
+  seulement, referme la fin du dernier paragraphe (ou retire un marqueur ouvrant sans rien
+  derrière) ; blocs de code et codes en ligne intacts. 21 essais.
+- **S7, infobulle en Aurore nuit** `f7baef31` — les infobulles sont inversées (fond `--text`) dans
+  tous les thèmes ; en Aurore nuit, cet aplat presque blanc éblouissait. Jetons `--tooltip-bg`,
+  `--tooltip-fg`, `--tooltip-border` : Aurore nuit prend une surface relevée (`#2c3140`), son
+  texte (contraste ≥ 7:1) et un liseré (ombre intérieure, la taille ne change pas).
+- **S5** : capture `en-plan-etroit-*` refaite avec la carte du plan (scénario `plan-fichier` en mode
+  Plan).
+- **Vérifications (seconde revue)** : `./scripts/verify` vert sur chacun des 9 commits ;
+  `pnpm e2e --changed` en local sous le verrou, toutes les tâches vertes (11 min 32 s).
+- **Captures** (`apres-reel/`, pilote isolé) : `reglages-general-*`, `infobulle-equipe-*`,
+  `group-*`, `plan-large-*`, `plan-etroit-*`, `en-plan-etroit-*` et `en-plan-large-*` (S5, la
+  carte du plan), et `aurora-nuit-*` (Réglages › Général, infobulle, carte de groupe, carte du plan
+  large et étroite, Mon activité). Film du passage Sombre → Clair et Clair → Sombre
+  (`bascule-*`, images d'écran successives de la zone Thème / Densité / Police) : la dernière image
+  sombre (109 ms) est suivie d'une image entièrement claire (148 ms), segments et liste compris,
+  sans étape intermédiaire ; de même dans l'autre sens. Le Markdown pendant l'écriture n'a pas de
+  capture (trop bref pour une image fiable) : 21 essais le couvrent.
+

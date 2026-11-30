@@ -10,6 +10,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- Pendant qu’une réponse s’écrit, un gras ou un code pas encore fermé n’affiche plus ses astérisques ou ses accents graves.
+- En Aurore nuit, les infobulles ne sont plus un aplat presque blanc.
+- Le passage du clair au sombre (et l’inverse) se fait d’un seul geste : plus d’éclair sombre sur les listes ni de texte presque blanc dans les sélecteurs.
 - En colonne étroite, le pied de la carte du plan ne coupe plus son texte au milieu des mots : ses boutons passent sur leur propre ligne.
 - Quand une carte attend votre réponse, le texte d’invite de la zone de saisie n’est plus coupé à mi-hauteur : la zone grandit.
 - La ligne du dossier et le rappel du mode Plan, sous la zone de saisie, commencent sur son texte.

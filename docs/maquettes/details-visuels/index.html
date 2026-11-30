@@ -528,9 +528,29 @@
         ['en-plan-etroit', 'Anglais, colonne étroite'],
         ['grand-home', 'Texte agrandi, accueil'],
         ['grand-thread', 'Texte agrandi, fil'],
-        ['grand-saisie-attente', 'Texte agrandi, saisie']
+        ['grand-saisie-attente', 'Texte agrandi, saisie'],
+        ['reglages-general', 'Réglages › Général : champ et liste de la même famille'],
+        ['infobulle-equipe', 'Infobulle de l’équipe'],
+        ['en-plan-large', 'Anglais, carte du plan']
+      ]
+      const single = [
+        ['aurora-nuit-reglages-general', 'Aurore nuit, Réglages › Général'],
+        ['aurora-nuit-infobulle-equipe', 'Aurore nuit, infobulle de l’équipe'],
+        ['aurora-nuit-group', 'Aurore nuit, carte de groupe'],
+        ['aurora-nuit-plan-etroit', 'Aurore nuit, carte du plan, colonne étroite'],
+        ['aurora-nuit-plan-large', 'Aurore nuit, carte du plan'],
+        ['aurora-nuit-activity', 'Aurore nuit, Mon activité'],
+        ['bascule-sombre-clair-07-109ms', 'Sombre → Clair, dernière image sombre'],
+        ['bascule-sombre-clair-08-148ms', 'Sombre → Clair, première image claire : tout est passé'],
+        ['bascule-clair-sombre-08-165ms', 'Clair → Sombre, tout est passé']
       ]
       const box = document.getElementById('extra')
+      for (const [name, label] of single) {
+        box.insertAdjacentHTML(
+          'beforeend',
+          `<figure><img src="apres-reel/${name}.png" alt="${label}" loading="lazy"><figcaption>${label}</figcaption></figure>`
+        )
+      }
       for (const [name, label] of extra) {
         for (const [t, tl] of [
           ['light', 'clair'],

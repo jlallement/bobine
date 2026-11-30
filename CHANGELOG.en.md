@@ -10,6 +10,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- While a reply is being written, an unfinished bold or inline code no longer shows its asterisks or backticks.
+- In Aurora night, tooltips are no longer a near-white block.
+- Switching between light and dark happens in one step: no more dark flash on dropdowns or nearly white text in segmented controls.
 - In a narrow column, the plan card’s footer no longer cuts its text mid-word: its buttons move to their own line.
 - When a card waits for your answer, the composer’s prompt text is no longer cut in half: the composer grows.
 - The folder line and the Plan mode reminder under the composer now start on its text.
