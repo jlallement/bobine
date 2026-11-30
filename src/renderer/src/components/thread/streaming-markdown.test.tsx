@@ -123,6 +123,48 @@ describe('astérisques et soulignés littéraux (quatrième revue UI)', () => {
   })
 })
 
+describe('échappements et marqueurs triples (cinquième revue UI)', () => {
+  it.each([
+    '\\*pas italique',
+    '\\**pas gras',
+    '\\_pas italique',
+    '\\__pas gras',
+    '\\~~pas barré',
+    '\\`pas du code',
+    'texte \\*échappé et \\**double',
+    '***a** b*',
+    '***a***',
+    '*a\\_*'
+  ])('inchangé : %j', (input) => {
+    expect(closeOpenInline(input)).toBe(input)
+  })
+
+  it.each([
+    // L'antislash est lui-même échappé : le `*` qui suit est un vrai ouvrant.
+    ['\\\\*vrai', '\\\\*vrai*'],
+    ['\\\\**vrai', '\\\\**vrai**'],
+    ['***gras-ita', '***gras-ita***'],
+    ['___gras-ita', '___gras-ita___'],
+    ['un ***gras-ita en cours', 'un ***gras-ita en cours***'],
+    ['***', ''],
+    ['Voici ***', 'Voici '],
+    ['___', ''],
+    ['**gras *ita', '**gras *ita***'],
+    ['\\* puis *vrai', '\\* puis *vrai*']
+  ])('%j → %j', (input, output) => {
+    expect(closeOpenInline(input)).toBe(output)
+  })
+
+  it('rendu : un astérisque échappé reste droit, un triple ouvre gras et italique', () => {
+    const escaped = render(<Markdown text={'Voici \\*pas italique'} streaming />).container
+    expect(escaped.querySelector('em')).toBeNull()
+    expect(escaped.textContent).toContain('*pas italique')
+    const triple = render(<Markdown text="Voici ***gras-ita" streaming />).container
+    expect(triple.querySelector('strong em, em strong')?.textContent).toBe('gras-ita')
+    expect(triple.textContent).not.toContain('*')
+  })
+})
+
 describe('Markdown en cours d’écriture', () => {
   it('pas d’astérisques affichées pour un gras pas encore fermé', () => {
     const { container } = render(<Markdown text="Voici **en" streaming />)
