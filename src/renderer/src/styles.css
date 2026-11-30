@@ -582,7 +582,9 @@ html.native-frame .side-panel-head.with-lights {
   -webkit-app-region: no-drag;
   /* La couleur du haut du volet : le fond, ou le lavis d'Aurore à cette hauteur (`--touch-fade`,
      fiche 311) ; le fond uni y dessinait une bande sur le lavis. */
-  background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 15%, transparent);
+  /* Plein sur son premier tiers (revue UI) : le haut des lettres qui passent sous la barre ne
+     s'arrête plus sur un trait net à la limite de la zone qui défile. */
+  background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 35%, transparent);
   animation: fade-in linear both;
   animation-timeline: --thread;
   animation-range: 0 40px;

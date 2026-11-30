@@ -757,7 +757,7 @@
     --touch-ring: linear-gradient(120deg, rgb(196 181 253 / 1), rgb(153 246 228 / 1));
     --touch-ring-border: transparent;
     --touch-ring-glow: 0 0 0 3px rgb(139 92 246 / 0.08), var(--shadow);
-    --touch-fade: #f8f8fe;
+    --touch-fade: #f8f7fe;
     --touch-action: linear-gradient(135deg, #b5502f, #a8426a);
     --touch-action-hover: linear-gradient(135deg, #a04628, #943a5d);
     --touch-pill: linear-gradient(90deg, rgb(236 230 253 / 1), rgb(231 244 244 / 1));

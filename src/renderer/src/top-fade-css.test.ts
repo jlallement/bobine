@@ -42,7 +42,14 @@ describe('fondu du haut piloté par la page affichée (fiche 310)', () => {
 
   it('sa couleur suit le haut du volet (lavis d’Aurore), le fond ailleurs (fiche 311, 2)', () => {
     expect(block('.main-header::after')).toContain(
-      'background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 15%, transparent);'
+      'background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 35%, transparent);'
     )
+  })
+
+  it('plein sur son premier tiers : pas de coupe nette des lettres sous la barre (revue UI)', () => {
+    const stop = Number(
+      /var\(--touch-fade, var\(--bg\)\) (\d+)%/.exec(block('.main-header::after') ?? '')?.[1]
+    )
+    expect(stop).toBeGreaterThanOrEqual(33)
   })
 })

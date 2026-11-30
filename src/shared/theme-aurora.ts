@@ -313,10 +313,12 @@ export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
 }
 
 /**
- * Milieu du fondu sous la barre de titre, en px depuis le haut du volet (barre de 52 px, fondu de
- * 28 px) : là où le fondu prend la couleur du lavis (fiche 311, 2).
+ * Haut du fondu sous la barre de titre, en px depuis le haut du volet (barre de 52 px) : là où le
+ * fondu, plein sur son premier tiers, prend la couleur du lavis (fiche 311, 2). Pris au haut et non
+ * au milieu (revue UI) : à la limite de la zone qui défile, fondu et lavis sont de la même couleur,
+ * aucune coupe ne se voit.
  */
-export const FADE_MIDDLE = 52 + 28 / 2
+export const FADE_TOP = 52
 
 /**
  * Couleur du lavis du haut (`--touch-main`, de `top` au fond en `length` px) à `y` px : le fondu
@@ -358,7 +360,7 @@ function auroraVariables(palette: AuroraPalette, accent: AccentColor): Record<st
     '--touch-ring': linear('120deg', t.ring.map(rgba)),
     '--touch-ring-border': 'transparent',
     '--touch-ring-glow': `0 0 0 3px ${rgba(t.ringGlow)}, var(--shadow)`,
-    '--touch-fade': washAt(t.main, neutrals.bg, FADE_MIDDLE),
+    '--touch-fade': washAt(t.main, neutrals.bg, FADE_TOP),
     '--touch-action': linear('135deg', [tint.accent, t.actionEnd[accent]]),
     '--touch-action-hover': linear('135deg', [tint.hover, actionEndHover(palette, accent)]),
     '--touch-pill': linear('90deg', t.pill.map(rgba)),

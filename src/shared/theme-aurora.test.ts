@@ -5,7 +5,7 @@ import {
   AURORA_PALETTES,
   AURORA_TINTS,
   AURORA_TOUCHES,
-  FADE_MIDDLE,
+  FADE_TOP,
   GLOW_FADE,
   NEUTRAL_TOUCHES,
   RING_ACCENT,
@@ -219,7 +219,7 @@ describe('fondu sous la barre de titre (fiche 311, 2)', () => {
       const { bg } = AURORA_TINTS[palette].neutrals
       for (const accent of ACCENTS) {
         const fade = touchVariables(palette, accent)['--touch-fade']
-        expect(fade, `${palette} ${accent}`).toBe(washAt(main, bg, FADE_MIDDLE))
+        expect(fade, `${palette} ${accent}`).toBe(washAt(main, bg, FADE_TOP))
         expect(fade).not.toBe(bg)
       }
     }
@@ -241,8 +241,8 @@ describe('fondu sous la barre de titre (fiche 311, 2)', () => {
     }
   })
 
-  it('milieu du fondu : barre de 52 px et fondu de 28 px', () => {
-    expect(FADE_MIDDLE).toBe(66)
+  it('couleur prise au haut du fondu : sous la barre de 52 px (aucune coupe à la limite)', () => {
+    expect(FADE_TOP).toBe(52)
   })
 })
 
