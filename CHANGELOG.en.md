@@ -2,6 +2,19 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Duplicate approval card**: when the agent asks again for the same command while its card is
+  waiting for your answer, it waits for that card instead of opening a second one. No card stays
+  active after you answer, and no question stays pending in the sidebar.
+- **Task card merged in several steps**: it also folds into its summary, with “Clean up”, when
+  its tasks were merged one after the other; the summary counts them all.
+- **Office skills “Copy”**: the button turns into a check mark, like the others.
+- **Multi-line command**: in the thread, the tool line shows the first line and how many follow,
+  instead of running them together.
+
 ## 1.3.0-beta.2 — November 30, 2026
 
 ### New

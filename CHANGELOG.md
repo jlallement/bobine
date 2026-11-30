@@ -2,6 +2,19 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Carte d’accord en double** : quand l’agent redemande la même commande pendant que sa carte
+  attend votre réponse, il attend cette carte au lieu d’en ouvrir une seconde. Il n’en reste plus
+  une encore active après votre réponse, ni de question en attente dans la barre latérale.
+- **Carte de travaux fusionnés en plusieurs fois** : elle se replie aussi sur son bilan, avec
+  « Nettoyer », quand ses travaux ont été fusionnés l’un après l’autre ; le bilan les compte tous.
+- **« Copier » des skills Office** : le bouton devient une coche, comme les autres.
+- **Commande de plusieurs lignes** : dans le fil, la ligne de l’outil montre la première ligne et
+  combien d’autres suivent, au lieu de les coller bout à bout.
+
 ## 1.3.0-beta.2 — 30 novembre 2026
 
 ### Nouveau
