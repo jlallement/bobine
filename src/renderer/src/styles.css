@@ -352,7 +352,9 @@ html.native-frame .side-panel-head.with-lights {
   padding: 10px 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  /* 8 px et non 10 (quatrième revue UI) : à 700 px, « Agent factice » tenait à 2 px près ; trois
+     écarts rendent 6 px à la colonne du nom. */
+  gap: 8px;
 }
 
 .agent-avatar {

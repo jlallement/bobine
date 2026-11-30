@@ -17,4 +17,10 @@ describe('pied de la barre latérale', () => {
     const who = flat.slice(flat.indexOf(' .sidebar-footer .who {'))
     expect(who.slice(0, who.indexOf('}'))).toContain('min-width: 0;')
   })
+
+  it('écart de 8 px entre avatar, nom et boutons : 6 px de plus pour le nom (quatrième revue)', () => {
+    const flat = styles.replace(/\s+/g, ' ')
+    const at = flat.indexOf(' .sidebar-footer {')
+    expect(flat.slice(at, flat.indexOf('}', at))).toContain('gap: 8px;')
+  })
 })
