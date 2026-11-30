@@ -88,9 +88,19 @@ code.hljs {
 /*
  * Diff dans une réponse (fiche 311, 9) : chaque ligne + ou − sur toute la largeur du bloc, avec un
  * liseré de 2 px dans sa couleur, au lieu d'un fond qui s'arrête au bout du texte. `inline-block`
- * (pas `block`) : les retours à la ligne du bloc restent tels quels, sans ligne vide. Le bloc garde
- * son défilement horizontal (une ligne plus longue dépasse, son fond avec elle).
+ * (pas `block`) : les retours à la ligne du bloc restent tels quels, sans ligne vide.
  */
+/*
+ * Le bloc prend la largeur de sa plus longue ligne (et au moins celle du cadre) : c'est le cadre
+ * (`.markdown pre`) qui défile, et chaque bande s'étend sur toute cette largeur — défilé à droite,
+ * une ligne courte garde son fond (revue UI de la fiche 311).
+ */
+.markdown pre code.language-diff {
+  width: max-content;
+  min-width: 100%;
+  overflow-x: visible;
+}
+
 .markdown pre code.language-diff .hljs-addition,
 .markdown pre code.language-diff .hljs-deletion {
   display: inline-block;

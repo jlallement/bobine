@@ -38,4 +38,15 @@ describe('diff pleine largeur (fiche 311, 9)', () => {
       'var(--err)'
     )
   })
+
+  it('lignes longues : le bloc prend la largeur de la plus longue, le cadre défile (revue UI)', () => {
+    const code = rule('.markdown pre code.language-diff')
+    expect(code?.width).toBe('max-content')
+    expect(code?.minWidth).toBe('100%')
+    expect(code?.overflowX).toBe('visible')
+    // Le cadre défile (fiche 311 : rien ne déborde de la colonne).
+    expect(styles).toMatch(/\n\.markdown pre \{[^}]*overflow: auto;/)
+    // Les bandes se mesurent sur le bloc entier, pas sur sa partie visible.
+    expect(rule(lines)?.minWidth).toBe('calc(100% + 32px)')
+  })
 })
