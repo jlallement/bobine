@@ -44,7 +44,7 @@ describe('listes déroulantes (fiche 311, 10 ; revue UI)', () => {
   it('à côté d’un bouton : la famille du bouton (32 px, bordure forte, fond --surface)', () => {
     const toolbar = block(
       styles,
-      ':is(.activity-filters, .approvals-add) :is(input.settings-input, select.settings-input:not([multiple]))'
+      ':is(.activity-filters, .approvals-add, .approvals-edit) :is(input.settings-input, select.settings-input:not([multiple]))'
     )
     expect(toolbar).toContain('height: 32px;')
     expect(toolbar).toContain('border-color: var(--border-strong);')
@@ -68,5 +68,14 @@ describe('listes déroulantes (fiche 311, 10 ; revue UI)', () => {
 
   it('transition coupée quand on réduit les animations', () => {
     expect(stoppedWhenReduced(motion, closed, 'transition')).toBe(true)
+  })
+
+  it('rangées de champs à côté d’un bouton, toutes : barre de Mon activité, ajout et modification d’une règle (troisième revue)', () => {
+    const selector = /:is\(([^)]*)\)\s*:is\(input\.settings-input/.exec(styles)?.[1] ?? ''
+    expect(selector.split(',').map((s) => s.trim())).toEqual([
+      '.activity-filters',
+      '.approvals-add',
+      '.approvals-edit'
+    ])
   })
 })

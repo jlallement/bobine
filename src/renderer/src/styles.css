@@ -6853,7 +6853,7 @@ select.settings-input:not([multiple]):hover:not(:disabled) {
   border-color: var(--border-strong);
 }
 
-:is(.activity-filters, .approvals-add)
+:is(.activity-filters, .approvals-add, .approvals-edit)
   :is(input.settings-input, select.settings-input:not([multiple])) {
   height: 32px;
   border-color: var(--border-strong);
