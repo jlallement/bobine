@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationSpace, ConversationSummary } from '@shared/agent'
-import type { AttentionKind, AttentionState } from '@shared/attention'
+import type { AttentionDetails, AttentionKind, AttentionState } from '@shared/attention'
 import { inboxEntries } from '@shared/inbox'
 import '../../home.css'
 
@@ -11,7 +11,10 @@ const ORDER: readonly AttentionKind[] = ['request', 'error', 'done']
 export interface AwayGroup {
   kind: AttentionKind
   count: number
-  /** La conversation que le lien ouvre : la plus ancienne qui attend (comme la liste, fiche 149). */
+  /**
+   * La conversation que le lien ouvre : celle qui attend depuis le plus longtemps (début de
+   * l'attente, comme la liste, fiche 149 ; à défaut, l'heure de sa dernière modification).
+   */
   first: ConversationSummary
 }
 
@@ -24,13 +27,15 @@ export function awayGroups(
   conversations: readonly ConversationSummary[],
   attention: AttentionState,
   activeId: string | null,
-  space: ConversationSpace
+  space: ConversationSpace,
+  /** Début de chaque attente : sans lui, le tri se ferait sur l'heure de modification. */
+  details: AttentionDetails = {}
 ): AwayGroup[] {
   const shown = conversations.filter(
     (c) =>
       c.id !== activeId && !c.archived && !c.roundtable && (c.space ?? 'code') === space && !c.draft
   )
-  const entries = inboxEntries(shown, attention)
+  const entries = inboxEntries(shown, attention, details)
   return ORDER.flatMap((kind) => {
     const of = entries.filter((e) => e.kind === kind)
     const first = of[0]

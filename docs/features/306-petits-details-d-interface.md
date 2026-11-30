@@ -114,3 +114,14 @@ Pas de nouvelle dépendance.
     marge basse) le temps du geste ; le fil n'était plus « en bas ». Correction : la bobine prend
     la place de l'indicateur dans le flux (mêmes marges), rien ne dépasse.
 
+### 2026-11-30 — revue d'intégration (« Pendant votre absence »)
+
+- **Soupçon prouvé puis corrigé** : `awayGroups` appelait `inboxEntries` sans le détail des
+  attentes ; « la plus ancienne » était triée sur `updatedAt` (dernière modification), pas sur le
+  début de l'attente comme la liste (fiche 149). Le lien ouvrait donc parfois une conversation qui
+  attendait depuis moins longtemps. `awayGroups` reçoit `attentionDetails` (par `useHomeExtras`,
+  depuis `App`) ; détail absent ou d'une autre attente : l'heure de modification, comme avant.
+- **Essais** (`home.test.tsx`) : preuve rouge (deux groupes, ordres de modification et d'attente
+  inversés), détail absent, vide ou périmé (comportement d'avant), crochet qui transmet le
+  détail ; les essais existants inchangés.
+

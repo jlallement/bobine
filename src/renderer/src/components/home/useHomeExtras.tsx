@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import type { AgentSettingsView, ConversationSpace, ConversationSummary } from '@shared/agent'
-import type { AttentionState } from '@shared/attention'
+import type { AttentionDetails, AttentionState } from '@shared/attention'
 import { localDay } from '@shared/tips'
 import { homeTipOfDay } from '../../home-tips'
 import { AwayLine, awayGroups } from './AwayLine'
@@ -13,6 +13,8 @@ import { HomeTipLine } from './HomeTip'
 export function useHomeExtras(c: {
   list: readonly ConversationSummary[]
   attention: AttentionState
+  /** Début de chaque attente (« Pendant votre absence » ouvre celle qui attend depuis le plus longtemps). */
+  attentionDetails?: AttentionDetails | undefined
   activeId: string | null
   settings: Pick<AgentSettingsView, 'preferences' | 'quickEntry'> | null
   select: (id: string) => unknown
@@ -21,10 +23,10 @@ export function useHomeExtras(c: {
   /** Juste après l'accueil du premier lancement : ses deux liens d'aide suffisent. */
   firstConversation: boolean
 }): { away: ReactNode; tip: ReactNode } {
-  const { list, attention, activeId, space, settings, firstConversation } = c
+  const { list, attention, attentionDetails, activeId, space, settings, firstConversation } = c
   const groups = useMemo(
-    () => awayGroups(list, attention, activeId, space),
-    [list, attention, activeId, space]
+    () => awayGroups(list, attention, activeId, space, attentionDetails),
+    [list, attention, attentionDetails, activeId, space]
   )
   const enabled = settings?.preferences.tipsEnabled ?? false
   const tip = useMemo(

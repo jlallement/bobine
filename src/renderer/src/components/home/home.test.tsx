@@ -7,7 +7,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { t } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSettingsView, ConversationSummary } from '@shared/agent'
-import type { AttentionState } from '@shared/attention'
+import type { AttentionDetails, AttentionState } from '@shared/attention'
 import { DEFAULT_PREFERENCES } from '@shared/preferences'
 import { setKeyNotation } from '@shared/shortcuts'
 import type { HomeTip } from '../../home-tips'
@@ -265,5 +265,65 @@ describe('« Pendant votre absence »', () => {
     rerender({ attention: {} })
     render(<>{result.current.away}</>)
     expect(screen.queryByTestId('home-away')).toBeNull()
+  })
+
+  it('bug : le lien ouvre celle qui attend depuis le plus longtemps, pas la moins récemment modifiée', () => {
+    // a modifiée avant b, mais b attend depuis plus longtemps (début de l'attente, `since`).
+    const attention: AttentionState = { a: 'request', b: 'request', c: 'done', d: 'done' }
+    const details: AttentionDetails = {
+      a: { reason: 'question', since: Date.parse('2026-11-29T09:30:00.000Z') },
+      b: { reason: 'permission', since: Date.parse('2026-11-29T09:10:00.000Z') },
+      c: { reason: 'done', since: Date.parse('2026-11-29T11:00:00.000Z') },
+      d: { reason: 'done', since: Date.parse('2026-11-29T10:30:00.000Z') }
+    }
+    const list2 = [
+      conv('a', { updatedAt: '2026-11-29T07:00:00.000Z' }),
+      conv('b', { updatedAt: '2026-11-29T12:00:00.000Z' }),
+      conv('c', { updatedAt: '2026-11-29T06:00:00.000Z' }),
+      conv('d', { updatedAt: '2026-11-29T12:00:00.000Z' })
+    ]
+    expect(
+      awayGroups(list2, attention, null, 'code', details).map((g) => [g.kind, g.count, g.first.id])
+    ).toEqual([
+      ['request', 2, 'b'],
+      ['done', 2, 'd']
+    ])
+  })
+
+  it('détail absent ou d’une autre attente (l’état a bougé) : l’heure de modification, comme avant', () => {
+    const attention: AttentionState = { a: 'done', b: 'done' }
+    // b : détail d'une demande alors que l'attente est « réponse à lire » → ignoré.
+    const details: AttentionDetails = { b: { reason: 'question', since: 0 } }
+    expect(awayGroups(list, attention, null, 'code', details)[0]?.first.id).toBe('b')
+    expect(awayGroups(list, attention, null, 'code', {})[0]?.first.id).toBe('b')
+    expect(awayGroups(list, attention, null, 'code')[0]?.first.id).toBe('b')
+    // a attend depuis plus longtemps (détail connu) : a passe devant b.
+    const older: AttentionDetails = { a: { reason: 'done', since: 0 } }
+    expect(awayGroups(list, attention, null, 'code', older)[0]?.first.id).toBe('a')
+  })
+
+  it('le crochet transmet le début des attentes', () => {
+    const attention: AttentionState = { a: 'done', b: 'done' }
+    const attentionDetails: AttentionDetails = {
+      a: { reason: 'done', since: 1 },
+      b: { reason: 'done', since: 2 }
+    }
+    const select = vi.fn()
+    const { result } = renderHook(() =>
+      useHomeExtras({
+        list,
+        attention,
+        attentionDetails,
+        activeId: null,
+        settings: null,
+        select,
+        space: 'code',
+        fill: vi.fn(),
+        firstConversation: false
+      })
+    )
+    render(<>{result.current.away}</>)
+    fireEvent.click(screen.getByTestId('home-away-link'))
+    expect(select).toHaveBeenCalledWith('a')
   })
 })
