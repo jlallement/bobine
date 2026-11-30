@@ -138,6 +138,51 @@ describe('Réglages › Conversations : skills Office (fiche 296)', () => {
     expect(screen.getByTestId('office-skills-command')).toBeTruthy()
   })
 
+  // Fiche 307 (T5 de la recette de la 1.3.0-beta.2) : le bouton ne changeait pas du tout.
+  it('« Copier » devient une coche « Copié », comme les autres boutons Copier, puis revient', async () => {
+    mock({ tools: { state: 'missing', missing: ['openpyxl'] } })
+    card(true)
+    await screen.findByTestId('office-skills-missing')
+    const button = () => screen.getByTestId('office-skills-copy')
+    expect(button().querySelector('.copy-check')).toBeNull()
+    expect(text(button())).toBe('Copier')
+    await act(async () => {
+      fireEvent.click(button())
+    })
+    expect(button().querySelector('.copy-check')).not.toBeNull()
+    expect(text(button())).toBe('Copié')
+    await waitFor(() => expect(text(button())).toBe('Copier'), { timeout: 3000 })
+    expect(button().querySelector('.copy-check')).toBeNull()
+    // La ligne qui dit quoi faire ensuite reste, elle.
+    expect(screen.getByTestId('office-skills-copied')).toBeTruthy()
+  })
+
+  it('copie refusée : le bouton dit « Copie impossible », sans coche', async () => {
+    mock({ tools: { state: 'missing', missing: ['openpyxl'] } })
+    writeText.mockRejectedValueOnce(new Error('refusé'))
+    card(true)
+    await screen.findByTestId('office-skills-missing')
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('office-skills-copy'))
+    })
+    expect(screen.getByTestId('office-skills-copy').querySelector('.copy-check')).toBeNull()
+    expect(text(screen.getByTestId('office-skills-copy'))).toBe('Copie impossible')
+    expect(screen.queryByTestId('office-skills-copied')).toBeNull()
+  })
+
+  it('deux clics de suite : une copie chacun, la ligne « copiée » une seule fois', async () => {
+    mock({ tools: { state: 'missing', missing: ['openpyxl'] } })
+    card(true)
+    await screen.findByTestId('office-skills-missing')
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('office-skills-copy'))
+      fireEvent.click(screen.getByTestId('office-skills-copy'))
+    })
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(screen.getAllByTestId('office-skills-copied')).toHaveLength(1)
+    expect(text(screen.getByTestId('office-skills-copy'))).toBe('Copié')
+  })
+
   it('« Vérifier » relance la vérification et annonce le résultat une fois', async () => {
     mock({ tools: { state: 'missing', missing: ['openpyxl'] } })
     card(true)

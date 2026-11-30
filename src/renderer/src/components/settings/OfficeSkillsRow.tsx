@@ -1,4 +1,4 @@
-import { CircleCheck, Copy, Info, TriangleAlert } from 'lucide-react'
+import { Check, CircleCheck, Copy, Info, TriangleAlert } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
@@ -11,6 +11,7 @@ import {
 import type { Preferences } from '@shared/preferences'
 import { onOfficeSkillsReveal } from '../../open-settings'
 import { officeSkillsApi, platformFeatures, revealLabelKey } from '../../platform-features'
+import { useCopyFeedback } from '../common/useCopyFeedback'
 import { SettingsCard, SettingsTitle } from './rows'
 
 /** Repère d'un chemin dans un texte traduit, remplacé par le chemin en `<code>`. */
@@ -248,9 +249,13 @@ function EnabledLines({
   )
 }
 
-/** Commande à coller, en entier, sans ligatures, et son bouton « Copier ». */
-function CommandBlock({ command, onCopy }: { command: string; onCopy: () => void }) {
+/**
+ * Commande à coller, en entier, sans ligatures, et son bouton « Copier » : il devient une coche
+ * « Copié » comme les autres (fiche 306, `useCopyFeedback` ; fiche 307).
+ */
+function CommandBlock({ command, onCopied }: { command: string; onCopied: (ok: boolean) => void }) {
   const { t } = useTranslation()
+  const { state, copy } = useCopyFeedback()
   return (
     <div className="office-command">
       <pre
@@ -263,11 +268,19 @@ function CommandBlock({ command, onCopy }: { command: string; onCopy: () => void
       <button
         type="button"
         className="btn small office-command-copy"
-        onClick={onCopy}
+        onClick={() => void copy(command).then(onCopied)}
         data-testid="office-skills-copy"
       >
-        <Copy size={13} aria-hidden />
-        {t('settings.conversation.officeSkills.copy')}
+        {state === 'done' ? (
+          <Check size={13} aria-hidden className="copy-check" />
+        ) : (
+          <Copy size={13} aria-hidden />
+        )}
+        {state === 'done'
+          ? t('copy.done')
+          : state === 'failed'
+            ? t('copy.failed')
+            : t('settings.conversation.officeSkills.copy')}
       </button>
       {/* Ce que la commande utilisera, dit sans détour (revue de la fiche 296). */}
       <p className="office-why office-command-note" data-testid="office-skills-python-note">
@@ -358,17 +371,12 @@ export function OfficeSkillsCard({
   }
   const open = (target: OfficeOpenTarget) => void officeSkillsApi()?.open(target)
   const command = status?.tools?.state === 'missing' ? officeCommand(status.node) : undefined
-  const copy = () => {
-    if (!command) return
-    navigator.clipboard.writeText(command).then(
-      () => {
-        setCopied(true)
-        setAnnounced(t('settings.conversation.officeSkills.copied'))
-      },
-      () => {
-        setCopied(false)
-        setAnnounced(t('settings.conversation.officeSkills.copyFailed'))
-      }
+  const onCopied = (ok: boolean) => {
+    setCopied(ok)
+    setAnnounced(
+      ok
+        ? t('settings.conversation.officeSkills.copied')
+        : t('settings.conversation.officeSkills.copyFailed')
     )
   }
   const shown = status && status.enabled === enabled ? status : undefined
@@ -413,7 +421,9 @@ export function OfficeSkillsCard({
             ) : (
               shown && <EnabledLines status={shown} copied={copied} onCheck={check} onOpen={open} />
             )}
-            {supported && enabled && command && <CommandBlock command={command} onCopy={copy} />}
+            {supported && enabled && command && (
+              <CommandBlock command={command} onCopied={onCopied} />
+            )}
             {/* Une seule région annoncée, remplie après un geste (jamais à l'ouverture). */}
             <span className="sr-only" role="status" aria-live="polite">
               {announced}

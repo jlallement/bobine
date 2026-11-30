@@ -2,11 +2,11 @@
  * Copier → coche (fiche 306) : le même retour partout, 1,5 s, réarmé à chaque copie ; un échec
  * dit ; rien après le démontage ; presse-papiers absent : un échec, pas une exception.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { t } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CopyButton } from './CopyButton'
-import { COPY_FEEDBACK_MS } from './useCopyFeedback'
+import { COPY_FEEDBACK_MS, useCopyFeedback } from './useCopyFeedback'
 
 let writeText: ReturnType<typeof vi.fn>
 const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
@@ -90,5 +90,20 @@ describe('CopyButton : copier → coche', () => {
     expect(button().tagName).toBe('BUTTON')
     expect(button().getAttribute('type')).toBe('button')
     expect(button().getAttribute('title')).toBe('Copier la commande')
+  })
+})
+
+describe('useCopyFeedback : la copie dit si elle a réussi (fiche 307)', () => {
+  it('réussie : vrai ; refusée ou presse-papiers absent : faux, sans exception', async () => {
+    const { result } = renderHook(() => useCopyFeedback())
+    await act(async () => expect(await result.current.copy('a')).toBe(true))
+    expect(result.current.state).toBe('done')
+    writeText.mockRejectedValueOnce(new Error('refusé'))
+    await act(async () => expect(await result.current.copy('b')).toBe(false))
+    expect(result.current.state).toBe('failed')
+    writeText.mockImplementationOnce(() => {
+      throw new Error('absent')
+    })
+    await act(async () => expect(await result.current.copy('c')).toBe(false))
   })
 })

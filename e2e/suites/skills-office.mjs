@@ -140,6 +140,8 @@ export async function skillsOfficeSuite(scheme) {
           // « Copier » : commande copiée, rien lancé.
           await ui.click(ui.$('office-skills-copy'))
           await ui.waitFor(`!!${ui.$('office-skills-copied')}`)
+          // Fiche 307 (T5) : le bouton devient une coche « Copié », comme les autres (1,5 s).
+          await ui.waitFor(`!!${ui.$('office-skills-copy')}?.querySelector('.copy-check')`, 1000)
           check(
             (await main.evaluate(`require('electron').clipboard.readText()`)) === command,
             '« Copier » : la commande dans le presse-papiers, octet pour octet'
