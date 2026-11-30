@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useRef, useState, type AnimationEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TranscriptItem } from '@shared/transcript'
-import type { WorkGroupData } from '@shared/work-groups'
+import { lastMergeFor, type WorkGroupData } from '@shared/work-groups'
 import { ipcErrorText } from '../../ipc-errors'
 import { outcomeOf } from './ChildProposals'
 import { rowMerge } from './Subtasks'
@@ -10,10 +10,25 @@ import type { ChildrenMergeState } from './SubtasksMerge'
 import type { RowWork } from './WorkGroupRow'
 import '../../work-group-fold.css'
 
+const IN_BASE = new Set(['merged', 'up-to-date'])
+
+/**
+ * Ligne de chaque travail dans la dernière fusion qui le touche (fiche 307) : un travail fusionné
+ * seul, puis l'autre, n'ont pas la même fusion.
+ */
+function ownRows(works: readonly RowWork[], items: readonly TranscriptItem[]) {
+  return works.map((w) => {
+    const id = w.card.childId
+    const merge = lastMergeFor(items, [id])
+    return { merge, row: merge?.rows.find((r) => r.childId === id) }
+  })
+}
+
 /**
  * La carte de groupe se replie après une fusion réussie (fiche 306) : ses travaux lancés (deux au
- * moins) sont dans la base par la même fusion finie, et le sont encore. Ses lignes passent sous
- * « Afficher les N travaux » ; le bilan de la fusion reste au pied de la carte.
+ * moins) sont dans la base, chacun par la dernière fusion qui le touche — la même ou plusieurs,
+ * dans n'importe quel ordre (fiche 307) —, et le sont encore ; la dernière fusion de la carte est
+ * finie. Ses lignes passent sous « Afficher les N travaux » ; le bilan reste au pied de la carte.
  */
 export function mergedIn(
   group: WorkGroupData,
@@ -33,15 +48,29 @@ export function mergedIn(
     return outcome === 'refuse' || outcome === 'here' || outcome === 'expired'
   })
   if (!settled) return false
-  return works.every((w) => {
-    const id = w.card.childId
-    const row = merge.rows.find((r) => r.childId === id)
-    const now = rowMerge(merging, id, items).mergeState
-    return (
-      (row?.state === 'merged' || row?.state === 'up-to-date') &&
-      (now === 'merged' || now === 'up-to-date')
-    )
+  const own = ownRows(works, items)
+  return works.every((w, i) => {
+    const now = rowMerge(merging, w.card.childId, items).mergeState
+    return IN_BASE.has(own[i]?.row?.state ?? '') && IN_BASE.has(now ?? '')
   })
+}
+
+/**
+ * Bilan d'une carte repliée dont les travaux sont entrés par plusieurs fusions (fiche 307) : le
+ * bilan de la dernière n'en compterait qu'une partie. `undefined` : une seule fusion.
+ */
+export function foldTally(
+  works: readonly RowWork[],
+  items: readonly TranscriptItem[]
+): { merged: number; upToDate: number; merges: number } | undefined {
+  const own = ownRows(works, items)
+  const merges = new Set(own.map((o) => o.merge?.runId ?? o.merge?.startedAt)).size
+  if (merges < 2) return undefined
+  return {
+    merged: own.filter((o) => o.row?.state === 'merged').length,
+    upToDate: own.filter((o) => o.row?.state === 'up-to-date').length,
+    merges
+  }
 }
 
 /**

@@ -14,7 +14,6 @@ import {
   mergeActive,
   mergeBlockReasons,
   mergeable,
-  mergedRows,
   mergeSummary,
   resolvedGone,
   resolvedLeft,
@@ -28,7 +27,7 @@ import {
 import { currentLocale } from '@shared/i18n/format'
 import { translate, type Message } from '@shared/i18n/message'
 import type { TranscriptItem } from '@shared/transcript'
-import type { CommitRequest, StashOutcome } from '@shared/worktree-cycle'
+import type { CommitRequest } from '@shared/worktree-cycle'
 import { lastMergeFor } from '@shared/work-groups'
 import {
   forgetPlans,
@@ -40,7 +39,8 @@ import {
   subscribePlans
 } from './merge-plan-store'
 import { ipcErrorText } from '../../ipc-errors'
-import { MainDirtyCard, stashSentence } from '../panel/MainDirtyCard'
+import { MainDirtyCard } from '../panel/MainDirtyCard'
+import { MergeResult, type MergeTally } from './SubtasksMergeResult'
 import { ReasonButton } from '../common/ReasonButton'
 
 /**
@@ -274,6 +274,8 @@ const TEXTS = {
   }
 } as const
 type Vocabulary = keyof typeof TEXTS
+/** Textes d'une carte de fusion (« travaux » ou « filles »). */
+export type MergeTexts = (typeof TEXTS)[Vocabulary]
 
 /** Pastille de la fusion sur la ligne d'une fille (ou d'un travail d'une carte de groupe). */
 export function MergeRowBadge({
@@ -304,21 +306,6 @@ export function MergeRowBadge({
       {cleaned && ` · ${t(TEXTS[works ? 'works' : 'children'].cleaned)}`}
     </span>
   )
-}
-
-/** Durée d'une fusion : « < 1 s », « 12 s », « 1 min 5 s ». */
-function useDuration(): (ms: number) => string {
-  const { t } = useTranslation()
-  return (ms) => {
-    // Jamais « 0 s » ni « 1 s » pour une fusion éclair : « < 1 s » (fiche 266).
-    if (ms < 1000) return t('transcript.duration.underSecond')
-    const total = Math.round(ms / 1000)
-    if (total < 60) return t('childrenMerge.duration.seconds', { count: total })
-    return t('childrenMerge.duration.minutes', {
-      minutes: Math.floor(total / 60),
-      seconds: total % 60
-    })
-  }
 }
 
 /** Liste de titres entre guillemets de la langue : « A » et « B ». */
@@ -357,7 +344,8 @@ export function SubtasksMergeFooter({
   verdicts,
   works = false,
   extra,
-  onReview
+  onReview,
+  tally
 }: {
   motherId: string
   state: ChildrenMergeState
@@ -373,6 +361,11 @@ export function SubtasksMergeFooter({
    * boutons, avant les autres ; dans sa propre rangée quand il n'y en a pas (revue du lot 264).
    */
   extra?: ReactNode
+  /**
+   * Carte de groupe repliée dont les travaux sont entrés par plusieurs fusions (fiche 307) : le
+   * bilan les compte tous, pas seulement ceux de la dernière.
+   */
+  tally?: MergeTally | undefined
 }) {
   const { t } = useTranslation()
   const titles = useTitles()
@@ -456,7 +449,8 @@ export function SubtasksMergeFooter({
           review={reviewRow}
           gone={resolvedGone(merge, plan)}
           titles={titles}
-          vocabulary={vocabulary}
+          texts={TEXTS[vocabulary]}
+          tally={tally}
         />
       )}
       {reviewRow && (
@@ -755,109 +749,6 @@ function MergeProgress({
       {children}
     </div>
   )
-}
-
-/** Issue de la dernière fusion : fusionnées et durée, arrêt, conflit ou échec. */
-function MergeResult({
-  merge,
-  conflict,
-  review,
-  gone,
-  titles,
-  vocabulary
-}: {
-  merge: ChildrenMerge & { interrupted?: true }
-  conflict: ChildrenMergeRow | undefined
-  /** Conflit résolu par son agent, à relire avant de fusionner (fiche 289). */
-  review: ChildrenMergeRow | undefined
-  /** Le même, mais son dossier de travail ou sa branche n'existent plus (fiche 289). */
-  gone: ChildrenMergeRow | undefined
-  titles: (list: readonly string[]) => string
-  vocabulary: Vocabulary
-}) {
-  const { t } = useTranslation()
-  const texts = TEXTS[vocabulary]
-  const duration = useDuration()
-  const merged = merge.rows.filter((r) => r.state === 'merged').length
-  const upToDate = merge.rows.filter((r) => r.state === 'up-to-date').length
-  const cleaned = mergedRows(merge).filter((r) => r.cleaned).length
-  const failed = merge.rows.find((r) => r.state === 'failed' && merge.status === 'failed')
-  const sentences: string[] = []
-  if (conflict) {
-    sentences.push(
-      t('childrenMerge.result.conflict', {
-        title: titles([conflict.title]),
-        files: (conflict.files ?? []).join(', ')
-      })
-    )
-  } else if (failed) {
-    sentences.push(
-      t('childrenMerge.result.failed', { title: titles([failed.title]), error: failed.error ?? '' })
-    )
-  } else if (gone) {
-    sentences.push(t('childrenMerge.result.reviewGone', { title: titles([gone.title]) }))
-  } else if (review) {
-    // L'action d'abord (revue UX/BA) : la ligne à relire, puis ce qui est déjà entré dans la base.
-    sentences.push(
-      t('childrenMerge.result.review', {
-        title: titles([review.title]),
-        files: (review.files ?? []).join(', '),
-        base: merge.base
-      })
-    )
-    if (merged > 0) {
-      sentences.push(t('childrenMerge.result.reviewMerged', { count: merged, base: merge.base }))
-    }
-  } else if (merge.status === 'done') {
-    sentences.push(
-      t(texts.done, {
-        count: merged,
-        base: merge.base,
-        duration: duration((merge.endedAt ?? merge.startedAt) - merge.startedAt)
-      })
-    )
-  } else {
-    sentences.push(
-      t(merge.interrupted ? texts.interrupted : texts.stopped, {
-        count: merged,
-        base: merge.base
-      })
-    )
-  }
-  if (upToDate > 0) sentences.push(t('childrenMerge.result.upToDate', { count: upToDate }))
-  if (cleaned > 0) sentences.push(t('childrenMerge.result.cleaned', { count: cleaned }))
-  const stash = stashOutcome(merge)
-  if (stash) sentences.push(stashSentence(stash))
-  const ok = merge.status === 'done'
-  return (
-    <div
-      className={`subtasks-merge-result${ok ? ' ok' : conflict || failed || gone ? ' err' : review ? ' warn' : ''}`}
-      data-testid="subtasks-merge-result"
-      data-status={merge.status}
-    >
-      {ok ? (
-        <Check size={13} />
-      ) : conflict || failed || review || gone ? (
-        <CircleExclamationPoint size={13} />
-      ) : null}
-      {review ? (
-        <span>
-          <strong>{sentences[0]}</strong> {sentences.slice(1).join(' ')}
-        </span>
-      ) : (
-        <span>{sentences.join(' ')}</span>
-      )}
-    </div>
-  )
-}
-
-/** Issue de la mise de côté d'une fusion finie (fiche 123), telle que la barre du worktree la dit. */
-function stashOutcome(merge: ChildrenMerge): StashOutcome | undefined {
-  const { stash } = merge
-  if (stash?.state === 'failed') {
-    return { restored: false, count: stash.count, ref: stash.ref, conflicts: stash.conflicts }
-  }
-  return stash?.state === 'restored' ? { restored: true, count: stash.count } : undefined
 }
 
 /** Le conseil de la mère sous le bilan : rien de recommandé, ou ce qu'elle recommande (fiche 160). */

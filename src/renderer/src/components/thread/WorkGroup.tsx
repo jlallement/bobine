@@ -21,7 +21,13 @@ import { RoleRequestBubble, useNow } from './WorkCard'
 import { LaunchedRow, type RowWork } from './WorkGroupRow'
 import { WorkLayoutContext } from './work-layout-context'
 import { takeFreeFocus } from './card-focus'
-import { cleanableWorks, mergedIn, useMergeFold, WorkGroupFoldLine } from './WorkGroupFold'
+import {
+  cleanableWorks,
+  foldTally,
+  mergedIn,
+  useMergeFold,
+  WorkGroupFoldLine
+} from './WorkGroupFold'
 import { currentReport, relayOf, workState, type WorkState } from './work-card'
 
 /**
@@ -257,6 +263,7 @@ export function WorkGroup({
               verdicts={verdicts}
               works={works}
               items={items}
+              folded={fold.merged}
             />
           )}
     </div>
@@ -270,7 +277,8 @@ function GroupMergeFoot({
   merging,
   verdicts,
   works,
-  items
+  items,
+  folded
 }: {
   motherId: string
   info: SubtasksInfo
@@ -278,6 +286,8 @@ function GroupMergeFoot({
   verdicts: ReadonlyMap<string, ChildVerdict>
   works: readonly RowWork[]
   items: readonly TranscriptItem[]
+  /** Tous ses travaux sont dans la base (carte repliée) : le bilan les compte tous (fiche 307). */
+  folded: boolean
 }) {
   const { t } = useTranslation()
   if (!info.merge) return null
@@ -325,6 +335,7 @@ function GroupMergeFoot({
         actions={info.merge}
         verdicts={verdicts}
         works
+        {...(folded ? { tally: foldTally(works, items) } : {})}
         onReview={info.onReview}
         extra={
           // Rien à voir quand tous les travaux sont en lecture seule (fiche 272, recette).

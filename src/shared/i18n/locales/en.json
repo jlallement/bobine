@@ -6433,6 +6433,8 @@
       "result": {
         "done_one": "{{count}} task merged into {{base}} in {{duration}}.",
         "done_other": "{{count}} tasks merged into {{base}} in {{duration}}.",
+        "doneInSteps_one": "{{count}} task merged into {{base}} in {{merges}} merges.",
+        "doneInSteps_other": "{{count}} tasks merged into {{base}} in {{merges}} merges.",
         "stopped_one": "Merge stopped: {{count}} task merged into {{base}}, the others are still waiting.",
         "stopped_other": "Merge stopped: {{count}} tasks merged into {{base}}, the others are still waiting.",
         "interrupted_one": "Merge interrupted when the app was closed: {{count}} task merged into {{base}}.",

@@ -1602,6 +1602,108 @@ describe('fusion qui rentre : la carte se replie (fiche 306)', () => {
     expect(screen.queryByTestId('work-group-fold-clean')).toBeNull()
   })
 
+  /**
+   * Fiche 307 (T4 de la recette de la 1.3.0-beta.2) : un travail fusionné seul (l'autre attendait
+   * un accord), l'autre ensuite. La carte disait « 2 fusionnés » sans se replier, ni « Nettoyer »,
+   * et son bilan « 1 travail fusionné ».
+   */
+  const inTwoMerges = (first: string, second: string) => [
+    ...working(),
+    report(9, 'a'),
+    mergeItem(10, 'done', [{ childId: first, state: 'merged' }], {
+      runId: 'run-1',
+      endedAt: T0 + 1000
+    }),
+    mergeItem(11, 'done', [{ childId: second, state: 'merged' }], {
+      runId: 'run-2',
+      startedAt: T0 + 60_000,
+      endedAt: T0 + 61_000
+    })
+  ]
+
+  it('fusionnés en deux fois, dans un ordre ou l’autre : repliée, « Nettoyer », bilan des deux', async () => {
+    cleanupWith(vi.fn(async () => undefined))
+    for (const [first, second] of [
+      ['a', 'b'],
+      ['b', 'a']
+    ] as const) {
+      const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')], false)
+      const { unmount } = view(inTwoMerges(first, second), info(kids(), { merge: actions }))
+      await screen.findByTestId('work-group-fold')
+      expect(screen.getByTestId('work-group').hasAttribute('data-folded')).toBe(true)
+      expect(rowsOf()?.hasAttribute('hidden')).toBe(true)
+      await screen.findByTestId('work-group-fold-clean')
+      expect(screen.getByTestId('subtasks-merge-result').textContent).toContain(
+        '2 travaux fusionnés dans main en 2 fois.'
+      )
+      unmount()
+      resetPlans()
+    }
+  })
+
+  it('fusionnés en deux fois, mais l’un repris depuis (nouveaux commits) : pas replié', async () => {
+    const actions = mergeActions([candidate('a', 'ready'), candidate('b', 'merged')])
+    view(inTwoMerges('a', 'b'), info(kids(), { merge: actions }))
+    await screen.findByTestId('subtasks-merge-result')
+    await waitFor(() => expect(actions.plan).toHaveBeenCalled())
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+  })
+
+  it('le premier fusionné, le second en conflit à la fusion suivante : pas replié', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'conflict')])
+    view(
+      [
+        ...working(),
+        report(9, 'a'),
+        mergeItem(10, 'done', [{ childId: 'a', state: 'merged' }], { runId: 'run-1' }),
+        mergeItem(11, 'conflict', [{ childId: 'b', state: 'conflict', files: ['b.ts'] }], {
+          runId: 'run-2'
+        })
+      ],
+      info(kids(), { merge: actions })
+    )
+    await screen.findByTestId('subtasks-merge-result')
+    expect(screen.queryByTestId('work-group-fold')).toBeNull()
+  })
+
+  it('l’un fusionné, l’autre en conflit dans la même fusion puis fusionné seul : repliée, bilan juste', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
+    view(
+      [
+        ...working(),
+        report(9, 'a'),
+        mergeItem(
+          10,
+          'conflict',
+          [
+            { childId: 'a', state: 'merged' },
+            { childId: 'b', state: 'conflict', files: ['b.ts'] }
+          ],
+          { runId: 'run-1' }
+        ),
+        mergeItem(11, 'done', [{ childId: 'b', state: 'merged' }], {
+          runId: 'run-2',
+          startedAt: T0 + 60_000,
+          endedAt: T0 + 61_000
+        })
+      ],
+      info(kids(), { merge: actions })
+    )
+    await screen.findByTestId('work-group-fold')
+    expect(screen.getByTestId('subtasks-merge-result').textContent).toContain(
+      '2 travaux fusionnés dans main en 2 fois.'
+    )
+  })
+
+  it('une seule fusion pour les deux : le bilan reste celui d’avant (durée)', async () => {
+    const actions = mergeActions([candidate('a', 'merged'), candidate('b', 'merged')])
+    view(merged(), info(kids(), { merge: actions }))
+    await screen.findByTestId('work-group-fold')
+    const text = screen.getByTestId('subtasks-merge-result').textContent ?? ''
+    expect(text).toContain('2 travaux fusionnés dans main en ')
+    expect(text).not.toContain('fois')
+  })
+
   it('« Nettoyer » refusé : la raison dite, la suite pas tentée, le bouton de nouveau utilisable', async () => {
     const cleanup = vi.fn(async (id: string) => {
       if (id === 'a') throw new Error('Le travail répond encore')
