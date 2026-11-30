@@ -1,4 +1,5 @@
 import { CircleCheck, CircleDashed, CircleDot, LoaderCircle } from 'lucide-react'
+import { useState } from 'react'
 import type { PlanEntry } from '../../../../shared/acp-sdk.mts'
 import type { TranscriptItem } from '@shared/transcript'
 
@@ -26,12 +27,13 @@ export function PlanIcon({
  * cours, la tâche en cours a un cercle qui tourne (fiche 077).
  */
 export function PlanList({ entries, live = false }: { entries: PlanEntry[]; live?: boolean }) {
+  const done = useJustDone(entries)
   return (
     <ul className="plan-list">
       {entries.map((entry, i) => (
         <li
           key={i}
-          className={entry.status}
+          className={done.has(i) ? `${entry.status} just-done` : entry.status}
           {...(entry.status === 'in_progress' ? { 'aria-current': 'step' as const } : {})}
         >
           <PlanIcon status={entry.status} live={live} />
@@ -40,6 +42,40 @@ export function PlanList({ entries, live = false }: { entries: PlanEntry[]; live
       ))}
     </ul>
   )
+}
+
+/**
+ * Tâches qui viennent de passer à « faite » sous les yeux (fiche 311, 7) : leur coche se trace. Une
+ * liste montée déjà faite (conversation rouverte, carte du plan en fin de tour) ne bouge pas ; une
+ * tâche revenue à faire perd la marque (elle se tracera de nouveau à sa prochaine fin).
+ */
+export function useJustDone(entries: readonly PlanEntry[]): ReadonlySet<number> {
+  const statuses = entries.map((e) => e.status)
+  const [seen, setSeen] = useState(() => ({ statuses, done: NO_DONE }))
+  if (statuses.join() !== seen.statuses.join()) {
+    const done = nextDone(seen.statuses, statuses, seen.done)
+    // État ajusté pendant le rendu (motif documenté de React) : rendu de nouveau tout de suite.
+    setSeen({ statuses, done })
+    return done
+  }
+  return seen.done
+}
+
+const NO_DONE: ReadonlySet<number> = new Set()
+
+/** Marques après un changement de statuts : faites à l'instant ajoutées, défaites retirées. */
+export function nextDone(
+  before: readonly PlanEntry['status'][],
+  after: readonly PlanEntry['status'][],
+  done: ReadonlySet<number>
+): ReadonlySet<number> {
+  const next = new Set<number>()
+  after.forEach((status, i) => {
+    if (status !== 'completed') return
+    const was = before[i]
+    if (done.has(i) || (was !== undefined && was !== 'completed')) next.add(i)
+  })
+  return next
 }
 
 /** Dernier plan du fil, s'il y en a un. */

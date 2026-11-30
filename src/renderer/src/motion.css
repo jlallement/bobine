@@ -294,3 +294,42 @@
     animation: none;
   }
 }
+
+/*
+ * Plan (fiche 311, 7) : la coche d'une tâche qui vient d'être faite se trace (`just-done`,
+ * `useJustDone`), son libellé passe au gris en douceur, la barre de progression du panneau glisse.
+ * Le trait de la coche (≈ 8,5 de long) tient dans `stroke-dasharray: 9` : au repos, ou sans
+ * animation, elle est entière. Rien quand on réduit les animations.
+ */
+@keyframes plan-tick {
+  from {
+    stroke-dashoffset: 9;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.plan-list li {
+  transition: color 200ms ease;
+}
+
+.plan-list li.just-done svg path {
+  stroke-dasharray: 9;
+  animation: plan-tick 260ms var(--ease-out) 60ms both;
+}
+
+.plan-progress-bar > div {
+  transition: width 300ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-list li.just-done svg path {
+    animation: none;
+  }
+
+  .plan-list li,
+  .plan-progress-bar > div {
+    transition: none;
+  }
+}
