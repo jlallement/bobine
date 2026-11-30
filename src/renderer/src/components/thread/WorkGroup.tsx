@@ -128,7 +128,9 @@ export function WorkGroup({
   const fold = useMergeFold(mergedIn(group, works, merging, items, pending.length))
   return (
     <div
-      className={`work-group${fold.card.className}`}
+      // « Tout lancer » affiché : l'action principale de la carte, les « Lancer » des lignes
+      // passent en secondaire (une action pleine par groupe, fiche 170 ; fiche 311, 12).
+      className={`work-group${pending.length > 1 ? ' start-all' : ''}${fold.card.className}`}
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}

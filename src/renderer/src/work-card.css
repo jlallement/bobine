@@ -884,3 +884,36 @@ button.work-finding-where:hover {
     text-align: left;
   }
 }
+
+/*
+ * Carte de groupe avec « Tout lancer » (fiche 311, 12) : une seule action pleine par groupe
+ * (règle des actions, fiche 170). « Lancer » de chaque ligne en contour (secondaire), « Faire ici »
+ * en texte seul, comme « Refuser ». Mêmes boutons, mêmes libellés, même ordre au clavier ; une
+ * seule ligne à lancer (pas de « Tout lancer ») : son « Lancer » reste plein.
+ */
+.work-group.start-all .proposal-actions .btn.primary:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface);
+  background-image: none;
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.work-group.start-all
+  .proposal-actions
+  .btn.primary:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-2);
+  background-image: none;
+  border-color: var(--border-strong);
+}
+
+.work-group.start-all .proposal-actions [data-testid='proposal-here'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.work-group.start-all
+  .proposal-actions
+  [data-testid='proposal-here']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--surface-3);
+}

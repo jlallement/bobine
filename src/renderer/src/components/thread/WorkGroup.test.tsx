@@ -1718,3 +1718,59 @@ describe('fusion qui rentre : la carte se replie (fiche 306)', () => {
     expect((screen.getByTestId('work-group-fold-clean') as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe('carte de groupe : une seule action pleine (fiche 311, 12)', () => {
+  const rows = (...states: string[]): TranscriptItem[] => [
+    { kind: 'user', id: 1, text: 'Découpe' },
+    ...states.map((state, i) => proposal(i + 2, `T${i}`, `k-${i}`, state))
+  ]
+
+  it('« Tout lancer » affiché : la carte le dit (les « Lancer » des lignes passent en contour)', async () => {
+    view(rows('pending', 'pending'), info([]))
+    await act(async () => {})
+    const group = screen.getByTestId('work-group')
+    expect(within(group).getByTestId('work-group-start-all')).toBeTruthy()
+    expect(group.classList.contains('start-all')).toBe(true)
+    // Mêmes boutons et libellés qu'avant : seule leur allure change.
+    expect(within(group).getAllByTestId('proposal-start')).toHaveLength(2)
+    expect(within(group).getAllByTestId('proposal-here')).toHaveLength(2)
+  })
+
+  it('une seule ligne à lancer : pas de « Tout lancer », son « Lancer » reste plein', async () => {
+    view(rows('pending', 'decline'), info([]))
+    await act(async () => {})
+    const group = screen.getByTestId('work-group')
+    expect(within(group).queryByTestId('work-group-start-all')).toBeNull()
+    expect(group.classList.contains('start-all')).toBe(false)
+  })
+})
+
+describe('carte de groupe : CSS (fiche 311, 12)', () => {
+  it('« Lancer » en contour et « Faire ici » en texte seul, seulement avec « Tout lancer »', async () => {
+    const { default: css } = await import('../../work-card.css?raw')
+    // Règles relues dans la feuille (jsdom ne lit pas `var()` dans les raccourcis `background`).
+    const block = (selector: string) => {
+      const at = css.indexOf(selector)
+      return at < 0 ? '' : css.slice(at, css.indexOf('}', at)).replace(/\s+/g, ' ')
+    }
+    const launch = block(
+      ".work-group.start-all .proposal-actions .btn.primary:not(:disabled):not([aria-disabled='true']) {"
+    )
+    expect(launch).toContain('background: var(--surface);')
+    expect(launch).toContain('background-image: none;')
+    expect(launch).toContain('border-color: var(--border-strong);')
+    expect(
+      block(".work-group.start-all .proposal-actions [data-testid='proposal-here'] {")
+    ).toContain('border-color: transparent;')
+    // Aucune autre règle ne change l'action principale des lignes hors de « Tout lancer ».
+    const selectors = css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((rule: string) => (rule.split('{')[0] ?? '').replace(/\s+/g, ' ').trim())
+    const primaries = selectors.filter(
+      (sel: string) => sel.includes('proposal-actions') && sel.includes('.btn.primary')
+    )
+    expect(primaries.length).toBeGreaterThan(0)
+    for (const sel of primaries) expect(sel).toContain('.start-all')
+  })
+})
