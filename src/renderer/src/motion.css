@@ -409,3 +409,15 @@
     transition: none;
   }
 }
+
+/*
+ * Changement d'allure (thème, mode, accent, densité) : aucune transition CSS pendant qu'il se fait
+ * (`holdTransitions`, seconde revue UI). Les couleurs passent d'un coup, sous le fondu enchaîné de
+ * toute la fenêtre ; sinon des éléments rejouaient après lui leur propre transition depuis
+ * l'ancienne allure.
+ */
+html.appearance-switching *,
+html.appearance-switching *::before,
+html.appearance-switching *::after {
+  transition: none !important;
+}

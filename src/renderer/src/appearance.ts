@@ -111,6 +111,33 @@ let watching = false
 const darkQuery = () => window.matchMedia?.('(prefers-color-scheme: dark)')
 
 /** Variante du mode affiché (`data-palette`) : Nuit noire, Fjord, Fjord nuit, Aurore, Aurore nuit, ou rien. */
+/** Classe qui retient les transitions CSS pendant un changement d'allure (seconde revue UI). */
+export const SWITCHING_CLASS = 'appearance-switching'
+let holds = 0
+
+/**
+ * Retient toutes les transitions CSS pendant un changement d'allure, jusqu'à `until` puis deux
+ * images : sans cela, une fois la fenêtre passée au clair, les listes et le texte des segments
+ * rejouaient leur propre transition de couleur depuis l'ancienne (éclair sombre, texte presque
+ * blanc sur la pastille claire). Plusieurs changements qui se chevauchent : la classe reste
+ * jusqu'à la fin du dernier.
+ */
+export function holdTransitions(until: Promise<void> = Promise.resolve()): void {
+  holds += 1
+  document.documentElement.classList.add(SWITCHING_CLASS)
+  const release = () => {
+    holds = Math.max(0, holds - 1)
+    if (holds === 0) document.documentElement.classList.remove(SWITCHING_CLASS)
+  }
+  void until.then(() => requestAnimationFrame(() => requestAnimationFrame(release)))
+}
+
+/** macOS change seul de mode (clair ↔ sombre) : thème de l'autre mode, transitions retenues. */
+function onModeChange(): void {
+  holdTransitions()
+  applyPalette()
+}
+
 function applyPalette(): void {
   if (!current) return
   const palette = paletteFor(current, darkQuery()?.matches ?? false)
@@ -181,8 +208,12 @@ export function applyAppearance(source: AppearanceSource): void {
     fading = pending
     document.startViewTransition(() => {
       if (fading === pending) fading = null
+      if (!modeChanges) return applyNow(pending.source)
+      // Le mode change par macOS, un peu après : transitions retenues jusque-là.
+      const settled = modeSettled(source.preferences.theme)
+      holdTransitions(settled)
       applyNow(pending.source)
-      return modeChanges ? modeSettled(source.preferences.theme) : undefined
+      return settled
     })
     return
   }
@@ -190,6 +221,7 @@ export function applyAppearance(source: AppearanceSource): void {
 }
 
 function applyNow(source: AppearanceSource): void {
+  holdTransitions()
   const prefs = source.preferences
   const root = document.documentElement.style
   root.setProperty('--conv-font', conversationFontCss(prefs.conversationFont))
@@ -213,7 +245,7 @@ function applyNow(source: AppearanceSource): void {
   // Le mode change (« Système » suit macOS) : le thème choisi pour l'autre mode.
   if (!watching) {
     watching = true
-    darkQuery()?.addEventListener('change', applyPalette)
+    darkQuery()?.addEventListener('change', onModeChange)
   }
   // Taille du texte peut-être changée : la zone de saisie recalcule sa hauteur (fiche 294).
   window.dispatchEvent(new Event(APPEARANCE_APPLIED))

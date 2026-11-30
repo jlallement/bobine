@@ -198,6 +198,74 @@ describe('un seul fondu par changement (revue UI de la fiche 311)', () => {
   })
 })
 
+describe('transitions retenues pendant un changement d’allure (seconde revue UI)', () => {
+  let frames: FrameRequestCallback[] = []
+  const flushFrame = async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+    const batch = frames.splice(0)
+    batch.forEach((f) => f(0))
+  }
+  beforeEach(() => {
+    frames = []
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => {
+      frames.push(f)
+      return frames.length
+    })
+  })
+  afterEach(() => document.documentElement.classList.remove('appearance-switching'))
+
+  it('posée par l’application de l’allure, retirée après deux images', async () => {
+    media(false, false)
+    const { applyAppearance, prefs, SWITCHING_CLASS } = await load()
+    const html = document.documentElement
+    applyAppearance({ preferences: prefs() })
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(true)
+    await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(true)
+    await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+  })
+
+  it('clair → sombre : retenues jusqu’au passage de macOS, puis deux images', async () => {
+    const mq = media(false, false)
+    const { applyAppearance, prefs, SWITCHING_CLASS } = await load()
+    const html = document.documentElement
+    applyAppearance({ preferences: prefs({ theme: 'light' }) })
+    await flushFrame()
+    await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+    applyAppearance({ preferences: prefs({ theme: 'dark' }) })
+    await flushFrame()
+    await flushFrame()
+    await flushFrame()
+    // macOS n'a pas encore changé : les couleurs n'ont pas bougé, la classe reste.
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(true)
+    mq.setDark(true)
+    for (let i = 0; i < 4; i++) await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+  })
+
+  it('macOS change seul de mode : retenues aussi', async () => {
+    const mq = media(false, false)
+    const { applyAppearance, prefs, SWITCHING_CLASS } = await load()
+    const html = document.documentElement
+    applyAppearance({ preferences: prefs() })
+    for (let i = 0; i < 3; i++) await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+    mq.setDark(true)
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(true)
+    for (let i = 0; i < 3; i++) await flushFrame()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+  })
+
+  it('CSS : aucune transition, éléments et pseudo-éléments, tant que la classe est là', () => {
+    expect(motion).toMatch(
+      /html\.appearance-switching \*,\s*html\.appearance-switching \*::before,\s*html\.appearance-switching \*::after \{\s*transition: none !important;/
+    )
+  })
+})
+
 describe('fondu : CSS (fiche 311, 13)', () => {
   it('220 ms, l’image du fondu ne prend pas les clics, rien quand on réduit les animations', () => {
     expect(motion).toMatch(/::view-transition \{\s*pointer-events: none;/)
