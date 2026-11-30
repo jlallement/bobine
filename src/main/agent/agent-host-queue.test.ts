@@ -458,3 +458,39 @@ describe('file laissée par un arrêt ou un échec, puis un message refusé (rev
     t.host.stop()
   })
 })
+
+describe('message refusé : « prêt » redit au repos (revue d’intégration A1)', () => {
+  const readies = (events: readonly AgentEvent[]) =>
+    events.filter((e) => e.type === 'status' && e.snapshot.status === 'ready').length
+
+  it('refusé, rien en file : un « prêt » de plus, l’hôte est relançable', async () => {
+    const t = createHost('streaming-texte')
+    await t.host.start()
+    await t.ready()
+    await settle()
+    const before = t.events.length
+    await expect(t.host.prompt('Premier', [ABSENT])).rejects.toThrow('Fichier introuvable')
+    // Émis pendant le refus même, avant qu'il ne remonte : jamais avant la préparation.
+    expect(readies(t.events.slice(before))).toBeGreaterThanOrEqual(1)
+    const statuses = t.events.filter((e) => e.type === 'status')
+    expect(statuses.at(-1)).toMatchObject({ snapshot: { status: 'ready' } })
+    expect(t.host.restartable).toBe(true)
+    t.host.stop()
+  })
+
+  it('refusé, file laissée par un arrêt : pas de « prêt » redit (pas relançable, la file attend)', async () => {
+    const t = createHost('streaming-texte', 40)
+    await t.host.start()
+    const turn = t.host.prompt('Un')
+    await t.until(() => t.host.snapshot().status === 'busy')
+    await t.host.send('En file')
+    await t.host.cancel()
+    await turn
+    await settle()
+    const before = t.events.length
+    await expect(t.host.prompt('Autre', [ABSENT])).rejects.toThrow('Fichier introuvable')
+    expect(readies(t.events.slice(before))).toBe(0)
+    expect(t.host.restartable).toBe(false)
+    t.host.stop()
+  })
+})

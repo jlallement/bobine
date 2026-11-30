@@ -463,6 +463,9 @@ export class AgentHost {
       // après un message de la file : il y est remis, et repartirait sans fin. Pas non plus une
       // file déjà là avant (arrêt, échec) : elle attend l'utilisateur, avec ce qui s'y est ajouté.
       if (refused && !claim) this.flushWaiting(!queueWaited)
+      // Refusé et rien n'est reparti : le « prêt » est redit, pour qui attendait la fin de la
+      // préparation sans pouvoir agir (relance des skills Office, fiche 296 ; revue A1).
+      if (refused && !claim && this.restartable) this.emitSnapshot()
     }
     // Arrêté ou relancé pendant l'attente du rejeu : ce message n'est plus pour cette session.
     if (this.connection !== connection || this.status !== 'ready') {

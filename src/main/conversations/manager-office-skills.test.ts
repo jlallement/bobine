@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ConversationEvent } from '@shared/agent'
 import { OFFICE_SKILLS, PYTHON_MODULES } from '@shared/office-skills'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
@@ -224,6 +224,70 @@ describe.skipIf(!POSIX_MODES)('skills Office dans une Discussion (fiche 296)', (
     expect(replies(manager, id)).toContain('Aucun skill « xlsx »')
     // … puis, l'agent redevenu prêt, il est relancé avec les skills.
     await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
+    manager.stopAll()
+  })
+
+  it('bug A1 : basculé pendant la préparation d’un message refusé : relancé aussitôt, le suivant a les skills', async () => {
+    const enabled = { on: false }
+    let release: (text: string) => void = () => {}
+    const slow = new Promise<string>((resolve) => (release = resolve))
+    let reading = false
+    const { manager, officeSkills } = launch(enabled, () => {
+      reading = true
+      return slow
+    })
+    const listeners: (() => void)[] = []
+    relaunchDiscussionsOnToggle({
+      settings: { onChange: (l) => listeners.push(l) },
+      conversations: manager,
+      skills: officeSkills
+    })
+    const view = await manager.create({ space: 'discussion' })
+    const { id, workspace } = view.summary
+    await waitUntil(
+      () => manager.state().conversations.find((c) => c.id === id)?.status === 'ready'
+    )
+    // `@terminal` lent et un fichier absent : préparé longuement, puis refusé.
+    const sent = manager.prompt(id, 'Fais un classeur.', [
+      { kind: 'context', source: 'terminal' },
+      { kind: 'file', path: '/nulle-part/absent-a1.txt' }
+    ])
+    await waitUntil(() => reading)
+    enabled.on = true
+    for (const l of listeners) l()
+    release('sortie du terminal')
+    await expect(sent).rejects.toThrow()
+    // Plus rien en préparation : la relance en attente part, sans nouveau message.
+    await waitUntil(() => existsSync(join(workspace, '.agents', 'skills', 'xlsx', 'SKILL.md')))
+    await waitUntil(
+      () => manager.state().conversations.find((c) => c.id === id)?.status === 'ready'
+    )
+    await manager.prompt(id, 'Fais un classeur.')
+    expect(replies(manager, id)).toContain('J’ai créé **Budget_suivi.xlsx**')
+    manager.stopAll()
+  })
+
+  it('message refusé sans bascule : pas de relance (le lancement suit déjà le réglage)', async () => {
+    const enabled = { on: false }
+    const { manager, officeSkills } = launch(enabled)
+    const restart = vi.spyOn(manager, 'restart')
+    relaunchDiscussionsOnToggle({
+      settings: { onChange: () => {} },
+      conversations: manager,
+      skills: officeSkills
+    })
+    const view = await manager.create({ space: 'discussion' })
+    const { id } = view.summary
+    await waitUntil(
+      () => manager.state().conversations.find((c) => c.id === id)?.status === 'ready'
+    )
+    await expect(
+      manager.prompt(id, 'Fais un classeur.', [{ kind: 'file', path: '/nulle-part/absent.txt' }])
+    ).rejects.toThrow()
+    // Rien à attendre (aucune relance ne doit partir) : quelques tours de boucle suffisent, le
+    // « prêt » redit part avant que le refus ne remonte.
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(restart).not.toHaveBeenCalled()
     manager.stopAll()
   })
 })

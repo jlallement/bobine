@@ -778,3 +778,16 @@ Estimation honnête : **2 à 3 jours de travail d'agent**, plus la recette réel
     insensible à la casse ; ni lien, ni homonyme) — `holdsOfficeTools` de `reset.ts`.
   - Non prouvé : aucun e2e local (méthode « marché ») ; ouverture réelle de
     `THIRD-PARTY-NOTICES.md` par macOS (une app pour le `.md`) non essayée, le repli est testé.
+
+### 2026-11-30 — revue d'intégration (A1)
+
+- **Défaut corrigé** : interrupteur des skills basculé pendant la préparation d'un message qui est
+  refusé (fichier absent) : la relance n'avait jamais lieu (`relaunch.ts` attend un « prêt » ou un
+  travail d'arrière-plan retombé ; un refus ne changeait pas le statut), et le message suivant
+  partait contre le réglage. L'hôte redit désormais « prêt » après un refus quand il est au repos
+  et relançable (`agent-host.ts`, comme le « prêt » redit de fin de tour) ; pas pour un lot de la
+  file refusé (remis en file, il attend), ni quand une file laissée par un arrêt attend.
+- **Essais** : `manager-office-skills.test.ts` (preuve rouge → verte : relance aussitôt, le message
+  suivant a les skills ; message refusé sans bascule : aucune relance) ; `agent-host-queue.test.ts`
+  (un « prêt » de plus après un refus au repos ; aucun avec une file laissée par un arrêt).
+
