@@ -8,6 +8,12 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 - Des détails visuels plus soignés : Mon activité et Tâches planifiées respirent sous la barre de titre, Aurore n’a plus de bande sous la barre, les Réglages et les fenêtres s’ouvrent en douceur, la zone de saisie prend la couleur d’accent au focus, le message envoyé se pose, les coches du plan se tracent, les pages vides se ressemblent toutes, les diffs des réponses vont d’un bord à l’autre, listes déroulantes et sélecteurs sont habillés comme le reste, la carte de travaux n’a plus qu’un bouton plein (« Tout lancer »), le changement de thème se fait en fondu et les suggestions de l’accueil se rangent en 2 × 2 quand la place manque. Tout mouvement est coupé par « Réduire les animations » de macOS.
 
+### Corrections
+
+- En colonne étroite, le pied de la carte du plan ne coupe plus son texte au milieu des mots : ses boutons passent sur leur propre ligne.
+- Quand une carte attend votre réponse, le texte d’invite de la zone de saisie n’est plus coupé à mi-hauteur : la zone grandit.
+- La ligne du dossier et le rappel du mode Plan, sous la zone de saisie, commencent sur son texte.
+
 ## 1.3.0-rc.2 — 30 novembre 2026
 
 ### Corrections

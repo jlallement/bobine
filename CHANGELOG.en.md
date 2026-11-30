@@ -8,6 +8,12 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - Visual polish: Activity and Scheduled tasks get breathing room under the title bar, Aurora no longer shows a band under it, Settings and dialogs open smoothly, the composer takes the accent colour when focused, a sent message settles in, plan check marks draw themselves, empty pages all look alike, diffs in replies span the whole block, dropdowns and segmented controls match the rest of the app, the task card keeps a single filled button (“Start all”), theme changes cross-fade and the home suggestions line up 2 × 2 when space is short. Every movement is turned off by macOS “Reduce motion”.
 
+### Fixes
+
+- In a narrow column, the plan card’s footer no longer cuts its text mid-word: its buttons move to their own line.
+- When a card waits for your answer, the composer’s prompt text is no longer cut in half: the composer grows.
+- The folder line and the Plan mode reminder under the composer now start on its text.
+
 ## 1.3.0-rc.2 — November 30, 2026
 
 ### Fixes

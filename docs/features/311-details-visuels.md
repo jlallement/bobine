@@ -117,3 +117,73 @@ Pas de nouvelle dépendance.
     `aurora-fil-{light,dark}.png` (fil défilé, sans couture). Vérifié dans l'instance : une
     conversation rouverte n'a aucune bulle `arrive`, le message envoyé ensuite l'a, ainsi que le
     premier bloc de la réponse ; les sélecteurs de Mon activité ont leur pastille posée (`ready`).
+
+### 2026-11-30 — revue UI indépendante (`/Users/jerome/Dev/bobine-oss-wt/revue-ui-311.md`)
+
+Base reprise sur `origin/1.3` (tag `v1.3.0-rc.2` en `8be63f2b`). Un commit par point, un essai
+par correctif, `./scripts/verify` vert sur chaque commit (dans un worktree à part, sous le verrou).
+
+- **Bloquant 1, coche tronquée (7)** `912291b8` — le pointillé (9) était plus court que la coche
+  (11,31) : sa petite branche restait coupée, et le geste partait du haut à droite. Coche
+  redessinée de gauche à droite (`PLAN_TICK`, `PlanCheck` par `createLucideIcon`) avec
+  `pathLength="1"`, `stroke-dasharray: 1`, geste de 1 à 0. Essais : longueur ramenée à 1 et
+  ≤ pointillé, preuve de l'ancienne longueur (11,31 > 9), tracé qui part du point le plus à gauche.
+- **Bloquant 2, fondu de thème invisible (13)** `311af78f` — chaque changement arrivait deux fois
+  (réglage posé, puis son écho par l'IPC) : la seconde transition interrompait la première et
+  fondait du nouveau vers le nouveau. L'allure visée est retenue pendant que le fondu se prépare ;
+  la même allure ne fait que mettre à jour la demande appliquée par le rappel. Essais : réglage et
+  écho, une seule transition et la dernière demande appliquée ; autre allure pendant le fondu, une
+  transition de plus ; écho après le fondu, rien.
+- **Bloquant 3, pied de la carte du plan (rc.2)** `d5e34e5e` — en colonne étroite, le texte d'aide
+  était écrasé à côté de 260 px de boutons et coupé au milieu des mots. La barre passe à la ligne
+  (`flex-wrap`), le texte garde une base de 16ch : le passage à la ligne ne dépend que de la
+  largeur de la barre, jamais du texte ; les boutons ne bougent pas avec ou sans remarque
+  (acquis de `707d6dc8`). Essais dans `plan-actions-css.test.ts` ; l'essai existant de
+  `PlanDocument.test.tsx` qui fixait `min-width: 0` au texte d'aide est adapté (changement de
+  comportement voulu : le texte garde 16ch, la barre passe à la ligne).
+- **Visible 4-5, listes déroulantes (10)** `7c958030` — le triangle plein en dégradés est
+  remplacé par le `chevron-down` de Lucide en trait, un jeton par thème (`--select-chevron`,
+  `selectChevron` dans `themes.ts`, couleur `--muted`) ; 32 px et bordure forte comme `.btn`, fond
+  au survol comme lui ; 12 px à côté de « Exporter… » (`.btn.small`). Essais : chevron de chaque
+  thème, URL CSS valide, famille du bouton.
+- **Visible 6, diff (9)** `61f83b09` — les bandes ne couvraient que la largeur visible. Le code
+  d'un bloc diff prend la largeur de sa plus longue ligne (`width: max-content; min-width: 100%`),
+  c'est le cadre qui défile, chaque bande s'étend sur tout le bloc.
+- **Visible 7, invite coupée (rc.2)** `d9e95534` — la hauteur de la saisie ne suivait que le texte
+  et la largeur ; l'invite qui s'allonge seule (« Répondez dans la carte ci-dessus… ») était
+  coupée à mi-hauteur. `useTextareaLayout` suit aussi l'attribut `placeholder`, zone vide.
+- **Visible 8, carte de groupe (12)** `23382a6f` — « Lancer » en `--border` au repos,
+  `--border-strong` au survol, transition coupée quand on réduit les animations.
+- **Visible 9, grille 2 × 2 (14)** `bdc4b35a` — plus de seuil en pixels : `useSuggestionGrid`
+  regarde en rangée si la quatrième suggestion passe à la ligne (largeur et textes suivis) ;
+  vaut pour l'anglais et toutes les tailles. Le test d'origine est gardé et adapté.
+- **Visible 10-11, états vides (8)** `bbf6ec44` — l'état vide du navigateur se pose par rapport au
+  corps du panneau, comme celui des Tâches (même place d'un onglet à l'autre) ; textes en
+  `text-wrap: balance`, aides des réglages en `text-wrap: pretty`.
+- **Fin 12, pastille des segments (11)** `7d6789c6` — mesurée sur les boîtes affichées, ramenée à
+  la mise en page (fractions gardées, insensible à l'échelle d'une fenêtre qui s'ouvre), rayon
+  concentrique (`calc(var(--radius-sm) - 2px)`).
+- **Fin 13, coupe du fondu en Aurore** `b4d687ad` — fondu plein sur son premier tiers (35 %) ;
+  couleur du lavis prise au haut du fondu (`FADE_TOP`, 52 px).
+- **Fin 14, lignes sous la saisie (rc.2)** `11c1f79b` — « Mode Plan : … » et la ligne du dossier
+  commencent sur le texte de la saisie (`--composer-text-inset`, bord + marge intérieure).
+- **Fin 15, saisie sur des demi-pixels** `328117fb` — `usePixelSnap` : haut arrondi au pixel
+  d'écran (`translate`, sans effet sur la mise en page), hauteur complétée au pixel suivant.
+- **Fin 16, fermeture des dialogues (3)** : **gardée immédiate, par décision**. Radix ne démonte
+  un dialogue qu'à la fin de son animation de sortie : un fondu retarderait le retour du focus à
+  l'élément qui l'a ouvert, et laisserait le voile intercepter les clics pendant ce temps (essais
+  e2e qui cliquent juste après une fermeture, fenêtre du navigateur intégré masquée tant qu'un voile
+  est là, `BrowserTab`). L'ouverture seule s'anime.
+- **Hors périmètre (17)**, non traités : titre d'un travail sans pictogramme de rôle décalé dans la
+  carte de groupe, Markdown brut visible pendant le fondu du premier bloc en streaming (déjà
+  présents avant la fiche).
+- **Vérifications** : `./scripts/verify` vert sur chacun des 14 commits de la revue (un worktree à
+  part, sous le verrou ; `reset.test.ts` rouge une fois puis vert au second passage, sans lien,
+  sensible à la charge). E2e en local sous le verrou : `plan`, `degrade-haut`, `filles` vertes,
+  puis `pnpm e2e --changed` : 254 tâches vertes (clair et sombre, 11 min 49 s).
+- **Captures après** refaites (`docs/maquettes/details-visuels/apres-reel/`, pilote isolé, profil
+  temporaire, agent factice) : les cadrages d'avant en clair et sombre, plus Aurore et Aurore nuit
+  (`aurora-*`, `aurora-fil-*`, `aurora-fenetre-*`), colonne étroite de 760 px (`*-etroit-*`),
+  anglais (`en-*`), texte agrandi (`grand-*`), saisie avec une carte en attente
+  (`saisie-attente-*`) et diff dont une ligne dépasse, défilé à droite (`diff-long-*` : bandes de
+  925 px pour un cadre de 580, la ligne « − » couverte jusqu'au bord). `index.html` les montre.

@@ -69,3 +69,11 @@ Aucune nouvelle dépendance.
   ne rattrape plus le bas par conception ; la zone de saisie grandit parfois d'une ligne (21 px)
   pendant l'appui, et l'écart passait de 58 à 79 px. Mesuré sur 8 essais. Vérifiée avant l'appui,
   ce qu'elle voulait dire.
+- 2026-11-30 — Revue UI indépendante (fiche 311) : trois défauts autour de la saisie flottante.
+  **Invite coupée** : quand une carte attend, l'invite s'allonge seule (« Répondez dans la carte
+  ci-dessus (⇧⇥), ou ajoutez une suite… ») ; la hauteur ne suivait que le texte et la largeur, la
+  seconde ligne était tranchée (31 px pour 52). `useTextareaLayout` suit aussi l'attribut
+  `placeholder`, zone vide (`d9e95534`, essais dans `useTextareaLayout.test.tsx`). **Lignes sous
+  la saisie** alignées sur son texte (`11c1f79b`). **Cadre sur des pixels entiers** :
+  `usePixelSnap` (`328117fb`), son liseré ne bave plus sur un écran ×1.
+

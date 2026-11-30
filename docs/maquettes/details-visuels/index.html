@@ -232,6 +232,15 @@
         <tbody id="summary"></tbody>
       </table>
       <div id="props"></div>
+      <section class="prop" id="revue">
+        <h2><span class="n">+</span>Après la revue UI (fiche 311)</h2>
+        <p>
+          Captures réelles après les correctifs de la revue indépendante : Aurore nuit, colonne
+          étroite (760 px), interface en anglais, texte agrandi, saisie qui grandit quand une carte
+          attend, diff dont une ligne dépasse (défilé à droite).
+        </p>
+        <div class="before" id="extra"></div>
+      </section>
     </div>
     <script>
       // Les propositions : une seule source pour le tableau et les sections.
@@ -506,6 +515,33 @@
           </section>`
         )
       })
+      const extra = [
+        ['saisie-attente', 'Saisie, carte en attente'],
+        ['diff-long', 'Diff, ligne longue défilée'],
+        ['plan-etroit', 'Carte du plan, colonne étroite'],
+        ['home-etroit', 'Accueil, colonne étroite'],
+        ['activity-etroit', 'Mon activité, colonne étroite'],
+        ['aurora-fenetre', 'Aurore (clair) et Aurore nuit (sombre), fil défilé'],
+        ['en-home-panel', 'Anglais, accueil'],
+        ['en-activity', 'Anglais, Mon activité'],
+        ['en-group', 'Anglais, carte de groupe'],
+        ['en-plan-etroit', 'Anglais, colonne étroite'],
+        ['grand-home', 'Texte agrandi, accueil'],
+        ['grand-thread', 'Texte agrandi, fil'],
+        ['grand-saisie-attente', 'Texte agrandi, saisie']
+      ]
+      const box = document.getElementById('extra')
+      for (const [name, label] of extra) {
+        for (const [t, tl] of [
+          ['light', 'clair'],
+          ['dark', 'sombre']
+        ]) {
+          box.insertAdjacentHTML(
+            'beforeend',
+            `<figure><img src="apres-reel/${name}-${t}.png" alt="${label}, ${tl}" loading="lazy"><figcaption>${label} · ${tl}</figcaption></figure>`
+          )
+        }
+      }
     </script>
   </body>
 </html>
