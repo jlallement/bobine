@@ -223,3 +223,40 @@
     animation: none;
   }
 }
+
+/*
+ * Changement de page (fiche 311, 5) : la page qui arrive (Mon activité, Tâches planifiées) monte
+ * de 4 px en fondu, une fois, à son montage ; l'ancienne a déjà disparu (pas de fondu croisé, rien
+ * à attendre pour cliquer). Le fil d'une conversation et l'accueil arrivent en fondu seul : rien
+ * n'y bouge, ni le suivi du bas ni les mesures du sommaire (fiches 250, 270). Rien quand on réduit
+ * les animations.
+ */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.main > .activity-scroll > .activity {
+  animation: page-in 140ms var(--ease-out);
+}
+
+.main > .scroll .thread,
+.main > .welcome {
+  animation: page-fade-in 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main > .activity-scroll > .activity,
+  .main > .scroll .thread,
+  .main > .welcome {
+    animation: none;
+  }
+}
