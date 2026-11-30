@@ -10,7 +10,8 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type SyntheticEvent,
-  useMemo
+  useMemo,
+  useRef
 } from 'react'
 import {
   insertMention,
@@ -25,6 +26,7 @@ import { useCommandMenu } from '../../useCommandMenu'
 import { useMentions } from '../../useMentions'
 import { useComposerInbox } from '../../useComposerInbox'
 import { useTextareaLayout } from '../../useTextareaLayout'
+import { usePixelSnap } from '../../usePixelSnap'
 import { composerKeyDown } from './composer-key-down'
 import { useComposerHistory } from './useComposerHistory'
 import { LostAttachments, SentHistoryHint, SentHistoryPill } from './SentHistory'
@@ -358,6 +360,9 @@ export function Composer(props: Props) {
     checkExcluded: props.onCheckExcluded
   })
   const { textarea, placeCaret } = useTextareaLayout(text)
+  // Cadre posé sur des pixels entiers de l'écran : son liseré ne bave pas (revue UI, fiche 311).
+  const frame = useRef<HTMLFormElement>(null)
+  usePixelSnap(frame)
   const tips = useTipsContext()
   // Après un choix dans un menu de la barre, le focus revient ici (fiche 092).
   const focusInput = useCallback(() => textarea.current?.focus(), [textarea])
@@ -574,6 +579,7 @@ export function Composer(props: Props) {
         }}
       />
       <form
+        ref={frame}
         className={`composer${roleFrame.className}`}
         style={roleFrame.style}
         onSubmit={submit}

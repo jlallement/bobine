@@ -2853,7 +2853,10 @@ a.btn {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 12px 10px 8px 16px;
+  /* Posée sur des pixels entiers de l'écran (`usePixelSnap`, revue UI de la fiche 311) : décalage
+     sans effet sur la mise en page, et marge du bas complétée jusqu'au pixel suivant. */
+  translate: 0 var(--snap-y, 0px);
+  padding: 12px 10px calc(8px + var(--snap-pad, 0px)) 16px;
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,

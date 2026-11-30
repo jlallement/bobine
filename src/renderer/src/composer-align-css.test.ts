@@ -16,8 +16,8 @@ const px = (value: string | undefined) => Number(/(-?\d+(?:\.\d+)?)px/.exec(valu
 describe('lignes sous la saisie (revue UI de la fiche 311)', () => {
   it('le retrait du texte = bord du cadre + sa marge intérieure gauche', () => {
     const inset = px(/--composer-text-inset: (\d+px)/.exec(block('.composer-dock'))?.[1])
-    const padding = /padding: (\d+)px (\d+)px (\d+)px (\d+)px;/.exec(block('.composer')) ?? []
-    expect(inset).toBe(1 + Number(padding[4]))
+    const padding = /padding: (\d+)px (\d+)px .+ (\d+)px;/.exec(block('.composer')) ?? []
+    expect(inset).toBe(1 + Number(padding[3]))
   })
 
   it('mode Plan : son texte commence sur celui de la saisie', () => {
