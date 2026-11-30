@@ -83,3 +83,23 @@ Fichiers : `agent-host.ts`, `agent-host-options.ts` (nouveau), `message-queue.ts
   message accepté après l'arrêt. Rouges sur le code d'origine : 4. Inchangés et verts : l'essai de
   303 « message mis en file pendant la préparation d'un message refusé : il part ».
 
+### 2026-11-30 — revue d'intégration (A4, A5)
+
+- **A4 corrigé** : « Continuer » sur un message retenu par la carte du plafond l'envoyait avant la
+  file retenue, plus ancienne, qui restait en attente (`cost-cap.ts`, `answer`). La file repart
+  d'abord (`resumeQueue`) ; le message retenu la suit (il trouve l'hôte occupé et se met en file
+  derrière). Si ce tour franchit à son tour le plafond relevé, le message attend dans la file,
+  visible, et une nouvelle carte le dit.
+- **A5 corrigé** : changer le plafond de la conversation (« Aucun », plafond relevé, plus aucun
+  posé) ne faisait pas repartir la file retenue (aucun chemin de l'interface n'appelait
+  `resumeQueue`). `setCap` la relance si le plafond n'est plus atteint ; toujours atteint
+  (plafond trop bas, « réglages ») : elle reste retenue. Le message retenu par une carte attend
+  toujours sa réponse.
+- **Essais** : `cost-cap-queue.test.ts` (nouveau, agent factice réel) : ordre à « Continuer »
+  (rouge sur l'origine), « Arrêter » sur le message retenu, caractérisation sans file ;
+  « Aucun », `null`, plafond relevé (rouges), plafond changé mais atteint, « Aucun » sans file et
+  deux fois, conversation inconnue. Titre d'un essai existant de `cost-cap.test.ts` corrigé (« la
+  file repart seulement à la demande » ne tient plus) ; son corps est inchangé et vert.
+- **Remarqué, non corrigé** : « Continuer » relève le plafond d'un pas à partir de celui de la
+  carte, même si l'utilisateur a posé entre-temps un plafond plus haut (il est alors abaissé).
+

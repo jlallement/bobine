@@ -63,8 +63,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **`bobine` command**: `bobine project` opens `./project` even if you export `CDPATH`, and a
   folder whose name starts with “-” opens normally (reinstall the command from Settings › General).
 - **Cost cap and message queue**: a message queued during the turn that goes over the cap no
-  longer goes out without your consent: it stays queued, and goes out when you raise the cap
-  (“Continue”) or with “Send now”.
+  longer goes out without your consent: it stays queued, and goes out when you raise or remove
+  the cap (“Continue”, conversation cap changed) or with “Send now”, before a more recent held
+  message.
 - **Background subagent**: a subagent that finishes without a readable response (last command
   failed…) is no longer shown as running forever: after a while with nothing new, its card says it
   finished without a readable report, and its work can still be viewed. If the agent stops

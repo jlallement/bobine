@@ -68,8 +68,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   un dossier dont le nom commence par « - » s’ouvre normalement (réinstallez la commande depuis
   Réglages › Général).
 - **Plafond de coût et file d’attente** : un message mis en attente pendant le tour qui franchit le
-  plafond ne part plus sans votre accord : il reste en attente, et part quand vous relevez le
-  plafond (« Continuer ») ou avec « Envoyer maintenant ».
+  plafond ne part plus sans votre accord : il reste en attente, et part quand vous relevez ou
+  retirez le plafond (« Continuer », plafond de la conversation changé) ou avec « Envoyer
+  maintenant », avant un message retenu plus récent.
 - **Sous-agent en arrière-plan** : un sous-agent qui finit sans réponse lisible (dernière commande
   en échec…) n’est plus dit « en cours » pour toujours : au bout d’un moment sans rien de neuf, sa
   carte le dit fini sans rapport lisible, et son travail reste consultable. Si l’agent s’arrête

@@ -135,9 +135,14 @@ export class CostCapGuard {
     if (held && matches(held.options)) this.held.delete(id)
   }
 
-  /** Plafond d'une conversation (le sien, `settings`, `none`) ; `null` : aucun posé. */
+  /**
+   * Plafond d'une conversation (le sien, `settings`, `none`) ; `null` : aucun posé. Plus atteint
+   * (« Aucun », relevé) : la file retenue repart (revue d'intégration A5) ; le message retenu par
+   * une carte, lui, attend toujours sa réponse.
+   */
   setCap(id: string, cap: ConversationCap | null): void {
-    this.manager.post(id, { type: 'cost-cap-set', cap })
+    if (!this.manager.post(id, { type: 'cost-cap-set', cap })) return
+    if (!this.reached(id)) this.manager.resumeQueue?.(id)
   }
 
   /**
@@ -164,6 +169,9 @@ export class CostCapGuard {
       ...(raisedTo !== undefined ? { raisedTo } : {})
     })
     if (answer !== 'continue') return
+    // Message retenu : la file retenue, plus ancienne, part d'abord ; il la suit (mis en file s'il
+    // la trouve partie, revue d'intégration A4). Avant, il passait devant, et la file restait.
+    if (held) this.manager.resumeQueue?.(id)
     const send = held
       ? this.manager.prompt(id, held.text, held.attachments, held.options)
       : item.interrupted

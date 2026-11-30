@@ -129,7 +129,7 @@ describe('gardien du plafond de coût (fiche 157)', () => {
       env.manager.stopAll()
     }, 30_000)
 
-    it('« Aucun » pour la conversation : la file retenue repart seulement à la demande, plus retenue ensuite', async () => {
+    it('« Aucun » pour la conversation : la file retenue repart (d’elle-même depuis la revue A5), plus retenue ensuite', async () => {
       const env = await queuedWhileCrossing()
       await waitFor(() => !!env.card())
       env.guard.setCap(env.id, 'none')
