@@ -828,6 +828,8 @@ button.main-title-origin:hover {
   flex-direction: column;
   justify-content: center;
   padding-bottom: 12vh;
+  /* Largeur de l'accueil, pour ranger les suggestions (fiche 311, 14). */
+  container: welcome / inline-size;
 }
 
 .greeting {
@@ -9434,10 +9436,35 @@ select.settings-input:disabled {
   cursor: pointer;
   transition:
     border-color 0.12s,
-    color 0.12s;
+    color 0.12s,
+    transform 80ms ease;
 }
 .suggestion svg {
   color: var(--muted);
+}
+
+/*
+ * Accueil étroit (panneau ouvert, colonne étroite) : les quatre suggestions ne tiennent plus sur une
+ * ligne (≈ 622 px en français dans une colonne à gouttières de 24 px) ; en deux colonnes égales
+ * (2 × 2) plutôt qu'en 3 + 1 avec la dernière seule (fiche 311, 14). Même hauteur qu'avant : deux
+ * lignes dans les deux cas. Seulement pour quatre suggestions : cinq (premier lancement, « Lance
+ * les tests ») restent en rangée (3 + 2), une grille les mettrait sur trois lignes.
+ */
+@container welcome (max-width: 680px) {
+  .suggestions:has(> .suggestion:nth-child(4):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    justify-content: center;
+  }
+
+  .suggestions .suggestion {
+    justify-content: center;
+  }
+}
+
+/* À l'appui, la puce s'enfonce un peu, comme le bouton d'envoi (P7, fiche 185). */
+.suggestion:active {
+  transform: scale(0.97);
 }
 .suggestion:hover {
   border-color: var(--border-strong);

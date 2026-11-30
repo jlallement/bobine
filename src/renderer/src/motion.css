@@ -389,3 +389,14 @@
     animation: none;
   }
 }
+
+/* Suggestions de l'accueil (fiche 311, 14) : pas d'enfoncement quand on réduit les animations. */
+@media (prefers-reduced-motion: reduce) {
+  .suggestion {
+    transition: none;
+  }
+
+  .suggestion:active {
+    transform: none;
+  }
+}
