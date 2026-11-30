@@ -719,6 +719,8 @@ export function SessionSettingsMenu({
         <Dropdown.Trigger
           className="icon-button"
           disabled={disabled}
+          // Bouton icône : son nom pour les lecteurs d'écran (troisième revue UI de la fiche 311).
+          aria-label={t('sessionSettings.label')}
           data-testid="session-settings"
         >
           <SlidersHorizontal size={17} />

@@ -28,6 +28,27 @@ function deferred<T>() {
 }
 
 describe('menu « Réglages de la session »', () => {
+  it('le bouton icône a un nom accessible, en français et en anglais (troisième revue UI)', async () => {
+    const view = render(
+      <Tooltip.Provider>
+        <SessionSettingsMenu
+          controls={[]}
+          agentLabel="Agent factice"
+          disabled={false}
+          onSetControl={vi.fn()}
+          onLoadRules={() => Promise.resolve([])}
+          onOpenRule={vi.fn()}
+        />
+      </Tooltip.Provider>
+    )
+    expect(screen.getByRole('button', { name: 'Réglages de la session' })).toBe(
+      screen.getByTestId('session-settings')
+    )
+    view.unmount()
+    const { default: en } = await import('../../../../shared/i18n/locales/en.json')
+    expect(en.sessionSettings.label).toBe('Session settings')
+  })
+
   it('s’affiche une fois les règles lues, à sa taille, pas avant (fiche 082)', async () => {
     const rules = deferred<RuleFileView[]>()
     render(
