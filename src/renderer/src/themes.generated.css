@@ -96,6 +96,9 @@
   --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
   --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
   --touch-fade: var(--bg);
+  --tooltip-bg: var(--text);
+  --tooltip-fg: var(--bg);
+  --tooltip-border: transparent;
   --touch-action: none;
   --touch-action-hover: none;
   --touch-pill: none;
@@ -231,6 +234,9 @@
     --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
     --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
+    --tooltip-bg: var(--text);
+    --tooltip-fg: var(--bg);
+    --tooltip-border: transparent;
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -362,6 +368,9 @@
     --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
     --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
+    --tooltip-bg: var(--text);
+    --tooltip-fg: var(--bg);
+    --tooltip-border: transparent;
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -493,6 +502,9 @@
     --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
     --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
+    --tooltip-bg: var(--text);
+    --tooltip-fg: var(--bg);
+    --tooltip-border: transparent;
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -624,6 +636,9 @@
     --touch-ring-border: color-mix(in srgb, var(--accent) 80%, var(--border));
     --touch-ring-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow);
     --touch-fade: var(--bg);
+    --tooltip-bg: var(--text);
+    --tooltip-fg: var(--bg);
+    --tooltip-border: transparent;
     --touch-action: none;
     --touch-action-hover: none;
     --touch-pill: none;
@@ -758,6 +773,9 @@
     --touch-ring-border: transparent;
     --touch-ring-glow: 0 0 0 3px rgb(139 92 246 / 0.08), var(--shadow);
     --touch-fade: #f8f7fe;
+    --tooltip-bg: var(--text);
+    --tooltip-fg: var(--bg);
+    --tooltip-border: transparent;
     --touch-action: linear-gradient(135deg, #b5502f, #a8426a);
     --touch-action-hover: linear-gradient(135deg, #a04628, #943a5d);
     --touch-pill: linear-gradient(90deg, rgb(236 230 253 / 1), rgb(231 244 244 / 1));
@@ -903,6 +921,9 @@
     --touch-ring-border: transparent;
     --touch-ring-glow: 0 0 0 3px rgb(139 92 246 / 0.1), var(--shadow);
     --touch-fade: #171824;
+    --tooltip-bg: #2c3140;
+    --tooltip-fg: #eef0f6;
+    --tooltip-border: var(--border-strong);
     --touch-action: linear-gradient(135deg, #e8906f, #e88a9a);
     --touch-action-hover: linear-gradient(135deg, #eda287, #eb9ca9);
     --touch-pill: linear-gradient(90deg, rgb(139 92 246 / 0.16), rgb(45 212 191 / 0.07));

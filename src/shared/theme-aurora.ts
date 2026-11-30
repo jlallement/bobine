@@ -298,6 +298,10 @@ export const NEUTRAL_TOUCHES: Readonly<Record<string, string>> = {
   '--touch-ring-border': `color-mix(in srgb, var(--accent) ${RING_ACCENT}%, var(--border))`,
   '--touch-ring-glow': `0 0 0 3px color-mix(in srgb, var(--accent) ${RING_GLOW}%, transparent), var(--shadow)`,
   '--touch-fade': 'var(--bg)',
+  // Infobulles : inversées (texte sur fond de texte) dans tous les thèmes, sauf Aurore nuit.
+  '--tooltip-bg': 'var(--text)',
+  '--tooltip-fg': 'var(--bg)',
+  '--tooltip-border': 'transparent',
   '--touch-action': 'none',
   '--touch-action-hover': 'none',
   '--touch-pill': 'none',
@@ -327,6 +331,26 @@ export const FADE_TOP = 52
 export function washAt(wash: Wash, bg: string, y: number): string {
   const share = Math.max(0, Math.min(1, 1 - y / wash.length))
   return mix(wash.top, Math.round(share * 100), bg)
+}
+
+/**
+ * Infobulles d'Aurore nuit (seconde revue UI de la fiche 311) : le fond presque blanc des autres
+ * thèmes sombres éblouissait sur le bleu nuit d'Aurore. Une surface relevée de la palette, liseré
+ * de la bordure forte, texte de la palette ; Aurore (clair) garde l'infobulle inversée (sombre).
+ */
+function tooltipOf(palette: AuroraPalette): Record<string, string> {
+  if (palette !== 'auroraNight')
+    return {
+      '--tooltip-bg': 'var(--text)',
+      '--tooltip-fg': 'var(--bg)',
+      '--tooltip-border': 'transparent'
+    }
+  const { surface3, text } = AURORA_TINTS[palette].neutrals
+  return {
+    '--tooltip-bg': surface3,
+    '--tooltip-fg': text,
+    '--tooltip-border': 'var(--border-strong)'
+  }
 }
 
 const linear = (angle: string, stops: string[]) => `linear-gradient(${angle}, ${stops.join(', ')})`
@@ -361,6 +385,7 @@ function auroraVariables(palette: AuroraPalette, accent: AccentColor): Record<st
     '--touch-ring-border': 'transparent',
     '--touch-ring-glow': `0 0 0 3px ${rgba(t.ringGlow)}, var(--shadow)`,
     '--touch-fade': washAt(t.main, neutrals.bg, FADE_TOP),
+    ...tooltipOf(palette),
     '--touch-action': linear('135deg', [tint.accent, t.actionEnd[accent]]),
     '--touch-action-hover': linear('135deg', [tint.hover, actionEndHover(palette, accent)]),
     '--touch-pill': linear('90deg', t.pill.map(rgba)),

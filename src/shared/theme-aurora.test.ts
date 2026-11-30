@@ -276,3 +276,19 @@ describe('saisie au focus hors Aurore (fiche 311, 4)', () => {
     }
   })
 })
+
+describe('infobulles (seconde revue UI de la fiche 311)', () => {
+  it('inversées partout, sauf Aurore nuit : surface relevée, texte de la palette, liseré', () => {
+    expect(NEUTRAL_TOUCHES['--tooltip-bg']).toBe('var(--text)')
+    expect(NEUTRAL_TOUCHES['--tooltip-fg']).toBe('var(--bg)')
+    expect(touchVariables('aurora', 'orange')['--tooltip-bg']).toBe('var(--text)')
+    const night = touchVariables('auroraNight', 'orange')
+    const { surface3, text, bg } = AURORA_TINTS.auroraNight.neutrals
+    expect(night['--tooltip-bg']).toBe(surface3)
+    expect(night['--tooltip-fg']).toBe(text)
+    expect(night['--tooltip-border']).toBe('var(--border-strong)')
+    // Lisible (AAA), et plus du tout l'aplat presque blanc sur la fenêtre bleu nuit.
+    expect(contrastRatio(text, surface3)).toBeGreaterThanOrEqual(7)
+    expect(contrastRatio(surface3, bg)).toBeLessThan(2)
+  })
+})

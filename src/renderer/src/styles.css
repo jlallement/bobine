@@ -3336,8 +3336,10 @@ a.btn {
 }
 
 .tooltip {
-  background: var(--text);
-  color: var(--bg);
+  /* Inversée (texte sur fond de texte), sauf Aurore nuit (`--tooltip-*`, seconde revue UI). */
+  background: var(--tooltip-bg, var(--text));
+  color: var(--tooltip-fg, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--tooltip-border, transparent);
   font-size: 12px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
