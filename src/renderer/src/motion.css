@@ -352,3 +352,9 @@
     animation: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  select.settings-input:not([multiple]) {
+    transition: none;
+  }
+}

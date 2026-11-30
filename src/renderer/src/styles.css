@@ -6741,6 +6741,37 @@ kbd {
   color: var(--text);
 }
 
+/*
+ * Listes déroulantes (fiche 311, 10) : de la famille des boutons voisins (30 px de haut, survol en
+ * bordure forte), et un chevron dessiné aux couleurs du thème (deux dégradés en --muted : il suit
+ * chaque palette, sans image). La liste qui s'ouvre reste celle du système (clavier, VoiceOver,
+ * recherche par lettre) : seule la boîte fermée change.
+ */
+select.settings-input:not([multiple]) {
+  appearance: none;
+  height: 30px;
+  padding: 0 28px 0 9px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 15px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  transition: border-color var(--motion-fast, 120ms) ease;
+}
+
+select.settings-input:not([multiple]):hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+select.settings-input:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* Liste dont un choix est une phrase (« Comme la conversation en cours ») : lisible en entier. */
 .settings-input.settings-input-wide {
   width: 280px;
