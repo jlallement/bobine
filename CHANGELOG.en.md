@@ -105,6 +105,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Screen readers**: the “Send” and “Show panel” buttons have a name, the hidden sidebar no
   longer takes focus, the agent’s timer is no longer read every second, and errors after an action
   (commit, merge, API key…) are announced.
+- **My activity in a narrow column**: with the sidebar and the panel open, a week spanning two
+  months or two years (“Nov 30 – Dec 6, 2026”) wraps onto two lines instead of overflowing and
+  cutting off the next-period arrow; a day picked in the grid does the same.
 
 ## 1.3.0-beta.1 — November 28, 2026
 

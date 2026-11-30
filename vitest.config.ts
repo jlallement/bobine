@@ -78,11 +78,12 @@ export default defineConfig({
           environment: 'jsdom',
           // La feuille de style de l'app, lisible par `?raw` (cascade des règles d'une carte,
           // fiche 124), et celle du tour de table (formes courtes en saisie étroite, fiche 285) ;
-          // celles des petits détails (« réduire les animations », fiche 306) ; les autres CSS
+          // celles des petits détails (« réduire les animations », fiche 306) ; celle de « Mon
+          // activité » (libellé de période qui passe à la ligne, fiche 144) ; les autres CSS
           // restent vides, comme par défaut.
           css: {
             include: [
-              /src\/renderer\/src\/(styles|roundtable|motion|shortcut-badges|work-group-fold)\.css/
+              /src\/renderer\/src\/(styles|roundtable|motion|shortcut-badges|work-group-fold|usage-board)\.css/
             ]
           },
           setupFiles: ['src/renderer/src/test-setup.ts'],

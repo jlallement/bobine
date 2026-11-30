@@ -1,4 +1,6 @@
+import i18next from 'i18next'
 import { describe, expect, it } from 'vitest'
+import { addDays } from '@shared/usage-periods'
 import type { UsageModelRow } from '@shared/usage-stats'
 import {
   agentsWithUnit,
@@ -9,6 +11,7 @@ import {
   deltaOf,
   heatLevels,
   periodLabel,
+  periodParts,
   previousMonthName,
   weekdayName,
   cellValue,
@@ -183,5 +186,64 @@ describe('modèle gratuit du tableau de bord (fiche 266, revue QA)', () => {
     expect(boardModelFree('free:openai/gpt', 'GPT')).toBe(false)
     expect(boardModelFree('opencode', 'OpenCode')).toBe(false)
     expect(boardModelFree('bob:', undefined)).toBe(false)
+  })
+})
+
+describe('libellé de période en morceaux insécables (fiche 144, correction du 30 novembre)', () => {
+  const nb = (parts: string[]) => parts.map((p) => p.replace(/\s/g, ' '))
+  async function inEnglish(run: () => void) {
+    await i18next.changeLanguage('en')
+    try {
+      run()
+    } finally {
+      await i18next.changeLanguage('fr')
+    }
+  }
+
+  it('semaines piégées en français : coupure juste après le séparateur', () => {
+    expect(nb(periodParts('week', '2026-11-30'))).toEqual(['30 nov. – ', '6 déc. 2026'])
+    expect(nb(periodParts('week', '2026-12-06'))).toEqual(['30 nov. – ', '6 déc. 2026'])
+    expect(nb(periodParts('week', '2026-01-01'))).toEqual(['29 déc. 2025 – ', '4 janv. 2026'])
+    expect(nb(periodParts('week', '2026-10-01'))).toEqual(['28 sept. – ', '4 oct. 2026'])
+    expect(nb(periodParts('week', '2026-10-24'))).toEqual(['19–', '25 oct. 2026'])
+    expect(nb(periodParts('year', '2026-10-24'))).toEqual(['nov. 2025 – ', 'oct. 2026'])
+    expect(nb(periodParts('year', '2026-12-31'))).toEqual(['janv.–', 'déc. 2026'])
+  })
+
+  it('semaines piégées en anglais, mois longs compris', async () => {
+    await inEnglish(() => {
+      expect(nb(periodParts('week', '2026-11-30'))).toEqual(['Nov 30 – ', 'Dec 6, 2026'])
+      expect(nb(periodParts('week', '2026-01-01'))).toEqual(['Dec 29, 2025 – ', 'Jan 4, 2026'])
+      expect(nb(periodParts('week', '2026-10-24'))).toEqual(['Oct 19 – ', '25, 2026'])
+      expect(nb(periodParts('year', '2026-10-24'))).toEqual(['Nov 2025 – ', 'Oct 2026'])
+      expect(periodParts('month', '2026-09-15')).toEqual(['September 2026'])
+      expect(periodParts('day', '2026-09-30')).toEqual(['Wednesday, September 30, 2026'])
+    })
+  })
+
+  it('mois et jour : un seul morceau, le libellé tel quel', () => {
+    expect(periodParts('month', '2026-09-15')).toEqual(['septembre 2026'])
+    expect(periodParts('day', '2026-09-30')).toEqual(['mercredi 30 septembre 2026'])
+  })
+
+  it('dates tirées au hasard (graine fixe), deux langues : les morceaux redonnent le libellé', async () => {
+    let seed = 20261130
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31)
+    const days = Array.from({ length: 400 }, () => addDays('2020-01-01', next() % 4000))
+    const check = () => {
+      for (const day of days)
+        for (const scope of ['day', 'week', 'month', 'year'] as const) {
+          const parts = periodParts(scope, day)
+          expect(parts.join(''), `${scope} ${day}`).toBe(periodLabel(scope, day))
+          expect(parts.length).toBeGreaterThanOrEqual(1)
+          expect(parts.length).toBeLessThanOrEqual(2)
+          for (const part of parts) expect(part.trim(), `${scope} ${day}`).not.toBe('')
+          // Le second morceau commence par une date, jamais par un blanc ou le séparateur.
+          if (parts[1]) expect(parts[1]).toMatch(/^[^\s–-]/u)
+          if (scope === 'week' || scope === 'year') expect(parts).toHaveLength(2)
+        }
+    }
+    check()
+    await inEnglish(check)
   })
 })

@@ -203,3 +203,24 @@ Fiche créée d'après la maquette validée, plan écrit avant de coder.
      historique (Bob et OpenCode : bleu et vert d'eau ; niveaux en Sépia et Nuit noire).
   5. Ouvrir une conversation depuis une notification macOS pendant que la page est ouverte : elle
      se referme.
+
+### Correction du 30 novembre 2026 (chasse 1.3) : période trop longue en colonne étroite
+
+- **Constat** : l'e2e `usage-board` (« 800 px, panneau ouvert : rien ne déborde ») rouge sur GitHub
+  le 30 novembre, en français comme en anglais, vert la veille. Page de 205 px ; la flèche
+  « Période suivante » sortait de la page.
+- **Cause** : le libellé de la période (`.activity-nav b`) était en `white-space: nowrap`. Une
+  semaine dans un seul mois (« 23–29 nov. 2026 ») tenait ; une semaine à cheval sur deux mois
+  (« 30 nov. – 6 déc. 2026 ») ou deux années, et l'année glissante, ne tiennent pas dans 177 px
+  de contenu. La pastille d'un jour (`.activity-day-chip`, `nowrap`, 28 px de haut) avait le même
+  défaut avec les jours longs (« Wednesday, September 30, 2026 »). Défaut dépendant de la date.
+- **Correctif** : `periodParts` (`usage-board.ts`) coupe un intervalle juste après son séparateur
+  (`formatRangeToParts`) en morceaux insécables (`.activity-period-part`), le libellé lui-même peut
+  passer à la ligne entre eux, seulement quand la colonne est trop étroite ; la pastille du jour
+  passe à la ligne entre ses mots (hauteur minimale 28 px). Le texte lu ne change pas ; rien ne
+  change aux largeurs habituelles.
+- **Essais** : `ActivityFilters.test.tsx` (horloge fixée : caractérisation des libellés et des
+  flèches ; morceaux du 30 novembre et du 29 décembre au 4 janvier, en français et en anglais ;
+  règles de la feuille de style), `usage-board.test.ts` (morceaux des semaines piégées, et 400
+  dates tirées au hasard, graine fixe, dans les deux langues : les morceaux redonnent toujours
+  `periodLabel`). La mise en page elle-même n'est vérifiée que par l'e2e `usage-board`.

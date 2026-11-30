@@ -72,6 +72,12 @@
   padding: 0 6px;
   min-width: 128px;
   text-align: center;
+}
+
+/* Le libellé ne se coupe qu'entre ses morceaux (après le « – » d'un intervalle), et seulement
+   quand la colonne est trop étroite : une semaine à cheval sur deux mois ou deux années tient sur
+   deux lignes plutôt que de déborder (fiche 144). */
+.activity-period-part {
   white-space: nowrap;
 }
 
@@ -83,13 +89,18 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 4px 0 10px;
+  /* Hauteur d'un bouton ; plus haute seulement si le jour passe sur deux lignes (colonne étroite). */
+  min-height: 28px;
+  max-width: 100%;
+  padding: 1px 4px 1px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
   font-size: 13px;
   color: var(--text);
-  white-space: nowrap;
+}
+
+.activity-day-chip > [data-testid='activity-period'] {
+  min-width: 0;
 }
 
 .activity-day-chip .icon-button {

@@ -205,27 +205,49 @@ export function axisBuckets(kind: UsageBucketKind, count: number): number[] {
  */
 export function periodLabel(scope: DatedScope, day: string): string {
   const date = dateOfDay(day)
-  switch (scope) {
-    case 'day':
-      return format(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-    case 'month':
-      return format(date, { month: 'long', year: 'numeric' })
-    case 'year': {
-      const from = new Date(date.getFullYear(), date.getMonth() - 11, 1)
-      return range(from, date, { month: 'short', year: 'numeric' })
-    }
-    case 'week':
-      return range(dateOfDay(mondayOf(day)), dateOfDay(addDays(mondayOf(day), 6)), {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-      })
-  }
+  if (scope === 'day')
+    return format(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  if (scope === 'month') return format(date, { month: 'long', year: 'numeric' })
+  const { from, to, options } = periodRange(scope, day)
+  return new Intl.DateTimeFormat(currentLocale(), options).formatRange(from, to)
 }
 
-/** Intervalle de dates à la manière de la langue : « 19–25 oct. 2026 », « Oct 19 – 25, 2026 ». */
-function range(from: Date, to: Date, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(currentLocale(), options).formatRange(from, to)
+/**
+ * Le libellé de la période en morceaux insécables, dont la concaténation redonne `periodLabel` :
+ * un intervalle se coupe juste après son séparateur (« 30 nov. – » / « 6 déc. 2026 »,
+ * « Nov 30 – » / « Dec 6, 2026 »), jamais au milieu d'une date. Dans une colonne étroite, une
+ * semaine à cheval sur deux mois ou deux années passe ainsi sur deux lignes plutôt que de déborder
+ * (fiche 144). Mois et jour : un seul morceau.
+ */
+export function periodParts(scope: DatedScope, day: string): string[] {
+  if (scope === 'day' || scope === 'month') return [periodLabel(scope, day)]
+  const { from, to, options } = periodRange(scope, day)
+  const parts = new Intl.DateTimeFormat(currentLocale(), options).formatRangeToParts(from, to)
+  const text = (list: readonly Intl.DateTimeRangeFormatPart[]) => list.map((p) => p.value).join('')
+  const end = parts.findIndex((p) => p.source === 'endRange')
+  // Bornes confondues (la langue n'écrit qu'une date) : rien à couper.
+  if (end <= 0) return [text(parts)]
+  return [text(parts.slice(0, end)), text(parts.slice(end))]
+}
+
+/** Bornes et format d'une semaine ou d'une année glissante (intervalle à la manière de la langue). */
+function periodRange(
+  scope: 'week' | 'year',
+  day: string
+): { from: Date; to: Date; options: Intl.DateTimeFormatOptions } {
+  if (scope === 'year') {
+    const date = dateOfDay(day)
+    return {
+      from: new Date(date.getFullYear(), date.getMonth() - 11, 1),
+      to: date,
+      options: { month: 'short', year: 'numeric' }
+    }
+  }
+  return {
+    from: dateOfDay(mondayOf(day)),
+    to: dateOfDay(addDays(mondayOf(day), 6)),
+    options: { day: 'numeric', month: 'short', year: 'numeric' }
+  }
 }
 
 /** « mardi », pour la moyenne d'un jour de la semaine. */
