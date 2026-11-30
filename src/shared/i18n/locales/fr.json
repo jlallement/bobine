@@ -2430,6 +2430,7 @@
     "addressLabel": "Adresse de la page (ex. localhost:3000)",
     "attach": "Joindre cette page au message",
     "empty": "Les pages ouvertes par l’agent s’affichent ici. Vous pouvez aussi saisir une adresse.",
+    "emptyTitle": "Aucune page ouverte",
     "url": {
       "empty": "Adresse vide",
       "invalid": "Adresse invalide : {{input}}",
@@ -2753,6 +2754,7 @@
       "screen": "Écran joint au message"
     },
     "noTasks": "L’agent n’a pas encore de liste de tâches dans cette conversation.",
+    "noTasksTitle": "Pas encore de tâches",
     "progress_one": "{{done}} / {{count}} tâche faite",
     "progress_other": "{{done}} / {{count}} tâches faites",
     "progress_many": "{{done}} / {{count}} tâches faites"

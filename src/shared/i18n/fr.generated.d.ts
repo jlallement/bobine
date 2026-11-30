@@ -2390,6 +2390,7 @@ export type FrResources = {
     readonly addressLabel: 'Adresse de la page (ex. localhost:3000)'
     readonly attach: 'Joindre cette page au message'
     readonly empty: 'Les pages ouvertes par l’agent s’affichent ici. Vous pouvez aussi saisir une adresse.'
+    readonly emptyTitle: 'Aucune page ouverte'
     readonly url: {
       readonly empty: 'Adresse vide'
       readonly invalid: 'Adresse invalide : {{input}}'
@@ -2710,6 +2711,7 @@ export type FrResources = {
       readonly screen: 'Écran joint au message'
     }
     readonly noTasks: 'L’agent n’a pas encore de liste de tâches dans cette conversation.'
+    readonly noTasksTitle: 'Pas encore de tâches'
     readonly progress_one: '{{done}} / {{count}} tâche faite'
     readonly progress_other: '{{done}} / {{count}} tâches faites'
     readonly progress_many: '{{done}} / {{count}} tâches faites'

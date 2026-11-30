@@ -351,7 +351,8 @@ export function BrowserTab({
         )}
         {!hasPage && !annotating && (
           <div className="side-panel-empty">
-            <Globe size={22} />
+            <Globe size={22} aria-hidden />
+            <b className="side-panel-empty-title">{t('browser.emptyTitle')}</b>
             <p>{t('browser.empty')}</p>
           </div>
         )}

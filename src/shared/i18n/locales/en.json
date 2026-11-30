@@ -2329,6 +2329,7 @@
     "addressLabel": "Page address (e.g. localhost:3000)",
     "attach": "Attach this page to the message",
     "empty": "Pages opened by the agent show up here. You can also type an address.",
+    "emptyTitle": "No page open",
     "url": {
       "empty": "Empty address",
       "invalid": "Invalid address: {{input}}",
@@ -2644,6 +2645,7 @@
       "screen": "Screen attached to the message"
     },
     "noTasks": "The agent has no to-do list in this conversation yet.",
+    "noTasksTitle": "No to-dos yet",
     "progress_one": "{{done}} / {{count}} task done",
     "progress_other": "{{done}} / {{count}} tasks done"
   },

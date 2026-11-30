@@ -551,13 +551,14 @@ function ToolTab({
   }
 }
 
-function TasksTab({ items }: { items: TranscriptItem[] }) {
+export function TasksTab({ items }: { items: TranscriptItem[] }) {
   const { t } = useTranslation()
   const plan = lastPlan(items)
   if (!plan || plan.entries.length === 0) {
     return (
       <div className="side-panel-empty" data-testid="tasks-empty">
-        <ListChecks size={22} />
+        <ListChecks size={22} aria-hidden />
+        <b className="side-panel-empty-title">{t('sidePanel.noTasksTitle')}</b>
         <p>{t('sidePanel.noTasks')}</p>
       </div>
     )

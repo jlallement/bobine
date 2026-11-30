@@ -333,3 +333,22 @@
     transition: none;
   }
 }
+
+/* États vides (fiche 311, 8) : en fondu à leur arrivée, une fois. Rien quand on réduit les animations. */
+@keyframes empty-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.side-panel-empty,
+.empty-state {
+  animation: empty-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-panel-empty,
+  .empty-state {
+    animation: none;
+  }
+}
