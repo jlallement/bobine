@@ -3042,6 +3042,9 @@
     },
     "terminal_run": {
       "value": "Lance « {{value}} » dans le terminal",
+      "lines_one": "Lance « {{value}} » (+{{count}} ligne) dans le terminal",
+      "lines_other": "Lance « {{value}} » (+{{count}} lignes) dans le terminal",
+      "lines_many": "Lance « {{value}} » (+{{count}} lignes) dans le terminal",
       "default": "Lance dans le terminal"
     },
     "terminal_stop": {

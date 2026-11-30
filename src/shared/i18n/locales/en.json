@@ -2932,6 +2932,8 @@
     },
     "terminal_run": {
       "value": "Runs “{{value}}” in the terminal",
+      "lines_one": "Runs “{{value}}” (+{{count}} line) in the terminal",
+      "lines_other": "Runs “{{value}}” (+{{count}} lines) in the terminal",
       "default": "Runs a command in the terminal"
     },
     "terminal_stop": {

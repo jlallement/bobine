@@ -71,6 +71,22 @@ function withValue(key: ParseKeys, value: string | undefined, fallback: ParseKey
   return value ? { key, params: { value } } : { key: fallback }
 }
 
+/**
+ * Commande du terminal : sur plusieurs lignes, la première et combien d'autres (fiche 307), comptées
+ * comme la carte d'accord les numérote (blancs autour retirés, une ligne vide est une Entrée).
+ */
+function terminalRunLabel(command: unknown): Message {
+  if (typeof command !== 'string') {
+    return withValue('appTools.terminal_run.value', quote(command), 'appTools.terminal_run.default')
+  }
+  const [first, ...rest] = command.trim().split(/\r\n|\r|\n/)
+  const value = quote(first)
+  if (!value || rest.length === 0) {
+    return withValue('appTools.terminal_run.value', value, 'appTools.terminal_run.default')
+  }
+  return { key: 'appTools.terminal_run.lines', params: { value, count: rest.length } }
+}
+
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
 const PRESETS = ['mobile', 'tablet', 'desktop'] as const
 const SCHEMES = ['dark', 'light'] as const
@@ -262,11 +278,7 @@ const LABELS: Record<
 
   terminal_list: ['terminal', () => ({ key: 'appTools.terminal_list.default' })],
   terminal_read: ['terminal', () => ({ key: 'appTools.terminal_read.default' })],
-  terminal_run: [
-    'terminal',
-    (a) =>
-      withValue('appTools.terminal_run.value', quote(a['command']), 'appTools.terminal_run.default')
-  ],
+  terminal_run: ['terminal', (a) => terminalRunLabel(a['command'])],
   terminal_stop: ['terminal', () => ({ key: 'appTools.terminal_stop.default' })],
 
   preview_list: ['preview', () => ({ key: 'appTools.preview_list.default' })],

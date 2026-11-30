@@ -64,6 +64,52 @@ describe('appToolLabel (fiche 047)', () => {
     expect(appToolLabel('outil_inconnu', {})).toBeUndefined()
   })
 
+  // Fiche 307 (T2 de la recette de la 1.3.0-beta.2) : deux lignes collées par une espace
+  // (« git add calc.js test.js git commit … ») laissaient croire à une seule commande.
+  describe('terminal_run sur plusieurs lignes : la première, et combien d’autres', () => {
+    it('une ligne : comme avant (blancs autour retirés, espaces gardées, vide : sans valeur)', () => {
+      expect(text('terminal_run', { command: '  npm test\n' })).toBe(
+        'Lance «\u00a0npm test\u00a0» dans le terminal'
+      )
+      expect(text('terminal_run', { command: 'npm run build && npm test 2>&1 | tee log' })).toBe(
+        'Lance «\u00a0npm run build && npm test 2>&1 | tee log\u00a0» dans le terminal'
+      )
+      expect(text('terminal_run', { command: '' })).toBe('Lance dans le terminal')
+      expect(text('terminal_run', { command: '   \n  ' })).toBe('Lance dans le terminal')
+      expect(text('terminal_run', {})).toBe('Lance dans le terminal')
+    })
+
+    it('deux lignes : la première, puis « +1 ligne »', () => {
+      expect(
+        text('terminal_run', { command: 'git add calc.js test.js\ngit commit -m "feat: add sub"' })
+      ).toBe('Lance «\u00a0git add calc.js test.js\u00a0» (+1 ligne) dans le terminal')
+    })
+
+    it('fins de ligne Windows ou Mac classique, ligne vide au milieu : comptées comme la carte', () => {
+      expect(text('terminal_run', { command: 'a\r\nb\rc' })).toBe(
+        'Lance «\u00a0a\u00a0» (+2 lignes) dans le terminal'
+      )
+      // Une ligne vide au milieu est une Entrée de plus : la carte la numérote aussi.
+      expect(text('terminal_run', { command: 'a\n\nb\n' })).toBe(
+        'Lance «\u00a0a\u00a0» (+2 lignes) dans le terminal'
+      )
+    })
+
+    it('première ligne trop longue : coupée, le compte reste', () => {
+      const label = text('terminal_run', { command: `${'x'.repeat(200)}\nls` }) ?? ''
+      expect(label).toContain('…')
+      expect(label).toContain('(+1 ligne)')
+    })
+
+    it('en anglais', async () => {
+      await i18next.changeLanguage('en')
+      expect(text('terminal_run', { command: 'a\nb\nc' })).toBe(
+        'Runs “a” (+2 lines) in the terminal'
+      )
+      expect(text('terminal_run', { command: 'a\nb' })).toBe('Runs “a” (+1 line) in the terminal')
+    })
+  })
+
   it('libellé en code : suit la langue ; les anciennes conversations gardent leur texte', async () => {
     const label = appToolLabel('browser_scroll', { direction: 'down' })
     expect(label?.message).toEqual({ key: 'appTools.browser_scroll.down' })

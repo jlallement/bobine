@@ -2925,6 +2925,9 @@ export type FrResources = {
     readonly terminal_read: { readonly default: 'Lit le terminal' }
     readonly terminal_run: {
       readonly value: 'Lance « {{value}} » dans le terminal'
+      readonly lines_one: 'Lance « {{value}} » (+{{count}} ligne) dans le terminal'
+      readonly lines_other: 'Lance « {{value}} » (+{{count}} lignes) dans le terminal'
+      readonly lines_many: 'Lance « {{value}} » (+{{count}} lignes) dans le terminal'
       readonly default: 'Lance dans le terminal'
     }
     readonly terminal_stop: { readonly default: 'Arrête la commande du terminal' }
