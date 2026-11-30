@@ -1280,6 +1280,27 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'ecriture-litterale': {
+    description:
+      'Écriture lente d’un texte qui mêle astérisques et soulignés littéraux (motifs de fichiers, chemins, 2**10, tableau) et vraie emphase, pour relever le DOM pendant l’écriture (fiche 311)',
+    steps: [
+      {
+        kind: 'text',
+        text: [
+          'Je cherche les fichiers glob *.ts et **/*.test.ts sous /usr/*/bin, puis je calcule 2**10 et a*b*c.',
+          '',
+          '| Motif | Rôle |',
+          '| --- | --- |',
+          '| *.ts | sources |',
+          '| file_name.md | notes |',
+          '',
+          'Voici une *vraie emphase qui s’écrit lentement* et un **gras qui arrive mot à mot**, avec snake_case et https://exemple.fr/a_b_c au passage.',
+          '',
+          'Fin : _souligné en italique_ et un dernier *.log à ignorer.'
+        ].join('\n')
+      }
+    ]
+  },
   'code-colore': {
     description:
       'Blocs de code colorés : TypeScript, JSON, HTML, shell et diff, pour la coloration syntaxique (fiche 134)',

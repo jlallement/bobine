@@ -84,6 +84,45 @@ describe('italique simple (troisième revue UI)', () => {
   })
 })
 
+describe('astérisques et soulignés littéraux (quatrième revue UI)', () => {
+  it.each([
+    'glob *.ts',
+    'chemin /usr/*/bin',
+    'motif **/*.test.ts',
+    '| a | *b |',
+    '| a | **b',
+    'puissance 2**10',
+    'a*b*c',
+    'a**b**c',
+    'note *1',
+    'prix * 2',
+    'https://exemple.fr/a_b_c',
+    'voir file_name.ts',
+    'un `**` dans du code',
+    'un `*` et `_`',
+    'C:\\dossier\\*.log',
+    '*/fin de commentaire'
+  ])('inchangé : %j', (input) => {
+    expect(closeOpenInline(input)).toBe(input)
+  })
+
+  it.each([
+    ['vrai *italique en cours', 'vrai *italique en cours*'],
+    ['vrai **gras en cours', 'vrai **gras en cours**'],
+    ['glob *.ts et *vrai', 'glob *.ts et *vrai*'],
+    ['2**10 puis **gras', '2**10 puis **gras**'],
+    ['ligne\n| a | *b |\n\nPuis *ita', 'ligne\n| a | *b |\n\nPuis *ita*']
+  ])('%j → %j', (input, output) => {
+    expect(closeOpenInline(input)).toBe(output)
+  })
+
+  it('rendu : un motif de fichiers reste droit pendant l’écriture', () => {
+    const { container } = render(<Markdown text="Lance glob *.ts" streaming />)
+    expect(container.querySelector('em')).toBeNull()
+    expect(container.textContent).toContain('*.ts')
+  })
+})
+
 describe('Markdown en cours d’écriture', () => {
   it('pas d’astérisques affichées pour un gras pas encore fermé', () => {
     const { container } = render(<Markdown text="Voici **en" streaming />)

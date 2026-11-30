@@ -16,6 +16,26 @@ function insideFence(text: string): boolean {
   return fences.length % 2 === 1
 }
 
+const letter = (c: string) => /\p{L}/u.test(c)
+const alnum = (c: string) => /[\p{L}\p{N}]/u.test(c)
+
+/** Position du dernier ouvrant `marker` resté sans fermant dans `masked`, ou -1. */
+function unclosed(masked: string, marker: string): number {
+  let open = -1
+  for (let i = 0; i < masked.length;) {
+    if (!masked.startsWith(marker, i)) {
+      i++
+      continue
+    }
+    const prev = masked[i - 1] ?? ''
+    const next = masked[i + marker.length] ?? ''
+    if (open >= 0 && prev && !/\s/.test(prev) && !(marker[0] === '_' && alnum(next))) open = -1
+    else if (letter(next) && !alnum(prev) && (marker.length === 2 || prev !== marker)) open = i
+    i += marker.length
+  }
+  return open
+}
+
 /** Ferme la mise en forme laissée ouverte à la fin d'un texte en cours d'écriture. */
 export function closeOpenInline(text: string): string {
   if (!text || insideFence(text)) return text
@@ -32,47 +52,34 @@ export function closeOpenInline(text: string): string {
     if (at === tail.length - 1) tail = tail.slice(0, -1)
     else closers.push({ at, marker: '`' })
   }
-  // Hors des codes en ligne : les doubles marqueurs.
-  const plain = tail.replace(/`[^`]*`?/g, (span) => ' '.repeat(span.length))
-  for (const marker of MARKERS) {
-    const positions: number[] = []
-    for (let i = plain.indexOf(marker); i >= 0; i = plain.indexOf(marker, i + marker.length)) {
-      positions.push(i)
-    }
-    if (positions.length % 2 === 0) continue
-    const at = positions[positions.length - 1] ?? 0
-    if (at === tail.trimEnd().length - marker.length)
-      tail = tail.slice(0, at) + tail.slice(at + marker.length)
-    else closers.push({ at, marker })
-  }
-  // Italique simple (`*…*`, `_…_`, troisième revue) : un ouvrant est précédé d'un début de ligne,
-  // d'une espace ou d'une ponctuation et suivi d'autre chose qu'une espace ; jamais une puce de
-  // liste (`* ` suivi d'une espace), jamais un `_` au milieu d'un mot (`snake_case`). Les doubles
-  // marqueurs et les codes en ligne sont masqués avant.
-  const masked = tail
-    .replace(/`[^`]*`?/g, (span) => ' '.repeat(span.length))
-    .replace(/\*\*|__|~~/g, '  ')
-  const word = (c: string) => /[\p{L}\p{N}]/u.test(c)
-  for (const marker of ['*', '_'] as const) {
-    let open = -1
-    for (let i = 0; i < masked.length; i++) {
-      if (masked[i] !== marker) continue
-      const prev = i > 0 ? (masked[i - 1] ?? '') : ''
-      const next = masked[i + 1] ?? ''
-      if (open >= 0 && prev && !/\s/.test(prev) && !(marker === '_' && word(next))) {
-        open = -1
-        continue
-      }
-      if (next && !/\s/.test(next) && !word(prev)) open = i
-    }
+  // Ligne de tableau (`| a | *b |`) : jamais touchée (quatrième revue UI).
+  const lastLine = tail.trimEnd().split('\n').at(-1) ?? ''
+  if (/^\s*\|/.test(lastLine)) return text
+  // Hors des codes en ligne : doubles marqueurs (`**`, `__`, `~~`), puis italique simple (`*`, `_`,
+  // les doubles masqués). Un ouvrant suit autre chose qu'une lettre ou un chiffre et précède une
+  // **lettre** (« left-flanking » de CommonMark, resserré) : un motif `*.ts`, un chemin `/usr/*/bin`,
+  // `2**10`, `a*b*c` ou une URL à `_` n'ouvrent rien. Une puce (`* `) non plus. Un fermant suit
+  // autre chose qu'une espace ; un `_` dans un mot (`snake_case`) ne ferme pas.
+  const code = tail.replace(/`[^`]*`?/g, (span) => ' '.repeat(span.length))
+  const singles = code.replace(/\*\*|__|~~/g, '  ')
+  const runs: [string, string][] = [
+    ...MARKERS.map((m) => [m, code] as [string, string]),
+    ['*', singles],
+    ['_', singles]
+  ]
+  for (const [marker, masked] of runs) {
+    const open = unclosed(masked, marker)
     // Marqueur seul en toute fin, après une espace : un ouvrant dont la suite n'est pas arrivée.
-    const last = tail.trimEnd().length - 1
-    if (open < 0 && masked[last] === marker && (last === 0 || /\s/.test(masked[last - 1] ?? ''))) {
-      open = last
+    const end = tail.trimEnd().length - marker.length
+    const bare =
+      masked.startsWith(marker, end) &&
+      (end === 0 || /\s/.test(masked[end - 1] ?? '')) &&
+      (marker.length === 2 || masked[end - 1] !== marker)
+    if (bare && (open < 0 || open === end)) {
+      tail = tail.slice(0, end) + tail.slice(end + marker.length)
+      continue
     }
-    if (open < 0) continue
-    if (open === tail.trimEnd().length - 1) tail = tail.slice(0, open) + tail.slice(open + 1)
-    else closers.push({ at: open, marker })
+    if (open >= 0) closers.push({ at: open, marker })
   }
   // Fermés dans l'ordre inverse de leur ouverture : `**gras ~~barré` → `**gras ~~barré~~**`.
   closers.sort((a, b) => b.at - a.at)
