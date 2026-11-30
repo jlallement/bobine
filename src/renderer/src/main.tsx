@@ -7,6 +7,7 @@ import { QuickEntry } from './components/composer/QuickEntry'
 import { AboutWindow } from './components/about/AboutWindow'
 import { AppAlertsBar } from './components/common/AppAlertsBar'
 import { ShortcutBadges } from './components/common/ShortcutBadges'
+import { SegmentPills } from './components/common/SegmentPills'
 import { setHomeFolder } from '@shared/path-display'
 import { initI18n, setLanguage } from './i18n'
 import { startPresentation } from './presentation'
@@ -69,6 +70,7 @@ createRoot(root).render(
           <AppAlertsBar />
           {/* Maintenir ⌘ montre les raccourcis des boutons (fiche 306). */}
           <ShortcutBadges />
+          <SegmentPills />
         </>
       )}
     </ErrorBoundary>

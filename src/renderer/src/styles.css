@@ -6078,6 +6078,49 @@ a.btn {
     inset 0 0 0 1px var(--border);
 }
 
+/*
+ * Une pastille qui glisse sous le choix (fiche 311, 11) : posée par `SegmentPills` (sa place,
+ * `--seg-*`), derrière les boutons ; le bouton actif perd alors son propre fond. Sans mesure
+ * (premier rendu, liste cachée), le fond du bouton actif comme avant : rien ne clignote.
+ */
+.segmented[data-pill] {
+  position: relative;
+  isolation: isolate;
+}
+
+.segmented[data-pill]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  width: var(--seg-w);
+  height: var(--seg-h);
+  transform: translate(var(--seg-x), var(--seg-y));
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--border);
+  pointer-events: none;
+}
+
+.segmented[data-pill='ready']::before {
+  transition:
+    transform 200ms var(--ease-out, ease-out),
+    width 200ms var(--ease-out, ease-out),
+    height 200ms var(--ease-out, ease-out);
+}
+
+.segmented[data-pill] button.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.segmented[data-pill='ready'] button {
+  transition: color 200ms ease;
+}
+
 .segmented .count {
   color: var(--muted);
   margin-left: 3px;
@@ -6864,7 +6907,18 @@ select.settings-input:disabled {
   border-radius: var(--radius-pill);
   background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: transform 0.15s;
+  /* Fiche 311, 11 : courbe douce, et le bouton s'élargit un peu pendant l'appui. */
+  transition:
+    transform 180ms var(--ease-out, ease-out),
+    width 120ms ease;
+}
+
+.switch input:active:not(:disabled) + span::after {
+  width: 21px;
+}
+
+.switch input:checked:active:not(:disabled) + span::after {
+  transform: translateX(13px);
 }
 
 .switch input:checked + span {

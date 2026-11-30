@@ -358,3 +358,13 @@
     transition: none;
   }
 }
+
+/* Sélecteurs segmentés et interrupteurs (fiche 311, 11) : rien ne glisse quand on réduit les animations. */
+@media (prefers-reduced-motion: reduce) {
+  .segmented[data-pill='ready']::before,
+  .segmented[data-pill='ready'] button,
+  .switch span,
+  .switch span::after {
+    transition: none;
+  }
+}
