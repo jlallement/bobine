@@ -8,24 +8,28 @@ import motion from '../../motion.css?raw'
 import { rulesOf, stoppedWhenReduced } from '../../motion-test-utils'
 import { placePill, SegmentPills, touchedSegments } from './SegmentPills'
 
-/** jsdom ne fait pas de mise en page : place et taille des boutons posées à la main. */
-function layout(button: HTMLElement, left: number, width: number, top = 2, height = 22) {
-  Object.defineProperties(button, {
-    offsetLeft: { configurable: true, get: () => left },
-    offsetTop: { configurable: true, get: () => top },
-    offsetWidth: { configurable: true, get: () => width },
-    offsetHeight: { configurable: true, get: () => height }
-  })
+/** jsdom ne fait pas de mise en page : boîtes affichées posées à la main (`scale` : transformée). */
+function layout(button: HTMLElement, left: number, width: number, top = 2, height = 22, scale = 1) {
+  button.getBoundingClientRect = () =>
+    ({
+      left: left * scale,
+      top: top * scale,
+      width: width * scale,
+      height: height * scale
+    }) as DOMRect
 }
 
-function segmented(active = 0) {
+function segmented(active = 0, scale = 1) {
   const seg = document.createElement('div')
   seg.className = 'segmented'
+  seg.style.width = '200px'
+  seg.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 200 * scale, height: 26 * scale }) as DOMRect
   ;['Semaine', 'Mois', 'Année'].forEach((label, i) => {
     const b = document.createElement('button')
     b.textContent = label
     if (i === active) b.className = 'active'
-    layout(b, 2 + i * 60, 58)
+    layout(b, 2 + i * 60, 58, 2, 22, scale)
     seg.append(b)
   })
   document.body.append(seg)
@@ -78,6 +82,35 @@ describe('placePill (fiche 311, 11)', () => {
     layout(seg.children[2] as HTMLElement, 2, 58, 28)
     placePill(seg, (cb) => cb())
     expect(seg.style.getPropertyValue('--seg-y')).toBe('28px')
+  })
+})
+
+describe('pastille au sous-pixel (revue UI de la fiche 311)', () => {
+  it('tailles fractionnaires gardées (68,94 × 20,5), pas arrondies au pixel', () => {
+    const seg = segmented(0)
+    layout(seg.children[0] as HTMLElement, 2, 68.94, 2, 20.5)
+    placePill(seg, (cb) => cb())
+    expect(seg.style.getPropertyValue('--seg-w')).toBe('68.94px')
+    expect(seg.style.getPropertyValue('--seg-h')).toBe('20.5px')
+    expect(seg.style.getPropertyValue('--seg-y')).toBe('2px')
+  })
+
+  it('sélecteur dans une fenêtre qui s’ouvre (échelle 0,98) : mesures de mise en page', () => {
+    const seg = segmented(1, 0.98)
+    placePill(seg, (cb) => cb())
+    expect(seg.style.getPropertyValue('--seg-x')).toBe('62px')
+    expect(seg.style.getPropertyValue('--seg-w')).toBe('58px')
+  })
+
+  it('rayon concentrique : celui du sélecteur moins sa marge intérieure (2 px)', () => {
+    const flat = styles.replace(/\s+/g, ' ')
+    const at = flat.indexOf(' .segmented[data-pill]::before {')
+    expect(flat.slice(at, flat.indexOf('}', at))).toContain(
+      'border-radius: calc(var(--radius-sm) - 2px);'
+    )
+    expect(flat).toMatch(
+      / \.segmented \{ display: inline-flex; padding: 2px; border-radius: var\(--radius-sm\);/
+    )
   })
 })
 

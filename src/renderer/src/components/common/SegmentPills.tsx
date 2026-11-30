@@ -5,24 +5,31 @@ const SEGMENTED = '.segmented'
 
 /**
  * Pose la pastille du choix actif d'un sélecteur segmenté (fiche 311, 11) : sa place et sa taille
- * (`--seg-x`, `--seg-y`, `--seg-w`, `--seg-h`), mesurées en mise en page (`offset*` : insensibles
- * aux animations qui transforment un parent, comme une fenêtre qui s'ouvre). La première pose n'a
- * pas de transition (`data-pill="placed"`), les suivantes glissent (`ready`). Sans choix actif ou
- * caché (largeur nulle) : rien, le bouton actif garde son fond comme avant.
+ * (`--seg-x`, `--seg-y`, `--seg-w`, `--seg-h`) au sous-pixel près (revue UI : les `offset*`
+ * entiers laissaient 2 px en haut et 1,5 en bas). Mesurées sur les boîtes affichées, puis
+ * ramenées à la mise en page : une fenêtre qui s'ouvre en passant de 0,98 à 1 (fiche 311, 3) ne
+ * fausse rien. La première pose n'a pas de transition (`data-pill="placed"`), les suivantes
+ * glissent (`ready`). Sans choix actif ou caché (largeur nulle) : rien, le bouton actif garde son
+ * fond comme avant.
  */
 export function placePill(
   seg: HTMLElement,
   frame: (cb: () => void) => void = requestAnimationFrame
 ): void {
   const active = seg.querySelector<HTMLElement>('button.active')
-  if (!active || active.offsetWidth === 0) {
+  const box = active?.getBoundingClientRect()
+  const own = seg.getBoundingClientRect()
+  const layoutWidth = parseFloat(getComputedStyle(seg).width)
+  if (!active || !box || box.width === 0 || !own.width || !layoutWidth) {
     delete seg.dataset['pill']
     return
   }
-  seg.style.setProperty('--seg-x', `${active.offsetLeft}px`)
-  seg.style.setProperty('--seg-y', `${active.offsetTop}px`)
-  seg.style.setProperty('--seg-w', `${active.offsetWidth}px`)
-  seg.style.setProperty('--seg-h', `${active.offsetHeight}px`)
+  const scale = own.width / layoutWidth
+  const px = (value: number) => `${Math.round((value / scale) * 100) / 100}px`
+  seg.style.setProperty('--seg-x', px(box.left - own.left))
+  seg.style.setProperty('--seg-y', px(box.top - own.top))
+  seg.style.setProperty('--seg-w', px(box.width))
+  seg.style.setProperty('--seg-h', px(box.height))
   if (!seg.dataset['pill']) {
     seg.dataset['pill'] = 'placed'
     frame(() => {

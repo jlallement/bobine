@@ -6121,7 +6121,8 @@ a.btn {
   width: var(--seg-w);
   height: var(--seg-h);
   transform: translate(var(--seg-x), var(--seg-y));
-  border-radius: var(--radius-sm);
+  /* Concentrique au sélecteur (2 px de marge intérieure, revue UI). */
+  border-radius: calc(var(--radius-sm) - 2px);
   background: var(--surface);
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.12),
