@@ -25,7 +25,7 @@ export function pixelSnap(
  * du fil, son haut et sa hauteur tombaient sur des fractions (319,61 ; 88,5), et son liseré à
  * l'accent bavait sur un écran ×1. `--snap-y` la décale (propriété `translate`, sans rien changer
  * à la mise en page), `--snap-pad` complète sa marge du bas. Recalculé quand la zone, la page ou
- * la fenêtre change de taille.
+ * la fenêtre change de taille, et quand l'écran change de densité.
  */
 export function usePixelSnap(ref: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -52,9 +52,24 @@ export function usePixelSnap(ref: RefObject<HTMLElement | null>): void {
     // La place de la zone dépend de la page autour d'elle (accueil centré, saisie posée en bas).
     for (let node: HTMLElement | null = el; node; node = node.parentElement) sizes?.observe(node)
     window.addEventListener('resize', schedule)
+    // Fenêtre passée sur un écran d'une autre densité, même taille en points (seconde revue UI) :
+    // ni `resize` ni l'observateur ne le voient. La requête suit la densité du moment ; elle est
+    // réarmée sur la nouvelle à chaque changement.
+    let density: MediaQueryList | undefined
+    const watchDensity = () => {
+      density?.removeEventListener('change', onDensity)
+      density = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+      density?.addEventListener('change', onDensity)
+    }
+    function onDensity() {
+      watchDensity()
+      schedule()
+    }
+    watchDensity()
     return () => {
       sizes?.disconnect()
       window.removeEventListener('resize', schedule)
+      density?.removeEventListener('change', onDensity)
       cancelAnimationFrame(frame)
     }
   }, [ref])

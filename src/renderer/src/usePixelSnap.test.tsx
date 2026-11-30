@@ -59,6 +59,60 @@ describe('usePixelSnap', () => {
   })
 })
 
+describe('écran d’une autre densité, même taille (seconde revue UI)', () => {
+  it('recalculé quand la densité change, et la requête réarmée sur la nouvelle', async () => {
+    const queries: { media: string; listeners: Set<() => void> }[] = []
+    const originalMatch = window.matchMedia
+    const originalRaf = window.requestAnimationFrame
+    window.matchMedia = ((media: string) => {
+      const listeners = new Set<() => void>()
+      queries.push({ media, listeners })
+      return {
+        media,
+        matches: true,
+        addEventListener: (_: string, l: () => void) => listeners.add(l),
+        removeEventListener: (_: string, l: () => void) => listeners.delete(l)
+      }
+    }) as unknown as typeof window.matchMedia
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      cb(0)
+      return 1
+    }) as typeof window.requestAnimationFrame
+    let dpr = 2
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => dpr })
+    const original = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      return { top: 319.5, height: 88.5, left: 0, width: 10 } as DOMRect
+    }
+    try {
+      function Frame() {
+        const ref = useRef<HTMLDivElement>(null)
+        usePixelSnap(ref)
+        return <div ref={ref} data-testid="frame" />
+      }
+      const view = render(<Frame />)
+      const el = view.getByTestId('frame')
+      // ×2 : 319,5 et 88,5 tombent sur des pixels d'écran, rien à corriger.
+      expect(el.style.getPropertyValue('--snap-y') || '0px').toBe('0px')
+      expect(queries.at(-1)?.media).toBe('(resolution: 2dppx)')
+      // La fenêtre passe sur un écran ×1 : la requête change, le calage est refait.
+      dpr = 1
+      queries.at(-1)?.listeners.forEach((l) => l())
+      expect(el.style.getPropertyValue('--snap-y')).toBe('0.5px')
+      expect(el.style.getPropertyValue('--snap-pad')).toBe('0.5px')
+      expect(queries.at(-1)?.media).toBe('(resolution: 1dppx)')
+      expect(queries.at(-2)?.listeners.size).toBe(0)
+      view.unmount()
+      expect(queries.at(-1)?.listeners.size).toBe(0)
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original
+      window.matchMedia = originalMatch
+      window.requestAnimationFrame = originalRaf
+      delete (window as { devicePixelRatio?: number }).devicePixelRatio
+    }
+  })
+})
+
 describe('CSS', () => {
   it('décalage par `translate` (rien ne bouge dans la mise en page), complément en marge du bas', () => {
     const flat = styles.replace(/\s+/g, ' ')
