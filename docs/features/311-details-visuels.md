@@ -279,3 +279,19 @@ Un commit et un essai par point, `./scripts/verify` vert sur chacun.
   et `aurora-nuit-dialogue-*`, `plafond-cout-*`, `memoire-edition-*`, `pied-700-*` (et leurs
   versions `aurora-nuit-*`).
 
+### 2026-12-01 — quatrième revue UI
+
+- **Q1** `53f3fc11` — régression de T1 : tout `*` ou `_` non apparié était fermé, et `glob *.ts`,
+  `/usr/*/bin`, une ligne de tableau passaient en italique pendant l'écriture (`2**10` en gras
+  depuis la deuxième revue). Un ouvrant, simple ou double, demande maintenant une **lettre**
+  après lui et ni lettre ni chiffre avant (« left-flanking » de CommonMark, resserré) ; une ligne
+  de tableau n'est jamais touchée. 22 essais de plus (globs, chemins, `**/*.test.ts`, `a*b*c`,
+  `a**b**c`, `2**10`, tableau, codes, URL à `_`, `*/`, chemins Windows). Nouveau scénario de
+  l'agent factice `ecriture-litterale` (littéraux, tableau et vraie emphase). Vérifié en direct :
+  514 relevés en 9 s, aucune emphase « de passage » — toute emphase vue pendant l'écriture est le
+  début d'une emphase du rendu final. (Le rendu final de la première phrase du scénario met
+  `.ts et **/` en italique : c'est la lecture CommonMark du texte, identique avant cette fiche.)
+- **Q2** `8e19e636` — écart du pied de la barre latérale 10 → 8 px : 6 px de plus pour le nom. Mesuré :
+  « Agent factice » entier à 700 px (87/87), 760 (127), 960 et 1 280 (167). Capture
+  `pied-700-*` refaite (clair, sombre, Aurore nuit).
+
