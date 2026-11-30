@@ -8053,6 +8053,11 @@ select.settings-input:disabled {
  */
 .plan-document-actions {
   display: flex;
+  /* Colonne étroite (revue UI de la fiche 311) : les boutons passent sur leur propre ligne, à
+     droite, plutôt que d'écraser le texte d'aide en une colonne coupée au milieu des mots. Le
+     passage à la ligne dépend de la largeur de la barre seule (base de 16ch du texte), jamais de
+     la longueur du texte : les boutons ne bougent pas quand il change (707d6dc8). */
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   padding: 10px 14px;
@@ -8061,7 +8066,8 @@ select.settings-input:disabled {
 }
 
 .plan-document-hint {
-  min-width: 0;
+  flex: 1 1 16ch;
+  min-width: 16ch;
   font-size: 12.5px;
   color: var(--muted);
 }

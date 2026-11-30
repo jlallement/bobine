@@ -26,4 +26,16 @@ describe('barre d’actions du plan', () => {
     expect(buttons).toContain('margin-left: auto;')
     expect(buttons).toContain('flex-shrink: 0;')
   })
+
+  it('colonne étroite : les boutons passent à la ligne, le texte garde au moins 16ch (revue UI 311)', () => {
+    expect(block('.plan-document-actions')).toContain('flex-wrap: wrap;')
+    const hint = block('.plan-document-hint')
+    expect(hint).toContain('flex: 1 1 16ch;')
+    expect(hint).toContain('min-width: 16ch;')
+    expect(hint).not.toContain('min-width: 0;')
+  })
+
+  it('le passage à la ligne ne dépend pas de la longueur du texte : base fixe, pas `auto`', () => {
+    expect(block('.plan-document-hint')).not.toMatch(/flex: 1 1 auto|flex-basis: auto|flex: auto/)
+  })
 })

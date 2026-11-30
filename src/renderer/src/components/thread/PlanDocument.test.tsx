@@ -77,7 +77,10 @@ describe('barre du plan (fiches 040, 124)', () => {
     for (const button of [before.send, before.execute]) {
       expect(getComputedStyle(button).whiteSpace).toBe('nowrap')
     }
-    expect(getComputedStyle(screen.getByTestId('plan-document-hint')).minWidth).toBe('0px')
+    // Le texte d'aide garde une largeur minimale (16ch) : en colonne étroite, ce sont les boutons
+    // qui passent à la ligne, plutôt qu'un texte coupé au milieu des mots (revue UI, fiche 311).
+    expect(getComputedStyle(screen.getByTestId('plan-document-hint')).minWidth).not.toBe('0px')
+    expect(getComputedStyle(bar()).flexWrap).toBe('wrap')
     // « Exécuter le plan » reste tout à droite : un clic au même endroit n'exécute pas.
     fireEvent.click(before.send)
     expect(actions.onSendNotes).toHaveBeenCalledOnce()
