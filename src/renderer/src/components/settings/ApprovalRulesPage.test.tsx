@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProfileSummary } from '@shared/agent'
 import { APPROVAL_GROUPS, type ApprovalRulesView } from '@shared/approval-rules'
@@ -98,6 +98,45 @@ describe('Approbations : un seul mot (recette QA)', () => {
   beforeEach(() => {
     get.mockResolvedValue({ ok: true, rules: rules({ global: false, read: false }) })
     change.mockResolvedValue({ ok: true, rules: rules({ global: false, read: false }), notice: {} })
+  })
+
+  /**
+   * Fiche 307, T7 (recette de la 1.3.0-beta.2, Entrée envoyée par CDP) : Entrée dans le champ
+   * ajoute comme « Ajouter ». jsdom ne fait pas la soumission implicite d'Entrée ; elle est
+   * garantie par HTML quand le champ est dans un formulaire dont le premier bouton de soumission
+   * est actif : c'est ce qui est vérifié, puis la soumission elle-même.
+   */
+  it('refusées : Entrée dans le champ ajoute la commande, comme « Ajouter »', async () => {
+    render(<ApprovalRulesPage profile={profile} />)
+    await screen.findByTestId('approval-rules-denied')
+    const input = within(card('denied')).getByTestId('approval-rules-add-input') as HTMLInputElement
+    const button = within(card('denied')).getByTestId('approval-rules-add') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'rm' } })
+    const form = input.form
+    expect(form).not.toBeNull()
+    const firstSubmit = form?.querySelector('button[type="submit"], input[type="submit"]')
+    expect(firstSubmit).toBe(button)
+    expect(button.disabled).toBe(false)
+    await act(async () => form?.requestSubmit())
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledWith('bob', {
+        type: 'addCommand',
+        prefix: 'rm',
+        list: 'denied'
+      })
+    )
+  })
+
+  it('champ vide ou blanc : le bouton est inactif, Entrée n’ajoute rien', async () => {
+    render(<ApprovalRulesPage profile={profile} />)
+    await screen.findByTestId('approval-rules-denied')
+    const input = within(card('denied')).getByTestId('approval-rules-add-input') as HTMLInputElement
+    const button = within(card('denied')).getByTestId('approval-rules-add') as HTMLButtonElement
+    for (const value of ['', '   ']) {
+      fireEvent.change(input, { target: { value } })
+      expect(button.disabled).toBe(true)
+    }
+    expect(change).not.toHaveBeenCalled()
   })
 
   it('autorisées : avertissement et confirmation explicite avant d’écrire', async () => {
