@@ -102,7 +102,7 @@ export function ActivityPage({
     )
   }
   return (
-    <div className="activity-scroll" data-testid="activity">
+    <div className="activity-scroll page-scroll" data-testid="activity">
       <section className="activity" data-testid="usage-board">
         {/* Rien à filtrer ni exporter tant que le journal est vide. */}
         {everUsed === true && (

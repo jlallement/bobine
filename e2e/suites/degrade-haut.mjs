@@ -23,6 +23,16 @@ export async function topFadeSuite(scheme) {
       await expectStill(ui, 'accueil')
       await tabThrough(ui, 'accueil', 20)
 
+      // À froid (fiche 310) : Mon activité et Tâches planifiées ouvertes avant toute discussion.
+      await ui.click(ui.$('open-activity'))
+      await ui.waitFor(`!!${ui.$('activity-title')}`)
+      await expectRestClear(ui, 'Mon activité, à froid')
+      await ui.click(ui.$('open-scheduled'))
+      await frame(ui)
+      await expectRestClear(ui, 'Tâches planifiées, à froid')
+      await ui.click(ui.$('new-conversation'))
+      await ui.waitFor(`!!${ui.$('composer-input')}`)
+
       for (let i = 1; i <= MESSAGES; i++) {
         await ui.send(`Question ${i} : où en est l’étape ${i} ?`)
         await ui.ready()
@@ -112,8 +122,14 @@ export async function topFadeSuite(scheme) {
 
       // 8. Mon activité : ouverture, Semaine / Mois / Année, grille défilée, clavier, fenêtre
       // étroite, contenu qui dépasse.
+      // Depuis la discussion défilée en bas (fiche 310) : la page s'ouvre au repos, sans fondu, et
+      // aucun contrôle n'est sous un fondu affiché.
+      await ui.click(itemNamed(longTitle))
+      await ui.waitFor(`document.querySelectorAll('[data-testid=user-message]').length > 0`)
+      await threadAtBottom(ui)
       await ui.click(ui.$('open-activity'))
       await ui.waitFor(`!!${ui.$('activity-title')}`)
+      await expectRestClear(ui, 'Mon activité, depuis la discussion défilée')
       await expectStill(ui, 'Mon activité ouverte')
       for (const scope of ['month', 'year', 'week']) {
         await ui.click(ui.$(`activity-scope-${scope}`))
@@ -137,9 +153,13 @@ export async function topFadeSuite(scheme) {
       await frame(ui)
       await ui.shot('270-mon-activite')
 
-      // 9. Tâches planifiées.
+      // 9. Tâches planifiées, depuis la discussion défilée en bas (fiche 310), puis l'accueil.
+      await ui.click(itemNamed(longTitle))
+      await ui.waitFor(`document.querySelectorAll('[data-testid=user-message]').length > 0`)
+      await threadAtBottom(ui)
       await ui.click(ui.$('open-scheduled'))
       await frame(ui)
+      await expectRestClear(ui, 'Tâches planifiées, depuis la discussion défilée')
       await expectStill(ui, 'Tâches planifiées')
       await tabThrough(ui, 'Tâches planifiées', 30)
       await expectOverflowIgnored(ui, 'Tâches planifiées')
@@ -253,6 +273,43 @@ const fadeBottom = (ui) =>
     const header = document.querySelector('.main-header')
     return Math.round(header.getBoundingClientRect().bottom + parseFloat(getComputedStyle(header, '::after').height))
   })()`)
+
+/** La discussion ouverte, défilée tout en bas : le fondu du haut est plein. */
+async function threadAtBottom(ui) {
+  await ui.ev(
+    `(() => { const s = document.querySelector('.main > .scroll'); s.scrollTop = s.scrollHeight; return true })()`
+  )
+  await frame(ui)
+  const opacity = await ui.ev(
+    `getComputedStyle(document.querySelector('.main-header'), '::after').opacity`
+  )
+  check(Number(opacity) > 0.5, `discussion défilée : fondu du haut affiché (${opacity})`)
+}
+
+/**
+ * Page ouverte au repos (fiche 310) : sa zone n'a pas défilé, le fondu du haut n'est pas affiché
+ * (il ne garde pas l'état laissé par la discussion), et aucun contrôle n'est sous un fondu visible.
+ */
+async function expectRestClear(ui, label) {
+  const m = await ui.ev(`(() => {
+    const header = document.querySelector('.main-header')
+    const top = header.getBoundingClientRect().bottom
+    const bottom = top + parseFloat(getComputedStyle(header, '::after').height)
+    const opacity = Number(getComputedStyle(header, '::after').opacity)
+    const page = document.querySelector('.main > .page-scroll')
+    const under = [...document.querySelectorAll('.main button, .main select, .main input, .main [role=radio]')]
+      .filter((el) => !header.contains(el))
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top < bottom && r.bottom > top })
+      .map((el) => (el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30))
+    return { opacity, scrolled: page ? page.scrollTop : null, under }
+  })()`)
+  check(m.scrolled === 0, `${label} : page au repos (défilée de ${m.scrolled} px)`)
+  check(m.opacity < 0.01, `${label} : pas de fondu au repos (opacité ${m.opacity})`)
+  check(
+    m.opacity < 0.01 || m.under.length === 0,
+    `${label} : aucun contrôle sous le fondu affiché (${m.under.join(', ')})`
+  )
+}
 
 /** L'élément commence sous le bas du fondu de la barre de titre ; et rien n'a bougé autour. */
 async function expectClear(ui, label, element) {

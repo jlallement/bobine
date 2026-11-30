@@ -8,6 +8,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - The conversation’s scrollbar now runs to the bottom of the window: the message box floats over the thread, which scrolls underneath. The end of the conversation (last reply, plan, permission, question) always stays fully visible above the message box, even when it spans several lines.
 - In compact density, the actions that appear when hovering a reply (copy, time) no longer overlap the tool summary that follows it (“4 reads and 4 commands”).
+- My activity and Scheduled tasks no longer open with a dark band over their toolbar when you come from a scrolled conversation: the shade under the title bar only appears when the page itself scrolls.
 
 ## 1.3.0-rc.1 — November 30, 2026
 

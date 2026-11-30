@@ -307,6 +307,7 @@ chaque création ou changement de statut.
 | [307](307-recette-beta2-corrections.md) | Corrections de la recette réelle de la 1.3.0-beta.2 : une seule carte d'accord quand l'agent rappelle la même commande, carte de travaux repliée après des fusions en plusieurs fois, coche du « Copier » des skills Office, libellé d'une commande de terminal sur plusieurs lignes (1.3) | fait, en relecture | P2 |
 | [308](308-saisie-sur-le-fil.md) | Zone de saisie qui flotte sur le bas du fil, comme dans Claude Desktop : la barre de défilement descend jusqu'en bas de la fenêtre, la fin du fil reste atteignable au-dessus de la saisie (1.3) | fait, en relecture | P2 |
 | [309](309-pied-compact.md) | Densité compacte : les actions au survol d'une réponse (copier, heure) ne chevauchent plus le résumé replié des outils qui suit (1.3) | fait, en relecture | P2 |
+| [310](310-fondu-du-haut-par-page.md) | Fondu sous la barre de titre piloté par la page affichée : plus de bande sombre au repos sur Mon activité et Tâches planifiées après une discussion défilée (suite de la 270, 1.3) | fait, en relecture | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la
