@@ -401,3 +401,11 @@
     transform: none;
   }
 }
+
+/* Carte de groupe (revue UI de la fiche 311) : contour du « Lancer » sans transition quand on réduit
+   les animations. */
+@media (prefers-reduced-motion: reduce) {
+  .work-group.start-all .proposal-actions .btn.primary:not(:disabled):not([aria-disabled='true']) {
+    transition: none;
+  }
+}

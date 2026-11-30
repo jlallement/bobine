@@ -1749,16 +1749,26 @@ describe('carte de groupe : CSS (fiche 311, 12)', () => {
   it('« Lancer » en contour et « Faire ici » en texte seul, seulement avec « Tout lancer »', async () => {
     const { default: css } = await import('../../work-card.css?raw')
     // Règles relues dans la feuille (jsdom ne lit pas `var()` dans les raccourcis `background`).
+    const flat = css.replace(/\s+/g, ' ')
     const block = (selector: string) => {
-      const at = css.indexOf(selector)
-      return at < 0 ? '' : css.slice(at, css.indexOf('}', at)).replace(/\s+/g, ' ')
+      const at = flat.indexOf(selector)
+      return at < 0 ? '' : flat.slice(at, flat.indexOf('}', at))
     }
     const launch = block(
       ".work-group.start-all .proposal-actions .btn.primary:not(:disabled):not([aria-disabled='true']) {"
     )
     expect(launch).toContain('background: var(--surface);')
     expect(launch).toContain('background-image: none;')
-    expect(launch).toContain('border-color: var(--border-strong);')
+    expect(launch).toContain('border-color: var(--border);')
+    const hover = block(
+      ".work-group.start-all .proposal-actions .btn.primary:hover:not(:disabled):not([aria-disabled='true']) {"
+    )
+    expect(hover).toContain('border-color: var(--border-strong);')
+    expect(launch).toContain('transition:')
+    const { default: motion } = await import('../../motion.css?raw')
+    expect(motion).toMatch(
+      /prefers-reduced-motion: reduce\) \{\s*\.work-group\.start-all \.proposal-actions \.btn\.primary:not\(:disabled\):not\(\[aria-disabled='true'\]\) \{\s*transition: none;/
+    )
     expect(
       block(".work-group.start-all .proposal-actions [data-testid='proposal-here'] {")
     ).toContain('border-color: transparent;')

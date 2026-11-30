@@ -894,8 +894,13 @@ button.work-finding-where:hover {
 .work-group.start-all .proposal-actions .btn.primary:not(:disabled):not([aria-disabled='true']) {
   background: var(--surface);
   background-image: none;
-  border-color: var(--border-strong);
+  /* Contour léger au repos, fort au survol (maquette ; revue UI) : trois contours foncés pesaient
+     presque autant que le bouton plein. */
+  border-color: var(--border);
   color: var(--text);
+  transition:
+    background-color var(--motion-fast, 120ms) ease,
+    border-color var(--motion-fast, 120ms) ease;
 }
 
 .work-group.start-all
