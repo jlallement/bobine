@@ -230,7 +230,17 @@ export function ProposalRow({
           data-testid="proposal-title"
         >
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          {role && <RoleAvatar role={role} size={22} />}
+          {role ? (
+            <RoleAvatar role={role} size={22} />
+          ) : (
+            // Sans rôle, la place de l'avatar : le titre reste sur la verticale de sa méta et des
+            // titres voisins (seconde revue UI de la fiche 311).
+            <span
+              className="proposal-avatar-space"
+              aria-hidden
+              data-testid="proposal-avatar-space"
+            />
+          )}
           {/* Le titre seul en gras ; son rôle est dans la méta (revue UX, fiche 264). */}
           <span className="proposal-title-text">{title}</span>
         </button>

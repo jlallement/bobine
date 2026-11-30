@@ -1784,3 +1784,39 @@ describe('carte de groupe : CSS (fiche 311, 12)', () => {
     for (const sel of primaries) expect(sel).toContain('.start-all')
   })
 })
+
+describe('carte de groupe : titres alignés sans pictogramme de rôle (seconde revue UI de la fiche 311)', () => {
+  it('un travail sans rôle garde la place de l’avatar, décorative', async () => {
+    view(
+      [
+        { kind: 'user', id: 1, text: 'Découpe' },
+        proposal(2, 'API', 'k-api', 'pending'),
+        proposal(3, 'Page', 'k-page', 'pending')
+      ],
+      info([])
+    )
+    await act(async () => {})
+    for (const title of screen.getAllByTestId('proposal-title')) {
+      const space = title.querySelector('[data-testid=proposal-avatar-space]')
+      expect(space).toBeTruthy()
+      expect(space?.getAttribute('aria-hidden')).toBe('true')
+      expect(title.firstElementChild?.nextElementSibling).toBe(space)
+    }
+  })
+
+  it('la méta part de la verticale du titre : chevron 14 + 4 + avatar 22 + 4 = 44 px', async () => {
+    const { default: roles } = await import('../../roles.css?raw')
+    const { default: styles } = await import('../../styles.css?raw')
+    const flat = (css: string) => css.replace(/\s+/g, ' ')
+    const rule = (css: string, sel: string) => {
+      const f = flat(css)
+      const at = f.indexOf(` ${sel} {`)
+      return at < 0 ? '' : f.slice(at, f.indexOf('}', at))
+    }
+    expect(rule(roles, '.proposal-avatar-space')).toContain('width: 22px;')
+    expect(rule(roles, '.role-avatar.s22')).toContain('--role-size: 22px;')
+    expect(rule(styles, '.proposal-title')).toContain('gap: 4px;')
+    expect(rule(roles, '.proposal-role')).toContain('margin: 2px 0 0 44px;')
+    expect(14 + 4 + 22 + 4).toBe(44)
+  })
+})

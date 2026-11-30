@@ -292,6 +292,13 @@ describe('proposition de l’agent avec un rôle (figé)', () => {
     )
   })
 
+  it('avec un rôle : son avatar, pas de place vide (seconde revue UI de la fiche 311)', async () => {
+    await show(snapshot())
+    const title = screen.getByTestId('proposal-title')
+    expect(title.querySelector('[data-testid=role-avatar]')).toBeTruthy()
+    expect(title.querySelector('[data-testid=proposal-avatar-space]')).toBeNull()
+  })
+
   it('agent qui écrit sans demander : lecture seule seulement demandée, sans nom d’agent', async () => {
     await show(snapshot({ hides: undefined, scope: 'builtin', mode: undefined }), 'silent')
     const tag = screen.getByTestId('role-read-only')

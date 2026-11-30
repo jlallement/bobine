@@ -1299,6 +1299,12 @@
 .proposal-role-label {
   font-weight: 600;
 }
+/* Place d'un avatar de 22 px dans une proposition sans rôle : titres et méta alignés. */
+.proposal-avatar-space {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
 /* Méta d'une proposition (fiche 264, revue UX) : texte gris, « · » entre les morceaux. */
 .proposal-role {
   margin: 2px 0 0 44px;
