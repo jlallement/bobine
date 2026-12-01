@@ -1,6 +1,6 @@
 # 315 — Mises à jour du début de la 1.4 : Electron 45.5.0, mineures, SDK ACP 2.12
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture (sonde de Bob et e2e GitHub restantes)
 - **Dépend de** : 278 (lot précédent), 217 (avis de licence), 288 (plancher d'Electron),
   ADR-0057 (politique de montée de version), ADR-0070 (SDK ACP sous sondes), ADR-0074 (plancher),
   ADR-0038 (entrée unique du SDK ACP)
@@ -26,8 +26,9 @@ et TypeScript 7 sont exclus de la 1.4.
 - [x] `pnpm opencode-probe --offline`, sans modèle : contrat 12/12.
 - [ ] `pnpm bob-probe` : non lancée (vrai Bob, lecture de `~/.bob`), à lancer par Jérôme.
 - [x] Ligne « SDK ACP 2.12 » dans `docs/acp.md`.
-- [ ] `./scripts/verify` vert ; suite e2e complète en local (`pnpm build && pnpm e2e
-      --if-needed`) ; `pnpm package --dry-run`.
+- [x] `./scripts/verify` vert ; suite e2e complète en local (`pnpm build && pnpm e2e
+      --if-needed`) : 254/254 ; `pnpm package --dry-run` OK.
+- [ ] Suites e2e sur GitHub (`e2e.yml`, macOS + Linux) : au tech lead.
 
 ## Plan
 
@@ -95,3 +96,11 @@ zod) :
   fiche 278. **`pnpm bob-probe` non lancée** : elle lance le vrai Bob et lit `~/.bob`
   (colonnes de `bob.db`, `licenseConsent`), hors du cadre de ce lot ; à lancer par Jérôme
   (ADR-0070).
+- 2026-12-01 : `./scripts/verify` vert (828 fichiers d'essai). Suite e2e complète en local, sous
+  le verrou partagé `~/Dev/bobine-oss-wt/.e2e-lock` : `pnpm build && pnpm e2e --if-needed`,
+  **254/254 verts** en 14 min 22 s (5 tâches, deux thèmes où le catalogue le demande), aucun
+  processus restant ; captures Mermaid regardées (`m0-mermaid-*`, rendu inchangé avec 12.4).
+  `pnpm package --dry-run` : configuration et droits lus, signature à blanc OK. Vite 8.4 affiche
+  un avis (`configLoader: 'native'` à venir, `vitest.config.ts` chargé en CommonJS) : sans effet
+  aujourd'hui, à traiter le jour où Vite en fait le défaut.
+- Reste : `pnpm bob-probe` (Jérôme), suites e2e touchées sur GitHub (macOS + Linux).
