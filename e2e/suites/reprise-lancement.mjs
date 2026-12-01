@@ -328,6 +328,23 @@ async function hugeThread(scheme) {
   seedProfile(userData, workspace, [{ title: HUGE, items: longThreadItems(HUGE_TURNS) }])
   const rendered = `document.querySelector('[data-testid=thread]').children.length`
   let hugeAt = OFFSET
+  /** Quitter le fil sur « Question 10 » (il se rend en remontant), sa place réelle retenue. */
+  const leaveNearTop = async (ui) => {
+    await scrollTo(ui, { id: HUGE_TARGET })
+    // Tout près du haut, le message ne se pose pas toujours à `OFFSET` : sa place réelle.
+    hugeAt = await ui.ev(offsetOf(HUGE_TARGET))
+  }
+  /** La reprise : à sa place, une tranche rendue, dans le budget. */
+  const restored = async (ui, label) => {
+    await ui.waitFor(`Math.abs(${offsetOf(HUGE_TARGET)} - ${hugeAt}) <= 2`, 20000)
+    const at = await ui.ev(`performance.now()`)
+    const count = await ui.ev(rendered)
+    console.log(`    ${label} : reprise en ${Math.round(at)} ms, ${count} entrées rendues`)
+    check(
+      count <= HUGE_MAX_RENDERED && at <= HUGE_BUDGET_MS,
+      `5 000 éléments (${label}) : une tranche (${count} ≤ ${HUGE_MAX_RENDERED}), à sa place en ${Math.round(at)} ms (≤ ${HUGE_BUDGET_MS})`
+    )
+  }
   try {
     await withApp(
       scheme,
@@ -335,36 +352,58 @@ async function hugeThread(scheme) {
         await ui.ready()
         await open(ui, HUGE)
         await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
-        await scrollTo(ui, { id: HUGE_TARGET })
-        // Tout près du haut, le message ne se pose pas toujours à `OFFSET` : sa place réelle.
-        hugeAt = await ui.ev(offsetOf(HUGE_TARGET))
+        await leaveNearTop(ui)
       },
       userData
     )
+    // Relire, puis répondre tout de suite, sans changer de conversation (fiche 127) : la bulle
+    // envoyée à l'écran et le bas atteint en moins d'une seconde.
     await withApp(
       scheme,
       async (ui) => {
-        await ui.waitFor(`Math.abs(${offsetOf(HUGE_TARGET)} - ${hugeAt}) <= 2`, 20000)
-        const at = await ui.ev(`performance.now()`)
-        const count = await ui.ev(rendered)
-        console.log(
-          `    reprise du fil de 5 000 éléments : ${Math.round(at)} ms, ${count} entrées rendues`
-        )
+        await restored(ui, 'envoi')
+        await ui.ready()
+        await ui.ev(`${ui.$('composer-input')}.focus()`)
+        await ui.type('Réponse après relecture')
+        const bubble = `(() => { const s = ${SCROLLER}; const m = [...document.querySelectorAll('.msg-user')].at(-1); if (!s || !m || !m.innerText.includes('Réponse après relecture')) return false; const r = m.getBoundingClientRect(), b = s.getBoundingClientRect(); return r.top >= b.top && r.top < b.bottom })()`
+        await startClock(ui, { bubble, bottom: `${gap} < 60` })
+        await ui.enter()
+        const took = await readClock(ui, ['bubble', 'bottom'])
         check(
-          count <= HUGE_MAX_RENDERED,
-          `5 000 éléments : une tranche rendue autour du message (${count} ≤ ${HUGE_MAX_RENDERED})`
+          took.bubble < 1000 && took.bottom < 1000,
+          `5 000 éléments, envoi juste après la reprise : bulle à l’écran en ${took.bubble} ms, bas en ${took.bottom} ms (< 1 000)`
         )
+        await ui.ready()
+        await leaveNearTop(ui)
+      },
+      userData,
+      'echo',
+      FREE
+    )
+    // « Aller en bas » juste après la reprise : en bas en moins d'une seconde, la flèche reste tant
+    // qu'on n'y est pas (le bas de la tranche n'est pas le bas du fil).
+    await withApp(
+      scheme,
+      async (ui) => {
+        await restored(ui, 'aller en bas')
+        await ui.ev(`(${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight, true)`)
+        await ui.frames()
         check(
-          at <= HUGE_BUDGET_MS,
-          `5 000 éléments : message à sa place ${Math.round(at)} ms après le chargement (≤ ${HUGE_BUDGET_MS} ms)`
+          await ui.ev(`!!${ui.$('scroll-to-bottom')}`),
+          '5 000 éléments : au bas de la tranche rendue, la flèche reste (pas le bas du fil)'
         )
-        // En descendant, la suite se rend ; en bas, tout le fil.
-        await ui.click(ui.$('scroll-to-bottom'))
         const last = itemAt(HUGE_TURNS * 4 - 3)
-        await ui.waitFor(`!!${last} && Math.abs(${gap}) < 60`, 60000)
+        await startClock(ui, { bottom: `!!${last} && ${gap} < 60` })
+        await ui.click(ui.$('scroll-to-bottom'))
+        const took = await readClock(ui, ['bottom'])
         check(
-          true,
-          '5 000 éléments : « Aller en bas » rend la suite jusqu’au dernier message, en bas'
+          took.bottom < 1000,
+          `5 000 éléments : « Aller en bas » au dernier message en ${took.bottom} ms (< 1 000)`
+        )
+        await sleep(500)
+        check(
+          (await ui.ev(gap)) < 60 && !(await ui.ev(`!!${ui.$('scroll-to-bottom')}`)),
+          '5 000 éléments : en bas, il y reste, sans flèche'
         )
       },
       userData,
@@ -375,4 +414,25 @@ async function hugeThread(scheme) {
     rmSync(userData, { recursive: true, force: true })
     rmSync(workspace, { recursive: true, force: true })
   }
+}
+
+/**
+ * Chronomètre dans la page, à chaque image : le temps (ms) où chaque condition devient vraie,
+ * depuis maintenant (sans l'aller-retour du protocole DevTools).
+ */
+async function startClock(ui, conditions) {
+  const checks = Object.entries(conditions)
+    .map(
+      ([name, expr]) =>
+        `if (window.__clock.${name} === undefined && (${expr})) window.__clock.${name} = Math.round(performance.now() - t0)`
+    )
+    .join('; ')
+  await ui.ev(
+    `(() => { window.__clock = {}; const t0 = performance.now(); const tick = () => { try { ${checks} } catch {} if (performance.now() - t0 < 20000) requestAnimationFrame(tick) }; requestAnimationFrame(tick); return true })()`
+  )
+}
+
+async function readClock(ui, names) {
+  await ui.waitFor(`${JSON.stringify(names)}.every((n) => window.__clock[n] !== undefined)`, 20000)
+  return ui.ev('window.__clock')
 }
