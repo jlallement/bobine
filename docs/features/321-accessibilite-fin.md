@@ -183,9 +183,32 @@ Aucune nouvelle dépendance.
 - **Première étape de l'accueil** (« Bienvenue dans Bobine ») : le titre de l'étape prend le focus
   (`tabIndex` -1, sans anneau : ce n'est pas un contrôle) quand il est sur la page ; un choix en
   focus automatique le garde.
-- **Recherche des Réglages ouverte à la souris** : son cadre montre l'anneau. Laissé tel quel :
-  Chromium tient le focus d'un champ de texte pour visible (`:focus-visible`) quelle que soit la
-  façon d'y arriver ; c'est conforme au WCAG et au comportement des navigateurs.
+- **Recherche des Réglages ouverte à la souris** : son cadre montre l'anneau. Le focus n'y vient
+  pas d'un clic dans le champ : c'est l'app qui le lui donne à l'ouverture des Réglages
+  (`searchInput.focus()`), même ouverts d'un clic sur la roue dentée. Laissé tel quel : Chromium
+  tient le focus d'un champ de texte pour visible (`:focus-visible`) quelle que soit la façon d'y
+  arriver ; c'est conforme au WCAG et au comportement des navigateurs.
 - **Haut du fil en contraste élevé** : un fond plein sous la barre de titre, fermé par un filet
-  `--border-strong`, à la place du fondu.
+  `--border-strong`, à la place du fondu. Remplacé ensuite (revue UI ci-dessous).
+
+### 2026-12-01 (revue UI en direct, `revue-ui-321-v2.md`)
+
+- **Régression corrigée** : la bande pleine de 28 px sous la barre de titre (`.main-header::after`
+  opaque) couvrait, sur toutes les pages, ce qui se trouve juste sous la barre : l'indicateur
+  d'étapes de l'accueil et « Passer l'accueil » (avec son anneau). En contraste élevé, c'est
+  maintenant la barre elle-même qui prend le fond plein et le filet `--border-strong`, et
+  `::after` n'est plus dessiné (`display: none`) : rien ne déborde sous la barre. Son filet est à
+  52 px, aligné sur celui du panneau latéral, qui passe aussi à `--border-strong`. Le fil défile
+  sous la barre et s'arrête net au filet : une limite franche plutôt qu'un fondu. Plus de bande
+  sur une conversation vide ni sur Mon activité.
+- **Bas du fil** : plus de fondu au-dessus de la saisie en contraste élevé non plus
+  (`.thread-dock::before`, `opacity: 0`).
+- **Onglets du panneau latéral** (Session, Documents…) : même motif que Code | Discussion, avec un
+  seul arrêt de Tab, l'onglet choisi ; flèches, Début, Fin pour les autres, Entrée choisit
+  (`tab-keys.ts`, essai `SidePanelTabs.roving.test.tsx`). Le ✕ de chaque onglet reste un arrêt de
+  Tab à part, pour le fermer au clavier.
+- Essais : l'essai CSS vérifie que `::after` n'est pas dessiné en contraste élevé, que le filet est
+  sur la barre et que la barre et la tête du panneau ont la même hauteur ; l'e2e `accessibilite`
+  ouvre l'accueil du premier lancement en contraste élevé, vérifie que les étapes et « Passer
+  l'accueil » se voient (point au centre), et le capture (`ac4-accueil-contraste-eleve`).
 
