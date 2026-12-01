@@ -102,6 +102,11 @@ export interface ToolContext {
    * demandée à chaque fois.
    */
   commandRule?: (command: string) => CommandRuleVerdict | undefined
+  /**
+   * « Toujours demander avant de lancer une commande » (Réglages, fiche 318), lu à chaque appel :
+   * vrai, chaque commande montre sa carte, sans « Toujours » ni accord retenu.
+   */
+  askEveryCommand?: () => boolean
 }
 
 /**

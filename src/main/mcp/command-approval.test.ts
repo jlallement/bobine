@@ -365,3 +365,76 @@ describe('commande douteuse face aux règles « refusé partout » (fiche 318)',
     })
   })
 })
+
+describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+  it('désactivé (par défaut, ou absent) : accords de la conversation et « toujours » comme avant', async () => {
+    for (const option of [undefined, () => false]) {
+      const always = memory()
+      const t = setup([alwaysInProject()], always)
+      if (option) t.context.askEveryCommand = option
+      expect(await approveCommand(t.context, t.approval('pnpm dev'))).toBeUndefined()
+      expect(await approveCommand(t.context, t.approval('pnpm dev'))).toBeUndefined()
+      expect(t.context.ask).toHaveBeenCalledTimes(1)
+      expect(always.list).toEqual(['/projet:pnpm dev'])
+    }
+  })
+
+  it('activé : déjà autorisée ici ou « toujours » retenu, la carte revient, sans « Toujours »', async () => {
+    const always = memory()
+    always.add('/projet', 'pnpm dev')
+    const t = setup(['Lancer'], always)
+    t.session.add('pnpm dev')
+    t.context.askEveryCommand = () => true
+    expect(await approveCommand(t.context, t.approval('pnpm dev'))).toBeUndefined()
+    expect(await approveCommand(t.context, t.approval('pnpm dev'))).toBeUndefined()
+    const calls = vi.mocked(t.context.ask).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.[0].options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
+    // Ni raison de doute (la commande se lit), ni accord ajouté.
+    expect(calls[0]?.[0].note).toBeUndefined()
+    expect(always.list).toEqual(['/projet:pnpm dev'])
+  })
+
+  it('activé : l’accord donné n’est pas retenu une fois le réglage coupé', async () => {
+    let on = true
+    const t = setup(['Lancer'])
+    t.context.askEveryCommand = () => on
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    on = false
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    // Deux cartes : celle du réglage, puis la première après coupure ; la troisième est retenue.
+    expect(t.context.ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('activé : un accord tardif ne vaut qu’une fois', async () => {
+    const t = setup('late')
+    t.context.askEveryCommand = () => true
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    t.late[0]?.(['Lancer'])
+    expect(t.told).toEqual(['relance'])
+    expect(await approveCommand(t.context, t.approval('pnpm dev'))).toBeUndefined()
+    expect(await approveCommand(t.context, t.approval('pnpm dev'))).toMatchObject({
+      content: [{ text: 'attends' }]
+    })
+  })
+
+  it('activé : la règle « refusé partout » reste prioritaire (ni carte ni lancement)', async () => {
+    const t = setup(['Lancer'])
+    t.context.askEveryCommand = () => true
+    t.context.commandRule = () => ({ kind: 'denied', part: 'rm -rf x' })
+    expect(await approveCommand(t.context, t.approval('rm -rf x'))).toMatchObject({
+      refused: true
+    })
+    expect(t.context.ask).not.toHaveBeenCalled()
+  })
+
+  it('activé, fille en lecture seule : pareil (carte à chaque fois)', async () => {
+    const t = setup(['Lancer'], memory())
+    t.context.askEveryCommand = () => true
+    t.context.readOnly = true
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    await approveCommand(t.context, t.approval('pnpm dev'))
+    expect(t.context.ask).toHaveBeenCalledTimes(2)
+  })
+})

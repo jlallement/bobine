@@ -1537,6 +1537,10 @@
       "none": "Nothing yet.",
       "revoke": "Revoke",
       "browser": "Built-in browser",
+      "askEveryCommand": {
+        "label": "Always ask before running a command",
+        "hint": "Every command the app runs (terminal, dev server, iOS or Android build) is shown to you before it starts, even if you approved it before: no “Always”, nothing remembered."
+      },
       "keepCookies": {
         "label": "Keep sign-ins",
         "hint": "Built-in browser cookies and sign-ins, from one launch to the next."
@@ -1730,6 +1734,7 @@
     "theme": "appearance theme mode light dark system aurora black night oled fjord colors",
     "accent": "color orange blue violet pink green graphite buttons",
     "keepAwake": "sleep awake display screen battery",
+    "askEveryCommand": "command ask always approval permission terminal server build security",
     "keepCookies": "built-in browser cookies sign-in session keep",
     "browserData": "built-in browser clear cookies cache sign-ins wipe",
     "quickEntry": "global shortcut option command b space screenshot floating bar",

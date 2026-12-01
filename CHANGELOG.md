@@ -13,6 +13,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
   commandes ordinaires passent comme avant. Une règle de refus évite les accidents, ce n’est pas
   une barrière : Réglages le dit désormais, la carte d’accord reste la protection.
+- Nouveau réglage « Toujours demander avant de lancer une commande » (Réglages › Confidentialité,
+  désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
+  iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
 
 ## 1.3.0 — 1er décembre 2026
 

@@ -187,3 +187,34 @@ rouge sur `1e1851c8` puis vert (`command-wrappers.test.ts`, « revue 318 », **3
   évite les accidents mais n'est pas une barrière ; la carte d'accord reste la protection
   (`approvalRules.page.deniedLimit`, fr et en).
 
+## Réglage « Toujours demander avant de lancer une commande »
+
+Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des commits à part.
+
+- **Où** : Réglages › Confidentialité, juste sous « Autorisations retenues » (les accords qu'elle
+  met de côté). Libellé et aide en fr et en (`settings.privacy.askEveryCommand`), trouvable par la
+  recherche des Réglages. Préférence `askEveryCommand`, **désactivée par défaut**.
+- **Désactivée** : rien ne change.
+- **Activée** : tous les outils de Bobine qui lancent une commande passent par `approveCommand`
+  (terminal `terminal_run`, serveur de dev `preview_start`, compilations iOS `ios_build` et
+  Android `android_build`) et y prennent le chemin `askEveryTime` déjà en place : la carte à
+  chaque appel, même déjà autorisée dans la conversation ou retenue par « Toujours » ; « Toujours »
+  n'est pas proposé ; aucun accord n'est retenu ; un accord tardif vaut une fois. Lue à chaque
+  appel : la cocher ou la décocher vaut tout de suite, sans relancer l'agent.
+- La règle « refusé partout » reste **prioritaire** : une commande refusée l'est, sans carte,
+  avec ou sans le réglage.
+- **Mode « Tout approuver » (fiche 213)** : il n'existe pas dans la 1.4 (fiche 213 reportée après
+  la 1.0). Les seuls raccourcis qui sautent la carte d'une commande de l'app sont l'accord de la
+  conversation et « Toujours cette commande ici » : le réglage passe devant les deux. Le jour où un
+  « Tout approuver » arrivera, il devra passer par `approveCommand` (ou lire `askEveryCommand`)
+  pour que le réglage passe devant lui aussi.
+- **Essais** : `command-approval.test.ts` (désactivé ou absent : comme avant ; activé : carte
+  malgré l'accord de la conversation et « toujours », sans « Toujours », rien de retenu même après
+  coupure, accord tardif une fois, refus partout prioritaire, fille en lecture seule) ; par outil :
+  `terminal-run-approval.test.ts` (activé / désactivé / refusé partout), `preview-tools.test.ts`
+  (redemandé au second démarrage), `simulator-tools.test.ts` et `android-tools.test.ts` (réglage
+  consulté à chaque compilation, rien de lancé sur un refus) ; `settings-store.test.ts`,
+  `preferences.test.ts`, `PrivacySettings.test.tsx`. E2e `autorisation-commande` : scénario
+  factice `terminal-deux-fois`, deux cartes, sans « Toujours », capture
+  `318-b-toujours-demander-seconde-carte`.
+

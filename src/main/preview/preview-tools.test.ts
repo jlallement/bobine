@@ -124,3 +124,22 @@ describe('outils « lancer l’app »', () => {
     expect((await t.call('preview_stop', { name: 'web' })).text).toContain('stopped')
   })
 })
+
+describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+  it('activé : la commande du serveur est redemandée à chaque appel', async () => {
+    const t = setup()
+    t.context.askEveryCommand = () => true
+    await t.call('preview_start')
+    await t.call('preview_start', { name: 'web' })
+    expect(t.context.ask).toHaveBeenCalledTimes(2)
+    expect(t.start).toHaveBeenCalledTimes(2)
+  })
+
+  it('désactivé : montrée une fois, comme avant', async () => {
+    const t = setup()
+    t.context.askEveryCommand = () => false
+    await t.call('preview_start')
+    await t.call('preview_start', { name: 'web' })
+    expect(t.context.ask).toHaveBeenCalledTimes(1)
+  })
+})

@@ -1612,6 +1612,10 @@
       "none": "Rien pour l’instant.",
       "revoke": "Révoquer",
       "browser": "Navigateur intégré",
+      "askEveryCommand": {
+        "label": "Toujours demander avant de lancer une commande",
+        "hint": "Chaque commande lancée par l’app (terminal, serveur de dev, compilation iOS ou Android) vous est montrée avant de partir, même si vous l’aviez déjà autorisée : ni « Toujours » ni accord retenu."
+      },
       "keepCookies": {
         "label": "Garder les connexions",
         "hint": "Cookies et connexions du navigateur intégré, d’un lancement à l’autre."
@@ -1813,6 +1817,7 @@
     "theme": "apparence thème mode clair sombre système aurore nuit noire noir oled fjord couleurs",
     "accent": "couleur orange bleu violet rose vert graphite boutons",
     "keepAwake": "veille sommeil éveillé écran batterie",
+    "askEveryCommand": "commande demander toujours accord autorisation terminal serveur compilation sécurité",
     "keepCookies": "navigateur intégré cookies connexion session garder",
     "browserData": "navigateur intégré effacer cookies cache connexions vider",
     "quickEntry": "raccourci global option commande b espace capture écran barre flottante",

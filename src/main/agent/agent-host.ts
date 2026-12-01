@@ -219,6 +219,7 @@ export class AgentHost {
         this.flushLateAnswer()
       },
       ...(options.commandRule ? { commandRule: options.commandRule } : {}),
+      ...(options.askEveryCommand ? { askEveryCommand: options.askEveryCommand } : {}),
       readOnly: !!options.readOnly
     })
     this.appEndpoint = new AppToolsEndpoint({

@@ -62,6 +62,8 @@ export interface AppToolsBridgeOptions {
   tellAgent: (text: string) => void
   /** Règles de l'agent sur une commande : refusée partout (fiche 215), douteuse (fiche 318). */
   commandRule?: (command: string) => CommandRuleVerdict | undefined
+  /** « Toujours demander avant de lancer une commande » (fiche 318), lu à chaque appel. */
+  askEveryCommand?: () => boolean
   /** Fille d'un rôle en lecture seule (fiche 223) : aucun accord « toujours » des outils de l'app. */
   readOnly?: boolean | undefined
 }
@@ -455,6 +457,7 @@ export class AppToolsBridge {
         return outcome === 'late' ? 'late' : decisionOf(outcome)
       },
       tellAgent: (text) => this.options.tellAgent(text),
+      askEveryCommand: () => this.options.askEveryCommand?.() === true,
       commandRule: (command) => {
         const verdict = this.options.commandRule?.(command)
         // Dit dans le fil : la carte de l'outil seule (« refusé ») ne dirait pas pourquoi.

@@ -216,3 +216,11 @@ describe('participants retenus du tour de table (fiche 285)', () => {
     expect(kept?.map((c) => c.profileId)).toEqual(['opencode', 'bob', 'c1', 'c2', 'c3'])
   })
 })
+
+describe('« Toujours demander avant de lancer une commande » (fiche 318)', () => {
+  it('désactivée par défaut ; reprise seulement si booléenne', () => {
+    expect(DEFAULT_PREFERENCES.askEveryCommand).toBe(false)
+    expect(parsePreferences({ askEveryCommand: true })).toEqual({ askEveryCommand: true })
+    expect(parsePreferences({ askEveryCommand: 'oui' })).toEqual({})
+  })
+})

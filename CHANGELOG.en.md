@@ -13,6 +13,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
   `$CMD`, an unknown wrapper) is asked every time, with the reason on the card. Ordinary commands
   run as before. A deny rule prevents accidents, it isn’t a barrier: Settings now says so, and the
   approval card remains your protection.
+- New setting “Always ask before running a command” (Settings › Privacy, off by default): every
+  command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
+  starts, even if already approved.
 
 ## 1.3.0 — December 1, 2026
 

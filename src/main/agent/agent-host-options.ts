@@ -62,6 +62,8 @@ export interface AgentHostOptions {
    * douteuse. Absent : agent sans règles d'approbation.
    */
   commandRule?: (command: string) => CommandRuleVerdict | undefined
+  /** « Toujours demander avant de lancer une commande » (fiche 318), lu à chaque appel. */
+  askEveryCommand?: () => boolean
   /** Modules d'outils de l'app proposés en plus de `ask_user` (navigateur, simulateur…). */
   toolModules?: readonly AppToolModule[]
   /** Demander l'autorisation même pour les outils de l'app qui n'agissent que dans l'app. */

@@ -538,6 +538,7 @@ export async function unsureCommandCard(scheme) {
             !(await ui.ev(`!!document.querySelector('[data-testid=question-note]')`)),
           'commande douteuse refusée : rien ne part, la carte se ferme'
         )
+        await askEveryCommandChecks(ui)
       },
       undefined,
       'demo',
@@ -546,4 +547,40 @@ export async function unsureCommandCard(scheme) {
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+}
+
+/** Choix de la carte de questions dont le texte contient `label`. */
+const CHOICE = (label) =>
+  `[...document.querySelectorAll('[data-testid=choice]')].find((b) => b.innerText.includes(${JSON.stringify(label)}))`
+
+/**
+ * Fiche 318 : « Toujours demander avant de lancer une commande » (Réglages › Confidentialité). La
+ * même commande lancée deux fois montre sa carte deux fois, sans « Toujours » ; coupé, la seconde
+ * passe sur l'accord de la conversation, comme avant.
+ */
+async function askEveryCommandChecks(ui) {
+  const QUESTIONS = `document.querySelector('[data-testid=questions]')`
+  const THREAD = `document.querySelector('[data-testid=thread]').innerText`
+  const answer = async (n) => {
+    const card = await ui.ev(`${QUESTIONS}.innerText`)
+    check(
+      card.includes('echo bobine-318') && !card.includes(L('approvals.alwaysInProject')),
+      `toujours demander : carte n° ${n}, la commande, sans « Toujours »`
+    )
+    if (n === 2) await ui.shot('318-b-toujours-demander-seconde-carte')
+    await ui.click(CHOICE(L('approvals.terminal.allow')))
+    await ui.waitFor(`!${QUESTIONS}`)
+  }
+  await ui.ev(`window.api.settings.setPreferences({ askEveryCommand: true })`)
+  await ui.send('/scenario terminal-deux-fois')
+  await ui.waitFor(`!!${QUESTIONS}`)
+  await answer(1)
+  // Second appel : déjà autorisé dans la conversation, il redemande quand même.
+  await ui.waitFor(`!!${QUESTIONS} || ${THREAD}.includes('Second appel')`)
+  const again = await ui.ev(`!!${QUESTIONS}`)
+  check(again, 'toujours demander : la même commande redemandée au second appel')
+  if (again) await answer(2)
+  await ui.waitFor(`${THREAD}.includes('Second appel')`)
+  await ui.ready()
+  await ui.ev(`window.api.settings.setPreferences({ askEveryCommand: false })`)
 }

@@ -1574,6 +1574,10 @@ export type FrResources = {
       readonly none: 'Rien pour l’instant.'
       readonly revoke: 'Révoquer'
       readonly browser: 'Navigateur intégré'
+      readonly askEveryCommand: {
+        readonly label: 'Toujours demander avant de lancer une commande'
+        readonly hint: 'Chaque commande lancée par l’app (terminal, serveur de dev, compilation iOS ou Android) vous est montrée avant de partir, même si vous l’aviez déjà autorisée : ni « Toujours » ni accord retenu.'
+      }
       readonly keepCookies: {
         readonly label: 'Garder les connexions'
         readonly hint: 'Cookies et connexions du navigateur intégré, d’un lancement à l’autre.'
@@ -5680,6 +5684,7 @@ export type FrResources = {
       readonly defaultNote: 'Votre fichier n’a pas encore de liste : Bob utilise celle-ci. Ajouter, modifier ou retirer une commande l’écrit dans le fichier, avec ces commandes, comme le fait Bob IDE.'
       readonly securityNote: 'Bob IDE fait aussi vérifier chaque commande par un modèle avant de la lancer. Cette vérification n’a pas lieu quand Bob travaille dans Bobine : une commande de cette liste y passe sans elle.'
       readonly deniedHint: 'Bob refuse ces commandes sans vous les montrer, dans tous vos projets.'
+      readonly deniedLimit: 'Une règle de refus évite les accidents ; ce n’est pas une barrière de sécurité : l’agent peut écrire une commande autrement. La carte d’accord reste la protection.'
       readonly unreadableHint: 'Bobine ne peut pas montrer ses règles et n’y écrit rien. Corrigez-le (ou ouvrez Bob IDE), puis relisez-le.'
       readonly reload: 'Relire'
       readonly cardsHidden: 'Sur les cartes de commande, « Pour tous les projets » est masqué tant que le fichier est illisible.'

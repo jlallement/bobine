@@ -2750,6 +2750,22 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'terminal-deux-fois': {
+    description:
+      'Lance deux fois « echo bobine-318 » dans le terminal de l’app (terminal_run) : avec « Toujours demander avant de lancer une commande », la carte revient au second appel (fiche 318)',
+    steps: [
+      { kind: 'text', text: 'Je lance la commande deux fois. ' },
+      ...toolChain(
+        [
+          { tool: 'terminal_run', args: () => ({ command: 'echo bobine-318' }) },
+          { tool: 'terminal_run', args: () => ({ command: 'echo bobine-318' }) }
+        ],
+        ([first, second]) => [
+          { kind: 'text', text: `Premier appel : ${first}\n\nSecond appel : ${second}` }
+        ]
+      )
+    ]
+  },
   'terminal-douteuse': {
     description:
       'Tente « sh -c "$CMD" » par le terminal de l’app (terminal_run) : une règle « refusé partout » existe et la commande ne se lit pas ; carte à chaque fois, raison à part, sans « Toujours » (fiche 318)',

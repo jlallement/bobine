@@ -67,7 +67,9 @@ export async function approveCommand(
   // Douteuse face à ces règles (enveloppe illisible, nom calculé, fiche 318) : la carte à chaque
   // fois, comme `askEveryTime`, et elle dit pourquoi ; ni accord retenu ni « toujours ».
   const unsure = rule?.kind === 'unsure' ? rule.part : undefined
-  const once = approval.askEveryTime === true || unsure !== undefined
+  // Réglage « Toujours demander avant de lancer une commande » (fiche 318) : pareil pour toutes.
+  const once =
+    approval.askEveryTime === true || unsure !== undefined || context.askEveryCommand?.() === true
   // Fille en lecture seule (fiche 223) : un accord « toujours » ne vaut pas, et n'est pas proposé.
   const always = context.readOnly || once ? undefined : approval.always
   // Carte à chaque fois : seul un accord donné trop tard pour l'appel précédent vaut, une fois,

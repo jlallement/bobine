@@ -299,3 +299,15 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
     expect(run).not.toHaveBeenCalled()
   })
 })
+
+describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+  it('la compilation consulte le réglage à chaque appel ; refusée, Gradle ne part pas', async () => {
+    const t = setup(['Refuser'])
+    const askEvery = vi.fn(() => true)
+    t.context.askEveryCommand = askEvery
+    await t.call('android_build')
+    await t.call('android_build')
+    expect(askEvery).toHaveBeenCalledTimes(2)
+    expect(t.context.ask).toHaveBeenCalledTimes(2)
+  })
+})

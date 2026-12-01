@@ -45,6 +45,7 @@ function setup(
     denied?: (c: string) => string | undefined
     unsure?: (c: string) => string | undefined
     rule?: (c: string) => CommandRuleVerdict | undefined
+    askEvery?: () => boolean
   } = {}
 ) {
   const ptys: ReturnType<typeof fakePty>[] = []
@@ -70,6 +71,7 @@ function setup(
     ask,
     proposeChild: async () => ({ action: 'refuse' as const }),
     tellAgent: (text) => told.push(text),
+    ...(options.askEvery ? { askEveryCommand: options.askEvery } : {}),
     commandRule: (command: string): CommandRuleVerdict | undefined => {
       if (options.rule) return options.rule(command)
       const denied = options.denied?.(command)
@@ -515,5 +517,34 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
     expect(s.ask).toHaveBeenCalledTimes(4)
     expect(s.asked()[0]?.options.map((o) => o.label)).toContain(t('approvals.alwaysInProject'))
     expect(s.asked().every((a) => !('note' in a))).toBe(true)
+  })
+})
+
+describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+  it('activé : même retenue par « toujours », la commande redemande, sans « Toujours »', async () => {
+    const always = memory()
+    always.add('/projet', 'npm test')
+    const s = setup({ always, askEvery: () => true })
+    await s.call('terminal_run', { command: 'npm test' })
+    await s.call('terminal_run', { command: 'npm test' })
+    expect(s.ask).toHaveBeenCalledTimes(2)
+    expect(s.asked()[0]?.options.map((o) => o.label)).not.toContain(t('approvals.alwaysInProject'))
+    expect(always.added).toEqual(['npm test'])
+    expect(s.ptys[0]?.written).toEqual(['npm test\r', 'npm test\r'])
+  })
+
+  it('activé, commande refusée partout : refusée, sans carte', async () => {
+    const s = setup({ askEvery: () => true, denied: (c) => (c.startsWith('rm') ? c : undefined) })
+    expect((await s.call('terminal_run', { command: 'rm -rf build' })).text).toContain(
+      'denied everywhere'
+    )
+    expect(s.ask).not.toHaveBeenCalled()
+  })
+
+  it('désactivé : comme avant (accord de la conversation retenu)', async () => {
+    const s = setup({ askEvery: () => false })
+    await s.call('terminal_run', { command: 'npm test' })
+    await s.call('terminal_run', { command: 'npm test' })
+    expect(s.ask).toHaveBeenCalledTimes(1)
   })
 })
