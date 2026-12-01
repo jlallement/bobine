@@ -113,8 +113,8 @@ describe('approveCommand : commandes refusées partout par l’agent (fiche 215,
     const always = memory()
     always.add('/projet', 'npm test && node --version')
     const t = setup(['Lancer'], always)
-    t.context.deniedCommand = (command) =>
-      command.includes('node --version') ? 'node --version' : undefined
+    t.context.commandRule = (command) =>
+      command.includes('node --version') ? { kind: 'denied', part: 'node --version' } : undefined
     const result = await approveCommand(t.context, t.approval('npm test && node --version'))
     expect(result).toMatchObject({ refused: true, isError: true })
     expect(JSON.stringify(result)).toContain('node --version')
@@ -325,5 +325,43 @@ describe('approveCommand : une seule carte par commande en attente (fiche 307, T
     t.late[0]?.(null)
     await approveCommand(t.context, t.approval('node test.js'))
     expect(t.ask).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('commande douteuse face aux règles « refusé partout » (fiche 318)', () => {
+  const unsure = (command: string) =>
+    command.startsWith('$') ? { kind: 'unsure' as const, part: command } : undefined
+
+  it('déjà autorisée ici ou « toujours » : la carte revient quand même, sans « toujours »', async () => {
+    const always = memory()
+    always.add('/projet', '$CMD x')
+    const t = setup(['Lancer'], always)
+    t.session.add('$CMD x')
+    t.context.commandRule = unsure
+    expect(await approveCommand(t.context, t.approval('$CMD x'))).toBeUndefined()
+    expect(await approveCommand(t.context, t.approval('$CMD x'))).toBeUndefined()
+    const calls = vi.mocked(t.context.ask).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.[0].options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
+    expect(calls[0]?.[0].question).toContain('$CMD x')
+    expect(calls[0]?.[0].question).toContain(translate('approvals.ruleUnsure', { part: '$CMD x' }))
+  })
+
+  it('réponse tardive : vaut une seule fois, pour la relance annoncée', async () => {
+    const t = setup('late')
+    t.context.commandRule = unsure
+    expect(await approveCommand(t.context, t.approval('$CMD x'))).toMatchObject({
+      content: [{ text: 'attends' }]
+    })
+    t.late[0]?.(['Lancer'])
+    expect(t.told).toEqual(['relance'])
+    const again = setup(null)
+    again.context.commandRule = unsure
+    // Même ensemble d'accords : la relance passe une fois, la suivante redemande.
+    const shared = { ...again.context, ask: t.context.ask }
+    expect(await approveCommand(shared, t.approval('$CMD x'))).toBeUndefined()
+    expect(await approveCommand(shared, t.approval('$CMD x'))).toMatchObject({
+      content: [{ text: 'attends' }]
+    })
   })
 })

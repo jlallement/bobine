@@ -5,6 +5,7 @@
  */
 import type { ParseKeysWithoutVariables } from 'i18next'
 import type { AppToolLabelContext } from '@shared/app-tools'
+import type { CommandRuleVerdict } from '@shared/approval-rules'
 import type { AskUserArgs } from '@shared/ask-user'
 import type { ChildDecision, ChildProposal } from '@shared/children'
 import { APP_TOOLS_SERVER_NAME } from '@shared/mcp'
@@ -94,11 +95,13 @@ export interface ToolContext {
   /** Fille d'un rôle en lecture seule (fiche 223) : chaque commande est demandée, sans « toujours ». */
   readOnly?: boolean
   /**
-   * Partie de cette commande que les règles de l'agent refusent partout (son profil déclare des
-   * règles d'approbation, fiche 215), ou `undefined`. Les outils de l'app ne la lancent pas : sans
-   * cela, l'agent contournerait son propre refus en passant par eux (recette QA de la fiche 213).
+   * Ce que les règles « refusé partout » de l'agent disent de cette commande (son profil déclare
+   * des règles d'approbation, fiche 215), ou `undefined`. Les outils de l'app ne lancent pas une
+   * commande refusée : sans cela, l'agent contournerait son propre refus en passant par eux
+   * (recette QA de la fiche 213). Une commande douteuse (enveloppe illisible, fiche 318) est
+   * demandée à chaque fois.
    */
-  deniedCommand?: (command: string) => string | undefined
+  commandRule?: (command: string) => CommandRuleVerdict | undefined
 }
 
 /**

@@ -3,6 +3,7 @@
  * d'`agent-host.ts` pour lui faire de la place (fiche 303). Types seulement, plus `TIMEOUTS`.
  */
 import type { AgentEvent, ApiKeyInfo, ControlValue } from '@shared/agent'
+import type { CommandRuleVerdict } from '@shared/approval-rules'
 import type { MessageOrigin } from '@shared/children'
 import type { ContextSource } from '@shared/context-mentions'
 import type { TranscriptItem } from '@shared/transcript'
@@ -56,10 +57,11 @@ export interface AgentHostOptions {
   /** Conversation servie par cet agent (outils de l'app : un navigateur par conversation…). */
   conversationId?: string
   /**
-   * Partie d'une commande que les règles de l'agent refusent partout (fiche 215) : les outils de
-   * l'app ne la lancent pas. Absent : agent sans règles d'approbation.
+   * Règles « refusé partout » de l'agent sur une commande (fiche 215 ; enveloppes : fiche 318) :
+   * les outils de l'app ne lancent pas une commande refusée, demandent à chaque fois une commande
+   * douteuse. Absent : agent sans règles d'approbation.
    */
-  deniedCommand?: (command: string) => string | undefined
+  commandRule?: (command: string) => CommandRuleVerdict | undefined
   /** Modules d'outils de l'app proposés en plus de `ask_user` (navigateur, simulateur…). */
   toolModules?: readonly AppToolModule[]
   /** Demander l'autorisation même pour les outils de l'app qui n'agissent que dans l'app. */

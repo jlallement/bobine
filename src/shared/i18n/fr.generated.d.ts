@@ -3608,6 +3608,7 @@ export type FrResources = {
   readonly approvals: {
     readonly alwaysInProject: 'Toujours cette commande ici'
     readonly alwaysInProjectDescription: 'Sans redemander pour cette commande exacte dans ce dossier ; révocable dans Réglages › Confidentialité.'
+    readonly ruleUnsure: 'Bobine ne peut pas vérifier « {{part}} » avec les règles « refusé partout » de l’agent (commande calculée ou enveloppe qu’elle ne sait pas lire) : elle vous la demande à chaque fois.'
     readonly refuse: 'Refuser'
     readonly site: {
       readonly allow: 'Autoriser'

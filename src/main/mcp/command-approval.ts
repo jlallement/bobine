@@ -56,17 +56,20 @@ export async function approveCommand(
   approval: CommandApproval
 ): Promise<ToolResult | undefined> {
   const { session, key, workspace, command } = approval
-  // Fille en lecture seule (fiche 223) : un accord « toujours » ne vaut pas, et n'est pas proposé.
-  const always = context.readOnly || approval.askEveryTime ? undefined : approval.always
+  const rule = context.commandRule?.(command)
   // Refusée partout par les règles de l'agent : jamais lancée, même déjà autorisée ici (fiche 215).
-  const denied = context.deniedCommand?.(command)
-  if (denied !== undefined) {
+  if (rule?.kind === 'denied') {
     return refusedResult(
-      `"${denied}" is denied everywhere in the agent's own approval rules: the app will not run ` +
+      `"${rule.part}" is denied everywhere in the agent's own approval rules: the app will not run ` +
         'it either. Do not try another way; tell the user it is denied and how to change the rule.'
     )
   }
-  const once = approval.askEveryTime === true
+  // Douteuse face à ces règles (enveloppe illisible, nom calculé, fiche 318) : la carte à chaque
+  // fois, comme `askEveryTime`, et elle dit pourquoi ; ni accord retenu ni « toujours ».
+  const unsure = rule?.kind === 'unsure' ? rule.part : undefined
+  const once = approval.askEveryTime === true || unsure !== undefined
+  // Fille en lecture seule (fiche 223) : un accord « toujours » ne vaut pas, et n'est pas proposé.
+  const always = context.readOnly || once ? undefined : approval.always
   // Carte à chaque fois : seul un accord donné trop tard pour l'appel précédent vaut, une fois,
   // pour la relance qu'il annonce à l'agent.
   if (once) {
@@ -94,7 +97,10 @@ export async function approveCommand(
   }
   const asked = context.ask(
     {
-      question: approval.question,
+      question:
+        unsure === undefined
+          ? approval.question
+          : `${approval.question}\n\n${t('approvals.ruleUnsure', { part: unsure })}`,
       header: approval.header,
       options: [
         { label: approval.allow, description: approval.allowDescription },

@@ -20,7 +20,7 @@ import { memoryOutcomeContext, memoryOutcomes } from '@shared/memory'
 import { estimateTokens } from '@shared/usage'
 import type { TranscriptItem } from '@shared/transcript'
 import { SessionDirectories } from '../agent/additional-directories'
-import { deniedCommandOf } from '../agent-config/approval-rules-settings'
+import { commandRuleOf } from '../agent-config/approval-rules-settings'
 import type { AgentHostOptions } from '../agent/agent-host'
 import type { AgentProfile } from '../agent/profiles'
 import { versionNotice as noticeFor } from '../agent/version-check'
@@ -68,13 +68,13 @@ export interface HostOptionsInput {
 }
 
 /** Commandes refusées partout par les règles de l'agent (fiche 215), pour les outils de l'app. */
-function deniedCommandOption(
+function commandRuleOption(
   profile: AgentProfile,
   home: string | undefined,
   workspace: string
-): Pick<AgentHostOptions, 'deniedCommand'> {
-  const denied = home ? deniedCommandOf(profile, home) : undefined
-  return denied ? { deniedCommand: (command) => denied(command, workspace) } : {}
+): Pick<AgentHostOptions, 'commandRule'> {
+  const rule = home ? commandRuleOf(profile, home) : undefined
+  return rule ? { commandRule: (command) => rule(command, workspace) } : {}
 }
 
 /**
@@ -138,7 +138,7 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     openExternal: app.openExternal,
     conversationId: record.id,
     // Commandes refusées partout par les règles de l'agent (fiche 215) : ni par lui, ni par l'app.
-    ...deniedCommandOption(profile, app.agentHome, record.workspace),
+    ...commandRuleOption(profile, app.agentHome, record.workspace),
     // Participant d'un tour de table (fiche 285) : aucun outil de l'app, `ask_user` compris.
     ...(record.roundtable ? {} : { toolServer: app.toolServer }),
     // Rôle (fiche 223) : seulement ses familles d'outils s'il les choisit ; écritures refusées.

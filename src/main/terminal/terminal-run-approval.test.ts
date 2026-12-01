@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from 'i18next'
+import { commandRuleVerdict, type CommandRuleVerdict } from '@shared/approval-rules'
 import type { ToolContext } from '../mcp/tools'
 import type { CommandMemory } from '../approvals'
 import { initI18n } from '../i18n'
@@ -42,6 +43,8 @@ function setup(
     answer?: string[] | null | 'late'
     always?: CommandMemory
     denied?: (c: string) => string | undefined
+    unsure?: (c: string) => string | undefined
+    rule?: (c: string) => CommandRuleVerdict | undefined
   } = {}
 ) {
   const ptys: ReturnType<typeof fakePty>[] = []
@@ -67,7 +70,13 @@ function setup(
     ask,
     proposeChild: async () => ({ action: 'refuse' as const }),
     tellAgent: (text) => told.push(text),
-    ...(options.denied ? { deniedCommand: options.denied } : {})
+    commandRule: (command: string): CommandRuleVerdict | undefined => {
+      if (options.rule) return options.rule(command)
+      const denied = options.denied?.(command)
+      if (denied !== undefined) return { kind: 'denied', part: denied }
+      const unsure = options.unsure?.(command)
+      return unsure === undefined ? undefined : { kind: 'unsure', part: unsure }
+    }
   }
   const tools = terminalToolsModule(
     manager,
@@ -452,5 +461,61 @@ describe('terminal_stop dans un onglet de l’utilisateur (fiche 302)', () => {
     changed.answerLate([stopLabel()])
     expect(third.pty?.written).toEqual([])
     expect(changed.told[0]).toContain('a changé')
+  })
+})
+
+describe('terminal_run et les règles « refusé partout » à travers les enveloppes (fiche 318)', () => {
+  const lists = { allowed: ['git'], denied: ['rm', 'git push --force'] }
+  const rule = (c: string) => commandRuleVerdict(c, lists, '/projet')
+
+  it.each([
+    'sudo rm -rf build',
+    'env CI=1 rm -rf build',
+    'find . -name "*.o" | xargs rm',
+    'sh -c "rm -rf build"',
+    "nice -n 5 nohup bash -c 'sudo rm -rf build'",
+    '/bin/rm -rf build'
+  ])('enveloppée : %s — ni carte ni frappe', async (command) => {
+    const s = setup({ rule })
+    const result = await s.call('terminal_run', { command })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('denied everywhere')
+    expect(s.ask).not.toHaveBeenCalled()
+    expect(s.ptys).toHaveLength(0)
+  })
+
+  it('douteuse : la carte dit pourquoi, à chaque fois, sans « toujours » ni accord retenu', async () => {
+    const always = memory()
+    const s = setup({ rule, always })
+    const command = 'sh -c "$CMD"'
+    expect((await s.call('terminal_run', { command })).isError).toBe(false)
+    const card = s.asked()[0]
+    expect(card?.question).toBe(
+      `${t('approvals.terminal.question', { command })}\n\n${t('approvals.ruleUnsure', {
+        part: '$CMD'
+      })}`
+    )
+    expect(card?.options.map((o) => o.label)).not.toContain(t('approvals.alwaysInProject'))
+    await s.call('terminal_run', { command })
+    expect(s.ask).toHaveBeenCalledTimes(2)
+    expect(always.added).toEqual([])
+    expect(s.ptys[0]?.written).toEqual([`${command}\r`, `${command}\r`])
+  })
+
+  it('douteuse et refusée par l’utilisateur : rien ne part', async () => {
+    const s = setup({ rule, answer: ['Refuser'] })
+    expect((await s.call('terminal_run', { command: '$EDITOR x' })).text).toContain('refused')
+    expect(s.ptys).toHaveLength(0)
+  })
+
+  it('commandes ordinaires : comme avant (accord de la conversation, « toujours » proposé)', async () => {
+    const s = setup({ rule, always: memory() })
+    for (const command of ['pnpm test', 'git push origin HEAD', 'sudo ls', 'sh -c "pnpm build"']) {
+      await s.call('terminal_run', { command })
+      await s.call('terminal_run', { command })
+    }
+    expect(s.ask).toHaveBeenCalledTimes(4)
+    expect(s.asked()[0]?.options.map((o) => o.label)).toContain(t('approvals.alwaysInProject'))
+    expect(s.asked().every((a) => !a.question.includes('\n\n'))).toBe(true)
   })
 })
