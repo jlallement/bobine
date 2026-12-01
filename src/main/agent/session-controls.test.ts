@@ -4,6 +4,7 @@ import {
   buildControls,
   currentModel,
   isValidValue,
+  missingModel,
   MODE_CONTROL_ID,
   sessionChoices
 } from './session-controls'
@@ -113,5 +114,39 @@ describe('mode et modèle à l’envoi (fiche 130)', () => {
     const controls = buildControls(modes, [])
     expect(currentModel(controls)).toBeUndefined()
     expect(sessionChoices(controls)).toEqual({ mode: { id: 'code', name: 'Code' } })
+  })
+})
+
+describe('modèle courant absent des options (fiche 314)', () => {
+  const model = (currentValue: string, category = 'model'): SessionConfigOption => ({
+    id: 'model',
+    name: 'Model',
+    category,
+    type: 'select',
+    currentValue,
+    options: [
+      { group: 'f', name: 'F', options: [{ value: 'interne/a', name: 'A' }] },
+      { group: 'g', name: 'G', options: [{ value: 'interne/b', name: 'B' }] }
+    ]
+  })
+
+  it('valeur absente : marquée, jamais remplacée, ni « modèle courant »', () => {
+    const controls = buildControls(undefined, [model('openai/gpt-5.6')])
+    expect(controls[0]).toMatchObject({ currentValue: 'openai/gpt-5.6', currentMissing: true })
+    expect(missingModel(controls)).toBe('openai/gpt-5.6')
+    expect(currentModel(controls)).toBeUndefined()
+  })
+
+  it('valeur proposée, même dans un groupe : rien de marqué', () => {
+    const controls = buildControls(undefined, [model('interne/b')])
+    expect(controls[0]?.currentMissing).toBeUndefined()
+    expect(missingModel(controls)).toBeUndefined()
+  })
+
+  it('autre catégorie, ou sans réglage de modèle (Bob) : jamais marqué', () => {
+    expect(
+      buildControls(undefined, [model('x', 'thought_level')])[0]?.currentMissing
+    ).toBeUndefined()
+    expect(missingModel(buildControls(modes, []))).toBeUndefined()
   })
 })

@@ -27,6 +27,7 @@ import { overflowScenarios } from './scenarios-debordements.mts'
 import { openCode23Scenarios } from './scenarios-opencode-2-3.mts'
 import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
+import { missingModelScenarios } from './scenarios-modele-absent.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
 import { turnGuardScenarios } from './scenarios-pendant-tour.mts'
@@ -3311,6 +3312,7 @@ export const scenarios: Record<string, Scenario> = {
   ...openCode23Scenarios,
   ...outilsMcpScenarios,
   ...consumptionScenarios,
+  ...missingModelScenarios,
   ...openCode23QuestionScenarios,
   ...failureScenarios,
   // Pendant le tour (fiche 157) : commande silencieuse, coût qui monte, jetons sans coût.

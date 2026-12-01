@@ -208,6 +208,11 @@ export interface SessionControl {
   type: 'select' | 'boolean'
   currentValue: ControlValue
   /**
+   * Réglage du modèle (catégorie `model`) dont la valeur courante n'est pas dans les `options` que
+   * l'agent annonce lui-même (fiche 314) : modèle « à choisir », aucun message ne part avant.
+   */
+  currentMissing?: true
+  /**
    * Options d'un `select` (groupes ACP aplatis, nom du groupe conservé). `authRequired` : modèle
    * refusé faute de connexion avec ce profil d'agent (fiche 210), marqué par l'app, jamais par l'agent.
    */

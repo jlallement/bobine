@@ -25,6 +25,11 @@ export interface ComposerView {
   modeControl: SessionControl | undefined
   /** Réglage du modèle (catégorie `model`), en puce à droite de la barre (fiche 090). */
   modelControl: SessionControl | undefined
+  /**
+   * Modèle courant absent de la liste de l'agent (fiche 314) : rien ne part, l'envoi ouvre la
+   * liste des modèles.
+   */
+  modelToChoose: boolean
   /** Nom de l'agent dans les phrases (« L'agent » à défaut). */
   agentName: string
   /** Nom de l'agent dans la barre et ses menus (« Agent » à défaut). */
@@ -57,6 +62,7 @@ export function composerView(snapshot: AgentSnapshot | null): ComposerView {
   const busy = status === 'busy'
   const controls = snapshot?.controls ?? []
   const modeControl = controls.find((c) => c.category === 'mode' && c.type === 'select')
+  const modelControl = controls.find((c) => c.category === 'model' && c.type === 'select')
   const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel
   const agentLabel = named ?? i18next.t('composer.agent')
   const profileLabel = snapshot?.info.profileLabel ?? agentLabel
@@ -68,7 +74,8 @@ export function composerView(snapshot: AgentSnapshot | null): ComposerView {
     queued: snapshot?.queued ?? [],
     controls,
     modeControl,
-    modelControl: controls.find((c) => c.category === 'model' && c.type === 'select'),
+    modelControl,
+    modelToChoose: modelControl?.currentMissing === true,
     agentName: named ?? i18next.t('composer.theAgent'),
     agentLabel,
     profileLabel,

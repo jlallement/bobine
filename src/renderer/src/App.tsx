@@ -629,6 +629,10 @@ export function App() {
                     configure={c.configure}
                     workspace={c.activeSummary?.workspace ?? ''}
                     onShowTerminal={panel.showTerminal}
+                    modelControl={snapshot?.controls.find(
+                      (control) => control.category === 'model' && control.type === 'select'
+                    )}
+                    onSetControl={c.setControl}
                     {...home}
                   />
                 ) : (

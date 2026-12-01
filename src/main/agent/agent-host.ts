@@ -59,6 +59,7 @@ import { buildPrompt, sessionContextOf, withContext, type SessionContext } from 
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
 import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
+import { ModelMissingWatch } from './model-missing'
 import { routeUpdate, speaks } from './session-updates'
 import { SessionCost } from './session-cost'
 import { ReplayBuffer } from './replay-buffer'
@@ -154,6 +155,8 @@ export class AgentHost {
    * en route, est refusée d'office (ACP : le client répond `cancelled`), sans carte.
    */
   private turnCancelled = false
+  /** Modèle courant absent des options annoncées (fiche 314) : dit une fois par valeur. */
+  private readonly modelMissing: ModelMissingWatch
   /**
    * Contexte de session dû au prochain message (fiche 118), et à quel moment (fiche 223) : session
    * neuve, rouverte, ou compaction ; absent : rien à joindre.
@@ -199,6 +202,7 @@ export class AgentHost {
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
     })
+    this.modelMissing = new ModelMissingWatch(() => this.snapshot().controls, options)
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
     this.updates = new ProfileUpdates(options.profile, options.workspace)
@@ -325,6 +329,7 @@ export class AgentHost {
       if (options) this.configOptions = options
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
+      if (options && this.status !== 'starting') this.modelMissing.check()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
@@ -433,6 +438,8 @@ export class AgentHost {
     if (this.status !== 'ready' || !connection || !sessionId) {
       throw new Error(t('agentHost.notReady', { status: this.status }))
     }
+    // Modèle à choisir (fiche 314) : rien ne part vers un modèle que l'agent n'annonce pas.
+    this.modelMissing.assertChosen()
     this.turnAuth.clear()
     const agentLabel = this.options.profile.label
     // Pièces jointes refusées (format non accepté, fichier absent…) : erreur avant tout envoi.
@@ -706,6 +713,8 @@ export class AgentHost {
   private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
     if (!force && this.options.holdQueue?.()) return
+    // Modèle à choisir (fiche 314) : la file attend le choix.
+    if (this.modelMissing.pending()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
@@ -897,6 +906,7 @@ export class AgentHost {
         } else if (route.configOptions) {
           this.configOptions = route.configOptions
           this.emitSnapshot()
+          if (this.status !== 'starting') this.modelMissing.check()
         }
         this.options.emit({ type: 'update', update })
         // L'agent parle hors de tout tour : rapport d'un sous-agent en arrière-plan (OpenCode 2.3.0) ;
@@ -915,6 +925,7 @@ export class AgentHost {
     this.launched = undefined
     this.modes = undefined
     this.configOptions = undefined
+    this.modelMissing.reset()
     this.commands = []
     this.cost.reset()
     this.stopWatch.reset()
@@ -1214,6 +1225,8 @@ export class AgentHost {
       ...settingsOf(this.options, reopened, reopen !== undefined)
     })
     if (this.child !== child) return
+    // Réglages de départ appliqués : le modèle qui reste est celui de la session (fiche 314).
+    this.modelMissing.check()
     const resend = this.turnAuth.opened()
     if (resend) return this.resendBlocked(connection, session.sessionId, resend)
     this.setStatus('ready')

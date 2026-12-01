@@ -2945,6 +2945,12 @@ a.btn {
   max-width: 180px;
 }
 
+/* Modèle à choisir (fiche 314) : le modèle de l'agent n'est pas dans sa liste. */
+.chip.model-chip.to-choose {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
 .chip svg {
   flex-shrink: 0;
 }

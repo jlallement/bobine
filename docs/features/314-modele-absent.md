@@ -1,0 +1,82 @@
+# 314 — Le modèle courant absent de la liste annoncée par l'agent
+
+- **Statut** : en cours
+- **Dépend de** : 090 (puce du modèle), 108 (modèles retenus), 188 (accueil), 210 (carte
+  « Modèle refusé »), 245 (modèle de l'essai, D16), 259 (`modelRefusedAtTurn`), 080 (journal)
+- **Agents** : les deux, rien de propre à un agent (ADR-0011). Seul un réglage de catégorie
+  `model` est lu : Bob n'en annonce pas, rien ne change pour lui. Vu avec OpenCode.
+- **Trouvé par** : un utilisateur au travail, OpenCode sans ses modèles gratuits et avec un seul
+  fournisseur interne (2026-11-30). Aucune trace réelle.
+
+## Pourquoi
+
+Le premier message après l'installation est parti vers `gpt-5.6`, un modèle que la passerelle du
+fournisseur ne connaît pas. Bobine n'impose aucun modèle : l'agent choisit le sien au
+`session/new`. Mais rien ne vérifie que ce modèle figure dans la liste qu'il annonce lui-même
+(`options` du réglage). Bobine ne doit jamais laisser partir en silence un message vers un modèle
+inconnu.
+
+## Causes (lues dans le code)
+
+- `currentModel` (`session-controls.ts`) rend `undefined` quand `currentValue` n'est pas dans les
+  `options`, sans rien signaler ; la puce montre l'identifiant brut comme un modèle ordinaire.
+- Le premier message est sans doute l'essai de l'accueil (`agent-readiness.ts`) : `useModel` laisse
+  partir le message avec le modèle de la session, même absent des options. Hors du projet, dans un
+  dossier jetable : rien ne le dit.
+- Le refus au tour n'y est pas reconnu : `turnAuthBlocker` est appelé sans les réglages de la
+  session, `modelRefusedAtTurn` (fiche 259) ne peut pas comparer le modèle → échec générique.
+- L'agent de courte durée (`short-lived-agent.ts`) n'écrit rien dans `agents.log` ; le journal
+  Détaillé ne dit jamais quel modèle une session a pris.
+
+## Critères d'acceptation
+
+- [ ] `session/new`, `session/load`, `config_option_update` ou réponse à `set_config_option` :
+  un réglage `select` de catégorie `model` dont `currentValue` n'est pas dans ses `options` est
+  marqué `currentMissing` ; avis jaune dans le fil (une fois par valeur), puce « Modèle à choisir »
+  (style d'alerte), jamais de choix automatique.
+- [ ] Tant que le modèle est à choisir : Entrée ou le bouton d'envoi n'envoient rien, la liste des
+  modèles s'ouvre et le texte reste dans la saisie ; l'hôte refuse aussi (`prompt`) et la file
+  attend. Un modèle choisi lève tout.
+- [ ] Essai de l'accueil : modèle de la session absent des options (et aucun modèle de la
+  conversation à lui appliquer) → aucun message envoyé, état `model-missing`, carte qui nomme le
+  modèle et propose de choisir un modèle de la conversation, puis relance l'essai.
+- [ ] Essai de l'accueil : refus du modèle au tour (`modelRefusedAtTurn`) reconnu → carte « Modèle
+  refusé » avec « Choisir un autre modèle ».
+- [ ] Essai de l'accueil : il est dit que l'essai tourne dans un dossier vide, hors du projet.
+- [ ] Journal Détaillé : `session/new`, `session/load`, `set_config_option` (réponses) et
+  `config_option_update` disent le modèle courant et le nombre d'options, « absent » le cas échéant.
+- [ ] L'agent de courte durée (essai de l'accueil, liste des sessions) écrit ses échanges dans
+  `agents.log` (même relevé que les conversations, portée « agent · essai »).
+- [ ] Testé contre l'agent factice : scénarios `modele-absent` (au `session/new`) et
+  `modele-absent-apres-maj` (après un `config_option_update`) ; essai de l'accueil avec modèle par
+  défaut refusé, et avec les deux modèles (conversation et session) absents ; e2e qui joue
+  `modele-indisponible` dans une conversation ; tests d'`acp-log`.
+
+## Plan
+
+Main :
+1. `shared/agent.ts` : `SessionControl.currentMissing?: true`. `session-controls.ts` :
+   `buildControls` le pose ; `missingModel(controls)` rend la valeur absente.
+2. `agent-host.ts` : après l'ouverture (réglages de départ appliqués) et à chaque nouveau jeu
+   d'options, avis `agentHost.modelMissing` une fois par valeur ; `promptTurn` refuse,
+   `flushQueue` attend.
+3. `onboarding/agent-readiness.ts` : `turnAuthBlocker` avec les réglages de la session d'essai ;
+   pas de message si le modèle est absent (`state: 'model-missing'`).
+4. `acp-log.ts` : résumé du modèle (`modèle X, N options` / `absent de N options`) sur les
+   réponses de `session/new|load|resume|set_config_option` et sur `config_option_update`.
+5. `short-lived-agent.ts` : relevé `AcpLog` et sortie d'erreur vers `agents.log`.
+
+Renderer :
+6. `ModelChip` : libellé « Modèle à choisir », classe `to-choose`, ouverture demandée par la
+   saisie. `composer-view.ts` : `modelToChoose`. `Composer.tsx` : envoi retenu, liste ouverte.
+7. Accueil : `Welcome` / `Onboarding` reçoivent le réglage du modèle de la conversation de
+   l'accueil et `onSetControl` ; carte `model-missing` ; carte de refus avec choix ; phrase « hors
+   du projet ».
+
+Essais : scénarios factices, tests unitaires (session-controls, agent-host, agent-readiness,
+acp-log, Composer, Onboarding), e2e `modele-absent` (conversation, avis, puce, envoi retenu, choix)
+et `modele-indisponible` dans une conversation ; captures clair et sombre.
+
+## Journal
+
+- 2026-12-01 : fiche et plan.

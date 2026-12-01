@@ -40,6 +40,8 @@ interface Props {
   /** Espace Discussion (fiche 224) : la puce de mode reste dans les réglages de la session. */
   hideMode?: boolean | undefined
   modelControl: SessionControl | undefined
+  /** Demande d'ouvrir la liste des modèles (modèle à choisir, fiche 314). */
+  modelAsk?: number
   agentLabel: string
   usage: ConversationUsage | undefined
   /** Compaction en un clic, plafond de coût (fiche 157). */
@@ -181,6 +183,7 @@ export function ComposerBar(props: Props) {
               control={props.modelControl}
               disabled={status !== 'ready'}
               onSetControl={props.onSetControl}
+              {...(props.modelAsk ? { openRequest: props.modelAsk } : {})}
             />
           ) : (
             <ChipPlaceholder width={reserved.model} />

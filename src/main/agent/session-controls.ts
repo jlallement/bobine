@@ -56,7 +56,18 @@ function fromConfigOption(option: SessionConfigOption): SessionControl[] {
           }))
         : [{ value: entry.value, name: entry.name, description: entry.description ?? undefined }]
     )
-    return [{ ...base, type: 'select', currentValue: option.currentValue, options }]
+    // Modèle courant absent de la liste que l'agent annonce (fiche 314) : marqué, jamais remplacé.
+    const missing =
+      option.category === 'model' && !options.some((o) => o.value === option.currentValue)
+    return [
+      {
+        ...base,
+        type: 'select',
+        currentValue: option.currentValue,
+        options,
+        ...(missing ? { currentMissing: true as const } : {})
+      }
+    ]
   }
   return [] // Type futur ou inconnu : ignoré.
 }
@@ -85,6 +96,15 @@ function chosen(control: SessionControl | undefined): { id: string; name: string
 export const currentModel = (
   controls: readonly SessionControl[]
 ): { id: string; name: string } | undefined => chosen(modelControl(controls))
+
+/**
+ * Valeur du modèle de la session quand elle n'est pas dans les options annoncées (fiche 314) :
+ * modèle « à choisir » ; `undefined` sinon, ou sans réglage de modèle (Bob).
+ */
+export function missingModel(controls: readonly SessionControl[]): string | undefined {
+  const control = modelControl(controls)
+  return control?.currentMissing ? String(control.currentValue) : undefined
+}
 
 /** Mode et modèle à l'envoi d'un message, à joindre à l'évènement `user-message`. */
 export function sessionChoices(controls: readonly SessionControl[]): {

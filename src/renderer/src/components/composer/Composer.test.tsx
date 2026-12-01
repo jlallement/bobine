@@ -837,3 +837,43 @@ describe('Composer : nom accessible d’« Envoyer » (fiche 304)', () => {
     )
   })
 })
+
+describe('modèle à choisir (fiche 314)', () => {
+  const missing: AgentSnapshot['controls'] = [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'openai/gpt-5.6',
+      currentMissing: true,
+      options: [
+        { value: 'interne/a', name: 'Interne/A' },
+        { value: 'interne/b', name: 'Interne/B' }
+      ]
+    }
+  ]
+
+  it('Entrée : rien ne part, le texte reste, la liste des modèles s’ouvre', () => {
+    const t = setup({ controls: missing })
+    t.type('Bonjour')
+    t.enter()
+    expect(t.onSend).not.toHaveBeenCalled()
+    expect(t.input.value).toBe('Bonjour')
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('control-model-interne/b'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+  })
+
+  it('modèle choisi : Entrée envoie', () => {
+    const chosen = missing.map((c) => ({
+      ...c,
+      currentValue: 'interne/a',
+      currentMissing: undefined
+    }))
+    const t = setup({ controls: chosen })
+    t.type('Bonjour')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Bonjour', [])
+  })
+})

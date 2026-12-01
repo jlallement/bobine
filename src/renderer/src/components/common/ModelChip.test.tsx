@@ -1,5 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { SessionControl } from '@shared/agent'
 import { t } from 'i18next'
@@ -252,5 +252,40 @@ describe('puce du modèle — remplaçants des e2e', () => {
     ).toBeNull()
     fireEvent.click(option)
     expect(onSetControl).toHaveBeenCalledWith('model', 'openai/gpt-5.5')
+  })
+})
+
+describe('modèle à choisir (fiche 314)', () => {
+  const missing: SessionControl = { ...model, currentValue: 'openai/gpt-5.6', currentMissing: true }
+
+  it('puce « Modèle à choisir », marquée ; la liste propose les modèles annoncés, rien de coché', () => {
+    const { menu, onSetControl } = open(missing)
+    const chip = screen.getByTestId('model-chip')
+    expect(chip.textContent).toContain(t('sessionSettings.modelToChoose'))
+    expect(chip.getAttribute('data-to-choose')).toBe('true')
+    expect(chip.className).toContain('to-choose')
+    fireEvent.click(within(menu).getByTestId('control-model-openai/gpt-5.5'))
+    expect(onSetControl).toHaveBeenCalledWith('model', 'openai/gpt-5.5')
+  })
+
+  it('modèle proposé : puce ordinaire', () => {
+    open(model)
+    expect(screen.getByTestId('model-chip').getAttribute('data-to-choose')).toBeNull()
+  })
+
+  it('demande d’ouverture (envoi retenu) : la liste s’ouvre', () => {
+    const props = { control: missing, disabled: false, onSetControl: vi.fn() }
+    const { rerender } = render(
+      <Tooltip.Provider>
+        <ModelChip {...props} />
+      </Tooltip.Provider>
+    )
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+    rerender(
+      <Tooltip.Provider>
+        <ModelChip {...props} openRequest={1} />
+      </Tooltip.Provider>
+    )
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
   })
 })
