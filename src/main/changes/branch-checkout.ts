@@ -1,8 +1,8 @@
 /**
  * Fiche 316 : la branche qui bouge sous un worktree, sortie de `worktree-cycle.ts` (800 lignes au
  * plus). Un worktree parti d'une HEAD détachée n'a pas de branche où fusionner ; l'agent a pu
- * changer ou renommer la branche extraite (fusion, PR et état portent alors sur elle), ou détacher
- * la tête du worktree (ni fusion ni PR). Tout est dit, rien n'est deviné.
+ * changer ou renommer la branche extraite (fusion et état portent alors sur elle ; la PR reste à la
+ * branche créée par Bobine), ou détacher la tête du worktree (ni fusion ni PR). Tout est dit.
  */
 import { t } from 'i18next'
 import { shortHash } from '@shared/worktree-cycle'
@@ -18,14 +18,6 @@ const text = (buffer: Buffer) => buffer.toString('utf8').trim()
  */
 export function detachedStart(worktree: WorktreeInfo): boolean {
   return !worktree.baseBranch && worktree.dirtyAtStart !== undefined
-}
-
-/**
- * Dossier où lancer git pour tout le dépôt : celui d'où part le worktree, ou le dépôt principal
- * s'il a disparu (worktree de la mère nettoyé).
- */
-export function repoDir(worktree: WorktreeInfo): string {
-  return worktree.home && !isDirectory(worktree.root) ? worktree.home : worktree.root
 }
 
 /** Ce que le cycle sait d'une conversation en worktree (au moins). */
@@ -65,19 +57,29 @@ export async function checkout<T extends Target>(git: GitIn, target: T): Promise
  * Fusion et PR : refusées, et dites, pour un worktree parti d'une HEAD détachée ou dont la tête
  * est détachée ; sinon la cible sur la branche vraiment extraite.
  */
-export async function attached<T extends Target>(git: GitIn, target: T): Promise<T> {
+export async function attached<T extends Target>(
+  git: GitIn,
+  target: T,
+  options: { own?: boolean } = {}
+): Promise<T> {
   if (detachedStart(target.worktree)) {
     throw new Error(
       t('worktreeCycle.error.detachedStart', { hash: shortHash(target.worktree.base) })
     )
   }
   const found = await checkout(git, target)
-  if (found.headDetached) throw new Error(t('worktreeCycle.error.headDetached'))
+  if (found.headDetached) {
+    throw new Error(t('worktreeCycle.error.headDetached', { branch: target.worktree.branch }))
+  }
+  // `own` (PR, fiche 316, revue P2) : seulement la branche que Bobine a créée ; une branche prise
+  // par l'agent peut être celle d'un collègue (`develop`), jamais poussée ni suivie par Bobine.
+  if (options.own && found.moved) {
+    throw new Error(
+      t('worktreeCycle.error.prMoved', {
+        branch: found.target.worktree.branch,
+        from: found.moved.from
+      })
+    )
+  }
   return found.target
-}
-
-/** Commit en tête du worktree, s'il est lisible. */
-export async function headCommit(git: GitIn): Promise<string | undefined> {
-  const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'])
-  return head.code === 0 ? text(head.stdout) || undefined : undefined
 }

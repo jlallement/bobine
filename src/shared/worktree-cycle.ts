@@ -57,6 +57,8 @@ export interface WorktreeCycleView {
   headDetached?: true
   /** Fiche 316 : une autre conversation travaille dans ce worktree (« Repartir ») : son titre. */
   sharedWith?: string
+  /** Fichiers ou dossiers ignorés que « Nettoyer » effacerait (`.env.local`…, fiche 316). */
+  ignored?: number
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
   lost?: number
   /**
@@ -215,12 +217,18 @@ export interface OrphanWorktree {
   path: string
   branch: string
   dirty: number
-  /** Commits que seule cette branche garde, perdus avec elle (fiche 280). */
+  /** Commits que seule cette branche (ou la tête du worktree, fiche 316) garde, perdus avec elle. */
   ahead: number
+  /** Fichiers ou dossiers ignorés effacés avec lui (fiche 316). */
+  ignored: number
 }
 
-/** Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données). */
-export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'>
+/**
+ * Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données), avec les comptes que
+ * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
+ */
+export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
+  Partial<Pick<OrphanWorktree, 'dirty' | 'ahead' | 'ignored'>>
 
 /** Un fichier à committer, tel que la vue « Git » le liste. */
 export interface CommitFile {
@@ -450,12 +458,14 @@ export interface WorktreeStart {
 
 /** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
 export function prBlocker(
-  info: Pick<WorktreeCycleView, 'pr' | 'ahead' | 'detachedStart' | 'headDetached'>
-): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | undefined {
+  info: Pick<WorktreeCycleView, 'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved'>
+): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | 'moved' | undefined {
   if (!info.pr.ok) return prBlockerKey(info.pr.reason)
-  // Fiche 316 : sans branche de base, ou tête détachée, pas de PR (refusée aussi côté main).
+  // Fiche 316 : sans branche de base, tête détachée, ou branche prise par l'agent (peut-être celle
+  // d'un collègue : revue P2), pas de PR (refusée aussi côté main).
   if (info.detachedStart) return 'detachedStart'
   if (info.headDetached) return 'headDetached'
+  if (info.moved) return 'moved'
   return info.ahead === 0 ? 'nothing' : undefined
 }
 
@@ -477,18 +487,12 @@ export function mergeBlocker(
 }
 
 /**
- * Branche distante après « Nettoyer » une PR fusionnée (0.9.1, D19) : supprimée (ou déjà partie),
- * gardée parce qu'elle a reçu des commits après la fusion, ou l'erreur de git.
- */
-export type RemoteBranchOutcome = { deleted: true } | { kept: 'moved' } | { error: string }
-
-/**
- * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations, et la branche distante.
- * L'option `lost` (fiche 301) : commits que l'utilisateur a vus annoncés perdus, et acceptés.
+ * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations. ADR-0083 : rien n'est
+ * jamais supprimé sur le distant. Les options (fiches 301, 316) : ce que l'utilisateur a vu et
+ * confirmé (`lost`, `dirty`, `ignored`).
  */
 export interface WorktreeCleanup {
   state: ConversationsState
-  remote?: RemoteBranchOutcome
 }
 
 /** Côté gardé d'un conflit sans marqueurs : la branche (le travail) ou la base (fiche 301). */

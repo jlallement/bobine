@@ -1,4 +1,5 @@
 import { Check, CircleExclamationPoint, GitMerge, LoaderCircle } from 'lucide-react'
+import { MergeAbortButton } from '../panel/MergeAbort'
 import {
   useCallback,
   useEffect,
@@ -68,8 +69,11 @@ export interface ChildrenMergeActions {
   ) => Promise<unknown>
   /** `runId` : la fusion de cette carte seulement (fiche 264). */
   stop: (motherId: string, runId?: string) => Promise<unknown>
-  /** « Abandonner » : `git merge --abort` dans la fille (fiche 110). */
-  abort: (childId: string) => Promise<unknown>
+  /**
+   * « Abandonner » : `git merge --abort` dans la fille (fiche 110) ; une résolution commencée ne
+   * se perd que sur confirmation (fiche 316 : `{ needsConfirm }`, rien de touché).
+   */
+  abort: (childId: string, options?: { confirmed?: boolean }) => Promise<unknown>
   /**
    * Ouvre la fille et sa vue Git (où la fiche 110 montre le conflit) ; `conversation` : la vue de
    * ses modifications, où se lit la résolution de son agent (fiche 289).
@@ -485,14 +489,17 @@ export function SubtasksMergeFooter({
           >
             {t('childrenMerge.retry')}
           </button>
-          <button
-            className="btn small ghost"
+          <MergeAbortButton
+            label={t('childrenMerge.abort')}
+            testId="subtasks-merge-abort"
             disabled={busy}
-            onClick={() => void run(() => actions.abort(conflictRow.childId))}
-            data-testid="subtasks-merge-abort"
-          >
-            {t('childrenMerge.abort')}
-          </button>
+            abort={(confirmed) =>
+              confirmed
+                ? actions.abort(conflictRow.childId, { confirmed: true })
+                : actions.abort(conflictRow.childId)
+            }
+            run={run}
+          />
           <button
             className="btn small"
             onClick={() => actions.openGit(conflictRow.childId)}

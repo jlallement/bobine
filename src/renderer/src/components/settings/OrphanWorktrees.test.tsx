@@ -14,7 +14,8 @@ const ORPHAN: OrphanWorktree = {
   path: '/projets/demo/.bobine/worktrees/essai',
   branch: 'bobine/essai',
   dirty: 2,
-  ahead: 1
+  ahead: 1,
+  ignored: 0
 }
 
 /** Texte affiché, insécables de la typographie française ramenées à des espaces. */

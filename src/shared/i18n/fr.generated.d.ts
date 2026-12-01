@@ -906,6 +906,7 @@ export type FrResources = {
       readonly transcriptDamaged: 'Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.'
       readonly historyDamaged_many: 'Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).'
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
+      readonly worktreeKept: 'La conversation « {{title}} » est à la corbeille ; son worktree est gardé : {{reason}}'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -957,6 +958,9 @@ export type FrResources = {
       readonly ahead_other: '{{count}} commits dans la branche'
       readonly dirty_many: '{{count}} fichiers modifiés non commités'
       readonly ahead_many: '{{count}} commits dans la branche'
+      readonly ignored_one: '{{count}} fichier ignoré (.env.local…)'
+      readonly ignored_many: '{{count}} fichiers ignorés (.env.local…)'
+      readonly ignored_other: '{{count}} fichiers ignorés (.env.local…)'
     }
     readonly title: 'Supprimer « {{title}} » ?'
     readonly fromAgent: 'Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>'
@@ -1628,6 +1632,9 @@ export type FrResources = {
         readonly refresh: 'Rechercher'
         readonly cleanAsk: 'Supprimer le worktree {{branch}} et sa branche ?'
         readonly cleanAskLosing: 'Supprimer le worktree {{branch}} et sa branche ? Perdu avec eux : {{detail}}.'
+        readonly detail_ignored_one: '{{count}} fichier ignoré'
+        readonly detail_ignored_many: '{{count}} fichiers ignorés'
+        readonly detail_ignored_other: '{{count}} fichiers ignorés'
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'
@@ -3725,6 +3732,19 @@ export type FrResources = {
     readonly nested_many: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
     readonly nested_other: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
     readonly notCommitted: 'Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé.'
+    readonly stillHeld: 'Ce worktree sert encore à une autre conversation : il n’est pas supprimé. {{path}}'
+    readonly baseOfOthers_one: 'La branche {{branch}} sert de départ à un travail encore là (lancé depuis ici) : fusionnez-le ou nettoyez-le d’abord. Rien n’a été supprimé.'
+    readonly baseOfOthers_many: 'La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.'
+    readonly baseOfOthers_other: 'La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.'
+    readonly lostCommitsHere_one: '{{count}} commit de ce worktree serait perdu : il n’est gardé par aucune branche. Rien n’a été supprimé.'
+    readonly lostCommitsHere_many: '{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.'
+    readonly lostCommitsHere_other: '{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.'
+    readonly dirtyUnseen_one: '{{count}} modification non commitée serait perdue, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly dirtyUnseen_many: '{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly dirtyUnseen_other: '{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_one: '{{count}} fichier ignoré par git serait effacé ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_many: '{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_other: '{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4003,8 +4023,10 @@ export type FrResources = {
       readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
       readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
       readonly detachedStart: 'Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.'
-      readonly headDetached: 'La tête de ce worktree est détachée (elle n’est plus sur une branche) : rien n’a été fusionné ni poussé. Rattachez-la à une branche (git switch) d’abord.'
-      readonly shared: 'Ce worktree sert aussi à la conversation « {{title}} » (Repartir) : il n’est pas supprimé. Supprimez l’une des deux conversations (le worktree reste à l’autre), puis nettoyez.'
+      readonly headDetached: 'La tête de ce worktree n’est plus sur une branche : rien n’a été fusionné ni poussé. Demandez à l’agent de revenir sur la branche {{branch}} (ses commits avec).'
+      readonly prMoved: 'L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.'
+      readonly abortResolution: 'La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.'
+      readonly ignoredInTheWay: 'La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.'
     }
     readonly pr: {
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
@@ -4040,7 +4062,8 @@ export type FrResources = {
       readonly notFound: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
       readonly notFound_mr: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
       readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche de base pour une PR.'
-      readonly headDetached: 'Tête du worktree détachée : rattachez-la à une branche avant d’ouvrir une PR.'
+      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de revenir sur sa branche avant d’ouvrir une PR.'
+      readonly moved: 'L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4065,9 +4088,10 @@ export type FrResources = {
       readonly merging_other: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly merging_many: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly baseMissing: 'Branche de base « {{base}} » introuvable (renommée ou supprimée)'
-      readonly moved: 'L’agent a changé de branche dans ce worktree : <code>{{branch}}</code> (créée : <code>{{from}}</code>). Fusionner et la PR portent sur <code>{{branch}}</code> ; « Nettoyer » ne supprime que <code>{{from}}</code>.'
-      readonly headDetached: 'La tête de ce worktree est détachée (plus sur <code>{{branch}}</code>) : ses commits faits depuis ne sont sur aucune branche. Rattachez-la (git switch) avant de fusionner.'
-      readonly shared: 'Worktree partagé avec « {{title}} » (Repartir) : « Nettoyer » attend qu’une des deux conversations soit supprimée.'
+      readonly moved: 'L’agent a changé de branche dans ce worktree : <code>{{branch}}</code> (créée par Bobine : <code>{{from}}</code>). « Fusionner » porte sur <code>{{branch}}</code> ; la PR reste à <code>{{from}}</code> ; « Nettoyer » ne supprime que <code>{{from}}</code>, ici seulement.'
+      readonly headDetached: 'La tête de ce worktree n’est plus sur une branche (l’agent l’a détachée de <code>{{branch}}</code>) : ses commits faits depuis ne sont gardés nulle part ailleurs. Demandez à l’agent de revenir sur <code>{{branch}}</code> avant de fusionner.'
+      readonly shared: 'Worktree partagé avec « {{title}} » (Repartir) : « Nettoyer » archive cette conversation et lui laisse le worktree.'
+      readonly detachedStart: 'Parti du commit <code>{{hash}}</code>, sans branche : Bobine ne sait pas où fusionner. Vos commits restent sur <code>{{branch}}</code>. Demandez à l’agent de les fusionner dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est annoncé avant).'
     }
     readonly commit: {
       readonly action: 'Committer'
@@ -4132,8 +4156,11 @@ export type FrResources = {
       readonly keepBranchFile: 'Garder la version de la branche pour {{file}}'
       readonly keepBaseFile: 'Garder la version de {{base}} pour {{file}}'
       readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche où fusionner.'
-      readonly headDetached: 'Tête du worktree détachée : rattachez-la à une branche d’abord.'
+      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de revenir sur sa branche.'
       readonly actionDetached: 'Fusionner'
+      readonly abortAsk: 'Abandonner la fusion ? Les fichiers en conflit reviennent à l’état de la branche : ce qui a été résolu (à la main ou par l’agent) est perdu.'
+      readonly abortConfirm: 'Abandonner la fusion'
+      readonly abortKeep: 'Garder'
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
@@ -4143,16 +4170,16 @@ export type FrResources = {
       readonly loss_other: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly loss_many: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly keep: 'Garder'
-      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.'
+      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Ressortie, la conversation continue dans le dossier principal.'
       readonly done: 'Worktree nettoyé.'
-      readonly doneRemote: 'Worktree nettoyé ; branche <code>{{branch}}</code> supprimée aussi sur GitHub.'
-      readonly remoteKept: 'Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.'
-      readonly remoteFailed: 'La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.'
-      readonly dismiss: 'Masquer'
       readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
       readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
       readonly lost_other: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
-      readonly shared: 'Partagé avec « {{title}} » : supprimez l’une des deux conversations d’abord.'
+      readonly shared: 'Le worktree reste à « {{title}} » ; seule cette conversation est archivée.'
+      readonly askShared: 'Archiver la conversation ? Le worktree et la branche <code>{{branch}}</code> restent à « {{title}} », qui y travaille aussi.'
+      readonly ignored_one: '{{count}} fichier ignoré par git (.env.local, base locale…) serait effacé avec le worktree.'
+      readonly ignored_many: '{{count}} fichiers ignorés par git (.env.local, base locale…) seraient effacés avec le worktree.'
+      readonly ignored_other: '{{count}} fichiers ignorés par git (.env.local, base locale…) seraient effacés avec le worktree.'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'

@@ -70,14 +70,14 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     expect(branchExists(root, info.branch)).toBe(false)
   })
 
-  it('fichiers non commités : refusé sans `force`, supprimé avec (pas de commit en jeu)', async () => {
+  it('fichiers non commités : refusé sans les avoir annoncés, supprimé une fois vus (fiche 316)', async () => {
     const root = repo()
     const worktrees = new Worktrees(gitCommand)
     const info = await made(worktrees, root)
     writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
     await expect(worktrees.remove(info)).rejects.toThrow()
     expect(existsSync(join(info.path, 'brouillon.txt'))).toBe(true)
-    await worktrees.remove(info, { force: true })
+    await worktrees.remove(info, { dirty: 1 })
     expect(existsSync(info.path)).toBe(false)
     expect(branchExists(root, info.branch)).toBe(false)
   })
@@ -169,7 +169,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
     await expect(worktrees.remove(info)).rejects.toThrow(/2 commits/)
-    await expect(worktrees.remove(info, { force: true })).rejects.toThrow(/2 commits/)
+    await expect(worktrees.remove(info, {})).rejects.toThrow(/2 commits/)
     expect(existsSync(join(info.path, 'b.txt'))).toBe(true)
     expect(branchExists(root, info.branch)).toBe(true)
   })
@@ -180,7 +180,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
-    await worktrees.remove(info, { force: true, lost: 2 })
+    await worktrees.remove(info, { lost: 2 })
     expect(existsSync(info.path)).toBe(false)
     expect(branchExists(root, info.branch)).toBe(false)
   })
@@ -191,7 +191,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
-    await expect(worktrees.remove(info, { force: true, lost: 1 })).rejects.toThrow(/2 commits/)
+    await expect(worktrees.remove(info, { lost: 1 })).rejects.toThrow(/2 commits/)
     expect(branchExists(root, info.branch)).toBe(true)
   })
 
@@ -223,7 +223,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     commit(info.path, 'a.txt')
     git(root, 'switch', '-q', 'main')
     git(root, 'branch', '-m', 'feature-x', 'feature-y')
-    await expect(worktrees.remove(info, { force: true })).rejects.toThrow(/1 commit/)
+    await expect(worktrees.remove(info, {})).rejects.toThrow(/1 commit/)
     expect(branchExists(root, info.branch)).toBe(true)
   })
 
@@ -260,9 +260,7 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
     expect(child.path.startsWith(mother.path)).toBe(true)
     writeFileSync(join(child.path, 'precieux.txt'), 'travail non commité\n')
     await expect(worktrees.remove(mother)).rejects.toThrow(/travail lancé depuis ici/)
-    await expect(worktrees.remove(mother, { force: true })).rejects.toThrow(
-      /travail lancé depuis ici/
-    )
+    await expect(worktrees.remove(mother, {})).rejects.toThrow(/travail lancé depuis ici/)
     expect(existsSync(join(child.path, 'precieux.txt'))).toBe(true)
     expect(branchExists(root, mother.branch)).toBe(true)
   })
@@ -313,8 +311,8 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
 
   it('tête de la PR fusionnée gardée : rien de perdu, supprimé sans confirmation', async () => {
     const { root, worktrees, info, prHead } = await squashed()
-    await expect(worktrees.remove(info, { force: true })).rejects.toThrow(/3 commits/)
-    await worktrees.remove(info, { force: true, kept: [prHead] })
+    await expect(worktrees.remove(info, {})).rejects.toThrow(/3 commits/)
+    await worktrees.remove(info, { kept: [prHead] })
     expect(existsSync(info.path)).toBe(false)
     expect(branchExists(root, info.branch)).toBe(false)
   })
@@ -322,10 +320,8 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
   it('un commit local fait après la fusion de la PR : lui seul compte', async () => {
     const { root, worktrees, info, prHead } = await squashed()
     commit(info.path, 'apres.txt')
-    await expect(worktrees.remove(info, { force: true, kept: [prHead] })).rejects.toThrow(
-      /1 commit/
-    )
-    await worktrees.remove(info, { force: true, kept: [prHead], lost: 1 })
+    await expect(worktrees.remove(info, { kept: [prHead] })).rejects.toThrow(/1 commit/)
+    await worktrees.remove(info, { kept: [prHead], lost: 1 })
     expect(branchExists(root, info.branch)).toBe(false)
   })
 
@@ -356,7 +352,7 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
     }
     const info = await made(worktrees, root)
     writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
-    await worktrees.remove(info, { force: true, lost: 0 })
+    await worktrees.remove(info, { lost: 0, dirty: 1 })
     expect(seen).toEqual([info.path])
     expect(existsSync(info.path)).toBe(false)
   })
@@ -370,10 +366,10 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
     }
     const lost = await made(worktrees, root)
     commit(lost.path, 'a.txt')
-    await expect(worktrees.remove(lost, { force: true })).rejects.toThrow(/1 commit/)
+    await expect(worktrees.remove(lost, {})).rejects.toThrow(/1 commit/)
     const mother = await made(worktrees, root)
     nestedBefore316(mother)
-    await expect(worktrees.remove(mother, { force: true })).rejects.toThrow(/travail lancé/)
+    await expect(worktrees.remove(mother, {})).rejects.toThrow(/travail lancé/)
     expect(seen).toEqual([])
   })
 

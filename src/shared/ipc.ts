@@ -51,6 +51,7 @@ import type {
   CommitRequest,
   MergeOutcome,
   ResolveOutcome,
+  OrphanRef,
   OrphanWorktree,
   PrOutcome,
   ConflictSide,
@@ -609,7 +610,11 @@ export interface IpcInvokeContract
   /** Défait ce commit du dossier de `id`, s'il est encore le dernier et pas poussé. */
   'changes:undoCommit': { args: [id: string, hash: string]; result: undefined }
   /** Abandonne une fusion arrêtée sur des conflits. */
-  'worktree:mergeAbort': { args: [id: string]; result: undefined }
+  'worktree:mergeAbort': {
+    args: [id: string, options?: { confirmed?: boolean }]
+    /** Fiche 316 : `needsConfirm`, la résolution a commencé ; rien n'a été touché. */
+    result: { needsConfirm: true } | undefined
+  }
   /**
    * Conflit sans marqueurs (binaire, modifié d'un côté et supprimé de l'autre) : garde la version
    * de la branche ou celle de la base, indexée (fiche 301).
@@ -643,12 +648,15 @@ export interface IpcInvokeContract
    * Après la fusion : archive la conversation, supprime le worktree et la branche ; PR fusionnée,
    * aussi la branche distante (`remote`, 0.9.1, D19 ; son échec n'empêche pas le reste).
    */
-  'worktree:cleanup': { args: [id: string, options?: { lost?: number }]; result: WorktreeCleanup }
+  'worktree:cleanup': {
+    args: [id: string, options?: { lost?: number; dirty?: number; ignored?: number }]
+    result: WorktreeCleanup
+  }
   /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
   'worktree:orphans': { args: []; result: OrphanWorktree[] }
   /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
   'worktree:removeOrphan': {
-    args: [orphan: { root: string; path: string; branch: string }]
+    args: [orphan: OrphanRef]
     result: OrphanWorktree[]
   }
   /**

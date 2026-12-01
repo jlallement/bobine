@@ -7,15 +7,14 @@
 import { join } from 'node:path'
 import { t } from 'i18next'
 import type { OrphanRef, OrphanWorktree } from '@shared/worktree-cycle'
-import type { RunResult } from '../simulator/run'
 import { isDirectory } from '../agent/process-utils'
 import { nativeGitPath, samePathIn } from '../git/git-platform'
 import { gitError } from './git-errors'
 import { isInside } from './git-text'
-import { lostRevisions, WORKTREES_DIR } from './worktrees'
+import { WORKTREES_DIR } from './worktree-folders'
+import { countDirty, countLost, ignoredEntries, type GitAt } from './worktree-loss'
 
-/** Git lancé dans un dossier, journalisé par l'appelant. */
-export type GitAt = (cwd: string, args: string[]) => Promise<RunResult>
+export type { GitAt } from './worktree-loss'
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 
@@ -81,18 +80,17 @@ async function orphansIn(
     if (!isInside(join(repo, WORKTREES_DIR), entry.path)) continue
     if (samePathIn(known, entry.path)) continue
     const branch = entry.branch ?? ''
-    const porcelain = await git(entry.path, ['status', '--porcelain', '-uall'])
-    const lost = branch
-      ? await git(repo, ['rev-list', '--count', ...lostRevisions(branch)])
-      : undefined
-    found.push({
-      root: repo,
-      path: entry.path,
-      branch,
-      dirty: porcelain.code === 0 ? text(porcelain.stdout).split('\n').filter(Boolean).length : 0,
-      // Compte illisible : affiché comme 0, comme avant (la liste reste lisible).
-      ahead: lost?.code === 0 ? Number(text(lost.stdout)) || 0 : 0
-    })
+    // Le même compte que partout (fiche 316) : la tête du worktree comprise (HEAD détachée,
+    // audit 1.3.0 n° 2) ; illisible, l'orphelin n'est pas proposé (jamais « 0 » par défaut).
+    const target = { root: repo, path: entry.path, branch }
+    const counts = await Promise.all([
+      countDirty(git, entry.path),
+      countLost(git, target),
+      ignoredEntries(git, target)
+    ]).catch(() => undefined)
+    if (!counts) continue
+    const [dirty, ahead, ignored] = counts
+    found.push({ root: repo, path: entry.path, branch, dirty, ahead, ignored: ignored.length })
   }
   return found
 }
@@ -106,13 +104,41 @@ async function orphansIn(
 export async function removeOrphan(
   git: GitAt,
   orphan: OrphanRef,
-  held: ReadonlySet<string>
+  held: ReadonlySet<string>,
+  starts: ReadonlySet<string> = new Set()
 ): Promise<void> {
   if (!isInside(join(orphan.root, WORKTREES_DIR), orphan.path)) {
     throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: orphan.path }))
   }
   if (samePathIn(held, orphan.path))
     throw new Error(t('worktrees.orphanHeld', { path: orphan.path }))
+  // Fiche 316 : d'où part le worktree d'une conversation tenue (fille de fille) — pas un orphelin.
+  if (samePathIn(starts, orphan.path)) {
+    throw new Error(t('worktrees.baseOfOthers', { count: 1, branch: orphan.branch }))
+  }
+  // Recompté au moment de supprimer : jamais plus que ce que la liste a montré (fiche 316).
+  const target = { root: orphan.root, path: orphan.path, branch: orphan.branch }
+  const lost = await countLost(git, target)
+  if (lost > (orphan.ahead ?? 0)) {
+    throw new Error(
+      orphan.branch
+        ? t('worktrees.lostCommits', { count: lost, branch: orphan.branch })
+        : t('worktrees.lostCommitsHere', { count: lost })
+    )
+  }
+  if (isDirectory(orphan.path)) {
+    const dirty = await countDirty(git, orphan.path)
+    if (dirty > (orphan.dirty ?? 0)) throw new Error(t('worktrees.dirtyUnseen', { count: dirty }))
+    const ignored = await ignoredEntries(git, target)
+    if (ignored.length > (orphan.ignored ?? 0)) {
+      throw new Error(
+        t('worktrees.ignoredUnseen', {
+          count: ignored.length,
+          files: ignored.slice(0, 3).join(', ')
+        })
+      )
+    }
+  }
   const nested = (await listWorktrees(git, orphan.root)).filter(
     (w) => isInside(orphan.path, w.path) && isDirectory(w.path)
   )

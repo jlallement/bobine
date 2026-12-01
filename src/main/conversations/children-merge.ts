@@ -585,9 +585,15 @@ export class ChildrenMerger {
         }
         // Fiche 301 : un worktree qui en contient un autre (petite-fille), ou une branche dont des
         // commits seraient perdus, reste tel quel ; vérifié avant que la fille quitte le sien.
-        await this.deps.worktrees.assertRemovable(target.worktree)
+        // Fiche 316 : ni un worktree partagé (« Repartir »), ni celui d'où part une autre fille,
+        // ni des fichiers ignorés jamais annoncés ici — refusé, et c'est dit sur la ligne.
+        if (target.sharedWith !== undefined) {
+          throw new Error(t('worktreeCycle.cleanup.shared', { title: target.sharedWith }))
+        }
+        const by = { by: row.childId }
+        await this.deps.worktrees.assertRemovable(target.worktree, by)
         const worktree = this.deps.conversations.leaveWorktree(row.childId)
-        await this.deps.worktrees.remove(worktree)
+        await this.deps.worktrees.remove(worktree, by)
         row.cleaned = true
       } catch (error) {
         row.error = messageOf(error)

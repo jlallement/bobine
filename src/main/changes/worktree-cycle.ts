@@ -35,7 +35,7 @@ import {
 import { insideWorkspace, mergeIntoBase, onDisk, parseStatus, statusOf } from './git'
 import { isDirectory } from '../agent/process-utils'
 import { gitError, gitErrorLine } from './git-errors'
-import { lostRevisions, type WorktreeInfo } from './worktrees'
+import type { WorktreeInfo } from './worktrees'
 import { findOrphans, listWorktrees, removeOrphan } from './worktree-orphans'
 import * as agentMerge from './merge-conclude'
 import {
@@ -49,7 +49,10 @@ import {
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts, toolError } from './git-text'
 import { RepoQueue } from './repo-queue'
-import { attached, checkout, detachedStart, headCommit, repoDir } from './branch-checkout'
+import { attached, checkout, detachedStart } from './branch-checkout'
+import { startFolder } from './worktree-folders'
+import { countLost, ignoredEntries } from './worktree-loss'
+import { ignoredInTheWay, ResolutionStarted, resolutionStarted } from './merge-guards'
 import { undoLastCommit, type UndoGuard } from './undo-commit'
 
 /**
@@ -196,21 +199,13 @@ export class WorktreeCycle {
   async baseBranch(target: CycleTarget): Promise<string> {
     if (target.worktree.baseBranch) return target.worktree.baseBranch
     if (detachedStart(target.worktree)) return ''
-    const head = await this.gitRun(repoDir(target.worktree), [
+    const head = await this.gitRun(startFolder(target.worktree), [
       'symbolic-ref',
       '--quiet',
       '--short',
       'HEAD'
     ])
     return head.code === 0 ? text(head.stdout) : 'main'
-  }
-
-  /**
-   * Branche vraiment extraite dans le worktree (fiche 316 : suivi de la PR) ; tête détachée ou
-   * illisible : celle que Bobine a créée.
-   */
-  async checkedOutBranch(target: CycleTarget): Promise<string> {
-    return (await checkout(this.worktreeGit(target), target)).target.worktree.branch
   }
 
   /**
@@ -233,7 +228,7 @@ export class WorktreeCycle {
 
   /** Commit court au bout de `ref` dans le dépôt de ce worktree ; `undefined` s'il est illisible. */
   async shortHead(target: CycleTarget, ref: string): Promise<string | undefined> {
-    const cwd = repoDir(target.worktree)
+    const cwd = startFolder(target.worktree)
     const result = await this.gitRun(cwd, ['rev-parse', '--short', ref], target.id)
     return result.code === 0 ? text(result.stdout) || undefined : undefined
   }
@@ -304,12 +299,12 @@ export class WorktreeCycle {
       '--max-count=50',
       `${from}..${worktree.branch}`
     ])
-    // Ce que « Nettoyer » perdrait : commits qu'aucune autre référence ne garde (fiche 301) — la
-    // branche créée, que « Nettoyer » supprime, et la tête du worktree, qui part avec lui (316).
-    const head = await headCommit(this.worktreeGit(target))
-    const lost = await shown(
-      ...lostRevisions(target.worktree.branch, worktree.base, options.kept, head ? [head] : [])
-    )
+    // Ce que « Nettoyer » perdrait, le même compte que le garde-fou (`worktree-loss.ts`, fiche
+    // 316) : commits gardés nulle part ailleurs, tête du worktree comprise, et fichiers ignorés.
+    // Illisible : la vue le dit (erreur), jamais « 0 ».
+    const gitAt = (cwd: string, args: string[]) => this.gitRun(cwd, args, target.id)
+    const lost = await countLost(gitAt, target.worktree, options.kept ?? [])
+    const ignored = (await ignoredEntries(gitAt, target.worktree)).length
     const pushed = await this.gitRun(worktree.path, [
       'rev-list',
       '--count',
@@ -344,6 +339,7 @@ export class WorktreeCycle {
       ...(found.headDetached ? { headDetached: true as const } : {}),
       ...(target.sharedWith ? { sharedWith: target.sharedWith } : {}),
       lost,
+      ignored,
       ...(merging ? { merging } : {}),
       pr: await this.budgeted(
         target,
@@ -410,7 +406,7 @@ export class WorktreeCycle {
     if (!base) return undefined
     const head = await this.gitRun(worktree.root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
     if (head.code === 0 && text(head.stdout) === base) return undefined
-    return (await this.worktreeList(repoDir(worktree))).find(
+    return (await this.worktreeList(startFolder(worktree))).find(
       (w) => w.branch === base && resolve(w.path) !== resolve(worktree.path)
     )?.path
   }
@@ -708,8 +704,17 @@ export class WorktreeCycle {
     await pickSide(this.worktreeGit(target), file, side)
   }
 
-  /** Abandonne une fusion arrêtée sur des conflits. */
-  async mergeAbort(target: CycleTarget): Promise<void> {
+  /**
+   * Abandonne une fusion arrêtée sur des conflits. Fiche 316 (audit 1.3.0, n° 6) : si la
+   * résolution a commencé (à la main ou par l'agent), seulement sur confirmation.
+   */
+  async mergeAbort(target: CycleTarget, options: { confirmed?: boolean } = {}): Promise<void> {
+    const git = this.worktreeGit(target)
+    if (!options.confirmed) {
+      const started =
+        (await agentMerge.readMark(git)) !== undefined || (await resolutionStarted(git))
+      if (started) throw new ResolutionStarted(t('worktreeCycle.error.abortResolution'))
+    }
     await this.exec(target.worktree.path, ['merge', '--abort'], target.id)
     await agentMerge.clearMark(this.worktreeGit(target))
   }
@@ -724,6 +729,12 @@ export class WorktreeCycle {
     if (merged)
       await mergeIntoBase((a) => this.exec(worktree.path, a, target.id), worktree.branch, base)
     if (await this.baseInRoot(target, base)) {
+      // Fiche 316 (audit 1.3.0, n° 5) : jamais un fichier ignoré du dossier principal écrasé.
+      const main = this.gitIn(worktree.root, target.id)
+      const inWay = await ignoredInTheWay(main, 'HEAD', worktree.branch)
+      if (inWay.length > 0) {
+        throw new Error(t('worktreeCycle.error.ignoredInTheWay', { files: inWay.join(', ') }))
+      }
       const result = await this.gitRun(
         worktree.root,
         ['merge', '--ff-only', worktree.branch],
@@ -735,7 +746,7 @@ export class WorktreeCycle {
       }
       return
     }
-    const repo = repoDir(worktree)
+    const repo = startFolder(worktree)
     const elsewhere = (await this.worktreeList(repo)).find(
       (w) => w.branch === base && resolve(w.path) !== resolve(worktree.path)
     )
@@ -853,57 +864,11 @@ export class WorktreeCycle {
     this.lastPr.clear()
   }
 
-  /**
-   * Supprime la branche du worktree sur le dépôt distant après la fusion de sa PR (0.9.1, D19),
-   * seulement si elle porte encore `head`, le dernier commit de la PR fusionnée : une branche qui
-   * a reçu des commits depuis est gardée (`moved`). Le bail (`--force-with-lease`) refuse aussi une
-   * poussée arrivée entre la lecture et la suppression. Déjà supprimée (GitHub le fait à la fusion
-   * si le dépôt le demande) : `gone`. Lève l'erreur de git sinon.
-   */
-  async deleteRemoteBranch(
-    target: CycleTarget,
-    head: string
-  ): Promise<'deleted' | 'gone' | 'moved'> {
-    // Le commit est passé tel quel au bail : un vrai identifiant, rien d'autre (remarque 5).
-    if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error(`invalid commit: ${head}`)
-    const remote = await this.remoteOf(target, await this.baseBranch(target))
-    if (!remote) throw new Error(t('worktreeCycle.pr.noRemote'))
-    if (remote === '.' || remote.startsWith('-')) throw new Error(`invalid remote: ${remote}`)
-    const ref = `refs/heads/${target.worktree.branch}`
-    const cwd = repoDir(target.worktree)
-    const listed = await this.gitRun(cwd, ['ls-remote', remote, ref], target.id, 60_000)
-    if (listed.code !== 0) {
-      throw new Error(gitError(listed.stderr) || t('worktrees.gitFailed', { command: 'ls-remote' }))
-    }
-    const current = text(listed.stdout).split(/\s/)[0]
-    if (!current) return 'gone'
-    if (current !== head) return 'moved'
-    const result = await this.gitRun(
-      cwd,
-      ['push', `--force-with-lease=${ref}:${head}`, remote, '--delete', ref],
-      target.id,
-      60_000
-    )
-    if (result.code === 0) return 'deleted'
-    if (/remote ref does not exist/i.test(result.stderr)) return 'gone'
-    // Seul le bail refusé dit que la branche a bougé ; tout autre refus (branche protégée,
-    // ruleset, droits) est une erreur, avec son message (remarque 4).
-    if (/\(stale info\)/i.test(result.stderr)) return 'moved'
-    // Le refus du dépôt est dans ses lignes `remote:` et `[remote rejected]`, avant `error:`.
-    const refused = result.stderr
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => /^remote: \S|\[remote rejected\]/.test(line))
-      .map((line) => line.replace(/^remote: /, ''))
-    const message = [...refused, gitError(result.stderr)].filter(Boolean).join('\n')
-    throw new Error(message || t('worktrees.gitFailed', { command: 'push' }))
-  }
-
   /** Dépôt distant de la base, sinon `origin`, sinon le seul qu'il y a. */
   private async remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
     // Dépôt principal, même configuration que le worktree : lu aussi une fois le worktree supprimé
     // (branche distante d'une PR fusionnée, supprimée après le nettoyage local, fiche 301).
-    const cwd = repoDir(target.worktree)
+    const cwd = startFolder(target.worktree)
     // Sans base (HEAD détachée, fiche 316) : `branch..remote` n'est pas une clé, git échoue.
     const configured = await this.gitRun(cwd, ['config', '--get', `branch.${base}.remote`])
     if (configured.code === 0 && text(configured.stdout)) return text(configured.stdout)
@@ -970,7 +935,7 @@ export class WorktreeCycle {
     request: { title: string; body: string }
   ): Promise<PrOutcome> {
     // Fiche 316 : la branche vraiment extraite ; sans branche de base ni tête rattachée, refusé.
-    const target = await attached(this.worktreeGit(chosen), chosen)
+    const target = await attached(this.worktreeGit(chosen), chosen, { own: true })
     const base = await this.baseBranch(target)
     const forge = await this.resolveForge(target, base)
     if (!forge.ok) {
@@ -1059,8 +1024,12 @@ export class WorktreeCycle {
   }
 
   /** Supprime un worktree orphelin et sa branche (`held` : ceux tenus au moment même). */
-  removeOrphan(orphan: OrphanRef, held: ReadonlySet<string>): Promise<void> {
-    return removeOrphan((cwd, args) => this.gitRun(cwd, args), orphan, held)
+  removeOrphan(
+    orphan: OrphanRef,
+    held: ReadonlySet<string>,
+    starts: ReadonlySet<string> = new Set()
+  ): Promise<void> {
+    return removeOrphan((cwd, args) => this.gitRun(cwd, args), orphan, held, starts)
   }
 }
 

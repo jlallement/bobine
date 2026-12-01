@@ -19,7 +19,6 @@ import {
   type CommitFile,
   type MainDirty,
   type ResolveOutcome,
-  type RemoteBranchOutcome,
   type StashOutcome,
   type WorktreeCycleView
 } from '@shared/worktree-cycle'
@@ -31,6 +30,8 @@ import { MainDirtyCard, stashSentence } from './MainDirtyCard'
 import { conflictsMode, SidePicker, withoutFile } from './WorktreeConflicts'
 import { PrCard } from './PrCard'
 import { BranchWarnings } from './WorktreeWarnings'
+import { MergeAbortButton } from './MergeAbort'
+import { cleanupSeen, WorktreeCleanupAsk } from './WorktreeCleanupAsk'
 import { useTipsContext } from '../../useTips'
 import { TipTab } from '../tips/TipTab'
 import {
@@ -55,10 +56,14 @@ type Note =
   | { kind: 'resolved'; files: string[]; base: string }
   | { kind: 'pr'; url: string; existed: boolean; noun?: 'mr' }
 
-/** « Nettoyer », avec les commits annoncés perdus et acceptés dans la question (fiche 301). */
-function cleanupCall(id: string, lost: number) {
+/**
+ * « Nettoyer », avec ce que la question a annoncé (fiches 301, 316) : commits perdus,
+ * modifications non commitées, fichiers ignorés ; le main recompte et refuse au-delà.
+ */
+function cleanupCall(id: string, info: WorktreeCycleView) {
   const api = window.api.worktree
-  return lost > 0 ? api.cleanup(id, { lost }) : api.cleanup(id)
+  const seen = cleanupSeen(info)
+  return seen ? api.cleanup(id, seen) : api.cleanup(id)
 }
 
 /** Le côté de ce fichier est choisi : il sort du formulaire des conflits (fiche 301). */
@@ -82,7 +87,9 @@ interface Actions {
   openPr: (title: string, body: string) => void
   resolve: () => void
   retry: () => void
-  abort: () => void
+  abort: (confirmed: boolean) => Promise<unknown>
+  runMerge: (action: () => Promise<unknown>) => unknown
+  aborted: () => void
   cleanup: () => void
   pick: (file: string, side: 'branch' | 'base') => void
   close: () => void
@@ -98,7 +105,6 @@ export function WorktreeBar({
   info,
   selected,
   onChanged,
-  onCleaned,
   resetKey = 0
 }: {
   conversationId: string
@@ -107,11 +113,6 @@ export function WorktreeBar({
   selected: CommitFile[]
   /** Après une action git : l'état et la liste des fichiers sont à relire. */
   onChanged: () => void
-  /**
-   * Worktree nettoyé après une PR fusionnée : ce qu'il est advenu de la branche distante
-   * (0.9.1, D19), dit par l'onglet, la barre disparaissant avec le worktree.
-   */
-  onCleaned?: (branch: string, remote: RemoteBranchOutcome) => void
   /** Compteur de « Actualiser » : l'issue affichée (erreur ou note) est effacée (fiche 189). */
   resetKey?: number
 }) {
@@ -232,15 +233,19 @@ export function WorktreeBar({
           )
         )?.value
       ),
-    abort: async () => {
-      if (!(await run('merge', () => api.mergeAbort(conversationId)))) return
+    // Fiche 316 : « Abandonner » une résolution commencée se confirme (`MergeAbortButton`).
+    abort: (confirmed) =>
+      confirmed
+        ? api.mergeAbort(conversationId, { confirmed: true })
+        : api.mergeAbort(conversationId),
+    runMerge: (action) => run('merge', action),
+    aborted: () => {
       setMode(null)
       setNote({ kind: 'aborted' })
       onChanged()
     },
     cleanup: async () => {
-      const done = await run('cleanup', () => cleanupCall(conversationId, info.lost ?? 0))
-      if (done?.value.remote) onCleaned?.(info.branch, done.value.remote)
+      await run('cleanup', () => cleanupCall(conversationId, info))
     },
     pick: async (file, side) => {
       if (!(await run('merge', () => api.pickSide(conversationId, file, side)))) return
@@ -333,11 +338,12 @@ export function WorktreeBar({
           <GitMerge size={13} />
           {busy === 'merge' ? t('worktreeCycle.merge.working') : mergeLabel(info, t)}
         </ReasonButton>
-        {(info.merged || prMerged) && (
+        {/* Fiche 316 : parti d'une HEAD détachée, « Nettoyer » range aussi la conversation. */}
+        {(info.merged || prMerged || !!info.detachedStart) && (
           <button
             className="btn small"
             // Fiche 301 : pas pendant un tour ; fiche 316 : pas tant qu'il est partagé.
-            disabled={busy !== null || !!cleanupHint}
+            disabled={busy !== null || !!info.turn}
             title={cleanupHint}
             onClick={() => setMode({ kind: 'cleanup' })}
             data-testid="worktree-cleanup"
@@ -378,10 +384,8 @@ export function WorktreeBar({
           conversationId={conversationId}
           selected={selected}
           busy={busy}
-          branch={info.branch}
+          info={info}
           remoteToo={prMerged}
-          dirty={info.dirty}
-          lost={info.lost ?? 0}
           base={info.baseBranch}
           actions={actions}
         />
@@ -475,10 +479,8 @@ function WorktreeForm({
   conversationId,
   selected,
   busy,
-  branch,
+  info,
   remoteToo,
-  dirty,
-  lost,
   base,
   actions
 }: {
@@ -487,26 +489,16 @@ function WorktreeForm({
   /** Fichiers cochés en ce moment : d'eux part le message de commit. */
   selected: CommitFile[]
   busy: Busy
-  branch: string
-  /** PR fusionnée : la branche part aussi sur GitHub (0.9.1, D19). */
+  /** L'état du worktree : ce que « Nettoyer » effacerait (fiches 301, 316). */
+  info: WorktreeCycleView
+  /** PR fusionnée : la question dit que la branche distante reste (ADR-0083). */
   remoteToo: boolean
-  /** Fichiers non commités du worktree : « Nettoyer » les supprimerait (N1). */
-  dirty: number
-  /** Commits que « Nettoyer » perdrait, gardés par aucune autre branche (fiche 301). */
-  lost: number
   /** Branche de base : le côté « base » d'un conflit sans marqueurs (fiche 301). */
   base: string
   actions: Actions
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(mode)
-  // « Nettoyer » qui perdrait des fichiers : « Garder » prend le focus, même si le compte arrive
-  // après l'ouverture de la question (relecture du dépôt en cours, N1).
-  const keepRef = useRef<HTMLButtonElement>(null)
-  const losing = mode.kind === 'cleanup' && (dirty > 0 || lost > 0)
-  useEffect(() => {
-    if (losing) keepRef.current?.focus()
-  }, [losing])
   // Seul le formulaire de PR garde une saisie ; les autres suivent `mode` (fiche 301 : la liste des
   // conflits change après « Réessayer » ou un côté choisi).
   const current = draft.kind === 'pr' && mode.kind === 'pr' ? draft : mode
@@ -586,14 +578,14 @@ function WorktreeForm({
             ))}
           </ul>
           <div className="worktree-form-actions">
-            <button
-              className="btn small ghost"
+            <MergeAbortButton
+              label={t('worktreeCycle.merge.abort')}
+              testId="worktree-merge-abort"
               disabled={busy !== null}
-              onClick={actions.abort}
-              data-testid="worktree-merge-abort"
-            >
-              {t('worktreeCycle.merge.abort')}
-            </button>
+              abort={actions.abort}
+              run={actions.runMerge}
+              onAborted={actions.aborted}
+            />
             <button
               className="btn small"
               disabled={busy !== null}
@@ -617,54 +609,13 @@ function WorktreeForm({
       )
     case 'cleanup':
       return (
-        <div className="worktree-form" data-testid="worktree-cleanup-ask">
-          <span>
-            <Trans
-              t={t}
-              i18nKey={remoteToo ? 'worktreeCycle.cleanup.askRemote' : 'worktreeCycle.cleanup.ask'}
-              values={{ branch }}
-              components={{ code: <code /> }}
-            />
-          </span>
-          {/* Travail qui serait perdu (recette du 2026-11-25, N1) : dit, et « Garder » par défaut. */}
-          {dirty > 0 && (
-            <span
-              className="worktree-cleanup-loss"
-              role="alert"
-              data-testid="worktree-cleanup-loss"
-            >
-              {t('worktreeCycle.cleanup.loss', { count: dirty })}
-            </span>
-          )}
-          {/* Fiche 301 : des commits qu'aucune autre branche ne garde seraient perdus. */}
-          {lost > 0 && (
-            <span
-              className="worktree-cleanup-loss"
-              role="alert"
-              data-testid="worktree-cleanup-lost"
-            >
-              {t('worktreeCycle.cleanup.lost', { count: lost })}
-            </span>
-          )}
-          <div className="worktree-form-actions">
-            <button
-              className={`btn small ${losing ? 'primary' : 'ghost'}`}
-              onClick={actions.close}
-              ref={keepRef}
-              data-testid="worktree-cleanup-keep"
-            >
-              {t('worktreeCycle.cleanup.keep')}
-            </button>
-            <button
-              className="btn small danger"
-              disabled={busy !== null}
-              onClick={actions.cleanup}
-              data-testid="worktree-cleanup-confirm"
-            >
-              {t('worktreeCycle.cleanup.confirm')}
-            </button>
-          </div>
-        </div>
+        <WorktreeCleanupAsk
+          info={info}
+          remoteToo={remoteToo}
+          busy={busy !== null}
+          onKeep={actions.close}
+          onConfirm={actions.cleanup}
+        />
       )
   }
 }
@@ -677,8 +628,8 @@ function mergeLabel(info: WorktreeCycleView, t: TFunction): string {
 }
 
 /**
- * Pourquoi « Nettoyer » attend : un tour de l'agent, qui travaille dans ce worktree (fiche 301) ;
- * le worktree partagé avec une autre conversation, à qui il reste (« Repartir », fiche 316).
+ * Pourquoi « Nettoyer » attend : un tour d'un agent qui travaille dans ce worktree (fiches 301,
+ * 316). Partagé (« Repartir »), il reste possible : seule cette conversation est archivée.
  */
 function cleanupReason(info: WorktreeCycleView, t: TFunction): string | undefined {
   if (info.turn) return t('worktreeCycle.merge.turn')

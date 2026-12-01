@@ -149,7 +149,8 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     await ready(id)
     await manager.prompt(id, 'Bonjour')
     writeFileSync(join(view.summary.workspace, 'brouillon.txt'), 'x\n')
-    await manager.delete(id, { removeWorktree: true })
+    // Fiche 316 : la modification annoncée par la boîte part avec la confirmation.
+    await manager.delete(id, { removeWorktree: true, worktreeDirty: 1 })
     expect(archived).toHaveLength(1)
     expect(existsSync(view.summary.workspace)).toBe(false)
   })

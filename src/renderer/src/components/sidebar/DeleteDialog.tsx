@@ -59,12 +59,18 @@ export function DeleteDialog({
       alive = false
     }
   }, [conversation.id, onFamily])
-  const safe = !!worktree && (worktree.missing || (worktree.dirty === 0 && worktree.ahead === 0))
+  // Fiche 316 : les fichiers ignorés (`.env.local`…) comptent aussi ; jamais « sûr » sans les voir.
+  const safe =
+    !!worktree &&
+    (worktree.missing ||
+      (worktree.dirty === 0 && worktree.ahead === 0 && (worktree.ignored ?? 0) === 0))
   const remove = removeWorktree ?? safe
   const losses = worktree
     ? [
         worktree.dirty > 0 && t('deleteDialog.loss.dirty', { count: worktree.dirty }),
-        worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead })
+        worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead }),
+        (worktree.ignored ?? 0) > 0 &&
+          t('deleteDialog.loss.ignored', { count: worktree.ignored ?? 0 })
       ].filter(Boolean)
     : []
   // Chaque conversation supprimée l'est chez son propre agent (fiche 228).
@@ -168,8 +174,16 @@ export function DeleteDialog({
                   fromAgent: fromAgent && agents.deleting.length > 0,
                   removeWorktree: !!conversation.branch && remove,
                   // Fiche 301 : les commits annoncés perdus, acceptés en cochant ; au-delà, gardés.
+                  // Fiche 316 : de même pour les modifications et les fichiers ignorés vus ici ;
+                  // le main recompte au clic (l'agent a pu écrire depuis) et garde le worktree.
                   ...(conversation.branch && remove && worktree?.ahead
                     ? { worktreeLost: worktree.ahead }
+                    : {}),
+                  ...(conversation.branch && remove && worktree?.dirty
+                    ? { worktreeDirty: worktree.dirty }
+                    : {}),
+                  ...(conversation.branch && remove && worktree?.ignored
+                    ? { worktreeIgnored: worktree.ignored }
                     : {}),
                   ...(family.length > 0 ? { children: withChildren ? 'delete' : 'keep' } : {})
                 })

@@ -17,8 +17,10 @@ function setup(
     inWorktree?: boolean
     prs?: boolean
     merged?: boolean
-    remoteError?: string
-    remoteMoved?: boolean
+    /** Fiche 316 : « Repartir » — c3 partage le worktree de c1, et son agent travaille. */
+    sharedBusy?: boolean
+    /** Fiche 316 : l'agent a changé de branche dans le worktree (`develop`). */
+    moved?: boolean
     unremovable?: string
   } = {}
 ) {
@@ -26,7 +28,8 @@ function setup(
     id: 'c1',
     title: 'Essai',
     workspace: '/repo/.worktrees/x',
-    worktree: { root: '/repo', path: '/repo/.worktrees/x', branch: 'bobine/x', base: 'abc' }
+    worktree: { root: '/repo', path: '/repo/.worktrees/x', branch: 'bobine/x', base: 'abc' },
+    ...(options.sharedBusy ? { sharedWith: 'Essai · branche' } : {})
   }
   const cycle = {
     info: vi.fn(async () => ({
@@ -79,7 +82,7 @@ function setup(
       files: ['README.md'],
       base: 'main'
     })),
-    mergeAbort: vi.fn(async () => {}),
+    mergeAbort: vi.fn(async (_target: CycleTarget, _options?: { confirmed?: boolean }) => {}),
     pickSide: vi.fn(async () => {}),
     pullRequest: vi.fn(async () => ({ url: 'https://x/pull/1', existed: false })),
     orphans: vi.fn(async (roots: readonly string[], known: ReadonlySet<string>) =>
@@ -88,18 +91,31 @@ function setup(
         .filter((o) => !known.has(o.path))
     ),
     removeOrphan: vi.fn(async () => {}),
-    checkedOutBranch: vi.fn(async (found: CycleTarget) => found.worktree.branch),
-    forgetGh: vi.fn(),
-    deleteRemoteBranch: vi.fn(async (): Promise<'deleted' | 'gone' | 'moved'> => {
-      if (options.remoteError) throw new Error(options.remoteError)
-      return options.remoteMoved ? 'moved' : 'deleted'
+    checkedOutBranch: vi.fn(async (found: CycleTarget) =>
+      options.moved ? 'develop' : found.worktree.branch
+    ),
+    forgetGh: vi.fn()
+  }
+  // « Repartir » (fiche 316) : c3 travaille dans le même worktree que c1.
+  if (options.sharedBusy) {
+    ;(options.others ??= []).push({
+      id: 'c3',
+      title: 'Essai · branche',
+      workspace: target.workspace,
+      status: 'busy'
     })
   }
   /** Autres conversations (la mère dans le dossier principal, fiche 287). */
   const extra = [...(options.others ?? [])]
   const conversations = {
     worktreeOf: vi.fn((id: string) =>
-      options.inWorktree === false || id !== 'c1' ? null : target
+      options.inWorktree === false
+        ? null
+        : id === 'c1'
+          ? target
+          : id === 'c3' && options.sharedBusy
+            ? { ...target, id: 'c3', title: 'Essai · branche', sharedWith: 'Essai' }
+            : null
     ),
     worktreePaths: vi.fn(() => [{ ...target.worktree }, { ...target.worktree }]),
     leaveWorktree: vi.fn(() => target.worktree),
@@ -302,14 +318,13 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   })
 
   it('nettoyage : la conversation quitte le worktree, puis il est supprimé avec sa branche', async () => {
-    const { handlers, conversations, worktrees, target, cycle } = setup()
+    const { handlers, conversations, worktrees, target } = setup()
     const done = await handlers['worktree:cleanup']('c1')
     expect(done.state).toMatchObject({ activeId: 'c1' })
-    expect(done.remote).toBeUndefined()
+    expect(done).not.toHaveProperty('remote')
     expect(conversations.leaveWorktree).toHaveBeenCalledWith('c1')
-    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true })
+    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1' })
     // PR pas fusionnée : la branche distante reste.
-    expect(cycle.deleteRemoteBranch).not.toHaveBeenCalled()
   })
 
   it('choisir un côté d’un conflit sans marqueurs (fiche 301) : vérifié, refusé pendant un tour', async () => {
@@ -338,7 +353,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   it('nettoyage refusé par le garde-fou (fiche 301) : rien n’est touché, ni la branche distante', async () => {
     const refused = setup({ merged: true, unremovable: '2 commits seraient perdus' })
     await expect(refused.handlers['worktree:cleanup']('c1')).rejects.toThrow('2 commits')
-    expect(refused.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
     expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
     expect(refused.worktrees.remove).not.toHaveBeenCalled()
     expect(refused.prs.forget).not.toHaveBeenCalled()
@@ -347,16 +361,17 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   it('nettoyage confirmé avec des commits perdus : le compte vu va au garde-fou et à la suppression', async () => {
     const { handlers, worktrees, target } = setup()
     await handlers['worktree:cleanup']('c1', { lost: 3 })
-    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { lost: 3 })
-    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true, lost: 3 })
+    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { lost: 3, by: 'c1' })
+    // Fiche 316 : plus de `force` d'office ; le garde-fou le décide d'après ce qui a été vu.
+    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { lost: 3, by: 'c1' })
   })
 
   it('compte confirmé invalide (négatif, fractionnaire, texte, NaN) : vaut 0, jamais plus', async () => {
     for (const lost of [-1, 1.5, '3', Number.NaN, Number.POSITIVE_INFINITY, null]) {
       const { handlers, worktrees, target } = setup()
       await handlers['worktree:cleanup']('c1', { lost } as unknown as { lost: number })
-      expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, {})
-      expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { force: true })
+      expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { by: 'c1' })
+      expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1' })
     }
   })
 
@@ -369,12 +384,13 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     await merged.handlers['worktree:cleanup']('c1', { lost: 1 })
     expect(merged.worktrees.assertRemovable).toHaveBeenCalledWith(merged.target.worktree, {
       lost: 1,
-      kept: ['h9']
+      kept: ['h9'],
+      by: 'c1'
     })
     expect(merged.worktrees.remove).toHaveBeenCalledWith(merged.target.worktree, {
-      force: true,
       lost: 1,
-      kept: ['h9']
+      kept: ['h9'],
+      by: 'c1'
     })
     // Sans PR fusionnée : rien de gardé en plus, comme avant.
     const plain = setup()
@@ -400,57 +416,86 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     await expect(env.handlers['worktree:cleanup']('c1')).rejects.toThrow(
       t('worktreeCycle.error.turnRunning', { title: 'Essai' })
     )
-    expect(env.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
     expect(env.conversations.leaveWorktree).not.toHaveBeenCalled()
     expect(env.worktrees.remove).not.toHaveBeenCalled()
   })
 
-  it('nettoyage après une PR fusionnée : la branche distante part aussi (0.9.1, D19)', async () => {
+  it('fiche 316 : après une PR fusionnée, « Nettoyer » ne touche jamais au distant', async () => {
     const merged = setup({ merged: true })
     const done = await merged.handlers['worktree:cleanup']('c1')
-    expect(merged.cycle.deleteRemoteBranch).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'c1' }),
-      'h9'
-    )
-    expect(done.remote).toEqual({ deleted: true })
-    // Des commits arrivés après la fusion : la branche distante est gardée, et c'est dit.
-    const moved = setup({ merged: true, remoteMoved: true })
-    expect((await moved.handlers['worktree:cleanup']('c1')).remote).toEqual({ kept: 'moved' })
-    expect(moved.worktrees.remove).toHaveBeenCalled()
     expect(merged.worktrees.remove).toHaveBeenCalled()
-    // Suppression distante refusée : dite, et le nettoyage local est fait quand même.
-    const refused = setup({ merged: true, remoteError: 'remote: Permission denied' })
-    const after = await refused.handlers['worktree:cleanup']('c1')
-    expect(after.remote).toEqual({ error: 'remote: Permission denied' })
-    expect(refused.conversations.leaveWorktree).toHaveBeenCalledWith('c1')
-    expect(refused.worktrees.remove).toHaveBeenCalled()
+    expect(done).not.toHaveProperty('remote')
+    expect(Object.keys(merged.cycle)).not.toContain('deleteRemoteBranch')
   })
 
-  it('bug A2 : PR fusionnée, la branche distante n’est supprimée qu’après la suppression locale', async () => {
-    const merged = setup({ merged: true })
-    const order: string[] = []
-    merged.worktrees.assertRemovable.mockImplementation(async () => void order.push('check'))
-    merged.conversations.leaveWorktree.mockImplementation(() => {
-      order.push('leave')
-      return merged.target.worktree
-    })
-    merged.worktrees.remove.mockImplementation(async () => void order.push('remove'))
-    merged.cycle.deleteRemoteBranch.mockImplementation(async () => {
-      order.push('remote')
-      return 'deleted' as const
-    })
-    const done = await merged.handlers['worktree:cleanup']('c1')
-    expect(order).toEqual(['check', 'leave', 'remove', 'remote'])
-    expect(done.remote).toEqual({ deleted: true })
+  it('fiche 316 (revue P2) : l’agent a pris la branche d’un collègue, PR fusionnée : rien au distant', async () => {
+    const moved = setup({ merged: true, moved: true })
+    const done = await moved.handlers['worktree:cleanup']('c1')
+    expect(done).not.toHaveProperty('remote')
   })
 
-  it('bug A2 : suppression locale refusée au dernier moment : la branche distante reste, l’erreur est rendue', async () => {
-    const merged = setup({ merged: true })
-    merged.worktrees.remove.mockRejectedValue(
-      new Error('1 commit serait perdu. Rien n’a été supprimé.')
+  it('fiche 316 : le compte vu (commits, modifications, fichiers ignorés) va au garde-fou', async () => {
+    const env = setup()
+    await env.handlers['worktree:cleanup']('c1', { lost: 2, dirty: 3, ignored: 1 })
+    expect(env.worktrees.assertRemovable).toHaveBeenCalledWith(
+      env.target.worktree,
+      expect.objectContaining({ lost: 2, dirty: 3, ignored: 1 })
     )
-    await expect(merged.handlers['worktree:cleanup']('c1')).rejects.toThrow('Rien n’a été supprimé')
-    expect(merged.cycle.deleteRemoteBranch).not.toHaveBeenCalled()
+    expect(env.worktrees.remove).toHaveBeenCalledWith(
+      env.target.worktree,
+      expect.objectContaining({ lost: 2, dirty: 3, ignored: 1 })
+    )
+  })
+
+  it('fiche 316 (revue P7) : worktree partagé, l’autre conversation au travail : tout est refusé', async () => {
+    const env = setup({ sharedBusy: true })
+    const { handlers } = env
+    // Certains canaux refusent avant leur promesse (comme avant) : l'erreur, d'où qu'elle vienne.
+    const refusal = async (call: () => unknown) => {
+      try {
+        await call()
+      } catch (error) {
+        return (error as Error).message
+      }
+      return ''
+    }
+    const calls = [
+      () => handlers['worktree:merge']('c1'),
+      () => handlers['worktree:mergeContinue']('c1'),
+      () => handlers['worktree:mergeAbort']('c1'),
+      () => handlers['worktree:pickSide']('c1', 'a.txt', 'branch'),
+      () => handlers['worktree:commit']('c1', { message: 'm', files: ['a.txt'] }),
+      () => handlers['worktree:undoCommit']('c1', 'deadbeef'),
+      () => handlers['worktree:resolveWithAgent']('c1')
+    ]
+    for (const call of calls) expect(await refusal(call)).toContain('répond encore')
+    expect(env.cycle.merge).not.toHaveBeenCalled()
+    expect(env.cycle.mergeAbort).not.toHaveBeenCalled()
+    expect(env.cycle.pickSide).not.toHaveBeenCalled()
+    expect(env.cycle.commit).not.toHaveBeenCalled()
+    expect(env.cycle.undoCommit).not.toHaveBeenCalled()
+    // La vue le dit : boutons grisés pendant le tour de l'autre.
+    expect(await handlers['worktree:info']('c1')).toMatchObject({ turn: true })
+  })
+
+  it('fiche 316 : « Nettoyer » d’un worktree partagé : la conversation le quitte, il reste à l’autre', async () => {
+    const env = setup({ sharedBusy: true })
+    env.extra.splice(0)
+    await env.handlers['worktree:cleanup']('c1')
+    expect(env.conversations.leaveWorktree).toHaveBeenCalledWith('c1')
+    expect(env.worktrees.remove).not.toHaveBeenCalled()
+  })
+
+  it('fiche 316 : « Abandonner » transmet la confirmation de l’utilisateur', async () => {
+    const env = setup()
+    await env.handlers['worktree:mergeAbort']('c1', { confirmed: true })
+    expect(env.cycle.mergeAbort).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
+      confirmed: true
+    })
+    await env.handlers['worktree:mergeAbort']('c1')
+    expect(env.cycle.mergeAbort).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
+      confirmed: false
+    })
   })
 
   it('orphelins : dépôts des worktrees tenus, dossiers récents et dossiers des conversations', async () => {
@@ -469,9 +514,11 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       })
     ).toHaveLength(3)
     // Revérifiés au moment de supprimer : les worktrees tenus sont passés au cycle, qui refuse.
+    // Fiche 316 : et les dossiers d'où partent des worktrees tenus (une mère n'est pas orpheline).
     expect(cycle.removeOrphan).toHaveBeenCalledWith(
-      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b' },
-      new Set(['/repo/.worktrees/x'])
+      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b', dirty: 0, ahead: 0, ignored: 0 },
+      new Set(['/repo/.worktrees/x']),
+      new Set(['/repo'])
     )
     await expect(
       handlers['worktree:removeOrphan']({ root: '', path: 'p', branch: '' })
@@ -496,11 +543,20 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const held = new Set(['/repo/.worktrees/x', '/corbeille/.worktrees/t'])
     expect(cycle.orphans).toHaveBeenCalledWith(['/repo', '/corbeille', '/autre'], held)
     const orphan = { root: '/corbeille', path: '/corbeille/.worktrees/t', branch: 't' }
+    const seen = { ...orphan, dirty: 0, ahead: 0, ignored: 0 }
     await handlers['worktree:removeOrphan'](orphan)
-    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(orphan, held)
+    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(
+      seen,
+      held,
+      new Set(['/repo', '/corbeille'])
+    )
     trashed = []
     await handlers['worktree:removeOrphan'](orphan)
-    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(orphan, new Set(['/repo/.worktrees/x']))
+    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(
+      seen,
+      new Set(['/repo/.worktrees/x']),
+      new Set(['/repo'])
+    )
   })
 
   it('fusion : « Mettre de côté » transmis ; refus d’avance avec le titre de la mère (fiche 123)', async () => {

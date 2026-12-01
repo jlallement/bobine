@@ -18,7 +18,7 @@ import {
   rememberKeys,
   type FolderSystem
 } from './extra-folder-check'
-import { mainFolder } from '../changes/worktrees'
+import { mainFolder } from '../changes/worktree-folders'
 import type { ConversationManager } from './manager'
 import type { AgentStatus } from '@shared/agent'
 

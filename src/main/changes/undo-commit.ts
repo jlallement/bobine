@@ -1,8 +1,8 @@
 /**
  * « Défaire » le dernier commit en gardant ses modifications (fiches 110, 123), sorti de
  * `worktree-cycle.ts` (fiche 316, 800 lignes au plus). Refusé s'il n'est plus le dernier, s'il est
- * déjà dans `keep` (la base d'un worktree) **ou** dans la branche suivie (déjà poussé, par
- * l'agent ou un terminal : fiche 316 — avant, un worktree ne vérifiait que sa base).
+ * déjà dans `keep` (la base d'un worktree), dans la branche suivie, **ou** sur n'importe quelle
+ * branche distante connue ici (déjà poussé, par l'agent ou un terminal, même sans `-u` : fiche 316).
  */
 import { t } from 'i18next'
 import type { GitIn } from './conflict-sides'
@@ -20,6 +20,18 @@ export async function undoLastCommit(git: GitIn, hash: string, keep?: UndoGuard)
     if (!guard) continue
     const kept = await git.run(['merge-base', '--is-ancestor', hash, guard.ref])
     if (kept.code === 0) throw new Error(guard.error)
+  }
+  // Fiche 316 (revue P5) : poussé sans branche suivie (`git push origin HEAD`) : sur un distant
+  // connu ici, il est publié. Illisible : dans le doute, refusé.
+  const remote = await git.run([
+    'for-each-ref',
+    '--contains',
+    hash,
+    '--format=%(refname)',
+    'refs/remotes'
+  ])
+  if (remote.code !== 0 || remote.stdout.toString('utf8').trim()) {
+    throw new Error(t('worktreeCycle.error.pushed'))
   }
   await git.exec(['reset', '-q', '--soft', 'HEAD~1'])
 }

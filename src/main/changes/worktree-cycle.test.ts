@@ -560,16 +560,9 @@ describe('cycle d’un worktree (fiche 110)', () => {
     const outside = await withGh.info(target)
     expect(outside.unpushed).toBe(1)
     expect(outside.commits[0]).toBe('feat: c (terminal)')
-    // 0.9.1, D19 : la branche distante n'est supprimée que si elle porte encore le dernier
-    // commit de la PR fusionnée ; des commits arrivés après la fusion la gardent.
-    const pushedHead = git(bare, 'rev-parse', target.worktree.branch)
-    const mergedEarlier = git(bare, 'rev-parse', `${target.worktree.branch}~1`)
-    expect(await withGh.deleteRemoteBranch(target, mergedEarlier)).toBe('moved')
-    expect(git(bare, 'rev-parse', target.worktree.branch)).toBe(pushedHead)
-    expect(await withGh.deleteRemoteBranch(target, pushedHead)).toBe('deleted')
-    expect(git(bare, 'branch', '--list', target.worktree.branch)).toBe('')
-    // Déjà partie (GitHub supprime la branche à la fusion si le dépôt le demande).
-    expect(await withGh.deleteRemoteBranch(target, pushedHead)).toBe('gone')
+    // ADR-0083 : Bobine ne supprime jamais de branche distante ; la branche poussée reste.
+    expect(Object.keys(WorktreeCycle.prototype)).not.toContain('deleteRemoteBranch')
+    expect(git(bare, 'branch', '--list', target.worktree.branch)).toContain(target.worktree.branch)
 
     // gh pas connecté ; gh absent ; pas de dépôt distant.
     const notLogged = new WorktreeCycle(
@@ -583,7 +576,6 @@ describe('cycle d’un worktree (fiche 110)', () => {
     await expect(notLogged.pullRequest(target, { title: 'x', body: '' })).rejects.toThrow('gh')
     expect(await notLogged.ghFor(target)).toBeUndefined()
     git(root, 'remote', 'remove', 'origin')
-    await expect(withGh.deleteRemoteBranch(target, pushedHead)).rejects.toThrow('distant')
     expect((await withGh.info(target)).pr).toEqual({ ok: false, reason: 'no-remote' })
     expect(await withGh.ghFor(target)).toBeUndefined()
     await expect(withGh.pullRequest(target, { title: 'x', body: '' })).rejects.toThrow('distant')
@@ -640,50 +632,6 @@ describe('cycle d’un worktree (fiche 110)', () => {
     } finally {
       Date.now = realNow
     }
-  })
-
-  it('branche distante après la fusion : bail, refus du dépôt, entrées vérifiées (remarques 4, 5)', async () => {
-    const { root, target } = await setup()
-    const bare = mkdtempSync(join(tmpdir(), 'bob-cycle-remote-'))
-    dirs.push(bare)
-    git(bare, 'init', '-q', '--bare', '-b', 'main')
-    git(root, 'remote', 'add', 'origin', bare)
-    git(root, 'push', '-q', 'origin', 'main')
-    write(target, 'a.txt', 'a\n')
-    git(target.worktree.path, 'add', 'a.txt')
-    git(target.worktree.path, 'commit', '-q', '-m', 'feat: a')
-    git(target.worktree.path, 'push', '-q', 'origin', target.worktree.branch)
-    const branch = target.worktree.branch
-    const head = git(bare, 'rev-parse', branch)
-    const mainHead = git(bare, 'rev-parse', 'main')
-    // Quelqu'un pousse entre la lecture (`ls-remote`) et la suppression : le bail refuse.
-    let race = true
-    const racing = new WorktreeCycle((file, args, options) => {
-      if (race && args.some((a) => a.startsWith('--force-with-lease'))) {
-        race = false
-        git(bare, 'update-ref', `refs/heads/${branch}`, mainHead)
-      }
-      return gitCommand(file, args, options)
-    })
-    expect(await racing.deleteRemoteBranch(target, head)).toBe('moved')
-    expect(git(bare, 'rev-parse', branch)).toBe(mainHead)
-    // Le dépôt refuse (branche protégée, ruleset) : une erreur avec son message, pas « gardée ».
-    git(bare, 'update-ref', `refs/heads/${branch}`, head)
-    writeFileSync(
-      join(bare, 'hooks', 'pre-receive'),
-      '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n'
-    )
-    chmodSync(join(bare, 'hooks', 'pre-receive'), 0o755)
-    const cycle = new WorktreeCycle(gitCommand)
-    await expect(cycle.deleteRemoteBranch(target, head)).rejects.toThrow('Protected branch')
-    expect(git(bare, 'rev-parse', branch)).toBe(head)
-    // Entrées vérifiées avant toute commande.
-    await expect(cycle.deleteRemoteBranch(target, 'h1')).rejects.toThrow('invalid commit')
-    await expect(cycle.deleteRemoteBranch(target, `${head} --force`)).rejects.toThrow(
-      'invalid commit'
-    )
-    git(root, 'config', 'branch.main.remote', '.')
-    await expect(cycle.deleteRemoteBranch(target, head)).rejects.toThrow('invalid remote')
   })
 
   it('date d’un commit : par le git configuré du cycle (suivi de la PR)', async () => {
@@ -776,7 +724,7 @@ describe('cycle d’un worktree (fiche 110)', () => {
       new Set([target.worktree.path])
     )
     expect(found).toEqual([
-      { root, path: orphan, branch: 'bobine/20261001-1200-dead', dirty: 1, ahead: 1 }
+      { root, path: orphan, branch: 'bobine/20261001-1200-dead', dirty: 1, ahead: 1, ignored: 0 }
     ])
     // Tenu entre-temps (conversation restaurée de la corbeille, fiche 228) : refusé, rien ne part,
     // même désigné par une liste périmée — chemin écrit autrement compris.
@@ -786,7 +734,10 @@ describe('cycle d’un worktree (fiche 110)', () => {
     )
     expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).not.toBe('')
-    await cycle.removeOrphan(stale, new Set([target.worktree.path]))
+    // Fiche 316 : recompté au moment de supprimer ; sans les comptes vus, refusé, rien ne part.
+    await expect(cycle.removeOrphan(stale, new Set([target.worktree.path]))).rejects.toThrow()
+    expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
+    await cycle.removeOrphan({ ...stale, dirty: 1, ahead: 1 }, new Set([target.worktree.path]))
     expect(existsSync(orphan)).toBe(false)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).toBe('')
     expect(await cycle.orphans([root], new Set([target.worktree.path]))).toEqual([])

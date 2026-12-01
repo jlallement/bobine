@@ -87,7 +87,7 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
     writeFileSync(join(grandchild.worktree.path, 'precieux.txt'), 'non commité\n')
-    await new Worktrees(run).remove(mother.worktree, { force: true })
+    await new Worktrees(run).remove(mother.worktree, {})
     expect(existsSync(mother.worktree.path)).toBe(false)
     expect(existsSync(join(grandchild.worktree.path, 'precieux.txt'))).toBe(true)
   })
@@ -108,7 +108,7 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const root = repo()
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
-    await new Worktrees(run).remove(grandchild.worktree, { force: true })
+    await new Worktrees(run).remove(grandchild.worktree, {})
     expect(existsSync(grandchild.worktree.path)).toBe(false)
     expect(git(root, 'branch', '--list', grandchild.worktree.branch)).toBe('')
   })
@@ -117,13 +117,43 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const root = repo()
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
-    await new Worktrees(run).remove(mother.worktree, { force: true })
-    await new Worktrees(run).remove(grandchild.worktree, { force: true })
+    await new Worktrees(run).remove(mother.worktree, {})
+    await new Worktrees(run).remove(grandchild.worktree, {})
     expect(existsSync(grandchild.worktree.path)).toBe(false)
     expect(readdirSync(join(root, WORKTREES_DIR))).toEqual([])
   })
 
-  it('caractérisation : un worktree ajouté par l’utilisateur hors de .worktrees garde les siens chez lui', async () => {
+  it('revue P1 : la mère dont part une fille encore tenue n’est pas supprimée, rien n’est touché', async () => {
+    const root = repo()
+    const mother = await child(root, 'M')
+    commitIn(mother.worktree.path, 'c1.txt')
+    const grandchild = await child(mother.workspace, 'G')
+    const worktrees = new Worktrees(run)
+    worktrees.held = () => [
+      { id: 'M', worktree: mother.worktree },
+      { id: 'G', worktree: grandchild.worktree }
+    ]
+    await expect(worktrees.remove(mother.worktree, { by: 'M' })).rejects.toThrow(/sert de départ/)
+    expect(existsSync(mother.worktree.path)).toBe(true)
+    expect(git(root, 'branch', '--list', mother.worktree.branch)).not.toBe('')
+  })
+
+  it('revue P1 : branche de la mère partie quand même : son commit compte dans ce que la fille perdrait', async () => {
+    const root = repo()
+    const mother = await child(root, 'M')
+    commitIn(mother.worktree.path, 'c1.txt')
+    const grandchild = await child(mother.workspace, 'G')
+    // La branche de la mère disparaît hors de Bobine : seul le worktree de la fille garde `c1`.
+    git(root, 'worktree', 'remove', '--force', mother.worktree.path)
+    git(root, 'branch', '-D', mother.worktree.branch)
+    const worktrees = new Worktrees(run)
+    expect((await worktrees.status(grandchild.worktree)).ahead).toBe(1)
+    expect((await new WorktreeCycle(run).info(grandchild)).lost).toBe(1)
+    await expect(worktrees.remove(grandchild.worktree, {})).rejects.toThrow(/perdu/)
+    expect(existsSync(grandchild.worktree.path)).toBe(true)
+  })
+
+  it('un worktree ajouté par l’utilisateur hors de .worktrees garde les siens chez lui', async () => {
     const root = repo()
     const mine = join(realpathSync(mkdtempSync(join(tmpdir(), 'git-316-mien-'))), 'mien')
     dirs.push(mine)
@@ -175,14 +205,29 @@ describe('F2 — HEAD détachée au départ', () => {
     expect(git(root, 'rev-parse', 'main')).toBe(before)
   })
 
-  it('départ détaché : « Ouvrir une PR » est refusé et dit, sans rien pousser', async () => {
+  it('départ détaché : « Ouvrir une PR » est refusé et dit, sans rien pousser (forge prête)', async () => {
     const root = repo()
+    git(root, 'remote', 'add', 'origin', 'https://github.com/exemple/depot.git')
     git(root, 'switch', '-q', '--detach', 'HEAD')
     const target = await child(root)
     commitIn(target.worktree.path, 'a.txt')
-    await expect(
-      new WorktreeCycle(run).pullRequest(target, { title: 't', body: '' })
-    ).rejects.toThrow(/détachée/)
+    // Forge prête (faux `gh` connecté) : seul le départ détaché peut refuser. Aucune commande ne
+    // part vers le réseau : `push` et `gh` sont relevés, jamais lancés.
+    const sent: string[] = []
+    const fake: typeof run = async (file, args, options) => {
+      if (file === '/faux/gh' || args[0] === 'push' || args[0] === 'ls-remote') {
+        sent.push(`${file} ${args.join(' ')}`)
+        return {
+          code: 0,
+          stdout: Buffer.from('https://github.com/exemple/depot/pull/1\n'),
+          stderr: ''
+        }
+      }
+      return run(file, args, options)
+    }
+    const cycle = new WorktreeCycle(fake, { gh: () => '/faux/gh' })
+    await expect(cycle.pullRequest(target, { title: 't', body: '' })).rejects.toThrow(/détachée/)
+    expect(sent.filter((line) => / push /.test(line) || line.includes(' pr create'))).toEqual([])
   })
 })
 
@@ -234,7 +279,7 @@ describe('F2 — la branche bouge dans le worktree', () => {
     const cycle = new WorktreeCycle(run)
     const info = await cycle.info(target)
     expect(info.headDetached).toBe(true)
-    await expect(cycle.merge(target)).rejects.toThrow(/détachée/)
+    await expect(cycle.merge(target)).rejects.toThrow(/plus sur une branche/)
     expect(filesOf(root, 'main')).not.toContain('a.txt')
   })
 
@@ -247,9 +292,29 @@ describe('F2 — la branche bouge dans le worktree', () => {
     const worktrees = new Worktrees(run)
     expect((await worktrees.status(target.worktree)).ahead).toBe(1)
     expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
-    await expect(worktrees.remove(target.worktree, { force: true })).rejects.toThrow(/perdu/)
+    await expect(worktrees.remove(target.worktree, {})).rejects.toThrow(/perdu/)
     expect(existsSync(target.worktree.path)).toBe(true)
     expect(git(target.worktree.path, 'rev-parse', 'HEAD')).toBe(tip)
+  })
+})
+
+describe('revue P4 — un seul compte des commits perdus', () => {
+  it('branche renommée puis tête détachée : vue, état et garde-fou disent le même compte', async () => {
+    const root = repo()
+    const target = await child(root)
+    git(target.worktree.path, 'branch', '-m', 'feature/renommee')
+    commitIn(target.worktree.path, 'a.txt')
+    git(target.worktree.path, 'switch', '-q', '--detach', 'HEAD')
+    commitIn(target.worktree.path, 'b.txt')
+    const worktrees = new Worktrees(run)
+    // `a` est gardé par `feature/renommee` ; `b` n'est sur aucune branche.
+    expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
+    expect((await worktrees.status(target.worktree)).ahead).toBe(1)
+    const refused = await worktrees.remove(target.worktree, {}).catch((e: Error) => e)
+    expect(refused).toBeInstanceOf(Error)
+    // Le message ne nomme pas une branche qui n'existe plus.
+    expect((refused as Error).message).not.toContain(target.worktree.branch)
+    expect((refused as Error).message).toMatch(/perdu/)
   })
 })
 
@@ -266,6 +331,22 @@ describe('« Défaire » dans un worktree', () => {
     writeFileSync(join(target.worktree.path, 'b.txt'), 'b\n')
     const done = await cycle.commit(target, { message: 'm', files: ['b.txt'] })
     git(target.worktree.path, 'push', '-q', '-u', 'origin', target.worktree.branch)
+    await expect(cycle.undoCommit(target, done.hash)).rejects.toThrow(/poussé/)
+    expect(git(target.worktree.path, 'rev-parse', 'HEAD')).toBe(done.hash)
+  })
+
+  it('revue P5 : refusé pour un commit poussé sans branche suivie (`git push origin HEAD`)', async () => {
+    const root = repo()
+    const bare = realpathSync(mkdtempSync(join(tmpdir(), 'git-316-bare-')))
+    dirs.push(bare)
+    git(bare, 'init', '-q', '--bare')
+    git(root, 'remote', 'add', 'origin', bare)
+    const target = await child(root)
+    const cycle = new WorktreeCycle(run)
+    writeFileSync(join(target.worktree.path, 'b.txt'), 'b\n')
+    const done = await cycle.commit(target, { message: 'm', files: ['b.txt'] })
+    git(target.worktree.path, 'push', '-q', 'origin', `HEAD:refs/heads/${target.worktree.branch}`)
+    git(target.worktree.path, 'fetch', '-q', 'origin')
     await expect(cycle.undoCommit(target, done.hash)).rejects.toThrow(/poussé/)
     expect(git(target.worktree.path, 'rev-parse', 'HEAD')).toBe(done.hash)
   })

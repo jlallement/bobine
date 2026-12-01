@@ -213,7 +213,10 @@ describe('marque « résolu par l’agent » (fiche 289, testeur)', () => {
     await env.merger.settled('mere')
     const target = { id: b.id, title: b.title, workspace: b.workspace, worktree: b.worktree }
     const cycle = new WorktreeCycle(gitCommand)
-    await cycle.mergeAbort(target)
+    // Fiche 316 : une résolution confiée à l'agent ne se perd que sur confirmation.
+    await expect(cycle.mergeAbort(target)).rejects.toThrow()
+    expect(await cycle.agentResolution(target)).toBeDefined()
+    await cycle.mergeAbort(target, { confirmed: true })
     expect(await cycle.agentResolution(target)).toBeUndefined()
   }, 30_000)
 })

@@ -65,6 +65,7 @@ function app(start?: (repo: string) => string) {
     args: [MOCK_AGENT_ENTRY, '--scenario', 'echo', '--delay', '0', '--store', join(root, 'store')],
     env: {}
   }
+  const worktrees = new Worktrees(queuedGit(gitCommand))
   const manager = new ConversationManager({
     profiles: [profile],
     settingsFile: join(root, 'settings.json'),
@@ -74,12 +75,17 @@ function app(start?: (repo: string) => string) {
     pathEnv: () => process.env['PATH'],
     emit: () => {},
     emitList: () => {},
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees,
     agentHome: temp('conv-316-home-')
   })
   managers.push(manager)
   const status = (id: string) => manager.view(id).snapshot?.status
-  return { repo, manager, ready: (id: string) => waitFor(() => status(id) === 'ready') }
+  return {
+    repo,
+    manager,
+    worktrees,
+    ready: (id: string) => waitFor(() => status(id) === 'ready')
+  }
 }
 
 describe('F1 — fille d’une fille', () => {
@@ -118,19 +124,55 @@ describe('F3 — « Repartir » dans une conversation en worktree', () => {
     expect(manager.worktreeOf(branch)?.worktree.path).toBe(manager.worktreeOf(id)?.worktree.path)
   })
 
-  it('« Nettoyer » tant que le worktree est partagé : refusé et dit, rien n’est touché', async () => {
-    const { manager, id, branch, view } = await branched()
-    expect(() => manager.leaveWorktree(id)).toThrow(/sert aussi à la conversation/)
-    expect(manager.view(id).summary.workspace).toBe(view.summary.workspace)
-    expect(manager.view(id).summary.archived).toBeFalsy()
-    expect(manager.worktreeOf(id)).not.toBeNull()
-    expect(manager.worktreeOf(branch)).not.toBeNull()
+  it('« Nettoyer » tant que le worktree est partagé : la conversation le quitte, il reste à l’autre', async () => {
+    const { manager, worktrees, id, branch, view } = await branched()
+    const worktree = manager.leaveWorktree(id)
+    expect(manager.view(id).summary.archived).toBe(true)
+    expect(manager.worktreeOf(id)).toBeNull()
+    expect(manager.worktreeOf(branch)?.sharedWith).toBeUndefined()
+    // Le garde-fou de toute suppression le refuse : il sert encore à l'autre conversation.
+    await expect(worktrees.remove(worktree, { dirty: 99, ignored: 99 })).rejects.toThrow(
+      /sert encore/
+    )
     expect(existsSync(view.summary.workspace)).toBe(true)
   })
 
   it('la vue dit avec quelle conversation le worktree est partagé', async () => {
     const { manager, id } = await branched()
     expect(manager.worktreeOf(id)?.sharedWith).toMatch(/Premier|Autrement/)
+  })
+})
+
+describe('revue P1 et audit : rien de perdu sans le dire', () => {
+  it('la mère dont part une fille en worktree n’est pas supprimée (garde-fou tenu par le gestionnaire)', async () => {
+    const { manager, worktrees, ready } = app()
+    const mother = (await manager.createInWorktree(manager.state().activeId)).summary
+    await ready(mother.id)
+    await manager.prompt(mother.id, 'Bonjour')
+    const motherTree = manager.worktreeOf(mother.id)?.worktree
+    if (!motherTree) throw new Error('pas de worktree')
+    writeFileSync(join(motherTree.path, 'c1.txt'), 'c1\n')
+    git(motherTree.path, 'add', '.')
+    git(motherTree.path, 'commit', '-q', '-m', 'c1')
+    await manager.createChild(mother.id, 'Sous-tâche')
+    await expect(worktrees.remove(motherTree, { lost: 0, by: mother.id })).rejects.toThrow(
+      /sert de départ/
+    )
+    expect(existsSync(motherTree.path)).toBe(true)
+  })
+
+  it('supprimer une conversation dont le worktree a changé depuis la boîte : gardé, et c’est dit', async () => {
+    const { manager, ready } = app()
+    const view = await manager.createInWorktree(manager.state().activeId)
+    const id = view.summary.id
+    await ready(id)
+    await manager.prompt(id, 'Bonjour')
+    // La boîte a lu 0 modification ; l'agent écrit encore avant le clic.
+    writeFileSync(join(view.summary.workspace, 'en-cours.ts'), 'travail\n')
+    await manager.delete(id, { removeWorktree: true, worktreeLost: 0, worktreeDirty: 0 })
+    expect(existsSync(join(view.summary.workspace, 'en-cours.ts'))).toBe(true)
+    const active = manager.view(manager.state().activeId).transcript.items
+    expect(JSON.stringify(active)).toMatch(/worktree/i)
   })
 })
 

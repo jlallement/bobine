@@ -269,6 +269,33 @@ export async function worktreeCycleSuite(scheme) {
           .split('\n')
           .filter((line) => line.startsWith('worktree ') && line.includes('.worktrees'))
           .map((line) => line.slice('worktree '.length))[0]
+        // Fiche 316 : l'agent change de branche dans son worktree — la vue Git le dit, sans
+        // consigne de terminal, et la PR reste à la branche de Bobine ; il revient ensuite.
+        const created = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], {
+          cwd: worktreePath,
+          encoding: 'utf8'
+        }).trim()
+        execFileSync('git', ['switch', '-q', '-c', 'agent/essai-316'], { cwd: worktreePath })
+        await ui.click(refresh)
+        const moved = await ui.waitFor(`!!${ui.$('worktree-moved')}`, 10000).then(
+          () => true,
+          () => false
+        )
+        await ui.ev(`${ui.$('worktree-moved')}?.scrollIntoView({ block: 'center' })`)
+        await ui.shot('316-branche-changee')
+        const movedText = moved ? await ui.ev(`${ui.$('worktree-moved')}.innerText`) : ''
+        check(
+          moved &&
+            movedText.includes('agent/essai-316') &&
+            movedText.includes(created) &&
+            !/git switch|terminal/i.test(movedText),
+          'branche changée par l’agent : dite dans la vue Git, avec celle de Bobine, sans consigne de terminal'
+        )
+        execFileSync('git', ['switch', '-q', created], { cwd: worktreePath })
+        execFileSync('git', ['branch', '-q', '-D', 'agent/essai-316'], { cwd: worktreePath })
+        await ui.click(refresh)
+        await ui.waitFor(`!${ui.$('worktree-moved')}`, 10000)
+
         writeFileSync(join(worktreePath, 'brouillon.txt'), 'à garder\n')
         await ui.click(refresh)
         await ui.click(ui.$('worktree-cleanup'))

@@ -394,8 +394,9 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     const handlers = worktreeHandlers(deps)
     return {
       listed: async () => (await handlers['worktree:orphans']()).map((o) => o.path),
+      // Avec les comptes que la liste montre (fiche 316 : recomptés, refusé au-delà).
       clean: (orphan: { root: string; path: string; branch: string }) =>
-        handlers['worktree:removeOrphan'](orphan)
+        handlers['worktree:removeOrphan']({ ...orphan, dirty: 1 })
     }
   }
 

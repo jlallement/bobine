@@ -3,8 +3,8 @@
  * par l'agent (dite, la fusion porte sur elle), tête détachée dans le worktree, worktree partagé
  * avec une autre conversation (« Nettoyer » grisé, dit).
  */
-import { render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import { WorktreeBar } from './WorktreeBar'
 
@@ -30,14 +30,19 @@ afterEach(() => {
   window.api = original
 })
 
+const cleanup = vi.fn(async () => ({}))
+const mergeAbort = vi.fn(async () => undefined)
 function bar(info: WorktreeCycleView) {
+  cleanup.mockClear()
+  mergeAbort.mockClear()
   window.api = {
     ...original,
     pr: {
       ...original.pr,
       status: async () => ({ status: 'none', checkedAt: 0 }),
       onChanged: () => () => {}
-    }
+    },
+    worktree: { ...original.worktree, cleanup, mergeAbort }
   } as unknown as Window['api']
   return render(<WorktreeBar conversationId="c1" info={info} selected={[]} onChanged={() => {}} />)
 }
@@ -70,6 +75,50 @@ describe('départ d’une HEAD détachée (fiche 316)', () => {
     expect(flat(document.body.textContent)).toContain('Parti d’une HEAD détachée')
     expect(flat(screen.getByTestId('worktree-start').textContent)).toContain('abc1234')
   })
+
+  it('revue : pas un cul-de-sac — que faire est dit, et « Nettoyer » est possible', () => {
+    bar(view({ baseBranch: '', detachedStart: true, lost: 1 }))
+    const line = flat(screen.getByTestId('worktree-detachedStart').textContent)
+    expect(line).toContain('bobine/x')
+    expect(line).toMatch(/demandez à l’agent/i)
+    expect((screen.getByTestId('worktree-cleanup') as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+describe('textes (revue de la fiche 316)', () => {
+  it('ni consigne de terminal, ni conseil de supprimer une conversation', () => {
+    bar(
+      view({
+        headDetached: true,
+        moved: { from: 'bobine/y' },
+        sharedWith: 'Autre',
+        merged: true,
+        ahead: 0
+      })
+    )
+    const text = flat(document.body.textContent)
+    expect(text).not.toMatch(/git switch|git checkout|terminal/i)
+    expect(text).not.toMatch(/supprimez/i)
+    expect(screen.getByTestId('worktree-cleanup').getAttribute('title') ?? '').not.toMatch(
+      /supprimez/i
+    )
+  })
+})
+
+describe('« Nettoyer » : ce qui sera effacé part avec la confirmation (fiche 316)', () => {
+  it('modifications et fichiers ignorés annoncés, et leur compte envoyé', async () => {
+    bar(view({ merged: true, ahead: 0, dirty: 2, ignored: 1, lost: 0 }))
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    expect(flat(screen.getByTestId('worktree-cleanup-ignored').textContent)).toContain('1')
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { dirty: 2, ignored: 1 }))
+  })
+
+  it('après une PR fusionnée, la question dit que la branche distante reste', () => {
+    bar(view({ merged: true, ahead: 0 }))
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    expect(flat(screen.getByTestId('worktree-cleanup-ask').textContent)).not.toMatch(/sur GitHub/)
+  })
 })
 
 describe('la branche bouge dans le worktree (fiche 316)', () => {
@@ -90,13 +139,16 @@ describe('la branche bouge dans le worktree (fiche 316)', () => {
 })
 
 describe('worktree partagé, « Repartir » (fiche 316)', () => {
-  it('dit avec qui ; « Nettoyer » grisé avec sa raison, la fusion reste possible', () => {
+  it('dit avec qui ; « Nettoyer » laisse le worktree à l’autre, et le dit', async () => {
     bar(view({ merged: true, ahead: 0, sharedWith: 'Fais les modifications · branche' }))
     expect(flat(screen.getByTestId('worktree-shared').textContent)).toContain(
       'Fais les modifications · branche'
     )
-    const cleanup = screen.getByTestId('worktree-cleanup') as HTMLButtonElement
-    expect(cleanup.disabled).toBe(true)
-    expect(cleanup.title).toContain('supprimez l’une des deux conversations')
+    const button = screen.getByTestId('worktree-cleanup') as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+    fireEvent.click(button)
+    expect(flat(screen.getByTestId('worktree-cleanup-ask').textContent)).toContain(
+      'Fais les modifications · branche'
+    )
   })
 })

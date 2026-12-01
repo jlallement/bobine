@@ -8,12 +8,11 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { t } from 'i18next'
 import type { IpcEventContract, IpcHandlers } from '@shared/ipc'
-import { messageOf } from '@shared/errors'
 import {
   conflictPrompt,
   type MergeOutcome,
   type OrphanWorktree,
-  type RemoteBranchOutcome,
+  type OrphanRef,
   type ResolveOutcome
 } from '@shared/worktree-cycle'
 import { findExecutable } from '../agent/profiles'
@@ -28,6 +27,7 @@ import type { WorktreeInfo, Worktrees } from './worktrees'
 import { commitThenMerge } from './commit-then-merge'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
+import { ResolutionStarted } from './merge-guards'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
@@ -64,10 +64,8 @@ export interface WorktreeCycleDeps {
     | 'pickSide'
     | 'pullRequest'
     | 'forgetGh'
-    | 'deleteRemoteBranch'
     | 'orphans'
     | 'removeOrphan'
-    | 'checkedOutBranch'
   >
   /** Suivi de la PR et de la CI (fiche 176) ; absent : canaux `pr:*` sans suivi. */
   prs?: Pick<
@@ -126,12 +124,11 @@ export function worktreeCycleDeps(
   const prs = new PrWatcher({
     run,
     log,
-    targetOf: async (id) => {
+    // Fiche 316 (revue P2) : la PR de la branche créée par Bobine, jamais celle d'une branche que
+    // l'agent a prise (peut-être celle d'un collègue) : fusion et corrections d'office comprises.
+    targetOf: (id) => {
       const found = conversations.worktreeOf(id)
-      if (!found) return undefined
-      // Fiche 316 : la PR de la branche vraiment extraite (changée ou renommée par l'agent).
-      const branch = await cycle.checkedOutBranch(found)
-      return { id, cwd: found.worktree.path, branch }
+      return found ? { id, cwd: found.worktree.path, branch: found.worktree.branch } : undefined
     },
     ghFor: async (id) => {
       const found = conversations.worktreeOf(id)
@@ -238,10 +235,15 @@ export function worktreeHandlers(
    * Mac lent, la vue Git lue à ce moment restait grisée).
    */
   const ownTurn = (found: CycleTarget) => {
-    const own = available()
-      .conversations.state()
-      .conversations.find((c) => c.id === found.id)
-    return own && own.status !== 'starting' && inTurn(own) ? own : undefined
+    const { conversations } = available()
+    // Fiche 316 (revue P7) : toute conversation qui travaille dans ce worktree (« Repartir »).
+    const here = (c: { id: string }) =>
+      c.id === found.id ||
+      (found.sharedWith !== undefined &&
+        conversations.worktreeOf(c.id)?.worktree.path === found.worktree.path)
+    return conversations
+      .state()
+      .conversations.find((c) => here(c) && c.status !== 'starting' && inTurn(c))
   }
   /**
    * Fiche 289 (testeur, T10, I2) : pas de fusion pendant un tour de la conversation du worktree ;
@@ -316,9 +318,16 @@ export function worktreeHandlers(
             : { ...view, ...turn }
         })
     },
-    'worktree:commit': (id, request) => available().cycle.commit(target(id), parseCommit(request)),
+    'worktree:commit': (id, request) => {
+      const found = target(id)
+      // Fiche 316 : pas pendant un tour qui écrit dans ce worktree (lui, ou qui le partage).
+      assertOwnIdle(found)
+      return available().cycle.commit(found, parseCommit(request))
+    },
     'worktree:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommit(target(id), str(hash, 'hash'))
+      const found = target(id)
+      assertOwnIdle(found)
+      await available().cycle.undoCommit(found, str(hash, 'hash'))
       return undefined
     },
     'worktree:merge': (id, options) => {
@@ -339,12 +348,22 @@ export function worktreeHandlers(
         available().cycle.mergeContinue(found, { stash: wantsStash(options) })
       )
     },
-    'worktree:mergeAbort': async (id) => {
+    'worktree:mergeAbort': async (id, options) => {
       const found = target(id)
       // Fiche 300 : `git merge --abort` réécrit le dossier du worktree, où l'agent écrirait encore.
       assertOwnIdle(found)
-      await available().cycle.mergeAbort(found)
-      return undefined
+      // Fiche 316 : une résolution commencée ne se perd que sur confirmation ; sans elle, rien
+      // n'est touché et l'interface la demande.
+      const done = await available()
+        .cycle.mergeAbort(found, { confirmed: isConfirmed(options) })
+        .then(
+          () => undefined,
+          (error: unknown) => {
+            if (error instanceof ResolutionStarted) return { needsConfirm: true as const }
+            throw error
+          }
+        )
+      return done
     },
     'worktree:pickSide': async (id, file, side) => {
       const found = target(id)
@@ -406,55 +425,29 @@ export function worktreeHandlers(
     'worktree:cleanup': async (id, options) => {
       const { conversations, worktrees, cycle } = available()
       const conversation = str(id, 'id')
-      // PR fusionnée : la branche distante part aussi, si elle porte encore le dernier commit
-      // de la PR (0.9.1, D19), après le nettoyage local ; son échec est rendu.
-      let remote: RemoteBranchOutcome | undefined
       const found = conversations.worktreeOf(conversation)
-      // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour de
-      // la conversation (l'agent travaille dans ce worktree), des commits qui seraient perdus
-      // au-delà du compte confirmé, le worktree d'une fille rangé dedans.
+      // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour
+      // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
+      // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
       const head = available().prs?.mergedHead(conversation)
-      const lost = lostOf(options)
       // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
-      const guard = { ...(lost ? { lost } : {}), ...(head ? { kept: [head] } : {}) }
+      const guard = { ...seenOf(options), ...(head ? { kept: [head] } : {}), by: conversation }
+      // Fiche 316 : partagé (« Repartir »), cette conversation le quitte, il reste à l'autre.
+      const shared = found?.sharedWith !== undefined
       if (found) {
-        // Fiche 316 : partagé (« Repartir »), le worktree reste à l'autre conversation ; refusé et
-        // dit avant de rien toucher (suivi de la PR compris).
-        if (found.sharedWith !== undefined) {
-          throw new Error(t('worktreeCycle.error.shared', { title: found.sharedWith }))
-        }
         assertOwnIdle(found)
-        await worktrees.assertRemovable(found.worktree, guard)
+        if (!shared) await worktrees.assertRemovable(found.worktree, guard)
       }
       // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
       const recorder = new ChildMergeRecorder(conversations)
       const motherId = recorder.motherOf(conversation)
       const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
-      // Fiche 316 : la PR suivie est celle de la branche vraiment extraite (lue avant la suppression).
-      const pushed =
-        found && head
-          ? {
-              ...found,
-              worktree: { ...found.worktree, branch: await cycle.checkedOutBranch(found) }
-            }
-          : undefined
       available().prs?.forget(conversation)
       const worktree = conversations.leaveWorktree(conversation)
-      await worktrees.remove(worktree, { force: true, ...guard })
-      // Branche distante après la suppression locale (revue d'intégration, A2) : avant, sa
-      // suppression retirait aussi `origin/<branche>`, seul gardien des commits poussés quand la
-      // tête de la PR n'est pas connue ici (« Update branch » de GitHub) ; la suppression locale
-      // refusait alors après coup, branche distante déjà partie. Elle ne part que si elle porte
-      // encore exactement la tête de la PR fusionnée (bail), que la forge garde avec la PR.
-      if (pushed && head) {
-        remote = await cycle.deleteRemoteBranch(pushed, head).then(
-          (outcome) =>
-            outcome === 'moved' ? { kept: 'moved' as const } : { deleted: true as const },
-          (error: unknown) => ({ error: messageOf(error) })
-        )
-      }
+      // ADR-0083 : rien n'est jamais supprimé sur le distant ; la branche distante reste.
+      if (!shared) await worktrees.remove(worktree, guard)
       recorder.cleaned(conversation, motherId, merged)
-      return { state: conversations.state(), ...(remote ? { remote } : {}) }
+      return { state: conversations.state() }
     },
     'changes:commit': (id, request) => available().cycle.commitIn(folder(id), parseCommit(request)),
     'changes:undoCommit': async (id, hash) => {
@@ -465,11 +458,19 @@ export function worktreeHandlers(
     'worktree:removeOrphan': async (orphan) => {
       // Revérifié au moment de supprimer : la liste de l'interface a pu vieillir (restauration).
       const holding = new Set(held().map((w) => w.path))
-      await available().cycle.removeOrphan(parseOrphan(orphan), holding)
+      // Fiche 316 : ni le dossier d'où part un worktree tenu (fille de fille).
+      const starts = new Set(held().map((w) => w.root))
+      await available().cycle.removeOrphan(parseOrphan(orphan), holding, starts)
       return orphans()
     }
   }
 }
+
+/** L'utilisateur a confirmé (« Abandonner la fusion » malgré une résolution commencée). */
+const isConfirmed = (options: unknown): boolean =>
+  typeof options === 'object' &&
+  options !== null &&
+  (options as { confirmed?: unknown }).confirmed === true
 
 /** « Actualiser » : l'état de `gh` est relu aussi. */
 const isFresh = (options: unknown): boolean =>
@@ -522,10 +523,22 @@ const commitOf = (options: unknown): { message: string; files: string[] } | unde
  * Commits dont l'utilisateur a accepté la perte en confirmant « Nettoyer » (fiche 301) : un entier
  * positif ; tout le reste vaut 0 (le garde-fou refuse alors s'il y en a).
  */
-const lostOf = (options: unknown): number => {
-  if (typeof options !== 'object' || options === null) return 0
-  const { lost } = options as { lost?: unknown }
-  return typeof lost === 'number' && Number.isSafeInteger(lost) && lost > 0 ? lost : 0
+/** Un compte vu par l'utilisateur ; tout le reste vaut 0. */
+const countOf = (value: unknown): number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
+
+/**
+ * Ce que l'utilisateur a vu et confirmé (fiches 301, 316) : commits perdus, modifications non
+ * commitées, fichiers ignorés. Recomptés au moment de supprimer : plus, et c'est refusé.
+ */
+const seenOf = (options: unknown): { lost?: number; dirty?: number; ignored?: number } => {
+  if (typeof options !== 'object' || options === null) return {}
+  const { lost, dirty, ignored } = options as Record<string, unknown>
+  return {
+    ...(countOf(lost) ? { lost: countOf(lost) } : {}),
+    ...(countOf(dirty) ? { dirty: countOf(dirty) } : {}),
+    ...(countOf(ignored) ? { ignored: countOf(ignored) } : {})
+  }
 }
 
 /** « Mettre de côté » demandé (fiche 123) ; tout le reste vaut non. */
@@ -560,12 +573,16 @@ function parsePrOptions(value: unknown): Partial<PrOptions> {
   return options
 }
 
-function parseOrphan(value: unknown): { root: string; path: string; branch: string } {
+function parseOrphan(value: unknown): OrphanRef {
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { root, path, branch } = value as Record<string, unknown>
+  const { root, path, branch, dirty, ahead, ignored } = value as Record<string, unknown>
   return {
     root: str(root, 'root'),
     path: str(path, 'path'),
-    branch: typeof branch === 'string' ? branch : ''
+    branch: typeof branch === 'string' ? branch : '',
+    // Fiche 316 : les comptes que la liste a montrés ; au-delà, la suppression est refusée.
+    dirty: countOf(dirty),
+    ahead: countOf(ahead),
+    ignored: countOf(ignored)
   }
 }

@@ -228,9 +228,13 @@ function str(value: unknown, name: string): string {
 }
 
 /** Commits annoncés perdus et acceptés (fiche 301) : un entier positif, sinon rien (vaut 0). */
-function lostCommits(value: unknown): { worktreeLost?: number } {
+/** Un compte annoncé dans la boîte de suppression (fiches 301, 316) ; tout le reste : absent. */
+function seen<K extends 'worktreeLost' | 'worktreeDirty' | 'worktreeIgnored'>(
+  key: K,
+  value: unknown
+): Partial<Record<K, number>> {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-    ? { worktreeLost: value }
+    ? ({ [key]: value } as Partial<Record<K, number>>)
     : {}
 }
 
@@ -448,7 +452,9 @@ export function createHandlers(
       return deleteConversation(c, str(id, 'id'), {
         fromAgent: o.fromAgent !== false,
         removeWorktree: o.removeWorktree === true,
-        ...lostCommits(o.worktreeLost),
+        ...seen('worktreeLost', o.worktreeLost),
+        ...seen('worktreeDirty', o.worktreeDirty),
+        ...seen('worktreeIgnored', o.worktreeIgnored),
         // Le sort des filles (fiche 228) : seulement ce qui est explicitement demandé.
         children: o.children === 'delete' ? 'delete' : 'keep',
         childWorktrees: o.childWorktrees === true

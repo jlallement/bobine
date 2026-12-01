@@ -20,7 +20,6 @@ import { ipcErrorText } from '../../ipc-errors'
 import { useWorktreeCycle } from '../../useWorktreeCycle'
 import { FolderCommitBar } from './FolderCommitBar'
 import { WorktreeBar } from './WorktreeBar'
-import { WorktreeCleaned, rememberCleaned, useCleanedNote } from './WorktreeCleaned'
 import { ChangesFileList, GIT_BADGES, type Row } from './ChangesList'
 import { ChangesViews, DiffNotesBar } from './ChangesBars'
 import type { FileTarget } from '@shared/files'
@@ -259,7 +258,6 @@ export function ChangesTab({
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   // Worktree nettoyé après une PR fusionnée : la branche distante (0.9.1, D19).
-  const cleaned = useCleanedNote(conversationId)
   // « Annuler cette modification » (fiche 043) : confirmation en place, puis fichiers remis en état.
   const [reverting, setReverting] = useState<string | null>(null)
   const [reverted, setReverted] = useState<Set<string>>(new Set())
@@ -489,11 +487,9 @@ export function ChangesTab({
                 refresh()
                 cycle.refresh()
               }}
-              onCleaned={(branch, remote) => rememberCleaned({ branch, remote })}
               resetKey={resets}
             />
           )}
-          {cleaned.cleaned && <WorktreeCleaned {...cleaned.cleaned} onDismiss={cleaned.dismiss} />}
           {view === 'git' && git && cycle.known && !cycle.info && (
             <FolderCommitBar
               conversationId={conversationId}

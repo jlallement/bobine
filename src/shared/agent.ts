@@ -464,6 +464,8 @@ export interface WorktreeStatusView {
   path: string
   dirty: number
   ahead: number
+  /** Fichiers ou dossiers ignorés effacés avec le worktree (fiche 316). */
+  ignored?: number
   missing?: boolean
 }
 
@@ -865,6 +867,12 @@ export interface DeleteOptions {
    * s'il y en a davantage au moment de supprimer, le worktree et la branche sont gardés.
    */
   worktreeLost?: number
+  /**
+   * Modifications non commitées et fichiers ignorés annoncés dans la boîte (fiche 316) : recomptés
+   * au moment de supprimer ; au-delà, le worktree est gardé et c'est dit.
+   */
+  worktreeDirty?: number
+  worktreeIgnored?: number
   /**
    * Ses filles : supprimées avec elle (`delete`), ou gardées en conversations ordinaires (`keep`,
    * par défaut : un appel sans avis ne supprime rien de plus que demandé).

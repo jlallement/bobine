@@ -1,4 +1,5 @@
 import { Check, CircleExclamationPoint, GitMerge, LoaderCircle } from 'lucide-react'
+import { MergeAbortButton } from '../panel/MergeAbort'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationSummary } from '@shared/agent'
@@ -225,15 +226,17 @@ export function WorkMergeBox({
           >
             {t('childrenMerge.retry')}
           </button>
-          <button
-            type="button"
-            className="btn small ghost"
+          <MergeAbortButton
+            label={t('childrenMerge.abort')}
+            testId="work-merge-abort"
             disabled={control.busy}
-            onClick={() => control.run(() => actions.abort(card.childId))}
-            data-testid="work-merge-abort"
-          >
-            {t('childrenMerge.abort')}
-          </button>
+            abort={(confirmed) =>
+              confirmed
+                ? actions.abort(card.childId, { confirmed: true })
+                : actions.abort(card.childId)
+            }
+            run={control.run}
+          />
           <button
             type="button"
             className="btn small"

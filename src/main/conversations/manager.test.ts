@@ -1233,7 +1233,8 @@ describe('ConversationManager', () => {
     writeFileSync(join(view.summary.workspace, 'nouveau.txt'), 'x\n')
     expect(await app.manager.worktreeStatus(id)).toMatchObject({ dirty: 1, ahead: 0 })
 
-    const after = await app.manager.delete(id, { removeWorktree: true })
+    // Fiche 316 : la modification annoncée par la boîte de suppression part avec la confirmation.
+    const after = await app.manager.delete(id, { removeWorktree: true, worktreeDirty: 1 })
     expect(existsSync(view.summary.workspace)).toBe(false)
     expect(git('branch', '--list', 'bobine/*')).toBe('')
     // La conversation qui la remplace repart dans le dépôt principal.
@@ -1266,7 +1267,7 @@ describe('ConversationManager', () => {
     await app.manager.prompt(id, 'Dans le worktree')
     // « Nettoyer » : la conversation ressort du worktree (archivée), puis il est supprimé.
     const worktree = app.manager.leaveWorktree(id)
-    await new Worktrees(gitCommand).remove(worktree, { force: true })
+    await new Worktrees(gitCommand).remove(worktree)
     expect(existsSync(view.summary.workspace)).toBe(false)
     // La conversation affichée à sa place part du dépôt principal, pas du worktree supprimé.
     const shown = app.manager.state().activeId
@@ -1296,7 +1297,7 @@ describe('ConversationManager', () => {
     const child = await app.manager.createChild(mother, 'La tâche')
     app.manager.select(child.id)
     const worktree = app.manager.leaveWorktree(child.id)
-    await new Worktrees(gitCommand).remove(worktree, { force: true })
+    await new Worktrees(gitCommand).remove(worktree)
     expect(app.manager.state().activeId).toBe(mother)
     // Aucune conversation vide créée à la place de la fille.
     expect(app.manager.state().conversations.filter((c) => c.draft)).toEqual([])

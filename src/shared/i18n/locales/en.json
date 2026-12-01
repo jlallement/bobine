@@ -864,7 +864,8 @@
         "unchanged": "it is already in its state before the conversation"
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
-      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”."
+      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
+      "worktreeKept": "The conversation “{{title}}” is in the trash; its worktree is kept: {{reason}}"
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -913,7 +914,9 @@
       "dirty_one": "{{count}} uncommitted changed file",
       "dirty_other": "{{count}} uncommitted changed files",
       "ahead_one": "{{count}} commit on the branch",
-      "ahead_other": "{{count}} commits on the branch"
+      "ahead_other": "{{count}} commits on the branch",
+      "ignored_one": "{{count}} ignored file (.env.local…)",
+      "ignored_other": "{{count}} ignored files (.env.local…)"
     },
     "title": "Delete “{{title}}”?",
     "fromAgent": "Also delete in {{agent}} <muted>(permanent: the conversation can’t be resumed anymore)</muted>",
@@ -1588,7 +1591,9 @@
         "detail_ahead_other": "{{count}} unmerged commits",
         "refresh": "Search",
         "cleanAsk": "Delete the {{branch}} worktree and its branch?",
-        "cleanAskLosing": "Delete the {{branch}} worktree and its branch? Lost with them: {{detail}}."
+        "cleanAskLosing": "Delete the {{branch}} worktree and its branch? Lost with them: {{detail}}.",
+        "detail_ignored_one": "{{count}} ignored file",
+        "detail_ignored_other": "{{count}} ignored files"
       },
       "fresh": {
         "title": "Start fresh",
@@ -3755,7 +3760,16 @@
     "lostCommits_other": "{{count}} commits on branch {{branch}} would be lost: no other branch keeps them. Nothing was deleted.",
     "nested_one": "This worktree holds the worktree of a task started from here: clean it up or delete it first. Nothing was deleted.",
     "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted.",
-    "notCommitted": "The folder “{{folder}}” is not in a commit yet: the worktree would start without it. Commit it first, or work without a worktree. Nothing was created."
+    "notCommitted": "The folder “{{folder}}” is not in a commit yet: the worktree would start without it. Commit it first, or work without a worktree. Nothing was created.",
+    "stillHeld": "This worktree is still used by another conversation: it was not deleted. {{path}}",
+    "baseOfOthers_one": "The branch {{branch}} is the starting point of a task still here (started from here): merge it or clean it up first. Nothing was deleted.",
+    "baseOfOthers_other": "The branch {{branch}} is the starting point of {{count}} tasks still here (started from here): merge them or clean them up first. Nothing was deleted.",
+    "lostCommitsHere_one": "{{count}} commit of this worktree would be lost: no branch keeps it. Nothing was deleted.",
+    "lostCommitsHere_other": "{{count}} commits of this worktree would be lost: no branch keeps them. Nothing was deleted.",
+    "dirtyUnseen_one": "{{count}} uncommitted change would be lost, more than what was shown (the agent may have written since). Nothing was deleted: review, then try again.",
+    "dirtyUnseen_other": "{{count}} uncommitted changes would be lost, more than what was shown (the agent may have written since). Nothing was deleted: review, then try again.",
+    "ignoredUnseen_one": "{{count}} file ignored by git would be erased ({{files}}), more than what was shown. Nothing was deleted: review, then try again.",
+    "ignoredUnseen_other": "{{count}} files ignored by git would be erased ({{files}}), more than what was shown. Nothing was deleted: review, then try again."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4021,8 +4035,10 @@
       "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
       "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
       "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
-      "headDetached": "This worktree’s HEAD is detached (no longer on a branch): nothing was merged or pushed. Attach it to a branch (git switch) first.",
-      "shared": "This worktree is also used by the conversation “{{title}}” (Branch from this message): it was not deleted. Delete one of the two conversations (the worktree stays with the other), then clean up."
+      "headDetached": "This worktree’s HEAD is no longer on a branch: nothing was merged or pushed. Ask the agent to go back to the branch {{branch}} (with its commits).",
+      "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
+      "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
+      "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
@@ -4058,7 +4074,8 @@
       "notFound": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
       "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
       "detachedStart": "Started from a detached HEAD: no base branch for a PR.",
-      "headDetached": "The worktree’s HEAD is detached: attach it to a branch before opening a PR."
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to go back to its branch before opening a PR.",
+      "moved": "The agent is working on another branch than Bobine’s: the PR only starts from Bobine’s branch."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4078,9 +4095,10 @@
       "merging_one": "Merge stopped: {{count}} conflicting file.",
       "merging_other": "Merge stopped: {{count}} conflicting files.",
       "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)",
-      "moved": "The agent switched branches in this worktree: <code>{{branch}}</code> (created: <code>{{from}}</code>). Merge and the PR use <code>{{branch}}</code>; Clean up only deletes <code>{{from}}</code>.",
-      "headDetached": "This worktree’s HEAD is detached (no longer on <code>{{branch}}</code>): commits made since are on no branch. Attach it (git switch) before merging.",
-      "shared": "Worktree shared with “{{title}}” (Branch from this message): Clean up waits until one of the two conversations is deleted."
+      "moved": "The agent switched branches in this worktree: <code>{{branch}}</code> (created by Bobine: <code>{{from}}</code>). “Merge” uses <code>{{branch}}</code>; the PR stays on <code>{{from}}</code>; “Clean up” only deletes <code>{{from}}</code>, here only.",
+      "headDetached": "This worktree’s HEAD is no longer on a branch (the agent detached it from <code>{{branch}}</code>): commits made since are kept nowhere else. Ask the agent to go back to <code>{{branch}}</code> before merging.",
+      "shared": "Worktree shared with “{{title}}” (Branch from this message): “Clean up” archives this conversation and leaves the worktree to it.",
+      "detachedStart": "Started from commit <code>{{hash}}</code>, with no branch: Bobine doesn’t know where to merge. Your commits stay on <code>{{branch}}</code>. Ask the agent to merge them into the branch you want; “Clean up” then puts the conversation away (anything that would be lost is shown first)."
     },
     "commit": {
       "action": "Commit",
@@ -4141,8 +4159,11 @@
       "keepBranchFile": "Keep the branch’s version of {{file}}",
       "keepBaseFile": "Keep {{base}}’s version of {{file}}",
       "detachedStart": "Started from a detached HEAD: no branch to merge into.",
-      "headDetached": "The worktree’s HEAD is detached: attach it to a branch first.",
-      "actionDetached": "Merge"
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to go back to its branch.",
+      "actionDetached": "Merge",
+      "abortAsk": "Abort the merge? The conflicting files go back to the branch’s version: what was resolved (by hand or by the agent) is lost.",
+      "abortConfirm": "Abort the merge",
+      "abortKeep": "Keep"
     },
     "cleanup": {
       "action": "Clean up",
@@ -4151,15 +4172,14 @@
       "loss_one": "{{count}} uncommitted file would be lost: commit it first to keep it.",
       "loss_other": "{{count}} uncommitted files would be lost: commit them first to keep them.",
       "keep": "Keep",
-      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>, here and on GitHub (the PR is merged)? If brought back, the conversation continues in the main folder.",
+      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code> here? The branch stays on GitHub (GitHub can delete it itself, depending on the repository’s setting). If brought back, the conversation continues in the main folder.",
       "done": "Worktree cleaned up.",
-      "doneRemote": "Worktree cleaned up; branch <code>{{branch}}</code> deleted on GitHub too.",
-      "remoteKept": "Worktree cleaned up. Branch <code>{{branch}}</code> is kept on GitHub: it got commits after the merge.",
-      "remoteFailed": "Branch <code>{{branch}}</code> couldn’t be deleted on GitHub: {{message}} Delete it from the PR page.",
-      "dismiss": "Dismiss",
       "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
       "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them.",
-      "shared": "Shared with “{{title}}”: delete one of the two conversations first."
+      "shared": "The worktree stays with “{{title}}”; only this conversation is archived.",
+      "askShared": "Archive the conversation? The worktree and the branch <code>{{branch}}</code> stay with “{{title}}”, which also works there.",
+      "ignored_one": "{{count}} file ignored by git (.env.local, local database…) would be erased with the worktree.",
+      "ignored_other": "{{count}} files ignored by git (.env.local, local database…) would be erased with the worktree."
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",

@@ -919,7 +919,8 @@
       },
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
-      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} »."
+      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
+      "worktreeKept": "La conversation « {{title}} » est à la corbeille ; son worktree est gardé : {{reason}}"
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -970,7 +971,10 @@
       "ahead_one": "{{count}} commit dans la branche",
       "ahead_other": "{{count}} commits dans la branche",
       "dirty_many": "{{count}} fichiers modifiés non commités",
-      "ahead_many": "{{count}} commits dans la branche"
+      "ahead_many": "{{count}} commits dans la branche",
+      "ignored_one": "{{count}} fichier ignoré (.env.local…)",
+      "ignored_many": "{{count}} fichiers ignorés (.env.local…)",
+      "ignored_other": "{{count}} fichiers ignorés (.env.local…)"
     },
     "title": "Supprimer « {{title}} » ?",
     "fromAgent": "Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>",
@@ -1665,7 +1669,10 @@
         "detail_ahead_many": "{{count}} commits non fusionnés",
         "refresh": "Rechercher",
         "cleanAsk": "Supprimer le worktree {{branch}} et sa branche ?",
-        "cleanAskLosing": "Supprimer le worktree {{branch}} et sa branche ? Perdu avec eux : {{detail}}."
+        "cleanAskLosing": "Supprimer le worktree {{branch}} et sa branche ? Perdu avec eux : {{detail}}.",
+        "detail_ignored_one": "{{count}} fichier ignoré",
+        "detail_ignored_many": "{{count}} fichiers ignorés",
+        "detail_ignored_other": "{{count}} fichiers ignorés"
       },
       "fresh": {
         "title": "Recommencer à neuf",
@@ -3881,7 +3888,20 @@
     "nested_one": "Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.",
     "nested_many": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.",
     "nested_other": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.",
-    "notCommitted": "Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé."
+    "notCommitted": "Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé.",
+    "stillHeld": "Ce worktree sert encore à une autre conversation : il n’est pas supprimé. {{path}}",
+    "baseOfOthers_one": "La branche {{branch}} sert de départ à un travail encore là (lancé depuis ici) : fusionnez-le ou nettoyez-le d’abord. Rien n’a été supprimé.",
+    "baseOfOthers_many": "La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.",
+    "baseOfOthers_other": "La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.",
+    "lostCommitsHere_one": "{{count}} commit de ce worktree serait perdu : il n’est gardé par aucune branche. Rien n’a été supprimé.",
+    "lostCommitsHere_many": "{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.",
+    "lostCommitsHere_other": "{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.",
+    "dirtyUnseen_one": "{{count}} modification non commitée serait perdue, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "dirtyUnseen_many": "{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "dirtyUnseen_other": "{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_one": "{{count}} fichier ignoré par git serait effacé ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_many": "{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_other": "{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez."
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4162,8 +4182,10 @@
       "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.",
       "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.",
       "detachedStart": "Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.",
-      "headDetached": "La tête de ce worktree est détachée (elle n’est plus sur une branche) : rien n’a été fusionné ni poussé. Rattachez-la à une branche (git switch) d’abord.",
-      "shared": "Ce worktree sert aussi à la conversation « {{title}} » (Repartir) : il n’est pas supprimé. Supprimez l’une des deux conversations (le worktree reste à l’autre), puis nettoyez."
+      "headDetached": "La tête de ce worktree n’est plus sur une branche : rien n’a été fusionné ni poussé. Demandez à l’agent de revenir sur la branche {{branch}} (ses commits avec).",
+      "prMoved": "L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.",
+      "abortResolution": "La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.",
+      "ignoredInTheWay": "La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez."
     },
     "pr": {
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
@@ -4199,7 +4221,8 @@
       "notFound": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
       "notFound_mr": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
       "detachedStart": "Parti d’une HEAD détachée : pas de branche de base pour une PR.",
-      "headDetached": "Tête du worktree détachée : rattachez-la à une branche avant d’ouvrir une PR."
+      "headDetached": "Tête du worktree hors de toute branche : demandez à l’agent de revenir sur sa branche avant d’ouvrir une PR.",
+      "moved": "L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine."
     },
     "start": {
       "from": "Départ : {{branch}} à {{hash}} · {{date}}",
@@ -4224,9 +4247,10 @@
       "merging_other": "Fusion arrêtée : {{count}} fichiers en conflit.",
       "merging_many": "Fusion arrêtée : {{count}} fichiers en conflit.",
       "baseMissing": "Branche de base « {{base}} » introuvable (renommée ou supprimée)",
-      "moved": "L’agent a changé de branche dans ce worktree : <code>{{branch}}</code> (créée : <code>{{from}}</code>). Fusionner et la PR portent sur <code>{{branch}}</code> ; « Nettoyer » ne supprime que <code>{{from}}</code>.",
-      "headDetached": "La tête de ce worktree est détachée (plus sur <code>{{branch}}</code>) : ses commits faits depuis ne sont sur aucune branche. Rattachez-la (git switch) avant de fusionner.",
-      "shared": "Worktree partagé avec « {{title}} » (Repartir) : « Nettoyer » attend qu’une des deux conversations soit supprimée."
+      "moved": "L’agent a changé de branche dans ce worktree : <code>{{branch}}</code> (créée par Bobine : <code>{{from}}</code>). « Fusionner » porte sur <code>{{branch}}</code> ; la PR reste à <code>{{from}}</code> ; « Nettoyer » ne supprime que <code>{{from}}</code>, ici seulement.",
+      "headDetached": "La tête de ce worktree n’est plus sur une branche (l’agent l’a détachée de <code>{{branch}}</code>) : ses commits faits depuis ne sont gardés nulle part ailleurs. Demandez à l’agent de revenir sur <code>{{branch}}</code> avant de fusionner.",
+      "shared": "Worktree partagé avec « {{title}} » (Repartir) : « Nettoyer » archive cette conversation et lui laisse le worktree.",
+      "detachedStart": "Parti du commit <code>{{hash}}</code>, sans branche : Bobine ne sait pas où fusionner. Vos commits restent sur <code>{{branch}}</code>. Demandez à l’agent de les fusionner dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est annoncé avant)."
     },
     "commit": {
       "action": "Committer",
@@ -4291,8 +4315,11 @@
       "keepBranchFile": "Garder la version de la branche pour {{file}}",
       "keepBaseFile": "Garder la version de {{base}} pour {{file}}",
       "detachedStart": "Parti d’une HEAD détachée : pas de branche où fusionner.",
-      "headDetached": "Tête du worktree détachée : rattachez-la à une branche d’abord.",
-      "actionDetached": "Fusionner"
+      "headDetached": "Tête du worktree hors de toute branche : demandez à l’agent de revenir sur sa branche.",
+      "actionDetached": "Fusionner",
+      "abortAsk": "Abandonner la fusion ? Les fichiers en conflit reviennent à l’état de la branche : ce qui a été résolu (à la main ou par l’agent) est perdu.",
+      "abortConfirm": "Abandonner la fusion",
+      "abortKeep": "Garder"
     },
     "cleanup": {
       "action": "Nettoyer",
@@ -4302,16 +4329,16 @@
       "loss_other": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "loss_many": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "keep": "Garder",
-      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.",
+      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Ressortie, la conversation continue dans le dossier principal.",
       "done": "Worktree nettoyé.",
-      "doneRemote": "Worktree nettoyé ; branche <code>{{branch}}</code> supprimée aussi sur GitHub.",
-      "remoteKept": "Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.",
-      "remoteFailed": "La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.",
-      "dismiss": "Masquer",
       "lost_one": "{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.",
       "lost_many": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
       "lost_other": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
-      "shared": "Partagé avec « {{title}} » : supprimez l’une des deux conversations d’abord."
+      "shared": "Le worktree reste à « {{title}} » ; seule cette conversation est archivée.",
+      "askShared": "Archiver la conversation ? Le worktree et la branche <code>{{branch}}</code> restent à « {{title}} », qui y travaille aussi.",
+      "ignored_one": "{{count}} fichier ignoré par git (.env.local, base locale…) serait effacé avec le worktree.",
+      "ignored_many": "{{count}} fichiers ignorés par git (.env.local, base locale…) seraient effacés avec le worktree.",
+      "ignored_other": "{{count}} fichiers ignorés par git (.env.local, base locale…) seraient effacés avec le worktree."
     },
     "mainDirty": {
       "title_one": "Fusion refusée : le dossier principal a une modification non commitée.",

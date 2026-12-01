@@ -8,8 +8,9 @@ import { TriangleExclamationPoint } from 'lucide-react'
 import type { WorktreeCycleView } from '@shared/worktree-cycle'
 
 /**
- * Fiche 316 : ce qui a bougé sous le worktree — branche changée par l'agent, tête détachée —, et
- * le worktree partagé avec une autre conversation (« Repartir »). Rien : rien d'affiché.
+ * Fiche 316 : ce qui a bougé sous le worktree — branche changée par l'agent, tête détachée —, le
+ * départ d'une HEAD détachée (que faire, sans consigne de terminal), et le worktree partagé avec
+ * une autre conversation (« Repartir »). Rien : rien d'affiché.
  */
 export function BranchWarnings({ info }: { info: WorktreeCycleView }) {
   const { t } = useTranslation()
@@ -34,6 +35,18 @@ export function BranchWarnings({ info }: { info: WorktreeCycleView }) {
         <Trans
           i18nKey="worktreeCycle.state.headDetached"
           values={{ branch: info.branch }}
+          components={code}
+        />
+      )
+    })
+  }
+  if (info.detachedStart) {
+    lines.push({
+      key: 'detachedStart',
+      text: (
+        <Trans
+          i18nKey="worktreeCycle.state.detachedStart"
+          values={{ hash: info.baseShort, branch: info.branch }}
           components={code}
         />
       )

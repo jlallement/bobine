@@ -40,7 +40,9 @@ export function OrphanWorktrees() {
   const detail = (orphan: OrphanWorktree) =>
     [
       orphan.dirty > 0 && t('settings.data.orphans.detail_dirty', { count: orphan.dirty }),
-      orphan.ahead > 0 && t('settings.data.orphans.detail_ahead', { count: orphan.ahead })
+      orphan.ahead > 0 && t('settings.data.orphans.detail_ahead', { count: orphan.ahead }),
+      // Fiche 316 : fichiers ignorés (`.env.local`…) effacés avec lui, dits avant.
+      orphan.ignored > 0 && t('settings.data.orphans.detail_ignored', { count: orphan.ignored })
     ]
       .filter(Boolean)
       .join(' · ')
