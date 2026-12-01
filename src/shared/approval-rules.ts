@@ -268,6 +268,8 @@ export interface CommandRuleVerdict {
   kind: 'denied' | 'unsure'
   /** La partie en cause, telle que lue. */
   part: string
+  /** Douteuse parce que trop longue pour être vérifiée (fiche 318) : la carte le dit. */
+  tooLong?: true
 }
 
 /** Verdict des règles « refusé partout » ; `undefined` : rien de refusé ni de douteux. */
@@ -276,9 +278,10 @@ export function commandRuleVerdict(
   lists: { allowed: readonly string[]; denied: readonly string[] },
   workspace?: string
 ): CommandRuleVerdict | undefined {
-  const { denied, unsure } = analyseRules(command, lists, workspace)
+  const { denied, unsure, tooLong } = analyseRules(command, lists, workspace)
   if (denied !== undefined) return { kind: 'denied', part: denied }
-  return unsure !== undefined ? { kind: 'unsure', part: unsure } : undefined
+  if (unsure === undefined) return undefined
+  return { kind: 'unsure', part: unsure, ...(tooLong ? { tooLong } : {}) }
 }
 
 function analyseRules(
@@ -289,7 +292,7 @@ function analyseRules(
   // Sans règle de refus, rien à chercher (ni doute à lever).
   if (lists.denied.length === 0) return {}
   // Démesurée : douteuse sans analyse, pour ne pas figer le main (fiche 318, revue).
-  if (command.length > MAX_COMMAND_LENGTH) return { unsure: cite(command) }
+  if (command.length > MAX_COMMAND_LENGTH) return { unsure: cite(command), tooLong: true }
   // Les parties telles que Bob les compare, puis toutes celles que le shell pourrait lancer
   // (fiche 302) : `true & rm x`, `{ rm x; }`, `echo $(rm x)` ne cachent plus une partie refusée.
   const strict = shellParts(command).filter((part) => !isCdTo(part, workspace))

@@ -49,6 +49,8 @@ export interface WrapperAnalysis {
   denied?: string
   /** Première partie qui ne se lit pas avec certitude. */
   unsure?: string
+  /** Douteuse parce que trop longue à lire (borne de taille ou de travail). */
+  tooLong?: true
 }
 
 /** Au-delà, l'imbrication (`sh -c "sh -c …"`) n'est plus lue : douteux. */
@@ -59,6 +61,12 @@ export const MAX_DEPTH = 8
  * synchrone dans le main ; une commande démesurée ne doit pas figer l'app (revue de la fiche 318).
  */
 export const MAX_COMMAND_LENGTH = 16 * 1024
+
+/**
+ * Texte lu en tout, scripts imbriqués compris (`eval eval …`, `sh -c "sh -c …"`) : au-delà,
+ * douteux. Borne le travail, pas seulement la taille de la commande.
+ */
+const MAX_SCANNED = 2 * MAX_COMMAND_LENGTH
 
 /** Longueur maximale d'un passage cité sur la carte. */
 const MAX_CITED = 160
@@ -341,7 +349,9 @@ function readOptions(words: readonly Word[], spec: Spec): Options {
   i += spec.positional ?? 0
   const rest = [...prefix, ...words.slice(i)]
   if (spec.assignments) {
-    for (let k = 0; k < rest.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[k]?.value ?? ''); k++) {
+    // `env` (GNU, BSD) et `sudo` prennent pour affectation tout mot avec `=` après sa première
+    // lettre, sans valider le nom (`env a-b=1 rm x`).
+    for (let k = 0; k < rest.length && (rest[k]?.value ?? '').indexOf('=') > 0; k++) {
       rest[k] = { ...(rest[k] as Word), assignment: true }
     }
   }
@@ -506,8 +516,17 @@ class Analysis {
     this.rules = rules
   }
 
+  /** Texte déjà lu, scripts imbriqués compris. */
+  private scanned = 0
+
   text(text: string, depth: number): void {
     if (depth > MAX_DEPTH) {
+      this.doubt(text)
+      return
+    }
+    this.scanned += text.length
+    if (this.scanned > MAX_SCANNED) {
+      if (this.result.unsure === undefined) this.result.tooLong = true
       this.doubt(text)
       return
     }
@@ -658,10 +677,30 @@ class Analysis {
    * règle de refus, sur une fenêtre de sa longueur : temps linéaire.
    */
   private other(words: readonly Word[], source: string): void {
-    const tokens = words.flatMap((w) => w.value.split(/[^\w.+-]+/)).filter(Boolean)
+    const tokens: string[] = []
+    /** Le mot peut commencer une commande : début d'un argument, ou après `;`, `&&`, `|` dedans. */
+    const starts: boolean[] = []
+    words.forEach((word, n) => {
+      const before = words[n - 1]?.value ?? ''
+      // Ni une option, ni la valeur d'une option (`--grep "rm button"`), sauf celle qui donne la
+      // commande (`pwsh -c 'rm x'`).
+      const free =
+        !word.value.startsWith('-') &&
+        (!/^-./.test(before) || before === '--' || /^(-c|--command|-e)$/.test(before))
+      const parts = /[\s;&|]/.test(word.value)
+        ? shellCommands(word.value).map((p) => readWords(p.text).map((w) => w.value))
+        : [[word.value]]
+      for (const part of parts) {
+        part.forEach((token, k) => {
+          // Nom de base : `/bin/rm` donne `rm`, `src/rm/x.ts` donne `x.ts`.
+          tokens.push(token.slice(token.lastIndexOf('/') + 1))
+          starts.push(free && k === 0)
+        })
+      }
+    })
     const { firsts, longest, match } = this.rules
     for (let i = 0; i < tokens.length; i++) {
-      if (!firsts.has((tokens[i] ?? '').toLowerCase())) continue
+      if (!starts[i] || !firsts.has((tokens[i] ?? '').toLowerCase())) continue
       const window = tokens.slice(i, i + longest)
       if (
         match(

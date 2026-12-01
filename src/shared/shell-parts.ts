@@ -142,7 +142,7 @@ class Scanner {
     if (text.startsWith('$((', i)) {
       const end = this.arithmeticEnd(i)
       // Une substitution dedans (`$(( $(rm x) ))`) s'exécute : découpée comme ailleurs.
-      if (!/\$\(|`/.test(text.slice(i + 3, end))) {
+      if (!this.substitutionWithin(i + 3, end)) {
         this.current += text.slice(i, end)
         return end
       }
@@ -215,15 +215,45 @@ class Scanner {
     return j
   }
 
-  /** Fin de `$(( … ))` (après ses parenthèses fermantes) ; non fermée : la fin du texte. */
+  /** Parenthèse fermante de chaque ouvrante (tout le texte, un seul passage, à la demande). */
+  private closing: Int32Array | undefined
+  /** Plus proche début de substitution (`$(`, accent grave) à partir de chaque position. */
+  private nextSubstitution: Int32Array | undefined
+
+  /**
+   * Fin de `$(( … ))` (après ses parenthèses fermantes) ; non fermée : la fin du texte. Comme le
+   * comptage d'avant à partir de la première `(`, mais calculé une fois pour tout le texte : des
+   * milliers de `$((` non fermés ne coûtent plus un passage chacun (revue de la fiche 318).
+   */
   private arithmeticEnd(i: number): number {
-    let depth = 0
-    for (let j = i + 1; j < this.text.length; j++) {
-      const c = this.text[j]
-      if (c === '(') depth++
-      else if (c === ')' && --depth === 0) return j + 1
+    if (!this.closing) {
+      const closing = new Int32Array(this.text.length).fill(-1)
+      const open: number[] = []
+      for (let j = 0; j < this.text.length; j++) {
+        if (this.text[j] === '(') open.push(j)
+        else if (this.text[j] === ')') {
+          const from = open.pop()
+          if (from !== undefined) closing[from] = j
+        }
+      }
+      this.closing = closing
     }
-    return this.text.length
+    const end = this.closing[i + 1] ?? -1
+    return end === -1 ? this.text.length : end + 1
+  }
+
+  /** Une substitution commence entre `from` et `to` (exclu). */
+  private substitutionWithin(from: number, to: number): boolean {
+    if (!this.nextSubstitution) {
+      const length = this.text.length
+      const next = new Int32Array(length + 1).fill(length)
+      for (let j = length - 1; j >= 0; j--) {
+        const starts = this.text[j] === '`' || (this.text[j] === '$' && this.text[j + 1] === '(')
+        next[j] = starts ? j : (next[j + 1] ?? length)
+      }
+      this.nextSubstitution = next
+    }
+    return from < to && (this.nextSubstitution[from] ?? to) < to
   }
 
   /** `<<MOT`, `<<-MOT`, `<<'MOT'`, `<<"MOT"` : le corps commence à la ligne suivante. */

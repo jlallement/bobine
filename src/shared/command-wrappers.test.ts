@@ -517,3 +517,76 @@ describe('revue 318 : tirages plus longs (Q4)', () => {
     }
   })
 })
+
+/** Seconde revue de la fiche 318 : rouge sur `45a3261d`, puis vert. */
+describe('seconde revue 318 : tout mot avec `=` après env, sudo, doas est une affectation (R1)', () => {
+  it.each([
+    ['env a-b=1 rm x', 'rm x'],
+    ["env 'a b=1' rm x", 'rm x'],
+    ['env 1=1 rm x', 'rm x'],
+    ['env .=1 rm x', 'rm x'],
+    ['env A=1 B-C=2 rm x', 'rm x'],
+    ['env -i a.b=1 rm x', 'rm x'],
+    ['sudo a-b=1 rm x', 'rm x'],
+    ['doas a-b=1 rm x', 'rm x']
+  ])('%s → %s', (command, part) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toEqual({ kind: 'denied', part })
+  })
+})
+
+describe('seconde revue 318 : pires entrées juste sous la borne, sans gel (R2)', () => {
+  it.each([
+    ['$(( non fermés', '$(('.repeat(5461)],
+    ['$(( fermés', '$((1))'.repeat(2730)],
+    ['$(( puis $(', '$(( $('.repeat(2730)],
+    ['eval répétés', 'eval '.repeat(3270)],
+    ['find -exec imbriqués', `find . ${'-exec find . '.repeat(1250)}`],
+    ['accolades', `echo ${'{a,'.repeat(5400)}`],
+    ['ssh et mots', `ssh h ${'rm '.repeat(5400)}`]
+  ])('%s : moins de 50 ms', (_name, command) => {
+    expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
+    // Le meilleur de trois : la machine des essais peut être très chargée (autres agents).
+    let best = Infinity
+    for (let n = 0; n < 3; n++) {
+      const start = performance.now()
+      commandRuleVerdict(command, lists, '/w')
+      best = Math.min(best, performance.now() - start)
+    }
+    expect(best).toBeLessThan(50)
+  })
+})
+
+describe('seconde revue 318 : chemins et textes cités ne sont pas des commandes (R3)', () => {
+  it.each([
+    'pnpm exec eslint src/rm/x.ts',
+    'npx playwright test --grep "rm button"',
+    'pnpm exec vitest -t "git push --force is refused"',
+    'ssh host cat /etc/curl/x',
+    'watch -n1 "ls -la /tmp/rm"'
+  ])('ni refusée ni douteuse : %s', (command) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toBeUndefined()
+  })
+
+  it.each([
+    "ssh hote 'rm -rf x'",
+    'ssh hote /bin/rm -rf x',
+    'ssh hote "cd a && rm x"',
+    'watch rm x',
+    'npx rm x',
+    'pnpm --filter app exec rm x',
+    'prlimit -- rm x'
+  ])('toujours douteuse : %s', (command) => {
+    expect(commandRuleVerdict(command, lists, '/w')?.kind).toBe('unsure')
+  })
+})
+
+describe('seconde revue 318 : commande trop longue, la raison est dite', () => {
+  it('au-delà de la borne : douteuse, marquée trop longue', () => {
+    const verdict = commandRuleVerdict(`echo ${'a'.repeat(MAX_COMMAND_LENGTH)}`, lists, '/w')
+    expect(verdict).toMatchObject({ kind: 'unsure', tooLong: true })
+  })
+
+  it('sous la borne : pas marquée', () => {
+    expect(commandRuleVerdict('$CMD x', lists, '/w')).not.toHaveProperty('tooLong')
+  })
+})
