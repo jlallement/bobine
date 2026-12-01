@@ -9,9 +9,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
   when Bobine runs it with its own tools: `sudo`, `env`, `xargs`, `sh -c`, `bash -c`, `nice`,
   `time`, `nohup`, `command`, `exec`, `find -exec`, nested or not, nor when written another way
-  (`/bin/rm`, `\rm`, `'rm'`). A command Bobine can’t read (a computed name such as `$CMD`, an
-  unknown wrapper) is asked every time, with the reason on the card. Ordinary commands run as
-  before.
+  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). A command Bobine can’t read (a computed name such as
+  `$CMD`, an unknown wrapper) is asked every time, with the reason on the card. Ordinary commands
+  run as before. A deny rule prevents accidents, it isn’t a barrier: Settings now says so, and the
+  approval card remains your protection.
 
 ## 1.3.0 — December 1, 2026
 

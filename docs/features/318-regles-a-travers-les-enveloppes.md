@@ -18,6 +18,48 @@ Consigne de l'utilisateur : de la sécurité, sans rendre Bobine inutilisable ; 
 Claude Code doit marcher. Donc : **rien de nouveau n'est interdit** hormis ce que la règle
 interdit déjà ; ce que Bobine ne sait pas lire est **demandé**, jamais laissé passer.
 
+Changement de cap après la revue de sécurité (2026-12-01) : une liste de refus ne gagnera jamais
+contre le shell. La protection réelle est la **carte d'accord**, qui montre le texte exact ; la
+règle « refusé partout » est un **garde-fou contre les accidents, pas une barrière**. On couvre
+les enveloppes courantes, on demande dans le doute, on ne fige jamais l'app, et on le dit dans
+Réglages.
+
+## Ce que la règle promet, et ce qu'elle ne promet pas
+
+**Elle promet**, pour les commandes que Bobine lance avec ses outils (`terminal_run`, serveurs de
+dev, compilations) :
+
+- de refuser une commande refusée partout, même passée par une enveloppe courante (`sudo`,
+  `doas`, `env`, `xargs`, `sh`/`bash`/`zsh -c`, `eval`, `nice`, `time`, `nohup`, `command`,
+  `exec`, `timeout`, `find -exec`…), en majuscules (`SUDO`, `BASH -c` : macOS ne distingue pas la
+  casse), ou écrite autrement (`/bin/rm`, `\rm`, `'r'm`) ;
+- de **demander à chaque fois**, sans « toujours », ce qu'elle ne sait pas lire, en citant le
+  texte tapé ;
+- de ne jamais figer l'app : au-delà de 16 Ko, la commande est douteuse sans analyse.
+
+**Elle ne promet pas** (limites connues, la carte d'accord reste la protection) :
+
+- **interprètes** : `perl -e 'system("rm x")'`, `python -c`, `node -e`, `ruby -e`,
+  `osascript -e`, `awk 'BEGIN{system(…)}'`, `sed e`, `vim -c '!…'`, `git -c core.pager=…`,
+  `tar --to-command=…` (revue C5) ;
+- **alias, fonctions et tournures du shell interactif** : `alias f=rm`, `hash -p /bin/rm f`,
+  `fc -s`, `r`, `^echo^rm` (revue C4) ;
+- **scripts et fichiers** : `bash script.sh`, `source x` (ce qu'ils contiennent n'est pas lu) ;
+  `… | sh` n'est que douteux ;
+- **substitutions dans un heredoc non protégé** : `cat <<EOF` puis `$(rm x)` dans le corps (revue
+  C6, déjà le cas en 1.3) ;
+- **PowerShell** (terminal par défaut sous Windows) : `` r`m ``, `iex 'rm x'`, `cmd /c rm x` —
+  toute l'analyse est en syntaxe POSIX (revue C7) ;
+- **options réordonnées** : la règle `rm -rf` n'arrête pas `rm -fr`, `rm -r -f`, `rm --recursive
+  --force` ; `git push --force` n'arrête pas `git push -f`. C'est la comparaison mot à mot de Bob ;
+  préférez une règle plus courte (`rm`) (revue C8) ;
+- options globales avant une sous-commande (`git -C d push --force`), motifs et variables en
+  **argument** (`rm *` face à `rm -rf`).
+
+À reprendre dans une fiche suivante : C6, C7, C8, et la réunion des deux lecteurs de shell
+(`shell-words.ts` et `command-wrappers.ts`, revue Q5 : toute correction de lecture est à faire
+deux fois tant qu'ils sont séparés).
+
 ## Critères d'acceptation
 
 - [x] Une commande refusée partout est refusée à travers `sudo`, `doas`, `env` (y compris `-i`,
@@ -65,10 +107,12 @@ interdit déjà ; ce que Bobine ne sait pas lire est **demandé**, jamais laiss�
 
 ### 2026-12-01 — fait
 
-- **Essais rouges d'abord** : `command-wrappers.test.ts`, 59 contournements (sudo, doas, env,
+- **Essais rouges d'abord** : `command-wrappers.test.ts`, 77 contournements (sudo, doas, env,
   xargs, sh/bash/zsh -c, eval, su -c, nice, time, nohup, command, exec, timeout, stdbuf, noglob,
-  find -exec, chemins et guillemets, règles de plusieurs mots, 8 imbrications). Rejoués sur le
-  code d'origine (`deniedPart`) : **59 rouges sur 59**. Après : verts.
+  find -exec, chemins et guillemets, redirections collées, casse du nom, règles de plusieurs mots,
+  imbrications). Rejoués sur le code d'origine (`deniedPart` de `1.4`) : **77 rouges sur 77**
+  (chiffre vérifié par la revue ; la première version de la fiche disait 59, avant les 18 ajoutés
+  en relisant). Après : verts.
 - **Doutes** : 22 commandes qui ne s'analysent pas (même fichier) : demandées, jamais refusées ni
   laissées passer ; sans règle de refus, aucune n'est demandée en plus.
 - **Non-régression** : 63 commandes ordinaires (pnpm, npm, git, docker, chemins avec espaces,
@@ -99,15 +143,47 @@ interdit déjà ; ce que Bobine ne sait pas lire est **demandé**, jamais laiss�
     part, si le tech lead le veut.
   - `e2e/catalog.mjs` : `shell-parts.ts` et `command-wrappers.ts` ajoutés aux sources de
     `regles-approbation` (pour `pnpm e2e --changed`).
-- **Limites connues** (hors périmètre, à reprendre si besoin) :
-  - Commandes lues dans un fichier ou sur l'entrée (`bash script.sh`, `source x`, `curl … | sh`
-    n'est que douteux), alias et fonctions du shell de l'utilisateur, `git -c alias.x='!rm'`,
-    options globales avant une sous-commande (`git -C d push --force`).
-  - Un motif ou une variable en **argument** n'est pas développé (`rm $X` face à `rm -rf` est
-    douteux, `rm *` face à `rm -rf` ne l'est pas).
-  - Le faux refus déjà connu (fiche 302) demeure : une ligne d'un heredoc qui commence par une
-    commande refusée compte (découpage de Bob, `commandParts`, sur les retours à la ligne).
+- Limites connues : voir « Ce que la règle promet, et ce qu'elle ne promet pas ».
 - Suites e2e touchées : `autorisation-commande`, `regles-approbation`, `terminal` — vertes en
   local le 2026-12-01 (`pnpm e2e autorisation-commande regles-approbation terminal`, sous le
   verrou partagé ; le lanceur ne les passe qu'en clair : aucune ne vérifie un rendu sombre). Elles
   ne montrent pas la carte « douteuse » (essais unitaires du main seulement).
+
+### 2026-12-01 — revue de sécurité, puis changement de cap
+
+Revue indépendante (`revue-318.md`) : pas prête en l'état. Corrigé, chaque point par un essai
+rouge sur `1e1851c8` puis vert (`command-wrappers.test.ts`, « revue 318 », **35 rouges**) :
+
+- **C1, casse des enveloppes** : `SUDO`, `ENV`, `XARGS`, `NOHUP`, `BASH -c`, `/bin/SH -c`,
+  `FIND -exec` ; tables cherchées en minuscules. Essai : chaque enveloppe des tirages, en
+  majuscules.
+- **C2, affectations entre guillemets** lues par `env`, `sudo`, `doas` (`env 'A=1' rm x`,
+  `env A\=1 rm x`) : option `assignments` de `Spec`. Pour le shell, `'A=1' ls` reste une commande.
+- **Gel du main** (prioritaire) : au-delà de 16 Ko (`MAX_COMMAND_LENGTH`), douteuse sans analyse
+  (40 Ko en moins de 50 ms ; avant : 13,5 s pour ces entrées) ; `other()` linéaire (premiers mots
+  des règles, fenêtre de la plus longue) ; `find -exec` imbriqué borné par `MAX_DEPTH` (avant :
+  débordement de pile) ; accolades lues en un passage ; redirections lues sans copier le texte.
+  L'essai « juste sous la borne » n'est pas un vrai rouge sur l'ancien code (la constante n'y
+  existait pas) ; le rouge de durée est celui des 40 Ko.
+- **Faux positifs** : `bash --version`, `zsh --version`, `sh --help` ne sont plus demandés.
+- **Q1** : la carte cite le passage tapé (`` `which rm` x ``, `sh -c "$CMD"`), jamais la marque
+  interne `$(…)`, borné à 160 caractères. `shellCommands` garde la place de chaque partie dans le
+  texte d'origine.
+- **Q2** : une seule liste `RESERVED_WORDS` (`shell-parts.ts`), `time` et `repeat` lus comme des
+  enveloppes.
+- **Q4** : tirage de 500 textes de 200 à 2000 caractères (avec `SUDO`, `find -exec`, `ssh`) ;
+  essais de casse et de durée.
+- **Carte douteuse** : la raison n'est plus collée à la question mais montrée à part, mise en
+  forme (`question-note` : icône, couleur d'avertissement, `role="note"`), par un champ `note` de
+  la question que seule l'app pose (jamais lu des arguments de l'agent). Scénario factice
+  `terminal-douteuse` ; e2e `autorisation-commande` : la carte, la raison, le texte cité, pas de
+  « Toujours », refus sans lancement ; captures `318-a-carte-douteuse` en clair et en sombre.
+- Déjà écrits et simples, gardés : `csh`/`tcsh`/`rbash`, `busybox`/`toybox`, `pkexec`,
+  `fish --command=`, `su -lc`, `=rm` (zsh), `repeat`, `trap`, `function f { … }` ; `sandbox-exec`,
+  `prlimit`, `xcrun`, `pwsh`, `cmd` douteux seulement s'ils nomment une commande refusée.
+  **Retirés** (changement de cap) : les interprètes et `alias`/`hash`/`fc`/`r`/`^…^` (C4, C5),
+  qui ajoutaient des cartes sans promesse tenable.
+- **Réglages › Agents › Approbations** : sous les commandes refusées, une phrase dit que la règle
+  évite les accidents mais n'est pas une barrière ; la carte d'accord reste la protection
+  (`approvalRules.page.deniedLimit`, fr et en).
+
