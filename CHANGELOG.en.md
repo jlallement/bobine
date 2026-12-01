@@ -2,6 +2,18 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- Child tasks and worktrees: the worktree of a child started from another child is stored under the main repository, no longer inside its mother’s; cleaning up the mother no longer takes its work with it.
+- A child or worktree started from a detached HEAD is no longer merged into `main` by default: “Merge” and “Open a PR” are greyed out, with the reason.
+- The agent switched or renamed its worktree’s branch: the Git view says so, and “Merge”, the PR and the task card use the branch that is really there, instead of “nothing to merge”. A detached HEAD in the worktree is shown, and its commits count in what “Clean up” would lose.
+- “Branch from this message” in a worktree conversation: both conversations keep their Git view; “Clean up” waits until one of the two is deleted, and says so.
+- “Undo” refuses a commit that is already pushed, in a worktree too.
+- “New worktree” from a subfolder that is not committed yet is refused, with the reason, instead of letting the agent work in the original folder.
+- “New conversation” from a child or a worktree starts in the repository’s main folder, no longer in the worktree.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.

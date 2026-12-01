@@ -2,6 +2,18 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- Tâches filles et worktrees : le worktree d’une fille lancée depuis une autre fille est rangé sous le dépôt principal, plus dans celui de sa mère ; nettoyer la mère n’emporte plus son travail.
+- Une fille ou un worktree parti d’une HEAD détachée n’est plus fusionné dans `main` par défaut : « Fusionner » et « Ouvrir une PR » sont grisés, avec la raison.
+- L’agent a changé ou renommé la branche de son worktree : la vue Git le dit, et « Fusionner », la PR et la carte des travaux portent sur la branche vraiment là, au lieu de « rien à fusionner ». Une tête détachée dans le worktree est dite, et ses commits comptent dans ce que « Nettoyer » perdrait.
+- « Repartir de ce message » dans une conversation en worktree : les deux conversations gardent leur vue Git ; « Nettoyer » attend que l’une des deux soit supprimée, et le dit.
+- « Défaire » refuse un commit déjà poussé, aussi dans un worktree.
+- « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
+- « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.
