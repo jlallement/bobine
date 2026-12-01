@@ -795,6 +795,7 @@ export function App() {
                 maximized={panel.maximized}
                 onMaximize={panel.setMaximized}
                 {...(agentStatus ? { agentStatus } : {})}
+                onShowTerminal={panel.showTerminal}
                 onShowConversation={() => {
                   panel.setMaximized(false)
                   scrollToBottom()

@@ -64,6 +64,8 @@ interface Props {
   onMaximize: (maximized: boolean) => void
   /** Agrandi : ce que fait l'agent de la conversation, qu'on ne voit plus. */
   agentStatus?: 'busy' | 'request'
+  /** Ouvre le terminal du panneau (vue Git : passer la main sans éditeur, fiche 312). */
+  onShowTerminal?: () => void
   /** Réduit le panneau pour revenir au fil (clic sur l'état de l'agent). */
   onShowConversation?: () => void
   /** Agrandi, barre latérale masquée : le bouton pour la rouvrir est dans l'en-tête du panneau. */
@@ -146,6 +148,7 @@ export function SidePanel({
   maximized,
   onMaximize,
   agentStatus,
+  onShowTerminal,
   onShowConversation,
   onShowSidebar,
   onCloseTab,
@@ -393,6 +396,7 @@ export function SidePanel({
               {...(onSendDiffNotes ? { onSendNotes: onSendDiffNotes } : {})}
               childWorktrees={childWorktrees}
               agentStatus={agentStatus}
+              onShowTerminal={onShowTerminal}
               onReview={onReview}
               onOpenFile={openFileOf(files)}
               rootsKey={filesWork.rootsKey}

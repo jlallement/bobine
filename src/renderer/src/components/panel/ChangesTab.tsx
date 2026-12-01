@@ -18,10 +18,11 @@ import { useTranslation } from 'react-i18next'
 import { chosenView, rememberView } from '../../changes-view-memory'
 import { ipcErrorText } from '../../ipc-errors'
 import { useWorktreeCycle } from '../../useWorktreeCycle'
-import { FolderCommitBar } from './FolderCommitBar'
+import { GitView } from './git/GitView'
+import { useEditorAction } from '../../useEditor'
 import { WorktreeBar } from './WorktreeBar'
 import { WorktreeCleaned, rememberCleaned, useCleanedNote } from './WorktreeCleaned'
-import { ChangesFileList, GIT_BADGES, type Row } from './ChangesList'
+import { ChangesFileList, type Row } from './ChangesList'
 import { ChangesViews, DiffNotesBar } from './ChangesBars'
 import type { FileTarget } from '@shared/files'
 import { noteTarget } from '../../file-notes'
@@ -191,6 +192,8 @@ interface ChangesTabProps {
    * tour commence ou finit, « Fusionner » grisé pendant un tour ne le reste pas (fiche 289, rc.2).
    */
   agentStatus?: 'busy' | 'request' | undefined
+  /** Ouvre le terminal du panneau : sans éditeur réglé, là où passer la main (fiche 312). */
+  onShowTerminal?: (() => void) | undefined
 }
 
 /** Lignes comptées au total : sans les fichiers remis dans leur état d'avant (fiche 304). */
@@ -216,7 +219,8 @@ export function ChangesTab({
   onOpenFile,
   rootsKey,
   discussion = false,
-  agentStatus
+  agentStatus,
+  onShowTerminal
 }: ChangesTabProps) {
   const { t } = useTranslation()
   const conversation = useMemo(() => conversationChanges(items), [items])
@@ -288,7 +292,7 @@ export function ChangesTab({
   // Conversation en worktree (fiche 110) : barre du cycle ; sinon « Committer » seul (fiche 123).
   // Fichiers à cocher dans la vue git, dans les deux cas.
   const cycle = useWorktreeCycle(conversationId, `${finished}:${agentStatus ?? 'idle'}`)
-  const [unchecked, setUnchecked] = useState<Set<string>>(new Set())
+  const wtInfo = cycle.info
   /**
    * État du dépôt relu : les diffs lus avant ne valent plus, ni ceux encore en route (0.11, M2).
    * Chaque relecture change de génération ; une réponse d'une génération passée est jetée.
@@ -340,23 +344,8 @@ export function ChangesTab({
             ...(file.unknown ? { unknown: true } : {})
           }
         })
-      : (git?.files ?? []).map((file) => ({
-          key: file.path,
-          path: file.from ? `${file.from} → ${file.path}` : file.path,
-          ...(file.status !== 'deleted' ? { openable: file.path } : {}),
-          badge: { ...GIT_BADGES[file.status], label: t(`changes.badge.${file.status}`) },
-          added: file.added,
-          removed: file.removed
-        }))
+      : []
   const summary = changesSummary(countedRows(view, rows, reverted))
-  const checked = (git?.files ?? []).filter((f) => !unchecked.has(f.path))
-  const check = (path: string, on: boolean) =>
-    setUnchecked((all) => {
-      const next = new Set(all)
-      if (on) next.delete(path)
-      else next.add(path)
-      return next
-    })
 
   /**
    * Diff git de chaque fichier déplié de la vue Git, lu une fois par état du dépôt : déplié, ou
@@ -385,12 +374,16 @@ export function ChangesTab({
     }
   }, [view, git, open, gitDiffs, conversationId])
 
-  const toggle = (row: Row) => {
-    const next = new Set(open)
-    if (next.has(row.key)) next.delete(row.key)
-    else next.add(row.key)
-    setOpen(next)
-  }
+  const toggleKey = (key: string) =>
+    setOpen((all) => {
+      const next = new Set(all)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const toggle = (row: Row) => toggleKey(row.key)
+  // L'éditeur réglé (fiche 156) : l'icône de l'en-tête, et la main passée après un refus de poussée.
+  const editor = useEditorAction(conversationId, { info: setError, warn: setError })
 
   /** Remarque de relecture : son fichier ouvert en vue Git (s'il y a des modifications non commitées). */
   const showNote = (note: DiffNote) => {
@@ -443,6 +436,8 @@ export function ChangesTab({
           setResets((n) => n + 1)
         }}
         onReview={onReview}
+        editor={editor}
+        onShowTerminal={onShowTerminal}
       />
       {view === 'children' && childWorktrees ? (
         <ChildrenView {...childWorktrees} />
@@ -480,52 +475,58 @@ export function ChangesTab({
               {cycle.error}
             </div>
           )}
-          {view === 'git' && cycle.info && (
-            <WorktreeBar
-              conversationId={conversationId}
-              info={cycle.info}
-              selected={checked.map((f) => ({ path: f.path, status: f.status }))}
-              onChanged={() => {
-                refresh()
-                cycle.refresh()
-              }}
-              onCleaned={(branch, remote) => rememberCleaned({ branch, remote })}
-              resetKey={resets}
-            />
-          )}
           {cleaned.cleaned && <WorktreeCleaned {...cleaned.cleaned} onDismiss={cleaned.dismiss} />}
-          {view === 'git' && git && cycle.known && !cycle.info && (
-            <FolderCommitBar
+          {view === 'git' && git ? (
+            <GitView
               conversationId={conversationId}
-              selected={checked.map((f) => ({ path: f.path, status: f.status }))}
-              commit={(message, files) =>
-                window.api.changes.commit(conversationId, { message, files })
+              git={git}
+              open={open}
+              onToggle={toggleKey}
+              gitDiffs={gitDiffs}
+              annotationsFor={(path) => annotationsFor({ view: 'git', file: path, path })}
+              focus={fileAsked?.since ? undefined : lineFocus(fileAsked, initialViewSeq ?? 0)}
+              onAct={act}
+              worktree={
+                wtInfo
+                  ? (selected) => (
+                      <WorktreeHead
+                        conversationId={conversationId}
+                        info={wtInfo}
+                        selected={selected}
+                        onChanged={() => {
+                          refresh()
+                          cycle.refresh()
+                        }}
+                        resetKey={resets}
+                      />
+                    )
+                  : undefined
               }
-              undo={(hash) => window.api.changes.undoCommit(conversationId, hash)}
+              dock={cycle.known && !cycle.info}
+              agentBusy={agentStatus === 'busy' || agentStatus === 'request'}
+              handoff={{ editor, onShowTerminal }}
               onChanged={refresh}
+              empty={
+                <ChangesEmpty
+                  view={view}
+                  git
+                  compact={!!fileAsked?.since}
+                  discussion={discussion}
+                />
+              }
             />
-          )}
-
-          {rows.length === 0 ? (
-            <ChangesEmpty
-              view={view}
-              git={!!git}
-              compact={view === 'git' && !!fileAsked?.since}
-              discussion={discussion}
-            />
+          ) : rows.length === 0 ? (
+            <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
           ) : (
             <>
               <div className="changes-summary" data-testid="changes-summary">
                 {t('changes.files', { count: summary.files })} <LineTotals {...summary} spaced />
-                {view === 'git' && <span className="muted"> {t('changes.sinceLastCommit')}</span>}
               </div>
               <ChangesFileList
-                view={view === 'git' ? 'git' : 'conversation'}
+                view="conversation"
                 rows={rows}
                 open={open}
                 onToggle={toggle}
-                unchecked={unchecked}
-                onCheck={check}
                 reverted={reverted}
                 reverting={reverting}
                 setReverting={setReverting}
@@ -534,13 +535,22 @@ export function ChangesTab({
                 conversation={conversation}
                 gitDiffs={gitDiffs}
                 annotationsFor={annotationsFor}
-                focus={fileAsked?.since ? undefined : lineFocus(fileAsked, initialViewSeq ?? 0)}
               />
             </>
           )}
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * La barre du cycle d'un worktree (fiche 110), en tête de la vue Git, avec les fichiers cochés ;
+ * hors worktree, le pupitre de la vue Git committe (fiche 312).
+ */
+function WorktreeHead(bar: Omit<Parameters<typeof WorktreeBar>[0], 'onCleaned'>) {
+  return (
+    <WorktreeBar {...bar} onCleaned={(branch, remote) => rememberCleaned({ branch, remote })} />
   )
 }
 

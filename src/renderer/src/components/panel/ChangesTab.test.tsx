@@ -124,16 +124,17 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
         />
       </Tooltip.Provider>
     )
-    await waitFor(() =>
-      expect(screen.getByTestId('changes-commit').textContent).toBe('Committer (2)')
-    )
+    // Fiche 312 : rien de coché, le pupitre dit une seule phrase.
+    await waitFor(() => expect(screen.getAllByTestId('changes-file')).toHaveLength(2))
+    expect(screen.getByTestId('changes-commit-empty')).toBeTruthy()
     // Le commit et la fusion se font ailleurs (carte « Sous-tâches ») : le dépôt est propre.
     repo = { ...repo, files: [] }
     // Une autre conversation, d'un autre dépôt : rien n'est relu.
     act(() => changed?.({ conversationIds: ['autre'] }))
     expect(git).toHaveBeenCalledTimes(1)
     act(() => changed?.({ conversationIds: ['autre', 'c'] }))
-    await waitFor(() => expect(screen.queryByTestId('changes-commit')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('changes-file')).toBeNull())
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
     expect(git).toHaveBeenCalledTimes(2)
   })
 
@@ -854,7 +855,7 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     window.api = api
   })
 
-  it('barre du worktree en tête, une case cochée par fichier modifié', async () => {
+  it('barre du worktree en tête, une case par fichier modifié, rien de coché (fiche 312)', async () => {
     window.api = {
       ...api,
       changes: {
@@ -905,8 +906,10 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     expect(screen.getByTestId('worktree-dirty-at-start')).toBeTruthy()
     await waitFor(() => expect(screen.getAllByTestId('changes-check')).toHaveLength(2))
     expect(
-      screen.getAllByTestId('changes-check').every((box) => (box as HTMLInputElement).checked)
-    ).toBe(true)
+      screen.getAllByTestId('changes-check').some((box) => (box as HTMLInputElement).checked)
+    ).toBe(false)
+    // Dans un worktree, la barre du cycle committe et pousse : pas de pupitre.
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
     // Sans dépôt distant : ni « Ouvrir une PR » ni raison.
     expect(screen.queryByTestId('worktree-pr')).toBeNull()
     expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()

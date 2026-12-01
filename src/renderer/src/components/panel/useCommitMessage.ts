@@ -16,12 +16,15 @@ export interface CommitPrefs {
   draft: boolean
   /** Les réglages sont connus (sinon, valeurs par défaut). */
   known: boolean
+  /** La légende du clavier de la vue Git a déjà été fermée (D9). */
+  keysSeen: boolean
 }
 
 const prefsOf = (p: Preferences): CommitPrefs => ({
   style: { conventional: p.commitConventional, gitmoji: p.commitGitmoji },
   draft: p.commitDraftEnabled,
-  known: true
+  known: true,
+  keysSeen: p.gitKeysSeen
 })
 
 /** Réglages du message de commit, suivis quand ils changent (Réglages › Général). */
@@ -29,7 +32,8 @@ export function useCommitPrefs(): CommitPrefs {
   const [prefs, setPrefs] = useState<CommitPrefs>({
     style: DEFAULT_COMMIT_STYLE,
     draft: true,
-    known: false
+    known: false,
+    keysSeen: true
   })
   useEffect(() => {
     // Essais de composants : pas de réglages, les valeurs par défaut.

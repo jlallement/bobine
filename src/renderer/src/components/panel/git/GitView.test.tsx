@@ -1,0 +1,473 @@
+/**
+ * Vue Git de Modifications (fiche 312, V1 « le pupitre ») : rien de coché, sections par état ou par
+ * dossier, « cocher les N » seulement déplié, ⌘A sur ce qui est affiché, E1 à E4, le pupitre, et
+ * « Pousser » / « Publier » avec leurs refus.
+ */
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import * as Tooltip from '@radix-ui/react-tooltip'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { GitChanges, GitFileChange } from '@shared/changes'
+import type { PushOutcome, PushState } from '@shared/git-push'
+import type { EditorAction } from '../../../useEditor'
+import { GitView } from './GitView'
+
+const plain = (text: string | null | undefined) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ')
+const f = (
+  path: string,
+  status: GitFileChange['status'] = 'modified',
+  added: number | null = 1,
+  removed: number | null = 0
+): GitFileChange => ({ path, status, added, removed })
+
+const FILES = [
+  f('package.json', 'modified', 1, 1),
+  f('src/app.js', 'modified', 2, 2),
+  f('src/calc.js', 'untracked', 3, 0),
+  f('notes.md', 'untracked', 16, 0),
+  f('.env.local', 'untracked', 2, 0),
+  f('src/old.js', 'deleted', 0, 12)
+]
+
+const repo = (files: GitFileChange[] = FILES, extra: Partial<GitChanges> = {}): GitChanges => ({
+  root: '/depot',
+  branch: 'main',
+  files,
+  ...extra
+})
+
+const api = window.api
+afterEach(() => {
+  window.api = api
+})
+
+function setup(
+  options: {
+    git?: GitChanges
+    push?: PushState | null
+    outcome?: PushOutcome
+    agentBusy?: boolean
+    worktree?: boolean
+    editor?: EditorAction | null
+  } = {}
+) {
+  const commit = vi.fn(async () => ({ hash: 'a1b2c3d4e5', short: 'a1b2c3d' }))
+  const undoCommit = vi.fn(async () => undefined)
+  const pushState = vi.fn(async () => options.push ?? null)
+  const push = vi.fn(
+    async () => options.outcome ?? { ok: true, upstream: 'origin/main', published: false }
+  )
+  const publish = vi.fn(
+    async () => options.outcome ?? { ok: true, upstream: 'origin/x', published: true }
+  )
+  const draft = vi.fn(async () => ({ source: 'fallback', reason: 'disabled', message: '' }))
+  window.api = {
+    ...api,
+    changes: { commit, undoCommit, pushState, push, publish },
+    commit: { draft, stop: async () => undefined }
+  } as unknown as Window['api']
+  const onChanged = vi.fn()
+  const view = (git: GitChanges) => (
+    <Tooltip.Provider>
+      <GitView
+        conversationId="c1"
+        git={git}
+        open={new Set()}
+        onToggle={vi.fn()}
+        gitDiffs={{}}
+        annotationsFor={() => undefined}
+        onAct={vi.fn()}
+        {...(options.worktree ? { worktree: () => <div data-testid="wt-bar" /> } : {})}
+        dock
+        agentBusy={!!options.agentBusy}
+        handoff={{ editor: options.editor ?? null, onShowTerminal: vi.fn() }}
+        onChanged={onChanged}
+        empty={<p data-testid="empty">vide</p>}
+      />
+    </Tooltip.Provider>
+  )
+  const utils = render(view(options.git ?? repo()))
+  return {
+    ...utils,
+    commit,
+    undoCommit,
+    push,
+    publish,
+    pushState,
+    onChanged,
+    rerenderWith: (git: GitChanges) => utils.rerender(view(git))
+  }
+}
+
+const row = (path: string) =>
+  screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
+const box = (path: string) => within(row(path)).getByTestId('changes-check') as HTMLInputElement
+const section = (key: string) =>
+  screen.getAllByTestId('git-section').find((s) => s.dataset.key === key) as HTMLElement
+
+describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
+  it('trois sections dans l’ordre, aucune case cochée, une seule phrase dans le pupitre', () => {
+    setup()
+    expect(screen.getAllByTestId('git-section').map((s) => s.dataset.key)).toEqual([
+      'state:modified',
+      'state:new',
+      'state:deleted'
+    ])
+    expect(
+      screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
+    ).toBe(false)
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché')
+    expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
+      '6 changements depuis le dernier commit · +24 −15'
+    )
+    expect(plain(screen.getByTestId('changes-commit-empty').textContent)).toBe(
+      'Cochez les fichiers à committer : Bobine proposera le message.'
+    )
+    // Pas de lettre M, U, D : la section le dit (défaut 15).
+    expect(document.querySelector('.changes-badge')).toBeNull()
+  })
+
+  it('« secret ? » sur la ligne ; coché, l’avertissement, qui ne bloque pas (E2)', async () => {
+    setup()
+    expect(within(row('.env.local')).getByTestId('git-secret')).toBeTruthy()
+    expect(within(row('notes.md')).queryByTestId('git-secret')).toBeNull()
+    fireEvent.click(box('.env.local'))
+    expect(plain(screen.getByTestId('changes-commit-secret').textContent)).toBe(
+      '.env.local est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.'
+    )
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+  })
+
+  it('cocher : « k sur N cochés », le sujet seul, « Committer k fichiers »', async () => {
+    setup()
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('src/calc.js'))
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('2 sur 6 cochés')
+    const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    expect(message.value).toBe('feat: add calc.js, update package.json')
+    expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe(
+      'Committer 2 fichiers ⌘↩'
+    )
+    expect(plain(screen.getByTestId('changes-commit-format').textContent)).toBe(' type:')
+  })
+
+  it('« cocher les N » coche la section, « tout décocher » la vide', () => {
+    setup()
+    const quick = within(section('state:new')).getByTestId('git-section-quick')
+    expect(quick.textContent).toBe('cocher les 3')
+    fireEvent.click(quick)
+    expect(['src/calc.js', 'notes.md', '.env.local'].every((p) => box(p).checked)).toBe(true)
+    expect(box('package.json').checked).toBe(false)
+    expect(quick.textContent).toBe('tout décocher')
+    fireEvent.click(quick)
+    expect(box('notes.md').checked).toBe(false)
+  })
+
+  it('une section de plus de 20 lignes est repliée : « cocher les N » et sa case grisés (D3)', () => {
+    const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
+    setup({ git: repo([f('a.ts'), ...many]) })
+    const folded = section('state:new')
+    expect(folded.dataset.folded).toBe('true')
+    const quick = within(folded).getByTestId('git-section-quick') as HTMLButtonElement
+    expect(quick.disabled).toBe(true)
+    expect(quick.title).toBe('Dépliez pour cocher')
+    expect((within(folded).getByTestId('git-section-check') as HTMLInputElement).disabled).toBe(
+      true
+    )
+    // ⌘A : seulement les lignes affichées.
+    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
+      key: 'a',
+      metaKey: true
+    })
+    expect(box('a.ts').checked).toBe(true)
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('1 sur 26 coché')
+    // Déplié, la section se coche.
+    fireEvent.click(within(folded).getByTestId('git-section-toggle'))
+    fireEvent.click(within(section('state:new')).getByTestId('git-section-quick'))
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('26 sur 26 cochés')
+  })
+
+  it('au-delà de 500 fichiers : c’est dit, et plus aucun « tout » (E4)', () => {
+    setup({ git: repo(FILES, { total: 1234 }) })
+    expect(plain(screen.getByTestId('git-truncated').textContent)).toBe(
+      ' 6 premiers fichiers sur 1 234 : committez le reste depuis un terminal.'
+    )
+    expect(screen.queryByTestId('git-section-quick')).toBeNull()
+    expect(
+      screen.getAllByTestId('git-section-check').every((b) => (b as HTMLInputElement).disabled)
+    ).toBe(true)
+    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
+      key: 'a',
+      metaKey: true
+    })
+    expect(
+      screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
+    ).toBe(false)
+    // Cocher à la main reste possible.
+    fireEvent.click(box('notes.md'))
+    expect(box('notes.md').checked).toBe(true)
+  })
+
+  it('un fichier apparu pendant la relecture n’est jamais coché, et le dit (E3)', () => {
+    const { rerenderWith } = setup()
+    fireEvent.click(within(section('state:new')).getByTestId('git-section-quick'))
+    rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
+    expect(box('tmp/essai-2.txt').checked).toBe(false)
+    expect(within(row('tmp/essai-2.txt')).getByTestId('git-appeared')).toBeTruthy()
+    expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
+      '1 fichier est apparu pendant votre relecture : il n’est pas coché.'
+    )
+  })
+
+  it('un fichier parti puis revenu n’est pas recoché', () => {
+    const { rerenderWith } = setup()
+    fireEvent.click(box('notes.md'))
+    rerenderWith(repo(FILES.filter((x) => x.path !== 'notes.md')))
+    rerenderWith(repo(FILES))
+    expect(box('notes.md').checked).toBe(false)
+  })
+
+  it('mode Dossier : titres plats, la racine d’abord, mots d’état, « dont n nouveaux » ; jamais mémorisé (D10)', () => {
+    const { unmount } = setup()
+    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    expect(screen.getAllByTestId('git-section').map((s) => s.dataset.key)).toEqual([
+      'dir:',
+      'dir:src/'
+    ])
+    expect(within(section('dir:')).getByTestId('git-section-toggle').textContent).toContain(
+      '(racine)'
+    )
+    expect(within(row('src/calc.js')).getByTestId('git-word').textContent).toBe('nouveau')
+    expect(within(row('src/old.js')).getByTestId('git-word').textContent).toBe('supprimé')
+    expect(within(row('src/app.js')).queryByTestId('git-word')).toBeNull()
+    expect(plain(screen.getByTestId('changes-summary').textContent)).toContain('dont 3 nouveaux')
+    unmount()
+    setup()
+    expect(screen.getByTestId('git-mode-state').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('clavier : ↓ passe à la ligne suivante, Espace coche, ⌘↩ committe', async () => {
+    const { commit } = setup()
+    const first = row('package.json').querySelector('.git-row') as HTMLElement
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(row('src/app.js').querySelector('.git-row'))
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: ' ' })
+    expect(box('src/app.js').checked).toBe(true)
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Enter', metaKey: true })
+    await waitFor(() =>
+      expect(commit).toHaveBeenCalledWith('c1', {
+        message: 'chore: update app.js',
+        files: ['src/app.js']
+      })
+    )
+  })
+})
+
+describe('pupitre : commit et « Défaire » (fiche 312)', () => {
+  it('commit des cochés, carte du commit, cases vidées ; « Défaire » le dit', async () => {
+    const { commit, undoCommit, onChanged } = setup()
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    expect(commit).toHaveBeenCalledWith('c1', {
+      message: 'chore: update package.json',
+      files: ['package.json']
+    })
+    expect(plain(screen.getByTestId('changes-commit-note').textContent)).toBe(
+      'a1b2c3dchore: update package.jsonDéfaire'
+    )
+    expect(box('package.json').checked).toBe(false)
+    expect(onChanged).toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => expect(undoCommit).toHaveBeenCalledWith('c1', 'a1b2c3d4e5'))
+    await waitFor(() =>
+      expect(plain(screen.getByTestId('changes-commit-note').textContent)).toBe(
+        'Commit défait : ses modifications sont de nouveau à committer.'
+      )
+    )
+  })
+
+  it('E1 : pendant un tour, « Committer » grisé avec la raison ; la liste le dit', async () => {
+    setup({ agentBusy: true })
+    fireEvent.click(box('package.json'))
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    expect(plain(screen.getByTestId('changes-commit-blocked').textContent)).toBe(
+      'L’agent travaille encore dans ce dossier : committez à la fin de son tour.'
+    )
+    expect(plain(screen.getByTestId('git-turn').textContent)).toBe(
+      'L’agent écrit encore dans ce dossier : la liste peut changer.'
+    )
+  })
+
+  it('worktree : la barre du cycle, pas de pupitre ni de « Pousser » (Q8)', () => {
+    const { pushState } = setup({ worktree: true })
+    expect(screen.getByTestId('wt-bar')).toBeTruthy()
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
+    expect(pushState).not.toHaveBeenCalled()
+  })
+})
+
+const tracked: PushState = {
+  branch: 'main',
+  upstream: 'origin/main',
+  upstreamRemote: 'origin',
+  ahead: 1,
+  behind: 0,
+  remotes: ['origin']
+}
+
+describe('« Pousser » (fiche 312, D7)', () => {
+  it('seulement avec des commits en avance ; l’avertissement avant le clic ; succès en vert', async () => {
+    const { push } = setup({ push: tracked })
+    await waitFor(() => screen.getByTestId('changes-push'))
+    expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
+      '1 commit à pousser vers origin/mainPousser'
+    )
+    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
+      'Après la poussée, « Défaire » n’est plus possible.'
+    )
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    await waitFor(() => screen.getByTestId('changes-push-done'))
+    expect(push).toHaveBeenCalledWith('c1')
+    expect(plain(screen.getByTestId('changes-push-done').textContent)).toBe(
+      'Poussé vers origin/main'
+    )
+    expect(screen.getByTestId('changes-push-done').classList.contains('ok')).toBe(true)
+  })
+
+  it('rien en avance : pas de bouton', async () => {
+    const { pushState } = setup({ push: { ...tracked, ahead: 0 } })
+    await waitFor(() => expect(pushState).toHaveBeenCalled())
+    expect(screen.queryByTestId('changes-push')).toBeNull()
+  })
+
+  it('retard au dernier fetch : une phrase de prudence, le bouton reste', async () => {
+    setup({ push: { ...tracked, behind: 2 } })
+    await waitFor(() => screen.getByTestId('changes-push-note'))
+    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
+      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée. Après la poussée, « Défaire » n’est plus possible.'
+    )
+  })
+
+  it('refus « fetch first » : la phrase, l’éditeur avant la sortie, git pull à copier, la sortie entière ; « Pousser » en contour', async () => {
+    const output =
+      'To /tmp/origin.git\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone'
+    const editor = { name: 'IntelliJ IDEA', open: vi.fn() }
+    setup({ push: tracked, outcome: { ok: false, refusal: 'behind', output }, editor })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    const card = await screen.findByTestId('changes-push-refused')
+    expect(card.dataset.refusal).toBe('behind')
+    expect(plain(card.querySelector('.git-refusal-text')?.textContent)).toBe(
+      'Poussée refusée : origin/main a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.'
+    )
+    const ide = within(card).getByTestId('changes-push-editor')
+    const raw = within(card).getByTestId('changes-push-output')
+    expect(ide.textContent).toBe('Ouvrir dans IntelliJ IDEA')
+    // S3 : le bouton avant la sortie de git.
+    expect(ide.compareDocumentPosition(raw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(raw.textContent).toBe(output)
+    expect(within(card).getByTestId('changes-push-pull').textContent).toContain('git pull')
+    expect(screen.getByTestId('changes-push-button').classList.contains('primary')).toBe(false)
+    fireEvent.click(ide)
+    expect(editor.open).toHaveBeenCalledWith('.')
+  })
+
+  it('refus du crochet pre-push sans éditeur : le terminal à la place', async () => {
+    setup({ push: tracked, outcome: { ok: false, refusal: 'hook', output: 'FAIL calc' } })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    const card = await screen.findByTestId('changes-push-refused')
+    expect(within(card).getByTestId('changes-push-terminal')).toBeTruthy()
+    expect(within(card).queryByTestId('changes-push-pull')).toBeNull()
+  })
+
+  it('E1 : « Pousser » grisé pendant un tour, avec la raison', async () => {
+    setup({ push: tracked, agentBusy: true })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    expect((screen.getByTestId('changes-push-button') as HTMLButtonElement).disabled).toBe(true)
+    expect(plain(screen.getByTestId('changes-push-blocked').textContent)).toBe(
+      'L’agent travaille encore dans ce dossier : poussez à la fin de son tour.'
+    )
+  })
+})
+
+describe('« Publier la branche » (fiche 312, D8, S2)', () => {
+  const untracked: PushState = { branch: 'recherche', ahead: 0, behind: 0, remotes: ['origin'] }
+
+  it('un seul distant : « Publier sur origin », sans promettre de créer', async () => {
+    const { publish } = setup({ push: untracked, git: repo([]) })
+    await waitFor(() => screen.getByTestId('changes-publish'))
+    expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
+      'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
+    )
+    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
+      'Envoie recherche sur origin et la suit (git push -u origin recherche). Après la publication, « Défaire » n’est plus possible.'
+    )
+    expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
+    fireEvent.click(screen.getByTestId('changes-publish'))
+    await waitFor(() => screen.getByTestId('changes-push-done'))
+    expect(publish).toHaveBeenCalledWith('c1', {
+      remote: 'origin',
+      branch: 'recherche',
+      confirmed: false
+    })
+  })
+
+  it('la référence distante existe : « Suivre origin/recherche et pousser »', async () => {
+    setup({ push: { ...untracked, remoteBranch: true } })
+    await waitFor(() => screen.getByTestId('changes-publish'))
+    expect(screen.getByTestId('changes-publish').textContent).toBe(
+      'Suivre origin/recherche et pousser'
+    )
+  })
+
+  it('main : confirmation en place, sans boîte', async () => {
+    const { publish } = setup({ push: { ...untracked, branch: 'main' } })
+    await waitFor(() => screen.getByTestId('changes-publish'))
+    fireEvent.click(screen.getByTestId('changes-publish'))
+    expect(publish).not.toHaveBeenCalled()
+    expect(plain(screen.getByTestId('changes-publish-confirm').textContent)).toContain(
+      'Publier main sur origin ?'
+    )
+    fireEvent.click(screen.getByTestId('changes-publish-cancel'))
+    expect(screen.queryByTestId('changes-publish-confirm')).toBeNull()
+    fireEvent.click(screen.getByTestId('changes-publish'))
+    await act(async () => fireEvent.click(screen.getByTestId('changes-publish-confirm-button')))
+    expect(publish).toHaveBeenCalledWith('c1', {
+      remote: 'origin',
+      branch: 'main',
+      confirmed: true
+    })
+  })
+
+  it('deux distants : pas de bouton, la commande à copier', async () => {
+    setup({ push: { ...untracked, remotes: ['origin', 'upstream'] } })
+    await waitFor(() => screen.getByTestId('changes-push-manual'))
+    expect(screen.queryByTestId('changes-publish')).toBeNull()
+    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toBe(
+      'Pas de branche suivie, et plusieurs dépôts distants (origin, upstream) : publiez au terminal.  Copier git push -u origin recherche'
+    )
+  })
+
+  it('aucun distant : rien', async () => {
+    const { pushState } = setup({ push: { ...untracked, remotes: [] } })
+    await waitFor(() => expect(pushState).toHaveBeenCalled())
+    expect(screen.queryByTestId('changes-push')).toBeNull()
+    expect(screen.queryByTestId('changes-push-manual')).toBeNull()
+  })
+})

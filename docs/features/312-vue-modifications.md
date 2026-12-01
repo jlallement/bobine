@@ -1,6 +1,6 @@
 # 312 — Vue Modifications : le pupitre, le message de commit, « Pousser » et « Publier »
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture
 - **Dépend de** : 110, 123, 244, 246, 287, 300
 - **Agents** : aucun. Tout passe par git ; seule la vérification du message rédigé par l'agent
   (fiche 246) vaut pour les deux agents (ADR-0011).
@@ -24,72 +24,72 @@ Références : maquettes `docs/maquettes/1.4-git/` (`index.html`, `note-fiche.md
 
 ### Socle (E1 à E4)
 
-- [ ] **E1** : pendant un tour qui écrit dans le dossier, « Committer » et « Pousser » sont grisés,
+- [x] **E1** : pendant un tour qui écrit dans le dossier, « Committer » et « Pousser » sont grisés,
       avec la raison dessous ; le main refuse aussi (`changes:commit`, `worktree:commit`,
       `changes:push`).
-- [ ] **E2** : « secret ? » (`looksSecret`) sur la ligne ; coché, un avertissement au-dessus du
+- [x] **E2** : « secret ? » (`looksSecret`) sur la ligne ; coché, un avertissement au-dessus du
       bouton, qui ne bloque pas.
-- [ ] **E3** : un fichier apparu après l'ouverture n'est jamais coché ; il porte « apparu depuis »
+- [x] **E3** : un fichier apparu après l'ouverture n'est jamais coché ; il porte « apparu depuis »
       jusqu'au commit, et l'en-tête le dit une fois.
-- [ ] **E4** : au-delà de 500 fichiers, « 500 premiers fichiers sur T : committez le reste depuis
+- [x] **E4** : au-delà de 500 fichiers, « 500 premiers fichiers sur T : committez le reste depuis
       un terminal » ; plus aucun « tout » (case de section, « cocher les N », ⌘A).
 
 ### La vue (V1)
 
-- [ ] Rien n'est coché à l'ouverture ; sections Modifiés, Nouveaux, Supprimés (une section vide
+- [x] Rien n'est coché à l'ouverture ; sections Modifiés, Nouveaux, Supprimés (une section vide
       n'est pas montrée), sans lettre M/U/D ; une section de plus de 20 lignes est repliée d'office.
-- [ ] Chevron sur la ligne, et clic sur le nom : le diff se déplie sur place, chemin complet et
+- [x] Chevron sur la ligne, et clic sur le nom : le diff se déplie sur place, chemin complet et
       `+a −d` en tête ; pas d'aperçu au survol.
-- [ ] « cocher les N » et la case de section seulement sur une section dépliée (grisés sinon,
+- [x] « cocher les N » et la case de section seulement sur une section dépliée (grisés sinon,
       infobulle « Dépliez pour cocher ») ; ⌘A ne coche que les lignes affichées.
-- [ ] Dossier gris coupé au milieu d'après la largeur **mesurée** (« packages/…/src/ »), entier au
+- [x] Dossier gris coupé au milieu d'après la largeur **mesurée** (« packages/…/src/ »), entier au
       survol ; un chemin qui tient s'affiche en entier.
-- [ ] Barre de taille (5 cases, échelle log) ; `+a −d` au survol de la barre, et sur chaque ligne à
+- [x] Barre de taille (5 cases, échelle log) ; `+a −d` au survol de la barre, et sur chaque ligne à
       partir de 440 px de panneau (requête de conteneur).
-- [ ] Bascule « État | Dossier », non mémorisée : la vue s'ouvre toujours sur « État ». Mode
+- [x] Bascule « État | Dossier », non mémorisée : la vue s'ouvre toujours sur « État ». Mode
       Dossier : titres plats (« (racine) » d'abord), mot d'état (« nouveau », « supprimé » barré,
       « renommé »), « dont n nouveaux » dans l'en-tête.
-- [ ] Pupitre vide : une seule phrase. Légende du clavier à la première ouverture seulement (croix),
+- [x] Pupitre vide : une seule phrase. Légende du clavier à la première ouverture seulement (croix),
       ensuite dans Réglages › Raccourcis clavier.
-- [ ] En-tête sur une rangée : vues, branche, icône de l'éditeur (infobulle « Ouvrir dans
+- [x] En-tête sur une rangée : vues, branche, icône de l'éditeur (infobulle « Ouvrir dans
       <éditeur> » ; terminal sans éditeur), « Faire relire », « Actualiser ».
-- [ ] « Committer d'abord » (`CommitChooser`) suit la même règle : rien de coché, rangé par état.
+- [x] « Committer d'abord » (`CommitChooser`) suit la même règle : rien de coché, rangé par état.
 
 ### Le message (P3)
 
-- [ ] Réglages › Général › Message de commit : « Conventional Commits » (activé), « Gitmoji »
+- [x] Réglages › Général › Message de commit : « Conventional Commits » (activé), « Gitmoji »
       (désactivé), aperçu en direct, « Rédigé par l'agent » (activé). Pour toute l'app.
-- [ ] `proposeCommitMessage(files, style)` : le sujet seul, en anglais, d'après les fichiers cochés
+- [x] `proposeCommitMessage(files, style)` : le sujet seul, en anglais, d'après les fichiers cochés
       (`add` / `update` / `remove`, trois noms au plus puis « and N more ») ; type `feat` s'il y a un
       nouveau fichier de code, `docs` ou `test` si tous le sont, `chore` sinon ; portée = dossier
       commun net ; gitmoji après le type.
-- [ ] La réponse de l'agent remplace le sujet tant que l'utilisateur n'y a pas touché ; remise au
+- [x] La réponse de l'agent remplace le sujet tant que l'utilisateur n'y a pas touché ; remise au
       format (type, gitmoji), jamais rejetée. Le champ reste modifiable pendant la rédaction.
-- [ ] Pastille du format par l'exemple (`type:`, `✨`, `Aa`) qui mène au réglage.
+- [x] Pastille du format par l'exemple (`type:`, `✨`, `Aa`) qui mène au réglage.
 
 ### « Pousser » et « Publier la branche »
 
-- [ ] « Pousser » seulement avec une branche suivie et `ahead > 0`, hors worktree.
-- [ ] « Publier » seulement sans branche suivie et avec **un seul** distant ; plusieurs distants :
+- [x] « Pousser » seulement avec une branche suivie et `ahead > 0`, hors worktree.
+- [x] « Publier » seulement sans branche suivie et avec **un seul** distant ; plusieurs distants :
       la commande à copier ; aucun : rien. `refs/remotes/<distant>/<branche>` lu sans `fetch` :
       « Suivre <distant>/<branche> et pousser » si elle existe, sinon « Publier sur <distant> »
       (jamais « Crée ») ; confirmation en place pour `main`, `master`, `develop`.
-- [ ] `git push --porcelain`, `LANGUAGE=C`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, 180 s, dans la file
+- [x] `git push --porcelain`, `LANGUAGE=C`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, 180 s, dans la file
       git du dépôt ; jamais de forçage, `pull`, `fetch`, `--no-verify`.
-- [ ] Succès en vert, « Défaire » disparaît ; tout refus : une phrase, « Ouvrir dans <éditeur> »
+- [x] Succès en vert, « Défaire » disparaît ; tout refus : une phrase, « Ouvrir dans <éditeur> »
       avant la sortie, `git pull` à copier pour « fetch first », la sortie de git entière
       (`pre`, fondu à droite, `redact`), « Pousser » en contour.
-- [ ] Retard au dernier `fetch` : une phrase de prudence seulement.
+- [x] Retard au dernier `fetch` : une phrase de prudence seulement.
 
 ### Essais
 
-- [ ] Unitaires : classement par état et par dossier, E3, E4, coupe au milieu, message proposé
+- [x] Unitaires : classement par état et par dossier, E3, E4, coupe au milieu, message proposé
       (toutes les combinaisons), remise au format de la réponse de l'agent, E1 côté main.
-- [ ] « Pousser » et « Publier » contre un `origin` nu local : succès, refus `fetch first`, crochet
+- [x] « Pousser » et « Publier » contre un `origin` nu local : succès, refus `fetch first`, crochet
       `pre-push` qui échoue, deux distants (pas de bouton), référence distante existante.
-- [ ] e2e `commit-choisi`, `worktree-cycle`, `git` revus (ils supposaient « tout coché ») ; une
+- [x] e2e `commit-choisi`, `worktree-cycle`, `git` revus (ils supposaient « tout coché ») ; une
       étape dans le parcours concerné.
-- [ ] Scénarios d'agent factice pour chaque état de la vue.
+- [x] Scénarios d'agent factice pour chaque état de la vue.
 
 ## Plan
 
@@ -134,3 +134,48 @@ ADR, CHANGELOG.
 ## Journal
 
 - 2026-12-01 : fiche et plan écrits d'après les maquettes validées (`1.4-maquettes-git`).
+- 2026-12-01 : fait, en neuf commits sur `1.4-312`.
+  - **Message (P3)** : `shared/commit-message.ts` (`proposeCommitMessage`, `conformCommitMessage`,
+    `styleInstruction`) ; préférences `commitConventional`, `commitGitmoji` ; Réglages › Général ›
+    Message de commit (aperçu en direct) ; `useCommitMessage` partagé par le pupitre, la barre du
+    worktree et « Committer d'abord ». Le repli de la fiche 246 (`fallbackCommitMessage`, avec son
+    corps listant les fichiers) est remplacé par la proposition de Bobine, sans corps.
+  - **Main** : `folder-push.ts` (état de la branche sans réseau, `push`, `publish`),
+    `folder-push-ipc.ts` (canaux `changes:pushState`, `changes:push`, `changes:publish`, E1),
+    `git.ts` (`total` au-delà de 500). La file git du dépôt (`RepoQueue.inRepo`) sert aux fusions
+    et aux poussées. ADR-0081.
+  - **Vue** : `components/panel/git/` (`GitView`, `GitList`, `CommitDock`, `PushRow`,
+    `MiddleCut`), `git-view.css` ; `shared/git-sections.ts` (rangement, coupe au milieu, barre de
+    taille, cases) ; icône de l'éditeur dans l'en-tête (`ChangesBars`), terminal sans éditeur.
+    `FolderCommitBar` retiré. « Committer d'abord » : rien de coché, rangé par état, « tout
+    cocher » seulement liste dépliée.
+  - **Clavier** : ↑ ↓, Espace, → ←, ⌘A (lignes affichées), ⌘↩ ; listés dans Réglages ›
+    Raccourcis clavier et la page du guide (générée).
+  - **Agent factice** : étape `remove-file`, scénarios `git-etats`, `git-monorepo`, `git-apparu`,
+    `git-500`, `git-tour-long` (`docs/mock-agent.md`).
+  - **Essais** : unitaires (message, sections, poussée, refus, E1 sur dépôt jetable, `origin` nu
+    local : succès, `fetch first`, crochet `pre-push`, deux distants, référence distante, `main`
+    confirmé), composants (`GitView.test.tsx`, 24 essais) ; e2e `git` (publier, pousser, refus
+    `fetch first` contre un `origin` nu local, E3), `commit-choisi`, `worktree-cycle` revus.
+
+### Écarts au plan et aux maquettes
+
+- **E1 dans un worktree** : `worktree:commit` refuse pendant le tour de la conversation du
+  worktree ou d'une conversation dont le dossier est dans le worktree, pas pendant un tour du
+  dossier principal (ce que ferait `assertFolderIdle`, qui regarde la racine du dépôt) : un commit
+  dans le worktree ne touche pas le dossier principal. Hors worktree, la racine du dépôt compte.
+- **Worktree** : la liste (zones 2 et 3) est la nouvelle ; le commit reste dans la barre du cycle
+  (fiche 110), sans pupitre ni « Pousser » (Q8).
+- **Rédaction par l'agent** : elle part quand les cases n'ont pas bougé depuis 1,2 s (on coche un
+  fichier après l'autre), une seule fois ; ensuite « Rédiger à nouveau » (chaque rédaction coûte).
+  Le champ reste modifiable pendant la rédaction ; une réponse arrivée après une retouche attend
+  (« Utiliser sa proposition »).
+- **« Tout est commité »** : la vue garde la phrase de la 1.3 (« Aucune modification depuis le
+  dernier commit. »), sans « Dernier commit 3f2a91c, il y a 2 min » : Bobine ne lit pas encore le
+  dernier commit. Le pupitre y montre « Pousser » s'il y a des commits en avance.
+- **Totaux de l'en-tête au-delà de 500** : `+a −d` additionne les 500 fichiers listés, pas le
+  total réel.
+- **Raccourcis** : la légende ajoute ⌘↩ ; dans le guide, ils tombent dans le tableau des
+  raccourcis de l'interface (« Vue Git : … »).
+- **Feuille de route** : elle disait « gitmoji toujours proposé » ; la décision D4 (gitmoji
+  désactivé par défaut) l'emporte.

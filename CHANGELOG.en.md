@@ -2,6 +2,18 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### New
+
+- Changes › Git: nothing is checked for you any more. Files are grouped by status (Modified, New, Deleted) or by folder; clicking the name or the chevron expands the diff; “check all N” and ⌘A only check what is shown; a file that appears while you review is never checked, and “secret?” warns you when you commit. At the bottom, the desk suggests the message and “Commit”.
+- “Push” and “Publish branch” from Changes: the simple case in one click (tracked branch, or a single remote), never forcing or fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
+- Settings › General › Commit message: Conventional Commits (on) and gitmoji (off), with a preview. Bobine suggests the subject right away, in English, from the checked files; the agent’s message replaces it as long as you haven’t touched it.
+
+### Fixed
+
+- Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.

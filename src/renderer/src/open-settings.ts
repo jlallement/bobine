@@ -11,7 +11,7 @@ const NETWORK_EVENT = 'bobine:reveal-network'
  * Section demandée : lien d'un avis du fil, Réglages › Agents (réseau, fiche 275), ou Réglages ›
  * Conversation (places de travaux d'un tour de table, fiche 285).
  */
-export type SettingsRequest = NoticeLink | 'agents' | 'conversation'
+export type SettingsRequest = NoticeLink | 'agents' | 'conversation' | 'general'
 
 export function requestSettings(section: SettingsRequest): void {
   window.dispatchEvent(new CustomEvent<SettingsRequest>(EVENT, { detail: section }))

@@ -81,9 +81,16 @@ export async function worktreeCycleSuite(scheme) {
         await ui.waitFor(`${files}.length === 2`)
         await ui.shot('111-worktree-git')
 
-        // Commit des fichiers cochés seulement : src/app.js décoché.
-        const appJs = `${files}.find((f) => f.querySelector('.changes-toggle').title === 'src/app.js')`
-        await ui.click(`${appJs}.querySelector('[data-testid=changes-check]')`)
+        // Fiche 312 : rien n'est coché d'office ; on coche README.md seul.
+        check(
+          await ui.ev(
+            `${files}.every((f) => !f.querySelector('[data-testid=changes-check]').checked)`
+          ),
+          'vue Git du worktree : rien de coché à l’ouverture (fiche 312)'
+        )
+        const row = (path) => `${files}.find((f) => f.dataset.path === ${JSON.stringify(path)})`
+        const appJs = row('src/app.js')
+        await ui.click(`${row('README.md')}.querySelector('[data-testid=changes-check]')`)
         await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(1)')`)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
@@ -100,8 +107,9 @@ export async function worktreeCycleSuite(scheme) {
         await ui.waitFor(
           `${ui.$('worktree-note')}?.innerText.includes(${JSON.stringify(L('worktreeCycle.commit.undone'))})`
         )
-        // src/app.js, décoché avant, le reste : on le recoche pour tout committer.
+        // Rien de coché après « Défaire » : on coche les deux pour tout committer.
         await ui.waitFor(`${files}.length === 2`)
+        await ui.click(`${row('README.md')}.querySelector('[data-testid=changes-check]')`)
         await ui.click(`${appJs}.querySelector('[data-testid=changes-check]')`)
         await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(2)')`)
         await ui.click(ui.$('worktree-commit'))

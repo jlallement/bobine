@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { splitPath } from '@shared/changes'
 import type { CommitDraftPlace } from '@shared/commit-draft'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
+import { sectionsByState } from '@shared/git-sections'
 import { CommitForm } from './CommitForm'
-import { GIT_BADGES } from './ChangesList'
 import '../../commit-chooser.css'
 
 /** Au-delà, la liste défile dans un cadre de hauteur bornée (« Tout afficher » la déplie). */
@@ -13,8 +13,9 @@ const SCROLL_FROM = 8
 
 /**
  * « Committer d'abord » avec la liste complète des fichiers (fiche 244) : une case par fichier,
- * toutes cochées au départ, comme la vue Git d'un worktree (fiche 110) ; seuls les cochés partent,
- * et le message proposé ne cite qu'eux. Commun à « Fusion refusée » (fiche 123) et à
+ * **rien de coché** au départ et les fichiers rangés par état, comme la vue Git (fiche 312, Q5) ;
+ * « tout cocher » seulement quand toute la liste est affichée (D3). Seuls les cochés partent, et le
+ * message proposé ne cite qu'eux. Commun à « Fusion refusée » (fiche 123) et à
  * l'avertissement avant le lancement d'une fille en worktree (fiche 240). `leftNote` dit ce que
  * deviennent les décochés, propre à chaque carte ; `onCommit` reçoit leur nombre.
  */
@@ -44,10 +45,12 @@ export function CommitChooser({
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set())
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [expanded, setExpanded] = useState(false)
   const head = useRef<HTMLInputElement>(null)
-  const chosen = files.filter((file) => !unchecked.has(file.path))
+  const sections = sectionsByState(files)
+  const ordered = sections.flatMap((s) => s.files)
+  const chosen = ordered.filter((file) => checked.has(file.path))
   const left = files.length - chosen.length
   const all = left === 0
   const none = chosen.length === 0
@@ -55,13 +58,15 @@ export function CommitChooser({
     if (head.current) head.current.indeterminate = !all && !none
   }, [all, none])
   const check = (path: string, on: boolean) =>
-    setUnchecked((before) => {
+    setChecked((before) => {
       const next = new Set(before)
-      if (on) next.delete(path)
-      else next.add(path)
+      if (on) next.add(path)
+      else next.delete(path)
       return next
     })
   const long = files.length > SCROLL_FROM
+  // D3 : on ne coche pas ce qu'on ne voit pas ; la liste repliée défile, « Tout afficher » d'abord.
+  const hidden = long && !expanded
   const state = all
     ? t('worktreeCycle.choose.allChecked', { count: files.length })
     : none
@@ -76,7 +81,9 @@ export function CommitChooser({
             type="checkbox"
             className="changes-check"
             checked={all}
-            onChange={() => setUnchecked(all ? new Set(files.map((f) => f.path)) : new Set())}
+            disabled={hidden}
+            title={hidden ? t('changes.git.unfoldToCheck') : undefined}
+            onChange={() => setChecked(all ? new Set() : new Set(files.map((f) => f.path)))}
             aria-label={t('worktreeCycle.choose.toggleAll')}
             data-testid={`${testid}-check-all`}
           />
@@ -100,46 +107,49 @@ export function CommitChooser({
           className={`commit-chooser-list${long && !expanded ? ' scroll' : ''}`}
           aria-label={t('worktreeCycle.choose.files')}
         >
-          {files.map((file) => {
-            const { dir, name } = splitPath(file.path)
-            const on = !unchecked.has(file.path)
-            const badge = GIT_BADGES[file.status]
-            return (
-              <li
-                key={file.path}
-                className={on ? undefined : 'off'}
-                title={file.path}
-                data-testid={`${testid}-file`}
-                data-path={file.path}
-              >
-                <input
-                  type="checkbox"
-                  className="changes-check"
-                  checked={on}
-                  onChange={(e) => check(file.path, e.target.checked)}
-                  aria-label={t('worktreeCycle.commit.select', { path: file.path })}
-                  data-testid={`${testid}-check`}
-                />
-                <span
-                  className={`changes-badge ${badge.tone}`}
-                  title={t(`changes.badge.${file.status}`)}
+          {sections.map((section) => [
+            <li
+              key={section.key}
+              className="commit-chooser-group"
+              aria-hidden
+              data-testid={`${testid}-group`}
+            >
+              {t(`changes.git.section.${section.state ?? 'modified'}`)}
+            </li>,
+            ...section.files.map((file) => {
+              const { dir, name } = splitPath(file.path)
+              const on = checked.has(file.path)
+              return (
+                <li
+                  key={file.path}
+                  className={on ? 'on' : undefined}
+                  title={file.path}
+                  data-testid={`${testid}-file`}
+                  data-path={file.path}
                 >
-                  {badge.letter}
-                </span>
-                <span className="changes-name">{name}</span>
-                <span className="changes-dir">{dir}</span>
-                {looksSecret(file.path) && (
-                  <span
-                    className="commit-chooser-tag"
-                    title={t('worktreeCycle.choose.secretHint')}
-                    data-testid={`${testid}-secret`}
-                  >
-                    {t('worktreeCycle.choose.secret')}
-                  </span>
-                )}
-              </li>
-            )
-          })}
+                  <input
+                    type="checkbox"
+                    className="changes-check"
+                    checked={on}
+                    onChange={(e) => check(file.path, e.target.checked)}
+                    aria-label={t('worktreeCycle.commit.select', { path: file.path })}
+                    data-testid={`${testid}-check`}
+                  />
+                  <span className="changes-name">{name}</span>
+                  <span className="changes-dir">{dir}</span>
+                  {looksSecret(file.path) && (
+                    <span
+                      className="commit-chooser-tag"
+                      title={t('worktreeCycle.choose.secretHint')}
+                      data-testid={`${testid}-secret`}
+                    >
+                      {t('worktreeCycle.choose.secret')}
+                    </span>
+                  )}
+                </li>
+              )
+            })
+          ])}
         </ul>
       </div>
       {left > 0 && !none && (
@@ -154,6 +164,7 @@ export function CommitChooser({
         place={place}
         busy={busy}
         testid={testid}
+        startDelayMs={1200}
         confirmLabel={confirmLabel}
         {...(none ? { blocked: t('worktreeCycle.choose.none') } : {})}
         onCommit={(message) =>

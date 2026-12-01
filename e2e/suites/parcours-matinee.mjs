@@ -154,30 +154,36 @@ export async function parcoursMatineeSuite(scheme) {
           )
         })
 
-        await journee.step('committer avec le message rédigé par l’agent', async () => {
-          const tab = `document.querySelector('.side-panel-tab[data-tab=changes]')`
-          if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
-          await ui.waitFor(`!!${ui.$('side-panel')}`)
-          if (await ui.ev(`!!${tab}`)) await ui.click(tab)
-          await ui.waitFor(`!!${ui.$('changes-view-git')}`)
-          await ui.click(ui.$('changes-view-git'))
-          await ui.waitFor(`!!${ui.$('changes-commit')}`, 15000)
-          const said = await userCount(ui)
-          await ui.click(ui.$('changes-commit'))
-          await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 20000)
-          const message = await ui.ev(`${ui.$('changes-commit-message')}.value`)
-          await ui.click(ui.$('changes-commit-confirm'))
-          await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
-          check(
-            message.startsWith('feat: ') &&
-              git(workspace, 'log', '-1', '--format=%s') === message.split('\n')[0] &&
-              git(workspace, 'status', '--porcelain') === '' &&
-              (await userCount(ui)) === said,
-            `commit fait avec le message rédigé (${JSON.stringify(message.split('\n')[0])}), rien dans le fil`
-          )
-          await ui.waitFor(`${ui.$('git-branch')}?.dataset.dirty !== 'true'`, 10000)
-          await ui.closePanel()
-        })
+        await journee.step(
+          'committer depuis le pupitre, avec le message rédigé par l’agent',
+          async () => {
+            const tab = `document.querySelector('.side-panel-tab[data-tab=changes]')`
+            if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
+            await ui.waitFor(`!!${ui.$('side-panel')}`)
+            if (await ui.ev(`!!${tab}`)) await ui.click(tab)
+            await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+            await ui.click(ui.$('changes-view-git'))
+            // Fiche 312 : rien de coché d'office ; « cocher les N » de chaque section, puis le pupitre.
+            await ui.waitFor(`!!${ui.$('git-section-quick')}`, 15000)
+            const said = await userCount(ui)
+            await ui.ev(
+              `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
+            )
+            await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 20000)
+            const message = await ui.ev(`${ui.$('changes-commit-message')}.value`)
+            await ui.click(ui.$('changes-commit-confirm'))
+            await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+            check(
+              message.startsWith('feat: ') &&
+                git(workspace, 'log', '-1', '--format=%s') === message.split('\n')[0] &&
+                git(workspace, 'status', '--porcelain') === '' &&
+                (await userCount(ui)) === said,
+              `commit fait avec le message rédigé (${JSON.stringify(message.split('\n')[0])}), rien dans le fil`
+            )
+            await ui.waitFor(`${ui.$('git-branch')}?.dataset.dirty !== 'true'`, 10000)
+            await ui.closePanel()
+          }
+        )
 
         await journee.step(
           'une deuxième conversation pendant que la première travaille',

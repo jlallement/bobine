@@ -159,7 +159,18 @@ const AGENT_PAGES = [
   `${C}settings/ApiKeys.tsx`
 ]
 /** Git : dépôt, modifications, worktrees. */
-const GIT = ['src/main/changes/', 'src/main/git/', 'src/shared/git.ts', `${R}useGitStatus.ts`]
+const GIT = [
+  'src/main/changes/',
+  'src/main/git/',
+  'src/shared/git.ts',
+  `${R}useGitStatus.ts`,
+  // Vue Git de Modifications (fiche 312) : le pupitre, les sections, la poussée.
+  `${C}panel/git/`,
+  `${R}git-view.css`,
+  'src/shared/git-sections.ts',
+  'src/shared/git-push.ts',
+  'src/shared/commit-message.ts'
+]
 /** Conversations gardées et rejouées. */
 const REPLAY = [
   'src/main/conversations/store.ts',
@@ -1273,7 +1284,9 @@ export const SUITES = [
       `${C}panel/CommitForm.tsx`,
       `${C}panel/useCommitDraft.ts`,
       `${C}panel/ChangesTab.tsx`,
-      `${C}panel/FolderCommitBar.tsx`,
+      `${C}panel/git/CommitDock.tsx`,
+      `${C}panel/useCommitMessage.ts`,
+      'src/shared/commit-message.ts',
       `${C}panel/MainDirtyCard.tsx`,
       `${C}thread/SubtasksMerge.tsx`,
       `${R}commit-draft.css`,

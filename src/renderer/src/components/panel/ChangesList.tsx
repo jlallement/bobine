@@ -46,8 +46,6 @@ export function ChangesFileList({
   rows,
   open,
   onToggle,
-  unchecked,
-  onCheck,
   reverted,
   reverting,
   setReverting,
@@ -62,8 +60,6 @@ export function ChangesFileList({
   rows: Row[]
   open: ReadonlySet<string>
   onToggle: (row: Row) => void
-  unchecked: ReadonlySet<string>
-  onCheck: (path: string, on: boolean) => void
   reverted: ReadonlySet<string>
   reverting: string | null
   setReverting: (key: string | null) => void
@@ -91,16 +87,6 @@ export function ChangesFileList({
             data-testid="changes-file"
           >
             <div className="changes-row">
-              {view === 'git' && (
-                <input
-                  type="checkbox"
-                  className="changes-check"
-                  checked={!unchecked.has(row.key)}
-                  onChange={(e) => onCheck(row.key, e.target.checked)}
-                  aria-label={t('worktreeCycle.commit.select', { path: row.path })}
-                  data-testid="changes-check"
-                />
-              )}
               <button
                 className="changes-toggle"
                 onClick={() => onToggle(row)}
@@ -275,7 +261,7 @@ function ConversationDiffs({
   )
 }
 
-function GitDiff({
+export function GitDiff({
   path,
   diff,
   annotations,

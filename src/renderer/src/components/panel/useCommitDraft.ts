@@ -8,6 +8,9 @@ import type { CommitFile } from '@shared/worktree-cycle'
  */
 const agentLabels = new Map<string, string>()
 
+/** Nom de l'agent d'une conversation (« OpenCode »), ou rien. */
+export const agentLabelOf = (id: string): string | undefined => agentLabels.get(id)
+
 export function rememberAgentLabels(list: readonly { id: string; profileLabel: string }[]): void {
   agentLabels.clear()
   for (const c of list) agentLabels.set(c.id, c.profileLabel)

@@ -2264,6 +2264,103 @@
         "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
         "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
         "worktree": "In a worktree, the cycle bar pushes the branch with its PR."
+      },
+      "button": "Push",
+      "ahead_one": "{{count}} commit to push to <mono>{{upstream}}</mono>",
+      "ahead_other": "{{count}} commits to push to <mono>{{upstream}}</mono>",
+      "busy": "Pushing to <mono>{{upstream}}</mono>…",
+      "pushed": "Pushed to <mono>{{upstream}}</mono>",
+      "published": "Published: <mono>{{upstream}}</mono>, now tracked",
+      "noUndo": "After the push, “Undo” is no longer possible.",
+      "behind_one": "One commit behind {{upstream}} at the last fetch: the push will probably be refused.",
+      "behind_other": "{{count}} commits behind {{upstream}} at the last fetch: the push will probably be refused.",
+      "copy": "Copy",
+      "openTerminal": "Open the terminal",
+      "manual": "No tracked branch, and several remotes ({{remotes}}): publish from a terminal.",
+      "publish": {
+        "untracked": "<mono>{{branch}}</mono> isn’t tracked on any remote",
+        "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
+        "button": "Publish to {{remote}}",
+        "follow": "Track {{remote}}/{{branch}} and push",
+        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code>{{command}}</code>). After publishing, “Undo” is no longer possible.",
+        "noteExisting": "<code>{{command}}</code>. After the push, “Undo” is no longer possible.",
+        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it. “Undo” will no longer be possible.",
+        "confirmButton": "Publish {{branch}}"
+      },
+      "what": {
+        "push": "Push",
+        "publish": "Publish"
+      },
+      "refusal": {
+        "behind": "<strong>{{what}} refused</strong>: <mono>{{upstream}}</mono> has commits this folder doesn’t have. Get them in your editor or a terminal, resolve any conflicts, then push again.",
+        "remote": "<strong>{{what}} refused</strong> by the server (protected branch, repository rule). Its full reply:",
+        "auth": "<strong>{{what}} refused</strong>: git couldn’t authenticate. Bobine never asks for credentials; push once from your editor or a signed-in terminal.",
+        "ssh": "<strong>{{what}} refused</strong>: the server rejected the SSH key. Push once from your editor or a terminal where the key is loaded.",
+        "hook": "<strong>{{what}} stopped</strong> by the repository’s <code>pre-push</code> hook. Its output, as is:",
+        "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
+        "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
+        "other": "<strong>{{what}} refused</strong>. Git’s full reply:"
+      }
+    },
+    "git": {
+      "mode": {
+        "label": "Group by",
+        "state": "Status",
+        "folder": "Folder"
+      },
+      "picked_one": "<b>{{checked}}</b> of {{total}} checked",
+      "picked_other": "<b>{{checked}}</b> of {{total}} checked",
+      "nothingPicked": "nothing checked",
+      "since_one": "{{count}} change since the last commit",
+      "since_other": "{{count}} changes since the last commit",
+      "news_one": "{{count}} new",
+      "news_other": "{{count}} new",
+      "section": {
+        "modified": "Modified",
+        "new": "New",
+        "deleted": "Deleted"
+      },
+      "root": "(root)",
+      "checkAll": "check all {{count}}",
+      "uncheckAll": "uncheck all",
+      "unfoldToCheck": "Expand to check",
+      "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
+      "checkSection": "Check the whole {{name}} section",
+      "showDiff": "Show the diff of {{path}}",
+      "word": {
+        "new": "new",
+        "deleted": "deleted",
+        "renamed": "renamed"
+      },
+      "appeared": "appeared since",
+      "appearedHint": "Appeared while you were reviewing: never checked for you.",
+      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked.",
+      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked.",
+      "truncated": "First {{shown}} files of {{total}}: commit the rest from a terminal.",
+      "turn": "{{name}} is still writing in this folder: the list may change.",
+      "keys": {
+        "browse": "browse",
+        "space": "Space",
+        "check": "check",
+        "diff": "diff",
+        "commit": "commit",
+        "close": "Don’t show the keyboard legend again"
+      },
+      "openTerminal": "Open the terminal"
+    },
+    "dock": {
+      "empty": "Check the files to commit: Bobine will suggest the message.",
+      "commit_one": "Commit {{count}} file",
+      "commit_other": "Commit {{count}} files",
+      "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
+      "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
+      "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
+      "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
+      "format": {
+        "title": "Format: {{format}} — Settings › General",
+        "conventional": "Conventional Commits",
+        "gitmoji": "gitmoji",
+        "plain": "plain sentence"
       }
     }
   },
@@ -3123,6 +3220,22 @@
       },
       "recall": {
         "label": "In an empty box, bring back the last queued message"
+      },
+      "gitBrowse": {
+        "label": "Git view: browse the files"
+      },
+      "gitCheck": {
+        "keys": "Space",
+        "label": "Git view: check the file"
+      },
+      "gitDiff": {
+        "label": "Git view: expand or collapse the diff"
+      },
+      "gitCheckShown": {
+        "label": "Git view: check the files shown"
+      },
+      "gitCommit": {
+        "label": "Git view: commit the checked files"
       }
     }
   },

@@ -326,6 +326,8 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     await waitFor(() =>
       expect(
         (screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement).disabled
@@ -407,6 +409,8 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     fireEvent.click(
       screen
         .getAllByTestId('main-dirty-commit-file')

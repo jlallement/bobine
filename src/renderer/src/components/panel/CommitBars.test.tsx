@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { CommitFile, MergeOutcome, WorktreeCycleView } from '@shared/worktree-cycle'
-import { FolderCommitBar } from './FolderCommitBar'
+import type { MergeOutcome, WorktreeCycleView } from '@shared/worktree-cycle'
 import { WorktreeBar } from './WorktreeBar'
 
 const text = (id: string) => screen.getByTestId(id).textContent
@@ -17,56 +16,6 @@ const uncheck = (prefix: string, path: string) =>
       .find((li) => li.dataset.path === path)
       ?.querySelector('input') as HTMLInputElement
   )
-
-describe('« Committer » hors worktree (fiche 123)', () => {
-  const setup = (selected: CommitFile[] = [{ path: 'README.md', status: 'modified' }]) => {
-    const commit = vi.fn(async () => ({ hash: 'a1b2c3d4e5', short: 'a1b2c3d' }))
-    const undo = vi.fn(async () => undefined)
-    const onChanged = vi.fn()
-    render(
-      <FolderCommitBar
-        conversationId="c1"
-        selected={selected}
-        commit={commit}
-        undo={undo}
-        onChanged={onChanged}
-      />
-    )
-    return { commit, undo, onChanged }
-  }
-
-  it('fichiers cochés, message proposé modifiable, commit, puis « Défaire »', async () => {
-    const { commit, undo, onChanged } = setup([
-      { path: 'README.md', status: 'modified' },
-      { path: 'src/app.js', status: 'untracked' }
-    ])
-    expect(text('changes-commit')).toBe('Committer (2)')
-    expect(screen.queryByTestId('worktree-pr')).toBeNull()
-    expect(screen.queryByTestId('worktree-merge')).toBeNull()
-    fireEvent.click(screen.getByTestId('changes-commit'))
-    await settled('changes-commit')
-    const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
-    expect(message.value).toBe('feat: add app.js, update README.md')
-    fireEvent.change(message, { target: { value: 'docs: README' } })
-    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-note'))
-    expect(commit).toHaveBeenCalledWith('docs: README', ['README.md', 'src/app.js'])
-    expect(text('changes-commit-note')).toBe('Commit a1b2c3d fait.Défaire')
-    expect(onChanged).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByTestId('changes-commit-undo'))
-    await waitFor(() => expect(undo).toHaveBeenCalledWith('a1b2c3d4e5'))
-    await waitFor(() =>
-      expect(text('changes-commit-note')).toBe(
-        'Commit défait\u00a0: ses modifications sont de nouveau à committer.'
-      )
-    )
-  })
-
-  it('rien de coché, rien de fait : pas de barre', () => {
-    setup([])
-    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
-  })
-})
 
 describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123)', () => {
   const info: WorktreeCycleView = {
@@ -159,6 +108,8 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     fireEvent.click(screen.getByTestId('worktree-merge'))
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     await settled('main-dirty-commit')
     expect((screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement).value).toBe(
       'docs: update notes.md'
@@ -201,6 +152,8 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     fireEvent.click(screen.getByTestId('worktree-merge'))
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     expect(screen.getAllByTestId('main-dirty-commit-file').map((li) => li.dataset.path)).toEqual(
       files.map((f) => f.path)
     )
@@ -242,6 +195,8 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     fireEvent.click(screen.getByTestId('worktree-merge'))
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     await settled('main-dirty-commit')
     uncheck('main-dirty-commit', '.env')
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
@@ -250,42 +205,5 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     expect(text('worktree-note')).toBe(
       'Fusionné dans main (commit de fusion). Vos modifications mises de côté n’ont pas pu revenir sans conflit (.env)\u00a0: elles restent dans git stash (abc1234).'
     )
-  })
-})
-
-describe('message de commit qui suit les cases cochées (0.11, D4)', () => {
-  const Bar = ({ selected }: { selected: CommitFile[] }) => (
-    <FolderCommitBar
-      conversationId="c1"
-      selected={selected}
-      commit={async () => ({ hash: 'a1', short: 'a1' })}
-      undo={async () => undefined}
-      onChanged={() => {}}
-    />
-  )
-  const both: CommitFile[] = [
-    { path: 'README.md', status: 'modified' },
-    { path: 'src/app.js', status: 'untracked' }
-  ]
-  const message = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
-
-  it('décocher met le message à jour ; curseur à la fin', async () => {
-    const { rerender } = render(<Bar selected={both} />)
-    fireEvent.click(screen.getByTestId('changes-commit'))
-    await settled('changes-commit')
-    expect(message().value).toBe('feat: add app.js, update README.md')
-    expect(message().selectionStart).toBe(message().value.length)
-    rerender(<Bar selected={[both[1] as CommitFile]} />)
-    expect(message().value).toBe('feat: add app.js')
-    expect(message().value).not.toContain('README')
-  })
-
-  it('retouché à la main : le texte de l’utilisateur reste quand on coche ou décoche', async () => {
-    const { rerender } = render(<Bar selected={both} />)
-    fireEvent.click(screen.getByTestId('changes-commit'))
-    await settled('changes-commit')
-    fireEvent.change(message(), { target: { value: 'docs: mon message' } })
-    rerender(<Bar selected={[both[1] as CommitFile]} />)
-    expect(message().value).toBe('docs: mon message')
   })
 })

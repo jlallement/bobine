@@ -60,11 +60,9 @@
   font-size: 12.5px;
 }
 
-.commit-chooser-list li.off .changes-name,
-.commit-chooser-list li.off .changes-dir {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+/* Rien n'est coché d'office (fiche 312) : un fichier coché ressort, les autres restent sobres. */
+.commit-chooser-list li.on .changes-name {
+  font-weight: 500;
 }
 
 .commit-chooser-tag {
@@ -106,4 +104,17 @@
 .worktree-cleanup-loss {
   color: var(--warn);
   font-weight: 500;
+}
+
+/* Fiche 312 (Q5) : les fichiers rangés par état, comme la vue Git. */
+.commit-chooser-list .commit-chooser-group {
+  padding: 6px 8px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.commit-chooser-list .commit-chooser-group:hover {
+  background: none;
 }

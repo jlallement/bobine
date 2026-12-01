@@ -1,0 +1,177 @@
+import { CircleCheck, Settings2, TriangleAlert } from 'lucide-react'
+import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatSample } from '@shared/commit-message'
+import { displayKeys } from '@shared/shortcuts'
+import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
+import { requestSettings } from '../../../open-settings'
+import { DraftLine } from '../CommitForm'
+import { useCommitMessage } from '../useCommitMessage'
+import '../../../commit-draft.css'
+
+/** Délai sans changement des cases avant que la rédaction par l'agent parte (fiche 312). */
+const DRAFT_DELAY_MS = 1200
+
+/** Le dernier commit fait d'ici, tant qu'il n'est ni défait ni remplacé. */
+export interface Committed {
+  hash: string
+  message: string
+  /** Poussé depuis : « Défaire » n'est plus possible. */
+  pushed?: boolean
+}
+
+export interface CommitDockHandle {
+  /** ⌘↵ depuis la liste. */
+  commit: () => void
+}
+
+/**
+ * Zone 4 de la vue Git (fiche 312, V1) : le pupitre, collé en bas. Le dernier commit (« Défaire »),
+ * la poussée (`push`), puis le message proposé, la pastille du format, l'avertissement « secret ? »
+ * et « Committer k fichiers » (⌘↵). Rien de coché et rien d'autre à dire : une seule phrase.
+ */
+export const CommitDock = forwardRef<
+  CommitDockHandle,
+  {
+    conversationId: string
+    /** Fichiers cochés, dans l'ordre de la liste. */
+    files: readonly CommitFile[]
+    busy: boolean
+    /** Un tour écrit dans ce dossier (E1) : la raison, « Committer » grisé. */
+    blocked?: string | undefined
+    committed?: Committed | undefined
+    /** Le dernier commit vient d'être défait : ses fichiers sont de nouveau à committer. */
+    undone?: boolean
+    error?: string | undefined
+    /** Ligne de « Pousser » ou « Publier » ; rien sans action. */
+    push?: ReactNode
+    onCommit: (message: string) => void
+    onUndo: (hash: string) => void
+  }
+>(function CommitDock(
+  { conversationId, files, busy, blocked, committed, undone, error, push, onCommit, onUndo },
+  ref
+) {
+  const { t } = useTranslation()
+  const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const ready = files.length > 0 && !!draft.message.trim() && !busy && !blocked
+  const commit = () => {
+    if (ready) onCommit(draft.message)
+  }
+  useImperativeHandle(ref, () => ({ commit }))
+  const secrets = files.filter((f) => looksSecret(f.path)).map((f) => f.path)
+  const style = draft.prefs.style
+  const format = [
+    style.conventional && t('changes.dock.format.conventional'),
+    style.gitmoji && t('changes.dock.format.gitmoji')
+  ]
+    .filter(Boolean)
+    .join(', ')
+  const card = undone ? (
+    <div className="git-committed" data-testid="changes-commit-note">
+      <CircleCheck size={14} aria-hidden />
+      <span className="git-committed-msg">{t('worktreeCycle.commit.undone')}</span>
+    </div>
+  ) : (
+    committed && (
+      <div className="git-committed" data-testid="changes-commit-note">
+        <CircleCheck size={14} aria-hidden />
+        <span className="git-hash">{committed.hash.slice(0, 7)}</span>
+        <span className="git-committed-msg" title={committed.message}>
+          {committed.message.split('\n')[0]}
+        </span>
+        {!committed.pushed && (
+          <button
+            type="button"
+            className="btn small ghost"
+            disabled={busy}
+            onClick={() => onUndo(committed.hash)}
+            data-testid="changes-commit-undo"
+          >
+            {t('worktreeCycle.commit.undo')}
+          </button>
+        )}
+      </div>
+    )
+  )
+  const compose =
+    files.length > 0 ? (
+      <div className="git-compose" data-testid="changes-commit-form">
+        <textarea
+          ref={field}
+          className="git-subject"
+          value={draft.message}
+          rows={1}
+          aria-label={t('worktreeCycle.commit.message')}
+          onChange={(e) => draft.setEdited(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              e.preventDefault()
+              commit()
+            }
+          }}
+          data-testid="changes-commit-message"
+        />
+        <DraftLine draft={draft} testid="changes-commit" />
+        {secrets.length > 0 && (
+          <div className="git-warn" role="status" data-testid="changes-commit-secret">
+            <TriangleAlert size={13} aria-hidden />
+            <span>
+              {t('changes.dock.secret', {
+                count: secrets.length,
+                names: secrets.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
+              })}
+            </span>
+          </div>
+        )}
+        <div className="git-dock-foot">
+          <button
+            type="button"
+            className="git-format"
+            title={t('changes.dock.format.title', {
+              format: format || t('changes.dock.format.plain')
+            })}
+            onClick={() => requestSettings('general')}
+            data-testid="changes-commit-format"
+          >
+            <Settings2 size={11} aria-hidden /> <span className="mono">{formatSample(style)}</span>
+          </button>
+          <span className="grow" />
+          <button
+            type="button"
+            className="btn small primary"
+            disabled={!ready}
+            onClick={commit}
+            data-testid="changes-commit-confirm"
+          >
+            {t('changes.dock.commit', { count: files.length })} <kbd>{displayKeys('⌘↩')}</kbd>
+          </button>
+        </div>
+        {blocked && (
+          <p className="git-reason" data-testid="changes-commit-blocked">
+            {blocked}
+          </p>
+        )}
+      </div>
+    ) : !card && !push ? (
+      <p className="git-placeholder" data-testid="changes-commit-empty">
+        {t('changes.dock.empty')}
+      </p>
+    ) : null
+  const parts = [card, push, compose].filter(Boolean)
+  return (
+    <div className="git-dock" data-testid="changes-commit-bar">
+      {error && (
+        <div role="alert" className="browser-error git-error" data-testid="changes-commit-error">
+          {error}
+        </div>
+      )}
+      {parts.map((part, i) => (
+        <div key={i} className="git-dock-part">
+          {part}
+        </div>
+      ))}
+    </div>
+  )
+})

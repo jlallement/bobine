@@ -2326,6 +2326,108 @@ export type FrResources = {
         readonly confirm: '{{branch}} est une branche principale : la publication demande une confirmation.'
         readonly worktree: 'Dans un worktree, la barre du cycle pousse la branche avec sa PR.'
       }
+      readonly button: 'Pousser'
+      readonly ahead_one: '{{count}} commit à pousser vers <mono>{{upstream}}</mono>'
+      readonly ahead_many: '{{count}} commits à pousser vers <mono>{{upstream}}</mono>'
+      readonly ahead_other: '{{count}} commits à pousser vers <mono>{{upstream}}</mono>'
+      readonly busy: 'Envoi vers <mono>{{upstream}}</mono>…'
+      readonly pushed: 'Poussé vers <mono>{{upstream}}</mono>'
+      readonly published: 'Publiée : <mono>{{upstream}}</mono>, suivie désormais'
+      readonly noUndo: 'Après la poussée, « Défaire » n’est plus possible.'
+      readonly behind_one: 'En retard d’un commit sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
+      readonly behind_many: 'En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
+      readonly behind_other: 'En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
+      readonly copy: 'Copier'
+      readonly openTerminal: 'Ouvrir le terminal'
+      readonly manual: 'Pas de branche suivie, et plusieurs dépôts distants ({{remotes}}) : publiez au terminal.'
+      readonly publish: {
+        readonly untracked: '<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant'
+        readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
+        readonly button: 'Publier sur {{remote}}'
+        readonly follow: 'Suivre {{remote}}/{{branch}} et pousser'
+        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.'
+        readonly noteExisting: '<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.'
+        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.'
+        readonly confirmButton: 'Publier {{branch}}'
+      }
+      readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
+      readonly refusal: {
+        readonly behind: '<strong>{{what}} refusée</strong> : <mono>{{upstream}}</mono> a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.'
+        readonly remote: '<strong>{{what}} refusée</strong> par le serveur (branche protégée, règle du dépôt). Sa réponse, en entier :'
+        readonly auth: '<strong>{{what}} refusée</strong> : git n’a pas pu s’authentifier. Bobine ne demande jamais d’identifiants ; poussez une fois depuis votre éditeur ou un terminal connecté.'
+        readonly ssh: '<strong>{{what}} refusée</strong> : le serveur a refusé la clé SSH. Poussez une fois depuis votre éditeur ou un terminal où la clé est chargée.'
+        readonly hook: '<strong>{{what}} arrêtée</strong> par le crochet <code>pre-push</code> du dépôt. Sa sortie, telle quelle :'
+        readonly network: '<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.'
+        readonly timeout: '<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.'
+        readonly other: '<strong>{{what}} refusée</strong>. La réponse de git, en entier :'
+      }
+    }
+    readonly git: {
+      readonly mode: {
+        readonly label: 'Ranger par'
+        readonly state: 'État'
+        readonly folder: 'Dossier'
+      }
+      readonly picked_one: '<b>{{checked}}</b> sur {{total}} coché'
+      readonly picked_many: '<b>{{checked}}</b> sur {{total}} cochés'
+      readonly picked_other: '<b>{{checked}}</b> sur {{total}} cochés'
+      readonly nothingPicked: 'rien de coché'
+      readonly since_one: '{{count}} changement depuis le dernier commit'
+      readonly since_many: '{{count}} changements depuis le dernier commit'
+      readonly since_other: '{{count}} changements depuis le dernier commit'
+      readonly news_one: 'dont {{count}} nouveau'
+      readonly news_many: 'dont {{count}} nouveaux'
+      readonly news_other: 'dont {{count}} nouveaux'
+      readonly section: {
+        readonly modified: 'Modifiés'
+        readonly new: 'Nouveaux'
+        readonly deleted: 'Supprimés'
+      }
+      readonly root: '(racine)'
+      readonly checkAll: 'cocher les {{count}}'
+      readonly uncheckAll: 'tout décocher'
+      readonly unfoldToCheck: 'Dépliez pour cocher'
+      readonly noAll: 'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
+      readonly checkSection: 'Cocher toute la section {{name}}'
+      readonly showDiff: 'Afficher le diff de {{path}}'
+      readonly word: {
+        readonly new: 'nouveau'
+        readonly deleted: 'supprimé'
+        readonly renamed: 'renommé'
+      }
+      readonly appeared: 'apparu depuis'
+      readonly appearedHint: 'Apparu pendant votre relecture : jamais coché d’office.'
+      readonly appearedNote_one: '{{count}} fichier est apparu pendant votre relecture : il n’est pas coché.'
+      readonly appearedNote_many: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.'
+      readonly appearedNote_other: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.'
+      readonly truncated: '{{shown}} premiers fichiers sur {{total}} : committez le reste depuis un terminal.'
+      readonly turn: '{{name}} écrit encore dans ce dossier : la liste peut changer.'
+      readonly keys: {
+        readonly browse: 'parcourir'
+        readonly space: 'Espace'
+        readonly check: 'cocher'
+        readonly diff: 'diff'
+        readonly commit: 'committer'
+        readonly close: 'Ne plus montrer la légende du clavier'
+      }
+      readonly openTerminal: 'Ouvrir le terminal'
+    }
+    readonly dock: {
+      readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
+      readonly commit_one: 'Committer {{count}} fichier'
+      readonly commit_many: 'Committer {{count}} fichiers'
+      readonly commit_other: 'Committer {{count}} fichiers'
+      readonly secret_one: '{{names}} est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.'
+      readonly secret_many: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
+      readonly secret_other: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
+      readonly turnCommit: '{{name}} travaille encore dans ce dossier : committez à la fin de son tour.'
+      readonly turnPush: '{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.'
+      readonly format: {
+        readonly title: 'Format : {{format}} — Réglages › Général'
+        readonly conventional: 'Conventional Commits'
+        readonly gitmoji: 'gitmoji'
+        readonly plain: 'phrase simple'
+      }
     }
   }
   readonly install: {
@@ -3106,6 +3208,11 @@ export type FrResources = {
       readonly recall: {
         readonly label: 'Dans une zone vide, reprendre le dernier message en attente'
       }
+      readonly gitBrowse: { readonly label: 'Vue Git : parcourir les fichiers' }
+      readonly gitCheck: { readonly keys: 'Espace'; readonly label: 'Vue Git : cocher le fichier' }
+      readonly gitDiff: { readonly label: 'Vue Git : déplier ou replier le diff' }
+      readonly gitCheckShown: { readonly label: 'Vue Git : cocher les fichiers affichés' }
+      readonly gitCommit: { readonly label: 'Vue Git : committer les fichiers cochés' }
     }
   }
   readonly activity: {

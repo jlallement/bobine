@@ -26,6 +26,10 @@ export async function gitSuite(scheme) {
   git('add', '.')
   git('commit', '-q', '-m', 'init')
   git('checkout', '-q', '-b', 'feat')
+  // Fiche 312 : un `origin` nu local, jamais un vrai distant, pour « Publier » et « Pousser ».
+  const origin = join(dir, 'origin.git')
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+  git('remote', 'add', 'origin', origin)
   // Verrou de fin de tour de l'agent factice (`docs/mock-agent.md`) : la réponse reste en cours le
   // temps de la mesure, quelle que soit la vitesse de l'agent (fiche 279).
   const turnLock = join(dir, 'verrou')
@@ -82,32 +86,46 @@ export async function gitSuite(scheme) {
         check(true, 'clic sur la branche : « Modifications » sur l’état git, 2 fichiers')
         await ui.shot('73-branche-modifications')
 
-        // « Committer » hors worktree (fiche 123) : fichiers cochés, message proposé, « Défaire » ;
-        // ni « Ouvrir une PR » ni « Fusionner ».
+        // Vue Git (fiche 312, V1) : rien de coché, rangé par état, le pupitre dit une seule phrase ;
+        // ni « Ouvrir une PR » ni « Fusionner » hors worktree.
+        const files = `[...document.querySelectorAll('[data-testid=changes-file]')]`
+        const row = (path) => `${files}.find((r) => r.dataset.path === ${JSON.stringify(path)})`
+        const box = (path) => `${row(path)}.querySelector('[data-testid=changes-check]')`
         check(
-          (await ui.ev(`document.querySelectorAll('[data-testid=changes-check]').length`)) === 2 &&
-            (await ui.ev(`!!${ui.$('changes-commit')}`)) &&
+          (await ui.ev(`${files}.every((r) => !r.querySelector('input').checked)`)) &&
+            (await ui.ev(`!!${ui.$('changes-commit-empty')}`)) &&
+            (await ui.ev(
+              `[...document.querySelectorAll('[data-testid=git-section]')].map((s) => s.dataset.key).join()`
+            )) === 'state:modified,state:new' &&
             !(await ui.ev(`!!${ui.$('worktree-pr')} || !!${ui.$('worktree-merge')}`)),
-          'vue Git hors worktree : cases à cocher et « Committer », sans PR ni fusion'
+          'vue Git hors worktree : rien de coché, sections par état, sans PR ni fusion'
         )
-        const appRow = `[...document.querySelectorAll('[data-testid=changes-file]')].find((r) => r.innerText.includes('app.js'))`
-        await ui.click(`${appRow}.querySelector('[data-testid=changes-check]')`)
-        await ui.waitFor(
-          `${ui.$('changes-commit')}.innerText === ${JSON.stringify(L('worktreeCycle.commit.actionCount', { count: 1 }))}`
-        )
-        await ui.click(ui.$('changes-commit'))
-        await ui.waitFor(`!!${ui.$('changes-commit-message')}`)
-        // Fiche 246 : le message est rédigé par l'agent (factice) d'après le fichier coché.
+        await ui.shot('312-git-rien-coche')
+        // Le chevron déplie le diff, chemin complet en tête.
+        await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-chevron]')`)
+        await ui.waitFor(`${ui.$('git-diff-path')}?.innerText.startsWith('src/app.js')`)
+        await ui.shot('312-git-diff-deplie')
+        await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-name]')`)
+        await ui.waitFor(`!${ui.$('git-diff-path')}`)
+        // Mode Dossier, puis retour à « État ».
+        await ui.click(ui.$('git-mode-folder'))
+        await ui.waitFor(`${ui.$('git-section')}?.dataset.key === 'dir:'`)
+        await ui.shot('312-git-mode-dossier')
+        await ui.click(ui.$('git-mode-state'))
+
+        // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
+        await ui.click(box('README.md'))
+        await ui.waitFor(`${ui.$('changes-commit-message')}?.value === 'docs: update README.md'`)
         const draft = `${ui.$('changes-commit-draft')}?.dataset.state`
         await ui.waitFor(`${draft} === 'agent'`, 15000)
         const message = `${ui.$('changes-commit-message')}.value`
         // Cocher puis décocher src/app.js : « les fichiers cochés ont changé », puis plus rien.
         const line = `${ui.$('changes-commit-draft')}.innerText`
-        await ui.click(`${appRow}.querySelector('[data-testid=changes-check]')`)
+        await ui.click(box('src/app.js'))
         await ui.waitFor(
           `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
         )
-        await ui.click(`${appRow}.querySelector('[data-testid=changes-check]')`)
+        await ui.click(box('src/app.js'))
         await ui.waitFor(
           `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
         )
@@ -118,13 +136,80 @@ export async function gitSuite(scheme) {
         await ui.shot('123-committer-hors-worktree')
         await ui.click(ui.$('changes-commit-confirm'))
         await ui.waitFor(`!!${ui.$('changes-commit-undo')}`)
-        await ui.waitFor(`document.querySelectorAll('[data-testid=changes-file]').length === 1`)
+        await ui.waitFor(`${files}.length === 1`)
+        // Sans branche suivie et avec un seul distant : « Publier sur origin » (fiche 312, D8).
+        await ui.waitFor(`!!${ui.$('changes-publish')}`)
         await ui.shot('123-committe-hors-worktree')
         await ui.click(ui.$('changes-commit-undo'))
         await ui.waitFor(
           `${ui.$('changes-commit-note')}?.innerText === ${JSON.stringify(L('worktreeCycle.commit.undone'))}`
         )
-        await ui.waitFor(`document.querySelectorAll('[data-testid=changes-file]').length === 2`)
+        await ui.waitFor(`${files}.length === 2`)
+
+        // Committer les deux (« cocher les N » par section), puis publier la branche.
+        await ui.ev(
+          `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
+        )
+        await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
+        await ui.click(ui.$('changes-commit-confirm'))
+        await ui.waitFor(`${files}.length === 0 && !!${ui.$('changes-publish')}`)
+        await ui.shot('312-publier')
+        await ui.click(ui.$('changes-publish'))
+        await ui.waitFor(`!!${ui.$('changes-push-done')}`, 30000)
+        check(
+          git('rev-parse', 'feat') ===
+            execFileSync('git', ['rev-parse', 'feat'], { cwd: origin }).toString().trim() &&
+            !(await ui.ev(`!!${ui.$('changes-commit-undo')}`)),
+          'branche publiée sur l’origin local, « Défaire » parti'
+        )
+        await ui.shot('312-publiee')
+
+        // Un collègue pousse entre-temps ; un fichier apparaît pendant la relecture (E3).
+        const other = join(dir, 'collegue')
+        execFileSync('git', ['clone', '-q', '-b', 'feat', origin, other])
+        writeFileSync(join(other, 'COLLEGUE.md'), 'poussé avant nous\n')
+        execFileSync(
+          'git',
+          ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'add', '.'],
+          { cwd: other }
+        )
+        execFileSync(
+          'git',
+          [
+            '-c',
+            'user.name=e2e',
+            '-c',
+            'user.email=e2e@example.invalid',
+            'commit',
+            '-qm',
+            'collègue'
+          ],
+          { cwd: other }
+        )
+        execFileSync('git', ['push', '-q'], { cwd: other })
+        await ui.send('/scenario git-apparu')
+        await ui.ready()
+        await ui.waitFor(`!!${ui.$('git-appeared')}`)
+        check(
+          !(await ui.ev(`${box('tmp/essai-2.txt')}.checked`)),
+          'E3 : un fichier apparu pendant la relecture n’est pas coché'
+        )
+        await ui.shot('312-apparu-depuis')
+        await ui.click(box('tmp/essai-2.txt'))
+        await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
+        await ui.click(ui.$('changes-commit-confirm'))
+        await ui.waitFor(`!!${ui.$('changes-push-button')}`)
+        await ui.shot('312-pousser')
+        await ui.click(ui.$('changes-push-button'))
+        await ui.waitFor(`${ui.$('changes-push-refused')}?.dataset.refusal === 'behind'`, 30000)
+        check(
+          (await ui.ev(`${ui.$('changes-push-output')}.innerText`)).includes('[rejected]') &&
+            (await ui.ev(`!${ui.$('changes-push-button')}.classList.contains('primary')`)),
+          'refus « fetch first » : la sortie de git entière, « Pousser » en contour, rien de forcé'
+        )
+        await ui.ev(`${ui.$('changes-push-refused')}.scrollIntoView({ block: 'end' }), true`)
+        await ui.shot('312-refus-fetch-first')
+
         await ui.click(ui.$('changes-toggle'))
         await ui.waitFor(`!${ui.$('side-panel')}`)
         await ui.click(ui.$('changes-toggle'))

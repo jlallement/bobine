@@ -258,6 +258,8 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     const { type, change, send, commitFolder } = setup()
     await type('@front-architect construisez la page')
     await change('launch-line-commit')
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     await waitFor(() =>
       expect(
         (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
@@ -279,6 +281,8 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     const { type, change, line } = setup()
     await type('@front-architect construisez la page')
     await change('launch-line-commit')
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     const segment = screen.getByTestId('launch-line')
     expect(segment.className).not.toContain('warn')
     expect(segment.dataset.choice).toBe('commit')
@@ -316,6 +320,8 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     const { type, change, enter, send } = setup()
     await type('@front-architect construisez la page')
     await change('launch-line-commit')
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     await enter()
     expect(send).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(screen.getByTestId('launch-line-commit-confirm'))
@@ -331,6 +337,8 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     })
     await type('@front-architect construisez la page')
     await change('launch-line-commit')
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     fireEvent.click(
       screen
         .getAllByTestId('launch-line-commit-file')
@@ -412,6 +420,8 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     commitFolder.mockRejectedValue(new Error('pre-commit refusé'))
     await type('@front-architect construisez la page')
     await change('launch-line-commit')
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     await waitFor(() =>
       expect(
         (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
