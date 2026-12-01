@@ -139,3 +139,27 @@ essai rouge d'abord (sauf mention) :
 
 Fichiers en plus : `in-flight.ts` (nouveau), `session-cost.ts`, `session-list.ts`, `cost-cap.ts`,
 `manager.ts` (un crochet `costWatched`, deux lignes).
+
+### 2026-12-01 — seconde revue (`revue-315-317.md`, « Seconde revue »)
+
+Verdict « bon pour la fusion » ; trois régressions faibles corrigées avant, chacune avec un essai
+rouge puis vert :
+
+- **R1 — message tapé pendant l'attente du coût** : l'hôte était prêt, le message partait aussitôt,
+  devant la file et sans attendre le coût (au-delà du plafond possible). `send()` le met en file
+  tant qu'un envoi attend la lecture du coût (`SessionCost.deferring`) ; il part avec elle, ou à la
+  fin du tour de la réponse tardive retenue qui la précède. Essai `agent-host-cost-wait` (factice
+  « comme Bob », `--cout-bob-delai 2000`, essai du relecteur).
+- **R2 — minuteur de `defer` lié à sa lecture** : armé pendant une lecture, il est réarmé pour la
+  suivante, et l'abandon de l'attente ne vise que la lecture où il a été armé. Sinon le tour
+  suivant (court) retrouvait l'ancien trou de F7. Essai unitaire `session-cost` (minuteurs
+  simulés).
+- **R3 — `stop()` vide les envois retenus** (`clearDeferred`) : une relance du même hôte ne fait
+  plus partir seule une file qui doit attendre l'utilisateur (fiche 043). Essai unitaire
+  `session-cost` (pas de rouge observable par l'hôte : la méthode n'existait pas).
+- **Mineur** : « Envoyer maintenant » pendant l'attente met la réponse tardive retenue en tête de la
+  file (`adopt(…, true)`), avant le message choisi (avant : après). Essai `agent-host-cost-wait`.
+
+Place faite dans `agent-host.ts` (plafond de 1 050 lignes) : `watched` passé une fois à
+`SessionCost` au lieu de chaque appel, `compactCommand()` remplacé par `compactCommandOf` sur
+place. Aucun changement de comportement.
