@@ -25,18 +25,26 @@ export function useAnimatedImagesPaused(): boolean {
   return paused
 }
 
-/** Formats d'image qui peuvent être animés. */
+/** Formats d'image qui peuvent être animés, par type ou par extension du nom de fichier. */
 const ANIMATED = new Set(['image/gif', 'image/webp', 'image/apng'])
-export const mayBeAnimated = (mimeType: string): boolean => ANIMATED.has(mimeType.toLowerCase())
+const ANIMATED_NAME = /\.(gif|webp|apng)$/i
+export const mayBeAnimated = (mimeTypeOrName: string): boolean =>
+  ANIMATED.has(mimeTypeOrName.toLowerCase()) || ANIMATED_NAME.test(mimeTypeOrName)
 
 /**
- * Source à montrer en vignette : la première image figée quand le système demande des images
- * animées en pause ; l'original sinon, ou tant que l'image figée n'est pas prête. Le grand format
- * (choix de l'utilisateur) joue l'animation.
+ * Source à montrer : la première image figée quand le système demande des images animées en
+ * pause, l'original sinon, ou quand `play` (l'utilisateur a choisi de la voir jouer). Tant que
+ * l'image figée se prépare, `pending` : la place est gardée, rien ne joue à l'écran (`opacity: 0` ;
+ * l'image reste dans l'arbre d'accessibilité, avec son nom).
+ * Image qui ne se fige pas (décodage, canevas refusé) : l'original.
  */
-export function useStillSource(src: string, mimeType: string): { src: string; still: boolean } {
+export function useStillSource(
+  src: string,
+  mimeTypeOrName: string,
+  play = false
+): { src: string; still: boolean; pending: boolean } {
   const paused = useAnimatedImagesPaused()
-  const wanted = paused && mayBeAnimated(mimeType)
+  const wanted = paused && !play && mayBeAnimated(mimeTypeOrName)
   const [still, setStill] = useState<{ for: string; src: string | null } | null>(null)
   useEffect(() => {
     if (!wanted) return
@@ -46,6 +54,12 @@ export function useStillSource(src: string, mimeType: string): { src: string; st
       live = false
     }
   }, [src, wanted])
-  const frame = wanted && still?.for === src ? still.src : null
-  return frame ? { src: frame, still: true } : { src, still: false }
+  if (!wanted) return { src, still: false, pending: false }
+  if (still?.for !== src) return { src, still: false, pending: true }
+  return still.src
+    ? { src: still.src, still: true, pending: false }
+    : { src, still: false, pending: false }
 }
+
+/** Style d'une image dont la version figée se prépare : sa place, sans rien montrer qui joue. */
+export const pendingStyle = (pending: boolean) => (pending ? ({ opacity: 0 } as const) : undefined)

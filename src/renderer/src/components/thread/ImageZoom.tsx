@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DraggedImage } from '@shared/images'
-import { useStillSource } from '../../animated-images'
+import { pendingStyle, useStillSource } from '../../animated-images'
 import '../../thread-extras.css'
 
 /**
@@ -42,7 +42,13 @@ export function ZoomableImage({
         data-still={thumb.still || undefined}
         data-testid="image-zoom-open"
       >
-        <img src={thumb.src} alt={alt} draggable onDragStart={(e) => dragOut(e, image)} />
+        <img
+          src={thumb.src}
+          alt={alt}
+          style={pendingStyle(thumb.pending)}
+          draggable
+          onDragStart={(e) => dragOut(e, image)}
+        />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
