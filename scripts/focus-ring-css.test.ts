@@ -1,0 +1,151 @@
+/**
+ * Anneau de focus (fiche 321) : toute règle `:focus…` qui trace un contour coloré prend
+ * `--focus-ring` (l'accent plein, 3:1 au moins sur chaque fond ; le texte en contraste élevé),
+ * jamais l'accent à 60 % d'opacité qui tombait sous le seuil en clair. Balayage des feuilles.
+ */
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Toutes les feuilles du renderer, lues sur le disque : dans les essais de composants, seules
+ * quelques feuilles sont lisibles par `?raw` (`vitest.config.ts`), les autres y sont vides.
+ */
+const dir = join(import.meta.dirname, '..', 'src', 'renderer', 'src')
+const sheets: Record<string, string> = Object.fromEntries(
+  (readdirSync(dir, { recursive: true }) as string[])
+    .filter((f) => f.endsWith('.css') && !f.endsWith('themes.generated.css'))
+    .map((f) => [`./${relative(dir, join(dir, f))}`, readFileSync(join(dir, f), 'utf8')])
+)
+
+/** Règles dont un sélecteur vise le focus et qui posent un contour ou un anneau. */
+function focusRules(css: string): { selector: string; body: string }[] {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  return [...flat.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    .map((m) => ({ selector: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+    .filter((r) => r.selector.includes(':focus') && /outline\s*:\s*\d/.test(r.body))
+}
+
+describe('anneau de focus (fiche 321)', () => {
+  it('les feuilles sont lues', () => {
+    expect(Object.keys(sheets).length).toBeGreaterThan(10)
+  })
+
+  it('jamais l’accent transparent ou brut : --focus-ring', () => {
+    const offenders = Object.entries(sheets).flatMap(([file, css]) =>
+      focusRules(css)
+        .filter((r) => /outline\s*:[^;]*var\(--accent\)/.test(r.body))
+        .map((r) => `${file} : ${r.selector}`)
+    )
+    expect(offenders).toEqual([])
+  })
+
+  it('l’anneau global de la page est --focus-ring', () => {
+    const global = focusRules(sheets['./styles.css'] ?? '').find(
+      (r) => r.selector === ':focus-visible'
+    )
+    expect(global?.body).toContain('outline: 2px solid var(--focus-ring);')
+  })
+})
+
+/** Toutes les règles d'une feuille, commentaires retirés (celles d'un `@media` comprises). */
+function rules(css: string): { selector: string; body: string }[] {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  return [...flat.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((m) => ({
+    selector: (m[1] ?? '').replace(/^\s*@media[^{]*$/m, '').trim(),
+    body: m[2] ?? ''
+  }))
+}
+
+const a11y = sheets['./a11y.css'] ?? ''
+const flatA11y = a11y.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
+/** Classes citées dans les règles de focus d'`a11y.css` (anneau `--focus-ring`). */
+const ringed = rules(a11y)
+  .filter((r) => r.selector.includes('focus-visible') && r.body.includes('var(--focus-ring)'))
+  .flatMap((r) => r.selector.match(/\.[a-z][\w-]*/g) ?? [])
+/** Bloc `prefers-contrast: more` d'`a11y.css`. */
+const contrastBlock = flatA11y.slice(flatA11y.indexOf('@media (prefers-contrast: more)'))
+const contrastControls = rules(contrastBlock)
+  .filter((r) => r.body.includes('border-color: var(--border-strong)'))
+  .flatMap((r) => r.selector.match(/\.[a-z][\w-]*(?: [a-z]+)?/g) ?? [])
+/** Première classe d'un sélecteur (le composant visé). */
+const firstClass = (selector: string) => selector.match(/\.[a-z][\w-]*/)?.[0] ?? selector
+
+/**
+ * Indicateurs de focus laissés tels quels, avec leur raison : la saisie a son propre liseré (fiche
+ * 311), les éléments de menu et les résultats suivent le motif de sélection (fond) de leurs listes.
+ */
+const FOCUS_EXEMPT: Record<string, string> = {
+  '.composer': 'liseré de la saisie au focus (fiche 311)',
+  '.menu-item': 'élément de menu Radix : surbrillance de la sélection',
+  '.files-hit': 'option de la recherche de fichiers : surbrillance de la sélection',
+  '.model-list': 'liste à option active (aria-activedescendant)',
+  '.roundtable-menu-list': 'liste à option active (aria-activedescendant)',
+  '.dialog': 'conteneur du dialogue, jamais atteint au clavier',
+  '.page-frozen': 'capture figée de la page annotée, pas un contrôle',
+  '.theme-choice': 'vignette du thème : anneau sur la vignette (.theme-thumb)',
+  '.chip': 'focus à la souris seulement (:not(:focus-visible))',
+  '[data-work-anchor]': 'focus à la souris seulement (:not(:focus-visible))',
+  '.file-code': 'zone de code défilante, pas un contrôle'
+}
+
+describe('focus par bordure et contraste élevé des contrôles (revue de la fiche 321)', () => {
+  it('a11y.css est chargée et ses anneaux prennent --focus-ring', () => {
+    expect(a11y).not.toBe('')
+    expect(ringed.length).toBeGreaterThan(8)
+  })
+
+  it('aucun focus dit seulement par un bord, une ombre ou rien : anneau --focus-ring', () => {
+    const missing = Object.entries(sheets).flatMap(([file, css]) =>
+      file === './a11y.css'
+        ? []
+        : rules(css)
+            .filter((r) => r.selector.includes(':focus') && !r.selector.includes(':not(:focus'))
+            .filter(
+              (r) =>
+                /outline\s*:\s*(none|0)\b/.test(r.body) ||
+                (/(border(-[a-z]+)?-color|box-shadow)\s*:/.test(r.body) &&
+                  !/outline\s*:/.test(r.body))
+            )
+            .map((r) => firstClass(r.selector))
+            .filter((c) => !ringed.includes(c) && !(c in FOCUS_EXEMPT))
+            .map((c) => `${file} : ${c}`)
+    )
+    expect(missing).toEqual([])
+  })
+
+  it('contraste élevé : tout contrôle bordé de --border passe à --border-strong', () => {
+    const EXEMPT = new Set([
+      '.work-group', // bouton d'action : fond plein, le bord n'est pas sa limite
+      '.worktree-actions', // bouton grisé : non actif (WCAG 1.4.11 ne s'applique pas)
+      '.composer-capture-problem' // avis, pas un contrôle
+    ])
+    const missing = Object.entries(sheets).flatMap(([file, css]) =>
+      file === './a11y.css'
+        ? []
+        : rules(css)
+            .filter(
+              (r) =>
+                /border(-[a-z]+)?\s*:[^;]*var\(--border\)/.test(r.body) &&
+                /input|textarea|select|search|field|composer|address|editor|button|comment/.test(
+                  r.selector
+                ) &&
+                !/:focus|:hover|@media/.test(r.selector)
+            )
+            .flatMap((r) => r.selector.split(',').map((s) => s.trim()))
+            .filter((s) => !EXEMPT.has(firstClass(s)))
+            .filter(
+              (s) =>
+                !contrastControls.some(
+                  (c) => s === c || s.startsWith(`${c} `) || s.startsWith(`${c}.`)
+                )
+            )
+            .map((s) => `${file} : ${s}`)
+    )
+    expect(missing).toEqual([])
+  })
+
+  it('contraste élevé : le haut du fil n’est plus estompé', () => {
+    expect(contrastBlock).toContain(':root .main-header::after { animation: none; opacity: 0; }')
+  })
+})
