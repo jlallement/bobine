@@ -217,6 +217,14 @@ describe('Approbations : groupes, listes, fichier illisible (fiche 215)', () => 
     )
   })
 
+  it('fiche 318 : sous les refusées, la règle est dite garde-fou, pas barrière', async () => {
+    get.mockResolvedValue({ ok: true, rules: view() })
+    render(<ApprovalRulesPage profile={profile} />)
+    const limit = await screen.findByTestId('denied-limit')
+    expect(limit.textContent).toContain('pas une barrière de sécurité')
+    expect(limit.textContent).toContain('carte d’accord')
+  })
+
   it('interrupteur « Liste de tâches » : le changement part au main, la page suit', async () => {
     get.mockResolvedValue({ ok: true, rules: view() })
     const enabled = view({

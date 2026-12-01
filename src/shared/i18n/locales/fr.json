@@ -5852,6 +5852,7 @@
       "defaultNote": "Votre fichier n’a pas encore de liste : Bob utilise celle-ci. Ajouter, modifier ou retirer une commande l’écrit dans le fichier, avec ces commandes, comme le fait Bob IDE.",
       "securityNote": "Bob IDE fait aussi vérifier chaque commande par un modèle avant de la lancer. Cette vérification n’a pas lieu quand Bob travaille dans Bobine : une commande de cette liste y passe sans elle.",
       "deniedHint": "Bob refuse ces commandes sans vous les montrer, dans tous vos projets.",
+      "deniedLimit": "Une règle de refus évite les accidents ; ce n’est pas une barrière de sécurité : l’agent peut écrire une commande autrement. La carte d’accord reste la protection.",
       "unreadableHint": "Bobine ne peut pas montrer ses règles et n’y écrit rien. Corrigez-le (ou ouvrez Bob IDE), puis relisez-le.",
       "reload": "Relire",
       "cardsHidden": "Sur les cartes de commande, « Pour tous les projets » est masqué tant que le fichier est illisible.",

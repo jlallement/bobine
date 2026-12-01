@@ -5598,6 +5598,7 @@
       "defaultNote": "Your file has no list yet, so Bob uses this one. Adding, editing or removing a command writes it to the file along with these commands, as Bob IDE does.",
       "securityNote": "Bob IDE also has a model check each command before running it. That check doesn’t happen when Bob works in Bobine: a command on this list runs there without it.",
       "deniedHint": "Bob denies these commands without showing them to you, in all your projects.",
+      "deniedLimit": "A deny rule prevents accidents; it isn’t a security barrier: the agent can write a command another way. The approval card remains your protection.",
       "unreadableHint": "Bobine can’t show its rules and won’t write to it. Fix it (or open Bob IDE), then reload it.",
       "reload": "Reload",
       "cardsHidden": "On command requests, “For all projects” is hidden while the file can’t be read.",
