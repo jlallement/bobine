@@ -179,3 +179,9 @@ importante.
 
   Restent soumis à l'utilisateur par le tech lead : le seuil de 200 caractères, et les commandes
   autorisées une à une qui restent seules.
+- 2026-12-01 — Mesure refaite après la revue (`313-revue/mesures/apres-revue/`, film
+  `313-revue/film-fil-b-avant-gauche-apres-revue-droite.mp4`) : B, C, D inchangés (4, 3 et 4
+  lignes, 0 saut). B au bas d'un fil long : toujours aucun défilement pendant les 40 commandes ;
+  à la fin du tour, −50 px puis +54 px à 10 ms d'écart (plancher lâché, bas rattrapé), puis
+  −54 px comme avant la 313 (fin de « Travaille… »). Le rendu du groupe et de son bilan est sorti
+  dans `ToolGroupEntry.tsx` (taille de `Transcript`, fiche 089).
