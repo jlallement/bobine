@@ -2,7 +2,7 @@
 # Electron obtenu ailleurs (fiche 065) : sur un Mac au réseau verrouillé, le script d'installation
 # d'Electron ne peut pas le télécharger. On lui donne l'archive (ou l'app) récupérée autrement.
 #
-#   pnpm electron-local ~/Downloads/electron-v45.4.1-darwin-arm64.zip   empreinte SHA-256 vérifiée
+#   pnpm electron-local ~/Downloads/electron-v45.5.0-darwin-arm64.zip   empreinte SHA-256 vérifiée
 #   pnpm electron-local ~/Downloads/Electron.app                         version vérifiée seulement
 #
 # Deux versions acceptées (fiche 288, ADR-0074) : celle du projet (empreintes du paquet npm

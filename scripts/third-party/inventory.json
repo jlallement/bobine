@@ -1,5 +1,5 @@
 {
-  "electron": "45.4.1",
+  "electron": "45.5.0",
   "bundled": [
     {
       "name": "@agentclientprotocol/sdk",
@@ -473,7 +473,7 @@
     },
     {
       "name": "i18next",
-      "version": "27.2.4",
+      "version": "27.2.10",
       "in": ["main", "renderer"]
     },
     {
@@ -533,7 +533,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.77.0",
+      "version": "1.84.0",
       "in": ["renderer"]
     },
     {
@@ -608,7 +608,7 @@
     },
     {
       "name": "mermaid",
-      "version": "12.3.0",
+      "version": "12.4.0",
       "in": ["renderer"]
     },
     {
@@ -798,7 +798,7 @@
     },
     {
       "name": "rolldown",
-      "version": "1.2.19",
+      "version": "1.3.4",
       "in": ["main", "renderer"]
     },
     {
@@ -908,7 +908,7 @@
     },
     {
       "name": "vite",
-      "version": "8.3.8",
+      "version": "8.4.0",
       "in": ["renderer"]
     },
     {
