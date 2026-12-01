@@ -1,5 +1,5 @@
 import { Ban, Check, ClipboardList, ExternalLink, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import type { ElicitationSchema } from '../../../../shared/acp-sdk.mts'
 import type { ElicitationAnswer } from '@shared/agent'
 import { choicesOf, validateElicitationContent } from '@shared/elicitation'
@@ -147,6 +147,7 @@ function ElicitationForm({
   const { t } = useTranslation()
   const [values, setValues] = useState<Values>(() => initialValues(schema))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const errorBase = useId()
   const required = new Set(schema.required ?? [])
   const set = (key: string, value: unknown) => {
     setValues((v) => ({ ...v, [key]: value }))
@@ -187,7 +188,7 @@ function ElicitationForm({
                 id={`f-${key}`}
                 label={label}
                 property={p}
-                {...(errors[key] ? { errorId: `f-${key}-error` } : {})}
+                {...(errors[key] ? { errorId: `${errorBase}-${key}-error` } : {})}
                 value={values[key]}
                 onChange={(v) => set(key, v)}
               />
@@ -195,7 +196,7 @@ function ElicitationForm({
                 <div className="field-help">{p['description']}</div>
               )}
               {errors[key] && (
-                <div className="field-error" role="alert" id={`f-${key}-error`}>
+                <div className="field-error" role="alert" id={`${errorBase}-${key}-error`}>
                   {errors[key]}
                 </div>
               )}
