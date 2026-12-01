@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commandCoverage, commandParts, commandRuleVerdict, deniedPart } from './approval-rules'
 import { shellParts } from './shell-parts'
+import { MAX_COMMAND_LENGTH } from './command-wrappers'
 
 /**
  * Fiche 318 (F8 de la fiche 302) : une commande refusée partout ne passe plus cachée dans une
@@ -338,6 +339,181 @@ describe('combinaisons tirées au hasard (fiche 318, graine fixe)', () => {
         (part) => commandCoverage(part, lists.allowed, lists.denied) === 'denied'
       )
       if (before) expect(verdict?.kind, JSON.stringify(text)).toBe('denied')
+    }
+  })
+})
+
+/** Revue de sécurité de la fiche 318 : chaque point prouvé (rouge sur `1e1851c8`), puis fermé. */
+describe('revue 318 : casse des enveloppes (C1)', () => {
+  it.each([
+    ['SUDO rm -rf x', 'rm -rf x'],
+    ['ENV rm x', 'rm x'],
+    ['XARGS rm', 'rm'],
+    ['NOHUP rm x', 'rm x'],
+    ["BASH -c 'rm x'", 'rm x'],
+    ["/bin/SH -c 'rm x'", 'rm x'],
+    ['FIND . -exec rm {} \;', 'rm {}'],
+    ['Sudo Env A=1 Nice rm x', 'rm x']
+  ])('%s → %s', (command, part) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toEqual({ kind: 'denied', part })
+  })
+
+  it('chaque enveloppe des tirages, en majuscules, autour de `rm -rf x` : refusée', () => {
+    for (const wrapper of [...WRAPPED, ...SHELLED.map((s) => `${s} {}`)]) {
+      const upper = wrapper.replace(/^[a-z/]+/, (w) => w.toUpperCase())
+      const command =
+        wrapper.includes(' -c') || wrapper.startsWith('eval')
+          ? upper.replace('{}', quote('rm -rf x'))
+          : upper.replace('{}', 'rm -rf x')
+      expect(commandRuleVerdict(command, lists, '/w')?.kind, command).toBe('denied')
+    }
+  })
+})
+
+describe('revue 318 : affectations entre guillemets lues par env, sudo, doas (C2)', () => {
+  it.each([
+    ["env 'A=1' rm x", 'rm x'],
+    ['sudo "A=1" rm x', 'rm x'],
+    ['env A\\=1 rm x', 'rm x'],
+    ["doas 'A=1' 'B=2' rm x", 'rm x'],
+    ["env -i 'PATH=/bin' rm x", 'rm x']
+  ])('%s → %s', (command, part) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toEqual({ kind: 'denied', part })
+  })
+
+  it('pour le shell, une affectation entre guillemets reste une commande (pas de faux refus)', () => {
+    expect(commandRuleVerdict("'A=1' ls", lists, '/w')).toBeUndefined()
+  })
+})
+
+describe('revue 318 : quelques tournures simples en plus', () => {
+  it.each([
+    ["csh -c 'rm x'", 'rm x'],
+    ["tcsh -c 'rm x'", 'rm x'],
+    ['busybox rm x', 'rm x'],
+    ['pkexec --user root rm x', 'rm x'],
+    ["fish --command='rm x'", 'rm x'],
+    ["su -lc 'rm x'", 'rm x'],
+    ['=rm -rf x', 'rm -rf x'],
+    ['repeat 2 rm x', 'rm x'],
+    ["trap 'rm x' EXIT", 'rm x'],
+    ['function f { rm x; }; f', 'rm x']
+  ])('refusée : %s', (command, part) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toEqual({ kind: 'denied', part })
+  })
+
+  it.each(["pwsh -c 'rm x'", "sandbox-exec -p '(version 1)' rm x", 'prlimit -- rm x'])(
+    'douteuse : %s',
+    (command) => {
+      expect(commandRuleVerdict(command, lists, '/w')?.kind).toBe('unsure')
+    }
+  )
+
+  it.each([
+    'bash --version',
+    'zsh --version',
+    'sh --help',
+    "pwsh -c 'Get-Date'",
+    'xcrun simctl list',
+    'prlimit --nofile=1024 pnpm test',
+    "trap 'echo bye' EXIT",
+    'trap - EXIT',
+    'repeat 3 pnpm test'
+  ])('ni refusée ni douteuse : %s', (command) => {
+    expect(commandRuleVerdict(command, lists, '/w')).toBeUndefined()
+  })
+})
+
+describe('revue 318 : la carte cite le texte d’origine, borné (Q1)', () => {
+  it('nom calculé : le passage tapé, sans marque interne', () => {
+    expect(commandRuleVerdict('`which rm` x', lists, '/w')).toEqual({
+      kind: 'unsure',
+      part: '`which rm` x'
+    })
+    expect(commandRuleVerdict('ls; "$(which rm)" -rf x', lists, '/w')).toEqual({
+      kind: 'unsure',
+      part: '"$(which rm)" -rf x'
+    })
+    const evalPart = commandRuleVerdict('eval "$(fnm env)"', lists, '/w')?.part ?? ''
+    expect(evalPart).not.toContain('…')
+    expect(evalPart).toContain('fnm env')
+  })
+
+  it('passage long : borné à 160 caractères', () => {
+    const command = `$CMD ${'argument '.repeat(100)}`
+    const part = commandRuleVerdict(command, lists, '/w')?.part ?? ''
+    expect(part.length).toBeLessThanOrEqual(160)
+    expect(part.startsWith('$CMD argument')).toBe(true)
+  })
+})
+
+describe('revue 318 : pas de gel du main (déni de service)', () => {
+  const time = (command: string) => {
+    const start = performance.now()
+    const verdict = commandRuleVerdict(command, lists, '/w')
+    return { verdict, ms: performance.now() - start }
+  }
+
+  it('40 Ko : douteuse sans être analysée, en moins de 50 ms', () => {
+    for (const command of [
+      `ssh h ${'a '.repeat(20_000)}`,
+      `find . ${'-exec '.repeat(8_000)}`,
+      `echo ${'{'.repeat(40_000)}`,
+      '$(('.repeat(14_000)
+    ]) {
+      const { verdict, ms } = time(command)
+      expect(verdict?.kind).toBe('unsure')
+      expect(verdict?.part.length).toBeLessThanOrEqual(160)
+      expect(ms).toBeLessThan(50)
+    }
+  })
+
+  it('juste sous la borne, les cas qui étaient lents restent rapides', () => {
+    for (const command of [
+      `ssh h ${'a '.repeat(8_000)}`,
+      `pnpm exec ${'a '.repeat(8_000)}`,
+      `find . ${'-exec '.repeat(2_500)}`,
+      `echo ${'{'.repeat(16_000)}`
+    ]) {
+      expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
+      // Large marge : la machine des essais peut être chargée ; avant le correctif, plusieurs
+      // secondes (ou un débordement de pile pour `find -exec`).
+      expect(time(command).ms, command.slice(0, 20)).toBeLessThan(1000)
+    }
+  })
+
+  it('`find -exec` imbriqué au-delà de MAX_DEPTH : douteux, sans débordement de pile', () => {
+    expect(
+      commandRuleVerdict(`find . ${'-exec find . '.repeat(20)}-exec ls ;`, lists, '/w')?.kind
+    ).toBe('unsure')
+  })
+})
+
+describe('revue 318 : tirages plus longs (Q4)', () => {
+  it('500 textes de 200 à 2000 caractères : finissent, et refusent tout ce que refusait la 302', () => {
+    const next = random(3180)
+    const alphabet = [
+      ...'abcrm -\'"\\$`(){}[]*?;&|<>#=/\n\t',
+      'sudo ',
+      'SUDO ',
+      'sh -c ',
+      'env A=1 ',
+      'xargs ',
+      'find . -exec ',
+      'ssh h ',
+      '$(',
+      '<<EOF\n',
+      'EOF\n'
+    ]
+    for (let n = 0; n < 500; n++) {
+      let text = ''
+      const length = 200 + Math.floor(next() * 1800)
+      while (text.length < length) text += alphabet[Math.floor(next() * alphabet.length)]
+      const verdict = commandRuleVerdict(text, lists, '/w')
+      const before = [...commandParts(text, '/w'), ...shellParts(text)].some(
+        (part) => commandCoverage(part, lists.allowed, lists.denied) === 'denied'
+      )
+      if (before) expect(verdict?.kind, JSON.stringify(text.slice(0, 80))).toBe('denied')
     }
   })
 })

@@ -489,12 +489,10 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
     const s = setup({ rule, always })
     const command = 'sh -c "$CMD"'
     expect((await s.call('terminal_run', { command })).isError).toBe(false)
-    const card = s.asked()[0]
-    expect(card?.question).toBe(
-      `${t('approvals.terminal.question', { command })}\n\n${t('approvals.ruleUnsure', {
-        part: '$CMD'
-      })}`
-    )
+    const card = s.asked()[0] as { question: string; note?: string; options: { label: string }[] }
+    // La raison est à part (mise en forme sur la carte), la question reste la commande exacte.
+    expect(card.question).toBe(t('approvals.terminal.question', { command }))
+    expect(card.note).toBe(t('approvals.ruleUnsure', { part: command }))
     expect(card?.options.map((o) => o.label)).not.toContain(t('approvals.alwaysInProject'))
     await s.call('terminal_run', { command })
     expect(s.ask).toHaveBeenCalledTimes(2)
@@ -516,6 +514,6 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
     }
     expect(s.ask).toHaveBeenCalledTimes(4)
     expect(s.asked()[0]?.options.map((o) => o.label)).toContain(t('approvals.alwaysInProject'))
-    expect(s.asked().every((a) => !a.question.includes('\n\n'))).toBe(true)
+    expect(s.asked().every((a) => !('note' in a))).toBe(true)
   })
 })

@@ -5,7 +5,13 @@
  * avec Bob IDE et Bob Shell. Le main lit et écrit le fichier ; le renderer ne voit que ces types.
  */
 import { shellParts } from './shell-parts.ts'
-import { analyseWrappers, type Match, type WrapperAnalysis } from './command-wrappers.ts'
+import {
+  analyseWrappers,
+  cite,
+  MAX_COMMAND_LENGTH,
+  type Match,
+  type WrapperAnalysis
+} from './command-wrappers.ts'
 
 /** Groupes d'outils de Bob (documentation IBM, « approval settings »). */
 export const APPROVAL_GROUPS = [
@@ -280,6 +286,10 @@ function analyseRules(
   lists: { allowed: readonly string[]; denied: readonly string[] },
   workspace?: string
 ): WrapperAnalysis {
+  // Sans règle de refus, rien à chercher (ni doute à lever).
+  if (lists.denied.length === 0) return {}
+  // Démesurée : douteuse sans analyse, pour ne pas figer le main (fiche 318, revue).
+  if (command.length > MAX_COMMAND_LENGTH) return { unsure: cite(command) }
   // Les parties telles que Bob les compare, puis toutes celles que le shell pourrait lancer
   // (fiche 302) : `true & rm x`, `{ rm x; }`, `echo $(rm x)` ne cachent plus une partie refusée.
   const strict = shellParts(command).filter((part) => !isCdTo(part, workspace))
@@ -287,12 +297,14 @@ function analyseRules(
     (part) => commandCoverage(part, lists.allowed, lists.denied) === 'denied'
   )
   if (denied !== undefined) return { denied }
-  // Sans règle de refus, rien à chercher plus loin (ni doute à lever).
-  if (lists.denied.length === 0) return {}
   // Puis à travers les enveloppes (fiche 318) : `sudo rm x`, `sh -c "rm x"`, `/bin/rm x`…
-  return analyseWrappers(command, (words, dynamic) =>
-    isCdTo(words.join(' '), workspace) ? undefined : wordsMatch(words, dynamic, lists)
-  )
+  const rules = lists.denied.map((rule) => rule.trim().split(/\s+/).filter(Boolean))
+  return analyseWrappers(command, {
+    match: (words, dynamic) =>
+      isCdTo(words.join(' '), workspace) ? undefined : wordsMatch(words, dynamic, lists),
+    firsts: new Set(rules.map((r) => (r[0] ?? '').toLowerCase()).filter(Boolean)),
+    longest: Math.max(1, ...rules.map((r) => r.length))
+  })
 }
 
 /**

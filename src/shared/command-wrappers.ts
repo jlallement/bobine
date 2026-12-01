@@ -13,7 +13,7 @@
  *
  * `commandParts` (ce que Bob compare) n'est pas touché : on ne suppose rien de Bob.
  */
-import { shellCommands } from './shell-parts.ts'
+import { RESERVED_WORDS, shellCommands } from './shell-parts.ts'
 
 /** Mot d'une commande simple, une fois les guillemets et échappements lus. */
 export interface Word {
@@ -35,6 +35,15 @@ export type Match = 'denied' | 'unsure' | undefined
 /** Comparaison aux règles : mots de la commande, et ceux dont la valeur n'est pas connue. */
 export type Matcher = (words: readonly string[], dynamic: readonly boolean[]) => Match
 
+/** Règles de refus, telles que l'analyse les consulte. */
+export interface Rules {
+  match: Matcher
+  /** Premiers mots des règles de refus, en minuscules (recherche en temps linéaire). */
+  firsts: ReadonlySet<string>
+  /** Nombre de mots de la plus longue règle de refus. */
+  longest: number
+}
+
 export interface WrapperAnalysis {
   /** Première commande refusée trouvée (mots lus, séparés par une espace). */
   denied?: string
@@ -45,9 +54,23 @@ export interface WrapperAnalysis {
 /** Au-delà, l'imbrication (`sh -c "sh -c …"`) n'est plus lue : douteux. */
 export const MAX_DEPTH = 8
 
-/** Mots du shell qui précèdent une commande sans en être une (comme `shellParts`). */
-const RESERVED = new Set('! { } if then elif else fi do done while until esac coproc'.split(' '))
-// `time` n'en est pas ici : lu comme une enveloppe (`time -p rm x`, `/usr/bin/time rm x`).
+/**
+ * Au-delà de cette longueur, la commande n'est pas analysée : douteuse d'office. L'analyse est
+ * synchrone dans le main ; une commande démesurée ne doit pas figer l'app (revue de la fiche 318).
+ */
+export const MAX_COMMAND_LENGTH = 16 * 1024
+
+/** Longueur maximale d'un passage cité sur la carte. */
+const MAX_CITED = 160
+
+/** Passage cité sur la carte : blancs réduits, borné. */
+export function cite(text: string): string {
+  const flat = text.trim().replace(/\s+/g, ' ')
+  return flat.length > MAX_CITED ? `${flat.slice(0, MAX_CITED - 1)}…` : flat
+}
+
+/** Mots réservés lus ici comme des enveloppes, pas sautés (`time -p rm x`, `repeat 2 rm x`). */
+const WRAPPING_RESERVED = new Set(['time', 'repeat'])
 
 /** Ce qui précède `=` dans une affectation (`NOM`, `NOM[1]`, `NOM+`). */
 const ASSIGNED_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?$/
@@ -84,12 +107,18 @@ function ansiC(body: string): string {
   )
 }
 
+/** Opérateur de redirection, lu à une position donnée (`lastIndex`). */
+const REDIRECT = /&>>?|\d*(?:<<<|<<-?|<>|<&-?|>&-?|>>|>\||<|>)/y
+
 /** Lecteur des mots d'une commande simple (une partie de `shellCommands`). */
 class WordReader {
   readonly words: Word[] = []
   private word: Word | undefined
   /** Le prochain mot est la cible d'une redirection : il n'est pas un argument. */
   private target = false
+  /** Accolade ouverte hors guillemets dans le mot en cours, puis virgule après elle. */
+  private braceOpen = false
+  private braceComma = false
 
   private readonly text: string
 
@@ -109,6 +138,8 @@ class WordReader {
   }
 
   private end(): void {
+    this.braceOpen = false
+    this.braceComma = false
     if (!this.word) return
     const word = this.word
     this.word = undefined
@@ -139,9 +170,10 @@ class WordReader {
       word.assignment = true
     }
     if ('*?['.includes(c)) word.globs.push(word.value.length)
-    if (c === '{' && /^[^}]*,[^}]*\}/.test(text.slice(i + 1).split(/[ \t\n]/)[0] ?? '')) {
-      word.brace = true
-    }
+    // `{a,b}` : accolade, virgule, accolade fermante, hors guillemets (lu en un seul passage).
+    if (c === '{') this.braceOpen = true
+    else if (c === ',' && this.braceOpen) this.braceComma = true
+    else if (c === '}' && this.braceComma) word.brace = true
     word.value += c
     return i + 1
   }
@@ -156,15 +188,14 @@ class WordReader {
     if (before && !before.dynamic && /^(\d+|\{[A-Za-z_]\w*\})$/.test(before.value)) {
       this.word = undefined
     } else this.end()
-    const op = /^(&>>?|\d*(<<<|<<-?|<>|<&-?|>&-?|>>|>\||<|>))/.exec(this.text.slice(i))
-    const length = op?.[0].length ?? 1
+    REDIRECT.lastIndex = i
+    const length = REDIRECT.exec(this.text)?.[0].length ?? 1
     // La cible suit (collée ou après des blancs) : elle n'est pas un argument de la commande.
     this.target = true
-    const next = i + length
-    const rest = this.text.slice(next)
-    const blank = /^[ \t]*/.exec(rest)?.[0].length ?? 0
-    if (next + blank >= this.text.length) this.target = false
-    return next + blank
+    let next = i + length
+    while (this.text[next] === ' ' || this.text[next] === '\t') next++
+    if (next >= this.text.length) this.target = false
+    return next
   }
 
   private single(start: number): number {
@@ -221,7 +252,8 @@ export function readWords(text: string): Word[] {
  */
 export function commandName(word: Word): string | undefined {
   if (word.brace) return undefined
-  const { value } = word
+  // zsh (`EQUALS`, actif par défaut) : `=rm` est le chemin de `rm`.
+  const value = word.value.length > 1 ? word.value.replace(/^=/, '') : word.value
   let slash = -1
   let depth = 0
   for (let i = 0; i < value.length; i++) {
@@ -233,7 +265,8 @@ export function commandName(word: Word): string | undefined {
   if (!name) return undefined
   // `[` sans `]` après lui n'est pas un motif (`[ -f x ]`, `[[ … ]]`).
   const glob = (at: number) => value[at] !== '[' || value.indexOf(']', at + 1) !== -1
-  if (word.globs.some((at) => at > slash && glob(at))) return undefined
+  const shift = value.length - word.value.length
+  if (word.globs.some((at) => at + shift > slash && glob(at + shift))) return undefined
   if (word.dynamic) {
     if (depth !== 0 || !/^[\w.+-]+$/.test(name)) return undefined
     // Rien de calculé ne peut se coller au nom : il vient après la dernière barre.
@@ -262,6 +295,11 @@ interface Spec {
   positional?: number
   /** Option dont l'argument est découpé en mots devant la commande (`env -S`). */
   split?: { short: string; long: string }
+  /**
+   * Le programme lit lui-même les affectations `NOM=valeur` avant la commande (`env`, `sudo`) :
+   * entre guillemets ou échappées (`env 'A=1' rm x`), elles en restent pour lui.
+   */
+  assignments?: boolean
 }
 
 type Options = { rest: Word[] } | 'none' | 'unsure'
@@ -301,7 +339,13 @@ function readOptions(words: readonly Word[], spec: Spec): Options {
     }
   }
   i += spec.positional ?? 0
-  return { rest: [...prefix, ...words.slice(i)] }
+  const rest = [...prefix, ...words.slice(i)]
+  if (spec.assignments) {
+    for (let k = 0; k < rest.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[k]?.value ?? ''); k++) {
+      rest[k] = { ...(rest[k] as Word), assignment: true }
+    }
+  }
+  return { rest }
 }
 
 /** Lettres d'une option courte groupée (`-nu root`) ; `argument` : `''` s'il est le mot suivant. */
@@ -328,6 +372,7 @@ const optional = (names: string) =>
 /** Enveloppes lues : leurs options, puis la commande qu'elles lancent (macOS et GNU). */
 const WRAPPERS: Record<string, Spec> = {
   sudo: {
+    assignments: true,
     arg: 'CDghpRrTtUuc',
     flags: 'AbBEHiKklNnPSsVv',
     noRun: 'e',
@@ -342,8 +387,10 @@ const WRAPPERS: Record<string, Spec> = {
       ...optional('preserve-env')
     }
   },
-  doas: { arg: 'uC', flags: 'nsL' },
+  doas: { arg: 'uC', flags: 'nsL', assignments: true },
+  pkexec: { long: { ...args('user'), ...flags('disable-internal-agent keep-cwd') } },
   env: {
+    assignments: true,
     arg: 'uCPaS',
     flags: 'i0v',
     dash: true,
@@ -383,13 +430,20 @@ const WRAPPERS: Record<string, Spec> = {
   caffeinate: { arg: 'tw', flags: 'dimsu' },
   nocorrect: {},
   noglob: {},
-  // zsh : `builtin exec rm x`, `- rm x` (précommandes).
+  // zsh : `builtin exec rm x`, `- rm x` (précommandes), `repeat 3 rm x`.
   builtin: {},
-  '-': {}
+  '-': {},
+  repeat: { positional: 1 },
+  // Une seule commande, ses applets : `busybox rm x`.
+  busybox: {},
+  toybox: {}
 }
 
 /** Shells : `-c` lance le texte qui suit, `-s` ou rien lit les commandes sur l'entrée. */
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'yash', 'fish', 'ash'])
+const SHELLS = new Set('sh bash zsh dash ksh mksh yash fish ash csh tcsh rbash'.split(' '))
+
+/** Options d'un shell après lesquelles il ne lit aucune commande (`bash --version`). */
+const SHELL_NO_RUN = new Set(['--version', '--help', '-version'])
 
 /**
  * Programmes qui lancent une commande sans qu'on lise leurs options (distant, conteneur de
@@ -418,7 +472,15 @@ const OTHER_EXECUTORS = new Set([
   'arch',
   'npx',
   'pnpx',
-  'bunx'
+  'bunx',
+  // Fiche 318, revue : livrés avec macOS ou courants, options non lues.
+  'sandbox-exec',
+  'sg',
+  'prlimit',
+  'xcrun',
+  'pwsh',
+  'powershell',
+  'cmd'
 ])
 
 /**
@@ -438,10 +500,10 @@ const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 class Analysis {
   readonly result: WrapperAnalysis = {}
 
-  private readonly match: Matcher
+  private readonly rules: Rules
 
-  constructor(match: Matcher) {
-    this.match = match
+  constructor(rules: Rules) {
+    this.rules = rules
   }
 
   text(text: string, depth: number): void {
@@ -449,16 +511,16 @@ class Analysis {
       this.doubt(text)
       return
     }
-    for (const part of shellCommands(text)) this.words(readWords(part), depth, part)
+    for (const part of shellCommands(text)) this.words(readWords(part.text), depth, part.source)
   }
 
   private doubt(source: string): void {
-    this.result.unsure ??= source.trim().replace(/\s+/g, ' ')
+    this.result.unsure ??= cite(source)
   }
 
   private check(words: readonly Word[], source: string): void {
     const values = words.map((w) => w.value)
-    const verdict = this.match(
+    const verdict = this.rules.match(
       values,
       words.map((w) => w.dynamic)
     )
@@ -472,9 +534,11 @@ class Analysis {
     let start = 0
     while (start < all.length) {
       const w = all[start]
-      const reserved = w && !w.dynamic && RESERVED.has(w.value)
-      if (!w || (!reserved && !w.assignment)) break
-      start++
+      if (!w) break
+      const reserved = !w.dynamic && RESERVED_WORDS.has(w.value) && !WRAPPING_RESERVED.has(w.value)
+      if (!reserved && !w.assignment) break
+      // `function f { … }` : le nom qui suit n'est pas une commande.
+      start += w.value === 'function' && !w.dynamic ? 2 : 1
     }
     const head = all[start]
     if (!head) return
@@ -490,31 +554,43 @@ class Analysis {
   }
 
   private wrapped(name: string, rest: readonly Word[], depth: number, source: string): void {
-    const runner = PACKAGE_RUNNERS[name]?.find((sub) => rest.some((w) => w.value === sub))
-    if (OTHER_EXECUTORS.has(name) || runner) {
+    // macOS (disque insensible à la casse par défaut) : `SUDO` lance `sudo`.
+    const key = name.toLowerCase()
+    const runner = PACKAGE_RUNNERS[key]?.find((sub) => rest.some((w) => w.value === sub))
+    if (OTHER_EXECUTORS.has(key) || runner) {
       this.other(rest, source)
       return
     }
-    if (SHELLS.has(name)) return this.shell(rest, depth, source)
-    if (name === 'eval') return this.script(rest, depth, source)
-    if (name === 'su') return this.su(rest, depth, source)
-    if (name === 'find') return this.find(rest, depth, source)
-    const spec = WRAPPERS[name]
+    const spec = WRAPPERS[key]
+    const reads = spec || SHELLS.has(key) || ['eval', 'trap', 'su', 'find'].includes(key)
+    if (reads && depth >= MAX_DEPTH) return this.doubt(source)
+    if (SHELLS.has(key)) return this.shell(rest, depth, source)
+    if (key === 'eval') return this.script(rest, depth, source)
+    if (key === 'trap') return this.trap(rest, depth, source)
+    if (key === 'su') return this.su(rest, depth, source)
+    if (key === 'find') return this.find(rest, depth, source)
     if (!spec) return
-    if (depth >= MAX_DEPTH) return this.doubt(source)
     const options = readOptions(rest, spec)
     if (options === 'unsure') this.doubt(source)
     else if (options !== 'none') this.words(options.rest, depth + 1, source)
   }
 
   /**
-   * Texte lancé par un shell (`-c`, `eval`) : lu à son tour ; s'il est calculé (`"$CMD"`), ce
-   * qu'on en lit compte quand même, et il reste douteux.
+   * Texte lancé par un shell (`-c`, `eval`) : lu à son tour ; s'il est calculé (`"$CMD"`), il est
+   * douteux, et ce qu'on en lit compte quand même (un refus sûr l'emporte).
    */
   private script(words: readonly Word[], depth: number, source: string): void {
     if (words.length === 0) return
-    this.text(words.map((w) => w.value).join(' '), depth + 1)
+    // Cité tel que tapé (`sh -c "$CMD"`) : le texte lu ensuite porte des marques internes.
     if (words.some((w) => w.dynamic)) this.doubt(source)
+    this.text(words.map((w) => w.value).join(' '), depth + 1)
+  }
+
+  /** `trap 'commande' SIGNAL…` : la commande part au signal. `trap -p`, `trap -l` : rien. */
+  private trap(words: readonly Word[], depth: number, source: string): void {
+    const first = words[0]
+    if (!first || /^-[lp]$/.test(first.value)) return
+    this.script([first.value === '--' ? (words[1] ?? emptyWord) : first], depth, source)
   }
 
   private shell(words: readonly Word[], depth: number, source: string): void {
@@ -523,11 +599,15 @@ class Analysis {
     let i = 0
     for (; i < words.length; i++) {
       const v = words[i]?.value ?? ''
+      if (SHELL_NO_RUN.has(v)) return
       if (v === '--' || v === '-') {
         i++
         break
       }
       if (!/^[-+]./.test(v)) break
+      if (v.startsWith('--command=')) {
+        return this.script([{ ...(words[i] ?? emptyWord), value: v.slice(10) }], depth, source)
+      }
       if (v.startsWith('--')) {
         if (v === '--command') command = true
         if (v === '--rcfile' || v === '--init-file') i++
@@ -547,8 +627,10 @@ class Analysis {
   private su(words: readonly Word[], depth: number, source: string): void {
     for (let i = 0; i < words.length; i++) {
       const v = words[i]?.value ?? ''
-      if (v === '-c' || v === '--command')
+      // `-c`, `--command`, ou groupé en dernier (`-lc`).
+      if (/^-[lmpfP]*c$/.test(v) || v === '--command') {
         return this.script([words[i + 1] ?? emptyWord], depth, source)
+      }
       if (v.startsWith('--command=')) {
         return this.script([{ ...(words[i] ?? emptyWord), value: v.slice(10) }], depth, source)
       }
@@ -569,20 +651,25 @@ class Analysis {
     }
   }
 
-  /** Programme qui lance des commandes sans qu'on les lise : douteux s'il en nomme une refusée. */
+  /**
+   * Programme qui lance des commandes sans qu'on les lise (distant, conteneur…) : douteux
+   * s'il nomme une commande refusée. Ses arguments sont coupés en mots simples (`system("rm x")`
+   * donne `system`, `rm`, `x`) ; une règle n'est comparée qu'à partir d'un mot qui commence une
+   * règle de refus, sur une fenêtre de sa longueur : temps linéaire.
+   */
   private other(words: readonly Word[], source: string): void {
-    const text = words.map((w) => w.value).join(' ')
-    for (const part of shellCommands(text)) {
-      const values = readWords(part).map((w) => w.value)
-      for (let i = 0; i < values.length; i++) {
-        const tail = values.slice(i)
-        if (
-          this.match(
-            tail,
-            tail.map(() => false)
-          ) !== undefined
-        )
-          return this.doubt(source)
+    const tokens = words.flatMap((w) => w.value.split(/[^\w.+-]+/)).filter(Boolean)
+    const { firsts, longest, match } = this.rules
+    for (let i = 0; i < tokens.length; i++) {
+      if (!firsts.has((tokens[i] ?? '').toLowerCase())) continue
+      const window = tokens.slice(i, i + longest)
+      if (
+        match(
+          window,
+          window.map(() => false)
+        ) !== undefined
+      ) {
+        return this.doubt(source)
       }
     }
   }
@@ -590,9 +677,9 @@ class Analysis {
 
 const emptyWord: Word = { value: '', dynamic: false, globs: [], brace: false, assignment: false }
 
-/** Commandes enveloppées de `command`, comparées par `match` : refus sûr, ou doute. */
-export function analyseWrappers(command: string, match: Matcher): WrapperAnalysis {
-  const analysis = new Analysis(match)
+/** Commandes enveloppées de `command`, comparées aux règles : refus sûr, ou doute. */
+export function analyseWrappers(command: string, rules: Rules): WrapperAnalysis {
+  const analysis = new Analysis(rules)
   analysis.text(command, 0)
   return analysis.result
 }
