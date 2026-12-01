@@ -55,11 +55,15 @@ export const gitViewScenarios: Record<string, Scenario> = {
   },
   'git-500': {
     description:
-      'Vue Git (fiche 312, E4) : 534 nouveaux fichiers dans `gen/` : « 500 premiers fichiers sur 534 », section repliée d’office, plus aucun « tout »',
+      'Vue Git (fiche 312, E4) : 534 nouveaux fichiers dans `gen/` : « 500 premiers fichiers sur 534 », section repliée d’office ; plus de case de section ni de « cocher les N »',
     steps: [
-      ...Array.from({ length: 534 }, (_, i) =>
-        write(`gen/fichier-${String(i).padStart(3, '0')}.txt`, `${i}\n`)
-      ),
+      // En parallèle : 534 écritures à la suite dépasseraient le délai des essais.
+      {
+        kind: 'parallel',
+        branches: Array.from({ length: 534 }, (_, i) => [
+          write(`gen/fichier-${String(i).padStart(3, '0')}.txt`, `${i}\n`)
+        ])
+      },
       { kind: 'text', text: 'Fait : 534 fichiers générés.' }
     ]
   },

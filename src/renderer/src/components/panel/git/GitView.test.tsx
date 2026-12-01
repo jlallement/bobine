@@ -115,7 +115,7 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(
       screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
     ).toBe(false)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché')
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
     expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
       '6 changements depuis le dernier commit · +24 −15'
     )
@@ -145,7 +145,7 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     setup()
     fireEvent.click(box('package.json'))
     fireEvent.click(box('src/calc.js'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('2 sur 6 cochés')
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('2 sur 6 cochés · Tout cocher')
     const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
     expect(message.value).toBe('feat: add calc.js, update package.json')
     expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe(
@@ -183,11 +183,15 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
       metaKey: true
     })
     expect(box('a.ts').checked).toBe(true)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('1 sur 26 coché')
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
+      '1 sur 26 coché · Tout décocher'
+    )
     // Déplié, la section se coche.
     fireEvent.click(within(folded).getByTestId('git-section-toggle'))
     fireEvent.click(within(section('state:new')).getByTestId('git-section-quick'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('26 sur 26 cochés')
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
+      '26 sur 26 cochés · Tout décocher'
+    )
   })
 
   it('au-delà de 500 fichiers : c’est dit, et plus aucun « tout » (E4)', () => {
@@ -199,16 +203,51 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(
       screen.getAllByTestId('git-section-check').every((b) => (b as HTMLInputElement).disabled)
     ).toBe(true)
-    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
-      key: 'a',
-      metaKey: true
-    })
-    expect(
-      screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
-    ).toBe(false)
     // Cocher à la main reste possible.
     fireEvent.click(box('notes.md'))
     expect(box('notes.md').checked).toBe(true)
+    // « Tout cocher » et ⌘A : les fichiers affichés, 500 au plus (décision du 2026-12-01).
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(
+      screen.getAllByTestId('changes-check').every((b) => (b as HTMLInputElement).checked)
+    ).toBe(true)
+  })
+
+  it('« Tout cocher » visible : ce qui est affiché seulement, puis « Tout décocher » (décision du 2026-12-01)', () => {
+    const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
+    setup({ git: repo([f('a.ts'), f('b.ts', 'deleted'), ...many]) })
+    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
+    expect(all.textContent).toBe('Tout cocher')
+    fireEvent.click(all)
+    // La section repliée (25 nouveaux) n'est pas cochée.
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
+      '2 sur 27 cochés · Tout décocher'
+    )
+    expect(box('a.ts').checked && box('b.ts').checked).toBe(true)
+    fireEvent.click(all)
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
+  })
+
+  it('« Tout cocher » en mode Dossier : la même règle', () => {
+    setup()
+    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    fireEvent.click(within(section('dir:src/')).getByTestId('git-section-toggle'))
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('package.json').checked && box('notes.md').checked).toBe(true)
+    // La section `src/` repliée : ses fichiers ne sont pas cochés.
+    expect(document.querySelector('[data-path="src/app.js"]')).toBeNull()
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
+      '3 sur 6 cochés · Tout décocher'
+    )
+  })
+
+  it('« Tout cocher » grisé quand rien n’est affiché, et pendant un tour (E1)', () => {
+    const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
+    const { unmount } = setup({ git: repo(many) })
+    expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(true)
+    unmount()
+    setup({ agentBusy: true })
+    expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('un fichier apparu pendant la relecture n’est jamais coché, et le dit (E3)', () => {

@@ -580,3 +580,15 @@
 .changes-tab:has(.git-dock) {
   scroll-padding-bottom: 140px;
 }
+
+/* « Tout cocher » visible dans la ligne d'état (décision du 2026-12-01). */
+.git-all {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.git-all:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+  text-decoration: none;
+}

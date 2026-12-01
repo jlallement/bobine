@@ -2411,6 +2411,8 @@ export type FrResources = {
         readonly close: 'Ne plus montrer la légende du clavier'
       }
       readonly openTerminal: 'Ouvrir le terminal'
+      readonly checkShown: 'Tout cocher'
+      readonly uncheckShown: 'Tout décocher'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

@@ -2346,7 +2346,9 @@
         "commit": "commit",
         "close": "Don’t show the keyboard legend again"
       },
-      "openTerminal": "Open the terminal"
+      "openTerminal": "Open the terminal",
+      "checkShown": "Check all",
+      "uncheckShown": "Uncheck all"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

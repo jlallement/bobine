@@ -49,6 +49,10 @@ Références : maquettes `docs/maquettes/1.4-git/` (`index.html`, `note-fiche.md
 - [x] Bascule « État | Dossier », non mémorisée : la vue s'ouvre toujours sur « État ». Mode
       Dossier : titres plats (« (racine) » d'abord), mot d'état (« nouveau », « supprimé » barré,
       « renommé »), « dont n nouveaux » dans l'en-tête.
+- [x] « Tout cocher » visible dans la ligne d'état (« rien de coché · Tout cocher »), « Tout
+      décocher » quand tout ce qui est affiché l'est ; seulement ce qui est affiché (sections
+      dépliées, 500 premiers fichiers au plus), comme ⌘A ; grisé sans rien à cocher et pendant un
+      tour ; même règle en mode Dossier (décision du 2026-12-01).
 - [x] Pupitre vide : une seule phrase. Légende du clavier à la première ouverture seulement (croix),
       ensuite dans Réglages › Raccourcis clavier.
 - [x] En-tête sur une rangée : vues, branche, icône de l'éditeur (infobulle « Ouvrir dans
@@ -158,7 +162,14 @@ ADR, CHANGELOG.
     confirmé), composants (`GitView.test.tsx`, 24 essais) ; e2e `git` (publier, pousser, refus
     `fetch first` contre un `origin` nu local, E3), `commit-choisi`, `worktree-cycle` revus.
 
+- 2026-12-01 (décision de l'utilisateur) : « Tout cocher » visible dans la ligne d'état
+  (`git-check-shown`), essais de composants et captures `312-*-10-tout-cocher`.
+
 ### Écarts au plan et aux maquettes
+
+- **⌘A au-delà de 500 fichiers** : la note de la maquette (E4) ne voulait plus aucun « tout » ;
+  la décision du 2026-12-01 aligne ⌘A sur « Tout cocher » : les fichiers affichés, parmi les 500
+  listés. La case de section et « cocher les N » restent absents au-delà de 500.
 
 - **E1 dans un worktree** : `worktree:commit` refuse pendant le tour de la conversation du
   worktree ou d'une conversation dont le dossier est dans le worktree, pas pendant un tour du

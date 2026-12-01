@@ -41,7 +41,7 @@ export interface GitListProps {
 }
 
 /** Les lignes affichées, dans l'ordre : celles des sections dépliées. */
-const shownPaths = (sections: GitSection<GitFileChange>[], folded: ReadonlySet<string>) =>
+export const shownPaths = (sections: GitSection<GitFileChange>[], folded: ReadonlySet<string>) =>
   sections.filter((s) => !folded.has(s.key)).flatMap((s) => s.files.map((f) => f.path))
 
 /**
@@ -50,7 +50,7 @@ const shownPaths = (sections: GitSection<GitFileChange>[], folded: ReadonlySet<s
  * ce qui est affiché, ⌘↵ committer.
  */
 export function GitList(props: GitListProps) {
-  const { sections, folded, truncated, checked, onCheck } = props
+  const { sections, folded, checked, onCheck } = props
   const list = useRef<HTMLDivElement>(null)
   const move = (from: HTMLElement, step: 1 | -1) => {
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('.git-row') ?? [])]
@@ -65,10 +65,11 @@ export function GitList(props: GitListProps) {
       return
     }
     if (mod && (event.key === 'a' || event.key === 'A')) {
-      // ⌘A : seulement les lignes affichées, et jamais au-delà de 500 (D3, E4).
+      // ⌘A : seulement les lignes affichées — sections dépliées, 500 premiers fichiers au plus
+      // (D3, décision du 2026-12-01 : comme « Tout cocher »).
       if ((event.target as HTMLElement).closest('input[type="text"], textarea')) return
       event.preventDefault()
-      if (!truncated) onCheck(shownPaths(sections, folded), true)
+      onCheck(shownPaths(sections, folded), true)
       return
     }
     const row = (event.target as HTMLElement).closest<HTMLElement>('.git-row')

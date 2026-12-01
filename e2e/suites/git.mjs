@@ -104,6 +104,12 @@ export async function gitSuite(scheme) {
           'vue Git hors worktree : rien de coché, sections par état, sans PR ni fusion'
         )
         await ui.shot('312-git-rien-coche')
+        // « Tout cocher » visible (décision du 2026-12-01) : ce qui est affiché, puis « Tout décocher ».
+        await ui.click(ui.$('git-check-shown'))
+        await ui.waitFor(`${files}.every((r) => r.querySelector('input').checked)`)
+        await ui.shot('312-git-tout-coche')
+        await ui.click(ui.$('git-check-shown'))
+        await ui.waitFor(`${files}.every((r) => !r.querySelector('input').checked)`)
         // Le chevron déplie le diff, chemin complet en tête.
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-chevron]')`)
         await ui.waitFor(`${ui.$('git-diff-path')}?.innerText.startsWith('src/app.js')`)

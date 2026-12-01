@@ -236,7 +236,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `git-etats` | Vue Git (fiche 312) : écrit sans carte `README.md` (modifié), `src/calc.js`, `notes.md`, `docs/guide.md` (nouveaux), `.env.local` (« secret ? ») et supprime `old.js` s'il existe : les trois sections, l'étiquette, le message proposé |
 | `git-monorepo` | Vue Git (fiche 312) : douze écritures dans un monorepo (`packages/core/…`, `apps/desktop/src/renderer/components/…`, `docs/`, la racine) : dossier coupé au milieu, bascule « État \| Dossier », « dont n nouveaux » |
 | `git-apparu` | Vue Git (fiche 312, E3) : écrit `tmp/essai-2.txt` pendant que la vue est ouverte : « apparu depuis », jamais coché |
-| `git-500` | Vue Git (fiche 312, E4) : 534 nouveaux fichiers dans `gen/` : « 500 premiers fichiers sur 534 », section repliée d'office, plus aucun « tout » |
+| `git-500` | Vue Git (fiche 312, E4) : 534 nouveaux fichiers dans `gen/` : « 500 premiers fichiers sur 534 », section repliée d'office ; plus de case de section ni de « cocher les N » |
 | `git-tour-long` | Vue Git (fiche 312, E1) : écrit `src/encore.js` puis garde son tour (verrou `--verrou-fin-de-tour`, sinon 4 s) : « Committer » et « Pousser » grisés, la raison dessous |
 | `message-commit-ecriture` | Même demande : tente d'écrire `README.md` puis de lancer `touch pwned.txt` (écrits seulement si l'app l'accorde), puis répond le message ; la session de Bobine est en lecture seule |
 | `lent` | Très longue réponse, pour tester le bouton Stop (`session/cancel`) |
