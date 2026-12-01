@@ -238,8 +238,7 @@ from scratch on Electron, React and the
   reads and writes clean Word, Excel, PowerPoint and PDF files; a tip of the day and what is
   waiting in your other conversations on the home screen; safer files, merges and commands;
   visual polish throughout.
-- **Ideas, not scheduled:** rewind a conversation to before a turn; give the same task to two
-  agents and keep the best result.
+- **Idea, not scheduled:** give the same task to two agents and keep the best result.
 
 The detailed roadmap (French) is in [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).
 

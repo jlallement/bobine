@@ -247,8 +247,7 @@ et elle est écrite de zéro avec Electron, React et le
   skills Office dans une Discussion (macOS), pour que l'agent lise et produise des Word, Excel,
   PowerPoint et PDF propres ; l'astuce du jour et ce qui attend dans vos autres conversations sur
   l'accueil ; fichiers, fusions et commandes plus sûrs ; des détails visuels soignés partout.
-- **Idées, pas encore prévues :** revenir avant un tour d'une conversation ; donner la même tâche
-  à deux agents et garder le meilleur résultat.
+- **Idée, pas encore prévue :** donner la même tâche à deux agents et garder le meilleur résultat.
 
 La feuille de route détaillée : [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).
 
