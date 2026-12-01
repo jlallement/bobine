@@ -91,6 +91,14 @@ interdit déjà ; ce que Bobine ne sait pas lire est **demandé**, jamais laiss�
   - Le doute signalé est le plus précis trouvé : pour `sh -c "$CMD"`, c'est `$CMD`.
   - Le verdict remplace la chaîne de `deniedCommand` (renommé `commandRule`) : un seul appel,
     une seule lecture du fichier de règles par commande.
+  - Deux lecteurs de shell coexistent : `src/main/agent/shell-words.ts` et `command-writes.ts`
+    (fiche 211 : ce qu'une commande écrit, pour la carte de risques, côté main, indulgent : une
+    option inconnue y est sautée) et celui-ci (côté `shared`, à côté des règles, strict : une
+    option inconnue est un doute, `$'…'`, casse, redirection collée). Les réunir demanderait de
+    déplacer `shell-words.ts` dans `shared` et de rejouer la fiche 211 : laissé pour une fiche à
+    part, si le tech lead le veut.
+  - `e2e/catalog.mjs` : `shell-parts.ts` et `command-wrappers.ts` ajoutés aux sources de
+    `regles-approbation` (pour `pnpm e2e --changed`).
 - **Limites connues** (hors périmètre, à reprendre si besoin) :
   - Commandes lues dans un fichier ou sur l'entrée (`bash script.sh`, `source x`, `curl … | sh`
     n'est que douteux), alias et fonctions du shell de l'utilisateur, `git -c alias.x='!rm'`,
