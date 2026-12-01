@@ -6851,4 +6851,17 @@ export type FrResources = {
       readonly question: 'Question du tour de table'
     }
   }
+  readonly a11y: {
+    readonly turnDone: 'Réponse terminée'
+    readonly apiKeyField: 'Clé d’API de {{name}}'
+    readonly tasksProgress: 'Tâches de l’agent : {{done}} sur {{total}}'
+    readonly changes_one: '{{action}} : {{count}} fichier, +{{added}} −{{removed}}'
+    readonly changes_other: '{{action}} : {{count}} fichiers, +{{added}} −{{removed}}'
+    readonly composer: 'Message à l’agent'
+    readonly commandCount_one: '{{count}} commande'
+    readonly commandCount_other: '{{count}} commandes'
+    readonly mentionMenu: 'Rôles, contexte et fichiers'
+    readonly mentionCount_one: '{{count}} proposition'
+    readonly mentionCount_other: '{{count}} propositions'
+  }
 }
