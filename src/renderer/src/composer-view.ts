@@ -1,4 +1,5 @@
 import i18next from 'i18next'
+import { modelControl as modelControlOf } from '@shared/models'
 import type {
   AgentBlocker,
   AgentSnapshot,
@@ -62,7 +63,7 @@ export function composerView(snapshot: AgentSnapshot | null): ComposerView {
   const busy = status === 'busy'
   const controls = snapshot?.controls ?? []
   const modeControl = controls.find((c) => c.category === 'mode' && c.type === 'select')
-  const modelControl = controls.find((c) => c.category === 'model' && c.type === 'select')
+  const modelControl = modelControlOf(controls)
   const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel
   const agentLabel = named ?? i18next.t('composer.agent')
   const profileLabel = snapshot?.info.profileLabel ?? agentLabel

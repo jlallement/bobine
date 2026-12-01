@@ -297,9 +297,11 @@ type StepProps = Props & { label: string; profileId: string; onOtherAgent: () =>
 function pickModel(props: StepProps, level: 'connect' | 'reply') {
   const { onSetControl } = props
   if (!onSetControl) return undefined
+  // Choix refusé (conversation pas prête, délai) : l'erreur est dite, l'essai ne repart pas.
   return (id: string, value: ControlValue) =>
-    void Promise.resolve(onSetControl(id, value)).then(() =>
-      props.onboarding.start(props.profileId, level)
+    void Promise.resolve(onSetControl(id, value)).then(
+      () => props.onboarding.start(props.profileId, level),
+      (failure: unknown) => props.onboarding.setError(ipcErrorText(failure))
     )
 }
 

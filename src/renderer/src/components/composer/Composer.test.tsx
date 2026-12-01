@@ -865,6 +865,33 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
   })
 
+  it('commandes de l’app (`/model`, `/clear`) : jamais retenues', () => {
+    const t = setup({ controls: missing })
+    t.type('/model interne')
+    t.enter()
+    expect(t.onAppCommand).toHaveBeenCalledWith('model', 'interne')
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+  })
+
+  it('pendant un tour : Entrée met le message en file, qui dit attendre un modèle', () => {
+    const t = setup({
+      controls: missing,
+      status: 'busy',
+      queued: [{ id: 'q1', text: 'Suite', attachments: [] }]
+    })
+    t.type('Encore')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Encore', [])
+    expect(screen.getByTestId('queued').textContent).toContain(i18next.t('queued.waitingForModel'))
+  })
+
+  it('« Envoyer » d’un message en file, agent prêt : la liste des modèles s’ouvre, rien ne part', () => {
+    const t = setup({ controls: missing, queued: [{ id: 'q1', text: 'Suite', attachments: [] }] })
+    fireEvent.click(screen.getByTestId('queued-send-now'))
+    expect(t.onSendNow).not.toHaveBeenCalled()
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+  })
+
   it('modèle choisi : Entrée envoie', () => {
     const chosen = missing.map((c) => ({
       ...c,

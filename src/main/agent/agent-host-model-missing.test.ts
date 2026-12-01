@@ -17,8 +17,10 @@ import { buildControls } from './session-controls'
 
 const ABSENT = 'openai/gpt-5.6'
 
-function mockProfile(scenario: string): AgentProfile {
-  const store = mkdtempSync(join(tmpdir(), 'model-missing-store-'))
+function mockProfile(
+  scenario: string,
+  store = mkdtempSync(join(tmpdir(), 'model-missing-store-'))
+): AgentProfile {
   return {
     id: 'mock',
     label: 'Agent factice',
@@ -33,13 +35,17 @@ afterEach(async () => {
   await Promise.all(hosts.splice(0).map((h) => h.stop()))
 })
 
-function setup(scenario: string) {
-  const workspace = mkdtempSync(join(tmpdir(), 'model-missing-ws-'))
-  const events: AgentEvent[] = []
+function setup(
+  scenario: string,
+  extra: { store?: string; workspace?: string; reopen?: string; events?: AgentEvent[] } = {}
+) {
+  const workspace = extra.workspace ?? mkdtempSync(join(tmpdir(), 'model-missing-ws-'))
+  const events: AgentEvent[] = extra.events ?? []
   const host = new AgentHost({
-    profile: mockProfile(scenario),
+    profile: mockProfile(scenario, extra.store),
     workspace,
-    emit: (e) => events.push(e)
+    emit: (e) => events.push(e),
+    ...(extra.reopen ? { reopen: { sessionId: extra.reopen, keepTranscript: true } } : {})
   })
   hosts.push(host)
   const items = () => events.reduce(reduceTranscript, emptyTranscript).items
@@ -47,7 +53,15 @@ function setup(scenario: string) {
     items().filter((i) => i.kind === 'notice' && i.message?.key === 'agentHost.modelMissing')
   const replies = () => items().flatMap((i) => (i.kind === 'agent' ? [i.text] : []))
   const model = () => host.snapshot().controls.find((c) => c.category === 'model')
-  return { host, events, missingNotices, replies, model }
+  return { host, events, missingNotices, replies, model, workspace }
+}
+
+async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('délai dépassé')
+    await new Promise((r) => setTimeout(r, 20))
+  }
 }
 
 describe('modèle courant absent au session/new (fiche 314)', () => {
@@ -69,7 +83,8 @@ describe('modèle courant absent au session/new (fiche 314)', () => {
     expect(model()?.currentMissing).toBeUndefined()
     await host.prompt('Bonjour')
     expect(replies()).toEqual(['Réponse du modèle choisi.'])
-    expect(missingNotices()).toHaveLength(1)
+    // Ce que disait l'avis n'est plus vrai : retiré (revue de la fiche 314).
+    expect(missingNotices()).toHaveLength(0)
   })
 })
 
@@ -87,6 +102,85 @@ describe('modèle courant absent après un config_option_update (fiche 314)', ()
   })
 })
 
+describe('revue de la fiche 314 : issues et file', () => {
+  it('liste de modèles vide : ni avis ni blocage, le message part', async () => {
+    const { host, missingNotices, replies, model } = setup('modele-liste-vide')
+    await host.start()
+    expect(model()?.currentMissing).toBeUndefined()
+    await host.prompt('Bonjour')
+    expect(replies()).toEqual(['Réponse malgré une liste vide.'])
+    expect(missingNotices()).toHaveLength(0)
+  })
+
+  it('message en file pendant le tour : il part dès le choix, avant tout nouveau message', async () => {
+    const { host, replies } = setup('modele-courant-absent-apres-maj')
+    await host.start()
+    // Le premier message en préparation : le second va dans la file.
+    const first = host.prompt('Premier')
+    await host.send('Deuxième')
+    await first
+    expect(host.snapshot().queued.map((m) => m.text)).toEqual(['Deuxième'])
+    await host.setControl('model', 'interne/qwen3-32b')
+    await waitFor(() => host.snapshot().queued.length === 0)
+    await waitFor(() => replies().length === 2 && host.snapshot().status === 'ready')
+  })
+
+  it('« Envoyer maintenant » avec un modèle à choisir : refusé, dit, le message reste', async () => {
+    const { host, events } = setup('modele-courant-absent-apres-maj')
+    await host.start()
+    // Le premier message en préparation : le second va dans la file.
+    const first = host.prompt('Premier')
+    await host.send('Deuxième')
+    await first
+    const [queued] = host.snapshot().queued
+    await host.sendNow(queued?.id ?? '')
+    await waitFor(() =>
+      events.some(
+        (e) => e.type === 'notice' && e.level === 'error' && String(e.message).includes(ABSENT)
+      )
+    )
+    expect(host.snapshot().queued).toHaveLength(1)
+    expect(host.snapshot().status).toBe('ready')
+  })
+
+  it('modèle corrigé par l’agent après « prêt » : l’avis est retiré, le message part', async () => {
+    const { host, missingNotices, replies, model } = setup('modele-courant-absent-corrige')
+    await host.start()
+    expect(missingNotices()).toHaveLength(1)
+    await waitFor(() => model()?.currentMissing === undefined)
+    expect(missingNotices()).toHaveLength(0)
+    await host.prompt('Bonjour')
+    expect(replies()).toEqual(['Réponse du modèle choisi.'])
+  })
+
+  it('session rouverte (session/load) sur un modèle absent : avis et envoi refusé', async () => {
+    const store = mkdtempSync(join(tmpdir(), 'model-missing-store-'))
+    const first = setup('modele-courant-absent', { store })
+    await first.host.start()
+    const sessionId = first.host.currentSessionId ?? ''
+    // Un réglage changé : l'agent factice garde sa session (et son modèle absent).
+    await first.host.setControl('verbose', true)
+    await first.host.stop()
+    const again = setup('modele-courant-absent', {
+      store,
+      workspace: first.workspace,
+      reopen: sessionId
+    })
+    await again.host.start()
+    expect(again.host.currentSessionId).toBe(sessionId)
+    expect(again.missingNotices()).toHaveLength(1)
+    await expect(again.host.prompt('Encore')).rejects.toThrow(ABSENT)
+  })
+
+  it('agent sans réglage de modèle (Bob) : ni avis ni blocage', async () => {
+    const { host, missingNotices, replies } = setup('echo')
+    await host.start()
+    await host.prompt('Bonjour')
+    expect(replies()).toHaveLength(1)
+    expect(missingNotices()).toHaveLength(0)
+  })
+})
+
 describe('ModelMissingWatch', () => {
   const controls = (current: string) =>
     buildControls(undefined, [
@@ -100,18 +194,19 @@ describe('ModelMissingWatch', () => {
       }
     ])
 
-  it('une fois par valeur ; redit après un modèle proposé, ou après reset', () => {
+  it('une fois par valeur, l’ancien retiré ; retiré quand un modèle proposé est en place', () => {
     const watch = new ModelMissingWatch()
-    expect(watch.note(controls('x'), 'OpenCode')).toMatchObject({ type: 'notice' })
-    expect(watch.note(controls('x'), 'OpenCode')).toBeUndefined()
-    expect(watch.note(controls('y'), 'OpenCode')).toBeDefined()
-    expect(watch.note(controls('a'), 'OpenCode')).toBeUndefined()
-    expect(watch.note(controls('y'), 'OpenCode')).toBeDefined()
+    const kinds = (events: AgentEvent[]) => events.map((e) => e.type)
+    expect(kinds(watch.note(controls('x'), 'OpenCode'))).toEqual(['notice'])
+    expect(watch.note(controls('x'), 'OpenCode')).toEqual([])
+    expect(kinds(watch.note(controls('y'), 'OpenCode'))).toEqual(['notice-withdrawn', 'notice'])
+    expect(kinds(watch.note(controls('a'), 'OpenCode'))).toEqual(['notice-withdrawn'])
+    expect(kinds(watch.note(controls('y'), 'OpenCode'))).toEqual(['notice'])
     watch.reset()
-    expect(watch.note(controls('y'), 'OpenCode')).toBeDefined()
+    expect(kinds(watch.note(controls('y'), 'OpenCode'))).toEqual(['notice'])
   })
 
   it('sans réglage de modèle (Bob) : jamais d’avis', () => {
-    expect(new ModelMissingWatch().note([], 'IBM Bob')).toBeUndefined()
+    expect(new ModelMissingWatch().note([], 'IBM Bob')).toEqual([])
   })
 })

@@ -20,6 +20,7 @@ import {
 import { bobDbCosts, readBobTaskCost } from '../agent/bob-costs'
 import { AgentExited } from '../agent/short-lived-agent'
 import { deleteEachSession } from '../agent/session-list'
+import { initLog, setVerbosity } from '../log'
 
 /** Chaque agent lancé par l'essai, pour vérifier qu'aucun ne reste derrière. */
 const spawned: ChildProcess[] = []
@@ -610,5 +611,26 @@ describe('modèle de la session absent ou refusé pendant l’essai (fiche 314)'
   it('sans la règle du profil : échec ordinaire, comme avant', async () => {
     const result = await check(mock('modele-indisponible'))
     expect(result).toMatchObject({ state: 'failed' })
+  })
+})
+
+describe('journal de l’agent de courte durée (fiche 314)', () => {
+  afterEach(() => setVerbosity('normal'))
+
+  it('Détaillé : lancement, échanges ACP avec le modèle de la session, arrêt dans agents.log', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'journal-essai-'))
+    initLog(dir)
+    setVerbosity('detailed')
+    await check(mock('modele-courant-absent'))
+    await expectStopped()
+    await vi.waitFor(() =>
+      expect(readFileSync(join(dir, 'agents.log'), 'utf8')).toMatch(/arrêté : /)
+    )
+    const text = readFileSync(join(dir, 'agents.log'), 'utf8')
+    expect(text).toMatch(/\[— · mock · essai\] lancé : /)
+    expect(text).toMatch(
+      /← réponse #\d+ session\/new .* modèle openai\/gpt-5\.6 \(2 option\(s\), absent\)/
+    )
+    expect(text).not.toMatch(/session\/prompt/)
   })
 })

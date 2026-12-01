@@ -107,8 +107,10 @@ conversation serait « en cours » le temps qu'il écrive, puis 5 s, comme pour 
 **Modèle courant absent des options** (fiche 314, 2026-12-01) : un réglage `select` de catégorie
 `model` dont la `currentValue` (au `session/new`, `session/load`, après `config_option_update` ou
 dans la réponse à `session/set_config_option`) n'est pas dans ses `options` est marqué « à choisir »
-(`currentMissing`) : avis une fois par valeur, aucun `session/prompt` avant un choix, aucun choix
-automatique. Cas vu au travail avec OpenCode configuré sans ses modèles gratuits et un seul
+(`currentMissing`) : avis une fois par valeur, retiré dès qu'un modèle proposé est en place (choix,
+ou `config_option_update` de l'agent), aucun `session/prompt` avant un choix (la file attend, puis
+repart d'elle-même), aucun choix automatique. Seul le premier réglage `model` compte, et une liste
+vide ne bloque rien. Cas vu au travail avec OpenCode configuré sans ses modèles gratuits et un seul
 fournisseur interne (`gpt-5.6` pris au `session/new`), sans trace ; scénarios factices
 `modele-courant-absent` et `modele-courant-absent-apres-maj`. Bob n'annonce pas de réglage de
 modèle : rien ne change pour lui. L'essai de l'accueil suit la même règle, et y reconnaît le refus

@@ -13,8 +13,8 @@ export function buildControls(
   modes: SessionModeState | null | undefined,
   configOptions: SessionConfigOption[] | null | undefined
 ): SessionControl[] {
-  const controls: SessionControl[] = (configOptions ?? []).flatMap((option) =>
-    fromConfigOption(option)
+  const controls: SessionControl[] = markMissingModel(
+    (configOptions ?? []).flatMap((option) => fromConfigOption(option))
   )
   // Les modes ne sont montrés que si aucune option ne joue déjà ce rôle (Codex expose les deux).
   const modeAlreadyShown = controls.some((c) => c.category === 'mode' || c.id === MODE_CONTROL_ID)
@@ -33,6 +33,18 @@ export function buildControls(
     })
   }
   return controls
+}
+
+/**
+ * Modèle courant absent de la liste que l'agent annonce (fiche 314) : marqué, jamais remplacé.
+ * Seul le réglage du modèle de la session (le premier `select` de catégorie `model`) compte, et
+ * seulement s'il propose des modèles : une liste vide ne bloque rien (revue de la fiche 314).
+ */
+function markMissingModel(controls: SessionControl[]): SessionControl[] {
+  const control = modelControl(controls)
+  if (!control || control.options.length === 0) return controls
+  if (control.options.some((o) => o.value === control.currentValue)) return controls
+  return controls.map((c) => (c === control ? { ...c, currentMissing: true as const } : c))
 }
 
 function fromConfigOption(option: SessionConfigOption): SessionControl[] {
@@ -56,18 +68,7 @@ function fromConfigOption(option: SessionConfigOption): SessionControl[] {
           }))
         : [{ value: entry.value, name: entry.name, description: entry.description ?? undefined }]
     )
-    // Modèle courant absent de la liste que l'agent annonce (fiche 314) : marqué, jamais remplacé.
-    const missing =
-      option.category === 'model' && !options.some((o) => o.value === option.currentValue)
-    return [
-      {
-        ...base,
-        type: 'select',
-        currentValue: option.currentValue,
-        options,
-        ...(missing ? { currentMissing: true as const } : {})
-      }
-    ]
+    return [{ ...base, type: 'select', currentValue: option.currentValue, options }]
   }
   return [] // Type futur ou inconnu : ignoré.
 }

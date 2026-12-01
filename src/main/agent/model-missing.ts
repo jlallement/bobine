@@ -11,8 +11,12 @@ import type { AgentProfile } from './profiles'
 import { missingModel } from './session-controls'
 import { t } from 'i18next'
 
-/** L'hôte d'agent : le nom de l'agent dans l'avis, et où l'émettre. */
+/** Sujet de l'avis, pour le retirer (`notice-withdrawn`). */
+const TOPIC = 'model-missing'
+
+/** L'hôte d'agent : réglages de la session, nom de l'agent dans l'avis, et où l'émettre. */
 interface WatchHost {
+  controls: readonly SessionControl[]
   profile: Pick<AgentProfile, 'label'>
   emit: (event: AgentEvent) => void
 }
@@ -21,31 +25,49 @@ export class ModelMissingWatch {
   /** Valeur déjà signalée ; oubliée dès qu'un modèle proposé est en place. */
   private noticed: string | undefined
 
-  private readonly controls: () => readonly SessionControl[]
-  private readonly host: WatchHost | undefined
+  private readonly host: (() => WatchHost) | undefined
 
-  constructor(controls: () => readonly SessionControl[] = () => [], host?: WatchHost) {
-    this.controls = controls
+  /** `host` : relu à chaque fois (réglages courants de la session). */
+  constructor(host?: () => WatchHost) {
     this.host = host
   }
 
-  /** Réglages de la session relus : l'avis part s'il est dû (hôte d'agent). */
-  check(): void {
-    const notice = this.host && this.note(this.controls(), this.host.profile.label)
-    if (notice) this.host?.emit(notice)
+  private controls(): readonly SessionControl[] {
+    return this.host?.().controls ?? []
   }
 
-  /** Avis à émettre pour ces réglages, une fois par valeur absente ; `undefined` sinon. */
-  note(controls: readonly SessionControl[], agent: string): AgentEvent | undefined {
+  /**
+   * Réglages de la session relus : l'avis part s'il est dû, ou est retiré si le modèle est
+   * maintenant proposé (hôte d'agent). `true` : plus rien à choisir après un avis (la file repart).
+   */
+  check(): boolean {
+    const host = this.host?.()
+    if (!host) return false
+    const before = this.noticed
+    for (const event of this.note(host.controls, host.profile.label)) host.emit(event)
+    return before !== undefined && this.noticed === undefined
+  }
+
+  /**
+   * Avis à émettre pour ces réglages : une fois par valeur absente, celui d'avant retiré ; retiré
+   * aussi dès qu'un modèle proposé est en place (fiche 314, revue). Rien si rien n'a changé.
+   */
+  note(controls: readonly SessionControl[], agent: string): AgentEvent[] {
     const missing = missingModel(controls)
-    if (missing === this.noticed) return undefined
+    if (missing === this.noticed) return []
+    const withdrawn: AgentEvent[] =
+      this.noticed === undefined ? [] : [{ type: 'notice-withdrawn', topic: TOPIC }]
     this.noticed = missing
-    if (missing === undefined) return undefined
-    return {
-      type: 'notice',
-      level: 'warning',
-      message: { key: 'agentHost.modelMissing', params: { agent, model: missing } }
-    }
+    if (missing === undefined) return withdrawn
+    return [
+      ...withdrawn,
+      {
+        type: 'notice',
+        level: 'warning',
+        message: { key: 'agentHost.modelMissing', params: { agent, model: missing } },
+        topic: TOPIC
+      }
+    ]
   }
 
   /** Un modèle reste à choisir : la file attend. */

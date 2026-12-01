@@ -22,6 +22,18 @@ export const missingModelScenarios: Record<string, Scenario> = {
     session: { models: { options: INTERNAL, start: ABSENT_MODEL } },
     steps: [{ kind: 'text', text: 'Réponse du modèle choisi.' }]
   },
+  'modele-courant-absent-corrige': {
+    description:
+      'Modèle courant absent au session/new, puis l’agent passe de lui-même, hors tour, à un modèle de sa liste (config_option_update 1,5 s après, fiche 314) : l’avis est retiré, le message part',
+    session: { models: { options: INTERNAL, start: ABSENT_MODEL, correctAfterMs: 1500 } },
+    steps: [{ kind: 'text', text: 'Réponse du modèle choisi.' }]
+  },
+  'modele-liste-vide': {
+    description:
+      'Réglage du modèle sans aucun modèle proposé (fiche 314, revue) : rien n’est « à choisir », rien ne bloque, le message part',
+    session: { models: { options: [], start: ABSENT_MODEL } },
+    steps: [{ kind: 'text', text: 'Réponse malgré une liste vide.' }]
+  },
   'modele-courant-absent-apres-maj': {
     description:
       'Modèle courant valable au session/new, puis un config_option_update en plein tour annonce openai/gpt-5.6, absent des options (fiche 314) : le message suivant attend un choix',

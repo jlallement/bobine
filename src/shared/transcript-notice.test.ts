@@ -122,3 +122,19 @@ describe('avis de l’interface redonné (recette de la rc.3)', () => {
     expect(shown([user, agent, local('x'), local('x')])).toEqual(['error||x', 'error||x'])
   })
 })
+
+describe('avis retiré par sujet (fiche 314)', () => {
+  const missing: AgentEvent = {
+    type: 'notice',
+    level: 'warning',
+    message: { key: 'agentHost.modelMissing', params: { agent: 'OpenCode', model: 'gpt-5.6' } },
+    topic: 'model-missing'
+  }
+  const other: AgentEvent = { type: 'notice', level: 'info', message: 'Autre avis' }
+
+  it('seuls les avis de ce sujet partent ; sans avis du sujet, rien ne change', () => {
+    const withdrawn: AgentEvent = { type: 'notice-withdrawn', topic: 'model-missing' }
+    expect(notices([user, missing, other, withdrawn])).toEqual(['Autre avis'])
+    expect(notices([user, other, withdrawn])).toEqual(['Autre avis'])
+  })
+})

@@ -486,6 +486,22 @@ describe('modèle absent ou refusé pendant l’essai (fiche 314)', () => {
     expect(api['check']).toHaveBeenCalledTimes(3)
   })
 
+  it('choix du modèle refusé : l’erreur est dite, l’essai ne repart pas', async () => {
+    const onSetControl = vi.fn(async () => {
+      throw new Error('Agent non prêt (statut : starting)')
+    })
+    extraProps = { modelControl: control, onSetControl }
+    const { rerender } = await toTrial()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () => resolveCheck({ state: 'model-missing', model: 'openai/gpt-5.6' }))
+    rerender()
+    fireEvent.click(screen.getByTestId('onboarding-choose-model'))
+    await act(async () => fireEvent.click(screen.getByTestId('control-model-interne/b')))
+    rerender()
+    await waitFor(() => expect(document.body.textContent).toContain('Agent non prêt'))
+    expect(api['check']).toHaveBeenCalledTimes(2)
+  })
+
   it('modèle absent sans modèle à choisir ici : dit de le choisir dans la conversation', async () => {
     const { rerender } = await toTrial()
     await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))

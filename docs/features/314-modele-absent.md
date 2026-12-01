@@ -95,3 +95,26 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
     reste sous 300 lignes.
   - Le `--changed` depuis `1.4` désigne toutes les suites (agent-host, i18n, agent factice touchés :
     256 tâches) ; joués en local : voir plus bas.
+- 2026-12-01 : revue indépendante (`revue-314.md`), dix points corrigés, chacun avec un essai rouge
+  puis vert :
+  1. liste de modèles vide : jamais « à choisir » (`session-controls.test`, hôte `modele-liste-vide`) ;
+  2. file retenue : repart dès que plus rien n'est à choisir (`applyControl` et `config_option_update`),
+     avant tout nouveau message (hôte) ;
+  3. commandes de l'app (`/model`, `/clear`…) jamais retenues ; seuls les envois à l'agent (Composer) ;
+  4. pendant un tour, Entrée met le message en file, et la file dit attendre un modèle (Composer) ;
+  5. accueil : un choix de modèle refusé est dit (`setError`) ; texte « n'a pas pu être pris pour
+     l'essai non plus » (le modèle de la conversation peut être dans la liste et refusé) ;
+  6. seul le premier réglage `model` est marqué (`session-controls.test`) ;
+  7. avis retiré quand le modèle est corrigé (choix ou `config_option_update` hors tour) : nouvel
+     évènement générique `notice-withdrawn` (avis à `topic`), scénario `modele-courant-absent-corrige` ;
+  8. `recordAgent` (`agent-process.ts`) : relevé commun à `launchAgent` et à l'agent de courte durée
+     (essai de journal de l'essai de l'accueil) ;
+  9. « Envoyer maintenant » : agent prêt et modèle à choisir, la liste s'ouvre (Composer) ; l'hôte
+     refuse aussi (`sendNow`) ;
+  10. `modelControl` partagé (`@shared/models`), utilisé par `App.tsx` et `composer-view` ; essais
+     `session/load`, agent sans réglage de modèle, au niveau de l'hôte.
+- 2026-12-01 : e2e `modele-absent` rouge sur GitHub (macOS, clair) à l'étape Essai de l'accueil :
+  vrai défaut. L'avis « modèle à choisir » arrivait dans la conversation de l'accueil, qui n'était
+  plus « vide » : l'app remplaçait l'accueil par le fil au milieu de ses étapes. Correctif :
+  `welcomeShown` (`welcome-shown.ts`) garde l'accueil tant qu'il est dû et que le fil n'a que des
+  avis ; l'avis se voit dans le fil une fois l'accueil fini.

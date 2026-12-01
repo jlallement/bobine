@@ -202,7 +202,7 @@ export class AgentHost {
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
     })
-    this.modelMissing = new ModelMissingWatch(() => this.snapshot().controls, options)
+    this.modelMissing = new ModelMissingWatch(() => ({ ...options, ...this.snapshot() }))
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
     this.updates = new ProfileUpdates(options.profile, options.workspace)
@@ -329,7 +329,8 @@ export class AgentHost {
       if (options) this.configOptions = options
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
-      if (options && this.status !== 'starting') this.modelMissing.check()
+      // Modèle choisi (fiche 314) : la file retenue repart, avant tout nouveau message.
+      if (options && this.status !== 'starting' && this.modelMissing.check()) this.flushQueue()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
@@ -713,8 +714,9 @@ export class AgentHost {
   private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
     if (!force && this.options.holdQueue?.()) return
-    // Modèle à choisir (fiche 314) : la file attend le choix.
-    if (this.modelMissing.pending()) return
+    // Modèle à choisir (fiche 314) : la file attend le choix ; « Envoyer maintenant » (`force`)
+    // passe par le refus de `promptTurn`, dit dans le fil, le message restant en file.
+    if (!force && this.modelMissing.pending()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
@@ -906,7 +908,7 @@ export class AgentHost {
         } else if (route.configOptions) {
           this.configOptions = route.configOptions
           this.emitSnapshot()
-          if (this.status !== 'starting') this.modelMissing.check()
+          if (this.status !== 'starting' && this.modelMissing.check()) this.flushQueue()
         }
         this.options.emit({ type: 'update', update })
         // L'agent parle hors de tout tour : rapport d'un sous-agent en arrière-plan (OpenCode 2.3.0) ;

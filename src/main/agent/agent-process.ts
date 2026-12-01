@@ -49,6 +49,57 @@ export function spawnAgent(
   return child as ChildProcessWithoutNullStreams
 }
 
+/**
+ * Relevé d'un agent dans `agents.log` (fiche 080), commun aux conversations et à l'agent de courte
+ * durée (fiche 314) : clés masquées, sortie d'erreur ligne à ligne au niveau Détaillé, échanges ACP
+ * relevés au fil des flux (copiés pour l'onglet « Échanges ACP » si `lines` est donné), morceaux
+ * de texte en attente écrits à la fin du processus. Rend les flux de la connexion ACP.
+ */
+export function recordAgent(
+  child: ChildProcessWithoutNullStreams,
+  options: {
+    scope: LogScope
+    credentials?: EnvChanges
+    lines?: (direction: Direction, line: string) => void
+    /** Chaque morceau lu de l'agent, avant le relevé (activité, fiche 194). */
+    onBytes?: (chunk: Uint8Array) => void
+  }
+): { acpLog: AcpLog; toAgent: WritableStream<Uint8Array>; fromAgent: ReadableStream<Uint8Array> } {
+  const { scope } = options
+  // Les clés données à l'agent ne s'écrivent jamais dans le journal (fiche 080).
+  for (const value of Object.values(options.credentials ?? {})) {
+    if (typeof value === 'string') addSecret(value)
+  }
+  let stderrLine = ''
+  child.stderr.on('data', (data: Buffer) => {
+    if (!logs('detailed')) return
+    const lines = (stderrLine + data.toString()).split('\n')
+    stderrLine = lines.pop() ?? ''
+    for (const line of lines) if (line.trim()) agentLog.line(scope, `stderr ${excerpt(line)}`)
+  })
+  const acpLog = new AcpLog({
+    write: (text) => agentLog.line(scope, text),
+    detailed: () => logs('detailed'),
+    trace: () => logs('trace'),
+    ...(options.lines ? { lines: options.lines } : {})
+  })
+  child.once('exit', () => acpLog.flush())
+  const tap = (direction: Direction) =>
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform: (chunk, controller) => {
+        if (direction === 'in') options.onBytes?.(chunk)
+        acpLog.bytes(direction, chunk)
+        controller.enqueue(chunk)
+      }
+    })
+  const toAgent = tap('out')
+  toAgent.readable.pipeTo(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>).catch(() => {})
+  const fromAgent = (Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>).pipeThrough(
+    tap('in')
+  )
+  return { acpLog, toAgent: toAgent.writable, fromAgent }
+}
+
 export interface LaunchOptions {
   profile: AgentProfile
   cwd: string
@@ -98,31 +149,25 @@ export interface AgentProcess {
  */
 export function launchAgent(options: LaunchOptions): AgentProcess {
   const { profile, cwd, extraArgs, credentials, env, scope, label } = options
-  // Les clés données à l'agent ne s'écrivent jamais dans le journal (fiche 080).
-  for (const value of Object.values(credentials)) if (typeof value === 'string') addSecret(value)
   const child = spawnAgent(profile, { cwd, extraArgs, credentials, ...(env ? { env } : {}) })
   const startedAt = Date.now()
   log.info(
     `Agent lancé ${label} : ${[profile.command, ...profile.args, ...extraArgs].join(' ')} dans ${cwd} (pid ${child.pid ?? '?'})`
   )
   let stderr = ''
-  let stderrLine = ''
   let stderrTotal = 0
   child.stderr.on('data', (data: Buffer) => {
     const text = data.toString()
     stderrTotal += text.length
     stderr = (stderr + text).slice(-STDERR_TAIL)
-    if (!logs('detailed')) return
-    // Sortie d'erreur de l'agent, ligne à ligne, dans agents.log.
-    const lines = (stderrLine + text).split('\n')
-    stderrLine = lines.pop() ?? ''
-    for (const line of lines) if (line.trim()) agentLog.line(scope, `stderr ${excerpt(line)}`)
   })
   const conversation = scope.conversation
-  const acpLog = new AcpLog({
-    write: (text) => agentLog.line(scope, text),
-    detailed: () => logs('detailed'),
-    trace: () => logs('trace'),
+  // Chaque ligne JSON-RPC passe par le relevé (fiche 080) ; l'activité de l'agent est notée.
+  const progress = new ProgressLines(options.onActivity)
+  const { acpLog, toAgent, fromAgent } = recordAgent(child, {
+    scope,
+    credentials,
+    onBytes: (chunk) => progress.bytes(chunk),
     // Copie en mémoire, à tout niveau du journal (pas pour un agent lancé hors conversation).
     ...(conversation
       ? {
@@ -132,26 +177,10 @@ export function launchAgent(options: LaunchOptions): AgentProcess {
       : {})
   })
   child.once('exit', (code, signal) => {
-    acpLog.flush()
     log.info(
       `Agent arrêté ${label} : ${signal ?? `code ${code}`} après ${formatDuration(Date.now() - startedAt)}`
     )
   })
-  // Chaque ligne JSON-RPC passe par le relevé (fiche 080) ; l'activité de l'agent est notée.
-  const progress = new ProgressLines(options.onActivity)
-  const tap = (direction: Direction) =>
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform: (chunk, controller) => {
-        if (direction === 'in') progress.bytes(chunk)
-        acpLog.bytes(direction, chunk)
-        controller.enqueue(chunk)
-      }
-    })
-  const toAgent = tap('out')
-  toAgent.readable.pipeTo(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>).catch(() => {})
-  const fromAgent = (Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>).pipeThrough(
-    tap('in')
-  )
 
   const failed = new Promise<never>((_, reject) => {
     child.once('error', (error) => reject(spawnError(error, profile.command)))
@@ -170,7 +199,7 @@ export function launchAgent(options: LaunchOptions): AgentProcess {
   return {
     child,
     startedAt,
-    toAgent: toAgent.writable,
+    toAgent,
     fromAgent,
     acpLog,
     failed,

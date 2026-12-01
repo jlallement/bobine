@@ -687,6 +687,7 @@
   },
   "queued": {
     "interrupted": "Réponse interrompue : messages en attente",
+    "waitingForModel": "En attente d’un modèle : choisissez-en un, ces messages partiront ensuite.",
     "sendNowTip": "Interrompre et envoyer maintenant",
     "send": "Envoyer",
     "sendNow": "Envoyer maintenant",
@@ -5583,7 +5584,7 @@
       "outside": "Il part dans un dossier vide, hors de votre projet : l’agent ne voit aucun de vos fichiers.",
       "modelMissingTitle": "{{agent}} a pris un modèle absent de sa liste",
       "modelMissingText": "Le modèle {{model}} n’est pas parmi ceux que {{agent}} propose : l’essai n’a rien envoyé. Choisissez un modèle, l’essai repart avec lui.",
-      "modelMissingRequested": "Celui de vos conversations, {{requested}}, n’y est pas non plus.",
+      "modelMissingRequested": "Celui de vos conversations, {{requested}}, n’a pas pu être pris pour l’essai non plus.",
       "chooseModel": "Choisir un modèle",
       "modelMissingLater": "Passez l’essai, puis choisissez un modèle dans la conversation : rien ne partira avant.",
       "model": "Modèle : {{model}}",

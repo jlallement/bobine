@@ -150,3 +150,29 @@ describe('modèle courant absent des options (fiche 314)', () => {
     expect(missingModel(buildControls(modes, []))).toBeUndefined()
   })
 })
+
+describe('modèle à choisir : liste vide, second réglage (revue de la fiche 314)', () => {
+  const select = (id: string, currentValue: string, options: { value: string; name: string }[]) =>
+    ({
+      id,
+      name: id,
+      category: 'model',
+      type: 'select',
+      currentValue,
+      options
+    }) as SessionConfigOption
+
+  it('liste vide : rien à choisir, rien ne bloque', () => {
+    const controls = buildControls(undefined, [select('model', 'gpt-5.6', [])])
+    expect(controls[0]?.currentMissing).toBeUndefined()
+    expect(missingModel(controls)).toBeUndefined()
+  })
+
+  it('second réglage de catégorie model : seul le premier est marqué', () => {
+    const controls = buildControls(undefined, [
+      select('model', 'a', [{ value: 'a', name: 'A' }]),
+      select('small_model', 'x', [{ value: 'b', name: 'B' }])
+    ])
+    expect(controls.map((c) => c.currentMissing)).toEqual([undefined, undefined])
+  })
+})

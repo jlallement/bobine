@@ -636,6 +636,7 @@
   },
   "queued": {
     "interrupted": "Response interrupted: messages queued",
+    "waitingForModel": "Waiting for a model: choose one, and these messages will be sent.",
     "sendNowTip": "Interrupt and send now",
     "send": "Send",
     "sendNow": "Send now",
@@ -5343,7 +5344,7 @@
       "outside": "It runs in an empty folder, outside your project: the agent sees none of your files.",
       "modelMissingTitle": "{{agent}} picked a model that isn’t in its list",
       "modelMissingText": "The {{model}} model isn’t among those {{agent}} offers: the trial sent nothing. Choose a model and the trial runs again with it.",
-      "modelMissingRequested": "The one from your conversations, {{requested}}, isn’t there either.",
+      "modelMissingRequested": "The one from your conversations, {{requested}}, couldn’t be used for the trial either.",
       "chooseModel": "Choose a model",
       "modelMissingLater": "Skip the trial, then choose a model in the conversation: nothing is sent until then.",
       "model": "Model: {{model}}",

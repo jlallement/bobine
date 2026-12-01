@@ -596,7 +596,8 @@ export type AgentEvent =
    * l'encadré (sortie d'une commande de l'app, fiche 126). `refusal` : avis d'un message refusé
    * (connexion, modèle), vrai jusqu'à la réponse suivante de l'agent, qui le retire (fiche 259).
    * `local` : avis de l'interface (appel refusé, fichier introuvable), jamais une fin de tour ;
-   * posé par le renderer seul, jamais envoyé au main ni écrit sur disque.
+   * posé par le renderer seul, jamais envoyé au main ni écrit sur disque. `topic` : sujet de
+   * l'avis, pour le retirer quand ce qu'il dit n'est plus vrai (`notice-withdrawn`, fiche 314).
    */
   | {
       type: 'notice'
@@ -606,7 +607,10 @@ export type AgentEvent =
       link?: NoticeLink
       refusal?: true
       local?: true
+      topic?: string
     }
+  /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
+  | { type: 'notice-withdrawn'; topic: string }
   /**
    * Famille d'outils de l'app qui suit le dossier (projet Xcode, Android — fiche 241) : devenue
    * utile, l'agent ne l'a pas (`pending` : à redémarrer), l'a relue en cours de session (`live`),

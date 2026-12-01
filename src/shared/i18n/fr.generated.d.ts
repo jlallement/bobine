@@ -682,6 +682,7 @@ export type FrResources = {
   }
   readonly queued: {
     readonly interrupted: 'Réponse interrompue : messages en attente'
+    readonly waitingForModel: 'En attente d’un modèle : choisissez-en un, ces messages partiront ensuite.'
     readonly sendNowTip: 'Interrompre et envoyer maintenant'
     readonly send: 'Envoyer'
     readonly sendNow: 'Envoyer maintenant'
@@ -5411,7 +5412,7 @@ export type FrResources = {
       readonly outside: 'Il part dans un dossier vide, hors de votre projet : l’agent ne voit aucun de vos fichiers.'
       readonly modelMissingTitle: '{{agent}} a pris un modèle absent de sa liste'
       readonly modelMissingText: 'Le modèle {{model}} n’est pas parmi ceux que {{agent}} propose : l’essai n’a rien envoyé. Choisissez un modèle, l’essai repart avec lui.'
-      readonly modelMissingRequested: 'Celui de vos conversations, {{requested}}, n’y est pas non plus.'
+      readonly modelMissingRequested: 'Celui de vos conversations, {{requested}}, n’a pas pu être pris pour l’essai non plus.'
       readonly chooseModel: 'Choisir un modèle'
       readonly modelMissingLater: 'Passez l’essai, puis choisissez un modèle dans la conversation : rien ne partira avant.'
       readonly model: 'Modèle : {{model}}'

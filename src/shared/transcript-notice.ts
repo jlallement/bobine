@@ -42,6 +42,15 @@ export interface TranscriptNotice {
    * ne le reçoit pas (rechargé, le fil ne l'a plus).
    */
   local?: true
+  /** Sujet de l'avis, pour le retirer quand il n'est plus vrai (fiche 314). */
+  topic?: string
+}
+
+/** Le fil sans les avis de ce sujet (`notice-withdrawn`, fiche 314). */
+export function withoutTopic(state: TranscriptState, topic: string): TranscriptState {
+  const drop = (item: TranscriptItem) => item.kind === 'notice' && item.topic === topic
+  if (!state.items.some(drop)) return state
+  return { ...state, items: state.items.filter((item) => !drop(item)) }
 }
 
 /**
@@ -101,7 +110,8 @@ export function reduceNotice(
     ...(event.title ? { title: event.title } : {}),
     ...(event.link ? { link: event.link } : {}),
     ...(event.refusal ? { refusal: true as const } : {}),
-    ...(event.local ? { local: true as const } : {})
+    ...(event.local ? { local: true as const } : {}),
+    ...(event.topic ? { topic: event.topic } : {})
   }
   return { ...kept, items: [...kept.items, item], nextId: kept.nextId + 1 }
 }
