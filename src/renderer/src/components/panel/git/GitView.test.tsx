@@ -209,7 +209,7 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     )
   })
 
-  it('au-delà de 500 fichiers : c’est dit, et plus aucun « tout » (E4)', () => {
+  it('au-delà de 500 fichiers : c’est dit, et plus aucun « tout », ni « Tout cocher » ni ⌘A (E4)', () => {
     setup({ git: repo(FILES, { total: 1234 }) })
     expect(plain(screen.getByTestId('git-truncated').textContent)).toBe(
       ' 6 premiers fichiers sur 1 234 : committez le reste depuis un terminal.'
@@ -218,14 +218,18 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(
       screen.getAllByTestId('git-section-check').every((b) => (b as HTMLInputElement).disabled)
     ).toBe(true)
+    // Ni « Tout cocher », ni ⌘A (ADR-0081, E4).
+    expect(screen.queryByTestId('git-check-shown')).toBeNull()
+    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
+      key: 'a',
+      metaKey: true
+    })
+    expect(
+      screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
+    ).toBe(false)
     // Cocher à la main reste possible.
     fireEvent.click(box('notes.md'))
     expect(box('notes.md').checked).toBe(true)
-    // « Tout cocher » et ⌘A : les fichiers affichés, 500 au plus (décision du 2026-12-01).
-    fireEvent.click(screen.getByTestId('git-check-shown'))
-    expect(
-      screen.getAllByTestId('changes-check').every((b) => (b as HTMLInputElement).checked)
-    ).toBe(true)
   })
 
   it('« Tout cocher » visible : ce qui est affiché seulement, puis « Tout décocher » (décision du 2026-12-01)', () => {
@@ -274,6 +278,26 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
       '1 fichier est apparu pendant votre relecture : il n’est pas coché.'
     )
+  })
+
+  it('« Tout cocher », ⌘A et « cocher les N » laissent les fichiers « apparus depuis » (revue B, 4)', () => {
+    const { rerenderWith } = setup()
+    rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
+    const quick = within(section('state:new')).getByTestId('git-section-quick')
+    expect(quick.textContent).toBe('cocher les 3')
+    fireEvent.click(quick)
+    expect(box('tmp/essai-2.txt').checked).toBe(false)
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('tmp/essai-2.txt').checked).toBe(false)
+    expect(box('package.json').checked).toBe(true)
+    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
+      key: 'a',
+      metaKey: true
+    })
+    expect(box('tmp/essai-2.txt').checked).toBe(false)
+    // Un par un, c'est permis.
+    fireEvent.click(box('tmp/essai-2.txt'))
+    expect(box('tmp/essai-2.txt').checked).toBe(true)
   })
 
   it('un fichier parti puis revenu n’est pas recoché', () => {

@@ -241,6 +241,48 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     expect(field().value).toBe('chore(public): update app.js')
   })
 
+  it('texte tapé avant le départ différé de la rédaction : jamais remplacé (revue B, 3)', async () => {
+    rememberAgentLabels([{ id: 'c1', profileLabel: 'OpenCode' }])
+    const answers: ReturnType<typeof deferred>[] = []
+    const draft = vi.fn(() => {
+      const answer = deferred()
+      answers.push(answer)
+      return answer.promise
+    })
+    window.api.commit = {
+      draft,
+      stop: vi.fn(async () => undefined)
+    } as unknown as Window['api']['commit']
+    render(
+      <CommitForm
+        conversationId="c1"
+        files={FILES}
+        place="conversation"
+        busy={false}
+        testid="t"
+        startDelayMs={30}
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    const field = screen.getByTestId('t-message') as HTMLTextAreaElement
+    expect(draft).not.toHaveBeenCalled()
+    fireEvent.change(field, { target: { value: 'fix: mon message' } })
+    await waitFor(() => expect(draft).toHaveBeenCalled())
+    expect(field.value).toBe('fix: mon message')
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: autre chose',
+        agentLabel: 'OpenCode',
+        ms: 1000,
+        withMemory: false
+      })
+    )
+    expect(field.value).toBe('fix: mon message')
+    expect(screen.getByTestId('t-draft-use')).toBeTruthy()
+  })
+
   it('formulaire fermé pendant la rédaction : l’agent est arrêté', () => {
     const { stop, view } = setup()
     view.unmount()

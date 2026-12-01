@@ -39,8 +39,11 @@ export const SUBJECT_MAX = 72
 /** Noms cités au plus, puis « and N more ». */
 const NAMES_MAX = 3
 
-const DOC_FILE = /(^|\/)(docs?)\/|\.(md|mdx|markdown|txt|rst|adoc)$/i
-const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rb)$/i
+/** Documentation : son extension, ou un dossier `docs/` à la racine hors code (revue B, 7). */
+const DOC_EXT = /\.(md|mdx|markdown|rst|adoc)$/i
+const DOC_DIR = /^docs?\//i
+const TEST_FILE =
+  /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rb)$|(^|\/)test_[^/]+\.py$|[A-Za-z0-9]Tests?\.(java|kt|swift|cs)$/
 const CODE_FILE =
   /\.([cm]?[jt]sx?|vue|svelte|py|go|rs|rb|java|kt|kts|swift|c|cc|cpp|h|hpp|cs|php|scala|dart|ex|exs|lua|sh)$/i
 /** Dossiers de rangement : jamais une portée à eux seuls. */
@@ -54,8 +57,6 @@ const GENERIC_DIRS = new Set([
   'tests',
   'spec',
   '__tests__',
-  'docs',
-  'doc',
   'internal',
   'pkg',
   'main'
@@ -67,10 +68,13 @@ const SCOPE = /^[a-z0-9][a-z0-9._-]*$/i
 const isNew = (f: CommitFile) => f.status === 'added' || f.status === 'untracked'
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1) || path
 
+const isDoc = (path: string) =>
+  DOC_EXT.test(path) || (DOC_DIR.test(path) && !CODE_FILE.test(path) && !TEST_FILE.test(path))
+
 /** `feat` s'il y a un nouveau fichier de code (hors essais) ; `docs`, `test` si tous le sont. */
 export function commitKind(files: readonly CommitFile[]): CommitKind {
   if (files.length > 0 && files.every((f) => TEST_FILE.test(f.path))) return 'test'
-  if (files.length > 0 && files.every((f) => DOC_FILE.test(f.path))) return 'docs'
+  if (files.length > 0 && files.every((f) => isDoc(f.path))) return 'docs'
   if (files.some((f) => isNew(f) && CODE_FILE.test(f.path) && !TEST_FILE.test(f.path))) {
     return 'feat'
   }
@@ -167,7 +171,8 @@ function prefix(kind: string, scope: string, style: CommitStyle): string {
  */
 export function proposeCommitMessage(files: readonly CommitFile[], style: CommitStyle): string {
   const kind = commitKind(files)
-  const scope = commitScope(files)
+  // Une portée qui répète le type (`docs(docs):`) ne dit rien.
+  const scope = commitScope(files) === kind ? '' : commitScope(files)
   const head = prefix(kind, scope, style)
   // La portée tombe d'abord si la ligne déborde, avant de réduire les noms.
   const room = SUBJECT_MAX - [...head].length
@@ -182,10 +187,23 @@ export function formatSample(style: CommitStyle): string {
   return style.gitmoji ? '✨ Aa' : 'Aa'
 }
 
-/** `type(portée)!: reste` : le type d'un sujet Conventional Commits, s'il en a un. */
-const CONVENTIONAL = /^([a-z]+)(\([^()\n]*\))?(!)?: ?(.*)$/i
-/** Un émoji (ou un code `:sparkles:`) en tête du texte. */
-const LEADING_EMOJI = /^(\p{Extended_Pictographic}|:[a-z0-9_+-]+:)/u
+/**
+ * `type(portée)!: reste` : le type d'un sujet Conventional Commits, s'il en a un. Les deux-points
+ * sont suivis d'une espace (ou finissent le sujet) : `https://…` n'est pas un type (revue B, 7).
+ */
+const CONVENTIONAL = /^([a-z]+)(\([^()\n]*\))?(!)?:(?:\s+(.*))?$/i
+/**
+ * Un émoji en tête, entier : sélecteur de variante (U+FE0F) et séquences ZWJ compris, ou un code
+ * `:sparkles:`.
+ */
+const LEADING_EMOJI =
+  /^(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|:[a-z0-9_+-]+:)/u
+
+/** Le type d'un gitmoji connu (`♻️` → `refactor`), sélecteur de variante ignoré. */
+function typeOfEmoji(emoji: string): string | undefined {
+  const bare = emoji.replace(/\uFE0F/g, '')
+  return Object.entries(GITMOJI).find(([, e]) => e.replace(/\uFE0F/g, '') === bare)?.[0]
+}
 
 /**
  * Réponse de l'agent remise au format réglé (fiche 312, P3) : le type ajouté s'il manque (avec
@@ -203,6 +221,10 @@ export function conformCommitMessage(
   const breakAt = text.indexOf('\n')
   let subject = breakAt < 0 ? text : text.slice(0, breakAt)
   const body = breakAt < 0 ? '' : text.slice(breakAt)
+  // `✨ feat: add x` : l'émoji passe après le type, jamais un second type (revue B, 7).
+  const lead = LEADING_EMOJI.exec(subject)
+  const after = lead ? subject.slice(lead[0].length).trimStart() : ''
+  if (lead && CONVENTIONAL.test(after)) subject = after.replace(/:\s*/, `: ${lead[0]} `)
   const typed = CONVENTIONAL.exec(subject)
   if (typed) {
     const [, type = '', scope = '', bang = '', rest = ''] = typed
@@ -212,15 +234,16 @@ export function conformCommitMessage(
     }
     subject = `${type}${scope}${bang}: ${tail}`
   } else if (style.conventional) {
-    const kind = commitKind(files)
-    const scope = commitScope(files)
     let tail = subject
     let emoji = ''
-    const lead = LEADING_EMOJI.exec(tail)
-    if (lead) {
-      emoji = `${lead[0]} `
-      tail = tail.slice(lead[0].length).trimStart()
-    } else if (style.gitmoji) emoji = `${GITMOJI[kind]} `
+    const head = LEADING_EMOJI.exec(tail)
+    if (head) {
+      emoji = `${head[0]} `
+      tail = tail.slice(head[0].length).trimStart()
+    }
+    const kind = (head && typeOfEmoji(head[0])) || commitKind(files)
+    const scope = commitScope(files) === kind ? '' : commitScope(files)
+    if (!head && style.gitmoji) emoji = `${GITMOJI[kind] ?? GITMOJI['chore']} `
     // Minuscule initiale, sauf un sigle (« README », « API »).
     if (/^\p{Lu}\p{Ll}/u.test(tail)) tail = tail.charAt(0).toLowerCase() + tail.slice(1)
     subject = `${kind}${scope ? `(${scope})` : ''}: ${emoji}${tail}`

@@ -208,3 +208,35 @@ describe('styleInstruction (fiche 312)', () => {
     expect(styleInstruction(PLAIN)).toContain('without a type prefix')
   })
 })
+
+describe('déductions et remise au format (revue B, 7)', () => {
+  const CC_ONLY: CommitStyle = { conventional: true, gitmoji: false }
+  it('ni CMakeLists.txt ni requirements.txt ne sont de la documentation', () => {
+    expect(proposeCommitMessage([m('CMakeLists.txt'), m('requirements.txt')], CC_ONLY)).toMatch(
+      /^chore: /
+    )
+  })
+  it('un dossier de code nommé `doc` n’en fait pas de la documentation', () => {
+    expect(proposeCommitMessage([a('src/doc/parser.ts')], CC_ONLY)).toMatch(/^feat\(doc\): /)
+    expect(proposeCommitMessage([m('docs/guide.md')], CC_ONLY)).toMatch(/^docs: /)
+  })
+  it('test_*.py, *Test.java, *Tests.swift sont des essais', () => {
+    expect(proposeCommitMessage([a('test_api.py'), a('src/FooTest.java')], CC_ONLY)).toMatch(
+      /^test(\(.*\))?: /
+    )
+    expect(commitKind([a('App/BarTests.swift')])).toBe('test')
+  })
+  it('gitmoji avec sélecteur de variante : gardé entier, type déduit de l’émoji', () => {
+    expect(conformCommitMessage('♻️ Refactor the parser', [m('src/p.ts')], CC_ONLY)).toBe(
+      'refactor: ♻️ refactor the parser'
+    )
+  })
+  it('émoji puis type : pas de type en double', () => {
+    expect(conformCommitMessage('✨ feat: add x', [a('x.ts')], CC_ONLY)).toBe('feat: ✨ add x')
+  })
+  it('une URL n’est pas un type', () => {
+    expect(conformCommitMessage('https://x.y fix', [m('a.ts')], CC_ONLY)).toBe(
+      'chore: https://x.y fix'
+    )
+  })
+})

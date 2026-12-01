@@ -41,8 +41,19 @@ export interface GitListProps {
 }
 
 /** Les lignes affichées, dans l'ordre : celles des sections dépliées. */
-export const shownPaths = (sections: GitSection<GitFileChange>[], folded: ReadonlySet<string>) =>
-  sections.filter((s) => !folded.has(s.key)).flatMap((s) => s.files.map((f) => f.path))
+/**
+ * Ce qu'un geste groupé coche (« Tout cocher », ⌘A, case de section) : les lignes affichées, sans
+ * les fichiers « apparus depuis », à cocher un par un (revue B, 4).
+ */
+export const shownPaths = (
+  sections: GitSection<GitFileChange>[],
+  folded: ReadonlySet<string>,
+  appeared: ReadonlySet<string>
+) =>
+  sections
+    .filter((s) => !folded.has(s.key))
+    .flatMap((s) => s.files.map((f) => f.path))
+    .filter((path) => !appeared.has(path))
 
 /**
  * Zone 3 de la vue Git (fiche 312, V1) : les sections (par état ou par dossier), leurs cases, et
@@ -50,7 +61,7 @@ export const shownPaths = (sections: GitSection<GitFileChange>[], folded: Readon
  * ce qui est affiché, ⌘↵ committer.
  */
 export function GitList(props: GitListProps) {
-  const { sections, folded, checked, onCheck } = props
+  const { sections, folded, checked, onCheck, truncated } = props
   const list = useRef<HTMLDivElement>(null)
   const move = (from: HTMLElement, step: 1 | -1) => {
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('.git-row') ?? [])]
@@ -69,7 +80,8 @@ export function GitList(props: GitListProps) {
       // (D3, décision du 2026-12-01 : comme « Tout cocher »).
       if ((event.target as HTMLElement).closest('input[type="text"], textarea')) return
       event.preventDefault()
-      onCheck(shownPaths(sections, folded), true)
+      // Au-delà de 500 fichiers, aucun « tout » (ADR-0081, E4).
+      if (!truncated) onCheck(shownPaths(sections, folded, props.appeared), true)
       return
     }
     const row = (event.target as HTMLElement).closest<HTMLElement>('.git-row')
@@ -115,9 +127,11 @@ function Section({
   const { t } = useTranslation()
   const { checked, onCheck, folded, onFold, truncated } = props
   const isFolded = folded.has(section.key)
-  const state = sectionCheck(section, checked)
-  const allowed = bulkAllowed(isFolded, truncated)
-  const paths = section.files.map((f) => f.path)
+  // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
+  const bulk = { ...section, files: section.files.filter((f) => !props.appeared.has(f.path)) }
+  const state = sectionCheck(bulk, checked)
+  const allowed = bulkAllowed(isFolded, truncated) && bulk.files.length > 0
+  const paths = bulk.files.map((f) => f.path)
   const label =
     section.kind === 'state'
       ? t(`changes.git.section.${section.state ?? 'modified'}`)
@@ -167,14 +181,14 @@ function Section({
           <button
             type="button"
             className="link-button git-quick"
-            disabled={isFolded}
+            disabled={!allowed}
             title={isFolded ? t('changes.git.unfoldToCheck') : undefined}
             onClick={() => onCheck(paths, state !== 'all')}
             data-testid="git-section-quick"
           >
             {state === 'all'
               ? t('changes.git.uncheckAll')
-              : t('changes.git.checkAll', { count: section.files.length })}
+              : t('changes.git.checkAll', { count: paths.length })}
           </button>
         )}
       </div>

@@ -51,8 +51,9 @@ Références : maquettes `docs/maquettes/1.4-git/` (`index.html`, `note-fiche.md
       « renommé »), « dont n nouveaux » dans l'en-tête.
 - [x] « Tout cocher » visible dans la ligne d'état (« rien de coché · Tout cocher »), « Tout
       décocher » quand tout ce qui est affiché l'est ; seulement ce qui est affiché (sections
-      dépliées, 500 premiers fichiers au plus), comme ⌘A ; grisé sans rien à cocher et pendant un
-      tour ; même règle en mode Dossier (décision du 2026-12-01).
+      dépliées, jamais un fichier « apparu depuis »), comme ⌘A ; absent au-delà de 500 fichiers ;
+      grisé sans rien à cocher et pendant un tour ; même règle en mode Dossier (décision du
+      2026-12-01, revue B).
 - [x] Pupitre vide : une seule phrase. Légende du clavier à la première ouverture seulement (croix),
       ensuite dans Réglages › Raccourcis clavier.
 - [x] En-tête sur une rangée : vues, branche, icône de l'éditeur (infobulle « Ouvrir dans
@@ -179,10 +180,9 @@ ADR, CHANGELOG.
 
 ### Écarts au plan et aux maquettes
 
-- **⌘A au-delà de 500 fichiers** : la note de la maquette (E4) ne voulait plus aucun « tout » ;
-  la décision du 2026-12-01 aligne ⌘A sur « Tout cocher » : les fichiers affichés, parmi les 500
-  listés. La case de section et « cocher les N » restent absents au-delà de 500.
-
+- **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
+  ne cochent que les lignes affichées, jamais un fichier « apparu depuis » (à cocher un par un) ;
+  au-delà de 500 fichiers, aucun d'eux (ADR-0081 § 1, E4).
 - **E1 dans un worktree** : `worktree:commit` refuse pendant le tour de la conversation du
   worktree ou d'une conversation dont le dossier est dans le worktree, pas pendant un tour du
   dossier principal (ce que ferait `assertFolderIdle`, qui regarde la racine du dépôt) : un commit

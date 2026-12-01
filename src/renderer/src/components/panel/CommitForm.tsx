@@ -150,7 +150,7 @@ export function DraftLine({
       count={state.count}
       stale={draft.stale}
       testid={testid}
-      onAgain={draft.start}
+      onAgain={draft.restart}
     />
   )
 }

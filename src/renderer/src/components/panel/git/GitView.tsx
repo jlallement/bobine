@@ -193,7 +193,7 @@ export function GitView({
   const total = git.total ?? files.length
   // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
   // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
-  const shown = shownPaths(sections, folded)
+  const shown = truncated ? [] : shownPaths(sections, folded, appeared)
   const allShown = shown.length > 0 && shown.every((p) => checked.has(p))
   const news = files.filter((f) => stateOf(f) === 'new').length
   return (
@@ -236,17 +236,21 @@ export function GitView({
                 ) : (
                   t('changes.git.nothingPicked')
                 )}
-                {' · '}
-                <button
-                  type="button"
-                  className="link-button git-all"
-                  disabled={shown.length === 0 || !!turnName}
-                  title={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
-                  onClick={() => check(shown, !allShown)}
-                  data-testid="git-check-shown"
-                >
-                  {t(allShown ? 'changes.git.uncheckShown' : 'changes.git.checkShown')}
-                </button>
+                {!truncated && (
+                  <>
+                    {' · '}
+                    <button
+                      type="button"
+                      className="link-button git-all"
+                      disabled={shown.length === 0 || !!turnName}
+                      title={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
+                      onClick={() => check(shown, !allShown)}
+                      data-testid="git-check-shown"
+                    >
+                      {t(allShown ? 'changes.git.uncheckShown' : 'changes.git.checkShown')}
+                    </button>
+                  </>
+                )}
               </span>
             </div>
             <div className="git-sub" data-testid="changes-summary">

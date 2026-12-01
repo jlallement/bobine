@@ -69,21 +69,29 @@ export function useCommitMessage(
 ) {
   const prefs = useCommitPrefs()
   const draft = useCommitDraft(conversationId, files, place)
-  const { state, round, start, stale } = draft
-  // Message retouché, pour cette rédaction ; `during` : retouché avant la réponse de l'agent.
+  const { state, start, stale } = draft
+  // Retouche de l'utilisateur. Elle survit au départ automatique de la rédaction (différé, revue
+  // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa
+  // proposition » la laisse : `resets` compte ces clics. `during` : retouchée avant toute réponse.
+  const [resets, setResets] = useState(0)
   const [retouched, setRetouched] = useState<{
-    round: number
+    resets: number
     text: string
     during: boolean
   } | null>(null)
-  const edited = retouched?.round === round ? retouched.text : null
+  const edited = retouched?.resets === resets ? retouched.text : null
   const drafting = state?.status === 'drafting'
+  const answered = state?.status === 'done'
   const setEdited = (text: string) =>
     setRetouched((before) => ({
-      round,
+      resets,
       text,
-      during: before?.round === round ? before.during : drafting
+      during: before?.resets === resets ? before.during : !answered
     }))
+  const restart = () => {
+    setResets((n) => n + 1)
+    start()
+  }
   const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const startable = !state && files.length > 0 && !!conversationId && prefs.draft
   useEffect(() => {
@@ -110,6 +118,7 @@ export function useCommitMessage(
     drafting,
     /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */
     waiting: waiting ? agent : undefined,
-    useAgent: () => setRetouched(null)
+    useAgent: () => setRetouched(null),
+    restart
   }
 }
