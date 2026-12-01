@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.
