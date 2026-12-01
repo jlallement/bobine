@@ -3900,6 +3900,26 @@ select.field-input:not([multiple]) {
   overflow-wrap: anywhere;
 }
 
+/* Mise en garde de l'app sous la question (fiche 318 : commande que les règles ne lisent pas). */
+.question-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.question-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 .elicitation-answered {
   font-size: 13.5px;
   color: var(--text-2);

@@ -97,10 +97,8 @@ export async function approveCommand(
   }
   const asked = context.ask(
     {
-      question:
-        unsure === undefined
-          ? approval.question
-          : `${approval.question}\n\n${t('approvals.ruleUnsure', { part: unsure })}`,
+      question: approval.question,
+      ...(unsure === undefined ? {} : { note: t('approvals.ruleUnsure', { part: unsure }) }),
       header: approval.header,
       options: [
         { label: approval.allow, description: approval.allowDescription },

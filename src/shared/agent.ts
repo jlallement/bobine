@@ -157,6 +157,8 @@ export type ElicitationPrompt =
        * remplace la carte de questions ; `schema` reste celui de `childProposalSchema()`.
        */
       child?: ChildProposal
+      /** Mise en garde posée par l'app, montrée à part sous la question (fiche 318). */
+      note?: string
     }
   | { mode: 'url'; message: string; url: string }
 

@@ -45,6 +45,27 @@ describe('QuestionCard', () => {
     expect(shown.classList.contains('question-text')).toBe(true)
   })
 
+  it('mise en garde de l’app (fiche 318) : à part, sous la question, lue comme une note', () => {
+    render(
+      <QuestionCard
+        message="Question"
+        note="Bobine ne peut pas vérifier « $CMD »"
+        questions={[couleur]}
+        onSubmit={vi.fn()}
+        onSkip={vi.fn()}
+      />
+    )
+    const note = screen.getByRole('note')
+    expect(note.textContent).toBe('Bobine ne peut pas vérifier « $CMD »')
+    expect(note.classList.contains('question-note')).toBe(true)
+    expect(screen.getByTestId('question-text').textContent).toBe('Quelle couleur ?')
+  })
+
+  it('sans mise en garde : pas de note', () => {
+    setup([couleur])
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
   it('choix unique : un clic répond et envoie ; la carte a le focus clavier', () => {
     const { onSubmit } = setup([couleur])
     expect(document.activeElement).toBe(screen.getByTestId('questions'))

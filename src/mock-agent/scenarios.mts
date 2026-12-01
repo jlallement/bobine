@@ -2750,6 +2750,19 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'terminal-douteuse': {
+    description:
+      'Tente « sh -c "$CMD" » par le terminal de l’app (terminal_run) : une règle « refusé partout » existe et la commande ne se lit pas ; carte à chaque fois, raison à part, sans « Toujours » (fiche 318)',
+    steps: [
+      { kind: 'text', text: 'Je passe par le terminal de Bobine. ' },
+      {
+        kind: 'mcp-tool',
+        tool: 'terminal_run',
+        args: { command: 'sh -c "$CMD"' },
+        onResult: (text) => [{ kind: 'text', text: `Réponse de l’outil : ${text}` }]
+      }
+    ]
+  },
   'lancer-app': {
     description:
       'Lance le serveur « web » du fichier de lancement (preview_start), lit son journal et la page',

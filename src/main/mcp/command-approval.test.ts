@@ -343,8 +343,8 @@ describe('commande douteuse face aux règles « refusé partout » (fiche 318)',
     const calls = vi.mocked(t.context.ask).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[0]?.[0].options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
-    expect(calls[0]?.[0].question).toContain('$CMD x')
-    expect(calls[0]?.[0].question).toContain(translate('approvals.ruleUnsure', { part: '$CMD x' }))
+    expect(calls[0]?.[0].question).toBe('Lancer $CMD x ?')
+    expect(calls[0]?.[0].note).toBe(translate('approvals.ruleUnsure', { part: '$CMD x' }))
   })
 
   it('réponse tardive : vaut une seule fois, pour la relance annoncée', async () => {

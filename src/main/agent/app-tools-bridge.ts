@@ -416,6 +416,7 @@ export class AppToolsBridge {
       message: args.question,
       schema: askUserSchema(args),
       outlivesTurn: true,
+      ...(args.note ? { note: args.note } : {}),
       ...(linked ? { toolCallId: linked.toolCallId } : {})
     }
   }

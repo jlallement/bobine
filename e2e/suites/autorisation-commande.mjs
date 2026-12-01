@@ -1,4 +1,7 @@
-import { check, withApp } from '../lib.mjs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { L, NEUTRAL_ENV, check, withApp } from '../lib.mjs'
 import {
   BOB_LONG_COMMAND,
   LONG_FILE_NAME,
@@ -14,6 +17,7 @@ import {
  */
 export async function autorisationCommandeSuite(scheme) {
   console.log(`\n— Autorisation d'une commande (${scheme})`)
+  await unsureCommandCard(scheme)
   await withApp(scheme, async (ui) => {
     await ui.ready()
     await ui.closePanel()
@@ -479,4 +483,67 @@ async function askAndCheck(ui, scenario, command, shot) {
   await ui.click(`[...${CARD}.querySelectorAll('.pc-actions button')][0]`)
   await ui.waitFor(`!document.querySelector('[data-testid=permission]')`)
   await ui.ready()
+}
+
+/**
+ * Fiche 318 : commande que les règles « refusé partout » ne savent pas lire (`sh -c "$CMD"`), face
+ * à une règle qui refuse `rm`, dans un dossier personnel jetable (`BOBINE_CONFIG_HOME`), jamais le
+ * vrai `~/.bob`. La carte d'accord vient, la raison est à part sous la question, sans « Toujours » ;
+ * refusée, rien ne part.
+ */
+export async function unsureCommandCard(scheme) {
+  const home = mkdtempSync(join(tmpdir(), 'bob-e2e-unsure-home-'))
+  const dir = join(home, '.bob', 'settings')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(
+    join(dir, 'settings.json'),
+    `${JSON.stringify(
+      {
+        approval: {
+          allowedExecutors: [
+            { toolId: 'execute_command', approvedCommands: ['ls'], deniedCommands: ['rm'] }
+          ]
+        }
+      },
+      null,
+      2
+    )}\n`
+  )
+  try {
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await ui.closePanel()
+        await ui.send('/scenario terminal-douteuse')
+        await ui.waitFor(`!!document.querySelector('[data-testid=question-note]')`)
+        const note = await ui.ev(`document.querySelector('[data-testid=question-note]').innerText`)
+        const card = await ui.ev(`document.querySelector('[data-testid=questions]').innerText`)
+        check(
+          note.trim() === L('approvals.ruleUnsure', { part: 'sh -c "$CMD"' }) &&
+            card.includes(L('approvals.terminal.question', { command: 'sh -c "$CMD"' })) &&
+            !card.includes(L('approvals.alwaysInProject')),
+          'commande douteuse : carte avec la raison à part, le texte tapé cité, sans « Toujours »'
+        )
+        await ui.shot('318-a-carte-douteuse')
+        await ui.click(
+          `[...document.querySelectorAll('[data-testid=choice]')].find((b) => b.innerText.includes(${JSON.stringify(
+            L('approvals.refuse')
+          )}))`
+        )
+        await ui.ready()
+        const thread = await ui.ev(`document.querySelector('[data-testid=thread]').innerText`)
+        check(
+          thread.includes('The user refused to run') &&
+            !(await ui.ev(`!!document.querySelector('[data-testid=question-note]')`)),
+          'commande douteuse refusée : rien ne part, la carte se ferme'
+        )
+      },
+      undefined,
+      'demo',
+      { ...NEUTRAL_ENV, BOBINE_CONFIG_HOME: home }
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 }

@@ -1,4 +1,4 @@
-import { Check, MessageCircleQuestion } from 'lucide-react'
+import { Check, MessageCircleQuestion, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   answerContent,
@@ -13,6 +13,8 @@ import { isComposing } from '../../ime'
 
 interface Props {
   message: string
+  /** Mise en garde de l'app, à part sous la question (fiche 318). */
+  note?: string
   questions: Question[]
   onSubmit: (content: Record<string, string | string[]>) => void
   onSkip: () => void
@@ -27,7 +29,7 @@ interface Props {
  * inactif, Entrée aussi : une réponse vide vaudrait refus (accord par site, commande). Pour ne
  * pas répondre, il y a « Passer ».
  */
-export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
+export function QuestionCard({ message, note, questions, onSubmit, onSkip }: Props) {
   const { t } = useTranslation()
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({})
@@ -176,6 +178,12 @@ export function QuestionCard({ message, questions, onSubmit, onSkip }: Props) {
             {question.text || message}
           </div>
           {question.multi && <div className="pc-sub">{t('question.multi')}</div>}
+          {note && (
+            <div className="question-note" role="note" data-testid="question-note">
+              <TriangleAlert size={14} aria-hidden />
+              <span>{note}</span>
+            </div>
+          )}
         </div>
       </div>
       <div className="question-body">

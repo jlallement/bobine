@@ -46,6 +46,11 @@ export const ASK_USER_DEFINITION = {
 export interface AskUserArgs {
   question: string
   header?: string
+  /**
+   * Mise en garde de l'app sous la question (fiche 318 : commande que les règles « refusé
+   * partout » ne savent pas lire). Jamais lue des arguments de l'agent (`parseAskUserArgs`).
+   */
+  note?: string
   options: { label: string; description?: string }[]
   multiSelect: boolean
   allowOther: boolean
