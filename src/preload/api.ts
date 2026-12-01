@@ -495,7 +495,8 @@ export function createApi(
       open: (id: string, path: string) => invoke('changes:open', id, path),
       reveal: (id: string, path: string) => invoke('changes:reveal', id, path),
       /** Annule une modification de l'agent sur ce fichier (fiche 043). */
-      revert: (id: string, path: string) => invoke('changes:revert', id, path),
+      revert: (id: string, path: string, scope?: 'all' | 'turn') =>
+        invoke('changes:revert', id, path, scope),
       /** « Committer » hors worktree (fiche 123), dans le dossier de la conversation. */
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('changes:commit', id, request),

@@ -919,7 +919,9 @@
       },
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
-      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} »."
+      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
+      "revertedTurn": "Modification annulée : {{file}} est revenu à son état d’avant ce tour.",
+      "revertedCreatedTurn": "Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé."
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -2473,6 +2475,30 @@
         "gitmoji": "gitmoji",
         "plain": "phrase simple"
       }
+    },
+    "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
+    "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",
+    "revertedNoteTurn": "Remis dans son état d’avant ce tour : ce changement n’est plus dans le fichier.",
+    "turn": {
+      "scope": {
+        "label": "Modifications montrées",
+        "all": "Toute la conversation",
+        "turn": "Ce tour"
+      },
+      "since": "depuis {{time}}",
+      "sinceLast": "depuis le dernier message",
+      "yesterday": "hier, {{time}}",
+      "fromYou": "Depuis votre dernier message",
+      "fromBobine": "Depuis la dernière consigne de Bobine",
+      "fromOther": "Depuis le dernier message de « {{title}} »",
+      "running": "Tour en cours",
+      "commands_one": "Ce qu’une commande a écrit n’apparaît pas ici.",
+      "commands_many": "Ce que {{count}} commandes ont écrit n’apparaît pas ici.",
+      "commands_other": "Ce que {{count}} commandes ont écrit n’apparaît pas ici.",
+      "seeGit": "Voir la vue Git",
+      "waiting": "L’agent n’a encore modifié aucun fichier dans ce tour.",
+      "none": "Ce tour n’a modifié aucun fichier par un outil d’édition.",
+      "seeAll": "Voir toute la conversation"
     }
   },
   "install": {

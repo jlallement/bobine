@@ -8,6 +8,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - Changes › Git: nothing is checked for you any more. Files are grouped by status (Modified, New, Deleted) or by folder; clicking the name or the chevron expands the diff; “Check all”, “check all N” and ⌘A only check what is shown; a file that appears while you review is never checked, and “secret?” warns you when you commit. At the bottom, the desk suggests the message and “Commit”.
 - “Push” and “Publish branch” from Changes: the simple case in one click (tracked branch, or a single remote), never forcing or fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
+- Changes › Conversation: “Whole conversation | This turn”. “This turn” only shows what the agent’s last turn changed with its editing tools (the same count as the turn footer), says when commands may have written something else, and “Revert” there puts the file back to how it was before this turn, leaving earlier turns’ work alone.
 - Settings › General › Commit message: Conventional Commits (on) and gitmoji (off), with a preview. Bobine suggests the subject right away, in English, from the checked files; the agent’s message replaces it as long as you haven’t touched it.
 
 ### Fixed

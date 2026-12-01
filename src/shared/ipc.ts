@@ -571,7 +571,11 @@ export interface IpcInvokeContract
    * Annule une modification de l'agent (fiche 043) : le fichier, désigné par le chemin d'un diff de
    * la conversation, revient à son état d'avant si rien ne l'a modifié depuis.
    */
-  'changes:revert': { args: [id: string, path: string]; result: RevertOutcome }
+  /** Fiche 320 : `turn` remet le fichier dans son état d'avant le dernier tour. */
+  'changes:revert': {
+    args: [id: string, path: string, scope?: 'all' | 'turn']
+    result: RevertOutcome
+  }
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */
   'git:status': { args: [id: string]; result: GitStatus | null }
   /** État du worktree d'une conversation pour la vue « Git » (fiche 110) ; `null` sans worktree. */

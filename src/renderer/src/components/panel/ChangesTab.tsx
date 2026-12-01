@@ -1,15 +1,13 @@
 import { FileDiff, FileText } from 'lucide-react'
 import { CommandText } from '../common/CommandText'
 import { diffFeedback, sameDiff, type DiffNote } from '@shared/diff-notes'
-import { openOutcomeNote } from '@shared/file-links'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   changesSummary,
   conversationChanges,
   relativeTo,
   type GitChanges,
-  type GitFileDiff,
-  type RevertOutcome
+  type GitFileDiff
 } from '@shared/changes'
 import type { TranscriptItem } from '@shared/transcript'
 import { reviewerOfNote, useDiffNotes } from '../../diff-notes-store'
@@ -19,6 +17,8 @@ import { chosenView, rememberView } from '../../changes-view-memory'
 import { ipcErrorText } from '../../ipc-errors'
 import { useWorktreeCycle } from '../../useWorktreeCycle'
 import { GitView } from './git/GitView'
+import { useChangeActions } from './useChangeActions'
+import { TurnEmpty, TurnHead, useTurnScope } from './TurnScope'
 import { useEditorAction } from '../../useEditor'
 import { WorktreeBar } from './WorktreeBar'
 import { WorktreeCleaned, rememberCleaned, useCleanedNote } from './WorktreeCleaned'
@@ -51,11 +51,6 @@ export interface ChildWorktrees {
   /** « Parcourir les fichiers » d'une fille : sa conversation, onglet Fichiers (fiche 271, Q7). */
   onBrowse?: (id: string) => void
 }
-
-/** Pourquoi une modification n'a pas été annulée (le fil le dit aussi). */
-const REVERT_FAILURES = ['conflict', 'outside', 'failed'] as const
-const isRevertFailure = (outcome: RevertOutcome): outcome is (typeof REVERT_FAILURES)[number] =>
-  (REVERT_FAILURES as readonly RevertOutcome[]).includes(outcome)
 
 /** La ligne d'un fichier à montrer dans la vue Git (fiche 265). */
 const lineFocus = (file: ReviewFileRequest | undefined, seq: number) =>
@@ -223,7 +218,11 @@ export function ChangesTab({
   onShowTerminal
 }: ChangesTabProps) {
   const { t } = useTranslation()
-  const conversation = useMemo(() => conversationChanges(items), [items])
+  const wholeConversation = useMemo(() => conversationChanges(items), [items])
+  // Fiche 320 : « Toute la conversation | Ce tour » ; jamais mémorisé.
+  const turnScope = useTurnScope(items)
+  const scope = turnScope.scope
+  const conversation = scope === 'turn' ? turnScope.changes : wholeConversation
   const toolsDone = workDone(items)
   const [git, setGit] = useState<GitChanges | null | undefined>(undefined)
   const [gitError, setGitError] = useState<string | null>(null)
@@ -260,13 +259,8 @@ export function ChangesTab({
     () => new Set(fileAsked && !fileAsked.since ? [fileAsked.path] : [])
   )
   const [gitDiffs, setGitDiffs] = useState<Record<string, GitFileDiff | { error: string }>>({})
-  const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
   // Worktree nettoyé après une PR fusionnée : la branche distante (0.9.1, D19).
   const cleaned = useCleanedNote(conversationId)
-  // « Annuler cette modification » (fiche 043) : confirmation en place, puis fichiers remis en état.
-  const [reverting, setReverting] = useState<string | null>(null)
-  const [reverted, setReverted] = useState<Set<string>>(new Set())
   // Remarques sur les lignes des diffs (fiche 085), gardées par conversation jusqu'à l'envoi.
   const diffNotes = useDiffNotes(conversationId)
   const annotationsFor = (anchor: DiffAnnotations['anchor']): DiffAnnotations | undefined =>
@@ -283,12 +277,13 @@ export function ChangesTab({
   useReviewImport(items, diffNotes.addAll, !!onSendNotes, conversationId)
   // Vue par défaut : la conversation si l'agent a modifié quelque chose, sinon git. La vue des
   // filles se ferme d'elle-même quand la dernière fille disparaît.
-  const fallback: View = conversation.length === 0 && git ? 'git' : 'conversation'
+  const fallback: View = wholeConversation.length === 0 && git ? 'git' : 'conversation'
   const childCount = childWorktrees?.rows.length ?? 0
   const view: View = chosen === 'children' && childCount === 0 ? fallback : (chosen ?? fallback)
 
   // Outils terminés : l'état du dépôt a pu changer.
   const finished = items.filter((i) => i.kind === 'tool' && i.status === 'completed').length
+  const running = agentStatus === 'busy' || agentStatus === 'request'
   // Conversation en worktree (fiche 110) : barre du cycle ; sinon « Committer » seul (fiche 123).
   // Fichiers à cocher dans la vue git, dans les deux cas.
   const cycle = useWorktreeCycle(conversationId, `${finished}:${agentStatus ?? 'idle'}`)
@@ -317,6 +312,8 @@ export function ChangesTab({
   // Fiche 312 : relue aussi quand le tour commence ou finit — un fichier écrit par une commande de
   // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3).
   useEffect(() => refresh(), [refresh, finished, agentStatus])
+  const { error, setError, note, reverting, setReverting, reverted, act, revert } =
+    useChangeActions(conversationId, scope, refresh)
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh
@@ -393,41 +390,11 @@ export function ChangesTab({
     setOpen((all) => new Set(all).add(note.file))
   }
 
-  const act = (action: 'open' | 'reveal', path: string) => {
-    setError(null)
-    setNote(null)
-    if (action === 'reveal') {
-      window.api.changes
-        .reveal(conversationId, path)
-        .catch((e: unknown) => setError(ipcErrorText(e)))
-      return
-    }
-    // Un fichier qui peut s'exécuter est montré dans le Finder au lieu d'être ouvert (fiche 071).
-    window.api.changes
-      .open(conversationId, path)
-      .then((outcome) => setNote(openOutcomeNote(outcome) ?? null))
-      .catch((e: unknown) => setError(ipcErrorText(e)))
-  }
-
-  const revert = (path: string) => {
-    setReverting(null)
-    setError(null)
-    window.api.changes
-      .revert(conversationId, path)
-      .then((outcome) => {
-        if (outcome === 'restored' || outcome === 'unchanged') {
-          setReverted((all) => new Set(all).add(path))
-        } else setError(isRevertFailure(outcome) ? t(`changes.revertFailed.${outcome}`) : outcome)
-        refresh()
-      })
-      .catch((e: unknown) => setError(ipcErrorText(e)))
-  }
-
   return (
     <div className="changes-tab" data-testid="changes-tab">
       <ChangesViews
         view={view}
-        conversationCount={conversation.length}
+        conversationCount={wholeConversation.length}
         {...(git ? { git } : {})}
         childCount={childCount}
         onChoose={setChosen}
@@ -517,27 +484,44 @@ export function ChangesTab({
                 />
               }
             />
-          ) : rows.length === 0 ? (
-            <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
           ) : (
             <>
-              <div className="changes-summary" data-testid="changes-summary">
-                {t('changes.files', { count: summary.files })} <LineTotals {...summary} spaced />
-              </div>
-              <ChangesFileList
-                view="conversation"
-                rows={rows}
-                open={open}
-                onToggle={toggle}
-                reverted={reverted}
-                reverting={reverting}
-                setReverting={setReverting}
-                onRevert={revert}
-                onAct={act}
-                conversation={conversation}
-                gitDiffs={gitDiffs}
-                annotationsFor={annotationsFor}
-              />
+              {wholeConversation.length > 0 && (
+                <TurnHead
+                  turnScope={turnScope}
+                  running={running}
+                  onSeeGit={git ? () => setChosen('git') : undefined}
+                />
+              )}
+              {rows.length === 0 && scope === 'turn' ? (
+                <TurnEmpty running={running} onSeeAll={() => turnScope.setScope('all')} />
+              ) : rows.length === 0 ? (
+                <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
+              ) : (
+                <>
+                  <div className="changes-summary" data-testid="changes-summary">
+                    {t('changes.files', { count: summary.files })}{' '}
+                    <LineTotals {...summary} spaced />
+                  </div>
+                  <ChangesFileList
+                    view="conversation"
+                    turn={scope === 'turn'}
+                    rows={rows}
+                    open={open}
+                    onToggle={toggle}
+                    reverted={reverted}
+                    reverting={reverting}
+                    setReverting={setReverting}
+                    onRevert={revert}
+                    onAct={act}
+                    conversation={conversation}
+                    gitDiffs={gitDiffs}
+                    // Remarques : sur « Toute la conversation » seulement ; celles d'un tour
+                    // précédent ne sont pas perdues sous « Ce tour » (fiche 320).
+                    annotationsFor={scope === 'turn' ? () => undefined : annotationsFor}
+                  />
+                </>
+              )}
             </>
           )}
         </>

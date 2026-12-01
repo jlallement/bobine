@@ -8,6 +8,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 - Modifications › Git : rien n’est plus coché d’office. Les fichiers sont rangés par état (Modifiés, Nouveaux, Supprimés) ou par dossier ; un clic sur le nom ou le chevron déplie le diff ; « Tout cocher », « cocher les N » et ⌘A ne cochent que ce qui est affiché ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous prévient au moment de committer. En bas, le pupitre propose le message et « Committer ».
 - « Pousser » et « Publier la branche » depuis Modifications : le cas simple d’un clic (branche suivie, ou un seul dépôt distant), sans jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec « Ouvrir dans » votre éditeur.
+- Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
 - Réglages › Général › Message de commit : Conventional Commits (activé) et gitmoji (désactivé), avec un aperçu. Bobine propose tout de suite le sujet, en anglais, d’après les fichiers cochés ; le message de l’agent le remplace tant que vous n’y avez pas touché.
 
 ### Corrigé

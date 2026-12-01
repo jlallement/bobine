@@ -1,0 +1,46 @@
+/*
+ * Diff du tour (fiche 320) : la rangée « Toute la conversation | Ce tour » sous les vues, l'heure
+ * poussée à droite (sans élément de remplissage), la ligne grise des commandes, et le lien de la
+ * couleur du texte, souligné (4,5:1 au moins dans les trois thèmes).
+ */
+.turn-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 10px 12px 2px;
+  font-size: 12.5px;
+}
+.turn-scope .segmented button {
+  font-size: 11.5px;
+  padding: 2px 9px;
+}
+.turn-since {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.turn-note {
+  margin: 4px 12px 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.turn-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.side-panel-empty .turn-link {
+  font-size: 12.5px;
+}

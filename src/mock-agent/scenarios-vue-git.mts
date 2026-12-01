@@ -67,6 +67,25 @@ export const gitViewScenarios: Record<string, Scenario> = {
       { kind: 'text', text: 'Fait : 534 fichiers générés.' }
     ]
   },
+  'diff-du-tour': {
+    description:
+      'Diff du tour (fiche 320) : réécrit `README.md` par l’outil d’édition (avec son diff), puis lance une commande (`npm test`, sans rien écrire) : « Ce tour » montre README.md seul et la ligne des commandes',
+    steps: [
+      { kind: 'edit-file', path: 'README.md', content: '# Démo\n\nRéécrit au dernier tour.\n' },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'call_diff_du_tour_cmd',
+          title: 'npm test',
+          kind: 'execute',
+          status: 'completed',
+          rawInput: { command: 'npm test' }
+        }
+      },
+      { kind: 'text', text: 'README réécrit, essais lancés.' }
+    ]
+  },
   'git-tour-long': {
     description:
       'Vue Git (fiche 312, E1) : écrit `src/encore.js`, puis garde son tour (verrou `--verrou-fin-de-tour`, sinon 4 s) : « Committer » et « Pousser » grisés, la raison dessous',

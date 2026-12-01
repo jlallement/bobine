@@ -8,6 +8,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { t } from 'i18next'
 import type { BranchPreview } from '@shared/agent'
 import type { AttachmentView, PromptAttachment } from '@shared/attachments'
+import { lastTurn } from '@shared/turns'
 import {
   branchBase,
   branchContext,
@@ -221,14 +222,18 @@ export interface RevertResult {
 
 /**
  * Annule la modification de `path` par l'agent : le fichier revient à son état d'avant la
- * conversation si rien ne l'a modifié depuis ; sinon il n'est pas touché.
+ * conversation si rien ne l'a modifié depuis ; sinon il n'est pas touché. `scope: 'turn'`
+ * (fiche 320) : à son état d'avant le **dernier tour** (même borne que le pied du tour), les
+ * modifications des tours précédents restent ; la borne est relue ici, jamais reçue du renderer.
  */
 export async function revertChange(
   items: readonly TranscriptItem[],
   path: string,
-  workspace: string
+  workspace: string,
+  scope: 'all' | 'turn' = 'all'
 ): Promise<RevertResult> {
-  const change = fileChangesSince(items, 0).find((f) => f.path === path)
+  const from = scope === 'turn' ? (lastTurn(items)?.start ?? items.length) : 0
+  const change = fileChangesSince(items, from).find((f) => f.path === path)
   if (!change) throw new Error(t('conversations.error.noChange'))
   const rel = relative(workspace, path)
   const shown = rel && !rel.startsWith('..') ? rel : path
@@ -243,8 +248,12 @@ export async function revertChange(
           level: 'info',
           message: {
             key: plan?.created
-              ? 'conversations.notice.revertedCreated'
-              : 'conversations.notice.reverted',
+              ? scope === 'turn'
+                ? 'conversations.notice.revertedCreatedTurn'
+                : 'conversations.notice.revertedCreated'
+              : scope === 'turn'
+                ? 'conversations.notice.revertedTurn'
+                : 'conversations.notice.reverted',
             params: { file: shown }
           }
         }

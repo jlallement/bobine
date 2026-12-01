@@ -906,6 +906,8 @@ export type FrResources = {
       readonly transcriptDamaged: 'Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.'
       readonly historyDamaged_many: 'Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).'
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
+      readonly revertedTurn: 'Modification annulée : {{file}} est revenu à son état d’avant ce tour.'
+      readonly revertedCreatedTurn: 'Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -2430,6 +2432,30 @@ export type FrResources = {
         readonly gitmoji: 'gitmoji'
         readonly plain: 'phrase simple'
       }
+    }
+    readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
+    readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'
+    readonly revertedNoteTurn: 'Remis dans son état d’avant ce tour : ce changement n’est plus dans le fichier.'
+    readonly turn: {
+      readonly scope: {
+        readonly label: 'Modifications montrées'
+        readonly all: 'Toute la conversation'
+        readonly turn: 'Ce tour'
+      }
+      readonly since: 'depuis {{time}}'
+      readonly sinceLast: 'depuis le dernier message'
+      readonly yesterday: 'hier, {{time}}'
+      readonly fromYou: 'Depuis votre dernier message'
+      readonly fromBobine: 'Depuis la dernière consigne de Bobine'
+      readonly fromOther: 'Depuis le dernier message de « {{title}} »'
+      readonly running: 'Tour en cours'
+      readonly commands_one: 'Ce qu’une commande a écrit n’apparaît pas ici.'
+      readonly commands_many: 'Ce que {{count}} commandes ont écrit n’apparaît pas ici.'
+      readonly commands_other: 'Ce que {{count}} commandes ont écrit n’apparaît pas ici.'
+      readonly seeGit: 'Voir la vue Git'
+      readonly waiting: 'L’agent n’a encore modifié aucun fichier dans ce tour.'
+      readonly none: 'Ce tour n’a modifié aucun fichier par un outil d’édition.'
+      readonly seeAll: 'Voir toute la conversation'
     }
   }
   readonly install: {

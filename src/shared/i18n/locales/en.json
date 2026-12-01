@@ -864,7 +864,9 @@
         "unchanged": "it is already in its state before the conversation"
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
-      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”."
+      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
+      "revertedTurn": "Change undone: {{file}} is back to how it was before this turn.",
+      "revertedCreatedTurn": "Change undone: {{file}}, created by the agent during this turn, was deleted."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -2364,6 +2366,29 @@
         "gitmoji": "gitmoji",
         "plain": "plain sentence"
       }
+    },
+    "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
+    "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",
+    "revertedNoteTurn": "Back to how it was before this turn: this change is no longer in the file.",
+    "turn": {
+      "scope": {
+        "label": "Changes shown",
+        "all": "Whole conversation",
+        "turn": "This turn"
+      },
+      "since": "since {{time}}",
+      "sinceLast": "since the last message",
+      "yesterday": "yesterday, {{time}}",
+      "fromYou": "Since your last message",
+      "fromBobine": "Since Bobine’s last instruction",
+      "fromOther": "Since the last message from “{{title}}”",
+      "running": "Turn in progress",
+      "commands_one": "What one command wrote isn’t shown here.",
+      "commands_other": "What {{count}} commands wrote isn’t shown here.",
+      "seeGit": "See the Git view",
+      "waiting": "The agent hasn’t changed any file in this turn yet.",
+      "none": "This turn changed no file with an editing tool.",
+      "seeAll": "See the whole conversation"
     }
   },
   "install": {

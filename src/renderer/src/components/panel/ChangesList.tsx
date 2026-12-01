@@ -54,9 +54,12 @@ export function ChangesFileList({
   conversation,
   gitDiffs,
   annotationsFor,
-  focus
+  focus,
+  turn = false
 }: {
   view: 'conversation' | 'git'
+  /** « Ce tour » (fiche 320) : l'annulation porte sur ce tour, et ses textes le disent. */
+  turn?: boolean
   rows: Row[]
   open: ReadonlySet<string>
   onToggle: (row: Row) => void
@@ -161,12 +164,12 @@ export function ChangesFileList({
                 <span>
                   <Trans
                     t={t}
-                    i18nKey="changes.revertAsk"
+                    i18nKey={turn ? 'changes.revertAskTurn' : 'changes.revertAsk'}
                     values={{ name }}
                     components={{ strong: <strong /> }}
                   />
                   {conversation.find((f) => f.path === row.key)?.created
-                    ? ` ${t('changes.revertCreated')}`
+                    ? ` ${t(turn ? 'changes.revertCreatedTurn' : 'changes.revertCreated')}`
                     : ''}
                 </span>
                 <button
@@ -185,7 +188,7 @@ export function ChangesFileList({
               <div className="changes-diff" data-testid="changes-diff">
                 {putBack ? (
                   <p className="muted changes-unknown" data-testid="changes-reverted-note">
-                    {t('changes.revertedNote')}
+                    {t(turn ? 'changes.revertedNoteTurn' : 'changes.revertedNote')}
                   </p>
                 ) : view === 'conversation' && row.unknown ? (
                   <p className="muted changes-unknown" data-testid="changes-unknown">

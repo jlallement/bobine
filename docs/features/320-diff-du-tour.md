@@ -1,6 +1,6 @@
 # 320 — Diff du tour : « Toute la conversation | Ce tour »
 
-- **Statut** : en cours (maquette relue deux fois, feu vert du 2026-12-01)
+- **Statut** : fait, en relecture
 - **Dépend de** : 021, 078, 272, 312
 - **Agents** : les deux. Seuls les diffs des outils d'édition annoncés par ACP servent ; aucun
   champ propre à un agent (ADR-0011).
@@ -72,9 +72,9 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
 
 ## Critères d'acceptation
 
-- [ ] Choix « Toute la conversation | Ce tour » sous les vues, en vue Conversation seulement.
-- [ ] Les règles ci-dessus, chacune couverte par un essai (unitaire, composant ou e2e).
-- [ ] i18n fr et en ; e2e avec captures en clair, sombre et Aurore.
+- [x] Choix « Toute la conversation | Ce tour » sous les vues, en vue Conversation seulement.
+- [x] Les règles ci-dessus, chacune couverte par un essai (unitaire, composant ou e2e).
+- [x] i18n fr et en ; e2e avec captures en clair, sombre et Aurore.
 
 ## Plan
 
@@ -96,3 +96,29 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
   annulation depuis le début du tour.
 - 2026-12-01 : seconde revue, feu vert à quatre conditions (N1 à N4) ; fiche réparée et
   complétée avant le premier commit de code.
+- 2026-12-01 : fait.
+  - `shared/turns.ts` : `eachTurn` sorti de `TurnSummary.tsx` (même borne pour le pied et la vue),
+    `lastTurn`, `commandsIn` (outils d'exécution partis, sous-agents compris ; une commande
+    échouée compte, dans le doute).
+  - Main : `revertChange(…, scope)` ; sous « Ce tour », `fileChangesSince` depuis le début du
+    dernier tour, borne relue par le main, jamais reçue du renderer ; avis du fil propres au tour.
+    IPC `changes:revert` avec `scope` (toute autre valeur : « toute la conversation »).
+  - Vue : `TurnScope.tsx` (choix, « depuis … » à droite, origine en infobulle, ligne grise des
+    commandes, états vides de l'app), `useChangeActions.ts` (annuler et ouvrir, « remis » par
+    choix), `turn-scope.css`. La confirmation reste `changes-confirm` (N3) ; seul le texte change.
+  - Essais : zéro perte sur deux tours (`branching.test.ts`), `TurnScope.test.tsx` (11 essais,
+    dont l'égalité avec le pied du tour et le « remis » propre au choix), `ipc.test.ts` ; e2e
+    `changes` (captures `320-ce-tour`, `320-annuler-ce-tour`, en français et en anglais, panneau
+    par défaut) ; scénario factice `diff-du-tour`.
+
+### Écarts
+
+- **Remarques sur le diff** : sous « Ce tour », on ne pose pas de remarque (les remarques
+  ancrent un rang de modification dans toute la conversation) ; celles déjà posées restent et
+  reviennent sous « Toute la conversation ».
+- **Après une annulation sous « Ce tour »**, une annulation sous « Toute la conversation » du
+  même fichier refuse de toucher le fichier (il n'est plus celui que le fil a laissé) : dans le
+  doute, rien n'est écrit, et l'avis le dit.
+- **Capture à 340 px** : prise à la largeur par défaut du panneau, en français et en anglais ;
+  « since 09:42 PM » y tient dans la rangée.
+

@@ -767,7 +767,7 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       two()
       await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
       await putBack('README.md')
-      expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md')
+      expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md', 'all')
       const readme = file('README.md')
       expect(readme.dataset['reverted']).toBe('true')
       expect(readme.querySelector('[data-testid=changes-reverted]')?.textContent).toBe('remis')

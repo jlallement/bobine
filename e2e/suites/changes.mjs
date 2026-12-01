@@ -40,7 +40,10 @@ export async function changesSuite(scheme) {
 
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`${files}.length === 3`)
-        await ui.click(`${files}[1].querySelector('.changes-toggle')`)
+        // Vue Git de la fiche 312 : le chevron de la ligne déplie le diff.
+        await ui.click(
+          `${files}.find((f) => f.dataset.path === 'notes.txt').querySelector('[data-testid=changes-chevron]')`
+        )
         await ui.waitFor(
           `document.querySelector('[data-testid=changes-diff]')?.innerText.includes('à faire')`
         )
@@ -65,7 +68,8 @@ export async function changesSuite(scheme) {
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`${files}.length === 2`)
         check(
-          JSON.stringify(await names()) === JSON.stringify(['U notes.txt', 'U app.js src/']),
+          JSON.stringify(await ui.ev(`${files}.map((f) => f.dataset.path)`)) ===
+            JSON.stringify(['notes.txt', 'src/app.js']),
           'vue « Git » à jour : README n’est plus modifié'
         )
 
@@ -171,6 +175,36 @@ export async function changesSuite(scheme) {
           (await ui.ev(lastUser)).includes('src/app.js, ligne 2 :'),
           'Envoyer : la remarque sur un fichier part avec son fichier et sa ligne'
         )
+
+        // Fiche 320 : « Toute la conversation | Ce tour ». Un tour de plus réécrit README.md et lance
+        // une commande ; « Ce tour » ne montre que lui, dit la commande, et « Annuler » y remet le
+        // fichier dans son état d'avant ce tour (le travail des tours précédents reste).
+        await ui.ready()
+        const before = readFileSync(join(workspace, 'README.md'), 'utf8')
+        await ui.send('/scenario diff-du-tour')
+        await ui.ready()
+        await ui.click(panelTab('changes'))
+        await ui.waitFor(`!!${ui.$('turn-scope-turn')}`)
+        await ui.click(ui.$('turn-scope-turn'))
+        await ui.waitFor(`${files}.length === 1`)
+        check(
+          (await names())[0]?.startsWith('README.md') &&
+            (await ui.ev(`${ui.$('turn-commands')}?.innerText`)) ===
+              `${L('changes.turn.commands', { count: 1 })} ${L('changes.turn.seeGit')}`,
+          '« Ce tour » : le seul fichier de ce tour, et la ligne de la commande'
+        )
+        await ui.shot('320-ce-tour')
+        await ui.click(`${files}[0].querySelector('[data-testid=changes-revert]')`)
+        await ui.waitFor(`!!document.querySelector('[data-testid=changes-revert-confirm]')`)
+        await ui.shot('320-annuler-ce-tour')
+        await ui.click(`document.querySelector('[data-testid=changes-revert-confirm]')`)
+        await ui.waitFor(`!!document.querySelector('[data-testid=changes-reverted]')`)
+        check(
+          readFileSync(join(workspace, 'README.md'), 'utf8') === before,
+          '« Annuler » sous « Ce tour » : README.md revient à son état d’avant ce tour, rien de plus'
+        )
+        // Le « remis » propre à chaque choix (N2) est couvert par `TurnScope.test.tsx`.
+        await ui.click(ui.$('turn-scope-all'))
       },
       undefined,
       'modifications',

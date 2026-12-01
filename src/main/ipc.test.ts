@@ -472,7 +472,12 @@ describe('IPC', () => {
     expect(backupHistory).toHaveBeenCalledWith('/choisi')
 
     expect(await call('changes:revert', 'c1', '/projet/a.ts')).toBe('restored')
-    expect(c.revertFile).toHaveBeenCalledWith('c1', '/projet/a.ts')
+    expect(c.revertFile).toHaveBeenCalledWith('c1', '/projet/a.ts', 'all')
+    // Fiche 320 : « Ce tour » ; toute autre valeur vaut « toute la conversation ».
+    await call('changes:revert', 'c1', '/projet/a.ts', 'turn')
+    expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'turn')
+    await call('changes:revert', 'c1', '/projet/a.ts', 'tout')
+    expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'all')
     expect(() => call('changes:revert', 'c1', '')).toThrow('path')
   })
 

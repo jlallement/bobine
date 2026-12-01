@@ -180,6 +180,58 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     await expect(revertChange(transcript.items, join(root, 'autre.txt'), root)).rejects.toThrow()
   })
 
+  it('fiche 320, zéro perte : « Annuler » sous « Ce tour » garde le travail du tour précédent', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    const g = join(root, 'g.txt')
+    writeFileSync(f, 'v0\nv1\nv2\n')
+    writeFileSync(g, 'créé ce tour')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0\n', 'v0\nv1\n'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      edit('t2', f, 'v0\nv1\n', 'v0\nv1\nv2\n'),
+      edit('t3', g, null, 'créé ce tour'),
+      end
+    )
+    expect(await revertChange(transcript.items, f, root, 'turn')).toEqual({
+      outcome: 'restored',
+      notice: {
+        level: 'info',
+        message: { key: 'conversations.notice.revertedTurn', params: { file: 'f.txt' } }
+      }
+    })
+    // Le travail du premier tour reste.
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+    // Créé pendant ce tour : supprimé, et dit comme tel.
+    expect(await revertChange(transcript.items, g, root, 'turn')).toMatchObject({
+      outcome: 'restored',
+      notice: { message: { key: 'conversations.notice.revertedCreatedTurn' } }
+    })
+    expect(existsSync(g)).toBe(false)
+    // Ensuite, sous « Toute la conversation » : le fichier n'est plus celui que le fil a laissé ;
+    // dans le doute, rien n'est touché (jamais de perte), et l'avis le dit.
+    expect((await revertChange(transcript.items, f, root)).outcome).toBe('conflict')
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+  })
+
+  it('fiche 320 : un fichier que ce tour n’a pas modifié n’est pas annulable sous « Ce tour »', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'v1')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0', 'v1'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      reply('Rien à faire.'),
+      end
+    )
+    await expect(revertChange(transcript.items, f, root, 'turn')).rejects.toThrow()
+    expect(readFileSync(f, 'utf8')).toBe('v1')
+  })
+
   // Fiche 299 : le dossier `d` est un lien vers l'extérieur ; l'annulation ne touche pas dehors.
   it.skipIf(process.platform === 'win32')(
     'annuler par un dossier lien symbolique : non touché, « hors du dossier »',

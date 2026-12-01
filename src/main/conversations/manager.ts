@@ -820,12 +820,17 @@ export class ConversationManager {
    * état d'avant la conversation si rien ne l'a modifié depuis ; sinon il n'est pas touché. Le fil
    * le dit dans les deux cas.
    */
-  async revertFile(id: string, path: string): Promise<RevertOutcome> {
+  async revertFile(
+    id: string,
+    path: string,
+    scope: 'all' | 'turn' = 'all'
+  ): Promise<RevertOutcome> {
     const conversation = this.get(id)
     const { outcome, notice } = await revertChange(
       this.transcriptOf(conversation).items,
       path,
-      conversation.record.workspace
+      conversation.record.workspace,
+      scope
     )
     this.onEvent(conversation, { type: 'notice', ...notice })
     return outcome
