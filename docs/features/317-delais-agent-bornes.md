@@ -15,8 +15,8 @@ plafond de coût sans accord ; « Arrêter » suivi d'une panne réseau pourrait
 
 ## Critères d'acceptation
 
-- [x] **F5 — fin de session bornée** : `session/close` (10 s) et `session/delete` (20 s, comme la
-  suppression d'une conversation) échouent passé leur délai ; l'appelant arrête alors le
+- [x] **F5 — fin de session bornée** : `session/close` (10 s) et `session/delete` (30 s par
+  requête, la borne de `session-list.ts`, désormais partagée) échouent passé leur délai ; l'appelant arrête alors le
   processus (conversation archivée ou mise en veille, aparté, essai de l'agent). Prouvé rouge :
   l'appel attendait sans fin, l'agent restait vivant.
 - [x] **F6 — réponse tardive après une limite d'étapes** : elle ne part pas dans la session à sa
@@ -26,12 +26,17 @@ plafond de coût sans accord ; « Arrêter » suivi d'une panne réseau pourrait
 - [x] **F7 — réponse tardive au plafond** (décision) : elle ne part pas au-delà du plafond ; elle
   rejoint la file retenue, visible, et part avec elle (« Continuer », plafond relevé ou « Aucun »,
   « Envoyer maintenant ») ; retirée de la file par l'utilisateur, elle ne part pas. Prouvé rouge :
-  elle partait aussitôt, au-delà du plafond.
+  elle partait aussitôt, au-delà du plafond. Vaut aussi pour un coût relu après le tour (Bob) :
+  quand un plafond suit la conversation, la file et les réponses tardives attendent la fin de la
+  lecture du coût du tour (au plus 6 s ; elle finit d'elle-même à 5 s).
+- [x] **Rien de perdu à « Relancer »** (revue) : les réponses tardives encore dans l'hôte, ou en
+  préparation, passent à l'hôte suivant avec la file (avant elle).
 - [x] **« Arrêter » puis panne réseau** : non reproduit. Déjà corrigé par la fiche 303 (essai
   `reseau-apres-arret`) ; deux variantes essayées, vertes sans correctif : Stop pendant une
   nouvelle tentative qui échoue en réseau, Stop pendant l'attente puis retour du réseau.
 - [x] Testé contre l'agent factice : `--panne bloque-fermeture`, `limite-etapes-question`,
-  `question-plafond`, `reseau-tentative-puis-arret` (nouveaux).
+  `question-plafond` (deux questions ; `--sans-cout` ou `--cout-bob --cout-bob-delai`),
+  `question-compactee`, `reseau-tentative-puis-arret` (nouveaux).
 
 ## Plan
 
@@ -91,3 +96,46 @@ fichier de la fiche 314 (`session-controls.ts`, `acp-log.ts`, essai de l'accueil
     `commands`, `user-commands`, `quota`, `composer` ×2, `filles-retouches`, délais DevTools et
     processus lents à sortir), toutes vertes rejouées seules (`--jobs 1`). Rien dans l'interface
     n'a changé de rendu dans ces suites.
+
+### 2026-12-01 — revue indépendante (`revue-315-317.md`, partie B)
+
+F5, F6 et F7 confirmés rouges sur `1.4`, verts sur la branche. Points corrigés, chacun avec un
+essai rouge d'abord (sauf mention) :
+
+1. **Réponse tardive perdue à « Relancer »** (prouvé par le relecteur) : `takeQueued` ne rendait
+   que la file. Il rend désormais le lot en préparation, puis les réponses tardives pas encore
+   parties, puis la file (ordre d'envoi de `settleTurn`). Une réponse tardive en préparation
+   passe par le même suivi que le lot de la file (`in-flight.ts`, sorti de l'hôte) : rendue à
+   l'hôte suivant, elle ne part plus de l'ancien, sans avis. Essais (`agent-host-late-answers`) :
+   réponse reçue pendant un tour (essai du relecteur, `question-bob` lent), réponse en préparation
+   (`question-compactee` : la compaction fait attendre le contexte de session).
+2. **F7 avec un coût relu après le tour (Bob)** : corrigé à la cause. La file et la réponse
+   tardive lisaient le plafond juste après la première lecture du coût, avant l'écriture de Bob.
+   Désormais, si un plafond suit la conversation (posé, ni « Aucun » ; `costWatched`, du gardien
+   du plafond), elles attendent la fin de la lecture du coût du tour (`SessionCost.defer`), au
+   plus `COST_WAIT_MS` (6 s). Sans plafond, ou pour un agent qui donne son coût par ACP, rien ne
+   change ; « Envoyer maintenant » n'attend jamais. Prix assumé : avec Bob et un plafond, un
+   message en file part jusqu'à quelques secondes après la fin du tour (dès que le coût est lu).
+   Essai (`cost-cap-late-answer`, `--cout-bob --cout-bob-delai 600`) : rouge, puis vert.
+3. **File pleine** : `adopt` s'arrêtait à 20 messages ; le reste partait ensuite avant la file,
+   ou restait coincé. Les réponses rejoignent la file au-delà de la limite (elle borne ce que
+   l'utilisateur tape, pas ses réponses), et `restore` ne laisse plus rien en route à
+   « Relancer ». Essai : file retenue de 20 messages, réponse en 21ᵉ, tout part dans l'ordre (rouge
+   avant).
+4. **`turnLimit.reached` après l'arrêt de l'agent** : remis à faux par `stop()`
+   (`agentStopped`), sauf pour « Rouvrir » ou « Nouvelle session », où le message refusé doit
+   repartir avant la réponse. Pas d'effet visible avant : un arrêt annule aussi les cartes de
+   question, aucune réponse tardive ne peut arriver après ; essai unitaire de `TurnLimitWatch`
+   seulement (pas de rouge observable par l'hôte).
+5. **Délais** : `session/delete` aligné à 30 s par requête (`TIMEOUTS.sessionDeleteMs`, repris par
+   `deleteAgentSessions` et `deleteEachSession`) ; les bornes d'ensemble attendues par
+   l'utilisateur restent plus courtes (20 s, 3 s). `session/close` à 10 s : la fermeture ne fait
+   qu'attendre l'arrêt, et un délai dépassé ne perd rien. Durées réelles de Bob et d'OpenCode à
+   relever dans `agents.log` à la prochaine recette.
+6. **Essais ajoutés** : durée de `session/delete` bornée ; deux réponses tardives au plafond,
+   dans l'ordre ; « Envoyer maintenant » d'une réponse retenue à la limite d'étapes
+   (caractérisation : choix de l'utilisateur, elle part, est refusée et devient le message que
+   « Rouvrir » renverra).
+
+Fichiers en plus : `in-flight.ts` (nouveau), `session-cost.ts`, `session-list.ts`, `cost-cap.ts`,
+`manager.ts` (un crochet `costWatched`, deux lignes).
