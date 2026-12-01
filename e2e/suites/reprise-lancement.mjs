@@ -377,7 +377,7 @@ async function hugeThread(scheme) {
         await leaveNearTop(ui)
       },
       userData,
-      'echo',
+      'streaming-texte',
       FREE
     )
     // « Aller en bas » juste après la reprise : en bas en moins d'une seconde, la flèche reste tant
