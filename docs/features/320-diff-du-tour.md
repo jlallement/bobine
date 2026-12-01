@@ -46,9 +46,11 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
 - Sous-agent en arrière-plan : ses éditions comptent dans le tour qui l'a lancé (rangées sous sa
   carte) ; écrites après le message suivant, elles n'apparaissent que sous « Toute la
   conversation ».
-- Heure, à droite du choix : « depuis 20:02 » ; « en cours, 20:21 » ; « hier 18:40 » ou la date
-  pour un autre jour ; « consigne de Bobine, … » pour une consigne de l'app ; sans heure connue,
-  « depuis le dernier message ». Trop long pour la rangée : sous le choix.
+- Heure, à droite du choix (N6) : toujours « depuis … » : « depuis 20:02 », « depuis hier,
+  20:02 », la date pour un autre jour ; sans heure connue, « depuis le dernier message ». Tour en
+  cours : la roue `LoaderCircle` devant (arrêtée par « Réduire les animations »). L'origine (votre
+  message, consigne de Bobine, autre conversation) est dans l'infobulle. Trop long pour la
+  rangée : sous le choix.
 - Écritures sans diff (fiche 272) : montrées « sans totaux ».
 - Remarques sur le diff déposées sur un tour précédent : absentes sous « Ce tour », jamais
   perdues (elles reviennent sous « Toute la conversation »).

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, FolderOpen, SquareArrowUpRightExit } from 'lucide-react'
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import {
@@ -62,11 +62,16 @@ export const shownPaths = (
  */
 export function GitList(props: GitListProps) {
   const { sections, folded, checked, onCheck, truncated } = props
+  const { t } = useTranslation()
   const list = useRef<HTMLDivElement>(null)
+  // Ce que le clavier vient de faire au diff, dit aux lecteurs d'écran (revue C, 3).
+  const [said, setSaid] = useState('')
   const move = (from: HTMLElement, step: 1 | -1) => {
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('.git-row') ?? [])]
     const at = rows.indexOf(from)
-    rows[Math.min(rows.length - 1, Math.max(0, at + step))]?.focus()
+    rows[Math.min(rows.length - 1, Math.max(0, at + step))]
+      ?.querySelector<HTMLElement>('.changes-check')
+      ?.focus()
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const mod = event.metaKey || event.ctrlKey
@@ -101,17 +106,26 @@ export function GitList(props: GitListProps) {
         break
       case 'ArrowRight':
         event.preventDefault()
-        if (!props.open.has(path)) props.onToggle(path)
+        if (!props.open.has(path)) {
+          props.onToggle(path)
+          setSaid(t('changes.git.diffShownOf', { name: nameOf(path) }))
+        }
         break
       case 'ArrowLeft':
         event.preventDefault()
-        if (props.open.has(path)) props.onToggle(path)
+        if (props.open.has(path)) {
+          props.onToggle(path)
+          setSaid(t('changes.git.diffHiddenOf', { name: nameOf(path) }))
+        }
         break
     }
   }
   const first = sections.find((s) => !folded.has(s.key))?.files[0]?.path
   return (
     <div className="git-list" ref={list} onKeyDown={onKeyDown}>
+      <span className="sr-only" aria-live="polite" data-testid="git-said">
+        {said}
+      </span>
       {sections.map((section) => (
         <Section key={section.key} section={section} {...props} firstPath={first} />
       ))}
@@ -239,6 +253,22 @@ function Row({
             : undefined
       : undefined
   const openable = file.status !== 'deleted'
+  const secret = looksSecret(file.path)
+  const isNew = appeared.has(file.path)
+  // Nom complet de la case, qui a le clavier (revue C, 3) : le fichier, son état, sa taille, ses
+  // repères, et si son diff est déplié.
+  const label = t('changes.git.rowLabel', {
+    path: shown,
+    state: t(`changes.badge.${file.status}`),
+    stats: numbers,
+    marks: [
+      secret ? t('worktreeCycle.choose.secret') : '',
+      isNew ? t('changes.git.appeared') : '',
+      t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
+    ]
+      .filter(Boolean)
+      .join(', ')
+  })
   return (
     <li
       className={`git-file${on ? ' on' : ''}${file.status === 'deleted' ? ' gone' : ''}`}
@@ -246,23 +276,22 @@ function Row({
       data-path={file.path}
       data-checked={on || undefined}
     >
-      <div
-        className="git-row"
-        data-path={file.path}
-        tabIndex={tabbable ? 0 : -1}
-        onFocus={(e) => {
-          // Une seule ligne dans l'ordre de tabulation : celle qui a le clavier.
-          const rows = e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row') ?? []
-          rows.forEach((r) => r.setAttribute('tabindex', r === e.currentTarget ? '0' : '-1'))
-        }}
-      >
+      <div className="git-row" data-path={file.path}>
         <input
           type="checkbox"
           className="changes-check"
           checked={on}
-          tabIndex={-1}
+          tabIndex={tabbable ? 0 : -1}
+          onFocus={(e) => {
+            // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
+            const boxes =
+              e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ??
+              []
+            boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
+          }}
           onChange={(e) => onCheck([file.path], e.target.checked)}
-          aria-label={t('worktreeCycle.commit.select', { path: file.path })}
+          aria-label={label}
+          aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
           data-testid="changes-check"
         />
         <button
@@ -296,7 +325,7 @@ function Row({
             {t(`changes.git.word.${word}`)}
           </span>
         )}
-        {looksSecret(file.path) && (
+        {secret && (
           <span
             className="git-pill secret"
             title={t('worktreeCycle.choose.secretHint')}
@@ -305,7 +334,7 @@ function Row({
             {t('worktreeCycle.choose.secret')}
           </span>
         )}
-        {appeared.has(file.path) && (
+        {isNew && (
           <span
             className="git-pill since"
             title={t('changes.git.appearedHint')}
@@ -324,45 +353,46 @@ function Row({
             </>
           )}
         </span>
-        <span className="git-bar" title={numbers} aria-label={numbers} role="img">
+        <span className="git-bar" title={numbers} aria-hidden>
           {Array.from({ length: 5 }, (_, i) => (
             <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
           ))}
-        </span>
-        <span className="changes-actions">
-          <Tip label={t('changes.open')}>
-            <button
-              className="icon-button small"
-              tabIndex={-1}
-              aria-label={t('changes.openLabel', { path: file.path })}
-              disabled={!openable}
-              onClick={() => openable && onAct('open', file.path)}
-              data-testid="changes-open"
-            >
-              <SquareArrowUpRightExit size={13} />
-            </button>
-          </Tip>
-          <Tip label={t('changes.reveal')}>
-            <button
-              className="icon-button small"
-              tabIndex={-1}
-              aria-label={t('changes.revealLabel', { path: file.path })}
-              disabled={!openable}
-              onClick={() => openable && onAct('reveal', file.path)}
-            >
-              <FolderOpen size={13} />
-            </button>
-          </Tip>
         </span>
       </div>
       {expanded && (
         <div className="changes-diff git-diff" data-testid="changes-diff">
           <div className="git-diff-path" data-testid="git-diff-path">
-            <span>{shown}</span>{' '}
-            {file.added !== null && (
-              <span className="git-nowrap">
-                <span className="diff-added">+{countText(file.added)}</span>{' '}
-                <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+            <span className="git-diff-name">
+              {shown}{' '}
+              {file.added !== null && (
+                <span className="git-nowrap">
+                  <span className="diff-added">+{countText(file.added)}</span>{' '}
+                  <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+                </span>
+              )}
+            </span>
+            {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
+            {openable && (
+              <span className="git-diff-actions">
+                <Tip label={t('changes.open')}>
+                  <button
+                    className="icon-button small"
+                    aria-label={t('changes.openLabel', { path: file.path })}
+                    onClick={() => onAct('open', file.path)}
+                    data-testid="changes-open"
+                  >
+                    <SquareArrowUpRightExit size={13} />
+                  </button>
+                </Tip>
+                <Tip label={t('changes.reveal')}>
+                  <button
+                    className="icon-button small"
+                    aria-label={t('changes.revealLabel', { path: file.path })}
+                    onClick={() => onAct('reveal', file.path)}
+                  >
+                    <FolderOpen size={13} />
+                  </button>
+                </Tip>
               </span>
             )}
           </div>

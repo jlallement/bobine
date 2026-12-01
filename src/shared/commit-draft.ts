@@ -64,7 +64,10 @@ export type CommitDraftReason =
 export type CommitDraftResult =
   | {
       source: 'agent'
+      /** Le sujet seul, remis au format (fiche 312, D5). */
       message: string
+      /** La réponse de l'agent telle quelle, corps compris (journal, essais). */
+      reply?: string
       agentLabel: string
       ms: number
       /** Des souvenirs sont partis avec la demande. */

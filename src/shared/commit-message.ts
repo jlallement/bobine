@@ -218,9 +218,12 @@ export function conformCommitMessage(
 ): string {
   const text = message.replace(/\r\n/g, '\n').trim()
   if (!text) return text
-  const breakAt = text.indexOf('\n')
-  let subject = breakAt < 0 ? text : text.slice(0, breakAt)
-  const body = breakAt < 0 ? '' : text.slice(breakAt)
+  // Le sujet seul (D5, revue C) : la première ligne non vide ; le corps n'est pas gardé.
+  let subject =
+    text
+      .split('\n')
+      .find((line) => line.trim())
+      ?.trim() ?? ''
   // `✨ feat: add x` : l'émoji passe après le type, jamais un second type (revue B, 7).
   const lead = LEADING_EMOJI.exec(subject)
   const after = lead ? subject.slice(lead[0].length).trimStart() : ''
@@ -250,7 +253,7 @@ export function conformCommitMessage(
   } else if (style.gitmoji && !LEADING_EMOJI.test(subject)) {
     subject = `${GITMOJI[commitKind(files)]} ${subject}`
   }
-  return `${subject}${body}`
+  return subject
 }
 
 /** La consigne de format envoyée à l'agent (en anglais, ADR-0014). */

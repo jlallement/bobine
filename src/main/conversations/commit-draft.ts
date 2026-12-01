@@ -166,6 +166,9 @@ export class CommitDrafts {
       return {
         source: 'agent',
         message: conformCommitMessage(outcome.message, request.files, style),
+        // La réponse telle quelle (corps compris), pour le journal et les essais ; le champ ne
+        // montre que le sujet (D5).
+        reply: outcome.message,
         agentLabel: outcome.agentLabel ?? '',
         ms: this.now() - started,
         withMemory: input.memories.length > 0

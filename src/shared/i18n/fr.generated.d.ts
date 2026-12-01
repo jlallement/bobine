@@ -2413,12 +2413,16 @@ export type FrResources = {
         readonly space: 'Espace'
         readonly check: 'cocher'
         readonly diff: 'diff'
-        readonly commit: 'committer'
         readonly close: 'Ne plus montrer la légende du clavier'
       }
       readonly openTerminal: 'Ouvrir le terminal'
       readonly checkShown: 'Tout cocher'
       readonly uncheckShown: 'Tout décocher'
+      readonly rowLabel: 'Committer {{path}} : {{state}}, {{stats}}, {{marks}}'
+      readonly diffShown: 'diff déplié'
+      readonly diffHidden: 'diff replié'
+      readonly diffShownOf: 'Diff de {{name}} déplié'
+      readonly diffHiddenOf: 'Diff de {{name}} replié'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

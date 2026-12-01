@@ -158,16 +158,16 @@ describe('formatSample (fiche 312)', () => {
 describe('conformCommitMessage (fiche 312, P3)', () => {
   const files = [a('src/calc.js')]
 
-  it('déjà au format : inchangé, corps compris', () => {
+  it('déjà au format : le sujet seul, sans le corps (D5, revue C)', () => {
     const message = 'feat: add calculator\n\nAdds add() and sub().'
-    expect(conformCommitMessage(message, files, CC)).toBe(message)
+    expect(conformCommitMessage(message, files, CC)).toBe('feat: add calculator')
   })
 
   it('type ajouté s’il manque, minuscule initiale sauf sigle', () => {
     expect(conformCommitMessage('Add calculator', files, CC)).toBe('feat: add calculator')
     expect(conformCommitMessage('README tweaks', [m('README.md')], CC)).toBe('docs: README tweaks')
     expect(conformCommitMessage('Add x\n\nbody', [m('src/composer/a.ts')], CC)).toBe(
-      'chore(composer): add x\n\nbody'
+      'chore(composer): add x'
     )
   })
 
@@ -194,7 +194,7 @@ describe('conformCommitMessage (fiche 312, P3)', () => {
   })
 
   it('fins de ligne Windows et blancs autour', () => {
-    expect(conformCommitMessage('  feat: x\r\n\r\nbody  ', files, CC)).toBe('feat: x\n\nbody')
+    expect(conformCommitMessage('  feat: x\r\n\r\nbody  ', files, CC)).toBe('feat: x')
     expect(conformCommitMessage('   ', files, CC)).toBe('')
   })
 })

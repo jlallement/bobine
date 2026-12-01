@@ -178,7 +178,9 @@ export const CommitDock = forwardRef<
   const parts = (
     [
       ['card', card],
-      ['push', push],
+      // Une seule action principale à la fois (revue C, 1) : avec des fichiers cochés, le message et
+      // « Committer » ; « Pousser » ou « Publier » quand rien n'est coché.
+      ['push', files.length === 0 ? push : null],
       ['compose', compose]
     ] as const
   ).filter(([, part]) => !!part)

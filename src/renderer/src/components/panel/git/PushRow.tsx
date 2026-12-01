@@ -1,5 +1,13 @@
-import { ArrowUp, CircleCheck, Copy, CloudUpload, LoaderCircle, SquareTerminal } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import {
+  ArrowUp,
+  CircleCheck,
+  Copy,
+  CloudUpload,
+  LoaderCircle,
+  SquareArrowUpRightExit,
+  SquareTerminal
+} from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { publishCommand, type PushAction, type PushOutcome } from '@shared/git-push'
 import type { EditorAction } from '../../../useEditor'
@@ -306,6 +314,7 @@ function Refusal({
               onClick={() => editor.open('.')}
               data-testid="changes-push-editor"
             >
+              <SquareArrowUpRightExit size={13} aria-hidden />{' '}
               {t('editor.open', { editor: editor.name })}
             </button>
           ) : (
@@ -323,13 +332,30 @@ function Refusal({
           {outcome.refusal === 'behind' && <CopyLink text="git pull" testid="changes-push-pull" />}
         </div>
       )}
-      {outcome.output && (
-        <div className="git-raw-wrap">
-          <pre className="git-raw" data-testid="changes-push-output">
-            {outcome.output}
-          </pre>
-        </div>
-      )}
+      {outcome.output && <RawOutput text={outcome.output} />}
+    </div>
+  )
+}
+
+/** La sortie de git en entier ; le fondu du bord droit seulement s'il y a du défilement. */
+function RawOutput({ text }: { text: string }) {
+  const pre = useRef<HTMLPreElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(() => {
+    const el = pre.current
+    if (!el) return
+    const measure = () => setScrolls(el.scrollWidth > el.clientWidth + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text])
+  return (
+    <div className={`git-raw-wrap${scrolls ? ' scrolls' : ''}`}>
+      <pre ref={pre} className="git-raw" data-testid="changes-push-output">
+        {text}
+      </pre>
     </div>
   )
 }

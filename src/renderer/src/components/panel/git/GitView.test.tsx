@@ -8,6 +8,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitChanges, GitFileChange } from '@shared/changes'
 import type { PushOutcome, PushState } from '@shared/git-push'
+import type { CommitOutcome } from '@shared/worktree-cycle'
 import type { EditorAction } from '../../../useEditor'
 import { GitView } from './GitView'
 
@@ -50,7 +51,10 @@ function setup(
     editor?: EditorAction | null
   } = {}
 ) {
-  const commit = vi.fn(async () => ({ hash: 'a1b2c3d4e5', short: 'a1b2c3d' }))
+  const commit = vi.fn(async (): Promise<CommitOutcome> => ({
+    hash: 'a1b2c3d4e5',
+    short: 'a1b2c3d'
+  }))
   const undoCommit = vi.fn(async () => undefined)
   // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
   // en avance (comme le main le relirait).
@@ -327,14 +331,23 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(screen.getByTestId('git-mode-state').getAttribute('aria-selected')).toBe('true')
   })
 
-  it('clavier : ↓ passe à la ligne suivante, Espace coche, ⌘↩ committe', async () => {
+  it('clavier : le focus est sur la case, au nom complet ; ↓, Espace, → annoncé, ⌘↩ (revue C, 3)', async () => {
     const { commit } = setup()
-    const first = row('package.json').querySelector('.git-row') as HTMLElement
+    const first = box('package.json')
+    expect(first.tabIndex).toBe(0)
+    expect(box('src/app.js').tabIndex).toBe(-1)
+    expect(plain(first.getAttribute('aria-label'))).toBe(
+      'Committer package.json : modifié, +1 −1, diff replié'
+    )
+    expect(plain(box('.env.local').getAttribute('aria-label'))).toContain('secret ?')
     first.focus()
     fireEvent.keyDown(first, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(row('src/app.js').querySelector('.git-row'))
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: ' ' })
+    expect(document.activeElement).toBe(box('src/app.js'))
+    // Espace : la case elle-même (le navigateur la coche et l'annonce).
+    fireEvent.click(document.activeElement as HTMLElement)
     expect(box('src/app.js').checked).toBe(true)
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' })
+    expect(plain(screen.getByTestId('git-said').textContent)).toBe('Diff de app.js déplié')
     await waitFor(() =>
       expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
         false
@@ -491,6 +504,16 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(screen.queryByTestId('changes-push-button')).toBeNull()
   })
 
+  it('une seule action principale : des fichiers cochés cachent « Pousser » (revue C, 1)', async () => {
+    setup({ push: tracked })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(box('package.json'))
+    expect(screen.queryByTestId('changes-push')).toBeNull()
+    expect(screen.getByTestId('changes-commit-confirm')).toBeTruthy()
+    fireEvent.click(box('package.json'))
+    expect(screen.getByTestId('changes-push-button')).toBeTruthy()
+  })
+
   it('rien en avance : pas de bouton', async () => {
     const { pushState } = setup({ push: { ...tracked, ahead: 0 } })
     await waitFor(() => expect(pushState).toHaveBeenCalled())
@@ -519,7 +542,8 @@ describe('« Pousser » (fiche 312, D7)', () => {
     )
     const ide = within(card).getByTestId('changes-push-editor')
     const raw = within(card).getByTestId('changes-push-output')
-    expect(ide.textContent).toBe('Ouvrir dans IntelliJ IDEA')
+    expect(plain(ide.textContent).trim()).toBe('Ouvrir dans IntelliJ IDEA')
+    expect(ide.querySelector('svg')).toBeTruthy()
     // S3 : le bouton avant la sortie de git.
     expect(ide.compareDocumentPosition(raw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(raw.textContent).toBe(output)

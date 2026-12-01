@@ -222,6 +222,21 @@ ADR, CHANGELOG.
     pupitre le dit à côté de « Défaire ».
   - « Remis » propre au tour : déjà fait par la revue B (8).
 
+- 2026-12-01 : revue C (interface, `revue-312-C-ui.md`, sans pilote) :
+  - le pupitre n'a qu'une action principale : avec des fichiers cochés, le message et
+    « Committer » ; « Pousser » ou « Publier » quand rien n'est coché ; hauteur bornée (45 % de la
+    fenêtre, défilement) ;
+  - le message de l'agent : le sujet seul (D5), son corps gardé à part (`reply`) pour le journal ;
+  - liste accessible : le clavier est sur la case, au nom complet (fichier, état, taille,
+    repères, diff déplié ou replié), une case à la fois dans l'ordre de tabulation, → et ←
+    annoncés (`aria-live`) ;
+  - anneau de focus dans le champ du message ;
+  - plus de surcouche au survol : « Ouvrir » et « Finder » en tête du diff déplié ;
+  - légende du clavier sans « ⌘↩ » (il est sur le bouton) ;
+  - mode Dossier : le compte collé au titre ; icône ↗ dans la carte de refus ; roues arrêtées par
+    « Réduire les animations » ; « Publier » reste à droite (110 px) ; branche masquée sous 6ch ;
+    fondu de la sortie de git seulement s'il y a du défilement.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »

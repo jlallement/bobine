@@ -2349,12 +2349,16 @@
         "space": "Space",
         "check": "check",
         "diff": "diff",
-        "commit": "commit",
         "close": "Don’t show the keyboard legend again"
       },
       "openTerminal": "Open the terminal",
       "checkShown": "Check all",
-      "uncheckShown": "Uncheck all"
+      "uncheckShown": "Uncheck all",
+      "rowLabel": "Commit {{path}}: {{state}}, {{stats}}, {{marks}}",
+      "diffShown": "diff expanded",
+      "diffHidden": "diff collapsed",
+      "diffShownOf": "Diff of {{name}} expanded",
+      "diffHiddenOf": "Diff of {{name}} collapsed"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

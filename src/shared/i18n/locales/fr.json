@@ -2456,12 +2456,16 @@
         "space": "Espace",
         "check": "cocher",
         "diff": "diff",
-        "commit": "committer",
         "close": "Ne plus montrer la légende du clavier"
       },
       "openTerminal": "Ouvrir le terminal",
       "checkShown": "Tout cocher",
-      "uncheckShown": "Tout décocher"
+      "uncheckShown": "Tout décocher",
+      "rowLabel": "Committer {{path}} : {{state}}, {{stats}}, {{marks}}",
+      "diffShown": "diff déplié",
+      "diffHidden": "diff replié",
+      "diffShownOf": "Diff de {{name}} déplié",
+      "diffHiddenOf": "Diff de {{name}} replié"
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",

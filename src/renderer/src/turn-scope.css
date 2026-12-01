@@ -44,3 +44,10 @@
 .side-panel-empty .turn-link {
   font-size: 12.5px;
 }
+
+/* « Réduire les animations » (revue C, 9) : la roue du tour en cours s'arrête. */
+@media (prefers-reduced-motion: reduce) {
+  .turn-since .spin {
+    animation: none;
+  }
+}

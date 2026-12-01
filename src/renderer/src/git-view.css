@@ -139,10 +139,10 @@
 }
 /* Mode Dossier : un titre plat, le chemin en monospace, coupé au milieu (D10). */
 .git-section.folder .git-section-toggle {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 .git-section-path {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -186,7 +186,7 @@
 .git-row:hover {
   background: var(--surface-2);
 }
-.git-row:focus-visible {
+.git-row:has(.changes-check:focus-visible) {
   background: var(--surface-2);
   box-shadow: inset 2px 0 0 var(--accent);
 }
@@ -304,23 +304,6 @@
 .git-bar i.d {
   background: var(--err);
 }
-/* Ouvrir, montrer dans le Finder : par-dessus la fin de la ligne, au survol ou au clavier. */
-.git-row .changes-actions {
-  position: absolute;
-  top: 0;
-  right: 4px;
-  bottom: 0;
-  padding-left: 6px;
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
-  opacity: 0;
-  pointer-events: none;
-}
-.git-row:hover .changes-actions,
-.git-row:focus-within .changes-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
 /* Diff déplié sur place, son chemin complet et ses chiffres en tête. */
 .git-diff {
   margin: 2px 0 8px 22px;
@@ -335,6 +318,9 @@
 
 /* ----- Zone 4 : le pupitre ----- */
 .git-dock {
+  /* Bornée (revue C, 1) : la liste garde sa place ; le pupitre défile s'il le faut. */
+  max-height: 45vh;
+  overflow-y: auto;
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -471,7 +457,7 @@
   color: var(--ok);
 }
 .git-push .grow {
-  min-width: 150px;
+  min-width: 110px;
 }
 .git-push .btn {
   margin-left: auto;
@@ -545,7 +531,7 @@
   tab-size: 2;
   max-height: 16em;
 }
-.git-raw-wrap::after {
+.git-raw-wrap.scrolls::after {
   content: '';
   position: absolute;
   top: 0;
@@ -594,4 +580,43 @@
 }
 .git-extra {
   margin-top: 6px;
+}
+
+/* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
+.git-compose:focus-within .git-subject {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: var(--radius-xs);
+}
+/* « Ouvrir » et « Finder » en tête du diff déplié (revue C, 5). */
+.git-diff-path {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.git-diff-name {
+  flex: 1;
+  min-width: 0;
+}
+.git-diff-actions {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+/* La branche cède la place, mais jamais à deux lettres (revue C, 11) : masquée sous 6ch. */
+.changes-tab:has(.git-view) .changes-branch {
+  min-width: 6ch;
+}
+.changes-tab:has(.git-view) {
+  container: changestab / inline-size;
+}
+@container changestab (max-width: 340px) {
+  .changes-tab:has(.git-view) .changes-branch {
+    display: none;
+  }
+}
+/* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
+@media (prefers-reduced-motion: reduce) {
+  .git-push .spin {
+    animation: none;
+  }
 }

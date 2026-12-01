@@ -13,7 +13,6 @@ import {
 } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
-import { displayKeys } from '@shared/shortcuts'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { LineTotals } from '../../common/LineTotals'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
@@ -345,8 +344,7 @@ function KeysOnce() {
       <span className="grow">
         <kbd>↑</kbd>
         <kbd>↓</kbd> {t('changes.git.keys.browse')} · <kbd>{t('changes.git.keys.space')}</kbd>{' '}
-        {t('changes.git.keys.check')} · <kbd>→</kbd> {t('changes.git.keys.diff')} ·{' '}
-        <kbd>{displayKeys('⌘↩')}</kbd> {t('changes.git.keys.commit')}
+        {t('changes.git.keys.check')} · <kbd>→</kbd> {t('changes.git.keys.diff')}
       </span>
       <button
         type="button"
