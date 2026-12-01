@@ -2,6 +2,17 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Sécurité
+
+- Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
+  enveloppe quand Bobine la lance avec ses outils : `sudo`, `env`, `xargs`, `sh -c`, `bash -c`,
+  `nice`, `time`, `nohup`, `command`, `exec`, `find -exec`, imbriqués ou non, ni écrite autrement
+  (`/bin/rm`, `\rm`, `'rm'`). Une commande que Bobine ne sait pas lire (nom calculé comme
+  `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
+  commandes ordinaires passent comme avant.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.

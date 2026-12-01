@@ -2,6 +2,17 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Security
+
+- A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
+  when Bobine runs it with its own tools: `sudo`, `env`, `xargs`, `sh -c`, `bash -c`, `nice`,
+  `time`, `nohup`, `command`, `exec`, `find -exec`, nested or not, nor when written another way
+  (`/bin/rm`, `\rm`, `'rm'`). A command Bobine can’t read (a computed name such as `$CMD`, an
+  unknown wrapper) is asked every time, with the reason on the card. Ordinary commands run as
+  before.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.
