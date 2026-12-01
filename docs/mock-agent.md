@@ -240,6 +240,15 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `liens-web` | Une adresse locale (`http://localhost:3000/essai`) et une adresse du web : navigateur intégré, navigateur du Mac (fiche 154, e2e `links`) |
 | `fil-long` | 300 appels d'outils terminés en 30 étapes (lectures, recherches, commandes), titrés comme OpenCode 2 (`read`, `grep`, la commande) avec `rawInput` et des emplacements sous le dossier de la session : rendu d'un long fil, mesuré par la suite e2e `long-thread` (fiche 047) ; cartes lisibles (fiche 107) |
 | `fil-long-relu` | Comme `fil-long`, puis attend tant que `relecture.attente` existe dans le dossier de la session, et écrit encore deux réponses : l'essai relit plus haut avant de retirer le fichier, « ↓ N nouveaux » compte ce qui arrive ensuite (fiche 185, P8) |
+| `fil-a-commandes-seules` | Fil regroupé (fiche 313) : 40 commandes `rg` d'environ 1 s, enchaînées sans texte, la 23ᵉ en échec ; introduction et « Bilan » en `messageId` à part |
+| `fil-b-commandes-texte` | Comme `fil-a`, chaque commande annoncée par « Je regarde le module N. » : une ligne pour tout le tour (mesure, film, e2e `fil-regroupe`) |
+| `fil-c-commandes-reflexions` | Comme `fil-a`, chaque commande précédée d'une courte réflexion (`agent_thought_chunk`, forme d'OpenCode 2.3) |
+| `fil-d-rafales` | Comme `fil-a`, une phrase toutes les cinq commandes (« Je passe aux modules suivants (1–5). ») |
+| `fil-e-autorisation` | Commandes narrées, un texte long, une phrase avant une carte d'autorisation (`rm -rf src/module-9/.cache`, « Autoriser une fois » ou « Refuser »), un constat de 150 caractères (dehors), une phrase de 95 caractères (dans le groupe, tronquée à 760 px), une question en texte |
+| `fil-f-court` | 8 commandes rapides narrées, puis une réponse de deux paragraphes : l'étape « commandes narrées » du parcours `parcours-longue` |
+| `fil-g-50-melange` | 50 commandes ; selon le module, une phrase courte, de 95 caractères (entre), un constat de plus de 100 caractères (dehors), deux phrases (dehors), « Let me check module N: » (entre) ; une en échec (revue de la 313) |
+| `fil-h-50-fin-sur-commandes` | 50 commandes narrées, sans texte final : le tour finit sur une commande, sans réponse (le bilan s'affiche après le groupe) |
+| `fil-i-paralleles` | 8 paires de lectures lancées ensemble et finies l'une après l'autre, comme les appels parallèles d'OpenCode, chacune annoncée : la ligne du groupe ne revient pas à une phrase dépassée |
 | `erreur` | Commence puis échoue avec une erreur JSON-RPC |
 | `reseau-instable` | Panne réseau passagère (fiche 142) : « Internal error » avec `data: { details: 'TypeError: fetch failed', cause: 'read ECONNRESET' }` les deux premières fois que la session le joue, puis répond : une reconnexion renvoie le même message (e2e `network`) |
 | `reseau-coupe` | Réseau coupé en plein flux (fiches 139, 142) : texte et lecture en cours, puis, sans pause, « Internal error » sans détail à chaque tentative, la cause (`getaddrinfo ENOTFOUND`) seulement sur la sortie d'erreur ; le processus reste vivant |

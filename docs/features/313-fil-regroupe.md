@@ -26,7 +26,11 @@ importante.
 2. La **dernière** phrase reste lisible sur la ligne du groupe : « 22 commandes · Je regarde le
    module 22. ».
 3. N'entrent **jamais** dans le groupe : la réponse finale du tour, les autorisations, les
-   questions, les plans, la phrase qui précède une carte, tout texte plus long.
+   questions, les plans, la phrase qui précède une carte, tout texte plus long. La réponse est le
+   dernier texte du tour qu'aucun outil du tour ne suit (les outils de suivi et ceux arrivés après
+   la fin du tour ne comptent pas). Un tour qui finit sur des commandes, sans texte final, n'a pas
+   de réponse inventée : son groupe reste entier, sa dernière phrase dedans, son bilan après le
+   groupe (décision du tech lead, troisième passe).
 4. Les échecs restent dits sur la ligne du groupe (« 1 échec »).
 5. Une commande passée par une **carte d'autorisation** ferme le groupe et reste visible, avec
    sa réponse (« ✓ Autoriser une fois »).
@@ -247,3 +251,31 @@ importante.
   - *fil-e* : le constat de 150 caractères reste dans le fil et ferme le groupe ; une phrase de 95
     caractères (« Je regarde le module 13, qui réexporte `useThread`… ») entre dans le groupe :
     l'e2e la vérifie tronquée à 760 px, entière en infobulle, et compte 5 groupes.
+- 2026-12-02 — **Troisième passe de revue** (section « Troisième passe » de `revue-313.md`, films
+  dans `revue-313-v3/`) : seuil et retrait de « : » validés à l'écran ; corrigé, essais vus rouges
+  puis verts :
+  1. *Suivi du bas perdu après une carte répondue* (bloquant) : lire la hauteur du contenu force
+     la mise en page, et un fil qui venait de rétrécir sous un plancher resté bas y était borné
+     par le navigateur (−68 px), puis pris pour un geste de l'utilisateur. Le plancher rend
+     désormais le bas s'il était suivi, après son relevé : un défilement causé par un changement
+     de hauteur n'est jamais un geste. Essai sur un faux fil qui se borne à toute lecture de mise
+     en page (reproduit les −68 px).
+  2. *Écran vide après avoir déplié puis replié un groupe* (bloquant) : le plancher est plafonné à
+     deux lignes de blanc (90 px) sous le contenu, lâché quand l'utilisateur replie un pli
+     (`toggle` à la capture), et en fin de tour s'il retient plus d'une ligne. Essais.
+  3. *Ligne des appels parallèles* : `lineSentence` calcule d'abord si la phrase est dépassée ;
+     dépassée, elle ne revient plus, la ligne nomme la commande en cours ou garde son seul compte.
+     Commentaire corrigé. Essai de rendu (deux appels en parallèle).
+  4. *Décision : un tour fini sur des commandes n'a pas de réponse inventée.* Pour la distinguer de
+     la réponse suivie d'outils arrivés après la fin du tour (seconde revue, B), le fil marque
+     `late` une carte d'outil créée quand le tour a déjà ses réponses datées (`lateMark`,
+     `turn-stamps.ts`) ; ces outils-là ne font pas perdre à un texte son rôle de réponse. Le bilan
+     du tour, porté par la dernière phrase du groupe, s'affiche après le groupe (`ToolGroupEntry`,
+     revenu). Essais : réducteur (`transcript-late-tools.test.ts`), règle (B, tour fini sur des
+     commandes, tour interrompu), rendu (bilan après le groupe). L'essai B de la seconde revue,
+     effacé par erreur dans `78f63586`, est rétabli.
+  5. *Scénarios et e2e* : `fil-g-50-melange`, `fil-h-50-fin-sur-commandes`, `fil-i-paralleles`
+     (repris du relecteur, traduits, documentés dans `docs/mock-agent.md` avec les autres `fil-*`) ;
+     suite e2e `fil-regroupe-50` : bas suivi sur 50 commandes puis après une carte répondue dans le
+     même fil, pas de blanc après un repli pendant le tour, groupe de 50 entier avec son bilan
+     après lui, aucune phrase qui revient sur la ligne des appels parallèles.
