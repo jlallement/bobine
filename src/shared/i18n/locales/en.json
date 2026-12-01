@@ -2307,7 +2307,8 @@
         "other": "<strong>{{what}} refused</strong>. Git’s full reply:",
         "local": "<strong>{{what}} refused</strong> by git before sending anything. Its full reply:"
       },
-      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, git will follow your configuration."
+      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, git will follow your configuration.",
+      "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, git will follow your configuration."
     },
     "git": {
       "mode": {

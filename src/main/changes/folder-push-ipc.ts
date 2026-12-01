@@ -9,6 +9,7 @@ import { t } from 'i18next'
 import type { IpcHandlers } from '@shared/ipc'
 import type { PushState } from '@shared/git-push'
 import type { ConversationSummary } from '@shared/agent'
+import type { AttentionState } from '@shared/attention'
 import { inTurn, turnInFolder } from './folder-turn'
 import type { FolderPush } from './folder-push'
 
@@ -31,19 +32,24 @@ export interface FolderPushDeps {
  * travaille ou attend un accord), ou une autre dont le dossier est dedans. Un agent qui démarre
  * n'écrit rien.
  */
-export function busyIn(
-  conversations: readonly Listed[],
+export function busyIn<C extends Listed>(
+  conversations: readonly C[],
   folder: string,
-  ownId?: string
-): Listed | undefined {
+  ownId?: string,
+  attention: AttentionState = {}
+): C | undefined {
   const own = ownId ? conversations.find((c) => c.id === ownId) : undefined
-  if (own && own.status !== 'starting' && inTurn(own)) return own
+  if (own && own.status !== 'starting' && inTurn(own, attention)) return own
   // Chemins réels des deux côtés (revue B, 12 ; revue A, F1) : un dossier ouvert par un lien, ou
-  // avec une autre casse sous macOS, compte aussi.
-  const real = conversations.map((c) =>
-    c.workspace ? { ...c, workspace: realPath(c.workspace) } : c
+  // avec une autre casse sur un volume qui l'ignore, compte aussi. Seules les conversations au
+  // travail sont résolues : rarement plus d'une ou deux (seconde revue B, R3).
+  const working = conversations.filter(
+    (c) => !c.archived && !!c.workspace && c.status !== 'starting' && inTurn(c, attention)
   )
-  return turnInFolder(real, realPath(folder))
+  if (working.length === 0) return undefined
+  const real = working.map((c) => ({ ...c, workspace: realPath(c.workspace) }))
+  const found = turnInFolder(real, realPath(folder), attention)
+  return found && working.find((c) => c.id === found.id)
 }
 
 /**
@@ -88,8 +94,13 @@ export function ignoresCase(path: string, stat: typeof statSync = statSync): boo
 }
 
 /** Refuse tant qu'un tour écrit dans ce dossier : « Committer », « Pousser », « Publier » (E1). */
-export function assertIdle(conversations: readonly Listed[], folder: string, ownId?: string) {
-  const busy = busyIn(conversations, folder, ownId)
+export function assertIdle(
+  conversations: readonly Listed[],
+  folder: string,
+  ownId?: string,
+  attention: AttentionState = {}
+) {
+  const busy = busyIn(conversations, folder, ownId, attention)
   if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
 }
 

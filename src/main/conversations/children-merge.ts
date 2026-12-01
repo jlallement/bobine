@@ -44,6 +44,7 @@ import type { CycleTarget, StashHandle, WorktreeCycle } from '../changes/worktre
 import type { Worktrees } from '../changes/worktrees'
 import { assertOnlyChecked } from '../changes/commit-then-merge'
 import { turnInFolder } from '../changes/folder-turn'
+import { assertIdle } from '../changes/folder-push-ipc'
 import type { ConversationManager } from './manager'
 
 /** Ce que la fusion demande au gestionnaire de conversations. */
@@ -389,7 +390,15 @@ export class ChildrenMerger {
     const elsewhere = await this.deps.cycle.baseElsewhere(first)
     if (elsewhere) throw new Error(t('worktreeCycle.error.baseElsewhere', { path: elsewhere }))
     await assertOnlyChecked(this.deps.cycle, first, commit.files, stash)
-    await this.deps.cycle.commitMain(first, commit)
+    // E1 revérifié dans la file du dépôt, en chemins réels (seconde revue B, 3).
+    await this.deps.cycle.commitMain(first, commit, () =>
+      assertIdle(
+        this.deps.conversations.state().conversations,
+        first.worktree.root,
+        undefined,
+        this.deps.attention?.() ?? {}
+      )
+    )
   }
 
   /**

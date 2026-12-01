@@ -233,7 +233,13 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
     <div className="git-push manual" data-testid="changes-push-manual" data-reason={action.reason}>
       <CloudUpload size={14} aria-hidden />
       <span className="grow">
-        {t(action.reason === 'remotes' ? 'changes.push.manual' : 'changes.push.redirected')}
+        {t(
+          action.reason === 'remotes'
+            ? 'changes.push.manual'
+            : action.reason === 'configPublish'
+              ? 'changes.push.redirectedPublish'
+              : 'changes.push.redirected'
+        )}
         {action.commands.map((command) => (
           <span key={command}>
             {' '}

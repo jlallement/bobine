@@ -2368,6 +2368,7 @@ export type FrResources = {
         readonly local: '<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :'
       }
       readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration.'
+      readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, git suivra votre configuration.'
     }
     readonly git: {
       readonly mode: {

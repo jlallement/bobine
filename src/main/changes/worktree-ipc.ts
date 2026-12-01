@@ -350,7 +350,9 @@ export function worktreeHandlers(
       const commit = commitOf(options)
       if (!commit) return recorded(found, () => available().cycle.merge(found, stash))
       assertNoTurn(found)
-      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash))
+      const { conversations } = available()
+      const idle = () => assertIdle(conversations.state().conversations, found.worktree.root)
+      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash, idle))
     },
     'worktree:mergeContinue': (id, options) => {
       const found = target(id)

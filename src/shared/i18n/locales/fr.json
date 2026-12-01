@@ -2410,7 +2410,8 @@
         "other": "<strong>{{what}} refusée</strong>. La réponse de git, en entier :",
         "local": "<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :"
       },
-      "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration."
+      "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration.",
+      "redirectedPublish": "Votre configuration de git dit où publier cette branche : publiez au terminal, git suivra votre configuration."
     },
     "git": {
       "mode": {

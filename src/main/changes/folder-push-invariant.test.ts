@@ -274,11 +274,35 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
     expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
     expect(git(origin, 'rev-parse', 'main')).toBe(before)
     git(work, 'switch', '-q', '-c', 'nouvelle')
-    expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual' })
+    const action = pushAction(await push.state(work))
+    expect(action).toEqual({ kind: 'manual', reason: 'configPublish', commands: ['git push'] })
     expect(await push.publish(work, { remote: 'origin', branch: 'nouvelle' })).toMatchObject({
       ok: false,
       refusal: 'changed'
     })
     expect(() => git(origin, 'rev-parse', '--verify', 'nouvelle')).toThrow()
+    // La commande proposée suit la configuration : en revue, jamais sur `refs/heads/nouvelle`
+    // (seconde revue B, R1).
+    git(
+      work,
+      ...(action.kind === 'manual' ? (action.commands[0] ?? '') : '').split(' ').slice(1),
+      '-q'
+    )
+    expect(git(origin, 'rev-parse', 'refs/for/main')).toBe(git(work, 'rev-parse', 'HEAD'))
+    expect(() => git(origin, 'rev-parse', '--verify', 'refs/heads/nouvelle')).toThrow()
+  })
+
+  it('`remote.pushDefault` ou `pushRemote` vers le distant suivi lui-même : « Pousser » reste (R2)', async () => {
+    for (const key of ['remote.pushDefault', 'branch.main.pushRemote']) {
+      const { origin, work } = setup()
+      git(work, 'config', key, 'origin')
+      writeFileSync(join(work, 'p.txt'), 'p\n')
+      git(work, 'add', '.')
+      git(work, 'commit', '-qm', 'p')
+      const push = new FolderPush(runCommand, { env: ENV })
+      expect(pushAction(await push.state(work)), key).toMatchObject({ kind: 'push' })
+      expect(await push.push(work)).toMatchObject({ ok: true })
+      expect(git(origin, 'rev-parse', 'main')).toBe(git(work, 'rev-parse', 'HEAD'))
+    }
   })
 })

@@ -43,7 +43,7 @@ export type PushAction =
    * Pas de bouton, des commandes à copier : plusieurs distants (une par distant, Bobine ne choisit
    * pas), ou une poussée que la configuration redirige (`git push`).
    */
-  | { kind: 'manual'; reason: 'remotes' | 'config'; commands: string[] }
+  | { kind: 'manual'; reason: 'remotes' | 'config' | 'configPublish'; commands: string[] }
   | { kind: 'none' }
 
 /** Un mot cité pour le shell POSIX s'il sort des caractères sûrs (revue B, 6). */
@@ -76,9 +76,9 @@ export function pushAction(state: PushState | null | undefined): PushAction {
       commands: state.remotes.map((remote) => publishCommand(remote, branch))
     }
   }
-  if (state.redirected) {
-    return { kind: 'manual', reason: 'config', commands: [publishCommand(only, branch)] }
-  }
+  // Sans branche suivie, une poussée que la configuration règle (Gerrit, `remote.<r>.push`) : un
+  // refspec en ligne de commande l'ignorerait ; `git push` seul la suit (seconde revue B, R1).
+  if (state.redirected) return { kind: 'manual', reason: 'configPublish', commands: ['git push'] }
   return {
     kind: 'publish',
     remote: only,

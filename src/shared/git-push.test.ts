@@ -77,10 +77,11 @@ describe('pushAction (fiche 312, D7, D8)', () => {
       reason: 'config',
       commands: ['git push']
     })
+    // Sans branche suivie : `git push` seul, qui suit la configuration (seconde revue B, R1).
     expect(pushAction(state({ branch: 'x', redirected: true }))).toEqual({
       kind: 'manual',
-      reason: 'config',
-      commands: ['git push -u origin x']
+      reason: 'configPublish',
+      commands: ['git push']
     })
   })
 })

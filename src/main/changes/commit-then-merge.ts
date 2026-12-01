@@ -68,7 +68,9 @@ export async function commitThenMerge(
   >,
   target: CycleTarget,
   commit: CommitRequest,
-  options: { stash?: boolean } = {}
+  options: { stash?: boolean } = {},
+  /** E1, revérifié dans la file du dépôt juste avant le commit (seconde revue B, 3). */
+  idle?: () => void
 ): Promise<MergeOutcome> {
   const state = await cycle.branchState(target)
   if (state.conflicts) {
@@ -87,6 +89,6 @@ export async function commitThenMerge(
   const elsewhere = await cycle.baseElsewhere(target)
   if (elsewhere) throw new Error(t('worktreeCycle.error.baseElsewhere', { path: elsewhere }))
   await assertOnlyChecked(cycle, target, commit.files, !!options.stash)
-  await cycle.commitMain(target, commit)
+  await cycle.commitMain(target, commit, idle)
   return cycle.merge(target, options)
 }

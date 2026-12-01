@@ -534,10 +534,12 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       handlers['worktree:merge']('c1', { commit: { message: 'm', files: [''] } })
     ).toThrow('files')
     await handlers['worktree:merge']('c1', { stash: true, commit: { message: 'm', files: ['a'] } })
-    expect(cycle.commitMain).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      message: 'm',
-      files: ['a']
-    })
+    // E1 part avec le commit, revérifié dans la file du dépôt (seconde revue B, 3).
+    expect(cycle.commitMain).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'c1' }),
+      { message: 'm', files: ['a'] },
+      expect.any(Function)
+    )
     expect(cycle.merge).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
       stash: true
     })

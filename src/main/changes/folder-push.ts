@@ -115,16 +115,24 @@ export class FolderPush {
   }
 
   /**
-   * La configuration redirige-t-elle la poussée (revue B, 1) : `branch.<b>.pushRemote`,
-   * `remote.pushDefault`, `remote.<r>.push` ? Dans le doute (lecture en erreur), oui.
+   * La configuration redirige-t-elle la poussée (revue B, 1) : `branch.<b>.pushRemote` ou
+   * `remote.pushDefault` vers un autre distant que `remote` (le même ne redirige rien, seconde
+   * revue B, R2), ou `remote.<r>.push` présent ? Dans le doute (lecture en erreur), oui.
    */
   private async pushConfigured(cwd: string, branch: string, remote: string): Promise<boolean> {
-    const keys = [`branch.${branch}.pushRemote`, 'remote.pushDefault', `remote.${remote}.push`]
-    for (const key of keys) {
+    for (const key of [`branch.${branch}.pushRemote`, 'remote.pushDefault']) {
+      const found = await this.exec(cwd, ['config', '--get-all', key])
       // 1 : clé absente ; tout autre code compte comme une redirection.
-      if ((await this.exec(cwd, ['config', '--get-all', key])).code !== 1) return true
+      if (found.code === 1) continue
+      if (
+        found.code !== 0 ||
+        text(found.stdout)
+          .split('\n')
+          .some((r) => r !== remote)
+      )
+        return true
     }
-    return false
+    return (await this.exec(cwd, ['config', '--get-all', `remote.${remote}.push`])).code !== 1
   }
 
   /** Où `git push` pousserait (`@{push}`) ; rien s'il ne sait pas le dire. */

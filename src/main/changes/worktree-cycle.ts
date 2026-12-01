@@ -388,13 +388,22 @@ export class WorktreeCycle {
     return this.commitIn(this.place(target), request)
   }
 
-  /** « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. */
+  /**
+   * « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. Dans la
+   * file du dépôt (seconde revue B, 3) : une fusion ou une mise de côté en cours est attendue, et
+   * `idle` (E1) est revérifié une fois la file obtenue. La fusion qui suit reprend la file à son
+   * tour : rien d'imbriqué.
+   */
   commitMain(
     target: CycleTarget,
-    request: { message: string; files: string[] }
+    request: { message: string; files: string[] },
+    idle?: () => void
   ): Promise<CommitOutcome> {
     const { root } = target.worktree
-    return this.commitIn({ id: target.id, workspace: root, cwd: root }, request)
+    return this.inRepoQueue(root, async () => {
+      idle?.()
+      return this.commitIn({ id: target.id, workspace: root, cwd: root }, request)
+    })
   }
 
   /** Committe les fichiers cochés (relatifs au dossier), et rien d'autre. */

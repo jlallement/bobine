@@ -495,14 +495,15 @@ describe('invariant par l’IPC : rien perdu, rien avancé ailleurs (revue A)', 
     writeFileSync(join(work, 'f.txt'), 'v2\n')
     writeFileSync(join(work, 'g.txt'), 'g à la main\n')
     const f = join(work, 'f.txt')
-    const fil = [
+    const events: AgentEvent[] = [
       { type: 'user-message', text: 'Premier tour', at: 1000 },
       edit('t1', f, 'v0\n', 'v1\n'),
       { type: 'turn-end', stopReason: 'end_turn' },
       { type: 'user-message', text: 'Second tour', at: 2000 },
       edit('t2', f, 'v1\n', 'v2\n'),
       { type: 'turn-end', stopReason: 'end_turn' }
-    ].reduce(reduceTranscript, emptyTranscript).items
+    ]
+    const fil = events.reduce(reduceTranscript, emptyTranscript).items
     // Un tour qui n'est plus le dernier : refus, rien ne bouge.
     let before = ctx.snap()
     await expect(revertChange(fil, f, work, 'turn', { rank: 0, at: 1000 })).rejects.toThrow(
