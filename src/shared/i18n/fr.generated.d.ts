@@ -3724,6 +3724,7 @@ export type FrResources = {
     readonly nested_one: 'Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.'
     readonly nested_many: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
     readonly nested_other: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
+    readonly notCommitted: 'Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4001,6 +4002,9 @@ export type FrResources = {
       readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
       readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
       readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
+      readonly detachedStart: 'Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.'
+      readonly headDetached: 'La tête de ce worktree est détachée (elle n’est plus sur une branche) : rien n’a été fusionné ni poussé. Rattachez-la à une branche (git switch) d’abord.'
+      readonly shared: 'Ce worktree sert aussi à la conversation « {{title}} » (Repartir) : il n’est pas supprimé. Supprimez l’une des deux conversations (le worktree reste à l’autre), puis nettoyez.'
     }
     readonly pr: {
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
@@ -4035,6 +4039,8 @@ export type FrResources = {
       readonly unknownForge_nohost: 'Pas de PR depuis l’app : ce dépôt distant n’est ni GitHub ni GitLab. Si c’est un GitLab, connectez « glab » à son hôte, puis Actualiser.'
       readonly notFound: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
       readonly notFound_mr: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
+      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche de base pour une PR.'
+      readonly headDetached: 'Tête du worktree détachée : rattachez-la à une branche avant d’ouvrir une PR.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4059,6 +4065,9 @@ export type FrResources = {
       readonly merging_other: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly merging_many: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly baseMissing: 'Branche de base « {{base}} » introuvable (renommée ou supprimée)'
+      readonly moved: 'L’agent a changé de branche dans ce worktree : <code>{{branch}}</code> (créée : <code>{{from}}</code>). Fusionner et la PR portent sur <code>{{branch}}</code> ; « Nettoyer » ne supprime que <code>{{from}}</code>.'
+      readonly headDetached: 'La tête de ce worktree est détachée (plus sur <code>{{branch}}</code>) : ses commits faits depuis ne sont sur aucune branche. Rattachez-la (git switch) avant de fusionner.'
+      readonly shared: 'Worktree partagé avec « {{title}} » (Repartir) : « Nettoyer » attend qu’une des deux conversations soit supprimée.'
     }
     readonly commit: {
       readonly action: 'Committer'
@@ -4122,6 +4131,9 @@ export type FrResources = {
       readonly keepBase: 'Garder celle de {{base}}'
       readonly keepBranchFile: 'Garder la version de la branche pour {{file}}'
       readonly keepBaseFile: 'Garder la version de {{base}} pour {{file}}'
+      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche où fusionner.'
+      readonly headDetached: 'Tête du worktree détachée : rattachez-la à une branche d’abord.'
+      readonly actionDetached: 'Fusionner'
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
@@ -4140,6 +4152,7 @@ export type FrResources = {
       readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
       readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
       readonly lost_other: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
+      readonly shared: 'Partagé avec « {{title}} » : supprimez l’une des deux conversations d’abord.'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'

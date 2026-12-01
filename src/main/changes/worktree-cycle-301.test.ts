@@ -245,19 +245,20 @@ describe('base introuvable (fiche 301)', () => {
     await expect(cycle.branchState(target)).rejects.toThrow('feature-x')
   })
 
-  it('départ en HEAD détachée dans un dépôt sur master (pas de main) : base introuvable, dite', async () => {
+  it('départ en HEAD détachée dans un dépôt sur master (pas de main) : pas de base, dit', async () => {
     const root = repo()
     git(root, 'branch', '-m', 'main', 'master')
     git(root, 'switch', '-q', '--detach', 'HEAD')
     const target = await child(root)
     commitIn(target.worktree.path, 'a.txt', 'a\n')
     const cycle = new WorktreeCycle(run)
+    // Fiche 316 : plus de `main` par défaut ; parti d'une HEAD détachée, c'est dit tel quel.
     expect(await cycle.info(target)).toMatchObject({
       merged: false,
-      baseMissing: true,
-      baseBranch: 'main'
+      detachedStart: true,
+      baseBranch: ''
     })
-    await expect(cycle.merge(target)).rejects.toThrow('main')
+    await expect(cycle.merge(target)).rejects.toThrow(/détachée/)
     expect(git(root, 'branch', '--list', 'main')).toBe('')
   })
 
@@ -581,8 +582,10 @@ describe('worktrees orphelins (fiche 301)', () => {
   it('orphelin qui contient le worktree d’une fille encore tenue : refusé, rien de touché', async () => {
     const root = repo()
     const worktrees = new Worktrees(run)
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    const { workspace: _c, ...grandchild } = await worktrees.create(motherWs)
+    const { workspace: _m, ...mother } = await worktrees.create(root)
+    // Rangé dans le worktree de sa mère, comme avant la fiche 316 (enregistrements déjà là).
+    const grandchild = { path: join(mother.path, '.worktrees', 'avant-316') }
+    git(mother.path, 'worktree', 'add', '-q', '-b', 'bobine/avant-316', grandchild.path, 'HEAD')
     writeFileSync(join(grandchild.path, 'precieux.txt'), 'x\n')
     const cycle = new WorktreeCycle(run)
     const orphan = { root, path: mother.path, branch: mother.branch }

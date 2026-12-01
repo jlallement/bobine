@@ -358,13 +358,31 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     expect(atMerge.startsWith(done.rows[0]?.commit ?? '-')).toBe(true)
   })
 
-  it('« Puis nettoyer » d’une fille qui a ses propres filles : gardée, la petite-fille intacte (fiche 301)', async () => {
+  it('« Puis nettoyer » d’une fille qui a ses propres filles : nettoyée, la petite-fille intacte (fiche 316)', async () => {
     const env = await setup(['A', 'B'])
     const [a, b] = env.children as [Child, Child]
     env.commit(a, 'a.txt', 'a\n')
     env.commit(b, 'b.txt', 'b\n')
-    // A a lancé sa propre fille : son worktree est rangé dans celui de A.
+    // A a lancé sa propre fille : son worktree est rangé sous le dépôt principal (fiche 316).
     const { workspace: _w, ...grandchild } = await env.worktrees.create(a.workspace)
+    writeFileSync(join(grandchild.path, 'precieux.txt'), 'travail non commité\n')
+    await env.merger.start('mere', ['f1', 'f2'], true)
+    await env.merger.settled('mere')
+    const done = last(env.merges)
+    expect(states(done)).toEqual(['merged', 'merged'])
+    expect(done.rows.map((r) => r.cleaned ?? false)).toEqual([true, true])
+    expect(env.left).toEqual(['f1', 'f2'])
+    expect(existsSync(join(grandchild.path, 'precieux.txt'))).toBe(true)
+  })
+
+  it('« Puis nettoyer » d’une fille au worktree imbriqué d’avant : gardée, la petite-fille intacte (fiche 301)', async () => {
+    const env = await setup(['A', 'B'])
+    const [a, b] = env.children as [Child, Child]
+    env.commit(a, 'a.txt', 'a\n')
+    env.commit(b, 'b.txt', 'b\n')
+    // Rangé dans le worktree de A, comme avant la fiche 316 (enregistrements déjà là).
+    const grandchild = { path: join(a.worktree.path, '.worktrees', 'avant-316') }
+    git(a.worktree.path, 'worktree', 'add', '-q', '-b', 'bobine/avant-316', grandchild.path, 'HEAD')
     writeFileSync(join(grandchild.path, 'precieux.txt'), 'travail non commité\n')
     await env.merger.start('mere', ['f1', 'f2'], true)
     await env.merger.settled('mere')

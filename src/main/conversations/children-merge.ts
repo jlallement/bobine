@@ -274,6 +274,8 @@ export class ChildrenMerger {
               : 'empty'
       return {
         ...base,
+        // Fiche 316 : la branche vraiment extraite (l'agent a pu en changer), celle qui fusionnera.
+        branch: branch.branch,
         base: branch.base,
         state: status,
         files: branch.files,

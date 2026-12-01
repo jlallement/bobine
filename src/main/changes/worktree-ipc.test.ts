@@ -8,6 +8,7 @@ import type { ChildrenMerge } from '@shared/children-merge'
 import type { MergeOutcome } from '@shared/worktree-cycle'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { hasWorkflows, worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
+import type { CycleTarget } from './worktree-cycle'
 
 function setup(
   options: {
@@ -87,6 +88,7 @@ function setup(
         .filter((o) => !known.has(o.path))
     ),
     removeOrphan: vi.fn(async () => {}),
+    checkedOutBranch: vi.fn(async (found: CycleTarget) => found.worktree.branch),
     forgetGh: vi.fn(),
     deleteRemoteBranch: vi.fn(async (): Promise<'deleted' | 'gone' | 'moved'> => {
       if (options.remoteError) throw new Error(options.remoteError)

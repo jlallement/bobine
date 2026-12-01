@@ -67,6 +67,7 @@ export interface WorktreeCycleDeps {
     | 'deleteRemoteBranch'
     | 'orphans'
     | 'removeOrphan'
+    | 'checkedOutBranch'
   >
   /** Suivi de la PR et de la CI (fiche 176) ; absent : canaux `pr:*` sans suivi. */
   prs?: Pick<
@@ -125,9 +126,12 @@ export function worktreeCycleDeps(
   const prs = new PrWatcher({
     run,
     log,
-    targetOf: (id) => {
+    targetOf: async (id) => {
       const found = conversations.worktreeOf(id)
-      return found ? { id, cwd: found.worktree.path, branch: found.worktree.branch } : undefined
+      if (!found) return undefined
+      // Fiche 316 : la PR de la branche vraiment extraite (changée ou renommée par l'agent).
+      const branch = await cycle.checkedOutBranch(found)
+      return { id, cwd: found.worktree.path, branch }
     },
     ghFor: async (id) => {
       const found = conversations.worktreeOf(id)
@@ -195,6 +199,8 @@ export function worktreeHandlers(
     const holding = held()
     const roots = [
       ...holding.map((w) => w.root),
+      // Fiche 316 : worktrees rangés sous le dépôt principal, même ceux des filles de filles.
+      ...holding.flatMap((w) => w.home ?? []),
       ...recentWorkspaces(),
       ...conversations.state().conversations.map((c) => c.workspace)
     ]
@@ -273,7 +279,8 @@ export function worktreeHandlers(
       const commit = await cycle.shortHead(found, outcome.base).catch(() => undefined)
       recorder.merged(found.id, {
         base: outcome.base,
-        branch: found.worktree.branch,
+        // Fiche 316 : la branche vraiment fusionnée (l'agent a pu en changer).
+        branch: before?.branch ?? found.worktree.branch,
         ...(commit ? { commit } : {}),
         ...(before
           ? { fileCount: before.files.length, added: before.added, removed: before.removed }
@@ -411,6 +418,11 @@ export function worktreeHandlers(
       // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
       const guard = { ...(lost ? { lost } : {}), ...(head ? { kept: [head] } : {}) }
       if (found) {
+        // Fiche 316 : partagé (« Repartir »), le worktree reste à l'autre conversation ; refusé et
+        // dit avant de rien toucher (suivi de la PR compris).
+        if (found.sharedWith !== undefined) {
+          throw new Error(t('worktreeCycle.error.shared', { title: found.sharedWith }))
+        }
         assertOwnIdle(found)
         await worktrees.assertRemovable(found.worktree, guard)
       }
@@ -418,6 +430,14 @@ export function worktreeHandlers(
       const recorder = new ChildMergeRecorder(conversations)
       const motherId = recorder.motherOf(conversation)
       const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
+      // Fiche 316 : la PR suivie est celle de la branche vraiment extraite (lue avant la suppression).
+      const pushed =
+        found && head
+          ? {
+              ...found,
+              worktree: { ...found.worktree, branch: await cycle.checkedOutBranch(found) }
+            }
+          : undefined
       available().prs?.forget(conversation)
       const worktree = conversations.leaveWorktree(conversation)
       await worktrees.remove(worktree, { force: true, ...guard })
@@ -426,8 +446,8 @@ export function worktreeHandlers(
       // tête de la PR n'est pas connue ici (« Update branch » de GitHub) ; la suppression locale
       // refusait alors après coup, branche distante déjà partie. Elle ne part que si elle porte
       // encore exactement la tête de la PR fusionnée (bail), que la forge garde avec la PR.
-      if (found && head) {
-        remote = await cycle.deleteRemoteBranch(found, head).then(
+      if (pushed && head) {
+        remote = await cycle.deleteRemoteBranch(pushed, head).then(
           (outcome) =>
             outcome === 'moved' ? { kept: 'moved' as const } : { deleted: true as const },
           (error: unknown) => ({ error: messageOf(error) })

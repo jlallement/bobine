@@ -224,7 +224,8 @@ describe('worktrees', () => {
     let running = 0
     let most = 0
     const counted: Run = async (file, args, options) => {
-      const adding = args.includes('worktree')
+      // `worktree add` seulement : `worktree list` (dépôt principal, fiche 316) ne fait que lire.
+      const adding = args[0] === 'worktree' && args[1] === 'add'
       if (adding) most = Math.max(most, ++running)
       try {
         return await gitCommand(file, args, options)

@@ -131,6 +131,18 @@ describe('ce qui bloque les boutons', () => {
     expect(mergeBlocker({ dirty: 0, ahead: 1 })).toBeUndefined()
     expect(mergeBlocker({ merging: { files: ['a'] }, dirty: 1, ahead: 0 })).toBeUndefined()
   })
+
+  it('fiche 316 : sans branche de base, ou tête détachée, ni fusion ni PR', () => {
+    const ok = { pr: { ok: true as const, remote: 'origin' }, ahead: 1, dirty: 0 }
+    expect(mergeBlocker({ ...ok, detachedStart: true })).toBe('detachedStart')
+    expect(mergeBlocker({ ...ok, headDetached: true })).toBe('headDetached')
+    expect(prBlocker({ ...ok, detachedStart: true })).toBe('detachedStart')
+    expect(prBlocker({ ...ok, headDetached: true })).toBe('headDetached')
+    // L'outil de la forge absent reste la raison dite d'abord, comme avant.
+    expect(prBlocker({ ...ok, pr: { ok: false, reason: 'no-gh' }, detachedStart: true })).toBe(
+      'noGh'
+    )
+  })
 })
 
 describe('nom court d’une demande de fusion (fiche 189)', () => {

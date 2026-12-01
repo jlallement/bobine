@@ -47,6 +47,19 @@ async function made(worktrees: Worktrees, from: string): Promise<WorktreeInfo> {
   return info
 }
 
+/**
+ * Worktree d'une fille rangé dans celui de sa mère, comme `create` le faisait avant la fiche 316
+ * (enregistrements déjà sur le disque) : le garde-fou de la fiche 301 les protège toujours.
+ */
+let nestedCount = 0
+function nestedBefore316(mother: WorktreeInfo): WorktreeInfo {
+  const name = `avant-316-${++nestedCount}`
+  const path = join(mother.path, '.worktrees', name)
+  const branch = `bobine/${name}`
+  git(mother.path, 'worktree', 'add', '-q', '-b', branch, path, 'HEAD')
+  return { root: mother.path, path, branch, base: git(mother.path, 'rev-parse', 'HEAD') }
+}
+
 describe('suppression d’un worktree : ce qui marchait avant (caractérisation)', () => {
   it('worktree intact, sans commit : dossier et branche supprimés, sans rien demander', async () => {
     const root = repo()
@@ -242,8 +255,8 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
   it('mère qui contient le worktree d’une fille : refusé, avec ou sans force, travail intact', async () => {
     const root = repo()
     const worktrees = new Worktrees(queuedGit(gitCommand))
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    const child = await made(worktrees, motherWs)
+    const mother = await made(worktrees, root)
+    const child = nestedBefore316(mother)
     expect(child.path.startsWith(mother.path)).toBe(true)
     writeFileSync(join(child.path, 'precieux.txt'), 'travail non commité\n')
     await expect(worktrees.remove(mother)).rejects.toThrow(/travail lancé depuis ici/)
@@ -257,8 +270,8 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
   it('la fille supprimée d’abord : la mère part ensuite', async () => {
     const root = repo()
     const worktrees = new Worktrees(queuedGit(gitCommand))
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    const child = await made(worktrees, motherWs)
+    const mother = await made(worktrees, root)
+    const child = nestedBefore316(mother)
     await worktrees.remove(child)
     await worktrees.remove(mother)
     expect(existsSync(mother.path)).toBe(false)
@@ -268,8 +281,8 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
   it('dossier de la fille déjà effacé à la main : rien à emporter, la mère part', async () => {
     const root = repo()
     const worktrees = new Worktrees(queuedGit(gitCommand))
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    const child = await made(worktrees, motherWs)
+    const mother = await made(worktrees, root)
+    const child = nestedBefore316(mother)
     rmSync(child.path, { recursive: true, force: true })
     await worktrees.remove(mother)
     expect(existsSync(mother.path)).toBe(false)
@@ -358,8 +371,8 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
     const lost = await made(worktrees, root)
     commit(lost.path, 'a.txt')
     await expect(worktrees.remove(lost, { force: true })).rejects.toThrow(/1 commit/)
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    await made(worktrees, motherWs)
+    const mother = await made(worktrees, root)
+    nestedBefore316(mother)
     await expect(worktrees.remove(mother, { force: true })).rejects.toThrow(/travail lancé/)
     expect(seen).toEqual([])
   })

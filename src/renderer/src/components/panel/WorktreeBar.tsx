@@ -30,6 +30,7 @@ import { ReasonButton } from '../common/ReasonButton'
 import { MainDirtyCard, stashSentence } from './MainDirtyCard'
 import { conflictsMode, SidePicker, withoutFile } from './WorktreeConflicts'
 import { PrCard } from './PrCard'
+import { BranchWarnings } from './WorktreeWarnings'
 import { useTipsContext } from '../../useTips'
 import { TipTab } from '../tips/TipTab'
 import {
@@ -273,6 +274,7 @@ export function WorktreeBar({
   })
   const shownNote = noteOrReview(note, info)
   const mergeHint = mergeReason(info, t)
+  const cleanupHint = cleanupReason(info, t)
 
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
@@ -329,16 +331,14 @@ export function WorktreeBar({
           data-testid="worktree-merge"
         >
           <GitMerge size={13} />
-          {busy === 'merge'
-            ? t('worktreeCycle.merge.working')
-            : t('worktreeCycle.merge.action', { base: info.baseBranch })}
+          {busy === 'merge' ? t('worktreeCycle.merge.working') : mergeLabel(info, t)}
         </ReasonButton>
         {(info.merged || prMerged) && (
           <button
             className="btn small"
-            // Fiche 301 : pas pendant un tour, l'agent travaille dans ce worktree.
-            disabled={busy !== null || !!info.turn}
-            title={info.turn ? t('worktreeCycle.merge.turn') : undefined}
+            // Fiche 301 : pas pendant un tour ; fiche 316 : pas tant qu'il est partagé.
+            disabled={busy !== null || !!cleanupHint}
+            title={cleanupHint}
             onClick={() => setMode({ kind: 'cleanup' })}
             data-testid="worktree-cleanup"
           >
@@ -455,6 +455,7 @@ function WorktreeStart({ info }: { info: WorktreeCycleView }) {
           {t('worktreeCycle.start.dirty', { count: info.dirtyAtStart })}
         </div>
       )}
+      <BranchWarnings info={info} />
       <div className="worktree-state muted" data-testid="worktree-state">
         {info.merging
           ? t('worktreeCycle.state.merging', { count: info.merging.files.length })
@@ -668,6 +669,25 @@ function WorktreeForm({
   }
 }
 
+/** « Fusionner dans main », ou « Fusionner » sans branche de base (fiche 316). */
+function mergeLabel(info: WorktreeCycleView, t: TFunction): string {
+  return info.detachedStart
+    ? t('worktreeCycle.merge.actionDetached')
+    : t('worktreeCycle.merge.action', { base: info.baseBranch })
+}
+
+/**
+ * Pourquoi « Nettoyer » attend : un tour de l'agent, qui travaille dans ce worktree (fiche 301) ;
+ * le worktree partagé avec une autre conversation, à qui il reste (« Repartir », fiche 316).
+ */
+function cleanupReason(info: WorktreeCycleView, t: TFunction): string | undefined {
+  if (info.turn) return t('worktreeCycle.merge.turn')
+  if (info.sharedWith !== undefined) {
+    return t('worktreeCycle.cleanup.shared', { title: info.sharedWith })
+  }
+  return undefined
+}
+
 /** Pourquoi « Fusionner » ne part pas (tour de l'agent, non commité, rien) ; `undefined` : il part. */
 function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined {
   switch (mergeBlocker(info)) {
@@ -675,6 +695,10 @@ function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined 
       return t('worktreeCycle.merge.turn')
     case 'baseMissing':
       return t('worktreeCycle.merge.baseMissing', { base: info.baseBranch })
+    case 'detachedStart':
+      return t('worktreeCycle.merge.detachedStart')
+    case 'headDetached':
+      return t('worktreeCycle.merge.headDetached')
     case 'dirty':
       return t('worktreeCycle.merge.dirty', { count: info.dirty })
     case 'nothing':

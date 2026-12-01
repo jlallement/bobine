@@ -52,26 +52,47 @@ export async function findOrphans(
   for (const root of roots) {
     const top = await git(root, ['rev-parse', '--show-toplevel'])
     if (top.code !== 0) continue
-    const repo = nativeGitPath(text(top.stdout))
-    if (seen.has(repo)) continue
-    seen.add(repo)
-    for (const entry of await listWorktrees(git, repo)) {
-      if (!isInside(join(repo, WORKTREES_DIR), entry.path)) continue
-      if (samePathIn(known, entry.path)) continue
-      const branch = entry.branch ?? ''
-      const porcelain = await git(entry.path, ['status', '--porcelain', '-uall'])
-      const lost = branch
-        ? await git(repo, ['rev-list', '--count', ...lostRevisions(branch)])
-        : undefined
-      found.push({
-        root: repo,
-        path: entry.path,
-        branch,
-        dirty: porcelain.code === 0 ? text(porcelain.stdout).split('\n').filter(Boolean).length : 0,
-        // Compte illisible : affiché comme 0, comme avant (la liste reste lisible).
-        ahead: lost?.code === 0 ? Number(text(lost.stdout)) || 0 : 0
-      })
+    const listed = await listWorktrees(git, root)
+    // Fiche 316 : rangés sous le dépôt principal (le premier de la liste) ; ceux d'avant, aussi dans
+    // le worktree d'où ils partaient.
+    const repos = [nativeGitPath(text(top.stdout)), ...listed.slice(0, 1).map((w) => w.path)]
+    for (const repo of repos) {
+      if (seen.has(repo)) continue
+      seen.add(repo)
+      // Un worktree imbriqué d'avant est aussi sous le dépôt principal : une seule fois.
+      const fresh = (await orphansIn(git, repo, listed, known)).filter(
+        (orphan) => !found.some((f) => f.path === orphan.path)
+      )
+      found.push(...fresh)
     }
+  }
+  return found
+}
+
+/** Worktrees rangés dans `<repo>/.worktrees/`, parmi ceux de la liste, sans conversation. */
+async function orphansIn(
+  git: GitAt,
+  repo: string,
+  listed: readonly { path: string; branch?: string }[],
+  known: ReadonlySet<string>
+): Promise<OrphanWorktree[]> {
+  const found: OrphanWorktree[] = []
+  for (const entry of listed) {
+    if (!isInside(join(repo, WORKTREES_DIR), entry.path)) continue
+    if (samePathIn(known, entry.path)) continue
+    const branch = entry.branch ?? ''
+    const porcelain = await git(entry.path, ['status', '--porcelain', '-uall'])
+    const lost = branch
+      ? await git(repo, ['rev-list', '--count', ...lostRevisions(branch)])
+      : undefined
+    found.push({
+      root: repo,
+      path: entry.path,
+      branch,
+      dirty: porcelain.code === 0 ? text(porcelain.stdout).split('\n').filter(Boolean).length : 0,
+      // Compte illisible : affiché comme 0, comme avant (la liste reste lisible).
+      ahead: lost?.code === 0 ? Number(text(lost.stdout)) || 0 : 0
+    })
   }
   return found
 }

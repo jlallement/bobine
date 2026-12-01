@@ -13,7 +13,6 @@
  */
 import { attachmentName, type PromptAttachment } from '@shared/attachments'
 import { randomUUID } from 'node:crypto'
-import { join, relative } from 'node:path'
 import { ConversationTrash, TrashLink } from './trash'
 import { archiveTargets, descendants, memberOf, repairOrphans } from './family'
 import type { FamilyMember } from '@shared/children'
@@ -58,7 +57,7 @@ import { loadSettings } from '../settings'
 import { SettingsStore } from '../settings-store'
 import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
-import type { WorktreeInfo } from '../changes/worktrees'
+import { mainFolder, type WorktreeInfo } from '../changes/worktrees'
 import type { CycleTarget } from '../changes/worktree-cycle'
 import { log } from '../log'
 import { notifyAll } from './notify-safely'
@@ -74,6 +73,7 @@ import {
   warnIfStopped,
   resumedRecord,
   sharesWorktree,
+  sharingTitle,
   draftRecord,
   setStartingHeld,
   summaryOf,
@@ -511,13 +511,16 @@ export class ConversationManager {
     return [this.activeId, ...[...this.beside].filter((id) => id !== this.activeId)]
   }
 
-  /** Conversation en worktree (fiche 110) : dossier et worktree ; `null` sinon ou partagé. */
+  /**
+   * Conversation en worktree (fiche 110) : dossier et worktree ; `null` sinon. Fiche 316 : un
+   * worktree partagé (« Repartir ») garde son cycle (commit, fusion, PR), avec `sharedWith`.
+   */
   worktreeOf(id: string): CycleTarget | null {
     const conversation = this.get(id)
     const { worktree, workspace, title } = conversation.record
-    return worktree && !sharesWorktree(conversation, this.conversations.values())
-      ? { id, title, workspace, worktree }
-      : null
+    if (!worktree) return null
+    const sharedWith = sharingTitle(conversation, this.conversations.values())
+    return { id, title, workspace, worktree, ...(sharedWith !== undefined ? { sharedWith } : {}) }
   }
 
   /** Worktrees que des conversations tiennent encore, archivées comprises. */
@@ -533,11 +536,17 @@ export class ConversationManager {
     const conversation = this.get(id)
     const { worktree, workspace } = conversation.record
     if (!worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
+    // Fiche 316 : un worktree partagé (« Repartir ») reste à l'autre conversation ; refusé avant
+    // que rien change.
+    const sharedWith = sharingTitle(conversation, this.conversations.values())
+    if (sharedWith !== undefined)
+      throw new Error(t('worktreeCycle.error.shared', { title: sharedWith }))
     // Fiche 301 : un archivage refusé (tour en cours) l'est avant que rien change.
     if (!conversation.record.archived) archiveTargets(this.conversations.values(), id, true)
     // Ressortie d'abord, archivée ensuite : la nouvelle conversation affichée à sa place part du
-    // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21).
-    conversation.record.workspace = join(worktree.root, relative(worktree.path, workspace))
+    // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21 ; fiche 316 : même pour une
+    // fille de fille, jamais le worktree de sa mère).
+    conversation.record.workspace = mainFolder(worktree, workspace)
     delete conversation.record.worktree
     if (!conversation.record.archived) this.setArchived(id, true)
     this.indexChanged()
@@ -547,7 +556,9 @@ export class ConversationManager {
   /** Ce qui serait perdu en supprimant le worktree d'une conversation ; `null` sans worktree. */
   async worktreeStatus(id: string): Promise<WorktreeStatusView | null> {
     const target = this.worktreeOf(id)
-    return target && this.options.worktrees ? this.options.worktrees.status(target.worktree) : null
+    // Partagé (fiche 316) : la suppression le garde à l'autre conversation, rien à annoncer.
+    if (!target || target.sharedWith !== undefined || !this.options.worktrees) return null
+    return this.options.worktrees.status(target.worktree)
   }
 
   /**

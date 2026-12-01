@@ -3,7 +3,8 @@
  * worktree » travaille sur sa propre branche, dans son propre dossier, sans toucher à la copie de
  * travail principale. Les worktrees vont dans `<dépôt>/.worktrees/`, exclu de git localement
  * (`.git/info/exclude`) : aucun fichier suivi n'est modifié, et le dossier hérite de la confiance
- * donnée à l'agent pour le dépôt.
+ * donnée à l'agent pour le dépôt. Fiche 316 (ADR-0082) : toujours sous le dépôt principal, même
+ * lancé depuis le worktree d'une autre conversation (une fille de fille), jamais imbriqués.
  */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -24,8 +25,16 @@ export const WORKTREES_DIR = '.worktrees'
 export const BRANCH_PREFIX = 'bobine/'
 
 export interface WorktreeInfo {
-  /** Racine du dépôt principal. */
+  /**
+   * Racine du dossier d'où part le worktree : le dépôt principal, ou le worktree de la mère pour une
+   * fille de fille. La fusion y fait avancer la base quand elle y est extraite (fiche 123).
+   */
   root: string
+  /**
+   * Dépôt principal, où le worktree est rangé (`<home>/.worktrees/`, fiche 316). Absent (avant la
+   * fiche 316) : `root`, où il était rangé.
+   */
+  home?: string
   /** Dossier du worktree. */
   path: string
   branch: string
@@ -79,15 +88,18 @@ export function worktreeName(now = new Date(), random = randomBytes(2).toString(
 export function lostRevisions(
   branch: string,
   base?: string,
-  kept: readonly string[] = []
+  kept: readonly string[] = [],
+  tips: readonly string[] = []
 ): string[] {
   return [
-    branch,
+    ...(branch ? [branch] : []),
+    // Fiche 316 : la tête du worktree détachée de sa branche part aussi avec lui.
+    ...tips,
     ...(base ? [`^${base}`] : []),
     // Fiche 301 : tête d'une PR fusionnée (squash, rebase) — son contenu est dans la base.
     ...kept.map((commit) => `^${commit}`),
     '--not',
-    `--exclude=${branch}`,
+    ...(branch ? [`--exclude=${branch}`] : []),
     '--branches',
     '--tags',
     '--remotes',
@@ -150,12 +162,13 @@ export class Worktrees {
    */
   private async removeWorktree(info: WorktreeInfo, force: boolean): Promise<void> {
     const args = ['worktree', 'remove', ...(force ? ['--force'] : []), info.path]
+    const repo = repoOf(info)
     if (this.system === 'posix') {
-      await this.exec(info.root, args)
+      await this.exec(repo, args)
       return
     }
     try {
-      await this.exec(info.root, args)
+      await this.exec(repo, args)
     } catch (error) {
       if (!WINDOWS_LOCKED.test(String(error))) throw error
       await delay(this.lockedRetryMs, { unref: true })
@@ -166,7 +179,7 @@ export class Worktrees {
           })
         )
       })
-      await this.exec(info.root, ['worktree', 'prune']).catch(() => '')
+      await this.exec(repo, ['worktree', 'prune']).catch(() => '')
     }
   }
 
@@ -186,6 +199,20 @@ export class Worktrees {
     return text(result.stdout)
   }
 
+  /**
+   * Où ranger le worktree (fiche 316) : le dépôt principal (le premier de `git worktree list`)
+   * quand le dossier de départ est lui-même un worktree de Bobine rangé chez lui (une fille qui
+   * lance sa fille) ; sinon le dossier de départ, comme avant — un worktree que l'utilisateur a
+   * ajouté ailleurs garde les siens chez lui, et un dépôt nu n'a pas de copie de travail.
+   */
+  private async homeOf(root: string): Promise<string> {
+    const listed = await this.exec(root, ['worktree', 'list', '--porcelain']).catch(() => '')
+    const [first = '', ...fields] = listed.split('\n\n')[0]?.split('\n') ?? []
+    if (!first.startsWith('worktree ') || fields.includes('bare')) return root
+    const main = nativeGitPath(first.slice('worktree '.length))
+    return isDirectory(main) && isInside(join(main, WORKTREES_DIR), root) ? main : root
+  }
+
   /** Le dossier est-il dans un dépôt git qui a déjà un commit ? */
   async canCreate(workspace: string): Promise<boolean> {
     const head = await this.run(this.git, ['rev-parse', '--verify', '--quiet', 'HEAD'], {
@@ -196,8 +223,10 @@ export class Worktrees {
   }
 
   /**
-   * Nouveau worktree sur une nouvelle branche, depuis le commit courant du dossier. Rend aussi le
-   * dossier de travail de la conversation : le même sous-dossier, dans le worktree.
+   * Nouveau worktree sur une nouvelle branche, depuis le commit courant du dossier, rangé sous le
+   * dépôt principal (fiche 316). Rend aussi le dossier de travail de la conversation : le même
+   * sous-dossier, dans le worktree. Un sous-dossier pas encore commité n'y serait pas : refusé
+   * avant de rien créer (fiche 316), jamais une conversation « en worktree » qui travaille ailleurs.
    */
   async create(workspace: string): Promise<WorktreeInfo & { workspace: string }> {
     // Dossier disparu (worktree nettoyé, 0.9.1, D21) : dit tout de suite, sans lancer git.
@@ -211,18 +240,31 @@ export class Worktrees {
       throw new Error(t('worktrees.noCommit'))
     })
     const prefix = await this.exec(workspace, ['rev-parse', '--show-prefix'])
+    if (prefix) await this.assertCommitted(workspace, prefix)
     const start = await this.startOf(workspace)
+    const home = await this.homeOf(root)
     await this.exclude(root)
-    await mkdir(join(root, WORKTREES_DIR), { recursive: true })
-    const { branch, path } = await this.addFresh(root, base)
+    await mkdir(join(home, WORKTREES_DIR), { recursive: true })
+    const { branch, path } = await this.addFresh(home, base)
     return {
       root,
+      home,
       path,
       branch,
       base,
       ...start,
       workspace: prefix ? join(path, prefix.replace(/\/+$/, '')) : path
     }
+  }
+
+  /** Le sous-dossier est-il dans le commit de départ (sinon absent du worktree) ? */
+  private async assertCommitted(workspace: string, prefix: string): Promise<void> {
+    const folder = prefix.replace(/\/+$/, '')
+    const found = await this.run(this.git, ['cat-file', '-e', `HEAD:${folder}`], {
+      cwd: workspace,
+      timeoutMs: 10_000
+    })
+    if (found.code !== 0) throw new Error(t('worktrees.notCommitted', { folder }))
   }
 
   /**
@@ -295,11 +337,12 @@ export class Worktrees {
       return { branch: info.branch, path: info.path, dirty: 0, ahead: 0, missing: true }
     }
     const dirty = text(porcelain.stdout).split('\n').filter(Boolean).length
+    const head = await this.headOf(info)
     const ahead = Number(
-      await this.exec(info.root, [
+      await this.exec(repoOf(info), [
         'rev-list',
         '--count',
-        ...lostRevisions(info.branch, info.base)
+        ...lostRevisions(info.branch, info.base, [], head ? [head] : [])
       ]).catch(() => '0')
     )
     return {
@@ -331,18 +374,27 @@ export class Worktrees {
    * (jamais « 0 » par défaut, qui laisserait tout supprimer).
    */
   private async lostCount(info: WorktreeInfo, kept: readonly string[]): Promise<number> {
+    const repo = repoOf(info)
     const ref = await this.run(
       this.git,
       ['show-ref', '--verify', '--quiet', `refs/heads/${info.branch}`],
       {
-        cwd: info.root,
+        cwd: repo,
         timeoutMs: 10_000
       }
     )
-    if (ref.code !== 0) return 0
-    const known = await this.knownCommits(info.root, kept)
-    const revisions = lostRevisions(info.branch, info.base, known)
-    const count = Number(await this.exec(info.root, ['rev-list', '--count', ...revisions]))
+    // Fiche 316 : la tête du worktree, si elle n'est plus sur la branche (HEAD détachée par
+    // l'agent), part avec lui ; ses commits gardés nulle part comptent aussi.
+    const head = await this.headOf(info)
+    if (ref.code !== 0 && !head) return 0
+    const known = await this.knownCommits(repo, kept)
+    const revisions = lostRevisions(
+      ref.code === 0 ? info.branch : '',
+      info.base,
+      known,
+      head ? [head] : []
+    )
+    const count = Number(await this.exec(repo, ['rev-list', '--count', ...revisions]))
     if (!Number.isFinite(count)) throw new Error(t('worktrees.gitFailed', { command: 'rev-list' }))
     return count
   }
@@ -361,10 +413,29 @@ export class Worktrees {
     return known
   }
 
+  /**
+   * Commit en tête du worktree quand il n'est plus celui de sa branche (HEAD détachée, autre
+   * branche) ; `undefined` sinon, ou dossier disparu.
+   */
+  private async headOf(info: WorktreeInfo): Promise<string | undefined> {
+    if (!isDirectory(info.path)) return undefined
+    const head = await this.run(this.git, ['rev-parse', '--verify', '--quiet', 'HEAD'], {
+      cwd: info.path,
+      timeoutMs: 10_000
+    })
+    const tip = await this.run(
+      this.git,
+      ['rev-parse', '--verify', '--quiet', `refs/heads/${info.branch}`],
+      { cwd: info.path, timeoutMs: 10_000 }
+    )
+    const commit = text(head.stdout)
+    return head.code === 0 && commit && commit !== text(tip.stdout) ? commit : undefined
+  }
+
   /** Worktrees du dépôt rangés dans ce dossier (encore sur le disque), lui excepté. */
   private async nestedIn(info: WorktreeInfo): Promise<string[]> {
     // Sans `-z` (git 2.36 et plus seulement) : un chemin par ligne `worktree <chemin>`.
-    const list = await this.exec(info.root, ['worktree', 'list', '--porcelain'])
+    const list = await this.exec(repoOf(info), ['worktree', 'list', '--porcelain'])
     return list
       .split('\n')
       .filter((field) => field.startsWith('worktree '))
@@ -378,7 +449,8 @@ export class Worktrees {
    * `lost` (le compte confirmé par l'utilisateur), ou si un autre worktree est rangé dedans.
    */
   async remove(info: WorktreeInfo, options: RemoveGuard & { force?: boolean } = {}): Promise<void> {
-    if (!isInside(join(info.root, WORKTREES_DIR), info.path)) {
+    const repo = repoOf(info)
+    if (!isInside(join(repo, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
     await this.assertRemovable(info, options)
@@ -387,9 +459,9 @@ export class Worktrees {
       await this.beforeRemove?.(info).catch(() => {})
       await this.removeWorktree(info, options.force === true)
     } else {
-      await this.exec(info.root, ['worktree', 'prune']).catch(() => '')
+      await this.exec(repo, ['worktree', 'prune']).catch(() => '')
     }
-    await this.exec(info.root, ['branch', '-D', info.branch]).catch(() => '')
+    await this.exec(repo, ['branch', '-D', info.branch]).catch(() => '')
   }
 
   /**
@@ -398,21 +470,35 @@ export class Worktrees {
    * qui porte des commits faits à la main (terminal, éditeur), ou dont le compte est illisible.
    */
   removeIfUntouchedSync(info: WorktreeInfo): void {
-    if (!isInside(join(info.root, WORKTREES_DIR), info.path)) return
+    const repo = repoOf(info)
+    if (!isInside(join(repo, WORKTREES_DIR), info.path)) return
     try {
       // Windows (fiche 229) : environnement de git de l'app (chemins longs) ; Unix : comme avant.
       const env = this.system === 'windows' ? { env: gitEnv(process.env, 'windows') } : {}
+      // Fiche 316 : la tête du worktree (détachée par un commit fait à la main) compte aussi.
+      const head = execFileSync(
+        ...relayed(this.git, ['rev-parse', '--verify', '--quiet', 'HEAD'], process.env, {
+          cwd: info.path
+        }),
+        {
+          cwd: info.path,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 10_000,
+          ...env
+        }
+      ).trim()
       const lost = execFileSync(
         ...relayed(
           this.git,
-          ['rev-list', '--count', ...lostRevisions(info.branch, info.base)],
+          ['rev-list', '--count', ...lostRevisions(info.branch, info.base, [], [head])],
           process.env,
           {
-            cwd: info.root
+            cwd: repo
           }
         ),
         {
-          cwd: info.root,
+          cwd: repo,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
           timeout: 10_000,
@@ -422,10 +508,10 @@ export class Worktrees {
       if (lost.trim() !== '0') return
       execFileSync(
         ...relayed(this.git, ['worktree', 'remove', info.path], process.env, {
-          cwd: info.root
+          cwd: repo
         }),
         {
-          cwd: info.root,
+          cwd: repo,
           stdio: 'ignore',
           timeout: 10_000,
           ...env
@@ -433,10 +519,10 @@ export class Worktrees {
       )
       execFileSync(
         ...relayed(this.git, ['branch', '-D', info.branch], process.env, {
-          cwd: info.root
+          cwd: repo
         }),
         {
-          cwd: info.root,
+          cwd: repo,
           stdio: 'ignore',
           timeout: 10_000,
           ...env
@@ -466,6 +552,28 @@ export class Worktrees {
 /** Effacement refusé par Windows : fichier ouvert ailleurs, ou accès refusé pendant l'effacement. */
 const WINDOWS_LOCKED =
   /Permission denied|Directory not empty|Invalid argument|being used by another process|unable to (unlink|rmdir)|failed to delete/i
+
+/** Dépôt où le worktree est rangé, et où lancer git pour le supprimer (fiche 316). */
+export function repoOf(info: Pick<WorktreeInfo, 'root' | 'home'>): string {
+  return info.home ?? info.root
+}
+
+/**
+ * Dossier principal d'une conversation en worktree (fiche 316) : le même sous-dossier dans le
+ * dépôt principal. Un worktree rangé dans un autre (enregistrement d'avant la fiche 316) remonte
+ * au dépôt qui les tient tous.
+ */
+export function mainFolder(
+  info: Pick<WorktreeInfo, 'root' | 'home' | 'path'>,
+  workspace: string
+): string {
+  const marker = `${sep}${WORKTREES_DIR}${sep}`
+  const repo = repoOf(info)
+  const at = repo.lastIndexOf(marker)
+  const nested = at >= 0 && !repo.slice(at + marker.length).includes(sep)
+  const home = info.home ?? (nested ? repo.slice(0, at) : repo)
+  return join(home, relative(info.path, workspace))
+}
 
 function isInside(parent: string, child: string): boolean {
   const rel = relative(resolve(parent), resolve(child))

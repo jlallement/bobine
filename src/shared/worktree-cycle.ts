@@ -43,6 +43,20 @@ export interface WorktreeCycleView {
    * fusion possible.
    */
   baseMissing?: true
+  /**
+   * Fiche 316 : parti d'une HEAD détachée (`baseBranch` vide) ; ni fusion ni PR, compté depuis le
+   * commit de départ.
+   */
+  detachedStart?: true
+  /**
+   * Fiche 316 : l'agent a changé (ou renommé) la branche extraite dans le worktree ; `branch` est
+   * celle vraiment extraite, `from` celle que Bobine a créée (et que « Nettoyer » supprime).
+   */
+  moved?: { from: string }
+  /** Fiche 316 : la tête du worktree n'est sur aucune branche ; ni fusion ni PR. */
+  headDetached?: true
+  /** Fiche 316 : une autre conversation travaille dans ce worktree (« Repartir ») : son titre. */
+  sharedWith?: string
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
   lost?: number
   /**
@@ -436,17 +450,26 @@ export interface WorktreeStart {
 
 /** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
 export function prBlocker(
-  info: Pick<WorktreeCycleView, 'pr' | 'ahead'>
-): PrBlockerKey | 'nothing' | undefined {
+  info: Pick<WorktreeCycleView, 'pr' | 'ahead' | 'detachedStart' | 'headDetached'>
+): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | undefined {
   if (!info.pr.ok) return prBlockerKey(info.pr.reason)
+  // Fiche 316 : sans branche de base, ou tête détachée, pas de PR (refusée aussi côté main).
+  if (info.detachedStart) return 'detachedStart'
+  if (info.headDetached) return 'headDetached'
   return info.ahead === 0 ? 'nothing' : undefined
 }
 
 /** Pourquoi « Fusionner » n'est pas possible : à committer d'abord, ou rien à fusionner. */
 export function mergeBlocker(
-  info: Pick<WorktreeCycleView, 'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing'>
-): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | undefined {
+  info: Pick<
+    WorktreeCycleView,
+    'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached'
+  >
+): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | 'detachedStart' | 'headDetached' | undefined {
   if (info.turn) return 'turn'
+  // Fiche 316 : pas de branche où fusionner (départ détaché), ou tête du worktree détachée.
+  if (info.detachedStart) return 'detachedStart'
+  if (info.headDetached) return 'headDetached'
   if (info.baseMissing) return 'baseMissing'
   if (info.merging) return undefined
   if (info.dirty > 0) return 'dirty'

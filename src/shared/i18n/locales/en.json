@@ -3754,7 +3754,8 @@
     "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",
     "lostCommits_other": "{{count}} commits on branch {{branch}} would be lost: no other branch keeps them. Nothing was deleted.",
     "nested_one": "This worktree holds the worktree of a task started from here: clean it up or delete it first. Nothing was deleted.",
-    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted."
+    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted.",
+    "notCommitted": "The folder “{{folder}}” is not in a commit yet: the worktree would start without it. Commit it first, or work without a worktree. Nothing was created."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4018,7 +4019,10 @@
       "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
       "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
       "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
-      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again."
+      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
+      "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
+      "headDetached": "This worktree’s HEAD is detached (no longer on a branch): nothing was merged or pushed. Attach it to a branch (git switch) first.",
+      "shared": "This worktree is also used by the conversation “{{title}}” (Branch from this message): it was not deleted. Delete one of the two conversations (the worktree stays with the other), then clean up."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
@@ -4052,7 +4056,9 @@
       "checking": "Checking the remote’s forge…",
       "unknownForge_nohost": "No PR from the app: this remote is neither GitHub nor GitLab. If it is a GitLab, log “glab” in to its host, then Refresh.",
       "notFound": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh."
+      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
+      "detachedStart": "Started from a detached HEAD: no base branch for a PR.",
+      "headDetached": "The worktree’s HEAD is detached: attach it to a branch before opening a PR."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4071,7 +4077,10 @@
       "merged": "Merged into {{base}}.",
       "merging_one": "Merge stopped: {{count}} conflicting file.",
       "merging_other": "Merge stopped: {{count}} conflicting files.",
-      "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)"
+      "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)",
+      "moved": "The agent switched branches in this worktree: <code>{{branch}}</code> (created: <code>{{from}}</code>). Merge and the PR use <code>{{branch}}</code>; Clean up only deletes <code>{{from}}</code>.",
+      "headDetached": "This worktree’s HEAD is detached (no longer on <code>{{branch}}</code>): commits made since are on no branch. Attach it (git switch) before merging.",
+      "shared": "Worktree shared with “{{title}}” (Branch from this message): Clean up waits until one of the two conversations is deleted."
     },
     "commit": {
       "action": "Commit",
@@ -4130,7 +4139,10 @@
       "keepBranch": "Keep the branch’s",
       "keepBase": "Keep {{base}}’s",
       "keepBranchFile": "Keep the branch’s version of {{file}}",
-      "keepBaseFile": "Keep {{base}}’s version of {{file}}"
+      "keepBaseFile": "Keep {{base}}’s version of {{file}}",
+      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
+      "headDetached": "The worktree’s HEAD is detached: attach it to a branch first.",
+      "actionDetached": "Merge"
     },
     "cleanup": {
       "action": "Clean up",
@@ -4146,7 +4158,8 @@
       "remoteFailed": "Branch <code>{{branch}}</code> couldn’t be deleted on GitHub: {{message}} Delete it from the PR page.",
       "dismiss": "Dismiss",
       "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
-      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them."
+      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them.",
+      "shared": "Shared with “{{title}}”: delete one of the two conversations first."
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",

@@ -46,8 +46,11 @@ export interface PrWatchTarget {
 
 export interface PrWatcherOptions {
   run: Run
-  /** Conversation en worktree, ou `undefined` (supprimée, nettoyée, hors worktree). */
-  targetOf: (id: string) => PrWatchTarget | undefined
+  /**
+   * Conversation en worktree, ou `undefined` (supprimée, nettoyée, hors worktree). Fiche 316 : la
+   * branche est celle vraiment extraite (l'agent a pu en changer), d'où la promesse.
+   */
+  targetOf: (id: string) => PrWatchTarget | undefined | Promise<PrWatchTarget | undefined>
   /** Chemin de `gh` s'il est installé, connecté, et qu'il y a un dépôt distant ; sinon rien. */
   ghFor: (id: string) => Promise<string | undefined>
   emit: (id: string, track: PrTrack) => void
@@ -265,7 +268,7 @@ export class PrWatcher {
   }
 
   private async fetch(id: string, watch: Watch): Promise<PrTrack> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) {
       // Pas de worktree, pas de `gh` ou pas de dépôt distant : rien à suivre, aucun appel.
@@ -506,7 +509,7 @@ export class PrWatcher {
   }
 
   private async sendFix(id: string, watch: Watch, pr: PrView, auto: boolean): Promise<void> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return
     const failed = pr.checks.filter((c) => c.state === 'failed')
@@ -545,7 +548,7 @@ export class PrWatcher {
    */
   private async mergeMethod(id: string, watch: Watch): Promise<MergeMethod | undefined> {
     if (watch.mergeMethod !== undefined) return watch.mergeMethod ?? undefined
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return undefined
     const result = await this.deps.run(
@@ -562,7 +565,7 @@ export class PrWatcher {
 
   /** `noCi` : « Fusionner maintenant », sans CI détectée ; la note ne dit pas « tout était vert ». */
   private async merge(id: string, watch: Watch, pr: PrView, noCi = false): Promise<void> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return
     const method = await this.mergeMethod(id, watch)

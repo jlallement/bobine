@@ -23,7 +23,7 @@ import {
   type BigIntStats,
   type Stats
 } from 'node:fs'
-import { basename, dirname, extname, join, relative } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { t } from 'i18next'
 import { APP_CONTEXT_OPENINGS } from '@shared/app-context'
 import type { AgentConfigureRequest, ConversationSpace } from '@shared/agent'
@@ -34,6 +34,7 @@ import { log } from '../log'
 import { sharesContent } from '../agent/hard-links'
 import { isDirectory } from '../agent/process-utils'
 import { hasFolder, NO_FOLDER } from './agentless'
+import { mainFolder } from '../changes/worktrees'
 import { usableFolder } from './folder-fallback'
 import { draftRecord } from './helpers'
 import { SAFE_ID, type ConversationRecord } from './store'
@@ -358,10 +359,16 @@ export function spaceOf(
 
 /** Dossier hérité par une conversation de l'espace Code : jamais celui d'une discussion. */
 export function inheritedFolder(
-  active: Pick<ConversationRecord, 'space' | 'workspace'>,
+  active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
   settings: { workspace?: string | undefined }
 ): string {
-  return active.space === 'discussion' ? (settings.workspace ?? NO_FOLDER) : active.workspace
+  if (active.space === 'discussion') return settings.workspace ?? NO_FOLDER
+  // Fiche 316 : jamais le worktree d'une autre conversation (une fille, que « Nettoyer »
+  // supprimera) ; le même sous-dossier dans le dépôt principal, sinon le dépôt principal.
+  const { worktree } = active
+  if (!worktree) return active.workspace
+  const main = mainFolder(worktree, active.workspace)
+  return isDirectory(main) ? main : mainFolder(worktree, worktree.path)
 }
 
 /** Dossier d'une nouvelle conversation : espace, dossier voulu, dossier retenu. */
@@ -378,7 +385,7 @@ export interface FolderPlan {
  */
 export function folderPlan(
   request: AgentConfigureRequest,
-  active: Pick<ConversationRecord, 'space' | 'workspace'>,
+  active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
   settings: {
     workspace?: string | undefined
     newConversation?: { workspace?: string } | undefined
@@ -445,7 +452,8 @@ export function nextFolder(
 ): string {
   const { workspace, worktree } = record
   if (!gone) return workspace
-  const next = worktree ? join(worktree.root, relative(worktree.path, workspace)) : workspace
+  // Fiche 316 : le dépôt principal, même pour une fille de fille (jamais le worktree de sa mère).
+  const next = worktree ? mainFolder(worktree, workspace) : workspace
   return isDirectory(next) ? next : (defaultWorkspace ?? NO_FOLDER)
 }
 
