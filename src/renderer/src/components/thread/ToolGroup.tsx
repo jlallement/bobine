@@ -43,7 +43,7 @@ export const ToolGroup = memo(
     const images = items.findLast((item) => item.images?.length)?.images
     // Dernière phrase de l'agent dans le groupe : lisible sur la ligne (fiche 313, règle 2), sauf
     // si une commande est en cours après celle que la phrase annonce (revue, point 4).
-    const said = lineSentence(members, running)
+    const said = lineSentence(members)
     const details = useFoundOpen(members)
     return (
       <div className="tool-group" data-testid="tool-group" data-count={items.length}>
@@ -149,18 +149,17 @@ function useFoundOpen(members: readonly GroupMember[]) {
 }
 
 /**
- * Phrase à montrer sur la ligne du groupe : la dernière, jusqu'à ce qu'elle soit dépassée ; alors
- * la ligne nomme la commande en cours, pour qu'une phrase dite 30 commandes plus tôt ne cache pas
- * ce qui tourne (revue, point 4). Dépassée : une commande qui la suit est finie, et une autre est
- * arrivée après celle-là. Règle stable avec des appels en parallèle (OpenCode, seconde revue, D) :
- * les états ne font que finir et les outils que s'ajouter, la ligne ne revient donc jamais de la
- * commande à la phrase pendant le travail.
+ * Phrase à montrer sur la ligne du groupe : la dernière, jusqu'à ce qu'elle soit dépassée (une
+ * commande qui la suit est finie, et une autre est arrivée après elle). Dépassée, elle ne revient
+ * plus : la ligne nomme la commande en cours, ou garde son seul compte quand rien ne tourne, pour
+ * qu'une phrase dite 30 commandes plus tôt ne cache pas ce qui tourne (revue, point 4). Les états
+ * ne font que finir et les outils que s'ajouter : avec des appels en parallèle (OpenCode), la ligne
+ * passe au plus une fois de la phrase à la commande, sans retour (troisième passe, point 3).
  */
-function lineSentence(members: readonly GroupMember[], running: ToolItem | undefined) {
+function lineSentence(members: readonly GroupMember[]) {
   const index = members.findLastIndex((m) => m.kind === 'agent' && !isBlankText(m.text))
   const said = members[index]
   if (index === -1 || said?.kind !== 'agent') return undefined
-  if (!running) return said
   const after = members.slice(index + 1).filter((m): m is ToolItem => m.kind === 'tool')
   const passed = after.some(
     (tool, i) => i < after.length - 1 && tool.status !== 'pending' && tool.status !== 'in_progress'

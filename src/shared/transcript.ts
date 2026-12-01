@@ -70,7 +70,7 @@ import { withToolMarks } from './tool-marks'
 import { blocksText, compactionReply, findCompaction } from './compaction-reply'
 import { withCompactionDone, withUsageUpdate } from './context-estimate'
 import { keptOnReset, withSentEntry } from './transcript-kept'
-import { backgroundWork, stampReplies, turnStart, withoutBackground } from './turn-stamps'
+import { backgroundWork, lateMark, stampReplies, turnStart, withoutBackground } from './turn-stamps'
 export { withSubagentWork } from './subagent'
 
 export type TranscriptItem =
@@ -161,6 +161,11 @@ export type TranscriptItem =
        */
       calledTools?: CalledToolsMark
       permission?: ToolPermission
+      /**
+       * Arrivé après la fin du tour (outil hors tour d'OpenCode 2.3, fiche 232) : la réponse datée
+       * qui le précède reste la réponse du tour (fiche 313).
+       */
+      late?: true
     }
   | { kind: 'plan'; id: number; entries: PlanEntry[] }
   | TranscriptNotice
@@ -770,7 +775,7 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
         ...withTodos(update.rawInput, undefined, update.kind),
         ...withToolMarks(update)
       }
-      if (index === -1) return push(state, item)
+      if (index === -1) return push(state, { ...item, ...lateMark(state.items) })
       // La demande de permission peut arriver avant ce `tool_call` : on la conserve.
       return replaceAt(state, index, (current) => {
         const { permission, outcome, command, todos, args } = current.kind === 'tool' ? current : {}
@@ -794,7 +799,8 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
           ...withCommand(update.rawInput),
           ...withTodos(update.rawInput, undefined, update.kind),
           ...withToolMarks(update),
-          ...calledToolsField(update)
+          ...calledToolsField(update),
+          ...lateMark(state.items)
         })
       }
       return replaceAt(state, index, (current) => {

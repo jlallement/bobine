@@ -41,25 +41,34 @@ export function groupable(item: TranscriptItem): item is ToolItem {
 }
 
 /**
- * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3 ; décision du tech lead, seconde
- * revue) : son dernier texte, même suivi d'outils (vérification après la conclusion, outils hors
- * tour d'OpenCode 2.3, fiche 232), avec son pied, sa durée et sa copie. À la fin d'un tour, tous ses
- * textes sont datés (`stampReplies`) : le dernier daté est la réponse. Le tour en cours (`live`)
- * n'en a pas tant qu'aucun texte n'est daté. Un tour mal fini (Arrêter, erreur, limite d'étapes,
- * `endedBadly`) n'a pas de réponse : sa dernière phrase reste dans son groupe.
+ * Outil de suivi, qui ne fait pas avancer le travail : une réponse suivie de lui reste la réponse
+ * (mise à jour de la liste de tâches, réflexion outillée, changement de mode).
+ */
+const bookkeeping = (item: TranscriptItem) =>
+  item.kind === 'tool' &&
+  (item.toolKind === 'think' || item.toolKind === 'switch_mode' || item.todos !== undefined)
+
+/**
+ * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3) : son dernier texte, s'il
+ * n'est suivi d'aucun outil regroupable du tour. Ne comptent pas : les outils de suivi, et ceux
+ * arrivés après la fin du tour (`late`, outils hors tour d'OpenCode 2.3, fiche 232 ; seconde revue,
+ * B). Un tour qui finit sur des commandes, sans texte final, n'a pas de réponse inventée : sa
+ * dernière phrase reste dans son groupe, et son bilan s'affiche après le groupe (décision du
+ * tech lead, troisième passe). Un tour mal fini (Arrêter, erreur, limite d'étapes, `endedBadly`)
+ * non plus. Le tour en cours (`live`) n'a pas de réponse tant que rien n'est daté.
  */
 function turnReplies(items: readonly TranscriptItem[], live: boolean): Set<number> {
   const replies = new Set<number>()
   let turn: TranscriptItem[] = []
   const close = (last: boolean) => {
-    if (!endedBadly(turn)) {
-      const said = turn.filter(
-        (item): item is NarrationItem => item.kind === 'agent' && !isBlankText(item.text)
-      )
-      const reply =
-        said.findLast((item) => item.kind === 'agent' && item.at !== undefined) ??
-        (last && live ? undefined : said.at(-1))
-      if (reply) replies.add(reply.id)
+    const ended = !(last && live) || turn.some((item) => item.kind === 'agent' && item.at)
+    if (ended && !endedBadly(turn)) {
+      const index = turn.findLastIndex((item) => item.kind === 'agent' && !isBlankText(item.text))
+      const reply = turn[index]
+      const worked = turn
+        .slice(index + 1)
+        .some((item) => groupable(item) && !bookkeeping(item) && !item.late)
+      if (reply && !worked) replies.add(reply.id)
     }
     turn = []
   }

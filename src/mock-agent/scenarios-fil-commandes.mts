@@ -108,6 +108,56 @@ const authorized: Step[] = [
   }
 ]
 
+/**
+ * Phrase du module `i` dans `fil-g-50-melange` (troisième passe de revue de la 313) : courte, de
+ * 95 caractères (entre), constat de plus de 100 caractères (dehors), deux phrases (dehors), annonce
+ * « … : » (entre).
+ */
+function mixedSentence(i: number): string {
+  switch (i % 10) {
+    case 3:
+      return `Let me check module ${i}:`
+    case 5:
+      return `Je regarde le module ${i}, qui réexporte useThread sous un autre nom depuis le dossier partagé.`
+    case 7:
+      return `Dans le module ${i}, useThread est appelé dans une boucle sans clé stable, ce qui relance l’abonnement à chaque rendu.`
+    case 9:
+      return `Tests verts. Je continue avec le module ${i}.`
+    default:
+      return `Je regarde le module ${i}.`
+  }
+}
+
+/** Deux lectures du module `i`, lancées ensemble, finies l'une après l'autre (comme OpenCode). */
+function parallelReads(i: number): Step[] {
+  const ids = [`fil_par_${i}_a`, `fil_par_${i}_b`]
+  const call = (id: string, path: string): Step => ({
+    kind: 'update',
+    update: {
+      sessionUpdate: 'tool_call',
+      toolCallId: id,
+      title: path,
+      kind: 'read',
+      status: 'in_progress',
+      rawInput: { path }
+    }
+  })
+  const done = (id: string): Step => ({
+    kind: 'update',
+    update: { sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed' }
+  })
+  const [a = '', b = ''] = ids
+  return [
+    call(a, `src/module-${i}/a.ts`),
+    call(b, `src/module-${i}/b.ts`),
+    { kind: 'pause', ticks: 15 },
+    done(a),
+    { kind: 'pause', ticks: 15 },
+    done(b),
+    { kind: 'pause', ticks: 5 }
+  ]
+}
+
 export const filCommandesScenarios: Record<string, Scenario> = {
   'fil-f-court': {
     description: 'Fil regroupé : 8 commandes rapides, chacune précédée d’une phrase (parcours)',
@@ -115,6 +165,25 @@ export const filCommandesScenarios: Record<string, Scenario> = {
       intro(),
       ...range(8, (i) => [say(`Je regarde le module ${i}.`), ...command(i, 2)]),
       say('Huit modules parcourus : rien à signaler.\n\nLes appels sont tous dans des effets.')
+    ]
+  },
+  'fil-g-50-melange': {
+    description:
+      'Fil regroupé : 50 commandes ; phrases courtes, de 95 caractères, constats de plus de 100, deux phrases, « Let me check module N: » ; une en échec',
+    steps: [intro(), ...range(50, (i) => [say(mixedSentence(i)), ...command(i, 12)]), outro()]
+  },
+  'fil-h-50-fin-sur-commandes': {
+    description:
+      'Fil regroupé : 50 commandes narrées, sans texte final (le tour finit sur une commande)',
+    steps: [intro(), ...range(50, (i) => [say(`Je regarde le module ${i}.`), ...command(i, 12)])]
+  },
+  'fil-i-paralleles': {
+    description:
+      'Fil regroupé : 8 paires de lectures lancées ensemble (comme OpenCode), chacune annoncée',
+    steps: [
+      intro(),
+      ...range(8, (i) => [say(`Je lis les deux fichiers du module ${i}.`), ...parallelReads(i)]),
+      outro()
     ]
   },
   'fil-a-commandes-seules': {

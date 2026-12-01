@@ -99,6 +99,8 @@ describe('fil regroupé en anglais (fiche 313, revue point 8)', async () => {
     for (const [name, scenario] of Object.entries(filCommandesScenarios)) {
       for (const step of scenario.steps) {
         if (step.kind !== 'text' && step.kind !== 'thought') continue
+        // Annonce déjà en anglais, telle que Bob l'écrit : rien à traduire.
+        if (/^Let me /.test(step.text)) continue
         expect(say(step.text, 'en'), `${name} : ${step.text}`).not.toBe(step.text)
       }
     }

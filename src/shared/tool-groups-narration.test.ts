@@ -84,13 +84,33 @@ describe('narration dans le groupe (fiche 313)', () => {
     ).toBe('U[TT]MT')
   })
 
-  it('revue, point 1 et seconde revue, B : fin de tour sur des commandes', () => {
+  it('seconde revue, B : la réponse suivie d’outils arrivés après la fin du tour reste dehors', () => {
+    const done: TranscriptItem = {
+      kind: 'agent',
+      id: next++,
+      text: 'C’est fait, tout est vert.',
+      at: 5000
+    }
+    const late = () => tool({ late: true })
+    expect(shape(group([user(), tool(), tool(), done, late(), late()]))).toBe('U[TT]M[TT]')
+    // Outils hors tour d'OpenCode 2.3 (fiche 232), le fil encore « en cours ».
+    const reply: TranscriptItem = {
+      kind: 'agent',
+      id: next++,
+      text: 'Corrigé : les tests passent.',
+      at: 6000
+    }
+    expect(shape(group([user(), tool(), short(), tool(), reply, late()], true))).toBe('U[TMT]MT')
+    // Le même texte suivi d'outils du tour (vérification) : pas une réponse, dans le groupe.
+    expect(shape(group([user(), tool(), tool(), done, tool(), tool()]))).toBe('U[TTMTT]')
+  })
+
+  it('troisième passe, 4 : un tour fini sur des commandes n’a pas de réponse inventée', () => {
     const items = [user(), tool(), short(), tool(), short(), tool()]
-    // Pendant le tour : tout dans le groupe.
     expect(shape(group(items, true))).toBe('U[TMTMT]')
-    // Fini normalement : sa dernière phrase est sa réponse (décision du tech lead), hors du groupe.
-    expect(shape(group(items, false))).toBe('U[TMT]MT')
-    // Tour interrompu au milieu des commandes (Arrêter) : pas de réponse, le groupe reste entier.
+    // Fini normalement, sans texte final : le groupe reste entier, rien n'est la réponse.
+    expect(shape(group(items, false))).toBe('U[TMTMT]')
+    // Tour interrompu au milieu des commandes (Arrêter) : de même.
     const stopped: TranscriptItem = {
       kind: 'notice',
       id: next++,

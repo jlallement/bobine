@@ -777,17 +777,18 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     expect(height()).toBe(860)
   })
 
-  it('revue UI : une phrase de deux lignes qui rentre dans un groupe ne relâche jamais le plancher', () => {
+  it('revue UI : une phrase de deux lignes qui rentre dans un groupe ne relâche pas le plancher', () => {
     const { size, height, at } = floorSetup()
     size.natural = 900
     at([1, 2])
-    // 110 px de moins (constat de deux lignes à l'écran) : le fil ne bouge pas.
-    size.natural = 790
+    // 67 px de moins (phrase de 100 caractères sur deux lignes à 760 px) : le fil ne bouge pas.
+    size.natural = 833
     at([1, 3])
     expect(height()).toBe(900)
+    // Un pli replié (300 px de moins) : au plus deux lignes de blanc (troisième passe, 2).
     size.natural = 600
     at([1, 4])
-    expect(height()).toBe(900)
+    expect(height()).toBe(690)
   })
 
   it('revue, point 7 : une carte répondue qui rétrécit relâche le plancher', () => {
@@ -822,5 +823,121 @@ describe('cartes qui attendent (plancher, fiche 313)', () => {
       { kind: 'agent', id: 5, text: 'Bonjour' }
     ] as never
     expect(waitingCards(items)).toBe(2)
+  })
+})
+
+describe('plancher : troisième passe de revue (fiche 313)', () => {
+  /**
+   * Fil dont la hauteur suit sa colonne, et dont le défilement se borne comme dans le navigateur
+   * quand le contenu rétrécit (à la lecture, mise en page faite).
+   */
+  function setup(initial = 900) {
+    const el = document.createElement('div')
+    const column = document.createElement('div')
+    const content = document.createElement('div')
+    el.appendChild(column)
+    column.appendChild(content)
+    const size = { natural: initial, clientHeight: 400, top: 0 }
+    let minHeight = ''
+    Object.defineProperty(column.style, 'minHeight', {
+      get: () => minHeight,
+      set: (value: string) => {
+        minHeight = value
+      }
+    })
+    const height = () => Math.max(size.natural, parseFloat(minHeight) || 0)
+    const max = () => Math.max(0, height() - size.clientHeight)
+    Object.defineProperties(el, {
+      scrollHeight: { get: height },
+      clientHeight: { get: () => size.clientHeight },
+      clientWidth: { get: () => 800 },
+      scrollTop: {
+        get: () => (size.top = Math.min(size.top, max())),
+        set: (value: number) => {
+          size.top = Math.min(Math.max(0, value), max())
+        }
+      }
+    })
+    // Toute lecture de mise en page borne le défilement, comme le navigateur.
+    const layout = () => {
+      size.top = Math.min(size.top, max())
+      return height()
+    }
+    Object.defineProperty(column, 'offsetHeight', { get: layout })
+    column.getBoundingClientRect = () => ({ top: 0, bottom: layout() }) as DOMRect
+    content.getBoundingClientRect = () => ({ top: 0, bottom: (layout(), size.natural) }) as DOMRect
+    type Props = {
+      conversation: string
+      items: unknown[]
+      empty: boolean
+      busy: boolean
+      cards: number
+    }
+    const hook = renderHook(
+      (props: Props) => {
+        const thread = useThreadScroll(props)
+        thread.scroller.current = el
+        return thread
+      },
+      {
+        initialProps: {
+          conversation: 'c1',
+          items: [0],
+          empty: false,
+          busy: true,
+          cards: 0
+        } as Props
+      }
+    )
+    let n = 0
+    const at = (natural: number, extra: Partial<Props> = {}) => {
+      size.natural = natural
+      hook.rerender({
+        conversation: 'c1',
+        items: [++n],
+        empty: false,
+        busy: true,
+        cards: 0,
+        ...extra
+      })
+    }
+    const gap = () => height() - size.clientHeight - size.top
+    return { el, column, size, height, gap, at, ...hook }
+  }
+
+  it('1 : après une carte répondue, une phrase qui rentre ne fait pas perdre le bas', () => {
+    const { gap, at, result } = setup()
+    at(1000, { cards: 1 })
+    at(920, { cards: 0 }) // carte répondue : plancher lâché
+    at(1101) // le fil grandit
+    at(1033) // une phrase de deux lignes rentre dans un groupe
+    expect(gap()).toBeLessThan(2)
+    expect(result.current.atBottom).toBe(true)
+    at(1227) // la suite du tour arrive : toujours suivie
+    expect(gap()).toBeLessThan(2)
+  })
+
+  it('2 : déplier puis replier un groupe pendant le tour ne laisse pas l’écran vide', () => {
+    const { el, column, height, at } = setup(400)
+    at(1348) // groupe déplié
+    // L'utilisateur le replie : le plancher est lâché.
+    const details = document.createElement('details')
+    column.appendChild(details)
+    at(282)
+    details.dispatchEvent(new Event('toggle'))
+    expect(height()).toBeLessThanOrEqual(282 + 90)
+    // Même sans évènement (la recherche qui referme, un pli rendu ailleurs) : au plus deux lignes.
+    at(1348)
+    at(300)
+    expect(height()).toBeLessThanOrEqual(300 + 90)
+    void el
+  })
+
+  it('2 : en fin de tour, un plancher qui dépasse le contenu de plus d’une ligne est lâché', () => {
+    const { height, at } = setup(900)
+    at(1000)
+    at(930) // 70 px de blanc
+    at(930, { busy: false })
+    expect(height()).toBe(930)
   })
 })

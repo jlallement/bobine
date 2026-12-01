@@ -225,12 +225,14 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
   it('revue, points 5 et 6 : rien de vide sur la ligne ni au dépliage ; la phrase en infobulle', () => {
     render(
       view([
-        ...narrated(2),
+        ...narrated(1),
         say(150, '\u200b'),
         command(250),
         { kind: 'thought', id: 151, text: '  ' },
         command(251),
-        say(152, 'Fini.')
+        say(152, 'Je regarde le module 2.'),
+        command(252),
+        say(153, 'Fini.')
       ])
     )
     const said = screen.getByTestId('tool-group-said')
@@ -248,8 +250,8 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
       command(2),
       command(3),
       { kind: 'agent', id: 4, text: 'C’est fait, tout est vert.', at: 9000 },
-      command(5),
-      command(6)
+      command(5, { late: true }),
+      command(6, { late: true })
     ]
     // Fil en lecture seule (côte à côte) : pas de pied, la durée au survol.
     render(view(items))
@@ -284,5 +286,49 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
       })
     )
     expect(line()).not.toContain('Je lance les trois recherches.')
+  })
+
+  it('troisième passe, 4 : fini sur des commandes — groupe entier, bilan après le groupe', () => {
+    const items: TranscriptItem[] = [
+      { kind: 'user', id: 1, text: 'Va.', at: 1000 },
+      command(2),
+      { kind: 'agent', id: 3, text: 'Je regarde le module 3.', at: 9000 },
+      command(4),
+      { kind: 'agent', id: 5, text: 'Je regarde le module 5.', at: 9000 },
+      command(6)
+    ]
+    const { container } = render(
+      <Transcript
+        items={items}
+        onRespondPermission={noop}
+        onRespondElicitation={noop}
+        messageActions={{ busy: false, onEdit: noop, onOpenConversation: noop }}
+      />
+    )
+    expect(screen.getAllByTestId('tool-group')).toHaveLength(1)
+    expect(screen.getByTestId('tool-group').dataset['count']).toBe('3')
+    expect(container.querySelectorAll('.msg-agent')).toHaveLength(0)
+    const foot = screen.getByTestId('turn-summary')
+    expect(foot.closest('[data-testid=tool-group]')).toBeNull()
+    expect(
+      screen.getByTestId('tool-group').compareDocumentPosition(foot) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('troisième passe, 3 : en parallèle, une phrase dépassée ne revient pas sur la ligne', () => {
+    const head = narrated(1)
+    const said = say(150, 'Je lis les deux fichiers.')
+    const line = () => screen.getByTestId('tool-group-summary').textContent ?? ''
+    const run = { status: 'in_progress' as const }
+    const { rerender } = render(
+      view([...head, said, command(251, run), command(252, run)], { streaming: true })
+    )
+    expect(line()).toContain('Je lis les deux fichiers.')
+    rerender(view([...head, said, command(251), command(252, run)], { streaming: true }))
+    expect(line()).not.toContain('Je lis les deux fichiers.')
+    // Plus rien ne tourne : la ligne garde son seul compte, la phrase ne revient pas.
+    rerender(view([...head, said, command(251), command(252)], { streaming: true }))
+    expect(line()).toBe('3 commandes')
   })
 })

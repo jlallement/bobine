@@ -110,7 +110,14 @@ const EN: Record<string, string> = {
   'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.':
     'Module 11 imports `useThread` from the old path and re-exports it under another name, which explains the duplicate calls seen in the profile.',
   'Je regarde le module 13, qui réexporte `useThread` sous un autre nom depuis le dossier partagé.':
-    'Looking at module 13, which re-exports `useThread` under another name from the shared folder.'
+    'Looking at module 13, which re-exports `useThread` under another name from the shared folder.',
+  ', qui réexporte useThread sous un autre nom depuis le dossier partagé.':
+    ', which re-exports useThread under another name from the shared folder.',
+  'Dans le module ': 'In module ',
+  ', useThread est appelé dans une boucle sans clé stable, ce qui relance l’abonnement à chaque rendu.':
+    ', useThread is called in a loop without a stable key, which restarts the subscription on every render.',
+  'Tests verts. Je continue avec le module ': 'Tests green. Moving on to module ',
+  'Je lis les deux fichiers du module ': 'Reading both files of module '
 }
 
 const MIN_PHRASE = 12

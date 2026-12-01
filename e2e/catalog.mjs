@@ -95,6 +95,7 @@ export const THEME_SOURCES = [
 const TOOLS = [
   `${C}thread/ToolCall.tsx`,
   `${C}thread/ToolGroup.tsx`,
+  `${C}thread/ToolGroupEntry.tsx`,
   'src/shared/tool-groups.ts',
   'src/shared/tool-label.ts'
 ]
@@ -2059,6 +2060,20 @@ export const SUITES = [
       'src/shared/narration.ts',
       `${C}thread/Transcript.tsx`,
       `${R}useThreadFind.ts`,
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
+  },
+  {
+    name: 'fil-regroupe-50',
+    file: 'fil-regroupe-50.mjs',
+    run: 'filRegroupe50Suite',
+    themes: BOTH,
+    sources: [
+      ...TOOLS,
+      'src/shared/narration.ts',
+      'src/shared/turn-stamps.ts',
+      `${C}thread/Transcript.tsx`,
+      `${R}useThreadScroll.ts`,
       'src/mock-agent/scenarios-fil-commandes.mts'
     ]
   },

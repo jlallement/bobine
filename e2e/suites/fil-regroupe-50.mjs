@@ -1,0 +1,137 @@
+import { check, L, withApp } from '../lib.mjs'
+
+/**
+ * Fil regroupé sur 50 commandes (fiche 313, troisième passe de revue) : le bas suivi jusqu'au
+ * bout, y compris après une carte répondue ; pas d'écran vide après avoir déplié puis replié un
+ * groupe pendant le tour ; ligne stable avec des appels en parallèle ; un tour fini sur des
+ * commandes garde son groupe entier, son bilan après lui.
+ */
+export async function filRegroupe50Suite(scheme) {
+  console.log(`\n— Fil regroupé, 50 commandes (${scheme})`)
+  await withApp(
+    scheme,
+    async (ui) => {
+      await ui.ready()
+      await followed(ui)
+      await fresh(ui)
+      await folded(ui)
+      await fresh(ui)
+      await parallel(ui)
+    },
+    undefined,
+    'demo',
+    { MOCK_AGENT_DELAY_MS: '10' }
+  )
+}
+
+const SCROLL = `document.querySelector('.scroll.page-scroll')`
+const GAP = `(() => { const s = ${SCROLL}; return s.scrollHeight - s.scrollTop - s.clientHeight })()`
+const GROUPS = `document.querySelectorAll('[data-testid=tool-group]')`
+
+async function fresh(ui) {
+  await ui.click(ui.$('new-conversation'))
+  await ui.waitFor(`document.querySelectorAll('.msg-agent').length === 0`)
+  await ui.ready()
+}
+
+/** Relève, toutes les 100 ms, l'écart au bas du fil ; aucun geste de l'utilisateur entre-temps. */
+const watch = (ui) =>
+  ui.ev(
+    `(() => { window.__gaps = []; clearInterval(window.__gapTimer); window.__gapTimer = setInterval(() => window.__gaps.push(${GAP}), 100); return true })()`
+  )
+const far = (ui) =>
+  ui.ev(
+    `(() => { clearInterval(window.__gapTimer); return window.__gaps.filter((g) => g > 80).length })()`
+  )
+
+async function followed(ui) {
+  await watch(ui)
+  await ui.send('/scenario fil-g-50-melange')
+  await ui.ready()
+  const away = await far(ui)
+  check(
+    away <= 2 && (await ui.ev(GAP)) < 80,
+    `50 commandes : le bas suivi jusqu'au bout (${away} relevés loin du bas)`
+  )
+  check(
+    (await ui.ev(`[...${GROUPS}].reduce((n, g) => n + Number(g.dataset.count), 0)`)) === 50,
+    '50 commandes : toutes dans des groupes'
+  )
+  await ui.shot('fil-regroupe-50-fin')
+  // Le même fil, déjà haut : une carte répondue, puis la suite du tour, toujours suivie.
+  const card = `document.querySelector('[data-testid=permission]')`
+  await watch(ui)
+  await ui.send('/scenario fil-e-autorisation')
+  await ui.waitFor(`!!${card}`)
+  await ui.click(`${card}.querySelector('button[data-kind=allow_once]')`)
+  await ui.ready()
+  const after = await far(ui)
+  check(
+    after <= 2 && (await ui.ev(GAP)) < 80,
+    `après la carte répondue : le bas suivi jusqu'au Bilan (${after} relevés loin du bas)`
+  )
+  await ui.shot('fil-regroupe-50-apres-carte')
+}
+
+async function folded(ui) {
+  await ui.send('/scenario fil-h-50-fin-sur-commandes')
+  await ui.waitFor(`Number(${GROUPS}[0]?.dataset.count ?? 0) >= 10`)
+  await ui.ev(`(() => { ${GROUPS}[0].querySelector('details').open = true; return true })()`)
+  await ui.waitFor(`Number(${GROUPS}[0]?.dataset.count ?? 0) >= 20`)
+  await ui.ev(`(() => { ${GROUPS}[0].querySelector('details').open = false; return true })()`)
+  await ui.ready()
+  const blank = await ui.ev(`(() => {
+    const s = ${SCROLL}, column = s.firstElementChild, last = column.lastElementChild
+    const content = last.getBoundingClientRect().bottom - column.getBoundingClientRect().top
+    return Math.round(column.offsetHeight - content)
+  })()`)
+  check(
+    blank < 200,
+    `déplié puis replié pendant le tour : pas d'écran vide (${blank} px sous le contenu)`
+  )
+  check(
+    (await ui.ev(`${GROUPS}.length === 1 && ${GROUPS}[0].dataset.count === '50'`)) &&
+      (await ui.ev(
+        `(() => { const f = document.querySelector('[data-testid=turn-summary]'); return !!f && !f.closest('[data-testid=tool-group]') })()`
+      )),
+    'fini sur des commandes : un groupe de 50, entier, le bilan après lui'
+  )
+  check((await ui.ev(GAP)) < 80, 'fini sur des commandes : le bas du fil à l’écran')
+  await ui.shot('fil-regroupe-50-replie')
+}
+
+async function parallel(ui) {
+  await ui.ev(`(() => {
+    window.__lines = []
+    const seen = () => {
+      const line = document.querySelector('[data-testid=tool-group-summary]')?.innerText ?? ''
+      if (line && window.__lines.at(-1) !== line) window.__lines.push(line)
+    }
+    window.__lineObserver = new MutationObserver(seen)
+    window.__lineObserver.observe(document.body, { subtree: true, childList: true, characterData: true })
+    return true
+  })()`)
+  await ui.send('/scenario fil-i-paralleles')
+  await ui.ready()
+  const lines = await ui.ev(
+    `(() => { window.__lineObserver.disconnect(); return window.__lines })()`
+  )
+  // Une phrase quittée ne revient pas sur la ligne.
+  const phrase = (line) => line.split(' · ')[1] ?? ''
+  let back = 0
+  const left = new Set()
+  for (const [i, line] of lines.entries()) {
+    const said = phrase(line)
+    if (said && left.has(said)) back++
+    const previous = phrase(lines[i - 1] ?? '')
+    if (previous && previous !== said) left.add(previous)
+  }
+  check(back === 0, `appels en parallèle : aucune phrase ne revient sur la ligne (${back} retours)`)
+  check(
+    (
+      await ui.ev(`document.querySelector('[data-testid=tool-group-summary]')?.innerText ?? ''`)
+    ).startsWith(L('toolGroup.summary.kind.read', { count: 16 })),
+    `appels en parallèle : 16 lectures sur une ligne (${lines.length} états de la ligne)`
+  )
+  await ui.shot('fil-regroupe-50-paralleles')
+}

@@ -19,6 +19,9 @@ export function waitingCards(items: readonly TranscriptItem[]): number {
 /** Rétrécissement au-delà duquel le plancher du tour est lâché (≈ une ligne, fiche 313). */
 const FLOOR_SLACK_PX = 60
 
+/** Blanc que le plancher du tour peut laisser sous le contenu, au plus (≈ deux lignes). */
+const FLOOR_CAP_PX = 90
+
 /**
  * Hauteur du contenu de la colonne, plancher compris ou non, sans rien écrire : le bas de son
  * dernier élément, plus ce qu'elle ajoute dessous (`below`, relevé quand le plancher n'agit pas).
@@ -154,12 +157,20 @@ export function useThreadScroll(options: {
     if (current && stale) releaseFloor()
     if (!el || !(column instanceof HTMLElement)) return
     if (!busy) {
-      // Fin du tour : le plancher n'est lâché que quand le fil l'a dépassé, ou au prochain message
-      // (`followSent`) ; le lâcher tout de suite faisait sauter le fil (−50 px puis +54 px, seconde
-      // revue de la 313, C). Il ne retient jamais plus d'une ligne.
-      if (floor.current && contentHeight(column, below) >= floor.current.px) releaseFloor()
+      // Fin du tour : le plancher reste s'il ne retient qu'une ligne (le lâcher faisait sauter le
+      // fil, −50 px puis +54 px, seconde revue de la 313, C), jusqu'au prochain message
+      // (`followSent`) ; au-delà d'une ligne de blanc, ou dépassé par le fil, il est lâché.
+      const current = floor.current
+      if (current) {
+        const natural = contentHeight(column, below)
+        if (natural >= current.px || current.px - natural > FLOOR_SLACK_PX) releaseFloor()
+      }
       return
     }
+    // Lire la hauteur force la mise en page : un fil qui vient de rétrécir sous un plancher trop
+    // bas y est borné par le navigateur. Ce défilement n'est pas un geste : le bas suivi est rendu
+    // après (troisième passe de la 313, point 1).
+    const stuck = stickToBottom.current && !held.current && !pressing.current
     const natural = contentHeight(column, below)
     // Une carte répondue (autorisation, question) qui se replie : le fil reprend sa vraie hauteur
     // (revue de la 313, point 7). Une phrase qui rentre dans un groupe, même de deux lignes à
@@ -167,13 +178,23 @@ export function useThreadScroll(options: {
     const answered = cards < answeredCards.current
     answeredCards.current = cards
     const before = floor.current?.px ?? 0
-    const px = answered && before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural)
+    // Jamais plus de deux lignes de blanc (troisième passe, point 2) : un pli replié, une recherche
+    // refermée ne laissent pas l'écran vide.
+    const px = Math.min(
+      answered && before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural),
+      natural + FLOOR_CAP_PX
+    )
     floor.current = { column, px, width: el.clientWidth, in: conversation }
-    if (kept.current) return
-    const set = parseFloat(column.style.minHeight) || 0
-    if (natural < px) {
-      if (set !== px) setMinHeight(column, `${px}px`)
-    } else if (set > natural) setMinHeight(column, '')
+    if (!kept.current) {
+      const set = parseFloat(column.style.minHeight) || 0
+      if (natural < px) {
+        if (set !== px) setMinHeight(column, `${px}px`)
+      } else if (set > natural) setMinHeight(column, '')
+    }
+    if (stuck) {
+      el.scrollTop = el.scrollHeight
+      lastScrollTop.current = el.scrollTop
+    }
   }, [busy, conversation, cards, releaseFloor])
   /**
    * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché
@@ -363,6 +384,18 @@ export function useThreadScroll(options: {
       el.removeEventListener('scrollend', ended)
     }
   }, [empty, measureBottom, noteScrolledUp, stopLeaving])
+  // Un pli replié par l'utilisateur (groupe d'outils, carte) : le plancher du tour est lâché, le
+  // fil reprend sa vraie hauteur (troisième passe de la 313, point 2). `toggle` ne remonte pas :
+  // écouté à la capture.
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const folded = (event: Event) => {
+      if (event.target instanceof HTMLDetailsElement && !event.target.open) releaseFloor()
+    }
+    el.addEventListener('toggle', folded, true)
+    return () => el.removeEventListener('toggle', folded, true)
+  }, [empty, releaseFloor])
   // Seul un défilement vers le haut décroche du bas du fil. Chromium décale aussi le défilement
   // quand un contenu grandit au-dessus (image chargée : il garde la place de ce qu'on lit) ; ce
   // décalage, vers le bas, ne doit pas arrêter le suivi, sinon la fin de la réponse reste cachée.
