@@ -47,7 +47,10 @@ const ERRORS: [string, string][] = [
   ['./components/thread/ElicitationCard.tsx', 'className="field-error"'],
   ['./components/scheduled/TaskForm.tsx', 'className="field-error"'],
   ['./components/settings/CommandsSettings.tsx', 'id="command-name-rule"'],
-  ['./components/settings/CommandsSettings.tsx', 'id="command-name-taken"']
+  ['./components/settings/CommandsSettings.tsx', 'id="command-name-taken"'],
+  // Mon activité : relue à chaque choix (période, agent, plage) ; une erreur suit ce choix.
+  ['./components/activity/ActivityPage.tsx', 'data-testid="activity-error"'],
+  ['./components/activity/ActivityHeatmap.tsx', 'data-testid="activity-heat-error"']
 ]
 
 describe('erreurs annoncées après une action (fiche 304)', () => {

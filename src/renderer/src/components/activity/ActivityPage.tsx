@@ -120,7 +120,11 @@ export function ActivityPage({
             {note}
           </p>
         )}
-        {error && <p className="settings-row-hint">{error}</p>}
+        {error && (
+          <p className="settings-row-hint" role="alert" data-testid="activity-error">
+            {error}
+          </p>
+        )}
         {readOnly && (
           <EmptyState
             level={2}
