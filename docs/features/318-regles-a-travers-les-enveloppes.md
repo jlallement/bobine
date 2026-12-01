@@ -200,7 +200,7 @@ rouge sur `1e1851c8` puis vert (`command-wrappers.test.ts`, « revue 318 », **3
   évite les accidents mais n'est pas une barrière ; la carte d'accord reste la protection
   (`approvalRules.page.deniedLimit`, fr et en).
 
-## Réglage « Toujours demander avant que l’app lance une commande »
+## Réglage « Toujours demander avant que Bobine lance une commande »
 
 Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des commits à part.
 
@@ -252,6 +252,34 @@ Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des comm
   `prlimit -- rm x` restent douteux. Toute la batterie rejouée.
 - **Trop longue** : au-delà de 16 Ko (ou du plafond de travail), la carte dit « Commande trop
   longue pour être vérifiée… » (`approvals.ruleTooLong`, fr et en) au lieu de citer le début.
-- **Libellé** : « Toujours demander avant que l’app lance une commande » ; l'aide précise que les
+- **Libellé** : « Toujours demander avant que Bobine lance une commande » ; l'aide précise que les
   commandes de l'agent suivent ses propres réglages.
+
+### 2026-12-01 — revue UI
+
+- **Encadré de la carte douteuse** : même famille que le bandeau des cartes à risque (`.pc-risks`,
+  fiches 194 et 211) : texte en `--text-2`, seule l'icône ambrée, bordure, `--radius-md`. Il passe
+  dans le corps de la carte, au-dessus des choix : même bord gauche qu'eux (les 2 px d'écart
+  disparaissent).
+- **Texte** court, sans jargon ni commande répétée, et qui dit que « Toujours » n'est pas proposé
+  (comme `riskNoAlways`) : « Bobine ne peut pas lire cette commande en entier, donc pas la comparer
+  à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ». » ; le passage
+  n'est cité, en `<code>`, que s'il n'est pas toute la commande (`ruleUnsurePart`) ; même forme
+  pour `ruleTooLong` ; fr et en. La mise en garde est désormais une donnée (`CommandNote` : genre,
+  passage) traduite par l'interface, plus une phrase toute faite du main.
+- **« Toujours demander » actif** : une note discrète en bas de carte (`question-footnote`,
+  `approvals.askEveryNote`) dit d'où vient l'absence de « Toujours ».
+- **Réglages › Confidentialité** : le réglage a son titre, « Commandes de Bobine », au lieu d'être
+  collé sous « Autorisé sans demander ». Libellé selon le glossaire (« outils de Bobine » ;
+  « l'app » y désigne aussi l'app de l'utilisateur, « Lancer l'app ») : « Toujours demander avant
+  que Bobine lance une commande ».
+- **Page des approbations** : la phrase « garde-fou » est fusionnée avec l'aide des commandes
+  refusées, un seul paragraphe `settings-after-card` ; texte : « C'est un garde-fou contre les
+  accidents, pas une barrière : Bob peut écrire une commande autrement. Ce qui protège, c'est de
+  lire la carte d'accord avant d'accepter. »
+- **Pilote** : `pilote etat` affiche la raison (`Raison : …`, lue dans `question-note`).
+- **Captures** (e2e `autorisation-commande`, clair et sombre, chacun aussi en Aurore) :
+  `318-a-carte-douteuse`, `318-b-toujours-demander-seconde-carte`,
+  `318-c-reglages-confidentialite`, `318-d-reglages-approbations` ; le panneau Terminal est fermé
+  avant chaque capture (jamais l'invite réelle).
 

@@ -125,7 +125,7 @@ describe('outils « lancer l’app »', () => {
   })
 })
 
-describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('activé : la commande du serveur est redemandée à chaque appel', async () => {
     const t = setup()
     t.context.askEveryCommand = () => true

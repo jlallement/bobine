@@ -515,30 +515,19 @@ export async function unsureCommandCard(scheme) {
       async (ui) => {
         await ui.ready()
         await ui.closePanel()
-        await ui.send('/scenario terminal-douteuse')
-        await ui.waitFor(`!!document.querySelector('[data-testid=question-note]')`)
-        const note = await ui.ev(`document.querySelector('[data-testid=question-note]').innerText`)
-        const card = await ui.ev(`document.querySelector('[data-testid=questions]').innerText`)
-        check(
-          note.trim() === L('approvals.ruleUnsure', { part: 'sh -c "$CMD"' }) &&
-            card.includes(L('approvals.terminal.question', { command: 'sh -c "$CMD"' })) &&
-            !card.includes(L('approvals.alwaysInProject')),
-          'commande douteuse : carte avec la raison à part, le texte tapé cité, sans « Toujours »'
-        )
-        await ui.shot('318-a-carte-douteuse')
-        await ui.click(
-          `[...document.querySelectorAll('[data-testid=choice]')].find((b) => b.innerText.includes(${JSON.stringify(
-            L('approvals.refuse')
-          )}))`
-        )
-        await ui.ready()
-        const thread = await ui.ev(`document.querySelector('[data-testid=thread]').innerText`)
-        check(
-          thread.includes('The user refused to run') &&
-            !(await ui.ev(`!!document.querySelector('[data-testid=question-note]')`)),
-          'commande douteuse refusée : rien ne part, la carte se ferme'
-        )
+        await unsureCard(ui, '')
         await askEveryCommandChecks(ui)
+        await settingsShots(ui, '')
+        // Aurore (clair ou nuit selon le thème joué) : la carte et les deux pages de Réglages.
+        const palette = scheme === 'dark' ? 'auroraNight' : 'aurora'
+        await ui.ev(
+          `window.api.settings.setPreferences(${JSON.stringify(
+            scheme === 'dark' ? { darkTheme: palette } : { lightTheme: palette }
+          )})`
+        )
+        await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+        await unsureCard(ui, '-aurore')
+        await settingsShots(ui, '-aurore')
       },
       undefined,
       'demo',
@@ -547,6 +536,58 @@ export async function unsureCommandCard(scheme) {
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+}
+
+/**
+ * Carte d'une commande que Bobine ne lit pas : la raison à part, sans répéter la commande, sans
+ * « Toujours » ; refusée, rien ne part. Le panneau (terminal et son invite) est fermé pour la capture.
+ */
+async function unsureCard(ui, suffix) {
+  await ui.send('/scenario terminal-douteuse')
+  await ui.waitFor(`!!document.querySelector('[data-testid=question-note]')`)
+  await ui.closePanel()
+  const note = await ui.ev(`document.querySelector('[data-testid=question-note]').innerText`)
+  const card = await ui.ev(`document.querySelector('[data-testid=questions]').innerText`)
+  check(
+    note.trim() === L('approvals.ruleUnsure') &&
+      card.includes(L('approvals.terminal.question', { command: 'sh -c "$CMD"' })) &&
+      !card.includes(L('approvals.alwaysInProject')),
+    'commande douteuse : la raison à part, la commande une seule fois, sans « Toujours »'
+  )
+  check(
+    (await ui.ev(
+      `document.querySelector('[data-testid=question-note]').parentElement.classList.contains('question-body')`
+    )) === true,
+    'commande douteuse : l’encadré dans le corps de la carte, aligné sur les choix'
+  )
+  await ui.shot(`318-a-carte-douteuse${suffix}`)
+  await ui.click(CHOICE(L('approvals.refuse')))
+  await ui.ready()
+  const thread = await ui.ev(`document.querySelector('[data-testid=thread]').innerText`)
+  check(
+    thread.includes('The user refused to run') &&
+      !(await ui.ev(`!!document.querySelector('[data-testid=question-note]')`)),
+    'commande douteuse refusée : rien ne part, la carte se ferme'
+  )
+}
+
+/** Réglages › Confidentialité (le réglage, sous son titre) et la page des approbations de l'agent. */
+async function settingsShots(ui, suffix) {
+  await ui.click(ui.$('open-settings'))
+  await ui.waitFor(`!!${ui.$('settings')}`)
+  await ui.click(ui.$('settings-privacy'))
+  await ui.waitFor(`!!${ui.$('settings-ask-every-command')}`)
+  await ui.ev(`${ui.$('settings-ask-every-command')}.scrollIntoView({ block: 'center' })`)
+  await ui.shot(`318-c-reglages-confidentialite${suffix}`)
+  await ui.click(ui.$('settings-agents'))
+  await ui.click(`document.querySelector('[data-testid="settings-agent"][data-agent="mock"]')`)
+  await ui.waitFor(`!!${ui.$('agent-open-approvals')}`)
+  await ui.click(ui.$('agent-open-approvals'))
+  await ui.waitFor(`!!${ui.$('denied-limit')}`)
+  await ui.ev(`${ui.$('denied-limit')}.scrollIntoView({ block: 'center' })`)
+  await ui.shot(`318-d-reglages-approbations${suffix}`)
+  await ui.click(`document.querySelector('.settings-close')`)
+  await ui.waitFor(`!${ui.$('settings')}`)
 }
 
 /** Choix de la carte de questions dont le texte contient `label`. */
@@ -567,7 +608,16 @@ async function askEveryCommandChecks(ui) {
       card.includes('echo bobine-318') && !card.includes(L('approvals.alwaysInProject')),
       `toujours demander : carte n° ${n}, la commande, sans « Toujours »`
     )
-    if (n === 2) await ui.shot('318-b-toujours-demander-seconde-carte')
+    if (n === 2) {
+      // La note de bas de carte dit d'où vient l'absence de « Toujours » ; panneau fermé.
+      check(
+        (await ui.ev(`document.querySelector('[data-testid=question-footnote]')?.innerText`)) ===
+          L('approvals.askEveryNote'),
+        'toujours demander : la note de bas de carte le dit'
+      )
+      await ui.closePanel()
+      await ui.shot('318-b-toujours-demander-seconde-carte')
+    }
     await ui.click(CHOICE(L('approvals.terminal.allow')))
     await ui.waitFor(`!${QUESTIONS}`)
   }

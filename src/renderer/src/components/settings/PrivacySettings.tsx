@@ -31,6 +31,7 @@ export function PrivacySettings({
         onForgetApproval={onForgetApproval}
       />
       {/* Fiche 318 : à côté des accords retenus, qu'elle met de côté pour les commandes. */}
+      <SettingsTitle>{t('settings.privacy.commandsTitle')}</SettingsTitle>
       <SettingsCard>
         <Row
           label={t('settings.privacy.askEveryCommand.label')}

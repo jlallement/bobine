@@ -203,7 +203,7 @@ describe('données du navigateur intégré (fiches 072, 136)', () => {
   })
 })
 
-describe('« Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('« Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('désactivée par défaut ; la cocher l’envoie au main', () => {
     const onPreferences = vi.fn()
     renderPrivacy(view(), { onPreferences })

@@ -43,6 +43,16 @@ export const ASK_USER_DEFINITION = {
   }
 } as const
 
+/**
+ * Mise en garde de l'app sur la carte d'une commande (fiche 318), traduite par l'interface :
+ * commande que Bobine ne lit pas en entier (`part` : le passage, absent quand c'est toute la
+ * commande), ou trop longue pour être comparée aux commandes refusées.
+ */
+export type CommandNote = { kind: 'unsure'; part?: string } | { kind: 'tooLong' }
+
+/** Note discrète en bas de carte (fiche 318) : « Toujours demander » est actif dans les Réglages. */
+export type CommandFootnote = 'askEvery'
+
 export interface AskUserArgs {
   question: string
   header?: string
@@ -50,7 +60,9 @@ export interface AskUserArgs {
    * Mise en garde de l'app sous la question (fiche 318 : commande que les règles « refusé
    * partout » ne savent pas lire). Jamais lue des arguments de l'agent (`parseAskUserArgs`).
    */
-  note?: string
+  note?: CommandNote
+  /** Note de bas de carte posée par l'app (fiche 318) ; jamais lue des arguments de l'agent. */
+  footnote?: CommandFootnote
   options: { label: string; description?: string }[]
   multiSelect: boolean
   allowOther: boolean

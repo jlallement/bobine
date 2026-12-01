@@ -68,6 +68,7 @@ export function ElicitationCard({
       <QuestionCard
         message={prompt.message}
         {...(prompt.note ? { note: prompt.note } : {})}
+        {...(prompt.footnote ? { footnote: prompt.footnote } : {})}
         questions={questions}
         onSubmit={(content) => respond({ action: 'accept', content })}
         onSkip={() => respond({ action: 'decline' })}

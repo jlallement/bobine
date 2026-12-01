@@ -344,7 +344,9 @@ describe('commande douteuse face aux règles « refusé partout » (fiche 318)',
     expect(calls).toHaveLength(2)
     expect(calls[0]?.[0].options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
     expect(calls[0]?.[0].question).toBe('Lancer $CMD x ?')
-    expect(calls[0]?.[0].note).toBe(translate('approvals.ruleUnsure', { part: '$CMD x' }))
+    // Toute la commande : pas citée une seconde fois (elle est dans la question).
+    expect(calls[0]?.[0].note).toEqual({ kind: 'unsure' })
+    expect(calls[0]?.[0].footnote).toBeUndefined()
   })
 
   it('réponse tardive : vaut une seule fois, pour la relance annoncée', async () => {
@@ -366,7 +368,7 @@ describe('commande douteuse face aux règles « refusé partout » (fiche 318)',
   })
 })
 
-describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('désactivé (par défaut, ou absent) : accords de la conversation et « toujours » comme avant', async () => {
     for (const option of [undefined, () => false]) {
       const always = memory()
@@ -392,6 +394,8 @@ describe('réglage « Toujours demander avant que l’app lance une commande » 
     expect(calls[0]?.[0].options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
     // Ni raison de doute (la commande se lit), ni accord ajouté.
     expect(calls[0]?.[0].note).toBeUndefined()
+    // D'où vient l'absence de « Toujours » : le réglage, dit en bas de carte.
+    expect(calls[0]?.[0].footnote).toBe('askEvery')
     expect(always.list).toEqual(['/projet:pnpm dev'])
   })
 
@@ -445,7 +449,18 @@ describe('commande trop longue pour les règles (fiche 318, seconde revue)', () 
     t.context.commandRule = (command) => ({ kind: 'unsure', part: command, tooLong: true })
     await approveCommand(t.context, t.approval('echo aaaa'))
     const card = vi.mocked(t.context.ask).mock.calls[0]?.[0]
-    expect(card?.note).toBe(translate('approvals.ruleTooLong'))
+    expect(card?.note).toEqual({ kind: 'tooLong' })
     expect(card?.options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
+  })
+})
+
+describe('mise en garde : passage cité seulement s’il n’est pas toute la commande (fiche 318)', () => {
+  it('passage : cité ; désactivé : pas de note de bas de carte', async () => {
+    const t = setup(['Lancer'])
+    t.context.commandRule = () => ({ kind: 'unsure', part: '$CMD' })
+    await approveCommand(t.context, t.approval('ls; $CMD'))
+    const card = vi.mocked(t.context.ask).mock.calls[0]?.[0]
+    expect(card?.note).toEqual({ kind: 'unsure', part: '$CMD' })
+    expect(card?.footnote).toBeUndefined()
   })
 })

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { t } from 'i18next'
 import type { Question } from '@shared/questions'
 import { QuestionCard } from './QuestionCard'
 
@@ -45,20 +46,51 @@ describe('QuestionCard', () => {
     expect(shown.classList.contains('question-text')).toBe(true)
   })
 
-  it('mise en garde de l’app (fiche 318) : à part, sous la question, lue comme une note', () => {
+  it('mise en garde de l’app (fiche 318) : à part, au-dessus des choix, lue comme une note', () => {
     render(
       <QuestionCard
         message="Question"
-        note="Bobine ne peut pas vérifier « $CMD »"
+        note={{ kind: 'unsure' }}
         questions={[couleur]}
         onSubmit={vi.fn()}
         onSkip={vi.fn()}
       />
     )
     const note = screen.getByRole('note')
-    expect(note.textContent).toBe('Bobine ne peut pas vérifier « $CMD »')
+    expect(note.textContent).toBe(t('approvals.ruleUnsure'))
     expect(note.classList.contains('question-note')).toBe(true)
+    // Dans le corps de la carte, avant les choix : même alignement qu'eux.
+    expect(note.parentElement?.classList.contains('question-body')).toBe(true)
     expect(screen.getByTestId('question-text').textContent).toBe('Quelle couleur ?')
+  })
+
+  it('passage cité (fiche 318) : en `<code>`, une seule fois', () => {
+    render(
+      <QuestionCard
+        message="Question"
+        note={{ kind: 'unsure', part: '$CMD' }}
+        questions={[couleur]}
+        onSubmit={vi.fn()}
+        onSkip={vi.fn()}
+      />
+    )
+    const code = screen.getByRole('note').querySelector('code')
+    expect(code?.textContent).toBe('$CMD')
+  })
+
+  it('trop longue, et « Toujours demander » (fiche 318) : leurs textes', () => {
+    render(
+      <QuestionCard
+        message="Question"
+        note={{ kind: 'tooLong' }}
+        footnote="askEvery"
+        questions={[couleur]}
+        onSubmit={vi.fn()}
+        onSkip={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('note').textContent).toBe(t('approvals.ruleTooLong'))
+    expect(screen.getByTestId('question-footnote').textContent).toBe(t('approvals.askEveryNote'))
   })
 
   it('sans mise en garde : pas de note', () => {

@@ -8,13 +8,16 @@ import {
   type QuestionAnswer
 } from '@shared/questions'
 import { takeFreeFocus } from './card-focus'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import type { CommandFootnote, CommandNote } from '@shared/ask-user'
 import { isComposing } from '../../ime'
 
 interface Props {
   message: string
-  /** Mise en garde de l'app, à part sous la question (fiche 318). */
-  note?: string
+  /** Mise en garde de l'app, à part au-dessus des choix (fiche 318). */
+  note?: CommandNote
+  /** Note discrète de l'app en bas de carte (fiche 318). */
+  footnote?: CommandFootnote
   questions: Question[]
   onSubmit: (content: Record<string, string | string[]>) => void
   onSkip: () => void
@@ -29,7 +32,7 @@ interface Props {
  * inactif, Entrée aussi : une réponse vide vaudrait refus (accord par site, commande). Pour ne
  * pas répondre, il y a « Passer ».
  */
-export function QuestionCard({ message, note, questions, onSubmit, onSkip }: Props) {
+export function QuestionCard({ message, note, footnote, questions, onSubmit, onSkip }: Props) {
   const { t } = useTranslation()
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({})
@@ -178,15 +181,10 @@ export function QuestionCard({ message, note, questions, onSubmit, onSkip }: Pro
             {question.text || message}
           </div>
           {question.multi && <div className="pc-sub">{t('question.multi')}</div>}
-          {note && (
-            <div className="question-note" role="note" data-testid="question-note">
-              <TriangleAlert size={14} aria-hidden />
-              <span>{note}</span>
-            </div>
-          )}
         </div>
       </div>
       <div className="question-body">
+        {note && <CommandNoteBox note={note} />}
         <div className="choices" role={question.multi ? 'group' : 'radiogroup'}>
           {question.options.map((option, i) => {
             const selected = answer.picks.includes(option.value)
@@ -237,6 +235,11 @@ export function QuestionCard({ message, note, questions, onSubmit, onSkip }: Pro
           )}
         </div>
       </div>
+      {footnote === 'askEvery' && (
+        <div className="pc-note question-footnote" data-testid="question-footnote">
+          {t('approvals.askEveryNote')}
+        </div>
+      )}
       <div className="pc-actions">
         <span className="question-hint">
           {question.multi ? t('question.hint.multi') : t('question.hint.single')}
@@ -254,6 +257,34 @@ export function QuestionCard({ message, note, questions, onSubmit, onSkip }: Pro
           {sends ? t('question.send') : t('question.next')}
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Mise en garde d'une commande que Bobine ne lit pas (fiche 318), comme le bandeau des cartes à
+ * risque (`.pc-risks`, fiches 194 et 211) : texte en `--text-2`, seule l'icône est ambrée, le
+ * passage en `<code>`.
+ */
+function CommandNoteBox({ note }: { note: CommandNote }) {
+  const { t } = useTranslation()
+  return (
+    <div className="question-note" role="note" data-testid="question-note">
+      <TriangleAlert size={14} className="question-note-icon" aria-hidden />
+      <span>
+        {note.kind === 'tooLong' ? (
+          t('approvals.ruleTooLong')
+        ) : note.part === undefined ? (
+          t('approvals.ruleUnsure')
+        ) : (
+          <Trans
+            t={t}
+            i18nKey="approvals.ruleUnsurePart"
+            values={{ part: note.part }}
+            components={{ code: <code /> }}
+          />
+        )}
+      </span>
     </div>
   )
 }

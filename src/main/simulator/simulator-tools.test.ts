@@ -246,7 +246,7 @@ describe('planche contact du simulateur (fiche 075)', () => {
   })
 })
 
-describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('la compilation consulte le réglage à chaque appel ; refusée, xcodebuild ne part pas', async () => {
     const t = setup({ answer: ['Refuser'] })
     const askEvery = vi.fn(() => true)

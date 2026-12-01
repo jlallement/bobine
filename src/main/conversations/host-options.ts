@@ -139,7 +139,7 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     conversationId: record.id,
     // Commandes refusées partout par les règles de l'agent (fiche 215) : ni par lui, ni par l'app.
     ...commandRuleOption(profile, app.agentHome, record.workspace),
-    // « Toujours demander avant que l’app lance une commande » (fiche 318) : relu à chaque appel.
+    // « Toujours demander avant que Bobine lance une commande » (fiche 318) : relu à chaque appel.
     askEveryCommand: () => settings.preferences().askEveryCommand,
     // Participant d'un tour de table (fiche 285) : aucun outil de l'app, `ask_user` compris.
     ...(record.roundtable ? {} : { toolServer: app.toolServer }),

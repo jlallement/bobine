@@ -5,6 +5,7 @@
  * pour ce dossier, révocable dans les Réglages ; fiche 247 : le libellé le dit), « Refuser ». L'utilisateur voit toujours la commande exacte.
  */
 import type { CommandMemory } from '../approvals'
+import type { CommandNote } from '@shared/ask-user'
 import { refusedResult, textResult, type ToolContext, type ToolResult } from './tools'
 import { t } from 'i18next'
 
@@ -47,6 +48,18 @@ const shown = new WeakMap<Set<string>, Map<string, Promise<string[] | null | 'la
 const DUPLICATE_ONCE =
   'An identical call was waiting for the same card: the approval covers one run only, and it went to that call. This one was not run.'
 
+/** Mise en garde d'une commande douteuse (fiche 318) : passage cité seulement s'il n'est pas toute la commande. */
+function noteOf(
+  unsure: string | undefined,
+  tooLong: boolean,
+  command: string
+): { note?: CommandNote } {
+  if (unsure === undefined) return {}
+  if (tooLong) return { note: { kind: 'tooLong' } }
+  const whole = unsure === command.trim().replace(/\s+/g, ' ')
+  return { note: whole ? { kind: 'unsure' } : { kind: 'unsure', part: unsure } }
+}
+
 /** Choix « Toujours cette commande ici » (fiche 247), dans la langue courante. */
 export const alwaysInProject = () => t('approvals.alwaysInProject')
 
@@ -68,9 +81,9 @@ export async function approveCommand(
   // fois, comme `askEveryTime`, et elle dit pourquoi ; ni accord retenu ni « toujours ».
   const unsure = rule?.kind === 'unsure' ? rule.part : undefined
   const tooLong = rule?.kind === 'unsure' && rule.tooLong === true
-  // Réglage « Toujours demander avant que l’app lance une commande » (fiche 318) : pareil pour toutes.
-  const once =
-    approval.askEveryTime === true || unsure !== undefined || context.askEveryCommand?.() === true
+  const askEvery = context.askEveryCommand?.() === true
+  // Réglage « Toujours demander avant que Bobine lance une commande » (fiche 318) : pareil pour toutes.
+  const once = approval.askEveryTime === true || unsure !== undefined || askEvery
   // Fille en lecture seule (fiche 223) : un accord « toujours » ne vaut pas, et n'est pas proposé.
   const always = context.readOnly || once ? undefined : approval.always
   // Carte à chaque fois : seul un accord donné trop tard pour l'appel précédent vaut, une fois,
@@ -101,11 +114,11 @@ export async function approveCommand(
   const asked = context.ask(
     {
       question: approval.question,
-      ...(unsure === undefined
-        ? {}
-        : {
-            note: tooLong ? t('approvals.ruleTooLong') : t('approvals.ruleUnsure', { part: unsure })
-          }),
+      ...noteOf(unsure, tooLong, command),
+      // « Toujours » absent par le réglage seul : la carte dit d'où ça vient.
+      ...(askEvery && unsure === undefined && !approval.askEveryTime
+        ? { footnote: 'askEvery' as const }
+        : {}),
       header: approval.header,
       options: [
         { label: approval.allow, description: approval.allowDescription },

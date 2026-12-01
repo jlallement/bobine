@@ -12,6 +12,7 @@ import type {
   Usage
 } from './acp-sdk.mts'
 import type { AppToolLabel } from './app-tools'
+import type { CommandFootnote, CommandNote } from './ask-user'
 import type { Message } from './i18n/message'
 import type { AttachmentView, PromptAttachment, PromptCapabilities } from './attachments'
 import type { PanelTab } from './panel'
@@ -158,7 +159,9 @@ export type ElicitationPrompt =
        */
       child?: ChildProposal
       /** Mise en garde posée par l'app, montrée à part sous la question (fiche 318). */
-      note?: string
+      note?: CommandNote
+      /** Note de bas de carte posée par l'app (fiche 318). */
+      footnote?: CommandFootnote
     }
   | { mode: 'url'; message: string; url: string }
 

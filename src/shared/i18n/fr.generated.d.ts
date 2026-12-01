@@ -1574,9 +1574,10 @@ export type FrResources = {
       readonly none: 'Rien pour l’instant.'
       readonly revoke: 'Révoquer'
       readonly browser: 'Navigateur intégré'
+      readonly commandsTitle: 'Commandes de Bobine'
       readonly askEveryCommand: {
-        readonly label: 'Toujours demander avant de lancer une commande'
-        readonly hint: 'Chaque commande de l’app (terminal, serveur, compilation) est montrée, même autorisée.'
+        readonly label: 'Toujours demander avant que Bobine lance une commande'
+        readonly hint: 'Terminal, serveur, compilation, même autorisés ; l’agent, lui, suit ses propres réglages.'
       }
       readonly keepCookies: {
         readonly label: 'Garder les connexions'
@@ -3613,7 +3614,10 @@ export type FrResources = {
   readonly approvals: {
     readonly alwaysInProject: 'Toujours cette commande ici'
     readonly alwaysInProjectDescription: 'Sans redemander pour cette commande exacte dans ce dossier ; révocable dans Réglages › Confidentialité.'
-    readonly ruleUnsure: 'Bobine ne peut pas vérifier « {{part}} » avec les règles « refusé partout » de l’agent (commande calculée ou enveloppe qu’elle ne sait pas lire) : elle vous la demande à chaque fois.'
+    readonly ruleUnsure: 'Bobine ne peut pas lire cette commande en entier, donc pas la comparer à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly ruleTooLong: 'Commande trop longue pour que Bobine la compare à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly ruleUnsurePart: 'Bobine ne peut pas lire <code>{{part}}</code> en entier, donc pas comparer la commande à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly askEveryNote: '« Toujours » n’est pas proposé : Réglages › Confidentialité › Toujours demander.'
     readonly refuse: 'Refuser'
     readonly site: {
       readonly allow: 'Autoriser'
@@ -5685,7 +5689,7 @@ export type FrResources = {
       readonly defaultNote: 'Votre fichier n’a pas encore de liste : Bob utilise celle-ci. Ajouter, modifier ou retirer une commande l’écrit dans le fichier, avec ces commandes, comme le fait Bob IDE.'
       readonly securityNote: 'Bob IDE fait aussi vérifier chaque commande par un modèle avant de la lancer. Cette vérification n’a pas lieu quand Bob travaille dans Bobine : une commande de cette liste y passe sans elle.'
       readonly deniedHint: 'Bob refuse ces commandes sans vous les montrer, dans tous vos projets.'
-      readonly deniedLimit: 'Une règle de refus évite les accidents ; ce n’est pas une barrière de sécurité : l’agent peut écrire une commande autrement. La carte d’accord reste la protection.'
+      readonly deniedLimit: 'C’est un garde-fou contre les accidents, pas une barrière : Bob peut écrire une commande autrement. Ce qui protège, c’est de lire la carte d’accord avant d’accepter.'
       readonly unreadableHint: 'Bobine ne peut pas montrer ses règles et n’y écrit rien. Corrigez-le (ou ouvrez Bob IDE), puis relisez-le.'
       readonly reload: 'Relire'
       readonly cardsHidden: 'Sur les cartes de commande, « Pour tous les projets » est masqué tant que le fichier est illisible.'

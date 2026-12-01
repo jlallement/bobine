@@ -300,7 +300,7 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
   })
 })
 
-describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('la compilation consulte le réglage à chaque appel ; refusée, Gradle ne part pas', async () => {
     const t = setup(['Refuser'])
     const askEvery = vi.fn(() => true)

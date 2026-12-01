@@ -3900,24 +3900,38 @@ select.field-input:not([multiple]) {
   overflow-wrap: anywhere;
 }
 
-/* Mise en garde de l'app sous la question (fiche 318 : commande que les règles ne lisent pas). */
+/*
+ * Mise en garde d'une commande que Bobine ne lit pas (fiche 318), au-dessus des choix, alignée
+ * sur eux : même famille que le bandeau des cartes à risque (`.pc-risks`, fiches 194 et 211).
+ */
 .question-note {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  margin-top: 8px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: var(--radius-md);
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--text-2);
   font-size: 12.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.question-note svg {
+.question-note-icon {
   flex: none;
   margin-top: 2px;
+  color: var(--warn);
+}
+
+.question-note code {
+  overflow-wrap: anywhere;
+}
+
+/* « Toujours demander » actif (fiche 318) : d'où vient l'absence de « Toujours ». */
+.pc-note.question-footnote {
+  padding: 0 16px 10px 42px;
 }
 
 .elicitation-answered {

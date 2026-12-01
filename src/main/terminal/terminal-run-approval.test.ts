@@ -494,7 +494,7 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
     const card = s.asked()[0] as { question: string; note?: string; options: { label: string }[] }
     // La raison est à part (mise en forme sur la carte), la question reste la commande exacte.
     expect(card.question).toBe(t('approvals.terminal.question', { command }))
-    expect(card.note).toBe(t('approvals.ruleUnsure', { part: command }))
+    expect(card.note).toEqual({ kind: 'unsure' })
     expect(card?.options.map((o) => o.label)).not.toContain(t('approvals.alwaysInProject'))
     await s.call('terminal_run', { command })
     expect(s.ask).toHaveBeenCalledTimes(2)
@@ -520,7 +520,7 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
   })
 })
 
-describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
   it('activé : même retenue par « toujours », la commande redemande, sans « Toujours »', async () => {
     const always = memory()
     always.add('/projet', 'npm test')
