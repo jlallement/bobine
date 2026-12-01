@@ -669,3 +669,59 @@ describe('zone de saisie qui flotte sur le bas du fil (chasse 1.3)', () => {
     expect(result.current.atBottom).toBe(true)
   })
 })
+
+describe('plancher du fil pendant un tour (fiche 313)', () => {
+  /** Colonne dont la hauteur naturelle est `natural` ; `min-height` la relève, comme le navigateur. */
+  function floorSetup() {
+    const scroller = fakeScroller()
+    const column = scroller.el.firstElementChild as HTMLElement
+    const size = { natural: 500, width: 800 }
+    Object.defineProperty(column, 'offsetHeight', {
+      get: () => Math.max(size.natural, parseFloat(column.style.minHeight) || 0)
+    })
+    Object.defineProperty(scroller.el, 'clientWidth', { get: () => size.width })
+    type Props = { conversation: string | null; items: unknown[]; empty: boolean; busy: boolean }
+    const hook = renderHook(
+      (props: Props) => {
+        const thread = useThreadScroll(props)
+        thread.scroller.current = scroller.el
+        return thread
+      },
+      { initialProps: { conversation: 'c1', items: [1], empty: false, busy: true } as Props }
+    )
+    return { column, size, ...hook }
+  }
+
+  it('une phrase qui rentre dans un groupe ne fait pas rétrécir le fil ; libéré en fin de tour', () => {
+    const { column, size, rerender } = floorSetup()
+    expect(column.style.minHeight).toBe('500px')
+    size.natural = 540
+    rerender({ conversation: 'c1', items: [1, 2], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('540px')
+    // La phrase rentre dans le groupe : une ligne de moins, le fil garde sa hauteur.
+    size.natural = 498
+    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('540px')
+    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: false })
+    expect(column.style.minHeight).toBe('')
+  })
+
+  it('autre conversation ou autre largeur : le plancher repart de la vraie hauteur', () => {
+    const { column, size, rerender } = floorSetup()
+    size.natural = 300
+    rerender({ conversation: 'c2', items: [9], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('300px')
+    size.natural = 900
+    rerender({ conversation: 'c2', items: [9, 10], empty: false, busy: true })
+    size.width = 1200
+    size.natural = 600
+    rerender({ conversation: 'c2', items: [9, 11], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('600px')
+  })
+
+  it('sans tour en cours : aucun plancher', () => {
+    const { column, rerender } = floorSetup()
+    rerender({ conversation: 'c1', items: [1], empty: false, busy: false })
+    expect(column.style.minHeight).toBe('')
+  })
+})

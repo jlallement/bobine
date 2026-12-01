@@ -157,7 +157,8 @@ export function App() {
     useThreadScroll({
       conversation: c.activeId,
       items: transcript.items,
-      empty
+      empty,
+      busy: snapshot?.status === 'busy'
     })
   const aside = useAside(c.activeId, c.warn)
   // Astuces de Bobine (fiche 191) : aparté, « Faire relire », message répété.
