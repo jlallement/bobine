@@ -66,6 +66,21 @@ interface SavedPanel {
   tab?: unknown
   width?: unknown
   customWidth?: unknown
+  /** Conversation affichée quand il a été enregistré (fiche 319). */
+  conversation?: unknown
+}
+
+/**
+ * Conversation affichée quand l'état du panneau a été enregistré (fiche 319) : rouverte au
+ * lancement, elle retrouve le panneau tel qu'on l'a laissé, sans ouverture d'office (fiche 166).
+ */
+function loadPanelConversation(): string | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PANEL_KEY) ?? 'null') as SavedPanel | null
+    return typeof saved?.conversation === 'string' ? saved.conversation : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -95,14 +110,15 @@ function loadPanel(): PanelState {
   }
 }
 
-function savePanel(panel: PanelState): void {
+function savePanel(panel: PanelState, conversation: string | null): void {
   try {
     localStorage.setItem(
       PANEL_KEY,
       JSON.stringify({
         open: panel.open,
         tab: panel.tab,
-        ...panelWidthToSave(panel.width, panel.customWidth)
+        ...panelWidthToSave(panel.width, panel.customWidth),
+        ...(conversation ? { conversation } : {})
       })
     )
   } catch {
@@ -147,7 +163,7 @@ export function usePanel(options: {
     (change: Partial<PanelState>) => setPanel((current) => ({ ...current, ...change })),
     []
   )
-  useEffect(() => savePanel(panel), [panel])
+  useEffect(() => savePanel(panel, conversationId), [panel, conversationId])
   // Bord tiré à la main : la largeur est retenue ; double-clic : retour au défaut (fiche 226).
   const resize = useCallback(
     (width: number) => update({ width: Math.max(PANEL_MIN_WIDTH, width), customWidth: true }),
@@ -438,6 +454,9 @@ function useAutoOpen(
 ): () => void {
   // Conversations où l'utilisateur a fermé le panneau (session de l'app).
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
+  // Au lancement, la conversation rouverte retrouve le panneau tel qu'on l'a laissé (fiche 319) :
+  // pas d'ouverture d'office pour elle, la première fois. `null` une fois la première traitée.
+  const [atLaunch, setAtLaunch] = useState(loadPanelConversation)
   const [wasOpen, setWasOpen] = useState(panel.open)
   // Conversation affichée, et si son ouverture a déjà été traitée.
   const [shown, setShown] = useState({ id: conversationId, done: false })
@@ -453,15 +472,22 @@ function useAutoOpen(
   }
   if (!done && conversationId && autoOpen?.eligible) {
     setShown({ id: conversationId, done: true })
+    // Conversation rouverte au lancement : son panneau est déjà tel qu'on l'a laissé.
+    const reopened = atLaunch === conversationId
+    if (atLaunch !== null) setAtLaunch(null)
     const windowWidth = window.innerWidth
-    const opens = panelAutoOpens({
-      open: panel.open,
-      dismissed: dismissed.has(conversationId),
-      sessionClosed: closedTabs[conversationId]?.includes('session') ?? false,
-      windowWidth,
-      sidebarWidth: autoOpen.sidebarOpen ? fittedSidebarWidth(readSidebarWidth(), windowWidth) : 0,
-      panelWidth: panel.width
-    })
+    const opens =
+      !reopened &&
+      panelAutoOpens({
+        open: panel.open,
+        dismissed: dismissed.has(conversationId),
+        sessionClosed: closedTabs[conversationId]?.includes('session') ?? false,
+        windowWidth,
+        sidebarWidth: autoOpen.sidebarOpen
+          ? fittedSidebarWidth(readSidebarWidth(), windowWidth)
+          : 0,
+        panelWidth: panel.width
+      })
     if (opens) {
       update({ open: true, tab: 'session' })
       // Ouverture de l'app, pas de l'utilisateur : ce n'est pas une fermeture qui suivra.

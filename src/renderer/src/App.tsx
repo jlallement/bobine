@@ -24,7 +24,7 @@ import { ResumeCard } from './components/thread/ResumeCard'
 import { Composer } from './components/composer/Composer'
 import { FindBar } from './components/thread/FindBar'
 import { useThreadFind } from './useThreadFind'
-import { useThreadScroll } from './useThreadScroll'
+import { useThreadReading } from './useReadingPosition'
 import { useTopFade } from './useTopFade'
 import { usePanel } from './usePanel'
 import { useSessionRunning } from './useSessionRunning'
@@ -152,9 +152,9 @@ export function App() {
     if (prefs) applyAppearance({ preferences: prefs })
   }, [prefs])
 
-  // Suivi du bas du fil, et l'élément qui défile (où cherche ⌘F).
+  // Suivi du bas du fil, l'élément qui défile (où cherche ⌘F), position de lecture (fiche 319).
   const { scroller, atBottom, onScroll, scrollToBottom, followSent, leave, reveal } =
-    useThreadScroll({
+    useThreadReading({
       conversation: c.activeId,
       items: transcript.items,
       empty

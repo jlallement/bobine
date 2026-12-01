@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+- **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
+  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
+  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.

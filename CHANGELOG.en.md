@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+- **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
+  even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
+  folder is gone, Bobine opens on the home screen.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.
