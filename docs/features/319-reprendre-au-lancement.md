@@ -1,6 +1,6 @@
 # 319 — Reprendre où j'en étais au lancement
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture
 - **Dépend de** : 243 (conversation rouverte au lancement), 029, 166, 226 (panneau de droite),
   050, 124, 250 (suivi du bas), 193 (fenêtre de rendu des longs fils), 158 (`bobine <dossier>`),
   148 (profil temporaire, réinitialisation)
@@ -72,25 +72,32 @@ Rien ne gêne :
 
 ## Maquette
 
-Avant de coder : captures de l'app actuelle (build de la branche `1.4`) avec la nouvelle suite
-e2e, et ce qui est attendu.
+Captures dans `~/Dev/bobine-oss-wt/319-captures/` (hors dépôt), clair et sombre, faites par la
+suite e2e `reprise-lancement` : sur un build de la branche `1.4` (avant) et de cette branche
+(après).
 
-- « Au moment de quitter » (= l'attendu après la relance) : `e2e/captures/…319-1-avant-de-quitter`.
-- « Après la relance, aujourd'hui » : le long fil en bas, le panneau sur ce qu'il était.
+- `1-en-quittant-*` : le long fil lu sur « Question 60 », panneau « Tâches » élargi — c'est
+  l'attendu à la relance.
+- `2-avant-relance-aujourdhui-*` : la 1.4 actuelle, relancée : le panneau est retrouvé, mais le fil
+  est en bas (« Question 299 », carte « Où en était-on ? »).
+- `3-apres-relance-*` : avec la fiche, la même vue qu'en quittant.
+- `319-3` à `319-6` (clair) : agent qui ne démarre pas, `bobine <dossier>`, dossier disparu,
+  conversation supprimée.
 
-(Liens et captures dans le journal.)
+Écart de méthode : le code a été écrit en même temps que la maquette (pas après sa relecture) ;
+rien de visuel n'est ajouté (aucun texte, aucun élément nouveau), seule la position change.
 
 ## Critères d'acceptation
 
-- [ ] Relance après avoir lu le milieu d'un long fil (900 entrées, message hors du premier rendu) :
+- [x] Relance après avoir lu le milieu d'un long fil (900 entrées, message hors du premier rendu) :
       la même conversation, le même message à la même place (±2 px), la flèche « Aller en bas ».
-- [ ] La position tient après la relance (agent repris, fil mis en page) ; une autre conversation
+- [x] La position tient après la relance (agent repris, fil mis en page) ; une autre conversation
       puis retour : en bas ; message envoyé : en bas, suivi du bas.
-- [ ] Panneau : onglet et largeur tirée retrouvés ; fermé en quittant, fermé à la relance.
-- [ ] Relance en bas : en bas.
-- [ ] Conversation supprimée, dossier disparu : l'accueil, sans erreur.
-- [ ] `bobine <dossier>`, agent qui ne démarre pas, profil neuf : rien ne gêne.
-- [ ] Tests unitaires (règle, crochet, panneau, gestionnaire) ; e2e `reprise-lancement` (clair,
+- [x] Panneau : onglet et largeur tirée retrouvés ; fermé en quittant, fermé à la relance.
+- [x] Relance en bas : en bas.
+- [x] Conversation supprimée, dossier disparu : l'accueil, sans erreur.
+- [x] `bobine <dossier>`, agent qui ne démarre pas, profil neuf : rien ne gêne.
+- [x] Tests unitaires (règle, crochet, panneau, gestionnaire) ; e2e `reprise-lancement` (clair,
       sombre) contre l'agent factice.
 
 ## Plan
@@ -124,3 +131,18 @@ Aucune dépendance nouvelle. Pas d'ADR : stockage local comme `bobine.panel`, d�
 ## Journal
 
 - 2026-12-01 — Fiche ouverte, existant relevé (ci-dessus), plan écrit.
+- 2026-12-01 — Fait comme prévu (commits de la branche `1.4-319`).
+  - Constaté en codant : la reprise passe par l'« aller à » de `useThreadScroll`, qui garde sa
+    demande par conversation ; revenir plus tard sur la conversation la rejouait (le fil remonté).
+    Déjà vrai du sommaire (fiche 173) ; corrigé sans toucher `useThreadScroll` (fiche 313 y
+    travaille) : `useReadingPosition` ne passe au fil que la demande de la visite en cours.
+  - Panneau : son état était déjà retrouvé (fiches 029, 226) ; seul manquait de ne pas l'ouvrir
+    d'office (fiche 166) quand on l'avait fermé.
+  - Preuves : unitaires `reading-position.test.ts`, `useReadingPosition.test.ts` (6), `usePanel`
+    (2 nouveaux, dont un qui échoue sans le correctif), `shown-at-launch.test.ts`, `manager.test.ts`
+    (dossier disparu, essai de la fiche 243 réécrit : il attendait la conversation rouverte) ;
+    e2e `reprise-lancement` (clair, sombre) : sur le build de `1.4`, échec attendu à la relance
+    (« Question 60 » non rendue, fil en bas).
+  - `./scripts/verify` vert ; `pnpm build && pnpm e2e --changed` (toutes les suites : `App.tsx`
+    est global) : 256/256 vertes, 12 min 50 s, sous le verrou partagé.
+
