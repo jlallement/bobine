@@ -76,9 +76,11 @@ export default defineConfig({
           name: 'renderer',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
-          // Un jsdom par worker, et non plus un par fichier (308 créations, un tiers du temps des
-          // tests, fiche 322). Chaque fichier garde son contexte VM et ses modules : l'isolation
-          // entre fichiers ne change pas. Dans ce pool, `window` et `document` ne se remplacent
+          // Le module jsdom et le code des dépendances chargés une fois par worker, au lieu d'un
+          // processus neuf par fichier (fiche 322) ; chaque fichier a toujours son DOM neuf (un
+          // `new JSDOM` par fichier), son contexte VM et ses modules. Seul `process` (variables
+          // d'environnement, écouteurs) est partagé entre les fichiers d'un même worker : ESLint
+          // l'interdit dans le renderer. Dans ce pool, `window` et `document` ne se remplacent
           // pas (« Cannot redefine property ») : `vi.stubGlobal('api', …)` pour `window.api`, une
           // propriété posée sur `document` pour le reste.
           pool: 'vmThreads',
