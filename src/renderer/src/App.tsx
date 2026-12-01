@@ -574,6 +574,10 @@ export function App() {
                       <button
                         className="icon-button panel-toggle no-drag"
                         onClick={() => panel.update({ open: true, tab: 'tasks' })}
+                        aria-label={t('a11y.tasksProgress', {
+                          done: planDone,
+                          total: plan.entries.length
+                        })}
                         data-testid="panel-toggle"
                       >
                         <ListChecks size={16} />

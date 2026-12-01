@@ -2,8 +2,11 @@ import { useEffect, useRef } from 'react'
 import type { AgentCommand } from '@shared/agent'
 import { useMenuPlacement } from './menu-placement'
 import { useTranslation } from 'react-i18next'
+import { optionId } from './menu-aria'
 
 interface Props {
+  /** Identifiant de la liste, que la saisie commande (fiche 321). */
+  listId: string
   items: AgentCommand[]
   active: number
   /** Agent de la conversation : badge de ses propres commandes. */
@@ -16,7 +19,7 @@ interface Props {
  * Liste des commandes « / » contre la zone de saisie, comme dans Claude Code : au-dessus, ou en
  * dessous quand il y a plus de place (écran d'accueil), sans jamais déborder de la fenêtre.
  */
-export function CommandMenu({ items, active, agentLabel, onHover, onPick }: Props) {
+export function CommandMenu({ listId, items, active, agentLabel, onHover, onPick }: Props) {
   const { t } = useTranslation()
   const menu = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -34,6 +37,8 @@ export function CommandMenu({ items, active, agentLabel, onHover, onPick }: Prop
       className={`command-menu ${placement.side}`}
       style={{ maxHeight: placement.maxHeight }}
       role="listbox"
+      id={listId}
+      aria-label={t('commandMenu.title')}
       data-placement={placement.side}
       data-testid="command-menu"
     >
@@ -47,6 +52,7 @@ export function CommandMenu({ items, active, agentLabel, onHover, onPick }: Prop
               key={command.name}
               type="button"
               role="option"
+              id={optionId(listId, i)}
               aria-selected={i === active}
               aria-disabled={command.unavailable ? true : undefined}
               data-index={i}

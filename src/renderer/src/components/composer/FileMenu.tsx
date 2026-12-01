@@ -5,6 +5,7 @@ import type { ContextMention } from '@shared/context-mentions'
 import { ContextIcon } from './ContextIcon'
 import { useMenuPlacement } from './menu-placement'
 import { useTranslation } from 'react-i18next'
+import { optionId } from './menu-aria'
 import {
   RoleMenuFooterActions,
   RoleMenuRow,
@@ -42,6 +43,8 @@ export interface RoleMenuOptions {
 }
 
 interface Props {
+  /** Identifiant de la liste, que la saisie commande (fiche 321). */
+  listId: string
   items: MentionEntry[]
   active: number
   workspaceName: string
@@ -54,7 +57,7 @@ interface Props {
  * Mention `@` en cours de saisie : les rôles (fiche 223), `@git-changes`, `@terminal` (fiche 057),
  * puis les fichiers du dossier (placé comme `CommandMenu`).
  */
-export function FileMenu({ items, active, workspaceName, onHover, onPick, roles }: Props) {
+export function FileMenu({ listId, items, active, workspaceName, onHover, onPick, roles }: Props) {
   const { t } = useTranslation()
   const menu = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -72,6 +75,8 @@ export function FileMenu({ items, active, workspaceName, onHover, onPick, roles 
       className={`command-menu ${placement.side}`}
       style={{ maxHeight: placement.maxHeight }}
       role="listbox"
+      id={listId}
+      aria-label={t('a11y.mentionMenu')}
       data-placement={placement.side}
       data-testid="file-menu"
     >
@@ -88,6 +93,7 @@ export function FileMenu({ items, active, workspaceName, onHover, onPick, roles 
             <RoleMenuRow
               key={entry.kind === 'role' ? `role:${entry.role.name}` : entry.kind}
               entry={entry}
+              id={optionId(listId, i)}
               index={i}
               active={i === active}
               onHover={onHover}
@@ -116,6 +122,7 @@ export function FileMenu({ items, active, workspaceName, onHover, onPick, roles 
                 key={`@${mention.name}`}
                 type="button"
                 role="option"
+                id={optionId(listId, i)}
                 aria-selected={i === active}
                 data-index={i}
                 className={`command-item file-item${i === active ? ' active' : ''}`}
@@ -142,6 +149,7 @@ export function FileMenu({ items, active, workspaceName, onHover, onPick, roles 
               key={file.path}
               type="button"
               role="option"
+              id={optionId(listId, i)}
               aria-selected={i === active}
               data-index={i}
               className={`command-item file-item${i === active ? ' active' : ''}`}
@@ -177,6 +185,7 @@ export function FileMenu({ items, active, workspaceName, onHover, onPick, roles 
             <RoleMenuRow
               key={entry.kind === 'role' ? `role:${entry.role.name}` : entry.kind}
               entry={entry}
+              id={optionId(listId, i)}
               index={i}
               active={i === active}
               onHover={onHover}

@@ -25,6 +25,12 @@ export function ChangesToggle({
       <button
         className={`icon-button panel-toggle no-drag${open ? ' active' : ''}`}
         onClick={onToggle}
+        aria-label={t('a11y.changes', {
+          action: open ? t('app.hideChanges') : t('app.showChanges'),
+          count: changes.files,
+          added: changes.added,
+          removed: changes.removed
+        })}
         data-testid="changes-toggle"
       >
         <FileDiff size={15} />
