@@ -128,7 +128,8 @@ export function Transcript({
   usage,
   streaming = false,
   findQuery,
-  reveal
+  reveal,
+  around
 }: {
   items: TranscriptItem[]
   /** Sortie des commandes, par terminal. */
@@ -166,6 +167,11 @@ export function Transcript({
   findQuery?: string | undefined
   /** Élément pas encore rendu à rendre et à montrer (sommaire, fiche 193). */
   reveal?: number | undefined
+  /**
+   * Élément sur lequel le fil s'ouvre, au lieu de sa fin (position de lecture reprise au lancement,
+   * fiche 319) : seulement à l'ouverture ; le fil est remis à sa place par la reprise.
+   */
+  around?: number | undefined
 }) {
   // Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
   // rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
@@ -258,9 +264,10 @@ export function Transcript({
   // Outils consécutifs regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée.
   const entries = groupTools(shown, (item) => planAt.has(item.id) || replaced.has(item.id))
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
-  const { start, sentinel } = useEntryWindow(entries, entryId, {
+  const { start, end, sentinel, sentinelBelow } = useEntryWindow(entries, entryId, {
     complete: findQuery !== undefined,
-    reveal
+    reveal,
+    around
   })
   const thread = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -424,11 +431,14 @@ export function Transcript({
           <WorkLayoutContext.Provider value={layout}>
             <div className="thread" data-testid="thread" ref={thread}>
               {start > 0 && <div ref={sentinel} className="thread-older" aria-hidden />}
-              {entries.slice(start).map((entry) => (
+              {entries.slice(start, end).map((entry) => (
                 <ItemBoundary key={entryKey(entry)} kind={entryKind(entry)}>
                   {renderEntry(entry)}
                 </ItemBoundary>
               ))}
+              {end < entries.length && (
+                <div ref={sentinelBelow} className="thread-older" aria-hidden />
+              )}
             </div>
           </WorkLayoutContext.Provider>
         </FindQueryContext.Provider>

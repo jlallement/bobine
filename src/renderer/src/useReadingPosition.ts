@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useThreadScroll } from './useThreadScroll'
 import { launchRestore, loadReading, readingOf, saveReading } from './reading-position'
 
@@ -6,22 +6,28 @@ import { launchRestore, loadReading, readingOf, saveReading } from './reading-po
 const SAVE_DELAY_MS = 250
 /** Fil de la conversation rouverte toujours pas arrivé après ce délai : on n'attend plus. */
 const WAIT_LIMIT_MS = 10_000
-/** Images au plus pour amener le repère à sa place (fil rendu, réponses mises en page). */
-const ALIGN_FRAMES = 60
+/** Images pendant lesquelles le repère est tenu à sa place (réponses qui se mettent en page). */
+const HOLD_FRAMES = 20
 
 /**
  * Reprendre où on en était (fiche 319) : au lancement, la conversation rouverte (fiche 243) revient
  * à la position de lecture retenue ; ensuite, la position du fil affiché est retenue à chaque
- * défilement, à chaque changement de conversation et quand la page s'en va.
+ * défilement, à chaque changement de conversation et quand la page s'en va — pour une conversation
+ * enregistrée seulement (pas un brouillon : celui du lancement ne remplace pas la position d'une
+ * conversation qu'on n'a pas pu rouvrir, dossier pas encore monté par exemple).
  *
- * Le suivi du bas (`useThreadScroll`, fiches 050, 124, 250) est seulement utilisé : la position
- * retenue passe par son « aller à un message » (`reveal.go`), qui lâche le suivi du bas et fait
- * rendre l'élément d'un long fil ouvert par la fin (fiche 193) ; le repère est ensuite amené au
- * pixel près. Retenue en bas, ou d'une autre conversation : rien ne bouge, le fil s'ouvre en bas.
+ * Le fil s'ouvre directement autour du repère (`around`, `useEntryWindow` : une tranche bornée,
+ * pas tout un long fil, fiche 193), et le repère est mis à sa place avant la première image (effet
+ * de mise en page, après celui de `useThreadScroll`, qui a posé le fil en bas) ; le suivi du bas est
+ * lâché par son `leave` (fiches 050, 124, 250), qui reste inchangé. Retenue en bas, ou d'une autre
+ * conversation : rien ne bouge, le fil s'ouvre en bas.
+ *
+ * `news` : le fil a reçu des éléments depuis la position retenue (avis de la relance, compte rendu,
+ * suite) ; une pastille le dit sur la flèche « Aller en bas », jusqu'à ce qu'on y descende.
  *
  * Rend aussi l'« aller à un message » à passer au fil, limité à la visite en cours de la
  * conversation : sans cela, revenir plus tard sur elle la rouvrait sur le message visé (le fil
- * remonté avec l'ancienne demande) au lieu du bas.
+ * remonté avec l'ancienne demande) au lieu du bas — vrai aussi du sommaire (fiche 173).
  */
 export function useReadingPosition(options: {
   conversation: string | null
@@ -29,17 +35,23 @@ export function useReadingPosition(options: {
   items: readonly { id: number }[]
   /** Fil vide (accueil) : l'élément qui défile n'est pas affiché. */
   empty: boolean
+  /** Conversation pas enregistrée (brouillon) : sa position n'est pas retenue. */
+  draft: boolean
   scroller: RefObject<HTMLDivElement | null>
   /** Le fil suit le bas (`useThreadScroll`). */
   atBottom: boolean
+  /** Lâcher le suivi du bas (`useThreadScroll`). */
+  leave: () => void
   reveal: { id: number | undefined; go: (id: number) => void }
 }) {
-  const { conversation, items, empty, scroller, atBottom, reveal } = options
+  const { conversation, items, empty, draft, scroller, atBottom, leave, reveal } = options
   // Position retenue au lancement précédent : lue une fois.
   const [saved] = useState(loadReading)
   // Position du lancement rendue (ou rien à rendre) : la position affichée peut être retenue.
   const [settled, setSettled] = useState(false)
   const settledRef = useRef(false)
+  /** Conversation dont la position vient d'être rendue : pas réécrite « en bas » pour autant. */
+  const restoredFor = useRef<string | null>(null)
   const [startedAt] = useState(() => Date.now())
   const settle = useCallback(() => {
     settledRef.current = true
@@ -61,14 +73,15 @@ export function useReadingPosition(options: {
   const revealId = askedIn === visit.count ? reveal.id : undefined
 
   // Ce qu'on retient du fil affiché, lu au moment d'écrire.
-  const current = useRef({ conversation, atBottom })
+  const lastId = items.at(-1)?.id
+  const current = useRef({ conversation, atBottom, draft, lastId })
   useEffect(() => {
-    current.current = { conversation, atBottom }
-  }, [conversation, atBottom])
+    current.current = { conversation, atBottom, draft, lastId }
+  }, [conversation, atBottom, draft, lastId])
   const write = useCallback(() => {
-    const { conversation: id, atBottom: bottom } = current.current
-    if (!settledRef.current || !id) return
-    saveReading(readingOf(id, scroller.current, bottom))
+    const now = current.current
+    if (!settledRef.current || !now.conversation || now.draft) return
+    saveReading(readingOf(now.conversation, scroller.current, now.atBottom, now.lastId))
   }, [scroller])
 
   // Au lancement : la conversation rouverte revient à sa position (calculé tant que ce n'est pas
@@ -79,40 +92,62 @@ export function useReadingPosition(options: {
   const kind = plan?.kind
   const targetId = plan?.kind === 'restore' ? plan.itemId : undefined
   const targetOffset = plan?.kind === 'restore' ? plan.offset : 0
+  // Pastille « du nouveau » : depuis le dernier élément retenu, pour la conversation rouverte.
+  const [newsSince, setNewsSince] = useState<{ conversation: string; lastId: number } | null>(null)
+  if (newsSince && (atBottom || newsSince.conversation !== conversation)) setNewsSince(null)
+  const news = !!newsSince && lastId !== undefined && lastId > newsSince.lastId
+
   useEffect(() => {
-    if (kind === 'wait') {
-      const timer = setTimeout(settle, Math.max(0, startedAt + WAIT_LIMIT_MS - Date.now()))
-      return () => clearTimeout(timer)
-    }
+    if (kind !== 'wait') return
+    const timer = setTimeout(settle, Math.max(0, startedAt + WAIT_LIMIT_MS - Date.now()))
+    return () => clearTimeout(timer)
+  }, [kind, settle, startedAt])
+  useLayoutEffect(() => {
     if (kind === 'none') settle()
-    if (targetId === undefined) return
-    go(targetId)
+  }, [kind, settle])
+  // Avant la première image du fil : le repère à sa place, le suivi du bas lâché. Puis tenu
+  // quelques images (une réponse qui finit sa mise en page au-dessus de lui).
+  const itemCount = items.length
+  const newsFrom = saved?.lastItemId
+  useLayoutEffect(() => {
+    if (targetId === undefined || !conversation) return
+    const el = scroller.current
+    const place = () => {
+      const found = el?.querySelector(`[data-item-id="${targetId}"]`)
+      if (!el || !found) return false
+      const delta =
+        found.getBoundingClientRect().top - el.getBoundingClientRect().top - targetOffset
+      if (Math.abs(delta) >= 1) el.scrollTop += delta
+      return true
+    }
+    if (!place()) return
+    leave()
+    restoredFor.current = conversation
+    if (newsFrom) setNewsSince({ conversation, lastId: newsFrom })
     let frames = 0
-    let still = 0
-    let frame = requestAnimationFrame(function align() {
-      const el = scroller.current
-      const target = el?.querySelector(`[data-item-id="${targetId}"]`)
-      if (el && target) {
-        const delta =
-          target.getBoundingClientRect().top - el.getBoundingClientRect().top - targetOffset
-        if (Math.abs(delta) >= 1) {
-          el.scrollTop += delta
-          still = 0
-        } else still += 1
-      }
-      // En place deux images de suite, ou trop longtemps : la position est rendue.
-      if (still >= 2 || ++frames >= ALIGN_FRAMES) settle()
-      else frame = requestAnimationFrame(align)
+    let frame = requestAnimationFrame(function hold() {
+      place()
+      if (++frames >= HOLD_FRAMES) settle()
+      else frame = requestAnimationFrame(hold)
     })
     return () => cancelAnimationFrame(frame)
-    // `go` change avec la visite : la position n'est rendue qu'une fois, dans la première.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `go` volontairement lu à ce moment
-  }, [kind, targetId, targetOffset, scroller, settle, startedAt])
+    // `leave` change à chaque rendu (fonction de `useThreadScroll`) : lu à ce moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- voir ci-dessus
+  }, [targetId, targetOffset, conversation, itemCount, newsFrom, scroller, settle])
 
-  // Position rendue, ou autre conversation affichée : retenue (une conversation s'ouvre en bas).
+  // Autre conversation affichée (position rendue) : elle s'ouvre en bas, retenue ainsi. Pas la
+  // conversation dont la position vient d'être rendue : elle n'est pas en bas.
   useEffect(() => {
-    if (settled) write()
-  }, [settled, conversation, write])
+    const now = current.current
+    if (!settled || !conversation || now.draft) return
+    if (conversation === restoredFor.current) return
+    restoredFor.current = null
+    saveReading({
+      conversation,
+      bottom: true,
+      ...(now.lastId ? { lastItemId: now.lastId } : {})
+    })
+  }, [settled, conversation])
   // Revenu en bas (flèche, message envoyé) : retenu tout de suite.
   useEffect(() => {
     if (atBottom) write()
@@ -138,25 +173,27 @@ export function useReadingPosition(options: {
     return () => window.removeEventListener('pagehide', write)
   }, [write])
 
-  return { id: revealId, go }
+  return { id: revealId, go, around: targetId, news }
 }
 
 /**
  * Suivi du bas du fil (`useThreadScroll`) et position de lecture retenue (fiche 319) : mêmes
- * valeurs que `useThreadScroll`, son « aller à un message » limité à la visite en cours.
+ * valeurs que `useThreadScroll` ; son « aller à un message » limité à la visite en cours, avec
+ * l'élément sur lequel le fil s'ouvre au lancement (`around`) et la pastille « du nouveau »
+ * (`news`). Les effets de la reprise passent après ceux du suivi du bas (ordre des crochets).
  */
 export function useThreadReading(options: {
   conversation: string | null
   items: readonly { id: number }[]
   empty: boolean
+  draft: boolean
 }) {
   const thread = useThreadScroll(options)
   const reveal = useReadingPosition({
-    conversation: options.conversation,
-    items: options.items,
-    empty: options.empty,
+    ...options,
     scroller: thread.scroller,
     atBottom: thread.atBottom,
+    leave: thread.leave,
     reveal: thread.reveal
   })
   return { ...thread, reveal }

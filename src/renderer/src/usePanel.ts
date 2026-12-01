@@ -12,6 +12,7 @@ import {
   panelFits,
   panelTabsUsed,
   saveClosedTabs,
+  orderedLike,
   tabAfterClose,
   unavailablePanelTabs,
   visiblePanelTabs
@@ -68,18 +69,23 @@ interface SavedPanel {
   customWidth?: unknown
   /** Conversation affichée quand il a été enregistré (fiche 319). */
   conversation?: unknown
+  /** Ordre de ses onglets (fiche 154), dans cette conversation (fiche 319). */
+  order?: unknown
 }
 
 /**
- * Conversation affichée quand l'état du panneau a été enregistré (fiche 319) : rouverte au
- * lancement, elle retrouve le panneau tel qu'on l'a laissé, sans ouverture d'office (fiche 166).
+ * Conversation affichée quand l'état du panneau a été enregistré, et l'ordre de ses onglets (fiche
+ * 319) : rouverte au lancement, elle retrouve le panneau tel qu'on l'a laissé, onglets dans le même
+ * ordre, sans ouverture d'office (fiche 166).
  */
-function loadPanelConversation(): string | null {
+function loadPanelLaunch(): { conversation: string | null; order: PanelTab[] } {
   try {
     const saved = JSON.parse(localStorage.getItem(PANEL_KEY) ?? 'null') as SavedPanel | null
-    return typeof saved?.conversation === 'string' ? saved.conversation : null
+    const conversation = typeof saved?.conversation === 'string' ? saved.conversation : null
+    const order = Array.isArray(saved?.order) ? saved.order.filter(isPanelTab) : []
+    return { conversation, order: [...new Set(order)] }
   } catch {
-    return null
+    return { conversation: null, order: [] }
   }
 }
 
@@ -110,7 +116,11 @@ function loadPanel(): PanelState {
   }
 }
 
-function savePanel(panel: PanelState, conversation: string | null): void {
+function savePanel(
+  panel: PanelState,
+  conversation: string | null,
+  order: readonly PanelTab[] | undefined
+): void {
   try {
     localStorage.setItem(
       PANEL_KEY,
@@ -118,7 +128,7 @@ function savePanel(panel: PanelState, conversation: string | null): void {
         open: panel.open,
         tab: panel.tab,
         ...panelWidthToSave(panel.width, panel.customWidth),
-        ...(conversation ? { conversation } : {})
+        ...(conversation ? { conversation, ...(order?.length ? { order } : {}) } : {})
       })
     )
   } catch {
@@ -163,7 +173,16 @@ export function usePanel(options: {
     (change: Partial<PanelState>) => setPanel((current) => ({ ...current, ...change })),
     []
   )
-  useEffect(() => savePanel(panel, conversationId), [panel, conversationId])
+  const [arrivalOrder, setArrivalOrder] = useState<Record<string, PanelTab[]>>({})
+  // Ordre des onglets de la conversation rouverte au lancement (fiche 319) : les onglets qui y
+  // étaient reprennent leur place, même s'ils n'apparaissent pas tous au premier rendu
+  // (« Modifications » arrive avec le décompte des fichiers). Oublié au premier ✕.
+  const [launchOrder, setLaunchOrder] = useState(loadPanelLaunch)
+  useEffect(
+    () =>
+      savePanel(panel, conversationId, conversationId ? arrivalOrder[conversationId] : undefined),
+    [panel, conversationId, arrivalOrder]
+  )
   // Bord tiré à la main : la largeur est retenue ; double-clic : retour au défaut (fiche 226).
   const resize = useCallback(
     (width: number) => update({ width: Math.max(PANEL_MIN_WIDTH, width), customWidth: true }),
@@ -195,7 +214,6 @@ export function usePanel(options: {
   const [openedTabs, setOpenedTabs] = useState<Record<string, PanelTab[]>>({})
   const [closedTabs, setClosedTabs] = useState(loadClosedTabs)
   useEffect(() => saveClosedTabs(closedTabs), [closedTabs])
-  const [arrivalOrder, setArrivalOrder] = useState<Record<string, PanelTab[]>>({})
   // Onglet Fichiers ouvert, par conversation, retenu au redémarrage (fiche 271, Q2).
   const [filesOpen, setFilesOpen] = useState(loadFilesOpen)
   useEffect(() => saveFilesOpen(filesOpen), [filesOpen])
@@ -330,7 +348,7 @@ export function usePanel(options: {
   // Onglets du panneau (fiche 082) : les outils qui servent dans la conversation.
   const usedTabs = useMemo(() => panelTabsUsed(items), [items])
   const arrival = (conversationId && arrivalOrder[conversationId]) || []
-  const tabs = visiblePanelTabs({
+  const shownTabs = visiblePanelTabs({
     used: usedTabs,
     active: panel.tab,
     opened: new Set([
@@ -344,6 +362,10 @@ export function usePanel(options: {
     discussion: !!discussion,
     arrival
   })
+  const tabs =
+    launchOrder.conversation !== null && launchOrder.conversation === conversationId
+      ? orderedLike(shownTabs, launchOrder.order)
+      : shownTabs
   // Ordre d'arrivée retenu (fiche 154) : un onglet qui apparaît s'ajoute à droite et ne bouge plus ;
   // un onglet qui part (✕, aperçu fermé) quitte l'ordre et revient à droite s'il revient.
   if (conversationId && tabs.join() !== arrival.join()) {
@@ -353,6 +375,7 @@ export function usePanel(options: {
   // s'affiche, ou le panneau se ferme s'il n'en reste pas.
   const closeTab = (tab: PanelTab) => {
     const id = conversationId
+    if (launchOrder.conversation !== null) setLaunchOrder({ conversation: null, order: [] })
     if (tab === 'document') setPreview(null)
     else if (id) {
       if (tab === 'files') setFilesOpen(filesOpen.filter((other) => other !== id))
@@ -456,7 +479,12 @@ function useAutoOpen(
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
   // Au lancement, la conversation rouverte retrouve le panneau tel qu'on l'a laissé (fiche 319) :
   // pas d'ouverture d'office pour elle, la première fois. `null` une fois la première traitée.
-  const [atLaunch, setAtLaunch] = useState(loadPanelConversation)
+  const [atLaunch, setAtLaunch] = useState(() => loadPanelLaunch().conversation)
+  // Une autre conversation affichée : le lancement est passé, même si la rouverte n'a jamais été
+  // traitée (pas éligible) ; revenir sur elle l'ouvre d'office, comme toute autre.
+  if (atLaunch !== null && conversationId !== null && conversationId !== atLaunch) {
+    setAtLaunch(null)
+  }
   const [wasOpen, setWasOpen] = useState(panel.open)
   // Conversation affichée, et si son ouverture a déjà été traitée.
   const [shown, setShown] = useState({ id: conversationId, done: false })

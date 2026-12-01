@@ -24,17 +24,20 @@ function fakeThread(ids: number[]) {
 }
 
 const items = (ids: number[]) => ids.map((id) => ({ id }))
+const ALL = [1, 2, 3, 4, 5, 6]
 
 interface Props {
   conversation: string | null
   ids: number[]
   atBottom: boolean
+  draft?: boolean
   id?: number
 }
 
-function setup(initial: { conversation: string | null; ids: number[] }) {
-  const scroller = fakeThread([1, 2, 3, 4, 5, 6])
+function setup(initial: { conversation: string | null; ids: number[]; draft?: boolean }) {
+  const scroller = fakeThread(ALL)
   const go = vi.fn()
+  const leave = vi.fn()
   const initialProps: Props = { ...initial, atBottom: true }
   const hook = renderHook(
     (props: Props) =>
@@ -42,13 +45,15 @@ function setup(initial: { conversation: string | null; ids: number[] }) {
         conversation: props.conversation,
         items: items(props.ids),
         empty: props.ids.length === 0,
+        draft: props.draft ?? false,
         scroller,
         atBottom: props.atBottom,
+        leave,
         reveal: { id: props.id, go }
       }),
     { initialProps }
   )
-  return { ...hook, scroller, go }
+  return { ...hook, scroller, go, leave }
 }
 
 /** Les images (requestAnimationFrame) et délais en attente. */
@@ -70,80 +75,143 @@ describe('reprendre où on en était au lancement (fiche 319)', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('la conversation rouverte revient à son message, au pixel près, une fois son fil arrivé', () => {
+  it('le fil arrivé, le message retenu est à sa place avant la première image', () => {
     saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
-    const { rerender, scroller, go } = setup({ conversation: null, ids: [] })
+    const { result, rerender, scroller, go, leave } = setup({ conversation: null, ids: [] })
     rerender({ conversation: 'a', ids: [], atBottom: true })
     flush()
     // Fil pas encore arrivé : rien ne bouge, et rien n'est écrit par-dessus.
-    expect(go).not.toHaveBeenCalled()
+    expect(leave).not.toHaveBeenCalled()
     expect(loadReading()).toMatchObject({ itemId: 4, offset: 12 })
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: true })
-    expect(go).toHaveBeenCalledWith(4)
-    flush()
-    // Message 4 à 600 px dans le contenu : 12 px sous le haut de la zone.
+    rerender({ conversation: 'a', ids: ALL, atBottom: true })
+    // Sans attendre une image : message 4 à 600 px dans le contenu, 12 px sous le haut de la zone.
     expect(scroller.current.scrollTop).toBe(588)
-    expect(go).toHaveBeenCalledTimes(1)
+    expect(leave).toHaveBeenCalled()
+    // Le fil s'ouvre autour du message (`around`), pas par « aller à » (tout jusqu'à la fin).
+    expect(result.current.around).toBe(4)
+    expect(go).not.toHaveBeenCalled()
+    flush()
+    expect(scroller.current.scrollTop).toBe(588)
+    expect(result.current.around).toBeUndefined()
+    // Position rendue : pas réécrite « en bas » (seule une autre conversation s'ouvre en bas).
+    expect(loadReading()).toMatchObject({ bottom: false, itemId: 4, offset: 12 })
+    rerender({ conversation: 'a', ids: [...ALL, 7], atBottom: false })
+    flush()
+    expect(loadReading()).toMatchObject({ bottom: false, itemId: 4, offset: 12 })
   })
 
   it('position rendue, puis le défilement retenu ; en bas, retenu en bas', () => {
     saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
-    const { rerender, scroller } = setup({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6] })
+    const { rerender, scroller } = setup({ conversation: 'a', ids: ALL })
     flush()
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: false })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false })
     act(() => {
       scroller.current.scrollTop = 190
       scroller.current.dispatchEvent(new Event('scroll'))
     })
     flush()
-    expect(loadReading()).toEqual({ conversation: 'a', bottom: false, itemId: 2, offset: 10 })
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: true })
-    expect(loadReading()).toEqual({ conversation: 'a', bottom: true })
+    expect(loadReading()).toEqual({
+      conversation: 'a',
+      bottom: false,
+      itemId: 2,
+      offset: 10,
+      lastItemId: 6
+    })
+    rerender({ conversation: 'a', ids: ALL, atBottom: true })
+    expect(loadReading()).toEqual({ conversation: 'a', bottom: true, lastItemId: 6 })
   })
 
-  it('autre conversation au lancement (nouvelle, `bobine <dossier>`) : rien ne bouge, elle est retenue', () => {
-    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
-    const { go } = setup({ conversation: 'b', ids: [] })
+  it('autre conversation affichée : retenue en bas, même avant que le fil ne le dise', () => {
+    const { rerender, scroller } = setup({ conversation: 'a', ids: ALL })
     flush()
-    expect(go).not.toHaveBeenCalled()
-    expect(loadReading()).toEqual({ conversation: 'b', bottom: true })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false })
+    scroller.current.scrollTop = 400
+    // `atBottom` encore celui de la conversation d'avant (faux) : en bas quand même.
+    rerender({ conversation: 'b', ids: [7, 8], atBottom: false })
+    expect(loadReading()).toEqual({ conversation: 'b', bottom: true, lastItemId: 8 })
+  })
+
+  it('autre conversation au lancement (`bobine <dossier>`) : rien ne bouge, elle est retenue', () => {
+    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
+    const { leave } = setup({ conversation: 'b', ids: [9] })
+    flush()
+    expect(leave).not.toHaveBeenCalled()
+    expect(loadReading()).toEqual({ conversation: 'b', bottom: true, lastItemId: 9 })
+  })
+
+  it('brouillon (celui du lancement, dossier disparu) : la position retenue n’est pas écrasée', () => {
+    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
+    const { rerender } = setup({ conversation: 'brouillon', ids: [], draft: true })
+    flush()
+    rerender({ conversation: 'brouillon', ids: [1], atBottom: true, draft: true })
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    expect(loadReading()).toEqual({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
   })
 
   it('fil jamais arrivé : on cesse d’attendre, la position affichée est de nouveau retenue', () => {
     saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
-    const { go } = setup({ conversation: 'a', ids: [] })
+    const { leave } = setup({ conversation: 'a', ids: [] })
     act(() => vi.advanceTimersByTime(9_000))
     expect(loadReading()).toMatchObject({ itemId: 4 })
     act(() => vi.advanceTimersByTime(2_000))
-    expect(go).not.toHaveBeenCalled()
+    expect(leave).not.toHaveBeenCalled()
     expect(loadReading()).toEqual({ conversation: 'a', bottom: true })
   })
 
-  it('« aller à un message » limité à la visite : revenue plus tard, la conversation s’ouvre en bas', () => {
-    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
-    const { result, rerender } = setup({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6] })
+  it('du nouveau depuis la position retenue : pastille, jusqu’en bas', () => {
+    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12, lastItemId: 5 })
+    // Le suivi du bas lâché (`leave`) dit `atBottom` faux en même temps que la reprise.
+    const { result, rerender } = setup({ conversation: null, ids: [] })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false })
+    expect(result.current.news).toBe(true)
     flush()
+    expect(result.current.news).toBe(true)
+    rerender({ conversation: 'a', ids: ALL, atBottom: true })
+    expect(result.current.news).toBe(false)
+    rerender({ conversation: 'a', ids: [...ALL, 7], atBottom: false })
+    expect(result.current.news).toBe(false)
+  })
+
+  it('rien de nouveau depuis : pas de pastille', () => {
+    saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12, lastItemId: 6 })
+    const { result, rerender } = setup({ conversation: null, ids: [] })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false })
+    expect(result.current.news).toBe(false)
+  })
+
+  it('« aller à un message » (sommaire) limité à la visite : revenue plus tard, en bas', () => {
+    const { result, rerender } = setup({ conversation: 'a', ids: ALL })
+    flush()
+    act(() => result.current.go(4))
     // `useThreadScroll` garde la demande (4) pour la conversation `a`.
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: false, id: 4 })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 4 })
     expect(result.current.id).toBe(4)
     rerender({ conversation: 'b', ids: [7], atBottom: true })
     expect(result.current.id).toBeUndefined()
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: true, id: 4 })
+    rerender({ conversation: 'a', ids: ALL, atBottom: true, id: 4 })
     expect(result.current.id).toBeUndefined()
-    // Une nouvelle demande (sommaire) vaut de nouveau.
+    // Une nouvelle demande vaut de nouveau.
     act(() => result.current.go(2))
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: false, id: 2 })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 2 })
     expect(result.current.id).toBe(2)
   })
 
   it('la page s’en va : la position du moment, sans attendre le délai', () => {
-    const { rerender, scroller } = setup({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6] })
+    const { rerender, scroller } = setup({ conversation: 'a', ids: ALL })
     flush()
-    rerender({ conversation: 'a', ids: [1, 2, 3, 4, 5, 6], atBottom: false })
+    rerender({ conversation: 'a', ids: ALL, atBottom: false })
     scroller.current.scrollTop = 400
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
     })
-    expect(loadReading()).toEqual({ conversation: 'a', bottom: false, itemId: 3, offset: 0 })
+    expect(loadReading()).toEqual({
+      conversation: 'a',
+      bottom: false,
+      itemId: 3,
+      offset: 0,
+      lastItemId: 6
+    })
   })
 })

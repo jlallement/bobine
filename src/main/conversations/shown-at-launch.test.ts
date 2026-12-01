@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { conversationToReopen, folderGone, shownToRemember } from './shown-at-launch'
+import { conversationToReopen, folderGone, launchReopen, shownToRemember } from './shown-at-launch'
 
 describe('conversation affichée au lancement (fiche 243)', () => {
   const records = [
@@ -42,6 +42,18 @@ describe('conversation affichée au lancement (fiche 243)', () => {
 })
 
 describe('dossier disparu au lancement (fiche 319)', () => {
+  it('la conversation écartée est nommée, pour l’avis du lancement', () => {
+    const record = { id: 'd', title: 'Mon projet', workspace: '/disque/projet' }
+    const here = [record]
+    expect(launchReopen('d', here, undefined, () => true)).toEqual({
+      folderGone: { title: 'Mon projet', workspace: '/disque/projet' }
+    })
+    expect(launchReopen('d', here, undefined, () => false)).toEqual({ reopen: 'd' })
+    // Archivée ou imposé : rien à dire.
+    expect(launchReopen('d', [{ ...record, archived: true }], undefined, () => true)).toEqual({})
+    expect(launchReopen('d', here, { workspace: '/ailleurs' }, () => true)).toEqual({})
+  })
+
   it('dossier présent, aucun dossier, ou discussion : pas disparu', () => {
     const folder = mkdtempSync(join(tmpdir(), 'bob-319-'))
     try {

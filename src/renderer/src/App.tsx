@@ -157,7 +157,8 @@ export function App() {
     useThreadReading({
       conversation: c.activeId,
       items: transcript.items,
-      empty
+      empty,
+      draft: c.activeSummary?.draft !== false
     })
   const aside = useAside(c.activeId, c.warn)
   // Astuces de Bobine (fiche 191) : aparté, « Faire relire », message répété.
@@ -616,6 +617,8 @@ export function App() {
                   />
                 ) : empty ? (
                   <Welcome
+                    // Conversation enregistrée, fil pas encore arrivé : jamais l'accueil (fiche 319).
+                    loading={!c.active && c.activeSummary?.draft !== true}
                     discussion={discussion}
                     requestedOnly={
                       activeProfile?.writesWithoutAsking ? activeProfile.label : undefined
@@ -680,6 +683,7 @@ export function App() {
                               streaming={snapshot?.status === 'busy'}
                               findQuery={find.open ? find.query : undefined}
                               reveal={reveal.id}
+                              around={reveal.around}
                               {...(c.activeId
                                 ? { worktreeSetup: worktreeSetupActions(c.activeId, c.warn) }
                                 : {})}
@@ -724,6 +728,7 @@ export function App() {
                       items={transcript.items}
                       atBottom={atBottom}
                       onScrollDown={scrollToBottom}
+                      news={reveal.news}
                       pinnedPlan={pinnedPlan}
                       aside={asideCard}
                       composer={composer}

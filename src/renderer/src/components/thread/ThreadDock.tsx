@@ -25,7 +25,8 @@ export function ThreadDock({
   conversations,
   attention,
   scroller,
-  onReveal
+  onReveal,
+  news
 }: {
   conversationId: string | null
   items: readonly TranscriptItem[]
@@ -41,6 +42,8 @@ export function ThreadDock({
   scroller: { readonly current: HTMLElement | null }
   /** Rendre un élément d'un long fil pas encore rendu (fiche 193). */
   onReveal: (itemId: number) => void
+  /** Du nouveau plus bas depuis la position reprise au lancement (fiche 319). */
+  news?: boolean
 }) {
   // Même gouttière que le fil quand sa barre de défilement prend de la place (fiche 294).
   useScrollbarGutter(scroller)
@@ -59,6 +62,7 @@ export function ThreadDock({
         items={items}
         conversation={conversationId}
         onClick={onScrollDown}
+        news={news ?? false}
       />
       {pinnedPlan && <PinnedPlan key={`tasks-${conversationId}`} entries={pinnedPlan.entries} />}
       {aside}

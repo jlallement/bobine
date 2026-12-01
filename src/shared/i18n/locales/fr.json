@@ -919,7 +919,8 @@
       },
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
-      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} »."
+      "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
+      "reopenFolderGone": "« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique."
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -2279,7 +2280,8 @@
     "scrollDownNew_one": "{{count}} nouveau",
     "scrollDownNew_many": "{{count}} nouveaux",
     "scrollDownNew_other": "{{count}} nouveaux",
-    "scrollDownMany": "99+ nouveaux"
+    "scrollDownMany": "99+ nouveaux",
+    "scrollDownSinceLast": "Aller en bas : du nouveau depuis votre dernière lecture"
   },
   "presentation": {
     "pill": "Présentation",

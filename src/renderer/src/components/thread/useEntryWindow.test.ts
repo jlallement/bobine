@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { INITIAL_ENTRIES, useEntryWindow } from './useEntryWindow'
+import { AROUND_BEFORE, INITIAL_ENTRIES, PAGE_ENTRIES, useEntryWindow } from './useEntryWindow'
 
 /** Entrées du fil : un identifiant (premier élément), ou un groupe d'outils (plusieurs). */
 type Entry = number[]
@@ -11,14 +11,23 @@ interface Props {
   entries: Entry[]
   complete: boolean
   reveal?: number
+  around?: number
 }
 
-function hook(initial: Entry[], options: { complete?: boolean; reveal?: number } = {}) {
+function hook(
+  initial: Entry[],
+  options: { complete?: boolean; reveal?: number; around?: number } = {}
+) {
   const initialProps: Props = { entries: initial, complete: options.complete ?? false }
   if (options.reveal !== undefined) initialProps.reveal = options.reveal
+  if (options.around !== undefined) initialProps.around = options.around
   return renderHook(
     (props: Props) =>
-      useEntryWindow(props.entries, idOf, { complete: props.complete, reveal: props.reveal }),
+      useEntryWindow(props.entries, idOf, {
+        complete: props.complete,
+        reveal: props.reveal,
+        around: props.around
+      }),
     { initialProps }
   )
 }
@@ -77,5 +86,41 @@ describe('useEntryWindow (fiche 193)', () => {
     first.unmount()
     const next = hook(thread(500))
     expect(next.result.current.start).toBe(500 - INITIAL_ENTRIES)
+  })
+
+  it('ouvert au milieu (fiche 319) : une tranche autour de l’élément, bornée vers le bas', () => {
+    // 5 000 entrées, reprise près du haut : jamais tout le fil d'un coup.
+    const { result, rerender } = hook(thread(5000), { around: 101 })
+    expect(result.current.start).toBe(100 - AROUND_BEFORE)
+    expect(result.current.end).toBe(100 + 1 + PAGE_ENTRIES)
+    expect(result.current.end - result.current.start).toBeLessThan(INITIAL_ENTRIES * 2)
+    // `around` ne compte qu'à l'ouverture.
+    rerender({ entries: thread(5000), complete: false })
+    expect(result.current.start).toBe(100 - AROUND_BEFORE)
+    expect(result.current.end).toBe(100 + 1 + PAGE_ENTRIES)
+  })
+
+  it('ouvert au milieu : un fil arrivé après, près du bord, ou qui grandit', () => {
+    const late = hook([], { around: 20 })
+    late.rerender({ entries: thread(500), complete: false, around: 20 })
+    expect(late.result.current.start).toBe(0)
+    expect(late.result.current.end).toBe(20 + PAGE_ENTRIES)
+    // Près de la fin : jusqu'à la fin, comme avant.
+    const near = hook(thread(500), { around: 450 })
+    expect(near.result.current.end).toBe(500)
+    // Ce qui arrive à la fin n'est pas rendu tant qu'on n'y descend pas.
+    const middle = hook(thread(500), { around: 101 })
+    middle.rerender({ entries: thread(510), complete: false })
+    expect(middle.result.current.end).toBe(100 + 1 + PAGE_ENTRIES)
+  })
+
+  it('ouvert au milieu : la recherche ou un élément plus bas rendent jusqu’à la fin', () => {
+    const find = hook(thread(5000), { around: 101 })
+    find.rerender({ entries: thread(5000), complete: true })
+    expect([find.result.current.start, find.result.current.end]).toEqual([0, 5000])
+    const below = hook(thread(5000), { around: 101 })
+    below.rerender({ entries: thread(5000), complete: false, reveal: 4000 })
+    expect(below.result.current.end).toBe(5000)
+    expect(below.result.current.start).toBe(100 - AROUND_BEFORE)
   })
 })

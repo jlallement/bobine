@@ -2,10 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** Éléments rendus à l'ouverture d'une conversation, en partant de la fin du fil. */
 export const INITIAL_ENTRIES = 120
-/** Éléments ajoutés au-dessus quand on approche du haut de ce qui est rendu. */
+/** Éléments ajoutés au-dessus (ou en dessous) quand on approche du bord de ce qui est rendu. */
 export const PAGE_ENTRIES = 120
-/** Distance au haut de ce qui est rendu à partir de laquelle on rend la suite (px). */
+/**
+ * Ouverture sur un élément (reprise au lancement, fiche 319) : entrées rendues au-dessus de lui ;
+ * en dessous, une page (`PAGE_ENTRIES`).
+ */
+export const AROUND_BEFORE = 40
+/** Distance au bord de ce qui est rendu à partir de laquelle on rend la suite (px). */
 const AHEAD_PX = 2000
+
+/** Tranche rendue : premier élément rendu, premier élément plus rendu (`null` : jusqu'à la fin). */
+interface Range {
+  from: number
+  to: number | null
+}
 
 /**
  * Ouverture d'un long fil par la fin (fiche 193). Rendre les 5 000 éléments d'un long fil coûtait
@@ -14,6 +25,12 @@ const AHEAD_PX = 2000
  * invisible en haut fait rendre les précédents, page par page, quand le défilement en approche
  * (Chromium garde en place ce qu'on lit quand du contenu s'ajoute au-dessus). Rien n'est retiré
  * ensuite : remonter ne fait que rendre davantage.
+ *
+ * Ouverture au milieu (`around`, fiche 319 : la position de lecture reprise au lancement) : une
+ * tranche autour de l'élément seulement, bornée aussi vers le bas ; un second repère, en bas, fait
+ * rendre la suite page par page quand le défilement en approche (ce qui s'ajoute sous ce qu'on lit
+ * ne le déplace pas). Sans cette borne, reprendre près du haut d'un long fil rendait presque tout
+ * le fil d'un coup : le coût que la fiche 193 a retiré. `around` ne compte qu'à l'ouverture.
  *
  * Tout le fil est rendu quand on le demande : recherche dans le fil ouverte (`complete`), ou un
  * élément à montrer (`reveal`, sommaire). Le fil, lui, est entier en mémoire : export, copie,
@@ -24,27 +41,49 @@ const AHEAD_PX = 2000
 export function useEntryWindow<E>(
   entries: readonly E[],
   firstIdOf: (entry: E) => number,
-  options: { complete: boolean; reveal?: number | undefined }
+  options: { complete: boolean; reveal?: number | undefined; around?: number | undefined }
 ) {
   const idAt = (index: number) => {
     const entry = entries[Math.max(0, index)]
     return entry === undefined ? 0 : firstIdOf(entry)
   }
-  const tail = () => idAt(entries.length - INITIAL_ENTRIES)
-  /** Premier élément rendu, et tous ceux d'après ; `null` tant que le fil est vide (pas arrivé). */
-  const [fromId, setFromId] = useState<number | null>(() => (entries.length ? tail() : null))
-  if (fromId === null && entries.length) setFromId(tail())
-  const found = entries.findIndex((entry) => firstIdOf(entry) >= (fromId ?? 0))
+  /** Entrée qui contient l'élément `id` : la dernière qui commence avant lui. */
+  const containing = (id: number) =>
+    Math.max(
+      0,
+      entries.findLastIndex((entry) => firstIdOf(entry) <= id)
+    )
+  /** Tranche d'ouverture : par la fin, ou autour de l'élément `around`. */
+  const opening = (): Range => {
+    if (options.around === undefined) {
+      return { from: idAt(entries.length - INITIAL_ENTRIES), to: null }
+    }
+    const at = containing(options.around)
+    const after = at + 1 + PAGE_ENTRIES
+    return { from: idAt(at - AROUND_BEFORE), to: after < entries.length ? idAt(after) : null }
+  }
+  /** `null` tant que le fil est vide (pas arrivé). */
+  const [range, setRange] = useState<Range | null>(() => (entries.length ? opening() : null))
+  if (range === null && entries.length) setRange(opening())
+  const fromId = range?.from ?? 0
+  const toId = range?.to ?? null
+  const found = entries.findIndex((entry) => firstIdOf(entry) >= fromId)
   const start = found === -1 ? Math.max(0, entries.length - INITIAL_ENTRIES) : found
+  const below = toId === null ? -1 : entries.findIndex((entry) => firstIdOf(entry) >= toId)
+  const end = below === -1 ? entries.length : Math.max(start + 1, below)
 
   // Ajustements pendant le rendu : tout le fil pour la recherche, ou jusqu'à l'élément à montrer.
-  if (options.complete && start > 0) setFromId(idAt(0))
+  if (options.complete && (start > 0 || toId !== null)) setRange({ from: idAt(0), to: null })
   if (options.reveal !== undefined && start > 0 && options.reveal < idAt(start)) {
-    const containing = entries.findLastIndex((entry) => firstIdOf(entry) <= (options.reveal ?? 0))
-    setFromId(idAt(containing))
+    setRange({ from: idAt(containing(options.reveal)), to: toId })
+  }
+  // Élément à montrer sous ce qui est rendu : la suite, jusqu'à la fin.
+  if (options.reveal !== undefined && toId !== null && options.reveal >= toId) {
+    setRange({ from: fromId, to: null })
   }
 
   const sentinel = useRef<HTMLDivElement>(null)
+  const sentinelBelow = useRef<HTMLDivElement>(null)
   /** Défilement juste avant d'ajouter une page au-dessus : de quoi garder ce qu'on lit en place. */
   const before = useRef<{ scroller: HTMLElement; top: number; height: number } | null>(null)
   /** Premier élément de la page d'avant, rendue quand le repère du haut approche. */
@@ -61,13 +100,29 @@ export function useEntryWindow<E>(
       (records) => {
         if (!records.some((r) => r.isIntersecting)) return
         before.current = { scroller, top: scroller.scrollTop, height: scroller.scrollHeight }
-        setFromId(nextId)
+        setRange((r) => ({ from: nextId, to: r?.to ?? null }))
       },
       { root: scroller, rootMargin: `${AHEAD_PX}px 0px 0px 0px` }
     )
     observer.observe(el)
     return () => observer.disconnect()
   }, [start, nextId])
+  // Page suivante en dessous (ouverture au milieu) : rendue quand le repère du bas approche.
+  const laterId = end + PAGE_ENTRIES < entries.length ? idAt(end + PAGE_ENTRIES) : null
+  useEffect(() => {
+    const el = sentinelBelow.current
+    const scroller = el?.closest<HTMLElement>('.scroll')
+    if (!el || !scroller || toId === null || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (records) => {
+        if (!records.some((r) => r.isIntersecting)) return
+        setRange((r) => ({ from: r?.from ?? 0, to: laterId }))
+      },
+      { root: scroller, rootMargin: `0px 0px ${AHEAD_PX}px 0px` }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [end, toId, laterId])
   // Page ajoutée au-dessus : Chromium garde ce qu'on lit en place (ancrage du défilement), sauf
   // tout en haut (`scrollTop` à 0, touche Origine) où il n'ancre rien. Là, on décale nous-mêmes.
   useLayoutEffect(() => {
@@ -77,6 +132,5 @@ export function useEntryWindow<E>(
     const grown = was.scroller.scrollHeight - was.height
     if (grown > 0 && was.scroller.scrollTop === was.top) was.scroller.scrollTop = was.top + grown
   }, [start])
-
-  return { start, sentinel }
+  return { start, end, sentinel, sentinelBelow }
 }

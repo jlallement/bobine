@@ -1,22 +1,30 @@
 /**
  * Position de lecture retenue d'un lancement à l'autre (fiche 319) : la conversation affichée, et
  * où on en était dans son fil — en bas (suivi du bas, fiche 050), ou l'élément du fil en haut de
- * la zone visible et son décalage. Stockage local du renderer, comme l'état du panneau
- * (`bobine.panel`) : une commodité ; absent, illisible ou d'une autre conversation, le fil s'ouvre
- * en bas, comme avant.
+ * la zone visible et son décalage. Avec elle, le dernier élément du fil à ce moment : ce qui est
+ * arrivé depuis se signale sur la flèche « Aller en bas ». Stockage local du renderer, comme l'état
+ * du panneau (`bobine.panel`) : une commodité ; absent, illisible ou d'une autre conversation, le
+ * fil s'ouvre en bas, comme avant.
  */
 
 export const READING_KEY = 'bobine.reading'
 
+/**
+ * Décalage relu au plus (px, en valeur absolue) : un repère est le message le plus proche du haut
+ * de la zone, à quelques écrans au plus (une longue réponse entre deux messages) ; au-delà, la
+ * valeur est abîmée et le fil s'ouvre en bas.
+ */
+export const MAX_OFFSET = 20_000
+
 /** Où on lisait : en bas du fil, ou l'élément `itemId` à `offset` px du haut de la zone visible. */
-export type ReadingPosition =
-  | { conversation: string; bottom: true }
-  | { conversation: string; bottom: false; itemId: number; offset: number }
+export type ReadingPosition = { conversation: string; lastItemId?: number } & (
+  { bottom: true } | { bottom: false; itemId: number; offset: number }
+)
 
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
+const isId = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1
 
-/** Position relue du stockage : seulement si elle a la forme attendue, sinon rien. */
+/** Position relue du stockage : seulement si elle a la forme attendue et des valeurs plausibles. */
 export function parseReading(raw: string | null): ReadingPosition | null {
   if (!raw) return null
   let value: unknown
@@ -29,11 +37,14 @@ export function parseReading(raw: string | null): ReadingPosition | null {
   const r = value as Record<string, unknown>
   const conversation = r['conversation']
   if (typeof conversation !== 'string' || !conversation) return null
-  if (r['bottom'] === true) return { conversation, bottom: true }
+  const lastItemId = r['lastItemId']
+  const last = isId(lastItemId) ? { lastItemId } : {}
+  if (r['bottom'] === true) return { conversation, bottom: true, ...last }
   const itemId = r['itemId']
   const offset = r['offset']
-  if (!isFiniteNumber(itemId) || !Number.isInteger(itemId) || !isFiniteNumber(offset)) return null
-  return { conversation, bottom: false, itemId, offset: Math.round(offset) }
+  if (!isId(itemId) || typeof offset !== 'number' || !Number.isFinite(offset)) return null
+  if (Math.abs(offset) > MAX_OFFSET) return null
+  return { conversation, bottom: false, itemId, offset: Math.round(offset), ...last }
 }
 
 export function loadReading(): ReadingPosition | null {
@@ -78,10 +89,14 @@ export function readingAnchor(scroller: HTMLElement): { itemId: number; offset: 
 export function readingOf(
   conversation: string,
   scroller: HTMLElement | null,
-  atBottom: boolean
+  atBottom: boolean,
+  lastItemId?: number
 ): ReadingPosition {
+  const last = lastItemId ? { lastItemId } : {}
   const anchor = !atBottom && scroller ? readingAnchor(scroller) : null
-  return anchor ? { conversation, bottom: false, ...anchor } : { conversation, bottom: true }
+  return anchor
+    ? { conversation, bottom: false, ...anchor, ...last }
+    : { conversation, bottom: true, ...last }
 }
 
 /**

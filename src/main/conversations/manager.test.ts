@@ -2428,8 +2428,24 @@ describe('relance : la conversation affichée est rouverte (fiche 243, recette D
     expect(app2.manager.view(shown).summary).toMatchObject({ draft: true })
     expect(app2.manager.view(shown).summary.workspace).not.toBe(env.workspaceB)
     expect(kinds(app2.manager.view(id))).toEqual(['user', 'agent'])
-    await app2.manager.startActive()
+    const view = await app2.manager.startActive()
+    // Un avis qui nomme la conversation et son dossier, une seule fois (pas aussi celui du
+    // dossier de la nouvelle conversation, le même).
+    const notices = view.transcript.items.filter((i) => i.kind === 'notice')
+    expect(notices).toHaveLength(1)
+    expect(JSON.stringify(notices[0])).toContain('reopenFolderGone')
+    expect(JSON.stringify(notices[0])).toContain(env.workspaceB.replaceAll('\\', '\\\\'))
+    const title = app2.manager.view(id).summary.title
+    expect(title).not.toBe('')
+    expect(JSON.stringify(notices[0])).toContain(title)
     app2.manager.stopAll()
+
+    // Le dossier revient (disque monté) : au lancement suivant, la conversation est rouverte —
+    // le brouillon du lancement d'avant ne l'a pas remplacée.
+    mkdirSync(env.workspaceB, { recursive: true })
+    const app3 = env.launch()
+    expect(app3.manager.state().activeId).toBe(id)
+    app3.manager.stopAll()
 
     // Profil temporaire ou « Recommencer à neuf » : dossier de données vide, rien de retenu.
     const fresh = environment().launch()

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   launchRestore,
   loadReading,
+  MAX_OFFSET,
   parseReading,
   READING_KEY,
   readingAnchor,
@@ -43,6 +44,25 @@ describe('position de lecture retenue (fiche 319)', () => {
       bottom: false,
       itemId: 3,
       offset: -12
+    })
+  })
+
+  it('valeurs aberrantes : rien (décalage borné, identifiant positif)', () => {
+    const at = (itemId: unknown, offset: unknown) =>
+      parseReading(JSON.stringify({ conversation: 'a', itemId, offset }))
+    expect(at(3, MAX_OFFSET)).toMatchObject({ itemId: 3, offset: MAX_OFFSET })
+    expect(at(3, -MAX_OFFSET - 1)).toBeNull()
+    expect(at(3, 1e9)).toBeNull()
+    expect(at(0, 10)).toBeNull()
+    expect(at(-4, 10)).toBeNull()
+    expect(parseReading('{"conversation":"a","bottom":true,"lastItemId":-2}')).toEqual({
+      conversation: 'a',
+      bottom: true
+    })
+    expect(parseReading('{"conversation":"a","bottom":true,"lastItemId":12}')).toEqual({
+      conversation: 'a',
+      bottom: true,
+      lastItemId: 12
     })
   })
 

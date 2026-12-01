@@ -9,7 +9,9 @@ import type { Settings } from '../settings'
 import { hasFolder, NO_FOLDER } from './agentless'
 import type { ConversationRecord } from './store'
 
-type Shown = Pick<ConversationRecord, 'id' | 'archived' | 'workspace' | 'space'>
+type Shown = Pick<ConversationRecord, 'id' | 'archived' | 'workspace' | 'space'> & {
+  title?: string
+}
 
 /**
  * Dossier de la conversation disparu (fiche 319) : supprimé, déplacé, worktree nettoyé, disque
@@ -23,21 +25,33 @@ export function folderGone(record: Pick<Shown, 'workspace' | 'space'>): boolean 
 type Overrides = { profileId?: string; workspace?: string }
 
 /**
- * Identifiant de la conversation à rouvrir, ou rien : rien de retenu, plus dans l'historique,
- * archivée, son dossier disparu (fiche 319 : l'accueil plutôt qu'une conversation sans dossier),
- * ou un agent ou un dossier imposé (il gagne : nouvelle conversation avec).
+ * Conversation à rouvrir au lancement (`reopen`), ou rien : rien de retenu, plus dans l'historique,
+ * archivée, ou un agent ou un dossier imposé (il gagne : nouvelle conversation avec). Son dossier
+ * disparu (fiche 319) : rien non plus, et `folderGone` la nomme, pour l'avis du lancement.
  */
+export function launchReopen(
+  saved: string | undefined,
+  records: Iterable<Shown>,
+  overrides?: Overrides,
+  gone: (record: Shown) => boolean = folderGone
+): { reopen?: string; folderGone?: { title: string; workspace: string } } {
+  if (!saved || imposed(overrides)) return {}
+  for (const record of records) {
+    if (record.id !== saved || record.archived) continue
+    if (!gone(record)) return { reopen: record.id }
+    return { folderGone: { title: record.title ?? '', workspace: record.workspace } }
+  }
+  return {}
+}
+
+/** Identifiant de la conversation à rouvrir (`launchReopen`), ou rien. */
 export function conversationToReopen(
   saved: string | undefined,
   records: Iterable<Shown>,
   overrides?: Overrides,
   gone: (record: Shown) => boolean = folderGone
 ): string | undefined {
-  if (!saved || imposed(overrides)) return undefined
-  for (const record of records) {
-    if (record.id === saved) return record.archived || gone(record) ? undefined : record.id
-  }
-  return undefined
+  return launchReopen(saved, records, overrides, gone).reopen
 }
 
 /**

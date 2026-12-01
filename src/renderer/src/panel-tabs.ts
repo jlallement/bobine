@@ -227,3 +227,20 @@ export function hiddenPanelTabs(
     (id) => id !== 'document' && !visible.includes(id) && !unavailable.has(id)
   )
 }
+
+/**
+ * Onglets remis dans l'ordre retenu (fiche 319, conversation rouverte au lancement) : ceux de
+ * `order` à leur place relative, les autres (arrivés depuis) à droite, dans leur ordre ;
+ * « Session » reste en tête (fiche 166).
+ */
+export function orderedLike(tabs: readonly PanelTab[], order: readonly PanelTab[]): PanelTab[] {
+  const rank = (id: PanelTab) => {
+    if (id === 'session') return -1
+    const at = order.indexOf(id)
+    return at < 0 ? order.length : at
+  }
+  return tabs
+    .map((id, index) => ({ id, index }))
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index)
+    .map(({ id }) => id)
+}

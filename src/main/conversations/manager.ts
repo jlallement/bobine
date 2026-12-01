@@ -109,7 +109,7 @@ import { settleFreeDigests, syncDigest } from './free-digests'
 import type { AppToolFamily, ConversationAppTools } from '@shared/mcp'
 import { appToolsCatalog, conversationAppTools, switchedOff } from '../mcp/catalog'
 import type { AppToolModule } from '../mcp/tools'
-import { conversationToReopen, launchDraftTarget, shownToRemember } from './shown-at-launch'
+import { launchDraftTarget, launchReopen, shownToRemember } from './shown-at-launch'
 
 import type { ConversationManagerOptions } from './manager-options'
 export type { ConversationManagerOptions }
@@ -133,6 +133,8 @@ export class ConversationManager {
   private readonly beside = new Set<string>()
   /** Avis à montrer dans la première conversation affichée (dossier disparu, fichier abîmé…). */
   private readonly pendingNotices: Message[] = []
+  /** Conversation retenue gardée pendant le brouillon du lancement (dossier disparu, fiche 319). */
+  private keepShown = false
   private readonly listeners = new Set<ConversationListeners>()
   /** Travail des sous-agents déjà rejoué (fiche 053), par profil et session ; les plus récents. */
   private readonly subagentWorks = new SubagentWorks()
@@ -201,14 +203,26 @@ export class ConversationManager {
     if (!options.profiles.length) throw new Error(t('conversations.error.noProfile'))
     // Au lancement : la dernière conversation affichée, sinon une nouvelle (fiche 243).
     const saved = this.settings.shownConversation()
-    this.activeId = conversationToReopen(saved, records, options.overrides) ?? this.launchDraft()
+    const { reopen, folderGone } = launchReopen(saved, records, options.overrides)
+    // Dossier de la conversation retenue disparu (fiche 319) : l'accueil, avec un avis qui la nomme ;
+    // elle reste retenue tant qu'on n'en affiche pas une autre (disque pas encore monté).
+    if (folderGone) {
+      const { title, workspace: folder } = folderGone
+      this.pendingNotices.push({
+        key: 'conversations.notice.reopenFolderGone',
+        params: { title, folder }
+      })
+      this.keepShown = true
+    }
+    this.activeId = reopen ?? this.launchDraft(folderGone?.workspace)
   }
 
   /** Nouvelle conversation du lancement : agent et dossier imposés, réglés ou retenus. */
-  private launchDraft(): string {
+  private launchDraft(said?: string): string {
     const { profileId, wanted, fallback } = launchDraftTarget(this.settings.current, this.options)
     const { workspace, gone } = usableFolder(wanted, [fallback])
-    if (gone) this.pendingNotices.push(folderGoneMessage(gone, workspace))
+    // Même dossier que la conversation écartée (fiche 319) : déjà dit par son avis.
+    if (gone && gone !== said) this.pendingNotices.push(folderGoneMessage(gone, workspace))
     return this.createDraft(this.profileOrDefault(profileId).id, workspace).record.id
   }
 
@@ -1452,8 +1466,11 @@ export class ConversationManager {
   }
 
   private emitList(): void {
-    // Retenue pour le lancement suivant (fiche 243) : écrite si elle change.
-    this.settings.rememberShown(shownToRemember(this.conversations.get(this.activeId)))
+    // Retenue pour le lancement suivant (fiche 243) : écrite si elle change. Brouillon du lancement
+    // après un dossier disparu : la retenue reste, jusqu'à une conversation enregistrée (fiche 319).
+    const shown = this.conversations.get(this.activeId)
+    if (shown && !shown.draft) this.keepShown = false
+    if (!this.keepShown) this.settings.rememberShown(shownToRemember(shown))
     const state = this.state()
     this.options.emitList?.(state)
     for (const listener of [...this.listeners]) listener.list?.(state)
