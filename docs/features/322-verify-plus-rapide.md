@@ -16,7 +16,8 @@ après l'autre, sans cache. Élément 12 de la sélection 1.4.
 - [x] Les mêmes vérifications : documentation, ESLint, Prettier, types des traductions, les deux
       typecheck, tous les tests.
 - [x] Le même nombre de tests exécutés : 8 894 (8 888 passés, 6 sautés comme avant), 827 fichiers.
-- [x] Aucun test désactivé, aucun fichier de test ni code de l'app modifié.
+- [x] Aucun test désactivé, aucun code de l'app modifié (essais et agent factice seulement, suites
+      du 2026-12-01 ci-dessous).
 - [x] Aucune isolation perdue : chaque fichier du renderer garde son contexte, ses modules, son DOM
       et son `localStorage` (sonde ci-dessous).
 - [x] Un échec reste lisible : sortie entière de chaque étape, son code de sortie et sa durée ;
@@ -30,9 +31,9 @@ après l'autre, sans cache. Élément 12 de la sélection 1.4.
 
 1. `package.json` : `lint` découpé en `lint:eslint` et `lint:format`, chacun avec son cache
    (`--cache --cache-strategy content`, dans `node_modules/.cache/`, déjà ignoré par git).
-2. `vitest.config.ts` : le projet `renderer` en `pool: 'vmThreads'` ; les fichiers qui remplacent
-   `window` ou `document` par `vi.stubGlobal` (impossible dans un contexte VM) dans un projet
-   `renderer-forks`, détectés à chaque passage.
+2. `vitest.config.ts` : le projet `renderer` en `pool: 'vmThreads'`. D'abord avec un projet
+   `renderer-forks` pour 4 fichiers qui remplaçaient `window` ou `document` ; retiré ensuite
+   (suite 1 du journal), ces fichiers adaptés.
 3. `scripts/verify` : ESLint, Prettier, les deux typecheck et les tests en parallèle, sorties
    gardées à part puis rendues dans l'ordre ; en CI, les tests après les vérifications statiques.
 4. `AGENTS.md` : la ligne « Vérifier » dit ce qui tourne en parallèle et où sont les caches.
@@ -76,7 +77,7 @@ tests : la durée totale est celle des tests, plus 2 à 4 s.
 | ESLint (`--cache`, cache chaud) | 98 s, 129 s (sans cache, puis 1er passage qui remplit le cache) | 0,8 à 6 s | oui |
 | Prettier (`--cache`, cache chaud) | 86 s | 3 à 10 s | oui |
 | Typecheck incrémental | déjà en place : `composite` écrit les `*.tsbuildinfo` (26 s à froid, 5 à 9 s ensuite) | — | rien à changer |
-| Projet `renderer` en `vmThreads` (3 passages alternés, 2 627 tests) | forks : 115 s, 92 s, 78 s | 25 s, 41 s, 44 s | oui, sauf 4 fichiers (ci-dessous) |
+| Projet `renderer` en `vmThreads` (3 passages alternés, 2 627 tests) | forks : 115 s, 92 s, 78 s | 25 s, 41 s, 44 s | oui |
 | `isolate: false` pour le renderer | — | — | **écartée** : modules, globales et DOM partagés entre fichiers (sonde) |
 | Projet `node` (6 267 tests) en `threads` (3 passages alternés) | forks : 275 s, 255 s, 235 s | threads : 301 s, 179 s, 296 s | **écartée** : pas de gain net (le temps y est dans les vrais processus et le disque), et un risque de plus (modules natifs, `node-pty`, Windows) |
 | Projet `node` en `vmThreads` (1 passage) | forks : 238 s | 336 s, 3 rouges (dont « Paramètre invalide : device », objets d'un autre contexte) | **écartée** |
@@ -90,16 +91,14 @@ précédent a modifiés, puis les modifie. En `vmThreads` : 3 sur 3 verts. Témo
 `isolate: false` : 2 sur 3 rouges (la sonde voit bien une fuite quand il y en a une). Fichiers
 retirés après l'essai.
 
-### Pourquoi 4 fichiers restent en `forks`
+### `window` et `document` dans le pool `vmThreads`
 
 Dans un contexte VM, `window` et `document` ne se redéfinissent pas : `vi.stubGlobal('window', …)`
-y lève « Cannot redefine property » (6 essais, toujours les mêmes, dans `appearance.test.ts`,
-`useComposerRoles.test.ts`, `roles/save-as-role.test.ts`,
-`components/thread/ChildReportSaveRole.test.tsx`). Plutôt que de toucher à ces essais, la
-configuration les repère (`vi.stubGlobal` sur `window`, `document`, `location`, `top` ou `self`)
-et les joue dans le projet `renderer-forks`, comme avant. Un futur essai du même genre y part tout
-seul. Adapter ces 4 fichiers (`Object.defineProperty`, `vi.spyOn`) permettrait de retirer ce
-projet : à décider à part, ce n'était pas dans le périmètre (scripts et configuration seulement).
+y lève « Cannot redefine property ». Quatre fichiers le faisaient (6 essais) ; d'abord joués à
+part en `forks` (projet `renderer-forks`), ils ont été adaptés le jour même (journal, suite 1) :
+`vi.stubGlobal('api', …)` pour remplacer `window.api` (rendu d'origine après l'essai, ce que
+`Object.assign(window, …)` ne faisait pas), et `document.fonts` posé sur le `document` de l'essai.
+Une seule configuration du renderer.
 
 ## Journal
 
@@ -114,3 +113,38 @@ projet : à décider à part, ce n'était pas dans le périmètre (scripts et co
     déjà (2 fois, 3 maintenant). Sans effet.
   - Reste : constater `ci.yml` vert sur les trois systèmes au premier passage ; remesurer sur une
     machine calme pour avoir des chiffres absolus comparables au relevé D4.
+- **2026-12-01, suites demandées à la relecture.**
+  1. **Projet `renderer-forks` retiré.** `appearance.test.ts` pose `document.fonts` sur le
+     `document` (jsdom n'en a pas) et le retire après chaque essai ; `useComposerRoles.test.ts`,
+     `roles/save-as-role.test.ts` et `ChildReportSaveRole.test.tsx` remplacent `window.api` par
+     `vi.stubGlobal('api', …)`. Mêmes vérifications (les essais constatent que leur double est bien
+     appelé), 8 894 essais, `verify` vert.
+  2. **Trois essais instables sous charge, à la cause, sans allonger un délai.**
+     - `log.test.ts`, « erreur en boucle » : 2 000 écritures synchrones dans le journal (une
+       ligne de plus de 1 Ko par erreur, sa pile), 5 ms chacune sous charge (10 s mesurées pour
+       2 000 `appendFileSync` seuls). 60 suffisent pour une dizaine de rotations ; l'essai vérifie
+       en plus que la première erreur a quitté le journal courant et que la dernière y est.
+     - `files/file-tree.test.ts`, deux essais de la borne d'un dossier : 2 500 fichiers et 2 300
+       liens créés puis effacés (le crochet `afterEach` dépassait ses 10 s). La borne
+       (`MAX_DIR_ENTRIES`, 2 000) est ramenée à 100 pour ce fichier par `vi.mock('@shared/files')` :
+       même logique, 16 fois moins d'accès au disque.
+     - `roundtables-recette.test.ts`, « relecture trop tardive » : course contre l'horloge. Le coût
+       de l'échange d'avant s'écrivait 3 s après la réponse ; si les participants mettaient plus
+       longtemps (agents lancés sur une machine chargée), la relecture finissait avant le départ
+       de la synthèse, et le départ devenait connu. Désormais sans durée : l'échange de la mère
+       reste ouvert (`--verrou-fin-de-tour`) jusqu'aux avis, la synthèse part dès sa fin, et le
+       coût reste retenu par un nouveau verrou de l'agent factice, `--cout-bob-verrou <fichier>`
+       (écritures dans l'ordre, `verrou-fin-de-tour.mts`, essai à part, `docs/mock-agent.md`),
+       jusqu'à ce que le départ soit dit inconnu.
+     - **Preuve, 20 passages de suite** des trois (fichiers `log` et `file-tree` entiers, 39
+       essais ; l'essai du tour de table par son nom) : **20 sur 20** à charge 11 à 28, puis
+       encore **20 sur 20** pendant qu'une suite `node` complète tournait en boucle à côté
+       (charge 14 à 61).
+     - Durée des essais concernés, même charge (≈ 35), avant → après : « erreur en boucle »
+       3 530 → 137 ms ; « borne le nombre d'entrées » 2 270 → 169 ms ; « borne avant d'interroger
+       le disque » 1 841 → 90 ms ; « liens : résolus après la borne » 1 530 → 148 ms. Le
+       tour de table ne dépend plus d'aucune durée (seul reste le délai de 200 ms de l'app, qu'une
+       machine chargée ne peut que faire expirer, ce que l'essai attend).
+     - Honnêtement : sous cette charge-là (au plus 67), les **anciennes** versions ont aussi passé
+       10 sur 10 ; les rouges du soir venaient de charges de 60 à 120. La preuve est donc la cause
+       retirée (moins de disque, plus de course contre l'horloge), pas une reproduction du rouge.
