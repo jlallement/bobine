@@ -86,7 +86,8 @@ const FOCUS_EXEMPT: Record<string, string> = {
   '.theme-choice': 'vignette du thème : anneau sur la vignette (.theme-thumb)',
   '.chip': 'focus à la souris seulement (:not(:focus-visible))',
   '[data-work-anchor]': 'focus à la souris seulement (:not(:focus-visible))',
-  '.file-code': 'zone de code défilante, pas un contrôle'
+  '.file-code': 'zone de code défilante, pas un contrôle',
+  '.onboarding-title': 'titre d’étape focalisé (tabIndex -1), pas un contrôle'
 }
 
 describe('focus par bordure et contraste élevé des contrôles (revue de la fiche 321)', () => {
