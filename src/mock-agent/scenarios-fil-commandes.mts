@@ -13,7 +13,8 @@ let said = 0
 /** Une phrase de l'agent, message ACP à part. */
 const say = (text: string): Step => ({ kind: 'text', text, messageId: `fil-msg-${++said}` })
 
-function command(i: number): Step[] {
+/** Une commande ; `ticks` : sa durée en pas (20 : environ 1 s au délai par défaut). */
+function command(i: number, ticks = 20): Step[] {
   const toolCallId = `fil_cmd_${i}`
   const commandText = `rg -n "useThread" src/module-${i} | head -20`
   const failed = i === FAIL
@@ -29,7 +30,7 @@ function command(i: number): Step[] {
         rawInput: { command: commandText, description: `Module ${i}` }
       }
     },
-    { kind: 'pause', ticks: 20 },
+    { kind: 'pause', ticks },
     {
       kind: 'update',
       update: {
@@ -41,13 +42,15 @@ function command(i: number): Step[] {
             type: 'content',
             content: {
               type: 'text',
-              text: failed ? `rg: src/module-${i}: No such file or directory\n` : `${i * 3} résultats\n`
+              text: failed
+                ? `rg: src/module-${i}: No such file or directory\n`
+                : `${i * 3} résultats\n`
             }
           }
         ]
       }
     },
-    { kind: 'pause', ticks: 6 }
+    { kind: 'pause', ticks: Math.ceil(ticks / 4) }
   ]
 }
 
@@ -98,13 +101,25 @@ const authorized: Step[] = [
 ]
 
 export const filCommandesScenarios: Record<string, Scenario> = {
+  'fil-f-court': {
+    description: 'Fil regroupé : 8 commandes rapides, chacune précédée d’une phrase (parcours)',
+    steps: [
+      intro(),
+      ...range(8, (i) => [say(`Je regarde le module ${i}.`), ...command(i, 2)]),
+      say('Huit modules parcourus : rien à signaler.\n\nLes appels sont tous dans des effets.')
+    ]
+  },
   'fil-a-commandes-seules': {
     description: 'Fil regroupé : 40 commandes enchaînées sans texte entre elles (une en échec)',
     steps: [intro(), ...range(N, command), outro()]
   },
   'fil-b-commandes-texte': {
     description: 'Fil regroupé : 40 commandes, chacune précédée d’une phrase (« Je regarde… »)',
-    steps: [intro(), ...range(N, (i) => [say(`Je regarde le module ${i}.`), ...command(i)]), outro()]
+    steps: [
+      intro(),
+      ...range(N, (i) => [say(`Je regarde le module ${i}.`), ...command(i)]),
+      outro()
+    ]
   },
   'fil-c-commandes-reflexions': {
     description:

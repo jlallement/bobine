@@ -1,0 +1,52 @@
+/**
+ * Narration d'un tour (fiche 313) : ce qui peut entrer dans un groupe d'outils (fiche 047) sans
+ * rien cacher d'important. Une réflexion, ou une phrase de l'agent courte et sans structure :
+ * « Je regarde le module 22. ». Tout le reste (texte long, liste, titre, bloc de code, citation,
+ * tableau, question) reste dans le fil. La place dans le fil (entre deux outils, jamais la réponse
+ * du tour) est décidée par `groupTools`.
+ */
+import type { TranscriptItem } from './transcript'
+
+export type NarrationItem = Extract<TranscriptItem, { kind: 'agent' | 'thought' }>
+
+/** Longueur au plus d'une phrase de narration (caractères, espaces au bord retirés). */
+export const NARRATION_MAX = 200
+
+/**
+ * Début de ligne qui fait d'un texte autre chose qu'une phrase (Markdown) : titre, liste à puces
+ * ou numérotée, citation, tableau, bloc de code, règle, image, HTML.
+ */
+const STRUCTURE = /^(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||```|~~~|-{3,}|\*{3,}|_{3,}|!\[|<[a-zA-Z/])/
+
+/** Le texte, code en ligne (`…`) retiré : un `?` dans du code n'est pas une question. */
+const withoutInlineCode = (text: string) => text.replace(/`[^`]*`/g, '')
+
+/** Une phrase de l'agent assez courte et simple pour entrer dans un groupe (règle 1). */
+export function isShortSentence(text: string): boolean {
+  const line = text.trim()
+  if (line.length === 0 || line.length > NARRATION_MAX) return false
+  // Une seule ligne : aucun retour à la ligne, même `\r` ou séparateur Unicode.
+  if (/[\r\n\u2028\u2029]/.test(line)) return false
+  if (STRUCTURE.test(line)) return false
+  // Question : aucun point d'interrogation hors du code (latin, pleine chasse, arabe, grec).
+  return !/[?\uFF1F\u061F\u037E]/.test(withoutInlineCode(line))
+}
+
+/** Réflexion, ou phrase courte de l'agent (règle 1 de la fiche 313). */
+export function isNarration(item: TranscriptItem): item is NarrationItem {
+  if (item.kind === 'thought') return item.text.trim().length > 0
+  return item.kind === 'agent' && isShortSentence(item.text)
+}
+
+/**
+ * La phrase sans sa mise en forme Markdown en ligne, pour la ligne d'un groupe (règle 2) et la
+ * recherche dans le fil (règle 6) : code (`…`), gras, italique, barré, liens (`[texte](adresse)`).
+ */
+export function plainSentence(text: string): string {
+  return text
+    .trim()
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(^|[^\w*])[*_](?=\S)([^*_]+?)(?<=\S)[*_](?![\w*])/g, '$1$2')
+}

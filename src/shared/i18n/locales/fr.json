@@ -56,6 +56,7 @@
     "scheduledTip": "Exécution planifiée de « {{name}} »"
   },
   "toolGroup": {
+    "saidSeparator": " · ",
     "running": "en cours",
     "completed": "terminé",
     "failed_one": "{{count}} échec",

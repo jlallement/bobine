@@ -1,24 +1,37 @@
-import { Ban, Check, ChevronRight, Layers, LoaderCircle, ShieldX, X } from 'lucide-react'
-import { memo, useContext } from 'react'
+import { Ban, Brain, Check, ChevronRight, Layers, LoaderCircle, ShieldX, X } from 'lucide-react'
+import { memo, useContext, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { plainSentence, type NarrationItem } from '@shared/narration'
 import type { TerminalState } from '@shared/terminal-output'
-import { toolGroupState, toolGroupSummary, type ToolItem } from '@shared/tool-groups'
+import {
+  toolGroupState,
+  toolGroupSummary,
+  type GroupMember,
+  type ToolItem
+} from '@shared/tool-groups'
+import { findMatches } from '../../thread-find'
+import { FindQueryContext } from './CappedText'
+import { Markdown } from './Markdown'
 import { ToolCall, ToolImages, WorkspaceContext, type RespondPermission } from './ToolCall'
 import { appToolText } from '@shared/app-tools'
 import { toolText } from '@shared/tool-label'
 import { DiscussionContext } from '../discussion/DocumentCards'
 
 /**
- * Outils consécutifs regroupés (fiche 047) : une ligne de résumé, les cartes au dépliage. L'outil en
- * cours reste nommé, et les dernières captures restent visibles sans déplier.
+ * Outils regroupés (fiche 047) : une ligne de résumé, les cartes au dépliage. L'outil en cours
+ * reste nommé, et les dernières captures restent visibles sans déplier. La narration entre deux
+ * outils (fiche 313) se relit au dépliage, à sa place ; la dernière phrase est sur la ligne.
  */
 export const ToolGroup = memo(
   function ToolGroup({
     items,
+    members = items,
     terminals,
     onRespond
   }: {
     items: ToolItem[]
+    /** Outils et narration, dans l'ordre du fil (fiche 313) ; par défaut, les outils seuls. */
+    members?: GroupMember[]
     terminals: Record<string, TerminalState>
     onRespond: RespondPermission
   }) {
@@ -28,20 +41,30 @@ export const ToolGroup = memo(
     const documents = useContext(DiscussionContext) ? t('discussion.documents.tab') : undefined
     const { running, failed, refused, cancelled } = toolGroupState(items)
     const images = items.findLast((item) => item.images?.length)?.images
+    // Dernière phrase de l'agent dans le groupe : lisible sur la ligne (fiche 313, règle 2).
+    const said = members.findLast((m): m is NarrationItem => m.kind === 'agent')
+    const details = useFoundOpen(members)
     return (
       <div className="tool-group" data-testid="tool-group" data-count={items.length}>
-        <details className="tool">
+        <details className="tool" ref={details}>
           <summary className="tool-row">
             <Layers size={15} className="tool-icon" />
             <span className="tool-title" data-testid="tool-group-summary">
               {toolGroupSummary(items)}
-              {running && (
-                <span className="tool-group-current">
-                  {' — '}
-                  {running.appTool
-                    ? appToolText(running.appTool)
-                    : toolText(running, workspace, documents)}
+              {said ? (
+                <span className="tool-group-said" data-testid="tool-group-said">
+                  {t('toolGroup.saidSeparator')}
+                  {plainSentence(said.text)}
                 </span>
+              ) : (
+                running && (
+                  <span className="tool-group-current">
+                    {' — '}
+                    {running.appTool
+                      ? appToolText(running.appTool)
+                      : toolText(running, workspace, documents)}
+                  </span>
+                )
               )}
             </span>
             <GroupState
@@ -53,31 +76,94 @@ export const ToolGroup = memo(
             <ChevronRight size={14} className="chevron tool-icon" />
           </summary>
           <div className="tool-group-items">
-            {items.map((item) => (
-              <ToolCall
-                key={item.id}
-                item={item}
-                terminal={item.terminalId ? terminals[item.terminalId] : undefined}
-                onRespond={onRespond}
-                hideImages
-              />
-            ))}
+            {members.map((item) =>
+              item.kind === 'tool' ? (
+                <GroupedTool
+                  key={item.id}
+                  item={item}
+                  terminal={item.terminalId ? terminals[item.terminalId] : undefined}
+                  onRespond={onRespond}
+                />
+              ) : (
+                <Narration key={item.id} item={item} />
+              )
+            )}
           </div>
         </details>
         {images && <ToolImages images={images} />}
       </div>
     )
   },
-  // Même groupe tant que ses outils, leurs terminaux et la réponse aux autorisations sont les mêmes.
+  // Même groupe tant que ses outils, sa narration, leurs terminaux et la réponse aux autorisations
+  // sont les mêmes.
   (a, b) =>
     a.onRespond === b.onRespond &&
     a.items.length === b.items.length &&
+    (a.members ?? a.items).length === (b.members ?? b.items).length &&
+    (a.members ?? a.items).every((member, i) => member === (b.members ?? b.items)[i]) &&
     a.items.every(
       (item, i) =>
         item === b.items[i] &&
         (!item.terminalId || a.terminals[item.terminalId] === b.terminals[item.terminalId])
     )
 )
+
+/**
+ * Carte d'un outil du groupe : seule celle qui change refait son rendu. Un groupe narré peut
+ * compter des dizaines de commandes (fiche 313) ; la fin de l'une ne redessine pas les autres.
+ */
+const GroupedTool = memo(function GroupedTool({
+  item,
+  terminal,
+  onRespond
+}: {
+  item: ToolItem
+  terminal: TerminalState | undefined
+  onRespond: RespondPermission
+}) {
+  return <ToolCall item={item} terminal={terminal} onRespond={onRespond} hideImages />
+})
+
+/**
+ * Recherche dans le fil (fiche 086) : une phrase repliée dans le groupe qui correspond l'ouvre
+ * (fiche 313, règle 6). Le groupe reste ouvert ensuite, comme ouvert à la main.
+ */
+function useFoundOpen(members: readonly GroupMember[]) {
+  const query = useContext(FindQueryContext)?.trim()
+  const found =
+    !!query &&
+    members.some(
+      (member) =>
+        member.kind === 'agent' && findMatches(plainSentence(member.text), query).length > 0
+    )
+  const details = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (found && details.current && !details.current.open) details.current.open = true
+  }, [found])
+  return details
+}
+
+/** Narration d'un groupe déplié (fiche 313) : la phrase à sa place, la réflexion repliée. */
+function Narration({ item }: { item: NarrationItem }) {
+  const { t } = useTranslation()
+  if (item.kind === 'thought') {
+    return (
+      <details className="thought tool-group-thought" data-testid="tool-group-thought">
+        <summary>
+          <Brain size={14} />
+          {t('transcript.thought')}
+          <ChevronRight size={13} className="chevron" />
+        </summary>
+        <div className="thought-body">{item.text}</div>
+      </details>
+    )
+  }
+  return (
+    <div className="tool-group-narration" data-testid="tool-group-narration" data-item-id={item.id}>
+      <Markdown text={item.text} />
+    </div>
+  )
+}
 
 function GroupState({
   running,

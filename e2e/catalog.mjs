@@ -2047,6 +2047,19 @@ export const SUITES = [
     ]
   },
   {
+    name: 'fil-regroupe',
+    file: 'fil-regroupe.mjs',
+    run: 'filRegroupeSuite',
+    themes: BOTH,
+    sources: [
+      ...TOOLS,
+      'src/shared/narration.ts',
+      `${C}thread/Transcript.tsx`,
+      `${R}useThreadFind.ts`,
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
+  },
+  {
     name: 'long-thread',
     file: 'long-thread.mjs',
     run: 'longThreadSuite',
@@ -2454,7 +2467,15 @@ export const SUITES = [
     file: 'parcours-longue.mjs',
     run: 'parcoursLongueSuite',
     themes: BOTH,
-    sources: [...PARCOURS, ...PANEL, ...REPLAY, `${R}useThreadScroll.ts`]
+    sources: [
+      ...PARCOURS,
+      ...PANEL,
+      ...REPLAY,
+      ...TOOLS,
+      `${R}useThreadScroll.ts`,
+      // Étape « commandes narrées » (fiche 313).
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
   },
   {
     name: 'parcours-pannes',
