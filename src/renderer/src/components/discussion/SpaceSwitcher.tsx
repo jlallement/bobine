@@ -10,8 +10,9 @@ const SPACES: readonly ConversationSpace[] = ['code', 'discussion']
 
 /**
  * Sélecteur d'espace en tête de la barre latérale (fiche 224) : Code | Discussion. Motif d'onglets
- * (fiche 321) : un seul arrêt de Tab, l'onglet choisi ; les flèches, Début et Fin passent à
- * l'autre, qui est choisi aussitôt.
+ * à activation manuelle (fiche 321, APG, changement lourd) : un seul arrêt de Tab, l'onglet
+ * choisi ; les flèches, Début et Fin ne font que déplacer le focus ; Entrée ou Espace choisit
+ * (le bouton). Choisir aussitôt ouvrait l'espace, dont la saisie prenait le focus.
  */
 export function SpaceSwitcher(props: {
   space: ConversationSpace
@@ -20,7 +21,9 @@ export function SpaceSwitcher(props: {
   const { t } = useTranslation()
   const buttons = useRef(new Map<ConversationSpace, HTMLButtonElement | null>())
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const at = SPACES.indexOf(props.space)
+    // Depuis l'onglet qui a le focus (pas forcément le choisi).
+    const focused = SPACES.find((space) => buttons.current.get(space) === document.activeElement)
+    const at = SPACES.indexOf(focused ?? props.space)
     const next =
       event.key === 'ArrowRight' || event.key === 'ArrowDown'
         ? SPACES[(at + 1) % SPACES.length]
@@ -33,7 +36,6 @@ export function SpaceSwitcher(props: {
               : undefined
     if (!next) return
     event.preventDefault()
-    if (next !== props.space) props.onChoose(next)
     buttons.current.get(next)?.focus()
   }
   const tab = (space: ConversationSpace, icon: React.ReactNode, command: string) => (

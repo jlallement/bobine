@@ -101,6 +101,27 @@ export async function accessibiliteSuite(scheme) {
       )
       await sweep(ui, 'accueil', seen)
 
+      // Onglets Code | Discussion (motif d'onglets, activation manuelle) : Tab jusqu'à l'onglet,
+      // Flèche droite : le focus reste sur un onglet, l'espace ne change pas.
+      await ui.ev(`document.activeElement?.blur()`)
+      let onTab = false
+      for (let i = 0; i < 30 && !onTab; i++) {
+        await ui.press('Tab')
+        onTab = await ui.ev(`document.activeElement?.getAttribute('role') === 'tab'`)
+      }
+      check(onTab, 'Tab mène aux onglets Code | Discussion')
+      await ui.arrow('ArrowRight')
+      await new Promise((r) => setTimeout(r, 300))
+      const tabs = await ui.ev(`({
+        role: document.activeElement?.getAttribute('role'),
+        focused: document.activeElement?.dataset.testid,
+        code: ${ui.$('space-code')}.getAttribute('aria-selected')
+      })`)
+      check(
+        tabs.role === 'tab' && tabs.focused === 'space-discussion' && tabs.code === 'true',
+        `Flèche droite : focus sur l’onglet Discussion, rien de choisi (${tabs.focused})`
+      )
+
       // Fin de tour annoncée (Ac2) : la région est là avant, vide, puis dit « Réponse terminée ».
       const live = ui.$('turn-done-live')
       await ui.send('Bonjour')

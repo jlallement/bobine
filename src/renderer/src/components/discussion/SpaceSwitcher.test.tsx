@@ -19,22 +19,46 @@ describe('SpaceSwitcher : motif d’onglets', () => {
     expect(tab(/Discussion/).tabIndex).toBe(-1)
   })
 
-  it('flèches, Début, Fin : l’autre onglet, choisi et focalisé', () => {
+  it('flèches, Début, Fin : le focus seul se déplace ; Entrée ou Espace (le clic) choisit', () => {
     render(<Harness />)
     tab(/Code/).focus()
     fireEvent.keyDown(tab(/Code/), { key: 'ArrowRight' })
-    expect(tab(/Discussion/).getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(tab(/Discussion/))
-    expect(tab(/Discussion/).tabIndex).toBe(0)
-    expect(tab(/Code/).tabIndex).toBe(-1)
+    // Rien de choisi : l'espace ne change pas, l'arrêt de Tab reste sur l'onglet choisi.
+    expect(tab(/Code/).getAttribute('aria-selected')).toBe('true')
+    expect(tab(/Discussion/).getAttribute('aria-selected')).toBe('false')
     fireEvent.keyDown(tab(/Discussion/), { key: 'ArrowRight' })
     expect(document.activeElement).toBe(tab(/Code/))
     fireEvent.keyDown(tab(/Code/), { key: 'End' })
     expect(document.activeElement).toBe(tab(/Discussion/))
     fireEvent.keyDown(tab(/Discussion/), { key: 'Home' })
-    expect(tab(/Code/).getAttribute('aria-selected')).toBe('true')
-    // Une autre touche ne change rien.
-    fireEvent.keyDown(tab(/Code/), { key: 'a' })
-    expect(tab(/Code/).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tab(/Code/))
+    fireEvent.keyDown(tab(/Code/), { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(tab(/Discussion/))
+    // Entrée ou Espace sur un bouton : son clic, qui choisit.
+    fireEvent.click(tab(/Discussion/))
+    expect(tab(/Discussion/).getAttribute('aria-selected')).toBe('true')
+    expect(tab(/Discussion/).tabIndex).toBe(0)
+    expect(tab(/Code/).tabIndex).toBe(-1)
+  })
+
+  it('choisir n’enlève pas le focus de l’onglet, même si l’espace ouvert prend le focus après', () => {
+    // L'espace choisi monte une saisie à focus automatique (comme dans l'app) : seul le clic
+    // (Entrée, Espace) y mène, jamais une flèche.
+    function App() {
+      const [space, setSpace] = useState<ConversationSpace>('code')
+      return (
+        <>
+          <SpaceSwitcher space={space} onChoose={setSpace} />
+          <textarea key={space} autoFocus aria-label={`Saisie ${space}`} />
+        </>
+      )
+    }
+    render(<App />)
+    tab(/Code/).focus()
+    fireEvent.keyDown(tab(/Code/), { key: 'ArrowRight' })
+    expect(document.activeElement?.getAttribute('role')).toBe('tab')
+    fireEvent.click(tab(/Discussion/))
+    expect(document.activeElement).toBe(screen.getByLabelText('Saisie discussion'))
   })
 })
