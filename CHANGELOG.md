@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Amélioré
+
+- Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.
