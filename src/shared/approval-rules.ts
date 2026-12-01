@@ -5,6 +5,7 @@
  * avec Bob IDE et Bob Shell. Le main lit et écrit le fichier ; le renderer ne voit que ces types.
  */
 import { shellParts } from './shell-parts.ts'
+import { analyseWrappers, type Match, type WrapperAnalysis } from './command-wrappers.ts'
 
 /** Groupes d'outils de Bob (documentation IBM, « approval settings »). */
 export const APPROVAL_GROUPS = [
@@ -248,12 +249,83 @@ export function deniedPart(
   lists: { allowed: readonly string[]; denied: readonly string[] },
   workspace?: string
 ): string | undefined {
+  return analyseRules(command, lists, workspace).denied
+}
+
+/** Ce que les règles « refusé partout » disent d'une commande lancée par un outil de l'app. */
+export interface CommandRuleVerdict {
+  /**
+   * `denied` : une partie est refusée, la commande ne part pas. `unsure` (fiche 318) : une partie
+   * ne se lit pas avec certitude (enveloppe inconnue, nom calculé…) ; la carte d'accord est
+   * montrée à chaque fois, sans accord retenu.
+   */
+  kind: 'denied' | 'unsure'
+  /** La partie en cause, telle que lue. */
+  part: string
+}
+
+/** Verdict des règles « refusé partout » ; `undefined` : rien de refusé ni de douteux. */
+export function commandRuleVerdict(
+  command: string,
+  lists: { allowed: readonly string[]; denied: readonly string[] },
+  workspace?: string
+): CommandRuleVerdict | undefined {
+  const { denied, unsure } = analyseRules(command, lists, workspace)
+  if (denied !== undefined) return { kind: 'denied', part: denied }
+  return unsure !== undefined ? { kind: 'unsure', part: unsure } : undefined
+}
+
+function analyseRules(
+  command: string,
+  lists: { allowed: readonly string[]; denied: readonly string[] },
+  workspace?: string
+): WrapperAnalysis {
   // Les parties telles que Bob les compare, puis toutes celles que le shell pourrait lancer
   // (fiche 302) : `true & rm x`, `{ rm x; }`, `echo $(rm x)` ne cachent plus une partie refusée.
   const strict = shellParts(command).filter((part) => !isCdTo(part, workspace))
-  return [...commandParts(command, workspace), ...strict].find(
+  const denied = [...commandParts(command, workspace), ...strict].find(
     (part) => commandCoverage(part, lists.allowed, lists.denied) === 'denied'
   )
+  if (denied !== undefined) return { denied }
+  // Sans règle de refus, rien à chercher plus loin (ni doute à lever).
+  if (lists.denied.length === 0) return {}
+  // Puis à travers les enveloppes (fiche 318) : `sudo rm x`, `sh -c "rm x"`, `/bin/rm x`…
+  return analyseWrappers(command, (words, dynamic) =>
+    isCdTo(words.join(' '), workspace) ? undefined : wordsMatch(words, dynamic, lists)
+  )
+}
+
+/**
+ * Une commande lue mot à mot face aux listes : refusée comme le dit `commandCoverage`, ou douteuse
+ * si une règle de refus de plusieurs mots pourrait la couvrir selon la valeur d'un mot calculé
+ * (`git push $FLAG` face à `git push --force`).
+ */
+function wordsMatch(
+  words: readonly string[],
+  dynamic: readonly boolean[],
+  lists: { allowed: readonly string[]; denied: readonly string[] }
+): Match {
+  if (commandCoverage(words.join(' '), lists.allowed, lists.denied) === 'denied') return 'denied'
+  // Nom écrit dans une autre casse (`RM -rf x`) : macOS (disque insensible à la casse par
+  // défaut) lance le même programme. Comparé avec le nom tel que la règle l'écrit.
+  const [name = '', ...args] = words
+  for (const rule of lists.denied) {
+    const first = rule.trim().split(/\s+/)[0] ?? ''
+    if (first === name || first.toLowerCase() !== name.toLowerCase()) continue
+    if (commandCoverage([first, ...args].join(' '), lists.allowed, lists.denied) === 'denied') {
+      return 'denied'
+    }
+  }
+  // `commandCoverage` découpe sur les blancs : un mot entre guillemets avec une espace (`'a b'`)
+  // compte pour plusieurs, comme Bob le lirait dans le texte.
+  for (const rule of lists.denied) {
+    const r = rule.trim().split(/\s+/).filter(Boolean)
+    for (let k = 0; k < r.length && k < words.length; k++) {
+      if (dynamic[k]) return 'unsure'
+      if (words[k] !== r[k]) break
+    }
+  }
+  return undefined
 }
 
 /** Séparateurs de commandes que Bob compare une à une (`&&`, `||`, `;`, `|`, retour à la ligne). */

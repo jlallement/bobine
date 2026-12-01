@@ -53,15 +53,25 @@ class Scanner {
   private readonly text: string
   /** `#` en début de mot commence un commentaire (lecture de bash), ou se lit à la lettre (zsh). */
   private readonly comments: boolean
+  /**
+   * Fiche 318 : une substitution laisse une marque `$(…)` dans la commande qui la contient, au
+   * lieu de la couper en deux (`$(echo rm) -rf x` : le nom de la commande n'est pas connu).
+   */
+  private readonly marks: boolean
+  /** Commandes interrompues par une substitution ouverte (`marks`), reprises à sa fin. */
+  private readonly outer: string[] = []
 
-  constructor(text: string, comments: boolean) {
+  constructor(text: string, comments: boolean, marks = false) {
     this.text = text
     this.comments = comments
+    this.marks = marks
   }
 
   run(): string[] {
     for (let i = 0; i < this.text.length; i = this.step(i));
     this.flush()
+    // Substitution restée ouverte : les commandes qui la contenaient comptent aussi.
+    this.parts.push(...this.outer.splice(0))
     return this.parts
   }
 
@@ -72,6 +82,20 @@ class Scanner {
   private flush(): void {
     this.parts.push(this.current)
     this.current = ''
+  }
+
+  /** Début d'une substitution : sa commande commence ; celle qui la contient est gardée (`marks`). */
+  private open(): void {
+    if (this.marks) {
+      this.outer.push(this.current)
+      this.current = ''
+    } else this.flush()
+  }
+
+  /** Fin d'une substitution : la commande qui la contient reprend, marquée (`marks`). */
+  private close(): void {
+    this.flush()
+    if (this.marks) this.current = (this.outer.pop() ?? '') + '$(…)'
   }
 
   /** Lit le caractère `i` ; rend la position suivante. */
@@ -90,9 +114,13 @@ class Scanner {
       return i + 2
     }
     if (c === '`') {
-      if (context === 'backtick') this.stack.pop()
-      else this.stack.push('backtick')
-      this.flush()
+      if (context === 'backtick') {
+        this.stack.pop()
+        this.close()
+      } else {
+        this.stack.push('backtick')
+        this.open()
+      }
       return i + 1
     }
     // Expression arithmétique `$(( … ))` : des noms de variables, pas des commandes.
@@ -106,7 +134,7 @@ class Scanner {
     }
     if (c === '$' && text[i + 1] === '(') {
       this.stack.push('substitution')
-      this.flush()
+      this.open()
       return i + 2
     }
     if (context === 'double') {
@@ -134,8 +162,10 @@ class Scanner {
       return i + 1
     }
     if (c === ')') {
-      if (this.context === 'substitution' || this.context === 'subshell') this.stack.pop()
-      this.flush()
+      const closing = this.context
+      if (closing === 'substitution' || closing === 'subshell') this.stack.pop()
+      if (closing === 'substitution') this.close()
+      else this.flush()
       return i + 1
     }
     if (c === '<' && text[i + 1] === '<' && text[i + 2] !== '<') return this.heredoc(i)
@@ -234,4 +264,16 @@ export function shellParts(command: string): string[] {
     .filter(Boolean)
   const all = parts.flatMap((p) => [p, bare(p)]).filter(Boolean)
   return [...new Set(all)]
+}
+
+/**
+ * Commandes simples de `command` pour l'analyse des enveloppes (fiche 318) : même découpage que
+ * `shellParts` (deux lectures des commentaires, heredocs sautés), texte brut (guillemets et
+ * espaces gardés, pour être relu mot à mot), une substitution laissant la marque `$(…)` dans la
+ * commande qui la contient (et sa propre commande à part).
+ */
+export function shellCommands(command: string): string[] {
+  const read = (comments: boolean) => new Scanner(command, comments, true).run()
+  const parts = [...read(false), ...(command.includes('#') ? read(true) : [])]
+  return [...new Set(parts.map((p) => p.trim()).filter(Boolean))]
 }
