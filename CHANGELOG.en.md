@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixed
+
+- No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.

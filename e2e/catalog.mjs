@@ -1182,6 +1182,28 @@ export const SUITES = [
     ]
   },
   {
+    // Modèle courant absent de la liste de l'agent (fiche 314) : conversation et essai de l'accueil.
+    name: 'modele-absent',
+    file: 'modele-absent.mjs',
+    run: 'modeleAbsentSuite',
+    themes: BOTH,
+    sources: [
+      `${C}common/ModelMenu.tsx`,
+      `${C}composer/Composer.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/BlockerPanel.tsx`,
+      `${C}onboarding/`,
+      `${R}model-chip.css`,
+      `${R}composer-view.ts`,
+      'src/main/agent/model-missing.ts',
+      'src/main/agent/session-controls.ts',
+      'src/main/agent/turn-auth.ts',
+      'src/main/onboarding/',
+      'src/shared/onboarding.ts',
+      'src/mock-agent/scenarios-modele-absent.mts'
+    ]
+  },
+  {
     name: 'libelles',
     file: 'libelles.mjs',
     run: 'libellesSuite',

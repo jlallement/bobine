@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrigé
+
+- Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.

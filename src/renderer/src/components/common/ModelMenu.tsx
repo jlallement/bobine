@@ -20,6 +20,7 @@ import type { ControlValue, SessionControl } from '@shared/agent'
 import { modelProvider, shortModelName } from '@shared/models'
 import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
+import '../../model-chip.css'
 
 export { modelProvider, shortModelName }
 

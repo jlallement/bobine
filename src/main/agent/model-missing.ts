@@ -11,17 +11,23 @@ import type { AgentProfile } from './profiles'
 import { missingModel } from './session-controls'
 import { t } from 'i18next'
 
+/** L'hôte d'agent : le nom de l'agent dans l'avis, et où l'émettre. */
+interface WatchHost {
+  profile: Pick<AgentProfile, 'label'>
+  emit: (event: AgentEvent) => void
+}
+
 export class ModelMissingWatch {
   /** Valeur déjà signalée ; oubliée dès qu'un modèle proposé est en place. */
   private noticed: string | undefined
 
-  constructor(
-    private readonly controls: () => readonly SessionControl[] = () => [],
-    private readonly host?: {
-      profile: Pick<AgentProfile, 'label'>
-      emit: (event: AgentEvent) => void
-    }
-  ) {}
+  private readonly controls: () => readonly SessionControl[]
+  private readonly host: WatchHost | undefined
+
+  constructor(controls: () => readonly SessionControl[] = () => [], host?: WatchHost) {
+    this.controls = controls
+    this.host = host
+  }
 
   /** Réglages de la session relus : l'avis part s'il est dû (hôte d'agent). */
   check(): void {
