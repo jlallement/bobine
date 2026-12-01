@@ -60,7 +60,7 @@ export interface InitialControlsInput {
  * `session/set_config_option`. Rend les options annoncées en réponse, ou `undefined` pour un mode.
  */
 export async function sendControl(
-  connection: ClientConnection,
+  connection: Pick<ClientConnection, 'agent'>,
   request: { sessionId: string; id: string; value: ControlValue; fromModes: boolean }
 ): Promise<SessionConfigOption[] | undefined> {
   const { sessionId, id: configId, value } = request

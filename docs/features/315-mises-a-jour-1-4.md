@@ -20,10 +20,12 @@ et TypeScript 7 sont exclus de la 1.4.
 - [x] Avis de licence régénérés (`pnpm build && pnpm third-party-notices`, `--check` vert).
 - [x] Plancher inchangé : `scripts/electron-floor.json` reste à 45.2.3 (ADR-0074, fiche 288).
 - [x] Textes qui citaient 45.4.1 comme version du projet mis à jour.
-- [ ] Lot B : SDK ACP 2.12.0, tout par `src/shared/acp-sdk.mts` (ADR-0038).
-- [ ] Aucune chaîne envoyée pour une option booléenne (`session-controls.ts`).
-- [ ] Sondes `pnpm bob-probe` et `pnpm opencode-probe --offline`, sans vrai modèle.
-- [ ] Ligne « SDK ACP 2.12 » dans `docs/acp.md`.
+- [x] Lot B : SDK ACP 2.12.0, tout par `src/shared/acp-sdk.mts` (ADR-0038).
+- [x] Aucune chaîne envoyée pour une option booléenne (`session-controls.ts`) : essai contre
+      l'agent factice (`initial-controls.test.ts`).
+- [x] `pnpm opencode-probe --offline`, sans modèle : contrat 12/12.
+- [ ] `pnpm bob-probe` : non lancée (vrai Bob, lecture de `~/.bob`), à lancer par Jérôme.
+- [x] Ligne « SDK ACP 2.12 » dans `docs/acp.md`.
 - [ ] `./scripts/verify` vert ; suite e2e complète en local (`pnpm build && pnpm e2e
       --if-needed`) ; `pnpm package --dry-run`.
 
@@ -45,9 +47,28 @@ Un commit par lot. Aucune nouvelle dépendance ; seulement les montées listées
 | `mermaid` | 12.3.0 | **12.4.0** | 2026-11-27 | interface |
 | `lucide-react` | 1.77.0 | **1.84.0** | 2026-11-29 | interface |
 | `@types/react` | 19.3.0 | **19.3.3** | 2026-11-25 | non (types) |
+| `@agentclientprotocol/sdk` (lot B) | 2.9.1 | **2.12.0** (schéma 1.35) | 2026-11-24 | main |
 
 Mermaid 12.4.1 et lucide-react 1.85.0, publiées le jour même (2026-12-01), ne sont pas prises :
 la feuille de route vise 12.4 et le délai de pnpm (ADR-0057, point 2) les écarterait.
+
+## SDK ACP 2.9.1 → 2.12.0 (schéma 1.34 → 1.35)
+
+Notes de la feuille de route relues ; `dist/` des deux versions comparés (types et validateurs
+zod) :
+
+- **Types v1** (entrée instable, celle de l'app) : un seul ajout, `sessionId` et `toolCallId`
+  facultatifs sur la requête instable `mcp/message` (MCP sur ACP, 2.10). Non utilisé. `tsc` passe
+  sans changement de code.
+- **Validation** (`core/schema-deserialize.js`, `untaggedFallback`) : côté agent, un
+  `session/set_config_option` `{ type: "boolean", value: "on" }` est refusé (`-32602`) au lieu
+  d'être lu comme l'identifiant `"on"` ; un serveur MCP dont le `type` n'est ni absent ni `"stdio"`
+  n'est plus pris pour un serveur stdio. L'app envoie `type: "boolean"` seulement avec un booléen
+  (`sendControl`, `initial-controls.ts`) et refuse avant l'envoi une chaîne pour un réglage
+  booléen (`isValidValue`, `session-controls.ts`, déjà essayé) ; son seul serveur MCP est `http`
+  (`src/main/mcp/tools.ts`).
+- 2.11 (décision d'admission), 2.12 (annulation du résolveur d'attribution), MCP sur ACP : API du
+  SDK que l'app n'appelle pas. Schéma v2 (`2.0.0-beta.4`) : non utilisé.
 
 ## Journal
 
@@ -63,3 +84,14 @@ la feuille de route vise 12.4 et le délai de pnpm (ADR-0057, point 2) les écar
   Chromium 156.0.8078.109, Node 24.22.3. Ensuite : essais 827/827 fichiers verts, lint, typecheck
   verts. Le correctif du correcteur d'orthographe de 45.5.0 vise `webFrame.setSpellCheckProvider`,
   que Bobine n'utilise pas : une seule ligne de CHANGELOG (sécurité).
+- 2026-12-01 : lot B. SDK 2.12.0 par `src/shared/acp-sdk.mts`, inchangé. `sendControl` prend
+  `Pick<ClientConnection, 'agent'>` (seul champ lu) pour être essayé directement contre l'agent
+  factice : `initial-controls.test.ts` envoie un booléen et une valeur de liste (acceptés), puis
+  `{ type: "boolean", value: "on" }` à la main, refusé par le schéma 1.35 avant le gestionnaire
+  de l'agent factice (`data.type` : « reserved by another variant »). Avis de licence régénérés
+  (version du SDK). `pnpm opencode-probe --offline` (OpenCode 2.3.0 local, `HOME` jetable, sans
+  modèle) : contrat 12/12, « rien de nouveau » ; sortie 1 attendue, seul écart
+  `session/new.commands` (`automation` de la référence 2.4.1, absente de la 2.3.0), comme à la
+  fiche 278. **`pnpm bob-probe` non lancée** : elle lance le vrai Bob et lit `~/.bob`
+  (colonnes de `bob.db`, `licenseConsent`), hors du cadre de ce lot ; à lancer par Jérôme
+  (ADR-0070).
