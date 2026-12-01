@@ -65,7 +65,9 @@ describe('AgentHost : fin de session bornée (fiche 317, F5)', () => {
   it('session/delete sans réponse : la suppression échoue au bout du délai', async () => {
     const { host } = createHost('--panne', 'bloque-fermeture')
     await host.start()
+    const started = Date.now()
     await expect(host.deleteSession()).rejects.toThrow()
+    expect(Date.now() - started).toBeLessThan(3_000)
     host.stop()
   })
 

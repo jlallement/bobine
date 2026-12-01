@@ -172,14 +172,18 @@ export const TIMEOUTS = {
   /**
    * Réponse à `session/close` (fiche 317) : sans elle, un agent qui ne répond pas à la fermeture
    * n'était jamais arrêté (conversation archivée ou mise en veille). Au-delà, l'appel échoue et
-   * l'appelant arrête le processus.
+   * l'appelant arrête le processus. Plus court que la suppression : rien n'attend la fermeture
+   * (elle précède seulement l'arrêt), et un délai dépassé ne perd rien (la session reste dans
+   * l'historique de l'agent, comme après une fermeture réussie).
    */
   sessionCloseMs: 10_000,
   /**
-   * Réponse à `session/delete` (fiche 317) : même borne que la suppression d'une conversation
-   * (`AGENT_DELETE_TIMEOUT_MS`), qui garde la sienne.
+   * Réponse à `session/delete`, par requête : la même borne que la suppression des sessions par
+   * un agent de courte durée (`session-list.ts`, qui la reprend). Les suppressions qu'un
+   * utilisateur attend gardent une borne d'ensemble plus courte autour de l'appel (20 s pour une
+   * conversation, `AGENT_DELETE_TIMEOUT_MS` ; 3 s pour la rédaction du message de commit).
    */
-  sessionDeleteMs: 20_000
+  sessionDeleteMs: 30_000
 }
 
 export interface PromptOptions {
