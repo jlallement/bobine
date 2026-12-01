@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { conversationChanges } from '@shared/changes'
 import type { TranscriptItem } from '@shared/transcript'
-import { commandsIn, lastTurn } from '@shared/turns'
+import { commandsIn, lastTurn, turnMark } from '@shared/turns'
 import { currentLocale } from '@shared/i18n/format'
 import { fullTime, messageTime } from '../../time'
 import '../../turn-scope.css'
@@ -21,7 +21,8 @@ export function useTurnScope(items: readonly TranscriptItem[]) {
   const turn = useMemo(() => lastTurn(items), [items])
   const changes = useMemo(() => (turn ? conversationChanges(turn.items) : []), [turn])
   const commands = useMemo(() => (turn ? commandsIn(turn.items) : 0), [turn])
-  return { scope: turn ? scope : ('all' as const), setScope, turn, changes, commands }
+  const mark = useMemo(() => turnMark(turn), [turn])
+  return { scope: turn ? scope : ('all' as const), setScope, turn, mark, changes, commands }
 }
 
 /** « 20:02 », « hier, 20:02 », ou la date et l'heure d'un autre jour (un seul format, N6). */

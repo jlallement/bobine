@@ -51,6 +51,7 @@ import type { DraggedImage } from '@shared/images'
 import { DEFAULT_LANGUAGE, type Language } from '@shared/i18n/language'
 import { ALL_FEATURES, type PlatformFeatures } from '@shared/platform'
 import type { Verbosity } from '@shared/log-level'
+import type { TurnMark } from '@shared/turns'
 
 export type Invoke = <C extends IpcChannel>(
   channel: C,
@@ -495,8 +496,8 @@ export function createApi(
       open: (id: string, path: string) => invoke('changes:open', id, path),
       reveal: (id: string, path: string) => invoke('changes:reveal', id, path),
       /** Annule une modification de l'agent sur ce fichier (fiche 043). */
-      revert: (id: string, path: string, scope?: 'all' | 'turn', expectedStart?: number) =>
-        invoke('changes:revert', id, path, scope, expectedStart),
+      revert: (id: string, path: string, scope?: 'all' | 'turn', shown?: TurnMark) =>
+        invoke('changes:revert', id, path, scope, shown),
       /** « Committer » hors worktree (fiche 123), dans le dossier de la conversation. */
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('changes:commit', id, request),

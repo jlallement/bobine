@@ -213,8 +213,14 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     await waitFor(() =>
       expect(within(file('README.md')).getByTestId('changes-reverted')).toBeTruthy()
     )
-    // La borne affichée part avec la demande ; le main la compare à la sienne (revue B, 9).
-    expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md', 'turn', 5)
+    // Le tour affiché part avec la demande, par son rang ; le main le compare au sien (revue B, 9 ;
+    // revue A, 3a).
+    expect(revert).toHaveBeenCalledWith(
+      expect.any(String),
+      '/depot/README.md',
+      'turn',
+      expect.objectContaining({ rank: 1 })
+    )
     // Sous « Toute la conversation », README.md n'est pas « remis ».
     fireEvent.click(screen.getByTestId('turn-scope-all'))
     expect(file('README.md').dataset['reverted']).toBeUndefined()

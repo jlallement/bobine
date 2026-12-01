@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { RevertOutcome } from '@shared/changes'
 import { openOutcomeNote } from '@shared/file-links'
 import { ipcErrorText } from '../../ipc-errors'
+import type { TurnMark } from '@shared/turns'
 import type { ChangesScope } from './TurnScope'
 
 /** Pourquoi une modification n'a pas été annulée (le fil le dit aussi). */
@@ -18,8 +19,8 @@ const isRevertFailure = (outcome: RevertOutcome): outcome is (typeof REVERT_FAIL
 export function useChangeActions(
   conversationId: string,
   scope: ChangesScope,
-  /** Début du tour affiché : la clé de ses « remis », et la borne que le main compare. */
-  turnStart: number | undefined,
+  /** Tour affiché (rang, heure) : la clé de ses « remis », et ce que le main compare. */
+  turn: TurnMark | undefined,
   refresh: () => void
 ) {
   const { t } = useTranslation()
@@ -30,7 +31,7 @@ export function useChangeActions(
   const [revertedBy, setRevertedBy] = useState<Record<string, ReadonlySet<string>>>({})
   // « Remis » propre au choix, et sous « Ce tour » au tour lui-même : remis à zéro au suivant
   // (revue B, 8).
-  const key = scope === 'turn' ? `turn:${turnStart ?? -1}` : 'all'
+  const key = scope === 'turn' ? `turn:${turn?.rank ?? -1}:${turn?.at ?? ''}` : 'all'
   const reverted = revertedBy[key] ?? new Set<string>()
   const act = (action: 'open' | 'reveal', path: string) => {
     setError(null)
@@ -51,7 +52,7 @@ export function useChangeActions(
     setReverting(null)
     setError(null)
     window.api.changes
-      .revert(conversationId, path, scope, scope === 'turn' ? turnStart : undefined)
+      .revert(conversationId, path, scope, scope === 'turn' ? turn : undefined)
       .then((outcome) => {
         if (outcome === 'restored' || outcome === 'unchanged') {
           setRevertedBy((all) => ({ ...all, [key]: new Set(all[key]).add(path) }))

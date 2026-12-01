@@ -58,6 +58,7 @@ import { loadSettings } from '../settings'
 import { SettingsStore } from '../settings-store'
 import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
+import type { TurnMark } from '@shared/turns'
 import type { WorktreeInfo } from '../changes/worktrees'
 import type { CycleTarget } from '../changes/worktree-cycle'
 import { log } from '../log'
@@ -828,7 +829,7 @@ export class ConversationManager {
     id: string,
     path: string,
     scope: 'all' | 'turn' = 'all',
-    expectedStart?: number
+    shown?: TurnMark
   ): Promise<RevertOutcome> {
     const conversation = this.get(id)
     // « Ce tour » pendant un tour (revue A, R2) : le tour affiché n'est pas fini, et le suivant peut
@@ -842,7 +843,7 @@ export class ConversationManager {
       path,
       conversation.record.workspace,
       scope,
-      expectedStart
+      shown
     )
     this.onEvent(conversation, { type: 'notice', ...notice })
     return outcome

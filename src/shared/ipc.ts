@@ -10,6 +10,7 @@ import type { HintId, TipAction, TipId, TipsView } from './tips'
 import type { HelpTarget, HelpTopic } from './help-topics'
 import type { ScheduledTask, ScheduledTaskInput } from './schedule'
 import type { ResetPlan } from './fresh-start'
+import type { TurnMark } from './turns'
 import type { InstallOffer, InstallScope } from './install'
 import type {
   ExcludedPaths,
@@ -573,7 +574,7 @@ export interface IpcInvokeContract
    */
   /** Fiche 320 : `turn` remet le fichier dans son état d'avant le dernier tour. */
   'changes:revert': {
-    args: [id: string, path: string, scope?: 'all' | 'turn', expectedStart?: number]
+    args: [id: string, path: string, scope?: 'all' | 'turn', shown?: TurnMark]
     result: RevertOutcome
   }
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */

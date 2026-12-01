@@ -87,6 +87,7 @@ import { rolesHandlers, type RolesIpcDeps } from './roles/ipc'
 import { roundtableHandlers, type RoundtableService } from './roundtable/ipc'
 import { attachToDocuments, documentsHandlers } from './documents/ipc'
 import { parseException } from './browser/certificate-exceptions'
+import { turnMarkArg } from '@shared/turns'
 
 /** Sous-ensemble d'`ipcMain` dont on a besoin : permet de tester sans Electron. */
 /** Envoie un évènement aux fenêtres de l'app (rien pendant la fermeture : à l'appelant de voir). */
@@ -778,14 +779,9 @@ export function createHandlers(
       return undefined
     },
     // Le chemin doit être celui d'un diff de la conversation : vérifié par le gestionnaire.
-    'changes:revert': (id, path, scope, expectedStart) =>
+    'changes:revert': (id, path, scope, shown) =>
       scope === 'turn'
-        ? c.revertFile(
-            str(id, 'id'),
-            str(path, 'path'),
-            'turn',
-            Number.isSafeInteger(expectedStart) ? expectedStart : -1
-          )
+        ? c.revertFile(str(id, 'id'), str(path, 'path'), 'turn', turnMarkArg(shown))
         : c.revertFile(str(id, 'id'), str(path, 'path'), 'all'),
     'conversation:export': async (id, format) => {
       if (format !== 'markdown' && format !== 'json') throw new Error('Paramètre invalide : format')

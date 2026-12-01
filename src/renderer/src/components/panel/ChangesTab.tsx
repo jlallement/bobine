@@ -318,7 +318,7 @@ export function ChangesTab({
   // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3).
   useEffect(() => refresh(), [refresh, finished, agentStatus])
   const { error, setError, note, reverting, setReverting, reverted, act, revert } =
-    useChangeActions(conversationId, scope, turnScope.turn?.start, refresh)
+    useChangeActions(conversationId, scope, turnScope.mark, refresh)
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh

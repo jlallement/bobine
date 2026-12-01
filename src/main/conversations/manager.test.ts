@@ -31,6 +31,7 @@ import { ApiKeyStore, type Cipher } from '../agent-config/api-keys'
 import { noticeText, type TranscriptState } from '@shared/transcript'
 import { BOB_RULES } from '../agent-config/bob-rules'
 import { native, ON_WINDOWS, POSIX_MODES } from '../test-platform'
+import { lastTurn, turnMark } from '@shared/turns'
 
 /**
  * Le dossier d'une conversation disparaît. Sous Windows, le dossier courant d'un agent vivant ne se
@@ -1750,8 +1751,8 @@ describe('ConversationManager', () => {
     const after = readFileSync(readme, 'utf8')
     const long = app.manager.prompt(id, '/scenario lent')
     await waitFor(() => app.status(id) === 'busy')
-    const start = app.manager.view(id).transcript.items.findLastIndex((i) => i.kind === 'user') + 1
-    await expect(app.manager.revertFile(id, readme, 'turn', start)).rejects.toThrow(
+    const shown = turnMark(lastTurn(app.manager.view(id).transcript.items))
+    await expect(app.manager.revertFile(id, readme, 'turn', shown)).rejects.toThrow(
       'L’agent travaille encore'
     )
     expect(readFileSync(readme, 'utf8')).toBe(after)

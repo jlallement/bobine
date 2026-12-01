@@ -8,7 +8,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { t } from 'i18next'
 import type { BranchPreview } from '@shared/agent'
 import type { AttachmentView, PromptAttachment } from '@shared/attachments'
-import { lastTurn } from '@shared/turns'
+import { lastTurn, sameTurn, type TurnMark } from '@shared/turns'
 import {
   branchBase,
   branchContext,
@@ -231,16 +231,16 @@ export async function revertChange(
   path: string,
   workspace: string,
   scope: 'all' | 'turn' = 'all',
-  /** Début du tour que l'interface montrait : comparé à celui du main, refusé s'il diffère. */
-  expectedStart?: number
+  /** Tour que l'interface montrait (rang, heure) : comparé au dernier du main, refusé s'il diffère. */
+  shownTurn?: TurnMark
 ): Promise<RevertResult> {
-  const turnStart = lastTurn(items)?.start
+  const turn = lastTurn(items)
   // Revue B, 9 : la file a pu envoyer un message entre la confirmation et le clic ; on n'annule pas
-  // depuis un autre tour que celui qui était affiché.
-  if (scope === 'turn' && (turnStart === undefined || turnStart !== expectedStart)) {
+  // depuis un autre tour que celui qui était affiché. Revue A, 3a : par le rang, pas par l'index.
+  if (scope === 'turn' && !sameTurn(turn, shownTurn)) {
     throw new Error(t('conversations.error.turnChanged'))
   }
-  const from = scope === 'turn' ? (turnStart ?? items.length) : 0
+  const from = scope === 'turn' ? (turn?.start ?? items.length) : 0
   const change = fileChangesSince(items, from).find((f) => f.path === path)
   if (!change) throw new Error(t('conversations.error.noChange'))
   const rel = relative(workspace, path)
