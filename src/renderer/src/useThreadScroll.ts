@@ -107,6 +107,13 @@ export function useThreadScroll(options: {
     kept.current.style.minHeight = floor.current ? `${floor.current.px}px` : ''
     kept.current = null
   }, [])
+  /** Lâche le plancher du tour (sa hauteur gardée par un pointeur ou un appui reste). */
+  const releaseFloor = useCallback(() => {
+    const current = floor.current
+    if (!current) return
+    if (!kept.current && current.column.style.minHeight) setMinHeight(current.column, '')
+    floor.current = null
+  }, [])
   /**
    * Ce que la colonne ajoute sous son dernier élément (marges, place de la saisie qui flotte), relevé
    * quand aucun plancher n'agit : la hauteur du contenu se lit alors sans ôter le plancher.
@@ -124,15 +131,18 @@ export function useThreadScroll(options: {
     const current = floor.current
     const stale =
       !!current &&
-      (!busy ||
-        current.column !== column ||
+      (current.column !== column ||
         current.width !== el?.clientWidth ||
         current.in !== conversation)
-    if (current && stale) {
-      if (!kept.current && current.column.style.minHeight) setMinHeight(current.column, '')
-      floor.current = null
+    if (current && stale) releaseFloor()
+    if (!el || !(column instanceof HTMLElement)) return
+    if (!busy) {
+      // Fin du tour : le plancher n'est lâché que quand le fil l'a dépassé, ou au prochain message
+      // (`followSent`) ; le lâcher tout de suite faisait sauter le fil (−50 px puis +54 px, seconde
+      // revue de la 313, C). Il ne retient jamais plus d'une ligne.
+      if (floor.current && contentHeight(column, below) >= floor.current.px) releaseFloor()
+      return
     }
-    if (!busy || !el || !(column instanceof HTMLElement)) return
     const natural = contentHeight(column, below)
     // Un vrai rétrécissement (carte d'autorisation répondue, sortie repliée) n'est pas une phrase
     // qui rentre dans un groupe : au-delà d'environ une ligne, le fil reprend sa vraie hauteur
@@ -145,7 +155,7 @@ export function useThreadScroll(options: {
     if (natural < px) {
       if (set !== px) setMinHeight(column, `${px}px`)
     } else if (set > natural) setMinHeight(column, '')
-  }, [busy, conversation])
+  }, [busy, conversation, releaseFloor])
   /**
    * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché
    * jusqu'à la fin du défilement doux (`scrollend`). Ses premières images restent à moins de 60 px
@@ -365,6 +375,8 @@ export function useThreadScroll(options: {
     // Envoyé d'un clic : le `click` est parti, l'appui ne retient plus le fil.
     pressing.current = false
     freeHeight()
+    // Nouveau message : le plancher du tour d'avant ne retient plus rien (fiche 313).
+    releaseFloor()
     stopLeaving()
     sentAt.current = pointer.current
     stickToBottom.current = true

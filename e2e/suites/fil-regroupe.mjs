@@ -127,4 +127,20 @@ async function authorized(ui) {
   const groups = await ui.ev(`document.querySelectorAll('[data-testid=tool-group]').length`)
   check(groups === 4, `groupes : ${groups} (attendu 4)`)
   await ui.shot('fil-regroupe-autorisation-fin')
+  // Phrase de 150 caractères sur la ligne d'un groupe : tronquée à 760 px, entière en infobulle.
+  const long = M(
+    'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.'
+  ).replaceAll('`', '')
+  await ui.viewport(760, 760)
+  const said = `[...document.querySelectorAll('[data-testid=tool-group-said]')].find((s) => s.title === ${JSON.stringify(long)})`
+  await ui.waitFor(`!!${said}`)
+  await ui.ev(`${said}.scrollIntoView({ block: 'center' })`)
+  check(
+    await ui.ev(
+      `(() => { const t = ${said}.closest('.tool-title'); return t.scrollWidth > t.clientWidth })()`
+    ),
+    'phrase longue : tronquée sur la ligne du groupe, entière en infobulle'
+  )
+  await ui.shot('fil-regroupe-phrase-tronquee')
+  await ui.viewport()
 }

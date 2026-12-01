@@ -710,15 +710,18 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     return { column, size, height, at, ...hook }
   }
 
-  it('une phrase qui rentre dans un groupe ne fait pas rétrécir le fil ; libéré en fin de tour', () => {
-    const { column, size, height, at } = floorSetup()
+  it('une phrase qui rentre dans un groupe ne fait pas rétrécir le fil ; libéré au message suivant', () => {
+    const { column, size, height, at, result } = floorSetup()
     size.natural = 540
     at([1, 2])
     // La phrase rentre dans le groupe : une ligne de moins, le fil garde sa hauteur.
     size.natural = 498
     at([1, 3])
     expect(height()).toBe(540)
+    // Fin du tour : le plancher reste (rien ne saute), jusqu'au message suivant.
     at([1, 3], false)
+    expect(height()).toBe(540)
+    act(() => result.current.followSent())
     expect(column.style.minHeight).toBe('')
   })
 

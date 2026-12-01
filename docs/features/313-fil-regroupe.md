@@ -208,5 +208,16 @@ importante.
   - *D, outils en parallèle* : la phrase reste sur la ligne jusqu'à ce qu'un outil qui la suit
     soit fini et qu'un autre soit arrivé après lui ; ensuite, la commande en cours, sans retour.
     Les états ne font que finir et les outils que s'ajouter : la règle est monotone. Essai.
+  - *C, fin de tour* : la première mesure gardait −50 px puis +54 px à la fin du tour (plancher
+    lâché au passage `busy → false`). Le plancher n'est plus lâché qu'une fois dépassé par le fil,
+    au message suivant (`followSent`), ou à un changement de conversation ou de largeur ; d'ici là,
+    au plus une ligne de blanc sous la réponse. Mesure (B au bas d'un fil long, `313-revue/mesures/
+    seconde-{avant,apres}/`) : avant, `[… −50, +54, −54]` en fin de tour ; après, `[… +4, −54]`, le
+    −54 px existant avant la 313 (fin de « Travaille… »). Aucun défilement pendant les 40
+    commandes, avant comme après. Mises en page sur le tour (`Performance.getMetrics`, bruitées
+    par les captures de l'outil de mesure) : 4 575 → 4 241. Film :
+    `313-revue/film-fil-b-avant-gauche-seconde-revue-droite.mp4`.
   - *fil-e* : une phrase d'une ligne de 151 caractères (« Le module 11 importe `useThread`… »),
-    traduite ; essai de longueur dans `langue.test.ts`.
+    traduite ; essai de longueur dans `langue.test.ts` ; l'e2e `fil-regroupe` la vérifie tronquée à
+    760 px, entière en infobulle (capture `fil-regroupe-phrase-tronquee`). Non joué en local : le
+    verrou était pris, le tech lead lance les e2e sur GitHub.
