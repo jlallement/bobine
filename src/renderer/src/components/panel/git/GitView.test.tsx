@@ -49,6 +49,10 @@ function setup(
     agentBusy?: boolean
     worktree?: boolean
     editor?: EditorAction | null
+    /** Réponse de la rédaction par l'agent ; par défaut, coupée. */
+    drafted?: { source: string; message: string; reason?: string }
+    /** Réglages du message, changeables pendant l'essai. */
+    prefs?: { commitConventional: boolean; commitGitmoji: boolean; commitDraftEnabled: boolean }
   } = {}
 ) {
   const commit = vi.fn(async (): Promise<CommitOutcome> => ({
@@ -77,11 +81,30 @@ function setup(
   const moveTo = (next: PushState) => {
     current = next
   }
-  const draft = vi.fn(async () => ({ source: 'fallback', reason: 'disabled', message: '' }))
+  const draft = vi.fn(
+    async () => options.drafted ?? { source: 'fallback', reason: 'disabled', message: '' }
+  )
+  let prefsChanged: ((s: unknown) => void) | undefined
+  const prefs = options.prefs
+  const asSettings = (p: NonNullable<typeof options.prefs>) => ({
+    preferences: { ...p, gitKeysSeen: true }
+  })
   window.api = {
     ...api,
     changes: { commit, undoCommit, pushState, push, publish },
-    commit: { draft, stop: async () => undefined }
+    commit: { draft, stop: async () => undefined },
+    ...(prefs
+      ? {
+          settings: {
+            ...api.settings,
+            get: async () => asSettings(prefs),
+            onChanged: (cb: (s: unknown) => void) => {
+              prefsChanged = cb
+              return () => {}
+            }
+          }
+        }
+      : {})
   } as unknown as Window['api']
   const onChanged = vi.fn()
   const view = (git: GitChanges) => (
@@ -113,6 +136,7 @@ function setup(
     pushState,
     onChanged,
     moveTo,
+    setPrefs: (p: NonNullable<typeof options.prefs>) => act(() => prefsChanged?.(asSettings(p))),
     rerenderWith: (git: GitChanges) => utils.rerender(view(git))
   }
 }
@@ -280,8 +304,27 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(box('tmp/essai-2.txt').checked).toBe(false)
     expect(within(row('tmp/essai-2.txt')).getByTestId('git-appeared')).toBeTruthy()
     expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
-      '1 fichier est apparu pendant votre relecture : il n’est pas coché.'
+      '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
     )
+  })
+
+  it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
+    const { rerenderWith } = setup({ git: repo([f('a.txt')]) })
+    rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))
+    expect(within(section('state:new')).queryByTestId('git-section-quick')).toBeNull()
+  })
+
+  it('pendant un tour, les gestes de section sont grisés comme « Tout cocher » (seconde revue C, K)', () => {
+    setup({ agentBusy: true })
+    const quick = within(section('state:new')).getByTestId('git-section-quick') as HTMLButtonElement
+    const check = within(section('state:new')).getByTestId('git-section-check') as HTMLInputElement
+    expect(quick.disabled).toBe(true)
+    expect(check.disabled).toBe(true)
+    fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
+      key: 'a',
+      metaKey: true
+    })
+    expect(box('package.json').checked).toBe(false)
   })
 
   it('« Tout cocher », ⌘A et « cocher les N » laissent les fichiers « apparus depuis » (revue B, 4)', () => {
@@ -374,6 +417,10 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    // Le focus passe à « Défaire », jamais à la saisie de la conversation (seconde revue C, C).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-undo'))
+    )
     expect(commit).toHaveBeenCalledWith('c1', {
       message: 'chore: update package.json',
       files: ['package.json']
@@ -390,6 +437,40 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
         'Commit défait : ses modifications sont de nouveau à committer.'
       )
     )
+    expect(document.activeElement).toBe(screen.getByTestId('changes-commit-note'))
+  })
+
+  it('le format change : le message non retouché le suit ; rédaction coupée, plus de ligne de l’agent (seconde revue C, B)', async () => {
+    const prefs = { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true }
+    const { setPrefs } = setup({
+      prefs,
+      drafted: { source: 'agent', message: 'feat: tidy the package' }
+    })
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    await setPrefs({ ...prefs, commitConventional: false, commitGitmoji: true })
+    expect(field().value).not.toBe('feat: tidy the package')
+    expect(field().value.startsWith('🔧')).toBe(true)
+    expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
+    await setPrefs({ ...prefs, commitDraftEnabled: false })
+    expect(field().value).toBe('chore: update package.json')
+    expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
+  })
+
+  it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {
+    const { unmount } = setup()
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    unmount()
+    setup()
+    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
   })
 
   it('un crochet pre-commit a ajouté un fichier non coché : le pupitre le dit (revue A)', async () => {
@@ -610,8 +691,11 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(plain(screen.getByTestId('changes-publish-confirm').textContent)).toContain(
       'Publier main sur origin ?'
     )
+    // Le focus sur « Annuler », puis de retour sur le bouton (seconde revue C, C).
+    expect(document.activeElement).toBe(screen.getByTestId('changes-publish-cancel'))
     fireEvent.click(screen.getByTestId('changes-publish-cancel'))
     expect(screen.queryByTestId('changes-publish-confirm')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByTestId('changes-publish'))
     fireEvent.click(screen.getByTestId('changes-publish'))
     await act(async () => fireEvent.click(screen.getByTestId('changes-publish-confirm-button')))
     expect(publish).toHaveBeenCalledWith('c1', {
@@ -619,6 +703,26 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
       branch: 'main',
       confirmed: true
     })
+  })
+
+  it('main déjà sur le distant : la confirmation reprend le verbe du bouton (seconde revue C, O)', async () => {
+    setup({ push: { ...untracked, branch: 'main', remoteBranch: true } })
+    await waitFor(() => screen.getByTestId('changes-publish'))
+    fireEvent.click(screen.getByTestId('changes-publish'))
+    expect(plain(screen.getByTestId('changes-publish-confirm').textContent)).toContain(
+      'Pousser main vers origin/main ?'
+    )
+    expect(screen.getByTestId('changes-publish-confirm-button').textContent).toBe('Pousser main')
+  })
+
+  it('sans branche suivie, une configuration qui dit où publier : `git push` seul (seconde revue B, R1)', async () => {
+    setup({ push: { ...untracked, redirected: true } })
+    await waitFor(() => screen.getByTestId('changes-push-manual'))
+    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('configPublish')
+    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toContain(
+      'Votre configuration de git dit où publier cette branche'
+    )
+    expect(screen.getByTestId('changes-push-copy').textContent).toBe(' Copier git push')
   })
 
   it('deux distants : pas de bouton, la commande à copier', async () => {

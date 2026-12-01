@@ -55,6 +55,20 @@ export function PushRow({
 }) {
   const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
+  // Focus (revue C, C) : la confirmation ouverte le prend sur « Annuler » ; refermée, il revient au
+  // bouton, qui était grisé pendant ce temps.
+  const mainButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const asked = useRef(false)
+  useLayoutEffect(() => {
+    if (confirming) {
+      asked.current = true
+      cancelButton.current?.focus()
+    } else if (asked.current) {
+      asked.current = false
+      mainButton.current?.focus()
+    }
+  }, [confirming])
   if (step.status === 'done') {
     const { outcome } = step
     return (
@@ -135,6 +149,7 @@ export function PushRow({
         )}
         <span className="grow">{text}</span>
         <button
+          ref={mainButton}
           type="button"
           className={`btn small${refused ? '' : ' primary'}`}
           disabled={busy || locked || !!blocked || confirming}
@@ -178,13 +193,18 @@ export function PushRow({
           <span>
             <Trans
               t={t}
-              i18nKey="changes.push.publish.confirm"
+              i18nKey={
+                action.existing
+                  ? 'changes.push.publish.confirmExisting'
+                  : 'changes.push.publish.confirm'
+              }
               values={{ remote: action.remote, branch: action.branch }}
               components={{ strong: <strong />, mono: <Mono /> }}
             />
           </span>
           <div className="worktree-form-actions">
             <button
+              ref={cancelButton}
               type="button"
               className="btn small ghost"
               onClick={() => setConfirming(false)}
@@ -201,7 +221,12 @@ export function PushRow({
               }}
               data-testid="changes-publish-confirm-button"
             >
-              {t('changes.push.publish.confirmButton', { branch: action.branch })}
+              {t(
+                action.existing
+                  ? 'changes.push.publish.confirmButtonExisting'
+                  : 'changes.push.publish.confirmButton',
+                { branch: action.branch }
+              )}
             </button>
           </div>
         </div>
@@ -263,13 +288,16 @@ function CopyLink({ text, testid }: { text: string; testid: string }) {
       data-testid={testid}
     >
       <Copy size={11} aria-hidden />{' '}
-      {state === 'done' ? (
-        t('copy.done')
-      ) : (
-        <>
-          {t('changes.push.copy')} <code>{text}</code>
-        </>
-      )}
+      {/* Souligné à partir du texte, pas sous l'espace qui suit l'icône (revue C, N). */}
+      <span className="git-copy-text">
+        {state === 'done' ? (
+          t('copy.done')
+        ) : (
+          <>
+            {t('changes.push.copy')} <code>{text}</code>
+          </>
+        )}
+      </span>
     </button>
   )
 }
@@ -345,6 +373,7 @@ function Refusal({
 
 /** La sortie de git en entier ; le fondu du bord droit seulement s'il y a du défilement. */
 function RawOutput({ text }: { text: string }) {
+  const { t } = useTranslation()
   const pre = useRef<HTMLPreElement>(null)
   const [scrolls, setScrolls] = useState(false)
   useLayoutEffect(() => {
@@ -359,7 +388,15 @@ function RawOutput({ text }: { text: string }) {
   }, [text])
   return (
     <div className={`git-raw-wrap${scrolls ? ' scrolls' : ''}`}>
-      <pre ref={pre} className="git-raw" data-testid="changes-push-output">
+      {/* Défilable au clavier (revue C, G ; axe `scrollable-region-focusable`). */}
+      <pre
+        ref={pre}
+        className="git-raw"
+        tabIndex={0}
+        role="region"
+        aria-label={t('changes.git.rawLabel')}
+        data-testid="changes-push-output"
+      >
         {text}
       </pre>
     </div>

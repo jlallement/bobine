@@ -104,7 +104,14 @@ export function useCommitMessage(
     return () => clearTimeout(timer)
   }, [startable, start, startDelayMs, key])
   const result = state?.status === 'done' ? state.result : undefined
-  const agent = result?.source === 'agent' && !stale ? result.message : undefined
+  // Le format au moment de la réponse (seconde revue C, B) : changé depuis, ou la rédaction par
+  // l'agent coupée, le champ non retouché reprend la proposition de Bobine au format du moment.
+  const styleKey = `${prefs.style.conventional}|${prefs.style.gitmoji}`
+  const [answer, setAnswer] = useState({ result, styleKey })
+  if (answer.result !== result) setAnswer({ result, styleKey })
+  const sameStyle = answer.result !== result || answer.styleKey === styleKey
+  const agent =
+    result?.source === 'agent' && !stale && sameStyle && prefs.draft ? result.message : undefined
   const proposed = files.length > 0 ? (agent ?? proposeCommitMessage(files, prefs.style)) : ''
   const message = edited ?? proposed
   /** L'agent a répondu après une retouche : son message attend, le texte de l'utilisateur reste. */
@@ -114,6 +121,8 @@ export function useCommitMessage(
     prefs,
     message,
     edited: edited !== null,
+    /** Le champ montre la réponse de l'agent (ni retouchée, ni remplacée par la proposition). */
+    agentShown: edited === null && !!agent,
     setEdited,
     drafting,
     /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */

@@ -166,6 +166,9 @@ describe('conformCommitMessage (fiche 312, P3)', () => {
   it('type ajouté s’il manque, minuscule initiale sauf sigle', () => {
     expect(conformCommitMessage('Add calculator', files, CC)).toBe('feat: add calculator')
     expect(conformCommitMessage('README tweaks', [m('README.md')], CC)).toBe('docs: README tweaks')
+    // Un mot suivi de deux-points n'est pas un type (seconde revue B, 7).
+    expect(conformCommitMessage('Note: tweak', [m('README.md')], CC)).toBe('docs: note: tweak')
+    expect(conformCommitMessage('Fix: crash', files, CC)).toBe('Fix: crash')
     expect(conformCommitMessage('Add x\n\nbody', [m('src/composer/a.ts')], CC)).toBe(
       'chore(composer): add x'
     )

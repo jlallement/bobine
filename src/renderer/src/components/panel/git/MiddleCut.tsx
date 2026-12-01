@@ -44,12 +44,14 @@ export function MiddleCut({
         setShown(text)
         return
       }
-      setShown(
-        middleCut(text, (candidate) => {
-          const width = textWidth(candidate, font)
-          return width === undefined || width <= room
-        })
-      )
+      // 2 px de marge : la mesure au canevas est un peu courte (seconde revue C, A).
+      const fits = (candidate: string) => {
+        const width = textWidth(candidate, font)
+        return width === undefined || width <= room - 2
+      }
+      const cut = middleCut(text, fits)
+      // Même « …/dernier/ » ne tient pas : « … » seul (le chemin reste en infobulle).
+      setShown(fits(cut) ? cut : '…')
     }
     fit()
     if (typeof ResizeObserver === 'undefined') return

@@ -191,7 +191,12 @@ export function formatSample(style: CommitStyle): string {
  * `type(portée)!: reste` : le type d'un sujet Conventional Commits, s'il en a un. Les deux-points
  * sont suivis d'une espace (ou finissent le sujet) : `https://…` n'est pas un type (revue B, 7).
  */
-const CONVENTIONAL = /^([a-z]+)(\([^()\n]*\))?(!)?:(?:\s+(.*))?$/i
+// Seulement les types connus : « Note: tweak » ou « Update: README » ne sont pas des types
+// (seconde revue B, 7).
+const CONVENTIONAL = new RegExp(
+  `^(${Object.keys(GITMOJI).join('|')})(\\([^()\\n]*\\))?(!)?:(?:\\s+(.*))?$`,
+  'i'
+)
 /**
  * Un émoji en tête, entier : sélecteur de variante (U+FE0F) et séquences ZWJ compris, ou un code
  * `:sparkles:`.

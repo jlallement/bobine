@@ -1,5 +1,13 @@
 import { CircleCheck, Settings2, TriangleAlert } from 'lucide-react'
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react'
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatSample } from '@shared/commit-message'
 import { displayKeys } from '@shared/shortcuts'
@@ -57,6 +65,24 @@ export const CommitDock = forwardRef<
   const { t } = useTranslation()
   const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS)
   const field = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
+  const note = useRef<HTMLDivElement>(null)
+  const more = useScrollsMore(box)
+  // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
+  // défait ; le focus passe à la ligne qui les remplace, jamais à la saisie de la conversation.
+  const lastHash = useRef(committed?.hash)
+  useEffect(() => {
+    const hash = committed?.hash
+    if (hash === lastHash.current) return
+    lastHash.current = hash
+    if (hash) undoButton.current?.focus()
+  }, [committed?.hash])
+  const wasUndone = useRef(undone)
+  useEffect(() => {
+    if (undone && !wasUndone.current) note.current?.focus()
+    wasUndone.current = undone
+  }, [undone])
   const ready = files.length > 0 && !!draft.message.trim() && !busy && !blocked
   const commit = () => {
     if (ready) onCommit(draft.message)
@@ -71,7 +97,12 @@ export const CommitDock = forwardRef<
     .filter(Boolean)
     .join(', ')
   const card = undone ? (
-    <div className="git-committed" data-testid="changes-commit-note">
+    <div
+      ref={note}
+      tabIndex={-1}
+      className="git-committed undone"
+      data-testid="changes-commit-note"
+    >
       <CircleCheck size={14} aria-hidden />
       <span className="git-committed-msg">{t('worktreeCycle.commit.undone')}</span>
     </div>
@@ -86,6 +117,7 @@ export const CommitDock = forwardRef<
           </span>
           {!committed.pushed && (
             <button
+              ref={undoButton}
               type="button"
               className="btn small ghost"
               disabled={busy}
@@ -185,7 +217,7 @@ export const CommitDock = forwardRef<
     ] as const
   ).filter(([, part]) => !!part)
   return (
-    <div className="git-dock" data-testid="changes-commit-bar">
+    <div ref={box} className={`git-dock${more ? ' more' : ''}`} data-testid="changes-commit-bar">
       {error && (
         <div role="alert" className="browser-error git-error" data-testid="changes-commit-error">
           {error}
@@ -199,3 +231,23 @@ export const CommitDock = forwardRef<
     </div>
   )
 })
+
+/** Le pupitre a-t-il encore à montrer plus bas (seconde revue C, G) ? Relu au défilement. */
+function useScrollsMore(box: React.RefObject<HTMLDivElement | null>): boolean {
+  const [more, setMore] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    observer?.observe(el)
+    for (const child of el.children) observer?.observe(child)
+    return () => {
+      el.removeEventListener('scroll', measure)
+      observer?.disconnect()
+    }
+  })
+  return more
+}

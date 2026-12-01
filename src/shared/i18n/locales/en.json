@@ -2290,7 +2290,9 @@
         "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code>{{command}}</code>). After publishing, “Undo” is no longer possible.",
         "noteExisting": "<code>{{command}}</code>. After the push, “Undo” is no longer possible.",
         "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it. “Undo” will no longer be possible.",
-        "confirmButton": "Publish {{branch}}"
+        "confirmButton": "Publish {{branch}}",
+        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits. “Undo” will no longer be possible.",
+        "confirmButtonExisting": "Push {{branch}}"
       },
       "what": {
         "push": "Push",
@@ -2342,8 +2344,8 @@
       },
       "appeared": "appeared since",
       "appearedHint": "Appeared while you were reviewing: never checked for you.",
-      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked.",
-      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked.",
+      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (“check all N”, “Check all”) leave it out. Check it by hand.",
+      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (“check all N”, “Check all”) leave them out. Check them by hand.",
       "truncated": "First {{shown}} files of {{total}}: commit the rest from a terminal.",
       "turn": "{{name}} is still writing in this folder: the list may change.",
       "keys": {
@@ -2360,7 +2362,8 @@
       "diffShown": "diff expanded",
       "diffHidden": "diff collapsed",
       "diffShownOf": "Diff of {{name}} expanded",
-      "diffHiddenOf": "Diff of {{name}} collapsed"
+      "diffHiddenOf": "Diff of {{name}} collapsed",
+      "rawLabel": "git’s response"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

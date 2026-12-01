@@ -2393,7 +2393,9 @@
         "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.",
         "noteExisting": "<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.",
         "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.",
-        "confirmButton": "Publier {{branch}}"
+        "confirmButton": "Publier {{branch}}",
+        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.",
+        "confirmButtonExisting": "Pousser {{branch}}"
       },
       "what": {
         "push": "Poussée",
@@ -2448,9 +2450,9 @@
       },
       "appeared": "apparu depuis",
       "appearedHint": "Apparu pendant votre relecture : jamais coché d’office.",
-      "appearedNote_one": "{{count}} fichier est apparu pendant votre relecture : il n’est pas coché.",
-      "appearedNote_many": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.",
-      "appearedNote_other": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.",
+      "appearedNote_one": "{{count}} fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.",
+      "appearedNote_many": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.",
+      "appearedNote_other": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.",
       "truncated": "{{shown}} premiers fichiers sur {{total}} : committez le reste depuis un terminal.",
       "turn": "{{name}} écrit encore dans ce dossier : la liste peut changer.",
       "keys": {
@@ -2467,7 +2469,8 @@
       "diffShown": "diff déplié",
       "diffHidden": "diff replié",
       "diffShownOf": "Diff de {{name}} déplié",
-      "diffHiddenOf": "Diff de {{name}} replié"
+      "diffHiddenOf": "Diff de {{name}} replié",
+      "rawLabel": "Réponse de git"
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",

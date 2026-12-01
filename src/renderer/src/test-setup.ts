@@ -7,6 +7,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { resetPlans } from './components/thread/merge-plan-store'
 import { resetFileChecks } from './components/thread/file-checks'
+import { forgetLastCommits } from './components/panel/git/last-commit'
 import { initI18n } from './i18n'
 
 Element.prototype.scrollIntoView = () => {}
@@ -73,4 +74,5 @@ afterEach(() => cleanup())
 afterEach(() => {
   resetPlans()
   resetFileChecks()
+  forgetLastCommits()
 })

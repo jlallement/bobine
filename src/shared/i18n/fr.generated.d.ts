@@ -2354,6 +2354,8 @@ export type FrResources = {
         readonly noteExisting: '<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.'
         readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.'
         readonly confirmButton: 'Publier {{branch}}'
+        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.'
+        readonly confirmButtonExisting: 'Pousser {{branch}}'
       }
       readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
       readonly refusal: {
@@ -2405,9 +2407,9 @@ export type FrResources = {
       }
       readonly appeared: 'apparu depuis'
       readonly appearedHint: 'Apparu pendant votre relecture : jamais coché d’office.'
-      readonly appearedNote_one: '{{count}} fichier est apparu pendant votre relecture : il n’est pas coché.'
-      readonly appearedNote_many: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.'
-      readonly appearedNote_other: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés.'
+      readonly appearedNote_one: '{{count}} fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
+      readonly appearedNote_many: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.'
+      readonly appearedNote_other: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.'
       readonly truncated: '{{shown}} premiers fichiers sur {{total}} : committez le reste depuis un terminal.'
       readonly turn: '{{name}} écrit encore dans ce dossier : la liste peut changer.'
       readonly keys: {
@@ -2425,6 +2427,7 @@ export type FrResources = {
       readonly diffHidden: 'diff replié'
       readonly diffShownOf: 'Diff de {{name}} déplié'
       readonly diffHiddenOf: 'Diff de {{name}} replié'
+      readonly rawLabel: 'Réponse de git'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

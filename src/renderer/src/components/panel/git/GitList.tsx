@@ -38,6 +38,8 @@ export interface GitListProps {
   onAct: (action: 'open' | 'reveal', path: string) => void
   /** ⌘↵ depuis la liste : committer les fichiers cochés. */
   onCommitKey: () => void
+  /** Un tour écrit dans ce dossier (E1) : la raison ; les gestes groupés sont grisés (revue C, K). */
+  locked?: string | undefined
 }
 
 /** Les lignes affichées, dans l'ordre : celles des sections dépliées. */
@@ -85,8 +87,8 @@ export function GitList(props: GitListProps) {
       // (D3, décision du 2026-12-01 : comme « Tout cocher »).
       if ((event.target as HTMLElement).closest('input[type="text"], textarea')) return
       event.preventDefault()
-      // Au-delà de 500 fichiers, aucun « tout » (ADR-0081, E4).
-      if (!truncated) onCheck(shownPaths(sections, folded, props.appeared), true)
+      // Au-delà de 500 fichiers, aucun « tout » (ADR-0081, E4) ; pendant un tour, non plus.
+      if (!truncated && !props.locked) onCheck(shownPaths(sections, folded, props.appeared), true)
       return
     }
     const row = (event.target as HTMLElement).closest<HTMLElement>('.git-row')
@@ -144,7 +146,7 @@ function Section({
   // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
   const bulk = { ...section, files: section.files.filter((f) => !props.appeared.has(f.path)) }
   const state = sectionCheck(bulk, checked)
-  const allowed = bulkAllowed(isFolded, truncated) && bulk.files.length > 0
+  const allowed = bulkAllowed(isFolded, truncated) && bulk.files.length > 0 && !props.locked
   const paths = bulk.files.map((f) => f.path)
   const label =
     section.kind === 'state'
@@ -152,9 +154,11 @@ function Section({
       : section.dir || t('changes.git.root')
   const why = truncated
     ? t('changes.git.noAll')
-    : isFolded
-      ? t('changes.git.unfoldToCheck')
-      : undefined
+    : props.locked
+      ? props.locked
+      : isFolded
+        ? t('changes.git.unfoldToCheck')
+        : undefined
   return (
     <section
       className={`git-section${section.kind === 'folder' ? ' folder' : ''}`}
@@ -191,12 +195,13 @@ function Section({
           )}
           <span className="git-section-count">{countText(section.files.length)}</span>
         </button>
-        {!truncated && (
+        {/* Rien à cocher d'un geste (tout est « apparu depuis ») : pas de « cocher les 0 » (revue C, I). */}
+        {!truncated && (paths.length > 0 || state === 'all') && (
           <button
             type="button"
             className="link-button git-quick"
             disabled={!allowed}
-            title={isFolded ? t('changes.git.unfoldToCheck') : undefined}
+            title={why}
             onClick={() => onCheck(paths, state !== 'all')}
             data-testid="git-section-quick"
           >

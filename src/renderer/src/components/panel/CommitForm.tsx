@@ -121,6 +121,13 @@ export function DraftLine({
     )
   }
   if (state?.status !== 'done') return null
+  // Rédaction coupée, ou format changé depuis la réponse : le champ montre la proposition de
+  // Bobine, la ligne de l'agent n'a plus rien à dire (seconde revue C, B). Les fichiers cochés qui
+  // ont changé gardent la leur : « Rédiger à nouveau » y reste.
+  if (!draft.prefs.draft) return null
+  if (state.result.source === 'agent' && !draft.stale && !draft.edited && !draft.agentShown) {
+    return null
+  }
   if (draft.waiting) {
     const agent =
       (state.result.source === 'agent' && state.result.agentLabel) ||

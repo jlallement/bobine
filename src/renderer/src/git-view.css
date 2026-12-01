@@ -620,3 +620,70 @@
     animation: none;
   }
 }
+
+/* ----- Seconde revue C ----- */
+/* A : filet de sécurité de la coupe au milieu ; la mesure garde aussi 2 px de marge. */
+.git-dir,
+.git-section-path {
+  text-overflow: ellipsis;
+}
+/* E : le diff déplié part sous le nom, pas sous la case (`.changes-diff` de styles.css passait
+   devant) ; sa tête centrée sur les boutons. */
+.changes-diff.git-diff {
+  margin-left: 22px;
+}
+.git-diff-path {
+  align-items: center;
+}
+/* F : « apparu depuis » au-dessus de 4,5:1 dans les trois thèmes. */
+.git-pill.since {
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
+}
+/* G : le pupitre qui défile le montre en bas (classe posée par la mesure). */
+.git-dock.more::after {
+  content: '';
+  position: sticky;
+  bottom: -10px;
+  flex-shrink: 0;
+  display: block;
+  height: 18px;
+  margin: -18px -10px -10px;
+  background: linear-gradient(transparent, var(--surface));
+  pointer-events: none;
+}
+/* H : « Commit défait : … » se lit en entier. */
+.git-committed.undone .git-committed-msg {
+  white-space: normal;
+}
+/* J : « dont 4 nouveaux » d'un tenant. */
+.git-news {
+  white-space: nowrap;
+}
+/* L : le code des notes à la taille de sa phrase. */
+.git-reason code,
+.git-push code {
+  font-size: 0.95em;
+}
+/* M : un seul anneau de focus dans le champ du message (l'ombre). */
+.git-subject:focus-visible {
+  outline: none;
+}
+/* N : souligné sous le texte seulement ; l'icône du nuage sur la première ligne. */
+.git-copy {
+  text-decoration: none;
+}
+.git-copy-text {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.git-push.manual {
+  align-items: flex-start;
+}
+.git-push.manual > svg {
+  margin-top: 2px;
+}
+/* Q : dans un panneau agrandi, le nom et ses chiffres restent proches. */
+.git-section-head,
+.git-rows {
+  max-width: 760px;
+}

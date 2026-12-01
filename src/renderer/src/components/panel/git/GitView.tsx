@@ -22,6 +22,7 @@ import { useCommitPrefs } from '../useCommitMessage'
 import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
 import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
+import { lastCommitOf, rememberLastCommit, type LastCommit } from './last-commit'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
@@ -124,8 +125,15 @@ export function GitView({
     `${git.branch}|${git.total}|${filesKey}|${agentBusy}`
   )
 
-  const [committed, setCommitted] = useState<Committed | undefined>()
-  const [undone, setUndone] = useState(false)
+  // Le dernier commit survit au démontage de la vue (seconde revue C, D).
+  const [last, setLastState] = useState<LastCommit>(() => lastCommitOf(conversationId))
+  const setLast = (update: (before: LastCommit) => LastCommit) =>
+    setLastState((before) => {
+      const next = update(before)
+      rememberLastCommit(conversationId, next)
+      return next
+    })
+  const { committed, undone } = last
   const [working, setBusy] = useState(false)
   // Un seul état occupé (revue B, 2) : commit, « Défaire » et poussée s'excluent.
   const busy = working || step.status === 'busy'
@@ -149,8 +157,12 @@ export function GitView({
         message,
         files: chosen.map((f) => f.path)
       })
-      setCommitted({ hash: done.hash, message, ...(done.extra ? { extra: done.extra } : {}) })
-      setUndone(false)
+      const made: Committed = {
+        hash: done.hash,
+        message,
+        ...(done.extra ? { extra: done.extra } : {})
+      }
+      setLast(() => ({ committed: made, undone: false }))
       setStep(IDLE)
       setCheckedState(new Set())
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
@@ -159,14 +171,13 @@ export function GitView({
   const undo = (hash: string) =>
     void run(async () => {
       await window.api.changes.undoCommit(conversationId, hash)
-      setCommitted(undefined)
-      setUndone(true)
+      setLast(() => ({ undone: true }))
     })
   const pushNow = (publish: boolean, confirmed = false) => {
     if (busy) return
     setError(undefined)
     pushRequest(publish, confirmed, () => {
-      setCommitted((c) => (c ? { ...c, pushed: true } : c))
+      setLast((l) => (l.committed ? { ...l, committed: { ...l.committed, pushed: true } } : l))
     }).finally(onChanged)
   }
 
@@ -308,6 +319,7 @@ export function GitView({
             focus={focus}
             onAct={onAct}
             onCommitKey={() => dockRef.current?.commit()}
+            locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
           />
         </>
       )}

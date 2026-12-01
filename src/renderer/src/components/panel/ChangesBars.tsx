@@ -59,7 +59,8 @@ export function ChangesViews({
         {tab('conversation', t('changes.view.conversation'), conversationCount)}
         {childCount > 0 && tab('children', t('changes.view.children'), childCount)}
         {/* Git en dernier : il n'apparaît qu'une fois le dépôt lu, sans décaler les autres. */}
-        {git && tab('git', t('changes.view.git'), git.files.length)}
+        {/* Le total réel, même au-delà des 500 listés (seconde revue C, P). */}
+        {git && tab('git', t('changes.view.git'), git.total ?? git.files.length)}
       </div>
       {/* Branche et actions ensemble, calées à droite ; trop étroit, elles passent à la ligne
           plutôt que de déborder du panneau (fiche 267 : « Actualiser » était hors du bord). */}
