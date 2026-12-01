@@ -211,6 +211,28 @@ export async function accessibiliteSuite(scheme) {
         await sweep(ui, `Réglages › ${id.replace(/^settings-/, '')}`, seen)
       }
       check(seen.length >= sections.length + 5, `${seen.length} écrans parcourus`)
+
+      // Aurore (fiche 226) en contraste élevé : verre et lueurs repliés, jetons renforcés.
+      const aurora = scheme === 'dark' ? 'auroraNight' : 'aurora'
+      await ui.click(ui.$('settings-appearance'))
+      await ui.waitFor(`!!${ui.$(`theme-${aurora}`)}`)
+      await ui.click(ui.$(`theme-${aurora}`))
+      await ui.waitFor(`document.documentElement.dataset.palette === '${aurora}'`)
+      await ui.key('Escape')
+      await ui.waitFor(`!${ui.$('settings')}`)
+      await ui.media({ 'prefers-contrast': 'more' })
+      const glow = await ui.ev(
+        `getComputedStyle(document.querySelector('.sidebar')).getPropertyValue('background-image')`
+      )
+      const [ring, text] = await ui.ev(`[${token('--focus-ring')}, ${token('--text')}]`)
+      check(
+        glow === 'none' && ring === text,
+        `${aurora} en contraste élevé : sans lueur, anneau au texte`
+      )
+      await ui.ev(`${ui.$('sidebar-hide')}.focus()`)
+      await ui.press('Tab')
+      await ui.shot('ac3-aurore-contraste-eleve')
+      await ui.media()
     },
     undefined,
     'echo'
