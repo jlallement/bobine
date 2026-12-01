@@ -84,3 +84,10 @@ fichier de la fiche 314 (`session-controls.ts`, `acp-log.ts`, essai de l'accueil
     encore en attente dans l'hôte pendant un tour (pas dans la file) ne passerait pas à l'hôte
     suivant à « Relancer » (`takeQueued` ne prend que la file) ; celles mises dans la file (F6,
     F7) la suivent.
+  - **Essais** : unitaires contre l'agent factice (`agent-host-session-end`, `agent-host-late-answers`,
+    `cost-cap-late-answer`, variantes de `agent-host-retry`) ; e2e touchées par `agent-host.ts` =
+    suite complète (`pnpm e2e --changed --base 1.4`, 146 tâches) : 139 vertes au premier passage,
+    7 rouges sous une charge de machine de 60 à 130 (autres worktrees en parallèle : `perf`,
+    `commands`, `user-commands`, `quota`, `composer` ×2, `filles-retouches`, délais DevTools et
+    processus lents à sortir), toutes vertes rejouées seules (`--jobs 1`). Rien dans l'interface
+    n'a changé de rendu dans ces suites.
