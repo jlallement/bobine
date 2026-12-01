@@ -107,4 +107,7 @@ interdit déjà ; ce que Bobine ne sait pas lire est **demandé**, jamais laiss�
     douteux, `rm *` face à `rm -rf` ne l'est pas).
   - Le faux refus déjà connu (fiche 302) demeure : une ligne d'un heredoc qui commence par une
     commande refusée compte (découpage de Bob, `commandParts`, sur les retours à la ligne).
-- Suites e2e touchées : `autorisation-commande`, `regles-approbation`, `terminal`.
+- Suites e2e touchées : `autorisation-commande`, `regles-approbation`, `terminal` — vertes en
+  local le 2026-12-01 (`pnpm e2e autorisation-commande regles-approbation terminal`, sous le
+  verrou partagé ; le lanceur ne les passe qu'en clair : aucune ne vérifie un rendu sombre). Elles
+  ne montrent pas la carte « douteuse » (essais unitaires du main seulement).
