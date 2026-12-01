@@ -173,3 +173,19 @@ Aucune nouvelle dépendance.
 - e2e : la suite `accessibilite` vérifie que les listes des menus ne contiennent que des options
   et des groupes ; lancée par le tech lead sur GitHub.
 
+### 2026-12-01 (seconde revue)
+
+- **Onglets Code | Discussion** : activation manuelle (APG, changement lourd) ; les flèches,
+  Début et Fin ne déplacent que le focus, Entrée ou Espace choisit. Choisir aussitôt ouvrait
+  l'espace, dont la saisie prenait le focus : une flèche jetait le focus dans la saisie. Essais :
+  composant, avec un espace à saisie en focus automatique (l'app entière n'est pas montée en
+  jsdom) ; e2e `accessibilite` : Tab jusqu'aux onglets, Flèche droite, focus sur un onglet.
+- **Première étape de l'accueil** (« Bienvenue dans Bobine ») : le titre de l'étape prend le focus
+  (`tabIndex` -1, sans anneau : ce n'est pas un contrôle) quand il est sur la page ; un choix en
+  focus automatique le garde.
+- **Recherche des Réglages ouverte à la souris** : son cadre montre l'anneau. Laissé tel quel :
+  Chromium tient le focus d'un champ de texte pour visible (`:focus-visible`) quelle que soit la
+  façon d'y arriver ; c'est conforme au WCAG et au comportement des navigateurs.
+- **Haut du fil en contraste élevé** : un fond plein sous la barre de titre, fermé par un filet
+  `--border-strong`, à la place du fondu.
+
