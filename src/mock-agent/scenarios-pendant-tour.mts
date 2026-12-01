@@ -113,5 +113,24 @@ export const turnGuardScenarios: Record<string, Scenario> = {
     description:
       'Réponse comptée en jetons, sans coût (à lancer avec `--sans-cout`, `MOCK_AGENT_USAGE=tokens`) : plafond en jetons à la fin du tour (fiche 157)',
     steps: [{ kind: 'text', text: 'Voici une réponse comptée en jetons, sans coût annoncé.' }]
+  },
+  'question-plafond': {
+    description:
+      'Pose une question (`ask_user`), puis finit le tour compté en jetons (à lancer avec `--sans-cout`) : une réponse donnée après l’abandon de l’appel arrive quand le plafond est atteint (fiche 317)',
+    steps: [
+      { kind: 'text', text: 'Il me faut une précision. ' },
+      {
+        kind: 'ask-user',
+        args: {
+          question: 'Quel shell veux-tu utiliser ?',
+          options: [
+            { label: 'bash', description: 'Bourne Again Shell' },
+            { label: 'zsh', description: 'Z Shell' }
+          ],
+          multiSelect: false
+        },
+        onResult: (text) => [{ kind: 'text', text: `Résultat de l’outil : ${text}` }]
+      }
+    ]
   }
 }

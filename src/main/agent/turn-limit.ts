@@ -34,10 +34,16 @@ export class TurnLimitWatch {
   private reopened = false
   /** Prochaine ouverture de session : une session neuve, pour la limite. */
   private renewal = false
+  /**
+   * Le dernier tour s'est arrêté à la limite (fiche 317) : la session refuserait une réponse
+   * tardive, qui prendrait la place du message à renvoyer ; elle attend dans la file, comme elle.
+   */
+  reached = false
 
   turnStarted(sessionId: string, blocks: ContentBlock[]): void {
     this.turn = { sessionId, blocks }
     this.worked = false
+    this.reached = false
   }
 
   /** Mise à jour de la session pendant le tour. */
@@ -49,7 +55,8 @@ export class TurnLimitWatch {
   ended(stopReason: string, canReload: boolean): TurnLimitSeen | undefined {
     const reopened = this.reopened
     this.reopened = false
-    if (stopReason !== 'max_turn_requests') return undefined
+    this.reached = stopReason === 'max_turn_requests'
+    if (!this.reached) return undefined
     const refused = !this.worked
     return { refused, reopen: refused && canReload && !reopened }
   }

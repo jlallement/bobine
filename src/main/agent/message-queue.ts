@@ -117,6 +117,16 @@ export class MessageQueue {
     }
   }
 
+  /**
+   * Prend ces textes (réponses tardives, fiche 317) en fin de file, dans l'ordre et dans la limite
+   * de la file : ceux qui n'y entrent pas restent dans `texts`.
+   */
+  adopt(texts: string[]): void {
+    while (texts.length > 0 && this.items.length < MAX_QUEUED) {
+      this.items.push({ id: `file-${this.nextId++}`, text: texts.shift() ?? '', attachments: [] })
+    }
+  }
+
   /** Retire tous les messages, pour les confier à un autre hôte (« Relancer », fiche 043). */
   drain(): QueuedMessage[] {
     const items = this.items.map(({ id: _id, ...message }) => message)
