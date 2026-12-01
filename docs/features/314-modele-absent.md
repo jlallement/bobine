@@ -1,6 +1,6 @@
 # 314 — Le modèle courant absent de la liste annoncée par l'agent
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture
 - **Dépend de** : 090 (puce du modèle), 108 (modèles retenus), 188 (accueil), 210 (carte
   « Modèle refusé »), 245 (modèle de l'essai, D16), 259 (`modelRefusedAtTurn`), 080 (journal)
 - **Agents** : les deux, rien de propre à un agent (ADR-0011). Seul un réglage de catégorie
@@ -30,24 +30,24 @@ inconnu.
 
 ## Critères d'acceptation
 
-- [ ] `session/new`, `session/load`, `config_option_update` ou réponse à `set_config_option` :
+- [x] `session/new`, `session/load`, `config_option_update` ou réponse à `set_config_option` :
   un réglage `select` de catégorie `model` dont `currentValue` n'est pas dans ses `options` est
   marqué `currentMissing` ; avis jaune dans le fil (une fois par valeur), puce « Modèle à choisir »
   (style d'alerte), jamais de choix automatique.
-- [ ] Tant que le modèle est à choisir : Entrée ou le bouton d'envoi n'envoient rien, la liste des
+- [x] Tant que le modèle est à choisir : Entrée ou le bouton d'envoi n'envoient rien, la liste des
   modèles s'ouvre et le texte reste dans la saisie ; l'hôte refuse aussi (`prompt`) et la file
   attend. Un modèle choisi lève tout.
-- [ ] Essai de l'accueil : modèle de la session absent des options (et aucun modèle de la
+- [x] Essai de l'accueil : modèle de la session absent des options (et aucun modèle de la
   conversation à lui appliquer) → aucun message envoyé, état `model-missing`, carte qui nomme le
   modèle et propose de choisir un modèle de la conversation, puis relance l'essai.
-- [ ] Essai de l'accueil : refus du modèle au tour (`modelRefusedAtTurn`) reconnu → carte « Modèle
+- [x] Essai de l'accueil : refus du modèle au tour (`modelRefusedAtTurn`) reconnu → carte « Modèle
   refusé » avec « Choisir un autre modèle ».
-- [ ] Essai de l'accueil : il est dit que l'essai tourne dans un dossier vide, hors du projet.
-- [ ] Journal Détaillé : `session/new`, `session/load`, `set_config_option` (réponses) et
+- [x] Essai de l'accueil : il est dit que l'essai tourne dans un dossier vide, hors du projet.
+- [x] Journal Détaillé : `session/new`, `session/load`, `set_config_option` (réponses) et
   `config_option_update` disent le modèle courant et le nombre d'options, « absent » le cas échéant.
-- [ ] L'agent de courte durée (essai de l'accueil, liste des sessions) écrit ses échanges dans
+- [x] L'agent de courte durée (essai de l'accueil, liste des sessions) écrit ses échanges dans
   `agents.log` (même relevé que les conversations, portée « agent · essai »).
-- [ ] Testé contre l'agent factice : scénarios `modele-absent` (au `session/new`) et
+- [x] Testé contre l'agent factice : scénarios `modele-absent` (au `session/new`) et
   `modele-absent-apres-maj` (après un `config_option_update`) ; essai de l'accueil avec modèle par
   défaut refusé, et avec les deux modèles (conversation et session) absents ; e2e qui joue
   `modele-indisponible` dans une conversation ; tests d'`acp-log`.
@@ -80,3 +80,18 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
 ## Journal
 
 - 2026-12-01 : fiche et plan.
+- 2026-12-01 : fait selon le plan. Écarts :
+  - l'avis et le refus vivent dans `model-missing.ts` (`ModelMissingWatch`) : `agent-host.ts` est
+    plafonné à 1050 lignes (fiche 089) ;
+  - l'avis est vérifié après les réglages de départ (modèle retenu appliqué à l'ouverture), pas sur
+    la réponse brute du `session/new` : un modèle aussitôt remplacé n'est pas signalé ;
+  - l'essai de l'accueil, au niveau « connecté ? », ne dit rien d'un modèle absent (il n'envoie
+    aucun message de toute façon) ; seul l'essai « répond ? » s'arrête ;
+  - le choix d'un modèle depuis l'essai se fait sur la conversation de l'accueil (sa puce), puis
+    l'essai repart : il prend le modèle de la conversation (fiche 245). Sans réglage connu de la
+    conversation, la carte dit de choisir le modèle dans la conversation après l'accueil ;
+  - style de la puce dans `model-chip.css` (importé par `ModelMenu.tsx`), pas dans `styles.css` ;
+  - `editQueued` et la remise d'un message (`useInbox`) partagent `appendRestored` : `Composer`
+    reste sous 300 lignes.
+  - Le `--changed` depuis `1.4` désigne toutes les suites (agent-host, i18n, agent factice touchés :
+    256 tâches) ; joués en local : voir plus bas.
