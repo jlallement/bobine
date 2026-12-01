@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DraggedImage } from '@shared/images'
+import { useStillSource } from '../../animated-images'
 import '../../thread-extras.css'
 
 /**
@@ -30,15 +31,18 @@ export function ZoomableImage({
 }) {
   const { t } = useTranslation()
   const src = `data:${image.mimeType};base64,${image.data}`
+  // Images animées en pause dans le système (fiche 321) : vignette figée, l'animation en grand.
+  const thumb = useStillSource(src, image.mimeType)
   return (
     <Dialog.Root>
       <Dialog.Trigger
         className={`image-zoom-trigger ${className}`}
-        title={t('imageZoom.open')}
-        aria-label={t('imageZoom.open')}
+        title={thumb.still ? t('imageZoom.play') : t('imageZoom.open')}
+        aria-label={thumb.still ? t('imageZoom.play') : t('imageZoom.open')}
+        data-still={thumb.still || undefined}
         data-testid="image-zoom-open"
       >
-        <img src={src} alt={alt} draggable onDragStart={(e) => dragOut(e, image)} />
+        <img src={thumb.src} alt={alt} draggable onDragStart={(e) => dragOut(e, image)} />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />

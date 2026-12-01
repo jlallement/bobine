@@ -4488,6 +4488,7 @@ export type FrResources = {
   readonly imageZoom: {
     readonly open: 'Voir en grand'
     readonly description: 'L’image en grand ; glissez-la vers le Finder pour l’enregistrer.'
+    readonly play: 'Voir en grand et lire l’animation'
   }
   readonly editor: {
     readonly open: 'Ouvrir dans {{editor}}'

@@ -4648,7 +4648,8 @@
   },
   "imageZoom": {
     "open": "Voir en grand",
-    "description": "L’image en grand ; glissez-la vers le Finder pour l’enregistrer."
+    "description": "L’image en grand ; glissez-la vers le Finder pour l’enregistrer.",
+    "play": "Voir en grand et lire l’animation"
   },
   "editor": {
     "open": "Ouvrir dans {{editor}}",

@@ -4459,7 +4459,8 @@
   },
   "imageZoom": {
     "open": "View larger",
-    "description": "The image, larger; drag it to the Finder to save it."
+    "description": "The image, larger; drag it to the Finder to save it.",
+    "play": "View larger and play the animation"
   },
   "editor": {
     "open": "Open in {{editor}}",
