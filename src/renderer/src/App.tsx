@@ -24,7 +24,7 @@ import { ResumeCard } from './components/thread/ResumeCard'
 import { Composer } from './components/composer/Composer'
 import { FindBar } from './components/thread/FindBar'
 import { useThreadFind } from './useThreadFind'
-import { useThreadReading } from './useReadingPosition'
+import { useThreadLoading, useThreadReading } from './useReadingPosition'
 import { useTopFade } from './useTopFade'
 import { usePanel } from './usePanel'
 import { useSessionRunning } from './useSessionRunning'
@@ -88,6 +88,8 @@ export function App() {
   const transcript = c.active?.transcript ?? { items: [], nextId: 1 }
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const empty = transcript.items.length === 0
+  // Conversation enregistrée, fil pas encore arrivé : jamais l'accueil, onglets posés (fiche 319).
+  const threadLoading = useThreadLoading(!c.active && c.activeSummary?.draft !== true)
   // Titre de la barre : seulement pour une conversation de l'historique (pas un brouillon).
   const activeTitle =
     c.activeSummary && !c.activeSummary.draft && !activity.open ? c.activeSummary : null
@@ -617,8 +619,7 @@ export function App() {
                   />
                 ) : empty ? (
                   <Welcome
-                    // Conversation enregistrée, fil pas encore arrivé : jamais l'accueil (fiche 319).
-                    loading={!c.active && c.activeSummary?.draft !== true}
+                    loading={threadLoading}
                     discussion={discussion}
                     requestedOnly={
                       activeProfile?.writesWithoutAsking ? activeProfile.label : undefined
@@ -684,6 +685,7 @@ export function App() {
                               findQuery={find.open ? find.query : undefined}
                               reveal={reveal.id}
                               around={reveal.around}
+                              toEnd={reveal.toEnd}
                               {...(c.activeId
                                 ? { worktreeSetup: worktreeSetupActions(c.activeId, c.warn) }
                                 : {})}
@@ -726,7 +728,7 @@ export function App() {
                     <ThreadDock
                       conversationId={c.activeId}
                       items={transcript.items}
-                      atBottom={atBottom}
+                      atBottom={atBottom && !reveal.bounded}
                       onScrollDown={scrollToBottom}
                       news={reveal.news}
                       pinnedPlan={pinnedPlan}
@@ -769,6 +771,7 @@ export function App() {
                 {...(c.activeSummary ? { workspace: c.activeSummary.workspace } : {})}
                 tab={panel.tab}
                 tabs={panel.tabs}
+                loading={threadLoading}
                 counts={panelCounts}
                 onCloseTab={panel.closeTab}
                 // Remarques sur les modifications (fiche 085) : un message à la conversation active.

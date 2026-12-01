@@ -851,6 +851,17 @@ button.main-title-origin:hover {
   padding-bottom: 12vh;
 }
 
+/* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre
+   qui tient la place du fil, sans rien montrer. */
+.welcome-loading {
+  flex: 1;
+}
+
+/* Barre d'onglets du panneau pendant ce temps : elle attend le fil, sans basculer. */
+.side-panel-tabs[data-loading] {
+  visibility: hidden;
+}
+
 .greeting {
   display: flex;
   align-items: center;
@@ -899,12 +910,6 @@ button.main-title-origin:hover {
 /* Repère des éléments pas encore rendus d'un long fil (fiche 193) : invisible, il fait rendre
    les précédents quand le défilement en approche ; en bas, les suivants d'un fil ouvert au milieu
    (fiche 319). */
-/* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre
-   qui tient la place du fil, sans rien montrer. */
-.welcome-loading {
-  flex: 1;
-}
-
 .thread-older {
   flex: 0 0 1px;
 }

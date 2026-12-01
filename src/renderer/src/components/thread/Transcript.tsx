@@ -129,7 +129,8 @@ export function Transcript({
   streaming = false,
   findQuery,
   reveal,
-  around
+  around,
+  toEnd
 }: {
   items: TranscriptItem[]
   /** Sortie des commandes, par terminal. */
@@ -172,6 +173,8 @@ export function Transcript({
    * fiche 319) : seulement à l'ouverture ; le fil est remis à sa place par la reprise.
    */
   around?: number | undefined
+  /** Demandes du bas (un compteur) : une tranche bornée en bas passe à la dernière page (fiche 319). */
+  toEnd?: number
 }) {
   // Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
   // rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
@@ -267,7 +270,8 @@ export function Transcript({
   const { start, end, sentinel, sentinelBelow } = useEntryWindow(entries, entryId, {
     complete: findQuery !== undefined,
     reveal,
-    around
+    around,
+    toEnd
   })
   const thread = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -437,7 +441,7 @@ export function Transcript({
                 </ItemBoundary>
               ))}
               {end < entries.length && (
-                <div ref={sentinelBelow} className="thread-older" aria-hidden />
+                <div ref={sentinelBelow} className="thread-older thread-newer" aria-hidden />
               )}
             </div>
           </WorkLayoutContext.Provider>

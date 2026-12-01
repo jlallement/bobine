@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadReading, saveReading } from './reading-position'
-import { useReadingPosition } from './useReadingPosition'
+import { LOADING_LIMIT_MS, useReadingPosition, useThreadLoading } from './useReadingPosition'
 
 /**
  * Fil factice : la zone qui défile (haut à 100 px) et un message par identifiant, à 200 px d'écart
@@ -98,6 +98,26 @@ describe('reprendre où on en était au lancement (fiche 319)', () => {
     rerender({ conversation: 'a', ids: [...ALL, 7], atBottom: false })
     flush()
     expect(loadReading()).toMatchObject({ bottom: false, itemId: 4, offset: 12 })
+  })
+
+  it('premier geste de l’utilisateur (molette, clavier) : la position n’est plus tenue', () => {
+    for (const gesture of ['wheel', 'keydown'] as const) {
+      localStorage.clear()
+      document.body.innerHTML = ''
+      saveReading({ conversation: 'a', bottom: false, itemId: 4, offset: 12 })
+      const { rerender, scroller, unmount } = setup({ conversation: null, ids: [] })
+      rerender({ conversation: 'a', ids: ALL, atBottom: true })
+      expect(scroller.current.scrollTop).toBe(588)
+      const target = gesture === 'wheel' ? scroller.current : window
+      act(() => {
+        target.dispatchEvent(new Event(gesture))
+      })
+      // L'utilisateur défile : rien ne le ramène.
+      scroller.current.scrollTop = 300
+      flush()
+      expect(scroller.current.scrollTop).toBe(300)
+      unmount()
+    }
   })
 
   it('position rendue, puis le défilement retenu ; en bas, retenu en bas', () => {
@@ -213,5 +233,25 @@ describe('reprendre où on en était au lancement (fiche 319)', () => {
       offset: 0,
       lastItemId: 6
     })
+  })
+})
+
+describe('zone neutre du lancement, bornée (fiche 319)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('fil pas arrivé au bout de la limite : on cesse d’attendre ; un nouveau chargement repart', () => {
+    const { result, rerender } = renderHook((loading: boolean) => useThreadLoading(loading), {
+      initialProps: true
+    })
+    expect(result.current).toBe(true)
+    act(() => vi.advanceTimersByTime(LOADING_LIMIT_MS - 1))
+    expect(result.current).toBe(true)
+    act(() => vi.advanceTimersByTime(1))
+    expect(result.current).toBe(false)
+    rerender(false)
+    expect(result.current).toBe(false)
+    rerender(true)
+    expect(result.current).toBe(true)
   })
 })

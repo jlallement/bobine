@@ -12,6 +12,7 @@ interface Props {
   complete: boolean
   reveal?: number
   around?: number
+  toEnd?: number
 }
 
 function hook(
@@ -26,7 +27,8 @@ function hook(
       useEntryWindow(props.entries, idOf, {
         complete: props.complete,
         reveal: props.reveal,
-        around: props.around
+        around: props.around,
+        toEnd: props.toEnd
       }),
     { initialProps }
   )
@@ -114,13 +116,30 @@ describe('useEntryWindow (fiche 193)', () => {
     expect(middle.result.current.end).toBe(100 + 1 + PAGE_ENTRIES)
   })
 
-  it('ouvert au milieu : la recherche ou un élément plus bas rendent jusqu’à la fin', () => {
+  it('ouvert au milieu : la recherche rend tout ; un élément plus bas, une tranche autour de lui', () => {
     const find = hook(thread(5000), { around: 101 })
     find.rerender({ entries: thread(5000), complete: true })
     expect([find.result.current.start, find.result.current.end]).toEqual([0, 5000])
+    // Plus bas que la tranche (sommaire) : une tranche autour de lui, pas toute la suite.
     const below = hook(thread(5000), { around: 101 })
     below.rerender({ entries: thread(5000), complete: false, reveal: 4000 })
-    expect(below.result.current.end).toBe(5000)
-    expect(below.result.current.start).toBe(100 - AROUND_BEFORE)
+    expect(below.result.current.start).toBe(3999 - AROUND_BEFORE)
+    expect(below.result.current.end).toBe(3999 + 1 + PAGE_ENTRIES)
+  })
+
+  it('ouvert au milieu, le bas demandé (envoi, « Aller en bas ») : la dernière page seulement', () => {
+    const { result, rerender } = hook(thread(5000), { around: 101 })
+    rerender({ entries: thread(5000), complete: false, toEnd: 1 })
+    expect([result.current.start, result.current.end]).toEqual([5000 - INITIAL_ENTRIES, 5000])
+    // Ce qui arrive ensuite à la fin est rendu (plus de borne en bas).
+    rerender({ entries: thread(5002), complete: false, toEnd: 1 })
+    expect(result.current.end).toBe(5002)
+  })
+
+  it('le bas demandé sans borne en bas : rien ne change', () => {
+    const { result, rerender } = hook(thread(5000))
+    const at = result.current.start
+    rerender({ entries: thread(5000), complete: false, toEnd: 3 })
+    expect([result.current.start, result.current.end]).toEqual([at, 5000])
   })
 })

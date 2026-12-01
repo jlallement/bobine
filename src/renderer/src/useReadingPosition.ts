@@ -6,6 +6,8 @@ import { launchRestore, loadReading, readingOf, saveReading } from './reading-po
 const SAVE_DELAY_MS = 250
 /** Fil de la conversation rouverte toujours pas arrivé après ce délai : on n'attend plus. */
 const WAIT_LIMIT_MS = 10_000
+/** Fil d'une conversation enregistrée toujours pas arrivé : l'accueil plutôt qu'une zone vide. */
+export const LOADING_LIMIT_MS = 5000
 /** Images pendant lesquelles le repère est tenu à sa place (réponses qui se mettent en page). */
 const HOLD_FRAMES = 20
 
@@ -130,7 +132,20 @@ export function useReadingPosition(options: {
       if (++frames >= HOLD_FRAMES) settle()
       else frame = requestAnimationFrame(hold)
     })
-    return () => cancelAnimationFrame(frame)
+    // Premier geste de l'utilisateur (molette, clavier, appui) : la position est à lui.
+    const release = () => {
+      cancelAnimationFrame(frame)
+      settle()
+    }
+    el?.addEventListener('wheel', release, { passive: true })
+    el?.addEventListener('pointerdown', release)
+    window.addEventListener('keydown', release, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      el?.removeEventListener('wheel', release)
+      el?.removeEventListener('pointerdown', release)
+      window.removeEventListener('keydown', release, true)
+    }
     // `leave` change à chaque rendu (fonction de `useThreadScroll`) : lu à ce moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- voir ci-dessus
   }, [targetId, targetOffset, conversation, itemCount, newsFrom, scroller, settle])
@@ -189,12 +204,85 @@ export function useThreadReading(options: {
   draft: boolean
 }) {
   const thread = useThreadScroll(options)
-  const reveal = useReadingPosition({
+  const reading = useReadingPosition({
     ...options,
     scroller: thread.scroller,
     atBottom: thread.atBottom,
     leave: thread.leave,
     reveal: thread.reveal
   })
-  return { ...thread, reveal }
+  const bottom = useBottomRequests(thread, options)
+  return {
+    ...thread,
+    scrollToBottom: bottom.scrollToBottom,
+    followSent: bottom.followSent,
+    reveal: { ...reading, toEnd: bottom.toEnd, bounded: bottom.bounded }
+  }
+}
+
+/**
+ * Le bas demandé sur un fil ouvert au milieu (fiche 319, seconde relecture) : la tranche rendue y
+ * est bornée en bas (`useEntryWindow`, `around`) ; « Aller en bas », un message envoyé, ou un
+ * élément qui arrive pendant qu'on suit le bas demandent la dernière page (`toEnd`), au lieu de
+ * faire rendre toutes les pages jusqu'à la fin pendant que le fil défile seul. `bounded` : la
+ * tranche ne va pas jusqu'à la fin (repère du bas rendu) ; le bas de la tranche n'est pas le bas
+ * du fil, la flèche reste.
+ */
+function useBottomRequests(
+  thread: Pick<
+    ReturnType<typeof useThreadScroll>,
+    'scroller' | 'atBottom' | 'scrollToBottom' | 'followSent'
+  >,
+  shown: { conversation: string | null; items: readonly unknown[]; empty: boolean }
+) {
+  const { scroller, atBottom } = thread
+  const { conversation, empty } = shown
+  const count = shown.items.length
+  const [toEnd, setToEnd] = useState(0)
+  const ask = useCallback(() => setToEnd((n) => n + 1), [])
+  const [bounded, setBounded] = useState(false)
+  // Le repère du bas est un enfant direct du fil : suivi par ses ajouts et retraits d'entrées.
+  useEffect(() => {
+    const thread = scroller.current?.querySelector('[data-testid=thread]')
+    if (!thread) return
+    const check = () => setBounded(!!thread.querySelector(':scope > .thread-newer'))
+    const frame = requestAnimationFrame(check)
+    const observer = new MutationObserver(check)
+    observer.observe(thread, { childList: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [scroller, conversation, empty])
+  // Élément arrivé pendant qu'on suit le bas d'une tranche bornée : la dernière page.
+  const [seen, setSeen] = useState(count)
+  if (seen !== count) {
+    setSeen(count)
+    if (count > seen && atBottom && bounded) ask()
+  }
+  const scrollToBottom = () => {
+    if (bounded) ask()
+    thread.scrollToBottom()
+  }
+  const followSent = () => {
+    if (bounded) ask()
+    thread.followSent()
+  }
+  return { toEnd, bounded, scrollToBottom, followSent }
+}
+
+/**
+ * Zone neutre tant que le fil d'une conversation enregistrée n'est pas arrivé (fiche 319) : jamais
+ * l'accueil d'une nouvelle conversation sous son titre. Bornée : au-delà de `LOADING_LIMIT_MS`, on
+ * cesse d'attendre (l'accueil s'affiche, comme avant) ; un nouveau chargement repart de zéro.
+ */
+export function useThreadLoading(loading: boolean, limitMs = LOADING_LIMIT_MS): boolean {
+  const [expired, setExpired] = useState(false)
+  if (!loading && expired) setExpired(false)
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => setExpired(true), limitMs)
+    return () => clearTimeout(timer)
+  }, [loading, limitMs])
+  return loading && !expired
 }

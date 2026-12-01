@@ -41,7 +41,18 @@ interface Range {
 export function useEntryWindow<E>(
   entries: readonly E[],
   firstIdOf: (entry: E) => number,
-  options: { complete: boolean; reveal?: number | undefined; around?: number | undefined }
+  options: {
+    complete: boolean
+    reveal?: number | undefined
+    around?: number | undefined
+    /**
+     * Demandes du bas (envoi, « Aller en bas », élément arrivé pendant qu'on suit le bas ; un
+     * compteur) : une tranche bornée en bas est remplacée par la dernière page, les précédentes se
+     * rendent en remontant (fiche 319, seconde relecture). Sans cela, le bas se rendait page par
+     * page jusqu'à la fin, le fil défilant tout seul pendant des secondes.
+     */
+    toEnd?: number
+  }
 ) {
   const idAt = (index: number) => {
     const entry = entries[Math.max(0, index)]
@@ -53,15 +64,17 @@ export function useEntryWindow<E>(
       0,
       entries.findLastIndex((entry) => firstIdOf(entry) <= id)
     )
-  /** Tranche d'ouverture : par la fin, ou autour de l'élément `around`. */
-  const opening = (): Range => {
-    if (options.around === undefined) {
-      return { from: idAt(entries.length - INITIAL_ENTRIES), to: null }
-    }
-    const at = containing(options.around)
+  /** Tranche autour de l'élément `id` : quelques entrées au-dessus, une page en dessous. */
+  const around = (id: number): Range => {
+    const at = containing(id)
     const after = at + 1 + PAGE_ENTRIES
     return { from: idAt(at - AROUND_BEFORE), to: after < entries.length ? idAt(after) : null }
   }
+  /** Tranche d'ouverture : par la fin, ou autour de l'élément `around`. */
+  const opening = (): Range =>
+    options.around === undefined
+      ? { from: idAt(entries.length - INITIAL_ENTRIES), to: null }
+      : around(options.around)
   /** `null` tant que le fil est vide (pas arrivé). */
   const [range, setRange] = useState<Range | null>(() => (entries.length ? opening() : null))
   if (range === null && entries.length) setRange(opening())
@@ -77,9 +90,15 @@ export function useEntryWindow<E>(
   if (options.reveal !== undefined && start > 0 && options.reveal < idAt(start)) {
     setRange({ from: idAt(containing(options.reveal)), to: toId })
   }
-  // Élément à montrer sous ce qui est rendu : la suite, jusqu'à la fin.
+  // Élément à montrer sous ce qui est rendu : une tranche autour de lui, pas toute la suite.
   if (options.reveal !== undefined && toId !== null && options.reveal >= toId) {
-    setRange({ from: fromId, to: null })
+    setRange(around(options.reveal))
+  }
+  // Le bas demandé : la dernière page seulement.
+  const [endAsked, setEndAsked] = useState(options.toEnd)
+  if (options.toEnd !== endAsked) {
+    setEndAsked(options.toEnd)
+    if (toId !== null) setRange({ from: idAt(entries.length - INITIAL_ENTRIES), to: null })
   }
 
   const sentinel = useRef<HTMLDivElement>(null)
