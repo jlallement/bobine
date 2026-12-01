@@ -18,14 +18,14 @@ But fixé par l'utilisateur le 2026-11-06 : **une jolie V1 qu'on peut distribuer
 | **1.0** | Barre de qualité de la V1 atteinte (définie par la fiche 187), recette complète par un rôle QA, second passage de l'audit d'interface | — |
 | **1.0.x** — ligne close | Publiée depuis `main` : 1.0.0 puis 1.0.1, la dernière de cette ligne (close, ADR-0080) | — |
 | **1.1** — versions candidates | Onglet Fichiers, montées de version ; préversions publiées depuis la branche `1.1` (ADR-0068), gardée en archive. Jamais sortie en finale : son contenu est dans la 1.2 ; ligne close (ADR-0080) | 271, 273 |
-| **1.2.x** — ligne stable | 1.2.0 publiée le 2026-11-28, marquée « Latest » sur la page des versions : Tour de table (`/roundtable`) et tout ce qu'apportait la 1.1 ; préversions puis finale depuis la branche `1.2` (ADR-0073, branche gardée en archive) ; depuis le 2026-11-28, la ligne vit sur `main`, d'où partent les correctifs 1.2.x (ADR-0080) | 285 |
-| **1.3** — en préparation | Préversions depuis la branche `1.3`, ouverte depuis `main` ; à la 1.3.0, `1.3` est fusionnée dans `main` (ADR-0080). Contenu à arrêter ; chantiers en cours sur leurs branches de travail | 293, 295, 296 |
+| **1.2.x** — ligne close | 1.2.0 publiée le 2026-11-28 : Tour de table (`/roundtable`) et tout ce qu'apportait la 1.1 ; préversions puis finale depuis la branche `1.2` (ADR-0073, branche gardée en archive), puis sur `main` jusqu'à la 1.3.0 (ADR-0080) ; ligne close à la 1.3.0 | 285 |
+| **1.3.x** — ligne stable | 1.3.0 publiée le 2026-12-01, marquée « Latest » sur la page des versions, contenu de la 1.3.0-rc.3 : navigateur à la taille d'un appareil, Figma en un clic avec OpenCode, skills Office dans une Discussion, astuce du jour, fichiers, fusions et commandes plus sûrs, détails visuels ; préversions depuis la branche `1.3`, fusionnée dans `main` pour la finale ; les correctifs 1.3.x partent de `main` (ADR-0080) | 293, 295, 296 |
 
-État au 2026-11-28, à la publication de la 1.2.0 (lignes d'après la page des versions de GitHub ;
+État au 2026-12-01, à la publication de la 1.3.0 (lignes d'après la page des versions de GitHub ;
 aucune date annoncée).
 
 Branches (ADR-0080) : `main` porte la dernière version stable ; une branche par version en
-préparation (`1.3`), qui reçoit `main` ; la finale d'une ligne se fusionne dans `main`, qui porte
+préparation, qui reçoit `main` ; la finale d'une ligne se fusionne dans `main`, qui porte
 toujours la dernière stable.
 
 Chaque version passe par le même chemin que la 0.9 :

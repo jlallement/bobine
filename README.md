@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/en/demo.mp4">▶ Watch the 20-second demo</a></p>
 
-> **Release candidate (1.3.0-rc.3).** Bobine is used every day by its author, but by few people so far: expect rough
+> **Version 1.3.0.** Bobine is used every day by its author, but by few people so far: expect rough
 > edges and please [report them](https://github.com/jlallement/bobine/issues/new/choose). The app
 > is **not notarized by Apple**, so macOS asks for one extra step the first time you open it
 > ([see Install](#install)).
@@ -145,9 +145,9 @@ least one agent installed (`bob` or `opencode` in your `PATH`).
    [Releases page](https://github.com/jlallement/bobine/releases) (betas and release candidates
    are marked as pre-releases).
 
-   **Which version?** The stable version is 1.2, marked “Latest”; it includes what the 1.1
-   release candidates brought. Take it by default. Pre-releases (betas and release candidates)
-   are there to try what is coming, with more risk of bugs.
+   **Which version?** The stable version is 1.3, marked “Latest”. Take it by default.
+   Pre-releases (betas and release candidates) are there to try what is coming, with more risk of
+   bugs.
 2. Open the `.dmg` and double-click Bobine in its window. This is the first launch, and **macOS
    blocks it** (“Apple could not verify…”) because the app is signed ad hoc, not notarized
    (a deliberate choice). The way through, following
@@ -230,12 +230,14 @@ from scratch on Electron, React and the
 
 ## Roadmap
 
-- **1.2.x, published:** the stable line, after 1.0.x. Fixes from real use and testers,
+- **1.3.x, published:** the stable line, after 1.2.x. Fixes from real use and testers,
   [known issues](https://github.com/jlallement/bobine/milestone/1), compatibility with new
   versions of Bob and OpenCode.
-- **New in 1.2 since 1.0:** a Files tab to browse the working folder and comment on a line (first
-  tried in the 1.1 release candidates); Roundtable (`/roundtable`): the same question goes to
-  several models, none seeing the others, then the conversation gives a synthesis.
+- **New in 1.3 since 1.2:** the browser shows a page at a phone, tablet or laptop size, in a light
+  or dark theme; Figma in one click with OpenCode; Office skills in a chat (macOS), so the agent
+  reads and writes clean Word, Excel, PowerPoint and PDF files; a tip of the day and what is
+  waiting in your other conversations on the home screen; safer files, merges and commands;
+  visual polish throughout.
 - **Ideas, not scheduled:** rewind a conversation to before a turn; give the same task to two
   agents and keep the best result.
 

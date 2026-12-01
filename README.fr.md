@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/fr/demo.mp4">▶ Voir la démo de 20 secondes</a></p>
 
-> **Version candidate (1.3.0-rc.3).** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
+> **Version 1.3.0.** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
 > attendez-vous à des aspérités et [signalez-les](https://github.com/jlallement/bobine/issues/new/choose).
 > L'app n'est **pas notarisée par Apple** : macOS demande une étape de plus à la première
 > ouverture ([voir Installer](#installer)).
@@ -148,9 +148,9 @@ antérieures refusent de l'ouvrir), et au moins un agent installé (`bob` ou
    [Releases](https://github.com/jlallement/bobine/releases) (bêtas et versions candidates sont
    marquées « pre-release »).
 
-   **Quelle version ?** La version stable est la 1.2, marquée « Latest » ; elle comprend ce
-   qu'apportaient les versions candidates de la 1.1. La prendre par défaut. Les préversions
-   (bêtas et versions candidates) servent à essayer ce qui arrive, avec plus de risque de bugs.
+   **Quelle version ?** La version stable est la 1.3, marquée « Latest ». La prendre par
+   défaut. Les préversions (bêtas et versions candidates) servent à essayer ce qui arrive, avec
+   plus de risque de bugs.
 2. Ouvrir le `.dmg` et double-cliquer sur Bobine dans sa fenêtre. C'est le premier lancement, et
    **macOS le bloque** (« Apple n'a pas pu vérifier… ») car l'app est signée ad hoc, pas notarisée
    (choix assumé). Pour passer, selon les [instructions
@@ -239,13 +239,14 @@ et elle est écrite de zéro avec Electron, React et le
 
 ## Feuille de route
 
-- **1.2.x, publiée :** la ligne stable, après la 1.0.x. Corrections venues de l’usage réel et des
+- **1.3.x, publiée :** la ligne stable, après la 1.2.x. Corrections venues de l’usage réel et des
   essayeurs, [problèmes connus](https://github.com/jlallement/bobine/milestone/1), compatibilité
   avec les nouvelles versions de Bob et d'OpenCode.
-- **Nouveau dans la 1.2 depuis la 1.0 :** un onglet Fichiers pour parcourir le dossier de travail
-  et commenter une ligne (essayé d'abord dans les versions candidates de la 1.1) ; le tour de
-  table (`/roundtable`) : la même question part à plusieurs modèles, sans qu'aucun ne voie les
-  autres, puis la conversation en fait la synthèse.
+- **Nouveau dans la 1.3 depuis la 1.2 :** le navigateur montre la page à la taille d'un téléphone,
+  d'une tablette ou d'un portable, en clair ou en sombre ; Figma en un clic avec OpenCode ; les
+  skills Office dans une Discussion (macOS), pour que l'agent lise et produise des Word, Excel,
+  PowerPoint et PDF propres ; l'astuce du jour et ce qui attend dans vos autres conversations sur
+  l'accueil ; fichiers, fusions et commandes plus sûrs ; des détails visuels soignés partout.
 - **Idées, pas encore prévues :** revenir avant un tour d'une conversation ; donner la même tâche
   à deux agents et garder le meilleur résultat.
 
