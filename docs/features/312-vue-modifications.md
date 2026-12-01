@@ -173,8 +173,9 @@ ADR, CHANGELOG.
   ses modifications gardées), et aucune commande lancée ne force, ne supprime ni ne pousse en `+`
   ou `:`. « Publier » ne lance qu'un `git push --porcelain -u <distant> refs/heads/<branche>`.
   Hors de cette fiche, le nettoyage d'un worktree après une PR fusionnée supprime encore la branche
-  distante (`deleteRemoteBranch`, `--force-with-lease`, fiche 176 et revue 0.9.1, D19) : signalé,
-  non modifié ici.
+  distante (`deleteRemoteBranch`, `--force-with-lease`, fiche 176 et revue 0.9.1, D19) : non
+  modifié ici. Réglé par la fiche 316 (décision de l'utilisateur, 2026-12-01 : Bobine ne supprime
+  plus jamais de branche distante ; essai statique contre tout `push --delete` ou forcé dans `src/`).
 
 ### Écarts au plan et aux maquettes
 
