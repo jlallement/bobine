@@ -23,7 +23,31 @@ const ERRORS: [string, string][] = [
   ['./components/dialogs/InstallDialog.tsx', 'data-testid="install-error"'],
   ['./components/panel/DocumentTab.tsx', 'className="browser-error"'],
   ['./components/thread/MemoryProposalCard.tsx', 'className="memory-error"'],
-  ['./components/panel/ChangesTab.tsx', 'className="browser-error"']
+  ['./components/panel/ChangesTab.tsx', 'className="browser-error"'],
+  // Fiche 321 (Ac3) : navigateur, simulateur iOS, émulateur Android, et le reste de la liste.
+  ['./components/panel/BrowserTab.tsx', 'data-testid="browser-error"'],
+  ['./components/panel/SimulatorTab.tsx', 'data-testid="simulator-error"'],
+  ['./components/panel/AndroidTab.tsx', 'data-testid="android-error"'],
+  ['./components/panel/ChildrenView.tsx', 'className="browser-error"'],
+  ['./components/panel/WorktreeCleaned.tsx', 'data-testid="worktree-cleaned-error"'],
+  ['./components/thread/WorkGroupFold.tsx', 'data-testid="work-group-fold-error"'],
+  ['./components/panel/PrCard.tsx', 'data-testid="pr-error"'],
+  ['./components/panel/ChangesList.tsx', 'className="browser-error"'],
+  ['./components/panel/ReviewFileDiff.tsx', 'className="browser-error"'],
+  ['./components/settings/ProvidersSettings.tsx', 'data-testid="providers-file-error"'],
+  ['./components/settings/ProvidersSettings.tsx', 'data-testid="provider-key-error"'],
+  ['./components/settings/ProvidersSettings.tsx', 'className="mcp-test error"'],
+  ['./components/settings/McpSettings.tsx', 'className="mcp-test error"'],
+  ['./components/settings/McpSettings.tsx', 'data-testid="mcp-file-error"'],
+  ['./components/settings/MemoryEntryRow.tsx', 'className="memory-error"'],
+  ['./components/thread/WorkAnswer.tsx', 'data-testid="work-error"'],
+  ['./components/files/FileView.tsx', 'data-testid="file-error"'],
+  ['./components/files/FilesTab.tsx', 'data-testid="files-error"'],
+  ['./components/composer/BlockerPanel.tsx', 'className="blocker-error"'],
+  ['./components/thread/ElicitationCard.tsx', 'className="field-error"'],
+  ['./components/scheduled/TaskForm.tsx', 'className="field-error"'],
+  ['./components/settings/CommandsSettings.tsx', 'id="command-name-rule"'],
+  ['./components/settings/CommandsSettings.tsx', 'id="command-name-taken"']
 ]
 
 describe('erreurs annoncées après une action (fiche 304)', () => {

@@ -146,14 +146,26 @@ export function CommandsSettings({
               value={draft.name}
               placeholder={t('settings.commands.form.namePlaceholder')}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              aria-invalid={(!!draft.name && !nameOk) || taken || undefined}
+              aria-describedby={
+                draft.name && !nameOk
+                  ? 'command-name-rule'
+                  : taken
+                    ? 'command-name-taken'
+                    : undefined
+              }
               data-testid="command-name"
             />
           </label>
           {draft.name && !nameOk && (
-            <p className="settings-row-hint">{t('settings.commands.form.nameRule')}</p>
+            <p className="settings-row-hint" role="alert" id="command-name-rule">
+              {t('settings.commands.form.nameRule')}
+            </p>
           )}
           {taken && (
-            <p className="settings-row-hint">{t('settings.commands.form.taken', { name })}</p>
+            <p className="settings-row-hint" role="alert" id="command-name-taken">
+              {t('settings.commands.form.taken', { name })}
+            </p>
           )}
           <label>
             <span>{t('settings.commands.form.description')}</span>

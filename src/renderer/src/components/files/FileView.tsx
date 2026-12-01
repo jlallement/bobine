@@ -303,7 +303,7 @@ function FileBody(
   }
   if ('error' in content) {
     return (
-      <div className="file-view-note error" data-testid="file-error">
+      <div className="file-view-note error" role="alert" data-testid="file-error">
         {content.missing ? t('files.missing') : filesErrorText(content.error)}
       </div>
     )

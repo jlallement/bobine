@@ -187,13 +187,18 @@ function ElicitationForm({
                 id={`f-${key}`}
                 label={label}
                 property={p}
+                {...(errors[key] ? { errorId: `f-${key}-error` } : {})}
                 value={values[key]}
                 onChange={(v) => set(key, v)}
               />
               {typeof p['description'] === 'string' && (
                 <div className="field-help">{p['description']}</div>
               )}
-              {errors[key] && <div className="field-error">{errors[key]}</div>}
+              {errors[key] && (
+                <div className="field-error" role="alert" id={`f-${key}-error`}>
+                  {errors[key]}
+                </div>
+              )}
             </div>
           )
         })}
@@ -218,22 +223,27 @@ function Field({
   id,
   label,
   property,
+  errorId,
   value,
   onChange
 }: {
   id: string
   label: string
   property: Record<string, unknown>
+  /** Message d'erreur du champ (fiche 321) : `aria-invalid`, et le message lié. */
+  errorId?: string
   value: unknown
   onChange: (value: unknown) => void
 }) {
   const { t } = useTranslation()
   const choices = choicesOf(property as never)
+  const aria = errorId ? { 'aria-invalid': true, 'aria-describedby': errorId } : {}
   switch (property['type']) {
     case 'boolean':
       return (
         <label className="field-check">
           <input
+            {...aria}
             type="checkbox"
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
@@ -249,6 +259,7 @@ function Field({
             return (
               <label key={choice.value} className="field-check">
                 <input
+                  {...aria}
                   type="checkbox"
                   checked={list.includes(choice.value)}
                   onChange={(e) =>
@@ -269,6 +280,7 @@ function Field({
     case 'integer':
       return (
         <input
+          {...aria}
           id={id}
           className="field-input"
           type="number"
@@ -283,6 +295,7 @@ function Field({
       if (choices) {
         return (
           <select
+            {...aria}
             id={id}
             className="field-input"
             value={typeof value === 'string' ? value : ''}
@@ -299,6 +312,7 @@ function Field({
       }
       return (
         <input
+          {...aria}
           id={id}
           className="field-input"
           type={

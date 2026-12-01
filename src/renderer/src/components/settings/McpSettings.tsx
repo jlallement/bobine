@@ -90,6 +90,7 @@ export function TestLine({ result }: { result: McpStatus | undefined }) {
     return (
       <div
         className="mcp-test error"
+        role="alert"
         title={result.error}
         data-testid="mcp-test-result"
         data-state="error"
@@ -390,7 +391,7 @@ function AgentServers({
         </p>
       </details>
       {view.error && (
-        <div className="settings-note error" data-testid="mcp-file-error">
+        <div className="settings-note error" role="alert" data-testid="mcp-file-error">
           {view.error}
         </div>
       )}

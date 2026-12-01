@@ -7066,5 +7066,21 @@
       "rebuttal": "Réplique du tour de table",
       "question": "Question du tour de table"
     }
+  },
+  "a11y": {
+    "turnDone": "Réponse terminée",
+    "apiKeyField": "Clé d’API de {{name}}",
+    "tasksProgress": "Tâches de l’agent : {{done}} sur {{total}}",
+    "changes_one": "{{action}} : {{count}} fichier, +{{added}} −{{removed}}",
+    "changes_many": "{{action}} : {{count}} fichiers, +{{added}} −{{removed}}",
+    "changes_other": "{{action}} : {{count}} fichiers, +{{added}} −{{removed}}",
+    "composer": "Message à l’agent",
+    "commandCount_one": "{{count}} commande",
+    "commandCount_many": "{{count}} commandes",
+    "commandCount_other": "{{count}} commandes",
+    "mentionMenu": "Rôles, contexte et fichiers",
+    "mentionCount_one": "{{count}} proposition",
+    "mentionCount_many": "{{count}} propositions",
+    "mentionCount_other": "{{count}} propositions"
   }
 }

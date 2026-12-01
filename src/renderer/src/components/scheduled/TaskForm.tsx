@@ -224,9 +224,15 @@ export function TaskForm({
               className="field-input"
               value={d.at}
               onChange={(e) => set('at', e.target.value)}
+              aria-invalid={pastDate || undefined}
+              aria-describedby={pastDate ? 'scheduled-at-error' : undefined}
               data-testid="scheduled-at"
             />
-            {pastDate && <span className="field-error">{t('scheduled.form.pastDate')}</span>}
+            {pastDate && (
+              <span className="field-error" role="alert" id="scheduled-at-error">
+                {t('scheduled.form.pastDate')}
+              </span>
+            )}
           </label>
         ) : d.kind === 'interval' ? (
           <label className="form-field">
