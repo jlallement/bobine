@@ -6,11 +6,15 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
-- Child tasks and worktrees: the worktree of a child started from another child is stored under the main repository, no longer inside its mother’s; cleaning up the mother no longer takes its work with it.
-- A child or worktree started from a detached HEAD is no longer merged into `main` by default: “Merge” and “Open a PR” are greyed out, with the reason.
-- The agent switched or renamed its worktree’s branch: the Git view says so, and “Merge”, the PR and the task card use the branch that is really there, instead of “nothing to merge”. A detached HEAD in the worktree is shown, and its commits count in what “Clean up” would lose.
-- “Branch from this message” in a worktree conversation: both conversations keep their Git view; “Clean up” waits until one of the two is deleted, and says so.
-- “Undo” refuses a commit that is already pushed, in a worktree too.
+- “Clean up” no longer deletes the remote branch: it stays on GitHub after a merged PR (GitHub can delete it itself, depending on the repository’s setting). Bobine never deletes or forces anything on a remote repository anymore.
+- Deleting or cleaning up a worktree no longer loses anything without telling you: uncommitted changes, commits (including those made on a detached HEAD) and ignored files (`.env.local`, local database…) are shown, then counted again at the moment of deleting. If the agent wrote in the meantime, nothing is deleted and you are told; a deleted conversation then keeps its worktree, with a notice.
+- Child tasks and worktrees: the worktree of a child started from another child is stored under the main repository, no longer inside its mother’s; the mother is not deleted while a child starts from it.
+- A child or worktree started from a detached HEAD is no longer merged into `main` by default: “Merge” and “Open a PR” are greyed out, and the Git view says what to do.
+- The agent switched or renamed its worktree’s branch: the Git view says so, “Merge” and the task card use the branch that is really there; the PR stays on Bobine’s branch (never a colleague’s). A detached HEAD in the worktree is shown.
+- “Branch from this message” in a worktree conversation: both conversations keep their Git view; “Clean up” archives one and leaves the worktree to the other. While one is working, the other neither merges nor commits in the shared folder.
+- “Abort” on a merge whose resolution has started asks for confirmation.
+- Merging no longer overwrites an ignored file of the main folder (`config.local`…): it is refused, with the reason.
+- “Undo” refuses a commit that is already pushed, even without an upstream branch, in a worktree too.
 - “New worktree” from a subfolder that is not committed yet is refused, with the reason, instead of letting the agent work in the original folder.
 - “New conversation” from a child or a worktree starts in the repository’s main folder, no longer in the worktree.
 

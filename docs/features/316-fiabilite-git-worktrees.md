@@ -17,105 +17,137 @@ l'agent travaillait en fait dans le dossier de la mère ; « Nouvelle conversati
 qui s'ouvrait dans le worktree de la fille. Règle de chaque cas : jamais de travail perdu, et ce qui
 se passe est dit.
 
+## Politique (décisions de l'utilisateur, 2026-12-01)
+
+- **Jamais de code perdu, jamais rien effacé sur un distant** (ADR-0083). Bobine ne supprime ni ne
+  force plus rien sur un dépôt distant : la suppression de branche distante au nettoyage est
+  retirée ; un essai statique interdit `push --delete`/`--force`/`--mirror`/`--prune`, les refspecs
+  en `:` ou `+`, et `gh pr merge --delete-branch`.
+- **Rien n'est perdu sans être annoncé puis confirmé** : commits (tête du worktree comprise),
+  modifications non commitées, fichiers ignorés. Tout est **recompté au moment de supprimer** ;
+  plus que ce qui a été vu, et c'est refusé et dit (ADR-0082, point 7).
+- **Dans le doute, refuser** : un compte illisible est une erreur, jamais « 0 » ; une résolution de
+  fusion dont la date est illisible compte comme commencée ; un commit présent sur une branche
+  distante connue ne se défait pas.
+
 ## Critères d'acceptation
 
-- [x] **F1 — worktrees sous le dépôt principal** : le worktree d'une fille lancée depuis le worktree
-  de sa mère est rangé dans `<dépôt principal>/.worktrees/`, jamais dans celui de la mère ; il part
-  toujours de la branche et du commit de la mère, et fusionne dans la branche de la mère (extraite
-  dans son worktree), comme avant. Nettoyer la mère n'emporte plus le worktree de la fille ; la
-  fille se supprime encore si le worktree de la mère a disparu. Les worktrees déjà imbriqués
-  (créés avant) restent gérés : suppression toujours refusée tant qu'ils en contiennent un autre.
-- [x] **F2 — départ d'une HEAD détachée** : ni « fusionnée », ni fusion dans `main` par défaut ;
-  « Fusionner » et « Ouvrir une PR » grisés avec leur raison, refus dit côté main ; les commits
-  sont comptés depuis le commit de départ.
-- [x] **F2 — branche changée ou renommée par l'agent** : la vue Git montre la branche vraiment
-  extraite et le dit (« L'agent a changé de branche… ») ; fusion, PR et état de la carte des
-  travaux portent sur elle ; la branche de l'agent reste après « Nettoyer » (Bobine ne supprime
-  que la sienne).
-- [x] **F2 — HEAD détachée dans le worktree** : fusion et PR refusées et dites ; des commits gardés
-  nulle part sur cette tête comptent dans « seraient perdus » (garde-fou de la fiche 301).
-- [x] **F3 — « Repartir » dans une conversation en worktree** : l'originale et la branche gardent
-  leur vue Git (commit, fusion, PR) ; « Nettoyer » est refusé tant que le worktree est partagé, et
-  la vue dit avec quelle conversation ; supprimer l'une garde le worktree à l'autre (inchangé).
-- [x] **« Défaire » d'un commit déjà poussé** dans un worktree : refusé (base **et** branche suivie).
-- [x] **Sous-dossier pas encore commité** : « Nouveau worktree » et les filles en worktree refusés
-  avec un message clair, sans rien créer ; jamais une conversation « en worktree » qui travaille
-  dans le dossier de la mère.
-- [x] **« Nouvelle conversation » depuis une conversation en worktree** (fille, worktree, branche) :
-  part du dossier principal du dépôt (même sous-dossier s'il existe), comme après « Nettoyer ».
-- [x] Testé : dépôts git jetables, configuration git globale vide (`worktree-316.test.ts` côté
-  git et côté conversations, gestionnaire réel avec l'agent factice), composant `WorktreeBar`.
+- [x] **F1 — worktrees sous le dépôt principal** (ADR-0082) : une fille de fille est rangée dans
+  `<dépôt principal>/.worktrees/`, part de la branche de sa mère et y fusionne. **Garde-fou** : un
+  worktree n'est jamais supprimé tant qu'une autre conversation le tient ou part de lui ou de sa
+  branche (revue P1) ; worktrees imbriqués d'avant toujours protégés.
+- [x] **Un seul compte des pertes** (`worktree-loss.ts`, revue P4, audit n° 2 à 4) : branche créée
+  (si elle existe) et tête du worktree, sans `^départ` (un commit de la mère gardé par la seule fille
+  compte), sans le suivi distant de la même branche ; modifications ; fichiers ignorés hors copies
+  du dossier de départ. Vue Git, boîte de suppression, orphelins et garde-fou disent le même compte.
+- [x] **Suppression recomptée** (audit n° 1) : « Nettoyer », supprimer une conversation, orphelins,
+  brouillon quitté, fermeture de l'app ; `--force` seulement pour des modifications confirmées ;
+  une suppression de conversation dont le worktree a changé le garde, avec un avis dans le fil.
+- [x] **F2 — départ d'une HEAD détachée** : ni fusion ni PR (grisés, raison dite) ; la vue dit quoi
+  faire (demander à l'agent de fusionner dans la branche voulue) ; « Nettoyer » possible.
+- [x] **F2 — branche changée ou renommée par l'agent** : dite ; « Fusionner » et la carte portent
+  sur elle ; **la PR reste à la branche de Bobine** (revue P2 : jamais celle d'un collègue, ni
+  suivie, ni fusionnée d'office) ; « Nettoyer » ne supprime que la branche de Bobine, ici.
+- [x] **F2 — tête détachée dans le worktree** : fusion et PR refusées ; ses commits comptent ; les
+  textes ne donnent aucune consigne de terminal (« demandez à l'agent de revenir sur… »).
+- [x] **F3 — « Repartir »** : les deux conversations gardent leur vue Git ; fusion, abandon, choix
+  d'un côté, commit et « Défaire » refusés pendant le tour de **toute** conversation du même
+  worktree (revue P7) ; « Nettoyer » archive l'une et laisse le worktree à l'autre ; un brouillon
+  issu de « Repartir » ne retire jamais le worktree partagé (audit n° 7).
+- [x] **« Défaire »** : refusé si le commit est dans la base, la branche suivie **ou** une branche
+  distante connue ici (poussé sans `-u`, revue P5).
+- [x] **Fusion** : n'écrase jamais un fichier ignoré du dossier principal (audit n° 5) ;
+  « Abandonner » une résolution commencée se confirme (audit n° 6 ; vue Git et cartes).
+- [x] **Sous-dossier pas encore commité** : refusé, rien de créé. **« Nouvelle conversation »**
+  depuis un worktree : dossier principal.
+- [x] **Essai d'invariants au hasard** (`worktree-invariants-316.test.ts`, 16 graines × 45 tirages)
+  : aucun commit, aucune référence distante, aucun fichier non commité ou ignoré perdu sans annonce.
+- [x] Testé : dépôts jetables, configuration git globale vide, distant `--bare` local ; agent
+  factice pour le gestionnaire ; composants (`WorktreeBar316`, `MergeAbort`) ; e2e `worktree-cycle`
+  (avertissement de branche changée, clair et sombre), `pr-ci` (branche distante gardée).
 
-## Plan
+## Plan (tel que fait)
 
-- `worktrees.ts` (F1) : `WorktreeInfo.home`, dépôt principal (premier de `git worktree list`, ou
-  le dossier lui-même pour un dépôt nu) ; `create` range sous `<home>/.worktrees/` ; `root` garde
-  son sens (dossier d'où part le worktree : dépôt principal, ou worktree de la mère) pour la fusion
-  et la préparation (fiche 175). Suppression, `removeIfUntouchedSync`, garde-fou : git lancé dans
-  `home` (le dossier de la mère peut avoir disparu). `mainFolder(info)` : dossier principal, aussi
-  pour un enregistrement imbriqué d'avant. Sous-dossier absent du commit de départ : refus avant
-  toute création. HEAD du worktree comptée dans les commits perdus.
-- `worktree-orphans.ts` : `home` dans les dépôts parcourus (`worktree-ipc.ts`).
-- `worktree-cycle.ts` (F2) : départ détaché (`dirtyAtStart` connu, sans `baseBranch`) → compté
-  depuis le commit de départ, fusion et PR refusées ; branche vraiment extraite lue
-  (`symbolic-ref`) et suivie pour la vue, l'état de la carte, la fusion et la PR ; HEAD détachée
-  dans le worktree → refus ; `undoCommit` vérifie la base et la branche suivie ; dossier de départ
-  disparu → git dans `home`. Pas de changement de la file des fusions (fiche 312 la touche).
-- `branch-checkout.ts` (nouveau) et `undo-commit.ts` (nouveau) : sortis de `worktree-cycle.ts`,
-  déjà à 800 lignes.
-- `pr-watch.ts` : la branche suivie est celle vraiment extraite (`targetOf` asynchrone).
-- `manager.ts` / `helpers.ts` (F3) : `worktreeOf` rend aussi un worktree partagé, avec
-  `sharedWith` ; `leaveWorktree` refuse un worktree partagé, avant tout changement.
-- `discussion-space.ts` : « Nouvelle conversation » (`inheritedFolder`) et la conversation qui
-  remplace l'active (`nextFolder`) partent du dossier principal (`mainFolder`).
-- `shared/worktree-cycle.ts` : `detachedStart`, `moved`, `headDetached`, `sharedWith` dans la vue ;
-  `mergeBlocker` et `prBlocker` les disent. `WorktreeBar.tsx` : une ligne d'avertissement,
-  « Nettoyer » grisé quand partagé. Pas de nouvel écran (pas de maquette).
-- i18n fr/en, CHANGELOG fr/en. ADR-0082 : rangement des worktrees sous le dépôt principal.
-- Aucune dépendance nouvelle.
+- `worktree-folders.ts` (nouveau) : `storageRepo` (où il est rangé), `startFolder` (d'où il part,
+  où la base avance ; le dépôt principal si ce dossier a disparu), `mainFolder` (dossier principal
+  d'une conversation qui en sort). Remplacent `repoOf` et `repoDir` (revue, point 7).
+- `worktree-loss.ts` (nouveau) : le seul compte des pertes (`countLost`, `countDirty`,
+  `ignoredEntries`, `lostRevisions`, `worktreeHead`), utilisé par `Worktrees.status` /
+  `assertRemovable` / `removeIfUntouchedSync`, `WorktreeCycle.info`, `findOrphans` /
+  `removeOrphan`. Remplace `headOf` et `headCommit` (revue, point 7).
+- `worktrees.ts` : création sous le dépôt principal (`home`), sous-dossier non commité refusé ;
+  `held` (worktrees tenus, branché par le gestionnaire, historique et corbeille) et `by` (qui
+  supprime) ; garde-fou : tenu par une autre conversation, base d'une autre, commits, modifications,
+  fichiers ignorés au-delà de ce qui a été vu ; `--force` seulement pour des modifications vues.
+- `worktree-cycle.ts` : départ détaché, branche suivie pour la fusion et la carte
+  (`branch-checkout.ts`), PR seulement depuis la branche de Bobine (`attached(…, { own })`) ;
+  `deleteRemoteBranch` retirée (ADR-0083) ; `merge-guards.ts` (nouveau) : fichier ignoré du
+  dossier principal sur le chemin de la fusion, résolution commencée avant « Abandonner »
+  (`ResolutionStarted`) ; `undo-commit.ts` : base, branche suivie et branches distantes.
+- `worktree-ipc.ts` : « Nettoyer » sans rien au distant, avec les comptes vus, partagé = la
+  conversation sort seule ; tour de toute conversation du même worktree (`ownTurn`) pour fusion,
+  reprise, abandon, côté, commit, « Défaire », « Laisser l'agent résoudre » et la vue ;
+  `mergeAbort` rend `{ needsConfirm }` ; orphelins : comptes vus, dossiers de départ tenus ; suivi
+  de la PR sur la branche de Bobine.
+- `manager.ts` : `Worktrees.held` branché ; suppression avec les comptes de la boîte, avis si le
+  worktree est gardé ; `worktreeOf` avec `sharedWith` ; `leaveWorktree` permis quand partagé.
+  `draft-discard.ts`, `stopAll` : jamais un worktree partagé. `children-merge.ts` : « Puis
+  nettoyer » refusé pour un worktree partagé, `by` passé.
+- Renderer : `WorktreeWarnings.tsx` (départ détaché, branche changée, tête détachée, partagé),
+  `WorktreeCleanupAsk.tsx` (question de « Nettoyer », comptes envoyés), `MergeAbort.tsx`
+  (confirmation sur place, vue Git et cartes), `DeleteDialog` (modifications et fichiers ignorés),
+  `OrphanWorktrees` (fichiers ignorés) ; `WorktreeCleaned.tsx` retiré (suppression distante).
+- ADR-0082 (rangement, garde-fou, compte unique), ADR-0083 (rien sur un distant). i18n fr/en,
+  CHANGELOG fr/en, e2e `worktree-cycle` et `pr-ci`. Aucune dépendance nouvelle.
 
 ## Journal
 
-- 2026-12-01 : essais rouges écrits d'abord (`src/main/changes/worktree-316.test.ts`,
-  `src/main/conversations/worktree-316.test.ts`) : 13 rouges sur 18 côté git, 7 sur 7 côté
-  conversations, sur le code de la branche `1.4` (sorties gardées dans
-  `scratchpad/lots-1.4/316/rouge-*.log`).
-- 2026-12-01 : corrections. F1 dans `worktrees.ts` (`home`, `homeOf`, `assertCommitted`,
-  `repoOf`, `mainFolder`) et `worktree-orphans.ts` ; F2 dans `branch-checkout.ts`,
-  `worktree-cycle.ts`, `undo-commit.ts`, `pr-watch.ts` (`targetOf` asynchrone),
-  `children-merge.ts` (la carte montre la branche vraiment extraite) ; F3 dans `manager.ts`
-  (`worktreeOf` avec `sharedWith`, `leaveWorktree` refusé si partagé, `worktreeStatus` nul si
-  partagé) et `worktree-ipc.ts` (refus de « Nettoyer » avant tout, branche distante d'une PR
-  fusionnée lue sur la branche extraite) ; « Nouvelle conversation » dans `discussion-space.ts`
-  (`inheritedFolder`, `nextFolder`) ; renderer : `WorktreeWarnings.tsx` (nouveau), `WorktreeBar`.
-- Essais existants adaptés, pas affaiblis : les worktrees imbriqués des essais de la fiche 301 sont
-  désormais créés comme avant la fiche 316 (`git worktree add` dans le worktree de la mère),
-  puisque `create` n'en fait plus ; le garde-fou y est toujours vérifié. « Puis nettoyer » d'une
-  fille qui a ses filles : nettoyée, petite-fille intacte (316), plus le cas d'avant gardé (301).
-  Départ détaché dans un dépôt sur `master` : « pas de base » au lieu de « `main` introuvable ».
-  Essai de la file des `worktree add` : compte `worktree add` seulement (`worktree list` lit).
-- Écarts au plan :
-  - La carte des travaux ne dit pas pourquoi une fille partie d'une HEAD détachée (ou à tête
-    détachée) n'est pas proposée : elle n'est pas proposée (état `error`, comme un dossier
-    illisible), et sa vue Git dit pourquoi ; « Tout fusionner » la refuse avec le message.
-  - La branche que l'agent a créée reste après « Nettoyer » (Bobine ne supprime que la sienne) ;
-    c'est dit dans la vue Git. Après une PR fusionnée de cette branche, sa branche distante part
-    (même bail qu'avant).
-  - Deux conversations qui partagent un worktree suivent la même PR chacune (relève doublée) ;
-    les corrections et fusions d'office restent un choix par conversation, désactivé par défaut.
-  - Pas de déplacement des worktrees déjà imbriqués (ADR-0082) : ils restent protégés.
-  - Le rangement sous le dépôt principal ne vaut que pour un départ depuis un worktree de Bobine :
-    un worktree ajouté à la main par l'utilisateur hors de `.worktrees/` (son dossier de projet)
-    garde les siens chez lui, comme avant (relu à l'autorevue : sinon Bobine écrivait dans un
-    dossier que l'utilisateur n'a peut-être jamais ouvert).
-  - La fiche 312 (vue Modifications) touche aussi `worktree-cycle.ts` et `worktree-ipc.ts` :
-    les changements de la 316 évitent ses morceaux (`serial`/`inRepoQueue`, `worktree:commit`,
-    `changes:*`) ; fusion attendue sans conflit de contenu, à vérifier à l'assemblage.
-- 2026-12-01 : vérifié. `./scripts/verify` vert (830 fichiers, 8921 essais). Un premier passage,
-  sous une charge de 80, avait trois rouges par délai dans des fichiers non touchés (`file-tree`,
-  `roundtables-recette`, `log`). Rejoués seuls, ils passent, comme sur `1.4` d'origine.
-  E2e touchées vertes (18 suites : `git`, `worktree-setup`, `worktree-cycle`, `filles*`,
-  `branch`, `parallel`, `pr-ci*`, `gitlab`, `commit-choisi`, `relecture-commits`,
-  `travaux-groupe`, `parcours-deleguer`), sous le verrou partagé. Aucune e2e ne montre encore
-  les nouveaux avertissements de la vue Git : ils sont couverts par `WorktreeBar316.test.tsx`.
-  Pas de capture avant/après.
+- 2026-12-01, premier passage : essais rouges d'abord (`worktree-316.test.ts`, côté git et côté
+  conversations), puis F1 à F3. Rouges sur `1.4` : **14 sur 19** côté git (relevé de la revue ; la
+  « caractérisation » du worktree ajouté à la main n'en est pas une : le champ `home` n'existait
+  pas), 7 sur 7 côté conversations. Sorties : `scratchpad/lots-1.4/316/rouge-git.log`,
+  `rouge-conversations.log`.
+- 2026-12-01, revue indépendante (`revue-316.md`, à reprendre avant fusion) et audit de la 1.3.0
+  publiée (`audit-perte-1-3-0.md`) : chaque point a d'abord son essai rouge **sur la branche**,
+  puis la correction (`rouge-revue-*.log`, `rouge-ipc.log`, `rouge-audit.log`, `rouge-rendu.log`,
+  `rouge-statique.log`, `rouge-invariants.log`).
+  - P1 (commit de la mère perdu sans le dire) : 2 rouges git, 1 rouge conversations ; garde-fou
+    « base d'un autre » et compte sans `^départ`.
+  - P2 (branche distante d'un collègue) : 2 rouges IPC ; suppression distante retirée (ADR-0083),
+    PR sur la branche de Bobine seulement.
+  - P4 (compte incohérent après renommage) : 1 rouge ; compte unique.
+  - P5 (« Défaire » d'un commit poussé sans `-u`) : 1 rouge.
+  - P7 (worktree partagé) : 1 rouge IPC couvrant fusion, reprise, abandon, côté, commit,
+    « Défaire », « Laisser l'agent résoudre » et le `turn` de la vue ; 1 rouge pour « Nettoyer »
+    partagé.
+  - Avertissements (point 6) : 4 rouges composant (plus de « git switch », plus de « supprimez une
+    conversation », départ détaché expliqué, comptes envoyés). « PR refusée sur un départ
+    détaché » requalifié : forge prête (faux `gh`), et l'essai vérifie qu'aucun `push` ni
+    `pr create` ne part.
+  - Audit 1.3.0 : 7 rouges sur 9 (A était déjà vert après le premier passage) — B orphelin détaché,
+    C suivi distant de la même branche, D modifications apparues après la lecture, E et E bis
+    fichiers ignorés, F `--ff-only` sur un fichier ignoré, H « Abandonner » sans confirmation.
+  - Essai statique (`no-remote-delete.test.ts`) : 2 rouges (la commande de
+    `deleteRemoteBranch`), plus un témoin.
+  - **Essai d'invariants** (`worktree-invariants-316.test.ts`, 16 graines × 45 tirages = 720) :
+    sur le code d'avant ces corrections, 9 graines sur 16 rouges — P2 (`refs/heads/develop`
+    supprimée, 3 fois), P1 (« 1 commit perdu, 0 annoncé » : mère nettoyée puis petite-fille),
+    branches `bobine/…` supprimées au distant (désormais interdites, 3 fois), fichier ignoré du
+    dossier principal écrasé par une fusion, fichiers non commités et ignorés effacés sans annonce
+    (3). Après : 16 sur 16 verts.
+- Essais existants adaptés, jamais affaiblis : worktrees imbriqués d'avant créés à la main (garde-fou
+  toujours vérifié) ; `force: true` remplacé par le compte des modifications vues ; suppression
+  distante : les essais de la fiche 176 (cycle, IPC, `worktree-cleanup-remote.test.ts`) retirés
+  avec la fonction, remplacés par « jamais rien au distant » ; e2e `pr-ci` : branche distante
+  intacte après « Nettoyer ».
+- Écarts et limites :
+  - La carte des travaux ne dit pas pourquoi une fille partie d'une HEAD détachée n'est pas
+    proposée (état `error`) ; sa vue Git le dit, « Tout fusionner » la refuse avec le message.
+  - Des branches `bobine/…` restent sur le distant après une PR fusionnée (ADR-0083) ; la branche
+    prise par l'agent reste aussi en local après « Nettoyer ».
+  - « Puis nettoyer » refuse un travail aux fichiers ignorés propres (hors copies du dossier de
+    départ) : il faut le nettoyer depuis sa vue Git, où ils sont annoncés.
+  - Pas de déplacement des worktrees déjà imbriqués. Les sous-modules restent comme avant (P6).
+  - La fiche 312 touche aussi `worktree-cycle.ts` et `worktree-ipc.ts` (`worktree:commit` y gagne
+    aussi un refus pendant un tour) : conflits attendus à l'assemblage, à résoudre en gardant les
+    deux refus.

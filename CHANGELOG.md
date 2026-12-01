@@ -6,11 +6,15 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
-- Tâches filles et worktrees : le worktree d’une fille lancée depuis une autre fille est rangé sous le dépôt principal, plus dans celui de sa mère ; nettoyer la mère n’emporte plus son travail.
-- Une fille ou un worktree parti d’une HEAD détachée n’est plus fusionné dans `main` par défaut : « Fusionner » et « Ouvrir une PR » sont grisés, avec la raison.
-- L’agent a changé ou renommé la branche de son worktree : la vue Git le dit, et « Fusionner », la PR et la carte des travaux portent sur la branche vraiment là, au lieu de « rien à fusionner ». Une tête détachée dans le worktree est dite, et ses commits comptent dans ce que « Nettoyer » perdrait.
-- « Repartir de ce message » dans une conversation en worktree : les deux conversations gardent leur vue Git ; « Nettoyer » attend que l’une des deux soit supprimée, et le dit.
-- « Défaire » refuse un commit déjà poussé, aussi dans un worktree.
+- « Nettoyer » ne supprime plus la branche distante : elle reste sur GitHub après une PR fusionnée (GitHub peut la supprimer lui-même selon le réglage du dépôt). Bobine ne supprime ni ne force plus jamais rien sur un dépôt distant.
+- Supprimer ou nettoyer un worktree ne perd plus rien sans vous l’avoir dit : les modifications non commitées, les commits (y compris ceux faits sur une HEAD détachée) et les fichiers ignorés (`.env.local`, base locale…) sont annoncés, puis recomptés au moment de supprimer. Si l’agent a écrit entre-temps, rien n’est supprimé et c’est dit ; une conversation supprimée garde alors son worktree, avec un avis.
+- Tâches filles et worktrees : le worktree d’une fille lancée depuis une autre fille est rangé sous le dépôt principal, plus dans celui de sa mère ; la mère n’est pas supprimée tant qu’une fille part d’elle.
+- Une fille ou un worktree parti d’une HEAD détachée n’est plus fusionné dans `main` par défaut : « Fusionner » et « Ouvrir une PR » sont grisés, et la vue Git dit quoi faire.
+- L’agent a changé ou renommé la branche de son worktree : la vue Git le dit, « Fusionner » et la carte des travaux portent sur la branche vraiment là ; la PR reste celle de la branche de Bobine (jamais celle d’un collègue). Une tête détachée dans le worktree est dite.
+- « Repartir de ce message » dans une conversation en worktree : les deux conversations gardent leur vue Git ; « Nettoyer » archive l’une et laisse le worktree à l’autre. Pendant que l’une travaille, l’autre ne fusionne ni ne committe dans le dossier partagé.
+- « Abandonner » une fusion dont la résolution a commencé demande une confirmation.
+- La fusion n’écrase plus un fichier ignoré du dossier principal (`config.local`…) : elle est refusée, avec la raison.
+- « Défaire » refuse un commit déjà poussé, même sans branche suivie, aussi dans un worktree.
 - « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
 - « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
 
