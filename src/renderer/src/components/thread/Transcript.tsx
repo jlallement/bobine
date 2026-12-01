@@ -36,7 +36,7 @@ import { PlanDocument, type PlanActions } from './PlanDocument'
 import { ElicitationCard, type RespondElicitation } from './ElicitationCard'
 import { ToolCall, WorkspaceContext, type RespondPermission } from './ToolCall'
 import { AgentCardContext, type AgentCardInfo } from './agent-card-context'
-import { ToolGroupEntry } from './ToolGroupEntry'
+import { ToolGroup } from './ToolGroup'
 import { ZoomableImage } from './ImageZoom'
 import { SubagentsCard } from './SubagentsCard'
 import { WorktreeStart } from './WorktreeStart'
@@ -287,13 +287,12 @@ export function Transcript({
   const renderEntry = (entry: (typeof entries)[number]) => {
     if (entry.kind === 'tools') {
       return (
-        <ToolGroupEntry
+        <ToolGroup
           key={entry.key}
-          entry={entry}
+          items={entry.items}
+          members={entry.members}
           terminals={terminals}
           onRespond={respondPermission}
-          feet={feet}
-          onOpenChanges={onOpenChanges ? openChanges : undefined}
         />
       )
     }

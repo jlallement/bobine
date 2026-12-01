@@ -54,6 +54,10 @@ function command(i: number, ticks = 20): Step[] {
   ]
 }
 
+/** Phrase d'une ligne de 150 à 200 caractères, sans structure ni question. */
+const LONG_SENTENCE =
+  'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.'
+
 const intro = () => say('Je fais le tour des modules pour trouver les appels à `useThread`.')
 const outro = () =>
   say(
@@ -158,7 +162,11 @@ export const filCommandesScenarios: Record<string, Scenario> = {
       // Phrase qui précède une carte : elle reste dehors (règle 3).
       say('Le module 9 garde un cache périmé : je le supprime.'),
       ...authorized,
-      ...range(4, (i) => [say(`Je regarde le module ${i}.`), ...command(i)], 10),
+      ...range(2, (i) => [say(`Je regarde le module ${i}.`), ...command(i)], 10),
+      // Phrase longue (150 à 200 caractères) : tronquée sur la ligne du groupe, entière en
+      // infobulle (seconde revue de la 313).
+      say(LONG_SENTENCE),
+      ...range(2, (i) => [say(`Je regarde le module ${i}.`), ...command(i)], 12),
       // Question en texte : elle reste dehors (règle 3).
       say('Faut-il aussi parcourir les modules de test ?'),
       ...command(14),

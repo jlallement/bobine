@@ -39,11 +39,10 @@ export function isShortSentence(text: string): boolean {
   // Une seule ligne : aucun retour à la ligne, même `\r` ou séparateur Unicode.
   if (/[\r\n\u2028\u2029]/.test(line)) return false
   if (STRUCTURE.test(line)) return false
-  const prose = withoutInlineCode(line)
-  // Annonce de ce qui suit (« Voici le plan : ») : elle reste lisible avec ce qu'elle annonce.
-  if (/[:\uFF1A]$/.test(prose.trimEnd())) return false
-  // Question : aucun point d'interrogation hors du code (latin, pleine chasse, arabe, grec).
-  return !/[?\uFF1F\u061F\u037E]/.test(prose)
+  // Question : aucun point d'interrogation hors du code (latin, pleine chasse, arabe, grec). Une
+  // annonce d'une ligne (« Let me check the test tooling: ») entre : ce qu'elle annonce est l'outil
+  // qui la suit (seconde revue de la 313, A).
+  return !/[?\uFF1F\u061F\u037E]/.test(withoutInlineCode(line))
 }
 
 /** Réflexion, ou phrase courte de l'agent (règle 1 de la fiche 313). */

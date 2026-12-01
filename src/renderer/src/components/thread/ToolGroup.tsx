@@ -149,17 +149,23 @@ function useFoundOpen(members: readonly GroupMember[]) {
 }
 
 /**
- * Phrase à montrer sur la ligne du groupe : la dernière, tant qu'aucune commande en cours n'est
- * plus récente que celle qu'elle annonce (la première commande qui la suit). Sinon la ligne nomme
- * la commande en cours : une phrase dite 30 commandes plus tôt ne cache pas ce qui tourne.
+ * Phrase à montrer sur la ligne du groupe : la dernière, jusqu'à ce qu'elle soit dépassée ; alors
+ * la ligne nomme la commande en cours, pour qu'une phrase dite 30 commandes plus tôt ne cache pas
+ * ce qui tourne (revue, point 4). Dépassée : une commande qui la suit est finie, et une autre est
+ * arrivée après celle-là. Règle stable avec des appels en parallèle (OpenCode, seconde revue, D) :
+ * les états ne font que finir et les outils que s'ajouter, la ligne ne revient donc jamais de la
+ * commande à la phrase pendant le travail.
  */
 function lineSentence(members: readonly GroupMember[], running: ToolItem | undefined) {
   const index = members.findLastIndex((m) => m.kind === 'agent' && !isBlankText(m.text))
   const said = members[index]
   if (index === -1 || said?.kind !== 'agent') return undefined
   if (!running) return said
-  const announced = members.slice(index + 1).find((m) => m.kind === 'tool')
-  return running === announced ? said : undefined
+  const after = members.slice(index + 1).filter((m): m is ToolItem => m.kind === 'tool')
+  const passed = after.some(
+    (tool, i) => i < after.length - 1 && tool.status !== 'pending' && tool.status !== 'in_progress'
+  )
+  return passed ? undefined : said
 }
 
 /** Narration d'un groupe déplié (fiche 313) : la phrase à sa place, la réflexion repliée. */

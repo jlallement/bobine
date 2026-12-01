@@ -84,17 +84,18 @@ describe('narration dans le groupe (fiche 313)', () => {
     ).toBe('U[TT]MT')
   })
 
-  it('revue, point 1 : un tour qui finit sur des commandes garde son groupe entier', () => {
-    // Tour fini sans texte final : la dernière phrase n'est pas la réponse, rien ne sort.
+  it('revue, point 1 et seconde revue, B : fin de tour sur des commandes', () => {
     const items = [user(), tool(), short(), tool(), short(), tool()]
+    // Pendant le tour : tout dans le groupe.
     expect(shape(group(items, true))).toBe('U[TMTMT]')
-    expect(shape(group(items, false))).toBe('U[TMTMT]')
-    // Tour interrompu au milieu des commandes (Arrêter) : idem, l'avis d'arrêt reste après.
+    // Fini normalement : sa dernière phrase est sa réponse (décision du tech lead), hors du groupe.
+    expect(shape(group(items, false))).toBe('U[TMT]MT')
+    // Tour interrompu au milieu des commandes (Arrêter) : pas de réponse, le groupe reste entier.
     const stopped: TranscriptItem = {
       kind: 'notice',
       id: next++,
       level: 'info',
-      text: 'Arrêté.'
+      message: { key: 'transcript.notice.cancelled' }
     } as never
     const interrupted = [
       user(),
@@ -106,8 +107,8 @@ describe('narration dans le groupe (fiche 313)', () => {
       stopped
     ]
     expect(shape(group(interrupted, false))).toBe('U[TMTMT]U')
-    // Puis un autre tour : la phrase du précédent ne devient pas sa réponse.
-    expect(shape(group([...items, user(), say('Fini.')], false))).toBe('U[TMTMT]UM')
+    // Puis un autre tour : il a sa propre réponse.
+    expect(shape(group([...interrupted, user(), say('Fini.')], false))).toBe('U[TMTMT]UUM')
   })
 
   it('revue, point 5 : texte vide, réflexion vide, caractère invisible ne coupent pas le groupe', () => {

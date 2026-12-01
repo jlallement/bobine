@@ -10,6 +10,7 @@ import type { AppToolGroup } from './app-tools'
 import { currentLocale } from './i18n/format'
 import { isBlankNarration, isBlankText, isNarration, type NarrationItem } from './narration'
 import type { TranscriptItem } from './transcript'
+import { endedBadly } from './turn-end'
 
 export type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
 
@@ -40,31 +41,33 @@ export function groupable(item: TranscriptItem): item is ToolItem {
 }
 
 /**
- * Outil de suivi, qui ne fait pas avancer le travail : une réponse suivie de lui reste la réponse
- * (mise à jour de la liste de tâches, réflexion outillée, changement de mode).
- */
-const bookkeeping = (item: TranscriptItem) =>
-  item.kind === 'tool' &&
-  (item.toolKind === 'think' || item.toolKind === 'switch_mode' || item.todos !== undefined)
-
-/**
- * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3) : le dernier texte de
- * l'agent avant le message suivant de l'utilisateur, s'il n'est suivi d'aucun outil regroupable
- * (hors outils de suivi). Un tour qui finit sur des commandes (interrompu, limite d'étapes, sans
- * texte final) n'a pas de réponse : sa dernière phrase reste dans son groupe, à la fin du tour
- * comme pendant (revue de la 313, point 1). Le tour en cours (`live`) n'a pas encore de réponse.
+ * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3 ; décision du tech lead, seconde
+ * revue) : son dernier texte, même suivi d'outils (vérification après la conclusion, outils hors
+ * tour d'OpenCode 2.3, fiche 232), avec son pied, sa durée et sa copie. À la fin d'un tour, tous ses
+ * textes sont datés (`stampReplies`) : le dernier daté est la réponse. Le tour en cours (`live`)
+ * n'en a pas tant qu'aucun texte n'est daté. Un tour mal fini (Arrêter, erreur, limite d'étapes,
+ * `endedBadly`) n'a pas de réponse : sa dernière phrase reste dans son groupe.
  */
 function turnReplies(items: readonly TranscriptItem[], live: boolean): Set<number> {
   const replies = new Set<number>()
-  let last: number | undefined
-  for (const item of items) {
-    if (item.kind === 'user' || item.kind === 'branch') {
-      if (last !== undefined) replies.add(last)
-      last = undefined
-    } else if (item.kind === 'agent' && !isBlankText(item.text)) last = item.id
-    else if (last !== undefined && groupable(item) && !bookkeeping(item)) last = undefined
+  let turn: TranscriptItem[] = []
+  const close = (last: boolean) => {
+    if (!endedBadly(turn)) {
+      const said = turn.filter(
+        (item): item is NarrationItem => item.kind === 'agent' && !isBlankText(item.text)
+      )
+      const reply =
+        said.findLast((item) => item.kind === 'agent' && item.at !== undefined) ??
+        (last && live ? undefined : said.at(-1))
+      if (reply) replies.add(reply.id)
+    }
+    turn = []
   }
-  if (last !== undefined && !live) replies.add(last)
+  for (const item of items) {
+    if (item.kind === 'user' || item.kind === 'branch') close(false)
+    else turn.push(item)
+  }
+  close(true)
   return replies
 }
 

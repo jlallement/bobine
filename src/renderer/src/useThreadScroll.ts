@@ -9,6 +9,20 @@ const LEAVE_IDLE_MS = 300
 /** Rétrécissement au-delà duquel le plancher du tour est lâché (≈ une ligne, fiche 313). */
 const FLOOR_SLACK_PX = 60
 
+/**
+ * Hauteur du contenu de la colonne, plancher compris ou non, sans rien écrire : le bas de son
+ * dernier élément, plus ce qu'elle ajoute dessous (`below`, relevé quand le plancher n'agit pas).
+ */
+function contentHeight(column: HTMLElement, below: { current: number }): number {
+  const height = column.offsetHeight
+  const last = column.lastElementChild
+  if (!last) return height
+  const bottom = last.getBoundingClientRect().bottom - column.getBoundingClientRect().top
+  const set = parseFloat(column.style.minHeight) || 0
+  if (!set || height > set) below.current = height - bottom
+  return bottom + below.current
+}
+
 /** Hauteur minimale d'un élément du fil (plancher du tour, fiche 313). */
 function setMinHeight(element: HTMLElement, value: string) {
   element.style.minHeight = value
@@ -93,7 +107,17 @@ export function useThreadScroll(options: {
     kept.current.style.minHeight = floor.current ? `${floor.current.px}px` : ''
     kept.current = null
   }, [])
-  /** Après chaque changement du fil : le plancher suit la hauteur, ne descend jamais. */
+  /**
+   * Ce que la colonne ajoute sous son dernier élément (marges, place de la saisie qui flotte), relevé
+   * quand aucun plancher n'agit : la hauteur du contenu se lit alors sans ôter le plancher.
+   */
+  const below = useRef(0)
+  /**
+   * Après chaque changement du fil : le plancher suit la hauteur, ne descend jamais d'une ligne.
+   * Lecture seule tant que le fil grandit (seconde revue de la 313, C) : `min-height` n'est écrit
+   * que quand le contenu passe sous le plancher, ou pour le lâcher ; une seule mise en page par
+   * changement, comme avant la 313.
+   */
   const holdFloor = useCallback(() => {
     const el = scroller.current
     const column = el?.firstElementChild
@@ -105,20 +129,22 @@ export function useThreadScroll(options: {
         current.width !== el?.clientWidth ||
         current.in !== conversation)
     if (current && stale) {
-      if (!kept.current) setMinHeight(current.column, '')
+      if (!kept.current && current.column.style.minHeight) setMinHeight(current.column, '')
       floor.current = null
     }
     if (!busy || !el || !(column instanceof HTMLElement)) return
-    // Hauteur réelle, plancher ôté (pas pendant qu'un pointeur ou un appui garde la sienne).
-    if (!kept.current) setMinHeight(column, '')
-    const natural = column.offsetHeight
+    const natural = contentHeight(column, below)
     // Un vrai rétrécissement (carte d'autorisation répondue, sortie repliée) n'est pas une phrase
     // qui rentre dans un groupe : au-delà d'environ une ligne, le fil reprend sa vraie hauteur
     // (revue de la 313, point 7).
     const before = floor.current?.px ?? 0
     const px = before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural)
     floor.current = { column, px, width: el.clientWidth, in: conversation }
-    if (!kept.current) setMinHeight(column, `${px}px`)
+    if (kept.current) return
+    const set = parseFloat(column.style.minHeight) || 0
+    if (natural < px) {
+      if (set !== px) setMinHeight(column, `${px}px`)
+    } else if (set > natural) setMinHeight(column, '')
   }, [busy, conversation])
   /**
    * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché

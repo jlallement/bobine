@@ -165,14 +165,15 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     expect(details.open).toBe(true)
   })
 
-  it('revue, point 1 : tour fini sur des commandes — groupe entier, bilan sous le groupe', () => {
+  it('revue, point 1 : tour arrêté au milieu des commandes — groupe entier', () => {
     const items: TranscriptItem[] = [
       { kind: 'user', id: 1, text: 'Va.', at: 1000 },
       command(2),
-      { kind: 'agent', id: 3, text: 'Je regarde le module 3.' },
+      { kind: 'agent', id: 3, text: 'Je regarde le module 3.', at: 9000 },
       command(4),
       { kind: 'agent', id: 5, text: 'Je regarde le module 5.', at: 9000 },
-      command(6)
+      command(6, { status: 'cancelled' }),
+      { kind: 'notice', id: 7, level: 'info', message: { key: 'transcript.notice.cancelled' } }
     ]
     render(
       <Transcript
@@ -187,8 +188,6 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     expect(
       screen.getByText('Je regarde le module 5.').closest('[data-testid=tool-group]')
     ).not.toBeNull()
-    // Le bilan du tour reste visible, sous le groupe.
-    expect(screen.getByTestId('turn-summary')).toBeTruthy()
   })
 
   it('revue, point 4 : la commande en cours, plus récente que la phrase, est sur la ligne', () => {
@@ -241,5 +240,49 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
       'Je regarde le module 2.'
     ])
     expect(screen.queryAllByTestId('tool-group-thought')).toHaveLength(0)
+  })
+
+  it('seconde revue, B : la réponse datée garde sa durée et sa copie, hors du groupe', () => {
+    const items: TranscriptItem[] = [
+      { kind: 'user', id: 1, text: 'Va.', at: 1000 },
+      command(2),
+      command(3),
+      { kind: 'agent', id: 4, text: 'C’est fait, tout est vert.', at: 9000 },
+      command(5),
+      command(6)
+    ]
+    // Fil en lecture seule (côte à côte) : pas de pied, la durée au survol.
+    render(view(items))
+    const reply = screen.getByText('C’est fait, tout est vert.')
+    expect(reply.closest('[data-testid=tool-group]')).toBeNull()
+    const group = reply.closest('.msg-agent-group') as HTMLElement
+    expect(within(group).getByTestId('copy-reply')).toBeTruthy()
+    expect(group.textContent).toContain('8 s')
+  })
+
+  it('seconde revue, D : outils en parallèle — la ligne ne revient pas à la phrase', () => {
+    const head = narrated(1)
+    const said = say(150, 'Je lance les trois recherches.')
+    const line = () => screen.getByTestId('tool-group-summary').textContent ?? ''
+    const run = { status: 'in_progress' as const }
+    // Deux appels partis ensemble (OpenCode) : la phrase reste.
+    const { rerender } = render(
+      view([...head, said, command(251, run), command(252, run)], { streaming: true })
+    )
+    expect(line()).toContain('Je lance les trois recherches.')
+    // Le second finit d'abord : toujours la phrase.
+    rerender(view([...head, said, command(251, run), command(252)], { streaming: true }))
+    expect(line()).toContain('Je lance les trois recherches.')
+    // Le premier finit, un troisième part : la commande en cours, une fois pour toutes.
+    rerender(
+      view([...head, said, command(251), command(252), command(253, run)], { streaming: true })
+    )
+    expect(line()).toContain('module-253')
+    rerender(
+      view([...head, said, command(251), command(252), command(253, run), command(254, run)], {
+        streaming: true
+      })
+    )
+    expect(line()).not.toContain('Je lance les trois recherches.')
   })
 })

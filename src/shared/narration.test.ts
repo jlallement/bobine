@@ -69,12 +69,13 @@ describe('narration courte (fiche 313, règle 1)', () => {
 })
 
 describe('revue de la fiche 313', () => {
-  it('point 3 : une annonce qui finit par deux-points n’est pas de la narration', () => {
-    expect(isShortSentence('29/29. Commit :')).toBe(false)
-    expect(isShortSentence('Voici le plan :')).toBe(false)
-    expect(isShortSentence('Now let me run the existing tests to see what passes:')).toBe(false)
-    expect(isShortSentence('Résultat ：')).toBe(false)
-    expect(isShortSentence('Je lis `a:b` puis je continue.')).toBe(true)
+  it('seconde revue, A : une annonce d’une ligne (« Let me … : ») reste de la narration', () => {
+    // Phrases réelles de Bob 2.0.6 avant un appel d'outil : elles annoncent cet outil.
+    expect(isShortSentence('29/29. Commit :')).toBe(true)
+    expect(isShortSentence('Let me check the test tooling:')).toBe(true)
+    expect(isShortSentence('Now let me run the existing tests to see what passes:')).toBe(true)
+    // « Voici le plan : » suivi de la liste : plusieurs lignes, dehors.
+    expect(isShortSentence('Voici le plan :\n- lire\n- corriger')).toBe(false)
   })
 
   it('point 5 : un texte vide ou invisible n’est pas une phrase', () => {

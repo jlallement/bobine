@@ -95,7 +95,6 @@ export const THEME_SOURCES = [
 const TOOLS = [
   `${C}thread/ToolCall.tsx`,
   `${C}thread/ToolGroup.tsx`,
-  `${C}thread/ToolGroupEntry.tsx`,
   'src/shared/tool-groups.ts',
   'src/shared/tool-label.ts'
 ]

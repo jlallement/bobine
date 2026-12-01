@@ -106,7 +106,9 @@ const EN: Record<string, string> = {
   'Faut-il aussi parcourir les modules de test ?': 'Should I also go through the test modules?',
   'Huit modules parcourus : rien à signaler.\n\nLes appels sont tous dans des effets.':
     'Eight modules checked: nothing to report.\n\nThe calls are all inside effects.',
-  'Autoriser une fois': 'Allow once'
+  'Autoriser une fois': 'Allow once',
+  'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.':
+    'Module 11 imports `useThread` from the old path and re-exports it under another name, which explains the duplicate calls seen in the profile.'
 }
 
 const MIN_PHRASE = 12

@@ -671,14 +671,30 @@ describe('zone de saisie qui flotte sur le bas du fil (chasse 1.3)', () => {
 })
 
 describe('plancher du fil pendant un tour (fiche 313)', () => {
-  /** Colonne dont la hauteur naturelle est `natural` ; `min-height` la relève, comme le navigateur. */
+  /**
+   * Colonne dont le contenu a la hauteur `natural` (bas du dernier élément) ; `min-height` relève
+   * la colonne, comme le navigateur. `writes` : écritures de `min-height` (mises en page forcées).
+   */
   function floorSetup() {
     const scroller = fakeScroller()
     const column = scroller.el.firstElementChild as HTMLElement
-    const size = { natural: 500, width: 800 }
-    Object.defineProperty(column, 'offsetHeight', {
-      get: () => Math.max(size.natural, parseFloat(column.style.minHeight) || 0)
+    const content = document.createElement('div')
+    column.appendChild(content)
+    const size = { natural: 500, width: 800, writes: 0 }
+    const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
+    column.getBoundingClientRect = () => rect(0, height())
+    content.getBoundingClientRect = () => rect(0, size.natural)
+    const style = column.style
+    let minHeight = ''
+    Object.defineProperty(style, 'minHeight', {
+      get: () => minHeight,
+      set: (value: string) => {
+        size.writes++
+        minHeight = value
+      }
     })
+    const height = () => Math.max(size.natural, parseFloat(minHeight) || 0)
+    Object.defineProperty(column, 'offsetHeight', { get: height })
     Object.defineProperty(scroller.el, 'clientWidth', { get: () => size.width })
     type Props = { conversation: string | null; items: unknown[]; empty: boolean; busy: boolean }
     const hook = renderHook(
@@ -689,53 +705,78 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
       },
       { initialProps: { conversation: 'c1', items: [1], empty: false, busy: true } as Props }
     )
-    return { column, size, ...hook }
+    const at = (items: unknown[], busy = true, conversation = 'c1') =>
+      hook.rerender({ conversation, items, empty: false, busy })
+    return { column, size, height, at, ...hook }
   }
 
   it('une phrase qui rentre dans un groupe ne fait pas rétrécir le fil ; libéré en fin de tour', () => {
-    const { column, size, rerender } = floorSetup()
-    expect(column.style.minHeight).toBe('500px')
+    const { column, size, height, at } = floorSetup()
     size.natural = 540
-    rerender({ conversation: 'c1', items: [1, 2], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('540px')
+    at([1, 2])
     // La phrase rentre dans le groupe : une ligne de moins, le fil garde sa hauteur.
     size.natural = 498
-    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('540px')
-    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: false })
+    at([1, 3])
+    expect(height()).toBe(540)
+    at([1, 3], false)
     expect(column.style.minHeight).toBe('')
   })
 
+  it('seconde revue, C : aucune écriture de style pendant que le fil grandit, ni en fin de tour', () => {
+    const { size, height, at } = floorSetup()
+    for (let n = 1; n <= 10; n++) {
+      size.natural = 500 + n * 40
+      at([1, n])
+    }
+    expect(size.writes).toBe(0)
+    // Une ligne de moins : une écriture, le plancher tient.
+    size.natural = 860
+    at([1, 11])
+    expect(height()).toBe(900)
+    expect(size.writes).toBe(1)
+    // La réponse arrive et dépasse le plancher : rien à écrire ; la fin du tour non plus ne le
+    // relâche par une écriture qui ferait sauter le fil (−50 px puis +54 px).
+    size.natural = 1000
+    at([1, 12])
+    const before = size.writes
+    at([1, 12], false)
+    expect(height()).toBe(1000)
+    expect(size.writes - before).toBeLessThanOrEqual(1)
+  })
+
   it('autre conversation ou autre largeur : le plancher repart de la vraie hauteur', () => {
-    const { column, size, rerender } = floorSetup()
-    size.natural = 300
-    rerender({ conversation: 'c2', items: [9], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('300px')
+    const { size, height, at } = floorSetup()
     size.natural = 900
-    rerender({ conversation: 'c2', items: [9, 10], empty: false, busy: true })
+    at([1, 2])
+    size.natural = 300
+    at([9], true, 'c2')
+    expect(height()).toBe(300)
+    size.natural = 900
+    at([9, 10], true, 'c2')
     size.width = 1200
-    size.natural = 600
-    rerender({ conversation: 'c2', items: [9, 11], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('600px')
+    size.natural = 860
+    at([9, 11], true, 'c2')
+    expect(height()).toBe(860)
   })
 
   it('revue, point 7 : un rétrécissement de plus de 60 px relâche le plancher', () => {
-    const { column, size, rerender } = floorSetup()
+    const { size, height, at } = floorSetup()
     size.natural = 540
-    rerender({ conversation: 'c1', items: [1, 2], empty: false, busy: true })
+    at([1, 2])
     // Carte d'autorisation répondue : 140 px de moins, le fil reprend sa vraie hauteur.
     size.natural = 400
-    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('400px')
+    at([1, 3])
+    expect(height()).toBe(400)
     // Une ligne de moins (une phrase rentre dans un groupe) : le plancher tient.
     size.natural = 360
-    rerender({ conversation: 'c1', items: [1, 4], empty: false, busy: true })
-    expect(column.style.minHeight).toBe('400px')
+    at([1, 4])
+    expect(height()).toBe(400)
   })
 
   it('sans tour en cours : aucun plancher', () => {
-    const { column, rerender } = floorSetup()
-    rerender({ conversation: 'c1', items: [1], empty: false, busy: false })
+    const { column, size, at } = floorSetup()
+    size.natural = 400
+    at([1], false)
     expect(column.style.minHeight).toBe('')
   })
 })

@@ -104,4 +104,13 @@ describe('fil regroupé en anglais (fiche 313, revue point 8)', async () => {
     }
     expect(say('Je regarde le module 12.', 'en')).toBe('Looking at module 12.')
   })
+
+  it('seconde revue : fil-e a une phrase de 150 à 200 caractères (troncature, infobulle)', () => {
+    const texts = (filCommandesScenarios['fil-e-autorisation']?.steps ?? []).flatMap((step) =>
+      step.kind === 'text' ? [step.text] : []
+    )
+    const long = texts.filter((t) => !t.includes('\n') && t.length >= 150 && t.length <= 200)
+    expect(long.length).toBeGreaterThan(0)
+    for (const text of long) expect(say(text, 'en').length).toBeLessThanOrEqual(200)
+  })
 })
