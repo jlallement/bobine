@@ -97,11 +97,14 @@ export function reduceNotice(
   event: Extract<AgentEvent, { type: 'notice' }>
 ): TranscriptState {
   const { message } = event
-  const kept = event.refusal
-    ? withoutRefusal(state)
-    : event.local
-      ? withoutLastSameLocal(state, event)
-      : state
+  // Avis à sujet (fiche 314) : il remplace ceux du même sujet (agent relancé, fil rouvert).
+  const kept = event.topic
+    ? withoutTopic(state, event.topic)
+    : event.refusal
+      ? withoutRefusal(state)
+      : event.local
+        ? withoutLastSameLocal(state, event)
+        : state
   const item: TranscriptItem = {
     kind: 'notice',
     id: kept.nextId,

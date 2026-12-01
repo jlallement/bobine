@@ -120,3 +120,12 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   avis ; l'avis se voit dans le fil une fois l'accueil fini.
 - 2026-12-01 : `modele-absent` vert en local, clair et sombre (captures `314-1` à `314-9`) ; les
   autres suites touchées sont jouées sur GitHub (`e2e.yml`).
+- 2026-12-01 : seconde revue, trois points, chacun avec un essai rouge puis vert :
+  - A : un avis à `topic` remplace ceux du même sujet (plus de doublon après « Relancer » ou une
+    réouverture) ; au premier relevé d'un hôte neuf, l'ancien avis est retiré si le modèle est
+    désormais proposé (agent avec réglage de modèle seulement : rien pour Bob) ;
+  - B : « Envoyer maintenant » refuse d'emblée quand le modèle est à choisir (`sendNow`), avant
+    toute annulation : le tour en cours n'est jamais coupé pour rien ; dans la file, le bouton est
+    grisé pendant un tour, avec l'infobulle « Choisissez d'abord un modèle » ;
+  - C : le bouton d'envoi prend la teinte d'alerte de la puce et se nomme « Choisir d'abord un
+    modèle » ; il ouvre la liste.

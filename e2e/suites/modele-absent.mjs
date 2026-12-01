@@ -37,6 +37,14 @@ const users = `document.querySelectorAll('.msg-user').length`
 async function tryToSend(ui, text) {
   await ui.ev(`${ui.$('composer-input')}.focus()`)
   await ui.type(text)
+  // Texte tapé, modèle à choisir : le bouton n'a pas la teinte d'un envoi (seconde revue, C).
+  const send = await ui.ev(
+    `(() => { const b = ${ui.$('send')}; const s = getComputedStyle(b); return { cls: b.className, image: s.backgroundImage, color: s.backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() } })()`
+  )
+  check(
+    send.cls.includes('to-choose') && send.image === 'none',
+    `bouton d’envoi à la teinte de la puce, pas d’un envoi (${JSON.stringify(send)})`
+  )
   await ui.enter()
   await ui.waitFor(`!!${ui.$('model-menu-content')}`)
   check(

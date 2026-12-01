@@ -156,7 +156,7 @@ export class AgentHost {
    */
   private turnCancelled = false
   /** Modèle courant absent des options annoncées (fiche 314) : dit une fois par valeur. */
-  private readonly modelMissing: ModelMissingWatch
+  private readonly missing = new ModelMissingWatch(() => ({ ...this.options, ...this.snapshot() }))
   /**
    * Contexte de session dû au prochain message (fiche 118), et à quel moment (fiche 223) : session
    * neuve, rouverte, ou compaction ; absent : rien à joindre.
@@ -202,7 +202,6 @@ export class AgentHost {
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
     })
-    this.modelMissing = new ModelMissingWatch(() => ({ ...options, ...this.snapshot() }))
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
     this.updates = new ProfileUpdates(options.profile, options.workspace)
@@ -330,7 +329,7 @@ export class AgentHost {
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
       // Modèle choisi (fiche 314) : la file retenue repart, avant tout nouveau message.
-      if (options && this.status !== 'starting' && this.modelMissing.check()) this.flushQueue()
+      if (options && this.status !== 'starting' && this.missing.check()) this.flushQueue()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
@@ -406,6 +405,8 @@ export class AgentHost {
    * en premier avec les autres.
    */
   async sendNow(id: string): Promise<void> {
+    // Modèle à choisir (fiche 314) : refusé d'emblée, jamais un tour annulé pour rien.
+    this.missing.assertChosen()
     this.queue.promote(id)
     if (this.status !== 'busy') {
       this.flushQueue(true)
@@ -440,7 +441,7 @@ export class AgentHost {
       throw new Error(t('agentHost.notReady', { status: this.status }))
     }
     // Modèle à choisir (fiche 314) : rien ne part vers un modèle que l'agent n'annonce pas.
-    this.modelMissing.assertChosen()
+    this.missing.assertChosen()
     this.turnAuth.clear()
     const agentLabel = this.options.profile.label
     // Pièces jointes refusées (format non accepté, fichier absent…) : erreur avant tout envoi.
@@ -714,9 +715,8 @@ export class AgentHost {
   private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
     if (!force && this.options.holdQueue?.()) return
-    // Modèle à choisir (fiche 314) : la file attend le choix ; « Envoyer maintenant » (`force`)
-    // passe par le refus de `promptTurn`, dit dans le fil, le message restant en file.
-    if (!force && this.modelMissing.pending()) return
+    // Modèle à choisir (fiche 314) : la file attend le choix (« Envoyer maintenant » refuse avant).
+    if (this.missing.pending()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
@@ -908,7 +908,7 @@ export class AgentHost {
         } else if (route.configOptions) {
           this.configOptions = route.configOptions
           this.emitSnapshot()
-          if (this.status !== 'starting' && this.modelMissing.check()) this.flushQueue()
+          if (this.status !== 'starting' && this.missing.check()) this.flushQueue()
         }
         this.options.emit({ type: 'update', update })
         // L'agent parle hors de tout tour : rapport d'un sous-agent en arrière-plan (OpenCode 2.3.0) ;
@@ -927,7 +927,7 @@ export class AgentHost {
     this.launched = undefined
     this.modes = undefined
     this.configOptions = undefined
-    this.modelMissing.reset()
+    this.missing.reset()
     this.commands = []
     this.cost.reset()
     this.stopWatch.reset()
@@ -1228,7 +1228,7 @@ export class AgentHost {
     })
     if (this.child !== child) return
     // Réglages de départ appliqués : le modèle qui reste est celui de la session (fiche 314).
-    this.modelMissing.check()
+    this.missing.check()
     const resend = this.turnAuth.opened()
     if (resend) return this.resendBlocked(connection, session.sessionId, resend)
     this.setStatus('ready')

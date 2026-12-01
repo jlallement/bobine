@@ -191,6 +191,13 @@
   color: var(--text-2);
 }
 
+/* L'essai hors du projet (fiche 314) : paragraphe à part, sous le message, aligné sur son texte. */
+.onboarding-trial-outside {
+  margin: 0;
+  padding: 10px 14px 12px 40px;
+  border-top: 1px solid var(--border);
+}
+
 .onboarding-line-title {
   font-weight: 600;
 }

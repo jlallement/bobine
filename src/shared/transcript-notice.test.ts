@@ -132,6 +132,13 @@ describe('avis retiré par sujet (fiche 314)', () => {
   }
   const other: AgentEvent = { type: 'notice', level: 'info', message: 'Autre avis' }
 
+  it('un avis à sujet remplace ceux du même sujet (agent relancé) : jamais en double', () => {
+    expect(notices([user, missing, other, missing])).toEqual([
+      'Autre avis',
+      'agentHost.modelMissing'
+    ])
+  })
+
   it('seuls les avis de ce sujet partent ; sans avis du sujet, rien ne change', () => {
     const withdrawn: AgentEvent = { type: 'notice-withdrawn', topic: 'model-missing' }
     expect(notices([user, missing, other, withdrawn])).toEqual(['Autre avis'])

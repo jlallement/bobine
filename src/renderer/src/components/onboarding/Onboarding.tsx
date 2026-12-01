@@ -606,11 +606,6 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
               help={
                 <>
                   <span className="onboarding-prompt">« {PROBE_PROMPT} »</span>
-                  <br />
-                  {/* Hors du projet (fiche 314) : la session d'essai a son dossier vide, jetable. */}
-                  <span data-testid="onboarding-trial-outside">
-                    {t('onboarding.trial.outside')}
-                  </span>
                   {/* Pas de coût ici (fiche 304) : un message très court. */}
                   {props.model && (
                     <>
@@ -621,6 +616,13 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
                 </>
               }
             />
+            {/* Hors du projet (fiche 314) : la session d'essai a son dossier vide, jetable. */}
+            <p
+              className="onboarding-trial-outside small muted"
+              data-testid="onboarding-trial-outside"
+            >
+              {t('onboarding.trial.outside')}
+            </p>
           </div>
           <div className="onboarding-actions">
             <span className="grow" />

@@ -892,6 +892,29 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(screen.getByTestId('model-menu-content')).toBeTruthy()
   })
 
+  it('bouton d’envoi : dit de choisir un modèle, sans la couleur d’un envoi', () => {
+    const t = setup({ controls: missing })
+    t.type('Bonjour')
+    const send = screen.getByTestId('send')
+    expect(send.className).toContain('to-choose')
+    expect(send.getAttribute('aria-label')).toBe(i18next.t('composer.send.chooseModel'))
+    fireEvent.click(send)
+    expect(t.onSend).not.toHaveBeenCalled()
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+  })
+
+  it('pendant un tour, modèle à choisir : « Envoyer maintenant » grisé, il le dit', () => {
+    const t = setup({
+      controls: missing,
+      status: 'busy',
+      queued: [{ id: 'q1', text: 'Suite', attachments: [] }]
+    })
+    const button = screen.getByTestId('queued-send-now') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(t.onSendNow).not.toHaveBeenCalled()
+  })
+
   it('modèle choisi : Entrée envoie', () => {
     const chosen = missing.map((c) => ({
       ...c,

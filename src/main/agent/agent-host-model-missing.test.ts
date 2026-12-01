@@ -19,13 +19,23 @@ const ABSENT = 'openai/gpt-5.6'
 
 function mockProfile(
   scenario: string,
-  store = mkdtempSync(join(tmpdir(), 'model-missing-store-'))
+  store = mkdtempSync(join(tmpdir(), 'model-missing-store-')),
+  extraArgs: string[] = []
 ): AgentProfile {
   return {
     id: 'mock',
     label: 'Agent factice',
     command: process.execPath,
-    args: [MOCK_AGENT_ENTRY, '--scenario', scenario, '--delay', '0', '--store', store],
+    args: [
+      MOCK_AGENT_ENTRY,
+      '--scenario',
+      scenario,
+      '--delay',
+      '0',
+      '--store',
+      store,
+      ...extraArgs
+    ],
     env: {}
   }
 }
@@ -37,12 +47,18 @@ afterEach(async () => {
 
 function setup(
   scenario: string,
-  extra: { store?: string; workspace?: string; reopen?: string; events?: AgentEvent[] } = {}
+  extra: {
+    store?: string
+    workspace?: string
+    reopen?: string
+    events?: AgentEvent[]
+    args?: string[]
+  } = {}
 ) {
   const workspace = extra.workspace ?? mkdtempSync(join(tmpdir(), 'model-missing-ws-'))
   const events: AgentEvent[] = extra.events ?? []
   const host = new AgentHost({
-    profile: mockProfile(scenario, extra.store),
+    profile: mockProfile(scenario, extra.store, extra.args),
     workspace,
     emit: (e) => events.push(e),
     ...(extra.reopen ? { reopen: { sessionId: extra.reopen, keepTranscript: true } } : {})
@@ -126,19 +142,14 @@ describe('revue de la fiche 314 : issues et file', () => {
   })
 
   it('« Envoyer maintenant » avec un modèle à choisir : refusé, dit, le message reste', async () => {
-    const { host, events } = setup('modele-courant-absent-apres-maj')
+    const { host } = setup('modele-courant-absent-apres-maj')
     await host.start()
     // Le premier message en préparation : le second va dans la file.
     const first = host.prompt('Premier')
     await host.send('Deuxième')
     await first
     const [queued] = host.snapshot().queued
-    await host.sendNow(queued?.id ?? '')
-    await waitFor(() =>
-      events.some(
-        (e) => e.type === 'notice' && e.level === 'error' && String(e.message).includes(ABSENT)
-      )
-    )
+    await expect(host.sendNow(queued?.id ?? '')).rejects.toThrow(ABSENT)
     expect(host.snapshot().queued).toHaveLength(1)
     expect(host.snapshot().status).toBe('ready')
   })
@@ -178,6 +189,41 @@ describe('revue de la fiche 314 : issues et file', () => {
     await host.prompt('Bonjour')
     expect(replies()).toHaveLength(1)
     expect(missingNotices()).toHaveLength(0)
+  })
+})
+
+describe('seconde revue de la fiche 314', () => {
+  it('agent relancé, modèle toujours absent : un seul avis dans le fil', async () => {
+    const first = setup('modele-courant-absent')
+    await first.host.start()
+    await first.host.stop()
+    const again = setup('modele-courant-absent', { events: first.events })
+    await again.host.start()
+    expect(again.missingNotices()).toHaveLength(1)
+  })
+
+  it('agent relancé, modèle proposé désormais : l’ancien avis est retiré', async () => {
+    const first = setup('modele-courant-absent')
+    await first.host.start()
+    await first.host.stop()
+    const again = setup('echo', { events: first.events })
+    await again.host.start()
+    expect(again.missingNotices()).toHaveLength(0)
+  })
+
+  it('« Envoyer maintenant » pendant un tour, modèle à choisir : refusé, le tour n’est pas annulé', async () => {
+    const { host, replies, model } = setup('modele-courant-absent-apres-maj', {
+      args: ['--delay', '300']
+    })
+    await host.start()
+    const first = host.prompt('Premier')
+    await host.send('Deuxième')
+    await waitFor(() => model()?.currentMissing === true && host.snapshot().status === 'busy')
+    const [queued] = host.snapshot().queued
+    await expect(host.sendNow(queued?.id ?? '')).rejects.toThrow(ABSENT)
+    await first
+    expect(replies()).toEqual(['Réponse du premier tour.'])
+    expect(host.snapshot().queued).toHaveLength(1)
   })
 })
 

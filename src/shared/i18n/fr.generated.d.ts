@@ -275,6 +275,7 @@ export type FrResources = {
     readonly send: {
       readonly queued: 'Envoyer à la fin de la réponse (Entrée)'
       readonly now: 'Envoyer (Entrée)'
+      readonly chooseModel: 'Choisir d’abord un modèle (Entrée)'
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
     readonly restart: 'Relancer'
@@ -683,6 +684,7 @@ export type FrResources = {
   readonly queued: {
     readonly interrupted: 'Réponse interrompue : messages en attente'
     readonly waitingForModel: 'En attente d’un modèle : choisissez-en un, ces messages partiront ensuite.'
+    readonly chooseModelFirst: 'Choisissez d’abord un modèle : rien ne partirait, la réponse en cours continue'
     readonly sendNowTip: 'Interrompre et envoyer maintenant'
     readonly send: 'Envoyer'
     readonly sendNow: 'Envoyer maintenant'

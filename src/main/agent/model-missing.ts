@@ -8,6 +8,7 @@
  */
 import type { AgentEvent, SessionControl } from '@shared/agent'
 import type { AgentProfile } from './profiles'
+import { modelControl } from '@shared/models'
 import { missingModel } from './session-controls'
 import { t } from 'i18next'
 
@@ -24,6 +25,11 @@ interface WatchHost {
 export class ModelMissingWatch {
   /** Valeur déjà signalée ; oubliée dès qu'un modèle proposé est en place. */
   private noticed: string | undefined
+  /**
+   * Premier relevé depuis la création ou `reset()` : le fil, lui, est gardé ; un avis d'avant
+   * (agent relancé, fil rouvert) est retiré si plus rien ne manque (seconde revue, fiche 314).
+   */
+  private first = true
 
   private readonly host: (() => WatchHost) | undefined
 
@@ -54,6 +60,12 @@ export class ModelMissingWatch {
    */
   note(controls: readonly SessionControl[], agent: string): AgentEvent[] {
     const missing = missingModel(controls)
+    const first = this.first
+    this.first = false
+    // Sans réglage de modèle (Bob), rien : aucun avis de ce sujet n'a jamais pu être émis.
+    if (first && missing === undefined) {
+      return modelControl(controls) ? [{ type: 'notice-withdrawn', topic: TOPIC }] : []
+    }
     if (missing === this.noticed) return []
     const withdrawn: AgentEvent[] =
       this.noticed === undefined ? [] : [{ type: 'notice-withdrawn', topic: TOPIC }]
@@ -84,5 +96,6 @@ export class ModelMissingWatch {
   /** Nouvel agent, nouvelle session : tout est redit. */
   reset(): void {
     this.noticed = undefined
+    this.first = true
   }
 }

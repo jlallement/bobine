@@ -79,6 +79,12 @@ export function ComposerBar(props: Props) {
   const { t } = useTranslation()
   const { settings, status, agentLabel } = props
   const busy = status === 'busy'
+  const toChoose = status === 'ready' && props.modelControl?.currentMissing === true
+  const sendLabel = toChoose
+    ? t('composer.send.chooseModel')
+    : busy
+      ? t('composer.send.queued')
+      : t('composer.send.now')
   const [bar, fold] = useBarFold()
   // Agent qui démarre (ou pas encore d'état) : la place de ses puces est gardée (fiche 185, F11).
   const reserved = useReservedWidths(props.profileId, props.pending || status === 'starting')
@@ -214,12 +220,13 @@ export function ComposerBar(props: Props) {
             </Tip>
           )}
           {(!busy || props.hasContent) && (
-            <Tip label={busy ? t('composer.send.queued') : t('composer.send.now')}>
+            <Tip label={sendLabel}>
               <button
                 type="submit"
-                className="send-button"
+                // Modèle à choisir (fiche 314) : rien ne partira, le bouton ouvre la liste des modèles.
+                className={`send-button${toChoose ? ' to-choose' : ''}`}
                 // L'infobulle n'est qu'une description : le nom accessible, pour VoiceOver (fiche 304).
-                aria-label={busy ? t('composer.send.queued') : t('composer.send.now')}
+                aria-label={sendLabel}
                 disabled={!props.canSend}
                 data-testid="send"
               >

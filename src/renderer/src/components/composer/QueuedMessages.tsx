@@ -21,6 +21,7 @@ interface Props {
 /** Messages écrits pendant une réponse, en attente de la fin du tour (fiche 020). */
 export function QueuedMessages(props: Props) {
   const { items, busy, onSendNow, onEdit, onRemove } = props
+  const waiting = props.holdForModel !== undefined
   const { t } = useTranslation()
   if (items.length === 0) return null
   return (
@@ -55,11 +56,21 @@ export function QueuedMessages(props: Props) {
               {item.attachments.length}
             </span>
           )}
-          <Tip label={busy ? t('queued.sendNowTip') : t('queued.send')}>
+          <Tip
+            label={
+              waiting && busy
+                ? t('queued.chooseModelFirst')
+                : busy
+                  ? t('queued.sendNowTip')
+                  : t('queued.send')
+            }
+          >
             <button
               type="button"
               className="icon-button small"
               aria-label={busy ? t('queued.sendNow') : t('queued.send')}
+              // Modèle à choisir pendant un tour (fiche 314) : rien ne partirait, le tour continue.
+              disabled={waiting && busy}
               onClick={() => props.holdForModel?.() || onSendNow(item.id)}
               data-testid="queued-send-now"
             >
