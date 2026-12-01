@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runCommand, type Run } from '../simulator/run'
+import { pushAction } from '@shared/git-push'
 import { FolderPush } from './folder-push'
 import { RepoQueue } from './repo-queue'
 import { WorktreeCycle } from './worktree-cycle'
@@ -217,5 +218,67 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
     await push.publish(work, { remote: 'origin', branch: 'x' })
     const pushes = launched.filter((a) => a[0] === 'push')
     expect(pushes).toEqual([['push', '--porcelain', '-u', 'origin', 'refs/heads/x']])
+  })
+})
+
+describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)', () => {
+  /** Dépôt local sans distant, `feat` qui suit la branche locale `main`. */
+  it('branche qui suit une branche locale : pas de bouton, et le main refuse ; `main` n’avance pas', async () => {
+    const work = tmp('bob-inv-local-')
+    git(work, 'init', '-q', '-b', 'main')
+    writeFileSync(join(work, 'a.txt'), 'a\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-qm', 'init')
+    git(work, 'switch', '-q', '-c', 'feat', '--track', 'main')
+    writeFileSync(join(work, 'b.txt'), 'b\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-qm', 'feat')
+    const main = git(work, 'rev-parse', 'main')
+    const push = new FolderPush(runCommand, { env: ENV })
+    expect(pushAction(await push.state(work)).kind).toBe('manual')
+    expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
+    expect(git(work, 'rev-parse', 'main')).toBe(main)
+  })
+
+  it('fork (`branch.<b>.pushRemote`, `remote.pushDefault`) : pas de bouton, rien n’est poussé vers origin', async () => {
+    for (const config of [
+      ['branch.main.pushRemote', 'fork'],
+      ['remote.pushDefault', 'fork']
+    ] as const) {
+      const { origin, work } = setup()
+      const fork = tmp('bob-inv-fork-')
+      git(fork, 'init', '-q', '--bare', '-b', 'main')
+      git(work, 'remote', 'add', 'fork', fork)
+      git(work, 'config', config[0], config[1])
+      writeFileSync(join(work, 'f.txt'), 'f\n')
+      git(work, 'add', '.')
+      git(work, 'commit', '-qm', 'f')
+      const before = git(origin, 'rev-parse', 'main')
+      const push = new FolderPush(runCommand, { env: ENV })
+      const action = pushAction(await push.state(work))
+      expect(action, config[0]).toMatchObject({ kind: 'manual', commands: ['git push'] })
+      expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
+      expect(git(origin, 'rev-parse', 'main')).toBe(before)
+    }
+  })
+
+  it('`remote.<r>.push` (Gerrit) : pas de bouton ; « Publier » non plus', async () => {
+    const { origin, work } = setup()
+    git(work, 'config', 'remote.origin.push', 'HEAD:refs/for/main')
+    writeFileSync(join(work, 'g.txt'), 'g\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-qm', 'g')
+    const before = git(origin, 'rev-parse', 'main')
+    const push = new FolderPush(runCommand, { env: ENV })
+    expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual' })
+    expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
+    expect(git(origin, 'rev-parse', 'main')).toBe(before)
+    git(work, 'switch', '-q', '-c', 'nouvelle')
+    expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual' })
+    expect(await push.publish(work, { remote: 'origin', branch: 'nouvelle' })).toMatchObject({
+      ok: false,
+      refusal: 'changed'
+    })
+    expect(() => git(origin, 'rev-parse', '--verify', 'nouvelle')).toThrow()
   })
 })

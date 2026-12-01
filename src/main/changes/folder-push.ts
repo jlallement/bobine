@@ -78,17 +78,27 @@ export class FolderPush {
       const [behind = 0, ahead = 0] =
         counts.code === 0 ? text(counts.stdout).split(/\s+/).map(Number) : []
       const remote = await this.exec(cwd, ['config', '--get', `branch.${branch}.remote`])
+      const upstreamRemote = remote.code === 0 ? text(remote.stdout) : ''
+      const redirected =
+        !upstreamRemote ||
+        !list.includes(upstreamRemote) ||
+        (await this.pushConfigured(cwd, branch, upstreamRemote)) ||
+        (await this.pushTarget(cwd)) !== upstream
       return {
         branch,
         upstream,
-        ...(remote.code === 0 ? { upstreamRemote: text(remote.stdout) } : {}),
+        ...(upstreamRemote ? { upstreamRemote } : {}),
         ahead: Number.isFinite(ahead) ? ahead : 0,
         behind: Number.isFinite(behind) ? behind : 0,
-        remotes: list
+        remotes: list,
+        ...(redirected ? { redirected: true as const } : {})
       }
     }
     const state: PushState = { branch, ahead: 0, behind: 0, remotes: list }
     const [only] = list
+    if (only && list.length === 1 && (await this.pushConfigured(cwd, branch, only))) {
+      state.redirected = true
+    }
     if (only && list.length === 1) {
       const ref = await this.exec(cwd, [
         'rev-parse',
@@ -99,6 +109,26 @@ export class FolderPush {
       state.remoteBranch = ref.code === 0
     }
     return state
+  }
+
+  /**
+   * La configuration redirige-t-elle la poussée (revue B, 1) : `branch.<b>.pushRemote`,
+   * `remote.pushDefault`, `remote.<r>.push` ? Dans le doute (lecture en erreur), oui.
+   */
+  private async pushConfigured(cwd: string, branch: string, remote: string): Promise<boolean> {
+    const keys = [`branch.${branch}.pushRemote`, 'remote.pushDefault', `remote.${remote}.push`]
+    for (const key of keys) {
+      // 1 : clé absente ; tout autre code compte comme une redirection.
+      if ((await this.exec(cwd, ['config', '--get-all', key])).code !== 1) return true
+    }
+    return false
+  }
+
+  /** Où `git push` pousserait (`@{push}`) ; rien s'il ne sait pas le dire. */
+  private async pushTarget(cwd: string): Promise<string> {
+    const args = ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{push}']
+    const found = await this.exec(cwd, args)
+    return found.code === 0 ? text(found.stdout) : ''
   }
 
   /** Racine du dépôt de `cwd` (là où un tour compte, E1) ; `undefined` hors d'un dépôt. */
@@ -150,7 +180,13 @@ export class FolderPush {
     return this.queued(cwd, async () => {
       const state = await this.state(cwd)
       const action = pushAction(state)
-      if (action.kind !== 'push' || !state?.branch || !state.upstreamRemote) {
+      // Jamais un distant hors de `git remote` (`.` ferait avancer une branche locale).
+      if (
+        action.kind !== 'push' ||
+        !state?.branch ||
+        !state.upstreamRemote ||
+        !state.remotes.includes(state.upstreamRemote)
+      ) {
         return this.changed(t('changes.push.error.nothing'))
       }
       const merge = await this.exec(cwd, ['config', '--get', `branch.${state.branch}.merge`])

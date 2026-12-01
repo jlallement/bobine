@@ -193,7 +193,7 @@ describe('FolderPush (fiche 312)', () => {
     git(work, 'switch', '-q', '-c', 'recherche')
     git(work, 'remote', 'add', 'upstream', tmp('bob-up-'))
     const action = pushAction(await pusher().state(work))
-    expect(action).toMatchObject({ kind: 'manual', remotes: ['origin', 'upstream'] })
+    expect(action).toMatchObject({ kind: 'manual', reason: 'remotes' })
     // Le main refuse aussi de publier : plus un seul distant.
     expect(await pusher().publish(work, { remote: 'origin', branch: 'recherche' })).toMatchObject({
       ok: false,

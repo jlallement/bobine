@@ -11,7 +11,7 @@ import {
   setChecked,
   stateOf
 } from '@shared/git-sections'
-import { pushAction, type PushState } from '@shared/git-push'
+import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import { displayKeys } from '@shared/shortcuts'
 import type { CommitFile } from '@shared/worktree-cycle'
@@ -21,8 +21,9 @@ import { ipcErrorText } from '../../../ipc-errors'
 import { agentLabelOf } from '../useCommitDraft'
 import { useCommitPrefs } from '../useCommitMessage'
 import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
+import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
-import { PushRow, type Handoff, type PushStep } from './PushRow'
+import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
 /**
@@ -111,21 +112,24 @@ export function GitView({
     setCheckedState((before) => setChecked(before, paths, on))
   }, [])
 
-  // Pousser (hors worktree) : l'état de la branche, relu avec le dépôt et à chaque tour.
-  const [pushState, setPushState] = useState<PushState | null>(null)
-  const [step, setStep] = useState<PushStep>({ status: 'idle' })
-  const readPush = useCallback(() => {
-    if (worktree || !withDock) return
-    window.api.changes
-      .pushState?.(conversationId)
-      .then(setPushState)
-      .catch(() => setPushState(null))
-  }, [conversationId, worktree, withDock])
-  useEffect(() => readPush(), [readPush, git, agentBusy])
+  const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
+  const {
+    pushState,
+    step,
+    setStep,
+    readPush,
+    push: pushRequest
+  } = usePush(
+    conversationId,
+    !worktree && withDock,
+    `${git.branch}|${git.total}|${filesKey}|${agentBusy}`
+  )
 
   const [committed, setCommitted] = useState<Committed | undefined>()
   const [undone, setUndone] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  // Un seul état occupé (revue B, 2) : commit, « Défaire » et poussée s'excluent.
+  const busy = working || step.status === 'busy'
   const [error, setError] = useState<string | undefined>()
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -148,7 +152,7 @@ export function GitView({
       })
       setCommitted({ hash: done.hash, message })
       setUndone(false)
-      setStep({ status: 'idle' })
+      setStep(IDLE)
       setCheckedState(new Set())
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
       setSeen((before) => new Set([...before, ...files.map((f) => f.path)]))
@@ -160,35 +164,11 @@ export function GitView({
       setUndone(true)
     })
   const pushNow = (publish: boolean, confirmed = false) => {
-    const action = pushAction(pushState)
-    const upstream =
-      action.kind === 'push'
-        ? action.upstream
-        : action.kind === 'publish'
-          ? `${action.remote}/${action.branch}`
-          : ''
-    setStep({ status: 'busy', upstream })
+    if (busy) return
     setError(undefined)
-    const request =
-      publish && action.kind === 'publish'
-        ? window.api.changes.publish(conversationId, {
-            remote: action.remote,
-            branch: action.branch,
-            confirmed
-          })
-        : window.api.changes.push(conversationId)
-    request
-      .then((outcome) => {
-        if (outcome.ok) {
-          setStep({ status: 'done', outcome })
-          setCommitted((c) => (c ? { ...c, pushed: true } : c))
-        } else setStep({ status: 'refused', outcome, publish })
-      })
-      .catch((e: unknown) => setStep({ status: 'error', message: ipcErrorText(e) }))
-      .finally(() => {
-        readPush()
-        onChanged()
-      })
+    pushRequest(publish, confirmed, () => {
+      setCommitted((c) => (c ? { ...c, pushed: true } : c))
+    }).finally(onChanged)
   }
 
   // E1 : un tour écrit dans ce dossier (la conversation, ou une autre du même dépôt).
@@ -204,6 +184,7 @@ export function GitView({
         action={action}
         step={step}
         blocked={turnName ? t('changes.dock.turnPush', { name: turnName }) : undefined}
+        locked={working}
         handoff={handoff}
         onPush={() => pushNow(false)}
         onPublish={(confirmed) => pushNow(true, confirmed)}

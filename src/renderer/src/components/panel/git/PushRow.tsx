@@ -30,6 +30,7 @@ export function PushRow({
   action,
   step,
   blocked,
+  locked = false,
   handoff,
   onPush,
   onPublish
@@ -38,6 +39,8 @@ export function PushRow({
   step: PushStep
   /** Un tour écrit dans ce dossier (E1) : la raison, bouton grisé. */
   blocked?: string | undefined
+  /** Un commit ou « Défaire » en cours (revue B, 2) : bouton grisé. */
+  locked?: boolean
   handoff: Handoff
   onPush: () => void
   onPublish: (confirmed: boolean) => void
@@ -113,7 +116,7 @@ export function PushRow({
         <button
           type="button"
           className={`btn small${refused ? '' : ' primary'}`}
-          disabled={busy || !!blocked || confirming}
+          disabled={busy || locked || !!blocked || confirming}
           onClick={click}
           data-testid={publish ? 'changes-publish' : 'changes-push-button'}
         >
@@ -199,17 +202,23 @@ export function PushRow({
   )
 }
 
-/** Plusieurs distants : Bobine ne choisit pas, la commande à copier. */
+/**
+ * Pas de bouton (revue B, 1 et 6) : plusieurs distants (une commande par distant, Bobine ne
+ * choisit pas), ou une poussée que la configuration de git redirige (`git push` à copier).
+ */
 function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual' }> }) {
   const { t } = useTranslation()
-  const remote = action.remotes.includes('origin') ? 'origin' : (action.remotes[0] ?? 'origin')
-  const command = publishCommand(remote, action.branch)
   return (
-    <div className="git-push manual" data-testid="changes-push-manual">
+    <div className="git-push manual" data-testid="changes-push-manual" data-reason={action.reason}>
       <CloudUpload size={14} aria-hidden />
       <span className="grow">
-        {t('changes.push.manual', { remotes: action.remotes.join(', ') })}{' '}
-        <CopyLink text={command} testid="changes-push-copy" />
+        {t(action.reason === 'remotes' ? 'changes.push.manual' : 'changes.push.redirected')}
+        {action.commands.map((command) => (
+          <span key={command}>
+            {' '}
+            <CopyLink text={command} testid="changes-push-copy" />
+          </span>
+        ))}
       </span>
     </div>
   )

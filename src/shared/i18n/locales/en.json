@@ -2278,7 +2278,7 @@
       "behind_other": "{{count}} commits behind {{upstream}} at the last fetch: the push will probably be refused.",
       "copy": "Copy",
       "openTerminal": "Open the terminal",
-      "manual": "No tracked branch, and several remotes ({{remotes}}): publish from a terminal.",
+      "manual": "No tracked branch, and several remotes: publish from a terminal, to the one you choose.",
       "publish": {
         "untracked": "<mono>{{branch}}</mono> isn’t tracked on any remote",
         "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
@@ -2302,7 +2302,8 @@
         "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
         "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
         "other": "<strong>{{what}} refused</strong>. Git’s full reply:"
-      }
+      },
+      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, git will follow your configuration."
     },
     "git": {
       "mode": {

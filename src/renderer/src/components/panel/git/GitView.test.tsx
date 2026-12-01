@@ -52,13 +52,27 @@ function setup(
 ) {
   const commit = vi.fn(async () => ({ hash: 'a1b2c3d4e5', short: 'a1b2c3d' }))
   const undoCommit = vi.fn(async () => undefined)
-  const pushState = vi.fn(async () => options.push ?? null)
-  const push = vi.fn(
-    async () => options.outcome ?? { ok: true, upstream: 'origin/main', published: false }
-  )
-  const publish = vi.fn(
-    async () => options.outcome ?? { ok: true, upstream: 'origin/x', published: true }
-  )
+  // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
+  // en avance (comme le main le relirait).
+  let current: PushState | null = options.push ?? null
+  const pushState = vi.fn(async () => current)
+  const settled = () => {
+    if (current)
+      current = { ...current, ahead: 0, upstream: current.upstream ?? `origin/${current.branch}` }
+  }
+  const push = vi.fn(async () => {
+    const outcome = options.outcome ?? { ok: true, upstream: 'origin/main', published: false }
+    if (outcome.ok) settled()
+    return outcome
+  })
+  const publish = vi.fn(async () => {
+    const outcome = options.outcome ?? { ok: true, upstream: 'origin/x', published: true }
+    if (outcome.ok) settled()
+    return outcome
+  })
+  const moveTo = (next: PushState) => {
+    current = next
+  }
   const draft = vi.fn(async () => ({ source: 'fallback', reason: 'disabled', message: '' }))
   window.api = {
     ...api,
@@ -94,6 +108,7 @@ function setup(
     publish,
     pushState,
     onChanged,
+    moveTo,
     rerenderWith: (git: GitChanges) => utils.rerender(view(git))
   }
 }
@@ -388,6 +403,40 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(screen.getByTestId('changes-push-done').classList.contains('ok')).toBe(true)
   })
 
+  it('un seul état occupé : pendant la poussée, ni « Défaire » ni « Committer » (revue B, 2)', async () => {
+    let release: (o: PushOutcome) => void = () => {}
+    const { push } = setup({ push: tracked })
+    push.mockImplementationOnce(() => new Promise<PushOutcome>((r) => (release = r)))
+    // Un commit d'abord, pour avoir « Défaire ».
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-undo') as HTMLButtonElement).disabled).toBe(true)
+    )
+    fireEvent.click(box('notes.md'))
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => release({ ok: true, upstream: 'origin/main', published: false }))
+  })
+
+  it('succès, puis un commit arrivé d’ailleurs : « Pousser » revient (revue B, 5)', async () => {
+    const { moveTo, rerenderWith } = setup({ push: tracked })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    await waitFor(() => screen.getByTestId('changes-push-done'))
+    moveTo({ ...tracked, ahead: 1 })
+    rerenderWith(repo(FILES.slice(1)))
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    expect(screen.queryByTestId('changes-push-done')).toBeNull()
+  })
+
   it('rien en avance : pas de bouton', async () => {
     const { pushState } = setup({ push: { ...tracked, ahead: 0 } })
     await waitFor(() => expect(pushState).toHaveBeenCalled())
@@ -498,9 +547,19 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     setup({ push: { ...untracked, remotes: ['origin', 'upstream'] } })
     await waitFor(() => screen.getByTestId('changes-push-manual'))
     expect(screen.queryByTestId('changes-publish')).toBeNull()
-    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toBe(
-      'Pas de branche suivie, et plusieurs dépôts distants (origin, upstream) : publiez au terminal.  Copier git push -u origin recherche'
-    )
+    // Une commande par distant, Bobine ne choisit pas (revue B, 6).
+    expect(screen.getAllByTestId('changes-push-copy').map((b) => b.textContent)).toEqual([
+      ' Copier git push -u origin recherche',
+      ' Copier git push -u upstream recherche'
+    ])
+  })
+
+  it('poussée redirigée par la configuration : pas de bouton, `git push` à copier (revue B, 1)', async () => {
+    setup({ push: { ...tracked, redirected: true } })
+    await waitFor(() => screen.getByTestId('changes-push-manual'))
+    expect(screen.queryByTestId('changes-push-button')).toBeNull()
+    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('config')
+    expect(screen.getByTestId('changes-push-copy').textContent).toBe(' Copier git push')
   })
 
   it('aucun distant : rien', async () => {

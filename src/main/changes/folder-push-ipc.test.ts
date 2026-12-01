@@ -3,14 +3,16 @@
  * `origin` nu local.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { t } from 'i18next'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from '../simulator/run'
 import { FolderPush } from './folder-push'
 import { busyIn, folderPushHandlers } from './folder-push-ipc'
+import { WorktreeCycle } from './worktree-cycle'
+import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -123,4 +125,44 @@ describe('busyIn (E1)', () => {
     expect(busyIn([{ ...list[0], status: 'busy' }] as never, '/repo', 'c1')?.id).toBe('c1')
     expect(busyIn([...list, conversation('x', '/repo/x', 'busy')] as never, '/repo')?.id).toBe('x')
   })
+})
+
+describe('« Défaire » pendant une poussée (revue B, constat 2)', () => {
+  // Crochet `pre-push` lent : script `sh` rendu exécutable (droits Unix, fiche 229).
+  it.skipIf(process.platform === 'win32')(
+    'attend la fin de la poussée dans la file du dépôt, puis refuse : le commit est publié',
+    async () => {
+      const { work, origin } = repo()
+      const hook = join(work, '.git', 'hooks', 'pre-push')
+      const started = join(work, '.git', 'pre-push-started')
+      writeFileSync(hook, `#!/bin/sh\ntouch '${started}'\nsleep 2\nexit 0\n`)
+      chmodSync(hook, 0o755)
+      const head = git(work, 'rev-parse', 'HEAD')
+      const cycle = new WorktreeCycle(runCommand)
+      const conversations = [conversation('c1', work)]
+      const handlers = worktreeHandlers({
+        cycle,
+        push: new FolderPush(runCommand, {
+          env: ENV,
+          queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
+        }),
+        conversations: {
+          worktreeOf: () => null,
+          workspaceOf: () => work,
+          state: () => ({ activeId: 'c1', conversations })
+        },
+        worktrees: {},
+        recentWorkspaces: () => []
+      } as unknown as WorktreeCycleDeps)
+      const pushing = handlers['changes:push']('c1')
+      // La poussée est partie (crochet en cours) : « Défaire » du commit qu'elle publie.
+      await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 10_000 })
+      const undo = handlers['changes:undoCommit']('c1', head)
+      expect(await pushing).toMatchObject({ ok: true })
+      await expect(undo).rejects.toThrow()
+      expect(git(work, 'rev-parse', 'HEAD')).toBe(head)
+      expect(git(origin, 'rev-parse', 'main')).toBe(head)
+    },
+    20_000
+  )
 })

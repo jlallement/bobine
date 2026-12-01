@@ -2341,7 +2341,7 @@ export type FrResources = {
       readonly behind_other: 'En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
       readonly copy: 'Copier'
       readonly openTerminal: 'Ouvrir le terminal'
-      readonly manual: 'Pas de branche suivie, et plusieurs dépôts distants ({{remotes}}) : publiez au terminal.'
+      readonly manual: 'Pas de branche suivie, et plusieurs dépôts distants : publiez au terminal, sur celui que vous choisissez.'
       readonly publish: {
         readonly untracked: '<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant'
         readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
@@ -2363,6 +2363,7 @@ export type FrResources = {
         readonly timeout: '<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.'
         readonly other: '<strong>{{what}} refusée</strong>. La réponse de git, en entier :'
       }
+      readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration.'
     }
     readonly git: {
       readonly mode: {

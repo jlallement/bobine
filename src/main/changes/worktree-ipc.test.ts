@@ -64,6 +64,7 @@ function setup(
     })),
     shortHead: vi.fn(async () => 'f00ba12'),
     commitIn: vi.fn(async () => ({ hash: 'beef456', short: 'beef456' })),
+    inRepoQueue: vi.fn(<T>(_cwd: string, action: () => Promise<T>) => action()),
     undoCommitIn: vi.fn(async () => {}),
     merge: vi.fn(async () => ({ status: 'nothing' as const, base: 'main' })),
     mergeContinue: vi.fn(async (): Promise<MergeOutcome> => ({
@@ -576,16 +577,16 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(elsewhere.cycle.commitIn).toHaveBeenCalled()
   })
 
-  it('E1 (fiche 312) : commit d’un worktree refusé pendant le tour de sa conversation', () => {
+  it('E1 (fiche 312) : commit d’un worktree refusé pendant le tour de sa conversation', async () => {
     const inside = { id: 'f', title: 'Fille', workspace: '/repo/.worktrees/x', status: 'busy' }
     const { handlers, cycle } = setup({ others: [inside] })
-    expect(() => handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })).toThrow(
+    await expect(handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })).rejects.toThrow(
       t('worktreeCycle.error.turnRunning', { title: 'Fille' })
     )
     expect(cycle.commit).not.toHaveBeenCalled()
     // La mère au travail dans le dossier principal ne bloque pas le commit du worktree.
     const mother = setup({ others: [{ ...inside, workspace: '/repo' }] })
-    mother.handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
+    await mother.handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
     expect(mother.cycle.commit).toHaveBeenCalled()
   })
 

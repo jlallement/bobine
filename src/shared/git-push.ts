@@ -26,18 +26,34 @@ export interface PushState {
   remoteBranch?: boolean
   /** Un tour écrit dans ce dossier (E1) : titre de sa conversation. */
   turn?: string
+  /**
+   * La poussée ne va pas (ou pas sûrement) là où irait l'action de Bobine : distant de la branche
+   * suivie hors de `git remote` (branche qui suit une branche locale), `pushRemote`,
+   * `remote.pushDefault`, `remote.<r>.push`, ou `@{push}` différent de `@{upstream}` (revue B, 1).
+   * Pas de bouton : la commande `git push` à copier, que la configuration de l'utilisateur guide.
+   */
+  redirected?: true
 }
 
 /** L'action que le pupitre propose. */
 export type PushAction =
   | { kind: 'push'; upstream: string; ahead: number; behind: number }
   | { kind: 'publish'; remote: string; branch: string; existing: boolean; confirm: boolean }
-  /** Pas de branche suivie et plusieurs distants : Bobine ne choisit pas, la commande à copier. */
-  | { kind: 'manual'; branch: string; remotes: string[]; command: string }
+  /**
+   * Pas de bouton, des commandes à copier : plusieurs distants (une par distant, Bobine ne choisit
+   * pas), ou une poussée que la configuration redirige (`git push`).
+   */
+  | { kind: 'manual'; reason: 'remotes' | 'config'; commands: string[] }
   | { kind: 'none' }
 
-/** La commande de publication, telle qu'elle est lancée et montrée. */
-export const publishCommand = (remote: string, branch: string) => `git push -u ${remote} ${branch}`
+/** Un mot cité pour le shell POSIX s'il sort des caractères sûrs (revue B, 6). */
+export function shellWord(word: string): string {
+  return /^[A-Za-z0-9._/@%+=:,-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`
+}
+
+/** La commande de publication, telle qu'elle est montrée, citée pour le shell. */
+export const publishCommand = (remote: string, branch: string) =>
+  `git push -u ${shellWord(remote)} ${shellWord(branch)}`
 
 /**
  * L'action du moment : « Pousser » avec une branche suivie et des commits en avance ; « Publier »
@@ -45,27 +61,30 @@ export const publishCommand = (remote: string, branch: string) => `git push -u $
  */
 export function pushAction(state: PushState | null | undefined): PushAction {
   if (!state?.branch) return { kind: 'none' }
+  const branch = state.branch
   if (state.upstream) {
-    return state.ahead > 0
-      ? { kind: 'push', upstream: state.upstream, ahead: state.ahead, behind: state.behind }
-      : { kind: 'none' }
+    if (state.ahead <= 0) return { kind: 'none' }
+    if (state.redirected) return { kind: 'manual', reason: 'config', commands: ['git push'] }
+    return { kind: 'push', upstream: state.upstream, ahead: state.ahead, behind: state.behind }
   }
   const [only, ...others] = state.remotes
   if (!only) return { kind: 'none' }
   if (others.length > 0) {
     return {
       kind: 'manual',
-      branch: state.branch,
-      remotes: state.remotes,
-      command: publishCommand('<remote>', state.branch)
+      reason: 'remotes',
+      commands: state.remotes.map((remote) => publishCommand(remote, branch))
     }
+  }
+  if (state.redirected) {
+    return { kind: 'manual', reason: 'config', commands: [publishCommand(only, branch)] }
   }
   return {
     kind: 'publish',
     remote: only,
-    branch: state.branch,
+    branch,
     existing: state.remoteBranch === true,
-    confirm: MAIN_BRANCHES.includes(state.branch)
+    confirm: MAIN_BRANCHES.includes(branch)
   }
 }
 

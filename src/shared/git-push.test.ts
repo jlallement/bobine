@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { MAIN_BRANCHES, publishCommand, pushAction, pushRefusal, type PushState } from './git-push'
+import {
+  MAIN_BRANCHES,
+  publishCommand,
+  pushAction,
+  pushRefusal,
+  shellWord,
+  type PushState
+} from './git-push'
 
 const state = (over: Partial<PushState>): PushState => ({
   branch: 'main',
@@ -43,9 +50,8 @@ describe('pushAction (fiche 312, D7, D8)', () => {
   it('plusieurs distants : la commande à copier, jamais de choix ; aucun : rien', () => {
     expect(pushAction(state({ branch: 'x', remotes: ['origin', 'upstream'] }))).toEqual({
       kind: 'manual',
-      branch: 'x',
-      remotes: ['origin', 'upstream'],
-      command: 'git push -u <remote> x'
+      reason: 'remotes',
+      commands: ['git push -u origin x', 'git push -u upstream x']
     })
     expect(pushAction(state({ remotes: [] })).kind).toBe('none')
   })
@@ -56,8 +62,26 @@ describe('pushAction (fiche 312, D7, D8)', () => {
     expect(pushAction(undefined).kind).toBe('none')
   })
 
-  it('la commande montrée', () => {
+  it('la commande montrée, citée pour le shell (revue B, 6)', () => {
     expect(publishCommand('origin', 'recherche')).toBe('git push -u origin recherche')
+    expect(publishCommand('origin', 'feat/x-1.2')).toBe('git push -u origin feat/x-1.2')
+    expect(publishCommand('origin', 'feat;touch$(echo)x|sh')).toBe(
+      "git push -u origin 'feat;touch$(echo)x|sh'"
+    )
+    expect(shellWord("a'b")).toBe("'a'\\''b'")
+  })
+
+  it('poussée redirigée par la configuration : la commande `git push`, jamais de bouton', () => {
+    expect(pushAction(state({ upstream: 'origin/main', ahead: 1, redirected: true }))).toEqual({
+      kind: 'manual',
+      reason: 'config',
+      commands: ['git push']
+    })
+    expect(pushAction(state({ branch: 'x', redirected: true }))).toEqual({
+      kind: 'manual',
+      reason: 'config',
+      commands: ['git push -u origin x']
+    })
   })
 })
 

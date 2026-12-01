@@ -57,6 +57,7 @@ export interface WorktreeCycleDeps {
     | 'shortHead'
     | 'commitIn'
     | 'undoCommitIn'
+    | 'inRepoQueue'
     | 'merge'
     | 'mergeContinue'
     | 'markAgentResolution'
@@ -321,12 +322,20 @@ export function worktreeHandlers(
     },
     'worktree:commit': (id, request) => {
       const found = target(id)
-      // E1 (fiche 312) : pas de commit pendant un tour qui écrit dans ce worktree.
-      assertIdle(available().conversations.state().conversations, found.worktree.path, found.id)
-      return available().cycle.commit(found, parseCommit(request))
+      const commit = parseCommit(request)
+      const { cycle, conversations } = available()
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, après une poussée ou une fusion en cours ;
+      // E1 vérifié là, au moment même.
+      return cycle.inRepoQueue(found.worktree.path, async () => {
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        return cycle.commit(found, commit)
+      })
     },
     'worktree:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommit(target(id), str(hash, 'hash'))
+      const found = target(id)
+      const commit = str(hash, 'hash')
+      const { cycle } = available()
+      await cycle.inRepoQueue(found.worktree.path, () => cycle.undoCommit(found, commit))
       return undefined
     },
     'worktree:merge': (id, options) => {
@@ -453,13 +462,23 @@ export function worktreeHandlers(
     },
     'changes:commit': async (id, request) => {
       const place = folder(id)
-      // E1 (fiche 312) : pas de commit pendant un tour qui écrit dans ce dépôt.
-      const top = (await available().push?.top(place.cwd)) ?? place.cwd
-      assertIdle(available().conversations.state().conversations, top, place.id)
-      return available().cycle.commitIn(place, parseCommit(request))
+      const commit = parseCommit(request)
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, jamais pendant une poussée ; E1 vérifié
+      // là, au moment même : pas de commit pendant un tour qui écrit dans ce dépôt.
+      return cycle.inRepoQueue(place.cwd, async () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.commitIn(place, commit)
+      })
     },
     'changes:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommitIn(folder(id), str(hash, 'hash'))
+      const place = folder(id)
+      const commit = str(hash, 'hash')
+      const { cycle } = available()
+      // Dans la file : une poussée en cours finit d'abord, et la garde de « Défaire » (commit déjà
+      // dans la branche suivie) lit l'état d'après elle (revue B, 2).
+      await cycle.inRepoQueue(place.cwd, () => cycle.undoCommitIn(place, commit))
       return undefined
     },
     ...folderPushHandlers(() => {

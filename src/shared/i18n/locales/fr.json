@@ -2381,7 +2381,7 @@
       "behind_other": "En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
       "copy": "Copier",
       "openTerminal": "Ouvrir le terminal",
-      "manual": "Pas de branche suivie, et plusieurs dépôts distants ({{remotes}}) : publiez au terminal.",
+      "manual": "Pas de branche suivie, et plusieurs dépôts distants : publiez au terminal, sur celui que vous choisissez.",
       "publish": {
         "untracked": "<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant",
         "existing": "<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie",
@@ -2405,7 +2405,8 @@
         "network": "<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.",
         "timeout": "<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.",
         "other": "<strong>{{what}} refusée</strong>. La réponse de git, en entier :"
-      }
+      },
+      "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration."
     },
     "git": {
       "mode": {
