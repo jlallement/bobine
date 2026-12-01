@@ -1,6 +1,6 @@
 # 316 — Fiabilité de git pour les tâches filles et les worktrees
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture (troisième passage)
 - **Dépend de** : 036, 110, 175, 240, 280, 301
 - **Agents** : les deux (générique : git en ligne de commande côté main, aucun appel ACP)
 
@@ -23,9 +23,13 @@ se passe est dit.
   force plus rien sur un dépôt distant : la suppression de branche distante au nettoyage est
   retirée ; un essai statique interdit `push --delete`/`--force`/`--mirror`/`--prune`, les refspecs
   en `:` ou `+`, et `gh pr merge --delete-branch`.
-- **Rien n'est perdu sans être annoncé puis confirmé** : commits (tête du worktree comprise),
-  modifications non commitées, fichiers ignorés. Tout est **recompté au moment de supprimer** ;
-  plus que ce qui a été vu, et c'est refusé et dit (ADR-0082, point 7).
+- **Rien n'est perdu sans être annoncé puis confirmé** : commits (tête du worktree, journal de la
+  tête détachée, sous-modules, PR fusionnée), modifications non commitées, éléments ignorés. Tout
+  est **remesuré au moment de supprimer** et comparé par **empreinte** à ce qui a été vu : la
+  moindre différence, et c'est refusé et dit (ADR-0082, point 7 ; revue B).
+- **Barrière à l'exécution** (ADR-0084) : aucune commande git, gh ou glab de l'app ne peut
+  supprimer ou forcer sur un distant, même écrite autrement ; le réglage du dépôt « supprimer la
+  branche à la fusion » est dit avant une fusion par Bobine.
 - **Dans le doute, refuser** : un compte illisible est une erreur, jamais « 0 » ; une résolution de
   fusion dont la date est illisible compte comme commencée ; un commit présent sur une branche
   distante connue ne se défait pas.
@@ -60,8 +64,24 @@ se passe est dit.
   « Abandonner » une résolution commencée se confirme (audit n° 6 ; vue Git et cartes).
 - [x] **Sous-dossier pas encore commité** : refusé, rien de créé. **« Nouvelle conversation »**
   depuis un worktree : dossier principal.
-- [x] **Essai d'invariants au hasard** (`worktree-invariants-316.test.ts`, 16 graines × 45 tirages)
-  : aucun commit, aucune référence distante, aucun fichier non commité ou ignoré perdu sans annonce.
+- [x] **Empreinte** (revue B) : la vue, la boîte de suppression et les orphelins rendent l'empreinte
+  de ce qu'ils montrent ; la suppression exige la même. Une conversation supprimée attend que son
+  agent soit vraiment arrêté ; refus = worktree gardé, conversation dans son worktree (D4).
+- [x] **Éléments ignorés** fichier par fichier (D1) : un dossier homonyme du départ compte, sauf
+  fichiers identiques (taille puis contenu, en asynchrone, avec cache) ou une courte liste
+  régénérable (`node_modules`, `.venv`, `dist`…), nommée dans l'annonce ; git en échec = refus.
+- [x] **Fermeture de l'app** : même mesure (`--directory`, tampon borné) ; **orphelins** : dossier
+  disparu montré à nouveau, seule la branche de Bobine supprimée (D5), illisible = refusé.
+- [x] **Barrière** (ADR-0084, D7) et essai statique renforcé (P4-1) ; **D8** : réglage du dépôt dit.
+- [x] **Revue C** (interface) : un seul modèle de confirmation (`ConfirmBlock`), avertissements
+  courts (tête ambre, détail gris), textes propres à chaque cas (renommée, tête détachée,
+  suppression refusée avec lien vers la corbeille, partagé = « Archiver »), raisons qui nomment.
+- [x] **Essai d'invariants au hasard** (`worktree-invariants.harness.ts`, 4 fichiers en parallèle,
+  16 graines × 45 tirages) : identité des commits (pas leur nombre), branches locales, contenus de
+  fichiers, aucune référence distante qui disparaît ou recule (push et PR fusionnée par faux `gh`),
+  avec orphelins, corbeille, suppression réelle, brouillons, fermeture, « Tout nettoyer »,
+  conflits, « Mettre de côté », dossiers ignorés et sous-modules. `verify` : graine 3 et une graine
+  tournante par fichier (écrite au journal) ; `pnpm invariants` : les 16, la nuit et avant un tag.
 - [x] Testé : dépôts jetables, configuration git globale vide, distant `--bare` local ; agent
   factice pour le gestionnaire ; composants (`WorktreeBar316`, `MergeAbort`) ; e2e `worktree-cycle`
   (avertissement de branche changée, clair et sombre), `pr-ci` (branche distante gardée).
@@ -99,6 +119,13 @@ se passe est dit.
   `OrphanWorktrees` (fichiers ignorés) ; `WorktreeCleaned.tsx` retiré (suppression distante).
 - ADR-0082 (rangement, garde-fou, compte unique), ADR-0083 (rien sur un distant). i18n fr/en,
   CHANGELOG fr/en, e2e `worktree-cycle` et `pr-ci`. Aucune dépendance nouvelle.
+- Troisième passage (revues A, B, C) : `measureLoss` et l'empreinte dans `worktree-loss.ts` ;
+  `git/command-guard.ts` (barrière, ADR-0084) branchée sur `gitCommand` ;
+  `conversations/worktree-holding.ts` (worktrees tenus, suppression d'une conversation, cible du
+  cycle, sortie du worktree : `manager.ts` repasse à 1 003 lignes comptées, sous les 1 008 de
+  `1.4`) ; `AgentHost.stopAndWait` ; `pr-watch.ts` lit `deleteBranchOnMerge` ; renderer
+  `ConfirmBlock.tsx`, `confirm-block.css` ; `package.json` : `pnpm invariants` ; `e2e.yml` (job de
+  nuit) et `release.yml` (avant un tag) le lancent.
 
 ## Journal
 
@@ -151,3 +178,39 @@ se passe est dit.
   - La fiche 312 touche aussi `worktree-cycle.ts` et `worktree-ipc.ts` (`worktree:commit` y gagne
     aussi un refus pendant un tour) : conflits attendus à l'assemblage, à résoudre en gardant les
     deux refus.
+- 2026-12-01/02, troisième passage (revues A, B et C de la v2, `revue-316-v2-*.md`). Rouges
+  relevés en rejouant les nouveaux essais sur `0725c9e3` (fin du deuxième passage) :
+  `scratchpad/lots-1.4/316/rouge-revue-b.log`, `rouge-revue-a-main.log`, `rouge-revue-c.log`.
+  - Revue B : 10 essais sur 11 rouges (`worktree-revue-b-316.test.ts`) — empreinte au lieu des
+    comptes, agent vraiment arrêté, `ignoredInTheWay` en échec, dossier ignoré homonyme, `sameInStart`
+    sur un gros fichier, fermeture de l'app, orphelin au dossier disparu, `held` absent, tête de la PR
+    fusionnée. P4-1 : « seule la barrière construit un push » rouge sur `0725c9e3`. P4-2 :
+    `manager.ts` 1 003 lignes comptées (limite 1 050). P5 (graines) : `seedsFor`, `pnpm invariants`.
+  - Revue A : 8 rouges sur 10 (`worktree-attaque-316.test.ts`, A1 à A10 repris avec les attentes de la
+    correction) — A1/D1, A2/D3, A2b/D4, A3/D5, A4/D9, A8/D2, D10, et A7 (rouge sur `0725c9e3` par le
+    câblage de `held` de l'essai ; le défaut n'était pas là) ; A5 et A10 verts avant comme après.
+    D6 : 1 rouge (`DeleteDialog.test.tsx`). D7 : `command-guard.test.ts` (4 essais ; le module
+    n'existait pas). D8 : 2 rouges (`pr-watch.test.ts`, `PrCard.test.tsx`).
+  - Revue C : 20 rouges composant (`WorktreeBar316`, `MergeAbort`, `OrphanWorktrees`,
+    `WorktreeStart`, `Transcript`, `DeleteDialog`) — B1, M1 à M7, H2 à H4, F1 à F4.
+  - Rattrapés par les essais existants pendant ce passage : la suppression d'un orphelin avait
+    perdu sa vérification « un worktree encore là est rangé dedans » (`worktree-cycle-301`,
+    rétablie avant la mesure) ; une fusion que « Tout fusionner » refait (base en premier parent)
+    laissait au journal un commit au contenu identique, annoncé à tort comme abandonné
+    (`children-merge`, 4 essais : un commit abandonné dont les parents sont gardés et l'arbre est
+    celui d'une tête de branche n'emporte rien).
+  - Essais d'avant adaptés à D8 et D10, jamais affaiblis : une branche de suivi seule ne garde plus
+    rien (`worktrees.test.ts`, `worktrees-remove.test.ts` : refusé, annoncé) ; les commits gardés
+    par la seule tête d'une PR fusionnée sont annoncés puis supprimés sur confirmation.
+  - Après : tous verts ; invariants 16 sur 16 (720 tirages).
+- Écarts du troisième passage :
+  - Les courses de suppression (`cleanup`, `remove`, suppression de conversation,
+    `ChildrenMerger`, `mergeAbort`, `pickSide`) passeront par `inRepoQueue` **après la fusion de la
+    fiche 312**, avec une relecture de `busyIn` et `held` juste avant chaque commande destructive ;
+    `undo-commit.ts` prendra la version de la 312.
+  - La 312 (« Pousser », « Publier ») devra passer par la barrière : `pushBranch` n'accepte que
+    `push -u <distant> <branche de Bobine>` ; ses formes s'y ajouteront explicitement, avec un essai.
+  - Sombre : le rouge de `.btn.danger` reste proche de l'accent terracotta ; dans le modèle unique,
+    le refus est en texte seul, si bien qu'un seul bouton plein se voit (M3).
+  - L'avis d'une suppression refusée ne détaille pas ce qui a changé (« il a changé depuis votre
+    choix, ou il sert encore ») ; le lien ouvre Réglages › Données (H4).
