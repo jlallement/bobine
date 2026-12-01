@@ -131,3 +131,45 @@ Aucune nouvelle dépendance.
   l'agent qui ne se dessine pas, pas la suite d'une action de l'utilisateur.
 - **Captures** : `ac3-aurore-contraste-eleve` ajoutée à la suite ; captures avant / après (1.4 sans
   ce lot, puis ce lot) de la conversation, des Réglages et d'Aurore en contraste élevé.
+
+### 2026-12-01 (revue indépendante, `revue-321.md`)
+
+- **Contraste élevé des contrôles** : `--border` reste à 2:1 (le texte posé dessus garde 4,5:1),
+  mais les contrôles dont le bord est la seule limite (champs des Réglages, saisie, recherches,
+  adresse du navigateur, éditeurs de notes, champs du worktree, taille d'appareil, règles, chemin
+  de dossier) passent à `--border-strong` (4,5:1) sous `prefers-contrast: more` (`a11y.css`).
+  Essai : `scripts/focus-ring-css.test.ts` balaie toutes les feuilles (lues sur le disque : dans
+  les essais de composants, la plupart des feuilles sont vides) ; un contrôle bordé de `--border`
+  oublié le fait tomber. Le haut du fil n'est plus estompé en contraste élevé.
+- **Focus par bordure** : recherche des Réglages, `.model-search`, `.acp-search`, adresse du
+  navigateur, champs de recherche, `.field-input` (et celui de la relecture), taille d'appareil,
+  édition d'un message, formulaire MCP, ligne de fichier, « Tout voir », cartes de question et de
+  plan : un anneau `--focus-ring` (sur le cadre des champs logés dans un cadre, par
+  `:has(:focus-visible)`). L'essai étend le balayage aux `border-color`, `box-shadow` et
+  `outline: none` des règles de focus ; exceptions nommées avec leur raison (liseré de la saisie,
+  surbrillance des listes à option active, focus à la souris seulement).
+- **États qui durent** : travail en échec (`WorkAnswer`), suivi de PR en erreur (`PrCard`),
+  connexion refusée (`BlockerPanel`) passent de `role="alert"` à `role="status"` : une alerte
+  repartait à chaque ouverture. Gardé par `a11y-alerts.test.ts`.
+- **Ac1** : essais par formulaire pour les fournisseurs, la tâche planifiée, l'agent personnalisé,
+  la mémoire (description puis texte) et la clé demandée par la saisie : champ invalide et décrit
+  par son message (`a11y-test-utils.ts` : `isInvalid`, `accessibleDescription`, l'équivalent de
+  `toBeInvalid()` et `toHaveAccessibleDescription()` de jest-dom, sans la dépendance).
+- **Identifiants** : `useId()` partout (tâche planifiée, commandes, agent personnalisé,
+  élicitation). Les identifiants des champs d'élicitation (`f-<clé>`) restent : l'e2e `bob` les
+  vise.
+- **Menus** : `role="listbox"` sur `.command-list` ; le titre de « / » et le pied de « @ » (« Nouveau
+  rôle… », « Gérer ») sont hors de la liste ; l'invitation aux rôles en sort aussi ; les sections de
+  « @ » sont des `group` nommés par leur titre (`.command-group`, même pas que la liste).
+- **Images animées** : `StillImage` pour les vignettes des pièces jointes, l'aperçu d'un fichier
+  (l'animation joue en taille réelle) et les documents d'une Discussion ; tant que l'image figée se
+  prépare, sa place est gardée sans rien montrer (`opacity: 0` : l'image garde son nom pour le
+  lecteur d'écran). Une image qui ne se fige pas (canevas refusé) montre l'original.
+- **Modifications** : nom stable, état par `aria-expanded`.
+- **Défauts antérieurs** : onglets Code | Discussion au motif d'onglets (un arrêt de Tab, flèches,
+  Début, Fin) ; la saisie de l'accueil prend le focus dès qu'elle n'est plus grisée si le focus
+  était sur la page ; la région de l'indicateur au travail ne contient plus que l'activité (les
+  durées sont hors d'elle ; un essai de caractérisation suit ce changement voulu).
+- e2e : la suite `accessibilite` vérifie que les listes des menus ne contiennent que des options
+  et des groupes ; lancée par le tech lead sur GitHub.
+

@@ -1877,6 +1877,7 @@ export const SUITES = [
       `${C}thread/TurnDoneAnnounce.tsx`,
       `${R}App.tsx`,
       'src/shared/theme-contrast.ts',
+      `${R}a11y.css`,
       'scripts/themes-css.mts'
     ]
   },
