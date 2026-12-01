@@ -95,13 +95,14 @@ export function WorkingIndicator({
   return (
     <div
       className={`working${waiting ? ' waiting' : ''}`}
-      role="status"
-      aria-live="polite"
       data-testid="working"
       data-activity={silent ? 'silent' : activity.kind}
     >
       <SpoolMark size={16} motion={waiting || silent ? 'none' : 'loop'} className="working-icon" />
-      <span className="working-label">
+      {/* La région annoncée ne contient que l'activité (revue de la fiche 321) : les durées, qui
+          changent chaque seconde, sont hors d'elle ; certains lecteurs d'écran relisaient toute
+          la région à chaque seconde, même pour un changement caché. */}
+      <span className="working-label" role="status" aria-live="polite">
         {silent ? t('activity.silent') : activityLabel(activity)}
       </span>
       {/* Les durées changent chaque seconde : visibles, pas annoncées (fiche 304). */}

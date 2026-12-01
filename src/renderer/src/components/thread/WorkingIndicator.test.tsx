@@ -184,8 +184,8 @@ describe('région annoncée de l’indicateur (fiche 304)', () => {
 
   it('caractérisation : région polie, chrono visible qui avance chaque seconde', () => {
     render(<WorkingIndicator conversationId="c-live" items={[user(1)]} />)
-    const live = screen.getByTestId('working')
-    expect(live.getAttribute('role')).toBe('status')
+    // Revue de la fiche 321 : la région est le libellé d'activité, plus tout l'indicateur.
+    const live = screen.getByRole('status')
     expect(live.getAttribute('aria-live')).toBe('polite')
     wait(3_000)
     expect(elapsed()).toBe('3 s')
@@ -205,5 +205,16 @@ describe('région annoncée de l’indicateur (fiche 304)', () => {
     expect([...seen][0]).not.toBe('')
     // Le temps reste à l'écran et dans l'infobulle.
     expect(elapsed()).toBe('4 s')
+  })
+
+  it('région annoncée : l’activité seule, sans les durées qui changent chaque seconde', () => {
+    render(<WorkingIndicator conversationId="c-region" items={[user(1)]} />)
+    const region = screen.getByRole('status')
+    expect(region.getAttribute('aria-live')).toBe('polite')
+    expect(region.classList.contains('working-label')).toBe(true)
+    const time = screen.getByTestId('working').querySelector('.working-time')
+    expect(time).not.toBeNull()
+    expect(region.contains(time)).toBe(false)
+    expect(screen.getByTestId('working').getAttribute('role')).toBeNull()
   })
 })
