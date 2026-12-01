@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # Contrat de "fini" : doit passer avant de déclarer une tâche terminée (voir AGENTS.md).
+#
+# Fiche 322 : ESLint, Prettier, les deux typecheck et les tests tournent en même temps ; la sortie
+# de chaque étape est gardée à part, puis rendue en entier, dans un ordre fixe, avec son résultat,
+# son code de sortie et sa durée. Une seule étape en échec suffit pour sortir en 1.
+# En CI, les tests partent seuls, après les vérifications statiques : runners de 2 à 4 cœurs, où
+# des essais minutés calaient déjà (fiche 250).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 fail=0
 step() { printf '\n▶ %s\n' "$1"; }
+now() { date +%s; }
+started=$(now)
 
 step "Documentation"
 for f in AGENTS.md CLAUDE.md docs/README.md docs/architecture.md docs/adr/README.md docs/features/README.md; do
@@ -24,24 +32,112 @@ for f in docs/adr/[0-9]*.md; do
 done
 [[ $fail -eq 0 ]] && echo "  ✓ ok"
 
-if [[ -f package.json ]]; then
-  step "Lint";      pnpm -s lint      || fail=1
-  step "Typecheck"; pnpm -s typecheck || fail=1
-  if [[ "${CI:-}" == "true" || "${GITHUB_ACTIONS:-}" == "true" ]]; then
-    # En CI (fiche 250) : rapport JSON en plus, puis machine, workers et essais les plus lents,
-    # que les tests passent ou non (un rouge par délai dépassé devient lisible).
-    # Chemin relatif, dans un dossier ignoré : le même pour bash et node sous Windows.
-    report="node_modules/.vitest-report.json"
-    step "Tests"; pnpm -s test --reporter=default --reporter=json --outputFile.json="$report" || fail=1
-    step "Relevé des tests"
-    node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-report.mts "$report" 10 || true
-    rm -f "$report"
-  else
-    step "Tests";     pnpm -s test      || fail=1
-  fi
-else
+if [[ ! -f package.json ]]; then
   echo -e "\n(pas encore de package.json : lint/typecheck/tests ignorés — voir fiche 001)"
+  if [[ $fail -ne 0 ]]; then echo -e "\n✗ verify a échoué"; exit 1; fi
+  echo -e "\n✓ verify ok"
+  exit 0
 fi
+
+ci=false
+if [[ "${CI:-}" == "true" || "${GITHUB_ACTIONS:-}" == "true" ]]; then ci=true; fi
+
+# Sorties des étapes dans un dossier jetable, effacé à la sortie ; Ctrl-C arrête aussi les étapes
+# encore en cours. Hors Windows, chaque étape a son groupe de processus (`set -m`) : sans cela,
+# bash fait ignorer Ctrl-C aux commandes en arrière-plan, et vitest survivrait au script.
+logs=$(mktemp -d "${TMPDIR:-/tmp}/bobine-verify.XXXXXX")
+groups=false
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) ;; *)
+  set -m
+  groups=true
+  ;;
+esac
+pids=()
+ids=()
+summary=()
+cleanup() {
+  local p
+  for p in "${pids[@]+"${pids[@]}"}"; do
+    if $groups; then kill -TERM -- "-$p" 2>/dev/null || true; else kill "$p" 2>/dev/null || true; fi
+  done
+  rm -rf "$logs"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# Type exact des textes de l'interface, avant le reste : il réécrit (s'il a changé) un fichier que
+# lisent ESLint, Prettier et TypeScript.
+step "Types des traductions"
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n-types.mts || fail=1
+
+# start <id> <titre> <commande…> : lance une étape en arrière-plan, sortie dans "$logs/<id>.log".
+start() {
+  local id=$1
+  printf '%s' "$2" >"$logs/$id.title"
+  shift 2
+  ids+=("$id")
+  (
+    begin=$(now)
+    set +e
+    "$@" </dev/null >"$logs/$id.log" 2>&1
+    rc=$?
+    echo "$rc $(($(now) - begin))" >"$logs/$id.result"
+  ) &
+  pids+=("$!")
+}
+
+# finish : attend les étapes lancées, puis rend chacune (titre, sortie, résultat) dans l'ordre de
+# lancement, quel que soit l'ordre où elles ont fini.
+finish() {
+  local p id title rc secs mark
+  for p in "${pids[@]+"${pids[@]}"}"; do wait "$p" 2>/dev/null || true; done
+  pids=()
+  for id in "${ids[@]+"${ids[@]}"}"; do
+    title=$(cat "$logs/$id.title")
+    step "$title"
+    cat "$logs/$id.log"
+    rc=1
+    secs='?'
+    if [[ -s "$logs/$id.result" ]]; then read -r rc secs <"$logs/$id.result"; fi
+    if [[ "$rc" == 0 ]]; then
+      mark='✓'
+      echo "  ✓ ok (${secs} s)"
+    else
+      mark='✗'
+      echo "  ✗ $title : échec, code $rc (${secs} s)"
+      fail=1
+    fi
+    summary+=("$mark $title : ${secs} s")
+  done
+  ids=()
+}
+
+# ESLint et Prettier gardent un cache dans node_modules/.cache (fiche 322) : seuls les fichiers
+# changés sont relus. Les deux typecheck sont incrémentaux (`composite`, *.tsbuildinfo).
+start eslint "Lint (ESLint)" pnpm -s lint:eslint
+start prettier "Format (Prettier)" pnpm -s lint:format
+start tsc-node "Typecheck (main, preload, scripts)" pnpm -s exec tsc -p tsconfig.node.json --noEmit
+start tsc-web "Typecheck (renderer)" pnpm -s exec tsc -p tsconfig.web.json --noEmit
+
+# Chemin relatif, dans un dossier ignoré : le même pour bash et node sous Windows.
+report="node_modules/.vitest-report.json"
+if $ci; then
+  finish
+  # En CI (fiche 250) : rapport JSON en plus, puis machine, workers et essais les plus lents,
+  # que les tests passent ou non (un rouge par délai dépassé devient lisible).
+  start tests "Tests" pnpm -s test --reporter=default --reporter=json --outputFile.json="$report"
+  finish
+  step "Relevé des tests"
+  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-report.mts "$report" 10 || true
+  rm -f "$report"
+else
+  start tests "Tests" pnpm -s test
+  finish
+fi
+
+step "Durées"
+for line in "${summary[@]+"${summary[@]}"}"; do echo "  $line"; done
+echo "  total : $(($(now) - started)) s"
 
 if [[ $fail -ne 0 ]]; then echo -e "\n✗ verify a échoué"; exit 1; fi
 echo -e "\n✓ verify ok"
