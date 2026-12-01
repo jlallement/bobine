@@ -25,8 +25,10 @@ export function ChangesToggle({
       <button
         className={`icon-button panel-toggle no-drag${open ? ' active' : ''}`}
         onClick={onToggle}
+        // Nom stable, état dit par `aria-expanded` (revue de la fiche 321) : l'onglet ouvert ou non.
+        aria-expanded={open}
         aria-label={t('a11y.changes', {
-          action: open ? t('app.hideChanges') : t('app.showChanges'),
+          action: t('app.showChanges'),
           count: changes.files,
           added: changes.added,
           removed: changes.removed

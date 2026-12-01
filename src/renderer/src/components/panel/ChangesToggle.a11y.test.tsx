@@ -5,7 +5,7 @@ import { ChangesToggle } from './ChangesToggle'
 
 /**
  * Raccourci des modifications (fiche 321) : un nom qui dit l'action et les totaux, pas seulement
- * « 2 +6 −1 » (le texte visible n'avait que des chiffres).
+ * « 2 +6 −1 » (le texte visible n'avait que des chiffres) ; l'état ouvert par `aria-expanded`.
  */
 describe('ChangesToggle : nom accessible', () => {
   const show = (open: boolean, files: number) =>
@@ -19,17 +19,15 @@ describe('ChangesToggle : nom accessible', () => {
       </Tooltip.Provider>
     )
 
-  it('fermé : l’action et les totaux', () => {
+  it('fermé : le nom et les totaux, replié', () => {
     show(false, 2)
-    expect(
-      screen.getByRole('button', { name: 'Modifications de l’agent : 2 fichiers, +6 −1' })
-    ).not.toBeNull()
+    const name = 'Modifications de l’agent\u00a0: 2 fichiers, +6 −1'
+    expect(screen.getByRole('button', { name, expanded: false })).not.toBeNull()
   })
 
-  it('ouvert, un fichier : « Masquer », au singulier', () => {
+  it('ouvert, un fichier : même nom (au singulier), déplié', () => {
     show(true, 1)
-    expect(
-      screen.getByRole('button', { name: 'Masquer les modifications : 1 fichier, +6 −1' })
-    ).not.toBeNull()
+    const name = 'Modifications de l’agent\u00a0: 1 fichier, +6 −1'
+    expect(screen.getByRole('button', { name, expanded: true })).not.toBeNull()
   })
 })
