@@ -8,7 +8,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 - **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
   lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
-  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil.
+  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
 
 ### Corrections
 

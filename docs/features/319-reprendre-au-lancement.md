@@ -34,11 +34,15 @@ Au lancement, la conversation rouverte par la fiche 243 :
 
 - revient à **sa position de lecture** : le message (de l'utilisateur, ou une carte) le plus près
   du haut de la zone visible quand on l'a quittée, à la même distance du haut, au pixel près si la
-  fenêtre a la même taille. Loin dans un long fil, ce message est rendu d'abord (fiche 193). La
-  flèche « Aller en bas » dit que la suite est plus bas ;
+  fenêtre a la même taille, dès la première image (aucun saut). Loin dans un long fil, seule une
+  tranche autour de ce message est rendue (fiche 193), la suite se rend en descendant. La flèche
+  « Aller en bas » dit que la suite est plus bas, avec une **pastille** si le fil a reçu des
+  éléments depuis (avis de la relance, compte rendu, suite) ;
+- tant que son fil n'est pas arrivé, une **zone neutre**, jamais l'accueil d'une nouvelle
+  conversation sous son titre ;
 - si elle était **en bas** (suivi du bas), elle s'ouvre en bas et le suit, comme avant ;
-- retrouve **le panneau tel qu'on l'a laissé** : ouvert sur son onglet à sa largeur, ou fermé (pas
-  d'ouverture d'office pour elle à ce lancement).
+- retrouve **le panneau tel qu'on l'a laissé** : ouvert sur son onglet à sa largeur, onglets dans
+  le même ordre, ou fermé (pas d'ouverture d'office pour elle à ce lancement).
 
 Ce qui ne change pas :
 
@@ -51,10 +55,13 @@ Replis, sans erreur :
 
 - **Conversation supprimée ou archivée** : nouvelle conversation (l'accueil), comme dans la fiche
   243 ; la position retenue d'une autre conversation ne sert pas.
-- **Dossier de la conversation disparu** (supprimé, déplacé, worktree nettoyé) : nouvelle
-  conversation (l'accueil) au lieu de la conversation avec l'avis « Dossier de travail
-  introuvable ». **Écart à la fiche 243**, voulu par X1. La conversation reste dans l'historique ;
-  la choisir montre l'avis, comme avant. Une discussion (fiche 224) recrée son dossier à l'envoi
+- **Dossier de la conversation disparu** (supprimé, déplacé, worktree nettoyé, disque pas encore
+  monté) : nouvelle conversation, avec l'avis « “Titre” n'a pas été rouverte : son dossier … est
+  introuvable. Elle reste dans l'historique. » (un seul avis, même si le dossier de la nouvelle
+  conversation est le même). **Écart à la fiche 243** (qui la rouvrait avec l'avis « Dossier de
+  travail introuvable »), demandé par le tech lead dans la commande de la fiche. Elle reste
+  retenue, et sa position aussi, tant qu'on n'affiche pas une autre conversation enregistrée : le
+  disque monté, le lancement suivant la rouvre. La choisir montre l'avis de la fiche 243. Une discussion (fiche 224) recrée son dossier à l'envoi
   (fiche 272) : elle est rouverte.
 - **Élément retenu introuvable** (fil modifié ailleurs) : le fil s'ouvre en bas.
 - **Fil qui n'arrive pas** dans les 10 s : on n'attend plus, rien ne bouge.
@@ -97,8 +104,21 @@ rien de visuel n'est ajouté (aucun texte, aucun élément nouveau), seule la po
 - [x] Relance en bas : en bas.
 - [x] Conversation supprimée, dossier disparu : l'accueil, sans erreur.
 - [x] `bobine <dossier>`, agent qui ne démarre pas, profil neuf : rien ne gêne.
-- [x] Tests unitaires (règle, crochet, panneau, gestionnaire) ; e2e `reprise-lancement` (clair,
-      sombre) contre l'agent factice.
+- [x] Relecture (2026-12-01), chaque point avec un essai rouge puis vert :
+      1. 5 000 éléments repris près du haut : une tranche rendue (152 entrées), message à sa place
+         en moins de 5 s ; jamais l'accueil avant le fil (film du relecteur : 0 image) ;
+      2. dossier disparu : avis qui nomme la conversation et le dossier ; position et conversation
+         retenues gardées pendant le brouillon du lancement ;
+      3. pastille sur « Aller en bas » quand le fil a reçu des éléments depuis ;
+      4. repère à sa place avant la première image (film : 0 image décalée, à 51, −40 et 140 px) ;
+      5. panneau : `atLaunch` oublié dès qu'une autre conversation s'affiche ;
+      6. changement de conversation : retenu « en bas » directement ;
+      7. décalage relu borné (`MAX_OFFSET`), position posée juste avant de quitter retrouvée ;
+      8. agent qui ne démarre pas avec une position au milieu, fenêtre redimensionnée, sommaire
+         puis retour (e2e) ;
+      9. ordre des onglets retrouvé.
+- [x] Tests unitaires (règle, crochet, panneau, fenêtre de rendu, accueil, flèche, gestionnaire) ;
+      e2e `reprise-lancement` (clair, sombre) contre l'agent factice.
 
 ## Plan
 
@@ -145,4 +165,26 @@ Aucune dépendance nouvelle. Pas d'ADR : stockage local comme `bobine.panel`, d�
     (« Question 60 » non rendue, fil en bas).
   - `./scripts/verify` vert ; `pnpm build && pnpm e2e --changed` (toutes les suites : `App.tsx`
     est global) : 256/256 vertes, 12 min 50 s, sous le verrou partagé.
-
+- 2026-12-01 — Relecture indépendante (`~/Dev/bobine-oss-wt/revue-319.md`), reprise sur `1.4` à
+  jour (fusion de la 315) :
+  - **Longs fils** : la reprise passait par l'« aller à » (`reveal.go`), qui rend tout jusqu'à la
+    fin : la fiche 193 défaite. Désormais le fil s'ouvre sur une tranche autour du repère
+    (`useEntryWindow`, option `around` : 40 entrées au-dessus, une page en dessous), et un second
+    repère invisible, en bas, fait rendre la suite page par page. L'alignement se fait dans un effet
+    de mise en page placé après ceux de `useThreadScroll` (inchangé) : avant la première image.
+    Conversation enregistrée pas encore arrivée : zone neutre (`Welcome`, `loading`), plus
+    l'accueil.
+  - **Dossier disparu** : avis `conversations.notice.reopenFolderGone` (fr, en) ; `keepShown`
+    (`manager.ts`) garde la conversation retenue pendant le brouillon du lancement ; le renderer
+    n'écrit plus de position pour un brouillon. Fiche 243 annotée.
+  - **Pastille** sur « Aller en bas » (`lastItemId` retenu avec la position ; clé
+    `app.scrollDownSinceLast`).
+  - Trouvé au film du relecteur, corrigé : la position rendue était réécrite « en bas » au moment
+    où la reprise se terminait (effet du changement de conversation) ; essai unitaire.
+  - **Ordre des onglets** : retenu avec le panneau (`order`), remis par `orderedLike` pour la
+    conversation rouverte, oublié au premier ✕.
+  - Preuves : unitaires rouges sur l'état d'avant (`useReadingPosition` 8, `usePanel` 2,
+    `manager` 1, `useEntryWindow` par construction) ; e2e `reprise-lancement` rouge sur le build
+    d'avant (ordre des onglets, pastille, avis du dossier) puis vert ; film du relecteur
+    (`revue-film.mjs`, décalages 51, −40 et 140 px) : 0 image d'accueil, 0 image décalée, au
+    lancement et au rechargement.

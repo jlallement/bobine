@@ -8,7 +8,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
   even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
-  folder is gone, Bobine opens on the home screen.
+  folder is gone, Bobine opens on the home screen and says so.
 
 ### Fixes
 
