@@ -205,9 +205,7 @@ async function relaunchWithFolder(scheme, userData, folder) {
       await ui.ready()
       await ui.waitFor(`!!${ui.$('welcome')} && !${row(LONG)}?.classList.contains('active')`, 20000)
       check(
-        (await ui.ev(`${ui.$('composer-bar')}?.innerText ?? ''`)).includes(
-          folder.split('/').at(-1)
-        ),
+        (await ui.ev(`${ui.$('welcome')}?.innerText ?? ''`)).includes(folder.split('/').at(-1)),
         '`bobine <dossier>` : nouvelle conversation dans le dossier demandé'
       )
       await ui.shot('319-4-bobine-dossier')
