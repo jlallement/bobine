@@ -164,4 +164,38 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
         ?.body.match(/height:\s*(\d+px)/)?.[1]
     expect(height('.main-header')).toBe(height('.side-panel-head'))
   })
+
+  /**
+   * Anneaux coupés (revue UI v3) : un contrôle dans un parent qui coupe ce qui dépasse (`overflow:
+   * hidden`) garde son anneau dedans (`outline-offset` négatif). Les onglets du panneau, et tout
+   * bouton, champ ou lien qu'une règle « parent enfant » place dans un tel parent.
+   */
+  it('contrôles dans un parent qui coupe : anneau tracé dedans', () => {
+    const all = Object.values(sheets).flatMap((css) => rules(css))
+    const clipping = new Set(
+      all
+        .filter((r) => /overflow(-[xy])?\s*:\s*(hidden|clip)/.test(r.body))
+        .flatMap((r) => r.selector.split(',').map((s) => s.trim()))
+        .filter((s) => /^\.[\w-]+$/.test(s))
+    )
+    const nested = all
+      .flatMap((r) => r.selector.split(',').map((s) => s.trim().replace(/\s+/g, ' ')))
+      .filter((s) => {
+        const m = /^(\.[\w-]+) (.*)$/.exec(s)
+        return (
+          !!m &&
+          clipping.has(m[1] ?? '') &&
+          !(m[2] ?? '').includes(':') &&
+          /(^|[\s>])(button|input|select|textarea|a)\b|\.btn\b/.test(m[2] ?? '')
+        )
+      })
+    const inset = rules(a11y)
+      .filter((r) => r.selector.includes(':focus-visible') && /outline-offset:\s*-/.test(r.body))
+      .map((r) => r.selector.replace(/\s+/g, ' '))
+      .join(' | ')
+    expect(nested).toContain('.stepper button')
+    for (const selector of [...new Set(nested), '.side-panel-tab-main']) {
+      expect(inset, selector).toContain(selector)
+    }
+  })
 })

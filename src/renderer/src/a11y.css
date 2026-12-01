@@ -36,6 +36,15 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
+/*
+ * Contrôles logés dans un parent qui coupe ce qui dépasse (`overflow: hidden`) : l'anneau, dessiné
+ * dehors, n'y laissait qu'un trait de 2 px. Il est tracé dedans (revue UI v3 de la fiche 321).
+ */
+:root :is(.side-panel-tab-main, .stepper button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
 :root :is(.question-card, .plan-card):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -67,7 +76,8 @@
       .plan-comment-button,
       .device-field,
       .global-rule-input,
-      .folder-path-input
+      .folder-path-input,
+      .stepper
     ) {
     border-color: var(--border-strong);
   }

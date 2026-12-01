@@ -212,3 +212,15 @@ Aucune nouvelle dépendance.
   ouvre l'accueil du premier lancement en contraste élevé, vérifie que les étapes et « Passer
   l'accueil » se voient (point au centre), et le capture (`ac4-accueil-contraste-eleve`).
 
+### 2026-12-01 (revue UI v3)
+
+- **Anneau coupé** : l'onglet du panneau (`.side-panel-tab-main`) est dans `.side-panel-tab`, qui
+  coupe ce qui dépasse (`overflow: hidden`) : de son anneau, il ne restait qu'un trait de 2 px,
+  invisible en passant d'un onglet à l'autre aux flèches. L'anneau est maintenant tracé dedans
+  (`outline-offset: -2px`, coins arrondis de l'onglet). Balayage au clavier de l'app (accueil,
+  conversation, panneau, chaque section des Réglages) à la recherche d'autres anneaux coupés : les
+  boutons − et + des compteurs (`.stepper`, Réglages › Apparence et Conversation), même
+  correctif ; le cadre du compteur passe aussi à `--border-strong` en contraste élevé. Essai :
+  `scripts/focus-ring-css.test.ts` relève tout bouton, champ ou lien qu'une règle place dans un
+  parent qui coupe, et exige son anneau tracé dedans.
+
