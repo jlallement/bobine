@@ -309,6 +309,7 @@ chaque création ou changement de statut.
 | [309](309-pied-compact.md) | Densité compacte : les actions au survol d'une réponse (copier, heure) ne chevauchent plus le résumé replié des outils qui suit (1.3) | fait, en relecture | P2 |
 | [310](310-fondu-du-haut-par-page.md) | Fondu sous la barre de titre piloté par la page affichée : plus de bande sombre au repos sur Mon activité et Tâches planifiées après une discussion défilée (suite de la 270, 1.3) | fait, en relecture | P2 |
 | [311](311-details-visuels.md) | Détails visuels : haut des pages comme le fil, fondu d'Aurore sans couture, fenêtres et pages qui arrivent en douceur, saisie au focus à l'accent, message qui se pose, coche du plan qui se trace, états vides unifiés, diff pleine largeur, listes et segments habillés, carte de groupe hiérarchisée, thème en fondu, suggestions en 2 × 2 (1.3) | fait, en relecture | P2 |
+| [321](321-accessibilite-fin.md) | Accessibilité, fin de la liste de la fiche 304 : champs en erreur annoncés, « Réponse terminée » annoncée, erreurs du navigateur et des appareils en alerte, contraste élevé du système suivi sur tous les thèmes, anneau de focus net, menus « / » et « @ » suivis par le lecteur d'écran (1.4) | en cours | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la
