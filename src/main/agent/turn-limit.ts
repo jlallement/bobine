@@ -79,6 +79,16 @@ export class TurnLimitWatch {
     return turn
   }
 
+  /**
+   * Agent arrêté (« Relancer », relance, confiance du dossier) : la session à sa limite n'est plus
+   * celle de l'hôte, `reached` retombe. Sauf pour « Rouvrir » ou « Nouvelle session » (`prepare`,
+   * juste avant l'arrêt) : le message refusé doit être renvoyé avant toute réponse tardive, qui
+   * attend dans la file jusqu'à la fin de ce tour (fiche 317).
+   */
+  agentStopped(): void {
+    if (!this.reopened && !this.renewal) this.reached = false
+  }
+
   /** Session neuve à ouvrir (une fois) : pour la limite, au lieu de rouvrir la session. */
   takeRenewal(): boolean {
     const renewal = this.renewal

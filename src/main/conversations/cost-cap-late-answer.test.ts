@@ -12,6 +12,7 @@ import type { CapPreferences } from '@shared/cost-cap'
 import type { TranscriptItem } from '@shared/transcript'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
+import { bobDbCosts } from '../agent/bob-costs'
 import { AppToolServer } from '../mcp/tool-server'
 import { CostCapGuard } from './cost-cap'
 import { ConversationManager } from './manager'
@@ -30,18 +31,31 @@ afterEach(async () => {
 })
 
 const PREFS: CapPreferences = { costCapEnabled: true, costCapAmount: 1, costCapTokens: 1000 }
-const ANSWER = 'Réponse à ta question « Quel shell veux-tu utiliser ? » : zsh'
+/** Bob : 0,0125 bobcoin par tour, écrit dans sa base après la réponse. Un tour franchit 0,01. */
+const BOB_PREFS: CapPreferences = { ...PREFS, costCapAmount: 0.01 }
+const SHELL = 'Réponse à ta question « Quel shell veux-tu utiliser ? » : zsh'
+const EDITOR = 'Réponse à ta question « Quel éditeur veux-tu utiliser ? » : vim'
 
-async function environment() {
+/**
+ * `tokens` : jetons dans la réponse du tour (`--sans-cout`) ; `bob` : coût écrit dans la base de
+ * l'agent 600 ms après le tour et relu par l'app (`--cout-bob`, comme Bob, fiche 109).
+ */
+async function environment(cost: 'tokens' | 'bob' = 'tokens') {
   const root = mkdtempSync(join(tmpdir(), 'plafond-question-'))
   const toolServer = new AppToolServer()
   await toolServer.start()
+  const bobDb = join(root, 'bob.db')
+  const costArgs =
+    cost === 'tokens'
+      ? ['--delay', '0', '--sans-cout']
+      : ['--delay', '150', '--bob-db', bobDb, '--cout-bob', '--cout-bob-delai', '600']
   const profile: AgentProfile = {
     id: 'mock',
     label: 'Factice',
     command: process.execPath,
-    args: [MOCK_AGENT_ENTRY, '--scenario', 'question-plafond', '--delay', '0', '--sans-cout'],
-    env: {}
+    args: [MOCK_AGENT_ENTRY, '--scenario', 'question-plafond', ...costArgs],
+    env: {},
+    ...(cost === 'bob' ? { costSource: bobDbCosts(bobDb) } : {})
   }
   const manager = new ConversationManager({
     profiles: [profile],
@@ -54,7 +68,7 @@ async function environment() {
     toolServer,
     askUserWaitMs: 100
   })
-  const guard = new CostCapGuard(manager, () => PREFS)
+  const guard = new CostCapGuard(manager, () => (cost === 'bob' ? BOB_PREFS : PREFS))
   const unguard = guard.start()
   cleanups.push(async () => {
     unguard()
@@ -67,37 +81,60 @@ async function environment() {
     items().findLast(
       (i): i is Extract<TranscriptItem, { kind: 'cost-cap' }> => i.kind === 'cost-cap'
     )
-  const question = () =>
-    items().find(
+  const questions = () =>
+    items().filter(
       (i): i is Extract<TranscriptItem, { kind: 'elicitation' }> => i.kind === 'elicitation'
     )
+  const answer = (index: number, choice: string) =>
+    manager.respondElicitation(id, questions()[index]?.requestId ?? '', {
+      action: 'accept',
+      content: { answer: choice }
+    })
   const sent = () => items().flatMap((i) => (i.kind === 'user' ? [i.text] : []))
   const queued = () => manager.view(id).snapshot?.queued.map((m) => m.text) ?? []
-  return { manager, guard, id, items, card, question, sent, queued }
+  const status = () => manager.view(id).snapshot?.status
+  return { manager, guard, id, items, card, questions, answer, sent, queued, status }
 }
 
 describe('réponse tardive au plafond de coût (fiche 317, F7)', () => {
-  it('attend dans la file, visible, puis part à « Continuer »', async () => {
+  it('deux réponses : elles attendent dans la file, visibles et dans l’ordre, puis partent à « Continuer »', async () => {
     const env = await environment()
     await env.manager.startActive()
     await env.manager.prompt(env.id, 'Fais un script')
     // Tour fini au-delà du plafond (jetons comptés à la fin) : la carte est posée.
-    await waitFor(() => !!env.card() && env.manager.view(env.id).snapshot?.status === 'ready')
-    const asked = env.question()
-    expect(asked?.state).toBe('pending')
-    env.manager.respondElicitation(env.id, asked?.requestId ?? '', {
-      action: 'accept',
-      content: { answer: 'zsh' }
-    })
-    await waitFor(() => env.queued().length > 0 || env.sent().length > 1)
-    // Rien ne part au-delà du plafond : la réponse attend, visible.
+    await waitFor(() => !!env.card() && env.status() === 'ready')
+    expect(env.questions().map((q) => q.state)).toEqual(['pending', 'pending'])
+    env.answer(0, 'zsh')
+    env.answer(1, 'vim')
+    await waitFor(() => env.queued().length === 2 || env.sent().length > 1)
+    // Rien ne part au-delà du plafond : les réponses attendent, visibles.
     expect(env.sent()).toEqual(['Fais un script'])
-    expect(env.queued()).toEqual([ANSWER])
-    // « Continuer » relève le plafond : la réponse part.
+    expect(env.queued()).toEqual([SHELL, EDITOR])
+    // « Continuer » relève le plafond : elles partent ensemble, comme la file.
     env.guard.answer(env.id, env.card()?.id ?? -1, 'continue')
     await waitFor(() => env.sent().length === 2)
-    await waitFor(() => env.manager.view(env.id).snapshot?.status === 'ready')
-    expect(env.sent()).toEqual(['Fais un script', ANSWER])
+    await waitFor(() => env.status() === 'ready')
+    expect(env.sent()).toEqual(['Fais un script', `${SHELL}\n\n${EDITOR}`])
     expect(env.queued()).toEqual([])
   })
+
+  it('coût relu après le tour (comme Bob) : la réponse donnée pendant le tour attend sa lecture', async () => {
+    const env = await environment('bob')
+    await env.manager.startActive()
+    const turn = env.manager.prompt(env.id, 'Fais un script')
+    // Seconde question posée : la première a expiré (100 ms), le tour continue (150 ms par
+    // étape). Sa réponse, donnée maintenant, est tardive et attend la fin du tour.
+    await waitFor(() => env.questions().length === 2)
+    expect(env.status()).toBe('busy')
+    env.answer(0, 'zsh')
+    await turn
+    // Coût écrit 600 ms après le tour, relu : le plafond (0,01) est franchi, la carte posée.
+    await waitFor(() => !!env.card())
+    await waitFor(() => env.queued().length === 1 || env.sent().length > 1)
+    expect(env.sent()).toEqual(['Fais un script'])
+    expect(env.queued()).toEqual([SHELL])
+    env.guard.answer(env.id, env.card()?.id ?? -1, 'continue')
+    await waitFor(() => env.sent().length === 2)
+    expect(env.sent()).toEqual(['Fais un script', SHELL])
+  }, 20_000)
 })

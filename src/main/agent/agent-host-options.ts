@@ -72,6 +72,11 @@ export interface AgentHostOptions {
    */
   holdQueue?: () => boolean
   /**
+   * Un plafond de coût suit cette conversation (fiche 317) : la file et les réponses tardives
+   * attendent la fin de la lecture du coût du tour (relu après lui, Bob) avant de partir.
+   */
+  costWatched?: () => boolean
+  /**
    * Outils autorisés d'office pour cet agent (« Toujours autoriser » retenu par l'app, fiche 042) :
    * consultés à chaque demande, enrichis quand l'utilisateur choisit « Toujours autoriser ».
    */

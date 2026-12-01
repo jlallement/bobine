@@ -67,6 +67,7 @@ import { ProfileUpdates } from './profile-updates'
 import { compactCommandOf, isCompactionRequest } from './compaction'
 import { TurnRetry } from './turn-retry'
 import { TurnLimitWatch } from './turn-limit'
+import { InFlight } from './in-flight'
 import {
   NO_SESSION_SUPPORT,
   initializeParams,
@@ -135,8 +136,8 @@ export class AgentHost {
   private readonly queue = new MessageQueue()
   /** « Envoyer maintenant » : le tour en cours est annulé, puis la file part. */
   private sendNowPending = false
-  /** Lot de la file en préparation ; `taken` : rendu à l'hôte suivant (fiche 303). */
-  private inFlight: { messages: QueuedMessage[]; taken: boolean } | undefined
+  /** Lot de la file ou réponse tardive en préparation, rendu à l'hôte suivant (fiches 303, 317). */
+  private readonly flights = new InFlight()
   /** Un message est en préparation (pièces jointes lues) : l'agent est encore « prêt ». */
   private preparing = false
   /**
@@ -384,11 +385,10 @@ export class AgentHost {
 
   /** Messages en attente retirés de cet hôte, pour le suivant (« Relancer », fiche 043). */
   takeQueued(): QueuedMessage[] {
-    // Lot en préparation (fiche 303) : rendu aussi, en premier ; il ne partira plus d'ici.
-    const flying = this.inFlight
-    this.inFlight = undefined
-    if (flying) flying.taken = true
-    return [...(flying?.messages ?? []), ...this.queue.drain()]
+    // Lot en préparation (fiche 303) : rendu aussi, en premier ; il ne partira plus d'ici. Puis
+    // les réponses tardives pas encore parties (fiche 317), dans l'ordre d'envoi de `settleTurn`.
+    const late = this.lateAnswers.splice(0).map((text) => ({ text, attachments: [] }))
+    return [...this.flights.take(), ...late, ...this.queue.drain()]
   }
 
   /** Messages en attente repris d'un hôte précédent ; ils partent à la demande de l'utilisateur. */
@@ -714,17 +714,15 @@ export class AgentHost {
    */
   private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
+    if (!force && this.cost.defer('queue', () => this.flushQueue(), this.options.costWatched)) {
+      return
+    }
     if (!force && this.options.holdQueue?.()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
     const { text, attachments, restore: _restore, messages, ...options } = batch
-    const flight = { messages, taken: false }
-    this.inFlight = flight
-    const claim = () => {
-      if (this.inFlight === flight) this.inFlight = undefined
-      return !flight.taken
-    }
+    const claim = this.flights.launch(messages)
     this.promptTurn(text, attachments, options, claim).catch((error: unknown) => {
       // Rendu à l'hôte suivant (« Relancer ») : ni remis ici, ni signalé.
       if (!claim()) return
@@ -800,6 +798,7 @@ export class AgentHost {
     this.retry.clear()
     this.quiet.clear()
     this.turnAuth.clear()
+    this.turnLimit.agentStopped()
     this.requests.cancelAll()
     this.appEndpoint.close()
     this.appTools.clear()
@@ -1410,14 +1409,16 @@ export class AgentHost {
    * alors la file, visible, et part avec elle (« Continuer », « Envoyer maintenant », tour suivant).
    */
   private flushLateAnswer(): void {
-    if (!this.is('ready') || this.preparing) return
-    if (this.lateAnswers.length > 0 && (this.turnLimit.reached || this.options.holdQueue?.())) {
+    if (!this.is('ready') || this.preparing || this.lateAnswers.length === 0) return
+    if (this.cost.defer('late', () => this.flushLateAnswer(), this.options.costWatched)) return
+    if (this.turnLimit.reached || this.options.holdQueue?.()) {
       this.queue.adopt(this.lateAnswers)
       return this.emitSnapshot()
     }
-    const next = this.lateAnswers.shift()
-    if (!next) return
-    this.promptTurn(next, [], {}, () => true).catch((error: unknown) => {
+    const next = this.lateAnswers.shift() ?? ''
+    const claim = this.flights.launch([{ text: next, attachments: [] }])
+    this.promptTurn(next, [], {}, claim).catch((error: unknown) => {
+      if (!claim()) return // Rendue à l'hôte suivant (« Relancer ») : ni signalée ici.
       this.options.emit({ type: 'notice', level: 'error', message: errorMessage(error) })
     })
   }

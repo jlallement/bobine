@@ -118,12 +118,13 @@ export class MessageQueue {
   }
 
   /**
-   * Prend ces textes (réponses tardives, fiche 317) en fin de file, dans l'ordre et dans la limite
-   * de la file : ceux qui n'y entrent pas restent dans `texts`.
+   * Prend ces textes (réponses tardives, fiche 317) en fin de file, dans l'ordre, et vide `texts`.
+   * Au-delà de `MAX_QUEUED` s'il le faut : la limite borne ce que l'utilisateur tape, pas les
+   * réponses qu'il a déjà données (sinon elles partiraient après, ou resteraient coincées).
    */
   adopt(texts: string[]): void {
-    while (texts.length > 0 && this.items.length < MAX_QUEUED) {
-      this.items.push({ id: `file-${this.nextId++}`, text: texts.shift() ?? '', attachments: [] })
+    for (const text of texts.splice(0)) {
+      this.items.push({ id: `file-${this.nextId++}`, text, attachments: [] })
     }
   }
 
@@ -135,12 +136,12 @@ export class MessageQueue {
     return items
   }
 
-  /** Remet des messages en attente, dans la limite. */
+  /**
+   * Remet des messages en attente (« Relancer ») : tous, même au-delà de `MAX_QUEUED` (réponses
+   * tardives adoptées, fiche 317) ; rien de ce qui était en attente n'est perdu au passage.
+   */
   restore(messages: readonly QueuedMessage[]): void {
-    for (const message of messages) {
-      if (this.items.length >= MAX_QUEUED) break
-      this.items.push({ id: `file-${this.nextId++}`, ...message })
-    }
+    for (const message of messages) this.items.push({ id: `file-${this.nextId++}`, ...message })
   }
 
   views(): QueuedMessageView[] {
