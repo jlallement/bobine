@@ -73,14 +73,26 @@
   }
 
   /*
-   * Haut du fil : plus de fondu sous la barre de titre, qui estompait la première ligne ; un fond
-   * plein à sa place, fermé par un filet, que le fil passe dessous sans y être coupé net (seconde
-   * revue de la fiche 321). Toujours là, même fil en haut : rien n'apparaît au défilement.
+   * Haut du fil : plus de fondu sous la barre de titre (il estompait la première ligne), mais une
+   * limite franche : la barre elle-même prend un fond plein et un filet `--border-strong`, au même
+   * niveau que celui du panneau latéral ; le fil défile dessous et s'arrête net au filet. Rien ne
+   * déborde sous la barre (seconde revue UI : une bande de 28 px cachait l'indicateur d'étapes de
+   * l'accueil et « Passer l'accueil »).
    */
-  :root .main-header::after {
-    animation: none;
-    opacity: 1;
+  :root .main-header {
     background: var(--touch-fade, var(--bg));
     border-bottom: 1px solid var(--border-strong);
+  }
+  :root .main-header::after {
+    display: none;
+  }
+  :root .side-panel-head {
+    border-bottom-color: var(--border-strong);
+  }
+
+  /* Bas du fil : plus de fondu au-dessus de la saisie, pour la même raison. */
+  :root .thread-dock::before {
+    animation: none;
+    opacity: 0;
   }
 }

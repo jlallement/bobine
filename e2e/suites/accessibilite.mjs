@@ -1,4 +1,7 @@
-import { L, check, withApp } from '../lib.mjs'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { L, NEUTRAL_AGENT_ENV, check, withApp } from '../lib.mjs'
 
 /** Rôles d'un contrôle : chacun doit avoir un nom accessible (fiche 321). */
 const CONTROLS = new Set([
@@ -257,5 +260,42 @@ export async function accessibiliteSuite(scheme) {
     },
     undefined,
     'echo'
+  )
+
+  // Accueil du premier lancement en contraste élevé (seconde revue UI) : rien sous la barre de
+  // titre ne cache l'indicateur d'étapes ni « Passer l'accueil ».
+  await withApp(
+    scheme,
+    async (ui) => {
+      await ui.waitFor(`!!${ui.$('onboarding')}`, 20000)
+      await ui.media({ 'prefers-contrast': 'more' })
+      const visible = await ui.ev(`(() => {
+        const seen = (el) => {
+          if (!el) return false
+          const r = el.getBoundingClientRect()
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          return !!at && (el === at || el.contains(at))
+        }
+        return {
+          steps: seen(document.querySelector('.onboarding-stepper')),
+          skip: seen(${ui.$('onboarding-skip-all')}),
+          after: getComputedStyle(document.querySelector('.main-header'), '::after').display
+        }
+      })()`)
+      check(
+        visible.steps && visible.skip && visible.after === 'none',
+        `accueil en contraste élevé : étapes et « Passer l’accueil » visibles (${JSON.stringify(visible)})`
+      )
+      await ui.shot('ac4-accueil-contraste-eleve')
+      await ui.media()
+    },
+    mkdtempSync(join(tmpdir(), 'bob-e2e-a11y-accueil-')),
+    'echo',
+    {
+      BOBINE_DEFAULT_WORKSPACE: '',
+      BOBINE_ONBOARDING: '1',
+      BOBINE_TRIAL_DIR: mkdtempSync(join(tmpdir(), 'bob-e2e-a11y-essai-')),
+      ...NEUTRAL_AGENT_ENV
+    }
   )
 }

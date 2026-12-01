@@ -146,12 +146,22 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
     expect(missing).toEqual([])
   })
 
-  it('contraste élevé : le haut du fil n’est plus estompé, un fond plein sous l’en-tête', () => {
-    const rule = rules(contrastBlock).find((r) => r.selector === ':root .main-header::after')
-    expect(rule?.body).toContain('animation: none;')
-    expect(rule?.body).toContain('opacity: 1;')
-    // Un fond plein (pas de dégradé vers le transparent), fermé par un filet.
-    expect(rule?.body).toContain('background: var(--touch-fade, var(--bg));')
-    expect(rule?.body).toContain('border-bottom: 1px solid var(--border-strong);')
+  it('contraste élevé : ni fondu en haut ni en bas ; le filet sur la barre, rien dessous', () => {
+    const rule = (selector: string) =>
+      rules(contrastBlock).find((r) => r.selector === selector)?.body
+    // Rien ne déborde sous la barre (l'accueil a son indicateur d'étapes juste dessous).
+    expect(rule(':root .main-header::after')).toContain('display: none;')
+    expect(rule(':root .main-header::after')).not.toMatch(/background|opacity: 1/)
+    expect(rule(':root .main-header')).toContain('border-bottom: 1px solid var(--border-strong);')
+    expect(rule(':root .main-header')).toContain('background: var(--touch-fade, var(--bg));')
+    // Même filet que celui du panneau latéral, à la même hauteur (52 px).
+    expect(rule(':root .side-panel-head')).toContain('border-bottom-color: var(--border-strong);')
+    expect(rule(':root .thread-dock::before')).toContain('opacity: 0;')
+    const styles = sheets['./styles.css'] ?? ''
+    const height = (selector: string) =>
+      rules(styles)
+        .find((r) => r.selector === selector)
+        ?.body.match(/height:\s*(\d+px)/)?.[1]
+    expect(height('.main-header')).toBe(height('.side-panel-head'))
   })
 })
