@@ -31,7 +31,7 @@ export interface ListOptions {
 
 export async function listAgentSessions(options: ListOptions): Promise<AgentSessionView[]> {
   const { profile, timeoutMs = 30_000 } = options
-  return withAgent(options, async ({ connection, failed, init }) => {
+  return withAgent({ ...options, purpose: 'sessions' }, async ({ connection, failed, init }) => {
     if (!init.agentCapabilities?.sessionCapabilities?.list) {
       throw new Error(t('sessionList.cannotList', { agent: profile.label }))
     }
@@ -86,7 +86,7 @@ export interface DeleteOptions {
 export async function deleteAgentSessions(options: DeleteOptions): Promise<number> {
   const { profile, timeoutMs = 30_000 } = options
   if (options.sessionIds.length === 0) return 0
-  return withAgent(options, async ({ connection, failed, init }) => {
+  return withAgent({ ...options, purpose: 'suppression' }, async ({ connection, failed, init }) => {
     if (!init.agentCapabilities?.sessionCapabilities?.delete) {
       throw new Error(t('sessionList.cannotDelete', { agent: profile.label }))
     }
@@ -132,7 +132,7 @@ export async function deleteEachSession(
   const { timeoutMs = 30_000 } = options
   const outcomes: Record<string, DeleteOutcome> = {}
   if (options.sessionIds.length === 0) return outcomes
-  return withAgent(options, async ({ connection, failed, init }) => {
+  return withAgent({ ...options, purpose: 'suppression' }, async ({ connection, failed, init }) => {
     const canDelete = !!init.agentCapabilities?.sessionCapabilities?.delete
     for (const sessionId of options.sessionIds) {
       if (!canDelete) {
