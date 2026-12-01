@@ -1,0 +1,1281 @@
+/*
+ * Composants de Bobine repris de src/renderer/src/styles.css et commit-draft.css (1.3.0-rc.3),
+ * à l'identique sauf le préfixe `.th` (portée d'un thème dans la page). Ce qui est nouveau pour la
+ * 1.4 est préfixé « mq- » (maquette) et commenté : c'est la seule partie à inventer dans l'app.
+ */
+@font-face {
+  font-family: 'Bobine Inter';
+  src: url('../../../src/renderer/src/assets/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Bobine JetBrains Mono';
+  src: url('../../../src/renderer/src/assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+.th {
+  --font-ui:
+    'Bobine Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: 'Bobine JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.th *,
+.th *::before,
+.th *::after {
+  box-sizing: border-box;
+}
+.th button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+}
+.th input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.th code,
+.th .mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* ----- Panneau ----- */
+.th .side-panel {
+  width: 340px;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  background-image: var(--touch-panel, none);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.th .side-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background-image: var(--touch-panel-head, none);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.th .side-panel-head .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text);
+}
+.th .icon-button {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.th .changes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.th .segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.th .segmented button {
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+}
+.th .segmented button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--border);
+}
+.th .segmented .count {
+  color: var(--muted);
+  margin-left: 3px;
+}
+.th .changes-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.th .changes-branch {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.th .changes-summary {
+  padding: 10px 14px 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.th .muted {
+  color: var(--muted);
+}
+.th .plus {
+  color: var(--ok);
+}
+.th .minus {
+  color: var(--err);
+}
+.th .changes-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 12px;
+}
+.th .changes-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  padding-right: 4px;
+  padding-left: 6px;
+}
+.th .changes-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  padding: 6px;
+  text-align: left;
+}
+.th .changes-toggle > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.th .changes-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.th .changes-dir {
+  flex: 1 1 0;
+  max-width: max-content;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.th .changes-badge {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+.th .changes-badge.add {
+  color: var(--ok);
+  background: var(--diff-new);
+}
+.th .changes-badge.mod {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+.th .changes-stats {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  margin-right: 4px;
+}
+.th .side-panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 56px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+.th .side-panel-empty > svg:first-child {
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  padding: 11px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.th .side-panel-empty p {
+  margin: 0;
+  max-width: 260px;
+  text-wrap: balance;
+  line-height: 1.5;
+}
+
+/* ----- Barre de commit (fiches 110, 123, 246) ----- */
+.th .worktree-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+.th .worktree-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.th .worktree-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.th .worktree-form label {
+  color: var(--muted);
+}
+.th .worktree-form textarea {
+  width: 100%;
+  resize: none;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.th .worktree-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.th .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.th .btn.primary {
+  background: var(--accent);
+  background-image: var(--touch-action, none);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.th .btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.th .btn:disabled,
+.th .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+.th .btn.primary:disabled {
+  background: var(--surface-3);
+  background-image: none;
+  color: var(--muted);
+  opacity: 1;
+}
+.th .link-button {
+  color: var(--accent);
+  font-weight: 500;
+}
+.th .commit-draft {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.th .commit-draft > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.th .commit-draft > span {
+  flex: 1;
+  min-width: 0;
+}
+.th .commit-draft .link-button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.th .panel-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.th .panel-note > svg {
+  flex-shrink: 0;
+}
+.th .panel-note .grow {
+  flex: 1;
+}
+.th .browser-error {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--err-soft);
+  color: var(--err);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* ----- Réglages (fiche 136) ----- */
+.th .settings-pane {
+  width: 600px;
+  max-width: 100%;
+  padding: 18px 24px 22px;
+  background: var(--bg);
+  background-image: var(--touch-main, none);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.th .settings-pane h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.th .settings-pane h3 {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 18px 4px 8px;
+}
+.th .settings-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.th .settings-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.th .settings-row:last-child {
+  border-bottom: 0;
+}
+.th .settings-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.th .settings-row-label {
+  font-size: 14px;
+}
+.th .settings-row-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.th .switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.th .switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+.th .switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  transition: background 0.15s;
+}
+.th .switch span::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 180ms ease-out;
+}
+.th .switch input:checked + span {
+  background: var(--accent);
+}
+.th .switch input:checked + span::after {
+  transform: translateX(16px);
+}
+
+/* ================= Nouveau (1.4) ================= */
+
+/* Aperçu du message dans les Réglages : un bloc de code discret, sous les deux interrupteurs. */
+.th .mq-preview {
+  margin: 0 16px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.th .mq-preview-label {
+  margin: 2px 16px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.th .mq-preview .subject {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Groupe de fichiers : en-tête avec case à trois états, chevron, nom, compte. */
+.th .mq-group {
+  margin: 2px 0 0;
+}
+.th .mq-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.th .mq-group-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: inherit;
+}
+.th .mq-group-head .count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.th .mq-group-head .mq-group-note {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.th .mq-group + .mq-group {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 4px;
+}
+/* Raison d'une case décochée : une ligne sous le nom, alignée sur lui. */
+.th .mq-reason {
+  margin: -4px 0 2px 52px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.th li.mq-off .changes-name {
+  color: var(--text-2);
+}
+/* Ligne de l'état du distant (commits à pousser), sous les boutons de la barre. */
+.th .mq-remote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.th .mq-remote > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.th .mq-remote .grow {
+  flex: 1;
+  min-width: 0;
+}
+.th .mq-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--warn);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.th .mq-warn > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.th .mq-hint-line {
+  padding: 0 14px 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.th .browser-error .mq-err-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.th .browser-error code {
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+/* ================= Direction A (1.4) : rangé par état git, rien de coché ================= */
+
+/* Zone 2 : l'en-tête d'état — ce qui a changé, ce qui est choisi. */
+.th .mq-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.th .mq-head .grow {
+  flex: 1;
+}
+.th .mq-head .picked {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.th .mq-head .picked b {
+  color: var(--text);
+  font-weight: 600;
+}
+.th .mq-note {
+  margin: 0 14px 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.th .mq-note.warn {
+  color: var(--warn);
+}
+
+/* Zone 3 : sections par état git. */
+.th .mq-sec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 0;
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.th .mq-sec .n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.th .mq-sec .quick {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--accent);
+}
+.th .mq-sec input:disabled {
+  opacity: 0.4;
+}
+.th .mq-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 2px;
+}
+.th .mq-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.th .mq-row.focus {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.th .mq-row.on .mq-name {
+  font-weight: 500;
+}
+.th .mq-row.off .mq-name {
+  color: var(--text-2);
+}
+.th .mq-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.th .mq-dir {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.th .mq-spacer {
+  flex: 1;
+}
+.th .mq-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Petite barre de diff (5 cases), comme GitHub : proportion ajouts / retraits, d'un coup d'œil. */
+.th .mq-bar {
+  display: inline-flex;
+  gap: 1.5px;
+  flex-shrink: 0;
+}
+.th .mq-bar i {
+  width: 5px;
+  height: 8px;
+  border-radius: 1.5px;
+  background: var(--surface-3);
+}
+.th .mq-bar i.a {
+  background: var(--ok);
+}
+.th .mq-bar i.d {
+  background: var(--err);
+}
+/* Repères factuels : seulement « secret ? » et « apparu depuis ». */
+.th .mq-pill {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+.th .mq-pill.secret {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.th .mq-pill.since {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.th .changes-badge.del {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+}
+
+/* Diff déplié sous la ligne (existant), en version courte pour la maquette. */
+.th .mq-diff {
+  margin: 2px 8px 6px 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  background: var(--surface);
+}
+.th .mq-diff div {
+  padding: 0 8px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.th .mq-diff .o {
+  background: var(--diff-old);
+}
+.th .mq-diff .n {
+  background: var(--diff-new);
+}
+.th .mq-diff .c {
+  color: var(--muted);
+}
+
+/* Zone 4 : le pupitre, collé en bas du panneau comme la zone de saisie du fil. */
+.th .side-panel.mq-tall {
+  min-height: 600px;
+}
+.th .mq-list {
+  flex: 1;
+  min-height: 0;
+}
+.th .mq-dock {
+  margin: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  background-image: var(--touch-card, none);
+  box-shadow: var(--touch-card-shadow, var(--shadow));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.th .mq-subject {
+  white-space: pre-wrap;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 2px 2px;
+  resize: none;
+  outline: none;
+}
+.th .mq-subject.placeholder {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+.th .mq-bodyline {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.th .mq-dock-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.th .mq-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  background-image: var(--touch-pill, none);
+  white-space: nowrap;
+}
+.th .mq-dock-foot .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.th .mq-dock-foot .grow {
+  flex: 1;
+}
+.th kbd {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  background: var(--surface);
+}
+.th .btn.primary kbd {
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  background: transparent;
+  opacity: 0.85;
+}
+.th .mq-reason-line {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.th .mq-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 0 -10px;
+}
+/* Après le commit : la carte du commit (les lignes cochées s'y replient, 180 ms). */
+.th .mq-commit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.th .mq-commit > svg {
+  color: var(--ok);
+  flex-shrink: 0;
+}
+.th .mq-commit .hash {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.th .mq-commit .msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.th .mq-push {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.th .mq-push > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.th .mq-push .grow {
+  flex: 1;
+  min-width: 0;
+}
+.th .mq-raw {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--err) 8%, var(--surface));
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.th .mq-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 48px 20px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.th .mq-done > svg {
+  box-sizing: content-box;
+  width: 20px;
+  height: 20px;
+  padding: 11px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  color: var(--ok);
+}
+.th .mq-done b {
+  color: var(--text);
+  font-size: 14px;
+}
+/* Aperçu au survol / à la barre d'espace : une fiche flottante, sans déplacer la liste. */
+.th .mq-peek {
+  position: absolute;
+  background: var(--surface) !important;
+  left: 22px;
+  right: 14px;
+  z-index: 2;
+  border-radius: var(--radius-md);
+  background: var(--glass-menu, var(--surface));
+  box-shadow: var(--glass-menu-shadow, var(--shadow-menu));
+  border: 1px solid var(--glass-menu-line, var(--border));
+  padding: 8px;
+}
+.th .mq-peek .mq-diff {
+  margin: 6px 0 0;
+}
+.th .mq-peek-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.th .mq-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 4px 14px 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+/* Variante « panier » : les fichiers choisis montent dans le plateau du commit. */
+.th .mq-tray {
+  margin: 8px;
+  padding: 8px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+.th .mq-tray-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 2px 6px;
+}
+.th .mq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.th .mq-chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11.5px;
+  padding: 2px 4px 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* Bouton de l'IDE, toujours à côté de la branche (option a). */
+.th .btn.mq-ide {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  gap: 4px;
+}
+.th .browser-error .btn.small {
+  min-height: 26px;
+}
+.th .browser-error .mq-err-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* La page de maquette stylise ses propres h2 : neutralisé dans le volet des Réglages. */
+.th .settings-pane h2 {
+  border-top: 0;
+  padding-top: 0;
+  margin: 0 0 4px;
+}
+
+/* ================= Revue UX (D1 à D10) ================= */
+
+/* En-tête du panneau, comme dans l'app 1.3 : jauge, onglet, « + », puis agrandir et fermer. */
+.th .side-panel-head .grow {
+  flex: 1;
+}
+.th .side-panel-head .tab .x {
+  color: var(--muted);
+  display: inline-flex;
+}
+
+/* D2 : chevron sur chaque ligne ; le nom est un bouton qui déplie le diff. */
+.th .mq-chev {
+  width: 14px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.th .mq-row .mq-name {
+  cursor: pointer;
+}
+.th .mq-diff-path {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* D3 : « cocher les N » grisé sur une section repliée. */
+.th .mq-sec .quick.off {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* D10 et défaut 15 : l'état en mot, sans lettre de jargon (mode Dossier). */
+.th .mq-word {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+.th .mq-word.new {
+  color: var(--ok);
+  background: var(--diff-new);
+}
+.th .mq-word.del {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+.th .mq-word.ren {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.th .mq-row.gone .mq-name {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--err) 60%, transparent);
+}
+/* Titre d'un dossier (mode Dossier) : plat, en chemin complet, monospace. */
+.th .mq-sec.folder span.path {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Zone 2 : bascule « État | Dossier » et compte des cochés sur une rangée. */
+.th .mq-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 2px;
+  font-size: 12.5px;
+}
+.th .mq-toolbar .segmented button {
+  font-size: 11.5px;
+  padding: 2px 9px;
+}
+.th .mq-toolbar .grow {
+  flex: 1;
+}
+.th .mq-toolbar .picked {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.th .mq-toolbar .picked b {
+  color: var(--text);
+  font-weight: 600;
+}
+.th .mq-sub {
+  padding: 2px 14px 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.th .mq-sub .newcount {
+  color: var(--ok);
+  font-weight: 600;
+}
+/* D9 : la légende du clavier, une seule fois, avec sa croix. */
+.th .mq-once {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 14px 2px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--muted);
+}
+.th .mq-once .grow {
+  flex: 1;
+}
+
+/* Défaut 14 : la sortie de git jamais coupée au milieu d'une référence. */
+.th .mq-raw {
+  white-space: pre;
+  overflow-x: auto;
+  word-break: normal;
+}
+/* D7 : succès en vert. */
+.th .mq-push.ok > svg {
+  color: var(--ok);
+}
+/* Infobulle dessinée (maquette) : ce que l'app montre au survol. */
+.th .mq-tip {
+  position: absolute;
+  z-index: 4;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: 11.5px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-menu);
+}
+
+/* Schéma : pastilles hors du panneau, pour ne rien masquer (défaut 12). */
+.schema {
+  padding-left: 34px;
+}
+.schema .side-panel {
+  overflow: visible;
+}
+.schema [data-zone]::after {
+  right: auto !important;
+  left: -36px;
+  top: 8px !important;
+}
+/* D6 : une seule rangée ; c'est la branche qui cède (comme fiche 185, F2). */
+.th .changes-bar {
+  flex-wrap: nowrap;
+}
+.th .changes-bar-actions {
+  min-width: 0;
+  gap: 4px;
+}
+.th .changes-branch {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 2px;
+}
+.th .mq-tipwrap {
+  position: relative;
+  display: inline-flex;
+}
+.th .mq-tipwrap .mq-tip {
+  top: 30px;
+  right: -8px;
+}
+
+.th .mq-sec .quick {
+  white-space: nowrap;
+}
+.th .mq-raw {
+  tab-size: 2;
+}
+.th .mq-row .mq-name {
+  flex-shrink: 0;
+  max-width: 62%;
+}
+
+/* ================= Seconde revue (S1 à S8) ================= */
+
+/* Chiffres +a −d : barre seule dans le panneau étroit, chiffres de retour à partir de 440 px. */
+.th .side-panel {
+  container: panel / inline-size;
+}
+.th .mq-row .mq-num {
+  display: none;
+}
+@container panel (min-width: 440px) {
+  .th .mq-row .mq-num {
+    display: inline;
+  }
+}
+.th .mq-nowrap {
+  white-space: nowrap;
+}
+/* S4 : la sortie de git défile ; un fondu sur le bord droit le montre. */
+.th .mq-raw-wrap {
+  position: relative;
+  margin-top: 6px;
+}
+.th .mq-raw-wrap .mq-raw {
+  margin: 0;
+  padding-right: 28px;
+}
+.th .mq-raw-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--err) 8%, var(--surface))
+  );
+  pointer-events: none;
+}
+/* S5 : « Copier git pull » lisible sur le fond d'erreur, en clair comme en sombre. */
+.th .browser-error .link-button {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+.th .browser-error .mq-err-actions {
+  margin: 8px 0 0;
+}
+/* S2 : confirmation en place pour publier une branche principale. */
+.th .mq-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.th .mq-confirm b {
+  color: var(--text);
+}
+/* S1 : le dossier gris prend sa largeur naturelle (déjà coupé au milieu), l'espace libre va au vide. */
+.th .mq-row .mq-dir {
+  flex: 0 1 auto;
+}
+/* Un libellé long (« Suivre origin/recherche et pousser ») passe sous la phrase, sans l'écraser. */
+.th .mq-push {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.th .mq-push .grow {
+  min-width: 150px;
+}
+.th .mq-push .btn {
+  margin-left: auto;
+}
+/* Une commande git ne se coupe jamais au trait d'union. */
+.th code {
+  white-space: nowrap;
+}

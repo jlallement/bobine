@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Committer et pousser — maquettes 1.4</title>
+    <!--
+      Maquette autonome, sans réseau. Jetons : jetons.css, extraits de
+      src/renderer/src/themes.generated.css (1.3.0-rc.3). Composants : app.css, repris de
+      src/renderer/src/styles.css et commit-draft.css ; ce qui est nouveau y est préfixé « mq- ».
+      Captures « avant » : avant/, prises par le pilote isolé (profil temporaire, agent factice,
+      dossier jetable) le 2026-12-01.
+    -->
+    <link rel="stylesheet" href="jetons.css" />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      :root {
+        --p-bg: #f4f3ef;
+        --p-card: #ffffff;
+        --p-text: #23221f;
+        --p-muted: #6a6862;
+        --p-line: #dedbd2;
+        --p-accent: #b75534;
+        --p-reco: #e9f3ec;
+        --p-reco-line: #22683a;
+        --p-q: #fbf1df;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --p-bg: #1c1c1b;
+          --p-card: #262624;
+          --p-text: #eeece4;
+          --p-muted: #a6a39a;
+          --p-line: #3e3d39;
+          --p-accent: #db8062;
+          --p-reco: #1f3326;
+          --p-reco-line: #7fcb93;
+          --p-q: #3a3020;
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--p-bg);
+        color: var(--p-text);
+        font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+      }
+      .doc {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 56px 0 8px;
+        padding-top: 16px;
+        border-top: 2px solid var(--p-line);
+      }
+      h3 {
+        font-size: 16px;
+        margin: 28px 0 8px;
+      }
+      p,
+      li {
+        max-width: 78ch;
+      }
+      .lead {
+        color: var(--p-muted);
+        font-size: 16px;
+      }
+      code {
+        font: 13px ui-monospace, 'SF Mono', Menlo, monospace;
+        background: color-mix(in srgb, var(--p-muted) 14%, transparent);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        margin: 8px 0 16px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--p-line);
+      }
+      thead th {
+        font-size: 12.5px;
+        color: var(--p-muted);
+        font-weight: 600;
+      }
+      .toc {
+        background: var(--p-card);
+        border: 1px solid var(--p-line);
+        border-radius: 12px;
+        padding: 14px 20px;
+        margin: 20px 0;
+      }
+      .toc ol {
+        margin: 6px 0 0;
+        padding-left: 20px;
+      }
+      .reco {
+        background: var(--p-reco);
+        border-left: 3px solid var(--p-reco-line);
+        padding: 10px 14px;
+        border-radius: 6px;
+        margin: 12px 0;
+      }
+      .q {
+        background: var(--p-q);
+        padding: 10px 14px 10px 34px;
+        border-radius: 6px;
+        margin: 12px 0;
+      }
+      .q li {
+        margin: 6px 0;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .facts div {
+        background: var(--p-card);
+        border: 1px solid var(--p-line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+      .facts b {
+        display: block;
+        font-size: 12px;
+        color: var(--p-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .shots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: flex-start;
+        margin: 12px 0;
+      }
+      .shots figure {
+        margin: 0;
+      }
+      .shots img {
+        width: 300px;
+        border-radius: 10px;
+        border: 1px solid var(--p-line);
+        display: block;
+      }
+      .shots img.wide {
+        width: 560px;
+        max-width: 100%;
+      }
+      figcaption {
+        font-size: 12.5px;
+        color: var(--p-muted);
+        margin-top: 6px;
+        max-width: 300px;
+      }
+      .trio {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        align-items: flex-start;
+        margin: 12px 0 8px;
+      }
+      .trio > div > .tag {
+        font-size: 12px;
+        color: var(--p-muted);
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      .state-title {
+        font-weight: 600;
+        margin: 22px 0 2px;
+      }
+      .state-desc {
+        color: var(--p-muted);
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      .theme-switch {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--p-bg);
+        padding: 10px 0;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 14px;
+        border-bottom: 1px solid var(--p-line);
+      }
+      .theme-switch button {
+        font: inherit;
+        border: 1px solid var(--p-line);
+        background: var(--p-card);
+        color: var(--p-text);
+        border-radius: 999px;
+        padding: 3px 12px;
+        cursor: pointer;
+      }
+      .theme-switch button[aria-pressed='true'] {
+        border-color: var(--p-accent);
+        color: var(--p-accent);
+        font-weight: 600;
+      }
+      body[data-only='clair'] .trio > [data-t]:not([data-t='clair']),
+      body[data-only='sombre'] .trio > [data-t]:not([data-t='sombre']),
+      body[data-only='aurore'] .trio > [data-t]:not([data-t='aurore']) {
+        display: none;
+      }
+      .eval td:first-child {
+        width: 150px;
+        color: var(--p-muted);
+      }
+      @media (max-width: 720px) {
+        .shots img.wide {
+          width: 100%;
+        }
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        gap: 0 14px;
+        margin: 34px 0 0;
+      }
+      .step-n {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 18px;
+        color: #fff;
+        background: var(--p-accent);
+      }
+      .step h3 {
+        margin: 2px 0 4px;
+        font-size: 19px;
+      }
+      .step p {
+        margin: 0 0 6px;
+      }
+      .step .trio {
+        grid-column: 1 / -1;
+      }
+      .schema [data-zone] {
+        position: relative;
+        outline: 1.5px dashed var(--accent);
+        outline-offset: -3px;
+      }
+      .schema [data-zone]::after {
+        content: attr(data-zone);
+        position: absolute;
+        right: 6px;
+        top: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 700 11px/20px -apple-system, system-ui, sans-serif;
+        text-align: center;
+        z-index: 3;
+      }
+      .schema-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      .zones {
+        flex: 1;
+        min-width: 280px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .zones li {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--p-line);
+      }
+      .zones .z {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--p-accent);
+        color: #fff;
+        font-weight: 700;
+        font-size: 12px;
+        display: grid;
+        place-items: center;
+      }
+      .variants {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 14px;
+        margin: 10px 0;
+      }
+      .variant-card {
+        background: var(--p-card);
+        border: 1px solid var(--p-line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 14px;
+      }
+      .variant-card.fav {
+        border: 2px solid var(--p-accent);
+      }
+      .variant-card h4 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      .ba {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        align-items: start;
+      }
+      @media (max-width: 760px) {
+        .ba {
+          grid-template-columns: 1fr;
+        }
+      }
+      .ba img {
+        width: 340px;
+        max-width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--p-line);
+      }
+      .pill-fav {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--p-accent);
+        border: 1px solid var(--p-accent);
+        border-radius: 999px;
+        padding: 0 8px;
+        margin-left: 6px;
+        vertical-align: 2px;
+      }
+    </style>
+  </head>
+  <body data-only="tous">
+    <div class="doc">
+      <h1>La vue Modifications, refaite pour committer sans se tromper</h1>
+      <p class="lead">
+        Maquettes de la 1.4 (Bobine 1.3.0-rc.3), reprises le 2026-12-01 après la revue UX/UI et les
+        dix décisions de l’utilisateur (D1 à D10). Deux sujets : le <b>message de commit</b>
+        proposé par Bobine, et la <b>vue Git</b> de l’onglet Modifications, d’après le retour d’un
+        vrai testeur (tout était coché, tout était à plat, rien ne permettait de pousser). Aucune
+        ligne de l’app n’a changé.
+      </p>
+      <div class="toc">
+        <b>Au programme</b>
+        <ol>
+          <li><a href="#histoire">L’histoire en sept étapes</a> : ouvrir, comprendre, choisir, écrire, committer, pousser, et si c’est refusé</li>
+          <li><a href="#schema">Comment la vue est organisée</a> : quatre zones</li>
+          <li><a href="#dossier">La bascule « État | Dossier »</a></li>
+          <li><a href="#p1">Le réglage du message</a> : Conventional Commits et gitmoji, aperçu en direct</li>
+          <li><a href="#socle">Les corrections E1 à E4</a></li>
+          <li><a href="#pousser">« Pousser » et « Publier la branche »</a>, tous leurs cas</li>
+          <li><a href="#etats">Les autres états</a></li>
+          <li><a href="#avant-apres">Avant / après</a></li>
+          <li><a href="#decisions">Les décisions</a> (D1 à D10, seconde revue), effort, risque</li>
+          <li><a href="#annexe">Annexe</a> : variantes V2 et V3, rangement par origine (B et C)</li>
+        </ol>
+        <p style="margin: 8px 0 0; font-size: 14px">
+          <b>Le cadre</b> : rien n’est coché par défaut ; les fichiers sont rangés par <b>état
+          git</b>, la seule chose que Bobine sait à coup sûr ; jamais une étiquette qui affirme ce
+          qu’elle ne sait pas (qui a écrit le fichier, si c’est un brouillon). Réglage du message par
+          défaut dans tout le récit : <b>Conventional Commits seul</b>. Chaque maquette en clair,
+          sombre et Aurore.
+        </p>
+      </div>
+
+      <div class="theme-switch" role="group" aria-label="Thèmes affichés">
+        Thèmes :
+        <button data-only="tous" aria-pressed="true">Les trois</button>
+        <button data-only="clair" aria-pressed="false">Clair</button>
+        <button data-only="sombre" aria-pressed="false">Sombre</button>
+        <button data-only="aurore" aria-pressed="false">Aurore</button>
+      </div>
+
+      <h2 id="histoire">L’histoire en sept étapes</h2>
+      <p>
+        Camille a demandé à l’agent d’ajouter une calculette au carnet. L’agent a fini. Dans le
+        dossier, il y a ce que l’agent a écrit, mais aussi ce que Camille avait laissé traîner : un
+        brouillon, un fichier de test dans <code>tmp/</code>, un <code>.env.local</code>. Voici ce
+        qu’elle voit.
+      </p>
+      <div id="story"></div>
+
+      <h2 id="schema">Comment la vue est organisée</h2>
+      <p>
+        Quatre zones, de haut en bas. Le haut <b>informe</b>, le milieu <b>se choisit</b>, le bas
+        <b>agit</b> : la même logique que la conversation, où l’on lit le fil et où l’on écrit en
+        bas. La hauteur de l’en-tête est celle de la 1.3 : une rangée d’onglets, une rangée de vues.
+      </p>
+      <div class="schema-wrap">
+        <div class="schema" id="schema-mock"></div>
+        <ol class="zones">
+          <li><span class="z">1</span><div><b>Les vues</b>, sur une seule rangée — Conversation et Git ; la branche ; l’icône de l’<b>éditeur réglé</b> (infobulle « Ouvrir dans IntelliJ IDEA », le terminal s’il n’y en a pas) ; « Faire relire » ; « Actualiser ».</div></li>
+          <li><span class="z">2</span><div><b>L’état</b> — la bascule <b>État | Dossier</b> et le compte des cochés (« <b>3</b> sur 9 cochés ») ; dessous, « 9 changements depuis le dernier commit », et en une ligne les alertes factuelles : fichier apparu pendant la relecture, liste limitée à 500, agent qui écrit encore.</div></li>
+          <li><span class="z">3</span><div><b>Les changements</b> — par état (<b>Modifiés</b>, <b>Nouveaux</b>, <b>Supprimés</b>) ou par dossier. Chaque section : sa case, son repli, « cocher les N » (seulement dépliée). Chaque ligne : case, chevron, nom (un clic déplie le diff sur place, chemin complet et <code>+a −d</code> en tête), dossier gris coupé au milieu (entier au survol), barre de taille ; les chiffres <code>+a −d</code> au survol de la barre, en tête du diff, et sur la ligne à partir de 440 px de panneau. Deux repères seulement : « secret ? » et « apparu depuis ».</div></li>
+          <li><span class="z">4</span><div><b>Le pupitre</b>, collé en bas comme la zone de saisie — le sujet proposé, le format (montré par l’exemple, mène au réglage), l’avertissement « secret ? », puis l’action du moment : <b>Committer 3 fichiers</b> <kbd>⌘↵</kbd>, puis <b>Pousser</b> (ou <b>Publier la branche</b>). Une seule action principale à la fois.</div></li>
+        </ol>
+      </div>
+
+      <h2 id="dossier">La bascule « État | Dossier »</h2>
+      <p>
+        Dans un vrai projet, le dossier gris après le nom se réduit à « packa… » dans un panneau de
+        340 px. La bascule range la même liste par <b>dossier</b> : des titres <b>plats</b>, un par dossier,
+        avec son chemin (réduit à « premier dossier/…/dernier dossier » s’il est trop long, entier au
+        survol), <b>jamais d’arbre</b>. Le chemin
+        complet reste aussi en tête du diff déplié, dans les deux modes.
+      </p>
+      <ul>
+        <li>
+          <b>Les nouveaux fichiers ne se perdent pas</b> : chacun garde son état en mot
+          (« nouveau », « supprimé », « renommé » ; une ligne sans mot est modifiée), l’étiquette
+          « secret ? », et l’en-tête dit « dont <b>5 nouveaux</b> ».
+        </li>
+        <li>
+          <b>Pas mémorisée</b> : la vue s’ouvre toujours sur « État ». Le rangement par état est le
+          garde-fou de la refonte (les nouveaux, là où se cachent brouillons et <code>.env</code>,
+          sont regroupés) ; il doit rester la règle. Le choix tient tant que la vue reste ouverte
+          (changer d’onglet du panneau puis revenir le garde ; changer de conversation ou rouvrir
+          le panneau revient à « État »).
+        </li>
+        <li>Les cases, « cocher les N » et le repli marchent pareil sur un dossier que sur un état.</li>
+      </ul>
+      <h3>Les chiffres <code>+a −d</code> selon la largeur du panneau</h3>
+      <p class="state-desc">
+        À 340 px (largeur par défaut), la barre seule : le nom passe avant, les chiffres sont au survol
+        de la barre et en tête du diff. À partir de 440 px (requête de conteneur), les chiffres
+        reviennent sur chaque ligne : relire 40 lignes ou 400 n’est pas le même travail. Le dossier
+        gris est coupé au milieu (« apps/…/main/ »), entier au survol.
+      </p>
+      <div id="m-largeur"></div>
+      <p class="state-title">Un monorepo, 15 changements : État, puis Dossier</p>
+      <div id="m-dossier"></div>
+
+      <h2 id="p1">Le message de commit : Conventional Commits et gitmoji</h2>
+      <p>
+        Bobine propose <b>le sujet seul</b>, en anglais, d’après les fichiers cochés, <b>sans
+        corps</b> (<code>git show --stat</code> donne déjà la liste). Si « Rédigé par l’agent » est
+        activé, la réponse de l’agent remplace ce sujet tant que vous n’y avez pas touché, et Bobine
+        la remet au format (type ajouté, gitmoji après les deux-points si activé), sans jamais la
+        rejeter. Un groupe « Message de commit » remplace la ligne isolée rangée aujourd’hui sous
+        « Mac ». <b>Les interrupteurs de la maquette marchent.</b>
+      </p>
+      <div id="m-settings"></div>
+      <h3>Dans le pupitre, les quatre combinaisons</h3>
+      <p class="state-desc">
+        Fichiers cochés : <code>package.json</code>, <code>src/app.js</code>, <code>src/calc.js</code>
+        (nouveau). Type déduit : <code>feat</code> (un nouveau fichier de code) ; pas de portée (pas de
+        dossier commun net).
+      </p>
+      <div id="m-combos"></div>
+
+      <h2 id="socle">Les corrections E1 à E4 (dans la 1.4)</h2>
+      <p>Quatre trous de fiabilité trouvés en lisant le code (analyse du BA, § 2.4). Chacun tient en une ligne à l’écran.</p>
+      <div id="m-socle"></div>
+
+      <h2 id="pousser">« Pousser » et « Publier la branche »</h2>
+      <ul>
+        <li><b>Pousser</b> n’apparaît que s’il y a une <b>branche distante suivie</b> et des <b>commits en avance</b>, même après un commit fait au terminal.</li>
+        <li><b>Publier la branche</b> (<code>git push -u &lt;distant&gt; &lt;branche&gt;</code>) n’apparaît que si la branche n’a <b>pas</b> de branche distante suivie <b>et</b> qu’il n’y a qu’<b>un seul</b> dépôt distant. Plusieurs distants : la commande à copier. Aucun distant : rien.</li>
+        <li>Avant d’afficher le bouton, Bobine lit <code>refs/remotes/&lt;distant&gt;/&lt;branche&gt;</code>, <b>sans <code>fetch</code></b> : présente, le bouton dit « <b>Suivre origin/recherche et pousser</b> » ; absente, « <b>Publier sur origin</b> », sans promettre de « créer » (elle a pu apparaître depuis le dernier fetch). Pour <code>main</code>, <code>master</code> et <code>develop</code>, une confirmation en place est demandée en plus.</li>
+        <li>Avant le clic, sous le bouton : « Après la poussée (la publication), “Défaire” n’est plus possible. »</li>
+        <li>Succès en <b>vert</b>. Après <b>tout</b> refus : une phrase simple, puis « Ouvrir dans IntelliJ IDEA » (le nom en clair ici seulement) <b>avant</b> la sortie, pour qu’une sortie bavarde ne le pousse pas hors de vue ; puis la réponse de git <b>en entier</b> (<code>--porcelain</code>, lignes <code>remote:</code>, jamais coupée au milieu d’une référence, défilement horizontal signalé par un fondu à droite). « Pousser » repasse en contour.</li>
+        <li>Jamais : forçage, <code>pull</code>, <code>fetch</code>, « Committer et pousser », <code>--no-verify</code>, saisie d’identifiants, raccourci clavier. Pendant un tour : grisé (E1).</li>
+      </ul>
+      <div id="m-push"></div>
+
+      <h2 id="etats">Les autres états</h2>
+      <div id="m-states"></div>
+
+      <h2 id="avant-apres">Avant / après</h2>
+      <p>Avant : captures réelles du pilote isolé (profil temporaire, agent factice, dossier jetable). Après : au même moment du récit.</p>
+      <div class="ba">
+        <figure style="margin: 0">
+          <img src="avant/git-clair-7-fichiers.png" alt="Avant : vue Git, 7 fichiers tous cochés" />
+          <figcaption>Avant (clair) : sept fichiers, tous cochés, à plat ; « Committer (7) » en haut.</figcaption>
+        </figure>
+        <div id="ba-after"></div>
+      </div>
+      <div class="shots">
+        <figure><img src="avant/commit-sombre-formulaire.png" alt="Avant : formulaire de commit, sombre" /><figcaption>Avant (sombre) : le formulaire repousse la liste ; le brouillon et <code>tmp/</code> partent si l’on ne décoche pas.</figcaption></figure>
+        <figure><img src="avant/commit-sombre-apres.png" alt="Avant : après le commit" /><figcaption>Avant : « Commit bd63131 fait. Défaire ». Pour pousser : le terminal.</figcaption></figure>
+        <figure><img src="avant/commit-aurore-formulaire.png" alt="Avant : Aurore" /><figcaption>Avant (Aurore) : même chose.</figcaption></figure>
+        <figure><img class="wide" src="avant/reglages-general-sombre.png" alt="Avant : Réglages Général" /><figcaption style="max-width: 560px">Avant : « Message de commit rédigé par l’agent », seul, sous « Mac ».</figcaption></figure>
+      </div>
+      <table>
+        <thead><tr><th></th><th>Avant (1.3)</th><th>Après (1.4)</th></tr></thead>
+        <tbody>
+          <tr><td>Par défaut</td><td>Tout coché</td><td>Rien de coché ; « cocher les N » sur une section dépliée ; <kbd>⌘A</kbd> sur ce qui est affiché</td></tr>
+          <tr><td>Rangement</td><td>À plat</td><td>Par état (Modifiés, Nouveaux, Supprimés) ou par dossier, au choix ; barre de taille</td></tr>
+          <tr><td>En-tête</td><td>« 7 fichiers +28 −3 · depuis le dernier commit »</td><td>« 9 changements depuis le dernier commit », « <b>3</b> sur 9 cochés »</td></tr>
+          <tr><td>Lire un diff</td><td>Chevron, déplier la ligne</td><td>Chevron ou clic sur le nom ; chemin complet en tête du diff</td></tr>
+          <tr><td>Secrets</td><td>Rien dans cette vue</td><td>« secret ? » sur la ligne, avertissement au commit (sans bloquer)</td></tr>
+          <tr><td>Message</td><td>Champ grisé jusqu’à la réponse de l’agent ; corps qui liste les fichiers</td><td>Sujet proposé tout de suite, sans corps ; format réglable</td></tr>
+          <tr><td>Commit</td><td>Formulaire en haut ; permis pendant un tour</td><td>Pupitre en bas, <kbd>⌘↵</kbd> ; refusé pendant un tour (E1)</td></tr>
+          <tr><td>Pousser</td><td>Terminal</td><td>« Pousser » ou « Publier la branche », avertissement, refus de git en entier, sortie vers l’IDE</td></tr>
+          <tr><td>Éditeur</td><td>Menu des fichiers</td><td>Icône toujours là, à côté de la branche</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="decisions">Les décisions, effort, risque</h2>
+      <table>
+        <thead><tr><th>#</th><th>Décision de l’utilisateur ou correction (2026-12-01)</th><th>Dans la page</th></tr></thead>
+        <tbody>
+          <tr><td>D1</td><td>V1, le pupitre</td><td>Tout le récit ; V2 et V3 en annexe</td></tr>
+          <tr><td>D2</td><td>Chevron sur chaque ligne, clic sur le nom = déplier ; plus d’aperçu au survol</td><td>Étape 2</td></tr>
+          <tr><td>D3</td><td>« cocher les N » seulement sur une section dépliée ; <kbd>⌘A</kbd> sur ce qui est affiché ; pas de « tout » au-delà de 500</td><td>Étapes 1 à 3, E4, « Beaucoup de fichiers »</td></tr>
+          <tr><td>D4</td><td>Conventional Commits seul par défaut, gitmoji désactivé</td><td>Tout le récit ; réglage</td></tr>
+          <tr><td>D5</td><td>Sujet seul, en anglais, d’après les fichiers, sans corps ; l’agent le remplace tant qu’on n’y a pas touché</td><td>Étapes 3 et 4</td></tr>
+          <tr><td>D6</td><td>Bouton de l’IDE en icône, une seule rangée ; nom en infobulle, en clair dans la carte de refus</td><td>Zone 1, étape 7</td></tr>
+          <tr><td>D7</td><td>Succès en vert ; après tout refus, « Pousser » en contour et « Ouvrir dans l’IDE », réponse de git en entier</td><td>Étapes 6 et 7, « Pousser »</td></tr>
+          <tr><td>D8</td><td>« Publier la branche » : sans branche suivie et avec un seul distant ; sinon la commande</td><td>« Pousser et Publier »</td></tr>
+          <tr><td>D9</td><td>Une seule phrase d’aide dans le pupitre vide ; la légende du clavier à la première ouverture</td><td>Étape 1</td></tr>
+          <tr><td>D10</td><td>Bascule « État | Dossier », dossiers plats, nouveaux visibles</td><td>« La bascule »</td></tr>
+          <tr><td>R1</td><td>Seconde revue : chiffres <code>+a −d</code> sur la ligne à partir de 440 px de panneau, barre seule en dessous</td><td>« Les chiffres selon la largeur »</td></tr>
+          <tr><td>S2</td><td>Seconde revue : « Publier » lit <code>refs/remotes/&lt;distant&gt;/&lt;branche&gt;</code> sans fetch ; « Suivre … et pousser » si elle existe, « Publier sur origin » sinon, sans « Crée » ; confirmation pour <code>main</code>, <code>master</code>, <code>develop</code></td><td>« Pousser et Publier »</td></tr>
+          <tr><td>S1, S3–S8</td><td>Seconde revue, sans décision : dossier coupé au milieu en mode État ; IDE avant la sortie ; fondu de défilement ; contraste du lien en sombre ; dégradé d’Aurore ; messages qui ne citent que les fichiers cochés, « add » pour un nouveau ; coupures de ligne</td><td>Partout</td></tr>
+        </tbody>
+      </table>
+      <table class="eval">
+        <tbody>
+          <tr><td>Message</td><td>S–M. <code>proposeCommitMessage(files, style)</code> remplace <code>fallbackCommitMessage</code> (sujet seul) ; deux réglages, l’aperçu ; vérification du format de la réponse de l’agent. Risque faible. Générique.</td></tr>
+          <tr><td>E1 à E4</td><td>S chacun. E1 : <code>assertFolderIdle</code> avant <code>changes:commit</code> et <code>worktree:commit</code>. E2 : <code>looksSecret</code> dans la liste. E3 : l’ensemble retenu devient « cochés par vous ». E4 : vrai total lu au-delà de <code>MAX_FILES</code>. Génériques.</td></tr>
+          <tr><td>Vue V1</td><td>M. Sections par état ou par dossier dans <code>ChangesFileList</code>, zone d’état, pupitre en bas (reprend <code>CommitForm</code>), clavier. e2e <code>commit-choisi</code>, <code>worktree-cycle</code>, <code>git</code> à revoir (ils supposent « tout coché »). Risque faible. Générique.</td></tr>
+          <tr><td>Pousser, Publier</td><td>M. Canal <code>changes:push</code> (file git, <code>GIT_TERMINAL_PROMPT=0</code>, 180 s, <code>--porcelain</code>) ; « Publier » = même canal avec <code>-u</code> ; essais contre un <code>origin</code> nu local (succès, <code>fetch first</code>, crochet refusé, deux distants). Risque faible. Git seul.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        <b>Plus de question ouverte</b> : les dix points et les deux de la seconde revue sont tranchés ; Q5 (« Committer d’abord » :
+        même règle) et Q8 (worktrees : la vue et E1 à E4 s’y appliquent, « Pousser » seulement dans
+        une conversation ordinaire) sont acceptés tels quels. Deux choix faits par moi, à relire :
+        la bascule n’est pas mémorisée (voir plus haut) ; la légende du clavier s’affiche à la
+        première ouverture de la vue, puis vit dans Réglages › Raccourcis clavier.
+      </p>
+
+      <h2 id="annexe">Annexe, pour mémoire</h2>
+      <p>
+        <b>V2, le plateau</b> (les cochés montent dans « Dans ce commit ») et <b>V3, la barre
+        d’aujourd’hui</b> (barre de commit en haut) : écartées par D1. <b>B</b> (groupes par
+        origine) et <b>C</b> (coche d’après la conversation) : écartées avant la direction A.
+      </p>
+      <p class="state-title">V2 — Le plateau</p>
+      <div id="v2"></div>
+      <p class="state-title">V3 — La barre d’aujourd’hui</p>
+      <div id="v3"></div>
+      <p class="state-title">B — Rangement par origine</p>
+      <div id="annexe-b"></div>
+      <p style="margin-top: 32px; color: var(--p-muted); font-size: 13px">
+        Fichiers : <code>index.html</code> (cette page), <code>app.css</code> (composants de l’app
+        repris de <code>styles.css</code> ; le nouveau est préfixé <code>mq-</code>),
+        <code>jetons.css</code> (thèmes réels extraits de <code>themes.generated.css</code>),
+        <code>avant/</code> (captures du pilote), <code>note-fiche.md</code>.
+      </p>
+    </div>
+    <script>
+      // ---------- Pictogrammes (Lucide, comme l'app) ----------
+      const P = {
+        right: '<path d="m9 18 6-6-6-6"/>',
+        down: '<path d="m6 9 6 6 6-6"/>',
+        check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        checkBig: '<path d="M20 6 9 17l-5-5"/>',
+        up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+        upload: '<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>',
+        alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+        scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+        diff: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M9 10h6"/><path d="M12 13V7"/><path d="M9 17h6"/>',
+        gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        max: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
+        loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        settings: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+        ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+        copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+        keyboard: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+        sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>'
+      }
+      const ic = (n, s = 14) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
+      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      const fr = (n) => n.toLocaleString('fr-FR')
+
+      const THEMES = [
+        ['clair', 'Clair', 'th'],
+        ['sombre', 'Sombre', 'th th-sombre'],
+        ['aurore', 'Aurore', 'th th-aurore']
+      ]
+      const trio = (render) =>
+        `<div class="trio">${THEMES.map(([id, label, cls]) => `<div data-t="${id}"><div class="tag">${label}</div><div class="${cls}">${render(id)}</div></div>`).join('')}</div>`
+      const one = (render) => `<div class="th">${render('clair')}</div>`
+
+      // ---------- Message proposé : le sujet seul (D5), Conventional Commits seul par défaut (D4) ----------
+      const EMOJI = { feat: '✨', fix: '🐛', docs: '📝', test: '✅', chore: '🔧', ci: '👷' }
+      function proposed({ cc, emoji, type, scope, subject }) {
+        const e = EMOJI[type] || ''
+        return cc
+          ? `${type}${scope ? `(${scope})` : ''}: ${emoji ? e + ' ' : ''}${subject.charAt(0).toLowerCase() + subject.slice(1)}`
+          : `${emoji ? e + ' ' : ''}${subject.charAt(0).toUpperCase() + subject.slice(1)}`
+      }
+      const SAMPLE = { type: 'feat', scope: 'composer', subject: 'add BranchPicker.tsx' }
+      const MSG = { type: 'feat', scope: '', subject: 'add calc.js, update package.json and app.js' }
+      const AGENT_MSG = 'feat: add calculator and start search on launch'
+      // Sujet proposé par Bobine d'après les fichiers cochés seulement (D5, S7) : add / update / remove,
+      // trois noms au plus ; type feat s'il y a un nouveau fichier de code, docs ou test si tous le sont.
+      const CODE = /\.(js|ts|tsx|jsx|mjs|py|go|rs)$/
+      const TEST = /\.test\.|(^|\/)test\//
+      const DOC = /\.(md|txt)$|(^|\/)docs\//
+      function subjectFor(keys, cc = true, emoji = false) {
+        const fs = keys.map(META)
+        const nm = (f) => split(f.path).name
+        const verbs = [['add', fs.filter((f) => f.s === 'A')], ['update', fs.filter((f) => f.s === 'M')], ['remove', fs.filter((f) => f.s === 'D')]]
+        let budget = 3
+        const parts = []
+        for (const [v, list] of verbs) {
+          if (!list.length) continue
+          if (budget <= 0) { parts.push(`${v} ${list.length} more`); continue }
+          const shown = list.slice(0, budget).map(nm)
+          budget -= shown.length
+          const rest = list.length - shown.length
+          if (rest > 0) shown.push(`${rest} more`)
+          parts.push(`${v} ${shown.length > 1 ? shown.slice(0, -1).join(', ') + ' and ' + shown.at(-1) : shown[0]}`)
+        }
+        const type = fs.some((f) => f.s === 'A' && CODE.test(f.path) && !TEST.test(f.path)) ? 'feat'
+          : fs.every((f) => TEST.test(f.path)) ? 'test' : fs.every((f) => DOC.test(f.path)) ? 'docs' : 'chore'
+        const m = fs.map((f) => /^(?:packages|apps)\/([^/]+)\//.exec(f.path)?.[1])
+        const scope = m.every((x) => x && x === m[0]) ? m[0] : ''
+        return proposed({ type, scope, subject: parts.join(', '), cc, emoji })
+      }
+      const formatSample = (cc, emoji) => (cc ? 'type:' : '') + (emoji ? (cc ? ' ✨' : '✨ Aa') : cc ? '' : 'Aa')
+      const formatLabel = (cc, emoji) => [cc && 'Conventional Commits', emoji && 'gitmoji'].filter(Boolean).join(', ') || 'phrase simple'
+
+      // ---------- Fichiers de l'histoire ----------
+      const F = {
+        brouillon: { s: 'M', path: 'BROUILLON.md', a: 1, d: 0 },
+        pkg: { s: 'M', path: 'package.json', a: 1, d: 1 },
+        app: { s: 'M', path: 'src/app.js', a: 2, d: 2 },
+        notes: { s: 'A', path: 'notes.md', a: 16, d: 0 },
+        plan: { s: 'A', path: 'plan.md', a: 4, d: 0 },
+        calc: { s: 'A', path: 'src/calc.js', a: 3, d: 0 },
+        tmp: { s: 'A', path: 'tmp/essai-2.txt', a: 1, d: 0 },
+        env: { s: 'A', path: '.env.local', a: 2, d: 0, secret: true },
+        old: { s: 'D', path: 'src/old.js', a: 0, d: 12 }
+      }
+      // Monorepo du mode Dossier (15 changements).
+      const MONO = {
+        m1: { s: 'M', path: 'packages/core/src/parser.ts', a: 34, d: 12 },
+        m2: { s: 'M', path: 'packages/core/src/tokens.ts', a: 8, d: 3 },
+        m3: { s: 'M', path: 'packages/core/src/index.ts', a: 2, d: 0 },
+        m4: { s: 'M', path: 'packages/core/test/parser.test.ts', a: 41, d: 2 },
+        m5: { s: 'A', path: 'packages/core/test/tokens.test.ts', a: 28, d: 0 },
+        m6: { s: 'M', path: 'apps/desktop/src/renderer/components/Toolbar.tsx', a: 6, d: 4 },
+        m7: { s: 'A', path: 'apps/desktop/src/renderer/components/SearchBox.tsx', a: 52, d: 0 },
+        m8: { s: 'D', path: 'apps/desktop/src/renderer/components/legacy.css', a: 0, d: 88 },
+        m9: { s: 'M', path: 'apps/desktop/src/main/ipc.ts', a: 5, d: 1 },
+        m10: { s: 'A', path: 'docs/search.md', a: 40, d: 0 },
+        m11: { s: 'M', path: 'package.json', a: 1, d: 1 },
+        m12: { s: 'M', path: 'pnpm-lock.yaml', a: 210, d: 180 },
+        m13: { s: 'A', path: '.env.local', a: 3, d: 0, secret: true },
+        m14: { s: 'A', path: 'NOTES.md', a: 9, d: 0 },
+        m15: { s: 'A', path: 'tmp/out.json', a: 1, d: 0 }
+      }
+      const ALL = Object.keys(F)
+      const META = (k) => F[k] || MONO[k]
+      const split = (p) => {
+        const i = p.lastIndexOf('/')
+        return i < 0 ? { dir: '', name: p } : { dir: p.slice(0, i + 1), name: p.slice(i + 1) }
+      }
+      const STATES = [
+        ['M', 'Modifiés'],
+        ['A', 'Nouveaux'],
+        ['D', 'Supprimés']
+      ]
+      const WORD = { A: ['nouveau', 'new'], D: ['supprimé', 'del'] }
+
+      // Chemin coupé au milieu (S1, D10) : premier dossier, …, dernier dossier ; entier au survol.
+      const mid = (p, max = 24) => { if (p.length <= max) return p; const parts = p.split('/').filter(Boolean); return parts.length < 3 ? p : parts[0] + '/…/' + parts[parts.length - 1] + '/' }
+      function bar5(a, d) {
+        const t = a + d
+        const n = Math.min(5, Math.max(1, Math.round(Math.log2(t + 1))))
+        const na = Math.round((a / t) * n)
+        return `<span class="mq-bar">${Array.from({ length: 5 }, (_, i) => `<i class="${i < na ? 'a' : i < n ? 'd' : ''}"></i>`).join('')}</span>`
+      }
+      const DIFF = {
+        app: ['@@ -1,3 +1,4 @@', ' export function start() {', '-  console.log("carnet")', '+  console.log("carnet prêt")', '+  initSearch()', ' }']
+      }
+      function row(k, o) {
+        const f = META(k)
+        const { dir, name } = split(f.path)
+        const on = o.sel.has(k)
+        const open = o.open === k
+        const word = o.mode === 'dossier' && WORD[f.s] ? `<span class="mq-word ${WORD[f.s][1]}">${WORD[f.s][0]}</span>` : ''
+        const tags = `${f.secret ? '<span class="mq-pill secret">secret ?</span>' : ''}${o.since?.has(k) ? '<span class="mq-pill since">apparu depuis</span>' : ''}`
+        const lines = DIFF[k] || [' …']
+        const diff = open
+          ? `<div class="mq-diff"><div class="mq-diff-path">${esc(f.path)} <span class="plus">+${f.a}</span> <span class="minus">−${f.d}</span></div>${lines.map((l) => `<div class="${l[0] === '-' ? 'o' : l[0] === '+' ? 'n' : 'c'}">${esc(l)}</div>`).join('')}</div>`
+          : ''
+        return `<li><div class="mq-row ${on ? 'on' : 'off'}${o.focus === k ? ' focus' : ''}${f.s === 'D' ? ' gone' : ''}">
+            <input type="checkbox" ${on ? 'checked' : ''} ${o.lock ? 'disabled' : ''} aria-label="Committer ${esc(f.path)}" />
+            <span class="mq-chev">${ic(open ? 'down' : 'right', 13)}</span>
+            <span class="mq-name" title="${esc(f.path)}">${esc(name)}</span>${o.mode === 'dossier' ? '' : `<span class="mq-dir" title="${esc(dir)}">${esc(mid(dir, 14))}</span>`}
+            <span class="mq-spacer"></span>${word}${tags}
+            <span class="mq-num"><span class="plus">+${f.a}</span> <span class="minus">−${f.d}</span></span><span title="+${f.a} −${f.d}">${bar5(f.a, f.d)}</span>
+          </div>${diff}</li>`
+      }
+      function section(label, ks, o, { folder = false, extra = 0, title = '' } = {}) {
+        const n = ks.length + extra
+        const c = ks.filter((k) => o.sel.has(k)).length
+        const state = c === 0 ? '' : c === n ? 'checked' : 'data-indeterminate'
+        const folded = o.folded?.includes(label)
+        const quick = o.noAll
+          ? ''
+          : folded
+            ? `<span class="quick off" title="Dépliez pour cocher">cocher les ${n}</span>`
+            : c === n
+              ? '<span class="quick">tout décocher</span>'
+              : `<span class="quick">cocher les ${n}</span>`
+        const head = folder
+          ? `<span class="path" title="${esc(title || label)}">${esc(label)}</span>`
+          : `<span>${label}</span>`
+        return `<div class="mq-sec${folder ? ' folder' : ''}"><input type="checkbox" ${state} ${o.noAll || folded ? 'disabled' : ''} aria-label="${esc(label)}" />${ic(folded ? 'right' : 'down', 12)}${head}<span class="n">${n}</span>${quick}</div>${folded ? '' : `<ul class="mq-rows">${ks.map((k) => row(k, o)).join('')}</ul>`}`
+      }
+      function byState(keys, o) {
+        return STATES.map(([s, label]) => {
+          const ks = keys.filter((k) => META(k).s === s)
+          const extra = o.extra?.[s] || 0
+          return ks.length || extra ? section(label, ks, o, { extra }) : ''
+        }).join('')
+      }
+      function byFolder(keys, o) {
+        const groups = new Map()
+        for (const k of keys) {
+          const d = split(META(k).path).dir || '(racine)'
+          if (!groups.has(d)) groups.set(d, [])
+          groups.get(d).push(k)
+        }
+        const order = [...groups.keys()].sort((a, b) => (a === '(racine)' ? -1 : b === '(racine)' ? 1 : a.localeCompare(b)))
+        return order.map((d) => section(mid(d), groups.get(d), o, { folder: true, title: d })).join('')
+      }
+
+      function panelHead() {
+        return `<div class="side-panel-head"><span class="icon-button">${ic('gauge', 15)}</span><span class="tab">${ic('diff', 13)} 3 <span class="x">${ic('x', 11)}</span></span><span class="icon-button">${ic('plus', 15)}</span><span class="grow"></span><span class="icon-button">${ic('max', 14)}</span><span class="icon-button">${ic('x', 15)}</span></div>`
+      }
+      function viewsBar(o = {}) {
+        const ide = `<span class="mq-tipwrap"><span class="icon-button" aria-label="Ouvrir dans IntelliJ IDEA">${ic('ext', 13)}</span>${o.tip ? '<span class="mq-tip">Ouvrir dans IntelliJ IDEA</span>' : ''}</span>`
+        return `<div class="changes-bar" ${o.zone ? 'data-zone="1"' : ''}><div class="segmented" role="tablist"><button>Conversation <span class="count">3</span></button><button class="active">Git <span class="count">${fr(o.git ?? 9)}</span></button></div>
+          <div class="changes-bar-actions"><span class="changes-branch">${o.branch || 'main'}</span>${ide}<span class="icon-button">${ic('scan', 14)}</span><span class="icon-button">${ic('refresh', 13)}</span></div></div>`
+      }
+      function zone2(keys, o) {
+        const tot = o.total ?? keys.length
+        const add = keys.reduce((s, k) => s + META(k).a, 0) + (o.addExtra || 0)
+        const del = keys.reduce((s, k) => s + META(k).d, 0) + (o.delExtra || 0)
+        const news = o.news ?? keys.filter((k) => META(k).s === 'A').length
+        const picked = o.sel.size
+        const mode = o.mode || 'etat'
+        return `<div ${o.zone ? 'data-zone="2"' : ''}>
+          <div class="mq-toolbar"><div class="segmented"><button class="${mode === 'etat' ? 'active' : ''}">État</button><button class="${mode === 'dossier' ? 'active' : ''}">Dossier</button></div><span class="grow"></span><span class="picked">${picked ? `<b>${fr(picked)}</b> sur ${fr(tot)} coché${picked > 1 ? 's' : ''}` : 'rien de coché'}</span></div>
+          <div class="mq-sub">${fr(tot)} changement${tot > 1 ? 's' : ''} depuis le dernier commit&nbsp;· <span class="mq-nowrap"><span class="plus">+${fr(add)}</span> <span class="minus">−${fr(del)}</span></span>${mode === 'dossier' && news ? ` · dont <span class="newcount">${news} nouveau${news > 1 ? 'x' : ''}</span>` : ''}</div>
+          ${o.once ? `<div class="mq-once">${ic('keyboard', 12)}<span class="grow"><kbd>↑</kbd><kbd>↓</kbd> parcourir · <kbd>Espace</kbd> cocher · <kbd>→</kbd> diff</span>${ic('x', 11)}</div>` : ''}
+          ${(o.notes || []).map((n) => `<p class="mq-note ${n.warn ? 'warn' : ''}">${n.text}</p>`).join('')}</div>`
+      }
+
+      // ---------- Le pupitre (zone 4) ----------
+      const IDE_BTN = `<button class="btn small primary">${ic('ext', 12)} Ouvrir dans IntelliJ IDEA</button>`
+      function dock(o) {
+        const cc = o.cc ?? true
+        const emoji = o.emoji ?? false
+        const fmt = `<span class="mq-format" title="Format : ${formatLabel(cc, emoji)} — Réglages › Général">${ic('settings', 11)} <span class="mono">${formatSample(cc, emoji)}</span></span>`
+        const card = o.committed
+          ? `<div class="mq-commit">${ic('check', 14)}<span class="hash">3f2a91c</span><span class="msg">${esc(o.committedMsg || AGENT_MSG)}</span>${o.pushed || o.noUndo ? '' : '<button class="btn ghost">Défaire</button>'}</div>`
+          : ''
+        let push = ''
+        if (o.push) {
+          const p = o.push
+          const btn = p.btn === false ? '' : `<button class="btn ${p.outline ? '' : 'primary'}" ${p.disabled ? 'disabled' : ''}>${p.busy ? `<span style="display:inline-flex;animation:spin 1s linear infinite">${ic('loader', 12)}</span> ` : ''}${p.label || 'Pousser'}</button>`
+          const confirm = p.confirm ? `<div class="mq-confirm"><span><b>Publier <span class="mono">main</span> sur <span class="mono">origin</span> ?</b> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.</span><div class="worktree-form-actions"><button class="btn small ghost">Annuler</button><button class="btn small primary">Publier main</button></div></div>` : ''
+          push = `<div class="mq-push${p.ok ? ' ok' : ''}">${ic(p.icon || 'up', 14)}<span class="grow">${p.text}</span>${btn}</div>${p.note ? `<div class="mq-reason-line">${p.note}</div>` : ''}${confirm}${p.err ? `<div class="browser-error" role="alert">${p.err}<div class="mq-err-actions">${IDE_BTN}${p.copy ? `<button class="link-button">${ic('copy', 11)} Copier <code>${p.copy}</code></button>` : ''}</div><div class="mq-raw-wrap"><div class="mq-raw">${esc(p.raw)}</div></div></div>` : ''}`
+        }
+        let compose = ''
+        if (o.compose !== false) {
+          const n = o.count || 0
+          const subject = n
+            ? `<div class="mq-subject">${esc(o.subject || subjectFor(o.keys || ['pkg', 'app', 'calc'], cc, emoji))}</div>`
+            : '<div class="mq-subject placeholder">Cochez les fichiers à committer : Bobine proposera le message.</div>'
+          const warn = o.secretWarn ? `<div class="mq-warn">${ic('alert', 13)}<span><b>.env.local</b> est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.</span></div>` : ''
+          const reason = o.turn ? `<div class="mq-reason-line">Agent factice travaille encore dans ce dossier : committez à la fin de son tour.</div>` : ''
+          const label = n ? `Committer ${n} fichier${n > 1 ? 's' : ''}` : 'Committer'
+          compose = `${subject}${o.draft ? `<div class="commit-draft">${ic('sparkles', 12)}<span>${o.draft}</span>${o.draftLink ? `<button class="link-button">${o.draftLink}</button>` : ''}</div>` : ''}${warn}<div class="mq-dock-foot">${fmt}<span class="grow"></span><button class="btn primary" ${!n || o.turn ? 'disabled' : ''}>${label} <kbd>⌘↵</kbd></button></div>${reason}`
+        }
+        return `<div class="mq-dock" ${o.zone ? 'data-zone="4"' : ''}>${[card, push, compose].filter(Boolean).join('<div class="mq-sep"></div>')}</div>`
+      }
+
+      function view(o = {}) {
+        const keys = o.keys || ALL
+        const sel = new Set(o.sel || [])
+        const lo = { ...o, sel, mode: o.mode || 'etat' }
+        const list = o.done
+          ? `<div class="mq-done">${ic('checkBig', 20)}<b>${o.done.title}</b><span>${o.done.text}</span></div>`
+          : lo.mode === 'dossier'
+            ? byFolder(keys, lo)
+            : byState(keys, lo)
+        return `<div class="side-panel mq-tall" style="position:relative${o.width ? `;width:${o.width}px` : ''}">${panelHead()}${viewsBar({ zone: o.zone, git: o.total ?? keys.length, branch: o.branch, tip: o.tip })}
+          ${o.done ? '' : zone2(keys, lo)}
+          <div class="mq-list" ${o.zone ? 'data-zone="3"' : ''}>${list}</div>
+          ${o.dock === false ? '' : dock({ ...o.dock, zone: o.zone, count: sel.size, keys: [...sel] })}</div>`
+      }
+
+      // ---------- Poussée : cas réutilisés ----------
+      const AHEAD = '1 commit à pousser vers <span class="mono">origin/main</span>'
+      const WARN = 'Après la poussée, « Défaire » n’est plus possible.'
+      const refusal = (err, raw, copy) => ({ text: AHEAD, outline: true, err, raw, copy })
+      const R = {
+        fetch: refusal('<b>Poussée refusée</b> : <span class="mono">origin/main</span> a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.', 'To github.com:exemple/carnet.git\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone', 'git pull'),
+        protected: refusal('<b>Poussée refusée</b> : le serveur refuse cette branche. Ouvrez votre éditeur pour pousser sur une autre branche et ouvrir une demande de fusion.', 'remote: error: GH006: Protected branch update failed for refs/heads/main.\nremote: error: Changes must be made through a pull request.\nTo github.com:exemple/carnet.git\n!\trefs/heads/main:refs/heads/main\t[remote rejected] (protected branch hook declined)\nDone'),
+        auth: refusal('<b>Poussée refusée</b> : git n’a pas pu s’authentifier auprès de github.com. Bobine ne demande jamais d’identifiants ; poussez une fois depuis votre éditeur ou un terminal connecté.', "fatal: could not read Username for 'https://github.com': terminal prompts disabled"),
+        ssh: refusal('<b>Poussée refusée</b> : le serveur a refusé la clé SSH. Poussez une fois depuis votre éditeur ou un terminal où la clé est chargée.', 'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.'),
+        hook: refusal('<b>Poussée arrêtée</b> par le crochet <code>pre-push</code> du dépôt. Sa sortie, telle quelle :', '> carnet@0.3.0 test\n> vitest run\n\n FAIL  src/calc.test.js > add > adds two numbers\n AssertionError: expected 3 to be 4\n\nerror: failed to push some refs to \'github.com:exemple/carnet.git\'')
+      }
+      const after = ['brouillon', 'notes', 'plan', 'tmp', 'env', 'old']
+      const pv = (push, extra = {}) => view({ keys: after, ...extra.view, dock: { committed: true, compose: false, push, ...extra } })
+
+      // ---------- L'histoire ----------
+      const STORY = [
+        ['Camille ouvre Modifications', 'Rien n’est coché : Bobine ne choisit pas à sa place. Les 9 changements sont rangés par ce que git en dit — <b>Modifiés</b>, <b>Nouveaux</b>, <b>Supprimés</b> — et la petite barre donne la taille de chacun (les chiffres exacts au survol, et en tête du diff). Le pupitre, en bas, dit une seule chose : « Cochez les fichiers à committer. » À la toute première ouverture, une ligne rappelle le clavier ; une croix, et on ne la revoit plus.',
+          () => view({ once: true, dock: {} })],
+        ['Elle comprend ce qui a changé', 'Le chevron, ou un clic sur le nom, déplie le diff sur place, sous la ligne ; le chemin complet est en tête. L’étiquette « secret ? » signale <code>.env.local</code> : un fait sur le nom du fichier, pas une affirmation.',
+          () => view({ open: 'app', focus: 'app', dock: {} })],
+        ['Elle choisit', 'Elle coche <code>package.json</code>, <code>app.js</code> et <code>calc.js</code> (<kbd>Espace</kbd> au clavier). « cocher les N » coche une section entière, seulement quand elle est dépliée : rien ne part sans avoir été vu. L’en-tête compte <b>3 sur 9</b>, et le sujet apparaît tout de suite dans le pupitre, en Conventional Commits, d’après les fichiers.',
+          () => view({ sel: ['pkg', 'app', 'calc'], focus: 'calc', dock: {} })],
+        ['Elle relit le message', 'Comme « Rédigé par l’agent » est activé, la réponse de l’agent arrive quelques secondes plus tard et remplace le sujet de Bobine, parce que Camille n’y avait pas touché. Un sujet, pas de corps. La petite pastille montre le format par l’exemple (<code>type:</code>, avec ✨ si gitmoji est activé, <code>Aa</code> pour une phrase simple) et mène au réglage.',
+          () => view({ sel: ['pkg', 'app', 'calc'], dock: { subject: AGENT_MSG, draft: 'Rédigé par Agent factice en&nbsp;4&nbsp;s.', draftLink: 'Rédiger à nouveau' } })],
+        ['Elle committe', '<kbd>⌘↵</kbd>. Les trois lignes cochées quittent la liste et laissent place à la carte du commit (180 ms ; rien ne bouge avec « Réduire les animations »). Il reste 6 changements, toujours décochés. « Défaire » reste là tant que rien n’est poussé, et le bouton principal devient « Pousser ».',
+          () => pv({ text: AHEAD, note: WARN })],
+        ['Elle pousse', 'Un clic : <code>git push</code> vers la branche suivie, sans forcer. Le succès s’écrit en vert, « Défaire » disparaît, et le pupitre redevient vide pour le prochain commit.',
+          () => view({ keys: after, dock: { committed: true, pushed: true, push: { text: 'Poussé vers <span class="mono">origin/main</span>', icon: 'check', ok: true, btn: false } } })],
+        ['Et si c’est refusé ?', 'Un collègue a poussé entre-temps. Bobine montre ce que git a répondu, en entier, et donne la suite : <b>Ouvrir dans IntelliJ IDEA</b> (l’éditeur choisi dans les Réglages, qui sait récupérer et régler les conflits ; le terminal sans éditeur), ou <code>git pull</code> à copier. « Pousser » repasse en contour : on ne réessaie pas à l’aveugle. Bobine ne récupère rien elle-même.',
+          () => pv(R.fetch)]
+      ]
+      document.getElementById('story').innerHTML = STORY.map(
+        ([t, p, r], i) => `<div class="step"><div class="step-n">${i + 1}</div><div><h3>${t}</h3><p>${p}</p></div>${trio(r)}</div>`
+      ).join('')
+
+      // ---------- Schéma ----------
+      document.getElementById('schema-mock').innerHTML = one(() => view({ zone: true, sel: ['pkg', 'app', 'calc'], dock: {} }))
+
+      // ---------- Bascule État | Dossier ----------
+      const MK = Object.keys(MONO)
+      const monoSel = ['m1', 'm2', 'm4', 'm5']
+            document.getElementById('m-largeur').innerHTML =
+        '<p class="state-title">340 px (défaut) : la barre seule, les chiffres au survol</p>' + trio(() => view({ keys: MK, sel: monoSel, dock: {} })) +
+        '<p class="state-title">460 px : les chiffres reviennent sur chaque ligne</p>' + trio(() => view({ keys: MK, sel: monoSel, width: 460, dock: {} }))
+      document.getElementById('m-dossier').innerHTML =
+        '<p class="state-desc">État : le dossier gris est coupé au milieu (« packages/…/src/ »), entier au survol. Dossier : chaque titre porte son chemin, réduit à « premier dossier/…/dernier dossier » s’il est trop long (entier au survol) ; les nouveaux gardent leur mot et « secret ? », l’en-tête dit « dont 6 nouveaux ». Sujet proposé : <code>chore(core): add tokens.test.ts, update parser.ts, tokens.ts and 1 more</code> (le seul nouveau fichier est un essai, donc pas <code>feat</code> ; dossier commun <code>packages/core</code>).</p>' +
+        trio(() => view({ keys: MK, sel: monoSel, dock: {} })) +
+        trio(() => view({ keys: MK, sel: monoSel, mode: 'dossier', dock: {} }))
+
+      // ---------- Réglages (sujet 1) ----------
+      function settings(state = { cc: true, emoji: false, agent: true }) {
+        const sw = (name, on, label, hint) => `<div class="settings-row"><div class="settings-row-text"><div class="settings-row-label">${label}</div><div class="settings-row-hint">${hint}</div></div><label class="switch"><input type="checkbox" data-sw="${name}" ${on ? 'checked' : ''} aria-label="${label}" /><span></span></label></div>`
+        return `<div class="settings-pane" data-settings><h2>Général</h2>
+          <h3>Message de commit</h3>
+          <div class="settings-card">
+            ${sw('cc', state.cc, 'Conventional Commits', 'Un type et une portée devant le sujet : <code>feat(composer): …</code>, <code>fix: …</code>, <code>docs: …</code>.')}
+            ${sw('emoji', state.emoji, 'Gitmoji', 'Un émoji d’après le type, après les deux-points : accepté par commitlint.')}
+            <div class="mq-preview-label">Aperçu, pour un nouveau fichier dans <code>composer/</code> :</div>
+            <div class="mq-preview" data-preview><span class="subject">${esc(proposed({ ...SAMPLE, ...state }))}</span></div>
+            ${sw('agent', state.agent, 'Rédigé par l’agent', 'Une petite session à part, à chaque commit ; sa réponse remplace la proposition tant que vous n’y avez pas touché, remise au format ci-dessus.')}
+          </div></div>`
+      }
+      document.getElementById('m-settings').innerHTML = trio(() => settings())
+      document.querySelectorAll('[data-settings]').forEach((pane) =>
+        pane.addEventListener('change', () => {
+          const v = (n) => pane.querySelector(`[data-sw="${n}"]`).checked
+          pane.querySelector('[data-preview]').innerHTML = `<span class="subject">${esc(proposed({ ...SAMPLE, cc: v('cc'), emoji: v('emoji') }))}</span>`
+          pane.querySelector('[data-sw="emoji"]').closest('.settings-row').querySelector('.settings-row-hint').textContent = v('cc')
+            ? 'Un émoji d’après le type, après les deux-points : accepté par commitlint.'
+            : 'Un émoji d’après le type, en tête du message.'
+        })
+      )
+      const dockOnly = (o) => `<div class="side-panel" style="min-height:0">${dock(o)}</div>`
+      document.getElementById('m-combos').innerHTML = [
+        [true, false, 'Conventional Commits seul (par défaut)'],
+        [true, true, 'Conventional Commits + gitmoji'],
+        [false, true, 'Gitmoji seul'],
+        [false, false, 'Ni l’un ni l’autre']
+      ].map(([cc, emoji, label]) => `<p class="state-title">${label}</p>` + trio(() => dockOnly({ cc, emoji, count: 3, keys: ['pkg', 'app', 'calc'] }))).join('')
+
+      // ---------- E1 à E4 ----------
+      const SOCLE = [
+        ['E1 — Commit refusé pendant un tour', 'Un tour écrit dans ce dossier : « Committer » grisé, la raison dessous ; le main refuse aussi (texte de la fiche 287). On peut préparer ses cases, on committe à la fin du tour.',
+          () => view({ sel: ['pkg', 'app', 'calc'], dock: { turn: true }, notes: [{ text: 'Agent factice écrit encore : la liste peut changer.' }] })],
+        ['E2 — « secret ? » dans la vue, avertissement au commit', 'La même étiquette que « Committer d’abord » (<code>looksSecret</code>). Cochée, une ligne au-dessus du bouton prévient ; rien n’est bloqué (<code>.env.example</code> est un faux positif courant).',
+          () => view({ sel: ['pkg', 'app', 'calc', 'env'], focus: 'env', dock: { secretWarn: true } })],
+        ['E3 — Un fichier apparu pendant la relecture n’est jamais coché', '<code>tmp/essai-2.txt</code> est arrivé pendant la relecture : décoché, « apparu depuis » jusqu’au commit, et l’en-tête le dit une fois.',
+          () => view({ sel: ['pkg', 'app', 'calc'], since: new Set(['tmp']), notes: [{ text: '1 fichier est apparu pendant votre relecture : il n’est pas coché.' }], dock: {} })],
+        ['E4 — Au-delà de 500 fichiers', 'La liste s’arrête à 500 (<code>MAX_FILES</code>) : c’est dit, avec le vrai total. Pas de « tout » : ni case de section, ni « cocher les N », ni <kbd>⌘A</kbd>. Cocher à la main reste possible.',
+          () => view({ keys: ['pkg', 'app', 'calc', 'notes'], total: 1234, news: 512, addExtra: 18210, delExtra: 3022, extra: { M: 211, A: 285 }, folded: ['Nouveaux'], noAll: true, sel: ['pkg', 'app'], notes: [{ warn: true, text: `${ic('alert', 11)} 500 premiers fichiers sur 1 234 : committez le reste depuis un terminal.` }], dock: {} })]
+      ]
+      document.getElementById('m-socle').innerHTML = SOCLE.map(([t, d, r]) => `<p class="state-title">${t}</p><p class="state-desc">${d}</p>` + trio(r)).join('')
+
+      // ---------- Pousser, Publier ----------
+      const PUB = '<span class="mono">recherche</span> n’est suivie sur aucun dépôt distant'
+      const PUSH = [
+        ['Pousser : branche suivie, commits en avance', 'Le seul cas où « Pousser » apparaît ; l’avertissement est dit avant le clic.', () => pv({ text: AHEAD, note: WARN })],
+        ['Pousser : envoi en cours', 'Délai borné (180 s).', () => pv({ text: 'Envoi vers <span class="mono">origin/main</span>…', busy: true, disabled: true }, { noUndo: true })],
+        ['Pousser : succès', 'En vert ; « Défaire » a disparu.', () => pv({ text: 'Poussé vers <span class="mono">origin/main</span>', icon: 'check', ok: true, btn: false }, { pushed: true })],
+        ['Pousser : en retard au dernier fetch', 'Le retard date du dernier fetch, que Bobine ne lance jamais : une prudence, pas une affirmation. Le bouton reste.', () => pv({ text: AHEAD, note: 'En retard de 2 commits au dernier <code>fetch</code> : la poussée sera sans doute refusée. ' + WARN })],
+        ['Refus : le distant a d’autres commits', '<code>git pull</code> à copier, en plus de l’éditeur.', () => pv(R.fetch)],
+        ['Refus : branche protégée', 'Les lignes <code>remote:</code> du serveur, en entier.', () => pv(R.protected)],
+        ['Refus : authentification', 'Jamais d’identifiant demandé ni saisi (<code>GIT_TERMINAL_PROMPT=0</code>).', () => pv(R.auth)],
+        ['Refus : clé SSH', 'Aucune option SSH posée à la place de l’utilisateur.', () => pv(R.ssh)],
+        ['Refus : crochet pre-push', 'La sortie du crochet telle quelle ; jamais <code>--no-verify</code>.', () => pv(R.hook)],
+        ['Publier : la branche n’existe pas sur origin (au dernier fetch)', 'Bobine lit <code>refs/remotes/origin/recherche</code>, sans <code>fetch</code> : absente. Le bouton ne promet pas de « créer » : la branche a pu apparaître depuis.', () => pv({ text: '<span class="mono">recherche</span> n’est suivie sur aucun dépôt distant', label: 'Publier sur origin', icon: 'upload', note: 'Envoie <span class="mono">recherche</span> sur <span class="mono">origin</span> et la suit (<code>git push -u origin recherche</code>). Après la publication, « Défaire » n’est plus possible.' }, { view: { branch: 'recherche' } })],
+        ['Publier : origin/recherche existe déjà', 'La référence est là (au dernier fetch) : le bouton le dit. Si le distant a des commits que ce dossier n’a pas, git refuse, et la carte de refus habituelle prend le relais.', () => pv({ text: '<span class="mono">origin/recherche</span> existe, mais n’est pas suivie', label: 'Suivre origin/recherche et pousser', icon: 'upload', note: '<code>git push -u origin recherche</code>. Après la poussée, « Défaire » n’est plus possible.' }, { view: { branch: 'recherche' } })],
+        ['Publier main, master ou develop : confirmation', 'Une branche principale publiée par erreur se voit de tout le monde : un clic de plus, en place, sans boîte.', () => pv({ text: '<span class="mono">main</span> n’est suivie sur aucun dépôt distant', label: 'Publier sur origin', icon: 'upload', disabled: true, confirm: true }, { view: { branch: 'main' } })],
+        ['Publier : succès', 'Désormais suivie : les poussées suivantes passent par « Pousser ».', () => pv({ text: 'Publiée : <span class="mono">origin/recherche</span>, suivie désormais', icon: 'check', ok: true, btn: false }, { pushed: true, view: { branch: 'recherche' } })],
+        ['Publier : refus', 'Ici, une règle de nommage du serveur ; même carte que pour « Pousser ».', () => pv({ text: PUB, label: 'Publier sur origin', icon: 'upload', outline: true, err: '<b>Publication refusée</b> par le serveur. Sa réponse, en entier :', raw: "remote: error: GH013: Repository rule violations found for refs/heads/recherche.\nremote: - Branch names must match 'feature/*'\nTo github.com:exemple/carnet.git\n!\trefs/heads/recherche:refs/heads/recherche\t[remote rejected] (push declined due to repository rule violations)\nDone" }, { view: { branch: 'recherche' } })],
+        ['Plusieurs dépôts distants', 'Bobine ne choisit pas : la commande à copier.', () => pv({ text: 'Pas de branche suivie, et plusieurs dépôts distants (<span class="mono">origin</span>, <span class="mono">upstream</span>) : publiez au terminal. <button class="link-button">' + ic('copy', 11) + ' Copier <code>git push -u origin recherche</code></button>', btn: false }, { view: { branch: 'recherche' } })],
+        ['Pendant un tour', 'Grisé, comme « Committer ».', () => pv({ text: AHEAD, disabled: true, note: 'Agent factice travaille encore dans ce dossier : poussez à la fin de son tour.' })]
+      ]
+      document.getElementById('m-push').innerHTML = PUSH.map(([t, d, r]) => `<p class="state-title">${t}</p><p class="state-desc">${d}</p>` + trio(r)).join('')
+
+      // ---------- Autres états ----------
+      const OTHER = [
+        ['Tout est commité, des commits à pousser', 'Commits faits ici ou au terminal : un état calme, et le pupitre propose de pousser.',
+          () => view({ keys: [], done: { title: 'Tout est commité.', text: 'Dernier commit 3f2a91c, il y a 2 min.' }, dock: { compose: false, push: { text: '2 commits à pousser vers <span class="mono">origin/main</span>', note: WARN } } })],
+        ['Tout est commité, rien à pousser', 'Rien à faire : pas de pupitre.',
+          () => view({ keys: [], done: { title: 'Tout est commité.', text: 'Aucun commit à pousser vers origin/main.' }, dock: false })],
+        ['Aucun dépôt distant', 'Dépôt local seul : la carte du commit, rien de plus.',
+          () => view({ keys: after, dock: { committed: true } })],
+        ['Peu de fichiers', 'Deux sections courtes ; une section vide n’est pas affichée.',
+          () => view({ keys: ['app', 'calc'], dock: {} })],
+        ['Beaucoup de fichiers', '41 changements : une section de plus de 20 lignes est repliée d’office, son compte visible ; « cocher les 34 » est grisé tant qu’elle est repliée, et <kbd>⌘A</kbd> ne coche que les lignes affichées.',
+          () => view({ keys: ['pkg', 'app', 'brouillon', 'calc'], total: 41, news: 34, addExtra: 380, delExtra: 33, extra: { A: 33 }, folded: ['Nouveaux'], sel: ['pkg', 'app'], dock: {} })],
+        ['Dossier qui n’est pas un dépôt git', 'Inchangé : pas de vue Git, donc ni cases ni pupitre. L’onglet « Conversation » montre ce que l’agent a écrit.',
+          () => `<div class="side-panel">${panelHead()}<div class="changes-bar"><div class="segmented"><button class="active">Conversation <span class="count">3</span></button></div><div class="changes-bar-actions"><span class="icon-button">${ic('refresh', 13)}</span></div></div><div class="changes-summary">3 fichiers <span class="plus">+21</span> <span class="minus">−2</span></div><ul class="changes-list">${['app', 'notes', 'calc'].map((k) => { const f = F[k]; const { dir, name } = split(f.path); return `<li><div class="changes-row"><button class="changes-toggle">${ic('right', 14)}${f.s === 'A' ? '<span class="changes-badge add">A</span>' : ''}<span class="changes-name">${name}</span><span class="changes-dir">${dir}</span></button><span class="changes-stats"><span class="plus">+${f.a}</span> <span class="minus">-${f.d}</span></span></div></li>` }).join('')}</ul></div>`]
+      ]
+      document.getElementById('m-states').innerHTML = OTHER.map(([t, d, r]) => `<p class="state-title">${t}</p><p class="state-desc">${d}</p>` + trio(r)).join('')
+
+      // ---------- Avant / après ----------
+      document.getElementById('ba-after').innerHTML = `<div class="th">${view({ sel: ['pkg', 'app', 'calc'], dock: {} })}</div><p style="font-size:12.5px;color:var(--p-muted);margin:6px 0 0">Après (clair) : rien de coché à l’ouverture ; ici, Camille a choisi 3 fichiers.</p>`
+
+      // ---------- Annexe ----------
+      function viewV2() {
+        const sel = ['pkg', 'app', 'calc']
+        const rest = ALL.filter((k) => !sel.includes(k))
+        return `<div class="side-panel">${panelHead()}${viewsBar()}
+          <div class="mq-tray"><div class="mq-tray-title">Dans ce commit · 3</div><div class="mq-chips">${sel.map((k) => `<span class="mq-chip">${split(F[k].path).name}<span class="muted">${ic('x', 10)}</span></span>`).join('')}</div>
+            <div class="mq-subject" style="margin-top:8px">${esc(proposed({ ...MSG, cc: true }))}</div>
+            <div class="mq-dock-foot" style="margin-top:6px"><span class="grow"></span><button class="btn primary">Committer 3 fichiers</button></div></div>
+          ${byState(rest, { sel: new Set() })}</div>`
+      }
+      function viewV3() {
+        const sel = new Set(['pkg', 'app', 'calc'])
+        return `<div class="side-panel">${panelHead()}${viewsBar()}<div class="worktree-bar"><div class="worktree-actions"><button class="btn">Committer (3)</button></div>
+            <div class="mq-push">${ic('up', 14)}<span class="grow">${AHEAD}</span><button class="btn">Pousser</button></div></div>
+          ${zone2(ALL, { sel })}${byState(ALL, { sel })}</div>`
+      }
+      document.getElementById('v2').innerHTML = one(viewV2)
+      document.getElementById('v3').innerHTML = one(viewV3)
+      const groupB = (title, note, keys) => `<div class="mq-sec"><input type="checkbox" />${ic('down', 12)}<span>${title}</span><span class="n">${keys.length}</span></div>${note ? `<p class="mq-note">${note}</p>` : ''}<ul class="mq-rows">${keys.map((k) => row(k, { sel: new Set() })).join('')}</ul>`
+      document.getElementById('annexe-b').innerHTML = one(() => `<div class="side-panel">${panelHead()}${viewsBar()}${groupB('Écrits par l’agent ici', '', ['app', 'notes', 'calc'])}${groupB('Autres changements', 'Commandes, vous ou une autre conversation : Bobine ne sait pas qui.', ['brouillon', 'pkg', 'plan', 'tmp', 'env', 'old'])}</div>`)
+
+      // ---------- Vie de la page ----------
+      document.querySelectorAll('input[data-indeterminate]').forEach((i) => (i.indeterminate = true))
+      document.querySelectorAll('.theme-switch button').forEach((b) =>
+        b.addEventListener('click', () => {
+          document.body.dataset.only = b.dataset.only
+          document.querySelectorAll('.theme-switch button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)))
+        })
+      )
+    </script>
+    <style>
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </body>
+</html>
