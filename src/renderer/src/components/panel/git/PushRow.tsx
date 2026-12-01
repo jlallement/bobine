@@ -63,7 +63,20 @@ export function PushRow({
       </div>
     )
   }
-  if (action.kind === 'none') return null
+  // Rien (ou plus rien) à pousser : un refus reste dit (« rien à pousser », revue B, 13).
+  if (action.kind === 'none') {
+    if (step.status === 'refused') {
+      return <Refusal outcome={step.outcome} publish={step.publish} upstream="" handoff={handoff} />
+    }
+    if (step.status === 'error') {
+      return (
+        <div className="browser-error git-refusal" role="alert" data-testid="changes-push-error">
+          {step.message}
+        </div>
+      )
+    }
+    return null
+  }
   if (action.kind === 'manual') return <ManualPublish action={action} />
   const busy = step.status === 'busy'
   const refused = step.status === 'refused' || step.status === 'error'

@@ -179,7 +179,7 @@ export function GitView({
   const dock = withDock && !worktree
   const action = pushAction(pushState)
   const push =
-    withDock && !worktree && (action.kind !== 'none' || step.status === 'done') ? (
+    withDock && !worktree && (action.kind !== 'none' || step.status !== 'idle') ? (
       <PushRow
         action={action}
         step={step}

@@ -176,8 +176,9 @@ export class FolderPush {
    * suivie, des commits en avance). `refs/heads/<b>:<merge>` : exactement la branche suivie, quel
    * que soit `push.default`.
    */
-  push(cwd: string, id?: string): Promise<PushOutcome> {
+  push(cwd: string, id?: string, check?: () => void): Promise<PushOutcome> {
     return this.queued(cwd, async () => {
+      check?.()
       const state = await this.state(cwd)
       const action = pushAction(state)
       // Jamais un distant hors de `git remote` (`.` ferait avancer une branche locale).
@@ -209,9 +210,11 @@ export class FolderPush {
   publish(
     cwd: string,
     request: { remote: string; branch: string; confirmed?: boolean },
-    id?: string
+    id?: string,
+    check?: () => void
   ): Promise<PushOutcome> {
     return this.queued(cwd, async () => {
+      check?.()
       const action = pushAction(await this.state(cwd))
       if (
         action.kind !== 'publish' ||

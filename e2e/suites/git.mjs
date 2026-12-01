@@ -199,9 +199,15 @@ export async function gitSuite(scheme) {
         await ui.send('/scenario git-apparu')
         await ui.ready()
         await ui.waitFor(`!!${ui.$('git-appeared')}`)
+        // Le badge, et « Tout cocher » qui ne le prend pas (revue B, 4, 14) : seul fichier listé,
+        // apparu depuis, rien à cocher d'un geste groupé.
         check(
-          !(await ui.ev(`${checkOf('tmp/essai-2.txt')}.checked`)),
-          'E3 : un fichier apparu pendant la relecture n’est pas coché'
+          (await ui.ev(
+            `!!${row('tmp/essai-2.txt')}.querySelector('[data-testid=git-appeared]')`
+          )) &&
+            (await ui.ev(`${ui.$('git-check-shown')}.disabled`)) &&
+            !(await ui.ev(`${checkOf('tmp/essai-2.txt')}.checked`)),
+          'E3 : apparu pendant la relecture, marqué, et jamais pris par « Tout cocher »'
         )
         await ui.shot('312-apparu-depuis')
         await ui.click(checkOf('tmp/essai-2.txt'))

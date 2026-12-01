@@ -474,8 +474,11 @@ describe('IPC', () => {
     expect(await call('changes:revert', 'c1', '/projet/a.ts')).toBe('restored')
     expect(c.revertFile).toHaveBeenCalledWith('c1', '/projet/a.ts', 'all')
     // Fiche 320 : « Ce tour » ; toute autre valeur vaut « toute la conversation ».
+    await call('changes:revert', 'c1', '/projet/a.ts', 'turn', 5)
+    expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'turn', 5)
+    // Sans borne attendue (ou pas un entier) : une borne impossible, que le main refuse.
     await call('changes:revert', 'c1', '/projet/a.ts', 'turn')
-    expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'turn')
+    expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'turn', -1)
     await call('changes:revert', 'c1', '/projet/a.ts', 'tout')
     expect(c.revertFile).toHaveBeenLastCalledWith('c1', '/projet/a.ts', 'all')
     expect(() => call('changes:revert', 'c1', '')).toThrow('path')

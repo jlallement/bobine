@@ -213,9 +213,30 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     await waitFor(() =>
       expect(within(file('README.md')).getByTestId('changes-reverted')).toBeTruthy()
     )
-    expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md', 'turn')
+    // La borne affichée part avec la demande ; le main la compare à la sienne (revue B, 9).
+    expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md', 'turn', 5)
     // Sous « Toute la conversation », README.md n'est pas « remis ».
     fireEvent.click(screen.getByTestId('turn-scope-all'))
+    expect(file('README.md').dataset['reverted']).toBeUndefined()
+    expect(within(file('README.md')).getByTestId('changes-revert')).toBeTruthy()
+  })
+
+  it('« remis » sous « Ce tour » est remis à zéro au tour suivant (revue B, 8)', async () => {
+    const items = TWO_TURNS()
+    const { rerender } = show(items)
+    await waitFor(() => screen.getByTestId('turn-scope-turn'))
+    fireEvent.click(screen.getByTestId('turn-scope-turn'))
+    fireEvent.click(within(file('README.md')).getByTestId('changes-revert'))
+    fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+    await waitFor(() =>
+      expect(within(file('README.md')).getByTestId('changes-reverted')).toBeTruthy()
+    )
+    rerender([
+      ...items,
+      user('Troisième'),
+      edit('/depot/README.md', 'v0\nv1\n', 'v0\nv1\nv3\n'),
+      reply()
+    ])
     expect(file('README.md').dataset['reverted']).toBeUndefined()
     expect(within(file('README.md')).getByTestId('changes-revert')).toBeTruthy()
   })

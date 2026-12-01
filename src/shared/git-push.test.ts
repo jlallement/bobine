@@ -138,5 +138,9 @@ describe('pushRefusal (fiche 312, D7)', () => {
       )
     ).toBe('hook')
     expect(pushRefusal('fatal: something else')).toBe('other')
+    // Refus local de git, jamais pris pour un crochet (revue B, 13).
+    expect(
+      pushRefusal("error: src refspec x does not match any\nerror: failed to push some refs to 'o'")
+    ).toBe('local')
   })
 })

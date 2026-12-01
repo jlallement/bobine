@@ -159,7 +159,14 @@ export const CommitDock = forwardRef<
         {t('changes.dock.empty')}
       </p>
     ) : null
-  const parts = [card, push, compose].filter(Boolean)
+  // Clés fixes (revue B, 10) : la zone de saisie n'est jamais remontée quand une ligne apparaît.
+  const parts = (
+    [
+      ['card', card],
+      ['push', push],
+      ['compose', compose]
+    ] as const
+  ).filter(([, part]) => !!part)
   return (
     <div className="git-dock" data-testid="changes-commit-bar">
       {error && (
@@ -167,8 +174,8 @@ export const CommitDock = forwardRef<
           {error}
         </div>
       )}
-      {parts.map((part, i) => (
-        <div key={i} className="git-dock-part">
+      {parts.map(([name, part]) => (
+        <div key={name} className="git-dock-part">
           {part}
         </div>
       ))}

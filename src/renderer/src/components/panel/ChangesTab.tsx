@@ -293,18 +293,23 @@ export function ChangesTab({
    * Chaque relecture change de génération ; une réponse d'une génération passée est jetée.
    */
   const generation = useRef(0)
+  const reads = useRef(0)
   const refresh = useCallback(() => {
     // Discussion : son dossier n'est pas un projet, son état git n'est jamais lu ni montré.
     if (discussion) return
+    // Une réponse plus ancienne que la dernière demande est jetée (revue B, 11).
+    const mine = ++reads.current
     window.api.changes
       .git(conversationId)
       .then((next) => {
+        if (reads.current !== mine) return
         generation.current++
         setGit(next)
         setGitError(null)
         setGitDiffs({})
       })
       .catch((e: unknown) => {
+        if (reads.current !== mine) return
         setGit(null)
         setGitError(ipcErrorText(e))
       })
@@ -313,7 +318,7 @@ export function ChangesTab({
   // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3).
   useEffect(() => refresh(), [refresh, finished, agentStatus])
   const { error, setError, note, reverting, setReverting, reverted, act, revert } =
-    useChangeActions(conversationId, scope, refresh)
+    useChangeActions(conversationId, scope, turnScope.turn?.start, refresh)
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh

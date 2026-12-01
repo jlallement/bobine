@@ -230,9 +230,17 @@ export async function revertChange(
   items: readonly TranscriptItem[],
   path: string,
   workspace: string,
-  scope: 'all' | 'turn' = 'all'
+  scope: 'all' | 'turn' = 'all',
+  /** Début du tour que l'interface montrait : comparé à celui du main, refusé s'il diffère. */
+  expectedStart?: number
 ): Promise<RevertResult> {
-  const from = scope === 'turn' ? (lastTurn(items)?.start ?? items.length) : 0
+  const turnStart = lastTurn(items)?.start
+  // Revue B, 9 : la file a pu envoyer un message entre la confirmation et le clic ; on n'annule pas
+  // depuis un autre tour que celui qui était affiché.
+  if (scope === 'turn' && (turnStart === undefined || turnStart !== expectedStart)) {
+    throw new Error(t('conversations.error.turnChanged'))
+  }
+  const from = scope === 'turn' ? (turnStart ?? items.length) : 0
   const change = fileChangesSince(items, from).find((f) => f.path === path)
   if (!change) throw new Error(t('conversations.error.noChange'))
   const rel = relative(workspace, path)

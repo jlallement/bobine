@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { check, sleep, withApp } from '../lib.mjs'
+import { L, check, sleep, withApp } from '../lib.mjs'
 
 /**
  * Message de commit rédigé par l'agent (fiche 246, ADR-0056), dans un dépôt git jetable, contre
@@ -135,6 +135,10 @@ async function withMergeCard(scheme) {
         )
         const before = pidsIn(pids)
         await ui.ev(`${quick}.forEach((b) => b.click()), true`)
+        // Le libellé du pupitre (revue B, 14) : les deux fichiers cochés.
+        await ui.waitFor(
+          `${ui.$('changes-commit-confirm')}?.innerText.startsWith(${JSON.stringify(L('changes.dock.commit', { count: 2 }))})`
+        )
         await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 15000)
         await ui.shot('246-message-redige')
         await draftAgentsGone(pids, before)

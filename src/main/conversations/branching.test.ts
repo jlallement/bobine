@@ -19,6 +19,8 @@ import {
   previewBranch,
   revertChange
 } from './branching'
+import { lastTurn } from '@shared/turns'
+import { t } from 'i18next'
 
 const end: AgentEvent = { type: 'turn-end', stopReason: 'end_turn' }
 const reply = (text: string): AgentEvent => ({
@@ -195,7 +197,9 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       edit('t3', g, null, 'créé ce tour'),
       end
     )
-    expect(await revertChange(transcript.items, f, root, 'turn')).toEqual({
+    expect(
+      await revertChange(transcript.items, f, root, 'turn', lastTurn(transcript.items)?.start)
+    ).toEqual({
       outcome: 'restored',
       notice: {
         level: 'info',
@@ -205,7 +209,9 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     // Le travail du premier tour reste.
     expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
     // Créé pendant ce tour : supprimé, et dit comme tel.
-    expect(await revertChange(transcript.items, g, root, 'turn')).toMatchObject({
+    expect(
+      await revertChange(transcript.items, g, root, 'turn', lastTurn(transcript.items)?.start)
+    ).toMatchObject({
       outcome: 'restored',
       notice: { message: { key: 'conversations.notice.revertedCreatedTurn' } }
     })
@@ -214,6 +220,26 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     // dans le doute, rien n'est touché (jamais de perte), et l'avis le dit.
     expect((await revertChange(transcript.items, f, root)).outcome).toBe('conflict')
     expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+  })
+
+  it('fiche 320 (revue B, 9) : la borne affichée diffère de celle du main : refus, rien d’écrit', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'v2')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0', 'v1'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      edit('t2', f, 'v1', 'v2'),
+      end
+    )
+    const shown = lastTurn(transcript.items)?.start ?? 0
+    await expect(revertChange(transcript.items, f, root, 'turn', shown - 3)).rejects.toThrow(
+      t('conversations.error.turnChanged')
+    )
+    await expect(revertChange(transcript.items, f, root, 'turn')).rejects.toThrow()
+    expect(readFileSync(f, 'utf8')).toBe('v2')
   })
 
   it('fiche 320 : un fichier que ce tour n’a pas modifié n’est pas annulable sous « Ce tour »', async () => {
@@ -228,7 +254,9 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       reply('Rien à faire.'),
       end
     )
-    await expect(revertChange(transcript.items, f, root, 'turn')).rejects.toThrow()
+    await expect(
+      revertChange(transcript.items, f, root, 'turn', lastTurn(transcript.items)?.start)
+    ).rejects.toThrow()
     expect(readFileSync(f, 'utf8')).toBe('v1')
   })
 

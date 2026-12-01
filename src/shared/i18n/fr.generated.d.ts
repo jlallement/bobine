@@ -875,6 +875,7 @@ export type FrResources = {
       readonly busyFolders: 'L’agent répond encore : changez les dossiers de la conversation après sa réponse'
       readonly startingFolders: 'L’agent démarre : réessayez quand il est prêt.'
       readonly folderGoneAtSend: 'Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation.'
+      readonly turnChanged: 'Un nouveau tour a commencé : rien n’a été annulé. Relisez « Ce tour », puis réessayez.'
     }
     readonly newTitle: 'Nouvelle conversation'
     readonly retired: {
@@ -2362,6 +2363,7 @@ export type FrResources = {
         readonly network: '<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.'
         readonly timeout: '<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.'
         readonly other: '<strong>{{what}} refusée</strong>. La réponse de git, en entier :'
+        readonly local: '<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :'
       }
       readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration.'
     }

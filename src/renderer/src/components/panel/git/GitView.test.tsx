@@ -461,6 +461,19 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(screen.queryByTestId('changes-push-done')).toBeNull()
   })
 
+  it('refus « rien à pousser » : dit, même quand il n’y a plus rien à pousser (revue B, 13)', async () => {
+    const { moveTo } = setup({
+      push: tracked,
+      outcome: { ok: false, refusal: 'changed', output: '', detail: 'Plus rien à pousser.' }
+    })
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    moveTo({ ...tracked, ahead: 0 })
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    const card = await screen.findByTestId('changes-push-refused')
+    expect(card.textContent).toContain('Plus rien à pousser.')
+    expect(screen.queryByTestId('changes-push-button')).toBeNull()
+  })
+
   it('rien en avance : pas de bouton', async () => {
     const { pushState } = setup({ push: { ...tracked, ahead: 0 } })
     await waitFor(() => expect(pushState).toHaveBeenCalled())

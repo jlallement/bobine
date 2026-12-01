@@ -834,7 +834,8 @@
       "unknown": "Unknown conversation: {{id}}",
       "busyFolders": "The agent is still responding: change the conversation’s folders after its reply",
       "startingFolders": "The agent is starting: try again when it is ready.",
-      "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation."
+      "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation.",
+      "turnChanged": "A new turn has started: nothing was reverted. Look at “This turn” again, then retry."
     },
     "newTitle": "New conversation",
     "retired": {
@@ -2301,7 +2302,8 @@
         "hook": "<strong>{{what}} stopped</strong> by the repository’s <code>pre-push</code> hook. Its output, as is:",
         "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
         "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
-        "other": "<strong>{{what}} refused</strong>. Git’s full reply:"
+        "other": "<strong>{{what}} refused</strong>. Git’s full reply:",
+        "local": "<strong>{{what}} refused</strong> by git before sending anything. Its full reply:"
       },
       "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, git will follow your configuration."
     },

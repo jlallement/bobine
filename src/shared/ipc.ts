@@ -573,7 +573,7 @@ export interface IpcInvokeContract
    */
   /** Fiche 320 : `turn` remet le fichier dans son état d'avant le dernier tour. */
   'changes:revert': {
-    args: [id: string, path: string, scope?: 'all' | 'turn']
+    args: [id: string, path: string, scope?: 'all' | 'turn', expectedStart?: number]
     result: RevertOutcome
   }
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */

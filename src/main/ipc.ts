@@ -778,8 +778,15 @@ export function createHandlers(
       return undefined
     },
     // Le chemin doit être celui d'un diff de la conversation : vérifié par le gestionnaire.
-    'changes:revert': (id, path, scope) =>
-      c.revertFile(str(id, 'id'), str(path, 'path'), scope === 'turn' ? 'turn' : 'all'),
+    'changes:revert': (id, path, scope, expectedStart) =>
+      scope === 'turn'
+        ? c.revertFile(
+            str(id, 'id'),
+            str(path, 'path'),
+            'turn',
+            Number.isSafeInteger(expectedStart) ? expectedStart : -1
+          )
+        : c.revertFile(str(id, 'id'), str(path, 'path'), 'all'),
     'conversation:export': async (id, format) => {
       if (format !== 'markdown' && format !== 'json') throw new Error('Paramètre invalide : format')
       const view = c.view(str(id, 'id'))

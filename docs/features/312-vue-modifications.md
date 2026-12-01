@@ -178,6 +178,31 @@ ADR, CHANGELOG.
   modifié ici. Réglé par la fiche 316 (décision de l'utilisateur, 2026-12-01 : Bobine ne supprime
   plus jamais de branche distante ; essai statique contre tout `push --delete` ou forcé dans `src/`).
 
+- 2026-12-01 : revue B (code et concurrence, `revue-312-B-code.md`), tout corrigé, chaque point
+  avec un essai rouge sur l'état d'avant, puis vert :
+  1. « Pousser » ne va que là où `git push` irait : distant hors de `git remote` (branche qui suit
+     une branche locale), `pushRemote`, `remote.pushDefault`, `remote.<r>.push` ou `@{push}` ≠
+     `@{upstream}` : pas de bouton, `git push` à copier ; revérifié dans la file. Essai
+     d'invariant : fork, Gerrit, `--track main` (une poussée ne fait jamais avancer une branche
+     locale).
+  2. Commit et « Défaire » dans la file du dépôt (E1 vérifié là) ; « Défaire » pendant une
+     poussée attend sa fin, puis refuse (essai avec un crochet `pre-push` lent). Un seul état
+     occupé dans la vue.
+  3. Un texte tapé avant le départ différé de la rédaction n'est jamais remplacé.
+  4. Gestes groupés sans les fichiers « apparus depuis » ; aucun « tout » au-delà de 500.
+  5. Un succès de poussée se remet à zéro quand un commit arrive d'ailleurs.
+  6. Commandes à copier citées pour le shell, une par distant (Bobine ne choisit pas).
+  7. Déductions du message (`.txt`, `src/doc/`, `test_*.py`, `*Test.java`), gitmoji entier
+     (sélecteur de variante), pas de type doublé, une URL n'est pas un type.
+  8. « Remis » remis à zéro au tour suivant ; la borne de « Ce tour » envoyée au main, comparée
+     et refusée si elle diffère ; clés fixes dans le pupitre ; relectures avec génération et
+     moins fréquentes ; E1 avec chemins réels et revérifié dans la file ; refus locaux classés à
+     part ; le refus « rien à pousser » est dit.
+  9. e2e `git` (« apparu depuis » non pris par « Tout cocher ») et `commit-redige` (libellé du
+     pupitre) de nouveau significatives.
+  « Committer d'abord » (`commitMain`) reste hors de la file : il précède une fusion qui la prend
+  elle-même, une file imbriquée bloquerait.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »

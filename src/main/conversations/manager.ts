@@ -823,14 +823,16 @@ export class ConversationManager {
   async revertFile(
     id: string,
     path: string,
-    scope: 'all' | 'turn' = 'all'
+    scope: 'all' | 'turn' = 'all',
+    expectedStart?: number
   ): Promise<RevertOutcome> {
     const conversation = this.get(id)
     const { outcome, notice } = await revertChange(
       this.transcriptOf(conversation).items,
       path,
       conversation.record.workspace,
-      scope
+      scope,
+      expectedStart
     )
     this.onEvent(conversation, { type: 'notice', ...notice })
     return outcome

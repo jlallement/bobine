@@ -3,6 +3,7 @@
  * pendant un tour (E1), pour les conversations ordinaires ; branchés par `worktreeHandlers`.
  * Les arguments viennent du renderer : vérifiés ici.
  */
+import { realpathSync } from 'node:fs'
 import { t } from 'i18next'
 import type { IpcHandlers } from '@shared/ipc'
 import type { PushState } from '@shared/git-push'
@@ -36,7 +37,20 @@ export function busyIn(
 ): Listed | undefined {
   const own = ownId ? conversations.find((c) => c.id === ownId) : undefined
   if (own && own.status !== 'starting' && inTurn(own)) return own
-  return turnInFolder(conversations, folder)
+  // Chemins réels des deux côtés (revue B, 12) : un dossier ouvert par un lien compte aussi.
+  const real = conversations.map((c) =>
+    c.workspace ? { ...c, workspace: realPath(c.workspace) } : c
+  )
+  return turnInFolder(real, realPath(folder))
+}
+
+/** Chemin réel ; tel quel s'il n'existe pas. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
 }
 
 /** Refuse tant qu'un tour écrit dans ce dossier : « Committer », « Pousser », « Publier » (E1). */
@@ -86,13 +100,17 @@ export function folderPushHandlers(
     },
     'changes:push': async (id) => {
       const { conversation, folder, top } = await place(id)
-      assertIdle(deps().conversations(), top, conversation)
-      return deps().push.push(folder, conversation)
+      const idle = () => assertIdle(deps().conversations(), top, conversation)
+      idle()
+      // Revérifié dans la file, au moment même (revue B, 12).
+      return deps().push.push(folder, conversation, idle)
     },
     'changes:publish': async (id, request) => {
       const { conversation, folder, top } = await place(id)
-      assertIdle(deps().conversations(), top, conversation)
-      return deps().push.publish(folder, parsePublish(request), conversation)
+      const publish = parsePublish(request)
+      const idle = () => assertIdle(deps().conversations(), top, conversation)
+      idle()
+      return deps().push.publish(folder, publish, conversation, idle)
     }
   }
 }

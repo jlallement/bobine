@@ -106,6 +106,8 @@ export type PushRefusal =
   | 'timeout'
   /** Rien n'était plus à faire comme prévu (branche changée, déjà poussée…). */
   | 'changed'
+  /** git a refusé avant d'envoyer quoi que ce soit (référence locale, configuration). */
+  | 'local'
   | 'other'
 
 /** Issue d'une poussée ou d'une publication. */
@@ -148,6 +150,14 @@ export function pushRefusal(output: string, timedOut = false): PushRefusal {
     )
   ) {
     return 'network'
+  }
+  // Refus local de git, avant tout envoi (revue B, 13) : jamais pris pour un crochet.
+  if (
+    /src refspec .* does not match|does not match any|not a git repository|no configured push destination|invalid refspec|cannot lock ref|unable to push to unqualified destination/i.test(
+      output
+    )
+  ) {
+    return 'local'
   }
   // Un crochet `pre-push` qui échoue : git n'a rien envoyé (aucune ligne `To <distant>`).
   if (/failed to push some refs/i.test(output) && !/^To /m.test(output)) return 'hook'
