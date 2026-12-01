@@ -618,8 +618,12 @@ async function askEveryCommandChecks(ui) {
       await ui.closePanel()
       await ui.shot('318-b-toujours-demander-seconde-carte')
     }
+    // La carte suivante peut paraître aussitôt (second appel) : attendre que celle-ci soit
+    // répondue, pas qu'il n'y ait plus de carte (course vue sur GitHub, run 46747761660).
+    const answered = `document.querySelectorAll('[data-testid=elicitation-answer]').length`
+    const before = await ui.ev(answered)
     await ui.click(CHOICE(L('approvals.terminal.allow')))
-    await ui.waitFor(`!${QUESTIONS}`)
+    await ui.waitFor(`${answered} > ${before}`)
   }
   await ui.ev(`window.api.settings.setPreferences({ askEveryCommand: true })`)
   await ui.send('/scenario terminal-deux-fois')
