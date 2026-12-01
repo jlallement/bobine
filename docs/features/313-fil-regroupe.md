@@ -19,7 +19,7 @@ importante.
 
 1. Entrent dans le groupe : les réflexions (`agent_thought_chunk`), et une phrase de l'agent
    d'**une seule ligne**, d'au plus 200 caractères, sans liste, titre, bloc de code, citation,
-   tableau ni question. La phrase n'entre qu'**une fois terminée**, quand un outil la suit ;
+   tableau ni question (une annonce d'une ligne, « Let me check the test tooling: », entre). La phrase n'entre qu'**une fois terminée**, quand un outil la suit ;
    pendant qu'elle s'écrit, elle reste affichée normalement.
 2. La **dernière** phrase reste lisible sur la ligne du groupe : « 22 commandes · Je regarde le
    module 22. ».
@@ -185,3 +185,28 @@ importante.
   à la fin du tour, −50 px puis +54 px à 10 ms d'écart (plancher lâché, bas rattrapé), puis
   −54 px comme avant la 313 (fin de « Travaille… »). Le rendu du groupe et de son bilan est sorti
   dans `ToolGroupEntry.tsx` (taille de `Transcript`, fiche 089).
+- 2026-12-01 — **Seconde revue** (section « Seconde revue » de `revue-313.md`), traitée, essais
+  vus rouges puis verts. Commits : fusion de `1.4` (fiches 315, 317 ; conflits du CHANGELOG et de
+  l'index, les deux côtés gardés), puis les correctifs.
+  - *A, règle « : » retirée* : une annonce d'une ligne suivie d'un outil entre de nouveau (3 des 7
+    phrases réelles de Bob 2.0.6 qui précèdent un outil finissent par « : »). Essai inversé.
+  - *B, la réponse ne rejoint jamais le groupe* (décision du tech lead). **Écart à la consigne
+    littérale** : à la fin d'un tour, `stampReplies` date *tous* les textes du tour, pas seulement
+    la réponse ; « texte daté = réponse » ferait sortir toutes les phrases de leur groupe dès la fin
+    du tour. Règle retenue : la réponse est le dernier texte daté du tour (sinon, tour fini, son
+    dernier texte), même suivi d'outils ; elle garde pied, durée et copie. Un tour mal fini
+    (`endedBadly` : Arrêter, erreur, limite d'étapes) n'a pas de réponse et garde son groupe
+    entier. Conséquence assumée : un tour fini normalement sur des commandes, sans texte final,
+    voit sa dernière phrase sortir du groupe à la fin du tour (point 1 de la première revue
+    revu). Le pied sous le groupe (`ToolGroupEntry`) n'a plus d'usage : retiré. Essais :
+    `[u,t,t,« C'est fait… » (datée),t,t]` → `U[TT]M[TT]`, outils hors tour, tour interrompu,
+    rendu en lecture seule (durée, copie).
+  - *C, plancher* : la hauteur du contenu se lit sans ôter le plancher (bas du dernier élément,
+    plus ce que la colonne ajoute dessous, relevé quand le plancher n'agit pas) ; `min-height`
+    n'est écrit que quand le contenu passe sous le plancher, ou pour le lâcher. Essai : aucune
+    écriture pendant 10 changements qui font grandir le fil, au plus une en fin de tour.
+  - *D, outils en parallèle* : la phrase reste sur la ligne jusqu'à ce qu'un outil qui la suit
+    soit fini et qu'un autre soit arrivé après lui ; ensuite, la commande en cours, sans retour.
+    Les états ne font que finir et les outils que s'ajouter : la règle est monotone. Essai.
+  - *fil-e* : une phrase d'une ligne de 151 caractères (« Le module 11 importe `useThread`… »),
+    traduite ; essai de longueur dans `langue.test.ts`.
