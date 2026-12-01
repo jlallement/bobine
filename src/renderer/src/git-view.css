@@ -4,10 +4,11 @@
  * l'app ; repris des maquettes `docs/maquettes/1.4-git` (préfixe `mq-` là-bas, `git-` ici).
  */
 .git-view {
-  flex: 1;
+  /* Au moins la place qui reste (le pupitre en bas), et grandit avec la liste : le panneau défile,
+     le pupitre reste collé en bas (sticky) sur toute la hauteur de la vue. */
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  min-height: 0;
   container: gitview / inline-size;
 }
 
@@ -569,4 +570,13 @@
 }
 .changes-tab:has(.git-view) .changes-bar-actions {
   gap: 4px;
+}
+
+/* Un élément amené à l'écran (clavier, lien) ne passe ni sous l'en-tête collé en haut, ni sous le
+   pupitre collé en bas. */
+.changes-tab:has(.git-view) {
+  scroll-padding-top: 52px;
+}
+.changes-tab:has(.git-dock) {
+  scroll-padding-bottom: 140px;
 }

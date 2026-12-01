@@ -314,7 +314,9 @@ export function ChangesTab({
         setGitError(ipcErrorText(e))
       })
   }, [conversationId, discussion])
-  useEffect(() => refresh(), [refresh, finished])
+  // Fiche 312 : relue aussi quand le tour commence ou finit — un fichier écrit par une commande de
+  // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3).
+  useEffect(() => refresh(), [refresh, finished, agentStatus])
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh

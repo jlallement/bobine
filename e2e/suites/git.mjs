@@ -90,10 +90,13 @@ export async function gitSuite(scheme) {
         // ni « Ouvrir une PR » ni « Fusionner » hors worktree.
         const files = `[...document.querySelectorAll('[data-testid=changes-file]')]`
         const row = (path) => `${files}.find((r) => r.dataset.path === ${JSON.stringify(path)})`
-        const box = (path) => `${row(path)}.querySelector('[data-testid=changes-check]')`
+        const checkOf = (path) => `${row(path)}.querySelector('[data-testid=changes-check]')`
+        // L'état de la branche arrive après la liste : « Publier » attendu, pas supposé.
+        await ui.waitFor(`!!${ui.$('changes-publish')}`)
         check(
           (await ui.ev(`${files}.every((r) => !r.querySelector('input').checked)`)) &&
-            (await ui.ev(`!!${ui.$('changes-commit-empty')}`)) &&
+            // Pas de phrase d'attente : le pupitre propose déjà « Publier » (un seul distant).
+            (await ui.ev(`!!${ui.$('changes-publish')} && !${ui.$('changes-commit-empty')}`)) &&
             (await ui.ev(
               `[...document.querySelectorAll('[data-testid=git-section]')].map((s) => s.dataset.key).join()`
             )) === 'state:modified,state:new' &&
@@ -114,18 +117,18 @@ export async function gitSuite(scheme) {
         await ui.click(ui.$('git-mode-state'))
 
         // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
-        await ui.click(box('README.md'))
+        await ui.click(checkOf('README.md'))
         await ui.waitFor(`${ui.$('changes-commit-message')}?.value === 'docs: update README.md'`)
         const draft = `${ui.$('changes-commit-draft')}?.dataset.state`
         await ui.waitFor(`${draft} === 'agent'`, 15000)
         const message = `${ui.$('changes-commit-message')}.value`
         // Cocher puis décocher src/app.js : « les fichiers cochés ont changé », puis plus rien.
         const line = `${ui.$('changes-commit-draft')}.innerText`
-        await ui.click(box('src/app.js'))
+        await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
           `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
         )
-        await ui.click(box('src/app.js'))
+        await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
           `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
         )
@@ -191,11 +194,11 @@ export async function gitSuite(scheme) {
         await ui.ready()
         await ui.waitFor(`!!${ui.$('git-appeared')}`)
         check(
-          !(await ui.ev(`${box('tmp/essai-2.txt')}.checked`)),
+          !(await ui.ev(`${checkOf('tmp/essai-2.txt')}.checked`)),
           'E3 : un fichier apparu pendant la relecture n’est pas coché'
         )
         await ui.shot('312-apparu-depuis')
-        await ui.click(box('tmp/essai-2.txt'))
+        await ui.click(checkOf('tmp/essai-2.txt'))
         await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
         await ui.click(ui.$('changes-commit-confirm'))
         await ui.waitFor(`!!${ui.$('changes-push-button')}`)
