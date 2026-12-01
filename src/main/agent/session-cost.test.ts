@@ -276,3 +276,40 @@ describe('SessionCost', () => {
     })
   })
 })
+
+describe('SessionCost.defer : envois retenus jusqu’à la lecture du coût (fiche 317)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('le minuteur vise la lecture où il a été armé, jamais celle du tour suivant (revue R2)', () => {
+    vi.useFakeTimers()
+    // Coût jamais changé : la lecture de chaque tour court jusqu'à sa borne.
+    const { cost } = setup([undefined])
+    cost.watched = () => true
+    cost.turnEnded()
+    const first = vi.fn()
+    expect(cost.defer('queue', first)).toBe(true)
+    vi.advanceTimersByTime(3_000)
+    // Tour suivant (court) avant la fin de la première attente : sa propre lecture commence.
+    cost.turnEnded()
+    vi.advanceTimersByTime(3_001)
+    expect(first).toHaveBeenCalledTimes(1)
+    // L'attente du premier tour a dépassé sa borne ; celle du second doit encore retenir.
+    const second = vi.fn()
+    expect(cost.defer('queue', second)).toBe(true)
+    expect(second).not.toHaveBeenCalled()
+  })
+
+  it('clearDeferred (arrêt de l’agent) : rien ne part plus, plus rien n’est retenu (revue R3)', () => {
+    vi.useFakeTimers()
+    const { cost } = setup([undefined])
+    cost.watched = () => true
+    cost.turnEnded()
+    const run = vi.fn()
+    cost.defer('queue', run)
+    expect(cost.deferring).toBe(true)
+    cost.clearDeferred()
+    expect(cost.deferring).toBe(false)
+    vi.advanceTimersByTime(10_000)
+    expect(run).not.toHaveBeenCalled()
+  })
+})

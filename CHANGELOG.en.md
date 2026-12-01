@@ -8,6 +8,11 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - An agent that runs dozens of commands with a short sentence before each one no longer scrolls the thread at every command: the commands, those short sentences and the thinking fit on one line, “22 commands · Looking at module 22.”, and can be read again by expanding it. A failure is still shown on the line; the reply, questions, long texts, permission requests and the command you allowed stay in the thread; ⌘F opens the line that holds the sentence you’re looking for.
 
+### Fixes
+
+- Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
+- An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.

@@ -50,6 +50,36 @@ export const failureScenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'reseau-tentative-puis-arret': {
+    description:
+      'Panne réseau au premier envoi, puis la nouvelle tentative commence à répondre et, à Stop, échoue en panne réseau au lieu de répondre cancelled (fiche 317)',
+    steps: [
+      {
+        kind: 'flaky',
+        failures: 1,
+        fail: {
+          kind: 'fail',
+          data: { details: 'TypeError: fetch failed', cause: 'read ECONNRESET' }
+        },
+        then: [
+          {
+            kind: 'update',
+            update: {
+              sessionUpdate: 'agent_message_chunk',
+              content: { type: 'text', text: 'Je reprends… ' }
+            }
+          },
+          {
+            kind: 'fail-after-cancel',
+            fail: {
+              kind: 'fail',
+              data: { details: 'TypeError: fetch failed', cause: 'read ECONNRESET' }
+            }
+          }
+        ]
+      }
+    ]
+  },
   'silence-annulable': {
     description:
       'Commence à répondre puis ne dit plus rien pendant 10 min, mais s’arrête à Stop (agent qui attend un modèle injoignable sans le dire ; fiche 275)',

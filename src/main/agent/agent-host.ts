@@ -67,6 +67,7 @@ import { ProfileUpdates } from './profile-updates'
 import { compactCommandOf, isCompactionRequest } from './compaction'
 import { TurnRetry } from './turn-retry'
 import { TurnLimitWatch } from './turn-limit'
+import { InFlight } from './in-flight'
 import {
   NO_SESSION_SUPPORT,
   initializeParams,
@@ -135,8 +136,8 @@ export class AgentHost {
   private readonly queue = new MessageQueue()
   /** « Envoyer maintenant » : le tour en cours est annulé, puis la file part. */
   private sendNowPending = false
-  /** Lot de la file en préparation ; `taken` : rendu à l'hôte suivant (fiche 303). */
-  private inFlight: { messages: QueuedMessage[]; taken: boolean } | undefined
+  /** Lot de la file ou réponse tardive en préparation, rendu à l'hôte suivant (fiches 303, 317). */
+  private readonly flights = new InFlight()
   /** Un message est en préparation (pièces jointes lues) : l'agent est encore « prêt ». */
   private preparing = false
   /**
@@ -201,6 +202,7 @@ export class AgentHost {
     })
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
+    this.cost.watched = options.costWatched // Plafond suivi : la file attend le coût (fiche 317).
     this.updates = new ProfileUpdates(options.profile, options.workspace)
     this.subagents = new SubagentTracker(
       subagentTrackerOptions(options, this.cost.subagentOptions(), () => this.is('busy'))
@@ -230,6 +232,8 @@ export class AgentHost {
   }
 
   snapshot(): AgentSnapshot {
+    // Commande de compaction : celle que l'agent annonce, sinon celle du profil (fiche 039).
+    const compactCommand = compactCommandOf(this.commands, this.options.profile.compactCommand)
     return {
       status: this.status,
       detail: this.detail,
@@ -239,7 +243,7 @@ export class AgentHost {
         this.options.refusedModels
       ),
       commands: this.commands,
-      ...(this.compactCommand() ? { compactCommand: this.compactCommand() } : {}),
+      ...(compactCommand ? { compactCommand } : {}),
       promptCapabilities: this.promptCaps,
       ...(this.support.additionalDirectories ? { additionalDirectories: true } : {}),
       queued: this.queue.views(),
@@ -247,11 +251,6 @@ export class AgentHost {
       retry: this.retry.view(),
       ...this.quiet.view()
     }
-  }
-
-  /** Commande de compaction : celle que l'agent annonce, sinon celle du profil (fiche 039). */
-  private compactCommand(): string | undefined {
-    return compactCommandOf(this.commands, this.options.profile.compactCommand)
   }
 
   /** Outils de l'app que la session ouverte a reçus (fiche 099) ; `undefined` sans session. */
@@ -268,18 +267,27 @@ export class AgentHost {
     return this.support
   }
 
-  /** Ferme la session côté agent (s'il le permet) ; l'agent la garde dans son historique. */
+  /**
+   * Ferme la session côté agent (s'il le permet) ; l'agent la garde dans son historique. Bornée
+   * (fiche 317) : un agent qui ne répond pas fait échouer l'appel, et l'appelant l'arrête.
+   */
   async closeSession(): Promise<void> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.close) return
-    await connection.agent.request(methods.agent.session.close, { sessionId })
+    const call = connection.agent.request(methods.agent.session.close, { sessionId })
+    await race(this.failed ?? NEVER, this.timeout('sessionCloseMs'), 'session/close', call)
   }
 
-  /** Supprime la session de l'historique de l'agent (s'il le permet) ; rend vrai si c'est fait. */
+  /**
+   * Supprime la session de l'historique de l'agent (s'il le permet) ; rend vrai si c'est fait.
+   * Bornée comme la fermeture (fiche 317).
+   */
   async deleteSession(): Promise<boolean> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.delete) return false
-    return connection.agent.request(methods.agent.session.delete, { sessionId }).then(() => true)
+    const call = connection.agent.request(methods.agent.session.delete, { sessionId })
+    await race(this.failed ?? NEVER, this.timeout('sessionDeleteMs'), 'session/delete', call)
+    return true
   }
 
   /**
@@ -366,8 +374,12 @@ export class AgentHost {
     attachments: PromptAttachment[] = [],
     options: PromptOptions = {}
   ): Promise<void> {
-    // Un message en préparation compte comme une réponse (messages d'autres conversations).
-    if (this.status !== 'busy' && !this.preparing) return this.prompt(text, attachments, options)
+    // Un message en préparation compte comme une réponse (messages d'autres conversations). Un
+    // envoi qui attend la lecture du coût aussi (fiche 317) : le message passe derrière la file,
+    // et part avec elle (ou à la fin du tour de la réponse tardive retenue, qui la précède).
+    if (this.status !== 'busy' && !this.preparing && !this.cost.deferring) {
+      return this.prompt(text, attachments, options)
+    }
     if (options.context) throw new Error(t('agentHost.busy'))
     this.queue.add(text, attachments, options.from, options.askChildren, options.about)
     this.emitSnapshot()
@@ -375,11 +387,10 @@ export class AgentHost {
 
   /** Messages en attente retirés de cet hôte, pour le suivant (« Relancer », fiche 043). */
   takeQueued(): QueuedMessage[] {
-    // Lot en préparation (fiche 303) : rendu aussi, en premier ; il ne partira plus d'ici.
-    const flying = this.inFlight
-    this.inFlight = undefined
-    if (flying) flying.taken = true
-    return [...(flying?.messages ?? []), ...this.queue.drain()]
+    // Lot en préparation (fiche 303) : rendu aussi, en premier ; il ne partira plus d'ici. Puis
+    // les réponses tardives pas encore parties (fiche 317), dans l'ordre d'envoi de `settleTurn`.
+    const late = this.lateAnswers.splice(0).map((text) => ({ text, attachments: [] }))
+    return [...this.flights.take(), ...late, ...this.queue.drain()]
   }
 
   /** Messages en attente repris d'un hôte précédent ; ils partent à la demande de l'utilisateur. */
@@ -402,6 +413,8 @@ export class AgentHost {
   async sendNow(id: string): Promise<void> {
     this.queue.promote(id)
     if (this.status !== 'busy') {
+      // Réponse tardive retenue (lecture du coût, fiche 317) : plus ancienne, elle part en tête.
+      this.queue.adopt(this.lateAnswers, true)
       this.flushQueue(true)
       return
     }
@@ -477,7 +490,8 @@ export class AgentHost {
     // le début du premier message, Bob) ; le contexte de session, au premier message de la session
     // seulement (fiche 118), et après une compaction (fiche 182 : l'index a pu être résumé), qui
     // n'emporte pas ce qui attend le prochain message (réponses des travaux… : fiche 272).
-    const compaction = isCompactionRequest(text, this.compactCommand())
+    const command = compactCommandOf(this.commands, this.options.profile.compactCommand)
+    const compaction = isCompactionRequest(text, command)
     this.sessionContextDue = compaction ? 'compacted' : undefined
     const blocks = withContext(built.blocks, [
       options.askChildren && CHILDREN_REQUEST,
@@ -705,17 +719,13 @@ export class AgentHost {
    */
   private flushQueue(force = false): void {
     if (!this.is('ready') || this.preparing) return
+    if (!force && this.cost.defer('queue', () => this.flushQueue())) return
     if (!force && this.options.holdQueue?.()) return
     const batch = this.queue.takeBatch()
     if (!batch) return
     // Provenance, `/split`, travail visé (fiche 263) : ceux du premier message, tels quels.
     const { text, attachments, restore: _restore, messages, ...options } = batch
-    const flight = { messages, taken: false }
-    this.inFlight = flight
-    const claim = () => {
-      if (this.inFlight === flight) this.inFlight = undefined
-      return !flight.taken
-    }
+    const claim = this.flights.launch(messages)
     this.promptTurn(text, attachments, options, claim).catch((error: unknown) => {
       // Rendu à l'hôte suivant (« Relancer ») : ni remis ici, ni signalé.
       if (!claim()) return
@@ -787,10 +797,12 @@ export class AgentHost {
     this.starting = undefined
     this.stopWatch.clearCancel()
     this.cost.stopWatching()
+    this.cost.clearDeferred()
     this.replay.clear()
     this.retry.clear()
     this.quiet.clear()
     this.turnAuth.clear()
+    this.turnLimit.agentStopped()
     this.requests.cancelAll()
     this.appEndpoint.close()
     this.appTools.clear()
@@ -1393,11 +1405,24 @@ export class AgentHost {
     return appToolsServers(this.appEndpoint.url)
   }
 
+  /**
+   * Réponse tardive (à `ask_user`…) : elle part dès que l'agent est prêt, même après « Arrêter »
+   * (réponse explicite de l'utilisateur). Sauf quand la file elle-même attendrait (fiche 317) :
+   * plafond de coût atteint (`holdQueue`, elle partirait au-delà sans accord) ou dernier tour
+   * arrêté à la limite d'étapes (refusée, elle remplacerait le message à renvoyer). Elle rejoint
+   * alors la file, visible, et part avec elle (« Continuer », « Envoyer maintenant », tour suivant).
+   */
   private flushLateAnswer(): void {
-    if (!this.is('ready') || this.preparing) return
-    const next = this.lateAnswers.shift()
-    if (!next) return
-    this.promptTurn(next, [], {}, () => true).catch((error: unknown) => {
+    if (!this.is('ready') || this.preparing || this.lateAnswers.length === 0) return
+    if (this.cost.defer('late', () => this.flushLateAnswer())) return
+    if (this.turnLimit.reached || this.options.holdQueue?.()) {
+      this.queue.adopt(this.lateAnswers)
+      return this.emitSnapshot()
+    }
+    const next = this.lateAnswers.shift() ?? ''
+    const claim = this.flights.launch([{ text: next, attachments: [] }])
+    this.promptTurn(next, [], {}, claim).catch((error: unknown) => {
+      if (!claim()) return // Rendue à l'hôte suivant (« Relancer ») : ni signalée ici.
       this.options.emit({ type: 'notice', level: 'error', message: errorMessage(error) })
     })
   }

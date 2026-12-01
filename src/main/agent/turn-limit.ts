@@ -34,10 +34,16 @@ export class TurnLimitWatch {
   private reopened = false
   /** Prochaine ouverture de session : une session neuve, pour la limite. */
   private renewal = false
+  /**
+   * Le dernier tour s'est arrêté à la limite (fiche 317) : la session refuserait une réponse
+   * tardive, qui prendrait la place du message à renvoyer ; elle attend dans la file, comme elle.
+   */
+  reached = false
 
   turnStarted(sessionId: string, blocks: ContentBlock[]): void {
     this.turn = { sessionId, blocks }
     this.worked = false
+    this.reached = false
   }
 
   /** Mise à jour de la session pendant le tour. */
@@ -49,7 +55,8 @@ export class TurnLimitWatch {
   ended(stopReason: string, canReload: boolean): TurnLimitSeen | undefined {
     const reopened = this.reopened
     this.reopened = false
-    if (stopReason !== 'max_turn_requests') return undefined
+    this.reached = stopReason === 'max_turn_requests'
+    if (!this.reached) return undefined
     const refused = !this.worked
     return { refused, reopen: refused && canReload && !reopened }
   }
@@ -70,6 +77,16 @@ export class TurnLimitWatch {
     if (answer === 'reopen') this.reopened = true
     else this.renewal = true
     return turn
+  }
+
+  /**
+   * Agent arrêté (« Relancer », relance, confiance du dossier) : la session à sa limite n'est plus
+   * celle de l'hôte, `reached` retombe. Sauf pour « Rouvrir » ou « Nouvelle session » (`prepare`,
+   * juste avant l'arrêt) : le message refusé doit être renvoyé avant toute réponse tardive, qui
+   * attend dans la file jusqu'à la fin de ce tour (fiche 317).
+   */
+  agentStopped(): void {
+    if (!this.reopened && !this.renewal) this.reached = false
   }
 
   /** Session neuve à ouvrir (une fois) : pour la limite, au lieu de rouvrir la session. */
