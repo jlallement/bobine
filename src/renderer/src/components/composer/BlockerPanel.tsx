@@ -318,7 +318,7 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
         </form>
       )}
       {blocker.error && (
-        <div className="blocker-error" role="alert">
+        <div className="blocker-error" role="status" data-testid="blocker-auth-failed">
           {t('blocker.auth.failed', { error: blocker.error })}
         </div>
       )}

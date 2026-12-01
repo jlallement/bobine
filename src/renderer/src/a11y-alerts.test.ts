@@ -31,7 +31,6 @@ const ERRORS: [string, string][] = [
   ['./components/panel/ChildrenView.tsx', 'className="browser-error"'],
   ['./components/panel/WorktreeCleaned.tsx', 'data-testid="worktree-cleaned-error"'],
   ['./components/thread/WorkGroupFold.tsx', 'data-testid="work-group-fold-error"'],
-  ['./components/panel/PrCard.tsx', 'data-testid="pr-error"'],
   ['./components/panel/ChangesList.tsx', 'className="browser-error"'],
   ['./components/panel/ReviewFileDiff.tsx', 'className="browser-error"'],
   ['./components/settings/ProvidersSettings.tsx', 'data-testid="providers-file-error"'],
@@ -40,10 +39,9 @@ const ERRORS: [string, string][] = [
   ['./components/settings/McpSettings.tsx', 'className="mcp-test error"'],
   ['./components/settings/McpSettings.tsx', 'data-testid="mcp-file-error"'],
   ['./components/settings/MemoryEntryRow.tsx', 'className="memory-error"'],
-  ['./components/thread/WorkAnswer.tsx', 'data-testid="work-error"'],
   ['./components/files/FileView.tsx', 'data-testid="file-error"'],
   ['./components/files/FilesTab.tsx', 'data-testid="files-error"'],
-  ['./components/composer/BlockerPanel.tsx', 'className="blocker-error"'],
+  ['./components/composer/BlockerPanel.tsx', 'data-testid="api-key-error"'],
   ['./components/thread/ElicitationCard.tsx', 'className="field-error"'],
   ['./components/scheduled/TaskForm.tsx', 'className="field-error"'],
   ['./components/settings/CommandsSettings.tsx', 'id="command-name-rule"'],
@@ -62,5 +60,28 @@ describe('erreurs annoncées après une action (fiche 304)', () => {
     const tag = tags.filter((t) => t.includes(marker))
     expect(tag.length, `${file} : ${marker}`).toBeGreaterThan(0)
     for (const t of tag) expect(t, t).toContain('role="alert"')
+  })
+})
+
+/**
+ * États qui durent (revue de la fiche 321) : un compte rendu de travail en échec, le suivi d'une
+ * PR en erreur, une connexion refusée. Ils sont là dès qu'on rouvre l'écran : une alerte (annoncée
+ * à l'insertion) repartirait à chaque ouverture. Région polie `role="status"`, jamais `alert`.
+ */
+const STATES: [string, string][] = [
+  ['./components/thread/WorkAnswer.tsx', 'data-testid="work-error"'],
+  ['./components/panel/PrCard.tsx', 'data-testid="pr-error"'],
+  ['./components/composer/BlockerPanel.tsx', 'data-testid="blocker-auth-failed"']
+]
+
+describe('états qui durent : annoncés poliment, sans alerte', () => {
+  it.each(STATES)('%s : %s porte role="status"', (file, marker) => {
+    const tags = (sources[file] ?? '').match(/<(div|p|span)\b[^>]*>/g) ?? []
+    const tag = tags.filter((t) => t.includes(marker))
+    expect(tag.length, `${file} : ${marker}`).toBeGreaterThan(0)
+    for (const t of tag) {
+      expect(t, t).toContain('role="status"')
+      expect(t, t).not.toContain('role="alert"')
+    }
   })
 })
