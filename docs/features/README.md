@@ -309,7 +309,7 @@ chaque création ou changement de statut.
 | [309](309-pied-compact.md) | Densité compacte : les actions au survol d'une réponse (copier, heure) ne chevauchent plus le résumé replié des outils qui suit (1.3) | fait, en relecture | P2 |
 | [310](310-fondu-du-haut-par-page.md) | Fondu sous la barre de titre piloté par la page affichée : plus de bande sombre au repos sur Mon activité et Tâches planifiées après une discussion défilée (suite de la 270, 1.3) | fait, en relecture | P2 |
 | [311](311-details-visuels.md) | Détails visuels : haut des pages comme le fil, fondu d'Aurore sans couture, fenêtres et pages qui arrivent en douceur, saisie au focus à l'accent, message qui se pose, coche du plan qui se trace, états vides unifiés, diff pleine largeur, listes et segments habillés, carte de groupe hiérarchisée, thème en fondu, suggestions en 2 × 2 (1.3) | fait, en relecture | P2 |
-| [313](313-fil-regroupe.md) | Fil regroupé pendant un tour : la narration courte et les réflexions entre deux commandes entrent dans le groupe, la dernière phrase reste lisible sur sa ligne ; réponse, questions, textes longs, autorisations et commande autorisée restent dehors ; ⌘F ouvre le groupe (1.4) | en cours | P1 |
+| [313](313-fil-regroupe.md) | Fil regroupé pendant un tour : la narration courte et les réflexions entre deux commandes entrent dans le groupe, la dernière phrase reste lisible sur sa ligne ; réponse, questions, textes longs, autorisations et commande autorisée restent dehors ; ⌘F ouvre le groupe ; le fil ne rétrécit pas pendant un tour (1.4) | fait, en relecture | P1 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la

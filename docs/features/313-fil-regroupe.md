@@ -1,6 +1,6 @@
 # 313 — Le fil regroupé pendant un tour (narration courte dans le groupe)
 
-- **Statut** : en cours
+- **Statut** : fait, en relecture
 - **Dépend de** : 047, 086, 122, 193, 214, 261
 - **Agents** : les deux — générique (`agent_message_chunk`, `agent_thought_chunk`, `tool_call`),
   rien de propre à un agent
@@ -35,16 +35,16 @@ importante.
 
 ## Critères d'acceptation
 
-- [ ] Règle pure `groupTools` (narration comprise) testée règle par règle, et sur les traces du
+- [x] Règle pure `groupTools` (narration comprise) testée règle par règle, et sur les traces du
       dépôt (Bob 2.0.6, OpenCode 2.0.32, OpenCode 2.3).
-- [ ] Ligne du groupe : compte, dernière phrase, outil en cours ou état (échecs…).
-- [ ] Groupe déplié : phrases et réflexions à leur place, entre les commandes.
-- [ ] Commande autorisée par carte : seule, avec sa réponse ; la phrase qui précède la carte reste
+- [x] Ligne du groupe : compte, dernière phrase, outil en cours ou état (échecs…).
+- [x] Groupe déplié : phrases et réflexions à leur place, entre les commandes.
+- [x] Commande autorisée par carte : seule, avec sa réponse ; la phrase qui précède la carte reste
       dehors.
-- [ ] ⌘F trouve une phrase repliée dans un groupe : le groupe s'ouvre.
-- [ ] Mesure avant / après (scénarios `fil-a` à `fil-e`, outil de l'analyse) ; captures clair,
+- [x] ⌘F trouve une phrase repliée dans un groupe : le groupe s'ouvre.
+- [x] Mesure avant / après (scénarios `fil-a` à `fil-e`, outil de l'analyse) ; captures clair,
       sombre, Aurore ; film du tour.
-- [ ] Testé contre l'agent factice (scénarios `fil-*`), e2e touchées vertes.
+- [x] Testé contre l'agent factice (scénarios `fil-*`), e2e touchées vertes.
 
 ## Plan
 
@@ -72,3 +72,81 @@ importante.
 ## Journal
 
 - 2026-12-01 — Fiche créée, plan écrit (branche `1.4-313`, depuis `1.4`).
+- 2026-12-01 — Règle et rendu faits.
+  - `narration.ts` : `isShortSentence` (une ligne, ≤ 200 caractères, aucun début de titre, liste,
+    citation, tableau, bloc de code, règle, image ou HTML ; aucun `?` — latin, pleine chasse, arabe,
+    grec — hors du code en ligne), `isNarration` (toute réflexion non vide), `plainSentence` (la
+    phrase sans mise en forme en ligne, pour la ligne du groupe et la recherche).
+  - `groupTools(items, standalone, { live })` : un groupe porte `members` (outils et narration
+    dans l'ordre). La narration après un outil est tenue (`held`) et n'entre que si un outil
+    regroupable la suit ; sinon elle est rendue seule. La réponse de chaque tour (dernier texte
+    avant le message suivant de l'utilisateur, `turnReplies`) n'entre jamais ; pour le tour en
+    cours (`live`, la réponse s'écrit), sa dernière phrase n'est pas encore sa réponse. `Transcript`
+    ajoute à `standalone` les textes qui portent un pied ou une durée (fiche 261).
+  - Règle 5 : `groupable` refuse tout outil qui porte `permission` (carte posée : en attente,
+    répondue, refusée, annulée). Une autorisation donnée d'office par l'app (fiche 042) ne pose pas
+    de carte, son outil se regroupe. **Écart** : la marque « autorisée » est la ligne de réponse
+    existante de la carte (« ✓ Autoriser une fois », fiche 214), pas un nouveau texte ; un outil
+    refusé par une carte reste seul lui aussi (« ✕ Refuser »), au lieu de compter dans « N refusés »
+    d'un groupe (fiche 122) — rien de ce que l'utilisateur a décidé n'est replié.
+  - `ToolGroup` : « 22 commandes · Je regarde le module 22. » (sinon, l'outil en cours comme
+    avant), état et échecs à droite ; au dépliage, phrases (Markdown) et réflexions (repliées,
+    comme dans le fil) à leur place. Recherche (règle 6) : une phrase du groupe qui correspond à
+    `FindQueryContext` (insensible à la casse et aux accents, `findMatches`) ouvre le `<details>` ;
+    `useThreadFind` observe aussi l'attribut `open` pour recalculer les résultats. Seule la carte
+    d'outil qui change refait son rendu (`GroupedTool` mémoïsé) : un groupe narré compte vite 40
+    commandes.
+  - `pilote etat` : la ligne du groupe (avec sa phrase) était déjà lue ; `--json` compte en plus
+    `tools.narrations`.
+  - Tests : `narration.test.ts`, `tool-groups-narration.test.ts` (règles 1, 3, 5, réponse du tour,
+    pied, sous-agents, 200 suites tirées au hasard sans rien perdre ni déplacer),
+    `thread-grouping.trace.test.ts` (34 traces de Bob 2.0.6, OpenCode 2.0.32 et 2.3.0 : rien de
+    perdu, aucun groupe sans outil au bord, aucune carte ni réponse dans un groupe ; formes
+    relevées, ex. OpenCode 2.0.32 `>TM>{1}[TTMTT]M`, Bob 2.0.6 : la phrase avant la carte reste
+    dehors), `Transcript.narration.test.tsx` (règles 1 à 6 au rendu).
+  - e2e : suite `fil-regroupe` (fil-b : une ligne pendant et après le tour, 3 messages au lieu de
+    41, l'échec dit, 39 phrases au dépliage ; ⌘F « le module 17. » ouvre le groupe ; fil-e : phrase
+    d'avant la carte, texte long, question dehors, commande autorisée seule, 4 groupes) ; étape
+    « commandes narrées » de `parcours-longue` (scénario `fil-f-court`, sommaire inchangé).
+- 2026-12-01 — **Plancher du fil pendant un tour** (écart au plan, `useThreadScroll`). La mesure au
+  bas d'un fil déjà long a montré une oscillation : la phrase qui s'écrit est seule (règle 1), puis
+  rentre dans le groupe à l'arrivée de sa commande ; le fil perd une ligne, le navigateur borne le
+  défilement (−42 px), et la phrase suivante le fait remonter (+43 px), une fois par commande. La
+  colonne garde désormais sa plus grande hauteur du tour (`min-height`, par largeur et par
+  conversation), libérée à la fin du tour ; la hauteur gardée sous le pointeur ou pendant un appui
+  (fiche 250) retombe sur ce plancher, pas à zéro. Limite connue : replier à la main un pli pendant
+  un tour laisse un blanc sous la fin du fil jusqu'à la fin du tour. `App` passe `busy`. Tests :
+  `useThreadScroll.test.ts` (plancher, fin de tour, autre conversation, autre largeur).
+- 2026-12-01 — **Mesures** (pilote isolé, profil temporaire, agent factice, verrou
+  `.e2e-lock` ; outil `mesure-tour.mjs` de l'analyse, copie corrigée pour un fil qui a déjà un
+  « Bilan »). Fenêtre 1280 × 820, fil visible 768 px. Résultats et films dans
+  `~/Dev/bobine-oss-wt/313-revue/` (`mesures/{avant,apres}/<scénario>/`, `captures/`,
+  `film-fil-b-avant-gauche-apres-droite.mp4`).
+
+  | Forme (40 commandes, la 23e en échec) | Avant : lignes, sauts | Après : lignes, sauts |
+  |---|---|---|
+  | A. commandes seules | 3, 0 | 3, 0 |
+  | B. phrase + commande | 82, 74 | **4, 0** |
+  | C. réflexion + commande | 82, 74 | **3, 0** (l'outil compte encore 40 `details.thought`, repliés dans le groupe) |
+  | D. une phrase toutes les 5 commandes | 18, 10 | **4, 0** |
+  | B au bas d'un fil déjà long | — | sans plancher : ±42 px par commande ; avec : **aucun défilement pendant les 40 commandes** (7 descentes et 2 montées, toutes à l'envoi et à la fin du tour) |
+
+  « Avant » compte 82 lignes et non 81 (analyse) : chaque texte des scénarios a son `messageId`,
+  l'introduction n'est plus collée à la première phrase ; 74 sauts et non 38 pour la même raison
+  (phrase et commande arrivent chacune seule). E : « Le module 9 garde un cache périmé : je le
+  supprime. » au-dessus de la carte, `rm -rf` seul avec « ✓ Autoriser une fois », texte long et
+  question dans le fil, 4 groupes.
+- 2026-12-01 — **e2e** (en local, macOS, clair et sombre, sous le verrou) : `fil-regroupe`,
+  `long-thread`, `history` (recherche), `autorisation-commande`, `permissions`, `sommaire`,
+  `repere`, `degrade-haut`, `parcours-longue`, `fil-outils-mcp`, `debordements` : 22 sur 22 verts
+  après deux corrections d'essais. `fil-regroupe` lançait la recherche par le processus principal
+  sans `--inspect` ; `repere` se servait de `fil-long` pour avoir un fil haut, or ses 300 outils
+  et leurs « Étape N : je continue. » tiennent désormais sur une ligne (le cas même de la fiche) :
+  le groupe y est déplié. Captures dans `e2e/captures/fil-regroupe-*` (copiées dans
+  `313-revue/captures-e2e/`), regardées. **Pas fait** : les suites sur GitHub (`e2e.yml`,
+  macOS + Linux) — rien n'est poussé, au tech lead de les lancer. `styles.css` touché : `--changed`
+  demande toutes les suites (249 passes), seule la liste ci-dessus a été jouée.
+- 2026-12-01 — **Reste à décider** : le seuil de 200 caractères n'a pas été réglé sur un long tour
+  réel de Bob ni d'OpenCode (pas de vrai modèle ici, journaux de l'utilisateur non lus) ; les traces
+  du dépôt montrent des phrases de 15 à 106 caractères. L'anglais des phrases des scénarios `fil-*`
+  n'est pas dans `langue.mts` : en `--lang en`, l'agent factice les dit en français.
