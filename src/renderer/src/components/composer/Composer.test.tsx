@@ -911,6 +911,8 @@ describe('modèle à choisir (fiche 314)', () => {
     })
     const button = screen.getByTestId('queued-send-now') as HTMLButtonElement
     expect(button.disabled).toBe(true)
+    // Grisé, il dit pourquoi aux lecteurs d'écran aussi, pas « Envoyer maintenant ».
+    expect(button.getAttribute('aria-label')).toBe(i18next.t('queued.chooseModelFirst'))
     fireEvent.click(button)
     expect(t.onSendNow).not.toHaveBeenCalled()
   })

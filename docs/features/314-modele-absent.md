@@ -133,3 +133,11 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
 - 2026-12-01 : fusion de `1.4` (fiches 315, 317). `agent-host.ts` dépassait alors son plafond de
   1050 lignes : la requête `session/new` sort dans `session-requests.ts` (`newSessionRequest`), et
   les paramètres communs à l'ouverture et à la réouverture dans `sessionParams()`.
+- 2026-12-02 : revue finale (`revue-314-final.md`), trois points, chacun avec un essai rouge puis
+  vert :
+  - réponse tardive à `ask_user` quand le modèle est à choisir : elle était retirée de l'attente
+    puis refusée par `promptTurn`, donc perdue ; elle rejoint désormais la file comme sous le
+    plafond de coût (`flushLateAnswer`) et part au choix du modèle (scénario
+    `modele-absent-question`, essai dans `agent-host-late-answers.test.ts`) ;
+  - texte anglais de l'essai : « The test runs in an empty folder… » ;
+  - « Envoyer maintenant » grisé pendant un tour : son nom accessible reprend l'infobulle.

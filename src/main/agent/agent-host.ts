@@ -1417,13 +1417,14 @@ export class AgentHost {
    * Réponse tardive (à `ask_user`…) : elle part dès que l'agent est prêt, même après « Arrêter »
    * (réponse explicite de l'utilisateur). Sauf quand la file elle-même attendrait (fiche 317) :
    * plafond de coût atteint (`holdQueue`, elle partirait au-delà sans accord) ou dernier tour
-   * arrêté à la limite d'étapes (refusée, elle remplacerait le message à renvoyer). Elle rejoint
-   * alors la file, visible, et part avec elle (« Continuer », « Envoyer maintenant », tour suivant).
+   * arrêté à la limite d'étapes (refusée, elle remplacerait le message à renvoyer), ou modèle à
+   * choisir (fiche 314 : refusée, elle serait perdue). Elle rejoint alors la file, visible, et part
+   * avec elle (« Continuer », « Envoyer maintenant », choix du modèle, tour suivant).
    */
   private flushLateAnswer(): void {
     if (!this.is('ready') || this.preparing || this.lateAnswers.length === 0) return
     if (this.cost.defer('late', () => this.flushLateAnswer())) return
-    if (this.turnLimit.reached || this.options.holdQueue?.()) {
+    if (this.turnLimit.reached || this.options.holdQueue?.() || this.missing.pending()) {
       this.queue.adopt(this.lateAnswers)
       return this.emitSnapshot()
     }
