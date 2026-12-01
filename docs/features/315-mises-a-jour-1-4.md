@@ -50,6 +50,18 @@ Un commit par lot. Aucune nouvelle dépendance ; seulement les montées listées
 | `@types/react` | 19.3.0 | **19.3.3** | 2026-11-25 | non (types) |
 | `@agentclientprotocol/sdk` (lot B) | 2.9.1 | **2.12.0** (schéma 1.35) | 2026-11-24 | main |
 
+**Dépendances transitives** (lockfile, toutes d'outillage, rien de livré de plus) :
+
+- **Nouvelle** : `napi-windows-process-start-time@0.1.0` (MIT), dépendance **facultative** de
+  Vite 8.4, binaire natif précompilé pour Windows seulement (`os: [win32]`, x64 et arm64), sans
+  script d'installation : rien à ajouter à `allowBuilds`. Non installée sur macOS et Linux.
+- **Montées** : `postcss` 8.5.32 → 8.5.34 (Vite) ; `source-map-js` 1.3.0 ajoutée à côté de la
+  1.2.2 (gardée) ; `rolldown` 1.2.19 → 1.3.4 et `@oxc-project/types` 0.156.0 → 0.160.0 ;
+  `ast-v8-to-istanbul` 1.0.7 → 1.0.8 (couverture).
+- **Retirées** : la chaîne WebAssembly de rolldown 1.2.19 (`@emnapi/core` et `@emnapi/runtime`
+  2.0.0-beta.2, `@emnapi/wasi-threads` 2.2.0, `@napi-rs/wasm-runtime` 1.2.6,
+  `@tybys/wasm-util` 0.10.4), plus une entrée orpheline `ignore@7.0.14`.
+
 Mermaid 12.4.1 et lucide-react 1.85.0, publiées le jour même (2026-12-01), ne sont pas prises :
 la feuille de route vise 12.4 et le délai de pnpm (ADR-0057, point 2) les écarterait.
 

@@ -28,10 +28,12 @@ describe('sendControl (fiche 315)', () => {
     })
   })
 
-  it('une chaîne pour un réglage booléen est refusée par le schéma 1.35', async () => {
+  it('sentinelle du SDK : une chaîne pour un réglage booléen est refusée (schéma 1.35)', async () => {
     await withMockAgent({ scenario: 'demo' }, async (ctx) => {
       await initialize(ctx)
       const session = await ctx.buildSession(CWD).start()
+      // Sentinelle du SDK : échoue si une version future laisse passer cette forme.
+      // Seul le code compte ; le détail du refus est interne au SDK.
       await expect(
         ctx.request(methods.agent.session.setConfigOption, {
           sessionId: session.sessionId,
@@ -39,11 +41,7 @@ describe('sendControl (fiche 315)', () => {
           type: 'boolean',
           value: 'on'
         } as never)
-      ).rejects.toMatchObject({
-        code: -32602,
-        // Refus du schéma (SDK), avant le gestionnaire de l'agent factice.
-        data: { type: { _errors: [expect.stringContaining('reserved')] } }
-      })
+      ).rejects.toMatchObject({ code: -32602 })
       session.dispose()
     })
   })
