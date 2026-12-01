@@ -52,16 +52,24 @@ export async function undoLastCommit(
   if (moved.code !== 0) throw new Error(t('worktreeCycle.error.notLast'))
 }
 
-/** Chemin réel d'un fichier, même supprimé (son dossier réel, puis son nom). */
+/**
+ * Chemin réel d'un fichier coché : son dossier réel, puis son nom. Le fichier lui-même n'est jamais
+ * résolu : un lien symbolique coché est committé comme lien, pas comme sa cible (seconde revue A,
+ * 3c). Vaut aussi pour un fichier supprimé.
+ */
 function realFile(path: string): string {
+  try {
+    return join(realpathSync(dirname(path)), basename(path))
+  } catch {
+    return path
+  }
+}
+
+function realDir(path: string): string {
   try {
     return realpathSync(path)
   } catch {
-    try {
-      return join(realpathSync(dirname(path)), basename(path))
-    } catch {
-      return path
-    }
+    return path
   }
 }
 
@@ -85,7 +93,7 @@ export async function extraFiles(
     hash
   ])
   if (top.code !== 0 || files.code !== 0) return []
-  const root = realFile(nativeGitPath(text(top.stdout)))
+  const root = realDir(nativeGitPath(text(top.stdout)))
   const picked = new Set(chosen.map((p) => relative(root, realFile(p)).split(sep).join('/')))
   return files.stdout
     .toString('utf8')

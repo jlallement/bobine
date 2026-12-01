@@ -3,14 +3,22 @@
  * `origin` nu local.
  */
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { t } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from '../simulator/run'
 import { FolderPush } from './folder-push'
-import { busyIn, folderPushHandlers } from './folder-push-ipc'
+import { busyIn, folderPushHandlers, ignoresCase } from './folder-push-ipc'
 import { WorktreeCycle } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 
@@ -124,6 +132,30 @@ describe('busyIn (E1)', () => {
     expect(busyIn(list as never, '/repo', 'c1')).toBeUndefined()
     expect(busyIn([{ ...list[0], status: 'busy' }] as never, '/repo', 'c1')?.id).toBe('c1')
     expect(busyIn([...list, conversation('x', '/repo/x', 'busy')] as never, '/repo')?.id).toBe('x')
+  })
+})
+
+describe('ignoresCase (seconde revue A, 3d)', () => {
+  const stat = (files: Record<string, number>) =>
+    ((path: string) => {
+      const ino = files[path]
+      if (ino === undefined) throw new Error('ENOENT')
+      return { dev: 1, ino }
+    }) as never
+  it('même fichier dans l’autre casse : volume insensible ; deux fichiers, ou absent : sensible', () => {
+    expect(ignoresCase('/Depot', stat({ '/Depot': 7, '/dEPOT': 7 }))).toBe(true)
+    expect(ignoresCase('/Depot', stat({ '/Depot': 7, '/dEPOT': 8 }))).toBe(false)
+    expect(ignoresCase('/Depot', stat({ '/Depot': 7 }))).toBe(false)
+    expect(ignoresCase('/123', stat({ '/123': 7 }))).toBe(false)
+  })
+  it('E1 : sur un volume sensible à la casse, `Repo` et `repo` sont deux dossiers', () => {
+    const dir = tmp('bob-casse-')
+    const upper = join(dir, 'Repo')
+    mkdirSync(upper)
+    // Sensible à la casse : « repo » est un autre dossier (ou n'existe pas) ; sinon, le même.
+    const sensitive = !ignoresCase(upper)
+    const list = [conversation('b', join(dir, 'repo'), 'busy')]
+    expect(busyIn(list as never, upper)?.id).toBe(sensitive ? undefined : 'b')
   })
 })
 

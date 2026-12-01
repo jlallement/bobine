@@ -2267,7 +2267,8 @@
         "nothing": "Nothing left to push: the branch is no longer tracked, or it is already up to date.",
         "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
         "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
-        "worktree": "In a worktree, the cycle bar pushes the branch with its PR."
+        "worktree": "In a worktree, the cycle bar pushes the branch with its PR.",
+        "redirected": "This branch can’t be pushed from here: it tracks a branch other than its own, or a remote set up separately. Nothing was sent. Refresh the view for the command to copy."
       },
       "button": "Push",
       "ahead_one": "{{count}} commit to push to <mono>{{upstream}}</mono>",

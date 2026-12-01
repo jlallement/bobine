@@ -3,7 +3,8 @@
  * pendant un tour (E1), pour les conversations ordinaires ; branchés par `worktreeHandlers`.
  * Les arguments viennent du renderer : vérifiés ici.
  */
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { t } from 'i18next'
 import type { IpcHandlers } from '@shared/ipc'
 import type { PushState } from '@shared/git-push'
@@ -46,17 +47,44 @@ export function busyIn(
 }
 
 /**
- * Chemin réel, tel quel s'il n'existe pas ; en minuscules sous macOS, dont le système de fichiers
- * ignore la casse par défaut (`realpath` y garde la casse demandée).
+ * Chemin réel, tel quel s'il n'existe pas ; en minuscules seulement sur un volume qui ignore la
+ * casse (`realpath` y garde la casse demandée). Sur un volume sensible à la casse, `Repo` et `repo`
+ * restent deux dossiers (seconde revue A, 3d).
  */
 function realPath(path: string): string {
-  let real = path
-  try {
-    real = realpathSync.native(path)
-  } catch {
-    // Dossier absent : le chemin tel quel.
+  // Dossier absent : son plus proche parent existant, résolu, puis le reste tel quel.
+  let base = path
+  let rest = ''
+  for (;;) {
+    try {
+      const real = realpathSync.native(base)
+      const full = rest ? join(real, rest) : real
+      return ignoresCase(real) ? full.toLowerCase() : full
+    } catch {
+      const parent = dirname(base)
+      if (parent === base) return path
+      rest = rest ? join(basename(base), rest) : basename(base)
+      base = parent
+    }
   }
-  return process.platform === 'darwin' ? real.toLowerCase() : real
+}
+
+/**
+ * Le volume de ce chemin ignore-t-il la casse ? Oui si le même chemin, casse inversée, désigne le
+ * même fichier (même volume, même inode). Chemin absent ou sans lettre : non.
+ */
+export function ignoresCase(path: string, stat: typeof statSync = statSync): boolean {
+  const other = [...path]
+    .map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()))
+    .join('')
+  if (other === path) return false
+  try {
+    const a = stat(path)
+    const b = stat(other)
+    return a.dev === b.dev && a.ino === b.ino
+  } catch {
+    return false
+  }
 }
 
 /** Refuse tant qu'un tour écrit dans ce dossier : « Committer », « Pousser », « Publier » (E1). */

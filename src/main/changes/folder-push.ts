@@ -191,7 +191,11 @@ export class FolderPush {
         !state.upstreamRemote ||
         !state.remotes.includes(state.upstreamRemote)
       ) {
-        return this.changed(t('changes.push.error.nothing'))
+        // A1/A2 (seconde revue A) : une vue périmée a montré « Pousser » là où il faut la commande
+        // à la main ; le refus le dit au lieu de « plus rien à pousser ».
+        return this.changed(
+          t(state?.redirected ? 'changes.push.error.redirected' : 'changes.push.error.nothing')
+        )
       }
       const merge = await this.exec(cwd, ['config', '--get', `branch.${state.branch}.merge`])
       if (merge.code !== 0) return this.changed(t('changes.push.error.nothing'))

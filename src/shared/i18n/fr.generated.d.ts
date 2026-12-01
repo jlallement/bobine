@@ -2329,6 +2329,7 @@ export type FrResources = {
         readonly changed: 'La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.'
         readonly confirm: '{{branch}} est une branche principale : la publication demande une confirmation.'
         readonly worktree: 'Dans un worktree, la barre du cycle pousse la branche avec sa PR.'
+        readonly redirected: 'Cette branche ne se pousse pas d’ici : elle suit une autre branche que la sienne, ou un dépôt réglé à part. Rien n’a été envoyé. Actualisez la vue pour la commande à copier.'
       }
       readonly button: 'Pousser'
       readonly ahead_one: '{{count}} commit à pousser vers <mono>{{upstream}}</mono>'
