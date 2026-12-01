@@ -2,6 +2,27 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.3.0 — 1er décembre 2026
+
+Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.
+
+Depuis la 1.2.0, la 1.3 réunit ce qu’ont apporté ses préversions. L’essentiel :
+
+- **Navigateur : taille d’écran et thème** : voir la page comme sur un téléphone, une tablette ou
+  un portable, à une taille libre, tournée, en clair ou en sombre.
+- **Figma en un clic, avec OpenCode** : Réglages › Serveurs MCP › OpenCode › « Connecter Figma ».
+- **Skills Office dans une Discussion** (macOS) : l’agent lit et produit des Word, Excel,
+  PowerPoint et PDF propres.
+- **Un accueil qui vous attend** : l’astuce du jour, ce qui attend dans vos autres conversations
+  pendant votre absence, et les raccourcis visibles en maintenant ⌘ (Ctrl sous Linux et Windows).
+- **Fichiers, fusions et commandes plus sûrs** : la remise des fichiers n’écrit plus hors du
+  dossier de la conversation, aucun commit n’est perdu en nettoyant sans votre accord, les
+  conflits binaires ou de suppression ne sont plus tranchés en silence, et une commande refusée ne
+  passe plus en se cachant.
+- **Moins de coûts à l’écran**, et des lecteurs d’écran mieux servis.
+- **Des détails visuels plus soignés** : la zone de saisie flotte au-dessus du fil, les fenêtres
+  et les cartes s’animent en douceur, sauf si vous avez demandé de réduire les animations.
+
 ## 1.3.0-rc.3 — 1er décembre 2026
 
 ### Amélioré

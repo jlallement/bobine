@@ -2,6 +2,28 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.3.0 — December 1, 2026
+
+Final release of 1.3: the content of 1.3.0-rc.3, unchanged.
+
+Since 1.2.0, 1.3 brings together what its pre-releases added. The essentials:
+
+- **Browser: screen size and theme**: see the page as on a phone, a tablet or a laptop, at a
+  custom size, rotated, in a light or dark theme.
+- **Figma in one click, with OpenCode**: Settings › MCP servers › OpenCode › “Connect Figma”.
+- **Office skills in a chat** (macOS): the agent reads and writes clean Word, Excel, PowerPoint
+  and PDF files.
+- **A home screen that keeps you posted**: the tip of the day, what is waiting in your other
+  conversations while you were away, and shortcuts shown while you hold ⌘ (Ctrl on Linux and
+  Windows).
+- **Safer files, merges and commands**: restoring files no longer writes outside the
+  conversation’s folder, cleaning up never loses commits without your consent, binary or
+  deletion conflicts are no longer settled silently, and a refused command no longer slips
+  through in disguise.
+- **Fewer costs on screen**, and better support for screen readers.
+- **Visual polish**: the message box floats over the thread, dialogs and cards move smoothly,
+  unless you asked to reduce motion.
+
 ## 1.3.0-rc.3 — December 1, 2026
 
 ### Improved
