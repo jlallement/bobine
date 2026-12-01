@@ -163,7 +163,18 @@ export const TIMEOUTS = {
    * Un message envoyé dès la relance attend au plus ce délai le rejeu de `session/load` (fil
    * gardé, fiche 121) ; au-delà, il part quand même.
    */
-  replayWaitMs: 2_000
+  replayWaitMs: 2_000,
+  /**
+   * Réponse à `session/close` (fiche 317) : sans elle, un agent qui ne répond pas à la fermeture
+   * n'était jamais arrêté (conversation archivée ou mise en veille). Au-delà, l'appel échoue et
+   * l'appelant arrête le processus.
+   */
+  sessionCloseMs: 10_000,
+  /**
+   * Réponse à `session/delete` (fiche 317) : même borne que la suppression d'une conversation
+   * (`AGENT_DELETE_TIMEOUT_MS`), qui garde la sienne.
+   */
+  sessionDeleteMs: 20_000
 }
 
 export interface PromptOptions {

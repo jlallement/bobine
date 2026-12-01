@@ -268,18 +268,27 @@ export class AgentHost {
     return this.support
   }
 
-  /** Ferme la session côté agent (s'il le permet) ; l'agent la garde dans son historique. */
+  /**
+   * Ferme la session côté agent (s'il le permet) ; l'agent la garde dans son historique. Bornée
+   * (fiche 317) : un agent qui ne répond pas fait échouer l'appel, et l'appelant l'arrête.
+   */
   async closeSession(): Promise<void> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.close) return
-    await connection.agent.request(methods.agent.session.close, { sessionId })
+    const call = connection.agent.request(methods.agent.session.close, { sessionId })
+    await race(this.failed ?? NEVER, this.timeout('sessionCloseMs'), 'session/close', call)
   }
 
-  /** Supprime la session de l'historique de l'agent (s'il le permet) ; rend vrai si c'est fait. */
+  /**
+   * Supprime la session de l'historique de l'agent (s'il le permet) ; rend vrai si c'est fait.
+   * Bornée comme la fermeture (fiche 317).
+   */
   async deleteSession(): Promise<boolean> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.delete) return false
-    return connection.agent.request(methods.agent.session.delete, { sessionId }).then(() => true)
+    const call = connection.agent.request(methods.agent.session.delete, { sessionId })
+    await race(this.failed ?? NEVER, this.timeout('sessionDeleteMs'), 'session/delete', call)
+    return true
   }
 
   /**
