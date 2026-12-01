@@ -7,6 +7,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Corrections
 
 - Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
+- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 
 ## 1.3.0 — 1er décembre 2026
 
