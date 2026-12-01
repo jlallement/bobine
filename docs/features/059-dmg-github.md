@@ -102,3 +102,6 @@ sur le quota gratuit (≈ 200 minutes de Mac par mois).
   `main`, une préversion `v1.3.*` de la branche `1.3` ; la finale d'une ligne se fusionne d'abord
   dans `main` ; `v1.0.*` et `v1.1.*` sont refusés. Une finale est « Latest », une préversion
   jamais. Procédure inchangée sinon : pousser la branche de la ligne, puis le tag.
+- 2026-12-01 — 1.3.0 finale (ADR-0080) : `1.3` fusionnée dans `main` ; un tag `v1.3.*` part de
+  `main`, une préversion `v1.4.*` de la branche `1.4` ; `v1.2.*` est refusé (ligne close), comme
+  `v1.0.*` et `v1.1.*`. Procédure inchangée.

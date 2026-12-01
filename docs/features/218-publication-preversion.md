@@ -129,6 +129,16 @@ Fichiers :
   `scripts/release-lines.test.ts` joue le vrai script du `guard` (bash, `git` simulé) pour
   chaque cas, et lit les déclencheurs de `ci.yml`, `e2e.yml`, `electron-floor.yml`. Non prouvé
   sur GitHub : premier tag `v1.2.*` depuis `main`, premier tag `v1.3.*` depuis `1.3`.
+- 2026-12-01 — 1.3.0 finale (règle de l'ADR-0080, point 3, sans nouvel ADR) : contenu de la
+  1.3.0-rc.3, `1.3` fusionnée dans `main` par avance rapide (`main` en est un ancêtre), puis tag
+  `v1.3.0` sur `main`. `guard` : `v1.3.*` ← `main` (finales, correctifs et leurs préversions) ;
+  préversions `v1.4.*-<suffixe>` ← `1.4` ; finale `v1.4.*` refusée depuis `1.4` ; `v1.0.*`,
+  `v1.1.*` et `v1.2.*` refusés (lignes closes) ; toute autre ligne refusée. `ci.yml` sur les
+  poussées de `main` et `1.4` (plus `1.3`). `scripts/release-lines.test.ts` suit la nouvelle
+  table (dont `v1.3.0` accepté sur un commit présent sur `main` et `1.3`) ; contrôles du `guard`
+  (version, branche) rejoués en local sur un clone où `origin/main` est avancé jusqu'au commit
+  de la 1.3.0 : acceptés ; refusés tant que `main` n'est pas avancée. Non prouvé sur GitHub :
+  tag `v1.3.0` sur `main`, premier tag `v1.4.*` depuis `1.4`.
 
 ## Écarts au plan
 
