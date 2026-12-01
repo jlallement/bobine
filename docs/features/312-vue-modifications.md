@@ -165,6 +165,17 @@ ADR, CHANGELOG.
 - 2026-12-01 (décision de l'utilisateur) : « Tout cocher » visible dans la ligne d'état
   (`git-check-shown`), essais de composants et captures `312-*-10-tout-cocher`.
 
+- 2026-12-01 (règle absolue de l'utilisateur : ne jamais perdre de code, ne jamais effacer ni
+  réécrire sur un distant) : essai d'invariant `folder-push-invariant.test.ts`, contre un `origin`
+  nu local. Après chaque opération de la vue (commit, « Défaire », « Pousser », « Publier »,
+  réussis ou refusés, dont une branche distante qui a divergé), aucune référence distante n'a
+  disparu ni reculé, aucun commit atteignable ne l'est plus (sauf celui que « Défaire » annonce,
+  ses modifications gardées), et aucune commande lancée ne force, ne supprime ni ne pousse en `+`
+  ou `:`. « Publier » ne lance qu'un `git push --porcelain -u <distant> refs/heads/<branche>`.
+  Hors de cette fiche, le nettoyage d'un worktree après une PR fusionnée supprime encore la branche
+  distante (`deleteRemoteBranch`, `--force-with-lease`, fiche 176 et revue 0.9.1, D19) : signalé,
+  non modifié ici.
+
 ### Écarts au plan et aux maquettes
 
 - **⌘A au-delà de 500 fichiers** : la note de la maquette (E4) ne voulait plus aucun « tout » ;
