@@ -2319,6 +2319,14 @@ export type FrResources = {
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
+    readonly push: {
+      readonly error: {
+        readonly nothing: 'Plus rien à pousser : la branche n’est plus suivie, ou elle est déjà à jour.'
+        readonly changed: 'La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.'
+        readonly confirm: '{{branch}} est une branche principale : la publication demande une confirmation.'
+        readonly worktree: 'Dans un worktree, la barre du cycle pousse la branche avec sa PR.'
+      }
+    }
   }
   readonly install: {
     readonly title: 'Installer Bobine'

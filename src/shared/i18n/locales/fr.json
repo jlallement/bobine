@@ -2358,7 +2358,15 @@
     "someNoTotals_other": "{{count}} sans totaux",
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
-    "someBinary_other": "{{count}} binaires"
+    "someBinary_other": "{{count}} binaires",
+    "push": {
+      "error": {
+        "nothing": "Plus rien à pousser : la branche n’est plus suivie, ou elle est déjà à jour.",
+        "changed": "La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.",
+        "confirm": "{{branch}} est une branche principale : la publication demande une confirmation.",
+        "worktree": "Dans un worktree, la barre du cycle pousse la branche avec sa PR."
+      }
+    }
   },
   "install": {
     "title": "Installer Bobine",

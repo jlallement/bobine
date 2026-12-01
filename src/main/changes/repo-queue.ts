@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 /**
  * File d'attente par dépôt (fiche 301) : les fusions d'un même dépôt passent l'une après l'autre.
  * Deux fusions simultanées dans une base non extraite lisaient la même tête, et la seconde effaçait
@@ -5,6 +7,16 @@
  */
 export class RepoQueue {
   private readonly tails = new Map<string, Promise<void>>()
+
+  /** Dans la file du dépôt de `cwd` : la clé est son dossier git commun (worktrees compris). */
+  async inRepo<T>(
+    git: (args: string[]) => Promise<{ stdout: Buffer }>,
+    cwd: string,
+    action: () => Promise<T>
+  ): Promise<T> {
+    const common = (await git(['rev-parse', '--git-common-dir'])).stdout.toString('utf8').trim()
+    return this.run(resolve(cwd, common || cwd), action)
+  }
 
   run<T>(key: string, action: () => Promise<T>): Promise<T> {
     const previous = this.tails.get(key) ?? Promise.resolve()

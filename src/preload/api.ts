@@ -500,6 +500,10 @@ export function createApi(
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('changes:commit', id, request),
       undoCommit: (id: string, hash: string) => invoke('changes:undoCommit', id, hash),
+      pushState: (id: string) => invoke('changes:pushState', id),
+      push: (id: string) => invoke('changes:push', id),
+      publish: (id: string, request: { remote: string; branch: string; confirmed?: boolean }) =>
+        invoke('changes:publish', id, request),
       /** Un dépôt a changé par une action de Bobine (fiche 246, D4) : vues Git à relire. */
       onGitChanged: (listener: (change: IpcEventContract['changes:gitChanged']) => void) =>
         subscribe('changes:gitChanged', listener)

@@ -28,6 +28,8 @@ import type { WorktreeInfo, Worktrees } from './worktrees'
 import { commitThenMerge } from './commit-then-merge'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
+import { FolderPush } from './folder-push'
+import { assertIdle, folderPushHandlers, type FolderPushChannel } from './folder-push-ipc'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
@@ -88,6 +90,8 @@ export interface WorktreeCycleDeps {
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
   trashed?: () => WorktreeInfo[]
+  /** « Pousser » et « Publier la branche » (fiche 312) ; absent : canaux indisponibles. */
+  push?: Pick<FolderPush, 'state' | 'push' | 'publish' | 'top'>
 }
 
 /** Branchement réel (`index.ts`) : `gh` cherché dans le PATH, commandes dans `agents.log`. */
@@ -148,9 +152,14 @@ export function worktreeCycleDeps(
   // Conversation mise à la corbeille, restaurée ou effacée : la liste des orphelins est à relire.
   const trash = profile?.trash
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
+  const push = new FolderPush(run, {
+    log,
+    queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
+  })
   return {
     cycle,
     prs,
+    push,
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
@@ -162,6 +171,7 @@ type WorktreeChannel =
   | Extract<keyof IpcHandlers, `worktree:${string}` | `pr:${string}`>
   | 'changes:commit'
   | 'changes:undoCommit'
+  | FolderPushChannel
 
 const str = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || !value) throw new Error(`Paramètre invalide : ${name}`)
@@ -309,7 +319,12 @@ export function worktreeHandlers(
             : { ...view, ...turn }
         })
     },
-    'worktree:commit': (id, request) => available().cycle.commit(target(id), parseCommit(request)),
+    'worktree:commit': (id, request) => {
+      const found = target(id)
+      // E1 (fiche 312) : pas de commit pendant un tour qui écrit dans ce worktree.
+      assertIdle(available().conversations.state().conversations, found.worktree.path, found.id)
+      return available().cycle.commit(found, parseCommit(request))
+    },
     'worktree:undoCommit': async (id, hash) => {
       await available().cycle.undoCommit(target(id), str(hash, 'hash'))
       return undefined
@@ -436,11 +451,27 @@ export function worktreeHandlers(
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state(), ...(remote ? { remote } : {}) }
     },
-    'changes:commit': (id, request) => available().cycle.commitIn(folder(id), parseCommit(request)),
+    'changes:commit': async (id, request) => {
+      const place = folder(id)
+      // E1 (fiche 312) : pas de commit pendant un tour qui écrit dans ce dépôt.
+      const top = (await available().push?.top(place.cwd)) ?? place.cwd
+      assertIdle(available().conversations.state().conversations, top, place.id)
+      return available().cycle.commitIn(place, parseCommit(request))
+    },
     'changes:undoCommit': async (id, hash) => {
       await available().cycle.undoCommitIn(folder(id), str(hash, 'hash'))
       return undefined
     },
+    ...folderPushHandlers(() => {
+      const { push, conversations } = available()
+      if (!push) throw new Error(t('ipc.unavailable.worktree'))
+      return {
+        push,
+        folderOf: (id) =>
+          conversations.worktreeOf(id) ? undefined : conversations.workspaceOf(id) || undefined,
+        conversations: () => conversations.state().conversations
+      }
+    }),
     'worktree:orphans': orphans,
     'worktree:removeOrphan': async (orphan) => {
       // Revérifié au moment de supprimer : la liste de l'interface a pu vieillir (restauration).

@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand } from '../git/git-queue'
-import { GitChangesReader, insideWorkspace, parseNumstat, parseStatus } from './git'
+import { GitChangesReader, insideWorkspace, MAX_FILES, parseNumstat, parseStatus } from './git'
 import { abs } from '../test-platform'
+import { MAX_LISTED } from '@shared/git-sections'
 
 describe('analyse des sorties de git', () => {
   it('status : modifié, nouveau, renommé, supprimé', () => {
@@ -90,6 +91,22 @@ describe('GitChangesReader (vrai dépôt)', () => {
       rangeMissing: true,
       newText: 'g2\n'
     })
+  })
+
+  it('E4 (fiche 312) : au-delà de 500 fichiers, la liste s’arrête et le vrai total est dit', async () => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'bob-git-')))
+    git('init', '-q', '-b', 'main')
+    writeFileSync(join(dir, 'a.txt'), 'a\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'init')
+    const reader = new GitChangesReader(gitCommand)
+    expect((await reader.changes(dir))?.total).toBeUndefined()
+    for (let i = 0; i < MAX_FILES + 34; i++) writeFileSync(join(dir, `n${i}.txt`), `${i}\n`)
+    const many = await reader.changes(dir)
+    expect(many?.files).toHaveLength(MAX_FILES)
+    expect(many?.total).toBe(MAX_FILES + 34)
+    // La vue compte sur la même limite (`git-sections.ts`).
+    expect(MAX_LISTED).toBe(MAX_FILES)
   })
 
   it('dossier hors dépôt : null', async () => {

@@ -15,7 +15,7 @@ import { log } from '../log'
 
 /** Au-delà, le fichier n'est pas montré (diff illisible, et lourd à transmettre). */
 export const MAX_DIFF_BYTES = 512 * 1024
-const MAX_FILES = 500
+export const MAX_FILES = 500
 
 export interface StatusEntry {
   x: string
@@ -150,7 +150,8 @@ export class GitChangesReader {
       : new Map<string, { added: number | null; removed: number | null }>()
 
     const files: GitFileChange[] = []
-    for (const entry of parseStatus(text(status.stdout)).slice(0, MAX_FILES)) {
+    const entries = parseStatus(text(status.stdout))
+    for (const entry of entries.slice(0, MAX_FILES)) {
       // Chemins de git : relatifs à la racine du dépôt ; montrés relatifs au dossier.
       const inWorkspace = (path: string) =>
         prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path
@@ -165,7 +166,13 @@ export class GitChangesReader {
         removed: stats.removed
       })
     }
-    return { root, ...(branch.code === 0 ? { branch: text(branch.stdout).trim() } : {}), files }
+    return {
+      root,
+      ...(branch.code === 0 ? { branch: text(branch.stdout).trim() } : {}),
+      files,
+      // E4 (fiche 312) : la vue dit « 500 premiers fichiers sur T ».
+      ...(entries.length > MAX_FILES ? { total: entries.length } : {})
+    }
   }
 
   /**

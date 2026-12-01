@@ -568,7 +568,7 @@ export class WorktreeCycle {
    * avance en fast-forward. Les conflits restent dans le worktree.
    */
   merge(target: CycleTarget, options: { stash?: boolean } = {}): Promise<MergeOutcome> {
-    return this.serial(target, () => this.mergeNow(target, options))
+    return this.inRepoQueue(target.worktree.path, () => this.mergeNow(target, options))
   }
 
   private async mergeNow(target: CycleTarget, options: { stash?: boolean }): Promise<MergeOutcome> {
@@ -618,7 +618,7 @@ export class WorktreeCycle {
    * fusion est commitée, puis la base avance. Rend les fichiers où il reste des marqueurs.
    */
   mergeContinue(target: CycleTarget, options: { stash?: boolean } = {}): Promise<MergeOutcome> {
-    return this.serial(target, () => this.continueNow(target, options))
+    return this.inRepoQueue(target.worktree.path, () => this.continueNow(target, options))
   }
 
   private async continueNow(
@@ -738,11 +738,12 @@ export class WorktreeCycle {
     if (moved.code !== 0) throw new Error(t('worktreeCycle.error.baseMoved', { base }))
   }
 
-  /** Fusions d'un même dépôt l'une après l'autre (fiche 301), clé : le dossier git commun. */
-  private async serial<T>(target: CycleTarget, action: () => Promise<T>): Promise<T> {
-    const common = await this.gitRun(target.worktree.path, ['rev-parse', '--git-common-dir'])
-    const key = resolve(target.worktree.path, text(common.stdout) || target.worktree.root)
-    return this.queues.run(key, action)
+  /**
+   * File git du dépôt de `cwd`, clé : le dossier git commun. Les fusions d'un même dépôt l'une après
+   * l'autre (fiche 301) ; « Pousser » et « Publier » après elles, jamais en même temps (fiche 312).
+   */
+  inRepoQueue<T>(cwd: string, action: () => Promise<T>): Promise<T> {
+    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action)
   }
 
   /** Fusion arrêtée : fichiers en conflit, dont les conflits sans marqueurs indécis (fiche 301). */

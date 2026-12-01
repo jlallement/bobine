@@ -174,6 +174,8 @@ export interface GitChanges {
   /** Branche courante (absente : HEAD détachée ou dépôt sans commit). */
   branch?: string
   files: GitFileChange[]
+  /** Nombre réel de fichiers quand la liste s'arrête à 500 (fiche 312, E4) ; absent sinon. */
+  total?: number
 }
 
 /** Contenus d'un fichier avant (dernier commit) et après (disque), pour le diff. */

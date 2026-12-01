@@ -1,0 +1,198 @@
+/**
+ * « Pousser » et « Publier la branche » depuis la vue Git d'une conversation ordinaire (fiche 312,
+ * ADR-0081). Le cas simple, et rien d'autre : `git push` vers la branche suivie, ou `git push -u`
+ * vers le seul dépôt distant. Jamais de forçage, de `pull`, de `fetch`, de `--no-verify`, ni
+ * d'identifiants saisis (`GIT_TERMINAL_PROMPT=0`) ; sortie en anglais (`LANGUAGE=C`) pour en lire le
+ * genre de refus, montrée en entier, secrets masqués. Dans la file git du dépôt, après le reste.
+ */
+import { t } from 'i18next'
+import {
+  MAIN_BRANCHES,
+  pushAction,
+  pushRefusal,
+  type PushOutcome,
+  type PushState
+} from '@shared/git-push'
+import type { Run, RunResult } from '../simulator/run'
+import { redact as redactLog } from '../log-redact'
+import { redact as redactUrl } from './forge'
+import { nativeGitPath } from '../git/git-platform'
+
+/** Délai d'une poussée (réseau, crochet `pre-push`). */
+export const PUSH_TIMEOUT_MS = 180_000
+
+export interface FolderPushOptions {
+  git?: string
+  /** File git du dépôt de `cwd` (`WorktreeCycle.inRepoQueue`) : une action à la fois. */
+  queue?: <T>(cwd: string, action: () => Promise<T>) => Promise<T>
+  /** Une ligne du journal des commandes (`agents.log`). */
+  log?: (conversationId: string | undefined, line: string) => void
+  /** Environnement de base (essais) ; `process.env` sinon. */
+  env?: NodeJS.ProcessEnv
+}
+
+const text = (buffer: Buffer) => buffer.toString('utf8').trim()
+
+/** Ce qui part à l'écran : identifiants d'URL, jetons et secrets connus masqués. */
+const shown = (output: string) => redactLog(redactUrl(output))
+
+export class FolderPush {
+  private readonly run: Run
+  private readonly git: string
+  private readonly options: FolderPushOptions
+
+  constructor(run: Run, options: FolderPushOptions = {}) {
+    this.run = run
+    this.git = options.git ?? 'git'
+    this.options = options
+  }
+
+  private exec(cwd: string, args: string[], timeoutMs = 10_000): Promise<RunResult> {
+    return this.run(this.git, args, { cwd, timeoutMs })
+  }
+
+  /**
+   * Ce que la vue sait de la branche, sans réseau : branche, branche suivie et son distant, avance
+   * et retard au dernier fetch, dépôts distants, et la référence distante du même nom.
+   */
+  async state(cwd: string): Promise<PushState | null> {
+    const head = await this.exec(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+    const remotes = await this.exec(cwd, ['remote'])
+    const list = remotes.code === 0 ? text(remotes.stdout).split('\n').filter(Boolean) : []
+    if (head.code !== 0) return { ahead: 0, behind: 0, remotes: list }
+    const branch = text(head.stdout)
+    const up = await this.exec(cwd, [
+      'rev-parse',
+      '--abbrev-ref',
+      '--symbolic-full-name',
+      '@{upstream}'
+    ])
+    const upstream = up.code === 0 ? text(up.stdout) : ''
+    if (upstream) {
+      const counts = await this.exec(cwd, [
+        'rev-list',
+        '--left-right',
+        '--count',
+        '@{upstream}...HEAD'
+      ])
+      const [behind = 0, ahead = 0] =
+        counts.code === 0 ? text(counts.stdout).split(/\s+/).map(Number) : []
+      const remote = await this.exec(cwd, ['config', '--get', `branch.${branch}.remote`])
+      return {
+        branch,
+        upstream,
+        ...(remote.code === 0 ? { upstreamRemote: text(remote.stdout) } : {}),
+        ahead: Number.isFinite(ahead) ? ahead : 0,
+        behind: Number.isFinite(behind) ? behind : 0,
+        remotes: list
+      }
+    }
+    const state: PushState = { branch, ahead: 0, behind: 0, remotes: list }
+    const [only] = list
+    if (only && list.length === 1) {
+      const ref = await this.exec(cwd, [
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        `refs/remotes/${only}/${branch}`
+      ])
+      state.remoteBranch = ref.code === 0
+    }
+    return state
+  }
+
+  /** Racine du dépôt de `cwd` (là où un tour compte, E1) ; `undefined` hors d'un dépôt. */
+  async top(cwd: string): Promise<string | undefined> {
+    const found = await this.exec(cwd, ['rev-parse', '--show-toplevel'])
+    return found.code === 0 ? nativeGitPath(text(found.stdout)) || undefined : undefined
+  }
+
+  /** Ce que lance une poussée : jamais d'invite, sortie en anglais, rien d'autre de changé. */
+  private pushEnv(): NodeJS.ProcessEnv {
+    return {
+      ...(this.options.env ?? process.env),
+      LANGUAGE: 'C',
+      LC_ALL: 'C',
+      GIT_TERMINAL_PROMPT: '0'
+    }
+  }
+
+  private queued<T>(cwd: string, action: () => Promise<T>): Promise<T> {
+    return this.options.queue ? this.options.queue(cwd, action) : action()
+  }
+
+  private async pushRun(cwd: string, args: string[], id?: string): Promise<RunResult> {
+    const result = await this.run(this.git, args, {
+      cwd,
+      timeoutMs: PUSH_TIMEOUT_MS,
+      env: this.pushEnv()
+    })
+    this.options.log?.(id, `git ${args.join(' ')} (${cwd}) → ${result.code}`)
+    return result
+  }
+
+  private outcome(result: RunResult, upstream: string, published: boolean): PushOutcome {
+    if (result.code === 0 && !result.timedOut) return { ok: true, upstream, published }
+    const output = shown([text(result.stdout), result.stderr.trim()].filter(Boolean).join('\n'))
+    return { ok: false, refusal: pushRefusal(output, result.timedOut === true), output }
+  }
+
+  private changed(detail: string): PushOutcome {
+    return { ok: false, refusal: 'changed', output: '', detail }
+  }
+
+  /**
+   * « Pousser » : la branche extraite vers sa branche suivie, revérifiée au moment même (toujours
+   * suivie, des commits en avance). `refs/heads/<b>:<merge>` : exactement la branche suivie, quel
+   * que soit `push.default`.
+   */
+  push(cwd: string, id?: string): Promise<PushOutcome> {
+    return this.queued(cwd, async () => {
+      const state = await this.state(cwd)
+      const action = pushAction(state)
+      if (action.kind !== 'push' || !state?.branch || !state.upstreamRemote) {
+        return this.changed(t('changes.push.error.nothing'))
+      }
+      const merge = await this.exec(cwd, ['config', '--get', `branch.${state.branch}.merge`])
+      if (merge.code !== 0) return this.changed(t('changes.push.error.nothing'))
+      const args = [
+        'push',
+        '--porcelain',
+        state.upstreamRemote,
+        `refs/heads/${state.branch}:${text(merge.stdout)}`
+      ]
+      return this.outcome(await this.pushRun(cwd, args, id), action.upstream, false)
+    })
+  }
+
+  /**
+   * « Publier la branche » : `git push -u <distant> <branche>`, revérifié au moment même (pas de
+   * branche suivie, un seul distant, le même que celui que la vue a montré). Une branche principale
+   * n'est publiée qu'avec `confirmed` (S2).
+   */
+  publish(
+    cwd: string,
+    request: { remote: string; branch: string; confirmed?: boolean },
+    id?: string
+  ): Promise<PushOutcome> {
+    return this.queued(cwd, async () => {
+      const action = pushAction(await this.state(cwd))
+      if (
+        action.kind !== 'publish' ||
+        action.remote !== request.remote ||
+        action.branch !== request.branch
+      ) {
+        return this.changed(t('changes.push.error.changed'))
+      }
+      if (MAIN_BRANCHES.includes(action.branch) && request.confirmed !== true) {
+        return this.changed(t('changes.push.error.confirm', { branch: action.branch }))
+      }
+      const args = ['push', '--porcelain', '-u', action.remote, `refs/heads/${action.branch}`]
+      return this.outcome(
+        await this.pushRun(cwd, args, id),
+        `${action.remote}/${action.branch}`,
+        true
+      )
+    })
+  }
+}

@@ -2257,7 +2257,15 @@
     "someNoTotals_one": "{{count}} without line counts",
     "someNoTotals_other": "{{count}} without line counts",
     "someBinary_one": "{{count}} binary",
-    "someBinary_other": "{{count}} binary"
+    "someBinary_other": "{{count}} binary",
+    "push": {
+      "error": {
+        "nothing": "Nothing left to push: the branch is no longer tracked, or it is already up to date.",
+        "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
+        "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
+        "worktree": "In a worktree, the cycle bar pushes the branch with its PR."
+      }
+    }
   },
   "install": {
     "title": "Install Bobine",
