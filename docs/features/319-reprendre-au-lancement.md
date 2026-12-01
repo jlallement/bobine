@@ -42,7 +42,10 @@ Au lancement, la conversation rouverte par la fiche 243 :
   conversation sous son titre ;
 - si elle était **en bas** (suivi du bas), elle s'ouvre en bas et le suit, comme avant ;
 - retrouve **le panneau tel qu'on l'a laissé** : ouvert sur son onglet à sa largeur, onglets dans
-  le même ordre, ou fermé (pas d'ouverture d'office pour elle à ce lancement).
+  le même ordre, ou fermé (pas d'ouverture d'office pour elle à ce lancement). L'ordre retenu vaut
+  pour elle jusqu'au premier ✕ dans le panneau ; ensuite, l'ordre d'arrivée de la fiche 154 (un
+  onglet qui revient se range à droite). Pendant la zone neutre, la barre d'onglets attend le fil
+  (cachée) au lieu de basculer de « Session » en toutes lettres aux icônes.
 
 Ce qui ne change pas :
 
@@ -64,7 +67,14 @@ Replis, sans erreur :
   disque monté, le lancement suivant la rouvre. La choisir montre l'avis de la fiche 243. Une discussion (fiche 224) recrée son dossier à l'envoi
   (fiche 272) : elle est rouverte.
 - **Élément retenu introuvable** (fil modifié ailleurs) : le fil s'ouvre en bas.
-- **Fil qui n'arrive pas** dans les 10 s : on n'attend plus, rien ne bouge.
+- **Fil qui n'arrive pas** : la zone neutre cède la place à l'accueil au bout de 5 s ; la reprise
+  cesse d'attendre au bout de 10 s, rien ne bouge.
+- **Le bas demandé** après une reprise (message envoyé, « Aller en bas », élément qui arrive
+  pendant qu'on suit le bas) : la dernière page seulement, tout de suite ; les pages au-dessus se
+  rendent en remontant, comme pour tout long fil (fiche 193). La flèche reste tant que le bas du
+  fil n'est pas rendu. Le sommaire ou la recherche vers un message plus bas : une tranche autour
+  de lui.
+- **Premier geste** (molette, clavier, appui) pendant que la position se pose : il gagne.
 
 Rien ne gêne :
 
@@ -188,3 +198,17 @@ Aucune dépendance nouvelle. Pas d'ADR : stockage local comme `bobine.panel`, d�
     d'avant (ordre des onglets, pastille, avis du dossier) puis vert ; film du relecteur
     (`revue-film.mjs`, décalages 51, −40 et 140 px) : 0 image d'accueil, 0 image décalée, au
     lancement et au rechargement.
+- 2026-12-01 (nuit) — Seconde relecture (section « Seconde revue » de `revue-319.md`) :
+  - **A, majeur** : après une reprise sur un fil de 5 000 éléments, un message envoyé mettait 8,5 s
+    à s'afficher et « Aller en bas » 10,7 s (pages rendues une à une jusqu'à la fin, fil qui défile
+    seul) : régression de la fiche 127. Désormais, le bas demandé (`toEnd`, compteur passé au fil
+    par `useThreadReading`, qui enveloppe `scrollToBottom` et `followSent` sans toucher
+    `useThreadScroll`) remplace une tranche bornée par la dernière page ; idem pour un élément qui
+    arrive pendant qu'on suit le bas. `bounded` (repère du bas présent, suivi par un
+    `MutationObserver` des enfants du fil) garde la flèche tant que le bas du fil n'est pas rendu.
+  - **B** : sommaire ou recherche vers un message sous la tranche : une tranche autour de lui.
+  - **C** : le maintien de la position s'arrête au premier geste (molette, clavier, appui).
+  - **D** : `.welcome-loading` rangée après `.welcome` ; zone neutre bornée à 5 s
+    (`useThreadLoading`) ; ordre des onglets jusqu'au premier ✕ écrit ci-dessus ; barre d'onglets
+    cachée pendant la zone neutre (`SidePanel`, `loading`).
+
