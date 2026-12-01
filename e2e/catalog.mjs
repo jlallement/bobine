@@ -251,6 +251,11 @@ export const SUITES = [
       `${R}useReadingPosition.ts`,
       `${R}useThreadScroll.ts`,
       `${C}thread/useEntryWindow.ts`,
+      `${C}thread/Transcript.tsx`,
+      `${C}thread/ThreadDock.tsx`,
+      `${C}thread/ScrollDownButton.tsx`,
+      `${C}thread/ConversationOutline.tsx`,
+      `${C}Welcome.tsx`,
       'src/main/conversations/shown-at-launch.ts',
       'src/main/launch-request.ts',
       'src/main/launch-app.ts'

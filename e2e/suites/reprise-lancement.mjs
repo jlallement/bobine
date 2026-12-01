@@ -1,29 +1,46 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { check, sleep, withApp } from '../lib.mjs'
+import { MAIN_PORT, check, mainProcess, sleep, withApp } from '../lib.mjs'
 import { longThreadItems, seedProfile } from '../perf-fixtures.mjs'
 
 const LONG = 'Long fil 319'
 const SHORT = 'Petite conversation 319'
+const HUGE = 'Très long fil 319'
 /** Tours du long fil : 900 entrées rendues, bien plus que les 120 du premier rendu (fiche 193). */
 const TURNS = 300
 /** « Question 60 » : loin au-dessus de ce qui est rendu à l'ouverture. */
 const TARGET = 60 * 4 + 1
 /** Place voulue du message visé sous le haut de la zone qui défile (px). */
 const OFFSET = 140
+/** Autre place, posée juste avant de quitter (sans attendre l'écriture différée). */
+const QUICK_OFFSET = 260
+/** Très long fil : 1 250 tours, 5 000 éléments ; repris sur « Question 10 », tout près du haut. */
+const HUGE_TURNS = 1250
+const HUGE_TARGET = 10 * 4 + 1
+/** Reprise du très long fil, du chargement de la page au message à sa place (ms). */
+const HUGE_BUDGET_MS = 5000
+/** Entrées rendues au plus à la reprise : une tranche, pas tout le fil (fiche 193). */
+const HUGE_MAX_RENDERED = 400
 
 const SCROLLER = `document.querySelector('.scroll.page-scroll')`
-const target = `document.querySelector('[data-item-id="${TARGET}"]')`
-/** Haut du message visé sous le haut de la zone qui défile ; `null` s'il n'est pas rendu. */
-const targetOffset = `(() => { const t = ${target}; const s = ${SCROLLER}; return t && s ? Math.round(t.getBoundingClientRect().top - s.getBoundingClientRect().top) : null })()`
-const gap = `(() => { const s = ${SCROLLER}; return s ? s.scrollHeight - s.scrollTop - s.clientHeight : -1 })()`
+const itemAt = (id) => `document.querySelector('[data-item-id="${id}"]')`
+const target = itemAt(TARGET)
+/** Haut d'un message sous le haut de la zone qui défile ; `null` s'il n'est pas rendu. */
+const offsetOf = (id) =>
+  `(() => { const t = ${itemAt(id)}; const s = ${SCROLLER}; return t && s ? Math.round(t.getBoundingClientRect().top - s.getBoundingClientRect().top) : null })()`
+const targetOffset = offsetOf(TARGET)
+const gap = `(() => { const s = ${SCROLLER}; return s ? Math.max(0, s.scrollHeight - s.scrollTop - s.clientHeight) : -1 })()`
 const items = `[...document.querySelectorAll('[data-testid=history-item]')]`
 const row = (title) =>
   `${items}.find((i) => i.querySelector('.label')?.innerText === ${JSON.stringify(title)})`
 const activeTab = `document.querySelector('.side-panel-tab.active')?.dataset.tab ?? null`
+const tabOrder = `[...document.querySelectorAll('.side-panel-tab[data-tab]')].map((t) => t.dataset.tab).join(',')`
 const panelWidth = `Math.round(document.querySelector('[data-testid=side-panel]')?.getBoundingClientRect().width ?? 0)`
 const errors = `document.querySelectorAll('.notice-error').length`
+const news = `!!document.querySelector('[data-testid=scroll-news]')`
+/** Ordre des onglets du panneau en quittant, comparé à la relance. */
+let orderAtQuit = ''
 
 /** Agent factice proposé, pas imposé (`BOBINE_MOCK_AGENT`, profiles.ts) : rien ne gagne sur la reprise. */
 const FREE = { BOBINE_AGENT_PROFILE: '', BOBINE_WORKSPACE: '', BOBINE_MOCK_AGENT: '1' }
@@ -31,10 +48,10 @@ const FREE = { BOBINE_AGENT_PROFILE: '', BOBINE_WORKSPACE: '', BOBINE_MOCK_AGENT
 /**
  * Reprendre où on en était au lancement (fiche 319) : la conversation rouverte (fiche 243) revient
  * à sa position de lecture, même loin dans un long fil ouvert par la fin (fiche 193), avec le
- * panneau de droite tel qu'on l'a laissé (onglet, largeur, fermé). Le suivi du bas (fiches 050,
- * 124, 250) n'est pas dérangé : en bas, on reste en bas ; une autre conversation s'ouvre en bas.
- * Rien ne gêne `bobine <dossier>` (fiche 158), un agent qui ne démarre pas, un dossier disparu ou
- * une conversation supprimée (repli sur l'accueil, sans erreur).
+ * panneau de droite tel qu'on l'a laissé (onglet, ordre des onglets, largeur, fermé). Le suivi du
+ * bas (fiches 050, 124, 250) n'est pas dérangé : en bas, on reste en bas ; une autre conversation
+ * s'ouvre en bas. Rien ne gêne `bobine <dossier>` (fiche 158), un agent qui ne démarre pas, une
+ * fenêtre redimensionnée, un dossier disparu (avis) ou une conversation supprimée.
  */
 export async function repriseLancementSuite(scheme) {
   console.log(`\n— Reprendre où on en était au lancement (${scheme})`)
@@ -66,6 +83,7 @@ export async function repriseLancementSuite(scheme) {
     rmSync(other, { recursive: true, force: true })
     await relaunchFolderGone(scheme, userData)
     await relaunchDeleted(scheme, userData)
+    await hugeThread(scheme)
   } finally {
     for (const dir of [userData, workspace, other, asked]) {
       rmSync(dir, { recursive: true, force: true })
@@ -80,17 +98,19 @@ async function open(ui, title) {
   await ui.waitFor(`${row(title)}?.classList.contains('active') && !!${SCROLLER}`)
 }
 
-/** Remonte le long fil jusqu'au message visé (rendu page par page, fiche 193), à `OFFSET` px du haut. */
-async function scrollToTarget(ui) {
-  for (let i = 0; i < 40 && !(await ui.ev(`!!${target}`)); i++) {
+/**
+ * Remonte le fil jusqu'au message `id` (rendu page par page, fiche 193) et le pose à `offset` px du
+ * haut ; `wait` : jusqu'à l'écriture de la position (250 ms après le défilement).
+ */
+async function scrollTo(ui, { id = TARGET, offset = OFFSET, wait = true } = {}) {
+  for (let i = 0; i < 60 && !(await ui.ev(`!!${itemAt(id)}`)); i++) {
     await ui.ev(`(${SCROLLER}.scrollTop = 0, true)`)
     await ui.frames()
   }
   await ui.ev(
-    `(() => { const s = ${SCROLLER}; s.scrollTop += ${target}.getBoundingClientRect().top - s.getBoundingClientRect().top - ${OFFSET}; return true })()`
+    `(() => { const s = ${SCROLLER}; s.scrollTop += ${itemAt(id)}.getBoundingClientRect().top - s.getBoundingClientRect().top - ${offset}; return true })()`
   )
-  // Défilement calmé : la position est écrite (250 ms).
-  await sleep(700)
+  if (wait) await sleep(700)
 }
 
 async function leaveMidThread(scheme, userData) {
@@ -100,7 +120,7 @@ async function leaveMidThread(scheme, userData) {
       await ui.ready()
       await open(ui, LONG)
       await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
-      await scrollToTarget(ui)
+      await scrollTo(ui)
       // Panneau : onglet « Tâches », élargi à la main (fiche 226).
       if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
       await ui.waitFor(`!!${ui.$('side-panel')}`)
@@ -115,12 +135,13 @@ async function leaveMidThread(scheme, userData) {
       await ui.drag(handle, { x: handle.x - 100, y: handle.y })
       await ui.waitFor(`${panelWidth} >= 410`)
       // Le panneau élargi a pu déplacer le fil : on revient au message visé.
-      await scrollToTarget(ui)
+      await scrollTo(ui)
       const at = await ui.ev(targetOffset)
       check(
         Math.abs(at - OFFSET) <= 2 && (await ui.ev(`!!${ui.$('scroll-to-bottom')}`)),
         `avant de quitter : « Question 60 » à ${at} px du haut, loin du bas`
       )
+      orderAtQuit = await ui.ev(tabOrder)
       await ui.shot('319-1-avant-de-quitter')
     },
     userData
@@ -140,8 +161,12 @@ async function relaunchRestored(scheme, userData) {
         `relance : panneau sur « Tâches », à la largeur tirée (${await ui.ev(panelWidth)} px)`
       )
       check(
-        await ui.ev(`!!${ui.$('scroll-to-bottom')}`),
-        'relance : la flèche « Aller en bas » dit que la suite est plus bas'
+        (await ui.ev(tabOrder)) === orderAtQuit,
+        `relance : onglets dans le même ordre (${orderAtQuit})`
+      )
+      check(
+        (await ui.ev(`!!${ui.$('scroll-to-bottom')}`)) && (await ui.ev(news)),
+        'relance : la flèche « Aller en bas » et sa pastille (avis de la relance plus bas)'
       )
       await ui.shot('319-2-apres-relance')
       // Rien ne la ramène en bas ensuite (agent repris, fil qui se met en page).
@@ -155,39 +180,60 @@ async function relaunchRestored(scheme, userData) {
       await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
       await sleep(500)
       check(
-        (await ui.ev(gap)) < 60,
-        'retour sur le long fil : en bas (pas ramené à la position du lancement)'
+        (await ui.ev(gap)) < 60 && !(await ui.ev(news)),
+        'retour sur le long fil : en bas (pas ramené à la position du lancement), sans pastille'
       )
       // Message envoyé : en bas, et le suivi du bas continue (fiche 127).
       await ui.send('/scenario streaming-texte')
       await ui.ready()
       check((await ui.ev(gap)) < 60, 'message envoyé : le fil suit le bas')
       await ui.closePanel()
+      // Sommaire (fiche 173) vers le premier message, pas rendu : puis une autre conversation et
+      // retour, en bas (l'« aller à » ne vaut que pour la visite où on l'a demandé).
+      await ui.waitFor(`!!document.querySelector('[data-testid=outline-item]')`)
+      await ui.ev(`(document.querySelector('[data-testid=outline-item]').click(), true)`)
+      await ui.waitFor(`!!${itemAt(1)} && ${gap} > 1000`)
+      await open(ui, SHORT)
+      await open(ui, LONG)
+      await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
+      await sleep(500)
+      check((await ui.ev(gap)) < 60, 'sommaire puis retour : en bas, pas au message du sommaire')
+      // Fenêtre plus petite, puis la position posée juste avant de quitter (sans attendre).
+      const main = await mainProcess()
+      await main.evaluate(
+        `(() => { const { BrowserWindow } = require('electron'); BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('#')).setSize(1100, 760); return true })()`
+      )
+      main.close()
+      await ui.waitFor(`innerWidth <= 1100`)
+      await ui.closePanel()
+      await scrollTo(ui, { offset: QUICK_OFFSET, wait: false })
     },
     userData,
     'demo',
-    FREE
+    FREE,
+    [`--inspect=${MAIN_PORT}`]
   )
 }
 
-/** Agent qui ne démarre pas : la conversation rouverte s'affiche quand même, en bas, panneau fermé. */
+/**
+ * Agent qui ne démarre pas, fenêtre redimensionnée, position posée juste avant de quitter : la
+ * conversation rouverte revient à cette position, panneau fermé comme on l'a laissé.
+ */
 async function relaunchAgentRefused(scheme, userData) {
   await withApp(
     scheme,
     async (ui) => {
-      await ui.waitFor(`${row(LONG)}?.classList.contains('active') && !!${SCROLLER}`, 20000)
-      await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
-      await sleep(500)
+      await ui.waitFor(`${row(LONG)}?.classList.contains('active') && !!${target}`, 20000)
+      await ui.waitFor(`Math.abs(${targetOffset} - ${QUICK_OFFSET}) <= 2`, 5000)
       check(
-        (await ui.ev(gap)) < 60 && !(await ui.ev(`!!${ui.$('side-panel')}`)),
-        'agent qui ne démarre pas : la conversation rouverte en bas, le panneau fermé comme laissé'
+        (await ui.ev(`innerWidth`)) <= 1100 && !(await ui.ev(`!!${ui.$('side-panel')}`)),
+        `fenêtre redimensionnée (${await ui.ev('innerWidth')} px), quittée sans attendre : « Question 60 » à ${QUICK_OFFSET} px, panneau fermé`
       )
       check(
         !!(await ui.ev(`!!${ui.$('restart')}`)),
-        'agent qui ne démarre pas : refus expliqué, « Relancer » proposé'
+        'agent qui ne démarre pas : la position reprise quand même, refus expliqué, « Relancer »'
       )
       await ui.shot('319-3-agent-refuse')
-      await scrollToTarget(ui)
     },
     userData,
     'version-trop-ancienne',
@@ -223,16 +269,19 @@ async function relaunchWithFolder(scheme, userData, folder) {
   )
 }
 
-/** Dossier de la conversation disparu : l'accueil, sans erreur ; la conversation reste dans l'historique. */
+/** Dossier de la conversation disparu : l'accueil, un avis qui la nomme ; elle reste dans l'historique. */
 async function relaunchFolderGone(scheme, userData) {
   await withApp(
     scheme,
     async (ui) => {
       await ui.ready()
-      await ui.waitFor(`!!${ui.$('welcome')} && !!${row(SHORT)}`, 20000)
+      const notice = `[...document.querySelectorAll('.notice-warning')].map((n) => n.innerText).join(' ')`
+      await ui.waitFor(`${notice}.includes(${JSON.stringify(SHORT)})`, 20000)
       check(
-        !(await ui.ev(`${row(SHORT)}.classList.contains('active')`)) && (await ui.ev(errors)) === 0,
-        'dossier disparu : l’accueil, sans erreur ; la conversation reste dans l’historique'
+        !(await ui.ev(`${row(SHORT)}.classList.contains('active')`)) &&
+          (await ui.ev(errors)) === 0 &&
+          (await ui.ev(notice)).includes('bob-e2e-319-autre-'),
+        'dossier disparu : nouvelle conversation, un avis qui nomme la conversation et son dossier'
       )
       await ui.shot('319-5-dossier-disparu')
       // Le long fil, puis supprimé pendant qu'il est affiché.
@@ -267,4 +316,63 @@ async function relaunchDeleted(scheme, userData) {
     'demo',
     FREE
   )
+}
+
+/**
+ * Très long fil (5 000 éléments) repris tout près du haut : une tranche autour du message rendue,
+ * pas tout le fil (fiche 193), dans un budget de temps ; la suite se rend en descendant.
+ */
+async function hugeThread(scheme) {
+  const userData = mkdtempSync(join(tmpdir(), 'bob-e2e-319-huge-'))
+  const workspace = mkdtempSync(join(tmpdir(), 'bob-e2e-319-huge-ws-'))
+  seedProfile(userData, workspace, [{ title: HUGE, items: longThreadItems(HUGE_TURNS) }])
+  const rendered = `document.querySelector('[data-testid=thread]').children.length`
+  let hugeAt = OFFSET
+  try {
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await open(ui, HUGE)
+        await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
+        await scrollTo(ui, { id: HUGE_TARGET })
+        // Tout près du haut, le message ne se pose pas toujours à `OFFSET` : sa place réelle.
+        hugeAt = await ui.ev(offsetOf(HUGE_TARGET))
+      },
+      userData
+    )
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.waitFor(`Math.abs(${offsetOf(HUGE_TARGET)} - ${hugeAt}) <= 2`, 20000)
+        const at = await ui.ev(`performance.now()`)
+        const count = await ui.ev(rendered)
+        console.log(
+          `    reprise du fil de 5 000 éléments : ${Math.round(at)} ms, ${count} entrées rendues`
+        )
+        check(
+          count <= HUGE_MAX_RENDERED,
+          `5 000 éléments : une tranche rendue autour du message (${count} ≤ ${HUGE_MAX_RENDERED})`
+        )
+        check(
+          at <= HUGE_BUDGET_MS,
+          `5 000 éléments : message à sa place ${Math.round(at)} ms après le chargement (≤ ${HUGE_BUDGET_MS} ms)`
+        )
+        // En descendant, la suite se rend ; en bas, tout le fil.
+        await ui.click(ui.$('scroll-to-bottom'))
+        const last = itemAt(HUGE_TURNS * 4 - 3)
+        await ui.waitFor(`!!${last} && Math.abs(${gap}) < 60`, 60000)
+        check(
+          true,
+          '5 000 éléments : « Aller en bas » rend la suite jusqu’au dernier message, en bas'
+        )
+      },
+      userData,
+      'demo',
+      FREE
+    )
+  } finally {
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(workspace, { recursive: true, force: true })
+  }
 }
