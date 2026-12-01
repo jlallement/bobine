@@ -1,6 +1,6 @@
 # 320 — Diff du tour : « Toute la conversation | Ce tour »
 
-- **Statut** : maquette reprise, seconde relecture
+- **Statut** : en cours (maquette relue deux fois, feu vert du 2026-12-01)
 - **Dépend de** : 021, 078, 272, 312
 - **Agents** : les deux. Seuls les diffs des outils d'édition annoncés par ACP servent ; aucun
   champ propre à un agent (ADR-0011).
@@ -19,7 +19,10 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
   ce tour dans le fil (même source que la vue Conversation, `conversationChanges`, bornée au tour).
 - Ce qu'une commande shell a écrit n'y figure pas, et la vue le dit honnêtement, avec le chemin
   vers la vue Git.
-- C'est un outil de relecture : il ne coche rien et ne sert pas à choisir les fic## Décisions (tech lead, 2026-12-01, après la revue UI `revue-ui-320.md`)
+- C'est un outil de relecture : il ne coche rien et ne sert pas à choisir les fichiers du commit
+  (la vue Git, fiche 312, reste le seul endroit où l'on coche).
+
+## Décisions (tech lead, 2026-12-01, après la revue UI `revue-ui-320.md`)
 
 - Ordre « Toute la conversation | Ce tour », défaut à gauche, toujours « Toute la conversation ».
 - Un tour : les éléments du fil après le dernier message envoyé à l'agent (le vôtre ou une
@@ -51,6 +54,22 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
   perdues (elles reviennent sous « Toute la conversation »).
 - La pastille du panneau ne change pas.
 
+## Seconde revue (feu vert, 2026-12-01)
+
+- **N2. « Remis » propre au choix** : une annulation sous « Ce tour » marque le fichier remis
+  dans ce choix seulement (clé : choix et chemin) ; textes propres au tour (« dans son état
+  d'avant ce tour »), dans la confirmation, la note du diff et l'avis du fil. Essai : après une
+  annulation sous « Ce tour », le fichier n'apparaît pas « remis » sous « Toute la conversation ».
+- **N3.** La confirmation reste `changes-confirm` de l'app (même ordre des boutons, ↶ actif, les
+  trois actions au survol) ; seul le texte change.
+- **N4.** L'heure est poussée à droite par `margin-left: auto` (sans élément de remplissage) ; à
+  340 px, « en cours, 20:21 » tient dans la rangée. Capture e2e à 340 px en anglais.
+- **N5.** Écritures sans diff : les textes de l'app (« modifié » sur la ligne, « · N sans totaux »
+  au résumé).
+- **N6.** Toujours « depuis … » ; l'origine (votre message, consigne de Bobine) en infobulle ; un
+  seul format de date relative (« hier, 20:02 »).
+- **N7.** Indicateur `LoaderCircle`, comme dans l'app.
+
 ## Critères d'acceptation
 
 - [ ] Choix « Toute la conversation | Ce tour » sous les vues, en vue Conversation seulement.
@@ -67,9 +86,13 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
 - `ChangesTab.tsx` : état `scope`, rangée du choix et heure, ligne des commandes, états vides.
 - Agent factice : un scénario qui modifie le même fichier sur deux tours et lance une commande.
 
-e Conversation).
 
 ## Journal
 
 - 2026-12-01 : fiche et maquette (avant : capture de l'e2e `parcours-matinee` ; après : cinq états
   en clair, sombre et Aurore). En attente de relecture avant de coder.
+- 2026-12-01 : maquette reprise d'après la revue UI (`revue-ui-320.md`) et les décisions du tech
+  lead : neuf états, ordre « Toute la conversation | Ce tour », ligne grise des commandes,
+  annulation depuis le début du tour.
+- 2026-12-01 : seconde revue, feu vert à quatre conditions (N1 à N4) ; fiche réparée et
+  complétée avant le premier commit de code.
