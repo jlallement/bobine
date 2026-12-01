@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Diff du tour — maquette 1.4 (P4, fiche 320)</title>
+    <!--
+      Maquette autonome, sans réseau. Jetons et composants repris de ../1.4-git (jetons.css,
+      app.css) ; le nouveau est préfixé « dt- ». Captures « avant » : avant/, prises par l'e2e
+      parcours-matinee (agent factice) le 2026-12-01.
+    -->
+    <link rel="stylesheet" href="../1.4-git/jetons.css" />
+    <link rel="stylesheet" href="../1.4-git/app.css" />
+    <style>
+      :root {
+        --p-bg: #f4f3ef;
+        --p-card: #fff;
+        --p-text: #23221f;
+        --p-muted: #6a6862;
+        --p-line: #dedbd2;
+        --p-q: #fbf1df;
+        --p-reco: #e9f3ec;
+        --p-reco-line: #22683a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--p-bg);
+        color: var(--p-text);
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          'Inter',
+          system-ui,
+          sans-serif;
+      }
+      .doc {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 48px 0 8px;
+        padding-top: 16px;
+        border-top: 2px solid var(--p-line);
+      }
+      p,
+      li {
+        max-width: 78ch;
+      }
+      code {
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        background: color-mix(in srgb, var(--p-muted) 14%, transparent);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      .lead {
+        color: var(--p-muted);
+        font-size: 16px;
+      }
+      .reco {
+        background: var(--p-reco);
+        border-left: 3px solid var(--p-reco-line);
+        padding: 10px 14px;
+        border-radius: 6px;
+      }
+      .q {
+        background: var(--p-q);
+        padding: 10px 14px 10px 34px;
+        border-radius: 6px;
+      }
+      .shots {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .shots img {
+        width: 560px;
+        max-width: 100%;
+        border: 1px solid var(--p-line);
+        border-radius: 10px;
+      }
+      .trio {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        align-items: flex-start;
+        margin: 12px 0 8px;
+      }
+      .trio .tag {
+        font-size: 12px;
+        color: var(--p-muted);
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      .state-title {
+        font-weight: 600;
+        margin: 22px 0 2px;
+      }
+      .state-desc {
+        color: var(--p-muted);
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      /* ----- Nouveau (dt-) ----- */
+      .th .dt-scope {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px 2px;
+        font-size: 12.5px;
+      }
+      .th .dt-scope .segmented button {
+        font-size: 11.5px;
+        padding: 2px 9px;
+      }
+      .th .dt-since {
+        padding: 2px 14px 4px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .th .dt-note {
+        margin: 2px 14px 6px;
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: var(--text-2);
+        display: flex;
+        gap: 6px;
+      }
+      .th .dt-note svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: var(--muted);
+      }
+      .th .dt-note .link {
+        color: var(--accent);
+        white-space: nowrap;
+      }
+      .th .dt-empty {
+        margin: 36px 20px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .th .side-panel {
+        width: 340px;
+        min-height: 420px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <h1>Diff du tour — « Ce tour | Toute la conversation »</h1>
+      <p class="lead">
+        P4 de la feuille de route 1.4, fiche 320. Dans l’onglet Modifications › Conversation, un
+        choix pour relire seulement ce que le dernier tour de l’agent vient de changer.
+      </p>
+
+      <h2>Avant (1.3)</h2>
+      <p>
+        La vue « Conversation » cumule tout ce que l’agent a écrit depuis le début : ici,
+        <code>config.json</code> vient d’un tour précédent, <code>README.md</code> et
+        <code>app.js</code> du dernier. Rien ne dit lesquels.
+      </p>
+      <div class="shots">
+        <img src="avant/276-matinee-modifications-light.png" alt="Avant, clair" />
+        <img src="avant/276-matinee-modifications-dark.png" alt="Avant, sombre" />
+      </div>
+
+      <h2>Après</h2>
+      <div class="reco">
+        <b>Principe</b> : le diff du tour vient seulement de ce que Bobine sait de façon fiable, les
+        diffs des outils d’édition de ce tour dans le fil (la même source que la vue « Conversation
+        », bornée au dernier tour). Ce qu’une commande a écrit n’y figure pas, et la vue le dit.
+        C’est un outil de relecture : il ne coche rien et ne sert pas à choisir les fichiers d’un
+        commit (la vue Git, fiche 312, reste le seul endroit où l’on coche).
+      </div>
+      <div id="states"></div>
+
+      <h2>Questions</h2>
+      <ol class="q">
+        <li>
+          <b>Choix par défaut</b> : « Toute la conversation » (comme aujourd’hui), le choix tenu
+          tant que la conversation reste ouverte. <i>Proposé.</i> Autre possibilité : « Ce tour »
+          dès qu’un tour a modifié des fichiers.
+        </li>
+        <li>
+          <b>Qu’est-ce qu’un tour</b> : depuis le dernier message envoyé à l’agent (le vôtre, ou une
+          consigne de Bobine comme « Laisser l’agent résoudre »), jusqu’à maintenant. Un tour en
+          cours compte : la liste grandit au fil des outils. <i>Proposé.</i>
+        </li>
+        <li>
+          <b>Commandes</b> : la ligne ne s’affiche que si le tour a lancé au moins une commande
+          (outil d’exécution) ; elle mène à la vue Git, qui voit tout le dossier. <i>Proposé.</i>
+        </li>
+        <li>
+          <b>La pastille du panneau</b> (<code>3 +7 −2</code> dans la barre de titre) reste celle de
+          toute la conversation. <i>Proposé.</i>
+        </li>
+      </ol>
+    </div>
+    <script>
+      const ic = (d, s = 13) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+      const RIGHT = '<path d="m9 18 6-6-6-6"/>'
+      const INFO = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
+      const LOADER = '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>'
+      const FILES = {
+        config: { name: 'config.json', dir: '', a: 1, d: 1 },
+        readme: { name: 'README.md', dir: '', a: 3, d: 1 },
+        app: { name: 'app.js', dir: 'src/', a: 3, d: 0, created: true }
+      }
+      const row = (k) => {
+        const f = FILES[k]
+        return `<li><div class="changes-row"><button class="changes-toggle">${ic(RIGHT, 14)}${
+          f.created ? '<span class="changes-badge add">A</span>' : ''
+        }<span class="changes-name">${f.name}</span><span class="changes-dir">${f.dir}</span></button><span class="changes-stats"><span class="diff-added">+${f.a}</span> <span class="diff-removed">−${f.d}</span></span></div></li>`
+      }
+      const head = (scope) => `
+        <div class="changes-bar"><div class="segmented"><button class="active">Conversation <span class="count">3</span></button><button>Git <span class="count">2</span></button></div></div>
+        <div class="dt-scope"><div class="segmented"><button class="${scope === 'tour' ? 'active' : ''}">Ce tour</button><button class="${scope === 'all' ? 'active' : ''}">Toute la conversation</button></div></div>`
+      const note = (text) => `<div class="dt-note">${ic(INFO, 12)}<span>${text}</span></div>`
+      const COMMANDS =
+        '2 commandes de ce tour ont pu écrire d’autres fichiers : elles n’apparaissent pas ici. <span class="link">Voir la vue Git</span>'
+      const panel = (o) => `<div class="side-panel">${head(o.scope)}
+        ${o.since ? `<div class="dt-since">${o.since}</div>` : ''}
+        ${(o.notes || []).map(note).join('')}
+        ${o.empty ? `<p class="dt-empty">${o.empty}</p>` : `<div class="changes-summary">${o.summary}</div><ul class="changes-list">${o.keys.map(row).join('')}</ul>`}
+      </div>`
+      const STATES = [
+        [
+          'Toute la conversation (par défaut, inchangé)',
+          'Ce que l’agent a écrit depuis le début de la conversation, comme en 1.3.',
+          {
+            scope: 'all',
+            summary:
+              '3 fichiers <span class="diff-added">+7</span> <span class="diff-removed">−2</span>',
+            keys: ['config', 'readme', 'app']
+          }
+        ],
+        [
+          'Ce tour',
+          'Seulement les outils d’édition depuis votre dernier message. <code>config.json</code>, modifié par un tour précédent, disparaît.',
+          {
+            scope: 'tour',
+            since: 'Depuis votre message de 20:02',
+            summary:
+              '2 fichiers <span class="diff-added">+6</span> <span class="diff-removed">−1</span>',
+            keys: ['readme', 'app']
+          }
+        ],
+        [
+          'Ce tour, avec des commandes',
+          'Le tour a lancé des commandes : leurs écritures ne sont pas connues de Bobine, et la vue le dit, une ligne, avec le chemin vers la vue Git.',
+          {
+            scope: 'tour',
+            since: 'Depuis votre message de 20:02',
+            notes: [COMMANDS],
+            summary:
+              '2 fichiers <span class="diff-added">+6</span> <span class="diff-removed">−1</span>',
+            keys: ['readme', 'app']
+          }
+        ],
+        [
+          'Ce tour n’a rien édité',
+          'Rien par un outil d’édition. Si des commandes ont tourné, la même ligne le rappelle.',
+          {
+            scope: 'tour',
+            since: 'Depuis votre message de 20:14',
+            notes: [
+              '1 commande de ce tour a pu écrire d’autres fichiers : ses écritures n’apparaissent pas ici. <span class="link">Voir la vue Git</span>'
+            ],
+            empty: 'Ce tour n’a modifié aucun fichier par un outil d’édition.'
+          }
+        ],
+        [
+          'Tour en cours',
+          'La liste grandit à chaque outil terminé.',
+          {
+            scope: 'tour',
+            since: `<span style="display:inline-flex;vertical-align:-2px">${ic(LOADER, 11)}</span> Tour en cours, depuis votre message de 20:21`,
+            summary:
+              '1 fichier <span class="diff-added">+3</span> <span class="diff-removed">−1</span>',
+            keys: ['readme']
+          }
+        ]
+      ]
+      const THEMES = [
+        ['clair', 'Clair', 'th'],
+        ['sombre', 'Sombre', 'th th-sombre'],
+        ['aurore', 'Aurore', 'th th-aurore']
+      ]
+      document.getElementById('states').innerHTML = STATES.map(
+        ([t, d, o]) =>
+          `<p class="state-title">${t}</p><p class="state-desc">${d}</p><div class="trio">${THEMES.map(
+            ([id, label, cls]) =>
+              `<div><div class="tag">${label}</div><div class="${cls}">${panel(o)}</div></div>`
+          ).join('')}</div>`
+      ).join('')
+    </script>
+  </body>
+</html>

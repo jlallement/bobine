@@ -310,6 +310,7 @@ chaque création ou changement de statut.
 | [310](310-fondu-du-haut-par-page.md) | Fondu sous la barre de titre piloté par la page affichée : plus de bande sombre au repos sur Mon activité et Tâches planifiées après une discussion défilée (suite de la 270, 1.3) | fait, en relecture | P2 |
 | [311](311-details-visuels.md) | Détails visuels : haut des pages comme le fil, fondu d'Aurore sans couture, fenêtres et pages qui arrivent en douceur, saisie au focus à l'accent, message qui se pose, coche du plan qui se trace, états vides unifiés, diff pleine largeur, listes et segments habillés, carte de groupe hiérarchisée, thème en fondu, suggestions en 2 × 2 (1.3) | fait, en relecture | P2 |
 | [312](312-vue-modifications.md) | Vue Modifications « le pupitre » : rien de coché, rangé par état ou par dossier, E1 à E4, message de commit proposé par Bobine (Conventional Commits, gitmoji), « Pousser » et « Publier la branche » sobres (1.4) | fait, en relecture | P2 |
+| [320](320-diff-du-tour.md) | Diff du tour : « Ce tour \| Toute la conversation » dans Modifications, d'après les diffs des outils d'édition du tour ; les écritures des commandes dites, pas montrées (1.4, P4) | maquette à relire | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la
