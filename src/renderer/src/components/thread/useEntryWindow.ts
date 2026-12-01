@@ -43,6 +43,7 @@ export function useEntryWindow<E>(
   firstIdOf: (entry: E) => number,
   options: {
     complete: boolean
+    /** Élément à montrer (sommaire) : appliqué une fois, quand il change. */
     reveal?: number | undefined
     around?: number | undefined
     /**
@@ -87,13 +88,17 @@ export function useEntryWindow<E>(
 
   // Ajustements pendant le rendu : tout le fil pour la recherche, ou jusqu'à l'élément à montrer.
   if (options.complete && (start > 0 || toId !== null)) setRange({ from: idAt(0), to: null })
-  if (options.reveal !== undefined && start > 0 && options.reveal < idAt(start)) {
-    setRange({ from: idAt(containing(options.reveal)), to: toId })
+  // L'élément à montrer est une demande ponctuelle (comme `toEnd`), appliquée quand elle change :
+  // restée posée, elle reprenait la main après un « Aller en bas » et faisait rendre tout le fil
+  // depuis lui (fiche 319, troisième relecture).
+  const [revealSeen, setRevealSeen] = useState<number | undefined>(undefined)
+  const reveal = options.reveal !== revealSeen ? options.reveal : undefined
+  if (options.reveal !== revealSeen) setRevealSeen(options.reveal)
+  if (reveal !== undefined && start > 0 && reveal < idAt(start)) {
+    setRange({ from: idAt(containing(reveal)), to: toId })
   }
   // Élément à montrer sous ce qui est rendu : une tranche autour de lui, pas toute la suite.
-  if (options.reveal !== undefined && toId !== null && options.reveal >= toId) {
-    setRange(around(options.reveal))
-  }
+  if (reveal !== undefined && toId !== null && reveal >= toId) setRange(around(reveal))
   // Le bas demandé : la dernière page seulement.
   const [endAsked, setEndAsked] = useState(options.toEnd)
   if (options.toEnd !== endAsked) {

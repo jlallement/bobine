@@ -142,4 +142,18 @@ describe('useEntryWindow (fiche 193)', () => {
     rerender({ entries: thread(5000), complete: false, toEnd: 3 })
     expect([result.current.start, result.current.end]).toEqual([at, 5000])
   })
+
+  it('sommaire sous la tranche, puis le bas demandé : la dernière page reste (troisième relecture)', () => {
+    const { result, rerender } = hook(thread(5000), { around: 101 })
+    rerender({ entries: thread(5000), complete: false, reveal: 2401 })
+    expect(result.current.start).toBe(2400 - AROUND_BEFORE)
+    // « Aller en bas » ou envoi : la demande du sommaire, toujours posée, ne reprend pas la main.
+    rerender({ entries: thread(5000), complete: false, reveal: 2401, toEnd: 1 })
+    expect([result.current.start, result.current.end]).toEqual([5000 - INITIAL_ENTRIES, 5000])
+    rerender({ entries: thread(5001), complete: false, reveal: 2401, toEnd: 1 })
+    expect([result.current.start, result.current.end]).toEqual([5000 - INITIAL_ENTRIES, 5001])
+    // Une nouvelle demande du sommaire vaut de nouveau.
+    rerender({ entries: thread(5001), complete: false, reveal: 3001, toEnd: 1 })
+    expect(result.current.start).toBe(3000)
+  })
 })

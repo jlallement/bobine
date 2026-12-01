@@ -914,6 +914,13 @@ button.main-title-origin:hover {
   flex: 0 0 1px;
 }
 
+/* Repère du bas : jamais l'ancre du défilement de Chromium. Sinon, au bas d'une tranche bornée, la
+   page rendue juste avant lui le gardait à l'écran, et le fil descendait seul, page après page
+   (fiche 319, troisième relecture). */
+.thread-newer {
+  overflow-anchor: none;
+}
+
 .msg-user {
   align-self: flex-end;
   max-width: 85%;

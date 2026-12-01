@@ -130,7 +130,8 @@ export function Transcript({
   findQuery,
   reveal,
   around,
-  toEnd
+  toEnd,
+  onBounded
 }: {
   items: TranscriptItem[]
   /** Sortie des commandes, par terminal. */
@@ -175,6 +176,8 @@ export function Transcript({
   around?: number | undefined
   /** Demandes du bas (un compteur) : une tranche bornée en bas passe à la dernière page (fiche 319). */
   toEnd?: number
+  /** La tranche rendue s'arrête avant la fin du fil (repère du bas) : dit à l'app (fiche 319). */
+  onBounded?: (bounded: boolean) => void
 }) {
   // Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
   // rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
@@ -274,6 +277,10 @@ export function Transcript({
     toEnd
   })
   const thread = useRef<HTMLDivElement>(null)
+  // Tranche bornée en bas : son bas n'est pas celui du fil ; plus rien au démontage (page Activité).
+  const bounded = end < entries.length
+  useEffect(() => onBounded?.(bounded), [bounded, onBounded])
+  useEffect(() => () => onBounded?.(false), [onBounded])
   useEffect(() => {
     if (reveal === undefined) return
     thread.current?.querySelector(`[data-item-id="${reveal}"]`)?.scrollIntoView({ block: 'start' })

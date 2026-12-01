@@ -216,44 +216,45 @@ export function useThreadReading(options: {
     ...thread,
     scrollToBottom: bottom.scrollToBottom,
     followSent: bottom.followSent,
-    reveal: { ...reading, toEnd: bottom.toEnd, bounded: bottom.bounded }
+    onScroll: bottom.onScroll,
+    reveal: {
+      ...reading,
+      bounded: bottom.bounded,
+      // Pour le fil : sur quoi il s'ouvre, le bas demandé, sa tranche bornée.
+      slice: { around: reading.around, toEnd: bottom.toEnd, onBounded: bottom.setBounded }
+    }
   }
 }
 
 /**
- * Le bas demandé sur un fil ouvert au milieu (fiche 319, seconde relecture) : la tranche rendue y
- * est bornée en bas (`useEntryWindow`, `around`) ; « Aller en bas », un message envoyé, ou un
- * élément qui arrive pendant qu'on suit le bas demandent la dernière page (`toEnd`), au lieu de
- * faire rendre toutes les pages jusqu'à la fin pendant que le fil défile seul. `bounded` : la
- * tranche ne va pas jusqu'à la fin (repère du bas rendu) ; le bas de la tranche n'est pas le bas
- * du fil, la flèche reste.
+ * Le bas demandé sur un fil ouvert au milieu (fiche 319, relectures 2 et 3) : la tranche rendue y
+ * est bornée en bas (`useEntryWindow`, `around`), et son bas n'est pas celui du fil.
+ * - « Aller en bas », un message envoyé, Fin ou ⌘↓ (le fil a le clavier), un élément qui arrive
+ *   pendant qu'on suit le bas : la dernière page (`toEnd`), au lieu de toutes les pages jusqu'à la
+ *   fin pendant que le fil défile seul.
+ * - Arrivé au bas de la tranche (molette, barre de défilement) : le suivi du bas n'est pas armé
+ *   (`leave` de `useThreadScroll`, inchangé) ; sinon le fil se recollait en bas à chaque page
+ *   rendue par le repère du bas, et défilait seul jusqu'à la fin.
+ * - `bounded` vient du fil (`Transcript`, `onBounded`) : la flèche reste tant que le bas du fil
+ *   n'est pas rendu.
  */
 function useBottomRequests(
   thread: Pick<
     ReturnType<typeof useThreadScroll>,
-    'scroller' | 'atBottom' | 'scrollToBottom' | 'followSent'
+    'scroller' | 'atBottom' | 'scrollToBottom' | 'followSent' | 'onScroll' | 'leave'
   >,
-  shown: { conversation: string | null; items: readonly unknown[]; empty: boolean }
+  shown: { items: readonly unknown[]; empty: boolean }
 ) {
   const { scroller, atBottom } = thread
-  const { conversation, empty } = shown
   const count = shown.items.length
+  const { empty } = shown
   const [toEnd, setToEnd] = useState(0)
   const ask = useCallback(() => setToEnd((n) => n + 1), [])
   const [bounded, setBounded] = useState(false)
-  // Le repère du bas est un enfant direct du fil : suivi par ses ajouts et retraits d'entrées.
+  const boundedRef = useRef(false)
   useEffect(() => {
-    const thread = scroller.current?.querySelector('[data-testid=thread]')
-    if (!thread) return
-    const check = () => setBounded(!!thread.querySelector(':scope > .thread-newer'))
-    const frame = requestAnimationFrame(check)
-    const observer = new MutationObserver(check)
-    observer.observe(thread, { childList: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-    }
-  }, [scroller, conversation, empty])
+    boundedRef.current = bounded
+  }, [bounded])
   // Élément arrivé pendant qu'on suit le bas d'une tranche bornée : la dernière page.
   const [seen, setSeen] = useState(count)
   if (seen !== count) {
@@ -268,7 +269,60 @@ function useBottomRequests(
     if (bounded) ask()
     thread.followSent()
   }
-  return { toEnd, bounded, scrollToBottom, followSent }
+  // Au bas de la tranche : le suivi du bas lâché aussitôt armé, au défilement comme à sa fin
+  // (`scrollend`, où `useThreadScroll` le réarme d'après la place du fil).
+  const holdOff = () => {
+    const el = scroller.current
+    if (!boundedRef.current || !el) return
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) leaveRef.current()
+  }
+  const leaveRef = useRef(thread.leave)
+  useEffect(() => {
+    leaveRef.current = thread.leave
+  })
+  const onScroll = () => {
+    thread.onScroll()
+    holdOff()
+  }
+  const holdOffRef = useRef(holdOff)
+  useEffect(() => {
+    holdOffRef.current = holdOff
+  })
+  useEffect(() => {
+    const el = scroller.current
+    if (!el || empty) return
+    // Après l'écouteur de `useThreadScroll`, posé avant (ordre des crochets).
+    const ended = () => holdOffRef.current()
+    el.addEventListener('scrollend', ended)
+    return () => el.removeEventListener('scrollend', ended)
+  }, [scroller, empty])
+  // Fin et ⌘↓ (Ctrl+Fin) quand le fil a le clavier : comme « Aller en bas ».
+  const toBottom = useRef(scrollToBottom)
+  useEffect(() => {
+    toBottom.current = scrollToBottom
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!boundedRef.current || !isBottomKey(event)) return
+      const target = event.target instanceof Element ? event.target : null
+      const inThread = !target || target === document.body || !!scroller.current?.contains(target)
+      if (!inThread || target?.closest('input, textarea, [contenteditable]')) return
+      event.preventDefault()
+      toBottom.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [scroller])
+  return { toEnd, bounded, setBounded, scrollToBottom, followSent, onScroll }
+}
+
+/** Touche qui mène au bas du fil : Fin, ⌘↓, Ctrl+Fin. */
+export function isBottomKey(
+  event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
+): boolean {
+  if (event.altKey || event.shiftKey) return false
+  if (event.key === 'End') return !event.metaKey
+  return event.key === 'ArrowDown' && event.metaKey && !event.ctrlKey
 }
 
 /**

@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadReading, saveReading } from './reading-position'
-import { LOADING_LIMIT_MS, useReadingPosition, useThreadLoading } from './useReadingPosition'
+import {
+  isBottomKey,
+  LOADING_LIMIT_MS,
+  useReadingPosition,
+  useThreadLoading
+} from './useReadingPosition'
 
 /**
  * Fil factice : la zone qui défile (haut à 100 px) et un message par identifiant, à 200 px d'écart
@@ -253,5 +258,30 @@ describe('zone neutre du lancement, bornée (fiche 319)', () => {
     expect(result.current).toBe(false)
     rerender(true)
     expect(result.current).toBe(true)
+  })
+})
+
+describe('touches du bas (fiche 319, troisième relecture)', () => {
+  it('Fin, ⌘↓, Ctrl+Fin ; pas Maj, Alt, ⌘Fin, ni ↓ seul', () => {
+    const key = (
+      k: string,
+      mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}
+    ) =>
+      isBottomKey({
+        key: k,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        ...mods
+      })
+    expect(key('End')).toBe(true)
+    expect(key('ArrowDown', { metaKey: true })).toBe(true)
+    expect(key('End', { ctrlKey: true })).toBe(true)
+    expect(key('End', { shiftKey: true })).toBe(false)
+    expect(key('End', { altKey: true })).toBe(false)
+    expect(key('End', { metaKey: true })).toBe(false)
+    expect(key('ArrowDown')).toBe(false)
+    expect(key('PageDown')).toBe(false)
   })
 })
