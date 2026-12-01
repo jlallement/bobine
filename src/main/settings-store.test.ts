@@ -42,7 +42,7 @@ function store(initial: Settings = { recentWorkspaces: [] }, profiles: AgentProf
 }
 
 describe('SettingsStore (fiche 089)', () => {
-  it('fiche 318 : « Toujours demander avant de lancer une commande », non par défaut, retenu', () => {
+  it('fiche 318 : « Toujours demander avant que l’app lance une commande », non par défaut, retenu', () => {
     const { settings } = store()
     expect(settings.preferences().askEveryCommand).toBe(false)
     settings.setPreferences({ askEveryCommand: true })

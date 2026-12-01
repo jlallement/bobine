@@ -366,7 +366,7 @@ describe('commande douteuse face aux règles « refusé partout » (fiche 318)',
   })
 })
 
-describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
   it('désactivé (par défaut, ou absent) : accords de la conversation et « toujours » comme avant', async () => {
     for (const option of [undefined, () => false]) {
       const always = memory()
@@ -436,5 +436,16 @@ describe('réglage « Toujours demander avant de lancer une commande » (fiche 3
     await approveCommand(t.context, t.approval('pnpm dev'))
     await approveCommand(t.context, t.approval('pnpm dev'))
     expect(t.context.ask).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('commande trop longue pour les règles (fiche 318, seconde revue)', () => {
+  it('la mise en garde dit pourquoi, sans citer le début de la commande', async () => {
+    const t = setup(['Lancer'])
+    t.context.commandRule = (command) => ({ kind: 'unsure', part: command, tooLong: true })
+    await approveCommand(t.context, t.approval('echo aaaa'))
+    const card = vi.mocked(t.context.ask).mock.calls[0]?.[0]
+    expect(card?.note).toBe(translate('approvals.ruleTooLong'))
+    expect(card?.options.map((o) => o.label)).toEqual(['Lancer', 'Refuser'])
   })
 })

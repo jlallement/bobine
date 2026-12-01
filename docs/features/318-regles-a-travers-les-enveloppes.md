@@ -31,11 +31,19 @@ dev, compilations) :
 
 - de refuser une commande refusée partout, même passée par une enveloppe courante (`sudo`,
   `doas`, `env`, `xargs`, `sh`/`bash`/`zsh -c`, `eval`, `nice`, `time`, `nohup`, `command`,
-  `exec`, `timeout`, `find -exec`…), en majuscules (`SUDO`, `BASH -c` : macOS ne distingue pas la
-  casse), ou écrite autrement (`/bin/rm`, `\rm`, `'r'm`) ;
+  `exec`, `timeout`, `find -exec`…), affectations comprises après `env`, `sudo`, `doas` (tout mot
+  avec `=`, même `env a-b=1` ou `env 'a b=1'`), en majuscules (`SUDO`, `BASH -c` : macOS ne
+  distingue pas la casse), ou écrite autrement (`/bin/rm`, `\rm`, `'r'm`) ;
 - de **demander à chaque fois**, sans « toujours », ce qu'elle ne sait pas lire, en citant le
-  texte tapé ;
-- de ne jamais figer l'app : au-delà de 16 Ko, la commande est douteuse sans analyse.
+  texte tapé ; une commande de plus de 16 Ko est demandée avec la raison « trop longue pour être
+  vérifiée » ;
+- de ne pas figer l'app : au-delà de 16 Ko, la commande est douteuse sans analyse ; en dessous,
+  la lecture est linéaire (parenthèses de `$(( ))` appariées en un passage, scripts imbriqués
+  bornés à 32 Ko lus en tout) ; les pires entrées connues se lisent en moins de 50 ms (essai de
+  durée) ;
+- de ne pas prendre pour des commandes les chemins ni les textes passés en option à un programme
+  qu'elle ne lit pas (`pnpm exec eslint src/rm/x.ts`, `npx playwright test --grep "rm button"`,
+  `ssh host cat /etc/curl/x`).
 
 **Elle ne promet pas** (limites connues, la carte d'accord reste la protection) :
 
@@ -47,14 +55,19 @@ dev, compilations) :
 - **scripts et fichiers** : `bash script.sh`, `source x` (ce qu'ils contiennent n'est pas lu) ;
   `… | sh` n'est que douteux ;
 - **substitutions dans un heredoc non protégé** : `cat <<EOF` puis `$(rm x)` dans le corps (revue
-  C6, déjà le cas en 1.3) ;
+  C6, déjà le cas en 1.4 avant cette fiche) ;
 - **PowerShell** (terminal par défaut sous Windows) : `` r`m ``, `iex 'rm x'`, `cmd /c rm x` —
   toute l'analyse est en syntaxe POSIX (revue C7) ;
 - **options réordonnées** : la règle `rm -rf` n'arrête pas `rm -fr`, `rm -r -f`, `rm --recursive
   --force` ; `git push --force` n'arrête pas `git push -f`. C'est la comparaison mot à mot de Bob ;
   préférez une règle plus courte (`rm`) (revue C8) ;
 - options globales avant une sous-commande (`git -C d push --force`), motifs et variables en
-  **argument** (`rm *` face à `rm -rf`).
+  **argument** (`rm *` face à `rm -rf`) ;
+- programmes lus de l'extérieur (`ssh`, `watch`, `npx`, `pnpm exec`…) : la valeur d'une option
+  n'y est pas lue comme une commande (`npx -y rm x` n'est pas demandé), sauf `-c`, `-e`,
+  `--command` ;
+- les commandes que **l'agent lance lui-même** (son propre outil shell) : ce sont ses réglages qui
+  décident ; la règle et le réglage « Toujours demander » ne valent que pour les outils de l'app.
 
 À reprendre dans une fiche suivante : C6, C7, C8, et la réunion des deux lecteurs de shell
 (`shell-words.ts` et `command-wrappers.ts`, revue Q5 : toute correction de lecture est à faire
@@ -187,7 +200,7 @@ rouge sur `1e1851c8` puis vert (`command-wrappers.test.ts`, « revue 318 », **3
   évite les accidents mais n'est pas une barrière ; la carte d'accord reste la protection
   (`approvalRules.page.deniedLimit`, fr et en).
 
-## Réglage « Toujours demander avant de lancer une commande »
+## Réglage « Toujours demander avant que l’app lance une commande »
 
 Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des commits à part.
 
@@ -217,4 +230,28 @@ Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des comm
   `preferences.test.ts`, `PrivacySettings.test.tsx`. E2e `autorisation-commande` : scénario
   factice `terminal-deux-fois`, deux cartes, sans « Toujours », capture
   `318-b-toujours-demander-seconde-carte`.
+
+### 2026-12-01 — seconde revue
+
+« Fusionnable après deux retouches ». Chaque point, rouge sur `45a3261d` puis vert
+(`command-wrappers.test.ts`, « seconde revue 318 », 18 rouges) :
+
+- **R1** : après `env`, `sudo`, `doas`, tout mot avec `=` après sa première lettre est une
+  affectation (`env a-b=1`, `env 'a b=1'`, `env 1=1`, `env -i a.b=1`, `sudo a-b=1`), comme
+  `env` (GNU, BSD) qui ne valide pas le nom.
+- **R2** : `arithmeticEnd` apparie les parenthèses une fois pour tout le texte (et la recherche
+  d'une substitution dedans aussi) : `'$(('.repeat(5461)` passait en 1,1 s (2,2 s ici sous
+  charge), moins de 50 ms maintenant. Plafond de travail de 32 Ko lus en tout pour les scripts
+  imbriqués (`eval` répété : 265 ms avant). Essai de durée sur sept pires entrées sous la borne.
+- **R3** : `other()` ne coupe plus les mots sur `/` ni sur la ponctuation : chaque mot est réduit
+  à son nom de base, un texte avec blancs ou séparateurs est relu en commandes, et seule la tête
+  d'une commande compte, hors option et valeur d'option (sauf `-c`, `-e`, `--command`). Plus de
+  carte pour `src/rm/x.ts`, `--grep "rm button"`, `-t "git push --force is refused"`,
+  `/etc/curl/x`, `"ls -la /tmp/rm"` ; `ssh hote 'rm -rf x'`, `ssh hote /bin/rm`,
+  `ssh hote "cd a && rm x"`, `watch rm x`, `npx rm x`, `pnpm --filter app exec rm x`,
+  `prlimit -- rm x` restent douteux. Toute la batterie rejouée.
+- **Trop longue** : au-delà de 16 Ko (ou du plafond de travail), la carte dit « Commande trop
+  longue pour être vérifiée… » (`approvals.ruleTooLong`, fr et en) au lieu de citer le début.
+- **Libellé** : « Toujours demander avant que l’app lance une commande » ; l'aide précise que les
+  commandes de l'agent suivent ses propres réglages.
 

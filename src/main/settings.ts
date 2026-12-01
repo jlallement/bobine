@@ -82,7 +82,7 @@ export interface Settings {
   commitDraftEnabled?: boolean
   /** Vérification des nouvelles versions (fiche 274) ; oui si absent. */
   updateCheck?: boolean
-  /** « Toujours demander avant de lancer une commande » (fiche 318) ; non si absent. */
+  /** « Toujours demander avant que l’app lance une commande » (fiche 318) ; non si absent. */
   askEveryCommand?: boolean
   /** Participants retenus du tour de table (fiche 285) ; aucun si absent. */
   roundtableParticipants?: Preferences['roundtableParticipants']

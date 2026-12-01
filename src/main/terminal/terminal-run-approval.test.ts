@@ -520,7 +520,7 @@ describe('terminal_run et les règles « refusé partout » à travers les envel
   })
 })
 
-describe('réglage « Toujours demander avant de lancer une commande » (fiche 318)', () => {
+describe('réglage « Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
   it('activé : même retenue par « toujours », la commande redemande, sans « Toujours »', async () => {
     const always = memory()
     always.add('/projet', 'npm test')

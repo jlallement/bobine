@@ -217,7 +217,7 @@ describe('participants retenus du tour de table (fiche 285)', () => {
   })
 })
 
-describe('« Toujours demander avant de lancer une commande » (fiche 318)', () => {
+describe('« Toujours demander avant que l’app lance une commande » (fiche 318)', () => {
   it('désactivée par défaut ; reprise seulement si booléenne', () => {
     expect(DEFAULT_PREFERENCES.askEveryCommand).toBe(false)
     expect(parsePreferences({ askEveryCommand: true })).toEqual({ askEveryCommand: true })

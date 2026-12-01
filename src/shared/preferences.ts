@@ -217,7 +217,7 @@ export interface Preferences {
    */
   updateCheck: boolean
   /**
-   * « Toujours demander avant de lancer une commande » (fiche 318) : chaque commande lancée par un
+   * « Toujours demander avant que l’app lance une commande » (fiche 318) : chaque commande lancée par un
    * outil de l'app (terminal, serveur de dev, compilations iOS et Android) montre sa carte à chaque
    * fois, sans « Toujours » ni accord retenu, même déjà autorisée. Coupée : rien ne change.
    */

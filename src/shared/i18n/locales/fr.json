@@ -1613,8 +1613,8 @@
       "revoke": "Révoquer",
       "browser": "Navigateur intégré",
       "askEveryCommand": {
-        "label": "Toujours demander avant de lancer une commande",
-        "hint": "Chaque commande de l’app (terminal, serveur, compilation) est montrée, même autorisée."
+        "label": "Toujours demander avant que l’app lance une commande",
+        "hint": "Terminal, serveur, compilation, même autorisés ; l’agent, lui, suit ses propres réglages."
       },
       "keepCookies": {
         "label": "Garder les connexions",
@@ -3765,6 +3765,7 @@
     "alwaysInProject": "Toujours cette commande ici",
     "alwaysInProjectDescription": "Sans redemander pour cette commande exacte dans ce dossier ; révocable dans Réglages › Confidentialité.",
     "ruleUnsure": "Bobine ne peut pas vérifier « {{part}} » avec les règles « refusé partout » de l’agent (commande calculée ou enveloppe qu’elle ne sait pas lire) : elle vous la demande à chaque fois.",
+    "ruleTooLong": "Commande trop longue pour être vérifiée par les règles « refusé partout » de l’agent : elle vous est demandée à chaque fois.",
     "refuse": "Refuser",
     "site": {
       "allow": "Autoriser",

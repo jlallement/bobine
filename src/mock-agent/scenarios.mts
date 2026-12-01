@@ -2752,7 +2752,7 @@ export const scenarios: Record<string, Scenario> = {
   },
   'terminal-deux-fois': {
     description:
-      'Lance deux fois « echo bobine-318 » dans le terminal de l’app (terminal_run) : avec « Toujours demander avant de lancer une commande », la carte revient au second appel (fiche 318)',
+      'Lance deux fois « echo bobine-318 » dans le terminal de l’app (terminal_run) : avec « Toujours demander avant que l’app lance une commande », la carte revient au second appel (fiche 318)',
     steps: [
       { kind: 'text', text: 'Je lance la commande deux fois. ' },
       ...toolChain(

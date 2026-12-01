@@ -62,7 +62,7 @@ export interface AppToolsBridgeOptions {
   tellAgent: (text: string) => void
   /** Règles de l'agent sur une commande : refusée partout (fiche 215), douteuse (fiche 318). */
   commandRule?: (command: string) => CommandRuleVerdict | undefined
-  /** « Toujours demander avant de lancer une commande » (fiche 318), lu à chaque appel. */
+  /** « Toujours demander avant que l’app lance une commande » (fiche 318), lu à chaque appel. */
   askEveryCommand?: () => boolean
   /** Fille d'un rôle en lecture seule (fiche 223) : aucun accord « toujours » des outils de l'app. */
   readOnly?: boolean | undefined

@@ -1538,8 +1538,8 @@
       "revoke": "Revoke",
       "browser": "Built-in browser",
       "askEveryCommand": {
-        "label": "Always ask before running a command",
-        "hint": "Every command the app runs (terminal, server, build) is shown to you, even if approved."
+        "label": "Always ask before the app runs a command",
+        "hint": "Terminal, server, builds, even if approved; the agent’s own commands follow its settings."
       },
       "keepCookies": {
         "label": "Keep sign-ins",
@@ -3643,6 +3643,7 @@
     "alwaysInProject": "Always this command here",
     "alwaysInProjectDescription": "Without asking again for this exact command in this folder; can be revoked in Settings › Privacy.",
     "ruleUnsure": "Bobine can’t check “{{part}}” against the agent’s “denied everywhere” rules (a computed command, or a wrapper it can’t read): it asks you every time.",
+    "ruleTooLong": "Command too long to be checked against the agent’s “denied everywhere” rules: it is asked every time.",
     "refuse": "Deny",
     "site": {
       "allow": "Allow",
