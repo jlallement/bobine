@@ -111,3 +111,11 @@ se passe est dit.
   - La fiche 312 (vue Modifications) touche aussi `worktree-cycle.ts` et `worktree-ipc.ts` :
     les changements de la 316 évitent ses morceaux (`serial`/`inRepoQueue`, `worktree:commit`,
     `changes:*`) ; fusion attendue sans conflit de contenu, à vérifier à l'assemblage.
+- 2026-12-01 : vérifié. `./scripts/verify` vert (830 fichiers, 8921 essais). Un premier passage,
+  sous une charge de 80, avait trois rouges par délai dans des fichiers non touchés (`file-tree`,
+  `roundtables-recette`, `log`). Rejoués seuls, ils passent, comme sur `1.4` d'origine.
+  E2e touchées vertes (18 suites : `git`, `worktree-setup`, `worktree-cycle`, `filles*`,
+  `branch`, `parallel`, `pr-ci*`, `gitlab`, `commit-choisi`, `relecture-commits`,
+  `travaux-groupe`, `parcours-deleguer`), sous le verrou partagé. Aucune e2e ne montre encore
+  les nouveaux avertissements de la vue Git : ils sont couverts par `WorktreeBar316.test.tsx`.
+  Pas de capture avant/après.
