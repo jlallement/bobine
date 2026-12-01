@@ -17,7 +17,10 @@ import { turnTime } from './TurnScope'
 
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
 
-const AT = new Date(2026, 11, 1, 20, 2).getTime()
+// Aujourd'hui à 20:02, quel que soit le jour où l'essai tourne (le 1er décembre en dur devenait
+// « hier » le lendemain).
+const TODAY = new Date()
+const AT = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 20, 2).getTime()
 let next = 1
 const user = (text: string, extra: Partial<Extract<TranscriptItem, { kind: 'user' }>> = {}) =>
   ({ kind: 'user', id: next++, text, at: AT, ...extra }) as TranscriptItem

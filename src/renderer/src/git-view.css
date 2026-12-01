@@ -646,8 +646,8 @@
   bottom: -10px;
   flex-shrink: 0;
   display: block;
-  height: 18px;
-  margin: -18px -10px -10px;
+  height: 32px;
+  margin: -32px -10px -10px;
   background: linear-gradient(transparent, var(--surface));
   pointer-events: none;
 }

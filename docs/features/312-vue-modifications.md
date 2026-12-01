@@ -270,6 +270,12 @@ ADR, CHANGELOG.
     clavier ; phrase « Commit défait » entière ; « dont n nouveaux » d'un tenant ; `code` à la
     taille de sa phrase ; un seul anneau de focus ; « Copier » souligné sous le texte ; liste
     bornée à 760 px dans un panneau agrandi.
+  - C, A en direct (pilote, captures « après » des points A, B, E, F, G, H, J dans les trois
+    thèmes) : la vraie cause du dossier rogné était la mesure, pas la marge. Le raccourci `font`
+    calculé vaut `""` quand `font-variant-ligatures` est posée : le canevas mesurait en police par
+    défaut. La police est recomposée (`fontOf`, essai), et un titre du mode Dossier, à sa taille,
+    mesure aussi la place libre de sa rangée (sinon il tombait à « … ») ; fondu du pupitre porté
+    à 32 px pour être vu.
 
 ### Écarts au plan et aux maquettes
 
