@@ -107,6 +107,27 @@ Aucune nouvelle dépendance.
   outil existant ne cherchait les boutons sans nom) : arbre d'accessibilité complet de Chromium
   (`Accessibility.getFullAXTree`) à chaque écran parcouru (accueil, conversation, menus, barre
   repliée, chaque section des Réglages), annonce de fin de tour, menus, barre repliée (40 Tab),
-  contraste élevé émulé et captures `ac1`, `ac2`.
-- **Hors lot** : `prefersAnimatedImagesStartPaused` (Ac4 de la feuille de route, images animées)
-  n'est pas fait : Electron 45.4.1 ici, la feuille de route le lie à Electron 45.5.
+  contraste élevé émulé et captures `ac1`, `ac2`, `ac3`.
+
+### 2026-12-01 (suite, après la revue du tech lead)
+
+- **1.4 rattrapée** (Electron 45.5.0, fiche 315) : conflits des deux CHANGELOG (ligne rangée sous
+  « Amélioré » / « Improved ») et de l'index des fiches, rien d'autre.
+- **Images animées** : `systemPreferences.getAnimationSettings().prefersAnimatedImagesStartPaused`
+  (« Lire automatiquement les images animées » de macOS 14 et suivants ; toujours faux ailleurs),
+  lu par le main (`main/animated-images.ts`, canal `app:animatedImagesPaused`) et suivi en direct
+  par la notification locale que documente Electron (`app:animatedImagesChanged`). Réglage coupé :
+  une image du fil qui peut être animée (GIF, WebP, APNG) montre en vignette sa première image
+  figée (canevas, `first-frame.ts`), avec un repère « ▶ » ; le bouton dit « Voir en grand et lire
+  l'animation » ; en grand, l'animation joue (choix de l'utilisateur). Les écrans d'appareils
+  (simulateur, émulateur) ne sont pas concernés : ce sont des écrans en direct, pas des images
+  animées. Essais : `main/animated-images.test.ts`, `animated-images.test.tsx` (figée, originale,
+  image fixe, changement en direct).
+- **Terminal et Mermaid** : `currentTokens()` (`theme.ts`) rend les jetons renforcés sous
+  `prefers-contrast: more`, et `subscribeTheme` / `themeKey` suivent ce réglage : le terminal se
+  recolore, Mermaid se redessine. Essai : `theme.test.ts`.
+- **Erreurs** : Mon activité (statistiques, grille) relue à chaque choix de période, d'agent ou de
+  plage : `role="alert"`, au balayage. Rendu Mermaid laissé sans alerte : c'est le contenu de
+  l'agent qui ne se dessine pas, pas la suite d'une action de l'utilisateur.
+- **Captures** : `ac3-aurore-contraste-eleve` ajoutée à la suite ; captures avant / après (1.4 sans
+  ce lot, puis ce lot) de la conversation, des Réglages et d'Aurore en contraste élevé.

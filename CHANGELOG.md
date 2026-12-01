@@ -9,7 +9,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
   focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
   d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
-  appareils, et suit les menus « / » et « @ » de la saisie.
+  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
+  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
 
 ### Corrections
 

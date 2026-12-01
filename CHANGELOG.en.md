@@ -9,7 +9,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
   stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
   response finishes, fields with an error, and browser and device errors, and follow the composer’s
-  “/” and “@” menus.
+  “/” and “@” menus. On macOS, with auto-play of animated images turned off, a GIF in the
+  conversation stays still until you open it larger.
 
 ### Fixes
 
