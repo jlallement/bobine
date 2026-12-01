@@ -1576,7 +1576,7 @@ export type FrResources = {
       readonly browser: 'Navigateur intégré'
       readonly askEveryCommand: {
         readonly label: 'Toujours demander avant de lancer une commande'
-        readonly hint: 'Chaque commande lancée par l’app (terminal, serveur de dev, compilation iOS ou Android) vous est montrée avant de partir, même si vous l’aviez déjà autorisée : ni « Toujours » ni accord retenu.'
+        readonly hint: 'Chaque commande de l’app (terminal, serveur, compilation) est montrée, même autorisée.'
       }
       readonly keepCookies: {
         readonly label: 'Garder les connexions'
@@ -1779,6 +1779,7 @@ export type FrResources = {
     readonly theme: 'apparence thème mode clair sombre système aurore nuit noire noir oled fjord couleurs'
     readonly accent: 'couleur orange bleu violet rose vert graphite boutons'
     readonly keepAwake: 'veille sommeil éveillé écran batterie'
+    readonly askEveryCommand: 'commande demander toujours accord autorisation terminal serveur compilation sécurité'
     readonly keepCookies: 'navigateur intégré cookies connexion session garder'
     readonly browserData: 'navigateur intégré effacer cookies cache connexions vider'
     readonly quickEntry: 'raccourci global option commande b espace capture écran barre flottante'

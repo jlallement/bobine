@@ -1614,7 +1614,7 @@
       "browser": "Navigateur intégré",
       "askEveryCommand": {
         "label": "Toujours demander avant de lancer une commande",
-        "hint": "Chaque commande lancée par l’app (terminal, serveur de dev, compilation iOS ou Android) vous est montrée avant de partir, même si vous l’aviez déjà autorisée : ni « Toujours » ni accord retenu."
+        "hint": "Chaque commande de l’app (terminal, serveur, compilation) est montrée, même autorisée."
       },
       "keepCookies": {
         "label": "Garder les connexions",

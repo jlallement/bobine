@@ -1539,7 +1539,7 @@
       "browser": "Built-in browser",
       "askEveryCommand": {
         "label": "Always ask before running a command",
-        "hint": "Every command the app runs (terminal, dev server, iOS or Android build) is shown to you before it starts, even if you approved it before: no “Always”, nothing remembered."
+        "hint": "Every command the app runs (terminal, server, build) is shown to you, even if approved."
       },
       "keepCookies": {
         "label": "Keep sign-ins",
