@@ -40,9 +40,15 @@ describe('journal', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bob-log-'))
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const file = initLog(dir, 10_000)
-    for (let i = 0; i < 2000; i++) log.error('Boucle', new Error(`n° ${i}`))
+    // Une ligne d'erreur pèse plus de 1 Ko (sa pile) : 60 font une dizaine de rotations. Pas 2 000
+    // (fiche 322) : autant d'écritures synchrones sur le disque prenaient jusqu'à 28 s sur une
+    // machine chargée, pour vérifier la même borne.
+    for (let i = 0; i < 60; i++) log.error('Boucle', new Error(`n° ${i}`))
     expect(statSync(file).size).toBeLessThanOrEqual(10_000)
     expect(statSync(join(dir, 'main.old.log')).size).toBeLessThanOrEqual(10_000)
+    // Plusieurs rotations ont eu lieu, et la dernière erreur est dans le journal courant.
+    expect(readFileSync(file, 'utf8')).not.toContain('n° 0\n')
+    expect(readFileSync(file, 'utf8')).toContain('n° 59')
     error.mockRestore()
   })
 

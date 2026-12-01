@@ -32,7 +32,7 @@ import { SessionStore, type StoredSession } from './store.mts'
 import { DEFAULT_MAX_STEPS, playWithinLimit, StepCounters } from './limite-etapes.mts'
 import { describeSettings, say, sayAll, type MockLanguage } from './langue.mts'
 import { installedModes, type InstalledModesOptions } from './modes-installes.mts'
-import { waitForStartLock, waitWhileLocked } from './verrou-fin-de-tour.mts'
+import { waitForStartLock, waitWhileLocked, whenUnlocked } from './verrou-fin-de-tour.mts'
 import { followToolList } from './suit-outils.mts'
 
 export interface MockAgentOptions {
@@ -140,6 +140,11 @@ export interface MockAgentOptions {
   bobCost?: boolean
   /** `--cout-bob-delai` : délai avant d'écrire le coût d'un tour (300 ms par défaut). */
   bobCostDelayMs?: number
+  /**
+   * `--cout-bob-verrou <fichier>` : passé son délai, le coût d'un tour attend que ce fichier
+   * n'existe plus (écritures dans l'ordre, `verrou-fin-de-tour.mts`, fiche 322).
+   */
+  bobCostLock?: string
   /** `--cout-bob-gratuit 2,3` : tours de la session (à partir de 1) qui ne dépensent rien. */
   bobFreeTurns?: number[]
   /** Nom annoncé à `initialize` (`--nom`) ; « Agent factice » par défaut. */
@@ -792,7 +797,12 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           if (options.bobFreeTurns?.includes(played)) return
           session.cost = Math.round(((session.cost ?? 0) + MOCK_TURN_COST) * 1e6) / 1e6
           const [file, cost, id] = [options.bobDb, session.cost, session.sessionId]
-          setTimeout(() => writeBobTaskCostLogged(file, id, cost), options.bobCostDelayMs ?? 300)
+          const write = () => writeBobTaskCostLogged(file, id, cost)
+          const lock = options.bobCostLock
+          setTimeout(
+            () => (lock ? whenUnlocked(lock, write) : write()),
+            options.bobCostDelayMs ?? 300
+          )
         }
         // Limite d'étapes de la session (fiche 209) : refus sans rien envoyer, comme Bob 2.0.9.
         let stopReason = chosen.stopReason ?? 'end_turn'

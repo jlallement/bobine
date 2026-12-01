@@ -25,6 +25,16 @@ const disk = vi.hoisted(() => ({
   stats: [] as string[],
   beforeOpen: undefined as ((path: string) => void) | undefined
 }))
+/**
+ * Borne d'un dossier réduite pour ces essais (fiche 322) : 100 entrées au lieu de 2 000. Les
+ * essais de la borne créaient puis effaçaient 2 000 à 2 500 fichiers ou liens chacun, jusqu'à
+ * dépasser leur délai sur une machine chargée. La logique vérifiée ne dépend pas de la valeur
+ * (toujours bien au-delà des 16 lectures du disque menées à la fois).
+ */
+vi.mock('@shared/files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/files')>()),
+  MAX_DIR_ENTRIES: 100
+}))
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>()
   return {
@@ -223,10 +233,10 @@ describe('listDirectory', () => {
   it('borne avant d’interroger le disque : pas un `lstat` par entrée au-delà (C4)', async () => {
     const many = join(root, 'many')
     mkdirSync(many)
-    for (let i = 0; i < MAX_DIR_ENTRIES + 500; i++) writeFileSync(join(many, `f${i}`), 'x')
+    for (let i = 0; i < MAX_DIR_ENTRIES + 50; i++) writeFileSync(join(many, `f${i}`), 'x')
     disk.lstat = 0
     const listing = await listDirectory({ root, dir: 'many', roots: [root] })
-    expect(listing.more).toBe(500)
+    expect(listing.more).toBe(50)
     expect(listing.entries[0]?.size).toBe(1)
     expect(disk.lstat).toBeLessThanOrEqual(MAX_DIR_ENTRIES)
   })
@@ -256,14 +266,14 @@ describe('liens et dépôts (seconde revue)', () => {
   it('liens : résolus après la borne ; la cible d’un lien qui sort n’est jamais interrogée', async () => {
     const many = join(root, 'liens')
     mkdirSync(many)
-    for (let i = 0; i < MAX_DIR_ENTRIES + 300; i++) {
+    for (let i = 0; i < MAX_DIR_ENTRIES + 30; i++) {
       symlinkSync(join(root, 'README.md'), join(many, `l${String(i).padStart(4, '0')}`))
     }
     symlinkSync(join(other, 'secret.txt'), join(many, 'a-dehors'))
     disk.realpath = 0
     disk.stats = []
     const listing = await listDirectory({ root, dir: 'liens', roots: [root] })
-    expect(listing.more).toBe(301)
+    expect(listing.more).toBe(31)
     expect(disk.realpath).toBeLessThanOrEqual(MAX_DIR_ENTRIES + 20)
     expect(disk.stats.some((p) => p.endsWith('secret.txt'))).toBe(false)
     expect(listing.entries.find((e) => e.name === 'a-dehors')).toMatchObject({ link: 'outside' })
