@@ -1,4 +1,4 @@
-import { check, L, M, mainProcess, withApp } from '../lib.mjs'
+import { check, L, M, MAIN_PORT, mainProcess, withApp } from '../lib.mjs'
 
 /**
  * Fil regroupé pendant un tour (fiche 313) : 40 commandes narrées tiennent sur une ligne, la
@@ -21,7 +21,9 @@ export async function filRegroupeSuite(scheme) {
     undefined,
     'demo',
     // Une commande ≈ 0,3 s : le tour reste lisible à l'écran sans durer une minute.
-    { MOCK_AGENT_DELAY_MS: '10' }
+    { MOCK_AGENT_DELAY_MS: '10' },
+    // Recherche dans le fil ouverte par la commande de menu, comme ⌘F.
+    [`--inspect=${MAIN_PORT}`]
   )
 }
 

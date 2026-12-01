@@ -1293,6 +1293,9 @@ export const SUITES = [
     run: 'repereSuite',
     themes: BOTH,
     sources: [
+      // Fil haut : `fil-long` déplié, ses outils regroupés avec leur narration (fiche 313).
+      'src/shared/tool-groups.ts',
+      'src/shared/narration.ts',
       `${C}thread/WorkCue.tsx`,
       `${C}thread/work-cue*.ts`,
       `${C}thread/ThreadDock.tsx`,
