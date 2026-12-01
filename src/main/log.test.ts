@@ -46,8 +46,10 @@ describe('journal', () => {
     for (let i = 0; i < 60; i++) log.error('Boucle', new Error(`n° ${i}`))
     expect(statSync(file).size).toBeLessThanOrEqual(10_000)
     expect(statSync(join(dir, 'main.old.log')).size).toBeLessThanOrEqual(10_000)
-    // Plusieurs rotations ont eu lieu, et la dernière erreur est dans le journal courant.
+    // Au moins deux rotations : la première erreur a quitté le journal courant, puis l'ancien
+    // aussi ; la dernière est dans le journal courant.
     expect(readFileSync(file, 'utf8')).not.toContain('n° 0\n')
+    expect(readFileSync(join(dir, 'main.old.log'), 'utf8')).not.toContain('n° 0\n')
     expect(readFileSync(file, 'utf8')).toContain('n° 59')
     error.mockRestore()
   })
