@@ -72,9 +72,15 @@
     border-color: var(--border-strong);
   }
 
-  /* Haut du fil : plus de fondu sous la barre de titre, qui estompait la première ligne. */
+  /*
+   * Haut du fil : plus de fondu sous la barre de titre, qui estompait la première ligne ; un fond
+   * plein à sa place, fermé par un filet, que le fil passe dessous sans y être coupé net (seconde
+   * revue de la fiche 321). Toujours là, même fil en haut : rien n'apparaît au défilement.
+   */
   :root .main-header::after {
     animation: none;
-    opacity: 0;
+    opacity: 1;
+    background: var(--touch-fade, var(--bg));
+    border-bottom: 1px solid var(--border-strong);
   }
 }

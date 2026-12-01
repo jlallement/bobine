@@ -146,7 +146,12 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
     expect(missing).toEqual([])
   })
 
-  it('contraste élevé : le haut du fil n’est plus estompé', () => {
-    expect(contrastBlock).toContain(':root .main-header::after { animation: none; opacity: 0; }')
+  it('contraste élevé : le haut du fil n’est plus estompé, un fond plein sous l’en-tête', () => {
+    const rule = rules(contrastBlock).find((r) => r.selector === ':root .main-header::after')
+    expect(rule?.body).toContain('animation: none;')
+    expect(rule?.body).toContain('opacity: 1;')
+    // Un fond plein (pas de dégradé vers le transparent), fermé par un filet.
+    expect(rule?.body).toContain('background: var(--touch-fade, var(--bg));')
+    expect(rule?.body).toContain('border-bottom: 1px solid var(--border-strong);')
   })
 })
