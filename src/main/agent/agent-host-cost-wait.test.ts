@@ -1,0 +1,118 @@
+/**
+ * Attente de la lecture du coût avant d'envoyer la file (fiche 317, seconde revue), contre l'agent
+ * factice « comme Bob » : coût écrit dans sa base 2 s après le tour (`--cout-bob-delai 2000`),
+ * relu par l'app ; un plafond suit la conversation (`costWatched`).
+ */
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { AgentEvent } from '@shared/agent'
+import { emptyTranscript, reduceTranscript } from '@shared/transcript'
+import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
+import { AppToolServer } from '../mcp/tool-server'
+import { AgentHost } from './agent-host'
+import { bobDbCosts } from './bob-costs'
+import { eventLog } from './test-events'
+
+async function bobLike(scenario: string, delayMs: number) {
+  const bobDb = join(mkdtempSync(join(tmpdir(), 'cout-attente-')), 'bob.db')
+  const toolServer = new AppToolServer()
+  await toolServer.start()
+  const { events, emit, until } = eventLog<AgentEvent>()
+  const host = new AgentHost({
+    profile: {
+      id: 'mock',
+      label: 'Agent factice',
+      command: process.execPath,
+      args: [
+        MOCK_AGENT_ENTRY,
+        '--scenario',
+        scenario,
+        '--delay',
+        String(delayMs),
+        '--bob-db',
+        bobDb,
+        '--cout-bob',
+        '--cout-bob-delai',
+        '2000'
+      ],
+      env: {},
+      costSource: bobDbCosts(bobDb)
+    },
+    workspace: process.cwd(),
+    emit,
+    toolServer,
+    askUserWaitMs: 100,
+    costWatched: () => true
+  })
+  await host.start()
+  const sent = () =>
+    events
+      .reduce(reduceTranscript, emptyTranscript)
+      .items.flatMap((i) => (i.kind === 'user' ? [i.text] : []))
+  const reading = () => {
+    const last = events.findLast((e) => e.type === 'cost-reading')
+    return last?.type === 'cost-reading' && last.active
+  }
+  const ready = () => host.snapshot().status === 'ready'
+  return { host, events, until, sent, reading, ready, stop: () => (host.stop(), toolServer.stop()) }
+}
+
+describe('pendant l’attente du coût du tour (fiche 317, seconde revue)', () => {
+  it('un message tapé rejoint la file, derrière elle, et attend le coût avec elle (R1)', async () => {
+    const t = await bobLike('streaming-texte', 20)
+    const turn = t.host.prompt('Premier')
+    await t.until(() => t.host.snapshot().status === 'busy')
+    await t.host.send('En file (plus ancien)')
+    await turn
+    // Tour fini, coût pas encore lu : la file attend la lecture.
+    await t.until(() => t.ready() && t.reading())
+    expect(t.host.snapshot().queued.map((m) => m.text)).toEqual(['En file (plus ancien)'])
+    await t.host.send('Tapé ensuite (plus récent)')
+    expect(t.sent()).toEqual(['Premier'])
+    expect(t.host.snapshot().queued.map((m) => m.text)).toEqual([
+      'En file (plus ancien)',
+      'Tapé ensuite (plus récent)'
+    ])
+    // Coût lu : tout part ensemble, dans l'ordre.
+    await t.until(() => t.sent().length === 2 && t.ready())
+    expect(t.sent()).toEqual(['Premier', 'En file (plus ancien)\n\nTapé ensuite (plus récent)'])
+    t.stop()
+  }, 20_000)
+
+  it('« Envoyer maintenant » : la réponse tardive retenue part en tête, avant le message', async () => {
+    const t = await bobLike('question-bob', 300)
+    const question = () =>
+      t.events.find(
+        (e): e is Extract<AgentEvent, { type: 'elicitation-request' }> =>
+          e.type === 'elicitation-request'
+      )
+    const turn = t.host.prompt('Fais un script')
+    await t.until(() => !!question())
+    // La question expire (100 ms) ; l'agent écrit encore : réponse tardive, puis un message en file.
+    await t.until(() =>
+      t.events.some(
+        (e) =>
+          e.type === 'update' &&
+          e.update.sessionUpdate === 'tool_call_update' &&
+          e.update.status === 'completed'
+      )
+    )
+    t.host.respondElicitation(question()?.requestId ?? '', {
+      action: 'accept',
+      content: { answer: 'zsh' }
+    })
+    await t.host.send('Et ajoute un test')
+    await turn
+    await t.until(() => t.ready() && t.host.snapshot().queued.length === 1)
+    const [queued] = t.host.snapshot().queued
+    await t.host.sendNow(queued?.id ?? '')
+    await t.until(() => t.sent().length === 2)
+    expect(t.sent()[1]).toBe(
+      'Réponse à ta question « Quel shell veux-tu utiliser pour ton script hello ? » : zsh\n\nEt ajoute un test'
+    )
+    await t.until(() => t.ready())
+    t.stop()
+  }, 20_000)
+})

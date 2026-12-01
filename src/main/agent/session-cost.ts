@@ -38,9 +38,13 @@ const isToolEnd = (u: SessionUpdate) =>
 export class SessionCost {
   /** Dernier coût annoncé. */
   private last: number | undefined
+  /** Un plafond de coût suit la conversation (fiche 317) : seulement alors, `defer` retient. */
+  watched: (() => boolean) | undefined
   /** Envois retenus jusqu'à la fin de la lecture du coût (`defer`), dans l'ordre d'envoi. */
   private readonly deferred = new Map<'late' | 'queue', () => void>()
   private deferTimer: ReturnType<typeof setTimeout> | undefined
+  /** Lecture (son numéro) pour laquelle le minuteur de `defer` est armé. */
+  private deferCycle = 0
   /** Lecture (son numéro) dont l'attente a dépassé la borne : plus rien n'attend après elle. */
   private gaveUp = 0
   /** Dernière relecture à la fin d'un outil. */
@@ -114,17 +118,33 @@ export class SessionCost {
    * sur le coût de ce tour (fiche 317). Rend `true` s'il est retenu ; un même envoi n'est retenu
    * qu'une fois. Les réponses tardives repartent avant la file, comme à la fin d'un tour.
    */
-  defer(kind: 'late' | 'queue', run: () => void, watched?: () => boolean): boolean {
-    if (!this.reading || this.gaveUp === this.cycle || !watched?.()) return false
+  defer(kind: 'late' | 'queue', run: () => void): boolean {
+    if (!this.reading || this.gaveUp === this.cycle || !this.watched?.()) return false
     this.deferred.set(kind, run)
-    if (!this.deferTimer) {
+    // Un minuteur par lecture (seconde revue, R2) : armé pour une lecture plus ancienne, il est
+    // réarmé pour celle-ci, sans quoi il abandonnerait l'attente du tour suivant.
+    if (!this.deferTimer || this.deferCycle !== this.cycle) {
+      clearTimeout(this.deferTimer)
+      const cycle = (this.deferCycle = this.cycle)
       this.deferTimer = setTimeout(() => {
-        this.gaveUp = this.cycle
+        this.gaveUp = cycle
         this.runDeferred()
       }, COST_WAIT_MS)
       this.deferTimer.unref?.()
     }
     return true
+  }
+
+  /** Un envoi attend la lecture du coût : un message tapé maintenant rejoint la file (R1). */
+  get deferring(): boolean {
+    return this.deferred.size > 0
+  }
+
+  /** Agent arrêté : plus rien ne part de ce qui attendait la lecture (seconde revue, R3). */
+  clearDeferred(): void {
+    clearTimeout(this.deferTimer)
+    this.deferTimer = undefined
+    this.deferred.clear()
   }
 
   private runDeferred(): void {

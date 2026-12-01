@@ -118,14 +118,17 @@ export class MessageQueue {
   }
 
   /**
-   * Prend ces textes (réponses tardives, fiche 317) en fin de file, dans l'ordre, et vide `texts`.
+   * Prend ces textes (réponses tardives, fiche 317) en fin de file (en tête : `front`, « Envoyer
+   * maintenant »), dans l'ordre, et vide `texts`.
    * Au-delà de `MAX_QUEUED` s'il le faut : la limite borne ce que l'utilisateur tape, pas les
    * réponses qu'il a déjà données (sinon elles partiraient après, ou resteraient coincées).
    */
-  adopt(texts: string[]): void {
-    for (const text of texts.splice(0)) {
-      this.items.push({ id: `file-${this.nextId++}`, text, attachments: [] })
-    }
+  adopt(texts: string[], front = false): void {
+    const adopted = texts
+      .splice(0)
+      .map((text) => ({ id: `file-${this.nextId++}`, text, attachments: [] }))
+    if (front) this.items.unshift(...adopted)
+    else this.items.push(...adopted)
   }
 
   /** Retire tous les messages, pour les confier à un autre hôte (« Relancer », fiche 043). */
