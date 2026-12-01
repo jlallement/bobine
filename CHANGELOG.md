@@ -2,6 +2,13 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
+  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
+  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
+  appareils, et suit les menus « / » et « @ » de la saisie.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.

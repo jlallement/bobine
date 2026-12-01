@@ -31,9 +31,9 @@ attributs, des jetons de thème et des essais.
       modifications) ; la saisie a un nom.
 - [ ] Barre latérale repliée : jamais atteignable au clavier, et le focus ne se perd pas quand on la
       replie depuis l'intérieur.
-- [ ] Menus « / » et « @ » : la saisie est une `combobox` (`aria-expanded`, `aria-controls`,
-      `aria-activedescendant`), les listes ont un nom, les options un `id`, et le nombre de
-      résultats est annoncé.
+- [ ] Menus « / » et « @ » : la saisie désigne la liste ouverte (`aria-autocomplete`,
+      `aria-controls`, `aria-activedescendant`), les listes ont un nom, les options un `id`, et le
+      nombre de propositions est annoncé.
 - [ ] Testé en composants (`getByRole`, `getByLabelText`) ; une suite e2e parcourt l'app à la
       recherche des boutons sans nom (arbre d'accessibilité de Chromium) et prend les captures en
       contraste élevé.
@@ -62,3 +62,51 @@ Aucune nouvelle dépendance.
 
 - Fiche ouverte. Relevé des écarts (formulaires, erreurs, boutons, menus, fin de tour, barre
   latérale) fait sur la 1.3.0.
+- **Jetons** : `focusRing` dans `ThemeTokens` (l'accent plein ; vérifié à 3:1 sur `bg`, `sidebar`,
+  `surface`, `surface2` pour chaque palette et chaque accent) ; les 22 règles `:focus…` qui
+  traçaient l'accent (brut, ou à 60 % d'opacité) prennent `--focus-ring`, gardé par
+  `focus-ring-css.test.ts`. Contraste élevé : `src/shared/theme-contrast.ts` pousse vers le texte,
+  au plus petit pas qui atteint le seuil, `--text-2` (9:1), `--muted` (7:1), `--border-strong`
+  (4,5:1), `--border` (2:1, filets visibles sans que le texte posé dessus tombe sous 4,5:1) ;
+  anneau au texte. Les essais de contraste AA (sortis dans `theme-pairs.ts`) passent aussi sur ces
+  jetons. Le CSS généré pose le jeu complet par palette et par accent (une règle d'accent ordinaire,
+  plus spécifique, reprendrait sinon son anneau) ; Clair et Sombre avant les variantes.
+  Accent, couleurs d'état, fonds : inchangés (la palette reste reconnaissable). Le terminal et
+  Mermaid, qui lisent `themeTokens()` en JS, ne suivent pas le contraste élevé (hors lot).
+- **Ac1** : `aria-invalid` et `aria-describedby` vers un message en alerte : clé d'API (Réglages ›
+  Agents, fournisseurs, clé demandée par la saisie), formulaire de l'agent (élicitation : chaque
+  champ, cases comprises), date passée d'une tâche planifiée, agent personnalisé (le lien manquait),
+  mémoire (description, texte), nom de commande (format, déjà pris). Les champs de clé d'API sans
+  libellé ont un nom (« Clé d'API de … »).
+- **Ac2** : `TurnDoneAnnounce` dans `TurnFooter` : région polie toujours montée, « Réponse
+  terminée » au passage occupé → prêt dans la même conversation, vidée quand un tour repart ;
+  indépendante de « Réduire les animations » (la bobine qui se pose, elle, en dépend). Rien pour une
+  erreur, un arrêt ou une action demandée : leur bandeau ou leur carte le dit déjà.
+- **Ac3** : `role="alert"` sur les erreurs du navigateur, du simulateur iOS, de l'émulateur
+  Android, des tâches filles, du nettoyage de worktree, de la fusion d'un groupe, du suivi de PR,
+  des diffs (Modifications, relecture), des fournisseurs et serveurs MCP (fichier, test), de la
+  mémoire, d'une réponse de travail, des fichiers, de la saisie bloquée ; 24 entrées de plus au
+  balayage `a11y-alerts.test.ts`. Laissés : rendu Mermaid, chargement de Mon activité, avis de
+  confirmation (pas des erreurs d'action), état « n'a pas pu démarrer » de la saisie (un état, pas
+  une action : une alerte à chaque ouverture de la conversation serait du bruit).
+- **Menus « / » et « @ »** : sortis de `Composer` dans `ComposerMenus` (la fonction `Composer`
+  était à 300 lignes, le plafond). Écart au plan : la saisie garde son rôle de zone de texte
+  (`textbox` multiligne) ; `combobox` n'est pas permis sur un `textarea` (ARIA in HTML), donc ni
+  `role` ni `aria-expanded` ; `aria-autocomplete="list"`, `aria-controls` et
+  `aria-activedescendant` (pris en charge par `textbox`). La saisie a un nom stable (« Message à
+  l'agent ») : l'invite change avec l'état. Le nombre de propositions est annoncé poliment.
+- **Noms** : le relevé des 708 boutons du renderer n'a trouvé aucun bouton icône sans `aria-label`
+  ni `title` ; deux n'avaient que des chiffres pour nom (« 2 / 5 », « 2 +6 −1 ») : « Tâches de
+  l'agent : 2 sur 5 », « Modifications de l'agent : 2 fichiers, +6 −1 ».
+- **Barre latérale** : déjà `inert` repliée (fiche 304). Manquait : la repliant depuis elle-même
+  (bouton ou raccourci), le focus tombait sur la page ; il va au bouton « Afficher la barre
+  latérale », et rouverte, à « Masquer la barre latérale ». Un focus ailleurs ne bouge pas.
+- **Essais** : composants (`getByRole`, `getByLabelText`) : `forms.a11y`, `ElicitationCard.a11y`,
+  `menus.a11y`, `ChangesToggle.a11y`, `CollapsedSidebarButtons`, `TurnDoneAnnounce` ; contraste
+  (`theme-contrast.test.ts`, `themes-css.test.ts`). e2e : nouvelle suite `accessibilite` (aucun
+  outil existant ne cherchait les boutons sans nom) : arbre d'accessibilité complet de Chromium
+  (`Accessibility.getFullAXTree`) à chaque écran parcouru (accueil, conversation, menus, barre
+  repliée, chaque section des Réglages), annonce de fin de tour, menus, barre repliée (40 Tab),
+  contraste élevé émulé et captures `ac1`, `ac2`.
+- **Hors lot** : `prefersAnimatedImagesStartPaused` (Ac4 de la feuille de route, images animées)
+  n'est pas fait : Electron 45.4.1 ici, la feuille de route le lie à Electron 45.5.

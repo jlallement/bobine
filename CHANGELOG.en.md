@@ -2,6 +2,13 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+- **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
+  stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
+  response finishes, fields with an error, and browser and device errors, and follow the composer’s
+  “/” and “@” menus.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.
