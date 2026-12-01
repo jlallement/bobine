@@ -138,6 +138,18 @@ délivrées, messages en attente délivrés avant une erreur de lecture ; le res
 bobcoin, Bob 2.1.0) : contrat 12/12, réponses identiques à la référence 2.1.0 ; `pnpm
 opencode-probe --offline` (OpenCode 2.3.0 local) : contrat 12/12, seul écart la commande
 `automation` de la référence 2.4.1, absente de la 2.3.0.
+**SDK ACP 2.12** (fiche 315, 2026-12-01, 2.9.1 → 2.12.0, schéma 1.34 → 1.35) : rien ne change
+sur le fil. Côté types v1, un seul ajout, instable : `sessionId` et `toolCallId` facultatifs sur
+`mcp/message` (MCP sur ACP, 2.10), que l'app n'utilise pas ; ni la décision d'admission (2.11), ni
+le signal d'annulation du résolveur d'attribution (2.12) ne la concernent. Validation plus
+stricte, côté agent : un réglage `{ type: "boolean" }` dont la valeur n'est pas un booléen est
+refusé (`-32602`) au lieu d'être lu comme l'identifiant d'une valeur, et un serveur MCP dont le
+`type` n'est ni absent ni `"stdio"` n'est plus pris pour un serveur stdio. L'app n'envoie
+`type: "boolean"` qu'avec un booléen (`sendControl`, valeur vérifiée par `isValidValue` ; essai
+contre l'agent factice, `initial-controls.test.ts`) et ne passe qu'un serveur MCP `http`.
+`pnpm opencode-probe --offline` (OpenCode 2.3.0 local) : contrat 12/12, seul écart, comme
+avant, la commande `automation` de la référence 2.4.1. `pnpm bob-probe` : non lancée dans ce
+lot (elle lance le vrai Bob et lit `~/.bob`) ; à lancer par Jérôme.
 
 **Autres dossiers** (`additionalDirectories`, fiche 179) : Bob 2.0.9 ne l'annonce pas (sonde du
 2026-11-06) ; l'app ne lui envoie donc rien et ne propose pas d'en ajouter. Le jour où il
