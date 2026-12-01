@@ -55,6 +55,7 @@ import { ComposerFocus, type GitBranchInfo } from '../common/Menus'
 import { ComposerContext } from './ComposerContext'
 import { ComposerMenus, openMenu } from './ComposerMenus'
 import { composerInputAria } from './menu-aria'
+import { useFocusWhenFree } from './useFocusWhenFree'
 import { QueuedMessages } from './QueuedMessages'
 import {
   appCommandOf,
@@ -368,6 +369,7 @@ export function Composer(props: Props) {
   // Après un choix dans un menu de la barre, le focus revient ici (fiche 092).
   const focusInput = useCallback(() => textarea.current?.focus(), [textarea])
   const planHintId = useId()
+  useFocusWhenFree(textarea, props.autoFocus === true && !blocker)
   const hasContent = text.trim().length > 0 || attachments.items.length > 0
   const canSend = view.canSendNow && hasContent
 
