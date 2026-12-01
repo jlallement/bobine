@@ -21,21 +21,43 @@ const STRUCTURE = /^(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||```|~~~|-{3,}|\*{3,}|_{3,}|
 /** Le texte, code en ligne (`…`) retiré : un `?` dans du code n'est pas une question. */
 const withoutInlineCode = (text: string) => text.replace(/`[^`]*`/g, '')
 
+/**
+ * Caractères sans trace à l'écran : espaces (Unicode), espaces de largeur nulle, joints, marque
+ * d'ordre des octets.
+ */
+const INVISIBLE = /[\s\u200b-\u200d\u2060\ufeff\u00ad]/gu
+
+/** Un texte vide, ou fait seulement d'espaces et de caractères invisibles (revue de la 313, 5). */
+export const isBlankText = (text: string): boolean => text.replace(INVISIBLE, '').length === 0
+
 /** Une phrase de l'agent assez courte et simple pour entrer dans un groupe (règle 1). */
 export function isShortSentence(text: string): boolean {
+  // Longueur vue avant toute copie : une longue réponse n'est pas recopiée à chaque rendu.
+  if (text.length > NARRATION_MAX * 2) return false
   const line = text.trim()
-  if (line.length === 0 || line.length > NARRATION_MAX) return false
+  if (line.length > NARRATION_MAX || isBlankText(line)) return false
   // Une seule ligne : aucun retour à la ligne, même `\r` ou séparateur Unicode.
   if (/[\r\n\u2028\u2029]/.test(line)) return false
   if (STRUCTURE.test(line)) return false
+  const prose = withoutInlineCode(line)
+  // Annonce de ce qui suit (« Voici le plan : ») : elle reste lisible avec ce qu'elle annonce.
+  if (/[:\uFF1A]$/.test(prose.trimEnd())) return false
   // Question : aucun point d'interrogation hors du code (latin, pleine chasse, arabe, grec).
-  return !/[?\uFF1F\u061F\u037E]/.test(withoutInlineCode(line))
+  return !/[?\uFF1F\u061F\u037E]/.test(prose)
 }
 
 /** Réflexion, ou phrase courte de l'agent (règle 1 de la fiche 313). */
 export function isNarration(item: TranscriptItem): item is NarrationItem {
-  if (item.kind === 'thought') return item.text.trim().length > 0
+  if (item.kind === 'thought') return !isBlankText(item.text)
   return item.kind === 'agent' && isShortSentence(item.text)
+}
+
+/**
+ * Texte ou réflexion vide (revue de la 313, 5) : transparent dans un groupe, ni coupure ni ligne
+ * vide.
+ */
+export function isBlankNarration(item: TranscriptItem): item is NarrationItem {
+  return (item.kind === 'agent' || item.kind === 'thought') && isBlankText(item.text)
 }
 
 /**

@@ -44,6 +44,8 @@ describe('groupTools (fiche 047)', () => {
       'tool',
       'agent'
     ])
+    // Une phrase courte après des outils, en fin de fil, reste dehors (essai d'origine, fiche 047).
+    expect(shape([text(), tool(), tool(), tool(), text()])).toEqual(['agent', 3, 'agent'])
     const [group] = groupTools([tool(), tool()])
     expect(group?.kind === 'tools' && group.key).toBe(group?.kind === 'tools' && group.items[0]?.id)
   })
@@ -77,14 +79,13 @@ describe('groupTools (fiche 047)', () => {
     const sub = (extra: Partial<ToolItem> = {}) =>
       tool({ subagent: { task: 'Chercher' }, ...extra })
     const waiting = sub({ permission: { requestId: 'r', options: [], state: 'pending' } })
-    expect(shape([text(), sub(), waiting, tool(), tool(), sub(), text(), sub(), text()])).toEqual([
+    expect(shape([text(), sub(), waiting, tool(), tool(), sub(), text(), sub()])).toEqual([
       'agent',
       'sub2',
       2,
       'sub1',
       'agent',
-      'sub1',
-      'agent'
+      'sub1'
     ])
     const first = sub()
     const [card] = groupTools([first, sub()])

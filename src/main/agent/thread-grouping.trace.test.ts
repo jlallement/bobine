@@ -8,7 +8,12 @@ import { resolveProfiles } from './profiles'
 import { replayTrace } from './trace-replay'
 
 const TRACES = join(__dirname, '__traces__')
-const DIRS = ['bob-2.0.6-reconstituee', 'opencode-2.0.32-reconstituee', 'opencode-2.3.0']
+const DIRS = [
+  'bob-2.0.6-reconstituee',
+  'bob-2.0.9',
+  'opencode-2.0.32-reconstituee',
+  'opencode-2.3.0'
+]
 
 function profileOf(agent: string) {
   const profile = resolveProfiles({
@@ -65,7 +70,7 @@ const flat = (entries: ThreadEntry[]): TranscriptItem[] =>
  * `R` réflexion, `·` autre ; `[…]` un groupe, `{n}` une carte « Sous-agents ».
  */
 describe('fil regroupé sur les traces réelles (fiche 313)', () => {
-  it('il y a des traces de Bob 2.0.6, d’OpenCode 2.0.32 et 2.3', () => {
+  it('il y a des traces de Bob 2.0.6 et 2.0.9, d’OpenCode 2.0.32 et 2.3', () => {
     for (const dir of DIRS) expect(files.some((f) => f.startsWith(`${dir}/`))).toBe(true)
   })
 

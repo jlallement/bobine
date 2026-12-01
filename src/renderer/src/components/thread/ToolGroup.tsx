@@ -1,7 +1,7 @@
 import { Ban, Brain, Check, ChevronRight, Layers, LoaderCircle, ShieldX, X } from 'lucide-react'
 import { memo, useContext, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { plainSentence, type NarrationItem } from '@shared/narration'
+import { isBlankText, plainSentence, type NarrationItem } from '@shared/narration'
 import type { TerminalState } from '@shared/terminal-output'
 import {
   toolGroupState,
@@ -41,8 +41,9 @@ export const ToolGroup = memo(
     const documents = useContext(DiscussionContext) ? t('discussion.documents.tab') : undefined
     const { running, failed, refused, cancelled } = toolGroupState(items)
     const images = items.findLast((item) => item.images?.length)?.images
-    // Dernière phrase de l'agent dans le groupe : lisible sur la ligne (fiche 313, règle 2).
-    const said = members.findLast((m): m is NarrationItem => m.kind === 'agent')
+    // Dernière phrase de l'agent dans le groupe : lisible sur la ligne (fiche 313, règle 2), sauf
+    // si une commande est en cours après celle que la phrase annonce (revue, point 4).
+    const said = lineSentence(members, running)
     const details = useFoundOpen(members)
     return (
       <div className="tool-group" data-testid="tool-group" data-count={items.length}>
@@ -52,7 +53,11 @@ export const ToolGroup = memo(
             <span className="tool-title" data-testid="tool-group-summary">
               {toolGroupSummary(items)}
               {said ? (
-                <span className="tool-group-said" data-testid="tool-group-said">
+                <span
+                  className="tool-group-said"
+                  data-testid="tool-group-said"
+                  title={plainSentence(said.text)}
+                >
                   {t('toolGroup.saidSeparator')}
                   {plainSentence(said.text)}
                 </span>
@@ -143,9 +148,25 @@ function useFoundOpen(members: readonly GroupMember[]) {
   return details
 }
 
+/**
+ * Phrase à montrer sur la ligne du groupe : la dernière, tant qu'aucune commande en cours n'est
+ * plus récente que celle qu'elle annonce (la première commande qui la suit). Sinon la ligne nomme
+ * la commande en cours : une phrase dite 30 commandes plus tôt ne cache pas ce qui tourne.
+ */
+function lineSentence(members: readonly GroupMember[], running: ToolItem | undefined) {
+  const index = members.findLastIndex((m) => m.kind === 'agent' && !isBlankText(m.text))
+  const said = members[index]
+  if (index === -1 || said?.kind !== 'agent') return undefined
+  if (!running) return said
+  const announced = members.slice(index + 1).find((m) => m.kind === 'tool')
+  return running === announced ? said : undefined
+}
+
 /** Narration d'un groupe déplié (fiche 313) : la phrase à sa place, la réflexion repliée. */
 function Narration({ item }: { item: NarrationItem }) {
   const { t } = useTranslation()
+  // Texte vide (revue, point 5) : il ne coupe pas le groupe, et n'y laisse pas de ligne vide.
+  if (isBlankText(item.text)) return null
   if (item.kind === 'thought') {
     return (
       <details className="thought tool-group-thought" data-testid="tool-group-thought">

@@ -719,6 +719,20 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     expect(column.style.minHeight).toBe('600px')
   })
 
+  it('revue, point 7 : un rétrécissement de plus de 60 px relâche le plancher', () => {
+    const { column, size, rerender } = floorSetup()
+    size.natural = 540
+    rerender({ conversation: 'c1', items: [1, 2], empty: false, busy: true })
+    // Carte d'autorisation répondue : 140 px de moins, le fil reprend sa vraie hauteur.
+    size.natural = 400
+    rerender({ conversation: 'c1', items: [1, 3], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('400px')
+    // Une ligne de moins (une phrase rentre dans un groupe) : le plancher tient.
+    size.natural = 360
+    rerender({ conversation: 'c1', items: [1, 4], empty: false, busy: true })
+    expect(column.style.minHeight).toBe('400px')
+  })
+
   it('sans tour en cours : aucun plancher', () => {
     const { column, rerender } = floorSetup()
     rerender({ conversation: 'c1', items: [1], empty: false, busy: false })

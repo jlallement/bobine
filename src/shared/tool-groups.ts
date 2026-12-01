@@ -8,7 +8,7 @@
 import { t } from 'i18next'
 import type { AppToolGroup } from './app-tools'
 import { currentLocale } from './i18n/format'
-import { isNarration, type NarrationItem } from './narration'
+import { isBlankNarration, isBlankText, isNarration, type NarrationItem } from './narration'
 import type { TranscriptItem } from './transcript'
 
 export type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
@@ -40,9 +40,19 @@ export function groupable(item: TranscriptItem): item is ToolItem {
 }
 
 /**
+ * Outil de suivi, qui ne fait pas avancer le travail : une réponse suivie de lui reste la réponse
+ * (mise à jour de la liste de tâches, réflexion outillée, changement de mode).
+ */
+const bookkeeping = (item: TranscriptItem) =>
+  item.kind === 'tool' &&
+  (item.toolKind === 'think' || item.toolKind === 'switch_mode' || item.todos !== undefined)
+
+/**
  * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3) : le dernier texte de
- * l'agent avant le message suivant de l'utilisateur. Le tour en cours (`live`) n'a pas encore de
- * réponse : une phrase suivie d'un outil y entre dans le groupe.
+ * l'agent avant le message suivant de l'utilisateur, s'il n'est suivi d'aucun outil regroupable
+ * (hors outils de suivi). Un tour qui finit sur des commandes (interrompu, limite d'étapes, sans
+ * texte final) n'a pas de réponse : sa dernière phrase reste dans son groupe, à la fin du tour
+ * comme pendant (revue de la 313, point 1). Le tour en cours (`live`) n'a pas encore de réponse.
  */
 function turnReplies(items: readonly TranscriptItem[], live: boolean): Set<number> {
   const replies = new Set<number>()
@@ -51,7 +61,8 @@ function turnReplies(items: readonly TranscriptItem[], live: boolean): Set<numbe
     if (item.kind === 'user' || item.kind === 'branch') {
       if (last !== undefined) replies.add(last)
       last = undefined
-    } else if (item.kind === 'agent') last = item.id
+    } else if (item.kind === 'agent' && !isBlankText(item.text)) last = item.id
+    else if (last !== undefined && groupable(item) && !bookkeeping(item)) last = undefined
   }
   if (last !== undefined && !live) replies.add(last)
   return replies
@@ -111,7 +122,12 @@ export function groupTools(
       closeSubagents()
       run.push(...held, item)
       held = []
-    } else if (run.length > 0 && !replies.has(item.id) && isNarration(item)) {
+    } else if (
+      run.length > 0 &&
+      !replies.has(item.id) &&
+      (isNarration(item) || isBlankNarration(item))
+    ) {
+      // Narration, ou texte vide qui ne coupe rien (revue de la 313, point 5).
       held.push(item)
     } else {
       close()

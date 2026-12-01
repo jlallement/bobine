@@ -164,4 +164,82 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     rerender(view(items, { findQuery: 'MÔDULE 2' }))
     expect(details.open).toBe(true)
   })
+
+  it('revue, point 1 : tour fini sur des commandes — groupe entier, bilan sous le groupe', () => {
+    const items: TranscriptItem[] = [
+      { kind: 'user', id: 1, text: 'Va.', at: 1000 },
+      command(2),
+      { kind: 'agent', id: 3, text: 'Je regarde le module 3.' },
+      command(4),
+      { kind: 'agent', id: 5, text: 'Je regarde le module 5.', at: 9000 },
+      command(6)
+    ]
+    render(
+      <Transcript
+        items={items}
+        onRespondPermission={noop}
+        onRespondElicitation={noop}
+        messageActions={{ busy: false, onEdit: noop, onOpenConversation: noop }}
+      />
+    )
+    expect(screen.getAllByTestId('tool-group')).toHaveLength(1)
+    expect(screen.getByTestId('tool-group').dataset['count']).toBe('3')
+    expect(
+      screen.getByText('Je regarde le module 5.').closest('[data-testid=tool-group]')
+    ).not.toBeNull()
+    // Le bilan du tour reste visible, sous le groupe.
+    expect(screen.getByTestId('turn-summary')).toBeTruthy()
+  })
+
+  it('revue, point 4 : la commande en cours, plus récente que la phrase, est sur la ligne', () => {
+    const base = narrated(2)
+    // Juste après sa phrase : la phrase.
+    const { rerender } = render(
+      view(
+        [...base, say(150, 'Je regarde le module 3.'), command(250, { status: 'in_progress' })],
+        {
+          streaming: true
+        }
+      )
+    )
+    expect(screen.getByTestId('tool-group-summary').textContent).toBe(
+      '3 commandes · Je regarde le module 3.'
+    )
+    // D'autres commandes depuis : la commande en cours.
+    rerender(
+      view(
+        [
+          ...base,
+          say(150, 'Je regarde le module 3.'),
+          command(250),
+          command(251, { status: 'in_progress' })
+        ],
+        { streaming: true }
+      )
+    )
+    const line = screen.getByTestId('tool-group-summary').textContent ?? ''
+    expect(line).toContain('4 commandes — ')
+    expect(line).toContain('module-251')
+    expect(line).not.toContain('Je regarde le module 3.')
+  })
+
+  it('revue, points 5 et 6 : rien de vide sur la ligne ni au dépliage ; la phrase en infobulle', () => {
+    render(
+      view([
+        ...narrated(2),
+        say(150, '\u200b'),
+        command(250),
+        { kind: 'thought', id: 151, text: '  ' },
+        command(251),
+        say(152, 'Fini.')
+      ])
+    )
+    const said = screen.getByTestId('tool-group-said')
+    expect(said.textContent).toBe(' · Je regarde le module 2.')
+    expect(said.getAttribute('title')).toBe('Je regarde le module 2.')
+    expect(screen.getAllByTestId('tool-group-narration').map((n) => n.textContent)).toEqual([
+      'Je regarde le module 2.'
+    ])
+    expect(screen.queryAllByTestId('tool-group-thought')).toHaveLength(0)
+  })
 })

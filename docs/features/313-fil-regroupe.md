@@ -1,6 +1,6 @@
 # 313 — Le fil regroupé pendant un tour (narration courte dans le groupe)
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, revue traitée
 - **Dépend de** : 047, 086, 122, 193, 214, 261
 - **Agents** : les deux — générique (`agent_message_chunk`, `agent_thought_chunk`, `tool_call`),
   rien de propre à un agent
@@ -29,7 +29,8 @@ importante.
 5. Une commande passée par une **carte d'autorisation** ferme le groupe et reste visible, avec
    sa réponse (« ✓ Autoriser une fois »).
 6. La **recherche dans le fil** (fiche 086) ouvre le groupe quand une phrase qu'il contient
-   correspond.
+   correspond. Les réflexions d'un groupe, repliées comme celles du fil, ne sont pas cherchées :
+   ouvrir le groupe ne les montrerait pas (même limite que hors d'un groupe, fiche 086).
 7. Sommaire, « Repartir de ce message », export, repère des travaux, suivi du bas (fiches 124,
    250, 270) : pas de régression.
 
@@ -150,3 +151,31 @@ importante.
   réel de Bob ni d'OpenCode (pas de vrai modèle ici, journaux de l'utilisateur non lus) ; les traces
   du dépôt montrent des phrases de 15 à 106 caractères. L'anglais des phrases des scénarios `fil-*`
   n'est pas dans `langue.mts` : en `--lang en`, l'agent factice les dit en français.
+- 2026-12-01 — **Revue indépendante** (`~/Dev/bobine-oss-wt/revue-313.md`), traitée ; chaque point
+  avec un essai vu rouge puis vert :
+  1. *Fin de tour sur des commandes* : une phrase n'est la réponse du tour que si aucun outil
+     regroupable ne la suit (hors outils de suivi : `think`, `switch_mode`, liste de tâches). Un
+     tour interrompu ou fini sans texte garde son groupe entier ; son bilan (fiche 261), qui vise
+     la dernière phrase, est rendu sous le groupe. Essais : `tool-groups-narration.test.ts`
+     (« revue, point 1 », tour interrompu compris), `Transcript.narration.test.tsx` (bilan sous le
+     groupe). Les « 2 montées à la fin du tour » de fil-b n'en venaient pas (sa réponse, « Bilan »,
+     est longue) : −54 px existe avant la 313 (fin de « Travaille… »), −20 px est le plancher
+     lâché en fin de tour.
+  2. *Tour de table* : les réponses encadrées (synthèse, décision) vont dans `standalone`
+     (`roundtables.framed`). Essai : `RoundtableCard.test.tsx`.
+  3. *Annonces* : une phrase qui finit par « : » (ou « ： ») hors code n'est pas de la narration.
+  4. *Ligne du groupe* : la phrase reste tant que la commande en cours est celle qu'elle annonce ;
+     une commande en cours plus récente prend la ligne (« 4 commandes — rg … »).
+  5. *Textes vides* : texte d'espaces, réflexion vide ou caractère invisible (`isBlankText`) ne
+     coupent pas le groupe, n'y laissent pas de ligne, et ne sont pas la phrase de la ligne.
+  6. *Phrase tronquée* : `title` sur `.tool-group-said`.
+  7. *Plancher* : relâché quand le fil rétrécit de plus de 60 px (carte répondue, sortie repliée) ;
+     il ne tient que la ligne d'une phrase qui rentre dans un groupe.
+  8. *Essais* : `bob-2.0.9` dans `DIRS` (traces), l'essai d'origine « phrase courte en fin de fil »
+     rétabli et celui des sous-agents remis tel quel dans `tool-groups.test.ts`, longueur testée
+     avant `trim()`, scénarios `fil-*` en anglais (`langue.mts`, essai dans `langue.test.ts` ; la
+     phrase de D devient « Je passe aux modules suivants (1–5). »).
+  9. *Recherche* : écrit (règle 6) ; les réflexions ne sont pas cherchées, comme hors groupe.
+
+  Restent soumis à l'utilisateur par le tech lead : le seuil de 200 caractères, et les commandes
+  autorisées une à une qui restent seules.

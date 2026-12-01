@@ -86,7 +86,7 @@ async function search(ui) {
     main.close()
   }
   await ui.waitFor(`document.activeElement === ${ui.$('find-input')}`)
-  await ui.type(M('le module 17.'))
+  await ui.type(M('Je regarde le module 17.'))
   await ui.waitFor(`${GROUP}.querySelector('details').open`)
   await ui.waitFor(`(${ui.$('find-count')}?.innerText ?? '') === '1 / 1'`)
   check(

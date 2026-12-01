@@ -6,6 +6,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  */
 const LEAVE_IDLE_MS = 300
 
+/** Rétrécissement au-delà duquel le plancher du tour est lâché (≈ une ligne, fiche 313). */
+const FLOOR_SLACK_PX = 60
+
 /** Hauteur minimale d'un élément du fil (plancher du tour, fiche 313). */
 function setMinHeight(element: HTMLElement, value: string) {
   element.style.minHeight = value
@@ -106,7 +109,14 @@ export function useThreadScroll(options: {
       floor.current = null
     }
     if (!busy || !el || !(column instanceof HTMLElement)) return
-    const px = Math.max(floor.current?.px ?? 0, column.offsetHeight)
+    // Hauteur réelle, plancher ôté (pas pendant qu'un pointeur ou un appui garde la sienne).
+    if (!kept.current) setMinHeight(column, '')
+    const natural = column.offsetHeight
+    // Un vrai rétrécissement (carte d'autorisation répondue, sortie repliée) n'est pas une phrase
+    // qui rentre dans un groupe : au-delà d'environ une ligne, le fil reprend sa vraie hauteur
+    // (revue de la 313, point 7).
+    const before = floor.current?.px ?? 0
+    const px = before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural)
     floor.current = { column, px, width: el.clientWidth, in: conversation }
     if (!kept.current) setMinHeight(column, `${px}px`)
   }, [busy, conversation])

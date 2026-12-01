@@ -92,3 +92,16 @@ describe('langue de l’agent factice (fiche 167)', () => {
     expect(text).toContain('- text: “Hello”')
   })
 })
+
+describe('fil regroupé en anglais (fiche 313, revue point 8)', async () => {
+  const { filCommandesScenarios } = await import('./scenarios-fil-commandes.mts')
+  it('chaque phrase et réflexion des scénarios `fil-*` a son anglais', () => {
+    for (const [name, scenario] of Object.entries(filCommandesScenarios)) {
+      for (const step of scenario.steps) {
+        if (step.kind !== 'text' && step.kind !== 'thought') continue
+        expect(say(step.text, 'en'), `${name} : ${step.text}`).not.toBe(step.text)
+      }
+    }
+    expect(say('Je regarde le module 12.', 'en')).toBe('Looking at module 12.')
+  })
+})

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { isNarration, isShortSentence, NARRATION_MAX, plainSentence } from './narration'
+import {
+  isBlankText,
+  isNarration,
+  isShortSentence,
+  NARRATION_MAX,
+  plainSentence
+} from './narration'
 
 describe('narration courte (fiche 313, règle 1)', () => {
   it('une phrase d’une ligne, d’au plus 200 caractères', () => {
     expect(isShortSentence('Je regarde le module 22.')).toBe(true)
-    expect(isShortSentence('  Now let me run the existing tests to see what passes:  ')).toBe(true)
-    expect(isShortSentence('29/29. Commit :')).toBe(true)
+    expect(isShortSentence('  Now let me run the existing tests.  ')).toBe(true)
     expect(isShortSentence('a'.repeat(NARRATION_MAX))).toBe(true)
     expect(isShortSentence('a'.repeat(NARRATION_MAX + 1))).toBe(false)
     expect(isShortSentence('')).toBe(false)
@@ -60,6 +65,29 @@ describe('narration courte (fiche 313, règle 1)', () => {
     expect(isNarration({ kind: 'agent', id: 2, text: 'Je regarde.' })).toBe(true)
     expect(isNarration({ kind: 'agent', id: 2, text: 'Je regarde ?' })).toBe(false)
     expect(isNarration({ kind: 'user', id: 3, text: 'Je regarde.' } as never)).toBe(false)
+  })
+})
+
+describe('revue de la fiche 313', () => {
+  it('point 3 : une annonce qui finit par deux-points n’est pas de la narration', () => {
+    expect(isShortSentence('29/29. Commit :')).toBe(false)
+    expect(isShortSentence('Voici le plan :')).toBe(false)
+    expect(isShortSentence('Now let me run the existing tests to see what passes:')).toBe(false)
+    expect(isShortSentence('Résultat ：')).toBe(false)
+    expect(isShortSentence('Je lis `a:b` puis je continue.')).toBe(true)
+  })
+
+  it('point 5 : un texte vide ou invisible n’est pas une phrase', () => {
+    for (const text of ['', '   ', '\n\t', '\u200b', '\u200b \u2060\ufeff'])
+      expect(isBlankText(text), JSON.stringify(text)).toBe(true)
+    expect(isBlankText('a')).toBe(false)
+    expect(isShortSentence('\u200b')).toBe(false)
+    expect(isNarration({ kind: 'thought', id: 1, text: '\u200b' })).toBe(false)
+  })
+
+  it('point 8 : la longueur est vue avant de recopier le texte (`trim`)', () => {
+    expect(isShortSentence(`${' '.repeat(NARRATION_MAX * 2)}Je regarde.`)).toBe(false)
+    expect(isShortSentence(`  ${'a'.repeat(NARRATION_MAX)}  `)).toBe(true)
   })
 })
 

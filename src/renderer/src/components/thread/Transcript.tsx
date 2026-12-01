@@ -36,7 +36,7 @@ import { PlanDocument, type PlanActions } from './PlanDocument'
 import { ElicitationCard, type RespondElicitation } from './ElicitationCard'
 import { ToolCall, WorkspaceContext, type RespondPermission } from './ToolCall'
 import { AgentCardContext, type AgentCardInfo } from './agent-card-context'
-import { ToolGroup } from './ToolGroup'
+import { ToolGroupEntry } from './ToolGroupEntry'
 import { ZoomableImage } from './ImageZoom'
 import { SubagentsCard } from './SubagentsCard'
 import { WorktreeStart } from './WorktreeStart'
@@ -256,11 +256,10 @@ export function Transcript({
   // Message envoyé et début de réponse sous les yeux : ils se posent (fiche 311, 6).
   const arrivals = useArrivals(items, streaming)
   // Outils regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée ; la narration
-  // courte entre deux outils y entre (fiche 313), jamais une réponse qui porte un pied ou une durée.
+  // courte entre deux outils y entre (fiche 313), jamais une réponse encadrée d'un tour de table.
   const entries = groupTools(
     shown,
-    (item) =>
-      planAt.has(item.id) || replaced.has(item.id) || feet.has(item.id) || times.has(item.id),
+    (item) => planAt.has(item.id) || replaced.has(item.id) || roundtables.framed(item.id),
     { live: streaming }
   )
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
@@ -288,12 +287,13 @@ export function Transcript({
   const renderEntry = (entry: (typeof entries)[number]) => {
     if (entry.kind === 'tools') {
       return (
-        <ToolGroup
+        <ToolGroupEntry
           key={entry.key}
-          items={entry.items}
-          members={entry.members}
+          entry={entry}
           terminals={terminals}
           onRespond={respondPermission}
+          feet={feet}
+          onOpenChanges={onOpenChanges ? openChanges : undefined}
         />
       )
     }

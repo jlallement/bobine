@@ -138,7 +138,7 @@ export const filCommandesScenarios: Record<string, Scenario> = {
     steps: [
       intro(),
       ...range(N, (i) => [
-        ...(i % 5 === 1 ? [say(`Je passe aux modules ${i} à ${i + 4}.`)] : []),
+        ...(i % 5 === 1 ? [say(`Je passe aux modules suivants (${i}–${i + 4}).`)] : []),
         ...command(i)
       ]),
       outro()

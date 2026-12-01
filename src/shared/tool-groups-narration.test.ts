@@ -71,16 +71,52 @@ describe('narration dans le groupe (fiche 313)', () => {
     expect(shape(group(items, true))).toBe('U[TMTMT]')
   })
 
-  it('règle 3 : la réponse du tour ne rentre jamais, même courte et suivie d’un outil', () => {
-    // Tour fini sur des outils après sa réponse (mise à jour de tâches, par exemple).
+  it('règle 3 : la réponse du tour ne rentre jamais ; une tâche ou une réflexion après ne compte pas', () => {
+    // Réponse, puis mise à jour de la liste de tâches (outil de suivi) : elle reste la réponse.
+    const todos = () => tool({ toolKind: 'other', todos: [{ text: 'Fini', done: true }] } as never)
     const reply = say('Tout est à jour.')
-    const items = [user(), tool(), tool(), reply, tool(), user(), tool(), short(), tool()]
-    expect(shape(group(items))).toBe('U[TT]MTUTMT')
-    // Tour fini (pas en cours) : sa dernière phrase est sa réponse, même suivie d'un outil.
-    expect(shape(group([user(), tool(), short(), tool()]))).toBe('UTMT')
-    expect(shape(group([user(), tool(), tool(), say('OK.'), tool()]))).toBe('U[TT]MT')
-    // Tour en cours : cette phrase n'est pas encore sa réponse.
-    expect(shape(group([user(), tool(), tool(), say('OK.'), tool()], true))).toBe('U[TTMT]')
+    expect(shape(group([user(), tool(), tool(), reply, todos()]))).toBe('U[TT]MT')
+    expect(shape(group([user(), tool(), tool(), say('OK.'), tool({ toolKind: 'think' })]))).toBe(
+      'U[TT]MT'
+    )
+    expect(
+      shape(group([user(), tool(), tool(), say('OK.'), tool({ toolKind: 'switch_mode' })]))
+    ).toBe('U[TT]MT')
+  })
+
+  it('revue, point 1 : un tour qui finit sur des commandes garde son groupe entier', () => {
+    // Tour fini sans texte final : la dernière phrase n'est pas la réponse, rien ne sort.
+    const items = [user(), tool(), short(), tool(), short(), tool()]
+    expect(shape(group(items, true))).toBe('U[TMTMT]')
+    expect(shape(group(items, false))).toBe('U[TMTMT]')
+    // Tour interrompu au milieu des commandes (Arrêter) : idem, l'avis d'arrêt reste après.
+    const stopped: TranscriptItem = {
+      kind: 'notice',
+      id: next++,
+      level: 'info',
+      text: 'Arrêté.'
+    } as never
+    const interrupted = [
+      user(),
+      tool(),
+      short(),
+      tool(),
+      short(),
+      tool({ status: 'cancelled' }),
+      stopped
+    ]
+    expect(shape(group(interrupted, false))).toBe('U[TMTMT]U')
+    // Puis un autre tour : la phrase du précédent ne devient pas sa réponse.
+    expect(shape(group([...items, user(), say('Fini.')], false))).toBe('U[TMTMT]UM')
+  })
+
+  it('revue, point 5 : texte vide, réflexion vide, caractère invisible ne coupent pas le groupe', () => {
+    const blanks = [say('   '), think(''), say('\u200b'), think('\u2060')]
+    for (const blank of blanks) {
+      expect(shape(group([user(), tool(), blank, tool(), say('Fin.')]))).toBe(
+        `U[T${letter(blank)}T]M`
+      )
+    }
   })
 
   it('règle 3 : texte long, liste, titre, code, question : dehors, et le groupe se ferme', () => {
