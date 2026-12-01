@@ -65,7 +65,8 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
 - **N3.** La confirmation reste `changes-confirm` de l'app (même ordre des boutons, ↶ actif, les
   trois actions au survol) ; seul le texte change.
 - **N4.** L'heure est poussée à droite par `margin-left: auto` (sans élément de remplissage) ; à
-  340 px, « en cours, 20:21 » tient dans la rangée. Capture e2e à 340 px en anglais.
+  340 px, « depuis 20:21 » tient dans la rangée (le libellé « en cours » de la maquette a disparu :
+  pendant un tour, « Tour en cours » est dit à part). Capture e2e à 340 px en anglais.
 - **N5.** Écritures sans diff : les textes de l'app (« modifié » sur la ligne, « · N sans totaux »
   au résumé).
 - **N6.** Toujours « depuis … » ; l'origine (votre message, consigne de Bobine) en infobulle ; un
@@ -112,6 +113,14 @@ Maquette : `docs/maquettes/1.4-diff-tour/index.html` (captures « avant » dans 
     dont l'égalité avec le pied du tour et le « remis » propre au choix), `ipc.test.ts` ; e2e
     `changes` (captures `320-ce-tour`, `320-annuler-ce-tour`, en français et en anglais, panneau
     par défaut) ; scénario factice `diff-du-tour`.
+
+- **Seconde revue A** (2026-12-01) : le tour montré est désigné par son **rang** (le nombre de
+  messages envoyés avant lui) et l'heure de son message (`TurnMark`, `turnMarkArg` côté IPC) ; le
+  main le compare à son dernier tour. L'index de début divergeait entre le renderer (avis
+  `local`) et le main, et l'annulation était refusée à tort (R7) ; un renderer resté sur le tour
+  d'avant ne désigne jamais le suivant (R8). « Annuler » sous « Ce tour » entre dans l'invariant
+  de la vue Git (`folder-push-invariant-ipc.test.ts`) : refusé, rien ne bouge ; accepté, seul le
+  fichier change.
 
 ### Écarts
 

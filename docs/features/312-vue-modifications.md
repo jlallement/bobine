@@ -237,6 +237,40 @@ ADR, CHANGELOG.
     « Réduire les animations » ; « Publier » reste à droite (110 px) ; branche masquée sous 6ch ;
     fondu de la sortie de git seulement s'il y a du défilement.
 
+- **Secondes revues A, B et C** (2026-12-01, tête `b83b0e0d`) :
+  - A, 3a : « Ce tour » désigné par son **rang** (nombre de messages envoyés avant lui) et
+    l'heure de son message, plus par l'index : les avis `local` du renderer décalaient l'index et
+    faisaient refuser l'annulation (R7, R8 repris dans `branching.test.ts`) ;
+  - A, 3c : `extra` ne résout que le dossier d'un fichier coché, jamais le fichier : un lien
+    symbolique coché n'est plus annoncé « committé en plus » (G1) ;
+  - A, invariant : `folder-push-invariant-ipc.test.ts` relève avant et après **chaque** opération
+    toutes les références du dossier et du distant (branches, suivis, étiquettes, `HEAD`),
+    l'ensemble des commits atteignables des deux côtés (par hash), le contenu de chaque fichier
+    (ignorés compris) et l'index ; seul ce qui est annoncé bouge, seul le commit défait cesse
+    d'être atteignable ; la fiche 320 y est ; une perte simulée y est bien attrapée ;
+  - A, mineurs : chemins en minuscules seulement sur un volume qui ignore la casse (même fichier
+    dans l'autre casse) ; refus propre au cas `redirected` (« ne se pousse pas d'ici ») ;
+  - B, R1 : sans branche suivie, avec `remote.<r>.push` (Gerrit), la commande à copier est
+    `git push` seul (un refspec en ligne de commande ignorerait la configuration), avec sa phrase ;
+    essai qui la joue contre un `origin` nu : elle arrive sur `refs/for/main` ;
+  - B, R2 : `pushDefault` ou `pushRemote` égal au distant suivi ne redirige plus ;
+  - B, R3 : E1 ne résout que les conversations au travail ;
+  - B, 3 : « Committer d'abord » (`commitMain`, fusion d'une fille et fusions en série) passe par
+    la file du dépôt, seul, et y revérifie E1 en chemins réels ; essais de course rouges sans la
+    file (une fusion qui a mis de côté, un tour parti pendant l'attente) ;
+  - B, 7 : seuls les types connus sont des types (« Note: tweak » n'en est pas un) ;
+  - C : focus sur « Défaire » après le commit, sur « Annuler » dans la confirmation de `main` puis
+    de retour sur le bouton ; message non retouché remis au format quand le format change, plus de
+    ligne de l'agent si la rédaction est coupée ; dernier commit et « Défaire » gardés quand la
+    vue se démonte ; gestes de section grisés pendant un tour, pas de « cocher les 0 », phrase E3
+    complétée ; confirmation de `main` déjà publiée au verbe du bouton (« Pousser main ») ; total
+    réel sur l'onglet Git ; coupe au milieu avec 2 px de marge et repli « … » ; diff en retrait
+    sous le nom, tête centrée ; « apparu depuis » à 5,1:1 au moins (calculé, trois thèmes, toutes
+    les couleurs d'accent) ; fondu en bas du pupitre qui défile ; sortie de git défilable au
+    clavier ; phrase « Commit défait » entière ; « dont n nouveaux » d'un tenant ; `code` à la
+    taille de sa phrase ; un seul anneau de focus ; « Copier » souligné sous le texte ; liste
+    bornée à 760 px dans un panneau agrandi.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
@@ -257,6 +291,11 @@ ADR, CHANGELOG.
   dernier commit. Le pupitre y montre « Pousser » s'il y a des commits en avance.
 - **Totaux de l'en-tête au-delà de 500** : `+a −d` additionne les 500 fichiers listés, pas le
   total réel.
+- **Ligne de l'agent quand les cases changent** (seconde revue C, B) : elle reste (« Les fichiers
+  cochés ont changé depuis la rédaction » et « Rédiger à nouveau ») : c'est le seul moyen de
+  relancer une rédaction ; elle disparaît quand la rédaction est coupée ou le format changé.
+- **Corps du message** (seconde revue B, R4) : seul le sujet de la réponse de l'agent entre dans
+  le commit (D5, revue C) ; la fiche 246 gardait le corps.
 - **Raccourcis** : la légende ajoute ⌘↩ ; dans le guide, ils tombent dans le tableau des
   raccourcis de l'interface (« Vue Git : … »).
 - **Feuille de route** : elle disait « gitmoji toujours proposé » ; la décision D4 (gitmoji
