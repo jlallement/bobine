@@ -18,8 +18,10 @@ importante.
 ## Règles (décidées par l'utilisateur)
 
 1. Entrent dans le groupe : les réflexions (`agent_thought_chunk`), et une phrase de l'agent
-   d'**une seule ligne**, d'au plus 200 caractères, sans liste, titre, bloc de code, citation,
-   tableau ni question (une annonce d'une ligne, « Let me check the test tooling: », entre). La phrase n'entre qu'**une fois terminée**, quand un outil la suit ;
+   d'**une seule ligne**, d'**au plus 100 caractères**, faite d'**une seule phrase** (aucune fin
+   de phrase au milieu), sans liste, titre, bloc de code, citation, tableau ni question (une
+   annonce d'une ligne, « Let me check the test tooling: », entre). Seuil d'abord fixé à 200,
+   ramené à 100 par le tech lead sur délégation de l'utilisateur (voir le journal). La phrase n'entre qu'**une fois terminée**, quand un outil la suit ;
    pendant qu'elle s'écrit, elle reste affichée normalement.
 2. La **dernière** phrase reste lisible sur la ligne du groupe : « 22 commandes · Je regarde le
    module 22. ».
@@ -221,3 +223,27 @@ importante.
     traduite ; essai de longueur dans `langue.test.ts` ; l'e2e `fil-regroupe` la vérifie tronquée à
     760 px, entière en infobulle (capture `fil-regroupe-phrase-tronquee`). Non joué en local : le
     verrou était pris, le tech lead lance les e2e sur GitHub.
+- 2026-12-01 — **Revue UI filmée** (« Seconde revue : angle UI » de `revue-313.md`, films dans
+  `revue-313-captures/`) : B, C, D réussis à l'écran, aucun défilement. Deux corrections, essais vus
+  rouges puis verts :
+  - *Plancher* : il ne se lâche **jamais** quand une narration rentre dans un groupe, même de
+    deux lignes à l'écran (le film montrait un saut de 110 à 177 px en plein tour, la phrase de
+    150 caractères de fil-e rentrant dans le groupe). Il ne se lâche qu'à une carte répondue qui
+    rétrécit le fil (autorisation, question : `waitingCards`, passé par `App` au suivi du bas), au
+    message suivant, ou à un changement de conversation ou de largeur. Essai : 110 puis 300 px de
+    moins sans carte répondue, le fil garde sa hauteur.
+  - **Décision : seuil de 100 caractères, une seule phrase** (tech lead, sur délégation de
+    l'utilisateur). *Raison* : le film montre qu'un constat de 150 caractères qui rentre dans le
+    groupe ne se lit plus nulle part sans déplier (la ligne passe à la phrase suivante) — c'est
+    « cacher une information importante ». Une narration est une annonce d'action courte ; au-delà
+    de 100 caractères ou d'une phrase, c'est un constat, qui reste dans le fil. Essais : 100 / 101
+    caractères, « All 27 tests pass. Now I have a clear picture. » dehors, la phrase de 150
+    caractères de fil-e dehors.
+  - *Traces réelles rejouées* (textes de l'agent placés entre deux outils, toutes les traces) :
+    Bob 2.0.6, 0 dedans et 3 dehors (tous à côté d'une carte d'autorisation, règle 3 ; deux font en
+    plus plusieurs phrases) ; OpenCode 2.0.32, 0 dedans et 1 dehors (la phrase de 106 caractères
+    en deux phrases, qui entrait avec le seuil de 200) ; OpenCode 2.3, 4 dedans (réflexions) et 0
+    dehors. Forme d'OpenCode 2.0.32 : `>TM>{1}[TT]M[TT]M` (au lieu de `[TTMTT]`).
+  - *fil-e* : le constat de 150 caractères reste dans le fil et ferme le groupe ; une phrase de 95
+    caractères (« Je regarde le module 13, qui réexporte `useThread`… ») entre dans le groupe :
+    l'e2e la vérifie tronquée à 760 px, entière en infobulle, et compte 5 groupes.
