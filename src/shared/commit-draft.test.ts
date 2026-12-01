@@ -1,49 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  commitDraftPrompt,
-  draftFromReply,
-  DRAFT_LIMITS,
-  fallbackCommitMessage
-} from './commit-draft'
-
-describe('fallbackCommitMessage (fiche 246)', () => {
-  it('anglais, Conventional Commits, déduit des fichiers seuls : `chore` sans intention connue', () => {
-    expect(
-      fallbackCommitMessage([
-        { path: 'public/app.js', status: 'modified' },
-        { path: 'public/filters.js', status: 'untracked' },
-        { path: 'public/index.html', status: 'modified' },
-        { path: 'public/style.css', status: 'modified' }
-      ])
-    ).toBe(
-      'chore: update 4 files in public\n\n- public/app.js\n- public/filters.js (new)\n- public/index.html\n- public/style.css'
-    )
-  })
-
-  it('docs et test quand tous les fichiers le sont', () => {
-    expect(fallbackCommitMessage([{ path: 'docs/a.md', status: 'modified' }])).toMatch(/^docs: /)
-    expect(fallbackCommitMessage([{ path: 'src/a.test.ts', status: 'added' }])).toMatch(
-      /^test: add a\.test\.ts/
-    )
-  })
-
-  it('ne coupe jamais un mot : un sujet trop long change de forme', () => {
-    const long = 'a-very-long-component-name-that-would-never-fit-in-a-subject.tsx'
-    const message = fallbackCommitMessage([
-      { path: `src/${long}`, status: 'modified' },
-      { path: 'src/b.ts', status: 'modified' }
-    ])
-    const subject = message.split('\n')[0] ?? ''
-    expect(subject).toBe('chore: update 2 files in src')
-    expect(subject).not.toContain('…')
-  })
-
-  it('ne dépend plus du titre (en français, D3)', () => {
-    expect(fallbackCommitMessage([{ path: 'index.html', status: 'modified' }])).toBe(
-      'chore: update index.html\n\n- index.html'
-    )
-  })
-})
+import { commitDraftPrompt, draftFromReply, DRAFT_LIMITS } from './commit-draft'
 
 describe('draftFromReply (fiche 246)', () => {
   it('garde le texte, sans le bloc de code qui l’entoure', () => {
@@ -97,5 +53,13 @@ describe('commitDraftPrompt (fiche 246)', () => {
     expect(prompt).not.toContain('<user_notes>')
     expect(prompt).not.toContain('<first_request>')
     expect(prompt).not.toContain('<diff>')
+  })
+
+  it('donne le format réglé (fiche 312) : Conventional Commits par défaut, gitmoji sur demande', () => {
+    const base = { title: '', memories: [], files: [{ path: 'a', status: 'modified' as const }] }
+    expect(commitDraftPrompt(base)).toContain('use Conventional Commits in English')
+    const plain = commitDraftPrompt({ ...base, style: { conventional: false, gitmoji: true } })
+    expect(plain).toContain('without a type prefix, starting with a gitmoji')
+    expect(plain).not.toContain('use Conventional Commits')
   })
 })

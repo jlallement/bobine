@@ -54,15 +54,16 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     return { draft, stop, answers, onCommit, field, confirm, view }
   }
 
-  it('rédaction en cours : « Rédaction par OpenCode… », champ en attente, « Committer » désactivé ; « Arrêter »', () => {
+  it('rédaction en cours : « Rédaction par OpenCode… » ; la proposition de Bobine tout de suite, modifiable, « Committer » actif ; « Arrêter »', () => {
     const { draft, stop, field, confirm } = setup()
     expect(draft).toHaveBeenCalledWith('c1', { files: FILES, place: 'conversation' })
     expect(plain(screen.getByTestId('t-draft').textContent)).toMatch(
       /^Rédaction par OpenCode… < 1 sArrêter$/
     )
-    expect(field().disabled).toBe(true)
-    expect(field().value).toBe('')
-    expect(confirm().disabled).toBe(true)
+    // Fiche 312 : rien n'attend l'agent ; le sujet seul, au format par défaut.
+    expect(field().disabled).toBe(false)
+    expect(field().value).toBe('feat(public): add filters.js, update app.js')
+    expect(confirm().disabled).toBe(false)
     fireEvent.click(screen.getByTestId('t-draft-stop'))
     expect(stop).toHaveBeenCalledWith('c1')
   })
@@ -145,9 +146,7 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
         message: 'ignored: the form recomputes it from the checked files'
       })
     )
-    expect(field().value).toBe(
-      'chore: update app.js and filters.js\n\n- public/app.js\n- public/filters.js (new)'
-    )
+    expect(field().value).toBe('feat(public): add filters.js, update app.js')
     expect(confirm().disabled).toBe(false)
     const line = screen.getByTestId('t-draft')
     expect(line.dataset.reason).toBe('timeout')
@@ -191,9 +190,55 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     await act(async () =>
       answers[0]?.resolve({ source: 'fallback', reason: 'disabled', message: '' })
     )
-    await waitFor(() => expect(field().disabled).toBe(false))
-    expect(field().value).toMatch(/^chore: update app\.js and filters\.js/)
+    await waitFor(() => expect(field().value).toBe('feat(public): add filters.js, update app.js'))
     expect(screen.queryByTestId('t-draft')).toBeNull()
+  })
+
+  it('retouché pendant la rédaction : la réponse de l’agent attend, « Utiliser sa proposition » la reprend', async () => {
+    const { answers, field } = setup()
+    fireEvent.change(field(), { target: { value: 'feat: mine' } })
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: add a status filter',
+        agentLabel: 'OpenCode',
+        ms: 2000,
+        withMemory: false
+      })
+    )
+    expect(field().value).toBe('feat: mine')
+    expect(plain(screen.getByTestId('t-draft').textContent)).toBe(
+      'OpenCode a proposé un message ; le vôtre est gardé.Utiliser sa proposition'
+    )
+    fireEvent.click(screen.getByTestId('t-draft-use'))
+    expect(field().value).toBe('feat: add a status filter')
+    expect(plain(screen.getByTestId('t-draft').textContent)).toMatch(/^Rédigé par OpenCode/)
+  })
+
+  it('cases changées avant la réponse, sans retouche : la proposition de Bobine suit les cases', async () => {
+    const { answers, field, view } = setup()
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: two files',
+        agentLabel: 'OpenCode',
+        ms: 1000,
+        withMemory: false
+      })
+    )
+    expect(field().value).toBe('feat: two files')
+    view.rerender(
+      <CommitForm
+        conversationId="c1"
+        files={FILES.slice(0, 1)}
+        place="conversation"
+        busy={false}
+        testid="t"
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    expect(field().value).toBe('chore(public): update app.js')
   })
 
   it('formulaire fermé pendant la rédaction : l’agent est arrêté', () => {

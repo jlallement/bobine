@@ -1,0 +1,22 @@
+/* Réglages › Général › Message de commit (fiche 312) : l'aperçu du message proposé, un bloc de
+   code discret sous les deux interrupteurs. */
+.commit-preview-row .settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.commit-preview {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

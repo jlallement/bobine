@@ -1212,8 +1212,21 @@
         "hidden_many": "{{count}} astuces masquées"
       },
       "commitDraft": {
-        "label": "Message de commit rédigé par l’agent",
-        "hint": "Une petite session à part, à chaque commit."
+        "label": "Rédigé par l’agent",
+        "hint": "Une session à part, à chaque commit ; sa réponse remplace la proposition non retouchée."
+      },
+      "commitMessage": {
+        "title": "Message de commit",
+        "conventional": {
+          "label": "Conventional Commits",
+          "hint": "Un type et une portée devant le sujet (feat(composer): …) ; sinon, une phrase simple."
+        },
+        "gitmoji": {
+          "label": "Gitmoji",
+          "hintAfterType": "Un émoji d’après le type, après les deux-points : accepté par commitlint.",
+          "hintFirst": "Un émoji d’après le type, en tête du message."
+        },
+        "preview": "Aperçu, pour un nouveau fichier dans composer/ :"
       }
     },
     "fontSize": {
@@ -1896,7 +1909,8 @@
     "commitDraft": "commit message git agent rédaction conventional commits mémoire",
     "updates": "mise à jour version nouvelle version github vérifier",
     "discussion": "discussion chat espace documents",
-    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic"
+    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic",
+    "commitMessage": "commit message git conventional commits gitmoji émoji type portée format"
   },
   "diagnostics": {
     "group": {
@@ -4233,7 +4247,6 @@
         "drafting": "Rédaction par {{agent}}…",
         "seconds": "{{count}} s",
         "stop": "Arrêter",
-        "placeholder": "L’agent rédige le message d’après les fichiers cochés et la mémoire du projet.",
         "received_one": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichier et la mémoire du projet",
         "received_many": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet",
         "received_other": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet",
@@ -4253,7 +4266,9 @@
           "needsAction": "{{agent}} demande une action (connexion, licence ou confiance) : ouvrez la conversation, puis réessayez. Message déduit des fichiers.",
           "empty": "{{agent}} n’a rien répondu : message déduit des fichiers.",
           "tooLong": "La réponse de {{agent}} n’est pas un message de commit : message déduit des fichiers."
-        }
+        },
+        "keptYours": "{{agent}} a proposé un message ; le vôtre est gardé.",
+        "useAgent": "Utiliser sa proposition"
       }
     },
     "merge": {

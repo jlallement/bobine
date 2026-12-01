@@ -1,25 +1,26 @@
 import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DRAFT_TIMEOUT_MS,
-  fallbackCommitMessage,
   type CommitDraftPlace,
   type CommitDraftResult
 } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
-import { useCommitDraft, useElapsed } from './useCommitDraft'
+import { useElapsed } from './useCommitDraft'
+import { useCommitMessage } from './useCommitMessage'
 import '../../commit-draft.css'
 
 /**
  * Formulaire de commit (fiche 110, partagé par la fiche 123) : message proposé, modifiable, puis
- * « Committer ». Le même dans la barre d'un worktree, la vue Git d'une conversation ordinaire et
- * la carte « fusion refusée » (« Committer d'abord »). `testid` préfixe les identifiants d'essai.
+ * « Committer ». Celui de la barre d'un worktree et de la carte « fusion refusée » (« Committer
+ * d'abord ») ; la vue Git d'une conversation ordinaire a son pupitre (fiche 312), qui partage le
+ * même message (`useCommitMessage`). `testid` préfixe les identifiants d'essai.
  *
- * Fiche 246 (ADR-0056) : à l'ouverture, le message est **rédigé par l'agent** de la conversation,
- * dans une session à part (« Rédaction par… », « Arrêter ») ; sinon, ou en cas d'échec, un message
- * en anglais déduit des fichiers cochés, qui suit les cases. Un message retouché par l'utilisateur
- * n'est jamais remplacé sans un clic (« Rédiger à nouveau », « Réessayer »).
+ * Fiche 312 : la proposition de Bobine (le sujet seul, au format réglé) est là tout de suite ; la
+ * réponse de l'agent (fiche 246, ADR-0056) la remplace tant que l'utilisateur n'y a pas touché. Un
+ * message retouché n'est jamais remplacé sans un clic (« Rédiger à nouveau », « Réessayer »,
+ * « Utiliser sa proposition »).
  */
 export function CommitForm({
   conversationId,
@@ -29,6 +30,7 @@ export function CommitForm({
   testid,
   confirmLabel,
   blocked,
+  startDelayMs = 0,
   onCommit,
   onCancel
 }: {
@@ -44,76 +46,38 @@ export function CommitForm({
   confirmLabel?: string
   /** Raison de ne pas committer (aucun fichier coché, fiche 244) : bouton désactivé, raison écrite. */
   blocked?: string
+  /** La rédaction part quand les cases n'ont pas bougé depuis ce délai (fiche 312). */
+  startDelayMs?: number
   onCommit: (message: string) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const draft = useCommitDraft(conversationId, files, place)
-  const { state, round, start } = draft
-  // Message retouché, pour cette rédaction : une nouvelle (clic) reprend la main sur lui. Sans
-  // retouche, le message suit la proposition.
-  const [retouched, setRetouched] = useState<{ round: number; text: string } | null>(null)
-  const edited = retouched?.round === round ? retouched.text : null
-  const setEdited = (text: string) => setRetouched({ round, text })
-  // À l'ouverture, et dès qu'un fichier est coché si aucun ne l'était : la rédaction part.
-  const startable = !state && files.length > 0 && !!conversationId
-  useEffect(() => {
-    if (startable) start()
-  }, [startable, start])
-  // La rédaction part à l'effet qui suit le premier rendu : d'ici là, déjà « en cours » (sinon
-  // « Committer » serait actif un instant, avec le repli, avant d'attendre l'agent).
-  const drafting = state?.status === 'drafting' || startable
-  const result = state?.status === 'done' ? state.result : undefined
-  // Repli : déduit des fichiers cochés en ce moment (il suit les cases, comme avant).
-  const proposed = drafting
-    ? ''
-    : result?.source === 'agent'
-      ? result.message
-      : files.length > 0
-        ? fallbackCommitMessage(files)
-        : ''
-  const message = edited ?? proposed
+  const draft = useCommitMessage(conversationId, files, place, startDelayMs)
+  const { message, drafting } = draft
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     // Message arrivé : curseur à la fin, pour compléter le message plutôt que l'écraser.
     const el = field.current
-    if (el && !drafting) el.setSelectionRange(el.value.length, el.value.length)
-  }, [drafting])
+    if (el && !drafting && document.activeElement === el && !draft.edited) {
+      el.setSelectionRange(el.value.length, el.value.length)
+    }
+  }, [drafting, draft.edited])
   return (
     <div className="worktree-form" data-testid={`${testid}-form`}>
       <label className="muted" htmlFor={id}>
         {t('worktreeCycle.commit.message')}
       </label>
-      {state?.status === 'drafting' && (
-        <Drafting
-          agent={state.agentLabel ?? t('worktreeCycle.commit.draft.theAgent')}
-          startedAt={state.startedAt}
-          testid={testid}
-          onStop={draft.stop}
-        />
-      )}
       <textarea
         id={id}
         ref={field}
         value={message}
-        rows={drafting ? 4 : 6}
+        rows={3}
         autoFocus
-        disabled={drafting}
-        data-drafting={drafting || undefined}
-        placeholder={drafting ? t('worktreeCycle.commit.draft.placeholder') : undefined}
-        onChange={(e) => setEdited(e.target.value)}
+        onChange={(e) => draft.setEdited(e.target.value)}
         data-testid={`${testid}-message`}
       />
-      {state?.status === 'done' && (
-        <DraftOutcome
-          result={state.result}
-          count={state.count}
-          stale={draft.stale}
-          testid={testid}
-          onAgain={start}
-        />
-      )}
+      <DraftLine draft={draft} testid={testid} />
       {blocked && (
         <p className="commit-blocked" role="status" data-testid={`${testid}-blocked`}>
           {blocked}
@@ -125,7 +89,7 @@ export function CommitForm({
         </button>
         <button
           className="btn small primary"
-          disabled={!message.trim() || busy || !!blocked || drafting}
+          disabled={!message.trim() || busy || !!blocked}
           onClick={() => onCommit(message)}
           data-testid={`${testid}-confirm`}
         >
@@ -133,6 +97,61 @@ export function CommitForm({
         </button>
       </div>
     </div>
+  )
+}
+
+/** Sous le message : la rédaction en cours, son issue, ou la proposition de l'agent qui attend. */
+export function DraftLine({
+  draft,
+  testid
+}: {
+  draft: ReturnType<typeof useCommitMessage>
+  testid: string
+}) {
+  const { t } = useTranslation()
+  const { state } = draft
+  if (state?.status === 'drafting') {
+    return (
+      <Drafting
+        agent={state.agentLabel ?? t('worktreeCycle.commit.draft.theAgent')}
+        startedAt={state.startedAt}
+        testid={testid}
+        onStop={draft.stop}
+      />
+    )
+  }
+  if (state?.status !== 'done') return null
+  if (draft.waiting) {
+    const agent =
+      (state.result.source === 'agent' && state.result.agentLabel) ||
+      t('worktreeCycle.commit.draft.theAgent')
+    return (
+      <div
+        className="commit-draft received"
+        role="status"
+        data-state="waiting"
+        data-testid={`${testid}-draft`}
+      >
+        <Sparkles size={13} />
+        <span>{t('worktreeCycle.commit.draft.keptYours', { agent })}</span>
+        <button
+          className="link-button"
+          onClick={draft.useAgent}
+          data-testid={`${testid}-draft-use`}
+        >
+          {t('worktreeCycle.commit.draft.useAgent')}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <DraftOutcome
+      result={state.result}
+      count={state.count}
+      stale={draft.stale}
+      testid={testid}
+      onAgain={draft.start}
+    />
   )
 }
 

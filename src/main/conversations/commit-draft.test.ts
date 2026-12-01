@@ -182,7 +182,7 @@ describe('CommitDrafts (fiche 246)', () => {
     const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
     expect(result).toMatchObject({ source: 'fallback', reason: 'timeout', timeoutMs: 2_500 })
     expect(Date.now() - started).toBeLessThan(6_000)
-    expect(result.message.split('\n')[0]).toBe('chore: update app.js, filters.js and .env')
+    expect(result.message).toBe('feat: add filters.js and .env, update app.js')
     expect(await noAgentLeft(pids, drafts)).toBe(1)
   })
 

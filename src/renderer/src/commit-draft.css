@@ -33,12 +33,3 @@
 .commit-draft.fallback > svg {
   color: var(--warn);
 }
-.worktree-form textarea[data-drafting] {
-  background: var(--surface-2);
-  color: var(--muted);
-  cursor: progress;
-}
-.worktree-form textarea[data-drafting]::placeholder {
-  color: var(--muted);
-  font-style: italic;
-}

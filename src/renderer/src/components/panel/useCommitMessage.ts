@@ -1,0 +1,111 @@
+import { useEffect, useState } from 'react'
+import {
+  DEFAULT_COMMIT_STYLE,
+  proposeCommitMessage,
+  type CommitStyle
+} from '@shared/commit-message'
+import type { CommitDraftPlace } from '@shared/commit-draft'
+import type { Preferences } from '@shared/preferences'
+import type { CommitFile } from '@shared/worktree-cycle'
+import { useCommitDraft } from './useCommitDraft'
+
+/** Ce que le message de commit lit des réglages (fiche 312) : le format, la rédaction par l'agent. */
+export interface CommitPrefs {
+  style: CommitStyle
+  /** « Rédigé par l'agent » (fiche 246) : sans lui, aucune rédaction ne part. */
+  draft: boolean
+  /** Les réglages sont connus (sinon, valeurs par défaut). */
+  known: boolean
+}
+
+const prefsOf = (p: Preferences): CommitPrefs => ({
+  style: { conventional: p.commitConventional, gitmoji: p.commitGitmoji },
+  draft: p.commitDraftEnabled,
+  known: true
+})
+
+/** Réglages du message de commit, suivis quand ils changent (Réglages › Général). */
+export function useCommitPrefs(): CommitPrefs {
+  const [prefs, setPrefs] = useState<CommitPrefs>({
+    style: DEFAULT_COMMIT_STYLE,
+    draft: true,
+    known: false
+  })
+  useEffect(() => {
+    // Essais de composants : pas de réglages, les valeurs par défaut.
+    const settings = window.api.settings as Window['api']['settings'] | undefined
+    if (!settings) return
+    let alive = true
+    settings
+      .get()
+      .then((s) => alive && setPrefs(prefsOf(s.preferences)))
+      .catch(() => {})
+    const off = settings.onChanged((s) => setPrefs(prefsOf(s.preferences)))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+  return prefs
+}
+
+/**
+ * Le message de commit d'un formulaire (fiches 246, 312) : la proposition de Bobine tout de suite,
+ * d'après les fichiers cochés et le format réglé ; la réponse de l'agent la remplace tant que
+ * l'utilisateur n'y a pas touché. Le champ reste modifiable pendant la rédaction.
+ *
+ * `startDelayMs` : la rédaction part quand les cases n'ont pas bougé depuis ce délai (pupitre, où
+ * l'on coche un fichier après l'autre) ; jamais relancée ensuite sans clic, chaque rédaction coûte.
+ */
+export function useCommitMessage(
+  conversationId: string,
+  files: readonly CommitFile[],
+  place: CommitDraftPlace,
+  startDelayMs = 0
+) {
+  const prefs = useCommitPrefs()
+  const draft = useCommitDraft(conversationId, files, place)
+  const { state, round, start, stale } = draft
+  // Message retouché, pour cette rédaction ; `during` : retouché avant la réponse de l'agent.
+  const [retouched, setRetouched] = useState<{
+    round: number
+    text: string
+    during: boolean
+  } | null>(null)
+  const edited = retouched?.round === round ? retouched.text : null
+  const drafting = state?.status === 'drafting'
+  const setEdited = (text: string) =>
+    setRetouched((before) => ({
+      round,
+      text,
+      during: before?.round === round ? before.during : drafting
+    }))
+  const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
+  const startable = !state && files.length > 0 && !!conversationId && prefs.draft
+  useEffect(() => {
+    if (!startable) return
+    if (startDelayMs <= 0) {
+      start()
+      return
+    }
+    const timer = setTimeout(start, startDelayMs)
+    return () => clearTimeout(timer)
+  }, [startable, start, startDelayMs, key])
+  const result = state?.status === 'done' ? state.result : undefined
+  const agent = result?.source === 'agent' && !stale ? result.message : undefined
+  const proposed = files.length > 0 ? (agent ?? proposeCommitMessage(files, prefs.style)) : ''
+  const message = edited ?? proposed
+  /** L'agent a répondu après une retouche : son message attend, le texte de l'utilisateur reste. */
+  const waiting = edited !== null && !!agent && retouched?.during === true && agent !== edited
+  return {
+    ...draft,
+    prefs,
+    message,
+    edited: edited !== null,
+    setEdited,
+    drafting,
+    /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */
+    waiting: waiting ? agent : undefined,
+    useAgent: () => setRetouched(null)
+  }
+}

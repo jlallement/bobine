@@ -46,9 +46,7 @@ describe('« Committer » hors worktree (fiche 123)', () => {
     fireEvent.click(screen.getByTestId('changes-commit'))
     await settled('changes-commit')
     const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
-    expect(message.value).toBe(
-      'chore: update README.md and app.js\n\n- README.md\n- src/app.js (new)'
-    )
+    expect(message.value).toBe('feat: add app.js, update README.md')
     fireEvent.change(message, { target: { value: 'docs: README' } })
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     await waitFor(() => screen.getByTestId('changes-commit-note'))
@@ -163,13 +161,13 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
     await settled('main-dirty-commit')
     expect((screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement).value).toBe(
-      'docs: update notes.md\n\n- notes.md'
+      'docs: update notes.md'
     )
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
     await waitFor(() => screen.getByTestId('worktree-note'))
     // Fiche 287 : un seul appel, le commit avec la fusion (le main committe après ses refus).
     expect(merge).toHaveBeenLastCalledWith('c1', {
-      commit: { message: 'docs: update notes.md\n\n- notes.md', files: ['notes.md'] }
+      commit: { message: 'docs: update notes.md', files: ['notes.md'] }
     })
   })
 
@@ -275,12 +273,10 @@ describe('message de commit qui suit les cases cochées (0.11, D4)', () => {
     const { rerender } = render(<Bar selected={both} />)
     fireEvent.click(screen.getByTestId('changes-commit'))
     await settled('changes-commit')
-    expect(message().value).toBe(
-      'chore: update README.md and app.js\n\n- README.md\n- src/app.js (new)'
-    )
+    expect(message().value).toBe('feat: add app.js, update README.md')
     expect(message().selectionStart).toBe(message().value.length)
     rerender(<Bar selected={[both[1] as CommitFile]} />)
-    expect(message().value).toBe('chore: add app.js\n\n- src/app.js (new)')
+    expect(message().value).toBe('feat: add app.js')
     expect(message().value).not.toContain('README')
   })
 

@@ -1138,8 +1138,21 @@
         "reset": "Show all again"
       },
       "commitDraft": {
-        "label": "Commit message written by the agent",
-        "hint": "A small separate session, at each commit."
+        "label": "Written by the agent",
+        "hint": "A separate session at each commit; its reply replaces an unedited suggestion."
+      },
+      "commitMessage": {
+        "title": "Commit message",
+        "conventional": {
+          "label": "Conventional Commits",
+          "hint": "A type and a scope before the subject (feat(composer): …); otherwise a plain sentence."
+        },
+        "gitmoji": {
+          "label": "Gitmoji",
+          "hintAfterType": "An emoji matching the type, after the colon: accepted by commitlint.",
+          "hintFirst": "An emoji matching the type, at the start of the message."
+        },
+        "preview": "Preview, for a new file in composer/:"
       }
     },
     "fontSize": {
@@ -1813,7 +1826,8 @@
     "commitDraft": "commit message git agent writing drafting conventional commits memory",
     "updates": "update version new version github check",
     "discussion": "discussion chat space documents",
-    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic"
+    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic",
+    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format"
   },
   "diagnostics": {
     "group": {
@@ -4087,7 +4101,6 @@
         "drafting": "{{agent}} is writing the message…",
         "seconds": "{{count}} s",
         "stop": "Stop",
-        "placeholder": "The agent writes the message from the checked files and the project memory.",
         "received_one": "Written by {{agent}} in {{seconds}} s, from {{count}} file and the project memory",
         "received_other": "Written by {{agent}} in {{seconds}} s, from {{count}} files and the project memory",
         "receivedNoMemory_one": "Written by {{agent}} in {{seconds}} s, from {{count}} file",
@@ -4105,7 +4118,9 @@
           "needsAction": "{{agent}} needs something from you (sign-in, license or trust): open the conversation, then try again. Message based on the files.",
           "empty": "{{agent}} gave no answer: message based on the files.",
           "tooLong": "{{agent}}’s answer isn’t a commit message: message based on the files."
-        }
+        },
+        "keptYours": "{{agent}} suggested a message; yours is kept.",
+        "useAgent": "Use its suggestion"
       }
     },
     "merge": {

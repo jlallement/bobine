@@ -1193,8 +1193,21 @@ export type FrResources = {
         readonly hidden_many: '{{count}} astuces masquées'
       }
       readonly commitDraft: {
-        readonly label: 'Message de commit rédigé par l’agent'
-        readonly hint: 'Une petite session à part, à chaque commit.'
+        readonly label: 'Rédigé par l’agent'
+        readonly hint: 'Une session à part, à chaque commit ; sa réponse remplace la proposition non retouchée.'
+      }
+      readonly commitMessage: {
+        readonly title: 'Message de commit'
+        readonly conventional: {
+          readonly label: 'Conventional Commits'
+          readonly hint: 'Un type et une portée devant le sujet (feat(composer): …) ; sinon, une phrase simple.'
+        }
+        readonly gitmoji: {
+          readonly label: 'Gitmoji'
+          readonly hintAfterType: 'Un émoji d’après le type, après les deux-points : accepté par commitlint.'
+          readonly hintFirst: 'Un émoji d’après le type, en tête du message.'
+        }
+        readonly preview: 'Aperçu, pour un nouveau fichier dans composer/ :'
       }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
@@ -1859,6 +1872,7 @@ export type FrResources = {
     readonly updates: 'mise à jour version nouvelle version github vérifier'
     readonly discussion: 'discussion chat espace documents'
     readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
+    readonly commitMessage: 'commit message git conventional commits gitmoji émoji type portée format'
   }
   readonly diagnostics: {
     readonly group: {
@@ -4074,7 +4088,6 @@ export type FrResources = {
         readonly drafting: 'Rédaction par {{agent}}…'
         readonly seconds: '{{count}} s'
         readonly stop: 'Arrêter'
-        readonly placeholder: 'L’agent rédige le message d’après les fichiers cochés et la mémoire du projet.'
         readonly received_one: 'Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichier et la mémoire du projet'
         readonly received_many: 'Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet'
         readonly received_other: 'Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet'
@@ -4095,6 +4108,8 @@ export type FrResources = {
           readonly empty: '{{agent}} n’a rien répondu : message déduit des fichiers.'
           readonly tooLong: 'La réponse de {{agent}} n’est pas un message de commit : message déduit des fichiers.'
         }
+        readonly keptYours: '{{agent}} a proposé un message ; le vôtre est gardé.'
+        readonly useAgent: 'Utiliser sa proposition'
       }
     }
     readonly merge: {

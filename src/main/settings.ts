@@ -80,6 +80,11 @@ export interface Settings {
   memoryEnabled?: boolean
   /** Message de commit rédigé par l'agent (fiche 246) ; oui si absent. */
   commitDraftEnabled?: boolean
+  /** Format du message de commit (fiche 312) : Conventional Commits (oui si absent), gitmoji (non). */
+  commitConventional?: boolean
+  commitGitmoji?: boolean
+  /** Légende du clavier de la vue Git fermée (fiche 312). */
+  gitKeysSeen?: boolean
   /** Vérification des nouvelles versions (fiche 274) ; oui si absent. */
   updateCheck?: boolean
   /** Participants retenus du tour de table (fiche 285) ; aucun si absent. */
@@ -174,6 +179,9 @@ const KNOWN: Record<keyof Settings, true> = {
   onboarding: true,
   memoryEnabled: true,
   commitDraftEnabled: true,
+  commitConventional: true,
+  commitGitmoji: true,
+  gitKeysSeen: true,
   updateCheck: true,
   roundtableParticipants: true,
   officeSkills: true,

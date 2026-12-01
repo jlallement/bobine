@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  fallbackCommitMessage,
-  type CommitDraftPlace,
-  type CommitDraftResult
-} from '@shared/commit-draft'
+import type { CommitDraftPlace, CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 
 /**
@@ -75,7 +71,8 @@ export function useCommitDraft(
           status: 'done',
           result: {
             source: 'fallback',
-            message: fallbackCommitMessage(chosen),
+            // Le formulaire montre la proposition de Bobine, recalculée d'après les cases.
+            message: '',
             reason: 'failed',
             detail: error instanceof Error ? error.message : String(error)
           },
