@@ -77,7 +77,8 @@ export async function repriseLancementSuite(scheme) {
   try {
     await leaveMidThread(scheme, userData)
     await relaunchRestored(scheme, userData)
-    if (scheme === 'dark') return
+    // Très long fil : aussi en sombre (les gestes après la reprise, fiche 319).
+    if (scheme === 'dark') return await hugeThread(scheme)
     await relaunchAgentRefused(scheme, userData)
     await relaunchWithFolder(scheme, userData, asked)
     rmSync(other, { recursive: true, force: true })
@@ -320,107 +321,200 @@ async function relaunchDeleted(scheme, userData) {
 
 /**
  * Très long fil (5 000 éléments) repris tout près du haut : une tranche autour du message rendue,
- * pas tout le fil (fiche 193), dans un budget de temps ; la suite se rend en descendant.
+ * pas tout le fil (fiche 193), dans un budget de temps. Puis, à chaque relance (la position est
+ * reposée avant de quitter), le geste qui suit, chronométré dans la page depuis l'appui ou la
+ * touche : envoi (fiche 127), bas de la tranche atteint à la main (pas de défilement seul),
+ * « Aller en bas », Fin, et le sommaire vers un message plus bas suivi d'un envoi ou de « Aller en
+ * bas ».
  */
 async function hugeThread(scheme) {
   const userData = mkdtempSync(join(tmpdir(), 'bob-e2e-319-huge-'))
   const workspace = mkdtempSync(join(tmpdir(), 'bob-e2e-319-huge-ws-'))
   seedProfile(userData, workspace, [{ title: HUGE, items: longThreadItems(HUGE_TURNS) }])
-  const rendered = `document.querySelector('[data-testid=thread]').children.length`
   let hugeAt = OFFSET
+  const steps = []
   /** Quitter le fil sur « Question 10 » (il se rend en remontant), sa place réelle retenue. */
   const leaveNearTop = async (ui) => {
     await scrollTo(ui, { id: HUGE_TARGET })
     // Tout près du haut, le message ne se pose pas toujours à `OFFSET` : sa place réelle.
     hugeAt = await ui.ev(offsetOf(HUGE_TARGET))
   }
-  /** La reprise : à sa place, une tranche rendue, dans le budget. */
-  const restored = async (ui, label) => {
-    await ui.waitFor(`Math.abs(${offsetOf(HUGE_TARGET)} - ${hugeAt}) <= 2`, 20000)
-    const at = await ui.ev(`performance.now()`)
-    const count = await ui.ev(rendered)
-    console.log(`    ${label} : reprise en ${Math.round(at)} ms, ${count} entrées rendues`)
-    check(
-      count <= HUGE_MAX_RENDERED && at <= HUGE_BUDGET_MS,
-      `5 000 éléments (${label}) : une tranche (${count} ≤ ${HUGE_MAX_RENDERED}), à sa place en ${Math.round(at)} ms (≤ ${HUGE_BUDGET_MS})`
+  /** Une relance : la reprise vérifiée, le geste, puis la position reposée pour la suivante. */
+  const relaunch = (label, gesture, scenario = 'demo') =>
+    withApp(
+      scheme,
+      async (ui) => {
+        await restoredHuge(ui, label, hugeAt)
+        await gesture(ui)
+        if (steps.length < GESTURES - 1) {
+          await ui.ready()
+          await leaveNearTop(ui)
+        }
+        steps.push(label)
+      },
+      userData,
+      scenario,
+      FREE
     )
-  }
   try {
     await withApp(
       scheme,
       async (ui) => {
         await ui.ready()
         await open(ui, HUGE)
+        // Panneau fermé (retenu) : le sommaire a sa place à côté du fil.
+        await ui.closePanel()
         await ui.waitFor(`${gap} >= 0 && ${gap} < 60`)
         await leaveNearTop(ui)
       },
       userData
     )
-    // Relire, puis répondre tout de suite, sans changer de conversation (fiche 127) : la bulle
-    // envoyée à l'écran et le bas atteint en moins d'une seconde.
-    await withApp(
-      scheme,
+    // Relire, puis répondre tout de suite, sans changer de conversation (fiche 127).
+    await relaunch('envoi', sendAndTime, 'streaming-texte')
+    // Au bas de la tranche à la main : la flèche reste, rien ne défile seul ; puis « Aller en bas ».
+    await relaunch('bas de la tranche', async (ui) => {
+      await settleRestore(ui)
+      const before = await ui.ev(rendered)
+      // Un saut au bas de la tranche (poignée de la barre de défilement tirée en bas).
+      const at = await ui.ev(
+        `(() => { const s = ${SCROLLER}; s.scrollTop = s.scrollHeight; return s.scrollHeight - s.scrollTop - s.clientHeight < 60 ? s.scrollTop : -1 })()`
+      )
+      await ui.frames()
+      check(
+        at >= 0 && (await ui.ev(`!!${ui.$('scroll-to-bottom')}`)),
+        '5 000 éléments : au bas de la tranche rendue, la flèche reste (pas le bas du fil)'
+      )
+      await sleep(2000)
+      const after = { count: await ui.ev(rendered), top: await ui.ev(`${SCROLLER}.scrollTop`) }
+      check(
+        after.count <= before + 2 * PAGE + 2 && Math.abs(after.top - at) < 5,
+        `5 000 éléments : 2 s au bas de la tranche, rien ne défile seul (${before} → ${after.count} entrées, ${at} → ${after.top} px)`
+      )
+      await ui.shot('319-7-bas-de-la-tranche')
+      await bottomAndTime(
+        ui,
+        'Aller en bas',
+        () => ui.click(ui.$('scroll-to-bottom')),
+        'pointerdown'
+      )
+    })
+    // Fin, le fil ayant le clavier : comme « Aller en bas ».
+    await relaunch('Fin', async (ui) => {
+      await settleRestore(ui)
+      await ui.ev(`(document.activeElement?.blur(), true)`)
+      await bottomAndTime(ui, 'Fin', () => ui.press('End'), 'keydown')
+    })
+    // Sommaire vers un message plus bas que la tranche, puis envoi.
+    await relaunch(
+      'sommaire puis envoi',
       async (ui) => {
-        await restored(ui, 'envoi')
-        await ui.ready()
-        await ui.ev(`${ui.$('composer-input')}.focus()`)
-        await ui.type('Réponse après relecture')
-        const bubble = `(() => { const s = ${SCROLLER}; const m = [...document.querySelectorAll('.msg-user')].at(-1); if (!s || !m || !m.innerText.includes('Réponse après relecture')) return false; const r = m.getBoundingClientRect(), b = s.getBoundingClientRect(); return r.top >= b.top && r.top < b.bottom })()`
-        await startClock(ui, { bubble, bottom: `${gap} < 60` })
-        await ui.enter()
-        const took = await readClock(ui, ['bubble', 'bottom'])
-        check(
-          took.bubble < 1000 && took.bottom < 1000,
-          `5 000 éléments, envoi juste après la reprise : bulle à l’écran en ${took.bubble} ms, bas en ${took.bottom} ms (< 1 000)`
-        )
-        await ui.ready()
-        await leaveNearTop(ui)
+        await outlineTo(ui, OUTLINE_TARGET)
+        await sendAndTime(ui)
+        await ui.shot('319-8-sommaire-puis-envoi')
       },
-      userData,
-      'streaming-texte',
-      FREE
+      'streaming-texte'
     )
-    // « Aller en bas » juste après la reprise : en bas en moins d'une seconde, la flèche reste tant
-    // qu'on n'y est pas (le bas de la tranche n'est pas le bas du fil).
-    await withApp(
-      scheme,
-      async (ui) => {
-        await restored(ui, 'aller en bas')
-        await ui.ev(`(${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight, true)`)
-        await ui.frames()
-        check(
-          await ui.ev(`!!${ui.$('scroll-to-bottom')}`),
-          '5 000 éléments : au bas de la tranche rendue, la flèche reste (pas le bas du fil)'
-        )
-        const last = itemAt(HUGE_TURNS * 4 - 3)
-        await startClock(ui, { bottom: `!!${last} && ${gap} < 60` })
-        await ui.click(ui.$('scroll-to-bottom'))
-        const took = await readClock(ui, ['bottom'])
-        check(
-          took.bottom < 1000,
-          `5 000 éléments : « Aller en bas » au dernier message en ${took.bottom} ms (< 1 000)`
-        )
-        await sleep(500)
-        check(
-          (await ui.ev(gap)) < 60 && !(await ui.ev(`!!${ui.$('scroll-to-bottom')}`)),
-          '5 000 éléments : en bas, il y reste, sans flèche'
-        )
-      },
-      userData,
-      'demo',
-      FREE
-    )
+    // Sommaire vers un message plus bas que la tranche, puis « Aller en bas ».
+    await relaunch('sommaire puis aller en bas', async (ui) => {
+      await outlineTo(ui, OUTLINE_TARGET)
+      await bottomAndTime(
+        ui,
+        'Aller en bas après le sommaire',
+        () => ui.click(ui.$('scroll-to-bottom')),
+        'pointerdown'
+      )
+    })
   } finally {
     rmSync(userData, { recursive: true, force: true })
     rmSync(workspace, { recursive: true, force: true })
   }
 }
 
+/** Gestes du très long fil, une relance chacun. */
+const GESTURES = 5
+/** Une page du fil (`PAGE_ENTRIES` de `useEntryWindow`). */
+const PAGE = 120
+/** « Question 600 » : loin sous la tranche de la reprise (sur « Question 10 »). */
+const OUTLINE_TARGET = 600 * 4 + 1
+const rendered = `document.querySelector('[data-testid=thread]').children.length`
+const LAST_HUGE = itemAt(HUGE_TURNS * 4 - 3)
+
+/** La reprise : à sa place, une tranche rendue, dans le budget. */
+async function restoredHuge(ui, label, at) {
+  await ui.waitFor(`Math.abs(${offsetOf(HUGE_TARGET)} - ${at}) <= 2`, 20000)
+  const now = await ui.ev(`performance.now()`)
+  const count = await ui.ev(rendered)
+  console.log(`    ${label} : reprise en ${Math.round(now)} ms, ${count} entrées rendues`)
+  check(
+    count <= HUGE_MAX_RENDERED && now <= HUGE_BUDGET_MS,
+    `5 000 éléments (${label}) : une tranche (${count} ≤ ${HUGE_MAX_RENDERED}), à sa place en ${Math.round(now)} ms (≤ ${HUGE_BUDGET_MS})`
+  )
+}
+
+/**
+ * La position du lancement est posée puis tenue quelques images (un défilement par programme y
+ * serait défait) : un vrai geste (molette nulle) la rend à l'utilisateur.
+ */
+async function settleRestore(ui) {
+  const box = await ui.ev(
+    `(() => { const b = ${SCROLLER}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+  )
+  await ui.wheel(box, 0, -10)
+  await sleep(500)
+}
+
+/** Sommaire vers un message plus bas que la tranche rendue : une tranche autour de lui. */
+async function outlineTo(ui, id) {
+  await ui.waitFor(`document.querySelectorAll('[data-testid=outline-item]').length > 600`)
+  check(!(await ui.ev(`!!${itemAt(id)}`)), 'sommaire : le message visé est plus bas que la tranche')
+  await ui.ev(
+    `([...document.querySelectorAll('[data-testid=outline-item]')][${(id - 1) / 4}].click(), true)`
+  )
+  await ui.waitFor(`!!${itemAt(id)}`)
+  await sleep(600)
+  check(
+    (await ui.ev(rendered)) <= HUGE_MAX_RENDERED,
+    `sommaire vers un message plus bas : une tranche autour de lui (${await ui.ev(rendered)} entrées)`
+  )
+}
+
+/** Envoi chronométré depuis la touche Entrée : bulle à l'écran et bas atteint. */
+async function sendAndTime(ui) {
+  await ui.ready()
+  await ui.ev(`${ui.$('composer-input')}.focus()`)
+  await ui.type('Réponse après relecture')
+  const bubble = `(() => { const s = ${SCROLLER}; const m = [...document.querySelectorAll('.msg-user')].at(-1); if (!s || !m || !m.innerText.includes('Réponse après relecture')) return false; const r = m.getBoundingClientRect(), b = s.getBoundingClientRect(); return r.top >= b.top && r.top < b.bottom })()`
+  await startClock(ui, { bubble, bottom: `${gap} < 60` }, 'keydown')
+  await ui.enter()
+  const took = await readClock(ui, ['bubble', 'bottom'])
+  check(
+    took.bubble < 1000 && took.bottom < 1000,
+    `5 000 éléments, envoi : bulle à l’écran en ${took.bubble} ms, bas en ${took.bottom} ms (< 1 000, depuis Entrée)`
+  )
+}
+
+/** Le bas demandé (bouton, touche), chronométré depuis l'appui : dernier message, en bas. */
+async function bottomAndTime(ui, label, act, from) {
+  await startClock(ui, { bottom: `!!${LAST_HUGE} && ${gap} < 60` }, from)
+  await act()
+  const took = await readClock(ui, ['bottom'])
+  check(
+    took.bottom < 1000,
+    `5 000 éléments : ${label} au dernier message en ${took.bottom} ms (< 1 000, depuis l’appui)`
+  )
+  await sleep(500)
+  check(
+    (await ui.ev(gap)) < 60 && !(await ui.ev(`!!${ui.$('scroll-to-bottom')}`)),
+    `5 000 éléments : ${label}, en bas il y reste, sans flèche`
+  )
+}
+
 /**
  * Chronomètre dans la page, à chaque image : le temps (ms) où chaque condition devient vraie,
- * depuis maintenant (sans l'aller-retour du protocole DevTools).
+ * depuis le geste (`from` : premier `pointerdown` ou `keydown`, écouté en capture), sans le temps
+ * que l'aide des essais met à viser.
  */
-async function startClock(ui, conditions) {
+async function startClock(ui, conditions, from) {
   const checks = Object.entries(conditions)
     .map(
       ([name, expr]) =>
@@ -428,7 +522,7 @@ async function startClock(ui, conditions) {
     )
     .join('; ')
   await ui.ev(
-    `(() => { window.__clock = {}; const t0 = performance.now(); const tick = () => { try { ${checks} } catch {} if (performance.now() - t0 < 20000) requestAnimationFrame(tick) }; requestAnimationFrame(tick); return true })()`
+    `(() => { window.__clock = {}; let t0 = null; const start = performance.now(); addEventListener(${JSON.stringify(from)}, () => { if (t0 === null) t0 = performance.now() }, { capture: true, once: true }); const tick = () => { try { if (t0 !== null) { ${checks} } } catch {} if (performance.now() - start < 30000) requestAnimationFrame(tick) }; requestAnimationFrame(tick); return true })()`
   )
 }
 
