@@ -29,7 +29,7 @@ Lire avant toute tâche non triviale :
 |---|---|
 | Installer | `pnpm install` |
 | Lancer en dev | `pnpm dev` |
-| **Vérifier (obligatoire avant de dire « fini »)** | `./scripts/verify` (sous Windows : `bash scripts/verify` depuis Git Bash) ; en CI, bloquant sur macOS, Linux et Windows (`ci.yml`) — fiche 229 |
+| **Vérifier (obligatoire avant de dire « fini »)** | `./scripts/verify` (sous Windows : `bash scripts/verify` depuis Git Bash) ; lint, format, typecheck et tests en parallèle, sortie de chaque étape rendue à la fin avec sa durée, caches d'ESLint et de Prettier dans `node_modules/.cache` (fiche 322) ; en CI, bloquant sur macOS, Linux et Windows (`ci.yml`) — fiche 229 |
 | Tests seuls | `pnpm test` |
 | Build | `pnpm build` |
 | Formater | `pnpm format` |
