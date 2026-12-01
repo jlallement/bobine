@@ -86,6 +86,19 @@ export async function accessibiliteSuite(scheme) {
     async (ui) => {
       const seen = []
       await ui.ready()
+      // Le détecteur voit bien un bouton icône sans nom (sinon ce balayage ne prouverait rien).
+      await ui.ev(`(() => {
+        const probe = document.createElement('button')
+        probe.dataset.testid = 'a11y-probe'
+        probe.innerHTML = '<svg width="10" height="10"></svg>'
+        document.body.append(probe)
+      })()`)
+      const probe = await unnamedControls(ui)
+      await ui.ev(`${ui.$('a11y-probe')}.remove()`)
+      check(
+        probe.some((found) => found.includes('a11y-probe')),
+        'détecteur : un bouton icône sans nom ajouté exprès est trouvé'
+      )
       await sweep(ui, 'accueil', seen)
 
       // Fin de tour annoncée (Ac2) : la région est là avant, vide, puis dit « Réponse terminée ».
@@ -145,7 +158,7 @@ export async function accessibiliteSuite(scheme) {
 
       // Barre latérale repliée (au clavier) : hors d'atteinte, focus au bouton qui la rouvre.
       await ui.ev(`${ui.$('sidebar-hide')}.focus()`)
-      await ui.press('Enter')
+      await ui.enter()
       await ui.waitFor(`!!${ui.$('sidebar-show')}`)
       await ui.waitFor(`document.activeElement === ${ui.$('sidebar-show')}`, 3000)
       check(true, 'barre repliée depuis elle-même : le focus va à « Afficher la barre latérale »')
@@ -157,7 +170,7 @@ export async function accessibiliteSuite(scheme) {
       check(!reached.includes(true), 'barre repliée : 40 Tab sans jamais y entrer')
       await sweep(ui, 'barre latérale repliée', seen)
       await ui.ev(`${ui.$('sidebar-show')}.focus()`)
-      await ui.press('Enter')
+      await ui.enter()
       await ui.waitFor(`document.activeElement === ${ui.$('sidebar-hide')}`, 3000)
       check(true, 'barre rouverte : le focus va à « Masquer la barre latérale »')
 
