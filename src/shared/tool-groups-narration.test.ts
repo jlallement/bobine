@@ -123,6 +123,8 @@ describe('narration dans le groupe (fiche 313)', () => {
   it('règle 3 : texte long, liste, titre, code, question : dehors, et le groupe se ferme', () => {
     for (const text of [
       'a'.repeat(201),
+      `${'a'.repeat(101)}.`,
+      'Tous les tests passent. Je continue.',
       'Deux\nlignes',
       '- une liste',
       '## Titre',

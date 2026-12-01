@@ -108,7 +108,9 @@ const EN: Record<string, string> = {
     'Eight modules checked: nothing to report.\n\nThe calls are all inside effects.',
   'Autoriser une fois': 'Allow once',
   'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.':
-    'Module 11 imports `useThread` from the old path and re-exports it under another name, which explains the duplicate calls seen in the profile.'
+    'Module 11 imports `useThread` from the old path and re-exports it under another name, which explains the duplicate calls seen in the profile.',
+  'Je regarde le module 13, qui réexporte `useThread` sous un autre nom depuis le dossier partagé.':
+    'Looking at module 13, which re-exports `useThread` under another name from the shared folder.'
 }
 
 const MIN_PHRASE = 12

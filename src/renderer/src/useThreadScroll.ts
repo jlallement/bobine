@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { TranscriptItem } from '@shared/transcript'
 
 /**
  * Aller à un message : sans image de défilement depuis ce délai (rien à défiler, ou fin sans
  * `scrollend`), le suivi du bas se règle de nouveau d'après la place du fil.
  */
 const LEAVE_IDLE_MS = 300
+
+/** Cartes du fil qui attendent une réponse : autorisations et questions (plancher, fiche 313). */
+export function waitingCards(items: readonly TranscriptItem[]): number {
+  return items.filter(
+    (item) =>
+      (item.kind === 'tool' && item.permission?.state === 'pending') ||
+      (item.kind === 'elicitation' && item.state === 'pending')
+  ).length
+}
 
 /** Rétrécissement au-delà duquel le plancher du tour est lâché (≈ une ligne, fiche 313). */
 const FLOOR_SLACK_PX = 60
@@ -48,8 +58,13 @@ export function useThreadScroll(options: {
   empty: boolean
   /** Un tour est en cours dans la conversation affichée : le fil ne rétrécit pas (fiche 313). */
   busy?: boolean
+  /**
+   * Cartes qui attendent une réponse (autorisation, question) : une carte répondue qui rétrécit
+   * relâche le plancher du tour ; rien d'autre (fiche 313).
+   */
+  cards?: number
 }) {
-  const { conversation, items, empty, busy = false } = options
+  const { conversation, items, empty, busy = false, cards = 0 } = options
   const scroller = useRef<HTMLDivElement>(null)
   // Défile automatiquement tant que l'utilisateur est en bas du fil.
   const stickToBottom = useRef(true)
@@ -119,6 +134,8 @@ export function useThreadScroll(options: {
    * quand aucun plancher n'agit : la hauteur du contenu se lit alors sans ôter le plancher.
    */
   const below = useRef(0)
+  /** Cartes en attente au dernier relevé : une de moins, c'est une carte répondue. */
+  const answeredCards = useRef(cards)
   /**
    * Après chaque changement du fil : le plancher suit la hauteur, ne descend jamais d'une ligne.
    * Lecture seule tant que le fil grandit (seconde revue de la 313, C) : `min-height` n'est écrit
@@ -144,18 +161,20 @@ export function useThreadScroll(options: {
       return
     }
     const natural = contentHeight(column, below)
-    // Un vrai rétrécissement (carte d'autorisation répondue, sortie repliée) n'est pas une phrase
-    // qui rentre dans un groupe : au-delà d'environ une ligne, le fil reprend sa vraie hauteur
-    // (revue de la 313, point 7).
+    // Une carte répondue (autorisation, question) qui se replie : le fil reprend sa vraie hauteur
+    // (revue de la 313, point 7). Une phrase qui rentre dans un groupe, même de deux lignes à
+    // l'écran, ne lâche jamais le plancher (revue UI) : il tient jusqu'au message suivant.
+    const answered = cards < answeredCards.current
+    answeredCards.current = cards
     const before = floor.current?.px ?? 0
-    const px = before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural)
+    const px = answered && before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural)
     floor.current = { column, px, width: el.clientWidth, in: conversation }
     if (kept.current) return
     const set = parseFloat(column.style.minHeight) || 0
     if (natural < px) {
       if (set !== px) setMinHeight(column, `${px}px`)
     } else if (set > natural) setMinHeight(column, '')
-  }, [busy, conversation, releaseFloor])
+  }, [busy, conversation, cards, releaseFloor])
   /**
    * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché
    * jusqu'à la fin du défilement doux (`scrollend`). Ses premières images restent à moins de 60 px

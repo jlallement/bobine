@@ -54,9 +54,13 @@ function command(i: number, ticks = 20): Step[] {
   ]
 }
 
-/** Phrase d'une ligne de 150 à 200 caractères, sans structure ni question. */
+/** Constat d'une ligne de 150 caractères : au-delà du seuil de narration (100), il reste dehors. */
 const LONG_SENTENCE =
   'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.'
+
+/** Phrase d'une ligne de 95 caractères, sous le seuil : elle entre dans le groupe. */
+const MID_SENTENCE =
+  'Je regarde le module 13, qui réexporte `useThread` sous un autre nom depuis le dossier partagé.'
 
 const intro = () => say('Je fais le tour des modules pour trouver les appels à `useThread`.')
 const outro = () =>
@@ -163,10 +167,15 @@ export const filCommandesScenarios: Record<string, Scenario> = {
       say('Le module 9 garde un cache périmé : je le supprime.'),
       ...authorized,
       ...range(2, (i) => [say(`Je regarde le module ${i}.`), ...command(i)], 10),
-      // Phrase longue (150 à 200 caractères) : tronquée sur la ligne du groupe, entière en
-      // infobulle (seconde revue de la 313).
+      // Constat de 150 caractères : plus de 100 caractères, il reste lisible dans le fil et ferme le
+      // groupe (seuil tranché, fiche 313).
       say(LONG_SENTENCE),
-      ...range(2, (i) => [say(`Je regarde le module ${i}.`), ...command(i)], 12),
+      say('Je regarde le module 12.'),
+      ...command(12),
+      // Phrase de 95 caractères : dans le groupe, tronquée sur sa ligne à 760 px, entière en
+      // infobulle.
+      say(MID_SENTENCE),
+      ...command(13),
       // Question en texte : elle reste dehors (règle 3).
       say('Faut-il aussi parcourir les modules de test ?'),
       ...command(14),

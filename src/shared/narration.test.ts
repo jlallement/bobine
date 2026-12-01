@@ -71,7 +71,6 @@ describe('narration courte (fiche 313, règle 1)', () => {
 describe('revue de la fiche 313', () => {
   it('seconde revue, A : une annonce d’une ligne (« Let me … : ») reste de la narration', () => {
     // Phrases réelles de Bob 2.0.6 avant un appel d'outil : elles annoncent cet outil.
-    expect(isShortSentence('29/29. Commit :')).toBe(true)
     expect(isShortSentence('Let me check the test tooling:')).toBe(true)
     expect(isShortSentence('Now let me run the existing tests to see what passes:')).toBe(true)
     // « Voici le plan : » suivi de la liste : plusieurs lignes, dehors.
@@ -89,6 +88,32 @@ describe('revue de la fiche 313', () => {
   it('point 8 : la longueur est vue avant de recopier le texte (`trim`)', () => {
     expect(isShortSentence(`${' '.repeat(NARRATION_MAX * 2)}Je regarde.`)).toBe(false)
     expect(isShortSentence(`  ${'a'.repeat(NARRATION_MAX)}  `)).toBe(true)
+  })
+})
+
+describe('seuil tranché (fiche 313) : au plus 100 caractères, une seule phrase', () => {
+  it('100 caractères entrent, 101 non', () => {
+    expect(NARRATION_MAX).toBe(100)
+    expect(isShortSentence(`${'a'.repeat(99)}.`)).toBe(true)
+    expect(isShortSentence(`${'a'.repeat(100)}.`)).toBe(false)
+  })
+
+  it('une seule phrase : pas de fin de phrase au milieu', () => {
+    expect(isShortSentence('Je regarde le module 12.')).toBe(true)
+    expect(isShortSentence('Je regarde le module 12…')).toBe(true)
+    expect(isShortSentence('Le fichier `a.b.ts` est lu (version 1.5).')).toBe(true)
+    expect(isShortSentence('29/29. Commit :')).toBe(false)
+    expect(isShortSentence('All 27 tests pass. Now I have a clear picture.')).toBe(false)
+    expect(isShortSentence('Le test échoue ! Je corrige.')).toBe(false)
+    expect(isShortSentence('Je regarde… puis je corrige.')).toBe(false)
+  })
+
+  it('un constat de 150 caractères (scénario fil-e) reste dans le fil', () => {
+    expect(
+      isShortSentence(
+        'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.'
+      )
+    ).toBe(false)
   })
 })
 

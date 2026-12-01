@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useThreadScroll } from './useThreadScroll'
+import { useThreadScroll, waitingCards } from './useThreadScroll'
 
 /** Élément qui défile, avec des dimensions choisies (jsdom n'en calcule pas). */
 function fakeScroller() {
@@ -696,17 +696,32 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     const height = () => Math.max(size.natural, parseFloat(minHeight) || 0)
     Object.defineProperty(column, 'offsetHeight', { get: height })
     Object.defineProperty(scroller.el, 'clientWidth', { get: () => size.width })
-    type Props = { conversation: string | null; items: unknown[]; empty: boolean; busy: boolean }
+    type Props = {
+      conversation: string | null
+      items: unknown[]
+      empty: boolean
+      busy: boolean
+      cards: number
+    }
     const hook = renderHook(
       (props: Props) => {
         const thread = useThreadScroll(props)
         thread.scroller.current = scroller.el
         return thread
       },
-      { initialProps: { conversation: 'c1', items: [1], empty: false, busy: true } as Props }
+      {
+        initialProps: {
+          conversation: 'c1',
+          items: [1],
+          empty: false,
+          busy: true,
+          cards: 0
+        } as Props
+      }
     )
-    const at = (items: unknown[], busy = true, conversation = 'c1') =>
-      hook.rerender({ conversation, items, empty: false, busy })
+    /** `cards` : cartes qui attendent une réponse (autorisation, question). */
+    const at = (items: unknown[], busy = true, conversation = 'c1', cards = 0) =>
+      hook.rerender({ conversation, items, empty: false, busy, cards })
     return { column, size, height, at, ...hook }
   }
 
@@ -762,13 +777,26 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     expect(height()).toBe(860)
   })
 
-  it('revue, point 7 : un rétrécissement de plus de 60 px relâche le plancher', () => {
+  it('revue UI : une phrase de deux lignes qui rentre dans un groupe ne relâche jamais le plancher', () => {
+    const { size, height, at } = floorSetup()
+    size.natural = 900
+    at([1, 2])
+    // 110 px de moins (constat de deux lignes à l'écran) : le fil ne bouge pas.
+    size.natural = 790
+    at([1, 3])
+    expect(height()).toBe(900)
+    size.natural = 600
+    at([1, 4])
+    expect(height()).toBe(900)
+  })
+
+  it('revue, point 7 : une carte répondue qui rétrécit relâche le plancher', () => {
     const { size, height, at } = floorSetup()
     size.natural = 540
-    at([1, 2])
+    at([1, 2], true, 'c1', 1)
     // Carte d'autorisation répondue : 140 px de moins, le fil reprend sa vraie hauteur.
     size.natural = 400
-    at([1, 3])
+    at([1, 3], true, 'c1', 0)
     expect(height()).toBe(400)
     // Une ligne de moins (une phrase rentre dans un groupe) : le plancher tient.
     size.natural = 360
@@ -781,5 +809,18 @@ describe('plancher du fil pendant un tour (fiche 313)', () => {
     size.natural = 400
     at([1], false)
     expect(column.style.minHeight).toBe('')
+  })
+})
+
+describe('cartes qui attendent (plancher, fiche 313)', () => {
+  it('autorisations et questions en attente, rien d’autre', () => {
+    const items = [
+      { kind: 'tool', id: 1, permission: { state: 'pending' } },
+      { kind: 'tool', id: 2, permission: { state: { optionId: 'a' } } },
+      { kind: 'elicitation', id: 3, state: 'pending' },
+      { kind: 'elicitation', id: 4, state: 'accept' },
+      { kind: 'agent', id: 5, text: 'Bonjour' }
+    ] as never
+    expect(waitingCards(items)).toBe(2)
   })
 })

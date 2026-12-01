@@ -112,10 +112,11 @@ describe('fil regroupé sur les traces réelles (fiche 313)', () => {
     expect(shapeOf('bob-2.0.6-reconstituee/taches-autorisations-annulation.ndjson')).toBe(
       '>P·[TT]MPMPP·>P·PPMPTM'
     )
-    // OpenCode 2.0.32 : la phrase de 106 caractères entre deux commandes entre dans le groupe.
+    // OpenCode 2.0.32 : la phrase de 106 caractères, en deux phrases, entre deux commandes reste
+    // dehors (seuil tranché : 100 caractères, une seule phrase).
     expect(
       shapeOf('opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson')
-    ).toBe('>TM>{1}[TTMTT]M')
+    ).toBe('>TM>{1}[TT]M[TT]M')
     // OpenCode 2.3 : réflexion entre deux outils, dans le groupe ; celle d'avant le premier, dehors.
     expect(shapeOf('opencode-2.3.0/creation-autorisee-d-office.ndjson')).toBe('>R[TRTT]M')
     expect(shapeOf('opencode-2.3.0/modifications-rejouees.ndjson')).toBe('>[TTRT]M')

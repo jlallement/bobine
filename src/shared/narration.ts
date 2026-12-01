@@ -1,16 +1,23 @@
 /**
  * Narration d'un tour (fiche 313) : ce qui peut entrer dans un groupe d'outils (fiche 047) sans
  * rien cacher d'important. Une réflexion, ou une phrase de l'agent courte et sans structure :
- * « Je regarde le module 22. ». Tout le reste (texte long, liste, titre, bloc de code, citation,
- * tableau, question) reste dans le fil. La place dans le fil (entre deux outils, jamais la réponse
+ * « Je regarde le module 22. ». Tout le reste (texte de plus de 100 caractères ou de plusieurs
+ * phrases, liste, titre, bloc de code, citation, tableau, question) reste dans le fil. La place dans le fil (entre deux outils, jamais la réponse
  * du tour) est décidée par `groupTools`.
  */
 import type { TranscriptItem } from './transcript'
 
 export type NarrationItem = Extract<TranscriptItem, { kind: 'agent' | 'thought' }>
 
-/** Longueur au plus d'une phrase de narration (caractères, espaces au bord retirés). */
-export const NARRATION_MAX = 200
+/**
+ * Longueur au plus d'une phrase de narration (caractères, espaces au bord retirés). Tranché par le
+ * tech lead sur délégation de l'utilisateur (fiche 313) : au-delà de 100 caractères, ou de plus
+ * d'une phrase, c'est un constat, qui reste lisible dans le fil.
+ */
+export const NARRATION_MAX = 100
+
+/** Fin de phrase suivie d'autre chose : le texte en a plusieurs (« Tests verts. Je continue. »). */
+const SENTENCE_BREAK = /[.!?…。！？](?=\s+\S)/
 
 /**
  * Début de ligne qui fait d'un texte autre chose qu'une phrase (Markdown) : titre, liste à puces
@@ -39,6 +46,8 @@ export function isShortSentence(text: string): boolean {
   // Une seule ligne : aucun retour à la ligne, même `\r` ou séparateur Unicode.
   if (/[\r\n\u2028\u2029]/.test(line)) return false
   if (STRUCTURE.test(line)) return false
+  // Une seule phrase : aucune fin de phrase avant la fin, hors du code en ligne.
+  if (SENTENCE_BREAK.test(withoutInlineCode(line))) return false
   // Question : aucun point d'interrogation hors du code (latin, pleine chasse, arabe, grec). Une
   // annonce d'une ligne (« Let me check the test tooling: ») entre : ce qu'elle annonce est l'outil
   // qui la suit (seconde revue de la 313, A).
