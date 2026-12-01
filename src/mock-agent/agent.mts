@@ -103,7 +103,8 @@ export interface MockAgentOptions {
    * (`plantage-initialize`), `session/new` ne répond jamais (`bloque-session-new`), ou rouvrir une
    * session (`session/load` et `session/resume`) ne répond jamais (`bloque-session-load`), ou
    * changer un réglage (`session/set_mode` et `session/set_config_option`) ne répond jamais
-   * (`bloque-reglages`, fiche 253).
+   * (`bloque-reglages`, fiche 253), ou fermer et supprimer une session (`session/close` et
+   * `session/delete`) ne répond jamais (`bloque-fermeture`, fiche 317).
    */
   failure?: MockFailure
   /** `initialize` répond après ce délai (ms) : démarrage lent (`--demarrage-lent`, fiche 139). */
@@ -187,7 +188,8 @@ export const MOCK_FAILURES = [
   'plantage-initialize',
   'bloque-session-new',
   'bloque-session-load',
-  'bloque-reglages'
+  'bloque-reglages',
+  'bloque-fermeture'
 ] as const
 export type MockFailure = (typeof MOCK_FAILURES)[number]
 
@@ -611,12 +613,14 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         }))
       }
     })
-    .onRequest(methods.agent.session.close, ({ params }) => {
+    .onRequest(methods.agent.session.close, async ({ params }) => {
+      await stallIf('bloque-fermeture')
       sessions.get(params.sessionId)?.turn?.abort()
       sessions.delete(params.sessionId)
       return {}
     })
-    .onRequest(methods.agent.session.delete, ({ params }) => {
+    .onRequest(methods.agent.session.delete, async ({ params }) => {
+      await stallIf('bloque-fermeture')
       sessions.get(params.sessionId)?.turn?.abort()
       sessions.delete(params.sessionId)
       store.delete(params.sessionId)

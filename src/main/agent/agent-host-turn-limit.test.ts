@@ -12,6 +12,7 @@ import { emptyTranscript, reduceTranscript, type TranscriptItem } from '@shared/
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { AgentHost } from './agent-host'
 import type { AgentProfile } from './profiles'
+import { TurnLimitWatch } from './turn-limit'
 
 function profile(scenario: string, ...extra: string[]): AgentProfile {
   const store = mkdtempSync(join(tmpdir(), 'host-limit-'))
@@ -173,4 +174,33 @@ describe('AgentHost : limite d’étapes de l’agent (fiche 209)', () => {
     await expect(host.afterTurnLimit('renew')).rejects.toThrow()
     host.stop()
   })
+})
+
+describe('TurnLimitWatch.reached après l’arrêt de l’agent (fiche 317, revue)', () => {
+  const ready = { status: 'ready', sessionId: 's1', support: { load: true } }
+  const limited = () => {
+    const watch = new TurnLimitWatch()
+    watch.turnStarted('s1', [{ type: 'text', text: 'Continue' }])
+    watch.ended('max_turn_requests', true)
+    expect(watch.reached).toBe(true)
+    return watch
+  }
+
+  it('agent arrêté ou relancé sans renvoi : la limite ne retient plus les réponses tardives', () => {
+    const watch = limited()
+    watch.agentStopped()
+    expect(watch.reached).toBe(false)
+  })
+
+  it.each(['reopen', 'renew'] as const)(
+    '« %s » : gardée jusqu’à la fin du tour renvoyé (le message passe avant la réponse)',
+    (answer) => {
+      const watch = limited()
+      watch.prepare(answer, ready)
+      watch.agentStopped()
+      expect(watch.reached).toBe(true)
+      watch.turnStarted('s1', [{ type: 'text', text: 'Continue' }])
+      expect(watch.reached).toBe(false)
+    }
+  )
 })

@@ -4,10 +4,17 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### Improved
+
 - **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
   stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
   response finishes, fields with an error, and browser and device errors, and follow the composer’s
   “/” and “@” menus.
+
+### Fixes
+
+- Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
+- An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 
 ## 1.3.0 — December 1, 2026
 

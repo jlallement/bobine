@@ -180,3 +180,60 @@ describe('AgentHost : reconnexion après une panne réseau (fiche 142)', () => {
     host.stop()
   })
 })
+
+describe('AgentHost : « Arrêter » puis panne réseau, variantes (fiche 317)', () => {
+  it('Stop pendant une nouvelle tentative, qui échoue en réseau : plus aucune tentative', async () => {
+    const network = fakeNetwork()
+    const { host, until, retries, count, events } = createHost('reseau-tentative-puis-arret', {
+      network,
+      retryDelaysMs: [30, 30, 30, 30, 30]
+    })
+    await host.start()
+    const turn = host.prompt('Bonjour')
+    await until(() => retries().length >= 1)
+    // La tentative est partie et répond (« Je reprends… ») : Stop maintenant.
+    await until(() =>
+      events.some(
+        (e) =>
+          e.type === 'update' &&
+          e.update.sessionUpdate === 'agent_message_chunk' &&
+          e.update.content.type === 'text' &&
+          e.update.content.text.includes('Je reprends')
+      )
+    )
+    await host.cancel()
+    await turn
+    await until(() => host.snapshot().status === 'ready')
+    // Le réseau « revient » : rien n'écoute plus, rien ne repart.
+    network.restore()
+    // Absence vérifiée : plusieurs délais de tentative passent sans nouvelle demande.
+    // eslint-disable-next-line no-restricted-syntax -- absence vérifiée, voir au-dessus
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(count('attempt-failed')).toBe(1)
+    expect(retries()).toHaveLength(1)
+    expect(host.snapshot().retry).toBeUndefined()
+    expect(host.snapshot().status).toBe('ready')
+    expect(count('turn-error')).toBe(1)
+    host.stop()
+  })
+
+  it('Stop pendant l’attente puis retour du réseau : rien ne repart', async () => {
+    const network = fakeNetwork()
+    const { host, until, retries, count } = createHost('reseau-coupe', {
+      network,
+      retryDelaysMs: [60_000, 60_000, 60_000, 60_000, 60_000]
+    })
+    await host.start()
+    await host.prompt('Bonjour')
+    await until(() => retries().length >= 1)
+    await host.cancel()
+    network.restore()
+    // eslint-disable-next-line no-restricted-syntax -- absence vérifiée : rien à attendre
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(retries()).toHaveLength(1)
+    expect(count('user-message')).toBe(1)
+    expect(host.snapshot()).toMatchObject({ status: 'ready' })
+    expect(host.snapshot().retry).toBeUndefined()
+    host.stop()
+  })
+})
