@@ -118,3 +118,5 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   plus « vide » : l'app remplaçait l'accueil par le fil au milieu de ses étapes. Correctif :
   `welcomeShown` (`welcome-shown.ts`) garde l'accueil tant qu'il est dû et que le fil n'a que des
   avis ; l'avis se voit dans le fil une fois l'accueil fini.
+- 2026-12-01 : `modele-absent` vert en local, clair et sombre (captures `314-1` à `314-9`) ; les
+  autres suites touchées sont jouées sur GitHub (`e2e.yml`).
