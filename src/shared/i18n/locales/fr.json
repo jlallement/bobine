@@ -889,7 +889,8 @@
       "busyFolders": "L’agent répond encore : changez les dossiers de la conversation après sa réponse",
       "startingFolders": "L’agent démarre : réessayez quand il est prêt.",
       "folderGoneAtSend": "Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation.",
-      "turnChanged": "Un nouveau tour a commencé : rien n’a été annulé. Relisez « Ce tour », puis réessayez."
+      "turnChanged": "Un nouveau tour a commencé : rien n’a été annulé. Relisez « Ce tour », puis réessayez.",
+      "turnRunningRevert": "L’agent travaille encore : « Annuler » sous « Ce tour » attend la fin du tour. Rien n’a été annulé."
     },
     "newTitle": "Nouvelle conversation",
     "retired": {
@@ -2477,7 +2478,10 @@
         "conventional": "Conventional Commits",
         "gitmoji": "gitmoji",
         "plain": "phrase simple"
-      }
+      },
+      "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
+      "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
+      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés."
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
     "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",
@@ -4333,7 +4337,9 @@
       "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "notInConflict": "« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.",
       "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.",
-      "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion."
+      "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.",
+      "rootCommit": "C’est le tout premier commit du dépôt : il ne peut pas être défait ici.",
+      "mergeCommit": "C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait."
     },
     "pr": {
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",

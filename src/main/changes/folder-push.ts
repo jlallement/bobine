@@ -79,9 +79,12 @@ export class FolderPush {
         counts.code === 0 ? text(counts.stdout).split(/\s+/).map(Number) : []
       const remote = await this.exec(cwd, ['config', '--get', `branch.${branch}.remote`])
       const upstreamRemote = remote.code === 0 ? text(remote.stdout) : ''
+      const merge = await this.exec(cwd, ['config', '--get', `branch.${branch}.merge`])
       const redirected =
         !upstreamRemote ||
         !list.includes(upstreamRemote) ||
+        // Une branche suivie d'un autre nom (`fix` qui suit `origin/main`, revue A, A1) : jamais.
+        text(merge.stdout) !== `refs/heads/${branch}` ||
         (await this.pushConfigured(cwd, branch, upstreamRemote)) ||
         (await this.pushTarget(cwd)) !== upstream
       return {

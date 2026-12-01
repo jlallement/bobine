@@ -876,6 +876,7 @@ export type FrResources = {
       readonly startingFolders: 'L’agent démarre : réessayez quand il est prêt.'
       readonly folderGoneAtSend: 'Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation.'
       readonly turnChanged: 'Un nouveau tour a commencé : rien n’a été annulé. Relisez « Ce tour », puis réessayez.'
+      readonly turnRunningRevert: 'L’agent travaille encore : « Annuler » sous « Ce tour » attend la fin du tour. Rien n’a été annulé.'
     }
     readonly newTitle: 'Nouvelle conversation'
     readonly retired: {
@@ -2435,6 +2436,9 @@ export type FrResources = {
         readonly gitmoji: 'gitmoji'
         readonly plain: 'phrase simple'
       }
+      readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
+      readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
+      readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'
@@ -4161,6 +4165,8 @@ export type FrResources = {
       readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
       readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
       readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
+      readonly rootCommit: 'C’est le tout premier commit du dépôt : il ne peut pas être défait ici.'
+      readonly mergeCommit: 'C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait.'
     }
     readonly pr: {
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'

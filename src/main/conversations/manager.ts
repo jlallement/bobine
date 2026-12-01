@@ -65,6 +65,7 @@ import { notifyAll } from './notify-safely'
 import { ContentSearch } from './content-search'
 import { HistoryWriter } from './history-writer'
 import { branchFields, openBranch, previewBranch, revertChange } from './branching'
+import { inTurn } from '../changes/folder-turn'
 import { ConversationStore, type ConversationRecord } from './store'
 import {
   loadedEvents,
@@ -827,6 +828,12 @@ export class ConversationManager {
     expectedStart?: number
   ): Promise<RevertOutcome> {
     const conversation = this.get(id)
+    // « Ce tour » pendant un tour (revue A, R2) : le tour affiché n'est pas fini, et le suivant peut
+    // partir entre l'affichage et le clic ; refusé, rien n'est touché.
+    const summary = this.state().conversations.find((c) => c.id === id)
+    if (scope === 'turn' && summary && summary.status !== 'starting' && inTurn(summary)) {
+      throw new Error(t('conversations.error.turnRunningRevert'))
+    }
     const { outcome, notice } = await revertChange(
       this.transcriptOf(conversation).items,
       path,

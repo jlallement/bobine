@@ -150,7 +150,7 @@ export function GitView({
         message,
         files: chosen.map((f) => f.path)
       })
-      setCommitted({ hash: done.hash, message })
+      setCommitted({ hash: done.hash, message, ...(done.extra ? { extra: done.extra } : {}) })
       setUndone(false)
       setStep(IDLE)
       setCheckedState(new Set())

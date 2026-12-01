@@ -835,7 +835,8 @@
       "busyFolders": "The agent is still responding: change the conversation’s folders after its reply",
       "startingFolders": "The agent is starting: try again when it is ready.",
       "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation.",
-      "turnChanged": "A new turn has started: nothing was reverted. Look at “This turn” again, then retry."
+      "turnChanged": "A new turn has started: nothing was reverted. Look at “This turn” again, then retry.",
+      "turnRunningRevert": "The agent is still working: “Revert” under “This turn” waits for the turn to end. Nothing was reverted."
     },
     "newTitle": "New conversation",
     "retired": {
@@ -2368,7 +2369,9 @@
         "conventional": "Conventional Commits",
         "gitmoji": "gitmoji",
         "plain": "plain sentence"
-      }
+      },
+      "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
+      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked."
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
     "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",
@@ -4183,7 +4186,9 @@
       "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
       "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
       "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
-      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again."
+      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
+      "rootCommit": "This is the repository’s very first commit: it can’t be undone here.",
+      "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",

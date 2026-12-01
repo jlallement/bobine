@@ -37,20 +37,26 @@ export function busyIn(
 ): Listed | undefined {
   const own = ownId ? conversations.find((c) => c.id === ownId) : undefined
   if (own && own.status !== 'starting' && inTurn(own)) return own
-  // Chemins réels des deux côtés (revue B, 12) : un dossier ouvert par un lien compte aussi.
+  // Chemins réels des deux côtés (revue B, 12 ; revue A, F1) : un dossier ouvert par un lien, ou
+  // avec une autre casse sous macOS, compte aussi.
   const real = conversations.map((c) =>
     c.workspace ? { ...c, workspace: realPath(c.workspace) } : c
   )
   return turnInFolder(real, realPath(folder))
 }
 
-/** Chemin réel ; tel quel s'il n'existe pas. */
+/**
+ * Chemin réel, tel quel s'il n'existe pas ; en minuscules sous macOS, dont le système de fichiers
+ * ignore la casse par défaut (`realpath` y garde la casse demandée).
+ */
 function realPath(path: string): string {
+  let real = path
   try {
-    return realpathSync(path)
+    real = realpathSync.native(path)
   } catch {
-    return path
+    // Dossier absent : le chemin tel quel.
   }
+  return process.platform === 'darwin' ? real.toLowerCase() : real
 }
 
 /** Refuse tant qu'un tour écrit dans ce dossier : « Committer », « Pousser », « Publier » (E1). */

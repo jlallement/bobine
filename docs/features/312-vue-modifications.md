@@ -203,6 +203,25 @@ ADR, CHANGELOG.
   « Committer d'abord » (`commitMain`) reste hors de la file : il précède une fusion qui la prend
   elle-même, une file imbriquée bloquerait.
 
+- 2026-12-01 : revue A (perte et distant, `revue-312-A-perte.md`). Essai d'invariant par l'IPC
+  (`folder-push-invariant-ipc.test.ts`) : deux conversations, garde E1 exercée, relevé du dossier
+  de travail et de l'index avant et après ; rouge avant correction (A1, A2, F1 par lien sur les
+  sources d'avant la revue B ; D1, D2, D3 ×2, D4, F1 casse, `pre-commit` sur la tête d'avant la
+  revue A), vert après.
+  - A1, A2 : pas de « Pousser » vers une branche suivie d'un autre nom ni vers une branche locale :
+    la commande à copier.
+  - « Défaire » (`undo-commit.ts`) : écriture atomique `update-ref HEAD <parent> <hash>` (un commit
+    de l'agent arrivé entre-temps n'est jamais défait à sa place, D3), E1 sur les deux canaux,
+    refus d'un commit publié sur n'importe quelle branche distante (D4), d'un commit de fusion
+    (D1), et une phrase claire pour le premier commit (D2).
+  - E1 : chemins réels des deux côtés, casse ignorée sous macOS (F1).
+  - « Ce tour » : borne affichée comparée par le main (revue B, 9), et refus pendant un tour (R2).
+    La borne est l'index du début du tour, qui change dès qu'un message part, comme l'identité du
+    message demandée.
+  - Un crochet `pre-commit` qui ajoute un fichier non coché : le commit le rend (`extra`), le
+    pupitre le dit à côté de « Défaire ».
+  - « Remis » propre au tour : déjà fait par la revue B (8).
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »

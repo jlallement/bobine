@@ -18,6 +18,8 @@ export interface Committed {
   message: string
   /** Poussé depuis : « Défaire » n'est plus possible. */
   pushed?: boolean
+  /** Entrés dans le commit sans avoir été cochés (crochet `pre-commit`, revue A). */
+  extra?: string[]
 }
 
 export interface CommitDockHandle {
@@ -75,24 +77,37 @@ export const CommitDock = forwardRef<
     </div>
   ) : (
     committed && (
-      <div className="git-committed" data-testid="changes-commit-note">
-        <CircleCheck size={14} aria-hidden />
-        <span className="git-hash">{committed.hash.slice(0, 7)}</span>
-        <span className="git-committed-msg" title={committed.message}>
-          {committed.message.split('\n')[0]}
-        </span>
-        {!committed.pushed && (
-          <button
-            type="button"
-            className="btn small ghost"
-            disabled={busy}
-            onClick={() => onUndo(committed.hash)}
-            data-testid="changes-commit-undo"
-          >
-            {t('worktreeCycle.commit.undo')}
-          </button>
+      <>
+        <div className="git-committed" data-testid="changes-commit-note">
+          <CircleCheck size={14} aria-hidden />
+          <span className="git-hash">{committed.hash.slice(0, 7)}</span>
+          <span className="git-committed-msg" title={committed.message}>
+            {committed.message.split('\n')[0]}
+          </span>
+          {!committed.pushed && (
+            <button
+              type="button"
+              className="btn small ghost"
+              disabled={busy}
+              onClick={() => onUndo(committed.hash)}
+              data-testid="changes-commit-undo"
+            >
+              {t('worktreeCycle.commit.undo')}
+            </button>
+          )}
+        </div>
+        {committed.extra && committed.extra.length > 0 && (
+          <div className="git-warn git-extra" role="status" data-testid="changes-commit-extra">
+            <TriangleAlert size={13} aria-hidden />
+            <span>
+              {t('changes.dock.extra', {
+                count: committed.extra.length,
+                files: committed.extra.join(', ')
+              })}
+            </span>
+          </div>
         )}
-      </div>
+      </>
     )
   )
   const compose =

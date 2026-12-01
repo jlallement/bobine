@@ -379,6 +379,23 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     )
   })
 
+  it('un crochet pre-commit a ajouté un fichier non coché : le pupitre le dit (revue A)', async () => {
+    const { commit } = setup()
+    commit.mockResolvedValueOnce({ hash: 'a1b2c3d4e5', short: 'a1b2c3d', extra: ['notes.md'] })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-extra'))
+    expect(plain(screen.getByTestId('changes-commit-extra').textContent)).toBe(
+      'Le crochet pre-commit du dépôt a aussi committé notes.md, que vous n’aviez pas coché.'
+    )
+    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+  })
+
   it('E1 : pendant un tour, « Committer » grisé avec la raison ; la liste le dit', async () => {
     setup({ agentBusy: true })
     fireEvent.click(box('package.json'))

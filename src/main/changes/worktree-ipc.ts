@@ -334,8 +334,12 @@ export function worktreeHandlers(
     'worktree:undoCommit': async (id, hash) => {
       const found = target(id)
       const commit = str(hash, 'hash')
-      const { cycle } = available()
-      await cycle.inRepoQueue(found.worktree.path, () => cycle.undoCommit(found, commit))
+      const { cycle, conversations } = available()
+      await cycle.inRepoQueue(found.worktree.path, () => {
+        // E1 (revue A, D3) : pas de « Défaire » pendant un tour qui écrit dans ce worktree.
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        return cycle.undoCommit(found, commit)
+      })
       return undefined
     },
     'worktree:merge': (id, options) => {
@@ -475,10 +479,14 @@ export function worktreeHandlers(
     'changes:undoCommit': async (id, hash) => {
       const place = folder(id)
       const commit = str(hash, 'hash')
-      const { cycle } = available()
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
       // Dans la file : une poussée en cours finit d'abord, et la garde de « Défaire » (commit déjà
-      // dans la branche suivie) lit l'état d'après elle (revue B, 2).
-      await cycle.inRepoQueue(place.cwd, () => cycle.undoCommitIn(place, commit))
+      // dans la branche suivie) lit l'état d'après elle (revue B, 2) ; E1 vérifié là (revue A, D3).
+      await cycle.inRepoQueue(place.cwd, () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.undoCommitIn(place, commit)
+      })
       return undefined
     },
     ...folderPushHandlers(() => {

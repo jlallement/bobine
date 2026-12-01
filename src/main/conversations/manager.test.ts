@@ -1739,6 +1739,26 @@ describe('ConversationManager', () => {
     app.manager.stopAll()
   })
 
+  it('fiche 320 (revue A, R2) : « Annuler » sous « Ce tour » refusé pendant un tour, rien touché', async () => {
+    const env = environment(['--delay', '2'])
+    const app = env.launch()
+    const id = app.manager.state().activeId
+    const readme = join(env.workspaceA, 'README.md')
+    writeFileSync(readme, '# Projet\nVersion 1\n## Utilisation\n')
+    await app.manager.startActive()
+    await app.manager.prompt(id, '/scenario modifications')
+    const after = readFileSync(readme, 'utf8')
+    const long = app.manager.prompt(id, '/scenario lent')
+    await waitFor(() => app.status(id) === 'busy')
+    const start = app.manager.view(id).transcript.items.findLastIndex((i) => i.kind === 'user') + 1
+    await expect(app.manager.revertFile(id, readme, 'turn', start)).rejects.toThrow(
+      'L’agent travaille encore'
+    )
+    expect(readFileSync(readme, 'utf8')).toBe(after)
+    app.manager.stopAll()
+    await long.catch(() => {})
+  })
+
   it('annuler une modification (fiche 021, levée par la 043) : fichier remis, créé supprimé, conflit laissé', async () => {
     const env = environment()
     const app = env.launch()

@@ -48,6 +48,7 @@ import {
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts, toolError } from './git-text'
 import { RepoQueue } from './repo-queue'
+import { extraFiles, undoLastCommit } from './undo-commit'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -430,7 +431,8 @@ export class WorktreeCycle {
       60_000
     )
     const hash = await this.exec(cwd, ['rev-parse', 'HEAD'], id)
-    return { hash, short: shortHash(hash) }
+    const extra = await extraFiles((args) => this.gitRun(cwd, args, id), paths, hash)
+    return { hash, short: shortHash(hash), ...(extra.length > 0 ? { extra } : {}) }
   }
 
   /** Anciens chemins des renommages dont le nouveau chemin est choisi (`git status`). */
@@ -464,14 +466,8 @@ export class WorktreeCycle {
     keep?: { ref: string; error: string }
   ): Promise<void> {
     const { cwd, id } = place
-    const head = await this.exec(cwd, ['rev-parse', 'HEAD'], id)
-    if (head !== hash) throw new Error(t('worktreeCycle.error.notLast'))
     const guard = keep ?? (await this.upstream(cwd, id))
-    if (guard) {
-      const kept = await this.gitRun(cwd, ['merge-base', '--is-ancestor', hash, guard.ref], id)
-      if (kept.code === 0) throw new Error(guard.error)
-    }
-    await this.exec(cwd, ['reset', '-q', '--soft', 'HEAD~1'], id)
+    await undoLastCommit((args) => this.gitRun(cwd, args, id), hash, guard)
   }
 
   /** Branche suivie de la branche courante (`@{u}`), si elle en a une. */

@@ -113,6 +113,11 @@ export type PrBlockerKey = (typeof PR_BLOCKER_KEYS)[PrBlocker]
 export interface CommitOutcome {
   hash: string
   short: string
+  /**
+   * Fichiers entrés dans le commit sans avoir été cochés (crochet `pre-commit` qui en ajoute, revue
+   * A) : dits à l'utilisateur, qui peut « Défaire ».
+   */
+  extra?: string[]
 }
 
 /** Un commit demandé : le message et les fichiers cochés (relatifs au dossier où committer). */
