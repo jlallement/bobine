@@ -75,6 +75,9 @@ Replis, sans erreur :
   fil n'est pas rendu. Le sommaire ou la recherche vers un message plus bas : une tranche autour
   de lui.
 - **Premier geste** (molette, clavier, appui) pendant que la position se pose : il gagne.
+- **Fin, ⌘↓, Ctrl+Fin** (le fil a le clavier) font comme « Aller en bas » ; arrivé au bas de la
+  tranche à la main (barre de défilement), le fil n'est pas recollé en bas : la suite se rend sous
+  ce qu'on lit, rien ne défile seul.
 
 Rien ne gêne :
 
@@ -211,4 +214,30 @@ Aucune dépendance nouvelle. Pas d'ADR : stockage local comme `bobine.panel`, d�
   - **D** : `.welcome-loading` rangée après `.welcome` ; zone neutre bornée à 5 s
     (`useThreadLoading`) ; ordre des onglets jusqu'au premier ✕ écrit ci-dessus ; barre d'onglets
     cachée pendant la zone neutre (`SidePanel`, `loading`).
+- 2026-12-02 — Troisième relecture (`revue-319-v2.md`) :
+  1. **Bloquant** : après une reprise, sommaire vers un message sous la tranche, puis « Aller en
+     bas » ou envoi : le fil restait à 216 000 px du bas, tâche de 1,2 s, bulle jamais visible. La
+     demande du sommaire restait posée et, la dernière page demandée, `useEntryWindow` rendait du
+     message visé jusqu'à la fin. Elle est maintenant ponctuelle (appliquée quand elle change),
+     comme `toEnd`. Essai unitaire (rouge avant) et étapes e2e « sommaire puis envoi » et
+     « sommaire puis Aller en bas ».
+  2. **Majeur** : au bas exact de la tranche, le fil défilait seul (152 → 3 753 entrées). Deux
+     causes : le suivi du bas s'armait (`gap < 60`, y compris à `scrollend`), et Chromium prenait
+     le repère du bas comme ancre de défilement (la page rendue juste avant lui le gardait à
+     l'écran). Le suivi est relâché par `leave` dès qu'il s'arme au bas d'une tranche bornée
+     (défilement et `scrollend`, `useThreadScroll` inchangé), et `.thread-newer` a
+     `overflow-anchor: none`. Étape e2e : un saut au bas de la tranche, 2 s plus tard rien n'a
+     défilé (rouge avant : 2 192 entrées, 43 752 → 247 077 px).
+  3. **Essais** : chronomètre lancé dans la page au premier `pointerdown` ou `keydown` ; bas de la
+     tranche atteint après un vrai geste (molette), le maintien de la reprise étant lâché.
+  4. **Fin et ⌘↓** : comme « Aller en bas » quand la tranche est bornée (étape e2e Fin, 25 ms).
+  5. **`bounded`** remonte du fil (`Transcript`, `onBounded`, remis à faux au démontage : page
+     Activité, Tâches planifiées) ; plus de `MutationObserver`.
+  6. **`ui.send`** (e2e) attend la bulle elle-même (un `data-item-id` plus récent), plus une hausse
+     du nombre de bulles rendues.
+  7. **Commit e71c8925** (« plain text reply for the send-after-resume step ») : avec `echo`, la
+     relance ouvre une nouvelle session (« Agent factice a perdu sa session précédente »), l'app y
+     joint l'historique de 5 000 éléments, et `echo` le rediffuse pendant plus de 20 s : le
+     `ui.ready()` qui suit dépassait son délai. Artefact du scénario, pas un défaut de la 319 ;
+     `streaming-texte` répond court, sans carte d'autorisation (`demo` en demande une).
 
