@@ -171,3 +171,7 @@ ouverte à côté (vue côte à côte, fiche 036) n'est pas rouverte.
   (`pagehide`). Preuve : `drafts.test.ts`, deux essais qui échouent sans le correctif ; `reprise`
   vérifie aussi la saisie vide à la relance, mais dépend du minutage (sans le correctif, échec
   3 fois sur 3 puis une réussite) : la preuve qui ne dépend pas du minutage est l'essai unitaire.
+- 2026-12-01 — Fiche 319 (X1 de la 1.4) : dossier de la conversation retenue disparu → nouvelle
+  conversation (l'accueil) au lancement, au lieu de la rouvrir avec l'avis « Dossier de travail
+  introuvable » (`folderGone`, `shown-at-launch.ts`) ; la conversation reste dans l'historique.
+  Elle revient aussi à sa position de lecture, panneau compris (voir la fiche 319).

@@ -1,27 +1,41 @@
 /**
  * Conversation affichée au lancement (fiche 243) : la dernière affichée à la fermeture précédente,
- * si elle est encore dans l'historique et pas archivée ; sinon aucune (le gestionnaire ouvre alors
- * une nouvelle conversation, comme avant). Un brouillon n'est jamais retenu : il n'est pas enregistré.
+ * si elle est encore dans l'historique, pas archivée, et son dossier toujours là (fiche 319) ;
+ * sinon aucune (le gestionnaire ouvre alors une nouvelle conversation, comme avant). Un brouillon
+ * n'est jamais retenu : il n'est pas enregistré.
  */
+import { isDirectory } from '../agent/process-utils'
 import type { Settings } from '../settings'
-import { NO_FOLDER } from './agentless'
+import { hasFolder, NO_FOLDER } from './agentless'
 import type { ConversationRecord } from './store'
 
-type Shown = Pick<ConversationRecord, 'id' | 'archived'>
+type Shown = Pick<ConversationRecord, 'id' | 'archived' | 'workspace' | 'space'>
+
+/**
+ * Dossier de la conversation disparu (fiche 319) : supprimé, déplacé, worktree nettoyé, disque
+ * démonté. Une discussion (fiche 224) recrée le sien à l'envoi (fiche 272) : jamais disparu ici.
+ */
+export function folderGone(record: Pick<Shown, 'workspace' | 'space'>): boolean {
+  return (
+    record.space !== 'discussion' && hasFolder(record.workspace) && !isDirectory(record.workspace)
+  )
+}
 type Overrides = { profileId?: string; workspace?: string }
 
 /**
  * Identifiant de la conversation à rouvrir, ou rien : rien de retenu, plus dans l'historique,
- * archivée, ou un agent ou un dossier imposé (il gagne : nouvelle conversation avec).
+ * archivée, son dossier disparu (fiche 319 : l'accueil plutôt qu'une conversation sans dossier),
+ * ou un agent ou un dossier imposé (il gagne : nouvelle conversation avec).
  */
 export function conversationToReopen(
   saved: string | undefined,
   records: Iterable<Shown>,
-  overrides?: Overrides
+  overrides?: Overrides,
+  gone: (record: Shown) => boolean = folderGone
 ): string | undefined {
   if (!saved || imposed(overrides)) return undefined
   for (const record of records) {
-    if (record.id === saved) return record.archived ? undefined : record.id
+    if (record.id === saved) return record.archived || gone(record) ? undefined : record.id
   }
   return undefined
 }

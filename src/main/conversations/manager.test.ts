@@ -2411,7 +2411,7 @@ describe('relance : la conversation affichée est rouverte (fiche 243, recette D
     app2.manager.stopAll()
   })
 
-  it('dossier de la rouverte disparu : affichée, sans plantage, avec un avis ; profil neuf : rien', async () => {
+  it('dossier de la rouverte disparu (fiche 319) : nouvelle conversation, la rouverte gardée ; profil neuf : rien', async () => {
     const env = environment()
     const app1 = env.launch()
     await app1.manager.startActive()
@@ -2420,13 +2420,15 @@ describe('relance : la conversation affichée est rouverte (fiche 243, recette D
     vanish(env.workspaceB, app1.manager)
     app1.manager.stopAll()
 
+    // Écart à la fiche 243 (qui l'affichait avec l'avis « Dossier de travail introuvable ») : on
+    // rouvre l'accueil, sans plantage ; la conversation reste dans l'historique, intacte.
     const app2 = env.launch()
-    expect(app2.manager.state().activeId).toBe(id)
-    const view = await app2.manager.startActive()
-    expect(view.summary.id).toBe(id)
-    // Même avis que si on la choisit dans la barre latérale : le dossier introuvable, nommé.
-    const notices = view.transcript.items.filter((i) => i.kind === 'notice')
-    expect(JSON.stringify(notices)).toContain(basename(env.workspaceB))
+    const shown = app2.manager.state().activeId
+    expect(shown).not.toBe(id)
+    expect(app2.manager.view(shown).summary).toMatchObject({ draft: true })
+    expect(app2.manager.view(shown).summary.workspace).not.toBe(env.workspaceB)
+    expect(kinds(app2.manager.view(id))).toEqual(['user', 'agent'])
+    await app2.manager.startActive()
     app2.manager.stopAll()
 
     // Profil temporaire ou « Recommencer à neuf » : dossier de données vide, rien de retenu.
