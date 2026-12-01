@@ -216,21 +216,32 @@ alone() {
 # Caches froids (après un clone, une montée d'ESLint, une modification de sa configuration ou de
 # celle de Prettier) : ESLint, Prettier et TypeScript relisent tout, plusieurs minutes de
 # processeur prises aux essais minutés, qui tombaient (revue de la fiche 322). Les tests partent
-# alors après les vérifications statiques, comme en CI.
-# shellcheck disable=SC2012 # noms fixés par ESLint (.cache_<hachage>)
-newest_eslint_cache=$(ls -t node_modules/.cache/eslint/.cache_* 2>/dev/null | head -n 1) || true
-prettier_cache=node_modules/.cache/prettier/cache.json
+# alors après les vérifications statiques, comme en CI. Témoin : un fichier touché après des
+# étapes statiques toutes vertes (ESLint et Prettier ne réécrivent pas leur cache quand rien n'a
+# changé : comparer les configurations au cache laisserait le mode froid bloqué après un pull).
+warm_marker=node_modules/.cache/verify-static-ok
 cold=false
-if [[ -z "$newest_eslint_cache" || ! -f "$prettier_cache" ]]; then cold=true; fi
+if [[ ! -f "$warm_marker" || ! -d node_modules/.cache/eslint || ! -f node_modules/.cache/prettier/cache.json ]]; then
+  cold=true
+fi
 for f in tsconfig.node.tsbuildinfo tsconfig.web.tsbuildinfo; do [[ -f "$f" ]] || cold=true; done
 if ! $cold; then
-  for f in eslint.config.mjs package.json pnpm-lock.yaml; do
-    if [[ "$f" -nt "$newest_eslint_cache" ]]; then cold=true; fi
-  done
-  for f in .prettierrc .prettierignore package.json pnpm-lock.yaml; do
-    if [[ "$f" -nt "$prettier_cache" ]]; then cold=true; fi
+  for f in eslint.config.mjs .prettierrc .prettierignore package.json pnpm-lock.yaml tsconfig*.json; do
+    if [[ "$f" -nt "$warm_marker" ]]; then cold=true; fi
   done
 fi
+
+# mark_warm : pose le témoin si les quatre étapes statiques ont réussi (sinon le laisse tel quel).
+mark_warm() {
+  local id rc secs
+  for id in eslint prettier tsc-node tsc-web; do
+    rc=1
+    if [[ -s "$logs/$id.result" ]]; then read -r rc secs <"$logs/$id.result"; fi
+    [[ "$rc" == 0 ]] || return 0
+  done
+  mkdir -p node_modules/.cache
+  touch "$warm_marker"
+}
 
 # ESLint et Prettier gardent un cache dans node_modules/.cache (fiche 322) : seuls les fichiers
 # changés sont relus. Les deux typecheck sont incrémentaux (`composite`, *.tsbuildinfo).
@@ -243,6 +254,7 @@ start tsc-web "Typecheck (renderer)" pnpm -s exec tsc -p tsconfig.web.json --noE
 report="node_modules/.vitest-report.json"
 if $ci; then
   finish
+  mark_warm
   # En CI (fiche 250) : rapport JSON en plus, puis machine, workers et essais les plus lents,
   # que les tests passent ou non (un rouge par délai dépassé devient lisible).
   alone tests "Tests" pnpm -s test --reporter=default --reporter=json --outputFile.json="$report"
@@ -251,11 +263,13 @@ if $ci; then
   rm -f "$report"
 elif $cold; then
   finish
+  mark_warm
   printf '\n(caches froids : les tests partent après les vérifications statiques)\n'
   alone tests "Tests" pnpm -s test
 else
   start tests "Tests" pnpm -s test
   finish
+  mark_warm
 fi
 
 step "Durées"

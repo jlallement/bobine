@@ -200,3 +200,25 @@ Une seule configuration du renderer.
     aucun rouge.
   - Reste : CI verte sur les trois systèmes (rien n'est poussé) ; arrêt sur signal sous Windows
     (sous-shells seulement, comme avant) et sous bash 5 non joués.
+- **2026-12-02, suites de la contre-revue** (code fusionnable, les deux écarts acceptés).
+  - **Témoin des caches chauds** : ESLint et Prettier ne réécrivent pas leur cache quand rien n'a
+    changé ; comparer les configurations à leur cache laissait le mode froid bloqué après un pull
+    ou un changement de branche. Désormais, `node_modules/.cache/verify-static-ok` est touché après
+    des étapes statiques toutes vertes ; froid si ce témoin manque, si un cache ou un
+    `*.tsbuildinfo` manque, ou si `eslint.config.mjs`, `.prettierrc`, `.prettierignore`,
+    `package.json`, `pnpm-lock.yaml` ou un `tsconfig*.json` est plus récent que lui. Essai
+    `scripts/verify.test.ts` (vrai script, faux dépôt, faux `pnpm` ; hors Windows) : sans témoin,
+    après un pull (cache d'ESLint plus vieux que la configuration), après un échec statique, sans
+    `tsbuildinfo`, et la ligne ✗ des types des traductions. Joué contre la version d'avant : 3
+    rouges sur 5.
+  - **Limite connue** : pendant le nettoyage qui suit un premier Ctrl-C (arrêt des étapes, fin des
+    journaux), un deuxième Ctrl-C est ignoré ; le nettoyage dure le temps que les étapes meurent
+    (une à deux secondes d'ordinaire). SIGKILL reste possible, au prix du dossier de journaux, balayé
+    au passage suivant.
+  - **Incident de l'essai à froid du 2026-12-01** : la copie jetable avait ses entrées de
+    `node_modules` liées à celles du worktree, `.bin` compris ; le `pnpm` de la copie a réécrit les
+    12 lanceurs de `node_modules/.bin` du worktree vers la copie (00:02:48), effacée ensuite. Le
+    `verify` vert du worktree (23:55 → 00:02) avait fini avant ; celui de la copie a tourné avec des
+    lanceurs qui menaient, par les liens, aux mêmes paquets. Réparé par `pnpm install` (état de
+    l'installation effacé pour forcer les liens). Leçon : une copie jetable a son propre
+    `node_modules`, jamais un lien vers celui d'un worktree.
