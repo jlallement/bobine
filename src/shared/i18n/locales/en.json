@@ -3646,7 +3646,7 @@
     "ruleUnsure": "Bobine can’t read this command in full, so it can’t compare it with your denied commands. It shows it to you every time, without “Always”.",
     "ruleTooLong": "This command is too long for Bobine to compare with your denied commands. It shows it to you every time, without “Always”.",
     "ruleUnsurePart": "Bobine can’t read <code>{{part}}</code> in full, so it can’t compare the command with your denied commands. It shows it to you every time, without “Always”.",
-    "askEveryNote": "“Always” isn’t offered: Settings › Privacy › Always ask.",
+    "askEveryNote": "“Always” isn’t offered: the “Always ask” setting is on (Settings › Privacy).",
     "refuse": "Deny",
     "site": {
       "allow": "Allow",

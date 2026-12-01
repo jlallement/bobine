@@ -3617,7 +3617,7 @@ export type FrResources = {
     readonly ruleUnsure: 'Bobine ne peut pas lire cette commande en entier, donc pas la comparer à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
     readonly ruleTooLong: 'Commande trop longue pour que Bobine la compare à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
     readonly ruleUnsurePart: 'Bobine ne peut pas lire <code>{{part}}</code> en entier, donc pas comparer la commande à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
-    readonly askEveryNote: '« Toujours » n’est pas proposé : Réglages › Confidentialité › Toujours demander.'
+    readonly askEveryNote: '« Toujours » n’est pas proposé : le réglage « Toujours demander » est activé (Réglages › Confidentialité).'
     readonly refuse: 'Refuser'
     readonly site: {
       readonly allow: 'Autoriser'

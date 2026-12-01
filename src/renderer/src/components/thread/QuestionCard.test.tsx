@@ -91,6 +91,11 @@ describe('QuestionCard', () => {
     )
     expect(screen.getByRole('note').textContent).toBe(t('approvals.ruleTooLong'))
     expect(screen.getByTestId('question-footnote').textContent).toBe(t('approvals.askEveryNote'))
+    // Une phrase, pas un chemin de menu : le réglage est nommé, son lieu entre parenthèses
+    // (espaces insécables du français ramenées à des espaces pour comparer).
+    expect(screen.getByTestId('question-footnote').textContent?.replace(/\s/g, ' ')).toBe(
+      '« Toujours » n’est pas proposé : le réglage « Toujours demander » est activé (Réglages › Confidentialité).'
+    )
   })
 
   it('sans mise en garde : pas de note', () => {

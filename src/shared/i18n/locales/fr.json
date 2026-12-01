@@ -3768,7 +3768,7 @@
     "ruleUnsure": "Bobine ne peut pas lire cette commande en entier, donc pas la comparer à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».",
     "ruleTooLong": "Commande trop longue pour que Bobine la compare à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».",
     "ruleUnsurePart": "Bobine ne peut pas lire <code>{{part}}</code> en entier, donc pas comparer la commande à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».",
-    "askEveryNote": "« Toujours » n’est pas proposé : Réglages › Confidentialité › Toujours demander.",
+    "askEveryNote": "« Toujours » n’est pas proposé : le réglage « Toujours demander » est activé (Réglages › Confidentialité).",
     "refuse": "Refuser",
     "site": {
       "allow": "Autoriser",
