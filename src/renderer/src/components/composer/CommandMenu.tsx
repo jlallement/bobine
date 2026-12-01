@@ -36,14 +36,18 @@ export function CommandMenu({ listId, items, active, agentLabel, onHover, onPick
       ref={menu}
       className={`command-menu ${placement.side}`}
       style={{ maxHeight: placement.maxHeight }}
-      role="listbox"
-      id={listId}
-      aria-label={t('commandMenu.title')}
       data-placement={placement.side}
       data-testid="command-menu"
     >
       <div className="menu-label">{t('commandMenu.title')}</div>
-      <div className="command-list" ref={list}>
+      {/* La liste seule (fiche 321) : le titre et le pied restent hors des options. */}
+      <div
+        className="command-list"
+        ref={list}
+        role="listbox"
+        id={listId}
+        aria-label={t('commandMenu.title')}
+      >
         {items.length === 0 ? (
           <div className="command-empty">{t('commandMenu.empty')}</div>
         ) : (

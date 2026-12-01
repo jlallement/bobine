@@ -118,7 +118,7 @@ export async function accessibiliteSuite(scheme) {
       await ui.type('/')
       await ui.waitFor(`!!${ui.$('command-menu')}`)
       const slash = await ui.ev(`(() => {
-        const i = ${input}, list = ${ui.$('command-menu')}
+        const i = ${input}, list = ${ui.$('command-menu')}.querySelector('[role=listbox]')
         const active = document.getElementById(i.getAttribute('aria-activedescendant'))
         return {
           controls: i.getAttribute('aria-controls') === list.id,
@@ -143,9 +143,9 @@ export async function accessibiliteSuite(scheme) {
       await ui.waitFor(`!!${ui.$('file-menu')}`)
       check(
         await ui.ev(
-          `${input}.getAttribute('aria-controls') === ${ui.$('file-menu')}.id && ${ui.$('file-menu')}.getAttribute('aria-label') === ${JSON.stringify(L('a11y.mentionMenu'))}`
+          `(() => { const list = ${ui.$('file-menu')}.querySelector('[role=listbox]'); return ${input}.getAttribute('aria-controls') === list.id && list.getAttribute('aria-label') === ${JSON.stringify(L('a11y.mentionMenu'))} && [...list.children].every((c) => ['option', 'group'].includes(c.getAttribute('role'))) })()`
         ),
-        'menu « @ » : liste commandée et nommée'
+        'menu « @ » : liste commandée et nommée, seulement des options et des groupes'
       )
       await sweep(ui, 'menu « @ »', seen)
       await ui.key('Escape')

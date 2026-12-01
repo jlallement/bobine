@@ -4353,6 +4353,12 @@ select.field-input:not([multiple]) {
   flex-direction: column;
   gap: 1px;
 }
+/* Section de la liste « @ » (fiche 321) : un groupe nommé, même pas que la liste. */
+.command-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
 
 .command-item {
   display: flex;

@@ -40,6 +40,33 @@ function show(open: 'commands' | 'mentions', count = commands.length) {
 }
 
 describe('menus de la saisie (fiche 321)', () => {
+  /** Rôles des enfants d'une liste : seulement des options, ou des groupes d'options nommés. */
+  const listChildren = (list: HTMLElement) =>
+    [...list.children].map((child) => {
+      const role = child.getAttribute('role')
+      if (role !== 'group') return role
+      const label = document.getElementById(child.getAttribute('aria-labelledby') ?? '')
+      const inner = [...child.children]
+        .filter((c) => c !== label)
+        .map((c) => c.getAttribute('role'))
+      return `group(${label?.textContent ?? '?'}: ${[...new Set(inner)].join(',')})`
+    })
+
+  it('« / » : le titre et le pied hors de la liste, qui ne contient que des options', () => {
+    show('commands')
+    const list = screen.getByRole('listbox')
+    expect(listChildren(list)).toEqual(['option', 'option'])
+    expect(list.contains(screen.getByText('Commandes', { selector: '.menu-label' }))).toBe(false)
+  })
+
+  it('« @ » : des groupes nommés par leur titre, rien d’autre dans la liste', () => {
+    show('mentions')
+    const list = screen.getByRole('listbox')
+    expect(listChildren(list)).toEqual(['group(Fichiers · demo: option)'])
+    expect(screen.getByRole('group', { name: 'Fichiers · demo' })).not.toBeNull()
+    expect(list.contains(screen.getByText(/↑↓ choisir/))).toBe(false)
+  })
+
   it('« / » : liste nommée, options identifiées, nombre annoncé poliment', () => {
     show('commands')
     const list = screen.getByRole('listbox', { name: 'Commandes' })

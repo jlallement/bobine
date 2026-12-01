@@ -1,5 +1,5 @@
 import { FileText } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { WorkspaceFile } from '@shared/attachments'
 import type { ContextMention } from '@shared/context-mentions'
 import { ContextIcon } from './ContextIcon'
@@ -69,130 +69,131 @@ export function FileMenu({ listId, items, active, workspaceName, onHover, onPick
       ?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
+  const indexed = items.map((entry, index) => ({ entry, index }))
+  const roleRows = (late: boolean) =>
+    indexed.map(({ entry, index }) =>
+      isRoleEntry(entry) && (late ? isLateRole(entry) : isRoleSection(entry)) ? (
+        <RoleMenuRow
+          key={entry.kind === 'role' ? `role:${entry.role.name}` : entry.kind}
+          entry={entry}
+          id={optionId(listId, index)}
+          index={index}
+          active={index === active}
+          onHover={onHover}
+          onPick={() => onPick(entry)}
+        />
+      ) : null
+    )
+  const option = (entry: Exclude<MentionEntry, RoleMenuEntry>, index: number) => {
+    const common = {
+      type: 'button' as const,
+      role: 'option',
+      id: optionId(listId, index),
+      'aria-selected': index === active,
+      'data-index': index,
+      className: `command-item file-item${index === active ? ' active' : ''}`,
+      onMouseDown: (e: { preventDefault: () => void }) => {
+        e.preventDefault()
+        onPick(entry)
+      },
+      onMouseMove: () => onHover(index)
+    }
+    if (entry.kind === 'context') {
+      const { mention } = entry
+      return (
+        <button key={`@${mention.name}`} {...common} data-testid="context-item">
+          <span className="file-item-icon">
+            <ContextIcon source={mention.source} />
+          </span>
+          <span className="file-item-name">@{mention.name}</span>
+          <span className="command-description">{mention.description}</span>
+        </button>
+      )
+    }
+    const { file } = entry
+    const slash = file.relative.lastIndexOf('/')
+    return (
+      <button key={file.path} {...common} data-testid="file-item">
+        <FileText size={14} className="file-item-icon" />
+        <span className="file-item-name">{file.relative.slice(slash + 1)}</span>
+        {slash > 0 && <span className="command-description">{file.relative.slice(0, slash)}</span>}
+      </button>
+    )
+  }
+  const contexts = indexed.filter(
+    (x): x is { entry: Extract<MentionEntry, { kind: 'context' }>; index: number } =>
+      !isRoleEntry(x.entry) && x.entry.kind === 'context'
+  )
+  const files = indexed.filter(
+    (x): x is { entry: Extract<MentionEntry, { kind: 'file' }>; index: number } =>
+      !isRoleEntry(x.entry) && x.entry.kind === 'file'
+  )
+  /** Section de la liste (fiche 321) : un groupe nommé par son titre, qui reste hors des options. */
+  const group = (key: string, label: ReactNode, children: ReactNode, testId?: string) => (
+    <div key={key} role="group" className="command-group" aria-labelledby={`${listId}-${key}`}>
+      <div
+        id={`${listId}-${key}`}
+        className={`menu-label${key.startsWith('roles') ? ' role-menu-label' : ''}`}
+        {...(testId ? { 'data-testid': testId } : {})}
+      >
+        {label}
+      </div>
+      {children}
+    </div>
+  )
+
   return (
     <div
       ref={menu}
       className={`command-menu ${placement.side}`}
       style={{ maxHeight: placement.maxHeight }}
-      role="listbox"
-      id={listId}
-      aria-label={t('a11y.mentionMenu')}
       data-placement={placement.side}
       data-testid="file-menu"
     >
-      <div className="command-list" ref={list}>
-        {roles?.invite && <RolesInvite onCreate={roles.onCreate} onHide={roles.invite.onHide} />}
-        {items.some(isRoleSection) && (
-          <div className="menu-label role-menu-label">
-            <span>{t('roleWork.menu.title')}</span>
-            <span className="role-menu-hint">{t('roleWork.menu.hint')}</span>
-          </div>
-        )}
-        {items.map((entry, i) =>
-          isRoleEntry(entry) && isRoleSection(entry) ? (
-            <RoleMenuRow
-              key={entry.kind === 'role' ? `role:${entry.role.name}` : entry.kind}
-              entry={entry}
-              id={optionId(listId, i)}
-              index={i}
-              active={i === active}
-              onHover={onHover}
-              onPick={() => onPick(entry)}
-            />
-          ) : null
-        )}
+      {/* Invitation (des boutons) : hors de la liste, qui ne contient que des options. */}
+      {roles?.invite && <RolesInvite onCreate={roles.onCreate} onHide={roles.invite.onHide} />}
+      <div
+        className="command-list"
+        ref={list}
+        role="listbox"
+        id={listId}
+        aria-label={t('a11y.mentionMenu')}
+      >
+        {items.some(isRoleSection) &&
+          group(
+            'roles',
+            <>
+              <span>{t('roleWork.menu.title')}</span>
+              <span className="role-menu-hint">{t('roleWork.menu.hint')}</span>
+            </>,
+            roleRows(false)
+          )}
         {/* `@git-changes`, `@terminal` : sous leur propre titre, pas sous les fichiers (fiche 272). */}
-        {items.some((entry) => !isRoleEntry(entry) && entry.kind === 'context') && (
-          <div className="menu-label">{t('fileMenu.context')}</div>
-        )}
-        {items.map((entry, i) => {
-          if (isRoleEntry(entry)) return null
-          const firstFile =
-            entry.kind !== 'context' &&
-            items.findIndex((e) => !isRoleEntry(e) && e.kind !== 'context') === i
-          const label = firstFile && (
-            <div key="files-label" className="menu-label">
-              {t('fileMenu.title', { workspace: workspaceName })}
-            </div>
-          )
-          if (entry.kind === 'context') {
-            const { mention } = entry
-            return (
-              <button
-                key={`@${mention.name}`}
-                type="button"
-                role="option"
-                id={optionId(listId, i)}
-                aria-selected={i === active}
-                data-index={i}
-                className={`command-item file-item${i === active ? ' active' : ''}`}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  onPick(entry)
-                }}
-                onMouseMove={() => onHover(i)}
-                data-testid="context-item"
-              >
-                <span className="file-item-icon">
-                  <ContextIcon source={mention.source} />
-                </span>
-                <span className="file-item-name">@{mention.name}</span>
-                <span className="command-description">{mention.description}</span>
-              </button>
-            )
-          }
-          const { file } = entry
-          const slash = file.relative.lastIndexOf('/')
-          return [
-            label,
-            <button
-              key={file.path}
-              type="button"
-              role="option"
-              id={optionId(listId, i)}
-              aria-selected={i === active}
-              data-index={i}
-              className={`command-item file-item${i === active ? ' active' : ''}`}
-              onMouseDown={(e) => {
-                e.preventDefault()
-                onPick(entry)
-              }}
-              onMouseMove={() => onHover(i)}
-              data-testid="file-item"
-            >
-              <FileText size={14} className="file-item-icon" />
-              <span className="file-item-name">{file.relative.slice(slash + 1)}</span>
-              {slash > 0 && (
-                <span className="command-description">{file.relative.slice(0, slash)}</span>
-              )}
-            </button>
-          ]
-        })}
+        {contexts.length > 0 &&
+          group(
+            'context',
+            t('fileMenu.context'),
+            contexts.map(({ entry, index }) => option(entry, index))
+          )}
         {/* Aucun fichier : le titre des fichiers, puis « aucun », après le contexte. */}
-        {!items.some((entry) => !isRoleEntry(entry) && entry.kind !== 'context') && (
-          <>
-            <div className="menu-label">{t('fileMenu.title', { workspace: workspaceName })}</div>
+        {group(
+          'files',
+          t('fileMenu.title', { workspace: workspaceName }),
+          files.length > 0 ? (
+            files.map(({ entry, index }) => option(entry, index))
+          ) : (
             <div className="command-empty">{t('fileMenu.empty')}</div>
-          </>
+          )
         )}
-        {items.some((entry) => entry.kind === 'role' && entry.byDescription) && (
-          <div className="menu-label role-menu-label" data-testid="role-menu-by-description">
-            <span>{t('roleWork.menu.byDescription')}</span>
-          </div>
-        )}
-        {items.map((entry, i) =>
-          isRoleEntry(entry) && isLateRole(entry) ? (
-            <RoleMenuRow
-              key={entry.kind === 'role' ? `role:${entry.role.name}` : entry.kind}
-              entry={entry}
-              id={optionId(listId, i)}
-              index={i}
-              active={i === active}
-              onHover={onHover}
-              onPick={() => onPick(entry)}
-            />
-          ) : null
-        )}
+        {/* Rôles trouvés par leur description : sous leur titre ; « + Nouveau rôle » seul, sans. */}
+        {items.some((entry) => entry.kind === 'role' && entry.byDescription)
+          ? group(
+              'roles-late',
+              <span>{t('roleWork.menu.byDescription')}</span>,
+              roleRows(true),
+              'role-menu-by-description'
+            )
+          : roleRows(true)}
       </div>
       <div className="command-footer role-menu-footer">
         <span>{t('fileMenu.keys')}</span>
