@@ -151,6 +151,12 @@ export function PrCard({
           {t('prTrack.rulesUnreadable')}
         </div>
       )}
+      {/* Fiche 316 (D8, ADR-0084) : dit avant une fusion par Bobine (d'office ou au clic). */}
+      {pr.state === 'open' && track.deletesBranch && (options.autoMerge || ci === 'none') && (
+        <div className="pr-meta muted" data-testid="pr-deletes-branch">
+          {t('prTrack.deletesBranch')}
+        </div>
+      )}
       {pr.state === 'open' && (
         <div className="pr-actions">
           {pr.summary === 'failed' && (

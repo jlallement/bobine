@@ -522,7 +522,7 @@ export function createApi(
         invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
       pullRequest: (id: string, request: { title: string; body: string }) =>
         invoke('worktree:pullRequest', id, request),
-      cleanup: (id: string, options?: { lost?: number; dirty?: number; ignored?: number }) =>
+      cleanup: (id: string, options?: { seen?: string }) =>
         invoke('worktree:cleanup', id, ...(options ? [options] : [])),
       /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
       pickSide: (id: string, file: string, side: 'branch' | 'base') =>

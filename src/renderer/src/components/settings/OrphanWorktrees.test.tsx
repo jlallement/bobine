@@ -15,7 +15,8 @@ const ORPHAN: OrphanWorktree = {
   branch: 'bobine/essai',
   dirty: 2,
   ahead: 1,
-  ignored: 0
+  ignored: 0,
+  print: 'a1b2c3d4e5f60718'
 }
 
 /** Texte affiché, insécables de la typographie française ramenées à des espaces. */
@@ -48,7 +49,9 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     render(<OrphanWorktrees />)
     const list = await screen.findByTestId('orphans')
     expect(list.textContent).toContain('bobine/essai')
-    expect(list.textContent).toContain('2 fichiers non commités · 1 commit non fusionné')
+    expect(plain(list)).toContain('2 fichiers non commités · 1 commit non fusionné')
+    // Revue C (F2, F3) : les pertes en ambre, comme dans la vue Git.
+    expect(screen.getByTestId('orphans-loss').className).toBe('worktree-loss-inline')
     expect(list.querySelector(`[title="${ORPHAN.path}"]`)).toBeTruthy()
   })
 
@@ -56,14 +59,18 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     render(<OrphanWorktrees />)
     fireEvent.click(await screen.findByTestId('orphans-clean'))
     expect(removeOrphan).not.toHaveBeenCalled()
-    expect(plain(screen.getByTestId('confirm-row'))).toContain(
-      'Perdu avec eux : 2 fichiers non commités · 1 commit non fusionné'
-    )
-    fireEvent.click(screen.getByTestId('confirm-row-keep'))
+    const ask = plain(screen.getByTestId('orphans-confirm'))
+    expect(ask).toContain('Supprimer le worktree bobine/essai et sa branche ?')
+    // Revue C (M3, F3) : le modèle unique, pertes en ambre, une ligne chacune.
+    expect(plain(screen.getByTestId('orphans-confirm-dirty'))).toBe('2 fichiers non commités')
+    expect(plain(screen.getByTestId('orphans-confirm-ahead'))).toBe('1 commit non fusionné')
+    expect(screen.getByTestId('orphans-confirm-dirty').className).toBe('confirm-block-loss')
+    expect(document.activeElement).toBe(screen.getByTestId('orphans-confirm-keep'))
+    fireEvent.click(screen.getByTestId('orphans-confirm-keep'))
     expect(removeOrphan).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('orphans-clean'))
     await act(async () => {
-      fireEvent.click(screen.getByTestId('confirm-row-confirm'))
+      fireEvent.click(screen.getByTestId('orphans-confirm-confirm'))
     })
     expect(removeOrphan).toHaveBeenCalledWith(ORPHAN)
     expect(screen.getByTestId('orphans-none')).toBeTruthy()
@@ -85,7 +92,7 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     fireEvent.click(await screen.findByTestId('orphans-clean'))
     orphans.mockResolvedValue([])
     await act(async () => {
-      fireEvent.click(screen.getByTestId('confirm-row-confirm'))
+      fireEvent.click(screen.getByTestId('orphans-confirm-confirm'))
     })
     expect(screen.getByText(/sert encore à une conversation/)).toBeTruthy()
     expect(screen.getByTestId('orphans-none')).toBeTruthy()

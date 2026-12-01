@@ -1,6 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import type { LossDetail } from '@shared/worktree-cycle'
 import type { ConversationSummary, DeleteOptions, WorktreeStatusView } from '@shared/agent'
 import type { FamilyMember } from '@shared/children'
 import { focusComposer } from '../../useAside'
@@ -59,18 +61,28 @@ export function DeleteDialog({
       alive = false
     }
   }, [conversation.id, onFamily])
-  // Fiche 316 : les fichiers ignorés (`.env.local`…) comptent aussi ; jamais « sûr » sans les voir.
+  // Fiche 316 (revue A D6) : « sûr », donc coché d'office, seulement sans rien à perdre — ni
+  // commit (même quand le dossier a disparu), ni modification, ni élément ignoré, ni le reste.
+  const detail = worktree?.detail
   const safe =
     !!worktree &&
-    (worktree.missing ||
-      (worktree.dirty === 0 && worktree.ahead === 0 && (worktree.ignored ?? 0) === 0))
+    worktree.ahead === 0 &&
+    (worktree.missing || worktree.dirty === 0) &&
+    (worktree.ignored ?? 0) === 0 &&
+    !detail?.abandoned &&
+    !detail?.prOnly &&
+    !detail?.submodules.some((m) => m.count > 0)
   const remove = removeWorktree ?? safe
   const losses = worktree
     ? [
         worktree.dirty > 0 && t('deleteDialog.loss.dirty', { count: worktree.dirty }),
         worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead }),
         (worktree.ignored ?? 0) > 0 &&
-          t('deleteDialog.loss.ignored', { count: worktree.ignored ?? 0 })
+          t('deleteDialog.loss.ignored', {
+            count: worktree.ignored ?? 0,
+            files: shortNames(worktree.ignoredNames ?? [])
+          }),
+        ...lossDetailLines(detail, t)
       ].filter(Boolean)
     : []
   // Chaque conversation supprimée l'est chez son propre agent (fiche 228).
@@ -155,7 +167,7 @@ export function DeleteDialog({
                   components={{ code: <code /> }}
                 />
                 {losses.length > 0 && (
-                  <span className="confirm-warning" data-testid="delete-worktree-losses">
+                  <span className="worktree-loss-inline" data-testid="delete-worktree-losses">
                     {' '}
                     {t('deleteDialog.losses', { losses: losses.join(', ') })}
                   </span>
@@ -173,17 +185,10 @@ export function DeleteDialog({
                 onConfirm({
                   fromAgent: fromAgent && agents.deleting.length > 0,
                   removeWorktree: !!conversation.branch && remove,
-                  // Fiche 301 : les commits annoncés perdus, acceptés en cochant ; au-delà, gardés.
-                  // Fiche 316 : de même pour les modifications et les fichiers ignorés vus ici ;
-                  // le main recompte au clic (l'agent a pu écrire depuis) et garde le worktree.
-                  ...(conversation.branch && remove && worktree?.ahead
-                    ? { worktreeLost: worktree.ahead }
-                    : {}),
-                  ...(conversation.branch && remove && worktree?.dirty
-                    ? { worktreeDirty: worktree.dirty }
-                    : {}),
-                  ...(conversation.branch && remove && worktree?.ignored
-                    ? { worktreeIgnored: worktree.ignored }
+                  // Fiches 301, 316 : l'empreinte de ce que la boîte a montré ; le main remesure au
+                  // clic (l'agent a pu écrire depuis) et garde le worktree si elle diffère.
+                  ...(conversation.branch && remove && worktree?.print
+                    ? { worktreeSeen: worktree.print }
                     : {}),
                   ...(family.length > 0 ? { children: withChildren ? 'delete' : 'keep' } : {})
                 })
@@ -260,4 +265,21 @@ function FamilyOption({
       </span>
     </label>
   )
+}
+
+/** Les premiers noms, tels quels (revue C, M1). */
+function shortNames(names: readonly string[]): string {
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')}…` : names.join(', ')
+}
+
+/** Le reste de ce qui serait perdu (fiche 316) : commits abandonnés, de la PR, des sous-modules. */
+function lossDetailLines(detail: LossDetail | undefined, t: TFunction): string[] {
+  if (!detail) return []
+  return [
+    ...(detail.abandoned > 0 ? [t('worktrees.lossAbandoned', { count: detail.abandoned })] : []),
+    ...(detail.prOnly > 0 ? [t('worktrees.lossPrOnly', { count: detail.prOnly })] : []),
+    ...detail.submodules
+      .filter((m) => m.count > 0)
+      .map((m) => t('worktrees.lossSubmodule', { count: m.count, path: m.path }))
+  ]
 }

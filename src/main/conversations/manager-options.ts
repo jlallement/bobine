@@ -108,7 +108,7 @@ export interface ConversationManagerOptions {
   /** Raccourci global de la fenêtre rapide, accepté ou non par macOS (fiche 062). */
   quickEntryStatus?: () => QuickEntryStatus
   /** Worktrees git des conversations en parallèle (fiche 036). */
-  worktrees?: Pick<Worktrees, 'create' | 'status' | 'remove' | 'removeIfUntouchedSync' | 'held'>
+  worktrees?: Pick<Worktrees, 'create' | 'status' | 'remove' | 'removeIfUntouchedSync'>
   /** Sites et commandes « toujours autorisés » de l'app, pour les Réglages (fiche 072). */
   approvals?: () => ApprovalsView
   /**

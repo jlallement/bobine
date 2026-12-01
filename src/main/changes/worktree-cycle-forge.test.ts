@@ -43,7 +43,9 @@ async function setup(url: string) {
   git(bare, 'init', '-q', '--bare', '-b', 'main')
   git(root, 'remote', 'add', 'origin', url)
   git(root, 'config', 'remote.origin.pushurl', bare)
-  const { workspace, ...worktree } = await new Worktrees(gitCommand).create(root)
+  const { workspace, ...worktree } = await new Worktrees(gitCommand, 'git', {
+    held: () => []
+  }).create(root)
   const target: CycleTarget = { id: 'c1', title: 'Essai', workspace, worktree }
   const commit = (file: string) => {
     writeFileSync(join(worktree.path, file), `${file}\n`)

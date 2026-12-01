@@ -12,7 +12,7 @@ import { nativeGitPath, samePathIn } from '../git/git-platform'
 import { gitError } from './git-errors'
 import { isInside } from './git-text'
 import { WORKTREES_DIR } from './worktree-folders'
-import { countDirty, countLost, ignoredEntries, type GitAt } from './worktree-loss'
+import { dirtyOf, lossMessage, measureLoss, nothingToLose, type GitAt } from './worktree-loss'
 
 export type { GitAt } from './worktree-loss'
 
@@ -79,18 +79,37 @@ async function orphansIn(
   for (const entry of listed) {
     if (!isInside(join(repo, WORKTREES_DIR), entry.path)) continue
     if (samePathIn(known, entry.path)) continue
-    const branch = entry.branch ?? ''
-    // Le même compte que partout (fiche 316) : la tête du worktree comprise (HEAD détachée,
-    // audit 1.3.0 n° 2) ; illisible, l'orphelin n'est pas proposé (jamais « 0 » par défaut).
+    // Revue A D5 : la branche que Bobine a créée pour ce dossier (celle que « Nettoyer » supprime),
+    // pas forcément celle qui y est extraite.
+    const branch = await ownBranch(git, repo, entry.path)
+    // Le même compte que partout (fiche 316), avec son empreinte ; dossier disparu : rien sur le
+    // disque, seuls ses commits comptent (revue B, P3-3). Illisible : proposé quand même, dit,
+    // jamais « 0 », et sa suppression refusée (`unreadable`).
     const target = { root: repo, path: entry.path, branch }
-    const counts = await Promise.all([
-      countDirty(git, entry.path),
-      countLost(git, target),
-      ignoredEntries(git, target)
-    ]).catch(() => undefined)
-    if (!counts) continue
-    const [dirty, ahead, ignored] = counts
-    found.push({ root: repo, path: entry.path, branch, dirty, ahead, ignored: ignored.length })
+    const loss = await measureLoss(git, target).catch(() => undefined)
+    if (!loss) {
+      found.push({
+        root: repo,
+        path: entry.path,
+        branch,
+        dirty: 0,
+        ahead: 0,
+        ignored: 0,
+        print: '',
+        unreadable: true
+      })
+      continue
+    }
+    found.push({
+      root: repo,
+      path: entry.path,
+      branch,
+      dirty: dirtyOf(loss.changes),
+      ahead: loss.commits.length,
+      ignored: loss.ignored.length,
+      ...(loss.ignored.length ? { ignoredNames: loss.ignored } : {}),
+      print: loss.print
+    })
   }
   return found
 }
@@ -116,33 +135,21 @@ export async function removeOrphan(
   if (samePathIn(starts, orphan.path)) {
     throw new Error(t('worktrees.baseOfOthers', { count: 1, branch: orphan.branch }))
   }
-  // Recompté au moment de supprimer : jamais plus que ce que la liste a montré (fiche 316).
-  const target = { root: orphan.root, path: orphan.path, branch: orphan.branch }
-  const lost = await countLost(git, target)
-  if (lost > (orphan.ahead ?? 0)) {
-    throw new Error(
-      orphan.branch
-        ? t('worktrees.lostCommits', { count: lost, branch: orphan.branch })
-        : t('worktrees.lostCommitsHere', { count: lost })
-    )
+  // Remesuré au moment de supprimer : exactement ce que la liste a montré (empreinte, fiche 316).
+  const target = {
+    root: orphan.root,
+    path: orphan.path,
+    branch: await ownBranch(git, orphan.root, orphan.path)
   }
-  if (isDirectory(orphan.path)) {
-    const dirty = await countDirty(git, orphan.path)
-    if (dirty > (orphan.dirty ?? 0)) throw new Error(t('worktrees.dirtyUnseen', { count: dirty }))
-    const ignored = await ignoredEntries(git, target)
-    if (ignored.length > (orphan.ignored ?? 0)) {
-      throw new Error(
-        t('worktrees.ignoredUnseen', {
-          count: ignored.length,
-          files: ignored.slice(0, 3).join(', ')
-        })
-      )
-    }
-  }
+  // Un worktree encore là rangé dedans (fille de fille d'avant la fiche 316) : jamais emporté.
   const nested = (await listWorktrees(git, orphan.root)).filter(
     (w) => isInside(orphan.path, w.path) && isDirectory(w.path)
   )
   if (nested.length > 0) throw new Error(t('worktrees.nested', { count: nested.length }))
+  const loss = await measureLoss(git, target)
+  if (!nothingToLose(loss) && loss.print !== orphan.print) {
+    throw new Error(await lossMessage(git, target, loss))
+  }
   const removed = await git(orphan.root, ['worktree', 'remove', '--force', orphan.path])
   if (removed.code !== 0) {
     const pruned = await git(orphan.root, ['worktree', 'prune'])
@@ -150,5 +157,23 @@ export async function removeOrphan(
       throw new Error(gitError(pruned.stderr) || t('worktrees.gitFailed', { command: 'worktree' }))
     }
   }
-  if (orphan.branch) await git(orphan.root, ['branch', '-D', orphan.branch])
+  // Revue A D5 : seulement la branche que Bobine a créée pour ce dossier, jamais celle qui y est
+  // extraite si c'en est une autre (celle de l'utilisateur, que l'agent a prise).
+  const own = await ownBranch(git, orphan.root, orphan.path)
+  if (own) await git(orphan.root, ['branch', '-D', own])
+}
+
+/**
+ * La branche créée par Bobine pour un worktree, retrouvée par le nom de son dossier
+ * (`.worktrees/<nom>` → `bobine/<nom>`, ou `bob/<nom>` d'avant la fiche 096), si elle existe ;
+ * sinon aucune (rien n'est supprimé).
+ */
+async function ownBranch(git: GitAt, repo: string, path: string): Promise<string> {
+  const name = path.split(/[/\\]/).filter(Boolean).at(-1) ?? ''
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) return ''
+  for (const branch of [`bobine/${name}`, `bob/${name}`]) {
+    const found = await git(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`])
+    if (found.code === 0) return branch
+  }
+  return ''
 }

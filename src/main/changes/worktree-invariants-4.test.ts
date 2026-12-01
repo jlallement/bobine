@@ -1,0 +1,36 @@
+/**
+ * Fiche 316 : essai d'invariants au hasard, part 4 sur 4 (lancées en parallèle par vitest).
+ * Le monde, les opérations et les vérifications : `worktree-invariants.harness.ts`. Graines :
+ * `seedsFor` (une tournante par part à chaque `verify`, écrite dans le journal, plus la graine 3 ;
+ * les 16 avec `BOBINE_INVARIANTS=all`, la nuit et avant un tag).
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { isolatedGit, playSeed, seedsFor, type Outcome } from './worktree-invariants.harness'
+
+const STEPS = 45
+const outcomes: Outcome[] = []
+beforeAll(() => {
+  isolatedGit()
+})
+afterAll(() => {
+  // Pas vert à vide : des opérations de Bobine ont vraiment eu lieu.
+  const done = outcomes.reduce(
+    (sum, o) => sum + Object.values(o.done).reduce((a, b) => a + b, 0),
+    0
+  )
+  if (outcomes.length > 0) expect(done).toBeGreaterThan(0)
+})
+
+describe('invariants de git au hasard (fiche 316), part 4', () => {
+  for (const seed of seedsFor(3)) {
+    it(`graine ${seed} : ${STEPS} tirages, rien de perdu ni d’effacé au distant sans annonce`, async () => {
+      const outcome = await playSeed(seed, STEPS)
+      outcomes.push(outcome)
+      if (outcome.errors.length > 0) {
+        throw new Error(
+          `${outcome.errors.join('\n')}\n--- suite jouée ---\n${outcome.log.join('\n')}`
+        )
+      }
+    }, 300_000)
+  }
+})

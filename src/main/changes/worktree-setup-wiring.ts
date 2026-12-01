@@ -14,7 +14,7 @@ import { joinContext } from '../conversations/helpers'
 import { log } from '../log'
 import type { Run } from '../simulator/run'
 import { WorktreePreparation, type SetupApprovals } from './worktree-setup'
-import { Worktrees } from './worktrees'
+import { Worktrees, type HeldWorktree } from './worktrees'
 
 type Host = Pick<ConversationManager, 'subscribe' | 'post' | 'prompt' | 'worktreeOf' | 'view'> & {
   promptGate?: ConversationManager['promptGate']
@@ -23,9 +23,11 @@ type Host = Pick<ConversationManager, 'subscribe' | 'post' | 'prompt' | 'worktre
 /** Worktrees de l'app et leur préparation, la commande `archive` avant chaque suppression. */
 export function preparedWorktrees(
   run: Run,
-  approvals: SetupApprovals
+  approvals: SetupApprovals,
+  held: () => readonly HeldWorktree[]
 ): { worktrees: Worktrees; preparation: WorktreePreparation } {
-  const worktrees = new Worktrees(run)
+  // Fiche 316 : les worktrees tenus, lus au gestionnaire à chaque suppression (jamais par mutation).
+  const worktrees = new Worktrees(run, 'git', { held })
   const preparation = new WorktreePreparation({ run, approvals, env: () => process.env, log })
   worktrees.beforeRemove = (info) => preparation.beforeRemove(info)
   return { worktrees, preparation }

@@ -82,7 +82,7 @@ function environment(toolServer?: AppToolServer, maxLive?: number, options: Chil
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   current = manager

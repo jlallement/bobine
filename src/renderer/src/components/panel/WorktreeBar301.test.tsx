@@ -75,16 +75,16 @@ describe('« Nettoyer » et les commits perdus (fiche 301)', () => {
 
   it('3 commits seraient perdus : dit, « Garder » par défaut, le compte part avec la confirmation', async () => {
     const worktree = api()
-    bar(view({ lost: 3 }))
+    bar(view({ lost: 3, lossPrint: 'abcdef12' }))
     fireEvent.click(screen.getByTestId('worktree-cleanup'))
     expect(flat(screen.getByTestId('worktree-cleanup-lost').textContent)).toContain(
       '3 commits de la branche ne sont gardés par aucune autre branche'
     )
     const keep = screen.getByTestId('worktree-cleanup-keep')
-    expect(keep.className).toContain('primary')
+    expect(keep.className).toContain('ghost')
     expect(document.activeElement).toBe(keep)
     fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
-    await waitFor(() => expect(worktree.cleanup).toHaveBeenCalledWith('c1', { lost: 3 }))
+    await waitFor(() => expect(worktree.cleanup).toHaveBeenCalledWith('c1', { seen: 'abcdef12' }))
   })
 
   it('« Garder » : rien n’est supprimé', () => {
@@ -98,9 +98,10 @@ describe('« Nettoyer » et les commits perdus (fiche 301)', () => {
   it('pendant un tour de l’agent : « Nettoyer » grisé, avec sa raison', () => {
     api()
     bar(view({ turn: true }))
-    const button = screen.getByTestId('worktree-cleanup') as HTMLButtonElement
-    expect(button.disabled).toBe(true)
-    expect(button.title).toBeTruthy()
+    // Grisé avec sa raison, au survol et au clavier (ReasonButton, fiche 287).
+    const button = screen.getByTestId('worktree-cleanup')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.getAttribute('data-reason')).toBeTruthy()
   })
 })
 

@@ -12,7 +12,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { gitCommand, queuedGit } from '../git/git-queue'
-import { Worktrees, WORKTREES_DIR } from '../changes/worktrees'
+import { Worktrees, WORKTREES_DIR, type HeldWorktree } from '../changes/worktrees'
 import { ConversationManager } from './manager'
 
 const managers: ConversationManager[] = []
@@ -65,8 +65,11 @@ function app(start?: (repo: string) => string) {
     args: [MOCK_AGENT_ENTRY, '--scenario', 'echo', '--delay', '0', '--store', join(root, 'store')],
     env: {}
   }
-  const worktrees = new Worktrees(queuedGit(gitCommand))
-  const manager = new ConversationManager({
+  // Comme l'app : le gestionnaire dit quels worktrees servent encore (fiche 316).
+  const worktrees = new Worktrees(queuedGit(gitCommand), 'git', {
+    held: (): HeldWorktree[] => manager.heldWorktrees()
+  })
+  const manager: ConversationManager = new ConversationManager({
     profiles: [profile],
     settingsFile: join(root, 'settings.json'),
     conversationsDir: join(root, 'conversations'),
@@ -131,9 +134,9 @@ describe('F3 — « Repartir » dans une conversation en worktree', () => {
     expect(manager.worktreeOf(id)).toBeNull()
     expect(manager.worktreeOf(branch)?.sharedWith).toBeUndefined()
     // Le garde-fou de toute suppression le refuse : il sert encore à l'autre conversation.
-    await expect(worktrees.remove(worktree, { dirty: 99, ignored: 99 })).rejects.toThrow(
-      /sert encore/
-    )
+    await expect(
+      worktrees.remove(worktree, { seen: (await worktrees.status(worktree)).print })
+    ).rejects.toThrow(/sert encore/)
     expect(existsSync(view.summary.workspace)).toBe(true)
   })
 
@@ -155,9 +158,7 @@ describe('revue P1 et audit : rien de perdu sans le dire', () => {
     git(motherTree.path, 'add', '.')
     git(motherTree.path, 'commit', '-q', '-m', 'c1')
     await manager.createChild(mother.id, 'Sous-tâche')
-    await expect(worktrees.remove(motherTree, { lost: 0, by: mother.id })).rejects.toThrow(
-      /sert de départ/
-    )
+    await expect(worktrees.remove(motherTree, { by: mother.id })).rejects.toThrow(/sert de départ/)
     expect(existsSync(motherTree.path)).toBe(true)
   })
 
@@ -167,9 +168,10 @@ describe('revue P1 et audit : rien de perdu sans le dire', () => {
     const id = view.summary.id
     await ready(id)
     await manager.prompt(id, 'Bonjour')
-    // La boîte a lu 0 modification ; l'agent écrit encore avant le clic.
+    // La boîte a lu son état ; l'agent écrit encore avant le clic.
+    const seen = (await manager.worktreeStatus(id))?.print
     writeFileSync(join(view.summary.workspace, 'en-cours.ts'), 'travail\n')
-    await manager.delete(id, { removeWorktree: true, worktreeLost: 0, worktreeDirty: 0 })
+    await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
     expect(existsSync(join(view.summary.workspace, 'en-cours.ts'))).toBe(true)
     const active = manager.view(manager.state().activeId).transcript.items
     expect(JSON.stringify(active)).toMatch(/worktree/i)

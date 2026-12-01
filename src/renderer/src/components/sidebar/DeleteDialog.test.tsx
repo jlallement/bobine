@@ -54,7 +54,7 @@ describe('supprimer une conversation : vers la corbeille (fiche 196)', () => {
 
 // Remplace `e2e/suites/parallel.mjs` n° 4 : rien à perdre, la suppression du worktree est cochée.
 describe('supprimer une conversation en worktree (fiche 036)', () => {
-  const open = (status: { dirty: number; ahead: number }) => {
+  const open = (status: { dirty: number; ahead: number; print?: string }) => {
     const onConfirm = vi.fn()
     render(
       <DeleteDialog
@@ -77,6 +77,31 @@ describe('supprimer une conversation en worktree (fiche 036)', () => {
     expect(onConfirm).toHaveBeenCalledWith({ fromAgent: false, removeWorktree: true })
   })
 
+  it('fiche 316 (revue A, D6) : 2 commits, ou un élément ignoré, sans rien de modifié — jamais coché d’office', async () => {
+    const { unmount } = render(
+      <DeleteDialog
+        conversation={conversation({ branch: 'bobine/essai' })}
+        onWorktreeStatus={async () => ({
+          branch: 'bobine/essai',
+          path: '/w/.wt',
+          dirty: 0,
+          ahead: 2
+        })}
+        onClose={() => {}}
+        onConfirm={vi.fn()}
+      />
+    )
+    await screen.findByTestId('delete-worktree-losses')
+    expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
+    unmount()
+    open({ dirty: 0, ahead: 0, ignored: 1, ignoredNames: ['.env.local'] } as never)
+    const losses = await screen.findByTestId('delete-worktree-losses')
+    expect(losses.textContent).toContain('.env.local')
+    // Revue C (F3) : la même couleur qu'ailleurs pour ce qui serait perdu (ambre).
+    expect(losses.className).toBe('worktree-loss-inline')
+    expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
+  })
+
   it('travail non commité : pas coché, ce qui serait perdu est dit', async () => {
     const onConfirm = open({ dirty: 2, ahead: 1 })
     await screen.findByTestId('delete-worktree-losses')
@@ -87,7 +112,7 @@ describe('supprimer une conversation en worktree (fiche 036)', () => {
 })
 
 describe('supprimer une conversation en worktree : commits annoncés (fiche 301)', () => {
-  const open = (status: { dirty: number; ahead: number }) => {
+  const open = (status: { dirty: number; ahead: number; print?: string }) => {
     const onConfirm = vi.fn()
     render(
       <DeleteDialog
@@ -101,14 +126,14 @@ describe('supprimer une conversation en worktree : commits annoncés (fiche 301)
   }
 
   it('2 commits annoncés, l’utilisateur coche « supprimer le worktree » : le compte part avec', async () => {
-    const onConfirm = open({ dirty: 0, ahead: 2 })
+    const onConfirm = open({ dirty: 0, ahead: 2, print: 'abcdef12' })
     await screen.findByTestId('delete-worktree-losses')
     fireEvent.click(screen.getByTestId('delete-worktree'))
     fireEvent.click(screen.getByTestId('delete-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({
       fromAgent: false,
       removeWorktree: true,
-      worktreeLost: 2
+      worktreeSeen: 'abcdef12'
     })
   })
 
@@ -136,7 +161,7 @@ describe('supprimer une conversation en worktree : commits annoncés (fiche 301)
   })
 
   it('annoncés mais pas cochée : aucun compte transmis', async () => {
-    const onConfirm = open({ dirty: 0, ahead: 2 })
+    const onConfirm = open({ dirty: 0, ahead: 2, print: 'abcdef12' })
     await screen.findByTestId('delete-worktree-losses')
     fireEvent.click(screen.getByTestId('delete-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({ fromAgent: false, removeWorktree: false })

@@ -57,8 +57,14 @@ import { loadSettings } from '../settings'
 import { SettingsStore } from '../settings-store'
 import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
-import type { WorktreeInfo } from '../changes/worktrees'
-import { mainFolder } from '../changes/worktree-folders'
+import type { HeldWorktree, WorktreeInfo } from '../changes/worktrees'
+import {
+  heldWorktrees,
+  leaveWorktreeOf,
+  removeDeletedWorktree,
+  worktreeStatusOf,
+  worktreeTarget
+} from './worktree-holding'
 import type { CycleTarget } from '../changes/worktree-cycle'
 import { log } from '../log'
 import { notifyAll } from './notify-safely'
@@ -73,8 +79,6 @@ import {
   profileOrDefault,
   warnIfStopped,
   resumedRecord,
-  sharesWorktree,
-  sharingTitle,
   draftRecord,
   setStartingHeld,
   summaryOf,
@@ -129,6 +133,7 @@ export class ConversationManager {
   private activeId = ''
   private readonly writer: HistoryWriter
   private readonly trashed: TrashLink
+  private readonly trash: ConversationTrash
   private readonly contentSearch: ContentSearch
   /** Conversations ouvertes à côté de l'active (vue côte à côte, fiche 036). */
   private readonly beside = new Set<string>()
@@ -187,16 +192,7 @@ export class ConversationManager {
     this.store.attachRecords((id) => this.conversations.get(id)?.record)
     const trash = options.trash ?? new ConversationTrash(options.conversationsDir)
     this.trashed = new TrashLink(trash, this.store, this.writer)
-    // Fiche 316 : toute suppression de worktree sait lesquels servent encore (historique, corbeille).
-    const worktrees = options.worktrees
-    if (worktrees && !worktrees.held) {
-      worktrees.held = () => [
-        ...[...this.conversations.values()].flatMap((c) =>
-          c.record.worktree ? [{ id: c.record.id, worktree: c.record.worktree }] : []
-        ),
-        ...trash.heldWorktrees()
-      ]
-    }
+    this.trash = trash
     // Suppressions laissées en route par un arrêt brutal : finies (fiche 196).
     const records = trash.settle(this.store.loadIndex(), (id) => this.store.fileOf(id))
     // Filles d'une mère supprimée par une version précédente : liens morts retirés (fiche 228).
@@ -527,11 +523,7 @@ export class ConversationManager {
    * worktree partagé (« Repartir ») garde son cycle (commit, fusion, PR), avec `sharedWith`.
    */
   worktreeOf(id: string): CycleTarget | null {
-    const conversation = this.get(id)
-    const { worktree, workspace, title } = conversation.record
-    if (!worktree) return null
-    const sharedWith = sharingTitle(conversation, this.conversations.values())
-    return { id, title, workspace, worktree, ...(sharedWith !== undefined ? { sharedWith } : {}) }
+    return worktreeTarget(this.get(id), this.conversations.values())
   }
 
   /** Worktrees que des conversations tiennent encore, archivées comprises. */
@@ -544,29 +536,20 @@ export class ConversationManager {
    * principal ; l'appelant supprime le worktree et la branche une fois l'agent arrêté.
    */
   leaveWorktree(id: string): WorktreeInfo {
-    const conversation = this.get(id)
-    const { worktree, workspace } = conversation.record
-    if (!worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
-    // Fiche 316 : un worktree partagé (« Repartir ») : cette conversation le quitte ; l'appelant ne
-    // le supprime pas (le garde-fou des suppressions le refuserait : il sert encore à l'autre).
-    // Fiche 301 : un archivage refusé (tour en cours) l'est avant que rien change.
-    if (!conversation.record.archived) archiveTargets(this.conversations.values(), id, true)
-    // Ressortie d'abord, archivée ensuite : la nouvelle conversation affichée à sa place part du
-    // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21 ; fiche 316 : même pour une
-    // fille de fille, jamais le worktree de sa mère).
-    conversation.record.workspace = mainFolder(worktree, workspace)
-    delete conversation.record.worktree
-    if (!conversation.record.archived) this.setArchived(id, true)
+    const all = this.conversations.values()
+    const worktree = leaveWorktreeOf(this.get(id), all, () => this.setArchived(id, true))
     this.indexChanged()
     return worktree
   }
 
+  /** Worktrees tenus (historique et corbeille), relus par `Worktrees` avant toute suppression. */
+  heldWorktrees(): HeldWorktree[] {
+    return heldWorktrees(this.conversations.values(), this.trash)
+  }
+
   /** Ce qui serait perdu en supprimant le worktree d'une conversation ; `null` sans worktree. */
   async worktreeStatus(id: string): Promise<WorktreeStatusView | null> {
-    const target = this.worktreeOf(id)
-    // Partagé (fiche 316) : la suppression le garde à l'autre conversation, rien à annoncer.
-    if (!target || target.sharedWith !== undefined || !this.options.worktrees) return null
-    return this.options.worktrees.status(target.worktree)
+    return worktreeStatusOf(this.worktreeOf(id), this.options.worktrees)
   }
 
   /**
@@ -991,29 +974,12 @@ export class ConversationManager {
           conversation.host ??
           (this.retired(conversation) ? undefined : this.ensureLive(conversation))
       ))
+    // Fiches 301, 316 : worktree supprimé à la demande, son agent vraiment arrêté, s'il est
+    // exactement ce que la boîte a montré ; sinon gardé, et c'est dit (`worktree-holding.ts`).
+    const all = this.conversations.values()
+    const { worktrees } = this.options
+    const kept = await removeDeletedWorktree(conversation, { all, worktrees, options })
     conversation.host?.stop()
-    // Worktree supprimé à la demande, une fois l'agent arrêté (il y travaillait).
-    const { worktree } = conversation.record
-    let kept: string | undefined
-    if (
-      options.removeWorktree &&
-      worktree &&
-      this.options.worktrees &&
-      !sharesWorktree(conversation, this.conversations.values())
-    ) {
-      // Fiches 301, 316 : au plus ce que la boîte de suppression a annoncé (commits, modifications,
-      // fichiers ignorés), recompté maintenant ; au-delà, le worktree est gardé, et c'est dit.
-      const removing = this.options.worktrees.remove(worktree, {
-        lost: options.worktreeLost ?? 0,
-        dirty: options.worktreeDirty ?? 0,
-        ignored: options.worktreeIgnored ?? 0,
-        by: id
-      })
-      await removing.catch((error: unknown) => {
-        log.warn('Worktree non supprimé :', error)
-        kept = messageOf(error)
-      })
-    }
     this.conversations.delete(id)
     this.beside.delete(id)
     this.options.onDeleted?.(id)
@@ -1025,16 +991,8 @@ export class ConversationManager {
     if (id === this.activeId) this.replaceActive(conversation.record, true)
     // Fiche 316 : la suppression du worktree n'échoue jamais en silence.
     const shown = this.conversations.get(this.activeId)
-    if (kept && shown) {
-      this.onEvent(shown, {
-        type: 'notice',
-        level: 'warning',
-        message: {
-          key: 'conversations.notice.worktreeKept',
-          params: { title: conversation.record.title, reason: kept }
-        }
-      })
-    }
+    if (kept && shown)
+      this.onEvent(shown, { type: 'notice', level: 'warning', message: kept, link: 'data' })
     this.emitList()
     return this.state()
   }

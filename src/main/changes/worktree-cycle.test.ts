@@ -44,7 +44,9 @@ async function setup(): Promise<{
   git(root, 'config', 'user.email', 't@example.invalid')
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'init')
-  const { workspace, ...worktree } = await new Worktrees(gitCommand).create(root)
+  const { workspace, ...worktree } = await new Worktrees(gitCommand, 'git', {
+    held: () => []
+  }).create(root)
   const logged: string[] = []
   const cycle = new WorktreeCycle(gitCommand, { log: (_id, line) => logged.push(line) })
   return { root, target: { id: 'c1', title: 'Essai', workspace, worktree }, cycle, logged }
@@ -73,7 +75,7 @@ describe('cycle d’un worktree (fiche 110)', () => {
     )
     writeFileSync(join(root, 'a.txt'), 'b\n')
     writeFileSync(join(root, 'nouveau.txt'), 'x\n')
-    const info = await new Worktrees(gitCommand).create(root)
+    const info = await new Worktrees(gitCommand, 'git', { held: () => [] }).create(root)
     expect(info).toMatchObject({ baseBranch: 'trunk', baseSubject: 'premier', dirtyAtStart: 2 })
     expect(info.baseDate).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     // Les modifications du dossier d'origine ne sont pas dans le worktree.
@@ -724,7 +726,15 @@ describe('cycle d’un worktree (fiche 110)', () => {
       new Set([target.worktree.path])
     )
     expect(found).toEqual([
-      { root, path: orphan, branch: 'bobine/20261001-1200-dead', dirty: 1, ahead: 1, ignored: 0 }
+      {
+        root,
+        path: orphan,
+        branch: 'bobine/20261001-1200-dead',
+        dirty: 1,
+        ahead: 1,
+        ignored: 0,
+        print: expect.stringMatching(/^[0-9a-f]{8,64}$/)
+      }
     ])
     // Tenu entre-temps (conversation restaurée de la corbeille, fiche 228) : refusé, rien ne part,
     // même désigné par une liste périmée — chemin écrit autrement compris.
@@ -737,7 +747,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
     // Fiche 316 : recompté au moment de supprimer ; sans les comptes vus, refusé, rien ne part.
     await expect(cycle.removeOrphan(stale, new Set([target.worktree.path]))).rejects.toThrow()
     expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
-    await cycle.removeOrphan({ ...stale, dirty: 1, ahead: 1 }, new Set([target.worktree.path]))
+    const [listed] = await cycle.orphans([root], new Set([target.worktree.path]))
+    await cycle.removeOrphan(
+      { ...stale, print: listed?.print ?? '' },
+      new Set([target.worktree.path])
+    )
     expect(existsSync(orphan)).toBe(false)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).toBe('')
     expect(await cycle.orphans([root], new Set([target.worktree.path]))).toEqual([])

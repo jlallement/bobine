@@ -181,6 +181,10 @@ jobs:
 
       - run: ./scripts/verify
 
+      # Fiche 316 (revue B, P5) : avant chaque tag, l'essai d'invariants des worktrees avec ses
+      # 16 graines (`verify` n'en joue que 5).
+      - run: pnpm invariants
+
       # Après les tests : la clé n'existe que le temps de la signature.
       - name: Clé d'API App Store Connect
         env:

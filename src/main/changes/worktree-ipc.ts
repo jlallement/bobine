@@ -66,6 +66,7 @@ export interface WorktreeCycleDeps {
     | 'forgetGh'
     | 'orphans'
     | 'removeOrphan'
+    | 'knowCommit'
   >
   /** Suivi de la PR et de la CI (fiche 176) ; absent : canaux `pr:*` sans suivi. */
   prs?: Pick<
@@ -82,7 +83,7 @@ export interface WorktreeCycleDeps {
   >
   conversations: WorktreeHost
   /** Suppression d'un worktree et de sa branche (fiche 036), et son garde-fou (fiche 301). */
-  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable' | 'dependentsOf'>
   /** Dossiers récents (Réglages) : des dépôts où chercher des orphelins. */
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
@@ -93,7 +94,7 @@ export interface WorktreeCycleDeps {
 export function worktreeCycleDeps(
   run: Run,
   conversations: WorktreeHost,
-  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable'>,
+  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable' | 'dependentsOf'>,
   settings: { current: { recentWorkspaces: string[] } },
   /**
    * Évènements vers les fenêtres (`pr:changed`, fiche 176). Donné, le suivi des PR suit aussi le
@@ -245,6 +246,19 @@ export function worktreeHandlers(
       .state()
       .conversations.find((c) => here(c) && c.status !== 'starting' && inTurn(c))
   }
+  /** Titres des conversations dont le worktree part de celui-ci (fille de fille, fiche 316). */
+  const dependentTitles = (found: CycleTarget): string[] => {
+    const { conversations, worktrees } = available()
+    const starts = new Set(worktrees.dependentsOf(found.worktree, found.id).map((w) => w.path))
+    if (starts.size === 0) return []
+    return conversations
+      .state()
+      .conversations.filter((c) => {
+        const path = conversations.worktreeOf(c.id)?.worktree.path
+        return !!path && starts.has(path)
+      })
+      .map((c) => c.title)
+  }
   /**
    * Fiche 289 (testeur, T10, I2) : pas de fusion pendant un tour de la conversation du worktree ;
    * sinon une demi-résolution partirait, le reste du tour restant non commité.
@@ -312,10 +326,17 @@ export function worktreeHandlers(
         .cycle.info(found, { ...(fresh ? { fresh } : {}), ...(kept ? { kept: [kept] } : {}) })
         .then((view) => {
           const review = new ChildMergeRecorder(available().conversations).review(found.id)
-          const turn = ownTurn(found) ? { turn: true as const } : {}
+          const busy = ownTurn(found)
+          // Revue C F4 : nommer l'autre conversation dont le tour retient la fusion.
+          const turn = busy
+            ? { turn: true as const, ...(busy.id !== found.id ? { turnBy: busy.title } : {}) }
+            : {}
+          // Revue C M6 : « Nettoyer » grisé d'avance quand une conversation part de ce worktree.
+          const dependents = dependentTitles(found)
+          const extra = { ...turn, ...(dependents.length ? { dependents } : {}) }
           return review && !view.merged && !view.merging
-            ? { ...view, review, ...turn }
-            : { ...view, ...turn }
+            ? { ...view, review, ...extra }
+            : { ...view, ...extra }
         })
     },
     'worktree:commit': (id, request) => {
@@ -430,6 +451,8 @@ export function worktreeHandlers(
       // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
       // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
       const head = available().prs?.mergedHead(conversation)
+      // Tête de la PR jamais vue ici : récupérée en lecture seule avant de compter (revue B, P3-5).
+      if (found && head) await cycle.knowCommit(found, head)
       // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
       const guard = { ...seenOf(options), ...(head ? { kept: [head] } : {}), by: conversation }
       // Fiche 316 : partagé (« Repartir »), cette conversation le quitte, il reste à l'autre.
@@ -442,10 +465,20 @@ export function worktreeHandlers(
       const recorder = new ChildMergeRecorder(conversations)
       const motherId = recorder.motherOf(conversation)
       const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
+      // Revue A D4 : supprimé d'abord ; la conversation ne quitte son worktree qu'en cas de succès
+      // (un refus de git la laisse telle quelle). ADR-0083 : rien sur le distant.
+      if (found && !shared) await worktrees.remove(found.worktree, guard)
       available().prs?.forget(conversation)
-      const worktree = conversations.leaveWorktree(conversation)
-      // ADR-0083 : rien n'est jamais supprimé sur le distant ; la branche distante reste.
-      if (!shared) await worktrees.remove(worktree, guard)
+      conversations.leaveWorktree(conversation)
+      if (found && shared) {
+        // Revue C M5 : ce qui s'est passé, dit dans la conversation affichée ensuite.
+        const shown = conversations.state().activeId
+        conversations.post(shown, {
+          type: 'notice',
+          level: 'info',
+          message: { key: 'worktreeCycle.cleanup.sharedDone', params: { title: found.title } }
+        })
+      }
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state() }
     },
@@ -523,22 +556,14 @@ const commitOf = (options: unknown): { message: string; files: string[] } | unde
  * Commits dont l'utilisateur a accepté la perte en confirmant « Nettoyer » (fiche 301) : un entier
  * positif ; tout le reste vaut 0 (le garde-fou refuse alors s'il y en a).
  */
-/** Un compte vu par l'utilisateur ; tout le reste vaut 0. */
-const countOf = (value: unknown): number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
-
 /**
- * Ce que l'utilisateur a vu et confirmé (fiches 301, 316) : commits perdus, modifications non
- * commitées, fichiers ignorés. Recomptés au moment de supprimer : plus, et c'est refusé.
+ * L'empreinte de ce que l'utilisateur a vu et confirmé (fiche 316, revue B, P1-1) : remesurée au
+ * moment de supprimer ; différente, refusé. Tout le reste : absente.
  */
-const seenOf = (options: unknown): { lost?: number; dirty?: number; ignored?: number } => {
+const seenOf = (options: unknown): { seen?: string } => {
   if (typeof options !== 'object' || options === null) return {}
-  const { lost, dirty, ignored } = options as Record<string, unknown>
-  return {
-    ...(countOf(lost) ? { lost: countOf(lost) } : {}),
-    ...(countOf(dirty) ? { dirty: countOf(dirty) } : {}),
-    ...(countOf(ignored) ? { ignored: countOf(ignored) } : {})
-  }
+  const { seen } = options as Record<string, unknown>
+  return typeof seen === 'string' && /^[0-9a-f]{8,64}$/.test(seen) ? { seen } : {}
 }
 
 /** « Mettre de côté » demandé (fiche 123) ; tout le reste vaut non. */
@@ -575,14 +600,12 @@ function parsePrOptions(value: unknown): Partial<PrOptions> {
 
 function parseOrphan(value: unknown): OrphanRef {
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { root, path, branch, dirty, ahead, ignored } = value as Record<string, unknown>
+  const { root, path, branch, print } = value as Record<string, unknown>
   return {
     root: str(root, 'root'),
     path: str(path, 'path'),
     branch: typeof branch === 'string' ? branch : '',
-    // Fiche 316 : les comptes que la liste a montrés ; au-delà, la suppression est refusée.
-    dirty: countOf(dirty),
-    ahead: countOf(ahead),
-    ignored: countOf(ignored)
+    // Fiche 316 : l'empreinte de ce que la liste a montré ; différente, la suppression est refusée.
+    ...(typeof print === 'string' && /^[0-9a-f]{8,64}$/.test(print) ? { print } : {})
   }
 }

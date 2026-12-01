@@ -98,7 +98,7 @@ async function environment() {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(run),
+    worktrees: new Worktrees(run, 'git', { held: () => [] }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   current = manager

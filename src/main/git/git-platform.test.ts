@@ -139,9 +139,10 @@ describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
       if (args[0] === 'status' || args[0] === '--no-optional-locks') return ok('')
       // Fiche 316 : fichiers ignorés comptés avant la suppression (aucun ici).
       if (args[0] === 'ls-files') return ok('')
-      return ok('0')
+      // Fiche 316 : la mesure des pertes lit des listes (commits, sous-modules) : vides ici.
+      return ok('')
     }
-    const w = new Worktrees(run, 'git', { system, lockedRetryMs: 1, removeDir })
+    const w = new Worktrees(run, 'git', { held: () => [], system, lockedRetryMs: 1, removeDir })
     return { calls, worktrees: w }
   }
 

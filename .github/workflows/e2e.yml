@@ -290,3 +290,28 @@ jobs:
           name: e2e-captures-windows
           path: e2e/captures/
           retention-days: 7
+
+  # Fiche 316 (revue B, P5) : l'essai d'invariants des worktrees (« rien de perdu, rien d'effacé sur
+  # un distant ») avec ses 16 graines, chaque nuit. `verify` n'en joue que 5 (la graine 3 et une
+  # graine tournante par fichier, écrite dans le journal) ; une graine rouge se rejoue seule avec
+  # `BOBINE_INVARIANT_SEED=<graine> pnpm vitest run --project node worktree-invariants-1`.
+  invariants:
+    name: invariants des worktrees (16 graines)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Identité git pour les essais
+        run: |
+          git config --global user.name "Bobine CI"
+          git config --global user.email "ci@users.noreply.github.com"
+      - run: pnpm invariants

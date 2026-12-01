@@ -366,7 +366,7 @@ describe('fusion de toutes les filles (fiche 120)', () => {
     // A a lancé sa propre fille : son worktree est rangé sous le dépôt principal (fiche 316), et le
     // gestionnaire la tient (comme `Worktrees.held` dans l'app).
     const { workspace: _w, ...grandchild } = await env.worktrees.create(a.workspace)
-    env.worktrees.held = () => [{ id: 'petite-fille', worktree: grandchild }]
+    env.held.push({ id: 'petite-fille', worktree: grandchild })
     writeFileSync(join(grandchild.path, 'precieux.txt'), 'travail non commité\n')
     await env.merger.start('mere', ['f1', 'f2'], true)
     await env.merger.settled('mere')

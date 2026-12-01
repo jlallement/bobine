@@ -54,7 +54,9 @@ function repo(): string {
 const run = queuedGit(gitCommand)
 
 async function child(from: string, id = 'A'): Promise<CycleTarget> {
-  const { workspace, ...worktree } = await new Worktrees(run).create(from)
+  const { workspace, ...worktree } = await new Worktrees(run, 'git', { held: () => [] }).create(
+    from
+  )
   return { id, title: id, workspace, worktree }
 }
 
@@ -87,7 +89,7 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
     writeFileSync(join(grandchild.worktree.path, 'precieux.txt'), 'non commité\n')
-    await new Worktrees(run).remove(mother.worktree, {})
+    await new Worktrees(run, 'git', { held: () => [] }).remove(mother.worktree, {})
     expect(existsSync(mother.worktree.path)).toBe(false)
     expect(existsSync(join(grandchild.worktree.path, 'precieux.txt'))).toBe(true)
   })
@@ -108,7 +110,7 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const root = repo()
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
-    await new Worktrees(run).remove(grandchild.worktree, {})
+    await new Worktrees(run, 'git', { held: () => [] }).remove(grandchild.worktree, {})
     expect(existsSync(grandchild.worktree.path)).toBe(false)
     expect(git(root, 'branch', '--list', grandchild.worktree.branch)).toBe('')
   })
@@ -117,8 +119,8 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const root = repo()
     const mother = await child(root, 'M')
     const grandchild = await child(mother.workspace, 'G')
-    await new Worktrees(run).remove(mother.worktree, {})
-    await new Worktrees(run).remove(grandchild.worktree, {})
+    await new Worktrees(run, 'git', { held: () => [] }).remove(mother.worktree, {})
+    await new Worktrees(run, 'git', { held: () => [] }).remove(grandchild.worktree, {})
     expect(existsSync(grandchild.worktree.path)).toBe(false)
     expect(readdirSync(join(root, WORKTREES_DIR))).toEqual([])
   })
@@ -128,11 +130,12 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     const mother = await child(root, 'M')
     commitIn(mother.worktree.path, 'c1.txt')
     const grandchild = await child(mother.workspace, 'G')
-    const worktrees = new Worktrees(run)
-    worktrees.held = () => [
-      { id: 'M', worktree: mother.worktree },
-      { id: 'G', worktree: grandchild.worktree }
-    ]
+    const worktrees = new Worktrees(run, 'git', {
+      held: () => [
+        { id: 'M', worktree: mother.worktree },
+        { id: 'G', worktree: grandchild.worktree }
+      ]
+    })
     await expect(worktrees.remove(mother.worktree, { by: 'M' })).rejects.toThrow(/sert de départ/)
     expect(existsSync(mother.worktree.path)).toBe(true)
     expect(git(root, 'branch', '--list', mother.worktree.branch)).not.toBe('')
@@ -146,7 +149,7 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     // La branche de la mère disparaît hors de Bobine : seul le worktree de la fille garde `c1`.
     git(root, 'worktree', 'remove', '--force', mother.worktree.path)
     git(root, 'branch', '-D', mother.worktree.branch)
-    const worktrees = new Worktrees(run)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
     expect((await worktrees.status(grandchild.worktree)).ahead).toBe(1)
     expect((await new WorktreeCycle(run).info(grandchild)).lost).toBe(1)
     await expect(worktrees.remove(grandchild.worktree, {})).rejects.toThrow(/perdu/)
@@ -289,7 +292,7 @@ describe('F2 — la branche bouge dans le worktree', () => {
     git(target.worktree.path, 'switch', '-q', '--detach', 'HEAD')
     commitIn(target.worktree.path, 'perdu.txt')
     const tip = git(target.worktree.path, 'rev-parse', 'HEAD')
-    const worktrees = new Worktrees(run)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
     expect((await worktrees.status(target.worktree)).ahead).toBe(1)
     expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
     await expect(worktrees.remove(target.worktree, {})).rejects.toThrow(/perdu/)
@@ -306,7 +309,7 @@ describe('revue P4 — un seul compte des commits perdus', () => {
     commitIn(target.worktree.path, 'a.txt')
     git(target.worktree.path, 'switch', '-q', '--detach', 'HEAD')
     commitIn(target.worktree.path, 'b.txt')
-    const worktrees = new Worktrees(run)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
     // `a` est gardé par `feature/renommee` ; `b` n'est sur aucune branche.
     expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
     expect((await worktrees.status(target.worktree)).ahead).toBe(1)
@@ -368,9 +371,9 @@ describe('worktree lancé d’un sous-dossier pas encore commité', () => {
     const root = repo()
     mkdirSync(join(root, 'nouvelle-app'))
     writeFileSync(join(root, 'nouvelle-app', 'index.js'), 'x\n')
-    await expect(new Worktrees(run).create(join(root, 'nouvelle-app'))).rejects.toThrow(
-      /nouvelle-app/
-    )
+    await expect(
+      new Worktrees(run, 'git', { held: () => [] }).create(join(root, 'nouvelle-app'))
+    ).rejects.toThrow(/nouvelle-app/)
     expect(
       existsSync(join(root, WORKTREES_DIR)) ? readdirSync(join(root, WORKTREES_DIR)) : []
     ).toEqual([])
@@ -381,7 +384,7 @@ describe('worktree lancé d’un sous-dossier pas encore commité', () => {
     const root = repo()
     mkdirSync(join(root, 'app'))
     commitIn(join(root, 'app'), 'index.js')
-    const made = await new Worktrees(run).create(join(root, 'app'))
+    const made = await new Worktrees(run, 'git', { held: () => [] }).create(join(root, 'app'))
     expect(made.workspace).toBe(join(made.path, 'app'))
     expect(existsSync(made.workspace)).toBe(true)
   })

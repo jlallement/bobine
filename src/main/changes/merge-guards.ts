@@ -7,6 +7,7 @@
  */
 import { statSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
+import { t } from 'i18next'
 import type { GitIn } from './conflict-sides'
 
 /** « Abandonner » refusé faute de confirmation : la résolution a commencé (fiche 316). */
@@ -19,8 +20,10 @@ const zPaths = (buffer: Buffer) => buffer.toString('utf8').split('\0').filter(Bo
  * dossier de `git` : la fusion les écraserait.
  */
 export async function ignoredInTheWay(git: GitIn, from: string, to: string): Promise<string[]> {
+  // Illisible : la fusion est refusée (revue B, P2-1), jamais « rien sur le chemin ».
   const diff = await git.run(['diff', '--name-only', '-z', '--no-renames', from, to])
-  const paths = diff.code === 0 ? zPaths(diff.stdout) : []
+  if (diff.code !== 0) throw new Error(t('worktrees.gitFailed', { command: 'diff' }))
+  const paths = zPaths(diff.stdout)
   if (paths.length === 0) return []
   const ignored = await git.run([
     '--literal-pathspecs',
@@ -32,7 +35,8 @@ export async function ignoredInTheWay(git: GitIn, from: string, to: string): Pro
     '--',
     ...paths
   ])
-  return ignored.code === 0 ? zPaths(ignored.stdout) : []
+  if (ignored.code !== 0) throw new Error(t('worktrees.gitFailed', { command: 'ls-files' }))
+  return zPaths(ignored.stdout)
 }
 
 /** Date de modification (ms), ou `undefined`. */

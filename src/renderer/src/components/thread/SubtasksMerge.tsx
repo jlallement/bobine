@@ -1,5 +1,5 @@
 import { Check, CircleExclamationPoint, GitMerge, LoaderCircle } from 'lucide-react'
-import { MergeAbortButton } from '../panel/MergeAbort'
+import { AbortableActions } from '../panel/MergeAbort'
 import {
   useCallback,
   useEffect,
@@ -480,34 +480,37 @@ export function SubtasksMergeFooter({
         </div>
       )}
       {conflictRow ? (
-        <div className="subtasks-merge-actions">
-          <button
-            className="btn small primary"
-            disabled={busy || ids.length === 0}
-            onClick={() => void run(() => actions.start(motherId, ids, merge?.cleanup ?? false))}
-            data-testid="subtasks-merge-retry"
-          >
-            {t('childrenMerge.retry')}
-          </button>
-          <MergeAbortButton
-            label={t('childrenMerge.abort')}
-            testId="subtasks-merge-abort"
-            disabled={busy}
-            abort={(confirmed) =>
-              confirmed
-                ? actions.abort(conflictRow.childId, { confirmed: true })
-                : actions.abort(conflictRow.childId)
-            }
-            run={run}
-          />
-          <button
-            className="btn small"
-            onClick={() => actions.openGit(conflictRow.childId)}
-            data-testid="subtasks-merge-show"
-          >
-            {t('childrenMerge.showConflict')}
-          </button>
-        </div>
+        <AbortableActions
+          className="subtasks-merge-actions"
+          label={t('childrenMerge.abort')}
+          testId="subtasks-merge-abort"
+          busy={busy}
+          abort={(confirmed) =>
+            confirmed
+              ? actions.abort(conflictRow.childId, { confirmed: true })
+              : actions.abort(conflictRow.childId)
+          }
+          run={run}
+          before={
+            <button
+              className="btn small primary"
+              disabled={busy || ids.length === 0}
+              onClick={() => void run(() => actions.start(motherId, ids, merge?.cleanup ?? false))}
+              data-testid="subtasks-merge-retry"
+            >
+              {t('childrenMerge.retry')}
+            </button>
+          }
+          after={
+            <button
+              className="btn small"
+              onClick={() => actions.openGit(conflictRow.childId)}
+              data-testid="subtasks-merge-show"
+            >
+              {t('childrenMerge.showConflict')}
+            </button>
+          }
+        />
       ) : (
         sentences.length > 0 &&
         plan && (

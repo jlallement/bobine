@@ -94,6 +94,7 @@ function setup(
     checkedOutBranch: vi.fn(async (found: CycleTarget) =>
       options.moved ? 'develop' : found.worktree.branch
     ),
+    knowCommit: vi.fn(async () => {}),
     forgetGh: vi.fn()
   }
   // « Repartir » (fiche 316) : c3 travaille dans le même worktree que c1.
@@ -145,6 +146,7 @@ function setup(
     workspaceOf: vi.fn((id: string) => (id === 'c2' ? '/autre/app' : target.workspace))
   }
   const worktrees = {
+    dependentsOf: vi.fn(() => []),
     remove: vi.fn(async () => {}),
     // Fiche 301 : garde-fou d'avant toute suppression ; refus imposé par `options.unremovable`.
     assertRemovable: vi.fn(async () => {
@@ -358,18 +360,24 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(refused.prs.forget).not.toHaveBeenCalled()
   })
 
-  it('nettoyage confirmé avec des commits perdus : le compte vu va au garde-fou et à la suppression', async () => {
+  it('nettoyage confirmé : ce qui a été vu (empreinte) va au garde-fou et à la suppression', async () => {
     const { handlers, worktrees, target } = setup()
-    await handlers['worktree:cleanup']('c1', { lost: 3 })
-    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { lost: 3, by: 'c1' })
+    await handlers['worktree:cleanup']('c1', { seen: 'a1b2c3d4e5f60718' })
+    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, {
+      seen: 'a1b2c3d4e5f60718',
+      by: 'c1'
+    })
     // Fiche 316 : plus de `force` d'office ; le garde-fou le décide d'après ce qui a été vu.
-    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { lost: 3, by: 'c1' })
+    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, {
+      seen: 'a1b2c3d4e5f60718',
+      by: 'c1'
+    })
   })
 
-  it('compte confirmé invalide (négatif, fractionnaire, texte, NaN) : vaut 0, jamais plus', async () => {
-    for (const lost of [-1, 1.5, '3', Number.NaN, Number.POSITIVE_INFINITY, null]) {
+  it('empreinte invalide (anciens comptes, texte, nombre) : absente, jamais une permission', async () => {
+    for (const options of [{ lost: 3 }, { seen: 'pas une empreinte' }, { seen: 12 }, null]) {
       const { handlers, worktrees, target } = setup()
-      await handlers['worktree:cleanup']('c1', { lost } as unknown as { lost: number })
+      await handlers['worktree:cleanup']('c1', options as unknown as { seen: string })
       expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, { by: 'c1' })
       expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1' })
     }
@@ -381,14 +389,14 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { kept: ['h9'] })
     await merged.handlers['worktree:info']('c1', { fresh: true })
     expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { fresh: true, kept: ['h9'] })
-    await merged.handlers['worktree:cleanup']('c1', { lost: 1 })
+    await merged.handlers['worktree:cleanup']('c1', { seen: 'a1b2c3d4e5f60718' })
     expect(merged.worktrees.assertRemovable).toHaveBeenCalledWith(merged.target.worktree, {
-      lost: 1,
+      seen: 'a1b2c3d4e5f60718',
       kept: ['h9'],
       by: 'c1'
     })
     expect(merged.worktrees.remove).toHaveBeenCalledWith(merged.target.worktree, {
-      lost: 1,
+      seen: 'a1b2c3d4e5f60718',
       kept: ['h9'],
       by: 'c1'
     })
@@ -432,19 +440,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const moved = setup({ merged: true, moved: true })
     const done = await moved.handlers['worktree:cleanup']('c1')
     expect(done).not.toHaveProperty('remote')
-  })
-
-  it('fiche 316 : le compte vu (commits, modifications, fichiers ignorés) va au garde-fou', async () => {
-    const env = setup()
-    await env.handlers['worktree:cleanup']('c1', { lost: 2, dirty: 3, ignored: 1 })
-    expect(env.worktrees.assertRemovable).toHaveBeenCalledWith(
-      env.target.worktree,
-      expect.objectContaining({ lost: 2, dirty: 3, ignored: 1 })
-    )
-    expect(env.worktrees.remove).toHaveBeenCalledWith(
-      env.target.worktree,
-      expect.objectContaining({ lost: 2, dirty: 3, ignored: 1 })
-    )
   })
 
   it('fiche 316 (revue P7) : worktree partagé, l’autre conversation au travail : tout est refusé', async () => {
@@ -516,7 +511,8 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     // Revérifiés au moment de supprimer : les worktrees tenus sont passés au cycle, qui refuse.
     // Fiche 316 : et les dossiers d'où partent des worktrees tenus (une mère n'est pas orpheline).
     expect(cycle.removeOrphan).toHaveBeenCalledWith(
-      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b', dirty: 0, ahead: 0, ignored: 0 },
+      // Fiche 316 (revue B) : ce qui a été vu voyage en empreinte (`print`), plus en comptes.
+      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b' },
       new Set(['/repo/.worktrees/x']),
       new Set(['/repo'])
     )
@@ -543,7 +539,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const held = new Set(['/repo/.worktrees/x', '/corbeille/.worktrees/t'])
     expect(cycle.orphans).toHaveBeenCalledWith(['/repo', '/corbeille', '/autre'], held)
     const orphan = { root: '/corbeille', path: '/corbeille/.worktrees/t', branch: 't' }
-    const seen = { ...orphan, dirty: 0, ahead: 0, ignored: 0 }
+    const seen = orphan
     await handlers['worktree:removeOrphan'](orphan)
     expect(cycle.removeOrphan).toHaveBeenLastCalledWith(
       seen,

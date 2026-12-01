@@ -19,6 +19,7 @@ import type { PermissionRisk } from './permissions'
 import type { Preferences } from './preferences'
 import type { QuickEntryStatus } from './quick-entry'
 import type { SubagentRun } from './subagent'
+import type { LossDetail, WorktreeStart } from './worktree-cycle'
 import type { RoleExportFormat } from './role-export'
 import type { TranscriptItem } from './transcript'
 import type {
@@ -33,7 +34,6 @@ import type { ChildrenMerge } from './children-merge'
 import type { ConversationCap, CostCapReached } from './cost-cap'
 import type { CustomAgent } from './custom-agents'
 import type { Handover } from './handover'
-import type { WorktreeStart } from './worktree-cycle'
 import type { WorktreeSetup } from './worktree-setup'
 
 import type { UserCommand } from './user-commands'
@@ -359,7 +359,8 @@ export type NoticeLevel = 'info' | 'warning' | 'error' | 'success'
 /** Où en est une famille d'outils de l'app apparue en cours de conversation (fiche 241). */
 export type AppToolsState = 'pending' | 'live' | 'session'
 /** Lien à la suite d'un avis (fiche 198) : ouvre une section des Réglages. */
-export type NoticeLink = 'diagnostics'
+/** Section des Réglages qu'un avis ouvre : Diagnostic (fiche 198), Données › Corbeille (316). */
+export type NoticeLink = 'diagnostics' | 'data'
 
 /** Profil d'agent tel que l'UI le voit (sans commande ni environnement). */
 export interface ProfileSummary {
@@ -466,6 +467,12 @@ export interface WorktreeStatusView {
   ahead: number
   /** Fichiers ou dossiers ignorés effacés avec le worktree (fiche 316). */
   ignored?: number
+  /** Leurs noms, cités tels quels (fiche 316, revue C M1). */
+  ignoredNames?: string[]
+  /** Empreinte de ce qui est montré, renvoyée avec la confirmation (`worktreeSeen`). */
+  print?: string
+  /** Le reste de ce qui serait perdu (commits abandonnés, de la PR, des sous-modules). */
+  detail?: LossDetail
   missing?: boolean
 }
 
@@ -863,16 +870,10 @@ export interface DeleteOptions {
   /** Le worktree de la conversation supprimée. */
   removeWorktree?: boolean
   /**
-   * Commits de sa branche annoncés perdus dans la boîte de suppression, et acceptés (fiche 301) :
-   * s'il y en a davantage au moment de supprimer, le worktree et la branche sont gardés.
+   * Empreinte de ce que la boîte a montré (fiche 316, revue B, P1-1) : remesurée au moment de
+   * supprimer ; différente, le worktree est gardé et c'est dit.
    */
-  worktreeLost?: number
-  /**
-   * Modifications non commitées et fichiers ignorés annoncés dans la boîte (fiche 316) : recomptés
-   * au moment de supprimer ; au-delà, le worktree est gardé et c'est dit.
-   */
-  worktreeDirty?: number
-  worktreeIgnored?: number
+  worktreeSeen?: string
   /**
    * Ses filles : supprimées avec elle (`delete`), ou gardées en conversations ordinaires (`keep`,
    * par défaut : un appel sans avis ne supprime rien de plus que demandé).

@@ -54,7 +54,7 @@ import { PendingRequests } from './pending-requests'
 import { askReadOnly, automaticAnswer, hostRules, withKnownLocations } from './permission-answers'
 import { permissionRisks } from './permission-risk'
 import { errorMessage, isDirectory, killTree, race, settleNotifications } from './process-utils'
-import { StopWatch } from './stop-watch'
+import { exitedWithin, StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
@@ -777,6 +777,17 @@ export class AgentHost {
    * l'attendait, et son envoi suivant relançait l'agent : un processus né après la fermeture, qui
    * faisait encore son tour (CI Windows du 2026-11-21, `children-review`).
    */
+  /**
+   * Arrête l'agent et attend que son processus soit vraiment parti (au plus `timeoutMs`) : un agent
+   * qui écrit encore ne doit pas écrire après qu'on a compté ce qu'une suppression emporterait
+   * (fiche 316, revue B, P3-1). Rend `false` si le délai est passé.
+   */
+  stopAndWait(timeoutMs = 5000): Promise<boolean> {
+    const child = this.child
+    this.stop()
+    return exitedWithin(child, timeoutMs)
+  }
+
   stop({ forGood = false } = {}): void {
     if (forGood) this.closed = true
     const { child, connection } = this

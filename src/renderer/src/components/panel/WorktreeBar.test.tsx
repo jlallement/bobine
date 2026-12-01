@@ -134,7 +134,8 @@ describe('barre du worktree et PR suivie (fiche 176)', () => {
       '1 fichier non commité serait perdu'
     )
     const keep = screen.getByTestId('worktree-cleanup-keep')
-    expect(keep.className).toContain('primary')
+    // Revue C (M3) : le refus est en texte seul, à gauche ; il prend le focus.
+    expect(keep.className).toContain('ghost')
     expect(document.activeElement).toBe(keep)
     fireEvent.click(keep)
     expect(window.api.worktree.cleanup).not.toHaveBeenCalled()

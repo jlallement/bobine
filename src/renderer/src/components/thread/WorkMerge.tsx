@@ -1,5 +1,5 @@
 import { Check, CircleExclamationPoint, GitMerge, LoaderCircle } from 'lucide-react'
-import { MergeAbortButton } from '../panel/MergeAbort'
+import { AbortableActions } from '../panel/MergeAbort'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationSummary } from '@shared/agent'
@@ -216,36 +216,39 @@ export function WorkMergeBox({
           <CircleExclamationPoint size={13} aria-hidden />
           <span>{t('workMerge.conflict', { files: fileList(row.files) })}</span>
         </div>
-        <div className="work-merge-actions">
-          <button
-            type="button"
-            className="btn small primary"
-            disabled={control.busy || !!state.plan?.running}
-            onClick={() => control.start()}
-            data-testid="work-merge-retry"
-          >
-            {t('childrenMerge.retry')}
-          </button>
-          <MergeAbortButton
-            label={t('childrenMerge.abort')}
-            testId="work-merge-abort"
-            disabled={control.busy}
-            abort={(confirmed) =>
-              confirmed
-                ? actions.abort(card.childId, { confirmed: true })
-                : actions.abort(card.childId)
-            }
-            run={control.run}
-          />
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => actions.openGit(card.childId)}
-            data-testid="work-merge-show"
-          >
-            {t('childrenMerge.showConflict')}
-          </button>
-        </div>
+        <AbortableActions
+          className="work-merge-actions"
+          label={t('childrenMerge.abort')}
+          testId="work-merge-abort"
+          busy={control.busy}
+          abort={(confirmed) =>
+            confirmed
+              ? actions.abort(card.childId, { confirmed: true })
+              : actions.abort(card.childId)
+          }
+          run={control.run}
+          before={
+            <button
+              type="button"
+              className="btn small primary"
+              disabled={control.busy || !!state.plan?.running}
+              onClick={() => control.start()}
+              data-testid="work-merge-retry"
+            >
+              {t('childrenMerge.retry')}
+            </button>
+          }
+          after={
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => actions.openGit(card.childId)}
+              data-testid="work-merge-show"
+            >
+              {t('childrenMerge.showConflict')}
+            </button>
+          }
+        />
         {errorLine}
       </div>
     )

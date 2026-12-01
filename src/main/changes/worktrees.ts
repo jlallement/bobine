@@ -18,17 +18,22 @@ import { gitEnv } from '../git/git-queue'
 import { delay } from '../delay'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
-import { storageRepo, WORKTREES_DIR } from './worktree-folders'
+import { startFolder, storageRepo, WORKTREES_DIR } from './worktree-folders'
 import {
-  branchStillThere,
-  countDirty,
-  countLost,
-  ignoredEntries,
+  dirtyOf,
+  disposableSync,
+  IGNORED_ARGS,
+  lossDetail,
+  lossMessage,
   lostRevisions,
-  type GitAt
+  measureLoss,
+  nothingToLose,
+  type GitAt,
+  type Loss
 } from './worktree-loss'
 
-export { WORKTREES_DIR }
+export { WORKTREES_DIR, lossDetail }
+import type { LossDetail } from '@shared/worktree-cycle'
 
 /** Branche d'un worktree : `bobine/<date>-<heure>-<hasard>` (`bob/…` avant la fiche 096). */
 export const BRANCH_PREFIX = 'bobine/'
@@ -75,6 +80,15 @@ export interface WorktreeStatus {
    * fiche 316), hors copies du dossier de départ.
    */
   ignored: number
+  /** Les noms des éléments ignorés (fiche 316, revue C M1 : cités tels quels). */
+  ignoredNames: string[]
+  /** Le reste de ce qui serait perdu, annoncé à part (revue A D3, D8, D9 ; dossiers régénérables). */
+  detail: LossDetail
+  /**
+   * Empreinte de ce qui est montré (revue B, P1-1) : renvoyée telle quelle avec la confirmation,
+   * exigée identique au moment de supprimer.
+   */
+  print: string
   /** Le dossier a disparu (supprimé à la main). */
   missing?: boolean
 }
@@ -91,15 +105,14 @@ export function worktreeName(now = new Date(), random = randomBytes(2).toString(
 }
 
 /**
- * Ce que l'utilisateur a vu et confirmé, ou ce qui est déjà sauf (fiches 301, 316) : `lost`,
- * commits annoncés perdus ; `dirty`, modifications non commitées annoncées ; `ignored`, fichiers
- * ignorés annoncés ; `kept`, têtes de PR fusionnées (squash, rebase), dont les commits sont dans la
- * base. Tout est recompté au moment de supprimer : plus que ce qui a été vu, et c'est refusé.
+ * Ce que l'utilisateur a vu et confirmé, ou ce qui est déjà sauf (fiches 301, 316) : `seen`,
+ * l'empreinte de ce qui lui a été montré (revue B, P1-1 : une identité, pas des nombres) ; `kept`,
+ * têtes de PR fusionnées (squash, rebase), dont les commits sont dans la base. Tout est remesuré au
+ * moment de supprimer : s'il y a quelque chose à perdre et que ce n'est pas exactement ce qui a été
+ * vu, c'est refusé, et rien n'est touché.
  */
 export interface RemoveGuard {
-  lost?: number
-  dirty?: number
-  ignored?: number
+  seen?: string
   kept?: readonly string[]
   /** Conversation qui le supprime : son propre enregistrement ne compte pas comme « tenu ». */
   by?: string
@@ -121,10 +134,11 @@ export class Worktrees {
   beforeRemove?: (info: WorktreeInfo) => Promise<void>
   /**
    * Worktrees tenus en ce moment par des conversations (historique et corbeille), relus à chaque
-   * suppression (fiche 316, branché par le gestionnaire) : un worktree qui sert encore à une autre
-   * conversation, ou d'où part celui d'une autre (fille de fille), n'est jamais supprimé.
+   * suppression (fiche 316) : un worktree qui sert encore à une autre conversation, ou d'où part
+   * celui d'une autre (fille de fille), n'est jamais supprimé. Donné au constructeur ; absent, toute
+   * suppression échoue bruyamment (revue B, P3-4).
    */
-  held?: () => readonly HeldWorktree[]
+  private readonly held: (() => readonly HeldWorktree[]) | undefined
   private readonly draw: () => string
 
   private readonly system: ProcessSystem
@@ -142,9 +156,12 @@ export class Worktrees {
       removeDir?: (path: string) => Promise<void>
       /** Tirage du suffixe des noms (essais ; quatre caractères hexadécimaux au hasard sinon). */
       draw?: () => string
+      /** Worktrees tenus par des conversations (voir `held`) ; l'app les lit au gestionnaire. */
+      held?: () => readonly HeldWorktree[]
     } = {}
   ) {
     this.run = run
+    this.held = options.held
     this.git = git
     this.system = options.system ?? launchSystem()
     this.lockedRetryMs = options.lockedRetryMs ?? 2000
@@ -334,18 +351,40 @@ export class Worktrees {
 
   /**
    * Ce que la suppression emporterait (fiche 316, un seul compte : `worktree-loss.ts`) :
-   * modifications non commitées, commits gardés nulle part ailleurs, fichiers ignorés. Dossier
-   * disparu : `missing`. Un compte illisible lève, il ne vaut jamais 0.
+   * modifications non commitées, commits gardés nulle part ailleurs, fichiers ignorés, et
+   * l'empreinte de tout cela. Dossier disparu : `missing`. Un compte illisible lève, jamais 0.
    */
   async status(info: WorktreeInfo, kept: readonly string[] = []): Promise<WorktreeStatus> {
-    if (!isDirectory(info.path)) {
-      const ahead = await countLost(this.gitAt, info, kept)
-      return { branch: info.branch, path: info.path, dirty: 0, ahead, ignored: 0, missing: true }
+    const loss = await measureLoss(this.gitAt, info, kept)
+    return {
+      branch: info.branch,
+      path: info.path,
+      dirty: dirtyOf(loss.changes),
+      ahead: loss.commits.length,
+      ignored: loss.ignored.length,
+      ignoredNames: loss.ignored,
+      detail: lossDetail(loss),
+      print: loss.print,
+      ...(loss.missing ? { missing: true } : {})
     }
-    const dirty = await countDirty(this.gitAt, info.path)
-    const ahead = await countLost(this.gitAt, info, kept)
-    const ignored = (await ignoredEntries(this.gitAt, info)).length
-    return { branch: info.branch, path: info.path, dirty, ahead, ignored }
+  }
+
+  /** Les conversations qui tiennent des worktrees, hors `by` ; absent : erreur (revue B, P3-4). */
+  private othersThan(by: string | undefined): WorktreeInfo[] {
+    if (!this.held) throw new Error('Worktrees : liste des worktrees tenus absente (held)')
+    return this.held()
+      .filter((h) => h.id !== by)
+      .map((h) => h.worktree)
+  }
+
+  /** Les conversations qui partent de ce worktree ou de sa branche (fille de fille). */
+  dependentsOf(info: WorktreeInfo, by?: string): WorktreeInfo[] {
+    return this.othersThan(by).filter(
+      (w) =>
+        w.path !== info.path &&
+        (samePath(w.root, info.path) ||
+          (w.baseBranch === info.branch && samePath(storageRepo(w), storageRepo(info))))
+    )
   }
 
   /**
@@ -353,48 +392,29 @@ export class Worktrees {
    * soit ; lève, et rien n'est supprimé :
    * - si le worktree sert encore à une autre conversation (« Repartir »), ou si une autre part de
    *   lui ou de sa branche (fille de fille : sa base, et les commits de la mère qu'elle porte) ;
-   * - si des commits seraient perdus au-delà de `lost`, des modifications non commitées au-delà
-   *   de `dirty`, des fichiers ignorés au-delà de `ignored` — ce que l'utilisateur a vu ;
+   * - s'il y a quelque chose à perdre (commits, modifications, fichiers ignorés) et que ce n'est pas
+   *   exactement ce que l'utilisateur a vu (`seen`, empreinte : revue B, P1-1) ;
    * - si le dossier contient le worktree d'une autre conversation (rangé dedans avant la 316).
-   * Rend le nombre de modifications non commitées : `--force` seulement s'il y en a (confirmées).
+   * Rend ce qui sera perdu : `--force` seulement s'il y a des modifications (vues et confirmées).
    */
-  async assertRemovable(info: WorktreeInfo, options: RemoveGuard = {}): Promise<number> {
-    const others = (this.held?.() ?? []).filter((h) => h.id !== options.by).map((h) => h.worktree)
-    const sharing = others.find((w) => samePath(w.path, info.path))
-    if (sharing) throw new Error(t('worktrees.stillHeld', { path: info.path }))
-    const dependents = others.filter(
-      (w) =>
-        samePath(w.root, info.path) ||
-        (w.baseBranch === info.branch && samePath(storageRepo(w), storageRepo(info)))
-    )
+  async assertRemovable(info: WorktreeInfo, options: RemoveGuard = {}): Promise<Loss> {
+    const others = this.othersThan(options.by)
+    if (others.some((w) => samePath(w.path, info.path))) {
+      throw new Error(t('worktrees.stillHeld', { path: info.path }))
+    }
+    const dependents = this.dependentsOf(info, options.by)
     if (dependents.length > 0) {
       throw new Error(
         t('worktrees.baseOfOthers', { count: dependents.length, branch: info.branch })
       )
     }
-    const lost = await countLost(this.gitAt, info, options.kept ?? [])
-    if (lost > Math.max(0, options.lost ?? 0)) {
-      const named = await branchStillThere(this.gitAt, info)
-      throw new Error(
-        named
-          ? t('worktrees.lostCommits', { count: lost, branch: info.branch })
-          : t('worktrees.lostCommitsHere', { count: lost })
-      )
-    }
     const nested = await this.nestedIn(info)
     if (nested.length > 0) throw new Error(t('worktrees.nested', { count: nested.length }))
-    if (!(await this.present(info.path))) return 0
-    const dirty = await countDirty(this.gitAt, info.path)
-    if (dirty > Math.max(0, options.dirty ?? 0)) {
-      throw new Error(t('worktrees.dirtyUnseen', { count: dirty }))
+    const loss = await measureLoss(this.gitAt, info, options.kept ?? [])
+    if (!nothingToLose(loss) && loss.print !== options.seen) {
+      throw new Error(await lossMessage(this.gitAt, info, loss))
     }
-    const ignored = await ignoredEntries(this.gitAt, info)
-    if (ignored.length > Math.max(0, options.ignored ?? 0)) {
-      throw new Error(
-        t('worktrees.ignoredUnseen', { count: ignored.length, files: shortList(ignored) })
-      )
-    }
-    return dirty
+    return loss
   }
 
   /** Le dossier du worktree est-il encore là (git y répond) ? Sinon : supprimé à la main. */
@@ -427,10 +447,15 @@ export class Worktrees {
     if (!isInside(join(repo, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
-    const dirty = await this.assertRemovable(info, options)
+    const loss = await this.assertRemovable(info, options)
     if (await this.present(info.path)) {
       await this.beforeRemove?.(info).catch(() => {})
-      await this.removeWorktree(info, dirty > 0)
+      // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
+      const again = await this.assertRemovable(info, options)
+      if (again.print !== loss.print) throw new Error(await lossMessage(this.gitAt, info, again))
+      // `--force` seulement pour ce qui a été vu : des modifications, ou des sous-modules (git refuse
+      // sans, revue A D4), leurs commits comptés à part.
+      await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
     } else {
       await this.exec(repo, ['worktree', 'prune']).catch(() => '')
     }
@@ -445,22 +470,27 @@ export class Worktrees {
   removeIfUntouchedSync(info: WorktreeInfo, by?: string): void {
     const repo = storageRepo(info)
     if (!isInside(join(repo, WORKTREES_DIR), info.path)) return
-    // Fiche 316 : jamais un worktree qui sert encore à une autre conversation, ou d'où part une autre.
-    const others = (this.held?.() ?? []).filter((h) => h.id !== by).map((h) => h.worktree)
-    if (others.some((w) => samePath(w.path, info.path) || samePath(w.root, info.path))) return
+    // Fiche 316 : jamais un worktree tenu par une autre conversation, ou d'où part une autre (son
+    // dossier ou sa branche) ; la liste absente, rien n'est retiré.
+    if (!this.held) return
+    if (this.othersThan(by).some((w) => samePath(w.path, info.path))) return
+    if (this.dependentsOf(info, by).length > 0) return
     // Windows (fiche 229) : environnement de git de l'app (chemins longs) ; Unix : comme avant.
     const env = this.system === 'windows' ? { env: gitEnv(process.env, 'windows') } : {}
-    const git = (cwd: string, args: string[]) =>
-      execFileSync(...relayed(this.git, args, process.env, { cwd }), {
+    // Borné : à la fermeture, jamais plus de quelques secondes par brouillon (revue B, P3-2).
+    const git = (cwd: string, args: readonly string[], timeout = 5_000) =>
+      execFileSync(...relayed(this.git, [...args], process.env, { cwd }), {
         cwd,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
-        timeout: 10_000,
+        timeout,
+        maxBuffer: 16 * 1024 * 1024,
         ...env
-      }).trim()
+      })
     try {
-      // Le même compte que `worktree-loss.ts` : la tête du worktree, la branche si elle existe.
-      const head = git(info.path, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+      // Le même compte que `worktree-loss.ts` : tête du worktree, branche si elle existe,
+      // modifications, ignorés (`--directory`, hors copies du départ) — rien, ou il reste.
+      const head = git(info.path, ['rev-parse', '--verify', '--quiet', 'HEAD']).trim()
       let exists = true
       try {
         git(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${info.branch}`])
@@ -471,11 +501,15 @@ export class Worktrees {
         ...(exists ? { branch: info.branch } : {}),
         tips: head ? [head] : []
       })
-      if (git(repo, ['rev-list', '--count', ...revisions]) !== '0') return
-      // Fichiers ignorés (audit 1.3.0, n° 4) : `worktree remove` les effacerait, même sans force.
-      const ignored = git(info.path, ['ls-files', '--others', '--ignored', '--exclude-standard'])
-      if (ignored) return
-      git(repo, ['worktree', 'remove', info.path])
+      if (git(repo, ['rev-list', '--count', ...revisions]).trim() !== '0') return
+      if (git(info.path, ['status', '--porcelain', '-uall']).trim()) return
+      const from = startFolder(info)
+      const ignored = git(info.path, IGNORED_ARGS).split('\0').filter(Boolean)
+      if (ignored.some((entry) => !disposableSync(join(info.path, entry), join(from, entry))))
+        return
+      // Sans `--force` : modifié entre-temps, git refuse, et le worktree reste.
+      // Effacer un `node_modules` préparé peut prendre plus que les lectures.
+      git(repo, ['worktree', 'remove', info.path], 30_000)
       git(repo, ['branch', '-D', info.branch])
     } catch {
       // Modifié entre-temps, illisible, ou déjà parti : on n'insiste pas, le worktree reste.
@@ -501,11 +535,6 @@ export class Worktrees {
 /** Effacement refusé par Windows : fichier ouvert ailleurs, ou accès refusé pendant l'effacement. */
 const WINDOWS_LOCKED =
   /Permission denied|Directory not empty|Invalid argument|being used by another process|unable to (unlink|rmdir)|failed to delete/i
-
-/** Quelques noms, pour un message. */
-function shortList(entries: readonly string[]): string {
-  return entries.length > 3 ? `${entries.slice(0, 3).join(', ')}…` : entries.join(', ')
-}
 
 function samePath(a: string, b: string): boolean {
   return resolve(a) === resolve(b)

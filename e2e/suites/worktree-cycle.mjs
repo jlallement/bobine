@@ -333,9 +333,9 @@ export async function worktreeCycleSuite(scheme) {
         await ui.ev(`${ui.$('orphans')}.scrollIntoView({ block: 'center' })`)
         await ui.shot('116-worktrees-orphelins')
         await ui.click(ui.$('orphans-clean'))
-        await ui.waitFor(`!!${ui.$('confirm-row')}`)
+        await ui.waitFor(`!!${ui.$('orphans-confirm')}`)
         await ui.shot('117-orphelin-confirmer')
-        await ui.click(ui.$('confirm-row-confirm'))
+        await ui.click(ui.$('orphans-confirm-confirm'))
         await ui.waitFor(`!!${ui.$('orphans-none')}`)
       },
       userData,

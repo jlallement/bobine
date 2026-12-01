@@ -46,7 +46,9 @@ function repo(files: Record<string, string | Buffer> = {}): string {
 const run = queuedGit(gitCommand)
 
 async function child(root: string, id = 'A'): Promise<CycleTarget> {
-  const { workspace, ...worktree } = await new Worktrees(run).create(root)
+  const { workspace, ...worktree } = await new Worktrees(run, 'git', { held: () => [] }).create(
+    root
+  )
   return { id, title: id, workspace, worktree }
 }
 
@@ -581,7 +583,7 @@ describe('« Committer puis fusionner » sur un conflit sans marqueurs (fiche 30
 describe('worktrees orphelins (fiche 301)', () => {
   it('orphelin qui contient le worktree d’une fille encore tenue : refusé, rien de touché', async () => {
     const root = repo()
-    const worktrees = new Worktrees(run)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
     const { workspace: _m, ...mother } = await worktrees.create(root)
     // Rangé dans le worktree de sa mère, comme avant la fiche 316 (enregistrements déjà là).
     const grandchild = { path: join(mother.path, '.worktrees', 'avant-316') }

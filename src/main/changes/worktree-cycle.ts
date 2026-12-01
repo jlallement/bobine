@@ -49,11 +49,12 @@ import {
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts, toolError } from './git-text'
 import { RepoQueue } from './repo-queue'
-import { attached, checkout, detachedStart } from './branch-checkout'
+import { attached, checkout, detachedCount, detachedStart } from './branch-checkout'
 import { startFolder } from './worktree-folders'
-import { countLost, ignoredEntries } from './worktree-loss'
+import { lossView, measureLoss } from './worktree-loss'
 import { ignoredInTheWay, ResolutionStarted, resolutionStarted } from './merge-guards'
 import { undoLastCommit, type UndoGuard } from './undo-commit'
+import { pushBranch } from '../git/command-guard'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -303,8 +304,10 @@ export class WorktreeCycle {
     // 316) : commits gardés nulle part ailleurs, tête du worktree comprise, et fichiers ignorés.
     // Illisible : la vue le dit (erreur), jamais « 0 ».
     const gitAt = (cwd: string, args: string[]) => this.gitRun(cwd, args, target.id)
-    const lost = await countLost(gitAt, target.worktree, options.kept ?? [])
-    const ignored = (await ignoredEntries(gitAt, target.worktree)).length
+    // Tête d'une PR fusionnée jamais vue ici (« Update branch ») : récupérée en lecture seule,
+    // sinon ses commits seraient annoncés perdus à tort (revue B, P3-5).
+    for (const head of options.kept ?? []) await this.knowCommit(target, head)
+    const loss = await measureLoss(gitAt, target.worktree, options.kept ?? [])
     const pushed = await this.gitRun(worktree.path, [
       'rev-list',
       '--count',
@@ -336,10 +339,14 @@ export class WorktreeCycle {
       ...(baseMissing ? { baseMissing: true as const } : {}),
       ...(detached ? { detachedStart: true as const } : {}),
       ...(found.moved ? { moved: found.moved } : {}),
-      ...(found.headDetached ? { headDetached: true as const } : {}),
+      ...(found.headDetached
+        ? {
+            headDetached: true as const,
+            detachedCommits: await detachedCount(this.worktreeGit(target))
+          }
+        : {}),
       ...(target.sharedWith ? { sharedWith: target.sharedWith } : {}),
-      lost,
-      ignored,
+      ...lossView(loss),
       ...(merging ? { merging } : {}),
       pr: await this.budgeted(
         target,
@@ -605,6 +612,11 @@ export class WorktreeCycle {
     return this.stashed(target, !!main, async () => {
       const behind = await this.count(cwd, `${worktree.branch}..${base}`)
       if (behind > 0) {
+        // Revue A D2 : la base qui entre dans le worktree n'écrase jamais un de ses fichiers ignorés.
+        const inWay = await ignoredInTheWay(this.worktreeGit(target), 'HEAD', base)
+        if (inWay.length > 0) {
+          throw new Error(t('worktreeCycle.error.ignoredInWorktree', { files: inWay.join(', ') }))
+        }
         const merged = await this.gitRun(cwd, ['merge', '--no-edit', base], target.id, 120_000)
         if (merged.code !== 0) {
           const files = await this.unmerged(cwd, target.id)
@@ -864,6 +876,23 @@ export class WorktreeCycle {
     this.lastPr.clear()
   }
 
+  /** Têtes déjà demandées au distant (une fois par session, réussie ou non). */
+  private readonly fetchedHeads = new Set<string>()
+
+  /**
+   * Le commit est-il connu ici ? Sinon, `git fetch <distant> <commit>` **en lecture seule** : rien
+   * n'est écrit sur le distant, aucune référence locale n'est créée (ADR-0083). Une fois par commit.
+   */
+  async knowCommit(target: CycleTarget, commit: string): Promise<void> {
+    if (!/^[0-9a-f]{40,64}$/.test(commit) || this.fetchedHeads.has(commit)) return
+    const cwd = startFolder(target.worktree)
+    if ((await this.gitRun(cwd, ['cat-file', '-e', `${commit}^{commit}`])).code === 0) return
+    this.fetchedHeads.add(commit)
+    const remote = await this.remoteOf(target, await this.baseBranch(target))
+    if (!remote || remote === '.' || remote.startsWith('-')) return
+    await this.gitRun(cwd, ['fetch', '--quiet', '--no-tags', remote, commit], target.id, 60_000)
+  }
+
   /** Dépôt distant de la base, sinon `origin`, sinon le seul qu'il y a. */
   private async remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
     // Dépôt principal, même configuration que le worktree : lu aussi une fois le worktree supprimé
@@ -953,7 +982,8 @@ export class WorktreeCycle {
       throw new Error(t('worktreeCycle.error.emptyTitle', noun.noun ? { context: 'mr' } : {}))
     const cwd = target.worktree.path
     const branch = target.worktree.branch
-    const pushArgs = ['push', '-u', forge.remote, branch]
+    // Le seul `push` de l'app (ADR-0084) : la branche de Bobine, avec suivi, sans force.
+    const pushArgs = pushBranch(forge.remote, branch)
     if (adapter.kind === 'github') await this.exec(cwd, pushArgs, target.id, 180_000)
     else {
       const pushed = await this.gitRun(cwd, pushArgs, target.id, 180_000)

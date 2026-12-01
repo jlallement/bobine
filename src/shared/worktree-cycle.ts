@@ -5,6 +5,18 @@
 import type { ConversationsState } from './agent'
 
 /** État d'un worktree pour la barre de la vue « Git » de l'onglet Modifications. */
+/**
+ * Le reste de ce qu'une suppression emporterait (fiche 316) : commits abandonnés que seul le journal
+ * du worktree retient, commits d'une PR fusionnée que plus rien ne garde ici, commits des
+ * sous-modules, dossiers régénérables (`node_modules/`…) effacés aussi.
+ */
+export interface LossDetail {
+  abandoned: number
+  prOnly: number
+  submodules: { path: string; count: number }[]
+  regenerable: string[]
+}
+
 export interface WorktreeCycleView {
   /** Titre de la conversation (message de commit et PR proposés). */
   title: string
@@ -52,13 +64,28 @@ export interface WorktreeCycleView {
    * Fiche 316 : l'agent a changé (ou renommé) la branche extraite dans le worktree ; `branch` est
    * celle vraiment extraite, `from` celle que Bobine a créée (et que « Nettoyer » supprime).
    */
-  moved?: { from: string }
+  moved?: { from: string; gone?: true }
   /** Fiche 316 : la tête du worktree n'est sur aucune branche ; ni fusion ni PR. */
   headDetached?: true
+  /** Commits faits sur cette tête détachée, sur aucune branche (revue C, H3). */
+  detachedCommits?: number
+  /** Revue C, F4 : le tour en cours est celui d'une autre conversation du worktree : son titre. */
+  turnBy?: string
+  /** Revue C, M6 : les conversations qui partent de ce worktree ; « Nettoyer » attend. */
+  dependents?: string[]
   /** Fiche 316 : une autre conversation travaille dans ce worktree (« Repartir ») : son titre. */
   sharedWith?: string
   /** Fichiers ou dossiers ignorés que « Nettoyer » effacerait (`.env.local`…, fiche 316). */
   ignored?: number
+  /** Leurs noms, cités tels quels (revue C, M1). */
+  ignoredNames?: string[]
+  /**
+   * Empreinte de ce que « Nettoyer » emporterait (revue B, P1-1) : renvoyée avec la confirmation,
+   * exigée identique au moment de supprimer.
+   */
+  lossPrint?: string
+  /** Le reste de ce qui serait perdu (fiche 316). */
+  lossDetail?: LossDetail
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
   lost?: number
   /**
@@ -221,6 +248,12 @@ export interface OrphanWorktree {
   ahead: number
   /** Fichiers ou dossiers ignorés effacés avec lui (fiche 316). */
   ignored: number
+  /** Leurs noms, cités tels quels (revue C, M1). */
+  ignoredNames?: string[]
+  /** Empreinte de ce qui est montré : renvoyée avec « Nettoyer », exigée identique (revue B). */
+  print: string
+  /** Compte illisible : montré, mais la suppression est refusée (revue B, P3-3). */
+  unreadable?: true
 }
 
 /**
@@ -228,7 +261,7 @@ export interface OrphanWorktree {
  * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
  */
 export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
-  Partial<Pick<OrphanWorktree, 'dirty' | 'ahead' | 'ignored'>>
+  Partial<Pick<OrphanWorktree, 'print'>>
 
 /** Un fichier à committer, tel que la vue « Git » le liste. */
 export interface CommitFile {
@@ -459,13 +492,13 @@ export interface WorktreeStart {
 /** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
 export function prBlocker(
   info: Pick<WorktreeCycleView, 'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved'>
-): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | 'moved' | undefined {
+): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | 'moved' | 'renamed' | undefined {
   if (!info.pr.ok) return prBlockerKey(info.pr.reason)
   // Fiche 316 : sans branche de base, tête détachée, ou branche prise par l'agent (peut-être celle
   // d'un collègue : revue P2), pas de PR (refusée aussi côté main).
   if (info.detachedStart) return 'detachedStart'
   if (info.headDetached) return 'headDetached'
-  if (info.moved) return 'moved'
+  if (info.moved) return info.moved.gone ? 'renamed' : 'moved'
   return info.ahead === 0 ? 'nothing' : undefined
 }
 

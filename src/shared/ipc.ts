@@ -649,7 +649,7 @@ export interface IpcInvokeContract
    * aussi la branche distante (`remote`, 0.9.1, D19 ; son échec n'empêche pas le reste).
    */
   'worktree:cleanup': {
-    args: [id: string, options?: { lost?: number; dirty?: number; ignored?: number }]
+    args: [id: string, options?: { seen?: string }]
     result: WorktreeCleanup
   }
   /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */

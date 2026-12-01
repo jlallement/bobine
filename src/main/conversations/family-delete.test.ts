@@ -59,7 +59,7 @@ function environment(dirs?: { root: string; repo: string }) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const module = new ChildConversations(manager)
@@ -387,16 +387,21 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     const deps = {
       cycle: new WorktreeCycle(gitCommand),
       conversations: env.manager,
-      worktrees: new Worktrees(gitCommand),
+      worktrees: new Worktrees(gitCommand, 'git', { held: () => [] }),
       recentWorkspaces: () => [env.repo],
       trashed: () => env.trash.worktrees()
     } as unknown as WorktreeCycleDeps
     const handlers = worktreeHandlers(deps)
     return {
       listed: async () => (await handlers['worktree:orphans']()).map((o) => o.path),
-      // Avec les comptes que la liste montre (fiche 316 : recomptés, refusé au-delà).
-      clean: (orphan: { root: string; path: string; branch: string }) =>
-        handlers['worktree:removeOrphan']({ ...orphan, dirty: 1 })
+      // Avec l'empreinte que la liste montre (fiche 316 : remesurée, refusé si elle diffère).
+      clean: async (orphan: { root: string; path: string; branch: string }) => {
+        const shown = (await handlers['worktree:orphans']()).find((o) => o.path === orphan.path)
+        return handlers['worktree:removeOrphan']({
+          ...orphan,
+          ...(shown ? { print: shown.print } : {})
+        })
+      }
     }
   }
 

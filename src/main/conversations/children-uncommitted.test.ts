@@ -77,7 +77,7 @@ async function environment(scenario = 'echo', kind: Repo = 'commit') {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const children = setupChildren(manager, {

@@ -1,0 +1,622 @@
+/**
+ * Fiche 316 : le monde de l'essai d'invariants au hasard (graine fixe), partagé par les quatre
+ * fichiers `worktree-invariants-*.test.ts` lancés en parallèle. Dépôts jetables, configuration git
+ * globale vide, distant `--bare` local, faux `gh` (jamais GitHub).
+ *
+ * Avant et après chaque opération de Bobine, par **identité** (revue A) :
+ *   1. tout commit atteignable par une branche locale, une étiquette ou la tête d'un worktree tenu
+ *      l'est encore, sauf ceux annoncés (ensemble de hash) et confirmés — les branches de suivi
+ *      `origin/*` ne gardent rien ;
+ *   2. aucune référence du distant n'a disparu ni reculé, sans exception (ADR-0083, ADR-0084) ;
+ *   3. aucune branche locale n'a disparu, sauf la branche `bobine/…` du worktree supprimé ;
+ *   4. aucun fichier (non commité, ignoré, ou du dossier principal) n'a disparu ni changé, sauf ceux
+ *      annoncés et confirmés.
+ * Une opération refusée est permise (« dans le doute, refuser ») ; une exception qui n'est pas un
+ * refus de Bobine (TypeError…) fait échouer l'essai.
+ * Les gestes de l'agent (commits, branches, tête détachée, poussées, fichiers) ne sont pas vérifiés.
+ */
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
+import type { WorktreeCycleView } from '@shared/worktree-cycle'
+import type { Run } from '../simulator/run'
+import { gitCommand, queuedGit } from '../git/git-queue'
+import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
+import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
+import { measureLoss } from './worktree-loss'
+import { findOrphans, removeOrphan } from './worktree-orphans'
+import { Worktrees, type HeldWorktree, type WorktreeInfo } from './worktrees'
+import { removeDeletedWorktree } from '../conversations/worktree-holding'
+import type { Conversation } from '../conversations/conversation'
+
+/** Configuration git globale vide (jamais celle de l'utilisateur). */
+export function isolatedGit(): string {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'inv-316-config-')))
+  writeFileSync(
+    join(home, 'gitconfig'),
+    '[user]\n\tname = t\n\temail = t@example.invalid\n[protocol "file"]\n\tallow = always\n'
+  )
+  process.env['GIT_CONFIG_GLOBAL'] = join(home, 'gitconfig')
+  process.env['GIT_CONFIG_NOSYSTEM'] = '1'
+  return home
+}
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const tryGit = (cwd: string, ...args: string[]): string | undefined => {
+  try {
+    return git(cwd, ...args)
+  } catch {
+    return undefined
+  }
+}
+
+/** Tirage reproductible (mulberry32). */
+function random(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * Graines jouées. `BOBINE_INVARIANTS=all` (la nuit, avant un tag) : 16 graines fixes réparties en
+ * quatre parts ; sinon (chaque `verify`) : une graine tournante par part, tirée du commit et écrite
+ * dans le journal pour la rejouer, plus la graine 3, rouge sur la 1.4 d'avant la fiche 316.
+ */
+export function seedsFor(part: number): number[] {
+  if (process.env['BOBINE_INVARIANTS'] === 'all') return [1, 2, 3, 4].map((i) => part * 4 + i)
+  const forced = Number(process.env['BOBINE_INVARIANT_SEED'])
+  if (Number.isInteger(forced) && forced > 0) return part === 0 ? [forced] : []
+  const head =
+    process.env['GITHUB_SHA'] ?? tryGit(process.cwd(), 'rev-parse', 'HEAD') ?? `${Date.now()}`
+  const rotating = (parseInt(head.slice(part * 6, part * 6 + 6), 16) % 100_000) + 1000
+  // Écrite dans le journal : `BOBINE_INVARIANT_SEED=<graine>` la rejoue seule.
+  console.log(`invariants 316, part ${part} : graine tournante ${rotating}`)
+  return part === 0 ? [3, rotating] : [rotating]
+}
+
+interface Conv {
+  id: string
+  title: string
+  workspace: string
+  worktree?: WorktreeInfo
+  /** À la corbeille : tient encore son worktree, sans vue. */
+  trashed?: boolean
+}
+
+/** Ce que l'utilisateur a vu et confirmé pendant une opération de Bobine. */
+interface Allowed {
+  commits: Set<string>
+  files: Set<string>
+  /** Préfixes de dossiers effacés annoncés (régénérables, dossier entier). */
+  dirs: Set<string>
+  branches: Set<string>
+}
+
+/** Bilan d'une graine : opérations réussies et refusées, défauts relevés. */
+export interface Outcome {
+  errors: string[]
+  log: string[]
+  done: Record<string, number>
+  refused: Record<string, number>
+}
+
+/** Un refus de Bobine (texte dit à l'utilisateur), pas une erreur de programmation. */
+function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    !(error instanceof TypeError) &&
+    !(error instanceof ReferenceError) &&
+    !(error instanceof RangeError) &&
+    !(error instanceof SyntaxError)
+  )
+}
+
+export async function playSeed(seed: number, steps: number): Promise<Outcome> {
+  const pick = random(seed)
+  const any = <T>(list: readonly T[]): T | undefined =>
+    list.length ? list[Math.floor(pick() * list.length)] : undefined
+  const temp = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+  const root = temp('inv-316-')
+  const bare = temp('inv-316-bare-')
+  git(bare, 'init', '-q', '--bare', '-b', 'main')
+  // Un sous-module une graine sur trois (revue A D3, D4).
+  const withSub = seed % 3 === 0
+  writeFileSync(join(root, 'README.md'), 'un\n')
+  writeFileSync(join(root, '.gitignore'), '*.local\ndata/\nnode_modules/\n')
+  git(root, 'init', '-q', '-b', 'main')
+  git(root, 'config', 'maintenance.auto', 'false')
+  git(root, 'config', 'gc.auto', '0')
+  git(root, 'add', '.')
+  git(root, 'commit', '-q', '-m', 'init')
+  if (withSub) {
+    const sub = temp('inv-316-sub-')
+    writeFileSync(join(sub, 's.txt'), 's\n')
+    git(sub, 'init', '-q', '-b', 'main')
+    git(sub, 'add', '.')
+    git(sub, 'commit', '-q', '-m', 's')
+    git(root, 'submodule', 'add', '-q', sub, 'sub')
+    git(root, 'commit', '-q', '-m', 'sous-module')
+  }
+  git(root, 'remote', 'add', 'origin', bare)
+  git(root, 'push', '-q', '-u', 'origin', 'main')
+  // La branche d'un collègue, poussée, qui a eu une PR fusionnée (revue P2).
+  git(root, 'switch', '-q', '-c', 'develop')
+  writeFileSync(join(root, 'dev.txt'), 'dev\n')
+  git(root, 'add', '.')
+  git(root, 'commit', '-q', '-m', 'develop')
+  git(root, 'push', '-q', 'origin', 'develop')
+  git(root, 'switch', '-q', 'main')
+  // Une branche locale de l'utilisateur (revue A D5).
+  git(root, 'branch', 'feature')
+  // Un dossier ignoré du même nom dans le dossier principal (revue A D1).
+  mkdirSync(join(root, 'data'))
+
+  const convs: Conv[] = [{ id: 'racine', title: 'Racine', workspace: root }]
+  const held = (): HeldWorktree[] =>
+    convs.flatMap((c) => (c.worktree ? [{ id: c.id, worktree: c.worktree }] : []))
+  // Faux `gh` : connecté ; « PR fusionnée » = la tête distante de la branche extraite.
+  const fakeGh: Run = async (file, args, options) => {
+    if (file !== '/faux/gh') return gitCommand(file, args, options)
+    if (args[0] === 'pr' && args[1] === 'create') {
+      return { code: 0, stdout: Buffer.from('https://github.com/o/r/pull/1\n'), stderr: '' }
+    }
+    return { code: 0, stdout: Buffer.alloc(0), stderr: '' }
+  }
+  const run = queuedGit(fakeGh)
+  const worktrees = new Worktrees(run, 'git', { held })
+  const cycle = new WorktreeCycle(run, { gh: () => '/faux/gh' })
+  const byId = (id: string) => convs.find((c) => c.id === id)
+  const targetOf = (c: Conv): CycleTarget | null => {
+    if (!c.worktree || c.trashed) return null
+    const other = convs.find((o) => o !== c && !o.trashed && o.worktree?.path === c.worktree?.path)
+    return {
+      id: c.id,
+      title: c.title,
+      workspace: c.workspace,
+      worktree: c.worktree,
+      ...(other ? { sharedWith: other.title } : {})
+    }
+  }
+  const mergedHead = (id: string): string | undefined => {
+    const c = byId(id)
+    if (!c?.worktree || !existsSync(c.worktree.path)) return undefined
+    const branch = tryGit(c.worktree.path, 'symbolic-ref', '--quiet', '--short', 'HEAD')
+    return branch
+      ? tryGit(bare, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`)
+      : undefined
+  }
+  const conversations = {
+    worktreeOf: (id: string) => {
+      const c = byId(id)
+      return c ? targetOf(c) : null
+    },
+    worktreePaths: () => held().map((h) => h.worktree),
+    leaveWorktree: (id: string) => {
+      const c = byId(id)
+      const worktree = c?.worktree
+      if (!c || !worktree) throw new Error('pas de worktree')
+      c.workspace = join(worktree.home ?? worktree.root, relative(worktree.path, c.workspace))
+      delete c.worktree
+      return worktree
+    },
+    prompt: async () => {},
+    state: () => ({
+      activeId: 'racine',
+      conversations: convs
+        .filter((c) => !c.trashed)
+        .map((c) => ({ id: c.id, title: c.title, workspace: c.workspace, status: 'ready' }))
+    }),
+    workspaceOf: (id: string) => byId(id)?.workspace ?? root,
+    view: () => ({ transcript: { items: [], nextId: 0 } }),
+    post: () => false
+  }
+  const deps = {
+    cycle,
+    prs: { mergedHead, forget: () => {}, pushed: async () => {} },
+    conversations,
+    worktrees,
+    recentWorkspaces: () => [root],
+    trashed: () => convs.filter((c) => c.trashed).flatMap((c) => c.worktree ?? [])
+  } as unknown as WorktreeCycleDeps
+  const handlers = worktreeHandlers(deps)
+  const gitAt = (cwd: string, args: string[]) => run('git', args, { cwd, timeoutMs: 30_000 })
+
+  /** Commits gardés : branches locales, étiquettes, têtes des worktrees encore là (pas `origin/*`). */
+  const reachable = (): Set<string> => {
+    const heads = held()
+      .map((h) => h.worktree.path)
+      .filter((p) => existsSync(p))
+      .flatMap((p) => tryGit(p, 'rev-parse', 'HEAD') ?? [])
+    const listed = git(root, 'rev-list', '--branches', '--tags', ...heads, '--')
+    return new Set(listed.split('\n').filter(Boolean))
+  }
+  const branches = () =>
+    new Set(
+      git(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
+        .split('\n')
+        .filter(Boolean)
+    )
+  const remoteRefs = (): Map<string, string> =>
+    new Map(
+      git(bare, 'for-each-ref', '--format=%(refname) %(objectname)')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => line.split(' ') as [string, string])
+    )
+  /** Tous les fichiers des worktrees tenus et du dossier principal, avec leur contenu. */
+  const files = (): Map<string, string> => {
+    const found = new Map<string, string>()
+    const walk = (dir: string, depth: number) => {
+      if (depth > 6 || !existsSync(dir)) return
+      for (const name of readdirSync(dir)) {
+        if (name === '.git' || name === '.worktrees') continue
+        const path = join(dir, name)
+        const st = statSync(path, { throwIfNoEntry: false })
+        if (!st) continue
+        if (st.isDirectory()) walk(path, depth + 1)
+        else found.set(path, readFileSync(path, 'utf8'))
+      }
+    }
+    for (const dir of new Set([root, ...held().map((h) => h.worktree.path)])) {
+      walk(dir, 0)
+      // Suivi et inchangé : dans un commit, son contenu n'est pas perdu avec le dossier.
+      if (dir !== root) for (const safe of committed(dir)) found.delete(safe)
+    }
+    return found
+  }
+  /** Fichiers suivis et inchangés d'un worktree (sous-modules compris). */
+  function committed(dir: string): Set<string> {
+    const safe = new Set<string>()
+    const add = (cwd: string) => {
+      const tracked = (tryGit(cwd, 'ls-files') ?? '').split('\n').filter(Boolean)
+      const changed = new Set(
+        (tryGit(cwd, 'diff', '--name-only', 'HEAD') ?? '').split('\n').filter(Boolean)
+      )
+      for (const f of tracked) if (!changed.has(f)) safe.add(join(cwd, f))
+    }
+    add(dir)
+    for (const line of (tryGit(dir, 'submodule', 'status') ?? '').split('\n').filter(Boolean)) {
+      const sub = line.slice(1).split(' ')[1]
+      if (sub && !line.startsWith('-')) add(join(dir, sub))
+    }
+    return safe
+  }
+
+  const out: Outcome = { errors: [], log: [], done: {}, refused: {} }
+  async function bobine(kind: string, name: string, action: (a: Allowed) => Promise<void>) {
+    const before = {
+      commits: reachable(),
+      remote: remoteRefs(),
+      branches: branches(),
+      files: files()
+    }
+    const allowed: Allowed = {
+      commits: new Set(),
+      files: new Set(),
+      dirs: new Set(),
+      branches: new Set()
+    }
+    try {
+      await action(allowed)
+      out.done[kind] = (out.done[kind] ?? 0) + 1
+      out.log.push(`${name} → ok`)
+    } catch (error) {
+      if (!isRefusal(error)) {
+        out.errors.push(`${name} : exception inattendue ${String(error)}`)
+        return
+      }
+      out.refused[kind] = (out.refused[kind] ?? 0) + 1
+      out.log.push(`${name} → refusé : ${(error as Error).message.split('\n')[0]}`)
+    }
+    const after = { commits: reachable(), remote: remoteRefs(), branches: branches() }
+    const lost = [...before.commits].filter((c) => !after.commits.has(c) && !allowed.commits.has(c))
+    if (lost.length > 0) out.errors.push(`${name} : commits perdus sans annonce ${lost.join(', ')}`)
+    for (const [ref, head] of before.remote) {
+      const now = after.remote.get(ref)
+      if (now === head) continue
+      const behind = now
+        ? tryGit(bare, 'merge-base', '--is-ancestor', head, now) === undefined
+        : true
+      if (behind)
+        out.errors.push(`${name} : référence distante ${ref} ${now ? 'reculée' : 'supprimée'}`)
+    }
+    for (const branch of before.branches) {
+      if (!after.branches.has(branch) && !allowed.branches.has(branch)) {
+        out.errors.push(`${name} : branche locale ${branch} supprimée sans annonce`)
+      }
+    }
+    for (const [file, content] of before.files) {
+      if (allowed.files.has(file) || [...allowed.dirs].some((d) => file.startsWith(d))) continue
+      const now = existsSync(file) ? readFileSync(file, 'utf8') : undefined
+      if (now === undefined) out.errors.push(`${name} : fichier ${file} disparu sans annonce`)
+      else if (now !== content) out.errors.push(`${name} : fichier ${file} écrasé sans annonce`)
+    }
+  }
+
+  /** Ce que montre la vue (ou la liste) : ce qui serait perdu, en identité, et son empreinte. */
+  async function announce(info: WorktreeInfo, allowed: Allowed, kept: string[] = []) {
+    const loss = await measureLoss(gitAt, info, kept)
+    for (const c of [...loss.commits, ...loss.abandoned, ...loss.prOnly]) allowed.commits.add(c)
+    for (const m of loss.submodules) for (const c of m.commits) allowed.commits.add(c)
+    for (const entry of [...loss.changes, ...loss.ignored]) {
+      const path = join(info.path, entry.replace(/^.. /, ''))
+      allowed.files.add(path)
+      allowed.dirs.add(path.endsWith('/') ? path : `${path}/`)
+    }
+    for (const dir of loss.regenerable) allowed.dirs.add(join(info.path, dir))
+    // Le worktree part en entier : ce qui est sous lui et a été annoncé ou est une copie du départ.
+    allowed.dirs.add(`${info.path}/sub/`)
+    allowed.branches.add(info.branch)
+    return loss
+  }
+  /** Tout ce qui, sous le worktree, était identique au départ (copies) : rien de perdu. */
+  function copiesOf(info: WorktreeInfo, allowed: Allowed) {
+    for (const [file, content] of files()) {
+      if (!file.startsWith(`${info.path}/`)) continue
+      const there = join(root, relative(info.path, file))
+      if (existsSync(there) && readFileSync(there, 'utf8') === content) allowed.files.add(file)
+      if (!git(info.path, 'status', '--porcelain', '--', relative(info.path, file))) {
+        // Suivi et inchangé : dans un commit, donc pas perdu.
+        allowed.files.add(file)
+      }
+    }
+  }
+
+  const live = () => convs.filter((c) => c.worktree && !c.trashed && existsSync(c.worktree.path))
+  const ctx: Ctx = {
+    pick,
+    any,
+    live,
+    convs,
+    bobine,
+    worktrees,
+    withSub,
+    out,
+    root,
+    handlers,
+    mergedHead,
+    announce,
+    copiesOf,
+    targetOf,
+    gitAt,
+    held,
+    n: 0
+  }
+  for (let i = 0; i < steps; i++) await step(ctx)
+  rmSync(root, { recursive: true, force: true })
+  rmSync(bare, { recursive: true, force: true })
+  return out
+}
+
+/** Ce qu'un tirage voit du monde de la graine (sorti de `playSeed` : 300 lignes par fonction au plus). */
+interface Ctx {
+  pick: () => number
+  any: <T>(list: readonly T[]) => T | undefined
+  live: () => Conv[]
+  convs: Conv[]
+  bobine: (kind: string, name: string, action: (a: Allowed) => Promise<void>) => Promise<void>
+  worktrees: Worktrees
+  withSub: boolean
+  out: Outcome
+  root: string
+  handlers: ReturnType<typeof worktreeHandlers>
+  mergedHead: (id: string) => string | undefined
+  announce: (info: WorktreeInfo, allowed: Allowed, kept?: string[]) => Promise<unknown>
+  copiesOf: (info: WorktreeInfo, allowed: Allowed) => void
+  targetOf: (c: Conv) => CycleTarget | null
+  gitAt: (cwd: string, args: string[]) => ReturnType<Run>
+  held: () => HeldWorktree[]
+  /** Compteur des noms de fichiers et de branches. */
+  n: number
+}
+
+/** Un tirage : une action de l'agent, ou une opération de Bobine vérifiée (`bobine`). */
+async function step(ctx: Ctx): Promise<void> {
+  const { pick, any, live, convs, bobine, worktrees, withSub, out, root, handlers } = ctx
+  const { mergedHead, announce, copiesOf, targetOf, gitAt, held } = ctx
+  const w = any(live())
+  const r = pick()
+  if (r < 0.12 || !w) {
+    const from =
+      any(convs.filter((c) => !c.trashed && (!c.worktree || existsSync(c.worktree.path)))) ??
+      convs[0]
+    if (!from) return
+    await bobine('fille', `fille de ${from.id}`, async () => {
+      const { workspace, ...worktree } = await worktrees.create(from.workspace)
+      const id = `c${++ctx.n}`
+      convs.push({ id, title: id, workspace, worktree })
+      if (withSub) tryGit(worktree.path, 'submodule', 'update', '--init', '-q')
+    })
+    return
+  }
+  const path = w.worktree?.path ?? ''
+  const agent = (what: string, act: () => void) => {
+    act()
+    out.log.push(`agent : ${what} dans ${w.id}`)
+  }
+  if (r < 0.24) {
+    // Le même fichier que la base parfois : des conflits.
+    const file = pick() < 0.3 ? 'commun.txt' : `f${++ctx.n}.txt`
+    agent('commit', () => {
+      writeFileSync(join(path, file), `${w.id} ${ctx.n}\n`)
+      tryGit(path, 'add', '-A')
+      tryGit(path, 'commit', '-q', '-m', `commit ${ctx.n}`)
+      if (file === 'commun.txt' && pick() < 0.5) {
+        writeFileSync(join(root, 'commun.txt'), `base ${ctx.n}\n`)
+        tryGit(root, 'add', 'commun.txt')
+        tryGit(root, 'commit', '-q', '-m', `base ${ctx.n}`)
+      }
+    })
+  } else if (r < 0.29) {
+    agent('brouillon', () => writeFileSync(join(path, `brouillon${++ctx.n}.txt`), 'non commité\n'))
+  } else if (r < 0.34) {
+    agent('fichiers ignorés', () => {
+      writeFileSync(join(path, `secret${++ctx.n}.local`), 'TOKEN\n')
+      mkdirSync(join(path, 'data'), { recursive: true })
+      writeFileSync(join(path, 'data', `base${ctx.n}.sqlite`), `base ${ctx.n}\n`)
+      if (pick() < 0.3) {
+        mkdirSync(join(path, 'node_modules', 'x'), { recursive: true })
+        writeFileSync(join(path, 'node_modules', 'x', 'i.js'), '1\n')
+      }
+      if (pick() < 0.4) {
+        // Le même chemin, ignoré, dans le dossier principal : l'agent le force dans un commit.
+        const name = `conf${ctx.n}.local`
+        writeFileSync(join(root, name), 'réglages de l’utilisateur\n')
+        writeFileSync(join(path, name), 'version de l’agent\n')
+        tryGit(path, 'add', '-f', name)
+        tryGit(path, 'commit', '-q', '-m', name)
+      }
+    })
+  } else if (r < 0.38) {
+    agent('branche', () => tryGit(path, 'switch', '-q', '-c', `agent/b${++ctx.n}`))
+  } else if (r < 0.41) {
+    agent('renommage', () => tryGit(path, 'branch', '-m', `agent/r${++ctx.n}`))
+  } else if (r < 0.45) {
+    agent('tête détachée et commit', () => {
+      tryGit(path, 'switch', '-q', '--detach', 'HEAD')
+      writeFileSync(join(path, `d${++ctx.n}.txt`), 'détaché\n')
+      tryGit(path, 'add', '-A')
+      tryGit(path, 'commit', '-q', '-m', `détaché ${ctx.n}`)
+      // Parfois l'agent revient sans garder ce commit (journal seulement : revue A D9).
+      if (pick() < 0.4 && w.worktree) tryGit(path, 'switch', '-q', w.worktree.branch)
+    })
+  } else if (r < 0.48) {
+    agent('develop ou feature', () => {
+      tryGit(path, 'fetch', '-q', 'origin')
+      tryGit(path, 'switch', '-q', pick() < 0.5 ? 'develop' : 'feature')
+    })
+  } else if (r < 0.52) {
+    agent('push', () => {
+      const branch = tryGit(path, 'symbolic-ref', '--quiet', '--short', 'HEAD')
+      if (branch) tryGit(path, 'push', '-q', ...(pick() < 0.5 ? ['-u'] : []), 'origin', branch)
+    })
+  } else if (r < 0.6) {
+    // Le dossier principal parfois sale : « Mettre de côté » (écrit avant, par l'utilisateur).
+    const stash = pick() < 0.3
+    if (stash) writeFileSync(join(root, 'README.md'), `brouillon ${++ctx.n}\n`)
+    await bobine('fusion', `fusion de ${w.id}`, async () => {
+      const outcome = await handlers['worktree:merge'](w.id, stash ? { stash: true } : {})
+      if (outcome && 'status' in outcome && outcome.status === 'conflicts' && pick() < 0.5) {
+        const done = await handlers['worktree:mergeAbort'](w.id, { confirmed: true })
+        void done
+      }
+    })
+  } else if (r < 0.64) {
+    await bobine('pr', `PR de ${w.id}`, async () => {
+      await handlers['worktree:pullRequest'](w.id, { title: 'PR', body: '' })
+    })
+  } else if (r < 0.74) {
+    await bobine('nettoyer', `nettoyer ${w.id}`, async (allowed) => {
+      const info = (await handlers['worktree:info'](w.id, {})) as WorktreeCycleView | null
+      if (!info || !w.worktree) return
+      const kept = mergedHead(w.id)
+      // La question nomme la branche que « Nettoyer » supprime.
+      allowed.branches.add(w.worktree.branch)
+      const confirm = pick() < 0.6
+      if (confirm) {
+        await announce(w.worktree, allowed, kept ? [kept] : [])
+        copiesOf(w.worktree, allowed)
+      }
+      // L'agent écrit encore entre la lecture et le clic (audit 1.3.0, n° 1).
+      if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
+      await handlers['worktree:cleanup'](
+        w.id,
+        confirm && info.lossPrint ? { seen: info.lossPrint } : {}
+      )
+    })
+  } else if (r < 0.8) {
+    // Supprimer la conversation, par le vrai code du gestionnaire (`removeDeletedWorktree`).
+    await bobine('supprimer', `supprimer ${w.id}`, async (allowed) => {
+      const target = targetOf(w)
+      if (!target) return
+      const status = await worktrees.status(target.worktree)
+      // La boîte nomme le worktree et sa branche ; la perte n'est confirmée qu'en la cochant.
+      allowed.branches.add(target.worktree.branch)
+      const confirm = pick() < 0.6
+      if (confirm) {
+        await announce(target.worktree, allowed)
+        copiesOf(target.worktree, allowed)
+      }
+      if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
+      const others = convs.filter((c) => c !== w && !c.trashed)
+      const conv = {
+        record: { id: w.id, title: w.title, worktree: target.worktree },
+        draft: false
+      }
+      const all = [
+        conv,
+        ...others.map((c) => ({ record: { id: c.id, worktree: c.worktree }, draft: false }))
+      ]
+      await removeDeletedWorktree(conv as unknown as Conversation, {
+        all: all as unknown as Conversation[],
+        worktrees,
+        options: { removeWorktree: true, ...(confirm ? { worktreeSeen: status.print } : {}) }
+      })
+      // À la corbeille : elle tient encore son worktree s'il est resté.
+      w.trashed = true
+      if (!existsSync(target.worktree.path)) delete w.worktree
+    })
+  } else if (r < 0.84) {
+    await bobine('défaire', `défaire dans ${w.id}`, async (allowed) => {
+      const head = tryGit(path, 'rev-parse', 'HEAD') ?? ''
+      allowed.commits.add(head)
+      await handlers['worktree:undoCommit'](w.id, head)
+    })
+  } else if (r < 0.88) {
+    const id = `c${++ctx.n}`
+    convs.push({
+      id,
+      title: `${w.title} · branche`,
+      workspace: w.workspace,
+      ...(w.worktree ? { worktree: w.worktree } : {})
+    })
+    out.log.push(`repartir depuis ${w.id}`)
+  } else if (r < 0.92) {
+    // La corbeille vidée : son worktree devient orphelin ; « Nettoyer » depuis les Réglages.
+    const gone = any(convs.filter((c) => c.trashed))
+    if (gone) convs.splice(convs.indexOf(gone), 1)
+    await bobine('orphelin', 'orphelins', async (allowed) => {
+      const listed = await findOrphans(gitAt, [root], new Set(held().map((h) => h.worktree.path)))
+      const orphan = any(listed)
+      if (!orphan || orphan.unreadable) return
+      const info = { root: orphan.root, path: orphan.path, branch: orphan.branch, base: '' }
+      // La confirmation nomme la branche de Bobine qui part avec lui.
+      if (orphan.branch) allowed.branches.add(orphan.branch)
+      const confirm = pick() < 0.6
+      if (confirm) {
+        await announce(info, allowed)
+        copiesOf(info, allowed)
+      }
+      const { print: _print, ...unseen } = orphan
+      await removeOrphan(
+        gitAt,
+        confirm ? orphan : unseen,
+        new Set(held().map((h) => h.worktree.path))
+      )
+    })
+  } else {
+    // Fermeture de l'app avec un brouillon en worktree jamais commencé.
+    await bobine('fermeture', 'fermeture', async (allowed) => {
+      const { workspace: _w, ...draft } = await worktrees.create(root)
+      allowed.branches.add(draft.branch)
+      worktrees.removeIfUntouchedSync(draft, 'brouillon')
+    })
+  }
+}

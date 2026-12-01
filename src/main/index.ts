@@ -582,7 +582,11 @@ async function start(): Promise<void> {
     profiles,
     locations: agentFiles
   })
-  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups)
+  // Fiche 316 : le gestionnaire, créé juste après, dit quels worktrees servent encore ; appelé
+  // avant qu'il existe, l'accès lève (jamais une liste vide qui laisserait tout supprimer).
+  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups, () =>
+    conversations.heldWorktrees()
+  )
   // Skills Office de la Discussion (fiche 296) : même dossier personnel que les agents.
   const officeSkills = appOfficeSkills(configHome, features, settings, profiles)
   const conversations = new ConversationManager({

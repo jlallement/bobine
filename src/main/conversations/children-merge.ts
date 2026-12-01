@@ -590,10 +590,9 @@ export class ChildrenMerger {
         if (target.sharedWith !== undefined) {
           throw new Error(t('worktreeCycle.cleanup.shared', { title: target.sharedWith }))
         }
-        const by = { by: row.childId }
-        await this.deps.worktrees.assertRemovable(target.worktree, by)
-        const worktree = this.deps.conversations.leaveWorktree(row.childId)
-        await this.deps.worktrees.remove(worktree, by)
+        // Revue A D4 : supprimé d'abord (garde-fou compris), la fille ne quitte son worktree qu'ensuite.
+        await this.deps.worktrees.remove(target.worktree, { by: row.childId })
+        this.deps.conversations.leaveWorktree(row.childId)
         row.cleaned = true
       } catch (error) {
         row.error = messageOf(error)

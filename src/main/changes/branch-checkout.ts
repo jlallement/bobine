@@ -32,7 +32,7 @@ interface Target {
  */
 export interface Checkout<T extends Target> {
   target: T
-  moved?: { from: string }
+  moved?: { from: string; gone?: true }
   headDetached?: true
 }
 
@@ -47,9 +47,16 @@ export async function checkout<T extends Target>(git: GitIn, target: T): Promise
   // Code 1 : HEAD n'est pas une référence symbolique (tête détachée) ; autre échec : inconnu.
   if (head.code === 1) return { target, headDetached: true }
   if (head.code !== 0 || !current || current === target.worktree.branch) return { target }
+  // Renommée (la branche de Bobine n'existe plus) ou changée (elle est toujours là) : dit autrement.
+  const kept = await git.run([
+    'show-ref',
+    '--verify',
+    '--quiet',
+    `refs/heads/${target.worktree.branch}`
+  ])
   return {
     target: { ...target, worktree: { ...target.worktree, branch: current } },
-    moved: { from: target.worktree.branch }
+    moved: { from: target.worktree.branch, ...(kept.code !== 0 ? { gone: true as const } : {}) }
   }
 }
 
@@ -82,4 +89,10 @@ export async function attached<T extends Target>(
     )
   }
   return found.target
+}
+
+/** Commits de la tête du worktree que ne garde aucune branche ni étiquette (revue C, H3). */
+export async function detachedCount(git: GitIn): Promise<number> {
+  const n = await git.run(['rev-list', '--count', 'HEAD', '--not', '--branches', '--tags', '--'])
+  return n.code === 0 ? Number(n.stdout.toString('utf8').trim()) || 0 : 0
 }

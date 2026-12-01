@@ -36,7 +36,7 @@ async function setup(withMother = true) {
   git(root, 'config', 'user.email', 't@example.invalid')
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'init')
-  const worktrees = new Worktrees(queuedGit(gitCommand))
+  const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
   const { workspace, ...worktree } = await worktrees.create(root)
   writeFileSync(join(worktree.path, 'README.md'), '# Démo\n\nVersion fille\n')
   git(worktree.path, 'commit', '-qam', 'fille')

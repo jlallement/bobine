@@ -15,6 +15,7 @@ import { isDirectory } from '../is-directory'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 import { runCommand, type Run, type RunResult } from '../simulator/run'
 import { isGitProgram, windowsGitConfig } from './git-platform'
+import { guarded } from './command-guard'
 
 export type GitKind = 'read' | 'write'
 
@@ -266,7 +267,8 @@ export function queuedGit(run: Run, options: QueuedGitOptions = {}): Run {
 }
 
 /** git sans file d'attente, messages en anglais : ce que les essais sur un vrai dépôt lancent. */
-export const gitCommand: Run = withGitLanguage(runCommand)
+/** Fiche 316 (ADR-0084) : toute commande git, gh ou glab de l'app passe par la barrière. */
+export const gitCommand: Run = guarded(withGitLanguage(runCommand))
 
 /** Les commandes git du main, toutes par la même file (`index.ts`), messages en anglais. */
 export const gitRun: Run = queuedGit(gitCommand)

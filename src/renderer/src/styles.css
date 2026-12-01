@@ -10287,11 +10287,28 @@ html.about-page body {
   color: var(--muted);
 }
 
+/* Fiche 316 (revue C, H1, F1) : l'icône sur la première ligne, qui ne rétrécit pas ; la phrase de
+   tête en ambre, le détail en gris ; un nom de branche long passe à la ligne au lieu d'être coupé. */
 .worktree-warning {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  line-height: 1.4;
   color: var(--warn);
+}
+
+.worktree-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.worktree-warning-detail {
+  color: var(--muted);
+}
+
+.worktree-warning code,
+.confirm-block code {
+  overflow-wrap: anywhere;
 }
 
 .worktree-actions {
@@ -10338,6 +10355,7 @@ html.about-page body {
 
 .worktree-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
