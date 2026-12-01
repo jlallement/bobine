@@ -11,8 +11,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - Changes › Conversation: “Whole conversation | This turn”. “This turn” only shows what the agent’s last turn changed with its editing tools (the same count as the turn footer), says when commands may have written something else, and “Revert” there puts the file back to how it was before this turn, leaving earlier turns’ work alone.
 - Settings › General › Commit message: Conventional Commits (on) and gitmoji (off), with a preview. Bobine suggests the subject right away, in English, from the checked files; the agent’s message replaces it as long as you haven’t touched it.
 
-### Fixed
+### Fixes
 
+- Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
+- An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 - Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
 
 ## 1.3.0 — December 1, 2026

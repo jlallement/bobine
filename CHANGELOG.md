@@ -11,8 +11,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
 - Réglages › Général › Message de commit : Conventional Commits (activé) et gitmoji (désactivé), avec un aperçu. Bobine propose tout de suite le sujet, en anglais, d’après les fichiers cochés ; le message de l’agent le remplace tant que vous n’y avez pas touché.
 
-### Corrigé
+### Corrections
 
+- Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
+- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 - Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 
 ## 1.3.0 — 1er décembre 2026

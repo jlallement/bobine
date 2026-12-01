@@ -299,6 +299,27 @@ export const limitScenarios: Record<string, Scenario> = {
     steps: STEP_LIMIT_WORK,
     session: { stepLimit: stepLimit(false) }
   },
+  'limite-etapes-question': {
+    description:
+      'Comme `limite-etapes-session`, mais le tour pose d’abord une question (`ask_user`) : une réponse donnée après l’abandon de l’appel arrive quand la session est à sa limite (fiche 317)',
+    steps: [
+      { kind: 'text', text: 'Il me faut une précision avant de migrer les entités. ' },
+      {
+        kind: 'ask-user',
+        args: {
+          question: 'Faut-il aussi migrer les dépôts ?',
+          options: [
+            { label: 'Oui', description: 'Entités et dépôts' },
+            { label: 'Non', description: 'Les entités seulement' }
+          ],
+          multiSelect: false
+        },
+        onResult: (text) => [{ kind: 'text', text: `Résultat de l’outil : ${text} ` }]
+      },
+      ...STEP_LIMIT_WORK.slice(2)
+    ],
+    session: { stepLimit: stepLimit(false) }
+  },
   'limite-etapes-tenace': {
     description:
       'Comme `limite-etapes-session`, mais le compte survit à la relance de l’agent : rouvrir la session ne suffit pas, seule une session neuve repart de zéro (fiche 209)',
