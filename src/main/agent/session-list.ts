@@ -8,6 +8,7 @@ import type { AgentSessionView } from '@shared/agent'
 import type { EnvChanges } from '../agent-config/api-keys'
 import { errorMessage, race } from './process-utils'
 import { withAgent } from './short-lived-agent'
+import { TIMEOUTS } from './agent-host-options'
 import type { AgentProfile } from './profiles'
 import { t } from 'i18next'
 
@@ -84,7 +85,7 @@ export interface DeleteOptions {
  * vides laissées par la lecture d'un quota (fiche 091). Rend le nombre de sessions supprimées.
  */
 export async function deleteAgentSessions(options: DeleteOptions): Promise<number> {
-  const { profile, timeoutMs = 30_000 } = options
+  const { profile, timeoutMs = TIMEOUTS.sessionDeleteMs } = options
   if (options.sessionIds.length === 0) return 0
   return withAgent({ ...options, purpose: 'suppression' }, async ({ connection, failed, init }) => {
     if (!init.agentCapabilities?.sessionCapabilities?.delete) {
@@ -129,7 +130,7 @@ export function sessionNotFound(error: unknown): boolean {
 export async function deleteEachSession(
   options: DeleteOptions
 ): Promise<Record<string, DeleteOutcome>> {
-  const { timeoutMs = 30_000 } = options
+  const { timeoutMs = TIMEOUTS.sessionDeleteMs } = options
   const outcomes: Record<string, DeleteOutcome> = {}
   if (options.sessionIds.length === 0) return outcomes
   return withAgent({ ...options, purpose: 'suppression' }, async ({ connection, failed, init }) => {

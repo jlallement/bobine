@@ -5411,7 +5411,7 @@ export type FrResources = {
       readonly title: '{{agent}} répond-il ?'
       readonly subtitle: 'Un message d’essai très court, pour vérifier que tout marche de bout en bout.'
       readonly toSend: 'Message à envoyer :'
-      readonly outside: 'Il part dans un dossier vide, hors de votre projet : l’agent ne voit aucun de vos fichiers.'
+      readonly outside: 'Le message part dans un dossier vide, hors de votre projet : l’agent ne voit aucun de vos fichiers.'
       readonly modelMissingTitle: '{{agent}} a pris un modèle absent de sa liste'
       readonly modelMissingText: 'Le modèle {{model}} n’est pas parmi ceux que {{agent}} propose : l’essai n’a rien envoyé. Choisissez un modèle, l’essai repart avec lui.'
       readonly modelMissingRequested: 'Celui de vos conversations, {{requested}}, n’a pas pu être pris pour l’essai non plus.'

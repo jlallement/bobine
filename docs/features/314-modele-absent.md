@@ -129,3 +129,7 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
     grisé pendant un tour, avec l'infobulle « Choisissez d'abord un modèle » ;
   - C : le bouton d'envoi prend la teinte d'alerte de la puce et se nomme « Choisir d'abord un
     modèle » ; il ouvre la liste.
+  - revue UI : « Le message part dans un dossier vide… », paragraphe à part sous le message d'essai.
+- 2026-12-01 : fusion de `1.4` (fiches 315, 317). `agent-host.ts` dépassait alors son plafond de
+  1050 lignes : la requête `session/new` sort dans `session-requests.ts` (`newSessionRequest`), et
+  les paramètres communs à l'ouverture et à la réouverture dans `sessionParams()`.
