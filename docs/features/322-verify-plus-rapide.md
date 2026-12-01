@@ -81,7 +81,7 @@ tests : la durée totale est celle des tests, plus 2 à 4 s.
 | `isolate: false` pour le renderer | — | — | **écartée** : modules, globales et DOM partagés entre fichiers (sonde) |
 | Projet `node` (6 267 tests) en `threads` (3 passages alternés) | forks : 275 s, 255 s, 235 s | threads : 301 s, 179 s, 296 s | **écartée** : pas de gain net (le temps y est dans les vrais processus et le disque), et un risque de plus (modules natifs, `node-pty`, Windows) |
 | Projet `node` en `vmThreads` (1 passage) | forks : 238 s | 336 s, 3 rouges (dont « Paramètre invalide : device », objets d'un autre contexte) | **écartée** |
-| Étapes en parallèle | lint, puis typecheck, puis tests | tout en même temps | oui en local ; en CI, tests seuls après le statique |
+| Étapes en parallèle | lint, puis typecheck, puis tests | tout en même temps | oui en local, caches chauds ; en CI et à caches froids, tests seuls après le statique, sortie en direct |
 
 ### Sonde d'isolation (`vmThreads`, un seul worker)
 
@@ -90,6 +90,16 @@ module, ni la globale, ni le `document.body`, ni le `localStorage`, ni le `windo
 précédent a modifiés, puis les modifie. En `vmThreads` : 3 sur 3 verts. Témoin en
 `isolate: false` : 2 sur 3 rouges (la sonde voit bien une fuite quand il y en a une). Fichiers
 retirés après l'essai.
+
+Seule exception, relevée par la revue indépendante : `process` (une variable d'environnement
+écrite, des écouteurs `process.on`) est partagé entre les fichiers d'un même worker. Aucun essai du
+renderer n'y touche ; ESLint l'interdit désormais dans `src/renderer/**` (`no-restricted-globals`,
+et `globalThis.process`, `window.process` par `no-restricted-properties`).
+
+**D'où vient le gain** (correction de la revue) : vitest crée toujours un `new JSDOM` par fichier
+(`setupVM`). Ce qui n'est plus refait à chaque fichier, c'est le chargement du module jsdom et du
+code des dépendances, une fois par worker au lieu d'un processus neuf par fichier. Le DOM, lui,
+n'est jamais partagé.
 
 ### `window` et `document` dans le pool `vmThreads`
 
@@ -104,7 +114,7 @@ Une seule configuration du renderer.
 
 - **2026-12-01** — Mesures de départ, puis les trois changements en trois commits, `verify` vert.
   - Écart au plan : aucun. Le cache de `tsc` n'avait rien à gagner (déjà incrémental).
-  - `set -m` dans `verify` hors Windows : sans groupe de processus à part, bash fait ignorer
+  - (Remplacé le soir même, suite 3 : plus de `set -m`.) `set -m` dans `verify` hors Windows : sans groupe de processus à part, bash fait ignorer
     Ctrl-C aux commandes en arrière-plan d'un script, et vitest aurait survécu à l'arrêt.
   - Le cache d'ESLint tient compte de la configuration et des versions des greffons (leur
     `meta`) ; celui de Prettier, de ses options et de sa version. Pour repartir de zéro :
@@ -148,3 +158,45 @@ Une seule configuration du renderer.
      - Honnêtement : sous cette charge-là (au plus 67), les **anciennes** versions ont aussi passé
        10 sur 10 ; les rouges du soir venaient de charges de 60 à 120. La preuve est donc la cause
        retirée (moins de disque, plus de course contre l'horloge), pas une reproduction du rouge.
+- **2026-12-01 soir, correctifs de la revue indépendante** (verdict : fusionnable après correctifs ;
+  les sept points traités).
+  1. **Caches froids** : si le cache d'ESLint ou de Prettier manque, si un `*.tsbuildinfo` manque,
+     ou si `eslint.config.mjs`, `.prettierrc`, `.prettierignore`, `package.json` ou
+     `pnpm-lock.yaml` est plus récent que le cache, les tests partent après les vérifications
+     statiques, comme en CI (« caches froids » est affiché). La revue avait vu 6 rouges minutés à
+     froid avec tout en parallèle.
+  2. **Sortie en direct** : une étape qui tourne seule (les tests en CI ou à froid) affiche sa
+     sortie au fil de l'eau (`tee`, journal gardé aussi). Sur un signal, la fin (200 lignes) de
+     chaque journal déjà écrit est affichée avant l'effacement.
+  3. **Signaux sans `set -m`** : toutes les étapes restent dans le groupe de processus de
+     `verify` ; un SIGKILL envoyé au groupe les emporte toutes. Sur SIGHUP, SIGINT ou SIGTERM :
+     `kill -TERM 0` si `verify` mène son groupe (terminal, `timeout`), sinon SIGTERM à ses seuls
+     descendants. **Écart à la consigne** (`trap - INT TERM; kill -TERM 0` tel quel) : en CI,
+     `verify` partage le groupe du programme qui le lance (le runner de GitHub) ; `kill 0` l'aurait
+     tué aussi. Et le piège ignore les signaux le temps de nettoyer, au lieu de les remettre par
+     défaut, sans quoi `verify` mourrait avant d'afficher les journaux et d'effacer son dossier.
+     Codes 129, 130, 143 ; plus de « Terminated: 15 » ; un « Killed: 9 » d'une étape tombe dans
+     son journal, sous elle. Un dossier laissé par un `verify` tué net (SIGKILL, rien ne peut
+     l'effacer) est balayé au passage suivant (PID dans le nom du dossier).
+     - Essai : le vrai script, faux `pnpm` dont les étapes dorment (`sleep` enfant), sous
+       `/bin/bash` 3.2 : INT au groupe (comme Ctrl-C), TERM au PID et au groupe, HUP, INT et TERM
+       au PID quand `verify` ne mène pas son groupe (l'appelant survit), TERM pendant les tests en
+       direct (CI et froid) : **0 processus restant, 0 dossier**, codes attendus, aucune ligne
+       « Terminated » ou « Killed » parasite. SIGKILL au groupe : 0 processus restant, dossier
+       balayé au passage suivant. Bash récent (Linux) : **pas joué** (absent de la machine).
+  4. Les « Types des traductions » et la « Documentation » ont leur ligne ✗ et leur ligne au
+     récapitulatif « Durées » (essayé : `i18n-types` en échec et fiche absente de l'index).
+  5. ESLint : `process` interdit dans `src/renderer/**` (`no-restricted-globals`, et
+     `globalThis.process`, `window.process`, `self.process`), message qui explique le partage en
+     `vmThreads`. Essayé sur un fichier jetable : 3 erreurs ; le renderer actuel passe.
+  6. Commentaire de `vitest.config.ts` et fiche corrigés : un DOM neuf par fichier ; seuls le module
+     jsdom et le code des dépendances sont chargés une fois par worker.
+  7. `log.test.ts` : `main.old.log` ne contient plus « n° 0 » non plus (au moins deux rotations).
+  - **Fusion de `origin/1.4`** (Electron 45.5, vitest 5.1.2, SDK 2.12…) : conflit de l'index des
+    fiches seulement, les deux côtés gardés ; `pnpm install`. `verify` vert : 832 fichiers,
+    8 922 essais (8 916 passés, 6 sautés), 402 s à charge 8 → 53 (lockfile neuf, donc caches dits
+    froids : tests après le statique). **Cache entièrement froid** (clone jetable, sans
+    `node_modules/.cache` ni `*.tsbuildinfo`) : vert, mêmes 8 922 essais, 246 s à charge 51 → 33,
+    aucun rouge.
+  - Reste : CI verte sur les trois systèmes (rien n'est poussé) ; arrêt sur signal sous Windows
+    (sous-shells seulement, comme avant) et sous bash 5 non joués.
