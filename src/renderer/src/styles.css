@@ -78,7 +78,7 @@ input[type='checkbox'] {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -3765,7 +3765,7 @@ a.btn {
 }
 
 .blocker-key-row input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
 
@@ -7011,7 +7011,7 @@ select.settings-input:disabled {
 }
 
 .switch input:focus-visible + span {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -7418,7 +7418,7 @@ select.settings-input:disabled {
   transform: rotate(90deg);
 }
 .settings-version > summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
   border-radius: var(--radius-md);
 }
@@ -8785,7 +8785,7 @@ select.settings-input:disabled {
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 .app-tool-family-head:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .app-tool-family-title {
@@ -9319,7 +9319,7 @@ select.settings-input:disabled {
 }
 
 .theme-choice:focus-visible .theme-thumb {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -10464,7 +10464,7 @@ html.about-page body {
   text-underline-offset: 3px;
 }
 .launch-line-change:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .launch-line-change:disabled {
@@ -10686,7 +10686,7 @@ html.about-page body {
 }
 /* Carte « Tâches proposées » (fiche 112) : les propositions de filles d'un tour. */
 .proposals:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .proposals-summary {
@@ -10919,7 +10919,7 @@ html.about-page body {
 }
 
 .acp-row:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 

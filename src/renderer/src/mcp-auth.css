@@ -102,7 +102,7 @@
 }
 .mcp-auth .link:focus-visible,
 .mcp-preset-help .link:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 /* Lien qui a ouvert la confirmation (« Se déconnecter ») : marqué, comme la corbeille. */
