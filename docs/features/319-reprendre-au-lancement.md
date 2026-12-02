@@ -240,4 +240,15 @@ Aucune dépendance nouvelle. Pas d'ADR : stockage local comme `bobine.panel`, d�
      joint l'historique de 5 000 éléments, et `echo` le rediffuse pendant plus de 20 s : le
      `ui.ready()` qui suit dépassait son délai. Artefact du scénario, pas un défaut de la 319 ;
      `streaming-texte` répond court, sans carte d'autorisation (`demo` en demande une).
+- 2026-12-02 (nuit) — Contre-revue (`revue-319-v2.md`, « Contre-revue ») :
+  - **A3** : sommaire vers un message, « Aller en bas », puis le même message de nouveau : rien ne
+    se passait (la demande ponctuelle était comparée par son identifiant). La demande devient un
+    jeton `{ id, seq }` (`RevealRequest`), numéroté par `useReadingPosition` à chaque « aller à »,
+    comparé par `seq` dans `useEntryWindow` et dans l'effet qui amène l'élément à l'écran
+    (`useSliceSignals`). Un élément hors de ce qui est rendu, au-dessus comme en dessous, rend une
+    tranche autour de lui (au-dessus, c'était tout le fil depuis lui jusqu'à la fin, fiche 193).
+    Essais unitaires (`useEntryWindow`, `useReadingPosition`) et étape e2e « le même message de
+    nouveau dans le sommaire ».
+  - `useBottomRequests` simplifié : `useEffectEvent` (React 19) au lieu des références recopiées
+    par des effets.
 
