@@ -610,6 +610,8 @@
 .git-diff-name {
   flex: 1;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .git-diff-actions {
   display: inline-flex;
@@ -797,6 +799,80 @@
 .git-caution .link-button:focus-visible {
   outline-offset: 2px;
 }
-.git-caution-cancel {
-  margin-left: 4px;
+/* Les boutons d'un avis : de vrais boutons de même taille, à droite, sous la phrase. */
+.git-warn {
+  flex-wrap: wrap;
+}
+.git-warn > span:not(.git-warn-actions) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.git-warn-actions {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Action risquée confirmée : contour ambré, jamais pleine (le bouton principal reste
+   « Committer »). */
+.btn.small.git-risky {
+  border-color: var(--warn);
+}
+/*
+ * Gros diff lisible à la largeur d'ouverture (fiche 312, 2b). La ligne d'un fichier déplié colle
+ * sous la barre de l'onglet le temps de son diff ; celle du fichier suivant la pousse (revue UX,
+ * 1 et 2). Le nom garde sa fin et son extension ; le dossier cède le premier ; les compteurs
+ * s'affichent sur la ligne dépliée, quelle que soit la largeur ; « Agrandir » sous 400 px.
+ */
+/* La barre de l'onglet reste par-dessus la ligne collée que le fichier suivant pousse. */
+.changes-tab:has(.git-view) .changes-bar {
+  z-index: 4;
+}
+.git-file.open > .git-row {
+  position: sticky;
+  top: var(--sticky-top, 52px);
+  z-index: 3;
+  background: var(--bg);
+}
+.git-name {
+  display: inline-flex;
+  max-width: 60%;
+  flex-shrink: 0;
+}
+.git-name-stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.git-name-tail {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* Pas la place : un compteur est caché entier, jamais coupé au milieu (`useWholeCounts`). */
+.git-file.open .git-num {
+  display: inline-flex;
+  column-gap: 4px;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.git-file.open .git-num > [data-cut] {
+  visibility: hidden;
+}
+.git-file.open .git-bar {
+  display: none;
+}
+/* Le dossier est sur la ligne du dessous : la ligne collée n'a pas de « … » vide. */
+.git-file.open > .git-row .git-dir {
+  display: none;
+}
+.git-expand {
+  flex-shrink: 0;
+}
+/* `.git-row` : plus précis que `.icon-button` (inline-flex), sinon l'icône resterait. */
+@container changestab (min-width: 400px) {
+  .git-row .git-expand {
+    display: none;
+  }
 }

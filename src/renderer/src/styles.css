@@ -1758,10 +1758,106 @@ tr.diff-del {
 }
 
 /* Ligne très longue (code minifié, chasse 1.4, F13) : un extrait, le passage changé surligné. */
-.diff-table mark.diff-changed {
+/*
+ * Changement dans la ligne (F13 et fiche 312, 2b) : un seul style, des jetons dérivés pour toutes
+ * les palettes (revue UX, 4 : 25 %, jamais au-delà de 30 %). Pas la couleur seule (revue UX, 3) :
+ * barré côté retiré, souligné côté ajouté, qui restent en couleurs forcées.
+ */
+.diff-table {
+  --diff-mark-old: color-mix(in srgb, var(--err) 25%, var(--diff-old));
+  --diff-mark-new: color-mix(in srgb, var(--ok) 25%, var(--diff-new));
+}
+.diff-table .diff-changed {
   color: inherit;
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: var(--radius-xs);
+}
+.diff-table del.diff-changed {
+  background: var(--diff-mark-old);
+  text-decoration: line-through 1px var(--err);
+}
+.diff-table ins.diff-changed {
+  background: var(--diff-mark-new);
+  text-decoration: underline 2px var(--ok);
+  text-underline-offset: 2px;
+}
+/* Ajout ou retrait pur en face : l'emplacement, un trait. */
+.diff-table .diff-changed.gap {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  text-decoration: none;
+}
+.diff-table del.diff-changed.gap {
+  background: var(--err);
+}
+.diff-table ins.diff-changed.gap {
+  background: var(--ok);
+}
+
+/*
+ * Mise en page compacte (vue Git, fiche 312, 2b) : un seul défilement, celui du panneau (revue UX,
+ * 2) ; une colonne de numéros lisible (5) ; lignes repliées avec un retrait suspendu (6).
+ */
+.diff-table.compact {
+  display: table;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  table-layout: fixed;
+}
+.diff-table.compact td {
+  line-height: 19px;
+}
+.diff-table.compact td.diff-gutter-c {
+  position: relative;
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  padding: 0 6px 0 0;
+  vertical-align: top;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  border-right: 3px solid transparent;
+  user-select: none;
+  white-space: nowrap;
+}
+.diff-table.compact tr.diff-del td.diff-gutter-c {
+  color: var(--text-2);
+  border-right-color: var(--err);
+}
+.diff-table.compact tr.diff-add td.diff-gutter-c {
+  color: var(--text-2);
+  border-right-color: var(--ok);
+}
+.diff-table.compact td.diff-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  --hang: calc(min(var(--ind, 0ch), 50%) + 2ch);
+  padding-left: calc(var(--hang) + 6px);
+  text-indent: calc(-1 * var(--hang));
+}
+/* Le « + » des remarques par-dessus le numéro, au survol et au focus de la ligne (revue UX, B). */
+.diff-table.compact .diff-note-add {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+.diff-table.compact tr:hover .diff-note-add,
+.diff-table.compact tr:focus-within .diff-note-add,
+.diff-table.compact tr.diff-selected .diff-note-add {
+  opacity: 1;
+}
+/* Une ligne amenée par programme n'arrive jamais sous l'en-tête collé (revue UX, 9). */
+.diff-table.compact tr {
+  scroll-margin-top: calc(var(--sticky-top, 52px) + 40px);
+}
+.diff-layout-only {
+  margin: 8px 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-family: var(--font-ui);
 }
 .diff-table .diff-long {
   /* L'extrait passe à la ligne : il ne fait pas, à lui seul, la largeur du tableau. */

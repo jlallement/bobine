@@ -12,7 +12,7 @@ describe('ligne minifiée (F13)', () => {
     )
     const lines = screen.getAllByTestId('diff-long-line')
     expect(lines).toHaveLength(2)
-    expect([...container.querySelectorAll('mark.diff-changed')].map((m) => m.textContent)).toEqual([
+    expect([...container.querySelectorAll('.diff-changed')].map((m) => m.textContent)).toEqual([
       'X',
       'Y'
     ])

@@ -308,6 +308,7 @@ export function GitDiff({
       oldText={diff.oldText}
       newText={diff.newText ?? ''}
       bare
+      layout="compact"
       focus={focus}
       {...(annotations ? { annotations } : {})}
     />

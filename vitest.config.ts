@@ -88,11 +88,11 @@ export default defineConfig({
           // fiche 124), et celle du tour de table (formes courtes en saisie étroite, fiche 285) ;
           // celles des petits détails (« réduire les animations », fiche 306) ; celle de « Mon
           // activité » (libellé de période qui passe à la ligne, fiche 144) ; celle de la
-          // coloration du code, celles des cartes de travaux, des rôles et des plafonds (fiche 311) ; les autres CSS
+          // coloration du code, celles des cartes de travaux, des rôles et des plafonds (fiche 311) ; celle de la vue Git (boutons des avis, fiche 312) ; les autres CSS
           // restent vides, comme par défaut.
           css: {
             include: [
-              /src\/renderer\/src\/(styles|roundtable|motion|shortcut-badges|work-group-fold|usage-board|syntax|work-card|roles|turn-guards)\.css/
+              /src\/renderer\/src\/(styles|roundtable|motion|shortcut-badges|work-group-fold|usage-board|syntax|work-card|roles|turn-guards|git-view)\.css/
             ]
           },
           setupFiles: ['src/renderer/src/test-setup.ts'],

@@ -808,6 +808,21 @@ export type FrResources = {
     readonly unchanged_many: '{{n}} lignes inchangées'
     readonly simplified: 'Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.'
     readonly wholeLine: 'Afficher la ligne entière ({{n}} caractères)'
+    readonly sr: {
+      readonly removed: 'Retirée, ligne {{line}} :'
+      readonly added: 'Ajoutée, ligne {{line}} :'
+      readonly unchanged: 'Ligne {{line}} :'
+    }
+    readonly oldLine: 'Ligne {{line}} de l’ancienne version'
+    readonly notHighlighted: {
+      readonly many: 'Changement non surligné dans la ligne : plus de 5 000 paires dans ce fichier.'
+      readonly long: 'Changement non surligné dans la ligne : ligne de plus de 2 000 caractères.'
+    }
+    readonly layoutOnly: {
+      readonly crlf: 'Seules les fins de ligne changent (CRLF → LF).'
+      readonly blanks: 'Seuls des blancs changent (espaces, tabulations).'
+      readonly show: 'Afficher le détail'
+    }
   }
   readonly terminalView: {
     readonly truncated: '… début de la sortie omis'
@@ -2464,6 +2479,7 @@ export type FrResources = {
       readonly checkAll_other: 'cocher les {{count}}'
       readonly markers: 'marqueurs ?'
       readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
+      readonly expand: 'Agrandir le panneau ({{keys}})'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
@@ -2488,11 +2504,11 @@ export type FrResources = {
       readonly conflict_many: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
       readonly conflict_other: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
       readonly markersAt: '{{name}} (ligne {{lines}})'
-      readonly markers_one: 'Marqueurs de conflit dans {{where}} : un reste de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
-      readonly markers_many: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
-      readonly markers_other: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
+      readonly markers_one: '{{where}} : marqueurs de conflit.'
+      readonly markers_many: '{{where}} : marqueurs de conflit.'
+      readonly markers_other: '{{where}} : marqueurs de conflit.'
       readonly commitAnyway: 'Committer quand même'
-      readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche. Au prochain changement de branche, il ne sera plus retrouvable que par le reflog. Créez d’abord une branche (git switch -c <nom>), ou committez quand même.'
+      readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche.'
       readonly detachedAnyway: 'Committer quand même'
       readonly editedStale: 'Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.'
       readonly useProposal: 'Reprendre la proposition'

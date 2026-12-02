@@ -1,15 +1,23 @@
-import { ChevronDown, ChevronRight, FolderOpen, SquareArrowUpRightExit } from 'lucide-react'
-import { memo } from 'react'
+import {
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  Maximize2,
+  SquareArrowUpRightExit
+} from 'lucide-react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import type { DiffNote } from '@shared/diff-notes'
 import { dirOf, nameOf, sizeBar, stateOf } from '@shared/git-sections'
 import { countText } from '@shared/i18n/format'
+import { displayKeys } from '@shared/shortcuts'
 import { looksSecret } from '@shared/worktree-cycle'
 import { Tip } from '../../common/Menus'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
 import { GitDiff } from '../ChangesList'
 import { MiddleCut } from './MiddleCut'
+import { runMenuCommand } from '../../../useMenuCommands'
 
 /** Gestes d'une ligne, stables (voir `GitList`) : ils lisent les dernières props au moment du geste. */
 export interface RowActions {
@@ -111,6 +119,9 @@ function RowView({
   actions
 }: RowProps) {
   const { t } = useTranslation()
+  const chevron = useRef<HTMLButtonElement>(null)
+  const counts = useWholeCounts(expanded)
+  const bigDiff = useMemo(() => isBigDiff(file, diff), [file, diff])
   const name = nameOf(file.path)
   const dir = dirOf(file.path)
   const shown = file.from ? `${file.from} → ${file.path}` : file.path
@@ -149,7 +160,7 @@ function RowView({
   })
   return (
     <li
-      className={`git-file${on ? ' on' : ''}${file.status === 'deleted' ? ' gone' : ''}`}
+      className={`git-file${on ? ' on' : ''}${file.status === 'deleted' ? ' gone' : ''}${expanded ? ' open' : ''}`}
       data-testid="changes-file"
       data-path={file.path}
       data-checked={on || undefined}
@@ -173,6 +184,7 @@ function RowView({
           data-testid="changes-check"
         />
         <button
+          ref={chevron}
           type="button"
           className="git-chevron"
           tabIndex={-1}
@@ -191,7 +203,11 @@ function RowView({
           onClick={() => actions.toggle(file.path)}
           data-testid="changes-name"
         >
-          {name}
+          {/* Coupé au milieu, la fin et l'extension gardées (« account…sync.ts », 2b, revue UX 1). */}
+          <span className="git-name-stem">
+            {name.slice(0, Math.max(0, name.length - NAME_TAIL))}
+          </span>
+          <span className="git-name-tail">{name.slice(Math.max(0, name.length - NAME_TAIL))}</span>
         </button>
         {mode === 'state' ? (
           <MiddleCut className="git-dir" text={dir} testid="changes-dir" />
@@ -239,7 +255,7 @@ function RowView({
             {t('changes.git.appeared')}
           </span>
         )}
-        <span className="git-num" data-testid="git-num">
+        <span className="git-num" title={numbers} ref={counts} data-testid="git-num">
           {file.added === null ? (
             <span className="muted">{numbers}</span>
           ) : (
@@ -249,6 +265,24 @@ function RowView({
             </>
           )}
         </span>
+        {expanded && bigDiff && (
+          // Gros diff à la largeur d'ouverture (2b, revue UX 1) : agrandir le panneau d'un geste ;
+          // l'icône disparaît au-delà de 400 px, le focus revient au chevron (revue UX, 9).
+          <Tip label={t('changes.git.expand', { keys: displayKeys('⇧⌘J') })}>
+            <button
+              type="button"
+              className="icon-button small git-expand"
+              aria-label={t('changes.git.expand', { keys: displayKeys('⇧⌘J') })}
+              onClick={() => {
+                runMenuCommand('maximize-panel')
+                requestAnimationFrame(() => chevron.current?.focus())
+              }}
+              data-testid="git-expand"
+            >
+              <Maximize2 size={13} />
+            </button>
+          </Tip>
+        )}
         <span className="git-bar" title={numbers} aria-hidden>
           {Array.from({ length: 5 }, (_, i) => (
             <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
@@ -258,15 +292,9 @@ function RowView({
       {expanded && (
         <div className="changes-diff git-diff" data-testid="changes-diff">
           <div className="git-diff-path" data-testid="git-diff-path">
-            <span className="git-diff-name">
-              {shown}{' '}
-              {file.added !== null && (
-                <span className="git-nowrap">
-                  <span className="diff-added">+{countText(file.added)}</span>{' '}
-                  <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
-                </span>
-              )}
-            </span>
+            {/* Le chemin entier ; nom et compteurs sont sur la ligne collée au-dessus (2b). */}
+            {/* Une ligne, coupée au milieu (2b, « le minimum de texte ») ; entier en infobulle. */}
+            <MiddleCut className="git-diff-name" text={shown} />
             {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
             {openable && (
               <span className="git-diff-actions">
@@ -310,4 +338,47 @@ function RowView({
       )}
     </li>
   )
+}
+
+/**
+ * Les compteurs d'une ligne dépliée rétrécissent devant le nom (revue UX, 1) : un compteur qui ne
+ * tient pas est caché entier (`data-cut`), jamais coupé au milieu d'un chiffre (« +80 » pour 800).
+ */
+function useWholeCounts(active: boolean) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const box = ref.current
+    if (!active || !box) return
+    const fit = () => {
+      const right = box.getBoundingClientRect().right
+      for (const child of box.children) {
+        child.removeAttribute('data-cut')
+        if (child.getBoundingClientRect().right > right + 0.5) child.setAttribute('data-cut', '')
+      }
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return // jsdom
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [active])
+  return ref
+}
+
+/** Caractères gardés en fin de nom (l'extension et ce qui la précède). */
+const NAME_TAIL = 8
+
+/**
+ * Un diff qu'on lit mal à la largeur d'ouverture (2b) : plus de 200 lignes changées, ou une ligne
+ * qui se replierait sur plus de deux lignes à l'écran (plus de 160 caractères).
+ */
+function isBigDiff(
+  file: GitFileChange,
+  diff: GitFileDiff | { error: string } | undefined
+): boolean {
+  if ((file.added ?? 0) + (file.removed ?? 0) > 200) return true
+  if (!diff || 'error' in diff) return false
+  const longest = (text: string | null) =>
+    (text ?? '').split('\n').reduce((n, line) => Math.max(n, line.length), 0)
+  return Math.max(longest(diff.oldText), longest(diff.newText)) > 160
 }

@@ -4,11 +4,7 @@
  * dans la preuve, sur le build).
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-// `?raw` rend vide pour cette feuille dans la configuration d'essai : lue sur le disque.
-const gitView = readFileSync(join(__dirname, 'git-view.css'), 'utf8')
+import gitView from './git-view.css?raw'
 
 const body = (selector: string): string => {
   const at = gitView.indexOf(`\n${selector} {`)

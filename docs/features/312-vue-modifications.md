@@ -500,6 +500,25 @@ ADR, CHANGELOG.
   composition IME), et le focus revient à « Committer » dès qu'il se dégrise ; ses liens ont
   l'anneau commun arrondi. G4 (barre du worktree, « Committer d'abord ») : repris par la fiche 316.
 
+- 2026-12-02, incrément 2b (revue UX de la maquette, `revue-312-2b-maquette.md`, changements 1 à 9) :
+  un gros diff se lit à la largeur d'ouverture du panneau (≈ 270 px). La ligne du fichier déplié
+  colle sous la barre de l'onglet le temps de son diff, et la suivante la pousse. Le nom y est coupé
+  au milieu, sa fin et son extension gardées ; le dossier cède le premier. Les compteurs restent
+  entiers (un compteur qui ne tient pas est caché, jamais coupé au milieu). « Agrandir » est une
+  icône avec infobulle (« Agrandir le panneau (⇧⌘J) ») au-delà de 200 lignes ou d'une ligne de plus
+  de 160 caractères, sous 400 px ; après, le focus revient au chevron. Le diff compact a un seul
+  défilement (celui du panneau), les lignes repliées avec un retrait suspendu, une colonne de
+  numéros (aucun sur une ligne retirée, l'ancien en infobulle ; 11 px, `--text-2` sur les lignes
+  colorées), un filet de couleur. Retirée et ajoutée de même rang alternent par paires dans un bloc
+  de même taille ; les jetons qui diffèrent sont en `<del>` barré et `<ins>` souligné, sur des
+  jetons `--diff-mark-old/new` dérivés à 25 % (un seul style avec F13). Le surligné est borné
+  (2 000 caractères par paire, 5 000 paires par fichier, 400 jetons par côté, 60 % de ligne changée,
+  coupé avant la sous-suite commune quand les deux lignes n'ont rien en commun) ; une empreinte
+  changée ne surligne que ses caractères. Seules les fins de ligne ou des blancs changés : une
+  phrase et « Afficher le détail ». La copie rend l'ordre de git avec les signes ; le lecteur
+  d'écran entend « Retirée, ligne 141 : ». Essai de coût en opérations (10 000 lignes) et essai de
+  cascade (`diff-compact-css.test.ts`).
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
@@ -535,3 +554,12 @@ ADR, CHANGELOG.
   raccourcis de l'interface (« Vue Git : … »).
 - **Feuille de route** : elle disait « gitmoji toujours proposé » ; la décision D4 (gitmoji
   désactivé par défaut) l'emporte.
+- **2b, la vue Git seulement** : la mise en page compacte (paires alternées, une colonne de
+  numéros, lignes repliées) est celle de la vue Git ; les diffs du fil et de « Conversation »
+  gardent leur tableau. Le surligné dans la ligne et ses jetons sont communs.
+- **2b, seconde ligne du fichier** : sous la ligne collée reste une ligne avec le chemin entier et
+  « Ouvrir » / « Finder » (ses compteurs sont partis sur la ligne collée) ; pas de second chevron.
+- **2b, retrait suspendu** plafonné à 40 caractères d'indentation (la revue disait la moitié de la
+  largeur ; le CSS prend le plus petit des deux).
+- **2b, « Agrandir »** : « une ligne repliée sur plus de deux lignes à l'écran » est approché par
+  « une ligne de plus de 160 caractères » (calculé sans mise en page).

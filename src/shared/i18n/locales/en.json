@@ -758,7 +758,22 @@
     "unchanged_one": "{{n}} unchanged line",
     "unchanged_other": "{{n}} unchanged lines",
     "simplified": "File changed too much for a line-by-line comparison: the old version is shown, then the new one.",
-    "wholeLine": "Show the whole line ({{n}} characters)"
+    "wholeLine": "Show the whole line ({{n}} characters)",
+    "sr": {
+      "removed": "Removed, line {{line}}:",
+      "added": "Added, line {{line}}:",
+      "unchanged": "Line {{line}}:"
+    },
+    "oldLine": "Line {{line}} of the old version",
+    "notHighlighted": {
+      "many": "Change not highlighted within the line: more than 5,000 pairs in this file.",
+      "long": "Change not highlighted within the line: line longer than 2,000 characters."
+    },
+    "layoutOnly": {
+      "crlf": "Only line endings change (CRLF → LF).",
+      "blanks": "Only whitespace changes (spaces, tabs).",
+      "show": "Show the details"
+    }
   },
   "terminalView": {
     "truncated": "… start of output omitted",
@@ -2396,7 +2411,8 @@
       "checkAll_one": "check the file",
       "checkAll_other": "check all {{count}}",
       "markers": "markers?",
-      "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm."
+      "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
+      "expand": "Expand panel ({{keys}})"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",
@@ -2417,10 +2433,10 @@
       "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
       "conflict_other": "{{names}} have conflicts: nothing can be committed until they are resolved.",
       "markersAt": "{{name}} (line {{lines}})",
-      "markers_one": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
-      "markers_other": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
+      "markers_one": "{{where}}: conflict markers.",
+      "markers_other": "{{where}}: conflict markers.",
       "commitAnyway": "Commit anyway",
-      "detached": "Detached HEAD: this commit won’t be on any branch. After the next branch switch, only the reflog will find it. Create a branch first (git switch -c <name>), or commit anyway.",
+      "detached": "Detached HEAD: this commit won’t be on any branch.",
       "detachedAnyway": "Commit anyway",
       "editedStale": "The checked files changed since you edited the message: it may no longer match them.",
       "useProposal": "Use the suggestion",
