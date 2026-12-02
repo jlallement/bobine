@@ -421,3 +421,20 @@ l'analyse des enveloppes lit les commandes et les tournures de zsh d'un seul pas
 - Rejeux : `proof-fix.mts` (zsh et bash) sans contournement ; `legit*.mts` sans nouvelle commande
   demandée (les cinq messages de `legit3.mts` passent) ; `diff.mts` sur 152 355 commandes face à
   `b9e00030` : aucune plus lâche, 6 « autres » au lieu de 22.
+
+### 2026-12-02 — méthode de durée en temps processeur
+
+Le `verify` d'intégration a montré l'autre sens du défaut : sous une charge de 58, l'essai de la
+méthode a mesuré une lecture **quadratique** à × 5,6, donc passée pour linéaire. En temps écoulé,
+une interruption tombée sur une seule des deux tailles fausse le rapport dans un sens ou dans
+l'autre, quelles que soient les fenêtres. `growth()` mesure désormais le **temps processeur du fil**
+(`process.threadCpuUsage`, Node 24 et plus) : le temps passé à attendre le processeur ne compte
+plus. Mêmes lectures enchaînées pour les deux tailles (la courte dure quelques millisecondes),
+neuf mesures de chaque taille intercalées, le minimum de chacune ; plus de nouvelle tentative. Le
+seuil (× 10) et le plafond (500 ms) sont inchangés.
+
+Preuve sous charge (douze `yes` en parallèle, arrêtés ensuite par leur PID, charge de 23 à 49) :
+`linear-time.test.ts` 20 fois, puis ce fichier avec `command-wrappers.test.ts` et
+`command-wrappers-hunt.test.ts` 20 fois (479 essais) : **0 échec** dans les deux sens. Rapports
+mesurés sous cette charge : 3,5 à 5,6 pour les lectures de la fiche 318, 15,5 pour la lecture
+quadratique de l'essai.
