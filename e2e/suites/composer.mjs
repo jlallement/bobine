@@ -257,8 +257,15 @@ export async function composerSuite(scheme) {
       check(!bar.modelCut && !bar.agentCut && !bar.othersCut, '… et aucun nom tronqué')
       await ui.shot('composer-4-barre-large')
 
-      // Demi-écran : repli, sans rien tronquer.
+      // Demi-écran : repli, sans rien tronquer. La barre se mesure deux fois (largeur, puis rendu
+      // de React) : on attend qu'elle soit posée.
       await ui.viewport(760)
+      await ui
+        .waitFor(
+          `(() => { const b = ${barState}; return !b.modelCut || b.fold.includes('mode') })()`,
+          3000
+        )
+        .catch(() => {})
       bar = await ui.ev(barState)
       check(
         !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold.includes('mode') : true),
