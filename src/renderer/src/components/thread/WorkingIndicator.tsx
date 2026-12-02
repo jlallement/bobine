@@ -7,6 +7,7 @@ import {
   currentActivity,
   currentStepId,
   elapsedLabel,
+  NOTHING_SINCE_MS,
   quietLabel,
   settledActivity
 } from '@shared/activity'
@@ -95,6 +96,8 @@ export function WorkingIndicator({
   // Agent qui se tait : la roue de l'app, pas la bobine d'accent de l'attente de l'utilisateur, et
   // ce qui est vrai (« Rien reçu de l'agent depuis 1 min », chasse 1.4, revue UI).
   const quiet = silent || activity.kind === 'quiet'
+  // « Rien reçu de l'agent depuis 1 min » dit déjà une durée : pas une seconde à côté (revue UI v3).
+  const nothingSince = quiet && now - changedAt >= NOTHING_SINCE_MS
   // L'étape en plus petit, seulement si elle n'est pas le tour entier ; après le tour, le temps
   // depuis l'envoi seul : celui de l'étape ne dirait rien (fiche 255).
   const step =
@@ -117,13 +120,15 @@ export function WorkingIndicator({
         {silent ? quietLabel(now - changedAt) : activityLabel(activity)}
       </span>
       {/* Les durées changent chaque seconde : visibles, pas annoncées (fiche 304). */}
-      <span
-        className="working-time"
-        aria-hidden="true"
-        title={t('activity.turnStarted', { elapsed: elapsedLabel(now - start) })}
-      >
-        {elapsedLabel(now - start)}
-      </span>
+      {!nothingSince && (
+        <span
+          className="working-time"
+          aria-hidden="true"
+          title={t('activity.turnStarted', { elapsed: elapsedLabel(now - start) })}
+        >
+          {elapsedLabel(now - start)}
+        </span>
+      )}
       {step && (
         <span
           className="working-step"

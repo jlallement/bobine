@@ -156,6 +156,8 @@ describe('ce que dit l’indicateur (base)', () => {
     expect(screen.queryByTestId('spool-mark')).toBeNull()
     wait(60_000)
     expect(label()).toBe('Rien reçu de l’agent depuis 1 min')
+    // Une seule durée (revue UI v3) : pas « depuis 1 min · 1 min 08 ».
+    expect(elapsed()).toBeUndefined()
     // Le texte reprend : « Écrit… » revient.
     const more = { ...agent(2), text: 'Encore du texte' } as TranscriptItem
     view.rerender(<WorkingIndicator conversationId="c-muet" items={[user(1), more]} />)
