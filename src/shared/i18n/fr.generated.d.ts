@@ -2337,10 +2337,10 @@ export type FrResources = {
       readonly revealLabel: 'Afficher le worktree de « {{title}} » dans le Finder'
       readonly editorLabel: 'Ouvrir le worktree de « {{title}} » dans {{editor}}'
     }
-    readonly noTotals: 'sans totaux'
-    readonly someNoTotals_one: '{{count}} sans totaux'
-    readonly someNoTotals_many: '{{count}} sans totaux'
-    readonly someNoTotals_other: '{{count}} sans totaux'
+    readonly noTotals: 'sans compte de lignes'
+    readonly someNoTotals_one: '{{count}} sans compte de lignes'
+    readonly someNoTotals_many: '{{count}} sans compte de lignes'
+    readonly someNoTotals_other: '{{count}} sans compte de lignes'
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
@@ -5250,7 +5250,7 @@ export type FrResources = {
   readonly scheduled: {
     readonly title: 'Tâches planifiées'
     readonly intro: 'À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne. Vous êtes prévenu à la fin ; l’exécution est rangée dans la barre latérale.'
-    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
     readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde le Mac éveillé.'
     readonly new: 'Nouvelle tâche'
     readonly empty: 'Aucune tâche planifiée'
@@ -6439,7 +6439,7 @@ export type FrResources = {
         }
       }
       readonly scheduled: {
-        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
         readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde l’ordinateur éveillé.'
       }
       readonly onboarding: {

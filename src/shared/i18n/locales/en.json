@@ -5195,7 +5195,7 @@
   "scheduled": {
     "title": "Scheduled tasks",
     "intro": "When a task is due, Bobine opens a new conversation and sends the instruction. You are notified when it ends; the run is filed in the sidebar.",
-    "openOnly": "Tasks only run while Bobine is open. Missed runs (Mac asleep, app closed) are not replayed: at most one catch-up run.",
+    "openOnly": "Tasks only run while Bobine is open. Missed runs (Mac asleep, app closed) are not replayed one by one: a task set to catch up runs once, when Bobine is back.",
     "keepAwake": "During a run, “Prevent sleep” (Settings › General) keeps the Mac awake.",
     "new": "New task",
     "empty": "No scheduled tasks",
@@ -6387,7 +6387,7 @@
         }
       },
       "scheduled": {
-        "openOnly": "Tasks only run while Bobine is open. Missed runs (computer asleep, app closed) are not replayed: at most one catch-up run.",
+        "openOnly": "Tasks only run while Bobine is open. Missed runs (computer asleep, app closed) are not replayed one by one: a task set to catch up runs once, when Bobine is back.",
         "keepAwake": "During a run, “Prevent sleep” (Settings › General) keeps the computer awake."
       },
       "onboarding": {

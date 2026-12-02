@@ -57,6 +57,12 @@ describe('ressources de traduction', () => {
       for (const [key, text] of texts) expect([key, /J[ée]r[ôo]me/.test(text)]).toEqual([key, false])
     })
 
+    it(`${language} : ni phrase qui se contredit, ni jargon relevés à la chasse 1.4`, () => {
+      // Tâches planifiées (n° 15) : « pas rejouées : au plus un rattrapage » ; pied du tour (n° 17).
+      const said = /pas rejouées\s*:\s*au plus|not replayed: at most|sans totaux/
+      for (const [key, text] of texts) expect([key, said.test(text)]).toEqual([key, false])
+    })
+
     it(`${language} : chaque pluriel a toutes les formes de la langue, rien de plus`, () => {
       // Sans l'une d'elles, i18next affiche la clé (en français : « many » pour 1 000 000).
       const expected = [...new Intl.PluralRules(language).resolvedOptions().pluralCategories].sort()

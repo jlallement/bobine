@@ -2377,10 +2377,10 @@
       "revealLabel": "Afficher le worktree de « {{title}} » dans le Finder",
       "editorLabel": "Ouvrir le worktree de « {{title}} » dans {{editor}}"
     },
-    "noTotals": "sans totaux",
-    "someNoTotals_one": "{{count}} sans totaux",
-    "someNoTotals_many": "{{count}} sans totaux",
-    "someNoTotals_other": "{{count}} sans totaux",
+    "noTotals": "sans compte de lignes",
+    "someNoTotals_one": "{{count}} sans compte de lignes",
+    "someNoTotals_many": "{{count}} sans compte de lignes",
+    "someNoTotals_other": "{{count}} sans compte de lignes",
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
     "someBinary_other": "{{count}} binaires",
@@ -5431,7 +5431,7 @@
   "scheduled": {
     "title": "Tâches planifiées",
     "intro": "À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne. Vous êtes prévenu à la fin ; l’exécution est rangée dans la barre latérale.",
-    "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.",
+    "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.",
     "keepAwake": "Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde le Mac éveillé.",
     "new": "Nouvelle tâche",
     "empty": "Aucune tâche planifiée",
@@ -6653,7 +6653,7 @@
         }
       },
       "scheduled": {
-        "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.",
+        "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.",
         "keepAwake": "Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde l’ordinateur éveillé."
       },
       "onboarding": {
