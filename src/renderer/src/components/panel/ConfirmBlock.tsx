@@ -87,18 +87,17 @@ export function ConfirmBlock({
         </span>
       )}
       {losing && (
-        <span className="confirm-block-losses" id={`${id}-losses`}>
+        // Revue C v4 V5 : une pause entre deux pertes au lecteur d'écran, par une liste ; plus de
+        // « . » caché, qui se voyait seul sur sa ligne (recette 1.4 finale).
+        <span className="confirm-block-losses" id={`${id}-losses`} role="list">
           {losses.map((loss) => (
             <span
               key={loss.id}
+              role="listitem"
               className="confirm-block-loss"
               data-testid={`${idPrefix}-${loss.id}`}
             >
               {loss.text}
-              {/* Revue C v4 V5 : le lecteur d'écran marque une pause entre deux pertes. */}
-              {!(typeof loss.text === 'string' && /[.!?:]$/.test(loss.text)) && (
-                <span className="sr-only">.</span>
-              )}
             </span>
           ))}
         </span>

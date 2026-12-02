@@ -4115,6 +4115,7 @@ export type FrResources = {
     readonly stillWriting_other: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly stillWriting_many: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly leftAside: 'Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre.'
+    readonly locked: 'Worktree verrouillé (git worktree lock) : rien n’est effacé.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4595,9 +4596,9 @@ export type FrResources = {
       readonly stashRestored_one: 'Votre modification mise de côté est revenue.'
       readonly stashRestored_other: 'Vos {{count}} modifications mises de côté sont revenues.'
       readonly stashRestored_many: 'Vos {{count}} modifications mises de côté sont revenues.'
-      readonly stashFailed: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash ({{ref}}). Pour les reprendre et résoudre le conflit vous-même : {{command}}'
-      readonly stashDirty: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}), et le dossier n’a pas pu être remis exactement comme après la fusion : vérifiez-le avant de committer. Elles sont intactes dans git stash : {{command}}'
-      readonly stashKept: 'Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).'
+      readonly stashFailed: 'Mise de côté pas revenue ({{files}}) : intacte dans git stash. Pour la reprendre : {{command}}'
+      readonly stashDirty: 'Mise de côté pas revenue ({{files}}), dossier à vérifier avant de committer : intacte dans git stash. Pour la reprendre : {{command}}'
+      readonly stashKept: 'Mise de côté pas revenue : intacte dans git stash. Pour la reprendre : {{command}}'
       readonly left_one: '{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.'
       readonly left_many: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
       readonly left_other: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'

@@ -4285,7 +4285,8 @@
     "stillWriting_one": "Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
     "stillWriting_other": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
     "stillWriting_many": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
-    "leftAside": "Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre."
+    "leftAside": "Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre.",
+    "locked": "Worktree verrouillé (git worktree lock) : rien n’est effacé."
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4768,9 +4769,9 @@
       "stashRestored_one": "Votre modification mise de côté est revenue.",
       "stashRestored_other": "Vos {{count}} modifications mises de côté sont revenues.",
       "stashRestored_many": "Vos {{count}} modifications mises de côté sont revenues.",
-      "stashFailed": "Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash ({{ref}}). Pour les reprendre et résoudre le conflit vous-même : {{command}}",
-      "stashDirty": "Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}), et le dossier n’a pas pu être remis exactement comme après la fusion : vérifiez-le avant de committer. Elles sont intactes dans git stash : {{command}}",
-      "stashKept": "Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).",
+      "stashFailed": "Mise de côté pas revenue ({{files}}) : intacte dans git stash. Pour la reprendre : {{command}}",
+      "stashDirty": "Mise de côté pas revenue ({{files}}), dossier à vérifier avant de committer : intacte dans git stash. Pour la reprendre : {{command}}",
+      "stashKept": "Mise de côté pas revenue : intacte dans git stash. Pour la reprendre : {{command}}",
       "left_one": "{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.",
       "left_many": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",
       "left_other": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",

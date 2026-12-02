@@ -70,6 +70,11 @@ interface Props {
   onMaximize: (maximized: boolean) => void
   /** Agrandi : ce que fait l'agent de la conversation, qu'on ne voit plus. */
   agentStatus?: 'busy' | 'request'
+  /**
+   * Recette 1.4 finale : une demande qui n'est qu'un blocage (connexion, quota) n'écrit rien ;
+   * la vue Git ne la compte pas comme un tour.
+   */
+  agentBlocked?: boolean
   /** Ouvre le terminal du panneau (vue Git : passer la main sans éditeur, fiche 312). */
   onShowTerminal?: () => void
   /** Réduit le panneau pour revenir au fil (clic sur l'état de l'agent). */
@@ -159,6 +164,7 @@ export function SidePanel({
   maximized,
   onMaximize,
   agentStatus,
+  agentBlocked,
   onShowTerminal,
   onShowConversation,
   onShowSidebar,
@@ -414,7 +420,7 @@ export function SidePanel({
               {...(workspace ? { workspace } : {})}
               {...(onSendDiffNotes ? { onSendNotes: onSendDiffNotes } : {})}
               childWorktrees={childWorktrees}
-              agentStatus={agentStatus}
+              agentStatus={writingStatus(agentStatus, agentBlocked)}
               onShowTerminal={onShowTerminal}
               onReview={onReview}
               onOpenFile={openFileOf(files)}
@@ -606,4 +612,12 @@ export function PlanProgress({ entries }: { entries: { status: string }[] }) {
       </div>
     </div>
   )
+}
+
+/** Ce que la vue Git compte comme un tour : pas la « demande » d'un agent bloqué (connexion). */
+function writingStatus(
+  status: 'busy' | 'request' | undefined,
+  blocked: boolean | undefined
+): 'busy' | 'request' | undefined {
+  return status === 'request' && blocked ? undefined : status
 }

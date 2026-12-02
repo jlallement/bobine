@@ -60,6 +60,19 @@ function cleanupCall(id: string, info: WorktreeCycleView) {
   return seen ? api.cleanup(id, seen) : api.cleanup(id)
 }
 
+/** Revue C (G3) : le refus « dossier principal » relu après « Annuler ». */
+function rereadMainDirty(id: string, show: (value: MainDirty | null) => void): void {
+  void window.api.worktree
+    .mainDirty(id)
+    .then(show)
+    .catch(() => {})
+}
+
+/** Recette 1.4 finale (w1) : « Nettoyer » refusé (`undefined`), la question se ferme. */
+async function closeOnRefusal(done: Promise<unknown>, close: () => void): Promise<void> {
+  if (!(await done)) close()
+}
+
 /** Le côté de ce fichier est choisi : il sort du formulaire des conflits (fiche 301). */
 function dropConflict(mode: Mode | null, file: string): Mode | null {
   return mode?.kind === 'conflicts' ? { kind: 'conflicts', ...withoutFile(mode, file) } : mode
@@ -297,6 +310,7 @@ export function WorktreeBar({
   const shownNote = undoableHere(noteOrReview(note, info), info)
   const mergeHint = mergeReason(info, t)
 
+  const close = () => setMode(null)
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
       {/* Revue C v4 V5 : « Fusionné dans main. » une fois — la note de la fusion le dit déjà. */}
@@ -310,8 +324,13 @@ export function WorktreeBar({
           live={info}
           remoteToo={prMerged}
           busy={busy !== null}
-          onClose={() => setMode(null)}
-          confirm={(shown) => run('cleanup', () => cleanupCall(conversationId, shown))}
+          onClose={close}
+          confirm={(shown) =>
+            closeOnRefusal(
+              run('cleanup', () => cleanupCall(conversationId, shown)),
+              close
+            )
+          }
         />
       ) : (
         !abortAsking && (
@@ -391,12 +410,7 @@ export function WorktreeBar({
           conversationId={conversationId}
           dirty={mainDirty}
           busy={busy !== null}
-          onReread={() =>
-            void api
-              .mainDirty(conversationId)
-              .then((again) => setMainDirty(again))
-              .catch(() => {})
-          }
+          onReread={() => rereadMainDirty(conversationId, setMainDirty)}
           onCommit={async (message, files, left) => {
             // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion, puis remis.
             // Fiche 287 : un seul appel, le main ne committe que si rien ne refuse la fusion.

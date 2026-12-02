@@ -180,3 +180,31 @@ describe('retrait de l’entrée après la remise (revue A finale de la 316)', (
     expect(readFileSync(join(root, 'b.txt'), 'utf8')).toBe('le travail d’un autre\n')
   })
 })
+
+describe('remise bloquée par un fichier que la fusion a écrit (recette 1.4 finale, f1)', () => {
+  it('le fichier en cause est nommé, la commande pour reprendre donnée', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'stash-316-f1-')))
+    dirs.push(root)
+    writeFileSync(join(root, 'a.txt'), 'a\n')
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '.')
+    git(root, 'commit', '-qm', 'init')
+    mkdirSync(join(root, 'docs'))
+    writeFileSync(join(root, 'docs', 'aide.md'), 'mon texte\n')
+    const handle = await stashPush(gitIn(root), root, 'c1', 'bobine: avant fusion', 1)
+    if (!handle) throw new Error('rien de mis de côté')
+    // La fusion écrit le même chemin.
+    mkdirSync(join(root, 'docs'), { recursive: true })
+    writeFileSync(join(root, 'docs', 'aide.md'), 'celui de la fusion\n')
+    git(root, 'add', '.')
+    git(root, 'commit', '-qm', 'fusion')
+    const outcome = await stashRestore(gitIn(root), handle)
+    expect(outcome).toMatchObject({
+      restored: false,
+      conflicts: ['docs/aide.md'],
+      command: `git stash apply ${handle.hash}`
+    })
+    expect(readFileSync(join(root, 'docs', 'aide.md'), 'utf8')).toBe('celui de la fusion\n')
+    expect(git(root, 'stash', 'list', '--format=%H')).toBe(handle.hash)
+  })
+})

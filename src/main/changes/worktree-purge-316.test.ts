@@ -182,9 +182,14 @@ describe('revues A et C de l’incrément 3 (I1, H1)', () => {
   it('C : un renommage retour raté est dit, jamais avalé ; le dossier reste visible et refusé', async () => {
     const root = repo()
     const path = locked(root)
+    // Recette 1.4 finale (w1) : un worktree déjà verrouillé est refusé d'avance ; ici le verrou
+    // arrive après cette lecture (un autre outil), pendant la fenêtre de mise de côté.
+    git(root, 'worktree', 'unlock', path)
+    const record = join(root, '.git', 'worktrees', 'w1', 'locked')
     // Le chemin d'origine se remplit pendant la fenêtre de mise de côté : le retour échoue.
     const blocking: Run = (file, args, options) => {
       if (args.includes('remove') && args.includes(path)) {
+        writeFileSync(record, 'un autre outil\n')
         mkdirSync(path, { recursive: true })
         writeFileSync(join(path, 'occupe.txt'), 'x\n')
       }
@@ -198,6 +203,28 @@ describe('revues A et C de l’incrément 3 (I1, H1)', () => {
     const [left] = await worktrees.leftoverPurges(root)
     expect(left?.block).toBe('registered')
     expect(existsSync(join(left?.path ?? '', 'travail.txt'))).toBe(true)
+  })
+})
+
+describe('« Nettoyer » un worktree verrouillé (recette 1.4 finale, w1)', () => {
+  it('refusé d’avance en une ligne traduite ; rien ne bouge, git l’enregistre toujours', async () => {
+    const root = repo()
+    const path = join(root, '.worktrees', 'w1')
+    git(root, 'worktree', 'add', '-q', '-b', 'bobine/w1', path)
+    writeFileSync(join(path, 'travail.txt'), 'unique\n')
+    git(root, 'worktree', 'lock', '--reason', 'recette', path)
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const info = { root, path, branch: 'bobine/w1', base: git(root, 'rev-parse', 'HEAD') }
+    const refused = worktrees.remove(info, {
+      by: 'c1',
+      seen: (await worktrees.status(info)).print ?? ''
+    })
+    await expect(refused).rejects.toThrow(
+      /^Worktree verrouillé \(git worktree lock\)\s:\srien n’est effacé\.$/
+    )
+    expect(existsSync(join(path, 'travail.txt'))).toBe(true)
+    expect(await leftovers(root)).toEqual([])
+    expect(git(root, 'worktree', 'list', '--porcelain')).toContain('locked recette')
   })
 })
 

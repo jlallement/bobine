@@ -81,13 +81,13 @@ describe('« Nettoyer » un gros worktree (revue finale C, F1)', () => {
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('un\n')
   }, 120_000)
 
-  it('verrouillé : `worktree remove` dépasse son délai ; rien n’a bougé, et c’est dit en clair', async () => {
+  it('verrouillé : refusé d’avance (recette 1.4 finale, w1) ; rien n’a bougé, et c’est dit en clair', async () => {
     const { root, worktrees, info, print } = await bigWorktree(1_000)
     git(root, 'worktree', 'lock', info.path)
     const before = readdirSync(join(info.path, 'node_modules')).length
     await expect(
       worktrees.remove(info, { ...(print ? { seen: print } : {}), by: 'c1' })
-    ).rejects.toThrow(/a pris trop de temps/)
+    ).rejects.toThrow(/Worktree verrouillé/)
     expect(readdirSync(join(info.path, 'node_modules')).length).toBe(before)
     expect(git(root, 'worktree', 'list', '--porcelain')).toContain(info.path)
     expect(git(root, 'branch', '--list', info.branch)).not.toBe('')
