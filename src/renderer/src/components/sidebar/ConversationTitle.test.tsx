@@ -174,13 +174,12 @@ describe('titre d’une branche dans l’en-tête (chasse 1.4, n° 10)', () => {
     const title = screen.getByTestId('title-menu')
     expect(title.querySelector('.main-title-text')?.textContent).toBe('Corriger le parseur')
     expect(screen.getByTestId('title-branch-mark').textContent).toBe('· branche')
-    // En-tête étroit (640 px) : l'origine n'est plus écrite, la marque la dit dans son infobulle.
-    expect(screen.getByTestId('title-branch-mark').title).toBe(
+    // En-tête sans place : l'origine n'est plus écrite, la marque la dit dans son infobulle.
+    fireEvent.pointerMove(screen.getByTestId('title-branch-mark'), { pointerType: 'mouse' })
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe(
       i18next.t('conversationTitle.branchMarkTitle', { title: 'Corriger le parseur' })
     )
-    expect(styles).toMatch(
-      /@container main-header \(max-width: 480px\) \{\s*\.main-title-origin\.branch-origin \{\s*display: none;/
-    )
+    expect(styles).toMatch(/\.main-title-origin\[data-hidden\] \{\s*display: none;/)
   })
 
   it('l’origine ne redit pas « branche » quand le titre le dit déjà', () => {

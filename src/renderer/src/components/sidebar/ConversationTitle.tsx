@@ -6,6 +6,8 @@ import { ConversationMenuItems, type ConversationActions } from './ConversationM
 import { useTranslation } from 'react-i18next'
 import { isComposing } from '../../ime'
 import { branchBase } from '@shared/branch'
+import { Tip } from '../common/Menus'
+import { useOriginFit } from './useOriginFit'
 
 /**
  * Titre de la conversation dans la barre de titre (fiche 049), aligné à gauche : un clic ouvre le
@@ -132,19 +134,29 @@ export function BranchOrigin({
   const label = short
     ? t('conversationTitle.from', values)
     : t('conversationTitle.branchFrom', values)
+  // Faute de place dans l'en-tête, l'origine se cache : « · branche » la dit dans son infobulle.
+  const { ref, hidden: off } = useOriginFit<HTMLButtonElement & HTMLSpanElement>(label)
+  const hidden = off ? { 'data-hidden': '' } : {}
   if (!current) {
     return (
-      <span className="main-title-origin branch-origin" data-testid="title-branch-origin">
+      <span
+        ref={ref}
+        className="main-title-origin branch-origin"
+        data-testid="title-branch-origin"
+        {...hidden}
+      >
         {label}
       </span>
     )
   }
   return (
     <button
+      ref={ref}
       className="main-title-origin branch-origin no-drag"
       title={t('conversationTitle.branchFromTitle')}
       onClick={() => onSelect(current.id)}
       data-testid="title-branch-origin"
+      {...hidden}
     >
       {label}
     </button>
@@ -154,7 +166,7 @@ export function BranchOrigin({
 /**
  * Titre de la barre : celui d'une branche garde sa marque « · branche » entière, le reste se coupe
  * avant elle (revue UI, chasse 1.4, n° 10 : deux titres presque identiques dans la barre). La marque
- * dit d'où vient la branche dans son infobulle : en-tête étroit, l'origine n'y est plus écrite.
+ * dit d'où vient la branche dans son infobulle : en-tête sans place, l'origine n'y est plus écrite.
  */
 function TitleText({ title, origin }: { title: string; origin?: string }) {
   const { t } = useTranslation()
@@ -165,13 +177,11 @@ function TitleText({ title, origin }: { title: string; origin?: string }) {
   return (
     <>
       <span className="main-title-text">{base}</span>
-      <span
-        className="main-title-mark"
-        title={t('conversationTitle.branchMarkTitle', { title: origin })}
-        data-testid="title-branch-mark"
-      >
-        · {title.slice(base.length + 3)}
-      </span>
+      <Tip label={t('conversationTitle.branchMarkTitle', { title: origin })} side="bottom">
+        <span className="main-title-mark" data-testid="title-branch-mark">
+          · {title.slice(base.length + 3)}
+        </span>
+      </Tip>
     </>
   )
 }
