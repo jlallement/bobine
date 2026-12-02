@@ -220,6 +220,10 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(quick.textContent).toBe('tout décocher')
     fireEvent.click(quick)
     expect(box('notes.md').checked).toBe(false)
+    // Une section d'un seul fichier : pas « cocher les 1 » (chasse 1.4, F2).
+    expect(within(section('state:deleted')).getByTestId('git-section-quick').textContent).toBe(
+      'cocher le fichier'
+    )
   })
 
   it('une section de plus de 20 lignes est repliée : « cocher les N » et sa case grisés (D3)', () => {

@@ -819,7 +819,8 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       fireEvent.click(screen.getByTestId('changes-revert-confirm'))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent?.replace(/\u00a0/g, ' ')).toBe(
-        'Fichier modifié depuis (ou supprimé) : non touché.'
+        // Le fichier nommé, ce qui s'est passé, et qui n'a rien touché (chasse 1.4, F10).
+        'README.md a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
       )
     })
   })

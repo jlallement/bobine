@@ -920,7 +920,7 @@
       "revertFailed": "Impossible de remettre {{file}} dans son état d’avant.",
       "untouched": "{{file}} n’a pas été touché : {{why}}.",
       "why": {
-        "conflict": "il a été modifié depuis (ou supprimé)",
+        "conflict": "il a changé depuis la modification de l’agent (ou a été supprimé)",
         "outside": "il est hors du dossier de la conversation",
         "unchanged": "il est déjà dans son état d’avant la conversation"
       },
@@ -2354,8 +2354,8 @@
     "binary": "Fichier binaire : pas de diff.",
     "tooLarge": "Fichier trop gros pour être affiché.",
     "revertFailed": {
-      "conflict": "Fichier modifié depuis (ou supprimé) : non touché.",
-      "outside": "Fichier hors du dossier de la conversation : non touché.",
+      "conflict": "{{file}} a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.",
+      "outside": "{{file}} est hors du dossier de la conversation : Bobine ne l’a pas remis.",
       "failed": "Impossible de remettre le fichier dans son état d’avant."
     },
     "files_one": "{{count}} fichier",
@@ -2455,7 +2455,6 @@
         "conflict": "En conflit"
       },
       "root": "(racine)",
-      "checkAll": "cocher les {{count}}",
       "uncheckAll": "tout décocher",
       "unfoldToCheck": "Dépliez pour cocher",
       "noAll": "Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.",
@@ -2494,7 +2493,10 @@
       "dropped_many": "{{names}} n’ont plus de modification : décochés.",
       "dropped_other": "{{names}} n’ont plus de modification : décochés.",
       "conflict": "en conflit",
-      "conflictHint": "Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser »."
+      "conflictHint": "Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».",
+      "checkAll_one": "cocher le fichier",
+      "checkAll_many": "cocher les {{count}}",
+      "checkAll_other": "cocher les {{count}}"
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",

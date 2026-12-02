@@ -56,7 +56,15 @@ export function useChangeActions(
       .then((outcome) => {
         if (outcome === 'restored' || outcome === 'unchanged') {
           setRevertedBy((all) => ({ ...all, [key]: new Set(all[key]).add(path) }))
-        } else setError(isRevertFailure(outcome) ? t(`changes.revertFailed.${outcome}`) : outcome)
+        } else
+          setError(
+            isRevertFailure(outcome)
+              ? // Le fichier nommé (F10) : ce qui a changé, et que Bobine ne l'a pas touché.
+                t(`changes.revertFailed.${outcome}`, {
+                  file: path.slice(path.lastIndexOf('/') + 1)
+                })
+              : outcome
+          )
         refresh()
       })
       .catch((e: unknown) => setError(ipcErrorText(e)))

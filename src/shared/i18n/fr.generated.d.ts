@@ -906,7 +906,7 @@ export type FrResources = {
       readonly revertFailed: 'Impossible de remettre {{file}} dans son état d’avant.'
       readonly untouched: '{{file}} n’a pas été touché : {{why}}.'
       readonly why: {
-        readonly conflict: 'il a été modifié depuis (ou supprimé)'
+        readonly conflict: 'il a changé depuis la modification de l’agent (ou a été supprimé)'
         readonly outside: 'il est hors du dossier de la conversation'
         readonly unchanged: 'il est déjà dans son état d’avant la conversation'
       }
@@ -2314,8 +2314,8 @@ export type FrResources = {
     readonly binary: 'Fichier binaire : pas de diff.'
     readonly tooLarge: 'Fichier trop gros pour être affiché.'
     readonly revertFailed: {
-      readonly conflict: 'Fichier modifié depuis (ou supprimé) : non touché.'
-      readonly outside: 'Fichier hors du dossier de la conversation : non touché.'
+      readonly conflict: '{{file}} a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
+      readonly outside: '{{file}} est hors du dossier de la conversation : Bobine ne l’a pas remis.'
       readonly failed: 'Impossible de remettre le fichier dans son état d’avant.'
     }
     readonly files_one: '{{count}} fichier'
@@ -2412,7 +2412,6 @@ export type FrResources = {
         readonly conflict: 'En conflit'
       }
       readonly root: '(racine)'
-      readonly checkAll: 'cocher les {{count}}'
       readonly uncheckAll: 'tout décocher'
       readonly unfoldToCheck: 'Dépliez pour cocher'
       readonly noAll: 'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
@@ -2452,6 +2451,9 @@ export type FrResources = {
       readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
       readonly conflict: 'en conflit'
       readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
+      readonly checkAll_one: 'cocher le fichier'
+      readonly checkAll_many: 'cocher les {{count}}'
+      readonly checkAll_other: 'cocher les {{count}}'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

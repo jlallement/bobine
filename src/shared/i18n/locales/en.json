@@ -866,7 +866,7 @@
       "revertFailed": "Couldn’t restore {{file}} to its previous state.",
       "untouched": "{{file}} was left untouched: {{why}}.",
       "why": {
-        "conflict": "it changed since (or was deleted)",
+        "conflict": "it changed after the agent’s edit (or was deleted)",
         "outside": "it is outside the conversation’s folder",
         "unchanged": "it is already in its state before the conversation"
       },
@@ -2256,8 +2256,8 @@
     "binary": "Binary file: no diff.",
     "tooLarge": "File too large to show.",
     "revertFailed": {
-      "conflict": "File changed since (or deleted): left untouched.",
-      "outside": "File outside the conversation’s folder: left untouched.",
+      "conflict": "{{file}} changed after the agent’s edit (or was deleted): Bobine didn’t put it back.",
+      "outside": "{{file}} is outside the conversation’s folder: Bobine didn’t put it back.",
       "failed": "Couldn’t restore the file to its previous state."
     },
     "files_one": "{{count}} file",
@@ -2349,7 +2349,6 @@
         "conflict": "Conflicts"
       },
       "root": "(root)",
-      "checkAll": "check all {{count}}",
       "uncheckAll": "uncheck all",
       "unfoldToCheck": "Expand to check",
       "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
@@ -2386,7 +2385,9 @@
       "dropped_one": "{{names}} no longer has changes: unchecked.",
       "dropped_other": "{{names}} no longer have changes: unchecked.",
       "conflict": "conflict",
-      "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”."
+      "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
+      "checkAll_one": "check the file",
+      "checkAll_other": "check all {{count}}"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",
