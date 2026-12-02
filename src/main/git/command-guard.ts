@@ -142,8 +142,18 @@ const GIT_COMMANDS: Record<string, Rule> = {
   'for-each-ref': true,
   'hash-object': true,
   'ls-files': true,
-  // Lecture d'un arbre (fichiers non suivis d'une mise de côté, chasse 1.4 dev F2).
-  'ls-tree': true,
+  // Lecture d'un arbre (fichiers non suivis d'une mise de côté, chasse 1.4 dev F2) : seulement
+  // `ls-tree [-r] [-z] [--name-only] <arbre>`.
+  'ls-tree': (rest) => {
+    const options = rest.slice(0, -1)
+    const tree = rest.at(-1) ?? ''
+    return (
+      options.every((arg) => arg === '-r' || arg === '-z' || arg === '--name-only') &&
+      new Set(options).size === options.length &&
+      /^[0-9A-Za-z^~._/-]+$/.test(tree) &&
+      !tree.startsWith('-')
+    )
+  },
   log: true,
   merge: true,
   'merge-base': true,
@@ -157,8 +167,8 @@ const GIT_COMMANDS: Record<string, Rule> = {
   status: true,
   'symbolic-ref': true,
   'update-ref': true,
-  // L'arbre de l'index, pour le commit de fusion fait base d'abord (recette 1.4, j3).
-  'write-tree': true,
+  // L'arbre de l'index, pour le commit de fusion fait base d'abord (recette 1.4, j3) : sans option.
+  'write-tree': (rest) => rest.length === 0,
   worktree: true,
   // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
   fetch: (rest) => {

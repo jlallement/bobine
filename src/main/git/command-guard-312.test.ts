@@ -60,3 +60,20 @@ describe('« Pousser » et « Publier » (fiche 312) dans la liste blanche', () 
     refused(['push', '-u', 'origin', 'refs/heads/bobine/x:refs/heads/bobine/x'])
   })
 })
+
+describe('`ls-tree` et `write-tree` (fiche 316) : leurs seules formes', () => {
+  it('les formes que l’app lance passent', () => {
+    ok(['ls-tree', '-r', '-z', '--name-only', `${'a'.repeat(40)}^3`])
+    ok(['write-tree'])
+  })
+
+  it('toute option non prévue est refusée', () => {
+    refused(['ls-tree', '-r', '-z', '--name-only', '--full-tree', 'HEAD'])
+    refused(['ls-tree', '--format=%(objectname)', 'HEAD'])
+    refused(['ls-tree', '-r', '-r', 'HEAD'])
+    refused(['ls-tree', '-r', '--', 'HEAD'])
+    refused(['ls-tree', '-r'])
+    refused(['write-tree', '--prefix=x/'])
+    refused(['write-tree', '--missing-ok'])
+  })
+})
