@@ -369,6 +369,38 @@ ADR, CHANGELOG.
   C5 : « Actualiser » (compteur passé à la vue) et le retour sur la fenêtre relisent aussi l'état
   de poussée ; une configuration corrigée au terminal est vue sans geste. Essai rouge avant.
 
+- 2026-12-02, chasse UX 1.4, **F21 (bloquant)** : la vue Git est démontée par « Conversation »,
+  l'onglet Session ou le panneau masqué, et perdait cases, message retouché et marques « apparu
+  depuis ». Désormais gardés par conversation au niveau du module (`git/view-memory.ts`, comme le
+  dernier commit ; perdus au rechargement) : `useSelection` (cases, marques reprises par `useSeen`,
+  même pendant un tour), `useCommitMessage(…, remember)` (retouche, et réponse de l'agent pour ne
+  pas relancer une rédaction qui coûte). Ce qui est arrivé pendant l'absence est « vu », comme à
+  une première ouverture (un tour ne marque pas ses propres fichiers). Un coché parti sort des
+  cases et c'est dit (« app.js n'a plus de modification : décoché. »), la vue ouverte ou au
+  retour ; un geste efface la phrase. En passant : après un commit, la retouche est laissée (le
+  message suivant reprenait l'ancien texte). Essais : 4 dans `GitView.test.tsx` (rouges avant),
+  étape « Ce tour → panneau masqué → Git → committer » dans l'e2e `git`.
+- 2026-12-02, chasse UX 1.4, **F14 (performance)** : lignes mémoïsées (`GitRow.tsx`, gestes
+  stables qui lisent les dernières props, liste identique après « Actualiser » sans re-rendu) ;
+  au-delà de 1 000 rangées affichées, un diff est rendu par fenêtre (`DiffWindow.tsx`, blocs de
+  200 près de l'écran, vides de leur hauteur mesurée ailleurs ; tout rendu pendant une recherche
+  dans le fil, la ligne demandée et la remarque en cours toujours rendues ; colonnes de numéros à
+  largeur fixe). Vaut aussi pour les diffs du fil. Aucune dépendance ajoutée. Essais :
+  `GitRow.test.tsx`, `DiffWindow.test.tsx` (rouges avant).
+  Mesures (même dépôt que la chasse : `rewrite.csv` 10 000 lignes de diff, 200 petits fichiers ;
+  app buildée, agent factice, deux passages alternés avant/après, machine chargée) :
+
+  | | avant | après |
+  |---|---|---|
+  | Nœuds après « Afficher tout » | 61 145 | 10 617 |
+  | Plus longue tâche pendant « Afficher tout » | 170–208 ms | 0–55 ms |
+  | Déplier / replier un petit fichier ensuite | 114–162 ms (tâches de 65–111 ms) | 11–20 ms (aucune tâche longue) |
+  | Défilement, par saut de 1 000 px (médiane / pire) | 36–39 / 47–50 ms | 10 / 24–30 ms |
+  | Mémoire (Mo, toute l'app) après dépliages / après repli | 998–1 033 / 919–1 028 | 753–765 / 593–757 |
+
+  Les durées absolues diffèrent de celles de la chasse (1,1 à 1,3 s par dépliage, autre façon de
+  mesurer) ; l'écart, lui, est d'un ordre de grandeur.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
