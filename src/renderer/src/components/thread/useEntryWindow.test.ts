@@ -75,10 +75,18 @@ describe('useEntryWindow (fiche 193)', () => {
     rerender({ entries, complete: false, reveal: 502 })
     expect(result.current.start).toBe(50 - AROUND_BEFORE)
     expect(result.current.end).toBe(50 + 1 + PAGE_ENTRIES)
-    // Un identifiant entre deux entrées : celle qui le précède (12), plus haut que la tranche.
-    rerender({ entries, complete: false, reveal: 125 })
-    expect(result.current.start).toBeLessThanOrEqual(12)
-    expect(result.current.end).toBeGreaterThan(12)
+    // Un identifiant entre deux entrées : celle qui le précède. Sur un crochet neuf (fil ouvert par
+    // la fin, l'entrée pas rendue) : une tranche exactement autour d'elle.
+    const fresh = hook(entries)
+    expect(fresh.result.current.start).toBe(400 - INITIAL_ENTRIES)
+    fresh.rerender({ entries, complete: false, reveal: 605 }) // entre 601 (entrée 60) et 611
+    expect(fresh.result.current.start).toBe(60 - AROUND_BEFORE)
+    expect(fresh.result.current.end).toBe(60 + 1 + PAGE_ENTRIES)
+    // Près du début : la tranche commence au début du fil.
+    const top = hook(entries)
+    top.rerender({ entries, complete: false, reveal: 125 }) // entrée 12
+    expect(top.result.current.start).toBe(0)
+    expect(top.result.current.end).toBe(12 + 1 + PAGE_ENTRIES)
   })
 
   it('fil raccourci sous le début rendu : repart de la fin', () => {

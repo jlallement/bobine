@@ -38,9 +38,10 @@ interface Range {
  * ne le déplace pas). Sans cette borne, reprendre près du haut d'un long fil rendait presque tout
  * le fil d'un coup : le coût que la fiche 193 a retiré. `around` ne compte qu'à l'ouverture.
  *
- * Tout le fil est rendu quand on le demande : recherche dans le fil ouverte (`complete`), ou un
- * élément à montrer (`reveal`, sommaire). Le fil, lui, est entier en mémoire : export, copie,
- * modifications et totaux ne dépendent pas de ce qui est rendu.
+ * Un élément à montrer hors de ce qui est rendu (`reveal`, sommaire), au-dessus ou en dessous : une
+ * tranche autour de lui, comme pour la reprise (fiche 319) ; la suite se rend en défilant. Tout le
+ * fil n'est rendu que pour la recherche dans le fil (`complete`). Le fil, lui, est entier en
+ * mémoire : export, copie, modifications et totaux ne dépendent pas de ce qui est rendu.
  *
  * `firstIdOf` : identifiant du premier élément du fil d'une entrée (croissant dans l'ordre).
  */
