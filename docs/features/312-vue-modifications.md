@@ -493,6 +493,13 @@ ADR, CHANGELOG.
   dit « remis » sans « +0 −0 » ; lien « Afficher la ligne entière » à 5,69:1 (4,05 avant) ; unités
   de taille identiques dans la phrase et la taille (« ko », « kB »).
 
+- 2026-12-02, revue de l'incrément 1 (`revue-312-inc1-ui.md`), incrément 1b : les cochés sont
+  relus pour leurs marqueurs dès qu'ils sont cochés (lecture seule, 250 ms après la dernière
+  case), et la ligne porte « marqueurs ? » comme « secret ? » ; l'avertissement des marqueurs
+  passe à l'ambre (icône `--warn`, texte `--text-2`), a « Annuler », Échap le ferme (hors
+  composition IME), et le focus revient à « Committer » dès qu'il se dégrise ; ses liens ont
+  l'anneau commun arrondi. G4 (barre du worktree, « Committer d'abord ») : repris par la fiche 316.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
