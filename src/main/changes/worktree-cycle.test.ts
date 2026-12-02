@@ -420,14 +420,25 @@ describe('cycle d’un worktree (fiche 110)', () => {
     writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
     const head = git(root, 'rev-parse', 'HEAD')
     let busy = false
+    let inQueue = false
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    // La file est tenue avant que « Committer d'abord » n'y entre : il attend derrière.
     const held = cycle.inRepoQueue(root, async () => {
+      inQueue = true
+      await gate
       busy = true
     })
-    await expect(
-      cycle.commitMain(target, { message: 'feat: mère', files: ['README.md'] }, () => {
+    await vi.waitFor(() => expect(inQueue).toBe(true))
+    const committing = cycle.commitMain(
+      target,
+      { message: 'feat: mère', files: ['README.md'] },
+      () => {
         if (busy) throw new Error('tour en cours')
-      })
-    ).rejects.toThrow('tour en cours')
+      }
+    )
+    release()
+    await expect(committing).rejects.toThrow('tour en cours')
     await held
     expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
   })
