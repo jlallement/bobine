@@ -341,6 +341,7 @@ export function GitView({
             ) : undefined
           }
           markers={guard.markers}
+          detached={isDetached(git)}
           onCommit={commit}
           onUndo={undo}
         />
@@ -409,6 +410,9 @@ function HeadNotes({
     </>
   )
 }
+
+/** HEAD détachée : un commit n'irait sur aucune branche (chasse dev 1.4, F6). */
+const isDetached = (git: GitChanges): boolean => !git.branch && !!git.head
 
 /** La légende du clavier, à la première ouverture seulement (D9) ; ensuite dans les Réglages. */
 function KeysOnce() {

@@ -1048,7 +1048,8 @@
     "behind_other": "{{count}} commits à récupérer",
     "dirty_many": "{{count}} fichiers modifiés",
     "ahead_many": "{{count}} commits à pousser",
-    "behind_many": "{{count}} commits à récupérer"
+    "behind_many": "{{count}} commits à récupérer",
+    "detached": "HEAD détachée"
   },
   "sessionSettings": {
     "on": "Activé",
@@ -2531,7 +2532,9 @@
       "markers_one": "Marqueurs de conflit dans {{where}} : un reste de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
       "markers_many": "Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
       "markers_other": "Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
-      "commitAnyway": "Committer quand même"
+      "commitAnyway": "Committer quand même",
+      "detached": "HEAD détachée : ce commit ne sera sur aucune branche. Au prochain changement de branche, il ne sera plus retrouvable que par le reflog. Créez d’abord une branche (git switch -c <nom>), ou committez quand même.",
+      "detachedAnyway": "Committer quand même"
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
     "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",

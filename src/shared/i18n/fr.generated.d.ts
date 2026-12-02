@@ -1035,6 +1035,7 @@ export type FrResources = {
     readonly dirty_many: '{{count}} fichiers modifiés'
     readonly ahead_many: '{{count}} commits à pousser'
     readonly behind_many: '{{count}} commits à récupérer'
+    readonly detached: 'HEAD détachée'
   }
   readonly sessionSettings: {
     readonly on: 'Activé'
@@ -2489,6 +2490,8 @@ export type FrResources = {
       readonly markers_many: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
       readonly markers_other: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
       readonly commitAnyway: 'Committer quand même'
+      readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche. Au prochain changement de branche, il ne sera plus retrouvable que par le reflog. Créez d’abord une branche (git switch -c <nom>), ou committez quand même.'
+      readonly detachedAnyway: 'Committer quand même'
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'

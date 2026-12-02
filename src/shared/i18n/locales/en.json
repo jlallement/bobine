@@ -983,7 +983,8 @@
     "ahead_one": "{{count}} commit to push",
     "ahead_other": "{{count}} commits to push",
     "behind_one": "{{count}} commit to pull",
-    "behind_other": "{{count}} commits to pull"
+    "behind_other": "{{count}} commits to pull",
+    "detached": "detached HEAD"
   },
   "sessionSettings": {
     "on": "On",
@@ -2416,7 +2417,9 @@
       "markersAt": "{{name}} (line {{lines}})",
       "markers_one": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
       "markers_other": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
-      "commitAnyway": "Commit anyway"
+      "commitAnyway": "Commit anyway",
+      "detached": "Detached HEAD: this commit won’t be on any branch. After the next branch switch, only the reflog will find it. Create a branch first (git switch -c <name>), or commit anyway.",
+      "detachedAnyway": "Commit anyway"
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
     "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",

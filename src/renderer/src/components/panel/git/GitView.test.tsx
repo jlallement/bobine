@@ -142,6 +142,7 @@ function setup(
     ...utils,
     commit,
     commitCheck,
+    draft,
     undoCommit,
     push,
     publish,
@@ -594,6 +595,46 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(field().value).toBe('chore: update package.json and app.js')
     fireEvent.change(field(), { target: { value: 'chore: à la main' } })
     expect(line()).toMatch(/^Les fichiers cochés ont changé depuis la rédaction/)
+  })
+
+  it('après un commit, la sélection suivante a sa rédaction sans clic (chasse dev 1.4, F3)', async () => {
+    const prefs = { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true }
+    const { draft } = setup({
+      prefs,
+      drafted: { source: 'agent', message: 'feat: tidy the package' }
+    })
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    fireEvent.click(box('package.json'))
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-undo')
+    fireEvent.click(box('notes.md'))
+    await waitFor(() => expect(draft).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
+    expect(plain(screen.queryByTestId('changes-commit-draft')?.textContent)).not.toMatch(
+      /ont changé/
+    )
+    // « Défaire » aussi : les fichiers revenus ont leur rédaction.
+    fireEvent.click(box('notes.md'))
+    fireEvent.click(screen.getByTestId('changes-commit-undo'))
+    await screen.findByText(/Commit défait/)
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(draft).toHaveBeenCalledTimes(3), { timeout: 4000 })
+  })
+
+  it('HEAD détachée : dit, « Committer » grisé, « Committer quand même » (chasse dev 1.4, F6)', async () => {
+    const { commit } = setup({ git: { root: '/depot', head: 'abc123', files: FILES } })
+    fireEvent.click(box('package.json'))
+    const warn = await screen.findByTestId('changes-commit-detached')
+    expect(plain(warn.textContent)).toMatch(/^HEAD détachée : ce commit ne sera sur aucune branche/)
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId('changes-commit-detached-anyway') as HTMLButtonElement).disabled
+      ).toBe(false)
+    )
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('changes-commit-detached-anyway'))
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
   })
 
   it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {

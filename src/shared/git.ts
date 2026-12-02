@@ -7,6 +7,8 @@ export interface GitStatus {
   root: string
   /** Branche courante (absente : HEAD détachée ou dépôt sans commit). */
   branch?: string
+  /** HEAD détachée (chasse dev 1.4, F6) : un commit n'irait sur aucune branche. */
+  detached?: true
   /** Branche distante suivie (ex. `origin/main`). */
   upstream?: string
   /** Commits en avance / en retard sur la branche suivie. */

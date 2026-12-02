@@ -65,6 +65,8 @@ export const CommitDock = forwardRef<
     stop?: ReactNode
     /** Marqueurs de conflit dans les cochés : « Committer quand même » les confirme. */
     markers?: CommitCheck['markers'] | undefined
+    /** HEAD détachée (chasse dev 1.4, F6) : dit, et le commit attend « Committer quand même ». */
+    detached?: boolean
     onCommit: (message: string, force?: boolean) => void
     onUndo: (hash: string) => void
   }
@@ -80,6 +82,7 @@ export const CommitDock = forwardRef<
     push,
     stop,
     markers,
+    detached = false,
     onCommit,
     onUndo
   },
@@ -89,12 +92,7 @@ export const CommitDock = forwardRef<
   // Retouche et réponse de l'agent gardées par conversation (F21) : un aller-retour sur
   // « Conversation » ou le panneau masqué ne les perd pas.
   const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS, true)
-  // Un nouveau commit fait : sa retouche est laissée, le prochain message part de la proposition.
-  const [madeHash, setMadeHash] = useState(committed?.hash)
-  if (madeHash !== committed?.hash) {
-    setMadeHash(committed?.hash)
-    if (committed?.hash) draft.forget()
-  }
+  useForgetAfterCommit(draft.forget, committed?.hash, !!undone)
   const field = useRef<HTMLTextAreaElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
@@ -114,8 +112,8 @@ export const CommitDock = forwardRef<
     if (undone && !wasUndone.current) note.current?.focus()
     wasUndone.current = undone
   }, [undone])
-  const ready =
-    files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop && !markers?.length
+  const able = files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop
+  const ready = able && !markers?.length && !detached
   const commit = () => {
     if (ready) onCommit(draft.message)
   }
@@ -228,6 +226,7 @@ export const CommitDock = forwardRef<
           </button>
         </div>
         {stop}
+        {!stop && detached && <DetachedWarn able={able} onCommit={() => onCommit(draft.message)} />}
         {!stop && markers && markers.length > 0 && (
           <MarkersConfirm
             markers={markers}
@@ -290,4 +289,38 @@ function useScrollsMore(box: React.RefObject<HTMLDivElement | null>): boolean {
     }
   })
   return more
+}
+
+/**
+ * Un nouveau commit fait, ou « Défaire » (chasse dev 1.4, F3) : la retouche et la rédaction sont
+ * laissées ; la prochaine sélection part de la proposition et a sa propre rédaction.
+ */
+function useForgetAfterCommit(forget: () => void, hash: string | undefined, undone: boolean) {
+  const [seen, setSeen] = useState({ hash, undone })
+  if (seen.hash !== hash || seen.undone !== undone) {
+    setSeen({ hash, undone })
+    if (hash || undone) forget()
+  }
+}
+
+/** HEAD détachée (chasse dev 1.4, F6) : dit, et « Committer quand même ». */
+function DetachedWarn({ able, onCommit }: { able: boolean; onCommit: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="git-warn git-stop" role="status" data-testid="changes-commit-detached">
+      <TriangleAlert size={13} aria-hidden />
+      <span>
+        {t('changes.dock.detached')}{' '}
+        <button
+          type="button"
+          className="link-button"
+          disabled={!able}
+          onClick={onCommit}
+          data-testid="changes-commit-detached-anyway"
+        >
+          {t('changes.dock.detachedAnyway')}
+        </button>
+      </span>
+    </div>
+  )
 }

@@ -141,8 +141,14 @@ export function useCommitMessage(
     /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */
     waiting: waiting ? agent : undefined,
     useAgent: () => setRetouched(null),
-    /** Après un commit : la retouche est laissée, le prochain message part de la proposition. */
-    forget: () => setRetouched(null),
+    /**
+     * Après un commit ou « Défaire » : la retouche et la rédaction sont laissées, la prochaine
+     * sélection part de la proposition et a sa propre rédaction (chasse dev 1.4, F3).
+     */
+    forget: () => {
+      setRetouched(null)
+      draft.reset()
+    },
     restart
   }
 }

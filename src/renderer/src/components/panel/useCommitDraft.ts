@@ -93,6 +93,15 @@ export function useCommitDraft(
       })
   }, [conversationId, place])
 
+  /**
+   * Après un commit ou « Défaire » (chasse dev 1.4, F3) : la rédaction d'avant est oubliée, la
+   * prochaine sélection a la sienne sans clic.
+   */
+  const reset = useCallback(() => {
+    generation.current++
+    setState(null)
+  }, [])
+
   const stop = useCallback(() => {
     void window.api.commit.stop(conversationId).catch(() => undefined)
   }, [conversationId])
@@ -112,7 +121,7 @@ export function useCommitDraft(
   )
 
   const stale = state?.status === 'done' && state.files !== keyOf(files)
-  return { state, round, start, stop, stale }
+  return { state, round, start, stop, stale, reset }
 }
 
 /** Secondes écoulées depuis `startedAt`, relues chaque seconde tant que `on`. */

@@ -25,6 +25,7 @@ export function notARepoOrError(stderr: string, cwd?: string): null {
 /** En-têtes de `git status --porcelain=v2 --branch` et nombre d'entrées (fichiers). */
 export function parseStatusV2(output: string): {
   branch?: string
+  detached?: true
   upstream?: string
   ahead: number
   behind: number
@@ -34,7 +35,8 @@ export function parseStatusV2(output: string): {
   for (const line of output.split('\n')) {
     if (line.startsWith('# branch.head ')) {
       const head = line.slice('# branch.head '.length).trim()
-      if (head && head !== '(detached)') result.branch = head
+      if (head === '(detached)') result.detached = true
+      else if (head) result.branch = head
     } else if (line.startsWith('# branch.upstream ')) {
       result.upstream = line.slice('# branch.upstream '.length).trim()
     } else if (line.startsWith('# branch.ab ')) {
@@ -78,6 +80,7 @@ export class GitRepo {
     return {
       root: nativeGitPath(text(top.stdout).trim()),
       ...(parsed.branch ? { branch: parsed.branch } : {}),
+      ...(parsed.detached ? { detached: true as const } : {}),
       ...(parsed.upstream ? { upstream: parsed.upstream } : {}),
       ahead: parsed.ahead,
       behind: parsed.behind,
