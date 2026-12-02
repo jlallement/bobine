@@ -2462,6 +2462,8 @@ export type FrResources = {
       readonly checkAll_one: 'cocher le fichier'
       readonly checkAll_many: 'cocher les {{count}}'
       readonly checkAll_other: 'cocher les {{count}}'
+      readonly markers: 'marqueurs ?'
+      readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

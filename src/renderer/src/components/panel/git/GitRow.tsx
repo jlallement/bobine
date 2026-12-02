@@ -29,6 +29,8 @@ interface RowProps {
   expanded: boolean
   /** « Apparu depuis » (E3). */
   isNew: boolean
+  /** Coché avec des marqueurs de conflit : « marqueurs ? », comme « secret ? ». */
+  marked: boolean
   /** Diff du fichier, déplié seulement. */
   diff: GitFileDiff | { error: string } | undefined
   /**
@@ -75,6 +77,7 @@ export const Row = memo(
     a.on === b.on &&
     a.expanded === b.expanded &&
     a.isNew === b.isNew &&
+    a.marked === b.marked &&
     a.diff === b.diff &&
     sameNotes(a.annotations, b.annotations) &&
     sameFocus(a.focus, b.focus) &&
@@ -101,6 +104,7 @@ function RowView({
   on,
   expanded,
   isNew,
+  marked,
   diff,
   annotations,
   focus,
@@ -135,6 +139,7 @@ function RowView({
     stats: numbers,
     marks: [
       file.conflict ? t('changes.git.conflict') : '',
+      marked ? t('changes.git.markers') : '',
       secret ? t('worktreeCycle.choose.secret') : '',
       isNew ? t('changes.git.appeared') : '',
       t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
@@ -205,6 +210,15 @@ function RowView({
             data-testid="git-conflict"
           >
             {t('changes.git.conflict')}
+          </span>
+        )}
+        {marked && (
+          <span
+            className="git-pill secret"
+            title={t('changes.git.markersHint')}
+            data-testid="git-markers"
+          >
+            {t('changes.git.markers')}
           </span>
         )}
         {secret && (

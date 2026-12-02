@@ -126,7 +126,9 @@ export function GitView({
   // Conflits (chasse dev 1.4, F2) : listés, ou trouvés au clic ; marqueurs des cochés.
   const guard = useCommitGuard(
     files.filter((f) => f.conflict).map((f) => f.path),
-    chosenKey
+    chosenKey,
+    conversationId,
+    chosen.map((f) => f.path)
   )
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
@@ -306,6 +308,7 @@ export function GitView({
             focus={focus}
             onAct={onAct}
             onWhole={onWhole}
+            marked={guard.marked}
             onCommitKey={() => dockRef.current?.commit()}
             locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
           />
@@ -332,6 +335,7 @@ export function GitView({
             ) : undefined
           }
           markers={guard.markers}
+          onDismissMarkers={guard.dismissMarkers}
           detached={isDetached(git)}
           onCommit={commit}
           onUndo={undo}

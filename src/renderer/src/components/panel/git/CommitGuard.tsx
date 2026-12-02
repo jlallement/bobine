@@ -12,8 +12,39 @@ const names = (paths: readonly string[]) =>
  * fusionnés de la liste ou trouvés au clic, et les marqueurs des cochés, tenus pour les cochés du
  * moment seulement (`key`).
  */
-export function useCommitGuard(listedConflicts: readonly string[], chosenKey: string) {
+export function useCommitGuard(
+  listedConflicts: readonly string[],
+  chosenKey: string,
+  conversationId: string,
+  chosen: readonly string[]
+) {
   const [found, setFound] = useState<{ key: string; check: CommitCheck } | null>(null)
+  // Avant le commit (revue de l'incrément 1, 3) : les cochés sont relus pour leurs marqueurs, une
+  // fois les cases posées, et la ligne porte « marqueurs ? » comme « secret ? ».
+  const [preview, setPreview] = useState<ReadonlySet<string>>(new Set())
+  const latest = useRef(chosen)
+  useEffect(() => {
+    latest.current = chosen
+  })
+  useEffect(() => {
+    const check = window.api.changes.commitCheck as
+      Window['api']['changes']['commitCheck'] | undefined
+    const paths = latest.current
+    if (!check || paths.length === 0 || !conversationId) return
+    let alive = true
+    const timer = setTimeout(() => {
+      check(conversationId, [...paths])
+        .then((result) => {
+          if (alive) setPreview(new Set(result.markers.map((m) => m.path)))
+        })
+        .catch(() => {})
+    }, 250)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [chosenKey, conversationId])
+  const marked = new Set(chosen.filter((p) => preview.has(p)))
   const current = found?.key === chosenKey ? found.check : undefined
   const unmerged = listedConflicts.length > 0 ? listedConflicts : (current?.unmerged ?? [])
   const markers = current?.markers ?? []
@@ -22,6 +53,10 @@ export function useCommitGuard(listedConflicts: readonly string[], chosenKey: st
     /** Les non fusionnés viennent du clic (la liste ne les montrait pas encore). */
     foundAtClick: listedConflicts.length === 0 && unmerged.length > 0,
     markers,
+    /** Cochés qui portent des marqueurs, lus avant le commit. */
+    marked,
+    /** « Annuler » ou Échap sur l'avertissement des marqueurs : il part. */
+    dismissMarkers: () => setFound(null),
     /** Vérifie au clic : `true` si le commit peut partir (`force` : marqueurs confirmés). */
     passes: async (conversationId: string, paths: string[], force: boolean) => {
       const check = window.api.changes.commitCheck as
@@ -88,11 +123,14 @@ export function ConflictStop({
 export function MarkersConfirm({
   markers,
   busy,
-  onConfirm
+  onConfirm,
+  onCancel
 }: {
   markers: CommitCheck['markers']
   busy: boolean
   onConfirm: () => void
+  /** Renoncer (« Annuler », Échap) : le focus revient à « Committer ». */
+  onCancel: () => void
 }) {
   const { t } = useTranslation()
   // Arrivée après un clic sur « Committer », qui se grise : le focus passe à « Committer quand
@@ -105,7 +143,19 @@ export function MarkersConfirm({
     .map((m) => t('changes.dock.markersAt', { name: names([m.path]), lines: m.lines.join(', ') }))
     .join(' ; ')
   return (
-    <div className="git-warn git-stop" role="alert" data-testid="changes-commit-markers">
+    // Ambré, comme « secret ? » : des marqueurs peuvent être légitimes (revue de l'incrément 1, 4).
+    <div
+      className="git-warn git-caution"
+      role="alert"
+      data-testid="changes-commit-markers"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          onCancel()
+        }
+      }}
+    >
       <TriangleAlert size={13} aria-hidden />
       <span>
         {t('changes.dock.markers', { count: markers.length, where })}{' '}
@@ -118,6 +168,14 @@ export function MarkersConfirm({
           data-testid="changes-commit-anyway"
         >
           {t('changes.dock.commitAnyway')}
+        </button>{' '}
+        <button
+          type="button"
+          className="btn small ghost git-caution-cancel"
+          onClick={onCancel}
+          data-testid="changes-commit-markers-cancel"
+        >
+          {t('worktreeCycle.commit.cancel')}
         </button>
       </span>
     </div>

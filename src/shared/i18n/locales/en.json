@@ -2394,7 +2394,9 @@
       "conflict": "conflict",
       "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
       "checkAll_one": "check the file",
-      "checkAll_other": "check all {{count}}"
+      "checkAll_other": "check all {{count}}",
+      "markers": "markers?",
+      "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm."
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

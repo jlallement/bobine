@@ -66,6 +66,8 @@ export const CommitDock = forwardRef<
     stop?: ReactNode
     /** Marqueurs de conflit dans les cochés : « Committer quand même » les confirme. */
     markers?: CommitCheck['markers'] | undefined
+    /** Renoncer à l'avertissement des marqueurs. */
+    onDismissMarkers?: () => void
     /** HEAD détachée (chasse dev 1.4, F6) : dit, et le commit attend « Committer quand même ». */
     detached?: boolean
     onCommit: (message: string, force?: boolean) => void
@@ -83,6 +85,7 @@ export const CommitDock = forwardRef<
     push,
     stop,
     markers,
+    onDismissMarkers,
     detached = false,
     onCommit,
     onUndo
@@ -97,6 +100,7 @@ export const CommitDock = forwardRef<
   const field = useRef<HTMLTextAreaElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
+  const confirmButton = useRef<HTMLButtonElement>(null)
   const note = useRef<HTMLDivElement>(null)
   const more = useScrollsMore(box)
   // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
@@ -236,6 +240,7 @@ export const CommitDock = forwardRef<
             type="button"
             className="btn small primary"
             disabled={!ready}
+            ref={confirmButton}
             title={why}
             aria-description={why}
             onClick={commit}
@@ -251,6 +256,11 @@ export const CommitDock = forwardRef<
             markers={markers}
             busy={busy || !!blocked}
             onConfirm={() => onCommit(draft.message, true)}
+            onCancel={() => {
+              onDismissMarkers?.()
+              // « Committer » se dégrise au rendu suivant : le focus lui revient alors.
+              requestAnimationFrame(() => confirmButton.current?.focus())
+            }}
           />
         )}
         {blocked && (

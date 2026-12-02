@@ -28,6 +28,8 @@ export interface GitListProps {
   onAct: (action: 'open' | 'reveal', path: string) => void
   /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
   onWhole?: ((path: string) => void) | undefined
+  /** Cochés qui portent des marqueurs de conflit (« marqueurs ? »). */
+  marked?: ReadonlySet<string> | undefined
   /** ⌘↵ depuis la liste : committer les fichiers cochés. */
   onCommitKey: () => void
   /** Un tour écrit dans ce dossier (E1) : la raison ; les gestes groupés sont grisés (revue C, K). */
@@ -249,6 +251,7 @@ function Section({
                 on={checked.has(file.path)}
                 expanded={expanded}
                 isNew={props.appeared.has(file.path)}
+                marked={!!props.marked?.has(file.path)}
                 diff={expanded ? props.gitDiffs[file.path] : undefined}
                 annotations={expanded ? props.annotationsFor(file.path) : undefined}
                 focus={props.focus?.file === file.path ? props.focus : undefined}

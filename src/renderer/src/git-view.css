@@ -780,3 +780,18 @@
   font-size: 12px;
   margin: 4px 0;
 }
+/* Marqueurs (revue de l'incrément 1, 4) : un « attention », pas une erreur — l'icône ambrée, le
+   texte courant ; liens et anneau arrondis comme ailleurs (5). */
+.git-caution {
+  color: var(--text-2);
+}
+.git-caution > svg {
+  color: var(--warn);
+}
+.git-stop .link-button,
+.git-caution .link-button {
+  border-radius: var(--radius-xs);
+}
+.git-caution-cancel {
+  margin-left: 4px;
+}

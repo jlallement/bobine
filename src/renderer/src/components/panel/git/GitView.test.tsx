@@ -856,11 +856,27 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       check: { unmerged: [], markers: [{ path: 'src/app.js', lines: [3, 9] }] }
     })
     fireEvent.click(box('src/app.js'))
+    // Avant le commit, la ligne le dit déjà (revue de l'incrément 1, 3).
+    await waitFor(() => expect(within(row('src/app.js')).getByTestId('git-markers')).toBeTruthy())
     await waitFor(() =>
       expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
         false
       )
     )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    // Y renoncer : « Annuler », puis Échap ; le focus revient à « Committer » (revue, 2).
+    fireEvent.click(await screen.findByTestId('changes-commit-markers-cancel'))
+    expect(screen.queryByTestId('changes-commit-markers')).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-confirm'))
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    fireEvent.keyDown(await screen.findByTestId('changes-commit-anyway'), { key: 'Escape' })
+    expect(screen.queryByTestId('changes-commit-markers')).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-confirm'))
+    )
+    expect(commit).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     const alert = await screen.findByTestId('changes-commit-markers')
     expect(plain(alert.textContent)).toMatch(/^Marqueurs de conflit dans app\.js \(ligne 3, 9\)/)
