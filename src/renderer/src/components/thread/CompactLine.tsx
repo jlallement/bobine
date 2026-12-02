@@ -1,11 +1,26 @@
 import { MessageSquarePlus } from 'lucide-react'
-import { useMemo, useRef, type ClipboardEvent, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, type ClipboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DiffLine, DiffResult } from '@shared/diff'
 import { compactLayout, copiedText, indentOf, type ShownRow } from '@shared/diff-layout'
 import { intraline, visibleBlanks, type IntraResult, type IntraSpan } from '@shared/intraline'
 import { LONG_LINE } from '@shared/long-line'
 import { LongLine } from './LongLine'
+
+/**
+ * Coupure permise après la ponctuation d'un jeton (`account.` / `id`, revue du build v3, 4) : une
+ * ligne étroite passe à la ligne là plutôt qu'au milieu d'un mot. `<wbr>` n'a pas de texte : la
+ * copie ne change pas.
+ */
+export function breakable(text: string): ReactNode {
+  if (text.length < 12 || !/[.,;([{/]/.test(text)) return text
+  return text.split(/(?<=[.,;([{/])(?=\S)/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
 
 /**
  * Le texte d'une ligne avec ses morceaux changés (fiche 312, 2b ; revue UX, 3) : `<del>` barré côté
@@ -16,16 +31,16 @@ export function ChangedText({ spans, side }: { spans: readonly IntraSpan[]; side
   return (
     <>
       {spans.map((span, k) => {
-        if (!span.changed) return span.text
+        if (!span.changed) return <Fragment key={k}>{breakable(span.text)}</Fragment>
         const text = visibleBlanks(span.text)
         const gap = span.text === '' ? ' gap' : ''
         return side === 'del' ? (
           <del key={k} className={`diff-changed${gap}`}>
-            {text}
+            {breakable(text)}
           </del>
         ) : (
           <ins key={k} className={`diff-changed${gap}`}>
-            {text}
+            {breakable(text)}
           </ins>
         )
       })}
@@ -65,7 +80,7 @@ export function CompactCells({
       : row.type === 'add'
         ? t('diff.sr.added', { line: row.newNo })
         : t('diff.sr.unchanged', { line: row.newNo })
-  let code: ReactNode = row.text
+  let code: ReactNode = breakable(row.text)
   if (row.text.length > LONG_LINE) {
     code = <LongLine text={row.text} other={other} side={row.type === 'add' ? 'add' : 'del'} />
   } else if (intra && !('skipped' in intra) && row.type !== 'ctx') {

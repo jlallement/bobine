@@ -64,6 +64,14 @@ describe('mise en page compacte (revue UX, 2, 5, 6, 9)', () => {
     )
   })
 
+  it('la colonne des numéros a sa largeur par `<col>`, pas par la première rangée', () => {
+    // Une ligne « ⋯ » en tête (colspan) partageait la table en deux (revue du build v3, 2) ; la
+    // largeur mesurée est vérifiée par l'e2e `git`.
+    expect(body('.diff-table.compact col.diff-col-gutter')).toContain(
+      'width: calc(var(--diff-no-digits, 3) * 1ch + 14px)'
+    )
+  })
+
   it('lignes repliées : retrait suspendu, tabulation de 4', () => {
     const code = body('.diff-table.compact td.diff-code')
     expect(code).toContain('white-space: pre-wrap')

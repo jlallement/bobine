@@ -1809,6 +1809,9 @@ tr.diff-del {
 .diff-table.compact td {
   line-height: 19px;
 }
+.diff-table.compact col.diff-col-gutter {
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+}
 .diff-table.compact td.diff-gutter-c {
   position: relative;
   width: calc(var(--diff-no-digits, 3) * 1ch + 14px);

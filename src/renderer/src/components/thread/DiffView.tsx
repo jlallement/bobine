@@ -398,6 +398,14 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus, lay
           // (F14) échange les blocs.
           style={{ '--diff-no-digits': digits } as CSSProperties}
         >
+          {compact && (
+            // Largeurs fixées ici, pas par la première rangée : une ligne repliée « ⋯ » en tête
+            // (colspan) partageait sinon la table en deux moitiés (revue du build v3, 2).
+            <colgroup>
+              <col className="diff-col-gutter" />
+              <col />
+            </colgroup>
+          )}
           <tbody>
             {segments.map((segment, k) => (
               <CappedRows

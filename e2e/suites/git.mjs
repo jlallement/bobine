@@ -22,6 +22,9 @@ export async function gitSuite(scheme) {
       .toString()
       .trim()
   writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 1\n\n## Utilisation\n')
+  const longue = (k) =>
+    Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}${i === 19 ? k : ''}`).join('\n') + '\n'
+  writeFileSync(join(workspace, 'longue.txt'), longue(''))
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
@@ -168,6 +171,28 @@ export async function gitSuite(scheme) {
         await ui.shot('312-git-diff-deplie')
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-name]')`)
         await ui.waitFor(`!${ui.$('git-diff-path')}`)
+        // Un diff qui commence par une ligne repliée « ⋯ » : la colonne des numéros garde la largeur
+        // du plus grand numéro (revue du build v3 de la fiche 312, 2 : elle prenait la moitié).
+        writeFileSync(join(workspace, 'longue.txt'), longue(' changée'))
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!!${row('longue.txt')}`)
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        await ui.waitFor(`!!${row('longue.txt')}.querySelector('table.diff-table tr.diff-skip')`)
+        const gutter = await ui.ev(
+          `(() => { const t = ${row('longue.txt')}.querySelector('table.diff-table'); const first = t.querySelector('tbody tr'); const g = t.querySelector('td.diff-gutter-c').getBoundingClientRect(); return { skipFirst: first.classList.contains('diff-skip'), gutter: Math.round(g.width), table: Math.round(t.getBoundingClientRect().width) } })()`
+        )
+        check(
+          gutter.skipFirst && gutter.gutter <= 40 && gutter.gutter < gutter.table * 0.2,
+          `diff qui commence par « ⋯ » : colonne des numéros à la largeur des numéros (${JSON.stringify(gutter)})`
+        )
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        git('checkout', '--', 'longue.txt')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!${row('longue.txt')}`)
         // Mode Dossier, puis retour à « État ».
         await ui.click(ui.$('git-mode-folder'))
         await ui.waitFor(`${ui.$('git-section')}?.dataset.key === 'dir:'`)
