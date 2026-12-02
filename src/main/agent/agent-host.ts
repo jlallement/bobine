@@ -313,7 +313,7 @@ export class AgentHost {
     const turn = this.turnAuth.resendNow(blocker)
     if (!turn) return
     this.blocker = undefined
-    if (options.choiceOnly) this.options.emit(modelChangedNotice(this.snapshot().controls, id))
+    if (options.choiceOnly) this.options.emit(modelChangedNotice(this.snapshot().controls, true))
     await this.resendBlocked(connection, sessionId, turn)
   }
 
@@ -437,7 +437,22 @@ export class AgentHost {
     attachments: PromptAttachment[] = [],
     options: PromptOptions = {}
   ): Promise<void> {
+    this.closeChosenModelCard()
     return this.promptTurn(text, attachments, options)
+  }
+
+  /**
+   * Nouveau message alors qu'un autre modèle est choisi sur la carte d'un modèle refusé (spec v5 de
+   * la fiche 323, états 3 et 4) : un acte explicite ; la carte se ferme, le message refusé n'est
+   * pas renvoyé, et le nouveau part avec le modèle choisi.
+   */
+  private closeChosenModelCard(): void {
+    const controls = this.snapshot().controls
+    if (!this.is('needs-action') || !TurnAuth.modelChanged(this.blocker, controls)) return
+    this.blocker = undefined
+    this.turnAuth.clear()
+    this.options.emit(modelChangedNotice(controls, false))
+    this.setStatus('ready')
   }
 
   /**
@@ -1258,6 +1273,7 @@ export class AgentHost {
       const turn = this.turnAuth.resendNow(this.blocker)
       if (turn) {
         this.blocker = undefined
+        this.options.emit(modelChangedNotice(this.snapshot().controls, false))
         return this.resendBlocked(connection, sessionId, turn)
       }
     }

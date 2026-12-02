@@ -9,6 +9,7 @@ import {
   SquareTerminal
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { isComposing } from '../../ime'
 import type { AgentBlocker, ControlValue, SessionControl, SetControlOptions } from '@shared/agent'
 import { basename } from '../common/Menus'
 import { ModelPickButton } from '../common/ModelMenu'
@@ -176,157 +177,165 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
   }
   const waiting = blocker.authenticating
   return (
-    <div className="blocker-card" data-testid="blocker-auth">
-      <AuthHead atTurn={atTurn} model={model} agentLabel={props.agentLabel} />
-      {waiting ? (
-        <div className="blocker-wait" data-testid="authenticating">
-          <LoaderCircle size={15} className="spin" />
-          {t('blocker.auth.waitBrowser')}
-        </div>
-      ) : (
-        <div className="blocker-methods">
-          {otherModel && onSetControl && (
-            <ChooseModel
-              control={otherModel}
-              refused={refusedTag(model)}
-              primary={!retryFirst}
-              onPick={(value) => onSetControl(otherModel.id, value, { choiceOnly: true })}
-            />
-          )}
-          {blocker.methods.map((method, i) => (
-            <button
-              key={method.id}
-              className={`btn ${i === 0 && !retryFirst && !otherModel ? 'primary' : ''}`}
-              onClick={() => {
-                if (method.step) {
-                  props.onRunStep(method.step.id)
-                  setStepLaunched(true)
-                } else {
-                  props.onAuthenticate(method.id)
+    <>
+      {/* Spec v5, état 3 : le modèle choisi est annoncé poliment (la région existe d'avance, hors de
+        la carte : ce n'est pas un texte de la carte). */}
+      <span className="sr-only" aria-live="polite" data-testid="auth-model-chosen-live">
+        {chosen ? t('blocker.auth.modelChosen', { model: chosen }) : ''}
+      </span>
+      <div className="blocker-card" data-testid="blocker-auth">
+        <AuthHead atTurn={atTurn} model={model} chosen={chosen} agentLabel={props.agentLabel} />
+        {waiting ? (
+          <div className="blocker-wait" data-testid="authenticating">
+            <LoaderCircle size={15} className="spin" />
+            {t('blocker.auth.waitBrowser')}
+          </div>
+        ) : (
+          <div className="blocker-methods">
+            {otherModel && onSetControl && (
+              <ChooseModel
+                control={otherModel}
+                refused={refusedTag(model)}
+                chosen={!!chosen}
+                primary={!retryFirst}
+                onPick={(value) => onSetControl(otherModel.id, value, { choiceOnly: true })}
+              />
+            )}
+            {blocker.methods.map((method, i) => (
+              <button
+                key={method.id}
+                className={`btn ${i === 0 && !retryFirst && !otherModel ? 'primary' : ''}`}
+                onClick={() => {
+                  if (method.step) {
+                    props.onRunStep(method.step.id)
+                    setStepLaunched(true)
+                  } else {
+                    props.onAuthenticate(method.id)
+                  }
+                }}
+                title={
+                  method.step
+                    ? t('blocker.runInTerminal', { command: method.step.command })
+                    : method.description
                 }
-              }}
-              title={
-                method.step
-                  ? t('blocker.runInTerminal', { command: method.step.command })
-                  : method.description
-              }
-              data-testid={`auth-${method.id}`}
-            >
-              {method.step && <SquareTerminal size={15} />}
-              {method.step ? method.step.label : method.name}
-            </button>
-          ))}
-          {apiKey && !keyOpen && (
-            <button
-              // Un autre modèle proposé : la clé d'API en second, en contour (revue UX, fiche 267).
-              className={`btn ${otherModel ? '' : blocker.methods.length ? 'ghost' : 'primary'}`}
-              onClick={() => setKeyOpen(true)}
-              data-testid="auth-api-key"
-            >
-              {t('blocker.auth.useApiKey')}
-            </button>
-          )}
-        </div>
-      )}
-      {/* Modèle refusé : « Réessayer » une fois la connexion lancée (ou des outils déjà passés), ou
-          tout de suite si la carte n'a rien d'autre à proposer (fiche 259). */}
-      {atTurn &&
-        (!model ||
-          stepLaunched ||
-          waiting ||
-          blocker.toolsRan ||
-          !!chosen ||
-          onlyRetry(blocker, !!otherModel)) && (
-          <ExpiredAuthBody
-            blocker={blocker}
-            retryFirst={retryIsMain(retryFirst, blocker, !!otherModel)}
-            confirming={confirming}
-            onConfirming={setConfirming}
-            onRetry={props.onRetry}
-            waiting={waiting}
-            {...(chosen ? { chosen } : {})}
-          />
+                data-testid={`auth-${method.id}`}
+              >
+                {method.step && <SquareTerminal size={15} />}
+                {method.step ? method.step.label : method.name}
+              </button>
+            ))}
+            {apiKey && !keyOpen && (
+              <button
+                // Un autre modèle proposé : la clé d'API en second, en contour (revue UX, fiche 267).
+                className={`btn ${otherModel ? '' : blocker.methods.length ? 'ghost' : 'primary'}`}
+                onClick={() => setKeyOpen(true)}
+                data-testid="auth-api-key"
+              >
+                {t('blocker.auth.useApiKey')}
+              </button>
+            )}
+          </div>
         )}
-      {waiting && !atTurn && <StuckSignIn onRetry={props.onRetry} />}
-      {stepLaunched && !atTurn && !waiting && (
-        <>
-          <div className="blocker-body">
-            <p>{t('blocker.auth.finishInTerminal')}</p>
-          </div>
-          <div className="pc-actions">
-            <span className="grow" />
-            <button className="btn primary" onClick={props.onRetry} data-testid="retry">
-              <RotateCw size={14} /> {t('blocker.retry')}
-            </button>
-          </div>
-        </>
-      )}
-      {apiKey && keyOpen && !blocker.authenticating && (
-        <form
-          className="blocker-key"
-          onSubmit={(event) => {
-            event.preventDefault()
-            submitKey()
-          }}
-        >
-          <label htmlFor="blocker-api-key">{apiKey.label}</label>
-          <div className="blocker-key-row">
-            <input
-              id="blocker-api-key"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              autoFocus
-              disabled={saving}
-              value={key}
-              placeholder={t('blocker.auth.keyPlaceholder')}
-              onChange={(event) => setKey(event.target.value)}
-              aria-invalid={keySave.error ? true : undefined}
-              aria-describedby={keySave.error ? keyErrorId : undefined}
-              data-testid="api-key-input"
+        {/* Modèle refusé : « Réessayer » une fois la connexion lancée (ou des outils déjà passés), ou
+          tout de suite si la carte n'a rien d'autre à proposer (fiche 259). */}
+        {atTurn &&
+          (!model || stepLaunched || waiting || retryShown(blocker, chosen, !!otherModel)) && (
+            <ExpiredAuthBody
+              blocker={blocker}
+              retryFirst={retryIsMain(retryFirst, blocker, !!otherModel)}
+              confirming={confirming}
+              onConfirming={setConfirming}
+              onRetry={props.onRetry}
+              waiting={waiting}
+              {...(chosen ? { chosen } : {})}
             />
-            <button
-              type="submit"
-              className="btn primary"
-              disabled={!key.trim() || saving}
-              data-testid="api-key-save"
-            >
-              {saving ? (
-                <>
-                  <LoaderCircle size={14} className="spin" /> {t('settings.apiKeys.saving')}
-                </>
-              ) : keySave.timedOut ? (
-                <>
-                  <RotateCw size={14} /> {t('settings.apiKeys.retry')}
-                </>
-              ) : (
-                t('blocker.auth.signIn')
-              )}
-            </button>
-          </div>
-          {keySave.slow ? (
-            <KeychainWait className="blocker-key-hint" />
-          ) : (
-            !keySave.timedOut && (
-              <div className="blocker-key-hint">
-                {apiKey.help ? `${apiKey.help} ` : ''}
-                {t('blocker.auth.keyHint')}
-              </div>
-            )
           )}
-          {keySave.error && (
-            <div className="blocker-error" role="alert" id={keyErrorId} data-testid="api-key-error">
-              {keySave.error}
+        {waiting && !atTurn && <StuckSignIn onRetry={props.onRetry} />}
+        {stepLaunched && !atTurn && !waiting && (
+          <>
+            <div className="blocker-body">
+              <p>{t('blocker.auth.finishInTerminal')}</p>
             </div>
-          )}
-        </form>
-      )}
-      {blocker.error && (
-        <div className="blocker-error" role="status" data-testid="blocker-auth-failed">
-          {t('blocker.auth.failed', { error: blocker.error })}
-        </div>
-      )}
-    </div>
+            <div className="pc-actions">
+              <span className="grow" />
+              <button className="btn primary" onClick={props.onRetry} data-testid="retry">
+                <RotateCw size={14} /> {t('blocker.retry')}
+              </button>
+            </div>
+          </>
+        )}
+        {apiKey && keyOpen && !blocker.authenticating && (
+          <form
+            className="blocker-key"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitKey()
+            }}
+          >
+            <label htmlFor="blocker-api-key">{apiKey.label}</label>
+            <div className="blocker-key-row">
+              <input
+                id="blocker-api-key"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus
+                disabled={saving}
+                value={key}
+                placeholder={t('blocker.auth.keyPlaceholder')}
+                onChange={(event) => setKey(event.target.value)}
+                aria-invalid={keySave.error ? true : undefined}
+                aria-describedby={keySave.error ? keyErrorId : undefined}
+                data-testid="api-key-input"
+              />
+              <button
+                type="submit"
+                className="btn primary"
+                disabled={!key.trim() || saving}
+                data-testid="api-key-save"
+              >
+                {saving ? (
+                  <>
+                    <LoaderCircle size={14} className="spin" /> {t('settings.apiKeys.saving')}
+                  </>
+                ) : keySave.timedOut ? (
+                  <>
+                    <RotateCw size={14} /> {t('settings.apiKeys.retry')}
+                  </>
+                ) : (
+                  t('blocker.auth.signIn')
+                )}
+              </button>
+            </div>
+            {keySave.slow ? (
+              <KeychainWait className="blocker-key-hint" />
+            ) : (
+              !keySave.timedOut && (
+                <div className="blocker-key-hint">
+                  {apiKey.help ? `${apiKey.help} ` : ''}
+                  {t('blocker.auth.keyHint')}
+                </div>
+              )
+            )}
+            {keySave.error && (
+              <div
+                className="blocker-error"
+                role="alert"
+                id={keyErrorId}
+                data-testid="api-key-error"
+              >
+                {keySave.error}
+              </div>
+            )}
+          </form>
+        )}
+        {blocker.error && (
+          <div className="blocker-error" role="status" data-testid="blocker-auth-failed">
+            {t('blocker.auth.failed', { error: blocker.error })}
+          </div>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -359,6 +368,17 @@ function refusedTag(
   return { value: model.id, quota: model.quota === true }
 }
 
+/**
+ * « Réessayer » sur la carte d'un modèle refusé : toujours (spec v5, état 1 : un quota ou une panne
+ * peuvent être passagers), dès que des outils ont tourné, un modèle est choisi, ou rien d'autre.
+ */
+const retryShown = (
+  blocker: Blocker<'auth'>,
+  chosen: string | undefined,
+  otherModel: boolean
+): boolean =>
+  !!blocker.toolsRan || !!chosen || !!refusedTag(blocker.model) || onlyRetry(blocker, otherModel)
+
 /** Rien d'autre à proposer que « Réessayer » : ni autre modèle, ni connexion, ni clé (fiche 259). */
 const onlyRetry = (blocker: Blocker<'auth'>, otherModel: boolean): boolean =>
   !otherModel && !blocker.methods.length && !blocker.apiKey
@@ -370,11 +390,14 @@ const onlyRetry = (blocker: Blocker<'auth'>, otherModel: boolean): boolean =>
 function ChooseModel({
   control,
   refused,
+  chosen,
   primary,
   onPick
 }: {
   control: SessionControl
   refused: { value: string; quota: boolean } | undefined
+  /** Un modèle déjà choisi (spec v5) : « Changer de modèle ». */
+  chosen: boolean
   primary: boolean
   onPick: (value: string) => void
 }) {
@@ -394,7 +417,7 @@ function ChooseModel({
       testId="auth-choose-model"
       onPick={onPick}
     >
-      <Cpu size={15} /> {t('blocker.auth.chooseModel')}
+      <Cpu size={15} /> {t(chosen ? 'blocker.auth.changeModel' : 'blocker.auth.chooseModel')}
     </ModelPickButton>
   )
 }
@@ -412,27 +435,39 @@ function withOtherModel(control: SessionControl | undefined): SessionControl | u
 function AuthHead({
   atTurn,
   model,
+  chosen,
   agentLabel
 }: {
   atTurn: boolean
   model: { name: string; unavailable?: true; quota?: true } | undefined
+  /** Modèle choisi depuis le refus (spec v5, états 3 à 5) : il devient le titre. */
+  chosen?: string | undefined
   agentLabel: string
 }) {
   const { t } = useTranslation()
-  const [title, subtitle] = model
-    ? [
-        t('blocker.auth.modelTitle', { model: model.name }),
-        t(
-          model.quota
-            ? 'blocker.auth.modelQuotaSubtitle'
-            : model.unavailable
-              ? 'blocker.auth.modelUnavailableSubtitle'
-              : 'blocker.auth.modelSubtitle'
-        )
-      ]
-    : atTurn
-      ? [t('blocker.auth.expiredTitle'), t('blocker.auth.expiredSubtitle', { agent: agentLabel })]
-      : [t('blocker.auth.title'), t('blocker.auth.subtitle', { agent: agentLabel })]
+  const [title, subtitle] =
+    model && chosen
+      ? [
+          t('blocker.auth.modelChosen', { model: chosen }),
+          t('blocker.auth.modelChosenSubtitle', { model: model.name })
+        ]
+      : model
+        ? [
+            t('blocker.auth.modelTitle', { model: model.name }),
+            t(
+              model.quota
+                ? 'blocker.auth.modelQuotaSubtitle'
+                : model.unavailable
+                  ? 'blocker.auth.modelUnavailableSubtitle'
+                  : 'blocker.auth.modelSubtitle'
+            )
+          ]
+        : atTurn
+          ? [
+              t('blocker.auth.expiredTitle'),
+              t('blocker.auth.expiredSubtitle', { agent: agentLabel })
+            ]
+          : [t('blocker.auth.title'), t('blocker.auth.subtitle', { agent: agentLabel })]
   return (
     <div className="pc-head">
       {/* Modèle indisponible ou quota épuisé : l'icône du modèle ; la clé reste à la connexion. */}
@@ -517,6 +552,15 @@ function ExpiredAuthBody({
   const step = blocker.methods.find((m) => m.step)?.step
   const asking = confirming
   const retryButton = useRef<HTMLButtonElement>(null)
+  // Échap ou « Annuler » (spec v5, état 5) : la question se ferme, le focus revient à « Réessayer ».
+  const [refocus, setRefocus] = useState(0)
+  const closeQuestion = () => {
+    setConfirming(false)
+    setRefocus((n) => n + 1)
+  }
+  useEffect(() => {
+    if (refocus) retryButton.current?.focus()
+  }, [refocus])
   // Un modèle vient d'être choisi : « Réessayer » est la suite, le focus y va.
   useEffect(() => {
     if (chosen) retryButton.current?.focus()
@@ -541,27 +585,39 @@ function ExpiredAuthBody({
             />
           </p>
         )}
-        {chosen && (
-          <p className="blocker-chosen" data-testid="auth-model-chosen">
-            {t('blocker.auth.modelChosen', { model: chosen })}
-          </p>
-        )}
-        {/* Une question ouverte porte tout : plus de phrase sur « Réessayer », absent du pied. */}
-        {!asking && (
+        {/* Spec v5 : une question ouverte ou un modèle choisi disent tout ; aucune phrase sur les
+            outils (la question les porte). */}
+        {!asking && !chosen && (
           <p>{t(blocker.model ? 'blocker.auth.modelRetry' : 'blocker.auth.expiredRetry')}</p>
-        )}
-        {!asking && blocker.toolsRan && (
-          <p data-testid="auth-tools-ran">{t('blocker.auth.toolsRan')}</p>
         )}
       </div>
       <div className="pc-actions">
         {confirming ? (
           <>
             <span className="grow">{t('blocker.auth.confirmToolsRan')}</span>
-            <button className="btn" onClick={() => setConfirming(false)} data-testid="retry-cancel">
+            {/* Spec v5, état 5 : « Réessayer » reste, grisé, avec sa raison. */}
+            <button
+              ref={retryButton}
+              className="btn"
+              disabled
+              title={t('blocker.auth.answerFirst')}
+              aria-description={t('blocker.auth.answerFirst')}
+              data-testid="retry"
+            >
+              <RotateCw size={14} /> {t('blocker.retry')}
+            </button>
+            <button className="btn" onClick={closeQuestion} data-testid="retry-cancel">
               {t('common.cancel')}
             </button>
-            <button className="btn primary" onClick={retry} autoFocus data-testid="retry-confirm">
+            <button
+              className="btn primary"
+              onClick={retry}
+              onKeyDown={(event) =>
+                !isComposing(event) && event.key === 'Escape' && closeQuestion()
+              }
+              autoFocus
+              data-testid="retry-confirm"
+            >
               <RotateCw size={14} /> {t('blocker.auth.rerun')}
             </button>
           </>

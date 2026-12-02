@@ -248,6 +248,7 @@ export type FrResources = {
       readonly roles_one: 'Votre demande au rôle…'
       readonly roles_many: 'Votre demande aux {{count}} rôles…'
       readonly roles_other: 'Votre demande aux {{count}} rôles…'
+      readonly modelChosen: 'Réessayez, ou écrivez un nouveau message'
     }
     readonly plan: {
       readonly placeholder: 'Explorer et planifier avec {{agent}}…'
@@ -772,7 +773,6 @@ export type FrResources = {
       readonly modelSubtitle: 'L’agent n’est pas connecté au fournisseur de ce modèle.'
       readonly modelUnavailableSubtitle: 'L’agent dit que ce modèle n’est pas disponible.'
       readonly chooseModel: 'Choisir un autre modèle'
-      readonly toolsRan: 'L’agent avait déjà lancé des outils pour ce message : « Réessayer » le reprend depuis le début.'
       readonly confirmToolsRan: 'Des outils ont déjà tourné pour ce message ; les relancer ?'
       readonly rerun: 'Relancer'
       readonly waitBrowser: 'Terminez la connexion dans votre navigateur…'
@@ -787,6 +787,9 @@ export type FrResources = {
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
       readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
       readonly modelChosen: 'Modèle choisi : {{model}}'
+      readonly answerFirst: 'Répondez d’abord à la question.'
+      readonly modelChosenSubtitle: '{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.'
+      readonly changeModel: 'Changer de modèle'
     }
     readonly runInTerminal: 'Lance « {{command}} » dans le terminal'
     readonly license: {
@@ -3600,6 +3603,7 @@ export type FrResources = {
     }
     readonly modelQuota: 'Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.'
     readonly modelChangedResent: 'Modèle changé : {{model}}. Message renvoyé.'
+    readonly modelChanged: 'Modèle changé : {{model}}.'
   }
   readonly ipc: {
     readonly unavailable: {

@@ -125,10 +125,10 @@ describe('connexion expirée en pleine conversation (recette 0.9, D10)', () => {
     expect(primaries()).toEqual(['Réessayer'])
   })
 
-  it('outils déjà lancés : la carte le dit, et « Réessayer » demande confirmation', () => {
+  it('outils déjà lancés : « Réessayer » demande confirmation, seule mention des outils (spec v5)', () => {
     const onRetry = vi.fn()
     panel(expired({ toolsRan: true }), undefined, onRetry)
-    expect(screen.getByTestId('auth-tools-ran').textContent).toContain('depuis le début')
+    expect(screen.queryByTestId('auth-tools-ran')).toBeNull()
     fireEvent.click(screen.getByTestId('retry'))
     expect(onRetry).not.toHaveBeenCalled()
     expect(
@@ -458,9 +458,11 @@ describe('modèle indisponible (fiche 259, D6)', () => {
     expect(screen.getByText('Le modèle OpenAI/GPT-6.2 Sol n’a pas répondu')).toBeTruthy()
     expect(screen.getByText('L’agent dit que ce modèle n’est pas disponible.')).toBeTruthy()
     expect(screen.queryByText('L’agent n’est pas connecté au fournisseur de ce modèle.')).toBeNull()
+    // Spec v5 (fiche 323), état 1 : « Réessayer » reste, en contour (panne passagère).
     expect(buttons()).toEqual([
       { text: 'Choisir un autre modèle', primary: true },
-      { text: 'Se connecter', primary: false }
+      { text: 'Se connecter', primary: false },
+      { text: 'Réessayer', primary: false }
     ])
   })
 
@@ -495,7 +497,8 @@ describe('modèle indisponible (fiche 259, D6)', () => {
     )
     expect(buttons()).toEqual([
       { text: 'Choisir un autre modèle', primary: true },
-      { text: 'Utiliser une clé d’API', primary: false }
+      { text: 'Utiliser une clé d’API', primary: false },
+      { text: 'Réessayer', primary: false }
     ])
     expect(screen.getByTestId('auth-api-key').className).not.toContain('ghost')
   })
@@ -506,10 +509,12 @@ describe('modèle indisponible (fiche 259, D6)', () => {
     expect(screen.getByTestId('retry')).toBeTruthy()
   })
 
-  it('un autre modèle proposé : pas de « Réessayer » d’office (comme la fiche 210)', () => {
+  it('spec v5 (fiche 323), état 1 : un autre modèle proposé, « Réessayer » reste, en contour', () => {
     show(unavailable([]), models(['openai/gpt-6.1-sol', 'openai/gpt-6.2-sol']))
-    expect(screen.queryByTestId('retry')).toBeNull()
-    expect(buttons()).toEqual([{ text: 'Choisir un autre modèle', primary: true }])
+    expect(buttons()).toEqual([
+      { text: 'Choisir un autre modèle', primary: true },
+      { text: 'Réessayer', primary: false }
+    ])
   })
 })
 
@@ -571,7 +576,8 @@ describe('revue UI 323 : carte du quota épuisé ou du modèle indisponible', ()
     expect(card.textContent).toMatch(/Après avoir changé de modèle ou de connexion/)
     fireEvent.click(screen.getByTestId('retry'))
     // La question porte tout : plus de phrase qui parle de « Réessayer », bouton absent.
-    expect(card.textContent).not.toMatch(/Réessayer/)
+    // Spec v5 : « Réessayer » reste en bouton grisé, mais plus aucune phrase ne le cite.
+    expect(card.textContent).not.toMatch(/«\s?Réessayer/)
     expect(card.textContent).not.toContain('avait déjà lancé des outils')
     expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
   })
@@ -677,15 +683,16 @@ describe('revue UI 323 v2 (2) : focus de la liste ouverte depuis la carte', () =
   })
 })
 
-describe('revue UI 323 v3 : modèle choisi sur la carte', () => {
-  const blocker: AgentBlocker = {
+describe('spec v5 de la fiche 323 : états de la carte d’un modèle refusé', () => {
+  const blocker = (toolsRan: boolean): AgentBlocker => ({
     kind: 'auth',
     methods: [],
     authenticating: false,
     atTurn: true,
-    toolsRan: true,
+    apiKey: { env: 'MOCK_KEY', label: 'Clé', stored: false, fromEnvironment: false },
+    ...(toolsRan ? { toolsRan: true as const } : {}),
     model: { id: 'rapide', name: 'Factice rapide', quota: true }
-  }
+  })
   const control = (current: string): SessionControl => ({
     id: 'model',
     name: 'Modèle',
@@ -697,15 +704,15 @@ describe('revue UI 323 v3 : modèle choisi sur la carte', () => {
       { value: 'precis', name: 'Factice précis' }
     ]
   })
-  const panelWith = (current: string) => {
+  const panelWith = (current: string, toolsRan = true, onRetry = vi.fn()) => {
     const noop = () => {}
     return (
       <BlockerPanel
-        blocker={blocker}
+        blocker={blocker(toolsRan)}
         agentLabel="Agent factice"
         workspace="/tmp/projet"
         onAuthenticate={noop}
-        onRetry={noop}
+        onRetry={onRetry}
         onUseApiKey={async () => {}}
         onRunStep={noop}
         onTrustForSession={noop}
@@ -716,20 +723,79 @@ describe('revue UI 323 v3 : modèle choisi sur la carte', () => {
       />
     )
   }
+  const nb = (text: string) => text.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+  const card = () => screen.getByTestId('blocker-auth')
+  const labels = () =>
+    [...card().querySelectorAll('button')].map((b) => ({
+      text: b.textContent?.trim(),
+      primary: b.classList.contains('primary'),
+      disabled: b.disabled
+    }))
 
-  it('la carte reste : « Modèle choisi », « Réessayer » plein et focalisé, sa question ensuite', () => {
-    const { rerender } = render(panelWith('rapide'))
-    expect(screen.queryByTestId('auth-model-chosen')).toBeNull()
-    rerender(panelWith('precis'))
-    expect(screen.getByTestId('auth-model-chosen').textContent).toBe(
-      'Modèle choisi : Factice précis'.replace(' :', '\u00a0:')
+  it('état 1 : titre, sous-titre, corps ; un bouton plein ; Tab : Choisir, Clé, Réessayer actif', () => {
+    render(panelWith('rapide'))
+    expect(card().querySelector('.pc-title')?.textContent).toBe(
+      'Le modèle Factice rapide n’a pas répondu'
     )
-    const retry = screen.getByTestId('retry')
-    const card = screen.getByTestId('blocker-auth')
-    expect([...card.querySelectorAll('button.primary')]).toEqual([retry])
-    expect(document.activeElement).toBe(retry)
-    fireEvent.click(retry)
-    expect(screen.getByTestId('retry-confirm')).toBeTruthy()
-    expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
+    expect(card().querySelector('.blocker-body')?.textContent).toBe(
+      nb(
+        'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
+      )
+    )
+    expect(labels()).toEqual([
+      { text: 'Choisir un autre modèle', primary: true, disabled: false },
+      { text: 'Utiliser une clé d’API', primary: false, disabled: false },
+      { text: 'Réessayer', primary: false, disabled: false }
+    ])
+  })
+
+  it('états 3 et 4 : « Modèle choisi : Y » en titre, sous-titre, aucun corps ; « Réessayer » plein et focalisé ; annonce polie', () => {
+    const { rerender } = render(panelWith('rapide'))
+    rerender(panelWith('precis'))
+    expect(card().querySelector('.pc-title')?.textContent).toBe(
+      nb('Modèle choisi : Factice précis')
+    )
+    expect(card().querySelector('.pc-sub')?.textContent).toBe(
+      'Factice rapide n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.'
+    )
+    expect(card().querySelector('.blocker-body')?.textContent ?? '').toBe('')
+    expect(card().textContent).not.toMatch(/choisissez un autre modèle/i)
+    expect(labels()).toEqual([
+      { text: 'Changer de modèle', primary: false, disabled: false },
+      { text: 'Utiliser une clé d’API', primary: false, disabled: false },
+      { text: 'Réessayer', primary: true, disabled: false }
+    ])
+    expect(document.activeElement).toBe(screen.getByTestId('retry'))
+    expect(screen.getByTestId('auth-model-chosen-live').getAttribute('aria-live')).toBe('polite')
+    expect(screen.getByTestId('auth-model-chosen-live').textContent).toBe(
+      nb('Modèle choisi : Factice précis')
+    )
+  })
+
+  it('état 5 : la question, « Réessayer » grisé avec sa raison ; Échap ou Annuler rend le focus à « Réessayer »', () => {
+    const onRetry = vi.fn()
+    const { rerender } = render(panelWith('rapide', true, onRetry))
+    rerender(panelWith('precis', true, onRetry))
+    fireEvent.click(screen.getByTestId('retry'))
+    expect((card().textContent?.match(/les relancer/g) ?? []).length).toBe(1)
+    const retry = screen.getByTestId('retry') as HTMLButtonElement
+    expect(retry.disabled).toBe(true)
+    expect(retry.getAttribute('aria-description')).toBe('Répondez d’abord à la question.')
+    expect(document.activeElement).toBe(screen.getByTestId('retry-confirm'))
+    fireEvent.keyDown(screen.getByTestId('retry-confirm'), { key: 'Escape' })
+    expect(screen.queryByTestId('retry-confirm')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByTestId('retry'))
+    fireEvent.click(screen.getByTestId('retry'))
+    fireEvent.click(screen.getByTestId('retry-cancel'))
+    expect(document.activeElement).toBe(screen.getByTestId('retry'))
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
+  it('choisir de nouveau le modèle refusé ramène à l’état 1', () => {
+    const { rerender } = render(panelWith('precis'))
+    rerender(panelWith('rapide'))
+    expect(card().querySelector('.pc-title')?.textContent).toBe(
+      'Le modèle Factice rapide n’a pas répondu'
+    )
   })
 })

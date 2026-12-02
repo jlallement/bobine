@@ -105,16 +105,26 @@ function unavailableModel(
   return bare && tail === bare ? model : undefined
 }
 
-/** Ligne du fil : le modèle choisi sur la carte, et le message renvoyé avec lui (revue UI 323). */
-export function modelChangedNotice(controls: readonly SessionControl[], id: string): AgentEvent {
-  const control = controls.find((c) => c.id === id)
+/**
+ * Ligne du fil (spec v5 de la fiche 323) : le modèle choisi sur la carte d'un modèle refusé ;
+ * `resent` : renvoyé d'office (indisponible sans outil, état 7), sinon « Réessayer », « Relancer »
+ * ou un nouveau message l'ont fait partir (état 6).
+ */
+export function modelChangedNotice(
+  controls: readonly SessionControl[],
+  resent: boolean
+): AgentEvent {
+  const control = modelControl(controls)
   const name =
     control?.options.find((o) => o.value === control.currentValue)?.name ??
     String(control?.currentValue ?? '')
   return {
     type: 'notice',
     level: 'info',
-    message: { key: 'agentHost.modelChangedResent', params: { model: name } }
+    message: {
+      key: resent ? 'agentHost.modelChangedResent' : 'agentHost.modelChanged',
+      params: { model: name }
+    }
   }
 }
 

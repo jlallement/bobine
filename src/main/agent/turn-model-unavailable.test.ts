@@ -245,6 +245,17 @@ function setup(profile: AgentProfile) {
   return { host, events, refused, notices, replies, login }
 }
 
+/** Avis « Modèle changé » du fil (spec v5, états 6 et 7). */
+function modelNotices(events: AgentEvent[]) {
+  return events.flatMap((e) =>
+    e.type === 'notice' &&
+    typeof e.message === 'object' &&
+    e.message.key.startsWith('agentHost.modelChanged')
+      ? [e.message]
+      : []
+  )
+}
+
 async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!condition()) {
@@ -369,6 +380,35 @@ describe('hôte d’agent : modèle indisponible au tour (agent factice)', () =>
     await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
     expect(replies()).toEqual(['Ce modèle a encore du quota, je peux répondre.'])
     expect(host.currentSessionId).toBe(sessionId)
+    // Spec v5, état 6 : une ligne neutre, sans « Message renvoyé ».
+    expect(modelNotices(events)).toEqual([
+      { key: 'agentHost.modelChanged', params: { model: 'Factice précis' } }
+    ])
+    host.stop()
+  })
+
+  it('spec v5, états 3 et 4 : un nouveau message part avec le modèle choisi et ferme la carte', async () => {
+    const { host, events, replies } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    expect(host.snapshot().status).toBe('needs-action')
+    await host.send('Autre chose, plutôt')
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(host.snapshot().blocker).toBeUndefined()
+    expect(replies()).toEqual(['Ce modèle a encore du quota, je peux répondre.'])
+    expect(modelNotices(events)).toEqual([
+      { key: 'agentHost.modelChanged', params: { model: 'Factice précis' } }
+    ])
+    host.stop()
+  })
+
+  it('spec v5 : sans modèle choisi, un nouveau message reste refusé (carte)', async () => {
+    const { host } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    await expect(host.send('Encore')).rejects.toThrow()
+    expect(host.snapshot().status).toBe('needs-action')
     host.stop()
   })
 

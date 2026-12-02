@@ -191,7 +191,86 @@ prouvé par `chasse-opencode` (mesures dans la fenêtre réelle). Captures `323-
   `SessionTab` (`choiceOnly`). Le placement, le défilement et le retour du focus après fermeture
   ne se rendent pas dans jsdom : prouvés par `chasse-opencode` (mesures dans la vraie fenêtre).
 
+### 2026-12-02 (spec v5, mise en œuvre)
+
+Les 10 changements de la spec v5 (tableau plus bas), codés après validation.
+- Placement : `cardListPlacement` (`card-list-placement.ts`, essai unitaire des trois cas) choisit
+  à l'ouverture « sous le bouton » ou « au-dessus de la carte » (ancre virtuelle `Popover.Anchor`
+  au haut de la carte, 8 px), sans retournement automatique ; hauteur bornée à la place moins
+  12 px. **Écart constaté** : dans la mise en page réelle, la carte et la saisie restent collées
+  au bas de la fenêtre, la place sous le bouton (≈ 270 px) ne dépend donc pas de la hauteur de la
+  fenêtre et 4 lignes y tiennent toujours : la branche « au-dessus » ne s'atteint qu'en e2e par
+  une condition simulée et dite (cadre de saisie masqué par un style d'essai).
+- Fondus : `useScrollFades` (`scroll-fades.ts`, essai unitaire) pose `data-fade-top` une fois
+  défilée et `data-fade-bottom` tant qu'il reste des lignes ; gouttière stable de 8 px.
+- États 1 à 7 : « Réessayer » actif dès l'état 1 (contour, dernier dans l'ordre de Tab) ; état 3/4
+  titre « Modèle choisi : Y », sous-titre sans « choisissez », « Changer de modèle », pas de
+  corps, saisie active avec « Réessayez, ou écrivez un nouveau message » ; un nouveau message
+  ferme la carte (`closeChosenModelCard`, avis neutre « Modèle changé : Y. ») ; état 5,
+  « Réessayer » grisé avec la raison, Échap ou « Annuler » rendent le focus à « Réessayer » ;
+  état 6 « Modèle changé : Y. » sans « Message renvoyé » ; état 7 « … Message renvoyé. ».
+- Annonces polies : région `role=status` hors de la carte (« Modèle choisi : Y »), avis du fil
+  « Modèle changé » en `role=status`.
+- Origines : carte, puce de la saisie, puce de Session, un essai e2e chacune ; reprendre le
+  modèle refusé ramène à l'état 1.
+- Anglais : « Mock fast » / « Mock precise » partout.
+- Rouges avant, verts après : `turn-model-unavailable.test.ts` (avis sans « Message renvoyé »,
+  nouveau message qui ferme la carte), `BlockerPanel.test.tsx` (états 1, 3, 5),
+  `Composer.test.tsx` (saisie des états 3/4), `notice-model-changed.test.tsx`,
+  `card-list-placement.test.ts`, `scroll-fades.test.ts`.
+
 ## Auto-relecture
+
+### Sur la v5, ligne par ligne contre le tableau
+
+Captures : `~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v5/` (`323-v5-*`, fr et `en-`,
+clair, sombre, Aurore, Aurore nuit ; zooms `-focus`). Mesures : `chasse-opencode` en `--verbose`,
+fr et `--lang en`, clair et sombre, sur le build final (verrou « 1.4-opencode-fix · pid 6223 · 12:52:02 · 59c278267353 », fr et en verts). `activeElement` relevé à chaque
+état (`{id, ring}`, `ring` = `:focus-visible`).
+
+- [x] Placement, cas 1 (`323-v5-liste-8-dessous-*`) : 8 modèles, sous le bouton, 4 lignes de
+  modèle visibles, 13 px sous le bouton, 23 px du bas de la fenêtre ; fenêtre de 600 px : toujours
+  dessous (la place sous le bouton ne change pas, voir l'écart au journal).
+- [x] Placement, cas 2 (`323-v5-liste-8-dessus-*`) : condition simulée (cadre de saisie
+  masqué) : au-dessus de la carte, bord bas 8 px au-dessus du haut de la carte
+  (`aboveCard` 7,9), les 8 lignes visibles, 171 px du haut. Cas 3 (aucun côté ne tient 4
+  lignes) : essai unitaire seulement.
+- [x] Fondus (`323-v5-liste-8-dessous-*` et `-dessous-defilee-*`) : non défilée, 4 lignes sur 8
+  → fondu du bas seulement ; défilée au bout (6 lignes visibles) → fondu du haut seulement ; toutes visibles (dessus)
+  → aucun fondu ; gouttière 8 px, la barre ne touche pas la pastille.
+- [x] Refusé grisé « indisponible » / « quota épuisé », jamais surligné ; premier disponible
+  surligné à l'ouverture (`323-v5-etat-2-focus-*`).
+- [x] État 1 (`323-v5-etat-1-*`) : titre, sous-titre, corps du tableau ; un seul plein
+  (« Choisir un autre modèle ») ; « Réessayer » actif, contour ; Tab : Choisir, Clé d’API,
+  Réessayer (ordre du DOM sans `tabIndex`, essai `BlockerPanel` « état 1 ») ; saisie grisée « Choisissez un autre modèle ou ajoutez une clé d’API » ;
+  rien de focalisé d'office.
+- [x] État 2 : focus dans la liste (zoom `323-v5-etat-2-focus-*`) ; Échap rend le focus à
+  « Choisir un autre modèle » avec anneau (zoom `323-v5-echap-focus-*`, `{"id":"auth-choose-model","ring":true}`).
+- [x] État 3 (`323-v5-etat-3-*`) : « Modèle choisi : Factice précis », sous-titre sans
+  « choisissez », pas de corps ; « Réessayer » seul plein, « Changer de modèle », « Utiliser une
+  clé d’API » ; saisie active « Réessayez, ou écrivez un nouveau message » ; focus « Réessayer »
+  avec anneau (zoom `323-v5-etat-3-focus-*`) ; annonce polie « Modèle choisi : … » (région
+  `role=status` hors de la carte, affirmée).
+- [x] État 4 : même rendu que 3 (scène avec outils, `323-v5-etat-3-*` est déjà avec outils :
+  « Lecture de README.md »).
+- [x] État 5 (`323-v5-etat-5-*`) : question dans le pied, « Réessayer » grisé avec « Répondez
+  d’abord à la question. », « Annuler », « Relancer » plein et focalisé (zoom
+  `323-v5-etat-5-focus-*`) ; Échap rend le focus à « Réessayer » (`{"id":"retry","ring":true}`).
+- [x] État 6 (`323-v5-etat-6-*`) : carte partie, « Modèle changé : Factice précis. » sans
+  « Message renvoyé », `role=status`, focus dans la saisie (juste après un vrai envoi).
+- [x] État 7 (`323-v5-etat-7-*`) : renvoi d'office, « Modèle changé : … Message renvoyé. »
+  annoncé, focus dans la saisie.
+- [x] Nouveau message aux états 3/4 (`323-v5-nouveau-message-*`) : part avec Y, ferme la carte,
+  « Modèle changé » dans le fil.
+- [x] Origines : puce de la saisie (`323-v5-puce-saisie-etat-3-*`) et puce de Session
+  (`323-v5-puce-session-etat-3-*`) mènent à l'état 3 ; reprendre le refusé ramène à l'état 1.
+- [x] Anglais : `en-323-v5-*`, « Mock fast » / « Mock precise », textes du tableau.
+- [x] Règles transverses : plus aucun « choisissez » une fois Y choisi (titre, sous-titre,
+  saisie : affirmé) ; un seul plein par état ; plus de phrase sur les outils ; icône du modèle.
+- [ ] I2 Largeurs : **non coché, défaut de la base, en cours dans chasse-fix2** (puce de modèle
+  de la saisie coupée à 640 px) ; la carte elle-même ne coupe rien à 640, 760, 820 (affirmé).
+
+### Sur la v4 (historique)
 
 Liste `~/Dev/bobine-oss-wt/outils-tl/liste-avant-relecture.md`, sur la v4. Captures :
 `~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v4/` (168, fr et `en-`, panneau à 340 px).
@@ -264,45 +343,55 @@ Essais
   le build final ; `verify` sur la tête finale.
 - [x] E4 Verrou : jeton « 1.4-opencode-fix · pid 42682 · 11:50:10 · 46c9b95e9956 » ; pas de pilote.
 
-## Spec v5 (avant le code, à relire)
+## Spec v5 (validée le 2026-12-02 : 3 choix du relecteur, 10 changements, arbitrages)
 
-Écrite le 2026-12-02 après la revue v4 (`revue-323-ui.md`). Rien n'est codé avant son retour.
+Les noms de modèles en anglais sont ceux de l'agent factice en anglais : « Mock fast »,
+« Mock precise » (un seul nom par modèle, partout). Ci-dessous, « X » = modèle refusé (Factice
+rapide / Mock fast), « Y » = modèle choisi (Factice précis / Mock precise).
 
 ### Placement de la liste ouverte depuis la carte
 
-- **Sous le bouton** « Choisir un autre modèle » / « Changer de modèle » si **au moins 4 lignes de
-  modèle** y tiennent (place entre le bas du bouton + 8 px et le bas de la fenêtre − 12 px).
-- **Sinon, au-dessus de la carte** : bord bas de la liste collé au bord haut de la carte (8 px
-  d'écart), elle couvre le fil, **jamais la carte** (titre, sous-titre, boutons visibles).
-- Dans les deux cas : 12 px au moins de chaque bord de la fenêtre ; hauteur bornée à la place
-  restante (au plus 440 px).
-- **Défilement visible** quand toutes les lignes ne tiennent pas : un fondu de 24 px en bas de la
-  liste (et en haut une fois défilée), plus la barre de défilement ; la barre a sa propre gouttière
-  (`scrollbar-gutter: stable`) et ne recouvre jamais une pastille (« indisponible », fournisseur).
-- Le modèle surligné (premier disponible) est visible à l'ouverture.
+- **Sous le bouton** si au moins **4 lignes** de modèle y tiennent (du bas du bouton + 8 px au bas
+  de la fenêtre − 12 px).
+- Sinon **au-dessus de la carte**, si 4 lignes y tiennent : bord bas de la liste 8 px au-dessus du
+  haut de la carte ; elle couvre le fil, **jamais la carte**.
+- Si aucun des deux côtés ne tient 4 lignes : **le côté le plus grand** (au moins 3 lignes
+  visibles quand c'est possible ; en dessous de 3 lignes possibles, le côté le plus grand quand
+  même, avec défilement).
+- Toujours 12 px au moins de chaque bord de la fenêtre ; hauteur bornée à la place restante (au
+  plus 440 px).
+- **Défilement visible** : fondu en haut **seulement une fois défilée**, fondu en bas **seulement
+  s'il reste des lignes** ; barre de défilement toujours visible, dans sa propre gouttière, qui ne
+  recouvre jamais une pastille.
+- À l'ouverture, le premier modèle disponible est surligné et visible ; le refusé est grisé avec
+  « quota épuisé » / “quota used up” (ou « indisponible » / “unavailable”), jamais surligné.
 
-### États de la carte (exemple : Factice rapide refusé, quota épuisé)
+### États de la carte
 
-Texte de la saisie = son texte d'attente (`placeholder`). « [x] » = bouton, **plein** en gras.
+« [x] » = bouton, **plein** en gras. Saisie = texte d'attente de la zone de saisie.
 
-| État | Titre | Sous-titre | Corps | Boutons | Saisie | Focus |
+| État | Titre | Sous-titre | Corps | Boutons (ordre de Tab) | Saisie | Focus |
 |---|---|---|---|---|---|---|
-| 1. Avant le choix | fr « Le modèle Factice rapide n’a pas répondu » — en “The Factice rapide model didn’t answer” | quota : fr « Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur. » — en “Its free quota is used up: choose another model, or connect a provider.” ; indisponible : fr « L’agent dit que ce modèle n’est pas disponible. » — en “The agent says this model isn’t available.” | fr « Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois. » — en “After changing the model or the connection, “Try again” resends your last message, once.” (plus de phrase sur les outils, dans aucun état) | **[Choisir un autre modèle]** / **[Choose another model]**, [Utiliser une clé d’API] / [Use an API key], [Réessayer] / [Try again] | fr « Choisissez un autre modèle ou ajoutez une clé d’API » — en “Choose another model or add an API key” | rien de forcé ; premier Tab sur « Choisir un autre modèle » |
-| 2. Liste ouverte | inchangé, visible | inchangé, visible | inchangé (la liste peut le couvrir si elle est sous le bouton) | inchangés | inchangé | la liste ; surlignage sur le premier modèle disponible ; le refusé grisé avec « quota épuisé » / “quota used up” (ou « indisponible » / “unavailable”), jamais surligné ; Échap rend le focus au bouton |
-| 3. Modèle choisi, sans outils (quota) | fr « Modèle choisi : Factice précis » — en “Model chosen: Mock precise” (le titre devient le modèle choisi : c'est le relief) | fr « Factice rapide n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle. » — en “Factice rapide didn’t answer. Try again to resend your message with this model.” | aucun | **[Réessayer]** / **[Try again]**, [Changer de modèle] / [Change model], [Utiliser une clé d’API] / [Use an API key] | fr « Réessayez pour renvoyer votre message » — en “Try again to resend your message” | « Réessayer » ; anneau visible si le choix a été fait au clavier (`:focus-visible`) |
-| 4. Modèle choisi, avec outils | comme 3 | comme 3 | aucun | comme 3 | comme 3 | comme 3 |
-| 5. Après « Réessayer », avec outils | comme 3 | comme 3 | aucun | pied : fr « Des outils ont déjà tourné pour ce message ; les relancer ? » [Annuler] **[Relancer]** — en “Tools already ran for this message; run them again?” [Cancel] **[Run again]** ; les boutons du haut restent, en contour | comme 3 | « Relancer », anneau visible (venu d'Entrée ou de Tab) |
-| 6. Après « Réessayer » (sans outils) ou « Relancer » | carte partie | — | — | — | texte normal de la saisie | la saisie (juste après un vrai envoi) ; le message part avec le modèle choisi, la réponse arrive dans le fil |
-| 7. Exception : indisponible, sans outils, modèle choisi | carte partie aussitôt | — | — | — | texte normal | la saisie ; le fil dit fr « Modèle changé : Factice précis. Message renvoyé. » — en “Model changed: Mock precise. Message resent.” |
+| 1. Avant le choix | « Le modèle X n’a pas répondu » / “The X model didn’t answer” | quota : « Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur. » / “Its free quota is used up: choose another model, or connect a provider.” ; indisponible : « L’agent dit que ce modèle n’est pas disponible. » / “The agent says this model isn’t available.” | « Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois. » / “After changing the model or the connection, “Try again” resends your last message, once.” | **[Choisir un autre modèle]** / **[Choose another model]**, [Utiliser une clé d’API] / [Use an API key], [Réessayer] / [Try again] (actif : renvoie au même modèle, un quota ou une panne peuvent être passagers) | « Choisissez un autre modèle ou ajoutez une clé d’API » / “Choose another model or add an API key” (saisie grisée) | rien de forcé ; Tab : Choisir, Clé d’API, Réessayer |
+| 2. Liste ouverte | inchangé, visible | inchangé, visible | — | inchangés | inchangé | la liste, sur le premier modèle disponible ; Échap rend le focus à « Choisir un autre modèle » |
+| 3. Y choisi, sans outils (quota) | « Modèle choisi : Y » / “Model chosen: Y” | « X n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle. » / “X didn’t answer. Try again to resend your message with this model.” | aucun | **[Réessayer]** / **[Try again]**, [Changer de modèle] / [Change model], [Utiliser une clé d’API] / [Use an API key] | « Réessayez, ou écrivez un nouveau message » / “Try again, or write a new message” (saisie active : un nouveau message part avec Y et ferme la carte) | « Réessayer » (anneau visible après un geste au clavier) ; annonce polie « Modèle choisi : Y » / “Model chosen: Y” |
+| 4. Y choisi, avec outils | comme 3 | comme 3 | aucun | comme 3 | comme 3 | comme 3 |
+| 5. Après « Réessayer », avec outils | comme 3 | comme 3 | aucun | pied : « Des outils ont déjà tourné pour ce message ; les relancer ? » / “Tools already ran for this message; run them again?”, [Réessayer] grisé (« Répondez d’abord à la question. » / “Answer the question first.”), [Annuler] / [Cancel], **[Relancer]** / **[Run again]** | comme 3 | « Relancer » ; Échap ou « Annuler » rend le focus à « Réessayer » |
+| 6. Après « Réessayer » (sans outils), « Relancer », ou un nouveau message | carte partie | — | — | — | texte normal | la saisie (après un vrai envoi) ; ligne neutre dans le fil « Modèle changé : Y. » / “Model changed: Y.” |
+| 7. Indisponible sans outils, Y choisi | carte partie aussitôt | — | — | — | texte normal | la saisie ; ligne du fil « Modèle changé : Y. Message renvoyé. » / “Model changed: Y. Message resent.”, annoncée poliment |
 
-Règles transverses : une fois le modèle choisi, plus aucun « choisissez un autre modèle » (titre,
-sous-titre, saisie) ; un seul bouton plein par état ; pas de phrase qui redit la question sur les
-outils ; l'icône reste celle du modèle.
+Règles transverses :
+- une fois Y choisi, plus aucun « choisissez un autre modèle » (titre, sous-titre, saisie) ;
+- un seul bouton plein par état ; aucune phrase sur les outils (la question la porte) ; l'icône
+  reste celle du modèle ;
+- les états 3 à 7 valent aussi quand Y est choisi par **la puce de la saisie** ou **la puce de
+  l'onglet Session** (un essai par origine) ;
+- choisir de nouveau X (le refusé) ramène à l'état 1.
 
 ### Focus
 
-- L'anneau n'est exigé qu'après un geste au **clavier** (`:focus-visible`) : Entrée dans la liste,
-  Tab, Entrée sur « Réessayer ».
-- Preuve : captures zoomées de l'anneau après Entrée dans la liste (état 3, sur « Réessayer ») et
-  après Entrée sur « Réessayer » (état 5, sur « Relancer »), dans les quatre thèmes ;
+- L'anneau n'est exigé qu'après un geste au **clavier** (`:focus-visible`) ; les preuves se font
+  après Tab ou Entrée.
+- Preuves : captures zoomées de l'état 2 (focus dans la liste), d'Échap (focus rendu au bouton),
+  de l'état 3 (« Réessayer » après Entrée dans la liste) et de l'état 5 (« Relancer ») ;
   `document.activeElement` relevé à chaque état.

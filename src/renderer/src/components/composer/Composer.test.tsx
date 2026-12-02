@@ -975,3 +975,46 @@ describe('modèle refusé au message (chasse 1.4, F5)', () => {
     expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe('spec v5 de la fiche 323, états 3 et 4 : la saisie accepte un nouveau message', () => {
+  const controls = (current: string): AgentSnapshot['controls'] => [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: current,
+      options: [
+        { value: 'opencode/deepseek', name: 'DeepSeek' },
+        { value: 'opencode/flint', name: 'Flint' }
+      ]
+    }
+  ]
+  const refused = (current: string): Partial<AgentSnapshot> => ({
+    status: 'needs-action',
+    controls: controls(current),
+    blocker: {
+      kind: 'auth',
+      methods: [],
+      authenticating: false,
+      atTurn: true,
+      toolsRan: true,
+      model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true }
+    }
+  })
+
+  it('modèle choisi : saisie active, « Réessayez, ou écrivez un nouveau message », Entrée envoie', () => {
+    const t = setup(refused('opencode/flint'))
+    expect(t.input.disabled).toBe(false)
+    expect(t.input.placeholder).toBe('Réessayez, ou écrivez un nouveau message')
+    t.type('Autre chose')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Autre chose', [])
+  })
+
+  it('avant le choix (état 1) : saisie grisée, son texte d’avant', () => {
+    const t = setup(refused('opencode/deepseek'))
+    expect(t.input.disabled).toBe(true)
+    expect(t.input.placeholder).toBe('Choisissez un autre modèle')
+  })
+})

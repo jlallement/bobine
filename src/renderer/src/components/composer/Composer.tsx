@@ -204,6 +204,8 @@ function placeholderOf(
   if (discussion && fresh && view.status === 'ready') return i18next.t('discussion.placeholder')
   const { status } = view
   if (view.blocker?.kind === 'workspace') return i18next.t('composer.placeholder.needsFolder')
+  // Modèle choisi sur la carte (spec v5, états 3 et 4) : réessayer, ou écrire.
+  if (view.chosenModel) return i18next.t('composer.placeholder.modelChosen')
   const refused = refusedTurnText(view.blocker, 'placeholder')
   if (refused) return refused
   // Une carte attend l'utilisateur (fiche 304) : y répondre, une suite reste possible. Quel que soit
@@ -659,7 +661,7 @@ export function Composer(props: Props) {
             view.planMode ? planHintId : undefined
           )}
           rows={1}
-          disabled={!!blocker}
+          disabled={view.inputBlocked}
           autoFocus={props.autoFocus}
           data-testid="composer-input"
         />
@@ -671,11 +673,11 @@ export function Composer(props: Props) {
           profileId={snapshot?.info.profileId ?? settings?.profileId}
           pending={!snapshot}
           status={status}
-          blocked={!!blocker}
+          blocked={view.inputBlocked}
           locked={locked}
           canSend={roundtable.barSend(
             text,
-            sendEnabled(roleView, !!blocker, canSend || (later.free && hasContent))
+            sendEnabled(roleView, view.inputBlocked, canSend || (later.free && hasContent))
           )}
           {...roundtable.bar}
           hasContent={hasContent}

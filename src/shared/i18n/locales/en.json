@@ -217,7 +217,8 @@
       "modelRefusedOnly": "Choose another model",
       "role": "Your request to {{role}}…",
       "roles_one": "Your request to the role…",
-      "roles_other": "Your request to the {{count}} roles…"
+      "roles_other": "Your request to the {{count}} roles…",
+      "modelChosen": "Try again, or write a new message"
     },
     "plan": {
       "placeholder": "Explore and plan with {{agent}}…",
@@ -723,7 +724,6 @@
       "modelSubtitle": "The agent isn’t signed in to this model’s provider.",
       "modelUnavailableSubtitle": "The agent says this model isn’t available.",
       "chooseModel": "Choose another model",
-      "toolsRan": "The agent had already started tools for this message: “Try again” runs it from the start.",
       "confirmToolsRan": "Tools already ran for this message; run them again?",
       "rerun": "Run again",
       "waitBrowser": "Finish signing in in your browser…",
@@ -737,7 +737,10 @@
       "failed": "Sign-in failed: {{error}}",
       "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider.",
       "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once.",
-      "modelChosen": "Model chosen: {{model}}"
+      "modelChosen": "Model chosen: {{model}}",
+      "answerFirst": "Answer the question first.",
+      "modelChosenSubtitle": "{{model}} didn’t answer. Try again to resend your message with this model.",
+      "changeModel": "Change model"
     },
     "runInTerminal": "Runs “{{command}}” in the terminal",
     "license": {
@@ -3629,7 +3632,8 @@
       "noReload": "The agent cannot reload its session: open a new session with the summary instead."
     },
     "modelQuota": "The {{model}} model didn’t answer: its free quota with {{agent}} is used up.",
-    "modelChangedResent": "Model changed: {{model}}. Message resent."
+    "modelChangedResent": "Model changed: {{model}}. Message resent.",
+    "modelChanged": "Model changed: {{model}}."
   },
   "ipc": {
     "unavailable": {

@@ -3413,10 +3413,63 @@ a.btn {
   overflow: hidden;
 }
 
-/* Ouverte vers le bas sous la carte d'un modèle refusé (revue UI 323 v3), sans se retourner : la
-   place restante, moins 12 px de marge au bas de la fenêtre ; au-delà, la liste défile. */
-.menu.model-menu[data-side='bottom'] {
+/* Ouverte depuis la carte d'un modèle refusé (spec v5 de la fiche 323), du côté choisi d'avance :
+   la place restante, moins 12 px de marge au bord de la fenêtre ; au-delà, la liste défile. */
+.menu.model-menu[data-placement='card'] {
   max-height: min(440px, calc(var(--radix-popover-content-available-height, 452px) - 12px));
+}
+
+/* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
+   gouttière (elle ne recouvre jamais une pastille). */
+.model-list-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.model-list-wrap::before,
+.model-list-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 12px;
+  height: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms;
+  z-index: 1;
+}
+.model-list-wrap::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--surface), transparent);
+}
+.model-list-wrap::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--surface), transparent);
+}
+.model-list-wrap[data-fade-top]::before,
+.model-list-wrap[data-fade-bottom]::after {
+  opacity: 1;
+}
+.model-list {
+  scrollbar-gutter: stable;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-list-wrap::before,
+  .model-list-wrap::after {
+    transition: none;
+  }
 }
 
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de
