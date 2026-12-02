@@ -64,6 +64,41 @@ function focusSoon(map: Map<string, Instance>, id: string): void {
 }
 
 /** Seule l'instance de l'onglet actif est affichée (les autres gardent leur état). */
+/** Taille d'un shell quand on ne sait pas mesurer la place (panneau caché, essais). */
+const DEFAULT_SIZE = { cols: 100, rows: 30 }
+
+/**
+ * Taille d'un nouveau shell : celle que prendra son terminal dans `container`, mesurée par une
+ * instance d'essai aux mêmes police et interligne. Ouvert à 100 × 30 puis ajusté, zsh redessinait
+ * son invite à la nouvelle largeur : invite répétée, « % » inversé en haut (chasse 1.4, n° 19).
+ */
+function proposedSize(
+  container: HTMLElement | null,
+  preferences: Preferences | undefined
+): { cols: number; rows: number } {
+  if (!container?.clientWidth || !container.clientHeight) return DEFAULT_SIZE
+  const element = document.createElement('div')
+  element.className = 'terminal-instance'
+  element.style.visibility = 'hidden'
+  container.appendChild(element)
+  const term = new Terminal({
+    fontFamily: fontOf(preferences),
+    fontSize: preferences?.terminalFontSize ?? DEFAULT_PREFERENCES.terminalFontSize,
+    lineHeight: 1.2,
+    allowProposedApi: true
+  })
+  try {
+    const fit = new FitAddon()
+    term.loadAddon(fit)
+    term.open(element)
+    const size = fit.proposeDimensions()
+    return size && size.cols > 0 && size.rows > 0 ? size : DEFAULT_SIZE
+  } finally {
+    term.dispose()
+    element.remove()
+  }
+}
+
 function showOnly(map: Map<string, Instance>, active: string): void {
   for (const [id, instance] of map) instance.element.hidden = id !== active
 }
@@ -149,7 +184,8 @@ export function TerminalTab({
     }
     void window.api.terminal.list(conversationId).then(async (list) => {
       if (list.length === 0) {
-        const created = await window.api.terminal.create(conversationId, 100, 30)
+        const { cols, rows } = proposedSize(host.current, fontRef.current)
+        const created = await window.api.terminal.create(conversationId, cols, rows)
         apply([created])
       } else apply(list)
     })
@@ -296,12 +332,13 @@ export function TerminalTab({
               type="button"
               className="icon-button small"
               aria-label={t('terminal.new')}
-              onClick={() =>
-                void window.api.terminal.create(conversationId, 100, 30).then((tab) => {
+              onClick={() => {
+                const { cols, rows } = proposedSize(host.current, fontRef.current)
+                void window.api.terminal.create(conversationId, cols, rows).then((tab) => {
                   setActive(tab.id)
                   focusSoon(instances.current, tab.id)
                 })
-              }
+              }}
               data-testid="terminal-new"
             >
               <Plus size={14} />
