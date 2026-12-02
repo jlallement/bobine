@@ -51,23 +51,22 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
       '5 commandes · Je regarde le module 5.'
     )
     expect(group.textContent).toContain('1 échec')
-    // Au dépliage, chaque phrase à sa place (la première, d'avant tout outil, reste dehors).
+    // Au dépliage, chaque phrase à sa place, celles d'avant le premier outil comprises (F22).
     expect(
       within(group)
         .getAllByTestId('tool-group-narration')
         .map((n) => n.textContent)
     ).toEqual([
+      'Je fais le tour des modules.',
+      'Je regarde le module 1.',
       'Je regarde le module 2.',
       'Je regarde le module 3.',
       'Je regarde le module 4.',
       'Je regarde le module 5.'
     ])
-    // Règle 3 : la réponse du tour et l'introduction restent dans le fil.
+    // Règle 3 : la réponse du tour reste dans le fil.
     expect(
       screen.getByRole('heading', { name: 'Bilan' }).closest('[data-testid=tool-group]')
-    ).toBeNull()
-    expect(
-      screen.getByText('Je regarde le module 1.').closest('[data-testid=tool-group]')
     ).toBeNull()
   })
 
@@ -157,7 +156,8 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
 
   it('règle 6 : la recherche ouvre le groupe quand une phrase repliée correspond', () => {
     const items = [...narrated(4), say(9, 'Fini.')]
-    const { rerender } = render(view(items, { findQuery: 'modules' }))
+    // Recherche d'un texte hors du groupe (la réponse) : il reste replié.
+    const { rerender } = render(view(items, { findQuery: 'Fini' }))
     const details = screen.getByTestId('tool-group').querySelector('details') as HTMLDetailsElement
     expect(details.open).toBe(false)
     // Insensible à la casse et aux accents, comme la barre de recherche (fiche 086).
@@ -239,6 +239,8 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     expect(said.textContent).toBe(' · Je regarde le module 2.')
     expect(said.getAttribute('title')).toBe('Je regarde le module 2.')
     expect(screen.getAllByTestId('tool-group-narration').map((n) => n.textContent)).toEqual([
+      'Je fais le tour des modules.',
+      'Je regarde le module 1.',
       'Je regarde le module 2.'
     ])
     expect(screen.queryAllByTestId('tool-group-thought')).toHaveLength(0)
