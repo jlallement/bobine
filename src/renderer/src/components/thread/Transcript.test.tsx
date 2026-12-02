@@ -165,12 +165,14 @@ describe('Transcript (fiche 047)', () => {
     // Le réducteur remplace seulement l'élément qui change : les autres gardent leur identité.
     rerender(view([...tools, { kind: 'agent', id: 2000, text: 'Je réfléchis' }]))
     expect(renders.tools).toBe(0)
-    // Un outil qui change : seul son groupe refait son rendu.
+    // Un outil qui change : seule sa carte refait son rendu, même dans un groupe narré de 40
+    // commandes (« Étape N » y entre, fiche 313).
+    expect(screen.getAllByTestId('tool-group')).toHaveLength(1)
     const changed = tools.map((item) =>
       item.id === 1 ? tool(1, { status: 'failed' as const }) : item
     )
     rerender(view([...changed, { kind: 'agent', id: 2000, text: 'Je réfléchis' }]))
-    expect(renders.tools).toBe(2)
+    expect(renders.tools).toBe(1)
   })
 })
 

@@ -6,6 +6,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Amélioré
 
+- Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes (une phrase d’au plus 100 caractères) et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
 - **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
   focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
   d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des

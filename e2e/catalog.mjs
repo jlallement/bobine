@@ -95,6 +95,7 @@ export const THEME_SOURCES = [
 const TOOLS = [
   `${C}thread/ToolCall.tsx`,
   `${C}thread/ToolGroup.tsx`,
+  `${C}thread/ToolGroupEntry.tsx`,
   'src/shared/tool-groups.ts',
   'src/shared/tool-label.ts'
 ]
@@ -1351,6 +1352,9 @@ export const SUITES = [
     run: 'repereSuite',
     themes: BOTH,
     sources: [
+      // Fil haut : `fil-long` déplié, ses outils regroupés avec leur narration (fiche 313).
+      'src/shared/tool-groups.ts',
+      'src/shared/narration.ts',
       `${C}thread/WorkCue.tsx`,
       `${C}thread/work-cue*.ts`,
       `${C}thread/ThreadDock.tsx`,
@@ -2135,6 +2139,33 @@ export const SUITES = [
     ]
   },
   {
+    name: 'fil-regroupe',
+    file: 'fil-regroupe.mjs',
+    run: 'filRegroupeSuite',
+    themes: BOTH,
+    sources: [
+      ...TOOLS,
+      'src/shared/narration.ts',
+      `${C}thread/Transcript.tsx`,
+      `${R}useThreadFind.ts`,
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
+  },
+  {
+    name: 'fil-regroupe-50',
+    file: 'fil-regroupe-50.mjs',
+    run: 'filRegroupe50Suite',
+    themes: BOTH,
+    sources: [
+      ...TOOLS,
+      'src/shared/narration.ts',
+      'src/shared/turn-stamps.ts',
+      `${C}thread/Transcript.tsx`,
+      `${R}useThreadScroll.ts`,
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
+  },
+  {
     name: 'long-thread',
     file: 'long-thread.mjs',
     run: 'longThreadSuite',
@@ -2542,7 +2573,15 @@ export const SUITES = [
     file: 'parcours-longue.mjs',
     run: 'parcoursLongueSuite',
     themes: BOTH,
-    sources: [...PARCOURS, ...PANEL, ...REPLAY, `${R}useThreadScroll.ts`]
+    sources: [
+      ...PARCOURS,
+      ...PANEL,
+      ...REPLAY,
+      ...TOOLS,
+      `${R}useThreadScroll.ts`,
+      // Étape « commandes narrées » (fiche 313).
+      'src/mock-agent/scenarios-fil-commandes.mts'
+    ]
   },
   {
     name: 'parcours-pannes',

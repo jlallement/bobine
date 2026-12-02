@@ -49,3 +49,16 @@ export function backgroundWork(
   const done = withoutBackground(state)
   return launched ? stampReplies(done, event.at) : done
 }
+
+/**
+ * Outil créé après la fin du tour (fiche 313) : le tour en cours a déjà ses réponses datées
+ * (`stampReplies`, à sa fin).
+ */
+export function lateMark(items: readonly TranscriptItem[]): { late?: true } {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (item?.kind === 'user') return {}
+    if (item?.kind === 'agent' && item.at !== undefined) return { late: true }
+  }
+  return {}
+}

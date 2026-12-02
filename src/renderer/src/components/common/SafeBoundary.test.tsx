@@ -92,7 +92,7 @@ describe('filets d’erreur par morceau d’interface (fiche 194)', () => {
         } as Partial<TranscriptItem>)
       )
     ).toBe('diff')
-    expect(entryKind({ kind: 'tools', key: 2, items: [] })).toBe('tool')
+    expect(entryKind({ kind: 'tools', key: 2, items: [], members: [] })).toBe('tool')
     expect(entryKind(item({ kind: 'notice' } as Partial<TranscriptItem>))).toBe('other')
   })
 })

@@ -92,3 +92,30 @@ describe('langue de l’agent factice (fiche 167)', () => {
     expect(text).toContain('- text: “Hello”')
   })
 })
+
+describe('fil regroupé en anglais (fiche 313, revue point 8)', async () => {
+  const { filCommandesScenarios } = await import('./scenarios-fil-commandes.mts')
+  it('chaque phrase et réflexion des scénarios `fil-*` a son anglais', () => {
+    for (const [name, scenario] of Object.entries(filCommandesScenarios)) {
+      for (const step of scenario.steps) {
+        if (step.kind !== 'text' && step.kind !== 'thought') continue
+        // Annonce déjà en anglais, telle que Bob l'écrit : rien à traduire.
+        if (/^Let me /.test(step.text)) continue
+        expect(say(step.text, 'en'), `${name} : ${step.text}`).not.toBe(step.text)
+      }
+    }
+    expect(say('Je regarde le module 12.', 'en')).toBe('Looking at module 12.')
+  })
+
+  it('fil-e : un constat de 150 à 200 caractères (dehors), une phrase de 90 à 100 (tronquée)', () => {
+    const texts = (filCommandesScenarios['fil-e-autorisation']?.steps ?? []).flatMap((step) =>
+      step.kind === 'text' ? [step.text] : []
+    )
+    const long = texts.filter((t) => !t.includes('\n') && t.length >= 150 && t.length <= 200)
+    expect(long.length).toBeGreaterThan(0)
+    for (const text of long) expect(say(text, 'en').length).toBeLessThanOrEqual(200)
+    const mid = texts.filter((t) => t.length >= 90 && t.length <= 100)
+    expect(mid.length).toBeGreaterThan(0)
+    for (const text of mid) expect(say(text, 'en').length).toBeLessThanOrEqual(100)
+  })
+})

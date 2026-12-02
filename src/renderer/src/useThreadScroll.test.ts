@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useThreadScroll } from './useThreadScroll'
+import { useThreadScroll, waitingCards } from './useThreadScroll'
 
 /** Élément qui défile, avec des dimensions choisies (jsdom n'en calcule pas). */
 function fakeScroller() {
@@ -667,5 +667,277 @@ describe('zone de saisie qui flotte sur le bas du fil (chasse 1.3)', () => {
     // Le bas du défilement est la fin de la marge : la fin du fil est juste au-dessus de la saisie.
     userScroll(box.scrollHeight - box.clientHeight)
     expect(result.current.atBottom).toBe(true)
+  })
+})
+
+describe('plancher du fil pendant un tour (fiche 313)', () => {
+  /**
+   * Colonne dont le contenu a la hauteur `natural` (bas du dernier élément) ; `min-height` relève
+   * la colonne, comme le navigateur. `writes` : écritures de `min-height` (mises en page forcées).
+   */
+  function floorSetup() {
+    const scroller = fakeScroller()
+    const column = scroller.el.firstElementChild as HTMLElement
+    const content = document.createElement('div')
+    column.appendChild(content)
+    const size = { natural: 500, width: 800, writes: 0 }
+    const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
+    column.getBoundingClientRect = () => rect(0, height())
+    content.getBoundingClientRect = () => rect(0, size.natural)
+    const style = column.style
+    let minHeight = ''
+    Object.defineProperty(style, 'minHeight', {
+      get: () => minHeight,
+      set: (value: string) => {
+        size.writes++
+        minHeight = value
+      }
+    })
+    const height = () => Math.max(size.natural, parseFloat(minHeight) || 0)
+    Object.defineProperty(column, 'offsetHeight', { get: height })
+    Object.defineProperty(scroller.el, 'clientWidth', { get: () => size.width })
+    type Props = {
+      conversation: string | null
+      items: unknown[]
+      empty: boolean
+      busy: boolean
+      cards: number
+    }
+    const hook = renderHook(
+      (props: Props) => {
+        const thread = useThreadScroll(props)
+        thread.scroller.current = scroller.el
+        return thread
+      },
+      {
+        initialProps: {
+          conversation: 'c1',
+          items: [1],
+          empty: false,
+          busy: true,
+          cards: 0
+        } as Props
+      }
+    )
+    /** `cards` : cartes qui attendent une réponse (autorisation, question). */
+    const at = (items: unknown[], busy = true, conversation = 'c1', cards = 0) =>
+      hook.rerender({ conversation, items, empty: false, busy, cards })
+    return { column, size, height, at, ...hook }
+  }
+
+  it('une phrase qui rentre dans un groupe ne fait pas rétrécir le fil ; libéré au message suivant', () => {
+    const { column, size, height, at, result } = floorSetup()
+    size.natural = 540
+    at([1, 2])
+    // La phrase rentre dans le groupe : une ligne de moins, le fil garde sa hauteur.
+    size.natural = 498
+    at([1, 3])
+    expect(height()).toBe(540)
+    // Fin du tour : le plancher reste (rien ne saute), jusqu'au message suivant.
+    at([1, 3], false)
+    expect(height()).toBe(540)
+    act(() => result.current.followSent())
+    expect(column.style.minHeight).toBe('')
+  })
+
+  it('seconde revue, C : aucune écriture de style pendant que le fil grandit, ni en fin de tour', () => {
+    const { size, height, at } = floorSetup()
+    for (let n = 1; n <= 10; n++) {
+      size.natural = 500 + n * 40
+      at([1, n])
+    }
+    expect(size.writes).toBe(0)
+    // Une ligne de moins : une écriture, le plancher tient.
+    size.natural = 860
+    at([1, 11])
+    expect(height()).toBe(900)
+    expect(size.writes).toBe(1)
+    // La réponse arrive et dépasse le plancher : rien à écrire ; la fin du tour non plus ne le
+    // relâche par une écriture qui ferait sauter le fil (−50 px puis +54 px).
+    size.natural = 1000
+    at([1, 12])
+    const before = size.writes
+    at([1, 12], false)
+    expect(height()).toBe(1000)
+    expect(size.writes - before).toBeLessThanOrEqual(1)
+  })
+
+  it('autre conversation ou autre largeur : le plancher repart de la vraie hauteur', () => {
+    const { size, height, at } = floorSetup()
+    size.natural = 900
+    at([1, 2])
+    size.natural = 300
+    at([9], true, 'c2')
+    expect(height()).toBe(300)
+    size.natural = 900
+    at([9, 10], true, 'c2')
+    size.width = 1200
+    size.natural = 860
+    at([9, 11], true, 'c2')
+    expect(height()).toBe(860)
+  })
+
+  it('revue UI : une phrase de deux lignes qui rentre dans un groupe ne relâche pas le plancher', () => {
+    const { size, height, at } = floorSetup()
+    size.natural = 900
+    at([1, 2])
+    // 67 px de moins (phrase de 100 caractères sur deux lignes à 760 px) : le fil ne bouge pas.
+    size.natural = 833
+    at([1, 3])
+    expect(height()).toBe(900)
+    // Un pli replié (300 px de moins) : au plus deux lignes de blanc (troisième passe, 2).
+    size.natural = 600
+    at([1, 4])
+    expect(height()).toBe(690)
+  })
+
+  it('revue, point 7 : une carte répondue qui rétrécit relâche le plancher', () => {
+    const { size, height, at } = floorSetup()
+    size.natural = 540
+    at([1, 2], true, 'c1', 1)
+    // Carte d'autorisation répondue : 140 px de moins, le fil reprend sa vraie hauteur.
+    size.natural = 400
+    at([1, 3], true, 'c1', 0)
+    expect(height()).toBe(400)
+    // Une ligne de moins (une phrase rentre dans un groupe) : le plancher tient.
+    size.natural = 360
+    at([1, 4])
+    expect(height()).toBe(400)
+  })
+
+  it('sans tour en cours : aucun plancher', () => {
+    const { column, size, at } = floorSetup()
+    size.natural = 400
+    at([1], false)
+    expect(column.style.minHeight).toBe('')
+  })
+})
+
+describe('cartes qui attendent (plancher, fiche 313)', () => {
+  it('autorisations et questions en attente, rien d’autre', () => {
+    const items = [
+      { kind: 'tool', id: 1, permission: { state: 'pending' } },
+      { kind: 'tool', id: 2, permission: { state: { optionId: 'a' } } },
+      { kind: 'elicitation', id: 3, state: 'pending' },
+      { kind: 'elicitation', id: 4, state: 'accept' },
+      { kind: 'agent', id: 5, text: 'Bonjour' }
+    ] as never
+    expect(waitingCards(items)).toBe(2)
+  })
+})
+
+describe('plancher : troisième passe de revue (fiche 313)', () => {
+  /**
+   * Fil dont la hauteur suit sa colonne, et dont le défilement se borne comme dans le navigateur
+   * quand le contenu rétrécit (à la lecture, mise en page faite).
+   */
+  function setup(initial = 900) {
+    const el = document.createElement('div')
+    const column = document.createElement('div')
+    const content = document.createElement('div')
+    el.appendChild(column)
+    column.appendChild(content)
+    const size = { natural: initial, clientHeight: 400, top: 0 }
+    let minHeight = ''
+    Object.defineProperty(column.style, 'minHeight', {
+      get: () => minHeight,
+      set: (value: string) => {
+        minHeight = value
+      }
+    })
+    const height = () => Math.max(size.natural, parseFloat(minHeight) || 0)
+    const max = () => Math.max(0, height() - size.clientHeight)
+    Object.defineProperties(el, {
+      scrollHeight: { get: height },
+      clientHeight: { get: () => size.clientHeight },
+      clientWidth: { get: () => 800 },
+      scrollTop: {
+        get: () => (size.top = Math.min(size.top, max())),
+        set: (value: number) => {
+          size.top = Math.min(Math.max(0, value), max())
+        }
+      }
+    })
+    // Toute lecture de mise en page borne le défilement, comme le navigateur.
+    const layout = () => {
+      size.top = Math.min(size.top, max())
+      return height()
+    }
+    Object.defineProperty(column, 'offsetHeight', { get: layout })
+    column.getBoundingClientRect = () => ({ top: 0, bottom: layout() }) as DOMRect
+    content.getBoundingClientRect = () => ({ top: 0, bottom: (layout(), size.natural) }) as DOMRect
+    type Props = {
+      conversation: string
+      items: unknown[]
+      empty: boolean
+      busy: boolean
+      cards: number
+    }
+    const hook = renderHook(
+      (props: Props) => {
+        const thread = useThreadScroll(props)
+        thread.scroller.current = el
+        return thread
+      },
+      {
+        initialProps: {
+          conversation: 'c1',
+          items: [0],
+          empty: false,
+          busy: true,
+          cards: 0
+        } as Props
+      }
+    )
+    let n = 0
+    const at = (natural: number, extra: Partial<Props> = {}) => {
+      size.natural = natural
+      hook.rerender({
+        conversation: 'c1',
+        items: [++n],
+        empty: false,
+        busy: true,
+        cards: 0,
+        ...extra
+      })
+    }
+    const gap = () => height() - size.clientHeight - size.top
+    return { el, column, size, height, gap, at, ...hook }
+  }
+
+  it('1 : après une carte répondue, une phrase qui rentre ne fait pas perdre le bas', () => {
+    const { gap, at, result } = setup()
+    at(1000, { cards: 1 })
+    at(920, { cards: 0 }) // carte répondue : plancher lâché
+    at(1101) // le fil grandit
+    at(1033) // une phrase de deux lignes rentre dans un groupe
+    expect(gap()).toBeLessThan(2)
+    expect(result.current.atBottom).toBe(true)
+    at(1227) // la suite du tour arrive : toujours suivie
+    expect(gap()).toBeLessThan(2)
+  })
+
+  it('2 : déplier puis replier un groupe pendant le tour ne laisse pas l’écran vide', () => {
+    const { el, column, height, at } = setup(400)
+    at(1348) // groupe déplié
+    // L'utilisateur le replie : le plancher est lâché.
+    const details = document.createElement('details')
+    column.appendChild(details)
+    at(282)
+    details.dispatchEvent(new Event('toggle'))
+    expect(height()).toBeLessThanOrEqual(282 + 90)
+    // Même sans évènement (la recherche qui referme, un pli rendu ailleurs) : au plus deux lignes.
+    at(1348)
+    at(300)
+    expect(height()).toBeLessThanOrEqual(300 + 90)
+    void el
+  })
+
+  it('2 : en fin de tour, un plancher qui dépasse le contenu de plus d’une ligne est lâché', () => {
+    const { height, at } = setup(900)
+    at(1000)
+    at(930) // 70 px de blanc
+    at(930, { busy: false })
+    expect(height()).toBe(930)
   })
 })

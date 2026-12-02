@@ -6,6 +6,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Improved
 
+- An agent that runs dozens of commands with a short sentence before each one no longer scrolls the thread at every command: the commands, those short sentences (a single sentence of at most 100 characters) and the thinking fit on one line, “22 commands · Looking at module 22.”, and can be read again by expanding it. A failure is still shown on the line; the reply, questions, long texts, permission requests and the command you allowed stay in the thread; ⌘F opens the line that holds the sentence you’re looking for.
 - **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
   stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
   response finishes, fields with an error, and browser and device errors, and follow the composer’s

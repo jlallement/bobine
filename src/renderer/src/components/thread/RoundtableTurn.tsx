@@ -373,6 +373,8 @@ export function useRoundtableThread(
         )
       return undefined
     },
+    /** Réponse de synthèse ou de décision, encadrée : jamais dans un groupe d'outils (fiche 313). */
+    framed: (itemId: number) => turns.byAnswer.has(itemId),
     /** Table des lettres d'une réponse de synthèse ou de décision. */
     letters: (itemId: number) => {
       const turn = turns.byAnswer.get(itemId)

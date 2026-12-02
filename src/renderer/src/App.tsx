@@ -26,6 +26,7 @@ import { useConversationFind } from './useConversationFind'
 import { useAppMenuCommands } from './useAppMenuCommands'
 import { messageActionsFor } from './message-actions'
 import { useThreadLoading, useThreadReading } from './useReadingPosition'
+import { waitingCards } from './useThreadScroll'
 import { useTopFade } from './useTopFade'
 import { usePanel } from './usePanel'
 import { useSessionRunning } from './useSessionRunning'
@@ -162,7 +163,9 @@ export function App() {
       conversation: c.activeId,
       items: transcript.items,
       empty,
-      draft: c.activeSummary?.draft !== false
+      draft: c.activeSummary?.draft !== false,
+      busy: snapshot?.status === 'busy',
+      cards: waitingCards(transcript.items)
     })
   const aside = useAside(c.activeId, c.warn)
   // Astuces de Bobine (fiche 191) : aparté, « Faire relire », message répété.

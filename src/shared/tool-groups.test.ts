@@ -31,14 +31,21 @@ const shape = (items: TranscriptItem[], standalone?: (item: TranscriptItem) => b
   )
 
 describe('groupTools (fiche 047)', () => {
-  it('au moins deux outils consécutifs forment un groupe ; un texte coupe la suite', () => {
-    expect(shape([text(), tool(), tool(), tool(), text(), tool(), text()])).toEqual([
+  it('au moins deux outils consécutifs forment un groupe ; un texte long coupe la suite', () => {
+    const long = (): TranscriptItem => ({
+      kind: 'agent',
+      id: next++,
+      text: 'Texte\nsur deux lignes'
+    })
+    expect(shape([text(), tool(), tool(), tool(), long(), tool(), text()])).toEqual([
       'agent',
       3,
       'agent',
       'tool',
       'agent'
     ])
+    // Une phrase courte après des outils, en fin de fil, reste dehors (essai d'origine, fiche 047).
+    expect(shape([text(), tool(), tool(), tool(), text()])).toEqual(['agent', 3, 'agent'])
     const [group] = groupTools([tool(), tool()])
     expect(group?.kind === 'tools' && group.key).toBe(group?.kind === 'tools' && group.items[0]?.id)
   })
@@ -57,7 +64,7 @@ describe('groupTools (fiche 047)', () => {
     expect(shape([tool(), subagent, tool(), tool()])).toEqual(['tool', 'sub1', 2])
     const anchor = tool()
     expect(shape([tool(), anchor, tool()], (i) => i === anchor)).toEqual(['tool', 'tool', 'tool'])
-    // Une autorisation déjà donnée n'empêche pas le regroupement.
+    // Une autorisation déjà donnée laisse l'outil seul, visible avec sa réponse (fiche 313, 5).
     const allowed = tool({
       permission: {
         requestId: 'r3',
@@ -65,7 +72,7 @@ describe('groupTools (fiche 047)', () => {
         state: { optionId: 'a', kind: 'allow_once', name: 'Autoriser' }
       }
     })
-    expect(shape([tool(), allowed])).toEqual([2])
+    expect(shape([tool(), tool(), allowed, tool(), tool()])).toEqual([2, 'tool', 2])
   })
 
   it('sous-agents consécutifs : une carte, même seul ou en attente d’autorisation (fiche 117)', () => {
@@ -83,6 +90,20 @@ describe('groupTools (fiche 047)', () => {
     const first = sub()
     const [card] = groupTools([first, sub()])
     expect(card?.kind === 'subagents' && card.key).toBe(first.id)
+  })
+
+  it('jamais d’autorisation dans un groupe, quelle que soit sa réponse (fiche 313, 5)', () => {
+    const permission = (state: NonNullable<ToolItem['permission']>['state']) =>
+      tool({ toolKind: 'execute', permission: { requestId: `r${next}`, options: [], state } })
+    const refused = permission({ optionId: 'n', kind: 'reject_once', name: 'Refuser' })
+    const cancelled = permission('cancelled')
+    expect(shape([tool(), tool(), refused, tool(), tool(), cancelled, tool()])).toEqual([
+      2,
+      'tool',
+      2,
+      'tool',
+      'tool'
+    ])
   })
 
   it('état d’une carte « Sous-agents » : comptes par état, coût total de même unité', () => {

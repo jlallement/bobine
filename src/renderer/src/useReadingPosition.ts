@@ -215,6 +215,9 @@ export function useThreadReading(options: {
   items: readonly { id: number }[]
   empty: boolean
   draft: boolean
+  /** Tour en cours, cartes en attente : plancher de hauteur du tour (fiche 313). */
+  busy?: boolean
+  cards?: number
 }) {
   const thread = useThreadScroll(options)
   const reading = useReadingPosition({

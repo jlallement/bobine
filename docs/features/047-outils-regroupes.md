@@ -83,3 +83,4 @@ Aucune nouvelle dépendance.
 - 2026-10-23 (écart, fiche 126) : l'état `cancelled` d'une carte se lit « interrompu » (et non
   plus « annulé »), et un outil qui échoue après que l'utilisateur a arrêté le tour (Échap, ■)
   est interrompu, pas en échec.
+- 2026-12-01 (fiche 313) : un groupe ne réunit plus seulement des outils consécutifs ; la narration courte et les réflexions entre deux outils y entrent, et un outil passé par une carte d'autorisation, même répondue, reste seul. Voir la fiche 313.

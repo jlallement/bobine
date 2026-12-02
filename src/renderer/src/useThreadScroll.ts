@@ -1,10 +1,45 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { TranscriptItem } from '@shared/transcript'
 
 /**
  * Aller à un message : sans image de défilement depuis ce délai (rien à défiler, ou fin sans
  * `scrollend`), le suivi du bas se règle de nouveau d'après la place du fil.
  */
 const LEAVE_IDLE_MS = 300
+
+/** Cartes du fil qui attendent une réponse : autorisations et questions (plancher, fiche 313). */
+export function waitingCards(items: readonly TranscriptItem[]): number {
+  return items.filter(
+    (item) =>
+      (item.kind === 'tool' && item.permission?.state === 'pending') ||
+      (item.kind === 'elicitation' && item.state === 'pending')
+  ).length
+}
+
+/** Rétrécissement au-delà duquel le plancher du tour est lâché (≈ une ligne, fiche 313). */
+const FLOOR_SLACK_PX = 60
+
+/** Blanc que le plancher du tour peut laisser sous le contenu, au plus (≈ deux lignes). */
+const FLOOR_CAP_PX = 90
+
+/**
+ * Hauteur du contenu de la colonne, plancher compris ou non, sans rien écrire : le bas de son
+ * dernier élément, plus ce qu'elle ajoute dessous (`below`, relevé quand le plancher n'agit pas).
+ */
+function contentHeight(column: HTMLElement, below: { current: number }): number {
+  const height = column.offsetHeight
+  const last = column.lastElementChild
+  if (!last) return height
+  const bottom = last.getBoundingClientRect().bottom - column.getBoundingClientRect().top
+  const set = parseFloat(column.style.minHeight) || 0
+  if (!set || height > set) below.current = height - bottom
+  return bottom + below.current
+}
+
+/** Hauteur minimale d'un élément du fil (plancher du tour, fiche 313). */
+function setMinHeight(element: HTMLElement, value: string) {
+  element.style.minHeight = value
+}
 
 /**
  * Suivi du bas du fil : il défile tout seul tant que l'utilisateur est en bas, et la flèche « Aller
@@ -24,8 +59,15 @@ export function useThreadScroll(options: {
   items: unknown
   /** Fil vide (accueil) : l'élément qui défile n'est pas affiché. */
   empty: boolean
+  /** Un tour est en cours dans la conversation affichée : le fil ne rétrécit pas (fiche 313). */
+  busy?: boolean
+  /**
+   * Cartes qui attendent une réponse (autorisation, question) : une carte répondue qui rétrécit
+   * relâche le plancher du tour ; rien d'autre (fiche 313).
+   */
+  cards?: number
 }) {
-  const { conversation, items, empty } = options
+  const { conversation, items, empty, busy = false, cards = 0 } = options
   const scroller = useRef<HTMLDivElement>(null)
   // Défile automatiquement tant que l'utilisateur est en bas du fil.
   const stickToBottom = useRef(true)
@@ -68,12 +110,92 @@ export function useThreadScroll(options: {
     kept.current = column
     column.style.minHeight = `${el.scrollHeight - top}px`
   }, [])
-  /** Rend sa vraie hauteur au fil quand plus rien ne la garde. */
+  /**
+   * Plancher de la colonne pendant un tour (fiche 313) : sa plus grande hauteur depuis le début du
+   * tour, pour la largeur du moment. Une phrase de l'agent qui rentre dans un groupe d'outils, une
+   * fois suivie d'une commande, ôte une ligne au bas du fil : sans plancher, le navigateur borne le
+   * défilement à la nouvelle hauteur, le fil descend d'une ligne, puis remonte à la phrase
+   * suivante, une fois par commande. Libéré à la fin du tour, à un changement de conversation ou de
+   * largeur.
+   */
+  const floor = useRef<{ column: HTMLElement; px: number; width: number; in: string | null }>(null)
+  /** Rend sa vraie hauteur au fil quand plus rien ne la garde (le plancher du tour reste). */
   const freeHeight = useCallback(() => {
     if (held.current || pressing.current || !kept.current) return
-    kept.current.style.minHeight = ''
+    kept.current.style.minHeight = floor.current ? `${floor.current.px}px` : ''
     kept.current = null
   }, [])
+  /** Lâche le plancher du tour (sa hauteur gardée par un pointeur ou un appui reste). */
+  const releaseFloor = useCallback(() => {
+    const current = floor.current
+    if (!current) return
+    if (!kept.current && current.column.style.minHeight) setMinHeight(current.column, '')
+    floor.current = null
+  }, [])
+  /**
+   * Ce que la colonne ajoute sous son dernier élément (marges, place de la saisie qui flotte), relevé
+   * quand aucun plancher n'agit : la hauteur du contenu se lit alors sans ôter le plancher.
+   */
+  const below = useRef(0)
+  /** Cartes en attente au dernier relevé : une de moins, c'est une carte répondue. */
+  const answeredCards = useRef(cards)
+  /**
+   * Après chaque changement du fil : le plancher suit la hauteur, ne descend jamais d'une ligne.
+   * Lecture seule tant que le fil grandit (seconde revue de la 313, C) : `min-height` n'est écrit
+   * que quand le contenu passe sous le plancher, ou pour le lâcher ; une seule mise en page par
+   * changement, comme avant la 313.
+   */
+  const holdFloor = useCallback(() => {
+    const el = scroller.current
+    const column = el?.firstElementChild
+    const current = floor.current
+    const stale =
+      !!current &&
+      (current.column !== column ||
+        current.width !== el?.clientWidth ||
+        current.in !== conversation)
+    if (current && stale) releaseFloor()
+    if (!el || !(column instanceof HTMLElement)) return
+    if (!busy) {
+      // Fin du tour : le plancher reste s'il ne retient qu'une ligne (le lâcher faisait sauter le
+      // fil, −50 px puis +54 px, seconde revue de la 313, C), jusqu'au prochain message
+      // (`followSent`) ; au-delà d'une ligne de blanc, ou dépassé par le fil, il est lâché.
+      const current = floor.current
+      if (current) {
+        const natural = contentHeight(column, below)
+        if (natural >= current.px || current.px - natural > FLOOR_SLACK_PX) releaseFloor()
+      }
+      return
+    }
+    // Lire la hauteur force la mise en page : un fil qui vient de rétrécir sous un plancher trop
+    // bas y est borné par le navigateur. Ce défilement n'est pas un geste : le bas suivi est rendu
+    // après (troisième passe de la 313, point 1).
+    const stuck = stickToBottom.current && !held.current && !pressing.current
+    const natural = contentHeight(column, below)
+    // Une carte répondue (autorisation, question) qui se replie : le fil reprend sa vraie hauteur
+    // (revue de la 313, point 7). Une phrase qui rentre dans un groupe, même de deux lignes à
+    // l'écran, ne lâche jamais le plancher (revue UI) : il tient jusqu'au message suivant.
+    const answered = cards < answeredCards.current
+    answeredCards.current = cards
+    const before = floor.current?.px ?? 0
+    // Jamais plus de deux lignes de blanc (troisième passe, point 2) : un pli replié, une recherche
+    // refermée ne laissent pas l'écran vide.
+    const px = Math.min(
+      answered && before - natural > FLOOR_SLACK_PX ? natural : Math.max(before, natural),
+      natural + FLOOR_CAP_PX
+    )
+    floor.current = { column, px, width: el.clientWidth, in: conversation }
+    if (!kept.current) {
+      const set = parseFloat(column.style.minHeight) || 0
+      if (natural < px) {
+        if (set !== px) setMinHeight(column, `${px}px`)
+      } else if (set > natural) setMinHeight(column, '')
+    }
+    if (stuck) {
+      el.scrollTop = el.scrollHeight
+      lastScrollTop.current = el.scrollTop
+    }
+  }, [busy, conversation, cards, releaseFloor])
   /**
    * Aller à un message (sommaire, message à rendre ; chasse 1.3) : le suivi du bas est lâché
    * jusqu'à la fin du défilement doux (`scrollend`). Ses premières images restent à moins de 60 px
@@ -129,12 +251,13 @@ export function useThreadScroll(options: {
   }, [conversation, stopLeaving])
   useLayoutEffect(() => {
     const el = scroller.current
+    holdFloor()
     noteScrolledUp()
     if (el && stickToBottom.current && !held.current && !pressing.current) {
       el.scrollTop = el.scrollHeight
     }
     measureBottom()
-  }, [items, measureBottom, noteScrolledUp])
+  }, [items, measureBottom, noteScrolledUp, holdFloor])
   // Écouteurs natifs sur le document (comme la liste figée de la fiche 095) : `pointerover` arrive
   // à chaque élément survolé ; `pointerout` sans destination : sortie de la fenêtre.
   useEffect(() => {
@@ -261,6 +384,18 @@ export function useThreadScroll(options: {
       el.removeEventListener('scrollend', ended)
     }
   }, [empty, measureBottom, noteScrolledUp, stopLeaving])
+  // Un pli replié par l'utilisateur (groupe d'outils, carte) : le plancher du tour est lâché, le
+  // fil reprend sa vraie hauteur (troisième passe de la 313, point 2). `toggle` ne remonte pas :
+  // écouté à la capture.
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const folded = (event: Event) => {
+      if (event.target instanceof HTMLDetailsElement && !event.target.open) releaseFloor()
+    }
+    el.addEventListener('toggle', folded, true)
+    return () => el.removeEventListener('toggle', folded, true)
+  }, [empty, releaseFloor])
   // Seul un défilement vers le haut décroche du bas du fil. Chromium décale aussi le défilement
   // quand un contenu grandit au-dessus (image chargée : il garde la place de ce qu'on lit) ; ce
   // décalage, vers le bas, ne doit pas arrêter le suivi, sinon la fin de la réponse reste cachée.
@@ -292,6 +427,8 @@ export function useThreadScroll(options: {
     // Envoyé d'un clic : le `click` est parti, l'appui ne retient plus le fil.
     pressing.current = false
     freeHeight()
+    // Nouveau message : le plancher du tour d'avant ne retient plus rien (fiche 313).
+    releaseFloor()
     stopLeaving()
     sentAt.current = pointer.current
     stickToBottom.current = true
