@@ -91,4 +91,11 @@ describe('budget ou quota épuisé (chasse 1.4, revue UI)', () => {
     expect(screen.getByTestId('notice-retry').closest('.notice-actions')).toBeTruthy()
     expect(styles).toMatch(/\.notice:has\(\.notice-action\) > \.notice-text \{\s*flex: 1 1 280px;/)
   })
+
+  // Anneau de focus arrondi comme le reste de l'app (revue UI v2) : le lien-bouton, sans fond,
+  // garde l'anneau commun (`--focus-ring`) aux coins de `--radius-sm`.
+  it('« Réessayer » a l’anneau de focus arrondi des autres boutons', () => {
+    expect(styles).toMatch(/\.link-button \{[^}]*border-radius: var\(--radius-sm\);/)
+    expect(styles).toMatch(/:focus-visible \{\s*outline: 2px solid var\(--focus-ring\);/)
+  })
 })

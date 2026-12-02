@@ -3258,6 +3258,8 @@ a.btn {
 .link-button {
   color: var(--accent);
   font-weight: 500;
+  /* Anneau de focus aux coins arrondis, comme les autres boutons (revue UI de la chasse 1.4). */
+  border-radius: var(--radius-sm);
 }
 
 .link-button:hover {
