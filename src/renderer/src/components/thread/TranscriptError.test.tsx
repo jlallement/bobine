@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { TurnControlsContext, type TurnControls } from '../../turn-controls'
 import { Transcript } from './Transcript'
-import noticeStyles from '../../safe-boundary.css?raw'
+import styles from '../../styles.css?raw'
 
 const noop = () => {}
 const error = (id: number): TranscriptItem => ({
@@ -89,8 +89,6 @@ describe('budget ou quota épuisé (chasse 1.4, revue UI)', () => {
     expect(retry).toHaveBeenCalledWith('Résume')
     // Faute de place, les actions passent sous le texte (capture 640 px de la revue).
     expect(screen.getByTestId('notice-retry').closest('.notice-actions')).toBeTruthy()
-    expect(noticeStyles).toMatch(
-      /\.notice:has\(\.notice-action\) > \.notice-text \{\s*flex: 1 1 280px;/
-    )
+    expect(styles).toMatch(/\.notice:has\(\.notice-action\) > \.notice-text \{\s*flex: 1 1 280px;/)
   })
 })
