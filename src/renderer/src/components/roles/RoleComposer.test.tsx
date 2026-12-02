@@ -225,6 +225,8 @@ describe('menu `@` : rôles en tête', () => {
     document.body.innerHTML = ''
     const second = setup({ onCreate })
     second.type('@zz')
+    // Une seule fois « Nouveau rôle » : l'entrée nommée, pas en plus celle du pied (chasse 1.4).
+    expect(screen.queryByTestId('role-menu-new')).toBeNull()
     fireEvent.mouseDown(screen.getByTestId('role-new'))
     expect(onCreate).toHaveBeenCalledWith('zz')
   })
