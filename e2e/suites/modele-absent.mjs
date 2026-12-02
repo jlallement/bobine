@@ -1,7 +1,8 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { L, MAIN_PORT, NEUTRAL_AGENT_ENV, check, mainProcess, withApp } from '../lib.mjs'
+import { L, M, MAIN_PORT, NEUTRAL_AGENT_ENV, check, mainProcess, withApp } from '../lib.mjs'
+import { withPalette } from '../palette.mjs'
 
 /**
  * Modèle courant absent de la liste annoncée par l'agent (fiche 314), avec l'agent factice :
@@ -21,6 +22,7 @@ export async function modeleAbsentSuite(scheme) {
   await withApp(scheme, missingAtStart, undefined, 'modele-courant-absent')
   await withApp(scheme, missingAfterUpdate, undefined, 'modele-courant-absent-apres-maj')
   await withApp(scheme, refusedAtTurn, undefined, 'modele-indisponible')
+  await notOfferedAfterRelaunch(scheme)
   await onboardingTrial(scheme, 'modele-courant-absent', trialMissing)
   await onboardingTrial(scheme, 'modele-indisponible', trialRefused)
 }
@@ -56,7 +58,10 @@ async function tryToSend(ui, text) {
 async function missingAtStart(ui) {
   await ui.ready()
   await ui.waitFor(chipToChoose(ui))
-  await ui.waitFor(inThread(noticeText().slice(0, 40)))
+  // Conversation sans message : l'avis sur l'accueil, au-dessus de la saisie (chasse de la 1.4).
+  await ui.waitFor(
+    `!!${ui.$('welcome-notices')}?.innerText.includes(${JSON.stringify(noticeText().slice(0, 40))})`
+  )
   check(
     (await ui.ev(`${ui.$('model-chip')}.innerText`)).includes(L('sessionSettings.modelToChoose')),
     'puce « Modèle à choisir »'
@@ -70,8 +75,132 @@ async function missingAtStart(ui) {
   await ui.enter()
   await ui.waitFor(`${users} === 1`)
   await ui.ready()
-  await ui.waitFor(inThread('Réponse du modèle choisi.'))
+  await ui.waitFor(inThread(M('Réponse du modèle choisi.')))
   await ui.shot('314-3-modele-choisi-reponse')
+}
+
+/**
+ * Chasse de la 1.4 : Qwen3 32B choisi avec `modele-courant-absent`, puis Bobine relancée avec
+ * l'agent factice ordinaire, qui ne le propose pas. L'avis dit le geste qui existe (la liste des
+ * modèles, avec son bouton), et l'accueil reste : suggestions et saisie, l'avis au-dessus de la
+ * saisie, rien ne bouge quand il arrive ou part. Puis deux avis à la fois (modèle retenu plus
+ * proposé et modèle courant absent), en petite hauteur aussi ; au premier message, le fil, avis à
+ * leur place. Les captures précèdent les vérifications : jouées sur l'ancienne version, elles
+ * donnent l'« avant ».
+ */
+async function notOfferedAfterRelaunch(scheme) {
+  // Repère : la place de la saisie sur l'accueil d'une conversation sans avis.
+  let composerTop = 0
+  await withApp(scheme, async (ui) => {
+    await ui.ready()
+    await ui.frames()
+    check((await ui.ev(welcomeNotices)) === 0, 'repère : accueil sans avis')
+    composerTop = (await ui.ev(composerBox)).top
+  })
+  const userData = mkdtempSync(join(tmpdir(), 'bob-e2e-'))
+  await withApp(scheme, pickQwen, userData, 'modele-courant-absent')
+  await withApp(scheme, (ui) => oneNotice(ui, scheme, composerTop), userData)
+  await withApp(
+    scheme,
+    (ui) => twoNotices(ui, scheme, composerTop),
+    userData,
+    'modele-courant-absent'
+  )
+}
+
+const welcomeNotices = `document.querySelectorAll('.welcome .notice').length`
+const composerBox = `(() => { const c = document.querySelector('.welcome .composer'); if (!c) return { top: -1, bottom: -1 }; const r = c.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) } })()`
+const noticeWith = (text) =>
+  `[...document.querySelectorAll('.notice')].find((n) => n.innerText.includes(${JSON.stringify(text)}))`
+
+/** Capture dans le mode, puis dans sa variante Aurore. */
+async function shots(ui, scheme, name) {
+  await ui.shot(name)
+  await withPalette(ui, scheme === 'dark' ? 'auroraNight' : 'aurora', async () => {
+    await ui.frames()
+    await ui.shot(`${name}-aurore`)
+  })
+}
+
+async function pickQwen(ui) {
+  await ui.ready()
+  await ui.waitFor(chipToChoose(ui))
+  await ui.click(ui.$('model-chip'))
+  await ui.click(ui.$('control-model-interne/qwen3-32b'))
+  await ui.waitFor(`!(${chipToChoose(ui)})`)
+}
+
+/** Un avis : l'accueil reste, la saisie à la place qu'elle a sans avis. */
+async function oneNotice(ui, scheme, composerTop) {
+  await ui.ready()
+  await ui.waitFor(`!!${noticeWith('Qwen3 32B')}`)
+  await ui.frames()
+  await shots(ui, scheme, '314-10-un-avis-accueil')
+  const text = await ui.ev(`${noticeWith('Qwen3 32B')}.innerText`)
+  check(!text.includes(L('settings.title')), `avis : pas de réglage introuvable (${text})`)
+  check(
+    text.includes(L('transcript.notice.chooseModel')),
+    'avis : bouton « Choisir un autre modèle »'
+  )
+  check(
+    await ui.ev(`!!${ui.$('welcome')} && !!${ui.$('suggestions')}`),
+    'avis seul : l’accueil et ses suggestions restent'
+  )
+  check((await ui.ev(welcomeNotices)) === 1, 'l’avis est dans l’accueil')
+  const top = (await ui.ev(composerBox)).top
+  check(
+    top === composerTop,
+    `un avis : la saisie à sa place (${top} px, sans avis ${composerTop} px)`
+  )
+  await ui.click(ui.$('notice-choose-model'))
+  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
+  await ui.shot('314-11-avis-liste-ouverte')
+  await ui.click(ui.$('control-model-factice-precis'))
+  await ui.waitFor(
+    `${ui.$('model-chip')}?.innerText.includes(${JSON.stringify(M('Factice précis'))})`
+  )
+}
+
+/** Deux avis : lisibles, la saisie en place et à l'écran, en petite hauteur aussi. */
+async function twoNotices(ui, scheme, composerTop) {
+  await ui.ready()
+  await ui.waitFor(`!!${noticeWith(M('Factice précis'))} && !!${noticeWith(ABSENT)}`)
+  await ui.frames()
+  await shots(ui, scheme, '314-12-deux-avis-accueil')
+  await ui.viewport(1100, 560)
+  await shots(ui, scheme, '314-13-deux-avis-petite-hauteur')
+  const small = await ui.ev(composerBox)
+  check(
+    small.bottom <= (await ui.ev('innerHeight')),
+    `petite hauteur : la saisie reste à l’écran (${small.bottom} px)`
+  )
+  // Trop hauts pour la place : le dernier avis, entier, au-dessus de la saisie ; le haut estompé.
+  const last = await ui.ev(
+    `(() => { const z = ${ui.$('welcome-notices')}.getBoundingClientRect(); const n = ${noticeWith(ABSENT)}.getBoundingClientRect(); return { whole: n.top >= z.top - 1 && n.bottom <= z.bottom + 1, faded: ${ui.$('welcome-notices')}.classList.contains('more-above') } })()`
+  )
+  check(last.whole, 'petite hauteur : le dernier avis se lit en entier')
+  check(last.faded, 'petite hauteur : le haut de la zone s’estompe, il reste à lire')
+  await ui.viewport(0)
+  check((await ui.ev(welcomeNotices)) === 2, 'deux avis dans l’accueil')
+  check(
+    (await ui.ev(composerBox)).top === composerTop,
+    'deux avis : la saisie à la même place que sans avis'
+  )
+  // Un modèle choisi depuis l'avis : l'avis du modèle absent part, rien ne bouge.
+  await ui.click(`${noticeWith(ABSENT)}.querySelector('[data-testid="notice-choose-model"]')`)
+  await ui.click(ui.$('control-model-interne/qwen3-32b'))
+  await ui.waitFor(`!${noticeWith(ABSENT)}`)
+  await ui.frames()
+  check((await ui.ev(composerBox)).top === composerTop, 'un avis parti : la saisie ne bouge pas')
+  // Premier message : le fil, l'avis restant à sa place, avant le message.
+  await ui.send('Bonjour')
+  await ui.ready()
+  await ui.waitFor(inThread(M('Réponse du modèle choisi.')))
+  const order = await ui.ev(
+    `[...document.querySelectorAll('.scroll .notice, .scroll .msg-user')].map((n) => n.classList.contains('notice') ? 'avis' : 'message')`
+  )
+  check(order.join(',') === 'avis,message', `fil : l’avis avant le message (${order.join(',')})`)
+  await ui.shot('314-14-fil-avis-a-sa-place')
 }
 
 async function missingAfterUpdate(ui) {
@@ -94,7 +223,7 @@ async function refusedAtTurn(ui) {
   await ui.waitFor(`!!${ui.$('blocker-auth')}`, 30000)
   check(
     (await ui.ev(`${ui.$('blocker-auth')}.innerText`)).includes(
-      L('blocker.auth.modelTitle', { model: 'Factice rapide' })
+      L('blocker.auth.modelTitle', { model: M('Factice rapide') })
     ),
     'carte « Modèle refusé » qui nomme le modèle'
   )
@@ -104,7 +233,7 @@ async function refusedAtTurn(ui) {
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
   await ui.ready()
-  await ui.waitFor(inThread('Ce modèle est disponible, je peux répondre.'))
+  await ui.waitFor(inThread(M('Ce modèle est disponible, je peux répondre.')))
 }
 
 /** Accueil jusqu'à l'essai, dans un projet neuf, puis `run`. */
@@ -177,7 +306,7 @@ async function trialRefused(ui) {
   await ui.waitFor(`!!${ui.$('blocker-auth')}`, 30000)
   check(
     (await ui.ev(`${ui.$('blocker-auth')}.innerText`)).includes(
-      L('blocker.auth.modelTitle', { model: 'Factice rapide' })
+      L('blocker.auth.modelTitle', { model: M('Factice rapide') })
     ),
     'essai : refus du modèle reconnu, carte « Modèle refusé »'
   )

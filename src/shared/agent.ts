@@ -613,6 +613,8 @@ export type AgentEvent =
       refusal?: true
       local?: true
       topic?: string
+      /** Bouton de l'avis : ouvrir la liste des modèles (chasse de la 1.4, fiche 314). */
+      action?: 'choose-model'
     }
   /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
   | { type: 'notice-withdrawn'; topic: string }

@@ -14,6 +14,7 @@ import { lateNotice, watchLate } from './initial-controls'
 import { AgentTimeout } from './process-utils'
 import { withoutWarned } from '../conversations/host-options'
 import type { AgentProfile } from './profiles'
+import en from '@shared/i18n/locales/en.json'
 
 function storeProfile(...extra: string[]): AgentProfile {
   const store = mkdtempSync(join(tmpdir(), 'initial-controls-'))
@@ -100,32 +101,46 @@ describe('AgentHost : modèle retenu que l’agent ne propose plus (fiche 266, D
     knownName?: (controlId: string, value: string) => string | undefined
   ) {
     const notices: string[] = []
+    const actions: (string | undefined)[] = []
     const agent = new AgentHost({
       profile: storeProfile(),
       workspace: process.cwd(),
       emit: (event) => {
-        if (event.type === 'notice' && typeof event.message !== 'string')
+        if (event.type === 'notice' && typeof event.message !== 'string') {
           notices.push(noticeText({ message: event.message }))
+          actions.push(event.action)
+        }
       },
       initialControls: () => wanted,
       ...(knownName ? { controlNotices: { knownName } } : {})
     })
-    return { agent, notices }
+    return { agent, notices, actions }
   }
 
   it('phrase claire : le modèle voulu par son nom retenu, celui pris à la place, sans identifiant brut', async () => {
-    const { agent, notices } = withNotices({ model: 'openai/gpt-6.2-sol' }, (id, value) =>
+    const { agent, notices, actions } = withNotices({ model: 'openai/gpt-6.2-sol' }, (id, value) =>
       id === 'model' && value === 'openai/gpt-6.2-sol' ? 'GPT-6.2 Sol' : undefined
     )
     await agent.start()
     const current = agent.snapshot().controls.find((c) => c.id === 'model')
     const name = current?.options.find((o) => o.value === current.currentValue)?.name ?? ''
     expect(notices).toEqual([
-      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0». Changez le modèle par défaut dans Réglages › Agents.`
+      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0». Pour en changer, choisissez un autre modèle dans la liste des modèles\u00a0: les prochaines conversations le reprendront.`
     ])
+    // Ce que l'avis propose existe (chasse de la 1.4) : pas de « Réglages › Agents ».
+    expect(notices[0]).not.toContain('Réglages')
+    expect(actions).toEqual(['choose-model'])
     expect(notices[0]).not.toContain('openai/')
     expect(notices[0]).not.toContain('Valeur non proposée')
     agent.stop()
+  })
+
+  it('en anglais aussi, un geste qui existe : la liste des modèles (chasse de la 1.4)', () => {
+    const notice = en.agentHost.notice
+    for (const text of [notice.modelNotOffered, notice.modelNotOfferedNone]) {
+      expect(text).not.toContain('Settings')
+      expect(text).toContain('choose another model from the model list')
+    }
   })
 
   it('sans nom retenu : la valeur telle quelle, faute de mieux', async () => {
@@ -138,12 +153,15 @@ describe('AgentHost : modèle retenu que l’agent ne propose plus (fiche 266, D
   it('un seul avis : la valeur dite est signalée à l’hôte, qui ne la renvoie plus (revue QA)', async () => {
     const warned: string[] = []
     const notices: string[] = []
+    const actions: (string | undefined)[] = []
     const agent = new AgentHost({
       profile: storeProfile(),
       workspace: process.cwd(),
       emit: (event) => {
-        if (event.type === 'notice' && typeof event.message !== 'string')
+        if (event.type === 'notice' && typeof event.message !== 'string') {
           notices.push(noticeText({ message: event.message }))
+          actions.push(event.action)
+        }
       },
       initialControls: () => withoutWarned({ model: 'retire' }, new Set(warned.map((w) => w))),
       controlNotices: { warned: (id, value) => warned.push(`${id}=${value}`) }

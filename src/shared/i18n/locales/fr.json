@@ -173,6 +173,7 @@
       "failed": "L’agent n’a pas pu démarrer.",
       "failedDetail": "L’agent n’a pas pu démarrer. {{detail}}",
       "diagnosticsLink": "Diagnostic",
+      "chooseModel": "Choisir un autre modèle",
       "appTools": {
         "iosPending": "Projet Xcode trouvé dans ce dossier. L’agent n’aura les outils iOS de Bobine (compiler, simulateur) qu’après son redémarrage.",
         "iosLive": "Projet Xcode trouvé : outils iOS de Bobine ajoutés à la conversation.",
@@ -3739,8 +3740,8 @@
     "notice": {
       "controlFailed": "Réglage « {{name}} » non appliqué ({{value}}) : {{error}}",
       "controlFailedKept": "Réglage « {{name}} » non appliqué (« {{value}} ») : cette conversation garde « {{current}} ».",
-      "modelNotOffered": "Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ». Changez le modèle par défaut dans Réglages › Agents.",
-      "modelNotOfferedNone": "Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise le modèle par défaut de l’agent. Changez le modèle par défaut dans Réglages › Agents.",
+      "modelNotOffered": "Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ». Pour en changer, choisissez un autre modèle dans la liste des modèles : les prochaines conversations le reprendront.",
+      "modelNotOfferedNone": "Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise le modèle par défaut de l’agent. Pour en changer, choisissez un autre modèle dans la liste des modèles : les prochaines conversations le reprendront.",
       "controlNotOffered": "« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation utilise « {{current}} ».",
       "controlNotOfferedNone": "« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation garde le réglage de l’agent.",
       "modeFailed": "Mode de départ non appliqué : {{error}}",

@@ -77,7 +77,8 @@ export class ModelMissingWatch {
         type: 'notice',
         level: 'warning',
         message: { key: 'agentHost.modelMissing', params: { agent, model: missing } },
-        topic: TOPIC
+        topic: TOPIC,
+        action: 'choose-model'
       }
     ]
   }

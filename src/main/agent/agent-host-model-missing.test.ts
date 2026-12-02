@@ -252,6 +252,11 @@ describe('ModelMissingWatch', () => {
     expect(kinds(watch.note(controls('y'), 'OpenCode'))).toEqual(['notice'])
   })
 
+  it('l’avis porte le bouton qui ouvre la liste des modèles (chasse de la 1.4)', () => {
+    const [notice] = new ModelMissingWatch().note(controls('x'), 'OpenCode')
+    expect(notice).toMatchObject({ type: 'notice', action: 'choose-model' })
+  })
+
   it('sans réglage de modèle (Bob) : jamais d’avis', () => {
     expect(new ModelMissingWatch().note([], 'IBM Bob')).toEqual([])
   })

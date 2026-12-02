@@ -10,7 +10,7 @@ import { isMessage, translate, type Message } from './i18n/message'
 import type { TranscriptItem, TranscriptState } from './transcript'
 
 /** Action proposée par un avis : redémarrer l'agent (comme dans le menu ⚙). */
-export type NoticeAction = 'restart-agent'
+export type NoticeAction = 'restart-agent' | 'choose-model'
 
 export interface TranscriptNotice {
   kind: 'notice'
@@ -26,7 +26,7 @@ export interface TranscriptNotice {
   link?: Extract<AgentEvent, { type: 'notice' }>['link']
   /** Famille d'outils de l'app apparue en cours de conversation (fiche 241). */
   appTools?: string
-  /** Bouton de l'avis : redémarrer l'agent (fiche 241). */
+  /** Bouton de l'avis : redémarrer l'agent (fiche 241), choisir un autre modèle (fiche 314). */
   action?: NoticeAction
   /**
    * Avis d'un message refusé (connexion, modèle — fiches 210, 259) : vrai jusqu'à la réponse
@@ -114,7 +114,8 @@ export function reduceNotice(
     ...(event.link ? { link: event.link } : {}),
     ...(event.refusal ? { refusal: true as const } : {}),
     ...(event.local ? { local: true as const } : {}),
-    ...(event.topic ? { topic: event.topic } : {})
+    ...(event.topic ? { topic: event.topic } : {}),
+    ...(event.action ? { action: event.action } : {})
   }
   return { ...kept, items: [...kept.items, item], nextId: kept.nextId + 1 }
 }

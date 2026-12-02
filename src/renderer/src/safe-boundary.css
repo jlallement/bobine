@@ -103,13 +103,16 @@
   flex-shrink: 0;
 }
 
-/* « Redémarrer l'agent » d'un avis d'outils apparus (fiche 241) : icône et texte sur une ligne. */
-.notice-restart {
+/* « Redémarrer l'agent » d'un avis d'outils apparus (fiche 241), « Choisir un autre modèle » d'un
+   avis de modèle (chasse de la 1.4) : icône et texte sur une ligne. */
+.notice-restart,
+.notice-choose-model {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
-.notice-restart svg {
+.notice-restart svg,
+.notice-choose-model svg {
   margin-top: 0;
 }

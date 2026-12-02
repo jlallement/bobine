@@ -8,19 +8,29 @@ const notice = {
   level: 'warning',
   text: 'Modèle à choisir'
 } as TranscriptItem
-const user = { kind: 'user', id: 2, text: 'Bonjour' } as TranscriptItem
+const other = { ...notice, id: 2, text: 'Modèle plus proposé' } as TranscriptItem
+const user = { kind: 'user', id: 3, text: 'Bonjour' } as TranscriptItem
 
-describe('page d’accueil d’une conversation (fiche 314)', () => {
+/**
+ * Page d'accueil d'une conversation (fiche 314, décision changée à la chasse de la 1.4) : tant
+ * que la conversation n'a que des avis, l'accueil reste, avis au-dessus de la saisie ; dès le
+ * premier message, le fil.
+ */
+describe('page d’accueil d’une conversation', () => {
   it('conversation vide : l’accueil', () => {
-    expect(welcomeShown([], false)).toBe(true)
+    expect(welcomeShown([])).toBe(true)
   })
 
-  it('accueil du premier lancement : un avis de l’agent (modèle à choisir) ne le remplace pas', () => {
-    expect(welcomeShown([notice], true)).toBe(true)
+  it('hors de l’accueil du premier lancement, un avis seul ne remplace plus l’accueil', () => {
+    expect(welcomeShown([notice])).toBe(true)
   })
 
-  it('accueil fini : l’avis se voit dans le fil ; un message, toujours le fil', () => {
-    expect(welcomeShown([notice], false)).toBe(false)
-    expect(welcomeShown([notice, user], true)).toBe(false)
+  it('plusieurs avis : toujours l’accueil', () => {
+    expect(welcomeShown([notice, other])).toBe(true)
+  })
+
+  it('un message, même après des avis : le fil', () => {
+    expect(welcomeShown([notice, user])).toBe(false)
+    expect(welcomeShown([user])).toBe(false)
   })
 })

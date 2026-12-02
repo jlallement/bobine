@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { CostCapAnswer } from '@shared/agent'
+import type { CostCapAnswer, SessionControl } from '@shared/agent'
 import type { TurnLimitAnswer } from '@shared/turn-limit'
 import type { MemoryDecisionResult } from '@shared/memory'
 
@@ -23,6 +23,11 @@ export interface TurnControls {
   memory?: MemoryControls
   /** Redémarre l'agent de la conversation, comme le menu ⚙ (avis d'outils apparus, fiche 241). */
   restartAgent?: () => void
+  /**
+   * Liste des modèles de la conversation, pour le bouton « Choisir un autre modèle » d'un avis de
+   * modèle (chasse de la 1.4) ; absente sans réglage de modèle (Bob) ou sans autre choix.
+   */
+  modelPick?: { control: SessionControl; onPick: (value: string) => void }
 }
 
 export interface MemoryControls {

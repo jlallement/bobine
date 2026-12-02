@@ -145,3 +145,15 @@ describe('avis retiré par sujet (fiche 314)', () => {
     expect(notices([user, other, withdrawn])).toEqual(['Autre avis'])
   })
 })
+
+describe('bouton d’un avis de modèle (chasse de la 1.4)', () => {
+  it('l’action de l’évènement passe à l’avis du fil', () => {
+    const state = reduceTranscript(emptyTranscript, {
+      type: 'notice',
+      level: 'warning',
+      message: { key: 'agentHost.modelMissing', params: { agent: 'OpenCode', model: 'x' } },
+      action: 'choose-model'
+    })
+    expect(state.items[0]).toMatchObject({ kind: 'notice', action: 'choose-model' })
+  })
+})

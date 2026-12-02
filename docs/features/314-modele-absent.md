@@ -145,3 +145,26 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   `agent-host-session-requests.ts` et `agent-host-incoming.ts`) : la découpe de 1.4 remplace la
   mienne (`session-requests.ts`, supprimé) ; les lignes de la fiche 314 dans `agent-host.ts`
   (relevés, `assertChosen`, file retenue, réponse tardive) sont reportées telles quelles.
+- 2026-12-02 : chasse de la 1.4, deux défauts de l'avis de modèle, corrigés sur `1.4-314-fix` :
+  - **texte faux** : l'avis d'un modèle retenu plus proposé (fiche 266) disait « Changez le modèle
+    par défaut dans Réglages › Agents », réglage qui n'existe pas (le « défaut » est le dernier
+    modèle choisi dans la puce, retenu par profil). Il dit désormais de choisir un autre modèle
+    dans la liste des modèles, que les prochaines conversations reprendront ; cet avis et celui du
+    modèle absent portent un bouton « Choisir un autre modèle » qui ouvre la liste (action
+    `choose-model` de l'avis, `modelPick` des contrôles du tour) ;
+  - **décision changée : un avis seul ne remplace plus l'accueil.** Avant cette fiche, tout avis
+    faisait passer l'accueil au fil (`items.length === 0`) ; la correction de l'e2e (2026-12-01)
+    n'avait gardé l'accueil que pendant celui du premier lancement, et ce journal disait « l'avis
+    se voit dans le fil une fois l'accueil fini ». À l'usage (Qwen3 32B choisi, agent relancé sans
+    lui, nouvelle discussion), l'accueil disparaissait derrière un avis : plus de suggestions ni
+    de zone de dépôt pour une conversation où rien n'a encore été dit. Décision : tant qu'une
+    conversation n'a que des avis, l'accueil reste, avis au-dessus de la zone de saisie, partout
+    (avis de la 314 compris) ; dès le premier message, le fil, avis à leur place chronologique.
+    Les avis sont posés par-dessus la place de la salutation (masquée, elle garde sa place) : la
+    saisie ne bouge ni quand un avis arrive ni quand il part ; trop nombreux pour la place, ils
+    défilent dans leur zone (`WelcomeNotices`), qui part de son bas : le dernier avis se lit en
+    entier au-dessus de la saisie, et le bord derrière lequel il reste à lire s'estompe (revue des
+    captures en petite hauteur : sans cela, le dernier avis était coupé au milieu d'une ligne).
+    Captures avant / après (clair, sombre, Aurore ; fr, en ; un avis, deux avis, petite hauteur) :
+    `314-10` à `314-14` de la suite `modele-absent`. L'avis du fil sort de `Transcript` dans
+    `NoticeEntry`, pour servir aux deux.
