@@ -99,7 +99,12 @@ async function notOfferedAfterRelaunch(scheme) {
   })
   const userData = mkdtempSync(join(tmpdir(), 'bob-e2e-'))
   await withApp(scheme, pickQwen, userData, 'modele-courant-absent')
-  await withApp(scheme, (ui) => oneNotice(ui, scheme, composerTop), userData)
+  // Cinq modèles de plus chez l'agent : une liste longue, ouverte en bas de fenêtre (liste I3).
+  const many =
+    'p/alpha=Fournisseur/Alpha,p/beta=Fournisseur/Beta,p/gamma=Fournisseur/Gamma,p/delta=Fournisseur/Delta,p/epsilon=Fournisseur/Epsilon'
+  await withApp(scheme, (ui) => oneNotice(ui, scheme, composerTop), userData, 'demo', {
+    MOCK_MODELS: many
+  })
   await withApp(
     scheme,
     (ui) => twoNotices(ui, scheme, composerTop),
@@ -137,6 +142,12 @@ const edges = (card) =>
 const buttonBelow = (card) =>
   `(() => { const n = ${card}; const t = n.querySelector(':scope > span').getBoundingClientRect(); const b = n.querySelector('[data-testid="notice-choose-model"]').getBoundingClientRect(); return { width: Math.round(n.getBoundingClientRect().width), below: b.top >= t.bottom - 1, aligned: Math.abs(b.left - t.left) <= 1 } })()`
 const buttons = `document.querySelectorAll('[data-testid="notice-choose-model"]').length`
+/** Contraste WCAG du texte d'un élément sur son fond (couleurs calculées). */
+const contrastOf = (selector) =>
+  `(() => { const el = ${selector}; const parse = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number); const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }; let bg = el; while (bg && getComputedStyle(bg).backgroundColor.match(/[\\d.]+/g)?.[3] === '0') bg = bg.parentElement; const a = lum(parse(getComputedStyle(el).color)); const b = lum(parse(getComputedStyle(bg).backgroundColor)); return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100 })()`
+/** Élément qui a le focus, décrit pour le rapport. */
+const focused = `(() => { const e = document.activeElement; return e ? (e.dataset.testid || e.getAttribute('role') || e.tagName.toLowerCase()) : 'aucun' })()`
+
 /** La liste des modèles ouverte : celle de la puce de la saisie, dans la colonne du fil. */
 async function menuOnChip(ui) {
   await ui.waitFor(`!!${ui.$('model-menu-content')}`)
@@ -182,16 +193,99 @@ async function oneNotice(ui, scheme, composerTop) {
   await ui.waitFor(`!!${ui.$('side-panel')}`)
   await ui.frames()
   await shots(ui, scheme, '314-15-un-avis-panneau-ouvert')
+  {
+    // Panneau à 340 px (liste I2).
+    const pw = await ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
+    const g = await ui.ev(
+      `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+    )
+    await ui.drag(g, { x: g.x + (pw - 340), y: g.y })
+    await ui.frames()
+    await ui.shot('314-18-un-avis-p340')
+    const flat = await ui.ev(`${card}.scrollWidth <= ${card}.clientWidth`)
+    check(flat, 'panneau à 340 px : l’avis entier')
+    const g2 = await ui.ev(
+      `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+    )
+    const now = await ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
+    await ui.drag(g2, { x: g2.x - (pw - now), y: g2.y })
+    await ui.frames()
+  }
   const narrow = await ui.ev(buttonBelow(card))
   check(
     narrow.width > 600 || (narrow.below && narrow.aligned),
     `avis étroit : le bouton sous le texte, aligné (${JSON.stringify(narrow)})`
   )
+  // Panneau élargi (une fenêtre étroite le replie) : l'avis sous 520 px, le bouton sous le texte.
+  const panelWidth = () => ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
+  const grip = () =>
+    ui.ev(
+      `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+    )
+  const before = await panelWidth()
+  const from = await grip()
+  await ui.drag(from, { x: from.x - (560 - before), y: from.y })
+  await ui.frames()
+  await shots(ui, scheme, '314-17-un-avis-etroit')
+  const slim = await ui.ev(buttonBelow(card))
+  check(
+    await ui.ev(`${card}.scrollWidth <= ${card}.clientWidth`),
+    'avis étroit : rien ne déborde de côté'
+  )
+  check(
+    slim.width < 520 && slim.below && slim.aligned,
+    `avis sous 520 px : le bouton sous le texte, aligné (${JSON.stringify(slim)})`
+  )
+  // Largeur d'avant : les captures suivantes ne changent pas.
+  const back = await grip()
+  await ui.drag(back, { x: back.x + ((await panelWidth()) - before), y: back.y })
+  await ui.frames()
   if (opened) {
     await ui.click(ui.$('panel-toggle'))
     await ui.waitFor(`!${ui.$('side-panel')}`)
   }
   await ui.frames()
+  // Largeurs de fenêtre (liste I2) : rien ne sort du cadre, rien n'est coupé.
+  for (const width of [640, 760, 820]) {
+    await ui.viewport(width, 820)
+    await ui.frames()
+    await ui.shot(`314-18-un-avis-${width}`)
+    const fit = await ui.ev(
+      `(() => { const n = ${card}; const r = n.getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth, flat: n.scrollWidth <= n.clientWidth, button: !!n.querySelector('[data-testid="notice-choose-model"]') } })()`
+    )
+    check(
+      fit.inside && fit.flat && fit.button,
+      `fenêtre ${width} px : l’avis entier (${JSON.stringify(fit)})`
+    )
+  }
+  await ui.viewport(0)
+  // Clavier (liste I5) : le bouton pris au clavier, Entrée ouvre la liste, Échap la ferme.
+  await ui.ev(`${ui.$('notice-choose-model')}.focus()`)
+  await ui.frames()
+  await ui.shot('314-20-focus-bouton')
+  check((await ui.ev(focused)) === 'notice-choose-model', 'focus sur le bouton de l’avis')
+  await ui.enter()
+  await menuOnChip(ui)
+  const inMenu = await ui.ev(`${ui.$('model-menu-content')}.contains(document.activeElement)`)
+  check(inMenu, `liste ouverte au clavier : le focus dans la liste (${await ui.ev(focused)})`)
+  await ui.key('Escape')
+  await ui.waitFor(`!${ui.$('model-menu-content')}`)
+  console.log(`  focus après Échap : ${await ui.ev(focused)}`)
+  // Liste longue (7 modèles) ouverte en bas de fenêtre (liste I3) : à 12 px au moins des bords.
+  await ui.viewport(1100, 470)
+  await ui.click(ui.$('notice-choose-model'))
+  await menuOnChip(ui)
+  await ui.shot('314-19-liste-bas-7-choix')
+  const low = await ui.ev(
+    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); return { n: m.querySelectorAll('[data-testid^="control-model-"]').length, top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), scrolls: m.scrollHeight > m.clientHeight || [...m.querySelectorAll('*')].some((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible') } })()`
+  )
+  check(
+    low.n >= 5 && low.top >= 12 && low.bottom >= 12 && low.left >= 12 && low.right >= 12,
+    `liste longue en bas de fenêtre : dans l’écran, à 12 px des bords (${JSON.stringify(low)})`
+  )
+  await ui.key('Escape')
+  await ui.waitFor(`!${ui.$('model-menu-content')}`)
+  await ui.viewport(0)
   await ui.click(ui.$('notice-choose-model'))
   await menuOnChip(ui)
   await shots(ui, scheme, '314-11-avis-liste-ouverte')
@@ -199,15 +293,18 @@ async function oneNotice(ui, scheme, composerTop) {
   await ui.waitFor(
     `${ui.$('model-chip')}?.innerText.includes(${JSON.stringify(M('Factice précis'))})`
   )
-  // Modèle choisi : l'avis reste, sans bouton, clos par « Modèle choisi : … ».
-  await ui.waitFor(`!!${card}?.querySelector('[data-testid="notice-resolved"]')`)
+  // Modèle choisi : l'avis réglé quitte l'accueil (il reste, comme trace, dans le fil).
+  await ui.waitFor(`${welcomeNotices} === 0`)
+  await ui.frames()
   check((await ui.ev(buttons)) === 0, 'modèle choisi : plus de bouton')
   check(
-    (await ui.ev(`${card}.querySelector('[data-testid="notice-resolved"]').innerText`)) ===
-      L('transcript.notice.modelChosen', { name: M('Factice précis') }),
-    'avis clos : « Modèle choisi : Factice précis »'
+    await ui.ev(
+      `getComputedStyle(document.querySelector('.welcome .greeting')).visibility === 'visible'`
+    ),
+    'avis réglé : la salutation revient à sa place'
   )
-  await shots(ui, scheme, '314-16-avis-clos')
+  check((await ui.ev(composerBox)).top === composerTop, 'avis réglé : la saisie ne bouge pas')
+  await shots(ui, scheme, '314-16-avis-regle-accueil')
 }
 
 /** Deux avis : un seul bouton, lisibles, la saisie en place et à l'écran, en petite hauteur aussi. */
@@ -267,13 +364,14 @@ async function twoNotices(ui, scheme, composerTop) {
   await ui.click(`${last}.querySelector('[data-testid="notice-choose-model"]')`)
   await menuOnChip(ui)
   await ui.click(ui.$('control-model-interne/qwen3-32b'))
-  await ui.waitFor(`!!${last}?.querySelector('[data-testid="notice-resolved"]')`)
+  // Un choix règle les deux avis : ils quittent l'accueil, rien ne bouge.
+  await ui.waitFor(`${welcomeNotices} === 0`)
   await ui.frames()
   check((await ui.ev(buttons)) === 0, 'modèle choisi : plus de bouton')
   const closedTop = (await ui.ev(composerBox)).top
   check(
     closedTop === composerTop,
-    `avis clos : la saisie ne bouge pas (${closedTop} px, sans avis ${composerTop} px)`
+    `avis réglés : la saisie ne bouge pas (${closedTop} px, sans avis ${composerTop} px)`
   )
   // Premier message : le fil, les avis à leur place, avant le message.
   await ui.send('Bonjour')
@@ -286,7 +384,47 @@ async function twoNotices(ui, scheme, composerTop) {
     order.join(',') === 'avis,avis,message',
     `fil : les avis avant le message (${order.join(',')})`
   )
+  // Dans le fil, les avis réglés : des traces neutres, au passé ; le nom du modèle, celui de la puce.
+  const traces = await ui.ev(
+    `[...document.querySelectorAll('.scroll [data-testid="notice-closed"]')].map((n) => n.innerText.trim())`
+  )
+  check(
+    traces.length === 2 &&
+      traces[0] === L('transcript.notice.closed.notOfferedOnly', { wanted: M('Factice précis') }) &&
+      traces[1] === L('transcript.notice.closed.missing', { model: ABSENT, name: 'Qwen3 32B' }),
+    `fil : deux traces au passé, « Qwen3 32B » comme la puce (${JSON.stringify(traces)})`
+  )
+  check(
+    await ui.ev(
+      `[...document.querySelectorAll('.scroll [data-testid="notice-closed"]')].every((n) => !n.querySelector('svg') && !n.classList.contains('notice-warning'))`
+    ),
+    'fil : traces neutres, sans triangle ni teinte d’alerte'
+  )
   await shots(ui, scheme, '314-14-fil-avis-a-leur-place')
+  // Contraste des traces (liste I1), dans le mode et sa variante Aurore.
+  const trace = `document.querySelector('.scroll [data-testid="notice-closed"] span')`
+  const ratios = { [scheme]: await ui.ev(contrastOf(trace)) }
+  await withPalette(ui, scheme === 'dark' ? 'auroraNight' : 'aurora', async () => {
+    await ui.frames()
+    ratios[scheme === 'dark' ? 'auroraNight' : 'aurora'] = await ui.ev(contrastOf(trace))
+  })
+  console.log(`  contraste des traces : ${JSON.stringify(ratios)}`)
+  check(
+    Object.values(ratios).every((r) => r >= 4.5),
+    `traces lisibles, contraste ≥ 4,5:1 (${JSON.stringify(ratios)})`
+  )
+  // Aller-retour (liste I7) : autre conversation, puis retour ; les traces restent closes.
+  await ui.click(ui.$('new-conversation'))
+  await ui.waitFor(`!!${ui.$('welcome')}`)
+  await ui.click(ui.$('history-item'))
+  await ui.waitFor(inThread(M('Réponse du modèle choisi.')))
+  await ui.frames()
+  check(
+    (await ui.ev(`document.querySelectorAll('.scroll [data-testid="notice-closed"]').length`)) ===
+      2 && (await ui.ev(buttons)) === 0,
+    'aller-retour : les deux traces closes, aucun bouton revenu'
+  )
+  await ui.shot('314-14-fil-aller-retour')
 }
 
 async function missingAfterUpdate(ui) {

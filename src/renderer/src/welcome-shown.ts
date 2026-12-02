@@ -11,9 +11,12 @@ export function welcomeShown(items: readonly TranscriptItem[]): boolean {
   return items.every((item) => item.kind === 'notice')
 }
 
-/** Avis d'une conversation qui n'a encore que des avis : ceux que l'accueil montre. */
+/**
+ * Avis d'une conversation qui n'a encore que des avis : ceux que l'accueil montre. Un avis réglé
+ * (« Modèle choisi : … ») n'y est plus : il ne reste, comme trace, que dans le fil (revue UI v2).
+ */
 export function welcomeNotices(
   items: readonly TranscriptItem[]
 ): Extract<TranscriptItem, { kind: 'notice' }>[] {
-  return items.flatMap((item) => (item.kind === 'notice' ? [item] : []))
+  return items.flatMap((item) => (item.kind === 'notice' && !item.resolved ? [item] : []))
 }

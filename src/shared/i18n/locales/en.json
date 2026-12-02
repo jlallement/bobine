@@ -149,6 +149,15 @@
       "failedDetail": "The agent couldn’t start. {{detail}}",
       "diagnosticsLink": "Diagnostics",
       "chooseModel": "Choose another model",
+      "chooseModelWait": "Available once the agent is ready.",
+      "carriesOver": "The model you choose carries over to your next conversations.",
+      "closed": {
+        "notOfferedOnly": "The model “{{wanted}}” was no longer offered.",
+        "missingOnly": "The model {{model}} wasn’t in the agent’s list.",
+        "settled": "Model settled.",
+        "notOffered": "The model “{{wanted}}” was no longer offered. Model chosen: {{name}}.",
+        "missing": "The model {{model}} wasn’t in the agent’s list. Model chosen: {{name}}."
+      },
       "chooseModelNone": "Choose a model",
       "modelChosen": "Model chosen: {{name}}",
       "appTools": {
@@ -3610,8 +3619,8 @@
     "notice": {
       "controlFailed": "Setting “{{name}}” not applied ({{value}}): {{error}}",
       "controlFailedKept": "Setting “{{name}}” not applied (“{{value}}”): this conversation keeps “{{current}}”.",
-      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”. The model you choose carries over to your next conversations.",
-      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”. The model you choose carries over to your next conversations.",
+      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”.",
+      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”.",
       "controlNotOffered": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation uses “{{current}}”.",
       "controlNotOfferedNone": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation keeps the agent’s setting.",
       "modeFailed": "Starting mode not applied: {{error}}",

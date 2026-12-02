@@ -865,6 +865,7 @@ button.main-title-origin:hover {
   right: calc(var(--column-gutter) - var(--composer-overhang) - 6px);
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;

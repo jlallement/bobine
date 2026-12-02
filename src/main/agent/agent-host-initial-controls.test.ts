@@ -125,7 +125,7 @@ describe('AgentHost : modèle retenu que l’agent ne propose plus (fiche 266, D
     const current = agent.snapshot().controls.find((c) => c.id === 'model')
     const name = current?.options.find((o) => o.value === current.currentValue)?.name ?? ''
     expect(notices).toEqual([
-      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0». Le modèle choisi sera repris par les prochaines conversations.`
+      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0».`
     ])
     // Ce que l'avis propose existe (chasse de la 1.4) : pas de « Réglages › Agents » ; le
     // bouton porte l'action, le texte ne la répète pas (revue UI).
@@ -142,7 +142,8 @@ describe('AgentHost : modèle retenu que l’agent ne propose plus (fiche 266, D
     for (const text of [notice.modelNotOffered, notice.modelNotOfferedNone]) {
       expect(text).not.toContain('Settings')
       expect(text).not.toMatch(/choose another|model list/i)
-      expect(text).toContain('carries over to your next conversations')
+      // « Repris par les prochaines conversations » : ajouté seulement avec le bouton (revue UI v2).
+      expect(text).not.toContain('carries over')
     }
   })
 

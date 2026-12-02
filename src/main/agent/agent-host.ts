@@ -51,6 +51,7 @@ import { StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
+import { shortModelName } from '@shared/models'
 import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
 import { ModelMissingWatch } from './model-missing'
 import { routeUpdate, speaks } from './session-updates'
@@ -336,9 +337,10 @@ export class AgentHost {
 
   /** « Modèle choisi : … » : l'avis de modèle à bouton est clos par ce choix (revue UI, 314). */
   private modelChosen(control: SessionControl, value: ControlValue): void {
-    const name =
-      control.type === 'select' ? control.options.find((o) => o.value === value)?.name : undefined
-    this.options.emit({ type: 'model-chosen', name: name ?? String(value) })
+    const option =
+      control.type === 'select' ? control.options.find((o) => o.value === value) : undefined
+    // Le libellé de la puce (revue UI v2) : nom court, sans le fournisseur.
+    this.options.emit({ type: 'model-chosen', name: shortModelName(option?.name ?? String(value)) })
   }
 
   /** Démarre l'agent si besoin. Idempotent : des appels concurrents partagent le même démarrage. */

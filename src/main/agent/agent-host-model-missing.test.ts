@@ -103,7 +103,11 @@ describe('modèle courant absent au session/new (fiche 314)', () => {
     // UI de la 314-fix) ; il n'est plus retiré.
     expect(missingNotices()).toHaveLength(1)
     expect(missingNotices()[0]).toMatchObject({
-      resolved: { key: 'transcript.notice.modelChosen', params: { name: 'Interne/Qwen3 32B' } }
+      resolved: {
+        key: 'transcript.notice.closed.missing',
+        // Le libellé de la puce, sans le fournisseur (revue UI v2).
+        params: { model: ABSENT, name: 'Qwen3 32B' }
+      }
     })
     expect(missingNotices()[0]).not.toHaveProperty('action')
   })

@@ -76,7 +76,7 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
-            ...(toChoose !== undefined ? { modelChoice: { toChoose } } : {}),
+            ...(toChoose !== undefined ? { modelChoice: { toChoose, ready } } : {}),
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)
@@ -101,7 +101,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose, ready]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

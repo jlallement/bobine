@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from './agent'
-import { emptyTranscript, reduceTranscript } from './transcript'
+import { emptyTranscript, reduceTranscript, type TranscriptItem } from './transcript'
 import { withoutCardedRefusal } from './transcript-notice'
 
 /**
@@ -185,12 +185,15 @@ describe('avis de modèle : un seul bouton, clos au choix (revue UI de la 314-fi
     ])
   })
 
-  it('modèle choisi : l’avis reste, sans bouton, clos par « Modèle choisi : … »', () => {
+  it('modèle choisi : l’avis reste, sans bouton, clos par une phrase au passé (revue UI v2)', () => {
     const items = run([notOffered, missing, { type: 'model-chosen', name: 'Qwen3 32B' }])
     const last = items.at(-1)
     expect(last).toMatchObject({
       kind: 'notice',
-      resolved: { key: 'transcript.notice.modelChosen', params: { name: 'Qwen3 32B' } }
+      resolved: {
+        key: 'transcript.notice.closed.missing',
+        params: { model: 'x', name: 'Qwen3 32B' }
+      }
     })
     expect(last && 'action' in last ? last.action : undefined).toBeUndefined()
   })
@@ -212,5 +215,58 @@ describe('avis de modèle : un seul bouton, clos au choix (revue UI de la 314-fi
         { type: 'model-chosen', name: 'A' }
       ])
     ).toEqual(items)
+  })
+})
+
+describe('avis de modèle clos : exact au passé (revue UI v2 de la 314-fix)', () => {
+  it('« plus proposé » clos : « n’était plus proposé. Modèle choisi : … »', () => {
+    const events: AgentEvent[] = [
+      {
+        type: 'notice',
+        level: 'warning',
+        message: {
+          key: 'agentHost.notice.modelNotOffered',
+          params: { wanted: 'Interne/Qwen3 32B', agent: 'Agent factice', current: 'Factice rapide' }
+        },
+        action: 'choose-model'
+      },
+      { type: 'model-chosen', name: 'Factice précis' }
+    ]
+    const items: TranscriptItem[] = events.reduce(reduceTranscript, emptyTranscript).items
+    expect(items[0]).toMatchObject({
+      resolved: {
+        key: 'transcript.notice.closed.notOffered',
+        params: { wanted: 'Interne/Qwen3 32B', name: 'Factice précis' }
+      }
+    })
+  })
+})
+
+describe('deux avis de modèle, un choix : les deux réglés (revue UI v2 de la 314-fix)', () => {
+  it('l’avis remplacé est clos aussi, au passé, sans « Modèle choisi » répété', () => {
+    const events: AgentEvent[] = [
+      {
+        type: 'notice',
+        level: 'warning',
+        message: {
+          key: 'agentHost.notice.modelNotOfferedNone',
+          params: { wanted: 'Factice précis', agent: 'Agent factice' }
+        },
+        action: 'choose-model'
+      },
+      {
+        type: 'notice',
+        level: 'warning',
+        message: { key: 'agentHost.modelMissing', params: { agent: 'Agent factice', model: 'x' } },
+        topic: 'model-missing',
+        action: 'choose-model'
+      },
+      { type: 'model-chosen', name: 'Qwen3 32B' }
+    ]
+    const items = events.reduce(reduceTranscript, emptyTranscript).items
+    expect(items.map((i) => (i.kind === 'notice' ? i.resolved : undefined))).toEqual([
+      { key: 'transcript.notice.closed.notOfferedOnly', params: { wanted: 'Factice précis' } },
+      { key: 'transcript.notice.closed.missing', params: { model: 'x', name: 'Qwen3 32B' } }
+    ])
   })
 })

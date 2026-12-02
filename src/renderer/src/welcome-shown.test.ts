@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
-import { welcomeShown } from './welcome-shown'
+import { welcomeNotices, welcomeShown } from './welcome-shown'
 
 const notice = {
   kind: 'notice',
@@ -32,5 +32,16 @@ describe('page d’accueil d’une conversation', () => {
   it('un message, même après des avis : le fil', () => {
     expect(welcomeShown([notice, user])).toBe(false)
     expect(welcomeShown([user])).toBe(false)
+  })
+})
+
+describe('avis réglé à l’accueil (revue UI v2 de la 314-fix)', () => {
+  it('un avis clos n’est plus montré à l’accueil ; l’accueil reste', () => {
+    const closed = {
+      ...notice,
+      resolved: { key: 'transcript.notice.modelChosen', params: { name: 'A' } }
+    } as TranscriptItem
+    expect(welcomeShown([closed, other])).toBe(true)
+    expect(welcomeNotices([closed, other]).map((n) => n.id)).toEqual([2])
   })
 })

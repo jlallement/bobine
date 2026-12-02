@@ -48,35 +48,68 @@ describe('bouton d’un avis de modèle', () => {
   it('ouvre le sélecteur de modèle de la saisie, pas une liste à lui', () => {
     const asked = vi.fn()
     off = onModelMenuRequest(asked)
-    view(notice({}), turn({ toChoose: false }))
+    view(notice({}), turn({ toChoose: false, ready: true }))
     fireEvent.click(screen.getByTestId('notice-choose-model'))
     expect(asked).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('model-menu-content')).toBeNull()
   })
 
   it('un modèle en cours : « Choisir un autre modèle »', () => {
-    view(notice({}), turn({ toChoose: false }))
+    view(notice({}), turn({ toChoose: false, ready: true }))
     expect(screen.getByTestId('notice-choose-model').textContent).toBe(
       i18next.t('transcript.notice.chooseModel')
     )
   })
 
   it('aucun modèle en cours (modèle à choisir) : « Choisir un modèle »', () => {
-    view(notice({}), turn({ toChoose: true }))
+    view(notice({}), turn({ toChoose: true, ready: true }))
     expect(screen.getByTestId('notice-choose-model').textContent).toBe(
       i18next.t('transcript.notice.chooseModelNone')
     )
   })
 
-  it('modèle choisi : l’avis reste, sans bouton, clos par une ligne « Modèle choisi : … »', () => {
-    const { action: _action, ...closed } = notice({
-      resolved: { key: 'transcript.notice.modelChosen', params: { name: 'Qwen3 32B' } }
-    }) as Extract<TranscriptItem, { kind: 'notice' }>
-    view(closed, turn({ toChoose: false }))
+  it('modèle choisi : une trace neutre, seulement la phrase au passé (revue UI v2)', () => {
+    const resolved = {
+      key: 'transcript.notice.closed.notOffered',
+      params: { wanted: 'Qwen3 32B', name: 'Factice précis' }
+    } as const
+    const { action: _action, ...closed } = notice({ resolved }) as Extract<
+      TranscriptItem,
+      { kind: 'notice' }
+    >
+    view(closed, turn({ toChoose: false, ready: true }))
     expect(screen.queryByTestId('notice-choose-model')).toBeNull()
-    expect(screen.getByTestId('notice-resolved').textContent).toBe(
-      i18next.t('transcript.notice.modelChosen', { name: 'Qwen3 32B' })
+    const trace = screen.getByTestId('notice-closed')
+    expect(trace.textContent).toBe(i18next.t(resolved.key, resolved.params))
+    // Neutre : ni teinte d'alerte ni triangle.
+    expect(trace.classList.contains('notice-warning')).toBe(false)
+    expect(trace.querySelector('svg')).toBeNull()
+  })
+
+  it('« repris par les prochaines conversations » : seulement sur l’avis qui porte le bouton', () => {
+    const carry = i18next.t('transcript.notice.carriesOver')
+    const { unmount } = view(notice({}), turn({ toChoose: false, ready: true }))
+    expect(document.querySelector('.notice')?.textContent).toContain(carry)
+    unmount()
+    const { action: _action, ...replaced } = notice({}) as Extract<
+      TranscriptItem,
+      { kind: 'notice' }
+    >
+    view(replaced, turn({ toChoose: false, ready: true }))
+    expect(document.querySelector('.notice')?.textContent).not.toContain(carry)
+  })
+
+  it('agent pas prêt : bouton grisé, qui dit pourquoi (liste avant relecture, I6)', () => {
+    const asked = vi.fn()
+    off = onModelMenuRequest(asked)
+    view(notice({}), turn({ toChoose: false, ready: false }))
+    const button = screen.getByTestId('notice-choose-model') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-description')).toBe(
+      i18next.t('transcript.notice.chooseModelWait')
     )
+    fireEvent.click(button)
+    expect(asked).not.toHaveBeenCalled()
   })
 
   it('sans agent pour le changer (fil relu, pas de contrôles) : le texte, sans bouton', () => {

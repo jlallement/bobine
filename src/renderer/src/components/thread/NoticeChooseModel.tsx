@@ -14,11 +14,16 @@ export function NoticeChooseModel() {
   const { t } = useTranslation()
   const choice = useContext(TurnControlsContext)?.modelChoice
   if (!choice) return null
+  // Agent pas prêt (démarrage, tour en cours) : la puce ne s'ouvrirait pas ; grisé, avec la raison.
+  const wait = choice.ready ? undefined : t('transcript.notice.chooseModelWait')
   return (
     <button
       type="button"
       className="link-button notice-action notice-choose-model"
       data-testid="notice-choose-model"
+      disabled={!choice.ready}
+      title={wait}
+      aria-description={wait}
       onClick={requestModelMenu}
     >
       <Cpu size={14} />

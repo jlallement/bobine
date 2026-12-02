@@ -29,6 +29,14 @@ const NOTICE_ICONS = {
  */
 export function NoticeEntry({ item }: { item: Extract<TranscriptItem, { kind: 'notice' }> }) {
   const { t } = useTranslation()
+  // Avis réglé (« Modèle choisi : … ») : une trace neutre, seulement sa phrase au passé (revue UI).
+  if (item.resolved) {
+    return (
+      <div className="notice notice-closed" data-testid="notice-closed">
+        <span>{translate(item.resolved)}</span>
+      </div>
+    )
+  }
   // Outils apparus avec un projet (fiche 241) : l'icône d'un appareil.
   const Icon = item.appTools ? Smartphone : NOTICE_ICONS[item.level]
   const text = noticeText(item)
@@ -48,6 +56,8 @@ export function NoticeEntry({ item }: { item: Extract<TranscriptItem, { kind: 'n
       ) : (
         <span>
           {text}
+          {/* Le choix sera repris : dit seulement là où un choix est offert (revue UI v2). */}
+          {item.action === 'choose-model' && ` ${t('transcript.notice.carriesOver')}`}
           {item.link && <NoticeLink link={item.link} />}
         </span>
       )}
@@ -58,11 +68,6 @@ export function NoticeEntry({ item }: { item: Extract<TranscriptItem, { kind: 'n
       )}
       {item.action === 'restart-agent' && <NoticeRestart />}
       {item.action === 'choose-model' && <NoticeChooseModel />}
-      {item.resolved && (
-        <span className="notice-resolved" data-testid="notice-resolved">
-          {translate(item.resolved)}
-        </span>
-      )}
     </div>
   )
 }

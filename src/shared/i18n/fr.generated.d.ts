@@ -176,6 +176,15 @@ export type FrResources = {
       readonly failedDetail: 'L’agent n’a pas pu démarrer. {{detail}}'
       readonly diagnosticsLink: 'Diagnostic'
       readonly chooseModel: 'Choisir un autre modèle'
+      readonly chooseModelWait: 'Disponible quand l’agent est prêt.'
+      readonly carriesOver: 'Le modèle choisi sera repris par les prochaines conversations.'
+      readonly closed: {
+        readonly notOfferedOnly: 'Le modèle « {{wanted}} » n’était plus proposé.'
+        readonly missingOnly: 'Le modèle {{model}} n’était pas dans la liste de l’agent.'
+        readonly settled: 'Modèle réglé.'
+        readonly notOffered: 'Le modèle « {{wanted}} » n’était plus proposé. Modèle choisi : {{name}}.'
+        readonly missing: 'Le modèle {{model}} n’était pas dans la liste de l’agent. Modèle choisi : {{name}}.'
+      }
       readonly chooseModelNone: 'Choisir un modèle'
       readonly modelChosen: 'Modèle choisi : {{name}}'
       readonly appTools: {
@@ -3579,8 +3588,8 @@ export type FrResources = {
     readonly notice: {
       readonly controlFailed: 'Réglage « {{name}} » non appliqué ({{value}}) : {{error}}'
       readonly controlFailedKept: 'Réglage « {{name}} » non appliqué (« {{value}} ») : cette conversation garde « {{current}} ».'
-      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ». Le modèle choisi sera repris par les prochaines conversations.'
-      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}}. Le modèle choisi sera repris par les prochaines conversations.'
+      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ».'
+      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}}.'
       readonly controlNotOffered: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation utilise « {{current}} ».'
       readonly controlNotOfferedNone: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation garde le réglage de l’agent.'
       readonly modeFailed: 'Mode de départ non appliqué : {{error}}'

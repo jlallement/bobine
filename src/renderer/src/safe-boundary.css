@@ -118,26 +118,25 @@
 }
 
 /* Avis à bouton ou clos (revue UI de la fiche 314) : le texte prend la place libre ; étroit (moins
-   de 600 px, panneau latéral ouvert), le bouton passe sous le texte, aligné sur lui. Avis clos :
-   « Modèle choisi : … » sur une ligne à part, en gris. */
-.notice:has(> .notice-action, > .notice-resolved) {
+   de 600 px, panneau latéral ouvert), le bouton passe sous le texte, aligné sur lui. */
+.notice:has(> .notice-action) {
   container: notice / inline-size;
   flex-wrap: wrap;
 }
-.notice:has(> .notice-action, > .notice-resolved) > span:not(.notice-resolved) {
+.notice:has(> .notice-action) > span {
   flex: 1 1 0;
   min-width: 0;
 }
-.notice-resolved {
-  flex-basis: 100%;
-  margin-left: 23px;
+/* Avis réglé (revue UI v2) : une trace neutre, sans teinte d'alerte ni triangle. */
+.notice-closed {
+  background: var(--surface-2);
   color: var(--muted);
-  font-size: 12.5px;
 }
 @container notice (max-width: 600px) {
   .notice-choose-model,
   .notice-restart {
-    flex-basis: 100%;
+    /* Toute la ligne moins l'icône et son écart : jamais de débordement de côté. */
+    flex-basis: calc(100% - 23px);
     margin-left: 23px;
   }
 }

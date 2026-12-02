@@ -189,3 +189,24 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
      d'un modèle ».
   Essais : réducteur (2, 4), hôte (4), rendu de l'avis (1, 3, 4), saisie (1), e2e `modele-absent`
   (1 à 7, dont 5 avec le panneau latéral ouvert). Captures : `314-fix-captures/apres-v2/`.
+- 2026-12-02 : seconde revue UI (`revue-314-fix-ui.md`, section v2), quatre points :
+  1. un avis de modèle réglé devient une trace neutre (fond `surface-2`, texte gris, sans
+     triangle), réduite à une phrase exacte au passé : « Le modèle « X » n'était plus proposé.
+     Modèle choisi : Y. » ; l'avis remplacé, sans bouton, est réglé aussi, au passé sans « Modèle
+     choisi » répété (`modelPending`, `closing`) ;
+  2. à l'accueil, un avis réglé disparaît (`welcomeNotices`) ; la salutation revient, la saisie ne
+     bouge pas ; dans le fil, la trace reste ;
+  3. « Modèle choisi : … » prend le libellé de la puce (`shortModelName`) ;
+  4. « Le modèle choisi sera repris par les prochaines conversations » n'est plus dans le texte de
+     l'avis : ajouté au rendu, seulement sur l'avis qui porte le bouton.
+  Capture `314-17` : fenêtre étroite, panneau ouvert, avis sous 520 px, bouton sous le texte.
+  Essais : réducteur (1, 2 via `welcomeNotices`), hôte (3), rendu (1, 4), e2e (1 à 3, 314-17).
+  Captures : `314-fix-captures/apres-v3/`.
+- 2026-12-02 : auto-relecture avec la liste avant relecture (`outils-tl/liste-avant-relecture.md`) :
+  - I6 : le bouton de l'avis est grisé quand l'agent n'est pas prêt (la puce ne s'ouvrirait
+    pas), avec sa raison en infobulle et en `aria-description` ;
+  - débordement trouvé sur la capture `314-17` : le bouton passé sous le texte prenait toute la
+    ligne plus son retrait (barre de défilement horizontale) ; corrigé, essai « rien ne déborde » ;
+  - e2e `modele-absent` étendue : largeurs 640, 760, 820 px et panneau à 340 px (I2), liste de
+    7 modèles ouverte en bas de fenêtre (I3, `MOCK_MODELS`), clavier et focus (I5), aller-retour
+    entre conversations (I7), contraste des traces mesuré dans les quatre thèmes (I1).

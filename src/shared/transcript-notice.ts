@@ -30,6 +30,8 @@ export interface TranscriptNotice {
   action?: NoticeAction
   /** Avis clos par l'utilisateur : la ligne qui le dit (« Modèle choisi : … », fiche 314). */
   resolved?: Message
+  /** Avis de modèle encore à régler, avec ou sans son bouton : le choix d'un modèle le clôt. */
+  modelPending?: true
   /**
    * Avis d'un message refusé (connexion, modèle — fiches 210, 259) : vrai jusqu'à la réponse
    * suivante de l'agent. Retiré par elle (`withoutRefusal`), ou remplacé par l'avis d'un nouveau
@@ -119,7 +121,8 @@ export function reduceNotice(
     ...(event.refusal ? { refusal: true as const } : {}),
     ...(event.local ? { local: true as const } : {}),
     ...(event.topic ? { topic: event.topic } : {}),
-    ...(event.action ? { action: event.action } : {})
+    ...(event.action ? { action: event.action } : {}),
+    ...(event.action === 'choose-model' ? { modelPending: true as const } : {})
   }
   return { ...kept, items: [...kept.items, item], nextId: kept.nextId + 1 }
 }
@@ -206,18 +209,51 @@ function dropAction(item: TranscriptItem): TranscriptItem {
 }
 
 /**
- * Modèle choisi par l'utilisateur (revue UI de la fiche 314) : l'avis à bouton reste comme trace,
- * sans bouton ni sujet (plus jamais retiré), clos par « Modèle choisi : … ». Sans avis à bouton,
- * rien ne change.
+ * Modèle choisi par l'utilisateur (revue UI de la fiche 314) : les avis de modèle encore à régler
+ * restent comme trace, sans bouton ni sujet (plus jamais retirés), clos au passé ; celui qui
+ * portait le bouton dit aussi « Modèle choisi : … ». Sans avis à régler, rien ne change.
  */
 export function reduceModelChosen(state: TranscriptState, name: string): TranscriptState {
-  const index = state.items.findLastIndex(hasModelButton)
-  const item = state.items[index]
-  if (item?.kind !== 'notice') return state
-  const { topic: _topic, ...rest } = dropAction(item) as typeof item
-  const closed: TranscriptItem = {
-    ...rest,
-    resolved: { key: 'transcript.notice.modelChosen', params: { name } }
+  if (!state.items.some(hasPendingModel)) return state
+  const items = state.items.map((item) => {
+    if (item.kind !== 'notice' || !item.modelPending) return item
+    const chosen = item.action === 'choose-model' ? name : undefined
+    const { action: _action, topic: _topic, modelPending: _pending, ...rest } = item
+    return { ...rest, resolved: closing(item.message, chosen) }
+  })
+  return { ...state, items }
+}
+
+const hasPendingModel = (item: TranscriptItem): boolean =>
+  item.kind === 'notice' && !!item.modelPending
+
+/**
+ * Phrase d'un avis de modèle clos, au passé (revue UI v2 de la fiche 314) : ce qui était vrai,
+ * puis le modèle choisi ; l'avis n'affiche plus que celle-ci.
+ */
+function closing(message: Message | undefined, name: string | undefined): Message {
+  const params = message?.params ?? {}
+  const wanted = String(params['wanted'] ?? '')
+  switch (message?.key) {
+    case 'agentHost.notice.modelNotOffered':
+    case 'agentHost.notice.modelNotOfferedNone':
+      // Avis remplacé : sa phrase au passé, le choix est dit par l'avis qui portait le bouton.
+      return name === undefined
+        ? { key: 'transcript.notice.closed.notOfferedOnly', params: { wanted } }
+        : { key: 'transcript.notice.closed.notOffered', params: { wanted, name } }
+    case 'agentHost.modelMissing':
+      return name === undefined
+        ? {
+            key: 'transcript.notice.closed.missingOnly',
+            params: { model: String(params['model'] ?? '') }
+          }
+        : {
+            key: 'transcript.notice.closed.missing',
+            params: { model: String(params['model'] ?? ''), name }
+          }
+    default:
+      return name === undefined
+        ? { key: 'transcript.notice.closed.settled' }
+        : { key: 'transcript.notice.modelChosen', params: { name } }
   }
-  return { ...state, items: state.items.map((i, n) => (n === index ? closed : i)) }
 }
