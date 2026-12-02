@@ -2450,7 +2450,8 @@
       "section": {
         "modified": "Modifiés",
         "new": "Nouveaux",
-        "deleted": "Supprimés"
+        "deleted": "Supprimés",
+        "conflict": "En conflit"
       },
       "root": "(racine)",
       "checkAll": "cocher les {{count}}",
@@ -2490,7 +2491,9 @@
       "allAppearedHint": "Apparus pendant votre relecture : à cocher un par un.",
       "dropped_one": "{{names}} n’a plus de modification : décoché.",
       "dropped_many": "{{names}} n’ont plus de modification : décochés.",
-      "dropped_other": "{{names}} n’ont plus de modification : décochés."
+      "dropped_other": "{{names}} n’ont plus de modification : décochés.",
+      "conflict": "en conflit",
+      "conflictHint": "Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser »."
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",
@@ -2510,7 +2513,15 @@
       },
       "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
       "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
-      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés."
+      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
+      "conflict_one": "{{names}} est en conflit : rien ne peut être committé tant qu’il n’est pas résolu.",
+      "conflict_many": "{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.",
+      "conflict_other": "{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.",
+      "markersAt": "{{name}} (ligne {{lines}})",
+      "markers_one": "Marqueurs de conflit dans {{where}} : un reste de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
+      "markers_many": "Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
+      "markers_other": "Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
+      "commitAnyway": "Committer quand même"
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
     "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",

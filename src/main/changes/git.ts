@@ -7,6 +7,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import type { GitChanges, GitFileChange, GitFileDiff, GitFileStatus } from '@shared/changes'
 import type { Run } from '../simulator/run'
+import { isUnmerged, type CommitCheck } from '@shared/commit-check'
+import { commitCheck } from './commit-check'
 import { notARepoOrError } from '../git/repo'
 import { nativeGitPath } from '../git/git-platform'
 import { launchSystem, type ProcessSystem } from '../process-launch'
@@ -115,6 +117,11 @@ export class GitChangesReader {
     this.system = system
   }
 
+  /** Conflits du dépôt et marqueurs des fichiers cochés, avant un commit (chasse dev 1.4, F2). */
+  commitCheck(workspace: string, paths: readonly string[]): Promise<CommitCheck> {
+    return commitCheck(this.run, this.git, workspace, paths)
+  }
+
   /** Modifications du dossier par rapport au dernier commit ; `null` hors d'un dépôt git. */
   async changes(workspace: string): Promise<GitChanges | null> {
     const top = await this.run(this.git, ['rev-parse', '--show-toplevel', '--show-prefix'], {
@@ -163,6 +170,8 @@ export class GitChangesReader {
       files.push({
         path: inWorkspace(entry.path),
         status: kind,
+        // Non fusionné (chasse dev 1.4, F2) : « En conflit », le commit refusé.
+        ...(isUnmerged(entry.x, entry.y) ? { conflict: true as const } : {}),
         ...(entry.from ? { from: inWorkspace(entry.from) } : {}),
         added: stats.added,
         removed: stats.removed

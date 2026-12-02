@@ -1,0 +1,103 @@
+import { TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { CommitCheck } from '@shared/commit-check'
+import type { EditorAction } from '../../../useEditor'
+
+const names = (paths: readonly string[]) =>
+  paths.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
+
+/**
+ * Ce qu'un commit de la vue Git rencontre avant de partir (chasse dev 1.4, F2) : les fichiers non
+ * fusionnés de la liste ou trouvés au clic, et les marqueurs des cochés, tenus pour les cochés du
+ * moment seulement (`key`).
+ */
+export function useCommitGuard(listedConflicts: readonly string[], chosenKey: string) {
+  const [found, setFound] = useState<{ key: string; check: CommitCheck } | null>(null)
+  const current = found?.key === chosenKey ? found.check : undefined
+  const unmerged = listedConflicts.length > 0 ? listedConflicts : (current?.unmerged ?? [])
+  const markers = current?.markers ?? []
+  return {
+    unmerged,
+    markers,
+    /** Vérifie au clic : `true` si le commit peut partir (`force` : marqueurs confirmés). */
+    passes: async (conversationId: string, paths: string[], force: boolean) => {
+      const check = window.api.changes.commitCheck as
+        Window['api']['changes']['commitCheck'] | undefined
+      if (!check) return true
+      const result = await check(conversationId, paths)
+      if (result.unmerged.length > 0 || (!force && result.markers.length > 0)) {
+        setFound({ key: chosenKey, check: force ? { ...result, markers: [] } : result })
+        return false
+      }
+      setFound(null)
+      return true
+    }
+  }
+}
+
+/** Le commit refusé : des fichiers non fusionnés, à résoudre dans l'éditeur. */
+export function ConflictStop({
+  paths,
+  editor
+}: {
+  paths: readonly string[]
+  editor: EditorAction | null
+}) {
+  const { t } = useTranslation()
+  const first = paths[0]
+  return (
+    <div className="git-warn git-stop" role="status" data-testid="changes-commit-conflict">
+      <TriangleAlert size={13} aria-hidden />
+      <span>
+        {t('changes.dock.conflict', { count: paths.length, names: names(paths) })}
+        {editor && first && (
+          <>
+            {' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => editor.open(first)}
+              data-testid="changes-commit-conflict-open"
+            >
+              {t('editor.open', { editor: editor.name })}
+            </button>
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+/** Des marqueurs dans les cochés : dit lesquels, « Committer quand même » après confirmation. */
+export function MarkersConfirm({
+  markers,
+  busy,
+  onConfirm
+}: {
+  markers: CommitCheck['markers']
+  busy: boolean
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation()
+  const where = markers
+    .map((m) => t('changes.dock.markersAt', { name: names([m.path]), lines: m.lines.join(', ') }))
+    .join(' ; ')
+  return (
+    <div className="git-warn git-stop" role="alert" data-testid="changes-commit-markers">
+      <TriangleAlert size={13} aria-hidden />
+      <span>
+        {t('changes.dock.markers', { count: markers.length, where })}{' '}
+        <button
+          type="button"
+          className="link-button"
+          disabled={busy}
+          onClick={onConfirm}
+          data-testid="changes-commit-anyway"
+        >
+          {t('changes.dock.commitAnyway')}
+        </button>
+      </span>
+    </div>
+  )
+}

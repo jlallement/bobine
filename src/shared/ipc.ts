@@ -3,6 +3,7 @@
  * Toute nouvelle capacité exposée au renderer s'ajoute ici, et nulle part ailleurs.
  * Les actions sur un agent désignent toujours leur conversation (`id`).
  */
+import type { CommitCheck } from './commit-check'
 import { APP_MENU_CHANNELS, type AppMenuIpcContract } from './app-menu'
 import type { AppAlert, AppAlertKind } from './app-alerts'
 import type { UpdateView } from './update-check'
@@ -540,6 +541,8 @@ export interface IpcInvokeContract
   'changes:git': { args: [id: string]; result: GitChanges | null }
   /** Contenu au dernier commit et sur le disque d'un fichier du dossier (`from` : renommage). */
   'changes:gitFile': { args: GitFileArgs; result: GitFileDiff }
+  /** Avant un commit de la vue Git : conflits du dépôt, marqueurs des cochés (chasse dev 1.4, F2). */
+  'changes:commitCheck': { args: [id: string, paths: string[]]; result: CommitCheck }
   /** Ouvre un fichier du dossier dans son application par défaut. */
   'changes:open': { args: [id: string, path: string]; result: FileOpenOutcome }
   /** Montre un fichier du dossier dans le Finder. */
@@ -1086,6 +1089,7 @@ export const IPC_CHANNELS = [
   'onboarding:trialFolder',
   'onboarding:hints',
   'changes:gitFile',
+  'changes:commitCheck',
   'changes:open',
   'changes:reveal',
   'editors:list',

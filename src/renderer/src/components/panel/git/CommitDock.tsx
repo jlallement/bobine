@@ -9,12 +9,14 @@ import {
   type ReactNode
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { CommitCheck } from '@shared/commit-check'
 import { formatSample } from '@shared/commit-message'
 import { displayKeys } from '@shared/shortcuts'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
 import { requestSettings } from '../../../open-settings'
 import { DraftLine } from '../CommitForm'
 import { useCommitMessage } from '../useCommitMessage'
+import { MarkersConfirm } from './CommitGuard'
 import '../../../commit-draft.css'
 
 /** Délai sans changement des cases avant que la rédaction par l'agent parte (fiche 312). */
@@ -59,11 +61,28 @@ export const CommitDock = forwardRef<
     error?: string | undefined
     /** Ligne de « Pousser » ou « Publier » ; rien sans action. */
     push?: ReactNode
-    onCommit: (message: string) => void
+    /** Fichiers non fusionnés (chasse dev 1.4, F2) : leur phrase, « Committer » grisé. */
+    stop?: ReactNode
+    /** Marqueurs de conflit dans les cochés : « Committer quand même » les confirme. */
+    markers?: CommitCheck['markers'] | undefined
+    onCommit: (message: string, force?: boolean) => void
     onUndo: (hash: string) => void
   }
 >(function CommitDock(
-  { conversationId, files, busy, blocked, committed, undone, error, push, onCommit, onUndo },
+  {
+    conversationId,
+    files,
+    busy,
+    blocked,
+    committed,
+    undone,
+    error,
+    push,
+    stop,
+    markers,
+    onCommit,
+    onUndo
+  },
   ref
 ) {
   const { t } = useTranslation()
@@ -95,7 +114,8 @@ export const CommitDock = forwardRef<
     if (undone && !wasUndone.current) note.current?.focus()
     wasUndone.current = undone
   }, [undone])
-  const ready = files.length > 0 && !!draft.message.trim() && !busy && !blocked
+  const ready =
+    files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop && !markers?.length
   const commit = () => {
     if (ready) onCommit(draft.message)
   }
@@ -207,6 +227,14 @@ export const CommitDock = forwardRef<
             {t('changes.dock.commit', { count: files.length })} <kbd>{displayKeys('⌘↩')}</kbd>
           </button>
         </div>
+        {stop}
+        {!stop && markers && markers.length > 0 && (
+          <MarkersConfirm
+            markers={markers}
+            busy={busy || !!blocked}
+            onConfirm={() => onCommit(draft.message, true)}
+          />
+        )}
         {blocked && (
           <p className="git-reason" data-testid="changes-commit-blocked">
             {blocked}

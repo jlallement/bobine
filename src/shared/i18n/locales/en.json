@@ -2344,7 +2344,8 @@
       "section": {
         "modified": "Modified",
         "new": "New",
-        "deleted": "Deleted"
+        "deleted": "Deleted",
+        "conflict": "Conflicts"
       },
       "root": "(root)",
       "checkAll": "check all {{count}}",
@@ -2382,7 +2383,9 @@
       "rawLabel": "git’s response",
       "allAppearedHint": "Appeared while you were reviewing: check them one by one.",
       "dropped_one": "{{names}} no longer has changes: unchecked.",
-      "dropped_other": "{{names}} no longer have changes: unchecked."
+      "dropped_other": "{{names}} no longer have changes: unchecked.",
+      "conflict": "conflict",
+      "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”."
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",
@@ -2399,7 +2402,13 @@
         "plain": "plain sentence"
       },
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
-      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked."
+      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
+      "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
+      "conflict_other": "{{names}} have conflicts: nothing can be committed until they are resolved.",
+      "markersAt": "{{name}} (line {{lines}})",
+      "markers_one": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
+      "markers_other": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
+      "commitAnyway": "Commit anyway"
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
     "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",

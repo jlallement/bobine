@@ -507,6 +507,7 @@ export function createApi(
         invoke('changes:commit', id, request),
       undoCommit: (id: string, hash: string) => invoke('changes:undoCommit', id, hash),
       pushState: (id: string) => invoke('changes:pushState', id),
+      commitCheck: (id: string, paths: string[]) => invoke('changes:commitCheck', id, paths),
       push: (id: string) => invoke('changes:push', id),
       publish: (id: string, request: { remote: string; branch: string; confirmed?: boolean }) =>
         invoke('changes:publish', id, request),

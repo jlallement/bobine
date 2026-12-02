@@ -166,6 +166,8 @@ export interface GitFileChange {
   /** Lignes ajoutées / retirées ; `null` pour un fichier binaire. */
   added: number | null
   removed: number | null
+  /** Non fusionné (`UU`, `AA`, `DU`…) : « En conflit », le commit est refusé. */
+  conflict?: true
 }
 
 export interface GitChanges {

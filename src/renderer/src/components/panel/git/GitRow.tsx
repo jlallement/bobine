@@ -45,7 +45,8 @@ const sameFile = (a: GitFileChange, b: GitFileChange) =>
     a.status === b.status &&
     a.added === b.added &&
     a.removed === b.removed &&
-    a.from === b.from)
+    a.from === b.from &&
+    a.conflict === b.conflict)
 const sameFocus = (a: DiffFocus | undefined, b: DiffFocus | undefined) =>
   a === b || (!!a && !!b && a.from === b.from && a.to === b.to && a.seq === b.seq)
 const sameNotes = (a: DiffAnnotations | undefined, b: DiffAnnotations | undefined) =>
@@ -132,6 +133,7 @@ function RowView({
     state: t(`changes.badge.${file.status}`),
     stats: numbers,
     marks: [
+      file.conflict ? t('changes.git.conflict') : '',
       secret ? t('worktreeCycle.choose.secret') : '',
       isNew ? t('changes.git.appeared') : '',
       t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
@@ -193,6 +195,15 @@ function RowView({
         {word && (
           <span className={`git-word ${word}`} data-testid="git-word">
             {t(`changes.git.word.${word}`)}
+          </span>
+        )}
+        {file.conflict && (
+          <span
+            className="git-pill conflict"
+            title={t('changes.git.conflictHint')}
+            data-testid="git-conflict"
+          >
+            {t('changes.git.conflict')}
           </span>
         )}
         {secret && (

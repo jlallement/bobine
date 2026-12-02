@@ -196,7 +196,8 @@ function setup(trusted: (event: IpcSenderEvent) => boolean = () => true) {
       changes: {
         git: {
           changes: vi.fn(async () => null),
-          fileDiff: vi.fn(async () => ({ oldText: 'a', newText: 'b' }))
+          fileDiff: vi.fn(async () => ({ oldText: 'a', newText: 'b' })),
+          commitCheck: vi.fn(async () => ({ unmerged: [], markers: [] }))
         },
         openPath,
         reveal,

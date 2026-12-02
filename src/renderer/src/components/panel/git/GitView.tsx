@@ -17,6 +17,7 @@ import { GitList, shownPaths } from './GitList'
 import type { RepoAt } from './last-commit'
 import { useLastCommit, useStepFollowsRepo } from './useGitMemory'
 import { DroppedNote, useSelection } from './useSelection'
+import { ConflictStop, useCommitGuard } from './CommitGuard'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
@@ -119,6 +120,11 @@ export function GitView({
     // `chosen` suit `chosenKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relu seulement quand les cochés changent
   }, [chosenKey, onChecked])
+  // Conflits (chasse dev 1.4, F2) : listés, ou trouvés au clic ; marqueurs des cochés.
+  const guard = useCommitGuard(
+    files.filter((f) => f.conflict).map((f) => f.path),
+    chosenKey
+  )
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
   useStepFollowsRepo(repoAt, step, setStep)
@@ -140,8 +146,16 @@ export function GitView({
       readPush()
     }
   }
-  const commit = (message: string) =>
+  const commit = (message: string, force = false) =>
     void run(async () => {
+      if (
+        !(await guard.passes(
+          conversationId,
+          chosen.map((f) => f.path),
+          force
+        ))
+      )
+        return
       const done = await window.api.changes.commit(conversationId, {
         message,
         files: chosen.map((f) => f.path)
@@ -276,26 +290,12 @@ export function GitView({
               )}
             </div>
             <KeysOnce />
-            {turnName && (
-              <p className="git-note" data-testid="git-turn">
-                {t('changes.git.turn', { name: turnName })}
-              </p>
-            )}
-            {appeared.size > 0 && (
-              <p className="git-note" data-testid="git-appeared-note">
-                {t('changes.git.appearedNote', { count: appeared.size })}
-              </p>
-            )}
-            <DroppedNote paths={dropped} />
-            {truncated && (
-              <p className="git-note warn" data-testid="git-truncated">
-                <TriangleAlert size={11} aria-hidden />{' '}
-                {t('changes.git.truncated', {
-                  shown: countText(files.length),
-                  total: countText(total)
-                })}
-              </p>
-            )}
+            <HeadNotes
+              turnName={turnName}
+              appeared={appeared.size}
+              dropped={dropped}
+              truncated={truncated ? { shown: files.length, total } : undefined}
+            />
           </div>
           <GitList
             sections={sections}
@@ -328,6 +328,12 @@ export function GitView({
           undone={undone}
           error={error}
           push={push}
+          stop={
+            guard.unmerged.length > 0 ? (
+              <ConflictStop paths={guard.unmerged} editor={handoff.editor} />
+            ) : undefined
+          }
+          markers={guard.markers}
           onCommit={commit}
           onUndo={undo}
         />
@@ -356,6 +362,45 @@ function allGesture(
     disabled: true,
     why: allAppeared ? 'changes.git.allAppearedHint' : 'changes.git.unfoldToCheck'
   }
+}
+
+/** Ce que la tête de la vue dit sous le compte : tour en cours, apparus, cochés partis, E4. */
+function HeadNotes({
+  turnName,
+  appeared,
+  dropped,
+  truncated
+}: {
+  turnName: string | undefined
+  appeared: number
+  dropped: readonly string[]
+  truncated: { shown: number; total: number } | undefined
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {turnName && (
+        <p className="git-note" data-testid="git-turn">
+          {t('changes.git.turn', { name: turnName })}
+        </p>
+      )}
+      {appeared > 0 && (
+        <p className="git-note" data-testid="git-appeared-note">
+          {t('changes.git.appearedNote', { count: appeared })}
+        </p>
+      )}
+      <DroppedNote paths={dropped} />
+      {truncated && (
+        <p className="git-note warn" data-testid="git-truncated">
+          <TriangleAlert size={11} aria-hidden />{' '}
+          {t('changes.git.truncated', {
+            shown: countText(truncated.shown),
+            total: countText(truncated.total)
+          })}
+        </p>
+      )}
+    </>
+  )
 }
 
 /** La légende du clavier, à la première ouverture seulement (D9) ; ensuite dans les Réglages. */

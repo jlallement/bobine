@@ -8,11 +8,13 @@
 export interface GitListed {
   path: string
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
+  /** Non fusionné (chasse dev 1.4, F2) : section « En conflit », en tête. */
+  conflict?: boolean | undefined
 }
 
-/** Les trois sections du mode État, dans cet ordre. */
-export type GitState = 'modified' | 'new' | 'deleted'
-export const GIT_STATES: readonly GitState[] = ['modified', 'new', 'deleted']
+/** Les sections du mode État, dans cet ordre (« En conflit » seulement s'il y en a). */
+export type GitState = 'conflict' | 'modified' | 'new' | 'deleted'
+export const GIT_STATES: readonly GitState[] = ['conflict', 'modified', 'new', 'deleted']
 
 /** Une section repliée d'office au-delà de ce nombre de lignes. */
 export const FOLD_FROM = 20
@@ -20,7 +22,8 @@ export const FOLD_FROM = 20
 export const MAX_LISTED = 500
 
 /** Section d'un fichier : un renommé est un modifié, un non suivi un nouveau. */
-export function stateOf(file: Pick<GitListed, 'status'>): GitState {
+export function stateOf(file: Pick<GitListed, 'status' | 'conflict'>): GitState {
+  if (file.conflict) return 'conflict'
   if (file.status === 'added' || file.status === 'untracked') return 'new'
   if (file.status === 'deleted') return 'deleted'
   return 'modified'

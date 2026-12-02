@@ -2408,6 +2408,7 @@ export type FrResources = {
         readonly modified: 'Modifiés'
         readonly new: 'Nouveaux'
         readonly deleted: 'Supprimés'
+        readonly conflict: 'En conflit'
       }
       readonly root: '(racine)'
       readonly checkAll: 'cocher les {{count}}'
@@ -2448,6 +2449,8 @@ export type FrResources = {
       readonly dropped_one: '{{names}} n’a plus de modification : décoché.'
       readonly dropped_many: '{{names}} n’ont plus de modification : décochés.'
       readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
+      readonly conflict: 'en conflit'
+      readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
@@ -2468,6 +2471,14 @@ export type FrResources = {
       readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
       readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
       readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
+      readonly conflict_one: '{{names}} est en conflit : rien ne peut être committé tant qu’il n’est pas résolu.'
+      readonly conflict_many: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly conflict_other: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly markersAt: '{{name}} (ligne {{lines}})'
+      readonly markers_one: 'Marqueurs de conflit dans {{where}} : un reste de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
+      readonly markers_many: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
+      readonly markers_other: 'Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).'
+      readonly commitAnyway: 'Committer quand même'
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'

@@ -8,6 +8,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitChanges, GitFileChange } from '@shared/changes'
 import type { PushOutcome, PushState } from '@shared/git-push'
+import type { CommitCheck } from '@shared/commit-check'
 import type { CommitOutcome } from '@shared/worktree-cycle'
 import type { EditorAction } from '../../../useEditor'
 import { GitView } from './GitView'
@@ -55,6 +56,8 @@ function setup(
     prefs?: { commitConventional: boolean; commitGitmoji: boolean; commitDraftEnabled: boolean }
     /** Ce que rend le commit (par défaut, un commit ordinaire). */
     committed?: Partial<CommitOutcome>
+    /** Ce que trouve la vérification avant le commit (par défaut, rien). */
+    check?: CommitCheck
   } = {}
 ) {
   const commit = vi.fn(async (): Promise<CommitOutcome> => ({
@@ -63,6 +66,9 @@ function setup(
     ...options.committed
   }))
   const undoCommit = vi.fn(async () => undefined)
+  const commitCheck = vi.fn(
+    async (): Promise<CommitCheck> => options.check ?? { unmerged: [], markers: [] }
+  )
   // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
   // en avance (comme le main le relirait).
   let current: PushState | null = options.push ?? null
@@ -94,7 +100,7 @@ function setup(
   })
   window.api = {
     ...api,
-    changes: { commit, undoCommit, pushState, push, publish },
+    changes: { commit, undoCommit, pushState, push, publish, commitCheck },
     commit: { draft, stop: async () => undefined },
     ...(prefs
       ? {
@@ -135,6 +141,7 @@ function setup(
   return {
     ...utils,
     commit,
+    commitCheck,
     undoCommit,
     push,
     publish,
@@ -707,6 +714,60 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     ).toBe(true)
     fireEvent.click(box('notes.md'))
     await waitFor(() => expect(field().value).toBe('docs: add notes.md'))
+  })
+
+  it('un fichier non fusionné : « En conflit » en tête, commit refusé, « Ouvrir dans » (chasse dev, F2)', async () => {
+    const open = vi.fn()
+    const conflict = { ...f('todo.js'), conflict: true as const }
+    const { commit } = setup({
+      git: repo([conflict, ...FILES]),
+      editor: { name: 'VS Code', open }
+    })
+    expect(screen.getAllByTestId('git-section')[0]?.dataset.key).toBe('state:conflict')
+    expect(within(row('todo.js')).getByTestId('git-conflict')).toBeTruthy()
+    fireEvent.click(box('package.json'))
+    await screen.findByTestId('changes-commit-message')
+    expect(plain(screen.getByTestId('changes-commit-conflict').textContent)).toMatch(
+      /^todo\.js est en conflit : rien ne peut être committé/
+    )
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('changes-commit-conflict-open'))
+    expect(open).toHaveBeenCalledWith('todo.js')
+    fireEvent.keyDown(screen.getByTestId('changes-commit-message'), { key: 'Enter', metaKey: true })
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('un conflit trouvé au clic (liste en retard) : rien n’est committé (F2)', async () => {
+    const { commit, commitCheck } = setup({ check: { unmerged: ['todo.js'], markers: [] } })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-conflict')
+    expect(commitCheck).toHaveBeenCalledWith('c1', ['package.json'])
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('des marqueurs dans un coché : dits, puis « Committer quand même » (F2)', async () => {
+    const { commit } = setup({
+      check: { unmerged: [], markers: [{ path: 'src/app.js', lines: [3, 9] }] }
+    })
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    const alert = await screen.findByTestId('changes-commit-markers')
+    expect(plain(alert.textContent)).toMatch(/^Marqueurs de conflit dans app\.js \(ligne 3, 9\)/)
+    expect(commit).not.toHaveBeenCalled()
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('changes-commit-anyway'))
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
   })
 
   it('l’issue d’une poussée tient à sa branche : une autre, la carte part (troisième revue, R1)', async () => {

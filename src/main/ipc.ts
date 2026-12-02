@@ -395,7 +395,7 @@ export function createHandlers(
       commands: { project: (workspace: string) => Promise<UserCommand[]> }
       /** Récapitulatif des modifications (fiche 021) : git, éditeur, Finder (injectés). */
       changes: {
-        git: Pick<GitChangesReader, 'changes' | 'fileDiff'>
+        git: Pick<GitChangesReader, 'changes' | 'fileDiff' | 'commitCheck'>
         /** Rend un message d'erreur, vide si le fichier s'est ouvert (comme `shell.openPath`). */
         openPath: (path: string) => Promise<string>
         reveal: (path: string) => void
@@ -718,6 +718,11 @@ export function createHandlers(
         from === undefined || from === null ? undefined : str(from, 'from'),
         since === undefined ? undefined : str(since, 'since'),
         until === undefined ? undefined : str(until, 'until')
+      ),
+    'changes:commitCheck': (id, paths) =>
+      deps.changes.git.commitCheck(
+        c.workspaceOf(str(id, 'id')),
+        Array.isArray(paths) ? paths.map((p) => str(p, 'path')) : []
       ),
     // Mêmes garde-fous que les liens du fil : un fichier qui peut s'exécuter n'est que montré.
     'changes:open': (id, path) =>
