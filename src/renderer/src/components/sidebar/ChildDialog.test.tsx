@@ -142,6 +142,53 @@ describe('« Lancer en parallèle… » et dossier de la mère (fiches 240, 262)
   })
 })
 
+describe('« Committer d’abord » avant un lancement : règle de la 312 (fiche 316, revue C finale)', () => {
+  async function commitFirst(check: {
+    unmerged: string[]
+    markers: { path: string; lines: number[] }[]
+  }) {
+    const commitForChildren = vi.fn(async () => ({ hash: 'abc1234def', short: 'abc1234' }))
+    const commitCheck = vi.fn(async () => check)
+    window.api.conversations = { ...window.api.conversations, commitForChildren }
+    const before = (window.api as unknown as { changes?: object }).changes
+    Object.assign(window.api, { changes: { ...before, commitCheck } })
+    open()
+    await act(async () => answer(at(DIRTY)))
+    fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
+    await act(async () => void fireEvent.click(await screen.findByTestId('launch-line-commit')))
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
+      ).toBe(false)
+    )
+    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
+    return {
+      commitForChildren,
+      commitCheck,
+      restore: () => Object.assign(window.api, { changes: before })
+    }
+  }
+
+  it('marqueurs : rien ne part sans « Committer quand même »', async () => {
+    const run = await commitFirst({ unmerged: [], markers: [{ path: 'README.md', lines: [2] }] })
+    await screen.findByTestId('changes-commit-markers')
+    expect(run.commitCheck).toHaveBeenCalledWith('m', ['README.md'])
+    expect(run.commitForChildren).not.toHaveBeenCalled()
+    await act(async () => void fireEvent.click(screen.getByTestId('changes-commit-anyway')))
+    expect(run.commitForChildren).toHaveBeenCalledTimes(1)
+    run.restore()
+  })
+
+  it('fichier non fusionné : refusé, sans erreur brute de git', async () => {
+    const run = await commitFirst({ unmerged: ['README.md'], markers: [] })
+    await screen.findByTestId('changes-commit-conflict')
+    expect(screen.queryByTestId('changes-commit-anyway')).toBeNull()
+    expect(run.commitForChildren).not.toHaveBeenCalled()
+    run.restore()
+  })
+})
+
 // Remplace `e2e/suites/filles.mjs` n° 2 : la fenêtre s'ouvre sur l'agent et le modèle de la mère.
 describe('« Lancer en parallèle… » : agent et modèle de la mère par défaut (fiches 097, 112)', () => {
   it('agent et modèle de la mère présélectionnés ; « Lancer » ne demande rien de plus', async () => {

@@ -434,4 +434,10 @@ se passe est dit.
     `useCommitStop` sert aux deux chemins ; les canaux des orphelins et mis de côté passent dans
     `worktree-orphans-ipc.ts` (plafond de `ipc.ts`). Essais `CommitRule312` (un par chemin,
     marqueurs et non fusionné), `worktree-aside-ipc` (dépôt inconnu refusé).
+  - **Revues finales A et C** : le retrait de l'entrée remise relit sa place (`rev-parse
+    stash@{N}`) juste avant le `drop`, et ne supprime que ce hash (une mise de côté faite entre-temps
+    n'est jamais supprimée ; introuvable : rien de supprimé, noté au journal). « Committer d'abord »
+    avant un lancement en worktree (`LaunchLine`, « Lancer en parallèle… », propositions, rôles)
+    suit aussi la règle de la 312, dans le dossier de la mère (`changes:commitCheck`). Essais
+    `stash-rollback-316` (mise de côté concurrente), `ChildDialog` (marqueurs, non fusionné).
 

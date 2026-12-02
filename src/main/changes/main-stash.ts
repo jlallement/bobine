@@ -7,6 +7,7 @@
  */
 import { t } from 'i18next'
 import { shortHash, type MainDirty, type StashOutcome } from '@shared/worktree-cycle'
+import { log } from '../log'
 import { unmergedFiles, type GitIn } from './conflict-sides'
 import { blocks, writtenByMerge } from './merge-guards'
 import { rollbackApply, snapshotBeforeApply, type StashSnapshot } from './stash-rollback'
@@ -82,10 +83,28 @@ export async function stashRestore(git: GitIn, handle: StashHandle): Promise<Sta
       ...(clean ? {} : { dirty: true as const })
     }
   }
-  const stack = lines((await git.run(['stash', 'list', '--format=%H'])).stdout)
-  const index = stack.indexOf(hash)
-  if (index >= 0) await git.run(['stash', 'drop', '-q', `stash@{${index}}`])
+  await dropEntry(git, hash)
   return { restored: true, count }
+}
+
+/**
+ * Retire de la pile l'entrée `hash`, et elle seule (revue A finale de la 316) : une mise de côté
+ * faite entre la lecture de `stash list` et le `drop` décale les places ; la place est donc relue
+ * (`rev-parse stash@{N}`) juste avant, et le `drop` ne part que si elle désigne encore ce hash.
+ * Introuvable : rien n'est supprimé, c'est noté au journal (l'entrée reste dans git stash).
+ */
+async function dropEntry(git: GitIn, hash: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const index = lines((await git.run(['stash', 'list', '--format=%H'])).stdout).indexOf(hash)
+    if (index < 0) break
+    const ref = `stash@{${index}}`
+    const there = await git.run(['rev-parse', '-q', '--verify', ref])
+    if (there.code === 0 && there.stdout.toString('utf8').trim() === hash) {
+      await git.run(['stash', 'drop', '-q', ref])
+      return
+    }
+  }
+  log.warn(`Mise de côté remise, entrée ${shortHash(hash)} laissée dans git stash (pile changée)`)
 }
 
 /** Le dossier n'a pas bougé depuis le relevé (sans relevé : aucune modification du tout). */

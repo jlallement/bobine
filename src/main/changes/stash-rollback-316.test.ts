@@ -144,3 +144,39 @@ describe('retour d’une mise de côté en conflit (chasse 1.4 dev, F2)', () => 
     expect(git(root, 'stash', 'list')).toBe('')
   })
 })
+
+describe('retrait de l’entrée après la remise (revue A finale de la 316)', () => {
+  it('une mise de côté faite entre la lecture de la pile et le retrait n’est jamais supprimée', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'stash-316-drop-')))
+    dirs.push(root)
+    writeFileSync(join(root, 'a.txt'), 'a\n')
+    writeFileSync(join(root, 'b.txt'), 'b\n')
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '.')
+    git(root, 'commit', '-qm', 'init')
+    writeFileSync(join(root, 'a.txt'), 'à remettre\n')
+    const base = gitIn(root)
+    const handle = await stashPush(base, root, 'c1', 'bobine: avant fusion', 1)
+    if (!handle) throw new Error('rien de mis de côté')
+    // Quelqu'un met de côté son propre travail juste après la lecture de la pile par Bobine.
+    let raced = false
+    const racing = {
+      ...base,
+      run: async (args: string[], timeoutMs?: number) => {
+        const result = await base.run(args, timeoutMs)
+        if (!raced && args[0] === 'stash' && args[1] === 'list') {
+          raced = true
+          writeFileSync(join(root, 'b.txt'), 'le travail d’un autre\n')
+          git(root, 'stash', 'push', '-m', 'autre', '--', 'b.txt')
+        }
+        return result
+      }
+    }
+    expect(await stashRestore(racing, handle)).toEqual({ restored: true, count: 1 })
+    expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('à remettre\n')
+    // L'entrée de l'autre est toujours là, la seule de la pile.
+    expect(git(root, 'stash', 'list', '--format=%s')).toBe('On main: autre')
+    git(root, 'stash', 'pop', '-q')
+    expect(readFileSync(join(root, 'b.txt'), 'utf8')).toBe('le travail d’un autre\n')
+  })
+})
