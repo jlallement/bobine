@@ -445,7 +445,9 @@ ADR, CHANGELOG.
   bêta).
 - 2026-12-02, mineurs de la chasse : **F1** légende du clavier par blocs insécables ; **F2**
   « cocher le fichier » pour une section d'un fichier ; **F3** la branche n'est plus masquée à la
-  largeur d'ouverture, elle est coupée (nom entier en infobulle) ; **F4** « and N more » seulement
+  largeur d'ouverture, mais la barre garde une rangée (affichée sur deux, l'en-tête collé recouvrait
+  ce qu'on y amenait, vu par `commit-choisi`) : sous 340 px, la branche passe en tête de la ligne du
+  compte de la vue Git (« feat · 2 changements… ») ; **F4** « and N more » seulement
   pour des fichiers du même état, sinon le sujet compté (« update 6 files ») — l'essai qui figeait
   l'ancien sujet est remplacé ; **F5** cases changées après la rédaction : « le message est celui
   de Bobine pour cette sélection » quand le champ suit, l'ancienne phrase seulement s'il est
@@ -459,6 +461,23 @@ ADR, CHANGELOG.
 - 2026-12-02, revue du 316 : à 760 px de fenêtre, « Tout cocher » sortait du panneau de 11 px :
   la rangée « État | Dossier » passe à la ligne, le compte puis « Tout cocher » chacun d'un bloc.
   Vérifié par l'e2e `git` à 760 et 820 px et au panneau minimal (280 px), clair et sombre.
+
+- 2026-12-02, chasse dev 1.4 (vrais modèles) : **F3** la rédaction de l'agent ne repartait qu'au
+  premier commit d'une conversation (la réponse gardée devenait « périmée » à chaque nouvelle
+  sélection) : elle est oubliée après un commit ou un « Défaire », la sélection suivante a la sienne
+  sans clic. **F6** HEAD détachée : le pupitre dit « HEAD détachée : ce commit ne sera sur aucune
+  branche » (avec `git switch -c <nom>`), « Committer » grisé, « Committer quand même » explicite ;
+  la puce de branche montre « HEAD détachée » (`GitStatus.detached`). Écart : pas de bouton
+  « Créer une branche ». Essais : `GitView.test.tsx` (rouges avant), `repo.test.ts`.
+- 2026-12-02, **F24** : le refus d'une annulation tient à son choix (« Toute la conversation » /
+  « Ce tour ») et à son tour, jamais dans la vue Git, et se ferme d'un clic. Essai :
+  `ChangesTab.test.tsx`.
+- 2026-12-02, après les e2e : un fichier entièrement remis reste listé « remis » (compté à zéro)
+  dans le panneau, sous les deux choix ; ailleurs (pastille, pied du tour) il ne compte plus.
+  `perf` (streaming d'un bloc de code > 400 ms) échoue aussi sur `f1d51651` sous la charge du
+  moment : préexistant, non lié. E2e des suites touchées (sous le verrou, clair et sombre) : `git`,
+  `changes`, `relecture-commits`, `pr-ci`, `pr-ci-sans-ci`, `gitlab`, `commit-choisi`,
+  `commit-redige`, `worktree-cycle`, `replay-changes` verts.
 
 ### Écarts au plan et aux maquettes
 
