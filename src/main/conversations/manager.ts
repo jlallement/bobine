@@ -268,8 +268,9 @@ export class ConversationManager {
     return {
       profileId: profile.id,
       profileLabel: profile.label,
-      // Depuis une discussion (fiche 224) : pas son dossier, comme `create` (`inheritedFolder`).
-      workspace: defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current)
+      // Depuis une discussion (fiche 224) ou un worktree : pas son dossier, comme `create`.
+      workspace:
+        defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current, true)
     }
   }
 
