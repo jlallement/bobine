@@ -296,6 +296,20 @@ ADR, CHANGELOG.
   - Vu en direct en plus : le fondu du pupitre (G) faisait lui-même déborder le pupitre de 10 px,
     si bien qu'il restait sur « Committer » une fois le pupitre redevenu court (après un refus
     long, par exemple). Il ne prend plus de place (marges égales à sa hauteur).
+- 2026-12-02, contre-revue code v3 (perte, concurrence) : A et B validés ; quatre points.
+  - 1 : la file du dépôt a pour clé le chemin réel (natif) du dossier git commun : une conversation
+    ouverte par un lien ou dans une autre casse, une mère ouverte par un lien et ses filles, ont la
+    même file ; « Défaire » ne défait plus un commit qu'une autre conversation pousse.
+  - 2 : `realpathSync.native` dans `realFile` et `realDir` : plus de fichier coché annoncé
+    « committé en plus » dans un dossier ouvert dans une autre casse.
+  - 3 : « Pousser » et « Publier » passent `--no-follow-tags --recurse-submodules=check` : la
+    branche, et rien d'autre, quelle que soit la configuration (`push.followTags`,
+    `push.recurseSubmodules`).
+  - 4 : le hash annoncé est celui du commit fait (sur la lignée de `HEAD`, celui dont le premier
+    parent est la tête d'avant) ; si un autre est venu derrière (crochet post-commit, agent),
+    `undoable: false` et « Défaire » n'est pas proposé (pupitre et barre du worktree).
+  - Essais : `repo-spelling.test.ts` (lien, casse, mère par un lien contre fille, `extra`,
+    étiquettes, crochet post-commit), rouges avant les correctifs ; vue : note sans « Défaire ».
 
 ### Écarts au plan et aux maquettes
 

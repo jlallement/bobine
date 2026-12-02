@@ -48,7 +48,7 @@ import {
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts, toolError } from './git-text'
 import { RepoQueue } from './repo-queue'
-import { extraFiles, undoLastCommit } from './undo-commit'
+import { headOf, madeCommit, undoLastCommit } from './undo-commit'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -433,15 +433,15 @@ export class WorktreeCycle {
     const staged = new Set(missing.filter((path) => !indexed.includes(gitRelative(cwd, path))))
     const toAdd = paths.filter((path) => !staged.has(path))
     if (toAdd.length) await this.exec(cwd, [...LITERAL, 'add', '-A', '--', ...toAdd], id)
+    const git = (args: string[]) => this.gitRun(cwd, args, id)
+    const before = await headOf(git)
     await this.exec(
       cwd,
       [...LITERAL, 'commit', '-q', '--only', '-m', message, '--', ...paths],
       id,
       60_000
     )
-    const hash = await this.exec(cwd, ['rev-parse', 'HEAD'], id)
-    const extra = await extraFiles((args) => this.gitRun(cwd, args, id), paths, hash)
-    return { hash, short: shortHash(hash), ...(extra.length > 0 ? { extra } : {}) }
+    return madeCommit(git, before, paths, await this.exec(cwd, ['rev-parse', 'HEAD'], id))
   }
 
   /** Anciens chemins des renommages dont le nouveau chemin est choisi (`git status`). */

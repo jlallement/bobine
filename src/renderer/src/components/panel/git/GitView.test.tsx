@@ -53,11 +53,14 @@ function setup(
     drafted?: { source: string; message: string; reason?: string }
     /** Réglages du message, changeables pendant l'essai. */
     prefs?: { commitConventional: boolean; commitGitmoji: boolean; commitDraftEnabled: boolean }
+    /** Ce que rend le commit (par défaut, un commit ordinaire). */
+    committed?: Partial<CommitOutcome>
   } = {}
 ) {
   const commit = vi.fn(async (): Promise<CommitOutcome> => ({
     hash: 'a1b2c3d4e5',
-    short: 'a1b2c3d'
+    short: 'a1b2c3d',
+    ...options.committed
   }))
   const undoCommit = vi.fn(async () => undefined)
   // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
@@ -604,6 +607,25 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.getByTestId('changes-push-refused')).toBeTruthy()
     rerenderWith(repo(FILES, { branch: 'essai2', head: 'e2' }))
     expect(screen.queryByTestId('changes-push-refused')).toBeNull()
+  })
+
+  it('un commit venu derrière le nôtre : la note, sans « Défaire » (contre-revue v3, 4)', async () => {
+    const { rerenderWith } = setup({
+      git: repo(FILES, { head: 'p0' }),
+      committed: { undoable: false }
+    })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
+    expect(screen.queryByTestId('changes-commit-undo')).toBeNull()
+    // `HEAD` est le commit venu derrière : la note reste.
+    rerenderWith(repo(FILES, { head: 'autre' }))
+    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
   })
 
   it('un crochet pre-commit a ajouté un fichier non coché : le pupitre le dit (revue A)', async () => {

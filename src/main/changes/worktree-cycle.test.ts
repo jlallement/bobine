@@ -402,7 +402,8 @@ describe('cycle d’un worktree (fiche 110)', () => {
     writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
     writeFileSync(join(root, 'notes.txt'), 'à garder\n')
     const merging = cycle.merge(target, { stash: true })
-    await vi.waitFor(() => expect(stashed).toBe(true))
+    // Sous charge (`verify` complet), la fusion met plus d'une seconde à mettre de côté.
+    await vi.waitFor(() => expect(stashed).toBe(true), { timeout: 15_000 })
     const committing = cycle.commitMain(target, { message: 'feat: mère', files: ['README.md'] })
     // Laisse à un commit hors de la file le temps de partir (il trouverait README.md mis de côté).
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -413,7 +414,7 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(ranDuringStash).toBe(false)
     expect(git(root, 'show', '--name-only', '--format=', done.hash)).toBe('README.md')
     expect(readFileSync(join(root, 'notes.txt'), 'utf8')).toBe('à garder\n')
-  })
+  }, 30_000)
 
   it('seconde revue B, 3 : E1 revérifié dans la file : un tour parti pendant l’attente refuse le commit', async () => {
     const { root, target, cycle } = await setup()

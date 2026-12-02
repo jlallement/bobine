@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 /**
@@ -15,7 +16,11 @@ export class RepoQueue {
     action: () => Promise<T>
   ): Promise<T> {
     const common = (await git(['rev-parse', '--git-common-dir'])).stdout.toString('utf8').trim()
-    return this.run(resolve(cwd, common || cwd), action)
+    const dir = resolve(cwd, common || cwd)
+    // Clé : le chemin réel (lien résolu, casse du disque), sinon deux écritures du même dépôt
+    // auraient deux files (contre-revue v3).
+    const key = await realpath(dir).catch(() => dir)
+    return this.run(key, action)
   }
 
   run<T>(key: string, action: () => Promise<T>): Promise<T> {

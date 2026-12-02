@@ -158,6 +158,7 @@ export function GitView({
         hash: done.hash,
         message,
         files: chosen.map((f) => f.path),
+        ...(done.undoable === false ? { undoable: false as const } : {}),
         ...(done.extra ? { extra: done.extra } : {})
       }
       setLast(() => ({ committed: made, undone: false, from: repoAt }))

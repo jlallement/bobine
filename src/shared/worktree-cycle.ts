@@ -118,6 +118,11 @@ export interface CommitOutcome {
    * A) : dits à l'utilisateur, qui peut « Défaire ».
    */
   extra?: string[]
+  /**
+   * Le commit fait n'est plus `HEAD` (un crochet `post-commit` ou un agent a committé derrière) :
+   * « Défaire » n'est pas proposé, il viserait le commit d'un autre (contre-revue v3, 4).
+   */
+  undoable?: false
 }
 
 /** Un commit demandé : le message et les fichiers cochés (relatifs au dossier où committer). */

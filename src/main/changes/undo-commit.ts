@@ -13,6 +13,7 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { t } from 'i18next'
 import { nativeGitPath } from '../git/git-platform'
+import { shortHash, type CommitOutcome } from '@shared/worktree-cycle'
 import type { RunResult } from '../simulator/run'
 
 type Git = (args: string[]) => Promise<RunResult>
@@ -59,7 +60,7 @@ export async function undoLastCommit(
  */
 function realFile(path: string): string {
   try {
-    return join(realpathSync(dirname(path)), basename(path))
+    return join(realpathSync.native(dirname(path)), basename(path))
   } catch {
     return path
   }
@@ -67,7 +68,7 @@ function realFile(path: string): string {
 
 function realDir(path: string): string {
   try {
-    return realpathSync(path)
+    return realpathSync.native(path)
   } catch {
     return path
   }
@@ -99,4 +100,50 @@ export async function extraFiles(
     .toString('utf8')
     .split('\0')
     .filter((f) => f && !picked.has(f))
+}
+
+/** `HEAD`, ou `undefined` dans un dépôt sans commit. */
+export async function headOf(git: Git): Promise<string | undefined> {
+  const read = await git(['rev-parse', '--verify', '--quiet', 'HEAD'])
+  return read.code === 0 ? read.stdout.toString('utf8').trim() || undefined : undefined
+}
+
+/**
+ * Le commit que `git commit` vient de faire (contre-revue v3, 4) : sur la lignée de `HEAD`, celui
+ * dont le premier parent est la tête d'avant (sans parent dans un dépôt vide). Un crochet
+ * `post-commit` ou un agent a pu committer derrière : `HEAD` n'est alors plus lui. `undefined`
+ * s'il n'y est pas (la tête a bougé entre la lecture et le commit).
+ */
+export async function commitMadeAfter(
+  git: Git,
+  before: string | undefined
+): Promise<string | undefined> {
+  const lineage = await git(['rev-list', '--first-parent', '--parents', '--max-count=50', 'HEAD'])
+  if (lineage.code !== 0) return undefined
+  for (const line of lineage.stdout.toString('utf8').split('\n')) {
+    const [commit, parent] = line.trim().split(' ')
+    if (commit && parent === before) return commit
+  }
+  return undefined
+}
+
+/**
+ * Ce que dit un commit fait par la vue : son hash, ce qui y est entré sans être coché (revue A), et
+ * s'il peut être défait. Un autre commit venu derrière (crochet post-commit, agent) : « Défaire »
+ * viserait le sien (contre-revue v3, 4).
+ */
+export async function madeCommit(
+  git: Git,
+  before: string | undefined,
+  paths: string[],
+  head: string
+): Promise<CommitOutcome> {
+  const hash = (await commitMadeAfter(git, before)) ?? head
+  const extra = await extraFiles(git, paths, hash)
+  return {
+    hash,
+    short: shortHash(hash),
+    ...(extra.length > 0 ? { extra } : {}),
+    ...(hash !== head ? { undoable: false as const } : {})
+  }
 }

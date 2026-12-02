@@ -30,6 +30,8 @@ export interface Committed {
   extra?: string[]
   /** Les fichiers cochés du commit : vus de nouveau s'il est défait (troisième revue, R3). */
   files?: string[]
+  /** Plus `HEAD` (un commit est venu derrière) : pas de « Défaire » (contre-revue v3, 4). */
+  undoable?: false
 }
 
 export interface CommitDockHandle {
@@ -117,7 +119,7 @@ export const CommitDock = forwardRef<
           <span className="git-committed-msg" title={committed.message}>
             {committed.message.split('\n')[0]}
           </span>
-          {!committed.pushed && (
+          {!committed.pushed && committed.undoable !== false && (
             <button
               ref={undoButton}
               type="button"

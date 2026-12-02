@@ -41,7 +41,10 @@ export function settleLastCommit(last: LastCommit, now: RepoAt): LastCommit {
   if (last.at) return same(last.at, now) ? last : NO_COMMIT
   // Pas encore vu le dépôt après le geste : la liste d'avant le geste peut encore être là.
   if (same(last.from, now)) return last
-  const expected = last.committed ? now.head === last.committed.hash : now.head !== last.undoneHash
+  // Un commit venu derrière le nôtre (contre-revue v3, 4) : `HEAD` n'est pas lui, la note reste.
+  const expected = last.committed
+    ? now.head === last.committed.hash || last.committed.undoable === false
+    : now.head !== last.undoneHash
   return expected && (!last.from || now.branch === last.from.branch)
     ? { ...last, at: now }
     : NO_COMMIT

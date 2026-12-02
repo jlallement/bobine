@@ -217,7 +217,18 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
     git(work, 'switch', '-q', '-c', 'x')
     await push.publish(work, { remote: 'origin', branch: 'x' })
     const pushes = launched.filter((a) => a[0] === 'push')
-    expect(pushes).toEqual([['push', '--porcelain', '-u', 'origin', 'refs/heads/x']])
+    // La branche seule : ni étiquettes suivies ni sous-modules (contre-revue v3, 3).
+    expect(pushes).toEqual([
+      [
+        'push',
+        '--porcelain',
+        '--no-follow-tags',
+        '--recurse-submodules=check',
+        '-u',
+        'origin',
+        'refs/heads/x'
+      ]
+    ])
   })
 })
 

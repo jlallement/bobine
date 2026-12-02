@@ -18,6 +18,13 @@ import { redact as redactLog } from '../log-redact'
 import { redact as redactUrl } from './forge'
 import { nativeGitPath } from '../git/git-platform'
 
+/**
+ * La branche, et rien d'autre (contre-revue v3, 3) : ni les étiquettes de `push.followTags`, ni les
+ * sous-modules de `push.recurseSubmodules` (`check` refuse s'il leur manque des commits sur leur
+ * distant, sans rien pousser d'autre).
+ */
+const ONLY_THE_BRANCH = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
+
 /** Délai d'une poussée (réseau, crochet `pre-push`). */
 export const PUSH_TIMEOUT_MS = 180_000
 
@@ -209,7 +216,7 @@ export class FolderPush {
       if (merge.code !== 0) return this.changed(t('changes.push.error.nothing'))
       const args = [
         'push',
-        '--porcelain',
+        ...ONLY_THE_BRANCH,
         state.upstreamRemote,
         `refs/heads/${state.branch}:${text(merge.stdout)}`
       ]
@@ -241,7 +248,7 @@ export class FolderPush {
       if (MAIN_BRANCHES.includes(action.branch) && request.confirmed !== true) {
         return this.changed(t('changes.push.error.confirm', { branch: action.branch }))
       }
-      const args = ['push', '--porcelain', '-u', action.remote, `refs/heads/${action.branch}`]
+      const args = ['push', ...ONLY_THE_BRANCH, '-u', action.remote, `refs/heads/${action.branch}`]
       return this.outcome(
         await this.pushRun(cwd, args, id),
         `${action.remote}/${action.branch}`,
