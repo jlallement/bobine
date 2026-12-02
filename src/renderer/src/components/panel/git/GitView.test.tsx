@@ -890,7 +890,28 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(commit).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     const alert = await screen.findByTestId('changes-commit-markers')
-    expect(plain(alert.textContent)).toMatch(/^Marqueurs de conflit dans app\.js \(ligne 3, 9\)/)
+    // Une phrase, deux vrais boutons de même taille, aucun plein (revue de l'utilisateur).
+    expect(plain(within(alert).getByText(/marqueurs/).textContent)).toBe(
+      'app.js (ligne 3, 9) : marqueurs de conflit.'
+    )
+    const pair = [
+      screen.getByTestId('changes-commit-markers-cancel'),
+      screen.getByTestId('changes-commit-anyway')
+    ]
+    for (const button of pair) {
+      expect(button.tagName).toBe('BUTTON')
+      expect(button.classList.contains('btn')).toBe(true)
+      expect(button.classList.contains('small')).toBe(true)
+      expect(button.classList.contains('primary')).toBe(false)
+    }
+    // Un seul avis à la fois au-dessus de « Committer ».
+    for (const other of [
+      'changes-commit-secret',
+      'changes-commit-edited-stale',
+      'changes-commit-draft'
+    ]) {
+      expect(screen.queryByTestId(other)).toBeNull()
+    }
     expect(commit).not.toHaveBeenCalled()
     expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
     // Le focus passe à « Committer quand même » (I5).

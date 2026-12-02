@@ -162,25 +162,27 @@ export function MarkersConfirm({
       }}
     >
       <TriangleAlert size={13} aria-hidden />
-      <span>
-        {t('changes.dock.markers', { count: markers.length, where })}{' '}
+      <span>{t('changes.dock.markers', { count: markers.length, where })}</span>
+      {/* Deux vrais boutons de même taille, à droite (revue de l'utilisateur) : « Annuler » en
+          contour, « Committer quand même » en contour ambré, jamais plein (action risquée). */}
+      <span className="git-warn-actions">
+        <button
+          type="button"
+          className="btn small"
+          onClick={onCancel}
+          data-testid="changes-commit-markers-cancel"
+        >
+          {t('worktreeCycle.commit.cancel')}
+        </button>
         <button
           ref={anyway}
           type="button"
-          className="link-button"
+          className="btn small git-risky"
           disabled={busy}
           onClick={onConfirm}
           data-testid="changes-commit-anyway"
         >
           {t('changes.dock.commitAnyway')}
-        </button>{' '}
-        <button
-          type="button"
-          className="btn small git-caution-cancel"
-          onClick={onCancel}
-          data-testid="changes-commit-markers-cancel"
-        >
-          {t('worktreeCycle.commit.cancel')}
         </button>
       </span>
     </div>

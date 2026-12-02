@@ -188,6 +188,54 @@ export const CommitDock = forwardRef<
       </>
     )
   )
+  // Un seul avis à la fois au-dessus de « Committer », le plus important d'abord (revue de
+  // l'utilisateur : « des écrans simples, pas des usines ») : conflit, marqueurs, HEAD détachée,
+  // raison du blocage, secret, message retouché pour d'autres cochés, puis la ligne de l'agent.
+  const notice = stop ? (
+    stop
+  ) : markers && markers.length > 0 ? (
+    <MarkersConfirm
+      markers={markers}
+      busy={busy || !!blocked}
+      onConfirm={() => onCommit(draft.message, true)}
+      onCancel={() => {
+        // « Committer » se dégrise au rendu suivant : le focus lui revient alors (effet).
+        focusConfirm.current = true
+        onDismissMarkers?.()
+      }}
+    />
+  ) : detached ? (
+    <DetachedWarn able={able} onCommit={() => onCommit(draft.message)} />
+  ) : blocked ? (
+    <p className="git-reason" data-testid="changes-commit-blocked">
+      {blocked}
+    </p>
+  ) : secrets.length > 0 ? (
+    <div className="git-warn" role="status" data-testid="changes-commit-secret">
+      <TriangleAlert size={13} aria-hidden />
+      <span>
+        {t('changes.dock.secret', {
+          count: secrets.length,
+          names: secrets.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
+        })}
+      </span>
+    </div>
+  ) : draft.editedStale && !draft.stale ? (
+    // Retouché pour d'autres cochés (I8) : le dire, et de quoi reprendre la proposition.
+    <p className="git-reason" data-testid="changes-commit-edited-stale">
+      {t('changes.dock.editedStale')}{' '}
+      <button
+        type="button"
+        className="link-button"
+        onClick={draft.useAgent}
+        data-testid="changes-commit-use-proposal"
+      >
+        {t('changes.dock.useProposal')}
+      </button>
+    </p>
+  ) : (
+    <DraftLine draft={draft} testid="changes-commit" />
+  )
   const compose =
     files.length > 0 ? (
       <div className="git-compose" data-testid="changes-commit-form">
@@ -206,32 +254,7 @@ export const CommitDock = forwardRef<
           }}
           data-testid="changes-commit-message"
         />
-        <DraftLine draft={draft} testid="changes-commit" />
-        {draft.editedStale && !draft.stale && (
-          // Retouché pour d'autres cochés (I8) : le dire, et de quoi reprendre la proposition.
-          <p className="git-reason" data-testid="changes-commit-edited-stale">
-            {t('changes.dock.editedStale')}{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={draft.useAgent}
-              data-testid="changes-commit-use-proposal"
-            >
-              {t('changes.dock.useProposal')}
-            </button>
-          </p>
-        )}
-        {secrets.length > 0 && (
-          <div className="git-warn" role="status" data-testid="changes-commit-secret">
-            <TriangleAlert size={13} aria-hidden />
-            <span>
-              {t('changes.dock.secret', {
-                count: secrets.length,
-                names: secrets.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
-              })}
-            </span>
-          </div>
-        )}
+        {notice}
         <div className="git-dock-foot">
           <button
             type="button"
@@ -258,25 +281,6 @@ export const CommitDock = forwardRef<
             {t('changes.dock.commit', { count: files.length })} <kbd>{displayKeys('⌘↩')}</kbd>
           </button>
         </div>
-        {stop}
-        {!stop && detached && <DetachedWarn able={able} onCommit={() => onCommit(draft.message)} />}
-        {!stop && markers && markers.length > 0 && (
-          <MarkersConfirm
-            markers={markers}
-            busy={busy || !!blocked}
-            onConfirm={() => onCommit(draft.message, true)}
-            onCancel={() => {
-              // « Committer » se dégrise au rendu suivant : le focus lui revient alors (effet).
-              focusConfirm.current = true
-              onDismissMarkers?.()
-            }}
-          />
-        )}
-        {blocked && (
-          <p className="git-reason" data-testid="changes-commit-blocked">
-            {blocked}
-          </p>
-        )}
       </div>
     ) : !card && !push ? (
       <p className="git-placeholder" data-testid="changes-commit-empty">
@@ -347,11 +351,11 @@ function DetachedWarn({ able, onCommit }: { able: boolean; onCommit: () => void 
   return (
     <div className="git-warn git-stop" role="status" data-testid="changes-commit-detached">
       <TriangleAlert size={13} aria-hidden />
-      <span>
-        {t('changes.dock.detached')}{' '}
+      <span>{t('changes.dock.detached')}</span>
+      <span className="git-warn-actions">
         <button
           type="button"
-          className="link-button"
+          className="btn small git-risky"
           disabled={!able}
           onClick={onCommit}
           data-testid="changes-commit-detached-anyway"
