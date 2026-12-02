@@ -569,10 +569,11 @@ export class WorktreeCycle {
       path: entry.path,
       status: statusOf(entry)
     }))
-    // Recette 1.4 de la 316 : un fichier non suivi que la fusion n'écrit pas ne la refuse pas.
+    // Recette 1.4 de la 316 : des fichiers non suivis que la fusion n'écrit pas ne la refusent
+    // pas ; refusée pour autre chose, elle les liste tous (« Committer d'abord » peut les prendre).
     const written = await writtenByMerge(this.gitIn(root, target.id), target.worktree.branch)
-    const files = all.filter((f) => f.status !== 'untracked' || !written || blocks(f.path, written))
-    return files.length > 0 ? { root, base, files } : undefined
+    const refuses = all.some((f) => f.status !== 'untracked' || !written || blocks(f.path, written))
+    return refuses ? { root, base, files: all } : undefined
   }
 
   /**

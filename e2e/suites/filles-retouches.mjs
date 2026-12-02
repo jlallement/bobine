@@ -31,6 +31,9 @@ export async function fillesRetouchesSuite(scheme) {
       encoding: 'utf8'
     }).trim()
   writeFileSync(join(workspace, 'README.md'), '# Carnet de courses\n')
+  // Suivi : sa modification refuse la fusion (recette 1.4 de la 316 : un fichier non suivi hors du
+  // chemin de la fusion ne la refuse plus).
+  writeFileSync(join(workspace, 'TODO.md'), '- [ ] rien\n')
   git(workspace, 'init', '-q', '-b', 'main')
   git(workspace, 'add', '.')
   git(workspace, 'commit', '-q', '-m', 'init')
@@ -212,7 +215,7 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   check(said, `refusé avant tout commit, la raison dite (« ${refusal} »)`)
   check(
     JSON.stringify(after) === JSON.stringify(before) &&
-      git(workspace, 'status', '--porcelain', '--', 'TODO.md') === '?? TODO.md',
+      /^ ?M TODO\.md$/.test(git(workspace, 'status', '--porcelain', '--', 'TODO.md')),
     `aucun commit : ni dans le dossier principal, ni dans les worktrees des travaux (${JSON.stringify({ before, after })})`
   )
   rmSync(turnLock)

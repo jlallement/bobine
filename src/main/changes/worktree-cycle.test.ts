@@ -296,8 +296,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'main-dirty',
       root,
       base: 'main',
-      // Recette 1.4 de la 316 : `brouillon.txt`, non suivi et hors du chemin, n'est pas listé.
-      files: [{ path: 'README.md', status: 'modified' }]
+      // Refusée pour README.md ; `brouillon.txt` (non suivi, hors du chemin) est listé avec lui.
+      files: [
+        { path: 'README.md', status: 'modified' },
+        { path: 'brouillon.txt', status: 'untracked' }
+      ]
     })
     expect(git(root, 'rev-parse', 'main')).toBe(main)
     expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
@@ -325,9 +328,7 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'merged',
       kind: 'fast-forward',
       base: 'main',
-      // Recette 1.4 de la 316 : `brouillon.txt` (non suivi, hors du chemin) n'est pas compté ; il
-      // part pourtant avec la mise de côté, et revient.
-      stash: { restored: true, count: 1 }
+      stash: { restored: true, count: 2 }
     })
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('a\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')

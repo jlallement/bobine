@@ -21,6 +21,8 @@ export async function worktreeCycleSuite(scheme) {
     }).trim()
   const README_1 = '# Démo\n\nVersion 1\n\n## Utilisation\n'
   writeFileSync(join(workspace, 'README.md'), README_1)
+  // Suivi (recette 1.4 de la 316 : un fichier non suivi hors du chemin ne refuse plus la fusion).
+  writeFileSync(join(workspace, 'notes.txt'), 'rien\n')
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'premier commit')
@@ -123,7 +125,8 @@ export async function worktreeCycleSuite(scheme) {
 
         // Conflit : main a changé le README entre-temps.
         writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 3\n\n## Utilisation\n')
-        git('commit', '-q', '-am', 'v3')
+        // README.md seul : `notes.txt` (suivi, modifié) reste dans le dossier principal.
+        git('commit', '-q', '-m', 'v3', '--', 'README.md')
         await ui.click(
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
@@ -261,7 +264,8 @@ export async function worktreeCycleSuite(scheme) {
         check(
           merged.asked &&
             merged.readme === resolved &&
-            merged.status === '' &&
+            // `notes.txt` (suivi, modifié dans le dossier principal) est revenu tel quel.
+            merged.status === 'M notes.txt' &&
             merged.notes === 'à faire\n' &&
             merged.stashes === '' &&
             merged.subject.startsWith('Merge branch'),

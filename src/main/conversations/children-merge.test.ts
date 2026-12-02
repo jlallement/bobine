@@ -585,14 +585,12 @@ describe('dossier principal non commité (fiche 123)', () => {
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nbrouillon\n')
     writeFileSync(join(env.root, 'note.txt'), 'n\n')
     const first = await env.merger.start('mere', ids(env.children), false, { stash: true })
-    // Recette 1.4 de la 316 : `note.txt`, non suivi et hors du chemin, n'est pas compté (il est
-    // mis de côté avec le reste, et revient).
-    expect(first.stash).toEqual({ state: 'kept', count: 1 })
+    expect(first.stash).toEqual({ state: 'kept', count: 2 })
     await env.merger.settled('mere')
     const done = last(env.merges)
     expect(done.status).toBe('done')
     expect(states(done)).toEqual(['merged', 'merged'])
-    expect(done.stash).toEqual({ state: 'restored', count: 1 })
+    expect(done.stash).toEqual({ state: 'restored', count: 2 })
     expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')
     expect(readFileSync(join(env.root, 'note.txt'), 'utf8')).toBe('n\n')
     expect(existsSync(join(env.root, 'a.txt')) && existsSync(join(env.root, 'b.txt'))).toBe(true)

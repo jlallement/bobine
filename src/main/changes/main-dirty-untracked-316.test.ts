@@ -63,8 +63,9 @@ describe('fichiers non suivis du dossier principal (recette 1.4)', () => {
     writeFileSync(join(root, 'app.js'), 'à moi\n')
     writeFileSync(join(root, 'src'), 'un fichier, pas un dossier\n')
     writeFileSync(join(root, 'carnet.json'), '{}\n')
+    // Refusée : tous les fichiers non suivis sont listés (« Committer d'abord » peut les prendre).
     const dirty = await cycle.mainDirty(target)
-    expect(dirty?.files.map((f) => f.path).sort()).toEqual(['app.js', 'src'])
+    expect(dirty?.files.map((f) => f.path).sort()).toEqual(['app.js', 'carnet.json', 'src'])
     expect(await cycle.merge(target)).toMatchObject({ status: 'main-dirty' })
     expect(readFileSync(join(root, 'app.js'), 'utf8')).toBe('à moi\n')
   })

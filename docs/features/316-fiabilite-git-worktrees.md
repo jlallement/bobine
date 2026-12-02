@@ -343,8 +343,11 @@ se passe est dit.
     3 s le dit (avis en haut de la fenêtre) ; essai e2e `changes` attend la ligne complète.
   - **Recette** : fusion commitée base d'abord, sans commit jetable (`commitMergeBaseFirst`,
     signé si `commit.gpgSign`, repli sur `git commit`) ; « Repartir » décoché si partagé ou changé
-    depuis ; aucune commande à copier qui suivrait `pushurl` ; fichiers non suivis hors du chemin
-    de la fusion ignorés ; conversation bloquée (`needs-action`) hors des tours.
+    depuis ; aucune commande à copier qui suivrait `pushurl` ; des fichiers non suivis hors du
+    chemin de la fusion ne la refusent plus (refusée pour autre chose, elle les liste tous, pour
+    « Committer d'abord ») ; conversation bloquée (`needs-action`, après le tour) hors des tours.
+    Essais e2e : `worktree-cycle`, `filles-retouches`, `commit-choisi` gardent un fichier suivi
+    modifié dans le dossier principal, pour jouer le refus.
 - Écarts (après la bêta, recette) : case worktree de la boîte de suppression cochée et grisée sans
   raison quand il est partagé ; refus de « Nettoyer » en trois paragraphes ; « apparu depuis »
   manquant pour un fichier écrit pendant la relecture ; carte PR « Ouverte » sans « Actualiser » ;

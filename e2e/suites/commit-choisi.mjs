@@ -21,6 +21,10 @@ export async function commitChoisiSuite(scheme) {
       encoding: 'utf8'
     }).trim()
   writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 1\n\n## Utilisation\n')
+  // `notes/n00.md` suivi : sa modification refuse la fusion (recette 1.4 de la 316 : des fichiers
+  // non suivis hors du chemin de la fusion ne la refusent plus) ; les 39 autres sont listés avec lui.
+  mkdirSync(join(workspace, 'notes'), { recursive: true })
+  writeFileSync(join(workspace, 'notes', 'n00.md'), '# première version\n')
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'premier commit')
@@ -117,8 +121,10 @@ export async function commitChoisiSuite(scheme) {
         )
         await ui.shot('244-fusion-env-decoche')
         await ui.click(ui.$('main-dirty-commit-confirm'))
+        // Le `.env` décoché, non suivi et hors du chemin de la fusion, n'a pas besoin d'être mis de
+        // côté (recette 1.4 de la 316) : la fusion part, il ne bouge pas.
         await ui.waitFor(
-          `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(`${L('worktreeCycle.merge.merge', { base: 'main' })} ${L('worktreeCycle.mainDirty.stashRestored', { count: 1 })}`)}`,
+          `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(L('worktreeCycle.merge.merge', { base: 'main' }))}`,
           30000
         )
         const after = {
