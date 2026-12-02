@@ -18,7 +18,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { assertOnlyChecked } from './commit-then-merge'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
@@ -28,12 +28,21 @@ const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
+/**
+ * Configuration git des essais (identité comprise) : gardée jusqu'à la fin du fichier. Effacée après
+ * le premier essai avec les dépôts (`afterEach`), elle laissait les suivants sans identité : sur le
+ * runner Linux de la CI, sans nom de compte à deviner, `git commit` y échouait (« Author identity
+ * unknown »), alors qu'un Mac devinait le nom du compte.
+ */
+let configHome: string | undefined
 beforeAll(() => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'partial-316-cfg-')))
-  dirs.push(home)
-  writeFileSync(join(home, 'gitconfig'), '[user]\n\tname = t\n\temail = t@example.invalid\n')
-  process.env['GIT_CONFIG_GLOBAL'] = join(home, 'gitconfig')
+  configHome = realpathSync(mkdtempSync(join(tmpdir(), 'partial-316-cfg-')))
+  writeFileSync(join(configHome, 'gitconfig'), '[user]\n\tname = t\n\temail = t@example.invalid\n')
+  process.env['GIT_CONFIG_GLOBAL'] = join(configHome, 'gitconfig')
   process.env['GIT_CONFIG_NOSYSTEM'] = '1'
+})
+afterAll(() => {
+  if (configHome) rmSync(configHome, { recursive: true, force: true })
 })
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -50,6 +59,9 @@ async function world(files: Record<string, string>) {
   mkdirSync(join(root, 'src'))
   writeFileSync(join(root, 'src', 'garde.js'), 'garde\n')
   git(root, 'init', '-q', '-b', 'main')
+  // Identité propre au dépôt jetable, en plus de la configuration des essais : jamais celle du poste.
+  git(root, 'config', 'user.name', 't')
+  git(root, 'config', 'user.email', 't@example.invalid')
   git(root, 'add', '.')
   git(root, 'commit', '-qm', 'init')
   const { workspace, ...worktree } = await new Worktrees(run, 'git', { held: () => [] }).create(

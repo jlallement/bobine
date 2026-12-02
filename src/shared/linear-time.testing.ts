@@ -54,6 +54,41 @@ function sample(run: () => unknown, reps: number): number {
 }
 
 /**
+ * Pas de l'horloge processeur du fil (ms) : la microseconde sur macOS, mais un top d'horloge sous
+ * Linux (souvent 4 ms, runner de la CI). Le plus petit saut observé, sur trois sauts : au plus trois
+ * tops à tourner, à chaque mesure de croissance.
+ */
+function clockStepMs(): number {
+  let step = Infinity
+  let last = cpuMs()
+  for (let jumps = 0; jumps < 3;) {
+    const now = cpuMs()
+    if (now !== last) {
+      step = Math.min(step, now - last)
+      last = now
+      jumps++
+    }
+  }
+  return step
+}
+
+/** Lectures maximum par mesure : borne le travail même pour une lecture très rapide. */
+const MAX_REPS = 1000
+
+/**
+ * Lectures enchaînées par mesure : doublées jusqu'à ce que la courte entrée dure au moins
+ * `SAMPLE_MS` et cinq pas d'horloge (chasse 1.4, CI Linux). Une seule lecture chronométrée ne
+ * suffit pas sous une horloge à tops : elle y valait souvent 0, et le nombre de lectures en
+ * déduit montait à 500 (neuf mille lectures, 47 s pour l'essai quadratique au lieu d'une).
+ */
+function calibrate(run: () => unknown): number {
+  const target = Math.max(SAMPLE_MS, 5 * clockStepMs())
+  let reps = 1
+  while (reps < MAX_REPS && sample(run, reps) < target) reps = Math.min(MAX_REPS, reps * 2)
+  return reps
+}
+
+/**
  * Croissance du temps processeur de `run` entre `build(small)` et `build(large)` (4 et 16 Ko par
  * défaut) : le même nombre de lectures enchaînées pour chaque taille, assez pour que la courte
  * dure quelques millisecondes ; neuf mesures de chaque taille, intercalées, le minimum de chacune.
@@ -70,11 +105,7 @@ export function growth(
   // Premières lectures (compilation à la volée) hors mesure ; puis le rythme de la courte.
   run(long)
   run(short)
-  const once = Math.min(
-    sample(() => run(short), 1),
-    sample(() => run(short), 1)
-  )
-  const reps = Math.min(1000, Math.max(1, Math.ceil(SAMPLE_MS / Math.max(once, 0.01))))
+  const reps = calibrate(() => run(short))
   let shortMs = Infinity
   let longMs = Infinity
   for (let n = 0; n < SAMPLES; n++) {
