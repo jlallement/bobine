@@ -247,7 +247,7 @@ export async function gitSuite(scheme) {
         await ui.click(ui.$('changes-push-button'))
         await ui.waitFor(`${ui.$('changes-push-refused')}?.dataset.refusal === 'behind'`, 30000)
         check(
-          (await ui.ev(`${ui.$('changes-push-output')}.innerText`)).includes('[rejected]') &&
+          (await ui.ev(`${ui.$('changes-push-output')}.textContent`)).includes('[rejected]') &&
             (await ui.ev(`!${ui.$('changes-push-button')}.classList.contains('primary')`)),
           'refus « fetch first » : la sortie de git entière, « Pousser » en contour, rien de forcé'
         )

@@ -2392,6 +2392,9 @@ export type FrResources = {
       readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.'
       readonly configUnsafe: 'Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :'
       readonly configUnsafeAny: 'Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.'
+      readonly rawSummary_one: 'Sortie de git ({{count}} ligne)'
+      readonly rawSummary_many: 'Sortie de git ({{count}} lignes)'
+      readonly rawSummary_other: 'Sortie de git ({{count}} lignes)'
     }
     readonly git: {
       readonly mode: {

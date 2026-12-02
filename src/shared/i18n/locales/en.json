@@ -2331,7 +2331,9 @@
       "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
       "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
       "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
-      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it."
+      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
+      "rawSummary_one": "git output ({{count}} line)",
+      "rawSummary_other": "git output ({{count}} lines)"
     },
     "git": {
       "mode": {

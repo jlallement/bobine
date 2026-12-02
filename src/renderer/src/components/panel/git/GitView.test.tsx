@@ -1013,6 +1013,10 @@ describe('« Pousser » (fiche 312, D7)', () => {
     // S3 : le bouton avant la sortie de git.
     expect(ide.compareDocumentPosition(raw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(raw.textContent).toBe(output)
+    // La sortie entière, repliée d'office sous son résumé (chasse 1.4).
+    const details = within(card).getByTestId('changes-push-output-details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    expect(details.querySelector('summary')?.textContent).toBe('Sortie de git (3 lignes)')
     expect(within(card).getByTestId('changes-push-pull').textContent).toContain('git pull')
     expect(screen.getByTestId('changes-push-button').classList.contains('primary')).toBe(false)
     fireEvent.click(ide)

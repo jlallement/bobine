@@ -747,3 +747,11 @@
 .git-stop .link-button {
   font-size: inherit;
 }
+
+/* Sortie de git d'un refus, repliée (chasse 1.4) : un résumé discret, ouvert à la demande. */
+.git-raw-details > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 12px;
+  margin: 4px 0;
+}

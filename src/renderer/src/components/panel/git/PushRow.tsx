@@ -416,7 +416,10 @@ function Refusal({
   )
 }
 
-/** La sortie de git en entier ; le fondu du bord droit seulement s'il y a du défilement. */
+/**
+ * La sortie de git en entier, repliée sous « Sortie de git (N lignes) » ; le fondu du bord droit
+ * seulement s'il y a du défilement.
+ */
 function RawOutput({ text }: { text: string }) {
   const { t } = useTranslation()
   const pre = useRef<HTMLPreElement>(null)
@@ -431,19 +434,24 @@ function RawOutput({ text }: { text: string }) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [text])
+  const lines = text.trimEnd().split('\n').length
+  // Repliée d'office (chasse 1.4) : la raison et le recours d'abord, la sortie entière à la demande.
   return (
-    <div className={`git-raw-wrap${scrolls ? ' scrolls' : ''}`}>
-      {/* Défilable au clavier (revue C, G ; axe `scrollable-region-focusable`). */}
-      <pre
-        ref={pre}
-        className="git-raw"
-        tabIndex={0}
-        role="region"
-        aria-label={t('changes.git.rawLabel')}
-        data-testid="changes-push-output"
-      >
-        {text}
-      </pre>
-    </div>
+    <details className="git-raw-details" data-testid="changes-push-output-details">
+      <summary>{t('changes.push.rawSummary', { count: lines })}</summary>
+      <div className={`git-raw-wrap${scrolls ? ' scrolls' : ''}`}>
+        {/* Défilable au clavier (revue C, G ; axe `scrollable-region-focusable`). */}
+        <pre
+          ref={pre}
+          className="git-raw"
+          tabIndex={0}
+          role="region"
+          aria-label={t('changes.git.rawLabel')}
+          data-testid="changes-push-output"
+        >
+          {text}
+        </pre>
+      </div>
+    </details>
   )
 }
