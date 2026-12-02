@@ -171,7 +171,7 @@ export type FrResources = {
       readonly maxTokens: 'Réponse tronquée : limite de tokens atteinte.'
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
       readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
-      readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Stop », Bobine l’a arrêté.'
+      readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.'
       readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
       readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'
@@ -3565,7 +3565,7 @@ export type FrResources = {
     readonly licenseAtPrompt: '{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.'
     readonly workspaceMissing: 'Dossier de travail introuvable : {{folder}}'
     readonly exit: {
-      readonly unresponsive: 'L’agent ne répondait plus à « Stop » : il a été arrêté.'
+      readonly unresponsive: 'L’agent ne répondait plus à « Arrêter » : il a été arrêté.'
       readonly ended: 'processus terminé ({{status}})'
       readonly code: 'code {{code}}'
       readonly killed: 'arrêt forcé par le système ou un autre programme (SIGKILL)'
