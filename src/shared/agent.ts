@@ -64,11 +64,8 @@ export interface TerminalStep {
  */
 export const KEYCHAIN_TIMEOUT_ERROR = 'BOBINE_KEYCHAIN_TIMEOUT'
 
-/**
- * Refus attendu, où rien n'est cassé (fiche 316, revue C v4 V5 : « Nouveau worktree » d'un
- * sous-dossier pas encore commité) : dit en avertissement, pas en erreur rouge.
- */
-export const REFUSAL_NOTICE = 'BOBINE_REFUSAL'
+/** Refus attendu (fiche 316) : voir `@shared/errors`. */
+export { REFUSAL_NOTICE } from './errors'
 
 /** Clé d'API qu'un agent accepte (variable d'environnement), sans jamais sa valeur. */
 export interface ApiKeyInfo {
