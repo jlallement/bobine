@@ -73,6 +73,8 @@ import { withCompactionDone, withUsageUpdate } from './context-estimate'
 import { keptOnReset, withSentEntry } from './transcript-kept'
 import { backgroundWork, lateMark, stampReplies, turnStart, withoutBackground } from './turn-stamps'
 export { withSubagentWork } from './subagent'
+import { closeBackground, closeUnfinishedTools } from './transcript-closing'
+export { settleTranscript } from './transcript-closing'
 
 export type TranscriptItem =
   | {
@@ -841,92 +843,7 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
   }
 }
 
-/**
- * Fil relu du disque : rien n'y est plus en cours (l'app a pu être quittée, ou plantée, en plein
- * tour). Outils en attente → interrompus, permissions et questions en attente → annulées.
- */
-export function settleTranscript(state: TranscriptState): TranscriptState {
-  let changed = false
-  const items = state.items.map((item) => {
-    if (item.kind === 'elicitation' && item.state === 'pending') {
-      changed = true
-      return { ...item, state: 'cancel' as const }
-    }
-    if (item.kind === 'compaction' && item.status === 'in_progress') {
-      changed = true
-      return { ...item, status: 'cancelled' }
-    }
-    if (item.kind !== 'tool') return item
-    const permission =
-      item.permission?.state === 'pending'
-        ? { ...item.permission, state: 'cancelled' as const }
-        : item.permission
-    const unfinished = item.status === 'pending' || item.status === 'in_progress'
-    const closed = closeWork(item)
-    if (!unfinished && permission === item.permission && closed === item) return item
-    changed = true
-    return {
-      ...closed,
-      permission,
-      status: unfinished ? (item.outcome ?? 'cancelled') : item.status
-    }
-  })
-  return changed ? { ...state, items } : state
-}
-
-/**
- * En fin de tour, les outils du tour encore en attente ou en cours n'aboutiront plus, et aucune
- * permission ne reste en attente.
- */
-function closeUnfinishedTools(state: TranscriptState, keepBackground = false): TranscriptState {
-  const start = turnStart(state.items)
-  let changed = false
-  const items = state.items.map((item, i) => {
-    if (item.kind === 'elicitation' && item.state === 'pending') {
-      // Question de l'outil `ask_user` : on peut encore y répondre après le tour (fiche 028).
-      if (item.prompt.mode === 'form' && item.prompt.outlivesTurn) return item
-      changed = true
-      return { ...item, state: 'cancel' as const }
-    }
-    if (item.kind !== 'tool') return item
-    // Une permission ne survit jamais à la fin d'un tour.
-    const permission =
-      item.permission?.state === 'pending'
-        ? { ...item.permission, state: 'cancelled' as const }
-        : item.permission
-    // Un sous-agent en arrière-plan survit au tour (fiche 122) ; son travail aussi.
-    const kept = keepBackground && runsInBackground(item)
-    const unfinished =
-      i > start && !kept && (item.status === 'pending' || item.status === 'in_progress')
-    const closed = i > start && !kept ? closeWork(item) : item
-    if (!unfinished && permission === item.permission && closed === item) return item
-    changed = true
-    return {
-      ...closed,
-      permission,
-      status: unfinished ? (item.outcome ?? 'cancelled') : item.status
-    }
-  })
-  return changed ? { ...state, items } : state
-}
-
 type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
-
-/** Sous-agent lancé en arrière-plan qui n'a pas encore fini (fiche 122). */
-const runsInBackground = (item: ToolItem) =>
-  !!item.subagentRun?.background && item.subagentRun.endedAt === undefined && !item.subagentRun.lost
-
-/**
- * Agent arrêté : les sous-agents en arrière-plan, de n'importe quel tour, n'ont plus de suivi
- * (`lost`) ; leur tour ne « travaille » plus (pied de la fiche 261), même rouvert après une relance.
- */
-function closeBackground(state: TranscriptState): TranscriptState {
-  if (!state.items.some((item) => item.kind === 'tool' && runsInBackground(item))) return state
-  const lost = (item: ToolItem): ToolItem =>
-    closeWork({ ...item, status: 'cancelled', subagentRun: { ...item.subagentRun, lost: true } })
-  const items = state.items.map((i) => (i.kind === 'tool' && runsInBackground(i) ? lost(i) : i))
-  return { ...state, items }
-}
 
 /** Fin annoncée par l'agent, corrigée par l'issue que l'app connaît (fiche 122). */
 function finalStatus(status: ToolItem['status'], outcome: ToolOutcome | undefined) {
@@ -965,20 +882,6 @@ function takeFromWork(
   }
   return undefined
 }
-
-/** Outils du sous-agent rangés sous sa carte, encore en attente ou en cours : interrompus. */
-function closeWork(item: ToolItem): ToolItem {
-  if (!item.work?.some((w) => w.kind === 'tool' && isUnfinished(w.status))) return item
-  return {
-    ...item,
-    work: item.work.map((w) =>
-      w.kind === 'tool' && isUnfinished(w.status) ? { ...w, status: 'cancelled' as const } : w
-    )
-  }
-}
-
-const isUnfinished = (status: ToolItem['status']) =>
-  status === 'pending' || status === 'in_progress'
 
 /**
  * Outil du tour en cours portant cet identifiant. Limité au tour : si un agent réutilise un
