@@ -677,6 +677,19 @@ html.native-frame .side-panel-head.with-lights {
   background: var(--surface-2);
 }
 
+/* Du nouveau plus bas depuis la position reprise au lancement (fiche 319) : une pastille d'accent
+   sur le bord de la flèche, comme une non-lue. */
+.scroll-news-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 /* Titre aligné à gauche : un bouton qui ouvre le menu de la conversation. */
 /*
  * En-tête étroit (fenêtre de 1 280 px, panneau ouvert, fille avec rôle et « depuis… ») : le titre
@@ -838,6 +851,17 @@ button.main-title-origin:hover {
   padding-bottom: 12vh;
 }
 
+/* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre
+   qui tient la place du fil, sans rien montrer. */
+.welcome-loading {
+  flex: 1;
+}
+
+/* Barre d'onglets du panneau pendant ce temps : elle attend le fil, sans basculer. */
+.side-panel-tabs[data-loading] {
+  visibility: hidden;
+}
+
 .greeting {
   display: flex;
   align-items: center;
@@ -884,9 +908,17 @@ button.main-title-origin:hover {
 }
 
 /* Repère des éléments pas encore rendus d'un long fil (fiche 193) : invisible, il fait rendre
-   les précédents quand le défilement en approche. */
+   les précédents quand le défilement en approche ; en bas, les suivants d'un fil ouvert au milieu
+   (fiche 319). */
 .thread-older {
   flex: 0 0 1px;
+}
+
+/* Repère du bas : jamais l'ancre du défilement de Chromium. Sinon, au bas d'une tranche bornée, la
+   page rendue juste avant lui le gardait à l'écran, et le fil descendait seul, page après page
+   (fiche 319, troisième relecture). */
+.thread-newer {
+  overflow-anchor: none;
 }
 
 .msg-user {

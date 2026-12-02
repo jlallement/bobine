@@ -239,6 +239,29 @@ export const SUITES = [
     ]
   },
   {
+    // Reprendre où on en était au lancement (fiche 319) : position de lecture, panneau, replis.
+    name: 'reprise-lancement',
+    file: 'reprise-lancement.mjs',
+    run: 'repriseLancementSuite',
+    themes: BOTH,
+    sources: [
+      ...REPLAY,
+      ...PANEL,
+      `${R}reading-position.ts`,
+      `${R}useReadingPosition.ts`,
+      `${R}useThreadScroll.ts`,
+      `${C}thread/useEntryWindow.ts`,
+      `${C}thread/Transcript.tsx`,
+      `${C}thread/ThreadDock.tsx`,
+      `${C}thread/ScrollDownButton.tsx`,
+      `${C}thread/ConversationOutline.tsx`,
+      `${C}Welcome.tsx`,
+      'src/main/conversations/shown-at-launch.ts',
+      'src/main/launch-request.ts',
+      'src/main/launch-app.ts'
+    ]
+  },
+  {
     name: 'startup',
     file: 'startup.mjs',
     run: 'startupSuite',
@@ -1178,6 +1201,28 @@ export const SUITES = [
       'src/main/roles/',
       'src/main/conversations/children.ts',
       'src/mock-agent/scenarios-roles.mts'
+    ]
+  },
+  {
+    // Modèle courant absent de la liste de l'agent (fiche 314) : conversation et essai de l'accueil.
+    name: 'modele-absent',
+    file: 'modele-absent.mjs',
+    run: 'modeleAbsentSuite',
+    themes: BOTH,
+    sources: [
+      `${C}common/ModelMenu.tsx`,
+      `${C}composer/Composer.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/BlockerPanel.tsx`,
+      `${C}onboarding/`,
+      `${R}model-chip.css`,
+      `${R}composer-view.ts`,
+      'src/main/agent/model-missing.ts',
+      'src/main/agent/session-controls.ts',
+      'src/main/agent/turn-auth.ts',
+      'src/main/onboarding/',
+      'src/shared/onboarding.ts',
+      'src/mock-agent/scenarios-modele-absent.mts'
     ]
   },
   {

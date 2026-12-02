@@ -371,7 +371,15 @@ export interface Scenario {
      * d'une session neuve (fiche 245, D16 : l'essai de l'accueil reçoit un autre modèle que celui
      * de la conversation). Un modèle absent de la liste est refusé (`invalidParams`).
      */
-    models?: { options: { value: string; name: string }[]; start: string }
+    models?: {
+      options: { value: string; name: string }[]
+      start: string
+      /**
+       * Hors de tout tour, `correctAfterMs` après `session/new`, l'agent passe au premier modèle de
+       * la liste et l'annonce (`config_option_update`, fiche 314).
+       */
+      correctAfterMs?: number
+    }
     /** Licence à accepter (Bob) : `-32600` tant que `.mock-agent-license` n'est pas dans le dossier. */
     requireLicense?: boolean
     /**

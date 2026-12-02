@@ -13,7 +13,7 @@ import {
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
-import type { AgentConfigureRequest } from '@shared/agent'
+import type { AgentConfigureRequest, ControlValue, SessionControl } from '@shared/agent'
 import { CodeText } from './common/CodeText'
 import { SpoolMark } from './common/SpoolMark'
 import { useSuggestionGrid } from '../useSuggestionGrid'
@@ -58,6 +58,11 @@ const DISCUSSION_SUGGESTIONS = [
 ] as const
 
 interface Props {
+  /**
+   * Conversation enregistrée dont le fil n'est pas encore arrivé (lancement, fiche 319) : une zone
+   * neutre, jamais l'accueil d'une nouvelle conversation sous le titre de la conversation rouverte.
+   */
+  loading?: boolean
   /** Espace Discussion (fiche 224) : salutation, suggestions et zone de dépôt propres. */
   discussion?: boolean
   /**
@@ -77,6 +82,9 @@ interface Props {
   configure: (request: AgentConfigureRequest) => Promise<unknown> | undefined
   workspace: string
   onShowTerminal: () => void
+  /** Modèle de la conversation de l'accueil, à choisir depuis l'essai (fiche 314). */
+  modelControl?: SessionControl | undefined
+  onSetControl?: (id: string, value: ControlValue) => Promise<unknown> | undefined
   /** « Pendant votre absence » (fiche 306), sous la salutation ; rien si rien n'attend. */
   away?: ReactNode
   /** Astuce du jour (fiche 306), sous les suggestions, à la place de l'astuce du profil. */
@@ -95,6 +103,9 @@ export function Welcome(props: Props) {
   // Les suggestions tirées du dossier ne servent qu'à la première conversation.
   useEffect(() => () => clearHints(), [clearHints])
   const grid = useSuggestionGrid()
+  if (props.loading) {
+    return <div className="welcome-loading" aria-busy="true" data-testid="thread-loading" />
+  }
   if (onboarding.visible) {
     return (
       <Onboarding
@@ -102,6 +113,8 @@ export function Welcome(props: Props) {
         configure={props.configure}
         workspace={props.workspace}
         onShowTerminal={props.onShowTerminal}
+        modelControl={props.modelControl}
+        {...(props.onSetControl ? { onSetControl: props.onSetControl } : {})}
       />
     )
   }

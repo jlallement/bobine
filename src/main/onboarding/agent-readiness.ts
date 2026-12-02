@@ -33,7 +33,7 @@ import { authMethodsOf } from '../agent/announced'
 import { AgentTimeout, errorMessage, race } from '../agent/process-utils'
 import { findExecutable, type AgentProfile } from '../agent/profiles'
 import { sessionBlocker } from '../agent/session-blocker'
-import { buildControls, currentModel } from '../agent/session-controls'
+import { buildControls, currentModel, missingModel } from '../agent/session-controls'
 import { modelControl } from '../agent/models-seen'
 import {
   AgentCancelled,
@@ -172,6 +172,7 @@ export async function checkAgent(options: ReadinessOptions): Promise<AgentReadin
       {
         profile,
         cwd: options.cwd,
+        purpose: options.level === 'reply' ? 'essai' : 'connexion',
         timeoutMs: timeouts.startMs,
         setup: (builder) => listen(builder, heard),
         ...(options.credentials ? { credentials: options.credentials } : {}),
@@ -288,8 +289,18 @@ async function probeIn(
     ...(opened.missed ? { modelRequested: opened.missed } : {}),
     ...extra
   })
+  // Modèle de la session absent de ses propres options (fiche 314) : aucun message ne part vers un
+  // modèle que l'agent n'annonce pas ; l'utilisateur en choisit un.
+  const missing = missingModel(opened.controls)
   try {
     if (options.level === 'connect') return ready()
+    if (missing !== undefined) {
+      return {
+        state: 'model-missing',
+        model: missing,
+        ...(opened.missed ? { requested: opened.missed } : {})
+      }
+    }
     return await sendTrial(connected, options, timeouts, heard, opened, ready, blockerOf)
   } finally {
     await removeSession(connected, opened.sessionId, timeouts.cleanupMs, options)
@@ -461,7 +472,8 @@ async function sendTrial(
       } else turn.stopReason = 'error'
       const cause = await realCause(error, failed)
       if (ordinary(cause)) {
-        const blocker = turnAuthBlocker(cause, blockerOf, options.profile)
+        // Réglages de la session : un modèle refusé au tour est reconnu (fiche 259, 314).
+        const blocker = turnAuthBlocker(cause, blockerOf, options.profile, opened.controls)
         if (blocker) return { state: 'auth', blocker }
       }
       throw cause

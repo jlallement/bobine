@@ -5,7 +5,7 @@
  * par première lettre prendrait le focus du champ).
  */
 import * as Popover from '@radix-ui/react-popover'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Search, TriangleAlert } from 'lucide-react'
 import {
   Fragment,
   useLayoutEffect,
@@ -20,6 +20,7 @@ import type { ControlValue, SessionControl } from '@shared/agent'
 import { modelProvider, shortModelName } from '@shared/models'
 import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
+import '../../model-chip.css'
 
 export { modelProvider, shortModelName }
 
@@ -53,7 +54,8 @@ export function ModelChip({
   disabled,
   onSetControl,
   className,
-  icon
+  icon,
+  openRequest
 }: {
   control: SessionControl
   disabled: boolean
@@ -62,21 +64,37 @@ export function ModelChip({
   className?: string
   /** Icône avant le nom (onglet « Session ») ; la zone de saisie n'en a pas. */
   icon?: ReactNode
+  /** Change à chaque demande d'ouvrir la liste (envoi retenu, modèle à choisir : fiche 314). */
+  openRequest?: number
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const returnFocus = useReturnFocus()
+  // Nouvelle demande d'ouverture : la liste s'ouvre (état dérivé, sans effet).
+  const [seenRequest, setSeenRequest] = useState(openRequest)
+  if (openRequest !== seenRequest) {
+    setSeenRequest(openRequest)
+    if (openRequest && !disabled) setOpen(true)
+  }
   const name = valueLabel(control)
+  // Modèle courant absent de la liste de l'agent (fiche 314) : « à choisir », jamais choisi pour lui.
+  const toChoose = control.currentMissing === true
+  const tip = toChoose
+    ? t('sessionSettings.modelToChooseTip', { value: String(control.currentValue) })
+    : t('sessionSettings.modelTip', { name: controlName(control), value: name })
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Tip label={t('sessionSettings.modelTip', { name: controlName(control), value: name })}>
+      <Tip label={tip}>
         <Popover.Trigger
-          className={`chip model-chip${className ? ` ${className}` : ''}`}
+          className={`chip model-chip${toChoose ? ' to-choose' : ''}${className ? ` ${className}` : ''}`}
           disabled={disabled}
           data-testid="model-chip"
+          {...(toChoose ? { 'data-to-choose': 'true' } : {})}
         >
-          {icon}
-          <span className="chip-label">{shortModelName(name)}</span>
+          {toChoose ? <TriangleAlert size={14} /> : icon}
+          <span className="chip-label">
+            {toChoose ? t('sessionSettings.modelToChoose') : shortModelName(name)}
+          </span>
           <ChevronDown size={14} />
         </Popover.Trigger>
       </Tip>

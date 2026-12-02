@@ -159,3 +159,77 @@ describe('relevé ACP (fiche 080)', () => {
     expect(written).toEqual([])
   })
 })
+
+describe('modèle de la session au niveau Détaillé (fiche 314)', () => {
+  const MODEL = {
+    id: 'model',
+    name: 'Model',
+    category: 'model',
+    type: 'select',
+    options: [
+      { value: 'interne/a', name: 'A' },
+      { group: 'g', name: 'G', options: [{ value: 'interne/b', name: 'B' }] }
+    ]
+  }
+  const opened = (currentValue: string) => {
+    const t = setup()
+    t.send('out', { jsonrpc: '2.0', id: 1, method: 'session/new', params: { cwd: '/p' } })
+    t.send('in', {
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        sessionId: 'ses_1234567890abcdef',
+        configOptions: [
+          { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'build' },
+          { ...MODEL, currentValue }
+        ]
+      }
+    })
+    return t.lines[1]
+  }
+
+  it('session/new : identifiant du modèle courant et nombre d’options (groupes compris)', () => {
+    expect(opened('interne/b')).toMatch(
+      /^← réponse #1 session\/new s …90abcdef modèle interne\/b \(2 option\(s\)\) en 0 ms/
+    )
+  })
+
+  it('session/new : modèle absent des options, dit « absent »', () => {
+    expect(opened('openai/gpt-5.6')).toContain('modèle openai/gpt-5.6 (2 option(s), absent)')
+  })
+
+  it('config_option_update et réponse à set_config_option : le modèle aussi', () => {
+    const t = setup()
+    t.send(
+      'in',
+      update({
+        sessionUpdate: 'config_option_update',
+        configOptions: [{ ...MODEL, currentValue: 'openai/gpt-5.6' }]
+      })
+    )
+    t.send('out', {
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'session/set_config_option',
+      params: { sessionId: 's', configId: 'model', value: 'interne/a' }
+    })
+    t.send('in', {
+      jsonrpc: '2.0',
+      id: 4,
+      result: { configOptions: [{ ...MODEL, currentValue: 'interne/a' }] }
+    })
+    expect(t.lines[0]).toMatch(
+      /^← config_option_update model=openai\/gpt-5\.6 modèle openai\/gpt-5\.6 \(2 option\(s\), absent\) \[s …90abcdef\]/
+    )
+    expect(t.lines[2]).toMatch(
+      /^← réponse #4 session\/set_config_option modèle interne\/a \(2 option\(s\)\) en 0 ms/
+    )
+  })
+
+  it('sans réglage de modèle (Bob) : rien d’ajouté', () => {
+    const t = setup()
+    t.send('out', { jsonrpc: '2.0', id: 1, method: 'session/new', params: {} })
+    t.send('in', { jsonrpc: '2.0', id: 1, result: { sessionId: 'abc', modes: {} } })
+    expect(t.lines[1]).toMatch(/^← réponse #1 session\/new s abc en 0 ms/)
+  })
+})

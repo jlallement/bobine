@@ -573,6 +573,26 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       sessions.set(session.sessionId, session)
       if (options.followTools) followToolList(params.mcpServers)
       announceCommands(client, session.sessionId)
+      // Modèle corrigé par l'agent après l'ouverture, hors tour (fiche 314).
+      const correction = scenario.session?.models
+      const corrected = correction?.options[0]?.value
+      if (correction?.correctAfterMs !== undefined && corrected) {
+        setTimeout(() => {
+          session.model = corrected
+          void client
+            .notify(methods.client.session.update, {
+              sessionId: session.sessionId,
+              update: {
+                sessionUpdate: 'config_option_update',
+                configOptions: sayAll(
+                  configOptions(session, options.showcase, scenarioModels),
+                  language
+                )
+              }
+            })
+            .catch(() => {})
+        }, correction.correctAfterMs)
+      }
       return { sessionId: session.sessionId, ...controls(session) }
     })
     .onRequest(methods.agent.session.load, async ({ params, client }) => {

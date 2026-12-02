@@ -12,6 +12,12 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
   des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
 
+### Nouveautés
+
+- **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
+  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
+  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
+
 ### Corrections
 
 - Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
@@ -33,6 +39,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - « Défaire » refuse un commit déjà poussé, même sans branche suivie, aussi dans un worktree.
 - « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
 - « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
+- Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
 
 ### Sécurité
 
@@ -822,6 +829,7 @@ préversions de la 1.2. L’essentiel :
 - Conversation ouverte à côté : la recherche de fichiers après `@` aboutit même pendant que cette
   conversation écrit sa réponse.
 - Fermer Bobine est plus rapide : seules les conversations modifiées sont réécrites sur le disque.
+
 ### Nouveautés
 
 - macOS 15 Sequoia ou plus récent est désormais requis : c’est le plus ancien macOS sur lequel
@@ -858,6 +866,7 @@ préversions de la 1.2. L’essentiel :
 - « Toute mon activité… », au pied du détail de la consommation, ressemble enfin à un lien.
 - Un groupe d’outils arrêté montre tous ses états : « ✕ 1 échec · ⊘ 1 interrompu » au lieu du
   seul échec.
+
 ### Nouveautés
 
 - Le message de commit proposé par « Committer » (vue Git, « Committer d’abord ») est rédigé par

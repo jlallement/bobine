@@ -276,6 +276,7 @@ export type FrResources = {
     readonly send: {
       readonly queued: 'Envoyer à la fin de la réponse (Entrée)'
       readonly now: 'Envoyer (Entrée)'
+      readonly chooseModel: 'Choisir d’abord un modèle (Entrée)'
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
     readonly restart: 'Relancer'
@@ -683,6 +684,8 @@ export type FrResources = {
   }
   readonly queued: {
     readonly interrupted: 'Réponse interrompue : messages en attente'
+    readonly waitingForModel: 'En attente d’un modèle : choisissez-en un, ces messages partiront ensuite.'
+    readonly chooseModelFirst: 'Choisissez d’abord un modèle : rien ne partirait, la réponse en cours continue'
     readonly sendNowTip: 'Interrompre et envoyer maintenant'
     readonly send: 'Envoyer'
     readonly sendNow: 'Envoyer maintenant'
@@ -910,6 +913,7 @@ export type FrResources = {
       readonly worktreeKept: '« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
       readonly worktreeKeptRunning: '« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
       readonly leftNotArchived: 'Le worktree est nettoyé, mais la conversation n’est pas archivée : {{reason}}'
+      readonly reopenFolderGone: '« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique.'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -1041,6 +1045,8 @@ export type FrResources = {
     readonly off: 'Désactivé'
     readonly modeTip: '{{name}} : {{value}} (Maj+Tab : mode suivant)'
     readonly modelTip: '{{name}} : {{value}}'
+    readonly modelToChoose: 'Modèle à choisir'
+    readonly modelToChooseTip: '{{value}} n’est pas dans la liste de l’agent : choisissez un modèle'
     readonly label: 'Réglages de la session'
     readonly none: 'Cet agent n’expose aucun réglage.'
     readonly mcp: {
@@ -2266,6 +2272,7 @@ export type FrResources = {
     readonly scrollDownNew_many: '{{count}} nouveaux'
     readonly scrollDownNew_other: '{{count}} nouveaux'
     readonly scrollDownMany: '99+ nouveaux'
+    readonly scrollDownSinceLast: 'Aller en bas : du nouveau depuis votre dernière lecture'
   }
   readonly presentation: {
     readonly pill: 'Présentation'
@@ -3383,6 +3390,8 @@ export type FrResources = {
     readonly authExpired: '{{agent}} n’a pas répondu : connexion expirée.'
     readonly modelAuthRefused: 'Le modèle {{model}} n’a pas répondu : {{agent}} n’est pas connecté à son fournisseur.'
     readonly modelUnavailable: 'Le modèle {{model}} n’a pas répondu : {{agent}} le dit indisponible.'
+    readonly modelMissing: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles. Choisissez un modèle : aucun message ne part d’ici là.'
+    readonly modelToChoose: 'Choisissez d’abord un modèle : {{model}} n’est pas dans la liste de l’agent.'
     readonly licenseAtPrompt: '{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.'
     readonly workspaceMissing: 'Dossier de travail introuvable : {{folder}}'
     readonly exit: {
@@ -5526,6 +5535,12 @@ export type FrResources = {
       readonly title: '{{agent}} répond-il ?'
       readonly subtitle: 'Un message d’essai très court, pour vérifier que tout marche de bout en bout.'
       readonly toSend: 'Message à envoyer :'
+      readonly outside: 'Le message part dans un dossier vide, hors de votre projet : l’agent ne voit aucun de vos fichiers.'
+      readonly modelMissingTitle: '{{agent}} a pris un modèle absent de sa liste'
+      readonly modelMissingText: 'Le modèle {{model}} n’est pas parmi ceux que {{agent}} propose : l’essai n’a rien envoyé. Choisissez un modèle, l’essai repart avec lui.'
+      readonly modelMissingRequested: 'Celui de vos conversations, {{requested}}, n’a pas pu être pris pour l’essai non plus.'
+      readonly chooseModel: 'Choisir un modèle'
+      readonly modelMissingLater: 'Passez l’essai, puis choisissez un modèle dans la conversation : rien ne partira avant.'
       readonly model: 'Modèle : {{model}}'
       readonly send: 'Envoyer le message d’essai'
       readonly waiting: 'En attente de la réponse…'
