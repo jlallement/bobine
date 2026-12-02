@@ -13,7 +13,7 @@
  *
  * `commandParts` (ce que Bob compare) n'est pas touché : on ne suppose rien de Bob.
  */
-import { RESERVED_WORDS, shellCommands, zshCode, type ShellCommand } from './shell-parts.ts'
+import { RESERVED_WORDS, readShell, shellCommands, type ShellCommand } from './shell-parts.ts'
 
 /** Mot d'une commande simple, une fois les guillemets et échappements lus. */
 export interface Word {
@@ -691,9 +691,8 @@ class Analysis {
       return
     }
     // zsh (shell par défaut de macOS) : `*(e:cmd:)`, `${(e)…}` lancent du code illisible d'ici.
-    const zsh = zshCode(text)
+    const { parts, zsh } = readShell(text)
     if (zsh !== undefined) this.doubt(zsh)
-    const parts = shellCommands(text)
     const tainted = arithmeticTaint(text, parts)
     if (tainted !== undefined) this.doubt(tainted)
     for (const part of parts) this.words(readWords(part.text), depth, part.source)
