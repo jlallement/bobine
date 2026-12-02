@@ -25,6 +25,8 @@ export interface Row {
   removed: number | null
   /** Écrit sans diff connu (fiche 272) : ni totaux, ni annulation, une phrase à la place du diff. */
   unknown?: boolean
+  /** Tout remis par « Annuler » (F8) : montré « remis », même après un rechargement. */
+  restored?: boolean
 }
 
 /** Pastille d'un fichier dans la vue git ; son libellé : clé `changes.badge.<statut>`. */
@@ -83,7 +85,7 @@ export function ChangesFileList({
         const { dir, name } = splitPath(row.path)
         const expanded = open.has(row.key)
         // Remis dans son état d'avant la conversation (fiche 304) : la ligne le montre, le diff aussi.
-        const putBack = view === 'conversation' && reverted.has(row.key)
+        const putBack = view === 'conversation' && (reverted.has(row.key) || !!row.restored)
         return (
           <li
             key={row.key}

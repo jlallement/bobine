@@ -201,7 +201,7 @@ interface ChangesTabProps {
 
 /** Lignes comptées au total : sans les fichiers remis dans leur état d'avant (fiche 304). */
 function countedRows(view: View, rows: Row[], reverted: ReadonlySet<string>): Row[] {
-  return view === 'git' ? rows : rows.filter((row) => !reverted.has(row.key))
+  return view === 'git' ? rows : rows.filter((row) => !reverted.has(row.key) && !row.restored)
 }
 
 /**
@@ -239,7 +239,10 @@ export function ChangesTab({
   onShowTerminal
 }: ChangesTabProps) {
   const { t } = useTranslation()
-  const wholeConversation = useMemo(() => conversationChanges(items), [items])
+  const wholeConversation = useMemo(
+    () => conversationChanges(items, { keepRestored: true }),
+    [items]
+  )
   // Fiche 320 : « Toute la conversation | Ce tour » ; jamais mémorisé.
   const turnScope = useTurnScope(items)
   const scope = turnScope.scope
@@ -371,7 +374,8 @@ export function ChangesTab({
               : {}),
             added: file.added,
             removed: file.removed,
-            ...(file.unknown ? { unknown: true } : {})
+            ...(file.unknown ? { unknown: true } : {}),
+            ...(file.restored ? { restored: true } : {})
           }
         })
       : []
@@ -511,11 +515,7 @@ export function ChangesTab({
                 />
               )}
               {rows.length === 0 && scope === 'turn' ? (
-                <TurnEmpty
-                  running={running}
-                  restored={turnScope.restored}
-                  onSeeAll={() => turnScope.setScope('all')}
-                />
+                <TurnEmpty running={running} onSeeAll={() => turnScope.setScope('all')} />
               ) : rows.length === 0 ? (
                 <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
               ) : (

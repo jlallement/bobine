@@ -31,6 +31,11 @@ export interface ConversationFileChange {
    * 272). Le fichier compte comme modifié, sans diff ni totaux connus (`added`/`removed` à 0).
    */
   unknown?: true
+  /**
+   * Tout remis par « Annuler » (chasse 1.4, F8) : plus rien de l'agent dans le fichier. Gardé
+   * seulement sur demande (`keepRestored`, le panneau, qui le montre « remis ») ; sinon absent.
+   */
+  restored?: true
 }
 
 /**
@@ -91,7 +96,10 @@ function statsOf(change: TextChange): { added: number; removed: number } {
 }
 
 /** Fichiers modifiés par l'agent dans la conversation, dans l'ordre de leur première modification. */
-export function conversationChanges(items: readonly TranscriptItem[]): ConversationFileChange[] {
+export function conversationChanges(
+  items: readonly TranscriptItem[],
+  options: { keepRestored?: boolean } = {}
+): ConversationFileChange[] {
   const byPath = new Map<string, TextChange[]>()
   // Les modifications d'un sous-agent rangées sous sa carte comptent aussi (fiche 078).
   // Fichiers dont les modifications s'annulent (remis par « Annuler ») : ils sortent de la liste.
@@ -127,23 +135,36 @@ export function conversationChanges(items: readonly TranscriptItem[]): Conversat
       add(content.path, content.oldText ?? null, content.newText)
     }
   }
-  return [...byPath]
-    .map(([path, diffs]) => [path, diffs.filter((d) => d.oldText !== d.newText)] as const)
-    .filter(([path, diffs]) => diffs.length > 0 || !touched.has(path))
-    .map(([path, diffs]) => {
-      let added = 0
-      let removed = 0
-      for (const change of diffs) {
-        const stats = statsOf(change)
-        added += stats.added
-        removed += stats.removed
-      }
-      // Règle générique : seul un ancien texte nul est une création (convention de l'app, comme la
-      // carte d'outil, `createsFile`). Un `oldText: ""` d'un fichier constaté absent est déjà remis à
-      // `null` par le main (fiche 203) ; celui qui reste est un fichier vide existant réécrit.
-      if (diffs.length === 0) return { path, diffs, created: false, added, removed, unknown: true }
-      return { path, diffs, created: diffs[0]?.oldText === null, added, removed }
-    })
+  return [...byPath].flatMap(([path, all]): ConversationFileChange[] => {
+    const diffs = all.filter((d) => d.oldText !== d.newText)
+    // Tout remis : absent, ou gardé « remis » à sa place pour le panneau (F8).
+    if (diffs.length === 0 && touched.has(path)) {
+      return options.keepRestored
+        ? [
+            {
+              path,
+              diffs: [],
+              created: all[0]?.oldText === null,
+              added: 0,
+              removed: 0,
+              restored: true
+            }
+          ]
+        : []
+    }
+    let added = 0
+    let removed = 0
+    for (const change of diffs) {
+      const stats = statsOf(change)
+      added += stats.added
+      removed += stats.removed
+    }
+    // Règle générique : seul un ancien texte nul est une création (convention de l'app, comme la
+    // carte d'outil, `createsFile`). Un `oldText: ""` d'un fichier constaté absent est déjà remis à
+    // `null` par le main (fiche 203) ; celui qui reste est un fichier vide existant réécrit.
+    if (diffs.length === 0) return [{ path, diffs, created: false, added, removed, unknown: true }]
+    return [{ path, diffs, created: diffs[0]?.oldText === null, added, removed }]
+  })
 }
 
 /**

@@ -2442,8 +2442,7 @@
       "seeGit": "See the Git view",
       "waiting": "The agent hasn’t changed any file in this turn yet.",
       "none": "This turn changed no file with an editing tool.",
-      "seeAll": "See the whole conversation",
-      "allRestored": "Everything this turn changed has been put back: nothing from this turn is left in the files."
+      "seeAll": "See the whole conversation"
     },
     "allReverted": "Everything is put back: no change from the agent is left in the files.",
     "tooLargeDiff_one": "{{size}} file, {{lines}} diff line: a file over 512 KB is not shown right away beyond {{max}} lines.",

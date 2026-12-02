@@ -248,7 +248,7 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     ])
   })
 
-  it('tout ce que le tour avait modifié est remis : « Ce tour » le dit (F9)', async () => {
+  it('tout ce que le tour avait modifié est remis : la ligne « remis », et une phrase pour le compte (F8, F9)', async () => {
     const items = [
       ...TWO_TURNS().slice(0, 5),
       edit('/depot/README.md', 'v0\nv1\n', 'v0\nv1\nv2\n'),
@@ -264,8 +264,9 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     show(items)
     await waitFor(() => screen.getByTestId('turn-scope-turn'))
     fireEvent.click(screen.getByTestId('turn-scope-turn'))
-    expect(plain(screen.getByTestId('turn-empty').textContent)).toContain(
-      'Tout ce que ce tour avait modifié a été remis'
+    expect(file('README.md').dataset['reverted']).toBe('true')
+    expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
+      'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
     )
   })
 

@@ -19,19 +19,19 @@ export type ChangesScope = 'all' | 'turn'
 export function useTurnScope(items: readonly TranscriptItem[]) {
   const [scope, setScope] = useState<ChangesScope>('all')
   const turn = useMemo(() => lastTurn(items), [items])
-  const changes = useMemo(() => (turn ? conversationChanges(turn.items) : []), [turn])
+  const changes = useMemo(
+    () => (turn ? conversationChanges(turn.items, { keepRestored: true }) : []),
+    [turn]
+  )
   const commands = useMemo(() => (turn ? commandsIn(turn.items) : 0), [turn])
   const mark = useMemo(() => turnMark(turn), [turn])
-  // Un fichier de ce tour remis par « Annuler » (chasse 1.4, F8, F9).
-  const restored = !!turn?.items.some((item) => item.kind === 'notice' && !!item.restored)
   return {
     scope: turn ? scope : ('all' as const),
     setScope,
     turn,
     mark,
     changes,
-    commands,
-    restored
+    commands
   }
 }
 
@@ -141,27 +141,16 @@ export function TurnCommands({
 /** Rien d'édité dans ce tour : l'attente (tour en cours) ou le bilan, et le retour au tout. */
 export function TurnEmpty({
   running,
-  restored = false,
   onSeeAll
 }: {
   running: boolean
-  /** Ce que le tour avait modifié a été remis : le dire, pas « rien modifié » (F9). */
-  restored?: boolean
   onSeeAll?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
   return (
     <div className="side-panel-empty" data-testid="turn-empty">
       <FileDiff size={22} />
-      <p>
-        {t(
-          running
-            ? 'changes.turn.waiting'
-            : restored
-              ? 'changes.turn.allRestored'
-              : 'changes.turn.none'
-        )}
-      </p>
+      <p>{t(running ? 'changes.turn.waiting' : 'changes.turn.none')}</p>
       {onSeeAll && (
         <button type="button" className="turn-link" onClick={onSeeAll} data-testid="turn-see-all">
           {t('changes.turn.seeAll')}
