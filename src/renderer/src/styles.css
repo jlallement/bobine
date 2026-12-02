@@ -6385,7 +6385,9 @@ select.field-input:not([multiple]) {
   }
 
   .changes-row:hover .changes-actions,
-  .changes-row:focus-within .changes-actions,
+  /* Quand une action a le clavier, pas tout le bouton de la ligne : sinon « remis » était caché
+     dès que le focus revenait à la ligne (revue de l'incrément 2). */
+  .changes-actions:focus-within,
   .changes-row:has(.icon-button.active) .changes-actions {
     opacity: 1;
     pointer-events: auto;
