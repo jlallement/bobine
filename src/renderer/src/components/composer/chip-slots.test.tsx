@@ -48,5 +48,10 @@ describe('raison des réglages grisés au démarrage', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.getAttribute('aria-description')).toBe('L’agent démarre')
     expect(button.getAttribute('aria-label')).toBe('Réglages de la session')
+    // Même aspect grisé que `disabled`, sans le fond du survol.
+    expect(styles).toMatch(
+      /\.icon-button:disabled,\s*\.icon-button\[aria-disabled='true'\] \{\s*opacity: 0\.4;/
+    )
+    expect(styles).toMatch(/\.icon-button:hover:not\(:disabled, \[aria-disabled='true'\]\)/)
   })
 })

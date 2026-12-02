@@ -800,13 +800,15 @@ button.main-title-origin:hover {
   color: var(--text);
 }
 
-.icon-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled, [aria-disabled='true']),
 .icon-button[data-state='open'] {
   background: var(--surface-3);
   color: var(--text);
 }
 
-.icon-button:disabled {
+/* Grisé avec sa raison (`aria-disabled`, relecture I6) : même aspect que `disabled`, au survol aussi. */
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
   opacity: 0.4;
 }
 
