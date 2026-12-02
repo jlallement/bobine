@@ -66,7 +66,7 @@ export function ChangesViews({
           plutôt que de déborder du panneau (fiche 267 : « Actualiser » était hors du bord). */}
       <div className="changes-bar-actions">
         {view === 'git' && git?.branch && (
-          <span className="changes-branch" title={git.root}>
+          <span className="changes-branch" title={`${git.branch} · ${git.root}`}>
             {git.branch}
           </span>
         )}

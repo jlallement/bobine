@@ -132,19 +132,22 @@ export function filesSubjectLine(files: readonly CommitFile[], room = SUBJECT_MA
     ['remove', files.filter((f) => f.status === 'deleted')]
   ]
   let budget = NAMES_MAX
-  const parts: { verb: string; names: string[] }[] = []
+  const parts: { verb: string; names: string[]; left: number }[] = []
   for (const [verb, list] of groups) {
-    if (list.length === 0 || budget === 0) continue
+    if (list.length === 0) continue
     const names = list.slice(0, budget).map((f) => nameOf(f.path))
     budget -= names.length
-    parts.push({ verb, names })
+    parts.push({ verb, names, left: list.length - names.length })
   }
-  const shown = parts.reduce((n, p) => n + p.names.length, 0)
-  const rest = files.length - shown
-  const last = parts[parts.length - 1]
-  if (last && rest > 0) last.names.push(`${rest} more`)
-  const subject = parts.map((p) => `${p.verb} ${listed(p.names)}`).join(', ')
-  if (subject.length <= room) return subject
+  // « and N more » seulement pour des fichiers du même état que le dernier cité (chasse 1.4, F4) :
+  // jamais « add a, b, c and 2 more » quand les 2 sont modifiés ou supprimés.
+  const listedParts = parts.filter((p) => p.names.length > 0)
+  const last = listedParts[listedParts.length - 1]
+  const rest = parts.reduce((n, p) => n + p.left, 0)
+  const honest = rest === 0 || (last !== undefined && last.left === rest)
+  if (last && rest > 0 && honest) last.names.push(`${rest} more`)
+  const subject = listedParts.map((p) => `${p.verb} ${listed(p.names)}`).join(', ')
+  if (honest && subject.length <= room) return subject
   const verb = files.every(isNew)
     ? 'add'
     : files.every((f) => f.status === 'deleted')

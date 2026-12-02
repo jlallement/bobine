@@ -610,11 +610,8 @@
 .changes-tab:has(.git-view) {
   container: changestab / inline-size;
 }
-@container changestab (max-width: 340px) {
-  .changes-tab:has(.git-view) .changes-branch {
-    display: none;
-  }
-}
+/* F3 (chasse 1.4) : la branche n'est plus masquée à la largeur d'ouverture du panneau ; la barre
+   passant à la ligne, elle est coupée (points de suspension, nom entier en infobulle). */
 /* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
 @media (prefers-reduced-motion: reduce) {
   .git-push .spin {

@@ -418,10 +418,20 @@ function KeysOnce() {
       <span className="git-once-icon">
         <Keyboard size={12} aria-hidden />
       </span>
+      {/* Chaque geste d'un bloc (chasse 1.4, F1) : jamais « diff » seul sur la ligne suivante. */}
       <span className="grow">
-        <kbd>↑</kbd>
-        <kbd>↓</kbd> {t('changes.git.keys.browse')} · <kbd>{t('changes.git.keys.space')}</kbd>{' '}
-        {t('changes.git.keys.check')} · <kbd>→</kbd> {t('changes.git.keys.diff')}
+        <span className="git-nowrap">
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> {t('changes.git.keys.browse')}
+        </span>{' '}
+        ·{' '}
+        <span className="git-nowrap">
+          <kbd>{t('changes.git.keys.space')}</kbd> {t('changes.git.keys.check')}
+        </span>{' '}
+        ·{' '}
+        <span className="git-nowrap">
+          <kbd>→</kbd> {t('changes.git.keys.diff')}
+        </span>
       </span>
       <button
         type="button"
