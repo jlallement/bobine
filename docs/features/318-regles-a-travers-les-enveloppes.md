@@ -438,3 +438,15 @@ Preuve sous charge (douze `yes` en parallèle, arrêtés ensuite par leur PID, c
 `command-wrappers-hunt.test.ts` 20 fois (479 essais) : **0 échec** dans les deux sens. Rapports
 mesurés sous cette charge : 3,5 à 5,6 pour les lectures de la fiche 318, 15,5 pour la lecture
 quadratique de l'essai.
+
+**2026-12-02 — « échoue sous charge » (branche `1.4-hunt-flaky`).** L'échec signalé
+(« `${(` répété : moins de 50 ms », 54 à 63 ms mesurés) venait de branches de lot coupées
+avant 0c3f51ac (`1.4-312`, `1.4-316`, `1.4-319`) : l'ancienne borne absolue en temps écoulé.
+Sur `1.4`, elle est déjà remplacée par la croissance en temps processeur. Restait un risque de
+même nature : deux essais de `command-wrappers.test.ts` enchaînaient quatre mesures dans un seul
+essai, et leur temps écoulé s'additionnait sous la charge (7,5 s sur les 15 s du délai, à une
+charge de 61). Ils deviennent `it.each`, une mesure par essai : vérifications inchangées
+(rapport < 10, plafond de 500 ms en temps processeur, verdicts). Preuves : mutation
+`LIMIT = 1_000_000_000` dans `zsh-code.ts` → rouge (rapport 15,7, charge 58) ; sous une charge
+de 45 à 100, deux passages des trois fichiers de durée pendant un `verify`, verts, 3,3 s au plus
+par essai de lecture (7,5 s pour l'essai quadratique de la méthode, délai de 30 s).
