@@ -1757,6 +1757,25 @@ tr.diff-del {
   background: var(--diff-old);
 }
 
+/* Ligne très longue (code minifié, chasse 1.4, F13) : un extrait, le passage changé surligné. */
+.diff-table mark.diff-changed {
+  color: inherit;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 2px;
+}
+.diff-table .diff-long {
+  /* L'extrait passe à la ligne : il ne fait pas, à lui seul, la largeur du tableau. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-table .diff-cut {
+  color: var(--muted);
+}
+.diff-table .diff-whole-line {
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
 /* Rendu par fenêtre d'un long diff (chasse 1.4, F14) : repères sans hauteur, vides à la place des blocs loin de l'écran. */
 .diff-table tr.diff-window-mark {
   height: 0;

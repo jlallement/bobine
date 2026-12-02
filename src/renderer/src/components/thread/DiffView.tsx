@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { computeDiff, diffText, firstChangedLine, type DiffLine, type DiffRow } from '@shared/diff'
 import { diffSegments } from '@shared/display-cap'
+import { LONG_LINE, partners } from '@shared/long-line'
+import { LongLine } from './LongLine'
 import type { DiffNote } from '@shared/diff-notes'
 import { useTranslation } from 'react-i18next'
 import { useDisplayPath } from '../../presentation'
@@ -110,6 +112,8 @@ interface Draft {
 export function DiffView({ path, oldText, newText, bare, annotations, focus }: Props) {
   const { t } = useTranslation()
   const diff = useMemo(() => computeDiff(oldText, newText), [oldText, newText])
+  // Lignes très longues (code minifié, F13) : la ligne d'en face, pour centrer l'extrait.
+  const facing = useMemo(() => partners(diff.rows), [diff.rows])
   const editorAction = useContext(EditorContext)
   const isNew = oldText == null
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -313,7 +317,11 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
           <span className="diff-sign">
             {row.type === 'add' ? '+' : row.type === 'del' ? '−' : ' '}
           </span>
-          {row.text}
+          {row.text.length > LONG_LINE ? (
+            <LongLine text={row.text} other={facing.get(i)} />
+          ) : (
+            row.text
+          )}
         </td>
       </tr>
     ]

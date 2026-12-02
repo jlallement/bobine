@@ -805,6 +805,7 @@ export type FrResources = {
     readonly unchanged_other: '{{n}} lignes inchangées'
     readonly unchanged_many: '{{n}} lignes inchangées'
     readonly simplified: 'Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.'
+    readonly wholeLine: 'Afficher la ligne entière ({{n}} caractères)'
   }
   readonly terminalView: {
     readonly truncated: '… début de la sortie omis'

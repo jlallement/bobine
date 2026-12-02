@@ -755,7 +755,8 @@
     "empty": "No changes.",
     "unchanged_one": "{{n}} unchanged line",
     "unchanged_other": "{{n}} unchanged lines",
-    "simplified": "File changed too much for a line-by-line comparison: the old version is shown, then the new one."
+    "simplified": "File changed too much for a line-by-line comparison: the old version is shown, then the new one.",
+    "wholeLine": "Show the whole line ({{n}} characters)"
   },
   "terminalView": {
     "truncated": "… start of output omitted",

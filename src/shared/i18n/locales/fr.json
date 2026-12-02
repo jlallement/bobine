@@ -809,7 +809,8 @@
     "unchanged_one": "{{n}} ligne inchangée",
     "unchanged_other": "{{n}} lignes inchangées",
     "unchanged_many": "{{n}} lignes inchangées",
-    "simplified": "Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle."
+    "simplified": "Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.",
+    "wholeLine": "Afficher la ligne entière ({{n}} caractères)"
   },
   "terminalView": {
     "truncated": "… début de la sortie omis",
