@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commandParts, commandRuleVerdict } from './approval-rules'
 import { shellParts } from './shell-parts'
+import { growth, MAX_GROWTH, MAX_MS, repeated } from './linear-time.testing'
 
 /**
  * Chasse technique de la 1.4 (2026-12-02), suites de la fiche 318 : chaque contournement a été
@@ -204,26 +205,21 @@ describe('T4 : arch, xcrun et les lanceurs courants sont lus comme des enveloppe
   })
 })
 
+/**
+ * Pas de gel : la lecture reste linéaire (temps × 4 environ de 4 à 16 Ko, jamais × 16), sous un
+ * plafond large. Pas de seuil serré : la machine des essais peut être très chargée.
+ */
+function expectLinear(build: (size: number) => string): void {
+  const { ratio, largeMs } = growth(build, (command) => commandRuleVerdict(command, lists, '/w'))
+  expect(ratio).toBeLessThan(MAX_GROWTH)
+  expect(largeMs).toBeLessThan(MAX_MS)
+}
+
 describe('chasse 1.4 : lectures ajoutées sans gel', () => {
-  it.each([
-    ['a(', 8000],
-    ['${(', 5000],
-    ["$'\\", 5000],
-    ['<<<', 5000],
-    ['arch -arm64 ', 1300],
-    ['uv run ', 2000]
-  ] as const)('%s répété : moins de 50 ms', (chunk, times) => {
-    const command = chunk.repeat(times).slice(0, 16 * 1024)
-    // Le meilleur de dix, comme les essais de durée de la fiche 318 : la machine des essais peut
-    // être très chargée ; coût réel mesuré : 4 à 16 ms.
-    let best = Infinity
-    for (let n = 0; n < 10; n++) {
-      const started = performance.now()
-      commandRuleVerdict(command, lists, '/w')
-      best = Math.min(best, performance.now() - started)
-    }
-    expect(best).toBeLessThan(50)
-  })
+  it.each(['a(', '${(', "$'\\", '<<<', 'arch -arm64 ', 'uv run '])(
+    '%s répété : lecture linéaire',
+    (chunk) => expectLinear(repeated(chunk))
+  )
 })
 
 /**
@@ -316,17 +312,10 @@ describe('contre-revue de la chasse 1.4 : contournements', () => {
     ['*(', 'P:'],
     ['${(', 'j.'],
     ["a='$(x)'; ", 'a '],
-    ["$'\\", 'q']
-  ])('%s… répété sur 16 Ko : moins de 50 ms', (head, tail) => {
-    const command = `${head}${tail}`.repeat(4000).slice(0, 16 * 1024)
-    let best = Infinity
-    for (let n = 0; n < 10; n++) {
-      const started = performance.now()
-      commandRuleVerdict(command, lists, '/w')
-      best = Math.min(best, performance.now() - started)
-    }
-    expect(best).toBeLessThan(50)
-  })
+    ["$'\\", 'q'],
+    ["'x[$(", ''],
+    ['uvx -q ', 'rm ']
+  ])('%s%s répété : lecture linéaire', (head, tail) => expectLinear(repeated(`${head}${tail}`)))
 })
 
 /** Contre-revue 2 (2026-12-02) : les deux points mineurs laissés ouverts sur `b9e00030`. */
