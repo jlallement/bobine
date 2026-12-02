@@ -408,6 +408,7 @@ export function Transcript({
           item={item}
           last={item.id === lastUser}
           arrive={arrivals.has(item.id)}
+          first={item.kind === 'branch' && !items.some((i) => i.id < item.id && i.kind === 'user')}
           {...(messageActions
             ? {
                 busy: messageActions.busy,
@@ -492,10 +493,13 @@ const MessageItem = memo(function MessageItem({
   busy = false,
   refused = false,
   onEdit,
-  onOpenConversation
+  onOpenConversation,
+  first = false
 }: {
   item: Extract<TranscriptItem, { kind: 'user' | 'branch' }>
   last: boolean
+  /** Début d'une branche sans rien de repris au-dessus (branche du premier message). */
+  first?: boolean
   /** Message tout juste envoyé : il se pose (fiche 311, 6). */
   arrive?: boolean
   busy?: boolean
@@ -516,7 +520,8 @@ const MessageItem = memo(function MessageItem({
         <GitBranch size={14} />
         <span>
           {/* Titre de l'original : jamais ce que l'app a joint au message (fiche 125). */}
-          {t('transcript.branch.banner', {
+          {/* Branche du premier message : rien n'est repris au-dessus (chasse 1.4, n° 10). */}
+          {t(first ? 'transcript.branch.bannerFirst' : 'transcript.branch.banner', {
             title: stripAppContext(item.fromTitle) ?? item.fromTitle
           })}
           {files}
@@ -546,7 +551,7 @@ const MessageItem = memo(function MessageItem({
           className="msg-user-edit"
           autoFocus
           value={editing}
-          rows={Math.min(10, Math.max(2, editing.split('\n').length))}
+          // Hauteur du texte, lignes repliées comprises (`field-sizing`, chasse 1.4, n° 10).
           onChange={(e) => setEditing(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

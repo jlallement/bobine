@@ -8311,6 +8311,10 @@ select.settings-input:disabled {
   font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
   resize: vertical;
+  /* Haute comme son texte, lignes repliées comprises : jamais une ligne coupée (chasse 1.4). */
+  field-sizing: content;
+  min-height: calc(3lh + 20px);
+  max-height: calc(16lh + 20px);
 }
 .msg-user-edit:focus {
   outline: none;

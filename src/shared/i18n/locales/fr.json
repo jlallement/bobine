@@ -141,6 +141,7 @@
       "skipped_one": "{{count}} fichier modifié depuis, non touché.",
       "skipped_other": "{{count}} fichiers modifiés depuis, non touchés.",
       "banner": "Nouvelle branche de « {{title}} » : l’échange ci-dessus est repris, l’agent l’a reçu en contexte.",
+      "bannerFirst": "Nouvelle branche de « {{title}} » : elle repart de son premier message.",
       "restored_many": "{{count}} fichiers remis dans leur état d’alors.",
       "skipped_many": "{{count}} fichiers modifiés depuis, non touchés."
     },

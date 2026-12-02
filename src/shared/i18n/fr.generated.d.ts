@@ -143,6 +143,7 @@ export type FrResources = {
       readonly skipped_one: '{{count}} fichier modifié depuis, non touché.'
       readonly skipped_other: '{{count}} fichiers modifiés depuis, non touchés.'
       readonly banner: 'Nouvelle branche de « {{title}} » : l’échange ci-dessus est repris, l’agent l’a reçu en contexte.'
+      readonly bannerFirst: 'Nouvelle branche de « {{title}} » : elle repart de son premier message.'
       readonly restored_many: '{{count}} fichiers remis dans leur état d’alors.'
       readonly skipped_many: '{{count}} fichiers modifiés depuis, non touchés.'
     }
