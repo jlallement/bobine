@@ -6303,10 +6303,17 @@ select.field-input:not([multiple]) {
 .changes-bar-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   margin-left: auto;
-  min-width: 0;
+  /* Rétrécir d'abord (la branche se coupe), passer à la ligne seulement s'il reste moins que les
+     icônes et 6 caractères de branche : l'en-tête collé garde une rangée (chasse 1.4, F3). */
+  flex: 1 1 9rem;
+  min-width: min-content;
   max-width: 100%;
+}
+.changes-bar-actions .changes-branch {
+  min-width: 6ch;
 }
 .changes-bar-actions > button {
   flex-shrink: 0;

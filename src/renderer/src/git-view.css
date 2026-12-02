@@ -567,11 +567,6 @@
 }
 .changes-tab:has(.git-view) .changes-bar-actions {
   gap: 4px;
-  /* Rétrécir d'abord (la branche se coupe), passer à la ligne seulement s'il reste moins que les
-     icônes et 6 caractères de branche (F3 sans regonfler l'en-tête collé, `commit-choisi`). */
-  flex: 1 1 9rem;
-  justify-content: flex-end;
-  min-width: min-content;
 }
 
 /* Un élément amené à l'écran (clavier, lien) ne passe ni sous l'en-tête collé en haut, ni sous le
