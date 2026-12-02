@@ -76,6 +76,11 @@ la fenêtre rapide reste dans le menu Fichier.
 | @ | Joindre un fichier du dossier |
 | ↑ | Dans une zone vide, reprendre le dernier message en attente |
 | 1 à 9 | Choisir une réponse dans une question |
+| ↑ ↓ | Vue Git : parcourir les fichiers |
+| Espace | Vue Git : cocher le fichier |
+| → ← | Vue Git : déplier ou replier le diff |
+| ⌘A | Vue Git : cocher les fichiers affichés |
+| ⌘↩ | Vue Git : committer les fichiers cochés |
 <!-- /raccourcis:saisie -->
 
 Dans les menus `/` et `@` : ↑ et ↓ changent de ligne, ↩ ou ⇥ choisissent (⇥ complète une commande

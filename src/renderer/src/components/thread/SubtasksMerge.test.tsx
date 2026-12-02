@@ -326,15 +326,15 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     await waitFor(() =>
       expect(
         (screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement).disabled
       ).toBe(false)
     )
     const message = screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement
-    expect(message.value).toBe(
-      'docs: update README.md and note.txt\n\n- README.md\n- note.txt (new)'
-    )
+    expect(message.value).toBe('chore: add note.txt, update README.md')
     fireEvent.change(message, { target: { value: 'docs: notes de la mère' } })
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
     // Fiche 287 : un seul appel, le commit avec la fusion (le main committe après ses refus).
@@ -409,6 +409,8 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     await waitFor(() => screen.getByTestId('main-dirty'))
     fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
     fireEvent.click(
       screen
         .getAllByTestId('main-dirty-commit-file')
@@ -421,11 +423,11 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
       ).toBe(false)
     )
     const message = screen.getByTestId('main-dirty-commit-message') as HTMLTextAreaElement
-    expect(message.value).toBe('docs: update README.md\n\n- README.md')
+    expect(message.value).toBe('docs: update README.md')
     fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
     await waitFor(() =>
       expect(actions.start).toHaveBeenCalledWith('mere', ['a', 'b'], false, true, {
-        message: 'docs: update README.md\n\n- README.md',
+        message: 'docs: update README.md',
         files: ['README.md']
       })
     )

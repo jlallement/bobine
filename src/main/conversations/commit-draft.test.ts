@@ -160,14 +160,15 @@ describe('CommitDrafts (fiche 246)', () => {
     const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
     expect(isAgent(result)).toBe(true)
     if (!isAgent(result)) return
-    expect(result.message.split('\n')[0]).toBe('feat: update app.js, filters.js and 1 more')
-    // Ce que l'agent a reçu, d'après ce qu'il en dit.
-    expect(result.message).toContain('3 file(s)')
-    expect(result.message).toContain('user notes received')
-    expect(result.message).toContain('first request received')
-    expect(result.message).toContain('1 withheld')
+    // Le sujet seul dans le champ (fiche 312, D5).
+    expect(result.message).toBe('feat: update app.js, filters.js and 1 more')
+    // Ce que l'agent a reçu, d'après ce qu'il en dit dans le corps de sa réponse.
+    expect(result.reply).toContain('3 file(s)')
+    expect(result.reply).toContain('user notes received')
+    expect(result.reply).toContain('first request received')
+    expect(result.reply).toContain('1 withheld')
     // Le jeton de app.js et la clé du premier message : lignes masquées.
-    expect(result.message).toContain('2 redacted')
+    expect(result.reply).toContain('2 redacted')
     expect(result.withMemory).toBe(true)
     expect(result.agentLabel).toBeTruthy()
     expect(await noAgentLeft(pids, drafts)).toBe(1)
@@ -182,7 +183,7 @@ describe('CommitDrafts (fiche 246)', () => {
     const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
     expect(result).toMatchObject({ source: 'fallback', reason: 'timeout', timeoutMs: 2_500 })
     expect(Date.now() - started).toBeLessThan(6_000)
-    expect(result.message.split('\n')[0]).toBe('chore: update app.js, filters.js and .env')
+    expect(result.message).toBe('feat: add filters.js and .env, update app.js')
     expect(await noAgentLeft(pids, drafts)).toBe(1)
   })
 

@@ -10,6 +10,7 @@ import type { HintId, TipAction, TipId, TipsView } from './tips'
 import type { HelpTarget, HelpTopic } from './help-topics'
 import type { ScheduledTask, ScheduledTaskInput } from './schedule'
 import type { ResetPlan } from './fresh-start'
+import type { TurnMark } from './turns'
 import type { InstallOffer, InstallScope } from './install'
 import type {
   ExcludedPaths,
@@ -42,6 +43,7 @@ import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
 import type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
+import type { PushOutcome, PushState } from './git-push'
 import type { EditorInfo, EditorOpenOutcome } from './editors'
 import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
@@ -572,7 +574,11 @@ export interface IpcInvokeContract
    * Annule une modification de l'agent (fiche 043) : le fichier, désigné par le chemin d'un diff de
    * la conversation, revient à son état d'avant si rien ne l'a modifié depuis.
    */
-  'changes:revert': { args: [id: string, path: string]; result: RevertOutcome }
+  /** Fiche 320 : `turn` remet le fichier dans son état d'avant le dernier tour. */
+  'changes:revert': {
+    args: [id: string, path: string, scope?: 'all' | 'turn', shown?: TurnMark]
+    result: RevertOutcome
+  }
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */
   'git:status': { args: [id: string]; result: GitStatus | null }
   /** État du worktree d'une conversation pour la vue « Git » (fiche 110) ; `null` sans worktree. */
@@ -610,6 +616,18 @@ export interface IpcInvokeContract
   }
   /** Défait ce commit du dossier de `id`, s'il est encore le dernier et pas poussé. */
   'changes:undoCommit': { args: [id: string, hash: string]; result: undefined }
+  /**
+   * Fiche 312 (ADR-0081) : ce que la vue Git sait de la branche du dossier de `id`, sans réseau ;
+   * `null` pour une conversation en worktree (la barre du cycle pousse pour la PR).
+   */
+  'changes:pushState': { args: [id: string]; result: PushState | null }
+  /** « Pousser » : la branche vers sa branche suivie, sans forcer ; refus rendu, jamais levé. */
+  'changes:push': { args: [id: string]; result: PushOutcome }
+  /** « Publier la branche » : `git push -u` vers le seul distant ; `confirmed` pour `main`… */
+  'changes:publish': {
+    args: [id: string, request: { remote: string; branch: string; confirmed?: boolean }]
+    result: PushOutcome
+  }
   /** Abandonne une fusion arrêtée sur des conflits. */
   'worktree:mergeAbort': { args: [id: string]; result: undefined }
   /**
@@ -1040,6 +1058,9 @@ export const IPC_CHANNELS = [
   'worktree:undoCommit',
   'changes:commit',
   'changes:undoCommit',
+  'changes:pushState',
+  'changes:push',
+  'changes:publish',
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',

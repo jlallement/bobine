@@ -60,6 +60,10 @@ export function appCommitDrafts(deps: {
       return [...project, ...user]
     },
     enabled: () => settings.preferences().commitDraftEnabled,
+    style: () => {
+      const p = settings.preferences()
+      return { conventional: p.commitConventional, gitmoji: p.commitGitmoji }
+    },
     run,
     ...draftTimeout(process.env)
   })

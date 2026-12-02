@@ -1,7 +1,7 @@
 /**
- * « Committer d'abord » avec les fichiers à cocher (fiche 244) : la liste complète, toutes les
- * cases cochées au départ ; un fichier décoché ne part pas et le message ne le cite pas ; rien de
- * coché, rien ne part, et la raison est écrite.
+ * « Committer d'abord » avec les fichiers à cocher (fiches 244, 312) : la liste complète, rangée
+ * par état, rien de coché au départ ; seuls les cochés partent et le message ne cite qu'eux ; rien
+ * de coché, rien ne part, et la raison est écrite.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -48,52 +48,63 @@ function setup(files: readonly CommitFile[]) {
   return { onCommit, box, message, confirm, settled }
 }
 
-describe('« Committer d’abord » : fichiers à cocher (fiche 244)', () => {
-  it('la liste complète, toutes cochées ; longue, elle défile et se déplie', () => {
+describe('« Committer d’abord » : fichiers à cocher (fiches 244, 312)', () => {
+  it('la liste complète, rangée par état, rien de coché ; longue, « tout cocher » attend qu’elle soit dépliée', () => {
     const { box } = setup(FORTY)
     expect(screen.getAllByTestId('t-file')).toHaveLength(40)
-    expect(screen.getAllByTestId('t-check').every((c) => (c as HTMLInputElement).checked)).toBe(
-      true
+    expect(screen.getAllByTestId('t-check').some((c) => (c as HTMLInputElement).checked)).toBe(
+      false
     )
-    expect(plain(screen.getByTestId('t-count').textContent)).toBe('40 fichiers · tous cochés')
+    expect(screen.getAllByTestId('t-group').map((g) => g.textContent)).toEqual([
+      'Modifiés',
+      'Nouveaux'
+    ])
+    // Rangé par état : le `.env` (nouveau) après les 39 modifiés.
+    expect(screen.getAllByTestId('t-file').at(-1)?.dataset.path).toBe('.env')
+    expect(plain(screen.getByTestId('t-count').textContent)).toBe('40 fichiers · aucun coché')
     const list = screen.getByRole('list', { name: 'Fichiers à committer' })
     expect(list.classList.contains('scroll')).toBe(true)
+    const all = screen.getByTestId('t-check-all') as HTMLInputElement
+    expect(all.disabled).toBe(true)
     fireEvent.click(screen.getByTestId('t-expand'))
     expect(list.classList.contains('scroll')).toBe(false)
-    // Le `.env` est montré, coché, avec l'étiquette « secret ? ».
-    expect(box('.env').checked).toBe(true)
+    expect(all.disabled).toBe(false)
+    // Le `.env` est montré, décoché, avec l'étiquette « secret ? ».
+    expect(box('.env').checked).toBe(false)
     expect(screen.getAllByTestId('t-secret')).toHaveLength(1)
     expect(screen.getByTestId('t-secret').closest('li')?.dataset.path).toBe('.env')
   })
 
-  it('un fichier décoché ne part pas, et le message ne le cite pas', async () => {
+  it('le dossier est coupé au milieu, comme dans la vue Git (troisième revue de la fiche 312, R4)', () => {
+    setup([{ path: 'apps/desktop/src/renderer/components/Toolbar.tsx', status: 'untracked' }])
+    const dir = screen.getByTestId('t-dir')
+    // Le composant de la vue Git : le chemin entier en infobulle, la coupe mesurée au rendu.
+    expect(dir.dataset.full).toBe('apps/desktop/src/renderer/components/')
+    expect(dir.getAttribute('title')).toBe('apps/desktop/src/renderer/components/')
+  })
+
+  it('seuls les cochés partent, et le message ne cite qu’eux', async () => {
     const files: CommitFile[] = [
       { path: 'plan.md', status: 'modified' },
       { path: '.env', status: 'untracked' },
       { path: 'server/index.js', status: 'untracked' }
     ]
-    const { onCommit, box, message, confirm, settled } = setup(files)
-    await settled()
-    expect(message()).toContain('- .env (new)')
-    fireEvent.click(box('.env'))
-    expect(box('.env').checked).toBe(false)
+    const { onCommit, box, message, confirm } = setup(files)
+    expect(confirm().disabled).toBe(true)
+    fireEvent.click(box('plan.md'))
+    fireEvent.click(box('server/index.js'))
     expect(plain(screen.getByTestId('t-count').textContent)).toBe('3 fichiers · 2 sur 3 cochés')
     expect((screen.getByTestId('t-check-all') as HTMLInputElement).indeterminate).toBe(true)
+    await waitFor(() => expect(message()).toBe('feat: add index.js, update plan.md'))
     expect(message()).not.toContain('.env')
-    expect(message()).toContain('- plan.md')
     expect(screen.getByTestId('t-left').textContent).toBe('1 laissé(s)')
     fireEvent.click(confirm())
     expect(onCommit).toHaveBeenCalledWith(message(), ['plan.md', 'server/index.js'], 1)
   })
 
-  it('tout décoché : bouton désactivé, la raison est écrite ; la case de tête recoche tout', async () => {
-    const { onCommit, confirm, message, settled } = setup(FORTY)
-    await settled()
-    fireEvent.click(screen.getByTestId('t-check-all'))
-    expect(screen.getAllByTestId('t-check').some((c) => (c as HTMLInputElement).checked)).toBe(
-      false
-    )
-    expect(plain(screen.getByTestId('t-count').textContent)).toBe('40 fichiers · aucun coché')
+  it('rien de coché : bouton désactivé, la raison est écrite ; la case de tête coche tout', () => {
+    const files = FORTY.slice(0, 5)
+    const { onCommit, confirm, message } = setup(files)
     expect(confirm().disabled).toBe(true)
     expect(screen.getByTestId('t-blocked').textContent).toBe(
       'Cochez au moins un fichier à committer.'
@@ -102,6 +113,9 @@ describe('« Committer d’abord » : fichiers à cocher (fiche 244)', () => {
     fireEvent.click(confirm())
     expect(onCommit).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('t-check-all'))
+    expect(screen.getAllByTestId('t-check').every((c) => (c as HTMLInputElement).checked)).toBe(
+      true
+    )
     expect(confirm().disabled).toBe(false)
     expect(screen.queryByTestId('t-blocked')).toBeNull()
   })

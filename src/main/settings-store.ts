@@ -132,7 +132,7 @@ export class SettingsStore {
       costCapAmount: s.costCapAmount ?? DEFAULT_PREFERENCES.costCapAmount,
       costCapTokens: s.costCapTokens ?? DEFAULT_PREFERENCES.costCapTokens,
       memoryEnabled: s.memoryEnabled ?? DEFAULT_PREFERENCES.memoryEnabled,
-      commitDraftEnabled: s.commitDraftEnabled ?? DEFAULT_PREFERENCES.commitDraftEnabled,
+      ...commitPreferences(s),
       updateCheck: s.updateCheck ?? DEFAULT_PREFERENCES.updateCheck,
       askEveryCommand: s.askEveryCommand ?? DEFAULT_PREFERENCES.askEveryCommand,
       roundtableParticipants:
@@ -583,4 +583,19 @@ export class SettingsStore {
 function stalledOverride(env: NodeJS.ProcessEnv = process.env): number | undefined {
   const ms = Number(env['BOBINE_STALLED_COMMAND_MS'])
   return Number.isFinite(ms) && ms > 0 ? ms / 60_000 : undefined
+}
+
+/** Message de commit et vue Git (fiches 246, 312), valeurs par défaut comprises. */
+function commitPreferences(
+  s: Pick<Settings, 'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji' | 'gitKeysSeen'>
+): Pick<
+  Preferences,
+  'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji' | 'gitKeysSeen'
+> {
+  return {
+    commitDraftEnabled: s.commitDraftEnabled ?? DEFAULT_PREFERENCES.commitDraftEnabled,
+    commitConventional: s.commitConventional ?? DEFAULT_PREFERENCES.commitConventional,
+    commitGitmoji: s.commitGitmoji ?? DEFAULT_PREFERENCES.commitGitmoji,
+    gitKeysSeen: s.gitKeysSeen ?? DEFAULT_PREFERENCES.gitKeysSeen
+  }
 }

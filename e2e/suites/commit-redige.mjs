@@ -127,23 +127,31 @@ async function withMergeCard(scheme) {
         // La mère a travaillé dans le dossier principal, sans committer.
         work()
         await openGitView(ui)
-        const commitButton = `${ui.$('changes-commit')}?.innerText`
+        // Fiche 312 : rien de coché d'office ; « cocher les N » de chaque section, le pupitre.
+        const quick = `[...document.querySelectorAll('[data-testid=git-section-quick]')]`
         await ui.waitFor(
-          `${commitButton} === ${JSON.stringify(L('worktreeCycle.commit.actionCount', { count: 2 }))}`,
+          `document.querySelectorAll('[data-testid=changes-file]').length === 2`,
           15000
         )
         const before = pidsIn(pids)
-        await ui.click(ui.$('changes-commit'))
+        await ui.ev(`${quick}.forEach((b) => b.click()), true`)
+        // Le libellé du pupitre (revue B, 14) : les deux fichiers cochés.
+        await ui.waitFor(
+          `${ui.$('changes-commit-confirm')}?.innerText.startsWith(${JSON.stringify(L('changes.dock.commit', { count: 2 }))})`
+        )
         await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 15000)
         await ui.shot('246-message-redige')
         await draftAgentsGone(pids, before)
-        await ui.click(ui.$('changes-commit-cancel'))
+        // Tout décoché : le pupitre revient à sa phrase.
+        await ui.ev(`${quick}.forEach((b) => b.click()), true`)
+        await ui.waitFor(`!!${ui.$('changes-commit-empty')}`)
 
         // D4 : « Committer puis fusionner » depuis la carte, la vue Git restant ouverte. Le dossier
         // principal est modifié : la carte refuse la fusion d'avance (fiche 123).
         await ui.waitFor(`!!${ui.$('main-dirty')}`, 20000)
         await ui.reveal(ui.$('main-dirty-commit'))
         await ui.click(ui.$('main-dirty-commit'))
+        await ui.click(ui.$('main-dirty-commit-check-all'))
         await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
         await ui.click(ui.$('main-dirty-commit-confirm'))
         await ui.waitFor(
@@ -151,7 +159,7 @@ async function withMergeCard(scheme) {
           30000
         )
         // Sans « Actualiser » : la vue Git se relit d'elle-même (évènement `changes:gitChanged`).
-        await ui.waitFor(`!${ui.$('changes-commit')}`, 10000)
+        await ui.waitFor(`!document.querySelector('[data-testid=changes-file]')`, 10000)
         // La puce de branche sous la saisie aussi : plus de point « non commité ».
         await ui.waitFor(`${ui.$('git-branch')}?.dataset.dirty !== 'true'`, 10000)
         check(
@@ -159,7 +167,7 @@ async function withMergeCard(scheme) {
             git(workspace, 'log', '-2', '--format=%s').includes(
               'feat: update app.js and filters.js'
             ) &&
-            (await ui.ev(`!${ui.$('changes-commit')}`)) &&
+            (await ui.ev(`!document.querySelector('[data-testid=changes-file]')`)) &&
             (await ui.ev(`${ui.$('git-branch')}?.dataset.dirty !== 'true'`)),
           'D4 : après « Committer puis fusionner », la vue Git et la puce de branche sont à jour sans « Actualiser »'
         )

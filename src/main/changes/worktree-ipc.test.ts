@@ -64,6 +64,7 @@ function setup(
     })),
     shortHead: vi.fn(async () => 'f00ba12'),
     commitIn: vi.fn(async () => ({ hash: 'beef456', short: 'beef456' })),
+    inRepoQueue: vi.fn(<T>(_cwd: string, action: () => Promise<T>) => action()),
     undoCommitIn: vi.fn(async () => {}),
     merge: vi.fn(async () => ({ status: 'nothing' as const, base: 'main' })),
     mergeContinue: vi.fn(async (): Promise<MergeOutcome> => ({
@@ -533,10 +534,12 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       handlers['worktree:merge']('c1', { commit: { message: 'm', files: [''] } })
     ).toThrow('files')
     await handlers['worktree:merge']('c1', { stash: true, commit: { message: 'm', files: ['a'] } })
-    expect(cycle.commitMain).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      message: 'm',
-      files: ['a']
-    })
+    // E1 part avec le commit, revérifié dans la file du dépôt (seconde revue B, 3).
+    expect(cycle.commitMain).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'c1' }),
+      { message: 'm', files: ['a'] },
+      expect.any(Function)
+    )
     expect(cycle.merge).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
       stash: true
     })
@@ -561,6 +564,32 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       handlers['changes:commit']('c2', { message: 'm', files: [] as never })
     ).not.toThrow()
     await expect(handlers['changes:undoCommit']('c2', '')).rejects.toThrow('hash')
+  })
+
+  it('E1 (fiche 312) : commit refusé pendant un tour qui écrit dans le dossier, rien de commité', async () => {
+    const busy = { id: 'b', title: 'Au travail', workspace: '/autre/app/sous', status: 'busy' }
+    const { handlers, cycle } = setup({ others: [busy] })
+    await expect(handlers['changes:commit']('c2', { message: 'm', files: ['a'] })).rejects.toThrow(
+      t('worktreeCycle.error.turnRunning', { title: 'Au travail' })
+    )
+    expect(cycle.commitIn).not.toHaveBeenCalled()
+    // Un tour dans un autre dossier ne bloque rien.
+    const elsewhere = setup({ others: [{ ...busy, workspace: '/ailleurs' }] })
+    await elsewhere.handlers['changes:commit']('c2', { message: 'm', files: ['a'] })
+    expect(elsewhere.cycle.commitIn).toHaveBeenCalled()
+  })
+
+  it('E1 (fiche 312) : commit d’un worktree refusé pendant le tour de sa conversation', async () => {
+    const inside = { id: 'f', title: 'Fille', workspace: '/repo/.worktrees/x', status: 'busy' }
+    const { handlers, cycle } = setup({ others: [inside] })
+    await expect(handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })).rejects.toThrow(
+      t('worktreeCycle.error.turnRunning', { title: 'Fille' })
+    )
+    expect(cycle.commit).not.toHaveBeenCalled()
+    // La mère au travail dans le dossier principal ne bloque pas le commit du worktree.
+    const mother = setup({ others: [{ ...inside, workspace: '/repo' }] })
+    await mother.handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
+    expect(mother.cycle.commit).toHaveBeenCalled()
   })
 
   it('suivi de la PR (fiche 176) : canaux, options vérifiées, suivi après « Ouvrir une PR »', async () => {

@@ -48,6 +48,11 @@ export async function commitChoisiSuite(scheme) {
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`!!${ui.$('worktree-bar')}`)
         await ui.waitFor(`document.querySelectorAll('[data-testid=changes-file]').length === 2`)
+        // « cocher les N » de la section des modifiés, puis des nouveaux (fiche 312).
+        await ui.ev(
+          `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
+        )
+        await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(2)')`)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
         // Fiche 246 : le message est rédigé par l'agent (factice) ; le bouton attend sa réponse.
@@ -73,6 +78,16 @@ export async function commitChoisiSuite(scheme) {
         await ui.waitFor(`!!${ui.$('main-dirty')}`, 20000)
         await ui.click(ui.$('main-dirty-commit'))
         await ui.waitFor(`!!${ui.$('main-dirty-commit-chooser')}`)
+        // Fiche 312 : rien n'est coché d'office, et « tout cocher » attend la liste dépliée.
+        check(
+          await ui.ev(
+            `${ui.$('main-dirty-commit-confirm')}.disabled && ${ui.$('main-dirty-commit-check-all')}.disabled`
+          ),
+          '« Committer d’abord » : rien de coché, « tout cocher » grisé tant que la liste défile'
+        )
+        await ui.shot('312-committer-d-abord-rien-coche')
+        await ui.click(ui.$('main-dirty-commit-expand'))
+        await ui.click(ui.$('main-dirty-commit-check-all'))
         // Fiche 246 : l'agent factice rédige le message d'après les 40 fichiers cochés.
         await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
         const rows = `[...document.querySelectorAll('[data-testid=main-dirty-commit-file]')]`

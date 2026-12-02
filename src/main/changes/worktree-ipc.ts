@@ -28,6 +28,8 @@ import type { WorktreeInfo, Worktrees } from './worktrees'
 import { commitThenMerge } from './commit-then-merge'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
+import { FolderPush } from './folder-push'
+import { assertIdle, folderPushHandlers, type FolderPushChannel } from './folder-push-ipc'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
@@ -55,6 +57,7 @@ export interface WorktreeCycleDeps {
     | 'shortHead'
     | 'commitIn'
     | 'undoCommitIn'
+    | 'inRepoQueue'
     | 'merge'
     | 'mergeContinue'
     | 'markAgentResolution'
@@ -88,6 +91,8 @@ export interface WorktreeCycleDeps {
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
   trashed?: () => WorktreeInfo[]
+  /** « Pousser » et « Publier la branche » (fiche 312) ; absent : canaux indisponibles. */
+  push?: Pick<FolderPush, 'state' | 'push' | 'publish' | 'top'>
 }
 
 /** Branchement réel (`index.ts`) : `gh` cherché dans le PATH, commandes dans `agents.log`. */
@@ -148,9 +153,14 @@ export function worktreeCycleDeps(
   // Conversation mise à la corbeille, restaurée ou effacée : la liste des orphelins est à relire.
   const trash = profile?.trash
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
+  const push = new FolderPush(run, {
+    log,
+    queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
+  })
   return {
     cycle,
     prs,
+    push,
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
@@ -162,6 +172,7 @@ type WorktreeChannel =
   | Extract<keyof IpcHandlers, `worktree:${string}` | `pr:${string}`>
   | 'changes:commit'
   | 'changes:undoCommit'
+  | FolderPushChannel
 
 const str = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || !value) throw new Error(`Paramètre invalide : ${name}`)
@@ -309,9 +320,26 @@ export function worktreeHandlers(
             : { ...view, ...turn }
         })
     },
-    'worktree:commit': (id, request) => available().cycle.commit(target(id), parseCommit(request)),
+    'worktree:commit': (id, request) => {
+      const found = target(id)
+      const commit = parseCommit(request)
+      const { cycle, conversations } = available()
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, après une poussée ou une fusion en cours ;
+      // E1 vérifié là, au moment même.
+      return cycle.inRepoQueue(found.worktree.path, async () => {
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        return cycle.commit(found, commit)
+      })
+    },
     'worktree:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommit(target(id), str(hash, 'hash'))
+      const found = target(id)
+      const commit = str(hash, 'hash')
+      const { cycle, conversations } = available()
+      await cycle.inRepoQueue(found.worktree.path, () => {
+        // E1 (revue A, D3) : pas de « Défaire » pendant un tour qui écrit dans ce worktree.
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        return cycle.undoCommit(found, commit)
+      })
       return undefined
     },
     'worktree:merge': (id, options) => {
@@ -322,7 +350,9 @@ export function worktreeHandlers(
       const commit = commitOf(options)
       if (!commit) return recorded(found, () => available().cycle.merge(found, stash))
       assertNoTurn(found)
-      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash))
+      const { conversations } = available()
+      const idle = () => assertIdle(conversations.state().conversations, found.worktree.root)
+      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash, idle))
     },
     'worktree:mergeContinue': (id, options) => {
       const found = target(id)
@@ -436,11 +466,41 @@ export function worktreeHandlers(
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state(), ...(remote ? { remote } : {}) }
     },
-    'changes:commit': (id, request) => available().cycle.commitIn(folder(id), parseCommit(request)),
+    'changes:commit': async (id, request) => {
+      const place = folder(id)
+      const commit = parseCommit(request)
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, jamais pendant une poussée ; E1 vérifié
+      // là, au moment même : pas de commit pendant un tour qui écrit dans ce dépôt.
+      return cycle.inRepoQueue(place.cwd, async () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.commitIn(place, commit)
+      })
+    },
     'changes:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommitIn(folder(id), str(hash, 'hash'))
+      const place = folder(id)
+      const commit = str(hash, 'hash')
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
+      // Dans la file : une poussée en cours finit d'abord, et la garde de « Défaire » (commit déjà
+      // dans la branche suivie) lit l'état d'après elle (revue B, 2) ; E1 vérifié là (revue A, D3).
+      await cycle.inRepoQueue(place.cwd, () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.undoCommitIn(place, commit)
+      })
       return undefined
     },
+    ...folderPushHandlers(() => {
+      const { push, conversations } = available()
+      if (!push) throw new Error(t('ipc.unavailable.worktree'))
+      return {
+        push,
+        folderOf: (id) =>
+          conversations.worktreeOf(id) ? undefined : conversations.workspaceOf(id) || undefined,
+        conversations: () => conversations.state().conversations
+      }
+    }),
     'worktree:orphans': orphans,
     'worktree:removeOrphan': async (orphan) => {
       // Revérifié au moment de supprimer : la liste de l'interface a pu vieillir (restauration).

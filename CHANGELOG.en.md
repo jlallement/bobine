@@ -17,12 +17,17 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
   even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
   folder is gone, Bobine opens on the home screen and says so.
+- Changes › Git: nothing is checked for you any more. Files are grouped by status (Modified, New, Deleted) or by folder; clicking the name or the chevron expands the diff; “Check all”, “check all N” and ⌘A only check what is shown; a file that appears while you review is never checked, and “secret?” warns you when you commit. At the bottom, the desk suggests the message and “Commit”.
+- “Push” and “Publish branch” from Changes: the simple case in one click (tracked branch, or a single remote), never forcing or fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
+- Changes › Conversation: “Whole conversation | This turn”. “This turn” only shows what the agent’s last turn changed with its editing tools (the same count as the turn footer), says when commands may have written something else, and “Revert” there puts the file back to how it was before this turn, leaving earlier turns’ work alone.
+- Settings › General › Commit message: Conventional Commits (on) and gitmoji (off), with a preview. Bobine suggests the subject right away, in English, from the checked files; the agent’s message replaces it as long as you haven’t touched it.
 
 ### Fixes
 
 - Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
 - An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 - No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
+- Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
 
 ### Security
 

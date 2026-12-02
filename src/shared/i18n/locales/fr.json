@@ -891,7 +891,9 @@
       "unknown": "Conversation inconnue : {{id}}",
       "busyFolders": "L’agent répond encore : changez les dossiers de la conversation après sa réponse",
       "startingFolders": "L’agent démarre : réessayez quand il est prêt.",
-      "folderGoneAtSend": "Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation."
+      "folderGoneAtSend": "Le dossier de cette conversation n’existe plus : {{folder}}. Rien n’est parti. Remettez-le à sa place, ou continuez dans une nouvelle conversation.",
+      "turnChanged": "Un nouveau tour a commencé : rien n’a été annulé. Relisez « Ce tour », puis réessayez.",
+      "turnRunningRevert": "L’agent travaille encore : « Annuler » sous « Ce tour » attend la fin du tour. Rien n’a été annulé."
     },
     "newTitle": "Nouvelle conversation",
     "retired": {
@@ -923,6 +925,8 @@
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
       "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
+      "revertedTurn": "Modification annulée : {{file}} est revenu à son état d’avant ce tour.",
+      "revertedCreatedTurn": "Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.",
       "reopenFolderGone": "« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique."
     },
     "branchSuffix": "branche",
@@ -1218,8 +1222,21 @@
         "hidden_many": "{{count}} astuces masquées"
       },
       "commitDraft": {
-        "label": "Message de commit rédigé par l’agent",
-        "hint": "Une petite session à part, à chaque commit."
+        "label": "Rédigé par l’agent",
+        "hint": "Une session à part, à chaque commit ; sa réponse remplace la proposition non retouchée."
+      },
+      "commitMessage": {
+        "title": "Message de commit",
+        "conventional": {
+          "label": "Conventional Commits",
+          "hint": "Un type et une portée devant le sujet (feat(composer): …) ; sinon, une phrase simple."
+        },
+        "gitmoji": {
+          "label": "Gitmoji",
+          "hintAfterType": "Un émoji d’après le type, après les deux-points : accepté par commitlint.",
+          "hintFirst": "Un émoji d’après le type, en tête du message."
+        },
+        "preview": "Aperçu, pour un nouveau fichier dans composer/ :"
       }
     },
     "fontSize": {
@@ -1908,7 +1925,8 @@
     "commitDraft": "commit message git agent rédaction conventional commits mémoire",
     "updates": "mise à jour version nouvelle version github vérifier",
     "discussion": "discussion chat espace documents",
-    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic"
+    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic",
+    "commitMessage": "commit message git conventional commits gitmoji émoji type portée format"
   },
   "diagnostics": {
     "group": {
@@ -2357,7 +2375,163 @@
     "someNoTotals_other": "{{count}} sans totaux",
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
-    "someBinary_other": "{{count}} binaires"
+    "someBinary_other": "{{count}} binaires",
+    "push": {
+      "error": {
+        "nothing": "Plus rien à pousser : la branche n’est plus suivie, ou elle est déjà à jour.",
+        "changed": "La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.",
+        "confirm": "{{branch}} est une branche principale : la publication demande une confirmation.",
+        "worktree": "Dans un worktree, la barre du cycle pousse la branche avec sa PR.",
+        "redirected": "Cette branche ne se pousse pas d’ici : elle suit une autre branche que la sienne, ou un dépôt réglé à part. Rien n’a été envoyé. Actualisez la vue pour la commande à copier."
+      },
+      "button": "Pousser",
+      "ahead_one": "{{count}} commit à pousser vers <mono>{{upstream}}</mono>",
+      "ahead_many": "{{count}} commits à pousser vers <mono>{{upstream}}</mono>",
+      "ahead_other": "{{count}} commits à pousser vers <mono>{{upstream}}</mono>",
+      "busy": "Envoi vers <mono>{{upstream}}</mono>…",
+      "pushed": "Poussé vers <mono>{{upstream}}</mono>",
+      "published": "Publiée : <mono>{{upstream}}</mono>, suivie désormais",
+      "noUndo": "Après la poussée, « Défaire » n’est plus possible.",
+      "behind_one": "En retard d’un commit sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
+      "behind_many": "En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
+      "behind_other": "En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
+      "copy": "Copier",
+      "openTerminal": "Ouvrir le terminal",
+      "manual": "Pas de branche suivie, et plusieurs dépôts distants : publiez au terminal, sur celui que vous choisissez.",
+      "publish": {
+        "untracked": "<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant",
+        "existing": "<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie",
+        "button": "Publier sur {{remote}}",
+        "follow": "Suivre {{remote}}/{{branch}} et pousser",
+        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.",
+        "noteExisting": "<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.",
+        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.",
+        "confirmButton": "Publier {{branch}}",
+        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.",
+        "confirmButtonExisting": "Pousser {{branch}}"
+      },
+      "what": {
+        "push": "Poussée",
+        "publish": "Publication"
+      },
+      "refusal": {
+        "behind": "<strong>{{what}} refusée</strong> : <mono>{{upstream}}</mono> a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.",
+        "remote": "<strong>{{what}} refusée</strong> par le serveur (branche protégée, règle du dépôt). Sa réponse, en entier :",
+        "auth": "<strong>{{what}} refusée</strong> : git n’a pas pu s’authentifier. Bobine ne demande jamais d’identifiants ; poussez une fois depuis votre éditeur ou un terminal connecté.",
+        "ssh": "<strong>{{what}} refusée</strong> : le serveur a refusé la clé SSH. Poussez une fois depuis votre éditeur ou un terminal où la clé est chargée.",
+        "hook": "<strong>{{what}} arrêtée</strong> par le crochet <code>pre-push</code> du dépôt. Sa sortie, telle quelle :",
+        "network": "<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.",
+        "timeout": "<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.",
+        "other": "<strong>{{what}} refusée</strong>. La réponse de git, en entier :",
+        "local": "<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :"
+      },
+      "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, avec la commande qui la reprend, écrite en entier.",
+      "redirectedPublish": "Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.",
+      "configUnsafe": "Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :",
+      "configUnsafeAny": "Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas."
+    },
+    "git": {
+      "mode": {
+        "label": "Ranger par",
+        "state": "État",
+        "folder": "Dossier"
+      },
+      "picked_one": "<b>{{checked}}</b> sur {{total}} coché",
+      "picked_many": "<b>{{checked}}</b> sur {{total}} cochés",
+      "picked_other": "<b>{{checked}}</b> sur {{total}} cochés",
+      "nothingPicked": "rien de coché",
+      "since_one": "{{count}} changement depuis le dernier commit",
+      "since_many": "{{count}} changements depuis le dernier commit",
+      "since_other": "{{count}} changements depuis le dernier commit",
+      "news_one": "dont {{count}} nouveau",
+      "news_many": "dont {{count}} nouveaux",
+      "news_other": "dont {{count}} nouveaux",
+      "section": {
+        "modified": "Modifiés",
+        "new": "Nouveaux",
+        "deleted": "Supprimés"
+      },
+      "root": "(racine)",
+      "checkAll": "cocher les {{count}}",
+      "uncheckAll": "tout décocher",
+      "unfoldToCheck": "Dépliez pour cocher",
+      "noAll": "Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.",
+      "checkSection": "Cocher toute la section {{name}}",
+      "showDiff": "Afficher le diff de {{path}}",
+      "word": {
+        "new": "nouveau",
+        "deleted": "supprimé",
+        "renamed": "renommé"
+      },
+      "appeared": "apparu depuis",
+      "appearedHint": "Apparu pendant votre relecture : jamais coché d’office.",
+      "appearedNote_one": "{{count}} fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.",
+      "appearedNote_many": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.",
+      "appearedNote_other": "{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.",
+      "truncated": "{{shown}} premiers fichiers sur {{total}} : committez le reste depuis un terminal.",
+      "turn": "{{name}} écrit encore dans ce dossier : la liste peut changer.",
+      "keys": {
+        "browse": "parcourir",
+        "space": "Espace",
+        "check": "cocher",
+        "diff": "diff",
+        "close": "Ne plus montrer la légende du clavier"
+      },
+      "openTerminal": "Ouvrir le terminal",
+      "checkShown": "Tout cocher",
+      "uncheckShown": "Tout décocher",
+      "rowLabel": "Committer {{path}} : {{state}}, {{stats}}, {{marks}}",
+      "diffShown": "diff déplié",
+      "diffHidden": "diff replié",
+      "diffShownOf": "Diff de {{name}} déplié",
+      "diffHiddenOf": "Diff de {{name}} replié",
+      "rawLabel": "Réponse de git",
+      "allAppearedHint": "Apparus pendant votre relecture : à cocher un par un."
+    },
+    "dock": {
+      "empty": "Cochez les fichiers à committer : Bobine proposera le message.",
+      "commit_one": "Committer {{count}} fichier",
+      "commit_many": "Committer {{count}} fichiers",
+      "commit_other": "Committer {{count}} fichiers",
+      "secret_one": "{{names}} est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.",
+      "secret_many": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
+      "secret_other": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
+      "turnCommit": "{{name}} travaille encore dans ce dossier : committez à la fin de son tour.",
+      "turnPush": "{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.",
+      "format": {
+        "title": "Format : {{format}} — Réglages › Général",
+        "conventional": "Conventional Commits",
+        "gitmoji": "gitmoji",
+        "plain": "phrase simple"
+      },
+      "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
+      "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
+      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés."
+    },
+    "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
+    "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",
+    "revertedNoteTurn": "Remis dans son état d’avant ce tour : ce changement n’est plus dans le fichier.",
+    "turn": {
+      "scope": {
+        "label": "Modifications montrées",
+        "all": "Toute la conversation",
+        "turn": "Ce tour"
+      },
+      "since": "depuis {{time}}",
+      "sinceLast": "depuis le dernier message",
+      "yesterday": "hier, {{time}}",
+      "fromYou": "Depuis votre dernier message",
+      "fromBobine": "Depuis la dernière consigne de Bobine",
+      "fromOther": "Depuis le dernier message de « {{title}} »",
+      "running": "Tour en cours",
+      "commands_one": "Ce qu’une commande a écrit n’apparaît pas ici.",
+      "commands_many": "Ce que {{count}} commandes ont écrit n’apparaît pas ici.",
+      "commands_other": "Ce que {{count}} commandes ont écrit n’apparaît pas ici.",
+      "seeGit": "Voir la vue Git",
+      "waiting": "L’agent n’a encore modifié aucun fichier dans ce tour.",
+      "none": "Ce tour n’a modifié aucun fichier par un outil d’édition.",
+      "seeAll": "Voir toute la conversation"
+    }
   },
   "install": {
     "title": "Installer Bobine",
@@ -3227,6 +3401,22 @@
       },
       "recall": {
         "label": "Dans une zone vide, reprendre le dernier message en attente"
+      },
+      "gitBrowse": {
+        "label": "Vue Git : parcourir les fichiers"
+      },
+      "gitCheck": {
+        "keys": "Espace",
+        "label": "Vue Git : cocher le fichier"
+      },
+      "gitDiff": {
+        "label": "Vue Git : déplier ou replier le diff"
+      },
+      "gitCheckShown": {
+        "label": "Vue Git : cocher les fichiers affichés"
+      },
+      "gitCommit": {
+        "label": "Vue Git : committer les fichiers cochés"
       }
     }
   },
@@ -4178,7 +4368,9 @@
       "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "notInConflict": "« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.",
       "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.",
-      "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion."
+      "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.",
+      "rootCommit": "C’est le tout premier commit du dépôt : il ne peut pas être défait ici.",
+      "mergeCommit": "C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait."
     },
     "pr": {
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
@@ -4252,7 +4444,6 @@
         "drafting": "Rédaction par {{agent}}…",
         "seconds": "{{count}} s",
         "stop": "Arrêter",
-        "placeholder": "L’agent rédige le message d’après les fichiers cochés et la mémoire du projet.",
         "received_one": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichier et la mémoire du projet",
         "received_many": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet",
         "received_other": "Rédigé par {{agent}} en {{seconds}} s, d’après {{count}} fichiers et la mémoire du projet",
@@ -4272,7 +4463,9 @@
           "needsAction": "{{agent}} demande une action (connexion, licence ou confiance) : ouvrez la conversation, puis réessayez. Message déduit des fichiers.",
           "empty": "{{agent}} n’a rien répondu : message déduit des fichiers.",
           "tooLong": "La réponse de {{agent}} n’est pas un message de commit : message déduit des fichiers."
-        }
+        },
+        "keptYours": "{{agent}} a proposé un message ; le vôtre est gardé.",
+        "useAgent": "Utiliser sa proposition"
       }
     },
     "merge": {

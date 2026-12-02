@@ -475,6 +475,47 @@ export const INTERFACE_SHORTCUTS: readonly { keys: string; label: string }[] = [
     get label() {
       return t('shortcuts.interface.choice.label')
     }
+  },
+  // Vue Git de Modifications (fiche 312) : la légende montrée une fois, puis ici.
+  {
+    get keys() {
+      return displayKeys('↑ ↓')
+    },
+    get label() {
+      return t('shortcuts.interface.gitBrowse.label')
+    }
+  },
+  {
+    get keys() {
+      return t('shortcuts.interface.gitCheck.keys')
+    },
+    get label() {
+      return t('shortcuts.interface.gitCheck.label')
+    }
+  },
+  {
+    get keys() {
+      return displayKeys('→ ←')
+    },
+    get label() {
+      return t('shortcuts.interface.gitDiff.label')
+    }
+  },
+  {
+    get keys() {
+      return displayKeys('⌘A')
+    },
+    get label() {
+      return t('shortcuts.interface.gitCheckShown.label')
+    }
+  },
+  {
+    get keys() {
+      return displayKeys('⌘↩')
+    },
+    get label() {
+      return t('shortcuts.interface.gitCommit.label')
+    }
   }
 ]
 

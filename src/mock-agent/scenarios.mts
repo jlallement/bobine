@@ -19,6 +19,7 @@ import { discussionScenarios } from './scenarios-discussion.mts'
 import { skillsOfficeScenarios } from './scenarios-skills-office.mts'
 import { reviewScenarios } from './scenarios-relecture.mts'
 import { commitScenarios } from './scenarios-commit.mts'
+import { gitViewScenarios } from './scenarios-vue-git.mts'
 import { filesScenarios } from './scenarios-fichiers.mts'
 import { memoryScenarios } from './scenarios-memoire.mts'
 import { limitScenarios } from './scenarios-limites.mts'
@@ -3351,6 +3352,7 @@ export const scenarios: Record<string, Scenario> = {
   ...reviewScenarios,
   ...memoryScenarios,
   ...commitScenarios,
+  ...gitViewScenarios,
   // Vue des fichiers (fiche 271).
   ...filesScenarios,
   // Rôles (fiche 223) : délégation, rôle inconnu, lecture seule.

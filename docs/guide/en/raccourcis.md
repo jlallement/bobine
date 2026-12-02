@@ -74,6 +74,11 @@ already taken the shortcut, Bobine says so below the setting; Quick Entry stays 
 | @ | Attach a file from the folder |
 | ↑ | In an empty box, bring back the last queued message |
 | 1–9 | Choose an answer in a question |
+| ↑ ↓ | Git view: browse the files |
+| Space | Git view: check the file |
+| → ← | Git view: expand or collapse the diff |
+| ⌘A | Git view: check the files shown |
+| ⌘↩ | Git view: commit the checked files |
 <!-- /raccourcis:saisie -->
 
 In the `/` and `@` menus: ↑ and ↓ move between lines, ↩ or ⇥ choose (⇥ completes a command

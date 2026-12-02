@@ -48,6 +48,7 @@ import {
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts, toolError } from './git-text'
 import { RepoQueue } from './repo-queue'
+import { headOf, madeCommit, undoLastCommit } from './undo-commit'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -387,13 +388,22 @@ export class WorktreeCycle {
     return this.commitIn(this.place(target), request)
   }
 
-  /** « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. */
+  /**
+   * « Committer d'abord » (fiche 123) : ces fichiers, dans le dossier principal du dépôt. Dans la
+   * file du dépôt (seconde revue B, 3) : une fusion ou une mise de côté en cours est attendue, et
+   * `idle` (E1) est revérifié une fois la file obtenue. La fusion qui suit reprend la file à son
+   * tour : rien d'imbriqué.
+   */
   commitMain(
     target: CycleTarget,
-    request: { message: string; files: string[] }
+    request: { message: string; files: string[] },
+    idle?: () => void
   ): Promise<CommitOutcome> {
     const { root } = target.worktree
-    return this.commitIn({ id: target.id, workspace: root, cwd: root }, request)
+    return this.inRepoQueue(root, async () => {
+      idle?.()
+      return this.commitIn({ id: target.id, workspace: root, cwd: root }, request)
+    })
   }
 
   /** Committe les fichiers cochés (relatifs au dossier), et rien d'autre. */
@@ -423,14 +433,15 @@ export class WorktreeCycle {
     const staged = new Set(missing.filter((path) => !indexed.includes(gitRelative(cwd, path))))
     const toAdd = paths.filter((path) => !staged.has(path))
     if (toAdd.length) await this.exec(cwd, [...LITERAL, 'add', '-A', '--', ...toAdd], id)
+    const git = (args: string[]) => this.gitRun(cwd, args, id)
+    const before = await headOf(git)
     await this.exec(
       cwd,
       [...LITERAL, 'commit', '-q', '--only', '-m', message, '--', ...paths],
       id,
       60_000
     )
-    const hash = await this.exec(cwd, ['rev-parse', 'HEAD'], id)
-    return { hash, short: shortHash(hash) }
+    return madeCommit(git, before, paths, await this.exec(cwd, ['rev-parse', 'HEAD'], id))
   }
 
   /** Anciens chemins des renommages dont le nouveau chemin est choisi (`git status`). */
@@ -464,14 +475,8 @@ export class WorktreeCycle {
     keep?: { ref: string; error: string }
   ): Promise<void> {
     const { cwd, id } = place
-    const head = await this.exec(cwd, ['rev-parse', 'HEAD'], id)
-    if (head !== hash) throw new Error(t('worktreeCycle.error.notLast'))
     const guard = keep ?? (await this.upstream(cwd, id))
-    if (guard) {
-      const kept = await this.gitRun(cwd, ['merge-base', '--is-ancestor', hash, guard.ref], id)
-      if (kept.code === 0) throw new Error(guard.error)
-    }
-    await this.exec(cwd, ['reset', '-q', '--soft', 'HEAD~1'], id)
+    await undoLastCommit((args) => this.gitRun(cwd, args, id), hash, guard)
   }
 
   /** Branche suivie de la branche courante (`@{u}`), si elle en a une. */
@@ -568,7 +573,7 @@ export class WorktreeCycle {
    * avance en fast-forward. Les conflits restent dans le worktree.
    */
   merge(target: CycleTarget, options: { stash?: boolean } = {}): Promise<MergeOutcome> {
-    return this.serial(target, () => this.mergeNow(target, options))
+    return this.inRepoQueue(target.worktree.path, () => this.mergeNow(target, options))
   }
 
   private async mergeNow(target: CycleTarget, options: { stash?: boolean }): Promise<MergeOutcome> {
@@ -618,7 +623,7 @@ export class WorktreeCycle {
    * fusion est commitée, puis la base avance. Rend les fichiers où il reste des marqueurs.
    */
   mergeContinue(target: CycleTarget, options: { stash?: boolean } = {}): Promise<MergeOutcome> {
-    return this.serial(target, () => this.continueNow(target, options))
+    return this.inRepoQueue(target.worktree.path, () => this.continueNow(target, options))
   }
 
   private async continueNow(
@@ -738,11 +743,12 @@ export class WorktreeCycle {
     if (moved.code !== 0) throw new Error(t('worktreeCycle.error.baseMoved', { base }))
   }
 
-  /** Fusions d'un même dépôt l'une après l'autre (fiche 301), clé : le dossier git commun. */
-  private async serial<T>(target: CycleTarget, action: () => Promise<T>): Promise<T> {
-    const common = await this.gitRun(target.worktree.path, ['rev-parse', '--git-common-dir'])
-    const key = resolve(target.worktree.path, text(common.stdout) || target.worktree.root)
-    return this.queues.run(key, action)
+  /**
+   * File git du dépôt de `cwd`, clé : le dossier git commun. Les fusions d'un même dépôt l'une après
+   * l'autre (fiche 301) ; « Pousser » et « Publier » après elles, jamais en même temps (fiche 312).
+   */
+  inRepoQueue<T>(cwd: string, action: () => Promise<T>): Promise<T> {
+    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action)
   }
 
   /** Fusion arrêtée : fichiers en conflit, dont les conflits sans marqueurs indécis (fiche 301). */

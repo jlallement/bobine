@@ -17,12 +17,17 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
   lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
   largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
+- Modifications › Git : rien n’est plus coché d’office. Les fichiers sont rangés par état (Modifiés, Nouveaux, Supprimés) ou par dossier ; un clic sur le nom ou le chevron déplie le diff ; « Tout cocher », « cocher les N » et ⌘A ne cochent que ce qui est affiché ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous prévient au moment de committer. En bas, le pupitre propose le message et « Committer ».
+- « Pousser » et « Publier la branche » depuis Modifications : le cas simple d’un clic (branche suivie, ou un seul dépôt distant), sans jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec « Ouvrir dans » votre éditeur.
+- Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
+- Réglages › Général › Message de commit : Conventional Commits (activé) et gitmoji (désactivé), avec un aperçu. Bobine propose tout de suite le sujet, en anglais, d’après les fichiers cochés ; le message de l’agent le remplace tant que vous n’y avez pas touché.
 
 ### Corrections
 
 - Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
 - Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 - Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
+- Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 
 ### Sécurité
 

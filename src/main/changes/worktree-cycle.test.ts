@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { t } from 'i18next'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Run } from '../simulator/run'
 import { gitCommand } from '../git/git-queue'
 import { commitThenMerge } from './commit-then-merge'
@@ -375,6 +375,73 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(git(root, 'rev-parse', 'HEAD')).toBe(done.hash)
     expect(git(root, 'status', '--porcelain')).toBe('?? autre.txt')
     await expect(cycle.commitMain(target, { message: 'x', files: ['../x'] })).rejects.toThrow()
+  })
+
+  it('seconde revue B, 3 : « Committer d’abord » attend une fusion qui a mis de côté, puis committe', async () => {
+    const { root, target } = await setup()
+    // La fusion s'arrête juste après sa mise de côté, le temps que « Committer d'abord » parte.
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let stashed = false
+    let ranDuringStash = false
+    const run: Run = async (command, args, options) => {
+      if (stashed && !released && (args.includes('commit') || args.includes('add'))) {
+        ranDuringStash = true
+      }
+      const result = await gitCommand(command, args, options)
+      if (args[0] === 'stash' && args[1] === 'push') {
+        stashed = true
+        await gate
+      }
+      return result
+    }
+    let released = false
+    const cycle = new WorktreeCycle(run)
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
+    writeFileSync(join(root, 'notes.txt'), 'à garder\n')
+    const merging = cycle.merge(target, { stash: true })
+    // Sous charge (`verify` complet), la fusion met plus d'une seconde à mettre de côté.
+    await vi.waitFor(() => expect(stashed).toBe(true), { timeout: 15_000 })
+    const committing = cycle.commitMain(target, { message: 'feat: mère', files: ['README.md'] })
+    // Laisse à un commit hors de la file le temps de partir (il trouverait README.md mis de côté).
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    released = true
+    release()
+    expect(await merging).toMatchObject({ status: 'merged', stash: { restored: true } })
+    const done = await committing
+    expect(ranDuringStash).toBe(false)
+    expect(git(root, 'show', '--name-only', '--format=', done.hash)).toBe('README.md')
+    expect(readFileSync(join(root, 'notes.txt'), 'utf8')).toBe('à garder\n')
+  }, 30_000)
+
+  it('seconde revue B, 3 : E1 revérifié dans la file : un tour parti pendant l’attente refuse le commit', async () => {
+    const { root, target, cycle } = await setup()
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
+    const head = git(root, 'rev-parse', 'HEAD')
+    let busy = false
+    let inQueue = false
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    // La file est tenue avant que « Committer d'abord » n'y entre : il attend derrière.
+    const held = cycle.inRepoQueue(root, async () => {
+      inQueue = true
+      await gate
+      busy = true
+    })
+    await vi.waitFor(() => expect(inQueue).toBe(true))
+    const committing = cycle.commitMain(
+      target,
+      { message: 'feat: mère', files: ['README.md'] },
+      () => {
+        if (busy) throw new Error('tour en cours')
+      }
+    )
+    release()
+    await expect(committing).rejects.toThrow('tour en cours')
+    await held
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
   })
 
   it('fiche 287 : « Committer puis fusionner » — commit puis fusion, d’un seul geste', async () => {

@@ -19,6 +19,8 @@ import {
   previewBranch,
   revertChange
 } from './branching'
+import { lastTurn, turnMark } from '@shared/turns'
+import { t } from 'i18next'
 
 const end: AgentEvent = { type: 'turn-end', stopReason: 'end_turn' }
 const reply = (text: string): AgentEvent => ({
@@ -178,6 +180,160 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     const again = await revertChange(transcript.items, a, root)
     expect(again).toMatchObject({ outcome: 'unchanged', notice: { level: 'info' } })
     await expect(revertChange(transcript.items, join(root, 'autre.txt'), root)).rejects.toThrow()
+  })
+
+  it('fiche 320, zéro perte : « Annuler » sous « Ce tour » garde le travail du tour précédent', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    const g = join(root, 'g.txt')
+    writeFileSync(f, 'v0\nv1\nv2\n')
+    writeFileSync(g, 'créé ce tour')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0\n', 'v0\nv1\n'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      edit('t2', f, 'v0\nv1\n', 'v0\nv1\nv2\n'),
+      edit('t3', g, null, 'créé ce tour'),
+      end
+    )
+    expect(
+      await revertChange(transcript.items, f, root, 'turn', turnMark(lastTurn(transcript.items)))
+    ).toEqual({
+      outcome: 'restored',
+      notice: {
+        level: 'info',
+        message: { key: 'conversations.notice.revertedTurn', params: { file: 'f.txt' } }
+      }
+    })
+    // Le travail du premier tour reste.
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+    // Créé pendant ce tour : supprimé, et dit comme tel.
+    expect(
+      await revertChange(transcript.items, g, root, 'turn', turnMark(lastTurn(transcript.items)))
+    ).toMatchObject({
+      outcome: 'restored',
+      notice: { message: { key: 'conversations.notice.revertedCreatedTurn' } }
+    })
+    expect(existsSync(g)).toBe(false)
+    // Ensuite, sous « Toute la conversation » : le fichier n'est plus celui que le fil a laissé ;
+    // dans le doute, rien n'est touché (jamais de perte), et l'avis le dit.
+    expect((await revertChange(transcript.items, f, root)).outcome).toBe('conflict')
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+  })
+
+  it('fiche 320 (revue B, 9) : la borne affichée diffère de celle du main : refus, rien d’écrit', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'v2')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0', 'v1'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      edit('t2', f, 'v1', 'v2'),
+      end
+    )
+    await expect(revertChange(transcript.items, f, root, 'turn', { rank: 0 })).rejects.toThrow(
+      t('conversations.error.turnChanged')
+    )
+    await expect(revertChange(transcript.items, f, root, 'turn')).rejects.toThrow()
+    expect(readFileSync(f, 'utf8')).toBe('v2')
+  })
+
+  // Revue A, 3a : les avis `local` n'existent que dans le fil du renderer ; l'index du tour y est
+  // plus grand que dans le main, le rang est le même.
+  const local = (message: string) =>
+    ({ type: 'notice', level: 'info', message, local: true }) as AgentEvent
+
+  it('fiche 320 (revue A, R7) : un avis local plus haut dans le fil du renderer : annulé quand même', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'b')
+    const second = { type: 'user-message', text: 't2', at: 2000 } as const
+    const renderer = build(
+      { type: 'user-message', text: 't1', at: 1000 },
+      local('Fichier introuvable'),
+      end,
+      second,
+      edit('2', f, 'a', 'b'),
+      end
+    )
+    const main = build(
+      { type: 'user-message', text: 't1', at: 1000 },
+      end,
+      second,
+      edit('2', f, 'a', 'b'),
+      end
+    )
+    expect(lastTurn(renderer.items)?.start).not.toBe(lastTurn(main.items)?.start)
+    const shown = turnMark(lastTurn(renderer.items))
+    expect(shown).toEqual({ rank: 1, at: 2000 })
+    expect((await revertChange(main.items, f, root, 'turn', shown)).outcome).toBe('restored')
+    expect(readFileSync(f, 'utf8')).toBe('a')
+  })
+
+  it('fiche 320 (revue A, R8) : un renderer resté sur le tour d’avant ne désigne jamais le suivant', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'c')
+    // Renderer : deux avis locaux au tour 0, puis le tour 1 (a→b), fini, affiché.
+    const renderer = build(
+      { type: 'user-message', text: 't0' },
+      local('x'),
+      local('y'),
+      end,
+      { type: 'user-message', text: 't1' },
+      edit('1', f, 'a', 'b'),
+      end
+    )
+    // Main : le tour 1, puis le tour 2 (b→c) ; les index des deux débuts coïncident.
+    const main = build(
+      { type: 'user-message', text: 't0' },
+      end,
+      { type: 'user-message', text: 't1' },
+      edit('1', f, 'a', 'b'),
+      end,
+      { type: 'user-message', text: 't2' },
+      edit('2', f, 'b', 'c'),
+      end
+    )
+    expect(lastTurn(renderer.items)?.start).toBe(lastTurn(main.items)?.start)
+    await expect(
+      revertChange(main.items, f, root, 'turn', turnMark(lastTurn(renderer.items)))
+    ).rejects.toThrow(t('conversations.error.turnChanged'))
+    expect(readFileSync(f, 'utf8')).toBe('c')
+  })
+
+  it('fiche 320 (revue A, 3a) : même rang, autre heure de message : refus, rien d’écrit', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'b')
+    const main = build({ type: 'user-message', text: 't1', at: 1000 }, edit('1', f, 'a', 'b'), end)
+    for (const shown of [{ rank: 0, at: 999 }, { rank: 0 }]) {
+      await expect(revertChange(main.items, f, root, 'turn', shown)).rejects.toThrow(
+        t('conversations.error.turnChanged')
+      )
+    }
+    expect(readFileSync(f, 'utf8')).toBe('b')
+  })
+
+  it('fiche 320 : un fichier que ce tour n’a pas modifié n’est pas annulable sous « Ce tour »', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branche-'))
+    const f = join(root, 'f.txt')
+    writeFileSync(f, 'v1')
+    const transcript = build(
+      { type: 'user-message', text: 'Premier tour' },
+      edit('t1', f, 'v0', 'v1'),
+      end,
+      { type: 'user-message', text: 'Second tour' },
+      reply('Rien à faire.'),
+      end
+    )
+    await expect(
+      revertChange(transcript.items, f, root, 'turn', turnMark(lastTurn(transcript.items)))
+    ).rejects.toThrow()
+    expect(readFileSync(f, 'utf8')).toBe('v1')
   })
 
   // Fiche 299 : le dossier `d` est un lien vers l'extérieur ; l'annulation ne touche pas dehors.
