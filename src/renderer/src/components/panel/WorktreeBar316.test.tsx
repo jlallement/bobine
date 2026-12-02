@@ -554,10 +554,26 @@ describe('revue C v4 (V1, V3) et revue B v4 (N1, N3)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
   })
 
-  it('N1 : relecture arrivée avant le clic, avec une autre empreinte : « a changé », le premier clic relit', async () => {
-    const shown = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
-    bar(shown, { info: vi.fn(async () => ({ ...shown, lossPrint: 'bbbbbbbb' })) })
+  it('relecture arrivée avant tout geste, qui ajoute une perte : montrée directement, sans « a changé »', async () => {
+    const shown = view({ merged: true, ahead: 0, lossPrint: 'aaaaaaaa' })
+    bar(shown, { info: vi.fn(async () => ({ ...shown, dirty: 1, lossPrint: 'bbbbbbbb' })) })
     fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    await screen.findByTestId('worktree-cleanup-loss')
+    expect(screen.queryByTestId('worktree-cleanup-changed')).toBeNull()
+    expect(screen.queryByTestId('worktree-cleanup-reread')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'bbbbbbbb' }))
+  })
+
+  it('N1 : relecture arrivée après un geste dans la question, qui ajoute : « a changé », le premier clic relit', async () => {
+    const shown = view({ merged: true, ahead: 0, lossPrint: 'aaaaaaaa' })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(shown, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.pointerDown(screen.getByTestId('worktree-cleanup-ask'))
+    answer({ ...shown, dirty: 1, lossPrint: 'bbbbbbbb' })
     await screen.findByTestId('worktree-cleanup-reread')
     expect(screen.queryByTestId('worktree-cleanup-confirm')).toBeNull()
     fireEvent.click(screen.getByTestId('worktree-cleanup-reread'))

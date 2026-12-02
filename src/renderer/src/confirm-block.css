@@ -87,3 +87,8 @@
 .orphan-row > .confirm-block {
   flex: 1 1 100%;
 }
+
+/* Enveloppe de la question de « Nettoyer » (fiche 316) : elle écoute les gestes, sans boîte à elle. */
+.cleanup-question {
+  display: contents;
+}

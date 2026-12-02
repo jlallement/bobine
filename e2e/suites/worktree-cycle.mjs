@@ -299,27 +299,60 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(refresh)
         await ui.click(ui.$('worktree-cleanup'))
         await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
-        // Fiche 316 : ouverte sur la vue de la barre d'avant la relecture (le fichier pas encore vu),
-        // la question dit « a changé » et attend « Relire » ; la relecture montre alors la perte.
-        await ui.waitFor(
-          `!!${ui.$('worktree-cleanup-loss')} || !!${ui.$('worktree-cleanup-reread')}`,
-          10000
-        )
-        if (await ui.ev(`!!${ui.$('worktree-cleanup-reread')}`))
-          await ui.click(ui.$('worktree-cleanup-reread'))
+        // Fiche 316 : la barre peut dater de juste avant « Actualiser » ; la relecture faite à
+        // l'ouverture, arrivée avant tout geste, s'affiche directement : la perte, sans « a changé ».
         const lossSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-loss')}`, 10000).then(
           () => true,
           () => false
         )
+        const saidChanged = await ui.ev(
+          `!!${ui.$('worktree-cleanup-changed')} || !!${ui.$('worktree-cleanup-reread')}`
+        )
         await ui.shot('115b-worktree-nettoyer-non-commite')
-        check(lossSaid, '« Nettoyer » avec un fichier non commité : la perte est dite')
+        check(
+          lossSaid && !saidChanged,
+          '« Nettoyer » avec un fichier non commité : la perte est dite, directement, sans « a changé »'
+        )
         check(
           await ui.ev(`document.activeElement === ${ui.$('worktree-cleanup-keep')}`),
           '« Nettoyer » avec un fichier non commité : « Garder » par défaut'
         )
+        // La vue change APRÈS l'ouverture : la question le dit, sans action qui efface, et « Relire »
+        // montre la nouvelle perte.
+        writeFileSync(join(worktreePath, 'brouillon-2.txt'), 'à garder aussi\n')
+        await ui.click(refresh)
+        const changedSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-reread')}`, 10000).then(
+          () => true,
+          () => false
+        )
+        const changedSafe =
+          changedSaid &&
+          (await ui.ev(
+            `!!${ui.$('worktree-cleanup-changed')} && !${ui.$('worktree-cleanup-confirm')} && !${ui.$('worktree-cleanup-loss')}`
+          ))
+        await ui.shot('316-nettoyer-a-change')
+        if (changedSaid) await ui.click(ui.$('worktree-cleanup-reread'))
+        const reread = await ui
+          .waitFor(
+            `${ui.$('worktree-cleanup-loss')}?.innerText.includes('2') && !!${ui.$('worktree-cleanup-confirm')}`,
+            10000
+          )
+          .then(
+            () => true,
+            () => false
+          )
+        check(
+          changedSafe && reread,
+          '« Nettoyer » : la vue change après l’ouverture — « a changé », rien à effacer avant « Relire », puis la nouvelle perte'
+        )
         await ui.click(ui.$('worktree-cleanup-keep'))
-        check(existsSync(join(worktreePath, 'brouillon.txt')), 'Garder : le fichier est là')
+        check(
+          existsSync(join(worktreePath, 'brouillon.txt')) &&
+            existsSync(join(worktreePath, 'brouillon-2.txt')),
+          'Garder : les fichiers sont là'
+        )
         rmSync(join(worktreePath, 'brouillon.txt'))
+        rmSync(join(worktreePath, 'brouillon-2.txt'))
         await ui.click(refresh)
 
         // Nettoyage : conversation archivée, worktree et branche supprimés.

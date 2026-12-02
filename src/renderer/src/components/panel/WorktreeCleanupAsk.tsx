@@ -248,18 +248,23 @@ export function CleanupQuestion({
   // Revue B v4 N3 : une seule confirmation à la fois (double clic pendant la relecture).
   const [confirming, setConfirming] = useState(false)
   const fresh = useRef<Promise<WorktreeCycleView | null> | null>(null)
+  // Un geste dans la question (pointeur, clavier, confirmation) : après lui, une relecture qui
+  // ajoute quelque chose ne remplace plus ce qui est montré sous les yeux (« a changé »).
+  const touched = useRef(false)
   useEffect(() => {
     let alive = true
     const read = window.api.worktree.info(conversationId).catch(() => null)
     fresh.current = read
     void read.then((view) => {
       if (!alive || !view || view.lossPrint === opened.lossPrint) return
-      // Revue B v4 N1 : une relecture qui ne fait que retirer remplace la vue ; sinon, la question
-      // dit « a changé » et attend « Relire ».
+      // Revue B v4 N1 : une relecture qui ne fait que retirer remplace la vue ; arrivée avant tout
+      // geste, elle la remplace aussi (la vue de la barre datait de l'ouverture : rien n'a changé
+      // depuis, pour la personne). Sinon, la question dit « a changé » et attend « Relire ». La
+      // garde reste au clic : l'empreinte de ce qui est montré est vérifiée côté main.
       setShown((now) =>
         now.view !== opened
           ? now
-          : onlyLess(view, opened)
+          : !touched.current || onlyLess(view, opened)
             ? { ...now, view }
             : { ...now, next: view }
       )
@@ -270,6 +275,7 @@ export function CleanupQuestion({
   }, [conversationId, opened])
   const onConfirm = async () => {
     if (confirming) return
+    touched.current = true
     setConfirming(true)
     try {
       const view = await fresh.current
@@ -287,15 +293,20 @@ export function CleanupQuestion({
     }
   }
   const liveMoved = live.lossPrint !== shown.base && live.lossPrint !== shown.view.lossPrint
+  const touch = () => {
+    touched.current = true
+  }
   return (
-    <WorktreeCleanupAsk
-      info={shown.view}
-      stale={!!shown.next || liveMoved}
-      remoteToo={remoteToo}
-      busy={busy || confirming}
-      onKeep={onClose}
-      onConfirm={() => void onConfirm()}
-      onReread={() => setShown({ view: shown.next ?? live, base: live.lossPrint })}
-    />
+    <div className="cleanup-question" onPointerDownCapture={touch} onKeyDownCapture={touch}>
+      <WorktreeCleanupAsk
+        info={shown.view}
+        stale={!!shown.next || liveMoved}
+        remoteToo={remoteToo}
+        busy={busy || confirming}
+        onKeep={onClose}
+        onConfirm={() => void onConfirm()}
+        onReread={() => setShown({ view: shown.next ?? live, base: live.lossPrint })}
+      />
+    </div>
   )
 }
