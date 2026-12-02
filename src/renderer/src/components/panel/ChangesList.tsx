@@ -110,7 +110,7 @@ export function ChangesFileList({
                 <span className="changes-dir">{dir}</span>
               </button>
               <span className="changes-stats">
-                {row.unknown ? (
+                {row.restored ? null : row.unknown ? (
                   <span className="muted">{t('changes.unknownBadge')}</span>
                 ) : row.added === null ? (
                   <span className="muted">{t('changes.binaryBadge')}</span>

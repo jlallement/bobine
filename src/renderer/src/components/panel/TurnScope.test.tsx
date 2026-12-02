@@ -267,6 +267,8 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     await waitFor(() => screen.getByTestId('turn-scope-turn'))
     fireEvent.click(screen.getByTestId('turn-scope-turn'))
     expect(file('README.md').dataset['reverted']).toBe('true')
+    // Rien de l'agent n'y reste : « remis », sans « +0 −0 » (liste avant relecture, I8).
+    expect(plain(file('README.md').querySelector('.changes-stats')?.textContent)).toBe('')
     expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
       'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
     )
