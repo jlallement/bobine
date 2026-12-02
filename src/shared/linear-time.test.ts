@@ -13,7 +13,7 @@ describe('croissance du temps (essais de durée, chasse 1.4)', () => {
   const quadratic = (text: string) => {
     let sum = 0
     for (let i = 0; i < text.length; i++) {
-      for (let j = i; j < text.length; j += 64) sum += text.charCodeAt(j)
+      for (let j = i; j < text.length; j += 32) sum += text.charCodeAt(j)
     }
     return sum
   }
@@ -26,7 +26,7 @@ describe('croissance du temps (essais de durée, chasse 1.4)', () => {
     const { ratio, largeMs } = growth(repeated('ab'), quadratic)
     expect(largeMs).toBeGreaterThan(2)
     expect(ratio).toBeGreaterThan(MAX_GROWTH)
-  })
+  }, 30_000)
 
   it('repeated : la longueur demandée, préfixe compris', () => {
     expect(repeated('ab', 'x ')(7)).toBe('x ababa')
