@@ -112,3 +112,23 @@ describe('lignes mémoïsées (F14)', () => {
     expect(onCheck).toHaveBeenCalledWith(['a.txt'], true)
   })
 })
+
+describe('nom d’un fichier (fiche 312, 2b)', () => {
+  it('court : d’un seul tenant ; long : coupé au milieu, fin et extension gardées', () => {
+    const { again } = setup()
+    const long = 'src/services/accounts/accountSynchronizer.ts'
+    again([], [], [f('a.txt'), f(long)])
+    const name = (path: string) =>
+      within(
+        screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
+      ).getByTestId('changes-name')
+    expect(name('a.txt').children).toHaveLength(1)
+    expect(name('a.txt').textContent).toBe('a.txt')
+    expect([...name(long).children].map((s) => s.textContent)).toEqual([
+      'accountSynchro',
+      'nizer.ts'
+    ])
+    // Le lecteur d'écran entend le nom entier.
+    expect(name(long).getAttribute('aria-label')).toBe('accountSynchronizer.ts')
+  })
+})

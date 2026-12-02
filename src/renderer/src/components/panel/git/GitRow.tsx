@@ -200,14 +200,21 @@ function RowView({
           className="git-name"
           tabIndex={-1}
           title={shown}
+          // Nom d'un seul tenant pour le lecteur d'écran : le coupé au milieu est fait de deux boîtes.
+          aria-label={name}
           onClick={() => actions.toggle(file.path)}
           data-testid="changes-name"
         >
-          {/* Coupé au milieu, la fin et l'extension gardées (« account…sync.ts », 2b, revue UX 1). */}
-          <span className="git-name-stem">
-            {name.slice(0, Math.max(0, name.length - NAME_TAIL))}
-          </span>
-          <span className="git-name-tail">{name.slice(Math.max(0, name.length - NAME_TAIL))}</span>
+          {/* Un nom long est coupé au milieu, sa fin et son extension gardées (« account…sync.ts »,
+              2b, revue UX 1) ; un nom court reste d'un seul tenant (texte copié, `innerText`). */}
+          {name.length > SPLIT_FROM ? (
+            <>
+              <span className="git-name-stem">{name.slice(0, name.length - NAME_TAIL)}</span>
+              <span className="git-name-tail">{name.slice(name.length - NAME_TAIL)}</span>
+            </>
+          ) : (
+            <span className="git-name-stem">{name}</span>
+          )}
         </button>
         {mode === 'state' ? (
           <MiddleCut className="git-dir" text={dir} testid="changes-dir" />
@@ -373,6 +380,8 @@ function useWholeCounts(active: boolean) {
 
 /** Caractères gardés en fin de nom (l'extension et ce qui la précède). */
 const NAME_TAIL = 8
+/** Au-delà, le nom peut ne pas tenir à la largeur d'ouverture : il est coupé au milieu. */
+const SPLIT_FROM = 20
 
 /**
  * Un diff qu'on lit mal à la largeur d'ouverture (2b) : plus de 200 lignes changées, ou une ligne
