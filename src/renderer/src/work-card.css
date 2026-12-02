@@ -444,6 +444,13 @@
   font-size: 12.5px;
   padding-left: 21px;
 }
+/* Mise de côté restée dans git stash (chasse 1.4 dev, F2) : dite en ambre, commande comprise. */
+.work-merge-row.warn {
+  color: var(--warn);
+  font-size: 12.5px;
+  padding-left: 21px;
+  overflow-wrap: anywhere;
+}
 .work-merge-row .spin {
   color: var(--role, var(--accent));
 }

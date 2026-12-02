@@ -110,12 +110,6 @@
   color: var(--warn);
 }
 
-/* « Nettoyer » qui perdrait des fichiers non commités (N1) : dit en clair, avant les boutons. */
-.worktree-cleanup-loss {
-  color: var(--warn);
-  font-weight: 500;
-}
-
 /* Fiche 312 (Q5) : les fichiers rangés par état, comme la vue Git. */
 .commit-chooser-list .commit-chooser-group {
   padding: 6px 8px 2px;

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { gitCommand, queuedGit } from '../git/git-queue'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { ConversationManager } from './manager'
 
 const managers: ConversationManager[] = []
@@ -59,12 +59,15 @@ function app() {
     args: [MOCK_AGENT_ENTRY, '--scenario', 'echo', '--delay', '2', '--store', join(root, 'store')],
     env: {}
   }
-  const worktrees = new Worktrees(queuedGit(gitCommand))
+  // Comme l'app : le gestionnaire dit quels worktrees servent encore (fiche 316).
+  const worktrees = new Worktrees(queuedGit(gitCommand), 'git', {
+    held: (): HeldWorktree[] => manager.heldWorktrees()
+  })
   const archived: string[] = []
   worktrees.beforeRemove = async (info) => {
     archived.push(info.path)
   }
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [profile],
     settingsFile: join(root, 'settings.json'),
     conversationsDir: join(root, 'conversations'),
@@ -102,7 +105,9 @@ describe('« Nettoyer » pendant un tour (fiche 301)', () => {
     await ready(id)
     const long = manager.prompt(id, '/scenario lent')
     await waitFor(() => status(id) === 'busy')
-    expect(() => manager.leaveWorktree(id)).toThrow()
+    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
+    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
+    expect(() => manager.canLeaveWorktree(id)).toThrow()
     const after = manager.view(id).summary
     expect(after.workspace).toBe(view.summary.workspace)
     expect(after.workspace).not.toBe(repo)
@@ -124,7 +129,9 @@ describe('« Nettoyer » pendant un tour (fiche 301)', () => {
     expect(manager.view(id).summary.archived).toBe(true)
     expect(manager.worktreeOf(id)).toBeNull()
     // Une seconde fois : plus de worktree, refus clair.
-    expect(() => manager.leaveWorktree(id)).toThrow()
+    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
+    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
+    expect(() => manager.canLeaveWorktree(id)).toThrow()
   })
 })
 
@@ -149,7 +156,9 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     await ready(id)
     await manager.prompt(id, 'Bonjour')
     writeFileSync(join(view.summary.workspace, 'brouillon.txt'), 'x\n')
-    await manager.delete(id, { removeWorktree: true })
+    // Fiche 316 : la modification annoncée par la boîte part avec la confirmation.
+    const seen = (await manager.worktreeStatus(id))?.print
+    await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
     expect(archived).toHaveLength(1)
     expect(existsSync(view.summary.workspace)).toBe(false)
   })
@@ -174,7 +183,8 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     await manager.prompt(id, 'Bonjour')
     commit(view.summary.workspace, 'travail.txt')
     expect(await manager.worktreeStatus(id)).toMatchObject({ ahead: 1 })
-    await manager.delete(id, { removeWorktree: true, worktreeLost: 1 })
+    const seen = (await manager.worktreeStatus(id))?.print
+    await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
     expect(existsSync(view.summary.workspace)).toBe(false)
     expect(git(repo, 'branch', '--list', 'bobine/*')).toBe('')
   })

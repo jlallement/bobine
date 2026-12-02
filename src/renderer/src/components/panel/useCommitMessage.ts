@@ -8,6 +8,7 @@ import type { CommitDraftPlace } from '@shared/commit-draft'
 import type { Preferences } from '@shared/preferences'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { useCommitDraft } from './useCommitDraft'
+import { keepMessage, keptMessageOf } from './git/view-memory'
 
 /** Ce que le message de commit lit des réglages (fiche 312) : le format, la rédaction par l'agent. */
 export interface CommitPrefs {
@@ -60,39 +61,59 @@ export function useCommitPrefs(): CommitPrefs {
  *
  * `startDelayMs` : la rédaction part quand les cases n'ont pas bougé depuis ce délai (pupitre, où
  * l'on coche un fichier après l'autre) ; jamais relancée ensuite sans clic, chaque rédaction coûte.
+ *
+ * `remember` (pupitre de la vue Git, F21) : la retouche et la réponse de l'agent survivent au
+ * démontage, par conversation ; `forget` les laisse (après un commit).
  */
 export function useCommitMessage(
   conversationId: string,
   files: readonly CommitFile[],
   place: CommitDraftPlace,
-  startDelayMs = 0
+  startDelayMs = 0,
+  remember = false
 ) {
   const prefs = useCommitPrefs()
-  const draft = useCommitDraft(conversationId, files, place)
+  const memory = remember && conversationId ? `${place}:${conversationId}` : undefined
+  const draft = useCommitDraft(conversationId, files, place, memory)
   const { state, start, stale } = draft
   // Retouche de l'utilisateur. Elle survit au départ automatique de la rédaction (différé, revue
   // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa
   // proposition » la laisse : `resets` compte ces clics. `during` : retouchée avant toute réponse.
   const [resets, setResets] = useState(0)
+  const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
+  // `files` : les cochés au moment de la retouche ; d'autres depuis, c'est dit (I8).
   const [retouched, setRetouched] = useState<{
     resets: number
     text: string
     during: boolean
-  } | null>(null)
+    files: string
+  } | null>(() => {
+    const kept = memory ? keptMessageOf(memory) : undefined
+    return kept ? { resets: 0, ...kept } : null
+  })
   const edited = retouched?.resets === resets ? retouched.text : null
+  useEffect(() => {
+    if (memory)
+      keepMessage(
+        memory,
+        edited === null
+          ? null
+          : { text: edited, during: !!retouched?.during, files: retouched?.files ?? '' }
+      )
+  }, [memory, edited, retouched?.during, retouched?.files])
   const drafting = state?.status === 'drafting'
   const answered = state?.status === 'done'
   const setEdited = (text: string) =>
     setRetouched((before) => ({
       resets,
       text,
-      during: before?.resets === resets ? before.during : !answered
+      during: before?.resets === resets ? before.during : !answered,
+      files: key
     }))
   const restart = () => {
     setResets((n) => n + 1)
     start()
   }
-  const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const startable = !state && files.length > 0 && !!conversationId && prefs.draft
   useEffect(() => {
     if (!startable) return
@@ -121,6 +142,8 @@ export function useCommitMessage(
     prefs,
     message,
     edited: edited !== null,
+    /** Le message retouché a été écrit pour d'autres cochés (liste avant relecture, I8). */
+    editedStale: edited !== null && !!retouched && retouched.files !== key,
     /** Le champ montre la réponse de l'agent (ni retouchée, ni remplacée par la proposition). */
     agentShown: edited === null && !!agent,
     setEdited,
@@ -128,6 +151,14 @@ export function useCommitMessage(
     /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */
     waiting: waiting ? agent : undefined,
     useAgent: () => setRetouched(null),
+    /**
+     * Après un commit ou « Défaire » : la retouche et la rédaction sont laissées, la prochaine
+     * sélection part de la proposition et a sa propre rédaction (chasse dev 1.4, F3).
+     */
+    forget: () => {
+      setRetouched(null)
+      draft.reset()
+    },
     restart
   }
 }

@@ -30,7 +30,8 @@ const ERRORS: [string, string][] = [
   ['./components/panel/SimulatorTab.tsx', 'data-testid="simulator-error"'],
   ['./components/panel/AndroidTab.tsx', 'data-testid="android-error"'],
   ['./components/panel/ChildrenView.tsx', 'className="browser-error"'],
-  ['./components/panel/WorktreeCleaned.tsx', 'data-testid="worktree-cleaned-error"'],
+  // `WorktreeCleaned.tsx` retiré par la fiche 316 (ADR-0083 : plus de suppression distante, plus
+  // d'erreur de suppression distante à dire).
   ['./components/thread/WorkGroupFold.tsx', 'data-testid="work-group-fold-error"'],
   ['./components/panel/ChangesList.tsx', 'className="browser-error"'],
   ['./components/panel/ReviewFileDiff.tsx', 'className="browser-error"'],

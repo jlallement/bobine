@@ -8,6 +8,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitChanges, GitFileChange } from '@shared/changes'
 import type { PushOutcome, PushState } from '@shared/git-push'
+import type { CommitCheck } from '@shared/commit-check'
 import type { CommitOutcome } from '@shared/worktree-cycle'
 import type { EditorAction } from '../../../useEditor'
 import { GitView } from './GitView'
@@ -55,6 +56,8 @@ function setup(
     prefs?: { commitConventional: boolean; commitGitmoji: boolean; commitDraftEnabled: boolean }
     /** Ce que rend le commit (par défaut, un commit ordinaire). */
     committed?: Partial<CommitOutcome>
+    /** Ce que trouve la vérification avant le commit (par défaut, rien). */
+    check?: CommitCheck
   } = {}
 ) {
   const commit = vi.fn(async (): Promise<CommitOutcome> => ({
@@ -63,6 +66,9 @@ function setup(
     ...options.committed
   }))
   const undoCommit = vi.fn(async () => undefined)
+  const commitCheck = vi.fn(
+    async (): Promise<CommitCheck> => options.check ?? { unmerged: [], markers: [] }
+  )
   // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
   // en avance (comme le main le relirait).
   let current: PushState | null = options.push ?? null
@@ -94,7 +100,7 @@ function setup(
   })
   window.api = {
     ...api,
-    changes: { commit, undoCommit, pushState, push, publish },
+    changes: { commit, undoCommit, pushState, push, publish, commitCheck },
     commit: { draft, stop: async () => undefined },
     ...(prefs
       ? {
@@ -135,6 +141,8 @@ function setup(
   return {
     ...utils,
     commit,
+    commitCheck,
+    draft,
     undoCommit,
     push,
     publish,
@@ -165,8 +173,11 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
       screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
     ).toBe(false)
     expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
+    // La branche, en tête de la ligne : affichée seulement quand le panneau est étroit et que la
+    // barre n'a plus sa place (CSS, chasse 1.4, F3).
+    expect(screen.getByTestId('git-sub-branch').textContent).toBe('main · ')
     expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
-      '6 changements depuis le dernier commit · +24 −15'
+      'main · 6 changements depuis le dernier commit · +24 −15'
     )
     expect(plain(screen.getByTestId('changes-commit-empty').textContent)).toBe(
       'Cochez les fichiers à committer : Bobine proposera le message.'
@@ -213,6 +224,10 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(quick.textContent).toBe('tout décocher')
     fireEvent.click(quick)
     expect(box('notes.md').checked).toBe(false)
+    // Une section d'un seul fichier : pas « cocher les 1 » (chasse 1.4, F2).
+    expect(within(section('state:deleted')).getByTestId('git-section-quick').textContent).toBe(
+      'cocher le fichier'
+    )
   })
 
   it('une section de plus de 20 lignes est repliée : « cocher les N » et sa case grisés (D3)', () => {
@@ -312,6 +327,12 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
       '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
     )
+    // La case de la section dit qu'un fichier n'est pas coché (chasse 1.4, F6).
+    const sectionBox = within(section('state:new')).getByTestId(
+      'git-section-check'
+    ) as HTMLInputElement
+    expect(sectionBox.checked).toBe(false)
+    expect(sectionBox.indeterminate).toBe(true)
   })
 
   it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
@@ -561,6 +582,84 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
   })
 
+  it('cases changées après la rédaction : la ligne dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5)', async () => {
+    setup({
+      prefs: { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true },
+      drafted: { source: 'agent', message: 'feat: tidy the package' }
+    })
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(box('src/app.js'))
+    const line = () => plain(screen.getByTestId('changes-commit-draft').textContent)
+    await waitFor(() =>
+      expect(line()).toMatch(/^Les fichiers cochés ont changé : le message est celui de Bobine/)
+    )
+    expect(field().value).toBe('chore: update package.json and app.js')
+    fireEvent.change(field(), { target: { value: 'chore: à la main' } })
+    expect(line()).toMatch(/^Les fichiers cochés ont changé depuis la rédaction/)
+  })
+
+  it('après un commit, la sélection suivante a sa rédaction sans clic (chasse dev 1.4, F3)', async () => {
+    const prefs = { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true }
+    const { draft } = setup({
+      prefs,
+      drafted: { source: 'agent', message: 'feat: tidy the package' }
+    })
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    fireEvent.click(box('package.json'))
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-undo')
+    fireEvent.click(box('notes.md'))
+    await waitFor(() => expect(draft).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
+    expect(plain(screen.queryByTestId('changes-commit-draft')?.textContent)).not.toMatch(
+      /ont changé/
+    )
+    // « Défaire » aussi : les fichiers revenus ont leur rédaction.
+    fireEvent.click(box('notes.md'))
+    fireEvent.click(screen.getByTestId('changes-commit-undo'))
+    await screen.findByText(/Commit défait/)
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(draft).toHaveBeenCalledTimes(3), { timeout: 4000 })
+  })
+
+  it('HEAD détachée : dit, « Committer » grisé, « Committer quand même » (chasse dev 1.4, F6)', async () => {
+    const { commit } = setup({ git: { root: '/depot', head: 'abc123', files: FILES } })
+    fireEvent.click(box('package.json'))
+    const warn = await screen.findByTestId('changes-commit-detached')
+    expect(plain(warn.textContent)).toMatch(/^HEAD détachée : ce commit ne sera sur aucune branche/)
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId('changes-commit-detached-anyway') as HTMLButtonElement).disabled
+      ).toBe(false)
+    )
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    expect(plain(screen.getByTestId('changes-commit-confirm').getAttribute('title'))).toBe(
+      'HEAD détachée : confirmez par « Committer quand même ».'
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-detached-anyway'))
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
+  })
+
+  it('un message retouché pour d’autres cochés : c’est dit, « Reprendre la proposition » (liste I8)', async () => {
+    setup()
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json'))
+    fireEvent.change(field(), { target: { value: 'chore: package (relu)' } })
+    expect(screen.queryByTestId('changes-commit-edited-stale')).toBeNull()
+    fireEvent.click(box('src/app.js'))
+    expect(plain(screen.getByTestId('changes-commit-edited-stale').textContent)).toMatch(
+      /^Les fichiers cochés ont changé depuis votre retouche/
+    )
+    expect(field().value).toBe('chore: package (relu)')
+    fireEvent.click(screen.getByTestId('changes-commit-use-proposal'))
+    expect(field().value).toBe('chore: update package.json and app.js')
+    expect(screen.queryByTestId('changes-commit-edited-stale')).toBeNull()
+  })
+
   it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {
     const { unmount } = setup()
     fireEvent.click(box('package.json'))
@@ -633,6 +732,192 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     rerenderWith(repo(FILES, { head: 'p0' }))
     expect(screen.queryByTestId('git-appeared')).toBeNull()
     expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
+  })
+
+  it('cases et message retouché survivent à un aller-retour hors de la vue (chasse 1.4, F21)', async () => {
+    const { unmount } = setup()
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('src/app.js'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json and app.js'))
+    fireEvent.change(field(), { target: { value: 'chore: update package.json and app.js (relu)' } })
+    unmount()
+    // « Conversation », l'onglet Session ou le panneau masqué : la vue est démontée, puis revient.
+    setup()
+    expect(box('package.json').checked).toBe(true)
+    expect(box('src/app.js').checked).toBe(true)
+    expect(plain(screen.getByTestId('git-picked').textContent)).toMatch(/^2 sur 6 cochés/)
+    expect(field().value).toBe('chore: update package.json and app.js (relu)')
+    expect(screen.queryByTestId('changes-commit-empty')).toBeNull()
+    expect(screen.queryByTestId('git-dropped')).toBeNull()
+  })
+
+  it('au retour, un coché parti est décoché et c’est dit ; un apparu le reste, jamais coché (F21)', () => {
+    const { unmount, rerenderWith } = setup()
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('src/app.js'))
+    rerenderWith(repo([...FILES, f('src/new.js', 'untracked')]))
+    expect(within(row('src/new.js')).getByTestId('git-appeared')).toBeTruthy()
+    unmount()
+    // Pendant l'absence : src/app.js remis en état ailleurs, src/late.js écrit.
+    const now = [
+      ...FILES.filter((x) => x.path !== 'src/app.js'),
+      f('src/new.js', 'untracked'),
+      f('src/late.js', 'untracked')
+    ]
+    setup({ git: repo(now) })
+    expect(box('package.json').checked).toBe(true)
+    expect(plain(screen.getByTestId('git-dropped').textContent)).toBe(
+      'app.js n’a plus de modification : décoché.'
+    )
+    expect(within(row('src/new.js')).queryByTestId('git-appeared')).toBeTruthy()
+    expect(box('src/new.js').checked).toBe(false)
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('src/new.js').checked).toBe(false)
+    // Un geste efface la phrase.
+    expect(screen.queryByTestId('git-dropped')).toBeNull()
+  })
+
+  it('un coché qui disparaît la vue ouverte : décoché, et c’est dit (F21)', () => {
+    const { rerenderWith } = setup()
+    fireEvent.click(box('src/app.js'))
+    rerenderWith(repo(FILES.filter((x) => x.path !== 'src/app.js')))
+    expect(screen.getByTestId('git-dropped')).toBeTruthy()
+    rerenderWith(repo(FILES))
+    expect(box('src/app.js').checked).toBe(false)
+  })
+
+  it('après un commit, le retour ne recoche rien et le message repart de la proposition (F21)', async () => {
+    const { unmount } = setup()
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json'))
+    fireEvent.change(field(), { target: { value: 'chore: à la main' } })
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    // La vue restée ouverte : le prochain message ne reprend pas la retouche du commit fait.
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(field().value).toBe('chore: update app.js'))
+    fireEvent.click(box('src/app.js'))
+    unmount()
+    setup()
+    expect(
+      screen.getAllByTestId('changes-check').every((b) => !(b as HTMLInputElement).checked)
+    ).toBe(true)
+    fireEvent.click(box('notes.md'))
+    await waitFor(() => expect(field().value).toBe('docs: add notes.md'))
+  })
+
+  it('un fichier non fusionné : « En conflit » en tête, commit refusé, « Ouvrir dans » (chasse dev, F2)', async () => {
+    const open = vi.fn()
+    const conflict = { ...f('todo.js'), conflict: true as const }
+    const { commit } = setup({
+      git: repo([conflict, ...FILES]),
+      editor: { name: 'VS Code', open }
+    })
+    expect(screen.getAllByTestId('git-section')[0]?.dataset.key).toBe('state:conflict')
+    expect(within(row('todo.js')).getByTestId('git-conflict')).toBeTruthy()
+    fireEvent.click(box('package.json'))
+    await screen.findByTestId('changes-commit-message')
+    expect(plain(screen.getByTestId('changes-commit-conflict').textContent)).toMatch(
+      /^todo\.js est en conflit : rien ne peut être committé/
+    )
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    // Grisé avec sa raison, en infobulle et pour le lecteur d'écran (liste I6).
+    expect(
+      plain(screen.getByTestId('changes-commit-confirm').getAttribute('aria-description'))
+    ).toBe('Un fichier est en conflit : résolvez-le d’abord.')
+    fireEvent.click(screen.getByTestId('changes-commit-conflict-open'))
+    expect(open).toHaveBeenCalledWith('todo.js')
+    fireEvent.keyDown(screen.getByTestId('changes-commit-message'), { key: 'Enter', metaKey: true })
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('un conflit trouvé au clic (liste en retard) : rien n’est committé (F2)', async () => {
+    const { commit, commitCheck } = setup({ check: { unmerged: ['todo.js'], markers: [] } })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-conflict')
+    // « Committer » grisé : le focus va sur la raison, jamais dans la saisie (I5).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-conflict'))
+    )
+    expect(commitCheck).toHaveBeenCalledWith('c1', ['package.json'])
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('« marqueurs ? » part quand le fichier est corrigé, à la lecture suivante (revue 1b, 1)', async () => {
+    const check: CommitCheck = { unmerged: [], markers: [{ path: 'src/app.js', lines: [3] }] }
+    const { rerenderWith } = setup({ check })
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(within(row('src/app.js')).getByTestId('git-markers')).toBeTruthy())
+    // Corrigé sur le disque, puis la liste relue (« Actualiser ») : plus de marqueurs.
+    check.markers = []
+    rerenderWith(repo(FILES.map((x) => ({ ...x }))))
+    await waitFor(() => expect(within(row('src/app.js')).queryByTestId('git-markers')).toBeNull())
+  })
+
+  it('des marqueurs dans un coché : dits, puis « Committer quand même » (F2)', async () => {
+    const { commit } = setup({
+      check: { unmerged: [], markers: [{ path: 'src/app.js', lines: [3, 9] }] }
+    })
+    fireEvent.click(box('src/app.js'))
+    // Avant le commit, la ligne le dit déjà (revue de l'incrément 1, 3).
+    await waitFor(() => expect(within(row('src/app.js')).getByTestId('git-markers')).toBeTruthy())
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    // Y renoncer : « Annuler », puis Échap ; le focus revient à « Committer » (revue, 2).
+    fireEvent.click(await screen.findByTestId('changes-commit-markers-cancel'))
+    expect(screen.queryByTestId('changes-commit-markers')).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-confirm'))
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    fireEvent.keyDown(await screen.findByTestId('changes-commit-anyway'), { key: 'Escape' })
+    expect(screen.queryByTestId('changes-commit-markers')).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-confirm'))
+    )
+    expect(commit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    const alert = await screen.findByTestId('changes-commit-markers')
+    // Une phrase, deux vrais boutons de même taille, aucun plein (revue de l'utilisateur).
+    expect(plain(within(alert).getByText(/marqueurs/).textContent)).toBe(
+      'app.js (ligne 3, 9) : marqueurs de conflit.'
+    )
+    const pair = [
+      screen.getByTestId('changes-commit-markers-cancel'),
+      screen.getByTestId('changes-commit-anyway')
+    ]
+    for (const button of pair) {
+      expect(button.tagName).toBe('BUTTON')
+      expect(button.classList.contains('btn')).toBe(true)
+      expect(button.classList.contains('small')).toBe(true)
+      expect(button.classList.contains('primary')).toBe(false)
+    }
+    // Un seul avis à la fois au-dessus de « Committer ».
+    for (const other of [
+      'changes-commit-secret',
+      'changes-commit-edited-stale',
+      'changes-commit-draft'
+    ]) {
+      expect(screen.queryByTestId(other)).toBeNull()
+    }
+    expect(commit).not.toHaveBeenCalled()
+    expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    // Le focus passe à « Committer quand même » (I5).
+    expect(document.activeElement).toBe(screen.getByTestId('changes-commit-anyway'))
+    fireEvent.click(screen.getByTestId('changes-commit-anyway'))
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
   })
 
   it('l’issue d’une poussée tient à sa branche : une autre, la carte part (troisième revue, R1)', async () => {
@@ -732,9 +1017,8 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
       '1 commit à pousser vers origin/mainPousser'
     )
-    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Après la poussée, « Défaire » n’est plus possible.'
-    )
+    // Aucun « Défaire » montré : la poussée n'a rien à en dire (chasse 1.4, F7).
+    expect(screen.queryByTestId('changes-push-note')).toBeNull()
     fireEvent.click(screen.getByTestId('changes-push-button'))
     await waitFor(() => screen.getByTestId('changes-push-done'))
     expect(push).toHaveBeenCalledWith('c1')
@@ -807,11 +1091,28 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(screen.queryByTestId('changes-push')).toBeNull()
   })
 
+  it('« Défaire » montré : la poussée dit qu’il ne sera plus possible (chasse 1.4, F7)', async () => {
+    setup({ push: tracked })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-undo')
+    await waitFor(() =>
+      expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
+        'Après la poussée, « Défaire » n’est plus possible.'
+      )
+    )
+  })
+
   it('retard au dernier fetch : une phrase de prudence, le bouton reste', async () => {
     setup({ push: { ...tracked, behind: 2 } })
     await waitFor(() => screen.getByTestId('changes-push-note'))
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée. Après la poussée, « Défaire » n’est plus possible.'
+      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée.'
     )
   })
 
@@ -834,6 +1135,10 @@ describe('« Pousser » (fiche 312, D7)', () => {
     // S3 : le bouton avant la sortie de git.
     expect(ide.compareDocumentPosition(raw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(raw.textContent).toBe(output)
+    // La sortie entière, repliée d'office sous son résumé (chasse 1.4).
+    const details = within(card).getByTestId('changes-push-output-details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    expect(details.querySelector('summary')?.textContent).toBe('Sortie de git (3 lignes)')
     expect(within(card).getByTestId('changes-push-pull').textContent).toContain('git pull')
     expect(screen.getByTestId('changes-push-button').classList.contains('primary')).toBe(false)
     fireEvent.click(ide)
@@ -869,7 +1174,7 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
       'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
     )
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche). Après la publication, « Défaire » n’est plus possible.'
+      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche).'
     )
     expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
     fireEvent.click(screen.getByTestId('changes-publish'))

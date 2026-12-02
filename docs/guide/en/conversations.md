@@ -173,7 +173,7 @@ every agent:
 |---|---|
 | `/clear` | New conversation, same agent and same folder |
 | `/compact` | Summarize the conversation to free up context |
-| `/context` | Context used and consumption |
+| `/context` | Context used |
 | `/cost` | Cost of the conversation |
 | `/model [name]` | Show or change the model |
 | `/mode [name]` | Show or change the mode (agent, plan…) |

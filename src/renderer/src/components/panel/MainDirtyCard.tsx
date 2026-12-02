@@ -21,6 +21,7 @@ export function MainDirtyCard({
   busy,
   onCommit,
   onStash,
+  onReread,
   children
 }: {
   /** Conversation dont l'agent rédige le message de commit (fiche 246). */
@@ -33,11 +34,19 @@ export function MainDirtyCard({
    */
   onCommit: (message: string, files: string[], left: number) => void
   onStash: () => void
+  /**
+   * Revue C (G3) : après « Committer d'abord » puis « Annuler », le refus est relu (un fichier
+   * commité ou remis entre-temps n'y est plus cité).
+   */
+  onReread?: () => void
   /** Boutons de plus, après les deux actions (« Puis nettoyer »). */
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const [committing, setCommitting] = useState(false)
+  // Fiche 316 : la règle de la 312 avant « Committer d'abord » ; sans le canal (essais), rien.
+  const checkMain = window.api.worktree.commitCheckMain as
+    Window['api']['worktree']['commitCheckMain'] | undefined
   const count = dirty.files.length
   const more = count - MAX_SHOWN
   return (
@@ -76,7 +85,13 @@ export function MainDirtyCard({
           confirmLabel={t('worktreeCycle.mainDirty.commitConfirm')}
           leftNote={(left) => t('worktreeCycle.mainDirty.left', { count: left })}
           onCommit={onCommit}
-          onCancel={() => setCommitting(false)}
+          {...(checkMain
+            ? { check: (paths: string[]) => checkMain(conversationId, dirty.root, paths) }
+            : {})}
+          onCancel={() => {
+            setCommitting(false)
+            onReread?.()
+          }}
         />
       ) : (
         <div className="main-dirty-actions">
@@ -112,10 +127,19 @@ export function stashSentence(outcome: StashOutcome): string {
       params: { count: outcome.count }
     })
   }
+  // Chasse 1.4 dev (F2) : le dossier est remis comme après la fusion, l'entrée intacte, la commande
+  // qui la reprend dite ; s'il n'a pas pu l'être exactement, c'est dit aussi.
+  const command = outcome.command ?? `git stash apply ${outcome.ref}`
+  if (outcome.dirty) {
+    return translate({
+      key: 'worktreeCycle.mainDirty.stashDirty',
+      params: { files: outcome.conflicts.join(', '), command }
+    })
+  }
   return outcome.conflicts.length > 0
     ? translate({
         key: 'worktreeCycle.mainDirty.stashFailed',
-        params: { files: outcome.conflicts.join(', '), ref: outcome.ref }
+        params: { files: outcome.conflicts.join(', '), ref: outcome.ref, command }
       })
     : translate({ key: 'worktreeCycle.mainDirty.stashKept', params: { ref: outcome.ref } })
 }

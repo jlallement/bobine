@@ -18,11 +18,26 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
   it('au travail, au démarrage ou en attente d’un accord ; pas finie, arrêtée ni en erreur (inTurn)', () => {
     expect(inTurn(conversation({ status: 'busy' }))).toBe(true)
     expect(inTurn(conversation({ status: 'starting' }))).toBe(true)
-    expect(inTurn(conversation({ status: 'needs-action' }))).toBe(true)
+    // Recette 1.4 de la 316 : `needs-action` est un blocage posé après le tour (modèle refusé,
+    // quota, connexion) : l'agent ne tourne plus. Une demande d'accord, elle, compte.
+    expect(inTurn(conversation({ status: 'needs-action' }))).toBe(false)
+    expect(inTurn(conversation({ status: 'needs-action' }), { c: 'request' })).toBe(true)
     expect(inTurn(conversation({ status: 'ready' }), { c: 'request' })).toBe(true)
     expect(inTurn(conversation({ status: 'ready' }))).toBe(false)
     expect(inTurn(conversation({ status: 'stopped' }))).toBe(false)
     expect(inTurn(conversation({ status: 'error' }))).toBe(false)
+  })
+
+  it('chasse 1.4, F5 : un message refusé (quota, modèle indisponible) a fini le tour, rien n’écrit', () => {
+    const refused = conversation({
+      status: 'needs-action',
+      modelRefused: { name: 'DeepSeek', quota: true }
+    })
+    expect(inTurn(refused)).toBe(false)
+    expect(inTurn(refused, { c: 'request' })).toBe(false)
+    expect(turnInFolder([refused], '/repo')).toBeUndefined()
+    // Un accord demandé pendant un tour, lui, compte toujours.
+    expect(inTurn(conversation({ status: 'busy' }), { c: 'request' })).toBe(true)
   })
 
   it('dans le dossier principal ou un sous-dossier ; ni worktree, ni archivée, ni ailleurs', () => {

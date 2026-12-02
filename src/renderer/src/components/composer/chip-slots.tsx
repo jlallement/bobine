@@ -1,14 +1,18 @@
+import { SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useMemo, type RefObject } from 'react'
+import { Tip } from '../common/Menus'
 
 /**
  * Place des puces de mode et de modèle (fiche 185, F11 / idée P6). Elles n'arrivent qu'une fois
  * l'agent prêt : sans rien, la barre se décale d'un coup. Leur largeur, retenue par profil d'agent,
- * réserve la place d'une pastille neutre en attendant ; la puce la remplace en fondu
+ * réserve leur place en attendant, avec leur dernier texte grisé (chasse 1.4, n° 16 : plus de
+ * pastille vide) ; la puce la remplace en fondu
  * (`motion.css`). Profil inconnu, ou jamais mesuré : rien n'est réservé (jamais la largeur d'un
  * autre agent, qui décalerait la barre à son tour).
  */
 type Slot = 'mode' | 'model'
-type Widths = Partial<Record<Slot, number>>
+/** Largeur de chaque puce, et son dernier texte (montré grisé pendant le démarrage, chasse 1.4). */
+type Widths = Partial<Record<Slot, number>> & Partial<Record<`${Slot}Text`, string>>
 
 const KEY = 'bobine.composerChipWidths'
 const SELECTORS: Record<Slot, string> = { mode: '.mode-chip', model: '.model-chip' }
@@ -44,8 +48,10 @@ export function useRememberChipWidths(
     if (!element || !ready || !profileId) return
     const widths: Widths = {}
     for (const slot of ['mode', 'model'] as const) {
-      const width = element.querySelector<HTMLElement>(SELECTORS[slot])?.offsetWidth
-      if (width) widths[slot] = width
+      const chip = element.querySelector<HTMLElement>(SELECTORS[slot])
+      if (chip?.offsetWidth) widths[slot] = chip.offsetWidth
+      const text = chip?.querySelector('.chip-label')?.textContent?.trim()
+      if (text) widths[`${slot}Text`] = text
     }
     const all = readAll()
     if (JSON.stringify(all[profileId] ?? {}) === JSON.stringify(widths)) return
@@ -57,8 +63,72 @@ export function useRememberChipWidths(
   }, [bar, profileId, ready, chipsKey])
 }
 
-/** Pastille neutre à la place d'une puce qui va arriver. */
-export function ChipPlaceholder({ width }: { width: number | undefined }) {
+/**
+ * À la place d'une puce qui va arriver : son dernier texte, grisé ; sinon `fallback` (« Démarrage… »
+ * pour le modèle) ; sinon la place seule, sans pastille vide (chasse 1.4, n° 16).
+ */
+export function ChipPlaceholder({
+  width,
+  text,
+  fallback,
+  reason
+}: {
+  width: number | undefined
+  text?: string | undefined
+  fallback?: string
+  /** Pourquoi elle est grisée (relecture I6) : infobulle et description, atteinte au clavier. */
+  reason?: string
+}) {
   if (!width) return null
-  return <span className="chip-placeholder" style={{ width }} aria-hidden="true" />
+  const shown = text ?? fallback
+  const className = `chip-placeholder${shown ? ' with-text' : ''}`
+  if (!reason) {
+    return (
+      <span
+        className={className}
+        style={{ width }}
+        aria-hidden="true"
+        data-testid="chip-placeholder"
+      >
+        {shown}
+      </span>
+    )
+  }
+  return (
+    <Tip label={reason}>
+      <button
+        type="button"
+        className={className}
+        style={{ width }}
+        aria-disabled
+        aria-description={reason}
+        data-reason={reason}
+        data-testid="chip-placeholder"
+      >
+        {shown}
+      </button>
+    </Tip>
+  )
+}
+
+/**
+ * Bouton des réglages de la session pendant le démarrage (relecture I6) : grisé, il dit pourquoi
+ * (infobulle, description) au lieu d'un bouton `disabled` muet ; aucun menu ne s'ouvre.
+ */
+export function StartingSettingsButton({ label, reason }: { label: string; reason: string }) {
+  return (
+    <Tip label={reason}>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={label}
+        aria-disabled
+        aria-description={reason}
+        data-reason={reason}
+        data-testid="session-settings"
+      >
+        <SlidersHorizontal size={17} />
+      </button>
+    </Tip>
+  )
 }

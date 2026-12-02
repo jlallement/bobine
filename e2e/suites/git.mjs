@@ -22,6 +22,9 @@ export async function gitSuite(scheme) {
       .toString()
       .trim()
   writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 1\n\n## Utilisation\n')
+  const longue = (k) =>
+    Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}${i === 19 ? k : ''}`).join('\n') + '\n'
+  writeFileSync(join(workspace, 'longue.txt'), longue(''))
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
@@ -104,18 +107,92 @@ export async function gitSuite(scheme) {
           'vue Git hors worktree : rien de coché, sections par état, sans PR ni fusion'
         )
         await ui.shot('312-git-rien-coche')
+        // Largeurs étroites (revue du 316 : « Tout cocher » sortait de 11 px à 760 px) : à 760 et
+        // 820 px de fenêtre, puis panneau à sa largeur minimale, rien ne sort de l'onglet.
+        const inside = async (when) => {
+          const out = await ui.ev(`(() => {
+            const tab = document.querySelector('[data-testid=changes-tab]')
+            const box = tab.getBoundingClientRect()
+            return [...tab.querySelectorAll('*')]
+              .filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().right > box.right + 1)
+              .slice(0, 5)
+              .map((e) => e.dataset.testid || e.getAttribute('class') || e.tagName)
+          })()`)
+          check(
+            out.length === 0,
+            `vue Git, ${when} : rien ne sort du panneau (${JSON.stringify(out)})`
+          )
+        }
+        for (const width of [760, 820]) {
+          await ui.viewport(width, 900)
+          // Le panneau a pu se replier faute de place : rouvert, sur la vue Git.
+          if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('changes-toggle'))
+          await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+          if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
+          await ui.waitFor(`!!${ui.$('git-check-shown')}`)
+          await inside(`fenêtre de ${width} px`)
+          // F3 : la branche reste lisible, dans la barre ou en tête de la ligne du compte.
+          check(
+            await ui.ev(
+              `[document.querySelector('.changes-branch'), document.querySelector('[data-testid=git-sub-branch]')].some((e) => !!e && e.getClientRects().length > 0 && e.innerText.includes('feat'))`
+            ),
+            `vue Git, fenêtre de ${width} px : la branche lisible`
+          )
+          await ui.shot(`312-git-${width}`)
+        }
+        await ui.viewport()
+        if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+        if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(`!!${ui.$('git-view')}`)
+        const grip = await ui.ev(
+          `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+        )
+        await ui.drag(grip, { x: grip.x + 900, y: grip.y })
+        await ui.waitFor(`${ui.$('side-panel')}.getBoundingClientRect().width < 290`)
+        await inside('panneau à sa largeur minimale')
+        await ui.shot('312-git-panneau-min')
+        const back = await ui.ev(
+          `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+        )
+        await ui.drag(back, { x: grip.x, y: back.y })
         // « Tout cocher » visible (décision du 2026-12-01) : ce qui est affiché, puis « Tout décocher ».
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => r.querySelector('input').checked)`)
         await ui.shot('312-git-tout-coche')
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => !r.querySelector('input').checked)`)
-        // Le chevron déplie le diff, chemin complet en tête.
+        // Le chevron déplie le diff ; en tête, le dossier seul (le nom est sur la ligne), le chemin
+        // complet en infobulle (fiche 312, 2b).
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-chevron]')`)
-        await ui.waitFor(`${ui.$('git-diff-path')}?.innerText.startsWith('src/app.js')`)
+        await ui.waitFor(
+          `${ui.$('git-diff-path')}?.innerText.trim() === 'src/' && ${ui.$('git-diff-path')}.querySelector('.git-diff-name').title === 'src/app.js'`
+        )
         await ui.shot('312-git-diff-deplie')
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-name]')`)
         await ui.waitFor(`!${ui.$('git-diff-path')}`)
+        // Un diff qui commence par une ligne repliée « ⋯ » : la colonne des numéros garde la largeur
+        // du plus grand numéro (revue du build v3 de la fiche 312, 2 : elle prenait la moitié).
+        writeFileSync(join(workspace, 'longue.txt'), longue(' changée'))
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!!${row('longue.txt')}`)
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        await ui.waitFor(`!!${row('longue.txt')}.querySelector('table.diff-table tr.diff-skip')`)
+        const gutter = await ui.ev(
+          `(() => { const t = ${row('longue.txt')}.querySelector('table.diff-table'); const first = t.querySelector('tbody tr'); const g = t.querySelector('td.diff-gutter-c').getBoundingClientRect(); return { skipFirst: first.classList.contains('diff-skip'), gutter: Math.round(g.width), table: Math.round(t.getBoundingClientRect().width) } })()`
+        )
+        check(
+          gutter.skipFirst && gutter.gutter <= 40 && gutter.gutter < gutter.table * 0.2,
+          `diff qui commence par « ⋯ » : colonne des numéros à la largeur des numéros (${JSON.stringify(gutter)})`
+        )
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        git('checkout', '--', 'longue.txt')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!${row('longue.txt')}`)
         // Mode Dossier, puis retour à « État ».
         await ui.click(ui.$('git-mode-folder'))
         await ui.waitFor(`${ui.$('git-section')}?.dataset.key === 'dir:'`)
@@ -132,17 +209,41 @@ export async function gitSuite(scheme) {
         const line = `${ui.$('changes-commit-draft')}.innerText`
         await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
-          `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
+          `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changedFollows'))})`
         )
         await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
-          `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
+          `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changedFollows'))})`
         )
         check(
           (await ui.ev(message)).startsWith('feat: update README.md'),
           'cases changées puis remises : le message rédigé reste, sans relance'
         )
         await ui.shot('123-committer-hors-worktree')
+        // F21 (chasse 1.4) : relire « Ce tour », masquer le panneau, puis revenir committer. La case
+        // et le message retouché sont toujours là.
+        const field = ui.$('changes-commit-message')
+        await ui.ev(
+          `${field}.focus(); ${field}.setSelectionRange(${field}.value.length, ${field}.value.length); true`
+        )
+        await ui.type(' (relu)')
+        const retouched = await ui.ev(`${field}.value`)
+        const kept = `${checkOf('README.md')}?.checked === true && ${ui.$('changes-commit-message')}?.value === ${JSON.stringify(retouched)}`
+        await ui.click(ui.$('changes-view-conversation'))
+        await ui.waitFor(`!${ui.$('git-view')}`)
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(kept)
+        await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!${ui.$('side-panel')}`)
+        await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(kept)
+        check(
+          retouched.endsWith(' (relu)') && !(await ui.ev(`!!${ui.$('changes-commit-empty')}`)),
+          'F21 : Ce tour, panneau masqué puis rouvert : la case et le message retouché restent'
+        )
+        await ui.shot('312-retour-sur-git')
         await ui.click(ui.$('changes-commit-confirm'))
         await ui.waitFor(`!!${ui.$('changes-commit-undo')}`)
         await ui.waitFor(`${files}.length === 1`)
@@ -223,12 +324,64 @@ export async function gitSuite(scheme) {
         await ui.click(ui.$('changes-push-button'))
         await ui.waitFor(`${ui.$('changes-push-refused')}?.dataset.refusal === 'behind'`, 30000)
         check(
-          (await ui.ev(`${ui.$('changes-push-output')}.innerText`)).includes('[rejected]') &&
+          (await ui.ev(`${ui.$('changes-push-output')}.textContent`)).includes('[rejected]') &&
             (await ui.ev(`!${ui.$('changes-push-button')}.classList.contains('primary')`)),
           'refus « fetch first » : la sortie de git entière, « Pousser » en contour, rien de forcé'
         )
         await ui.ev(`${ui.$('changes-push-refused')}.scrollIntoView({ block: 'end' }), true`)
         await ui.shot('312-refus-fetch-first')
+
+        // Chasse dev 1.4, F2 : un fichier en conflit (fusion arrêtée) est « En conflit », et le
+        // commit refusé ; résolu en gardant les marqueurs, « Committer quand même » les confirme.
+        git('switch', '-q', '-c', 'conflit-b')
+        writeFileSync(join(workspace, 'CONFLIT.md'), 'version B\n')
+        git('add', '.')
+        git('commit', '-qm', 'b')
+        git('switch', '-q', 'feat')
+        writeFileSync(join(workspace, 'CONFLIT.md'), 'version A\n')
+        git('add', '.')
+        git('commit', '-qm', 'a')
+        try {
+          git('merge', '-q', 'conflit-b')
+        } catch {
+          // Conflit attendu.
+        }
+        const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        await ui.click(refresh)
+        await ui.waitFor(`!!${row('CONFLIT.md')}?.querySelector('[data-testid=git-conflict]')`)
+        await ui.click(checkOf('CONFLIT.md'))
+        await ui.waitFor(`!!${ui.$('changes-commit-conflict')}`)
+        check(
+          (await ui.ev(`${ui.$('git-section')}.dataset.key`)) === 'state:conflict' &&
+            (await ui.ev(`${ui.$('changes-commit-confirm')}.disabled`)),
+          'F2 : « En conflit » en tête, « Committer » refusé avec la raison'
+        )
+        await ui.shot('312-conflit-refuse')
+        // Fusion abandonnée ; une note qui cite des marqueurs (un cas légitime) est cochée.
+        git('merge', '--abort')
+        writeFileSync(
+          join(workspace, 'NOTES.md'),
+          '# Exemple\n\n<<<<<<< HEAD\nnous\n=======\neux\n>>>>>>> autre\n'
+        )
+        await ui.click(refresh)
+        await ui.waitFor(`!${ui.$('changes-commit-conflict')} && !!${row('NOTES.md')}`)
+        await ui.click(checkOf('NOTES.md'))
+        await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
+        await ui.click(ui.$('changes-commit-confirm'))
+        await ui.waitFor(`!!${ui.$('changes-commit-markers')}`)
+        check(
+          (await ui.ev(`${ui.$('changes-commit-markers')}.innerText`)).includes('NOTES.md') &&
+            git('log', '-1', '--format=%s') === 'a',
+          'F2 : marqueurs dits, rien de committé sans confirmation'
+        )
+        await ui.shot('312-conflit-marqueurs')
+        await ui.click(ui.$('changes-commit-anyway'))
+        await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+        check(
+          git('show', 'HEAD:NOTES.md').includes('=======') &&
+            git('log', '-1', '--format=%s') !== 'a',
+          'F2 : « Committer quand même » committe la note'
+        )
 
         await ui.click(ui.$('changes-toggle'))
         await ui.waitFor(`!${ui.$('side-panel')}`)

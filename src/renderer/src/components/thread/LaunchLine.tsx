@@ -262,6 +262,9 @@ export function LaunchDetails({
     ;(target ?? box).focus()
   }, [focusCommit])
   const dirty = state?.place === 'worktree' ? state.dirty : undefined
+  // Sans le canal (essais d'un autre écran), rien à lire, comme la vue Git.
+  const checkCommit = (window.api.changes as Window['api']['changes'] | undefined)?.commitCheck as
+    Window['api']['changes']['commitCheck'] | undefined
   if (!dirty) return null
   const count = dirty.count
   const shown = dirty.files.slice(0, MAX_SHOWN)
@@ -296,6 +299,10 @@ export function LaunchDetails({
           leftNote={(left) => t('launchLine.left', { count: left })}
           onCommit={(message, files, left) => void doCommit(message, files, left)}
           onCancel={() => onCommitting(false)}
+          // Fiche 316 (revue C finale) : la règle de la 312 avant le commit du dossier de la mère.
+          {...(checkCommit
+            ? { check: (paths: string[]) => checkCommit(commit.conversationId, paths) }
+            : {})}
         />
         {error && (
           <p className="field-error" role="alert" data-testid="launch-line-commit-error">

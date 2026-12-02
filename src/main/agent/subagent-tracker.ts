@@ -37,8 +37,13 @@ export interface SubagentTrackerOptions {
   settleMs?: number
   /** L'outil d'un sous-agent rend la main alors qu'il travaille encore (profil, fiche 122). */
   background?: (update: SessionUpdate) => boolean
-  /** Relit la session d'un sous-agent, comme « Voir son travail » : suit ceux en arrière-plan. */
-  follow?: (sessionId: string) => Promise<TranscriptItem[]>
+  /**
+   * Relit la session d'un sous-agent, comme « Voir son travail » : suit ceux en arrière-plan.
+   * `cwd` : le dossier où il a déplacé sa session (`movedTo`), sinon celui de la conversation.
+   */
+  follow?: (sessionId: string, cwd?: string) => Promise<TranscriptItem[]>
+  /** Dossier où un sous-agent a déplacé sa session (profil `subagentStream.movedTo`, chasse 1.4 F1). */
+  movedTo?: (update: SessionUpdate) => string | undefined
   /** Attentes avant chaque relecture d'un sous-agent en arrière-plan ; voir `FOLLOW_MS`. */
   followMs?: readonly number[]
   /** Session relue sans changement au-delà de laquelle il est dit fini ; voir `FOLLOW_STALL_MS`. */
@@ -74,6 +79,7 @@ export function subagentTrackerOptions(
     ...costs,
     replay: options.profile.subagentReplay === true,
     background: options.profile.subagentStream?.background,
+    movedTo: options.profile.subagentStream?.movedTo,
     follow: options.loadSubagentWork,
     ...(options.subagentFollowMs ? { followMs: options.subagentFollowMs } : {})
   }
@@ -94,6 +100,8 @@ interface Detached {
   /** Ce que la dernière relecture a vu (`workSignature`), et depuis quand rien n'a bougé. */
   signature?: string
   stalledSince: number
+  /** Relectures refusées de suite (chasse 1.4, F1) : au-delà de `FOLLOW_FAILURES`, en échec. */
+  failures: number
 }
 
 interface Tracked {
@@ -122,6 +130,13 @@ export const FOLLOW_MS: readonly number[] = [2000, 3000, 5000, 8000, 13_000, 20_
  * cours : une longue commande ne change rien à sa session.
  */
 export const FOLLOW_STALL_MS = 15 * 60_000
+/**
+ * Relectures refusées de suite (l'agent ne rouvre pas la session) au-delà desquelles le suivi est
+ * dit en échec (chasse 1.4, F1 : `session/load` refusé « does not belong to cwd », relancé sans
+ * fin, 111 agents lancés en 18 min). Attente croissante entre deux (`FOLLOW_MS`), que l'agent qui
+ * parle (`nudge`) ne raccourcit plus.
+ */
+export const FOLLOW_FAILURES = 5
 const RUNNING_STALL_FACTOR = 4
 
 /** Ce qu'une relecture montre de la session : ce qui change quand le sous-agent avance. */
@@ -158,6 +173,8 @@ export class SubagentTracker {
   private readonly tracked = new Map<string, Tracked>()
   /** Session d'un sous-agent → carte sous laquelle ranger son travail. */
   private readonly children = new Map<string, string>()
+  /** Session d'un sous-agent → dossier où il l'a déplacée (`movedTo`, chasse 1.4 F1). */
+  private readonly moved = new Map<string, string>()
   private timer: ReturnType<typeof setInterval> | undefined
   private readonly settleTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -205,7 +222,14 @@ export class SubagentTracker {
    * le sous-agent qui l'a lancé) ; sinon une carte en cours sans sous-agent, de même consigne
    * (OpenCode titre la session avec la description), à défaut la plus ancienne. `undefined` : aucune.
    */
-  cardFor(child: ChildSession): string | undefined {
+  cardFor(child: ChildSession, update?: SessionUpdate): string | undefined {
+    const card = this.cardOf(child)
+    const directory = update && this.options.movedTo?.(update)
+    if (directory) this.move(child.id, card, directory)
+    return card
+  }
+
+  private cardOf(child: ChildSession): string | undefined {
     const known = this.children.get(child.id) ?? this.children.get(child.parentId)
     if (known) {
       this.children.set(child.id, known)
@@ -227,6 +251,18 @@ export class SubagentTracker {
   }
 
   /**
+   * Le sous-agent a déplacé sa session (chasse 1.4, F1) : elle est relue dans ce dossier, et sa
+   * carte le garde pour « Voir son travail ».
+   */
+  private move(sessionId: string, card: string | undefined, directory: string): void {
+    this.moved.set(sessionId, directory)
+    const item = card ? this.tracked.get(card) : undefined
+    if (item && (item.childId === sessionId || item.detached?.sessionId === sessionId)) {
+      this.options.emit(item.toolCallId, { cwd: directory })
+    }
+  }
+
+  /**
    * L'agent parle hors de tout tour : souvent le rapport d'un sous-agent en arrière-plan qui vient
    * de finir (OpenCode 2.3.0). Leurs sessions sont relues bientôt (au premier délai de `followMs`),
    * puis au rythme du début : sa fin se voit en quelques secondes, pas après la longue attente.
@@ -238,6 +274,8 @@ export class SubagentTracker {
     for (const item of this.tracked.values()) {
       const detached = item.detached
       if (!detached || item.endedAt !== undefined) continue
+      // Relectures refusées : l'attente croissante tient (chasse 1.4, F1).
+      if (detached.failures > 0) continue
       detached.checks = 0
       // Relecture en cours (pas de minuterie) : la suivante partira au premier délai.
       if (!detached.timer || (detached.dueAt ?? 0) <= Date.now() + soon) continue
@@ -277,6 +315,7 @@ export class SubagentTracker {
     this.settleTimers.clear()
     this.tracked.clear()
     this.children.clear()
+    this.moved.clear()
   }
 
   /** Son outil a rendu la main mais il travaille encore : sa session est relue jusqu'à sa fin. */
@@ -285,7 +324,14 @@ export class SubagentTracker {
       item.startedAt = this.now()
       this.options.emit(item.toolCallId, { startedAt: item.startedAt })
     }
-    item.detached = { sessionId, checks: 0, activity: 0, seen: 0, stalledSince: Date.now() }
+    item.detached = {
+      sessionId,
+      checks: 0,
+      activity: 0,
+      seen: 0,
+      stalledSince: Date.now(),
+      failures: 0
+    }
     // Sa session est connue : son travail relayé va à sa carte, même après un autre message, et
     // un sous-agent d'un tour suivant ne la prend pas pour la sienne (D25, fiche 127).
     item.childId ??= sessionId
@@ -296,7 +342,8 @@ export class SubagentTracker {
 
   private followLater(item: Tracked, detached: Detached): void {
     const delays = this.options.followMs ?? FOLLOW_MS
-    const delay = delays[Math.min(detached.checks, delays.length - 1)] ?? 0
+    const step = Math.max(detached.checks, detached.failures)
+    const delay = delays[Math.min(step, delays.length - 1)] ?? 0
     detached.dueAt = Date.now() + delay
     detached.timer = setTimeout(() => {
       detached.timer = undefined
@@ -313,10 +360,19 @@ export class SubagentTracker {
     const follow = this.options.follow
     if (!follow) return
     const activity = detached.activity
-    const work = await follow(detached.sessionId).catch(() => undefined)
+    const directory = this.moved.get(detached.sessionId)
+    const reading = directory ? follow(detached.sessionId, directory) : follow(detached.sessionId)
+    const work = await reading.catch(() => undefined)
     const answer = work && finalAnswer(work)
     // Suivi abandonné pendant la relecture (nouvelle session, agent arrêté).
     if (this.tracked.get(item.toolCallId) !== item || item.endedAt !== undefined) return
+    // Refusée (l'agent ne rouvre pas la session) : bornée, puis le suivi est dit en échec.
+    detached.failures = work ? 0 : detached.failures + 1
+    if (detached.failures >= FOLLOW_FAILURES) {
+      item.endedAt = this.now()
+      this.options.emit(item.toolCallId, { endedAt: item.endedAt, followFailed: true })
+      return
+    }
     const quiet = activity === detached.seen && detached.activity === activity
     if (answer !== undefined && answer === detached.answer && quiet) {
       this.end(item, answer, work)

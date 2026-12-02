@@ -68,6 +68,11 @@ dev, compilations) :
   `aws-vault exec`, `nix develop -c`, `nix shell … -c` : douteux seulement s'ils nomment une
   commande refusée, comme `npx` ; `launchctl submit` et `lldb --` ne sont pas lus. Les options
   inconnues de `uv`, `poetry`, `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
+- **textes évalués en arithmétique** : tout texte littéral (guillemets simples, échappé) qui
+  contient un indice (un nom collé à `[`) avec `$(` ou un accent grave avant son `]` est demandé,
+  où qu'il soit (`printf -v`, `declare`, `read`, `<<<`, `$(( ))`), indices imbriqués compris ;
+  un message de commit ordinaire (`'fix[cli]: handle `x`'`, `'[README] `pnpm test`'`) ne l'est
+  pas ;
 - **valeurs de variables** : ce qu'une variable contient n'est lu que dans un cas, l'évaluation
   arithmétique de bash (contre-revue C4) : une variable qui reçoit un texte avec `$(` ou un
   accent grave puis revient dans la commande rend celle-ci douteuse. Une valeur venue d'ailleurs
@@ -80,8 +85,8 @@ dev, compilations) :
 - options globales avant une sous-commande (`git -C d push --force`), motifs et variables en
   **argument** (`rm *` face à `rm -rf`) ;
 - programmes lus de l'extérieur (`ssh`, `watch`, `npx`, `pnpm exec`…) : la valeur d'une option
-  n'y est pas lue comme une commande (`npx -y rm x` n'est pas demandé), sauf `-c`, `-e`,
-  `--command` ;
+  n'y est lue comme une commande que pour `-c`, `-e`, `--command`, ou quand c'est un mot seul
+  suivi d'autres mots (`npx -y rm x`, `uvx -q rm x` sont demandés ; `--grep "rm button"` non) ;
 - les commandes que **l'agent lance lui-même** (son propre outil shell) : ce sont ses réglages qui
   décident ; la règle et le réglage « Toujours demander » ne valent que pour les outils de l'app.
 
@@ -364,3 +369,84 @@ entrée, doute voulu).
   guillemets (motif de groupe, `@(a|b)`, `+(src|test)`) n'est pas une liste de qualificatifs
   (zsh ne lance rien : vérifié). `*(Lk+3)`, `*(mh-2)` ne sont plus pris pour `+fonction`.
 - Lectures bornées (256 caractères par liste) : essais de durée de 16 Ko sous 50 ms.
+
+### 2026-12-02 — contre-revue 2
+
+Verdict « fusionnable » sur `b9e00030`, deux points mineurs corrigés, chacun par un essai rouge sur
+`b9e00030` puis vert (`command-wrappers-hunt.test.ts`, « contre-revue 2 », 17 rouges) :
+
+- **Indice littéral** : `printf -v 'x[$(…)]'`, `declare 'x[$(…)]=1'`, `read 'x[$(…)]'`,
+  `$(( 'x[$(…)]' ))`, `read a <<< 'x[$(…)]'` puis `$((a))`, `a=( '…' )` : tout mot littéral (et
+  toute cible de redirection, lue à part par `WordReader.targets`) qui contient `[` puis `$(` ou un
+  accent grave rend la commande douteuse (`LITERAL_SUBSCRIPT`). Une vraie substitution porte la
+  marque `$(…)` et n'est pas concernée : `[ "$(git status)" = "" ]` reste passant.
+- **Lanceurs façon `npx`** : après une option, un mot seul qui commence une règle de refus et qui
+  est suivi d'autres mots compte comme la commande (`uvx -q rm …`, `pipx run --verbose rm …`,
+  `npx --yes rm …`) ; `--grep "rm button"` reste passant (plusieurs mots dans la valeur).
+- Rejeux : `proof-fix.mts` sur `cases-fix.txt` et `cases-fix2.txt` (zsh et bash) sans
+  contournement ; `legit.mts` et `legit2.mts` sans nouvelle commande demandée.
+
+### 2026-12-02 — essais de durée sans seuil fragile
+
+L'essai « `${(` répété : moins de 50 ms » est tombé à 62,9 ms dans un `verify` d'intégration, sur
+une machine très chargée (tests en 385 s au lieu d'environ 100). Tous les essais de durée de cette
+fiche et de la chasse mesurent désormais la **croissance** du temps de 4 à 16 Ko
+(`linear-time.testing.ts`) : linéaire, × 4 environ ;
+quadratique, × 15 à 18. Seuil × 10, plus un plafond absolu de 500 ms pour un gel franc. Les
+mesures des deux tailles durent autant (une vingtaine de millisecondes : la courte entrée lue
+quatre fois plus souvent), alternées, meilleur de sept, jusqu'à trois tentatives : sur une machine
+chargée, une fenêtre courte échappe plus souvent aux interruptions qu'une longue, ce qui gonflait
+la croissance jusqu'à × 14 pour une lecture linéaire. À durée égale : × 4 environ, même sous
+charge. Un essai de la méthode montre
+qu'elle sépare une lecture linéaire d'une quadratique (`linear-time.test.ts`). Les essais au-delà
+de 16 Ko (douteux sans analyse) mesurent la croissance de 20 à 80 Ko. Pour gagner de la marge,
+l'analyse des enveloppes lit les commandes et les tournures de zsh d'un seul passage
+(`readShell`) : 19 ms environ au lieu de 30 sur la pire entrée.
+
+### 2026-12-02 — contre-revue 3
+
+« Fusionnable, avec un faux positif à corriger » sur `9a7ff1a2`. L'indice littéral prenait tout
+`[` suivi plus loin d'un accent grave ou d'un `$(` : `git commit -m 'fix[cli]: handle `--version`'`,
+`'docs: [README] mention `pnpm test`'`, `gh pr create --body 'Closes [#12]. Run `pnpm test`…'`,
+`'refactor: arr[i] now uses $(nproc)'` devenaient douteux. Corrigé, chaque point rouge sur
+`9a7ff1a2` puis vert (`command-wrappers-hunt.test.ts`, « contre-revue 3 ») :
+
+- **Faux positif** : un nom collé au `[`, et la substitution avant le `]` qui le ferme (forme
+  proposée par la relecture) ; les cinq messages passent.
+- **Indice imbriqué** (`x[a[0]+$(…)]`) : lu en comptant les crochets (`literalSubscript`), au lieu
+  de compter tout `[` intérieur comme douteux, ce qui aurait pris du code cité ordinaire
+  (`python3 -c 'print(d[k[0]])'`, `jq '.a[.b[0]]'`). Un indice plus long que 256 caractères,
+  jamais fermé, est douteux si une substitution suit dans le mot. Lecture linéaire (essais de
+  croissance, dont `a[` répété suivi d'une substitution).
+- Rejeux : `proof-fix.mts` (zsh et bash) sans contournement ; `legit*.mts` sans nouvelle commande
+  demandée (les cinq messages de `legit3.mts` passent) ; `diff.mts` sur 152 355 commandes face à
+  `b9e00030` : aucune plus lâche, 6 « autres » au lieu de 22.
+
+### 2026-12-02 — méthode de durée en temps processeur
+
+Le `verify` d'intégration a montré l'autre sens du défaut : sous une charge de 58, l'essai de la
+méthode a mesuré une lecture **quadratique** à × 5,6, donc passée pour linéaire. En temps écoulé,
+une interruption tombée sur une seule des deux tailles fausse le rapport dans un sens ou dans
+l'autre, quelles que soient les fenêtres. `growth()` mesure désormais le **temps processeur du fil**
+(`process.threadCpuUsage`, Node 24 et plus) : le temps passé à attendre le processeur ne compte
+plus. Mêmes lectures enchaînées pour les deux tailles (la courte dure quelques millisecondes),
+neuf mesures de chaque taille intercalées, le minimum de chacune ; plus de nouvelle tentative. Le
+seuil (× 10) et le plafond (500 ms) sont inchangés.
+
+Preuve sous charge (douze `yes` en parallèle, arrêtés ensuite par leur PID, charge de 23 à 49) :
+`linear-time.test.ts` 20 fois, puis ce fichier avec `command-wrappers.test.ts` et
+`command-wrappers-hunt.test.ts` 20 fois (479 essais) : **0 échec** dans les deux sens. Rapports
+mesurés sous cette charge : 3,5 à 5,6 pour les lectures de la fiche 318, 15,5 pour la lecture
+quadratique de l'essai.
+
+**2026-12-02 — « échoue sous charge » (branche `1.4-hunt-flaky`).** L'échec signalé
+(« `${(` répété : moins de 50 ms », 54 à 63 ms mesurés) venait de branches de lot coupées
+avant 0c3f51ac (`1.4-312`, `1.4-316`, `1.4-319`) : l'ancienne borne absolue en temps écoulé.
+Sur `1.4`, elle est déjà remplacée par la croissance en temps processeur. Restait un risque de
+même nature : deux essais de `command-wrappers.test.ts` enchaînaient quatre mesures dans un seul
+essai, et leur temps écoulé s'additionnait sous la charge (7,5 s sur les 15 s du délai, à une
+charge de 61). Ils deviennent `it.each`, une mesure par essai : vérifications inchangées
+(rapport < 10, plafond de 500 ms en temps processeur, verdicts). Preuves : mutation
+`LIMIT = 1_000_000_000` dans `zsh-code.ts` → rouge (rapport 15,7, charge 58) ; sous une charge
+de 45 à 100, deux passages des trois fichiers de durée pendant un `verify`, verts, 3,3 s au plus
+par essai de lecture (7,5 s pour l'essai quadratique de la méthode, délai de 30 s).

@@ -1,6 +1,6 @@
 import i18next from 'i18next'
-import { messageOf } from '@shared/errors'
-import { KEYCHAIN_TIMEOUT_ERROR } from '@shared/agent'
+import { messageOf, rawMessageOf } from '@shared/errors'
+import { KEYCHAIN_TIMEOUT_ERROR, REFUSAL_NOTICE } from '@shared/agent'
 import { READ_ONLY_ERROR } from '@shared/profile'
 
 /**
@@ -17,6 +17,11 @@ export function ipcErrorText(error: unknown): string {
       .replace(/^Error invoking remote method '[^']+': ([A-Z]\w*: )?/, '')
       .replace(`${KEYCHAIN_TIMEOUT_ERROR}: `, '')
   )
+}
+
+/** Un refus attendu, où rien n'est cassé : dit en avertissement (fiche 316). */
+export function isRefusalNotice(error: unknown): boolean {
+  return rawMessageOf(error).includes(REFUSAL_NOTICE)
 }
 
 /** Le trousseau macOS n'a pas répondu à temps (fiche 207) : la clé saisie est gardée, à réessayer. */

@@ -7,6 +7,7 @@ import i18next from 'i18next'
 import { setKeyNotation } from '@shared/shortcuts'
 import { ComposerInbox } from '../../useFileDrop'
 import { Composer } from './Composer'
+import { requestModelMenu } from '../../model-menu-request'
 
 // Le terminal (xterm.js) n'a rien à faire ici : seule sa constante d'évènement est utilisée.
 vi.mock('../panel/TerminalTab', () => ({ INSERT_TEXT_EVENT: 'bob:insert-text' }))
@@ -249,6 +250,16 @@ function pendingSetup(first: AgentSnapshot | null, draftKey: string | null = 'no
 const withStatus = (status: AgentSnapshot['status']): AgentSnapshot => ({ ...snapshot, status })
 
 describe('Composer : envoi pendant le démarrage d’un nouveau fil (fiche 272)', () => {
+  it('réglages de la session grisés au démarrage : ils disent pourquoi (relecture I6)', () => {
+    const t = pendingSetup(null)
+    const reason = () => screen.getByTestId('session-settings').getAttribute('aria-description')
+    expect(reason()).toBe(i18next.t('composer.startingReason'))
+    t.become(withStatus('starting'))
+    expect(reason()).toBe(i18next.t('composer.startingReason'))
+    t.become(withStatus('ready'))
+    expect(reason()).toBeNull()
+  })
+
   it('Entrée pendant le démarrage : le texte reste, puis part une seule fois quand l’agent est prêt', () => {
     const t = pendingSetup(null)
     t.type('Premier message')
@@ -469,6 +480,21 @@ describe('Composer — remplaçants des e2e', () => {
     expect(context.contains(branch)).toBe(true)
     expect(branch.textContent).toBe('main')
     expect(branch.getAttribute('data-dirty')).toBe('true')
+  })
+
+  it('worktree dont l’agent a renommé la branche : la puce montre la vraie (revue finale C de la 316, F5)', () => {
+    setup(
+      {},
+      {
+        settings,
+        fresh: true,
+        branch: 'bobine/20261202-0800-abcd',
+        gitBranch: { name: 'fix/doc-renommee', dirty: 0, ahead: 0, behind: 0, onOpen: vi.fn() }
+      }
+    )
+    const context = screen.getByTestId('composer-context')
+    expect(context.textContent).toContain('fix/doc-renommee')
+    expect(context.textContent).not.toContain('bobine/20261202-0800-abcd')
   })
 
   it('mode choisi dans le menu : focus rendu à la saisie, sans infobulle ouverte (composer n° 2, 3)', async () => {
@@ -865,6 +891,22 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
   })
 
+  it('bouton d’un avis de modèle : il ouvre ce sélecteur-ci, ancré sur la puce (revue UI)', () => {
+    const t = setup({ controls: missing })
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+    act(() => requestModelMenu())
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('control-model-interne/b'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+  })
+
+  it('pendant un tour, modèle à choisir : l’invite ne promet pas un envoi à la fin de la réponse', () => {
+    setup({ controls: missing, status: 'busy' })
+    expect(screen.getByTestId('composer-input').getAttribute('placeholder')).toBe(
+      i18next.t('composer.placeholder.busyModelToChoose')
+    )
+  })
+
   it('commandes de l’app (`/model`, `/clear`) : jamais retenues', () => {
     const t = setup({ controls: missing })
     t.type('/model interne')
@@ -927,5 +969,94 @@ describe('modèle à choisir (fiche 314)', () => {
     t.type('Bonjour')
     t.enter()
     expect(t.onSend).toHaveBeenCalledWith('Bonjour', [])
+  })
+})
+
+describe('modèle refusé au message (chasse 1.4, F5)', () => {
+  const controls: AgentSnapshot['controls'] = [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'opencode/deepseek',
+      options: [
+        { value: 'opencode/deepseek', name: 'DeepSeek' },
+        { value: 'opencode/flint', name: 'Flint' }
+      ]
+    }
+  ]
+  const quota = (toolsRan: boolean): Partial<AgentSnapshot> => ({
+    status: 'needs-action',
+    controls,
+    blocker: {
+      kind: 'auth',
+      methods: [],
+      authenticating: false,
+      atTurn: true,
+      model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true },
+      ...(toolsRan ? { toolsRan: true as const } : {})
+    }
+  })
+
+  it('la puce de modèle reste utilisable : le choix seul, sans renvoi d’office', () => {
+    const t = setup(quota(true))
+    const chip = screen.getByTestId('model-chip') as HTMLButtonElement
+    expect(chip.disabled).toBe(false)
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint', { choiceOnly: true })
+  })
+
+  it('une autre carte (dossier non approuvé) : la puce reste grisée', () => {
+    setup({
+      status: 'needs-action',
+      controls,
+      blocker: { kind: 'trust', message: 'x', canTrustForSession: false, trustRemembered: false }
+    })
+    expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('spec v5 de la fiche 323, états 3 et 4 : la saisie accepte un nouveau message', () => {
+  const controls = (current: string): AgentSnapshot['controls'] => [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: current,
+      options: [
+        { value: 'opencode/deepseek', name: 'DeepSeek' },
+        { value: 'opencode/flint', name: 'Flint' }
+      ]
+    }
+  ]
+  const refused = (current: string): Partial<AgentSnapshot> => ({
+    status: 'needs-action',
+    controls: controls(current),
+    blocker: {
+      kind: 'auth',
+      methods: [],
+      authenticating: false,
+      atTurn: true,
+      toolsRan: true,
+      model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true }
+    }
+  })
+
+  it('modèle choisi : saisie active, « Réessayez, ou écrivez un nouveau message », Entrée envoie', () => {
+    const t = setup(refused('opencode/flint'))
+    expect(t.input.disabled).toBe(false)
+    expect(t.input.placeholder).toBe('Réessayez, ou écrivez un nouveau message')
+    t.type('Autre chose')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Autre chose', [])
+  })
+
+  it('avant le choix (état 1) : saisie grisée, son texte d’avant', () => {
+    const t = setup(refused('opencode/deepseek'))
+    expect(t.input.disabled).toBe(true)
+    expect(t.input.placeholder).toBe('Choisissez un autre modèle')
   })
 })

@@ -45,7 +45,7 @@ describe('worktrees', () => {
 
   it('création depuis un sous-dossier, exclusion locale, état, suppression', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand)
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
     expect(await worktrees.canCreate(join(root, 'app'))).toBe(true)
     const info = await worktrees.create(join(root, 'app'))
     expect(info.branch).toMatch(/^bobine\/\d{8}-\d{4}-[0-9a-f]{4}$/)
@@ -61,10 +61,10 @@ describe('worktrees', () => {
     writeFileSync(join(info.workspace, 'nouveau.txt'), 'x\n')
     expect(await worktrees.status(info)).toMatchObject({ dirty: 1, ahead: 1 })
 
-    // Modifications non commitées : refus sans `force`, puis suppression forcée. Fiche 301 : le
-    // commit « modif » n'est gardé nulle part ailleurs, sa perte est confirmée (`lost: 1`).
+    // Modifications non commitées : refus sans les avoir annoncées, puis supprimées (fiche 316). Le
+    // commit « modif » n'est gardé nulle part ailleurs, sa perte est vue et confirmée (empreinte).
     await expect(worktrees.remove(info)).rejects.toThrow()
-    await worktrees.remove(info, { force: true, lost: 1 })
+    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
     expect(existsSync(info.path)).toBe(false)
     expect(git(root, 'branch', '--list', info.branch)).toBe('')
     // Une seconde fois : exclusion déjà là, pas de doublon.
@@ -82,7 +82,10 @@ describe('worktrees', () => {
 
   it('même tirage dans la même minute : un autre nom est tiré, la création réussit (fix20)', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { draw: draws('abcd', 'abcd', 'beef') })
+    const worktrees = new Worktrees(gitCommand, 'git', {
+      held: () => [],
+      draw: draws('abcd', 'abcd', 'beef')
+    })
     const first = await worktrees.create(root)
     const second = await worktrees.create(root)
     expect(first.branch).toMatch(/-abcd$/)
@@ -93,6 +96,7 @@ describe('worktrees', () => {
   it('deux créations en même temps, même premier tirage : les deux réussissent, noms distincts (fix20)', async () => {
     const root = repo()
     const worktrees = new Worktrees(gitCommand, 'git', {
+      held: () => [],
       draw: draws('abcd', 'abcd', 'c0de', 'f00d')
     })
     const [a, b] = await Promise.all([worktrees.create(root), worktrees.create(root)])
@@ -102,7 +106,7 @@ describe('worktrees', () => {
 
   it('collisions à chaque tirage : refus clair au bout de quelques essais, rien de créé en plus', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { draw: () => 'abcd' })
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [], draw: () => 'abcd' })
     await worktrees.create(root)
     await expect(worktrees.create(root)).rejects.toThrow()
     expect(git(root, 'worktree', 'list').split('\n')).toHaveLength(2)
@@ -111,7 +115,7 @@ describe('worktrees', () => {
   /** Dépôt jetable et ses outils pour les essais des commits perdus (fiche 280). */
   function lostSetup() {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand)
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
     const commit = (cwd: string, file: string) => {
       writeFileSync(join(cwd, file), `${file}\n`)
       git(cwd, 'add', '.')
@@ -144,7 +148,7 @@ describe('worktrees', () => {
     expect(await worktrees.status(pending)).toMatchObject({ ahead: 1 })
   })
 
-  it('commits perdus (3/3) : gardés par la branche de la mère, une étiquette ou une branche distante', async () => {
+  it('commits perdus (3/3) : gardés par la branche de la mère ou une étiquette, pas par une branche de suivi', async () => {
     const { root, worktrees, commit } = lostSetup()
     // Fusionnée dans la branche de la mère, pas dans `main`, et `main` toujours en tête du dépôt.
     git(root, 'branch', 'mere')
@@ -155,7 +159,7 @@ describe('worktrees', () => {
     expect(git(root, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
     expect(await worktrees.status(child)).toMatchObject({ ahead: 0 })
 
-    // Commits gardés par une branche distante ou une étiquette : pas perdus non plus.
+    // Commits gardés par une étiquette : pas perdus non plus.
     const tagged = await worktrees.create(root)
     commit(tagged.path, 'i.txt')
     git(root, 'tag', 'v-essai', tagged.branch)
@@ -163,7 +167,8 @@ describe('worktrees', () => {
     const pushed = await worktrees.create(root)
     commit(pushed.path, 'j.txt')
     git(root, 'update-ref', 'refs/remotes/origin/essai', pushed.branch)
-    expect(await worktrees.status(pushed)).toMatchObject({ ahead: 0 })
+    // Revue A (D10) : une branche de suivi peut être périmée ; elle ne garde rien.
+    expect(await worktrees.status(pushed)).toMatchObject({ ahead: 1 })
   })
 
   it('worktree créé avant la fiche 096 (branche bob/…) : toujours supprimé avec sa branche', async () => {
@@ -172,14 +177,14 @@ describe('worktrees', () => {
     const path = join(root, '.worktrees', '20261001-1200-abcd')
     const base = git(root, 'rev-parse', 'HEAD')
     git(root, 'worktree', 'add', '-q', '-b', branch, path, base)
-    await new Worktrees(gitCommand).remove({ root, path, branch, base })
+    await new Worktrees(gitCommand, 'git', { held: () => [] }).remove({ root, path, branch, base })
     expect(existsSync(path)).toBe(false)
     expect(git(root, 'branch', '--list', 'bob/*')).toBe('')
   })
 
   it('dossier hors dépôt ou dépôt sans commit : refusé clairement', async () => {
     dir = mkdtempSync(join(tmpdir(), 'bob-wt-'))
-    const worktrees = new Worktrees(gitCommand)
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
     expect(await worktrees.canCreate(dir)).toBe(false)
     await expect(worktrees.create(dir)).rejects.toThrow('pas dans un dépôt git')
     git(dir, 'init', '-q')
@@ -199,7 +204,7 @@ describe('worktrees', () => {
     // et une maintenance en arrière-plan peut avoir effacé l'entrée entre-temps. Ce que Bobine
     // garantit dans les deux cas est vérifié ; la file git évite la course entre ses propres
     // créations (test suivant).
-    const outcome = await new Worktrees(gitCommand).create(root).then(
+    const outcome = await new Worktrees(gitCommand, 'git', { held: () => [] }).create(root).then(
       (info) => ({ info }),
       (error: unknown) => ({ error })
     )
@@ -224,7 +229,8 @@ describe('worktrees', () => {
     let running = 0
     let most = 0
     const counted: Run = async (file, args, options) => {
-      const adding = args.includes('worktree')
+      // `worktree add` seulement : `worktree list` (dépôt principal, fiche 316) ne fait que lire.
+      const adding = args[0] === 'worktree' && args[1] === 'add'
       if (adding) most = Math.max(most, ++running)
       try {
         return await gitCommand(file, args, options)
@@ -232,7 +238,7 @@ describe('worktrees', () => {
         if (adding) running--
       }
     }
-    const worktrees = new Worktrees(queuedGit(counted))
+    const worktrees = new Worktrees(queuedGit(counted), 'git', { held: () => [] })
     const created = await Promise.all([1, 2, 3, 4].map(() => worktrees.create(root)))
     expect(new Set(created.map((info) => info.path)).size).toBe(4)
     expect(most).toBe(1)

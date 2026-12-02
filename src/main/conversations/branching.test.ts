@@ -4,12 +4,14 @@ import {
   readFileSync,
   realpathSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
+import { conversationChanges } from '@shared/changes'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import {
   branchFields,
@@ -112,6 +114,31 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     expect(calls).toEqual([{ paths: [a, b], since: 1_700_000_000_000 }])
   })
 
+  it('recette 1.4 de la 316 : un fichier écrit après la dernière réponse est marqué « changé depuis »', async () => {
+    const { root, a, b } = scene()
+    const answered = build(
+      { type: 'user-message', text: 'Bonjour' },
+      reply('Bonjour !'),
+      end,
+      { type: 'user-message', text: 'Modifie', at: 1_700_000_000_000 },
+      edit('e1', a, 'avant', 'après'),
+      edit('e2', b, null, 'nouveau'),
+      end
+    )
+    const point = answered.items.filter((i) => i.kind === 'user')[1]?.id ?? -1
+    const items = [
+      ...answered.items,
+      { kind: 'agent' as const, id: 9_999, text: 'Fait.', at: Date.now() - 60_000 }
+    ]
+    // L'autre conversation du worktree écrit `a` après cette réponse.
+    utimesSync(a, new Date(), new Date())
+    utimesSync(b, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000))
+    const preview = await previewBranch(items, point, root, undefined, 'Autre')
+    expect(preview.sharedWith).toBe('Autre')
+    expect(preview.files.find((f) => f.path === a)?.changedSince).toBe(true)
+    expect(preview.files.find((f) => f.path === b)?.changedSince).toBeUndefined()
+  })
+
   it('aperçu : un calcul « commité depuis » en échec tient tout pour commité, sans erreur', async () => {
     const { root, a, b, transcript, second } = scene()
     const preview = await previewBranch(transcript.items, second, root, () =>
@@ -152,7 +179,11 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     const source = { id: 'c1', title: 'Migration', workspace: root, transcript }
     const prepared = await prepareBranch(source, second, 'Encore')
     expect(prepared.transcript.items.at(-1)).toMatchObject({ restored: 0, skipped: 0 })
+    expect(prepared.transcript.items.at(-1)).not.toHaveProperty('first')
     expect(readFileSync(a, 'utf8')).toBe('après')
+    // Branche du premier message : rien au-dessus, la bannière le dit (chasse 1.4, n° 10).
+    const fromFirst = await prepareBranch(source, first, 'Autrement')
+    expect(fromFirst.transcript.items).toMatchObject([{ kind: 'branch', first: true }])
     await expect(prepareBranch(source, first, '   ')).rejects.toThrow()
     await expect(prepareBranch(source, 999, 'x')).rejects.toThrow()
   })
@@ -168,6 +199,7 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       outcome: 'restored',
       notice: {
         level: 'info',
+        restored: { path: a, oldText: expect.any(String), newText: 'avant' },
         message: { key: 'conversations.notice.reverted', params: { file: 'a.txt' } }
       }
     })
@@ -197,12 +229,19 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       edit('t3', g, null, 'créé ce tour'),
       end
     )
-    expect(
-      await revertChange(transcript.items, f, root, 'turn', turnMark(lastTurn(transcript.items)))
-    ).toEqual({
+    const turnRevert = await revertChange(
+      transcript.items,
+      f,
+      root,
+      'turn',
+      turnMark(lastTurn(transcript.items))
+    )
+    expect(turnRevert).toEqual({
       outcome: 'restored',
       notice: {
         level: 'info',
+        // La remise inscrite dans le fil (chasse 1.4, F8) : fichier entier, avant et après.
+        restored: { path: f, oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' },
         message: { key: 'conversations.notice.revertedTurn', params: { file: 'f.txt' } }
       }
     })
@@ -216,10 +255,23 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       notice: { message: { key: 'conversations.notice.revertedCreatedTurn' } }
     })
     expect(existsSync(g)).toBe(false)
-    // Ensuite, sous « Toute la conversation » : le fichier n'est plus celui que le fil a laissé ;
-    // dans le doute, rien n'est touché (jamais de perte), et l'avis le dit.
+    // Sans la remise inscrite dans le fil, le fichier n'est plus celui que le fil a laissé : dans
+    // le doute, rien n'est touché (jamais de perte).
     expect((await revertChange(transcript.items, f, root)).outcome).toBe('conflict')
     expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+    // Avec elle, comme le main l'inscrit (chasse 1.4, F8) : « Toute la conversation » part du
+    // disque, et l'annulation complète remet l'état d'avant la conversation.
+    const after = reduceTranscript(transcript, { type: 'notice', ...turnRevert.notice })
+    expect(conversationChanges(after.items).find((c) => c.path === f)?.diffs).toEqual([
+      { oldText: 'v0\n', newText: 'v0\nv1\n' }
+    ])
+    // Modifié par l'utilisateur entre-temps : toujours refusé, rien d'écrit.
+    writeFileSync(f, 'v0\nv1\nà moi\n')
+    expect((await revertChange(after.items, f, root)).outcome).toBe('conflict')
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\nà moi\n')
+    writeFileSync(f, 'v0\nv1\n')
+    expect((await revertChange(after.items, f, root)).outcome).toBe('restored')
+    expect(readFileSync(f, 'utf8')).toBe('v0\n')
   })
 
   it('fiche 320 (revue B, 9) : la borne affichée diffère de celle du main : refus, rien d’écrit', async () => {

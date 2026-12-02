@@ -216,6 +216,8 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     await waitFor(() =>
       expect(within(file('README.md')).getByTestId('changes-reverted')).toBeTruthy()
     )
+    // La confirmation fermée : le focus reste sur la ligne du fichier (liste avant relecture, I5).
+    expect(document.activeElement).toBe(file('README.md').querySelector('.changes-toggle'))
     // Le tour affiché part avec la demande, par son rang ; le main le compare au sien (revue B, 9 ;
     // revue A, 3a).
     expect(revert).toHaveBeenCalledWith(
@@ -228,6 +230,48 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     fireEvent.click(screen.getByTestId('turn-scope-all'))
     expect(file('README.md').dataset['reverted']).toBeUndefined()
     expect(within(file('README.md')).getByTestId('changes-revert')).toBeTruthy()
+  })
+
+  it('après « Annuler » sous « Ce tour », « Toute la conversation » part du disque (chasse 1.4, F8)', async () => {
+    const restored = {
+      kind: 'notice',
+      id: next++,
+      level: 'info',
+      message: { key: 'conversations.notice.revertedTurn', params: { file: 'README.md' } },
+      restored: { path: '/depot/README.md', oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' }
+    } as TranscriptItem
+    const items = [...TWO_TURNS(), restored]
+    const readme = conversationChanges(items).find((c) => c.path === '/depot/README.md')
+    expect(readme?.diffs).toEqual([{ oldText: 'v0\n', newText: 'v0\nv1\n' }])
+    expect(readme).toMatchObject({ added: 1, removed: 0 })
+    // Sous « Ce tour », README.md n'a plus rien de ce tour : il sort de la liste.
+    expect(conversationChanges(lastTurn(items)?.items ?? []).map((c) => c.path)).toEqual([
+      '/depot/src/app.js'
+    ])
+  })
+
+  it('tout ce que le tour avait modifié est remis : la ligne « remis », et une phrase pour le compte (F8, F9)', async () => {
+    const items = [
+      ...TWO_TURNS().slice(0, 5),
+      edit('/depot/README.md', 'v0\nv1\n', 'v0\nv1\nv2\n'),
+      reply(),
+      {
+        kind: 'notice',
+        id: next++,
+        level: 'info',
+        message: { key: 'conversations.notice.revertedTurn', params: { file: 'README.md' } },
+        restored: { path: '/depot/README.md', oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' }
+      } as TranscriptItem
+    ]
+    show(items)
+    await waitFor(() => screen.getByTestId('turn-scope-turn'))
+    fireEvent.click(screen.getByTestId('turn-scope-turn'))
+    expect(file('README.md').dataset['reverted']).toBe('true')
+    // Rien de l'agent n'y reste : « remis », sans « +0 −0 » (liste avant relecture, I8).
+    expect(plain(file('README.md').querySelector('.changes-stats')?.textContent)).toBe('')
+    expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
+      'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
+    )
   })
 
   it('« remis » sous « Ce tour » est remis à zéro au tour suivant (revue B, 8)', async () => {

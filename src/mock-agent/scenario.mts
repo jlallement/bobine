@@ -156,6 +156,12 @@ export type Step =
        * échange `afterMs` après, sans attendre (il finit après son outil, voire après le tour).
        */
       later?: { afterMs: number; history: SessionUpdate[] }
+      /**
+       * Dossier où le sous-agent a déplacé sa session (`session_move` d'OpenCode 2.3.0, chasse 1.4,
+       * F1) : `{cwd}` y est le dossier de la session du parent ; créé s'il manque. La session y
+       * appartient : avec `session.loadInOwnCwd`, `session/load` d'ailleurs est refusé.
+       */
+      cwd?: string
     }
   /**
    * Écrit dans la base de Bob (`--bob-db`), comme Bob 2.0.6 pendant un sous-agent (fiche 053) :
@@ -363,6 +369,12 @@ export interface Scenario {
     /** `session/load` refusé lui aussi (`authRequired`) tant que la connexion n'est pas refaite. */
     reopenNeedsLogin?: boolean
     /**
+     * Comme OpenCode (2.0.31, relevé à nouveau sur 2.3.0 le 2026-12-02, chasse 1.4 F1) :
+     * `session/load` d'une session dans un autre dossier que le sien est refusé, `-32602`
+     * « Invalid params: session <id> does not belong to cwd: <cwd> », `data: { sessionId, cwd }`.
+     */
+    loadInOwnCwd?: boolean
+    /**
      * Avec `requireAuth` : `session/load` refusé lui aussi (`authRequired`) sans clé d'API ni
      * `authenticate`, comme Bob déconnecté (« session/new (et la réouverture) répond -32000 »,
      * `docs/acp.md`, fiche 200 ; fiche 243).
@@ -446,7 +458,7 @@ export interface TurnContext {
    */
   onUpdate?: (sessionId: string, update: SessionUpdate) => void
   /** Mémorise une session de sous-agent (étape `child-session`). */
-  saveChildSession?: (sessionId: string, history: SessionUpdate[]) => void
+  saveChildSession?: (sessionId: string, history: SessionUpdate[], cwd?: string) => void
   /** Étapes `after-turn` jouées : l'échange, qu'elles ont allongé, est réenregistré. */
   afterTurnPlayed?: () => void
   /** Base de Bob où écrire les sous-agents (étape `bob-subagent`), jamais celle de l'utilisateur. */
@@ -574,11 +586,13 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
     case 'opencode-child':
       return playSteps(step.steps, { ...ctx, project: openCodeChild(step.child) })
     case 'child-session': {
-      ctx.saveChildSession?.(step.sessionId, step.history)
+      const cwd = step.cwd && ctx.cwd ? inCwd(ctx.cwd, step.cwd) : undefined
+      if (cwd) await mkdir(cwd, { recursive: true })
+      ctx.saveChildSession?.(step.sessionId, step.history, cwd)
       const later = step.later
       if (later)
         setTimeout(
-          () => ctx.saveChildSession?.(step.sessionId, later.history),
+          () => ctx.saveChildSession?.(step.sessionId, later.history, cwd),
           ctx.backgroundMs ?? later.afterMs
         )
       return
@@ -765,6 +779,17 @@ export function modelUnavailable(model: string): Step {
 }
 
 /**
+ * Modèle de la session indisponible, sans être nommé, chez OpenCode 2.3.0 (chasse 1.4 du 2026-12-02,
+ * F4, Tidepool Alpha Free) : l'erreur telle que relevée par un essai isolé, code et `data` compris.
+ */
+export const UPSTREAM_MODEL_UNAVAILABLE: Step = {
+  kind: 'fail',
+  code: -32603,
+  message: 'Internal error: Upstream request failed: Model is unavailable.',
+  data: { service: 'session', errorName: 'provider.invalid-request' }
+}
+
+/**
  * Quota gratuit épuisé chez OpenCode 2.3.0 (recette du 2026-11-20, N3, fiche 267) : l'erreur telle
  * que reçue dans `agents.log`, au message, pour le modèle gratuit de la session.
  */
@@ -829,14 +854,18 @@ function inSessionPaths<T extends SessionUpdate | ToolCallUpdate>(ctx: TurnConte
     return update
   }
   const tool = update as ToolCallUpdate
-  const resolve = (value: string) =>
-    value.replace(/\{cwd:([^}]*)\}/g, (_, rel: string) => join(cwd, rel)).replaceAll('{cwd}', cwd)
+  const resolve = (value: string) => inCwd(cwd, value)
   const locations = tool.locations?.map((location) => ({
     ...location,
     path: resolve(location.path)
   }))
   const content = tool.content?.map((item) =>
-    item.type === 'diff' ? { ...item, path: resolve(item.path) } : item
+    item.type === 'diff'
+      ? { ...item, path: resolve(item.path) }
+      : // Texte d'un résultat qui cite un dossier (`session_move`, chasse 1.4 F1).
+        item.type === 'content' && item.content.type === 'text'
+        ? { ...item, content: { ...item.content, text: resolve(item.content.text) } }
+        : item
   )
   const raw = tool.rawInput
   const rawInput =
@@ -848,13 +877,32 @@ function inSessionPaths<T extends SessionUpdate | ToolCallUpdate>(ctx: TurnConte
           ])
         )
       : raw
+  const rawOutput = tool.rawOutput !== undefined ? deepResolve(tool.rawOutput, resolve) : undefined
   return {
     ...update,
     ...(tool.title ? { title: resolve(tool.title) } : {}),
     ...(locations ? { locations } : {}),
     ...(content ? { content } : {}),
-    ...(rawInput !== undefined ? { rawInput } : {})
+    ...(rawInput !== undefined ? { rawInput } : {}),
+    ...(rawOutput !== undefined ? { rawOutput } : {})
   }
+}
+
+/** `{cwd}` et `{cwd:<relatif>}` d'une valeur texte, depuis le dossier `cwd`. */
+function inCwd(cwd: string, value: string): string {
+  return value
+    .replace(/\{cwd:([^}]*)\}/g, (_, rel: string) => join(cwd, rel))
+    .replaceAll('{cwd}', cwd)
+}
+
+/** Les textes d'une valeur JSON (`rawOutput`), à toute profondeur, passés par `resolve`. */
+function deepResolve(value: unknown, resolve: (text: string) => string): unknown {
+  if (typeof value === 'string') return resolve(value)
+  if (Array.isArray(value)) return value.map((v) => deepResolve(v, resolve))
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, deepResolve(v, resolve)]))
+  }
+  return value
 }
 
 /** Chemin d'un fichier du dossier de la session ; jamais en dehors. */

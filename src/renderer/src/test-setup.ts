@@ -8,6 +8,7 @@ import { afterEach } from 'vitest'
 import { resetPlans } from './components/thread/merge-plan-store'
 import { resetFileChecks } from './components/thread/file-checks'
 import { forgetLastCommits } from './components/panel/git/last-commit'
+import { forgetMessages, forgetViewMemories } from './components/panel/git/view-memory'
 import { initI18n } from './i18n'
 
 Element.prototype.scrollIntoView = () => {}
@@ -75,4 +76,6 @@ afterEach(() => {
   resetPlans()
   resetFileChecks()
   forgetLastCommits()
+  forgetViewMemories()
+  forgetMessages()
 })

@@ -13,7 +13,7 @@ exports[`traces ACP rejouées (fiche 139) > bob-2.0.6-reconstituee/taches-autori
 [
   "utilisateur : Implémente le chantier 7 du README : compléter les tests manquants de …",
   "outil [completed] Updating todo list (other) · autorisation allow",
-  "plan : in_progress, pending, pending, pending, pending, pending, pending, pending",
+  "plan : pending, pending, pending, pending, pending, pending, pending, pending",
   "outil [completed] Listing files in /dossier (read)",
   "outil [completed] Reading file /dossier/README.md (read)",
   "agent : Now let me run the existing tests to see what passes:",
@@ -91,9 +91,9 @@ exports[`traces ACP rejouées (fiche 139) > bob-2.0.9/liste-de-taches-autorisee-
 exports[`traces ACP rejouées (fiche 139) > bob-2.0.9/refus-au-tour-cle-refusee-licence-acceptee-sur-ce-mac.ndjson : le fil rejoué est celui de l’instantané, sans doublon > bob-2.0.9/refus-au-tour-cle-refusee-licence-acceptee-sur-ce-mac.ndjson 1`] = `
 [
   "utilisateur : ping",
-  "avis (error) : Erreur : Internal error",
+  "avis (error) : L’agent a renvoyé une erreur : « Internal error ». Réessayez ; si elle…",
   "utilisateur : ping",
-  "avis (error) : Erreur : Internal error",
+  "avis (error) : L’agent a renvoyé une erreur : « Internal error ». Réessayez ; si elle…",
 ]
 `;
 

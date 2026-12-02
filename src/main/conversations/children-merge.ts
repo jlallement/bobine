@@ -50,7 +50,7 @@ import type { ConversationManager } from './manager'
 /** Ce que la fusion demande au gestionnaire de conversations. */
 export type ChildrenMergeHost = Pick<
   ConversationManager,
-  'state' | 'view' | 'worktreeOf' | 'post' | 'prompt' | 'leaveWorktree'
+  'state' | 'view' | 'worktreeOf' | 'post' | 'prompt' | 'leaveWorktree' | 'canLeaveWorktree'
 >
 
 export interface ChildrenMergeDeps {
@@ -66,6 +66,7 @@ export interface ChildrenMergeDeps {
     | 'baseBranch'
     | 'mainDirty'
     | 'stashMain'
+    | 'inRepoQueue'
     | 'restoreMain'
     | 'commitMain'
     | 'shortHead'
@@ -275,6 +276,8 @@ export class ChildrenMerger {
               : 'empty'
       return {
         ...base,
+        // Fiche 316 : la branche vraiment extraite (l'agent a pu en changer), celle qui fusionnera.
+        branch: branch.branch,
         base: branch.base,
         state: status,
         files: branch.files,
@@ -343,7 +346,10 @@ export class ChildrenMerger {
           })
         )
       }
-      if (dirty) kept = await this.deps.cycle.stashMain(first)
+      // Revue finale C (le trou de la file) : la mise de côté et sa remise passent par la file du
+      // dépôt, comme les fusions, les commits et les poussées.
+      const { cycle } = this.deps
+      if (dirty) kept = await cycle.inRepoQueue(first.worktree.root, () => cycle.stashMain(first))
     } finally {
       this.starting.delete(motherId)
     }
@@ -552,7 +558,8 @@ export class ChildrenMerger {
   /** Remet ce qui a été mis de côté au départ ; si ça ne revient pas, l'entrée reste et c'est dit. */
   private async restore(motherId: string, run: Run, handle: StashHandle): Promise<void> {
     try {
-      const outcome = await this.deps.cycle.restoreMain(handle)
+      const { cycle } = this.deps
+      const outcome = await cycle.inRepoQueue(handle.root, () => cycle.restoreMain(handle))
       run.merge.stash = outcome.restored
         ? { state: 'restored', count: outcome.count }
         : { state: 'failed', ...outcome }
@@ -592,9 +599,25 @@ export class ChildrenMerger {
         }
         // Fiche 301 : un worktree qui en contient un autre (petite-fille), ou une branche dont des
         // commits seraient perdus, reste tel quel ; vérifié avant que la fille quitte le sien.
-        await this.deps.worktrees.assertRemovable(target.worktree)
-        const worktree = this.deps.conversations.leaveWorktree(row.childId)
-        await this.deps.worktrees.remove(worktree)
+        // Fiche 316 : ni un worktree partagé (« Repartir »), ni celui d'où part une autre fille,
+        // ni des fichiers ignorés jamais annoncés ici — refusé, et c'est dit sur la ligne.
+        if (target.sharedWith !== undefined) {
+          throw new Error(t('worktreeCycle.cleanup.shared', { title: target.sharedWith }))
+        }
+        // Revue A D4 : supprimé d'abord (garde-fou compris), la fille ne quitte son worktree qu'ensuite ;
+        // revue B v3 D5 : seulement si elle pourra le quitter (archivage permis), vérifié avant.
+        this.deps.conversations.canLeaveWorktree(row.childId)
+        await this.deps.worktrees.remove(target.worktree, {
+          by: row.childId,
+          // Fiche 316 : relu dans la file du dépôt, juste avant de supprimer.
+          idle: () => {
+            const again = this.children(motherId).find((c) => c.id === row.childId)
+            if (!again || this.busy(again) || this.reviewing(row.childId)) {
+              throw new Error(t('childrenMerge.error.cleanupSkipped', { title: row.title }))
+            }
+          }
+        })
+        this.deps.conversations.leaveWorktree(row.childId)
         row.cleaned = true
       } catch (error) {
         row.error = messageOf(error)

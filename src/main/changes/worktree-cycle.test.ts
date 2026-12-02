@@ -21,6 +21,9 @@ import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 import { ON_WINDOWS } from '../test-platform'
 
+/** Worktrees tenus, relus au moment de supprimer (fiche 316). */
+const heldNow = (holding: ReadonlySet<string>) => () => ({ holding, starts: new Set<string>() })
+
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -44,7 +47,9 @@ async function setup(): Promise<{
   git(root, 'config', 'user.email', 't@example.invalid')
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'init')
-  const { workspace, ...worktree } = await new Worktrees(gitCommand).create(root)
+  const { workspace, ...worktree } = await new Worktrees(gitCommand, 'git', {
+    held: () => []
+  }).create(root)
   const logged: string[] = []
   const cycle = new WorktreeCycle(gitCommand, { log: (_id, line) => logged.push(line) })
   return { root, target: { id: 'c1', title: 'Essai', workspace, worktree }, cycle, logged }
@@ -73,7 +78,7 @@ describe('cycle d’un worktree (fiche 110)', () => {
     )
     writeFileSync(join(root, 'a.txt'), 'b\n')
     writeFileSync(join(root, 'nouveau.txt'), 'x\n')
-    const info = await new Worktrees(gitCommand).create(root)
+    const info = await new Worktrees(gitCommand, 'git', { held: () => [] }).create(root)
     expect(info).toMatchObject({ baseBranch: 'trunk', baseSubject: 'premier', dirtyAtStart: 2 })
     expect(info.baseDate).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     // Les modifications du dossier d'origine ne sont pas dans le worktree.
@@ -291,10 +296,12 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'main-dirty',
       root,
       base: 'main',
+      // Refusée pour README.md ; `brouillon.txt` (non suivi, hors du chemin) est listé avec lui.
       files: [
         { path: 'README.md', status: 'modified' },
         { path: 'brouillon.txt', status: 'untracked' }
-      ]
+      ],
+      untouched: ['brouillon.txt']
     })
     expect(git(root, 'rev-parse', 'main')).toBe(main)
     expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
@@ -322,7 +329,8 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'merged',
       kind: 'fast-forward',
       base: 'main',
-      stash: { restored: true, count: 2 }
+      // G2 de la revue A : `brouillon.txt` (hors du chemin) n'est pas mis de côté.
+      stash: { restored: true, count: 1 }
     })
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('a\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')
@@ -459,6 +467,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
 
   it('fiche 287 : ce qui refuserait la fusion la refuse avant le commit du dossier principal', async () => {
     const { root, target, cycle } = await setup()
+    // Un fichier suivi de plus : modifié ensuite, il compte toujours (recette 1.4 de la 316 : un
+    // fichier non suivi hors du chemin de la fusion, lui, ne la refuse plus).
+    writeFileSync(join(root, 'niveaux.ts'), 'export {}\n')
+    git(root, 'add', 'niveaux.ts')
+    git(root, 'commit', '-q', '-m', 'niveaux')
     writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
     const head = git(root, 'rev-parse', 'HEAD')
     const request = { message: 'feat: mère', files: ['README.md'] }
@@ -472,19 +485,19 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(await commitThenMerge(cycle, target, request)).toEqual({ status: 'dirty', count: 1 })
     await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
     // Un fichier écrit depuis le choix, hors des cochés, sans « mettre de côté ».
-    writeFileSync(join(root, 'niveaux.ts'), 'export {}\n')
+    writeFileSync(join(root, 'niveaux.ts'), 'export const n = 1\n')
     await expect(commitThenMerge(cycle, target, request)).rejects.toThrow('niveaux.ts')
     expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
     expect(git(root, 'status', '--porcelain', '--', 'README.md', 'niveaux.ts')).toContain(
-      '?? niveaux.ts'
+      ' M niveaux.ts'
     )
-    expect(git(root, 'diff', '--name-only')).toBe('README.md')
+    expect(git(root, 'diff', '--name-only')).toBe('README.md\nniveaux.ts')
     // Mis de côté demandé : les décochés passent (fiche 244).
     expect(await commitThenMerge(cycle, target, request, { stash: true })).toMatchObject({
       status: 'merged',
       stash: { restored: true, count: 1 }
     })
-    expect(git(root, 'status', '--porcelain')).toBe('?? niveaux.ts')
+    expect(git(root, 'status', '--porcelain')).toBe('M niveaux.ts')
   })
 
   it('fiche 244 : « Committer d’abord » des cochés ; le .env décoché ne part pas, et revient après la fusion', async () => {
@@ -500,11 +513,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
       'plan.md'
     ])
     expect(git(root, 'status', '--porcelain')).toBe('?? .env')
-    // Les décochés restent : la fusion les met de côté, puis les remet.
-    expect(await cycle.merge(target, { stash: true })).toMatchObject({
-      status: 'merged',
-      stash: { restored: true, count: 1 }
-    })
+    // Le décoché reste : non suivi et hors du chemin de la fusion, il n'est même pas mis de côté
+    // (recette 1.4 de la 316).
+    const merged = await cycle.merge(target, { stash: true })
+    expect(merged).toMatchObject({ status: 'merged' })
+    expect('stash' in merged).toBe(false)
     expect(readFileSync(join(root, '.env'), 'utf8')).toBe('SECRET=1\n')
     expect(git(root, 'status', '--porcelain')).toBe('?? .env')
     expect(git(root, 'log', '--all', '--name-only', '--format=')).not.toContain('.env')
@@ -627,16 +640,9 @@ describe('cycle d’un worktree (fiche 110)', () => {
     const outside = await withGh.info(target)
     expect(outside.unpushed).toBe(1)
     expect(outside.commits[0]).toBe('feat: c (terminal)')
-    // 0.9.1, D19 : la branche distante n'est supprimée que si elle porte encore le dernier
-    // commit de la PR fusionnée ; des commits arrivés après la fusion la gardent.
-    const pushedHead = git(bare, 'rev-parse', target.worktree.branch)
-    const mergedEarlier = git(bare, 'rev-parse', `${target.worktree.branch}~1`)
-    expect(await withGh.deleteRemoteBranch(target, mergedEarlier)).toBe('moved')
-    expect(git(bare, 'rev-parse', target.worktree.branch)).toBe(pushedHead)
-    expect(await withGh.deleteRemoteBranch(target, pushedHead)).toBe('deleted')
-    expect(git(bare, 'branch', '--list', target.worktree.branch)).toBe('')
-    // Déjà partie (GitHub supprime la branche à la fusion si le dépôt le demande).
-    expect(await withGh.deleteRemoteBranch(target, pushedHead)).toBe('gone')
+    // ADR-0083 : Bobine ne supprime jamais de branche distante ; la branche poussée reste.
+    expect(Object.keys(WorktreeCycle.prototype)).not.toContain('deleteRemoteBranch')
+    expect(git(bare, 'branch', '--list', target.worktree.branch)).toContain(target.worktree.branch)
 
     // gh pas connecté ; gh absent ; pas de dépôt distant.
     const notLogged = new WorktreeCycle(
@@ -650,7 +656,6 @@ describe('cycle d’un worktree (fiche 110)', () => {
     await expect(notLogged.pullRequest(target, { title: 'x', body: '' })).rejects.toThrow('gh')
     expect(await notLogged.ghFor(target)).toBeUndefined()
     git(root, 'remote', 'remove', 'origin')
-    await expect(withGh.deleteRemoteBranch(target, pushedHead)).rejects.toThrow('distant')
     expect((await withGh.info(target)).pr).toEqual({ ok: false, reason: 'no-remote' })
     expect(await withGh.ghFor(target)).toBeUndefined()
     await expect(withGh.pullRequest(target, { title: 'x', body: '' })).rejects.toThrow('distant')
@@ -707,50 +712,6 @@ describe('cycle d’un worktree (fiche 110)', () => {
     } finally {
       Date.now = realNow
     }
-  })
-
-  it('branche distante après la fusion : bail, refus du dépôt, entrées vérifiées (remarques 4, 5)', async () => {
-    const { root, target } = await setup()
-    const bare = mkdtempSync(join(tmpdir(), 'bob-cycle-remote-'))
-    dirs.push(bare)
-    git(bare, 'init', '-q', '--bare', '-b', 'main')
-    git(root, 'remote', 'add', 'origin', bare)
-    git(root, 'push', '-q', 'origin', 'main')
-    write(target, 'a.txt', 'a\n')
-    git(target.worktree.path, 'add', 'a.txt')
-    git(target.worktree.path, 'commit', '-q', '-m', 'feat: a')
-    git(target.worktree.path, 'push', '-q', 'origin', target.worktree.branch)
-    const branch = target.worktree.branch
-    const head = git(bare, 'rev-parse', branch)
-    const mainHead = git(bare, 'rev-parse', 'main')
-    // Quelqu'un pousse entre la lecture (`ls-remote`) et la suppression : le bail refuse.
-    let race = true
-    const racing = new WorktreeCycle((file, args, options) => {
-      if (race && args.some((a) => a.startsWith('--force-with-lease'))) {
-        race = false
-        git(bare, 'update-ref', `refs/heads/${branch}`, mainHead)
-      }
-      return gitCommand(file, args, options)
-    })
-    expect(await racing.deleteRemoteBranch(target, head)).toBe('moved')
-    expect(git(bare, 'rev-parse', branch)).toBe(mainHead)
-    // Le dépôt refuse (branche protégée, ruleset) : une erreur avec son message, pas « gardée ».
-    git(bare, 'update-ref', `refs/heads/${branch}`, head)
-    writeFileSync(
-      join(bare, 'hooks', 'pre-receive'),
-      '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n'
-    )
-    chmodSync(join(bare, 'hooks', 'pre-receive'), 0o755)
-    const cycle = new WorktreeCycle(gitCommand)
-    await expect(cycle.deleteRemoteBranch(target, head)).rejects.toThrow('Protected branch')
-    expect(git(bare, 'rev-parse', branch)).toBe(head)
-    // Entrées vérifiées avant toute commande.
-    await expect(cycle.deleteRemoteBranch(target, 'h1')).rejects.toThrow('invalid commit')
-    await expect(cycle.deleteRemoteBranch(target, `${head} --force`)).rejects.toThrow(
-      'invalid commit'
-    )
-    git(root, 'config', 'branch.main.remote', '.')
-    await expect(cycle.deleteRemoteBranch(target, head)).rejects.toThrow('invalid remote')
   })
 
   it('date d’un commit : par le git configuré du cycle (suivi de la PR)', async () => {
@@ -843,21 +804,40 @@ describe('cycle d’un worktree (fiche 110)', () => {
       new Set([target.worktree.path])
     )
     expect(found).toEqual([
-      { root, path: orphan, branch: 'bobine/20261001-1200-dead', dirty: 1, ahead: 1 }
+      {
+        root,
+        path: orphan,
+        branch: 'bobine/20261001-1200-dead',
+        dirty: 1,
+        ahead: 1,
+        ignored: 0,
+        print: expect.stringMatching(/^[0-9a-f]{8,64}$/)
+      }
     ])
     // Tenu entre-temps (conversation restaurée de la corbeille, fiche 228) : refusé, rien ne part,
     // même désigné par une liste périmée — chemin écrit autrement compris.
     const stale = { root, path: orphan, branch: 'bobine/20261001-1200-dead' }
-    await expect(cycle.removeOrphan(stale, new Set([join(orphan, '.')]))).rejects.toThrow(
+    await expect(cycle.removeOrphan(stale, heldNow(new Set([join(orphan, '.')])))).rejects.toThrow(
       t('worktrees.orphanHeld', { path: orphan })
     )
     expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).not.toBe('')
-    await cycle.removeOrphan(stale, new Set([target.worktree.path]))
+    // Fiche 316 : recompté au moment de supprimer ; sans les comptes vus, refusé, rien ne part.
+    await expect(
+      cycle.removeOrphan(stale, heldNow(new Set([target.worktree.path])))
+    ).rejects.toThrow()
+    expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
+    const [listed] = await cycle.orphans([root], new Set([target.worktree.path]))
+    await cycle.removeOrphan(
+      { ...stale, print: listed?.print ?? '' },
+      heldNow(new Set([target.worktree.path]))
+    )
     expect(existsSync(orphan)).toBe(false)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).toBe('')
     expect(await cycle.orphans([root], new Set([target.worktree.path]))).toEqual([])
-    await expect(cycle.removeOrphan({ root, path: root, branch: '' }, new Set())).rejects.toThrow()
+    await expect(
+      cycle.removeOrphan({ root, path: root, branch: '' }, heldNow(new Set()))
+    ).rejects.toThrow()
     for (const line of git(root, 'worktree', 'list', '--porcelain').split('\n')) {
       if (line.startsWith('worktree ') && line.includes('ailleurs-')) {
         rmSync(line.slice('worktree '.length), { recursive: true, force: true })

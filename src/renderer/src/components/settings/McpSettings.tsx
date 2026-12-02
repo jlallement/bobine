@@ -1,4 +1,4 @@
-import { Check, Copy, LoaderCircle, Pencil, PlugZap, Plus, Trash2, X } from 'lucide-react'
+import { Check, LoaderCircle, Pencil, PlugZap, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { numberFormat } from '@shared/i18n/format'
 import {
@@ -23,6 +23,7 @@ import { useDisplayPath } from '../../presentation'
 import { ipcErrorText } from '../../ipc-errors'
 import { AppToolsTab, appToolCount } from './AppToolsTab'
 import { ConfirmRow, useConfirm } from './ConfirmRow'
+import { McpCopyMenu } from './McpCopyMenu'
 import { useMcpAuth } from '../../mcp-auth'
 import {
   authPresetOf,
@@ -488,36 +489,26 @@ function AgentServers({
                 >
                   <Pencil size={13} />
                 </button>
-                {others.map((other) => (
-                  <button
-                    key={other.profileId}
-                    className="icon-button small"
-                    aria-label={t('mcp.server.copyLabel', {
-                      name: server.name,
-                      agent: other.label
-                    })}
-                    title={t('mcp.server.copy', { agent: other.label })}
-                    onClick={() => {
-                      if (
-                        other.servers.some(
-                          (s) => s.name === server.name && s.scope === server.scope
-                        )
-                      ) {
-                        setError(
-                          t('mcp.server.copyExists', { agent: other.label, name: server.name })
-                        )
-                        return
-                      }
-                      run(
-                        window.api.mcp.save(other.profileId, server.scope, fromEntry(server)),
-                        () => setError(null)
+                <McpCopyMenu
+                  name={server.name}
+                  targets={others}
+                  onCopy={(other) => {
+                    const target = others.find((o) => o.profileId === other.profileId)
+                    if (
+                      target?.servers.some(
+                        (s) => s.name === server.name && s.scope === server.scope
                       )
-                    }}
-                    data-testid="mcp-copy"
-                  >
-                    <Copy size={13} />
-                  </button>
-                ))}
+                    ) {
+                      setError(
+                        t('mcp.server.copyExists', { agent: other.label, name: server.name })
+                      )
+                      return
+                    }
+                    run(window.api.mcp.save(other.profileId, server.scope, fromEntry(server)), () =>
+                      setError(null)
+                    )
+                  }}
+                />
                 <button
                   className="icon-button small"
                   aria-label={t('mcp.server.removeLabel', { name: server.name })}

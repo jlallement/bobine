@@ -40,6 +40,23 @@ describe('lecture seule : refus par défaut des canaux IPC (fiche 196)', () => {
     expect(rename).toHaveBeenCalledOnce()
   })
 
+  it('fiche 316 (revue B) : « Ouvrir le dossier » mis de côté reste permis, « Remettre à sa place » refusé', () => {
+    const aside = vi.fn(() => [])
+    const handlers = guardReadOnly(
+      { 'worktree:aside': aside } as unknown as IpcHandlers,
+      () => true
+    )
+    const call = (...args: unknown[]) =>
+      (handlers as unknown as Record<string, (...a: unknown[]) => unknown>)['worktree:aside']?.(
+        ...args
+      )
+    const ref = { root: '/r', path: '/r/.worktrees/.bobine-purge-w1-ab12', branch: '' }
+    expect(() => call(ref, 'restore')).toThrow(/Lecture seule|Read-only/)
+    expect(aside).not.toHaveBeenCalled()
+    call(ref, 'reveal')
+    expect(aside).toHaveBeenCalledWith(ref, 'reveal')
+  })
+
   it('l’essai de l’accueil, qui envoie un vrai message, est refusé en lecture seule', () => {
     expect(READ_ONLY_SAFE).not.toContain('onboarding:check')
     const check = vi.fn()

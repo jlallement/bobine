@@ -64,11 +64,14 @@ function freeAround(el: HTMLElement): number {
 export function MiddleCut({
   text,
   className,
-  testid
+  testid,
+  drop = false
 }: {
   text: string
   className?: string
   testid?: string
+  /** Rien ne tient : rien plutôt qu'un « … » orphelin (le dossier d'une ligne, revue UX 2b, 3). */
+  drop?: boolean
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(text)
@@ -90,7 +93,7 @@ export function MiddleCut({
       }
       const cut = middleCut(text, fits)
       // Même « …/dernier/ » ne tient pas : « … » seul (le chemin reste en infobulle).
-      setShown(fits(cut) ? cut : '…')
+      setShown(fits(cut) ? cut : drop ? '' : '…')
     }
     fit()
     if (typeof ResizeObserver === 'undefined') return
@@ -100,7 +103,7 @@ export function MiddleCut({
     const row = el.parentElement?.parentElement
     if (row) observer.observe(row)
     return () => observer.disconnect()
-  }, [text])
+  }, [text, drop])
   return (
     <span
       ref={box}

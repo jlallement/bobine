@@ -6,7 +6,9 @@ import { MiddleCut } from './git/MiddleCut'
 import type { CommitDraftPlace } from '@shared/commit-draft'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
 import { sectionsByState } from '@shared/git-sections'
+import type { CommitCheck } from '@shared/commit-check'
 import { CommitForm } from './CommitForm'
+import { useCommitStop } from './useCommitStop'
 import '../../commit-chooser.css'
 
 /** Au-delà, la liste défile dans un cadre de hauteur bornée (« Tout afficher » la déplie). */
@@ -29,7 +31,8 @@ export function CommitChooser({
   confirmLabel,
   leftNote,
   onCommit,
-  onCancel
+  onCancel,
+  check: checkCommit
 }: {
   /** Conversation dont l'agent rédige le message (fiche 246). */
   conversationId: string
@@ -44,8 +47,11 @@ export function CommitChooser({
   /** Ces fichiers (les cochés), avec ce message ; `left` : combien restent décochés. */
   onCommit: (message: string, files: string[], left: number) => void
   onCancel: () => void
+  /** Fiche 316 : la règle de la 312 (conflit, marqueurs) sur les cochés, avant de committer. */
+  check?: (paths: string[]) => Promise<CommitCheck>
 }) {
   const { t } = useTranslation()
+  const guard = useCommitStop(checkCommit)
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [expanded, setExpanded] = useState(false)
   const head = useRef<HTMLInputElement>(null)
@@ -170,15 +176,13 @@ export function CommitChooser({
         startDelayMs={1200}
         confirmLabel={confirmLabel}
         {...(none ? { blocked: t('worktreeCycle.choose.none') } : {})}
-        onCommit={(message) =>
-          onCommit(
-            message,
-            chosen.map((f) => f.path),
-            left
-          )
-        }
+        onCommit={(message) => {
+          const paths = chosen.map((f) => f.path)
+          void guard.gate(paths, () => onCommit(message, paths, left))
+        }}
         onCancel={onCancel}
       />
+      {guard.stop(busy)}
     </>
   )
 }

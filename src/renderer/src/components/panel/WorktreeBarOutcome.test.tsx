@@ -163,5 +163,21 @@ describe('issue unique de la barre du worktree (fiche 189)', () => {
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.title).toBe('Rien à pousser : aucun commit sur la branche.')
+    expect(button.getAttribute('aria-description')).toBe(button.title)
+  })
+
+  it('revue C (G5) : grisé pour une autre raison (non connecté), elle est aussi dite au lecteur d’écran', () => {
+    render(
+      <WorktreeBar
+        conversationId="c1"
+        info={view({ pr: { ok: false, reason: 'not-logged' } })}
+        selected={[]}
+        onChanged={() => {}}
+      />
+    )
+    const button = screen.getByTestId('worktree-pr') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-description')).toBeTruthy()
+    expect(button.title).toBe(button.getAttribute('aria-description'))
   })
 })

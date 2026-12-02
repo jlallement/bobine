@@ -56,3 +56,4 @@ disponibles partout ou propres à un projet, comme les commandes et skills de Cl
   **Écart** : le dossier des commandes du projet est `.bob-desktop/commands/` (et non `.bob/`),
   pour ne pas entrer en collision avec un éventuel dossier de Bob lui-même. Pas d'édition des
   fichiers du projet depuis l'app (lecture seule, c'est du git).
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 21 : le texte d'aide de « Commandes du projet » coupait `description:` au milieu du mot (`word-break: break-all` des codes de la page) : seul le chemin se coupe. Essai : `McpCopyMenu.test.tsx` (règle CSS).

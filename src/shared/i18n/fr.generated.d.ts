@@ -143,6 +143,7 @@ export type FrResources = {
       readonly skipped_one: '{{count}} fichier modifié depuis, non touché.'
       readonly skipped_other: '{{count}} fichiers modifiés depuis, non touchés.'
       readonly banner: 'Nouvelle branche de « {{title}} » : l’échange ci-dessus est repris, l’agent l’a reçu en contexte.'
+      readonly bannerFirst: 'Nouvelle branche de « {{title}} » : elle repart de son premier message.'
       readonly restored_many: '{{count}} fichiers remis dans leur état d’alors.'
       readonly skipped_many: '{{count}} fichiers modifiés depuis, non touchés.'
     }
@@ -151,7 +152,7 @@ export type FrResources = {
       readonly send: 'Envoyer'
       readonly action: 'Modifier'
     }
-    readonly retryBranch: 'Réessayer dans une nouvelle branche'
+    readonly retryBranch: 'Réessayer dans une conversation à part'
     readonly copyReply: 'Copier la réponse'
     readonly thought: 'Réflexion'
     readonly plan: 'Plan'
@@ -169,12 +170,28 @@ export type FrResources = {
       readonly refusal: 'L’agent a refusé de répondre.'
       readonly maxTokens: 'Réponse tronquée : limite de tokens atteinte.'
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
-      readonly error: 'Erreur : {{message}}'
+      readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
+      readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.'
+      readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
+      readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'
       readonly exitedDetail: 'L’agent s’est arrêté. {{detail}}'
       readonly failed: 'L’agent n’a pas pu démarrer.'
       readonly failedDetail: 'L’agent n’a pas pu démarrer. {{detail}}'
       readonly diagnosticsLink: 'Diagnostic'
+      readonly chooseModel: 'Choisir un autre modèle'
+      readonly chooseModelWait: 'Disponible quand l’agent est prêt.'
+      readonly chooseModelWaitTurn: 'Disponible à la fin de la réponse en cours.'
+      readonly carriesOver: 'Le modèle choisi sera repris par les prochaines conversations.'
+      readonly closed: {
+        readonly notOfferedOnly: 'Le modèle « {{wanted}} » n’était plus proposé.'
+        readonly missingOnly: 'Le modèle {{model}} n’était pas dans la liste de l’agent.'
+        readonly settled: 'Modèle réglé.'
+        readonly notOffered: 'Le modèle « {{wanted}} » n’était plus proposé. Modèle choisi : {{name}}.'
+        readonly missing: 'Le modèle {{model}} n’était pas dans la liste de l’agent. Modèle choisi : {{name}}.'
+      }
+      readonly chooseModelNone: 'Choisir un modèle'
+      readonly modelChosen: 'Modèle choisi : {{name}}'
       readonly appTools: {
         readonly iosPending: 'Projet Xcode trouvé dans ce dossier. L’agent n’aura les outils iOS de Bobine (compiler, simulateur) qu’après son redémarrage.'
         readonly iosLive: 'Projet Xcode trouvé : outils iOS de Bobine ajoutés à la conversation.'
@@ -187,12 +204,14 @@ export type FrResources = {
         readonly otherSession: 'Agent redémarré : nouveaux outils de Bobine ajoutés à la conversation.'
         readonly restartAgent: 'Redémarrer l’agent'
       }
+      readonly trashLink: 'Ouvrir la corbeille'
     }
     readonly copyMessage: 'Copier le message'
     readonly duration: {
       readonly underSecond: '< 1 s'
       readonly seconds: '{{seconds}} s'
       readonly minutes: '{{minutes}} min {{seconds}} s'
+      readonly minutesOnly: '{{minutes}} min'
       readonly hours: '{{hours}} h {{minutes}} min'
       readonly title: 'Durée du tour : {{duration}}'
     }
@@ -235,6 +254,7 @@ export type FrResources = {
       readonly default: 'Répondre à l’agent…'
       readonly starting: 'Démarrage de l’agent…'
       readonly busy: 'Ajouter une suite (envoyée à la fin de la réponse)…'
+      readonly busyModelToChoose: 'Ajouter une suite (envoyée une fois le modèle choisi)…'
       readonly waiting: 'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
       readonly error: 'L’agent n’a pas pu démarrer : écrivez pour réessayer'
       readonly exited: 'Écrivez pour relancer l’agent…'
@@ -248,6 +268,7 @@ export type FrResources = {
       readonly roles_one: 'Votre demande au rôle…'
       readonly roles_many: 'Votre demande aux {{count}} rôles…'
       readonly roles_other: 'Votre demande aux {{count}} rôles…'
+      readonly modelChosen: 'Réessayez, ou écrivez un nouveau message'
     }
     readonly plan: {
       readonly placeholder: 'Explorer et planifier avec {{agent}}…'
@@ -279,6 +300,7 @@ export type FrResources = {
       readonly chooseModel: 'Choisir d’abord un modèle (Entrée)'
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
+    readonly startingReason: 'L’agent démarre : ce réglage se choisit dès qu’il est prêt.'
     readonly restart: 'Relancer'
     readonly pasted: {
       readonly size_one: '{{count}} ligne, {{chars}} caractères'
@@ -302,6 +324,7 @@ export type FrResources = {
       readonly failed: 'échec'
       readonly refused: 'refusé'
       readonly cancelled: 'interrompu'
+      readonly lost: 'suivi perdu'
     }
     readonly image: { readonly alt: 'Capture renvoyée par l’outil' }
     readonly subagent: {
@@ -311,10 +334,12 @@ export type FrResources = {
       readonly answer: 'Réponse'
       readonly noWork: 'L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.'
       readonly noAnswer: 'Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.'
+      readonly followFailed: 'Suivi impossible : l’agent refuse de rouvrir la session de ce sous-agent, on ne sait pas comment il a fini. « Voir son travail » réessaie.'
       readonly work: 'Son travail'
       readonly nothingElse: 'Rien d’autre que sa réponse.'
       readonly loading: 'Relecture de sa session…'
       readonly showWork: 'Voir son travail'
+      readonly details: 'Détails'
     }
     readonly subagents: {
       readonly title_one: 'Sous-agent'
@@ -339,6 +364,9 @@ export type FrResources = {
       readonly cancelled_many: '{{count}} interrompus'
       readonly cancelled_other: '{{count}} interrompus'
       readonly cost: 'Coût des sous-agents de cette carte'
+      readonly lost_one: '{{count}} suivi perdu'
+      readonly lost_many: '{{count}} suivis perdus'
+      readonly lost_other: '{{count}} suivis perdus'
     }
     readonly permission: {
       readonly cancelled: 'Demande d’autorisation annulée'
@@ -525,9 +553,11 @@ export type FrResources = {
       readonly deleted: 'Conversation supprimée'
       readonly byModel: 'Par modèle'
       readonly byProject: 'Par projet'
-      readonly topConversations: 'Conversations qui ont le plus consommé'
+      readonly topConversations: 'Conversations les plus actives'
       readonly columns: {
         readonly model: 'Modèle'
+        readonly project: 'Projet'
+        readonly conversation: 'Conversation'
         readonly turns: 'Échanges'
         readonly tokens: 'Jetons entrée · sortie'
         readonly cost: 'Coût'
@@ -612,6 +642,8 @@ export type FrResources = {
     readonly costPartialTip_one: 'Sans le coût de {{count}} travail'
     readonly costPartialTip_other: 'Sans le coût de {{count}} travaux'
     readonly costPartialTip_many: 'Sans le coût de {{count}} travaux'
+    readonly asideCost: 'dont messages de commit et apartés'
+    readonly asideOnlyTip: 'Coût d’une rédaction à côté de la conversation (message de commit, aparté) : aucun message encore.'
   }
   readonly elicitation: {
     readonly decline: 'Refuser'
@@ -766,7 +798,6 @@ export type FrResources = {
       readonly modelSubtitle: 'L’agent n’est pas connecté au fournisseur de ce modèle.'
       readonly modelUnavailableSubtitle: 'L’agent dit que ce modèle n’est pas disponible.'
       readonly chooseModel: 'Choisir un autre modèle'
-      readonly toolsRan: 'L’agent avait déjà lancé des outils pour ce message : « Réessayer » le reprend depuis le début.'
       readonly confirmToolsRan: 'Des outils ont déjà tourné pour ce message ; les relancer ?'
       readonly rerun: 'Relancer'
       readonly waitBrowser: 'Terminez la connexion dans votre navigateur…'
@@ -779,6 +810,10 @@ export type FrResources = {
       readonly subtitle: '{{agent}} demande une connexion avant de commencer.'
       readonly failed: 'La connexion a échoué : {{error}}'
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
+      readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
+      readonly modelChosen: 'Modèle choisi : {{model}}'
+      readonly modelChosenSubtitle: '{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.'
+      readonly changeModel: 'Changer de modèle'
     }
     readonly runInTerminal: 'Lance « {{command}} » dans le terminal'
     readonly license: {
@@ -805,6 +840,22 @@ export type FrResources = {
     readonly unchanged_other: '{{n}} lignes inchangées'
     readonly unchanged_many: '{{n}} lignes inchangées'
     readonly simplified: 'Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.'
+    readonly wholeLine: 'Afficher la ligne entière ({{n}} caractères)'
+    readonly sr: {
+      readonly removed: 'Retirée, ligne {{line}} :'
+      readonly added: 'Ajoutée, ligne {{line}} :'
+      readonly unchanged: 'Ligne {{line}} :'
+    }
+    readonly oldLine: 'Ligne {{line}} de l’ancienne version'
+    readonly notHighlighted: {
+      readonly many: 'Changement non surligné dans la ligne : plus de 5 000 paires dans ce fichier.'
+      readonly long: 'Changement non surligné dans la ligne : ligne de plus de 2 000 caractères.'
+    }
+    readonly layoutOnly: {
+      readonly crlf: 'Seules les fins de ligne changent (CRLF → LF).'
+      readonly blanks: 'Seuls des blancs changent (espaces, tabulations).'
+      readonly show: 'Afficher le détail'
+    }
   }
   readonly terminalView: {
     readonly truncated: '… début de la sortie omis'
@@ -905,13 +956,16 @@ export type FrResources = {
       readonly revertFailed: 'Impossible de remettre {{file}} dans son état d’avant.'
       readonly untouched: '{{file}} n’a pas été touché : {{why}}.'
       readonly why: {
-        readonly conflict: 'il a été modifié depuis (ou supprimé)'
+        readonly conflict: 'il a changé depuis la modification de l’agent (ou a été supprimé)'
         readonly outside: 'il est hors du dossier de la conversation'
         readonly unchanged: 'il est déjà dans son état d’avant la conversation'
       }
       readonly transcriptDamaged: 'Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.'
       readonly historyDamaged_many: 'Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).'
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
+      readonly worktreeKept: '« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
+      readonly worktreeKeptRunning: '« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
+      readonly leftNotArchived: 'Le worktree est nettoyé, mais la conversation n’est pas archivée : {{reason}}'
       readonly revertedTurn: 'Modification annulée : {{file}} est revenu à son état d’avant ce tour.'
       readonly revertedCreatedTurn: 'Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.'
       readonly reopenFolderGone: '« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique.'
@@ -943,6 +997,7 @@ export type FrResources = {
     readonly fromTitle: 'Afficher la conversation d’origine'
     readonly branchFrom: '↳ branche de « {{title}} »'
     readonly branchFromTitle: 'Afficher la conversation d’origine'
+    readonly branchMarkTitle: 'Branche de « {{title}} »'
   }
   readonly conversationMenu: {
     readonly unpin: 'Désépingler'
@@ -960,12 +1015,19 @@ export type FrResources = {
     readonly description: 'La conversation va dans la corbeille : vous pouvez la restaurer pendant 30 jours depuis Réglages › Données.'
     readonly confirm: 'Mettre à la corbeille'
     readonly loss: {
-      readonly dirty_one: '{{count}} fichier modifié non commité'
-      readonly dirty_other: '{{count}} fichiers modifiés non commités'
-      readonly ahead_one: '{{count}} commit dans la branche'
-      readonly ahead_other: '{{count}} commits dans la branche'
-      readonly dirty_many: '{{count}} fichiers modifiés non commités'
-      readonly ahead_many: '{{count}} commits dans la branche'
+      readonly dirty_one: '{{count}} fichier modifié non commité'
+      readonly dirty_other: '{{count}} fichiers modifiés non commités'
+      readonly ahead_one: '{{count}} commit gardé nulle part ailleurs'
+      readonly ahead_other: '{{count}} commits gardés nulle part ailleurs'
+      readonly dirty_many: '{{count}} fichiers modifiés non commités'
+      readonly ahead_many: '{{count}} commits gardés nulle part ailleurs'
+      readonly ignored_one: '{{count}} élément ignoré ({{files}})'
+      readonly ignored_many: '{{count}} éléments ignorés ({{files}})'
+      readonly ignored_other: '{{count}} éléments ignorés ({{files}})'
+      readonly offBranch_one: '{{count}} commit hors de toute branche'
+      readonly offBranch_other: '{{count}} commits hors de toute branche'
+      readonly offBranch_many: '{{count}} commits hors de toute branche'
+      readonly regenerable: 'régénérables effacés aussi ({{names}})'
     }
     readonly title: 'Supprimer « {{title}} » ?'
     readonly fromAgent: 'Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>'
@@ -989,6 +1051,7 @@ export type FrResources = {
     readonly fromAgentKeeping_one: '{{agents}} ne sait pas supprimer une session : celles de ses conversations y restent.'
     readonly fromAgentKeeping_other: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
     readonly fromAgentKeeping_many: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
+    readonly worktreeNoBranch: 'Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)'
   }
   readonly modelMenu: {
     readonly search: 'Rechercher un modèle…'
@@ -997,6 +1060,8 @@ export type FrResources = {
     readonly authRequiredTip: 'Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.'
     readonly authLikely: 'sans doute'
     readonly authLikelyTip: 'Connexion sans doute à faire : un modèle de ce fournisseur a été refusé'
+    readonly unavailable: 'indisponible'
+    readonly quota: 'quota épuisé'
   }
   readonly agentMenu: {
     readonly tip: 'Agent : {{agent}}'
@@ -1032,6 +1097,7 @@ export type FrResources = {
     readonly dirty_many: '{{count}} fichiers modifiés'
     readonly ahead_many: '{{count}} commits à pousser'
     readonly behind_many: '{{count}} commits à récupérer'
+    readonly detached: 'HEAD détachée'
   }
   readonly sessionSettings: {
     readonly on: 'Activé'
@@ -1137,6 +1203,11 @@ export type FrResources = {
     readonly committedSince_one: '{{count}} de ces fichiers a été commité depuis ce message : le remettre déferait ce commit dans le dossier, en modifications non commitées.'
     readonly committedSince_many: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
     readonly committedSince_other: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
+    readonly changedFile: '— modifié depuis : ces changements seraient écrasés'
+    readonly shared: 'Ce worktree sert aussi à « {{title}} » : remettre ces fichiers écraserait son travail non commité sur eux. Laissé décoché, rien n’est touché.'
+    readonly changedSince_one: '{{count}} de ces fichiers a changé depuis la dernière réponse : le remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
+    readonly changedSince_many: '{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
+    readonly changedSince_other: '{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
   }
   readonly beside: {
     readonly makeMain: 'En faire la conversation principale'
@@ -1160,7 +1231,7 @@ export type FrResources = {
       readonly mac: 'Mac'
       readonly firstName: {
         readonly label: 'Votre prénom'
-        readonly hint: 'Pour l’accueil : « Bonsoir Jérôme, on s’y met ? »'
+        readonly hint: 'Pour l’accueil : « Bonsoir Camille, on s’y met ? »'
         readonly placeholder: 'Facultatif'
       }
       readonly language: {
@@ -1308,7 +1379,8 @@ export type FrResources = {
     readonly agents: {
       readonly agents: { readonly label: 'Agents' }
       readonly none: 'Aucun agent installé.'
-      readonly ready: 'Prêt'
+      readonly ready: 'Installé'
+      readonly signInNeeded: 'Connexion requise'
       readonly missing: 'Non installés : {{list}}.'
       readonly missingDiagnostics: 'Voir le Diagnostic'
       readonly capabilities: {
@@ -1359,7 +1431,7 @@ export type FrResources = {
         readonly title: 'Commandes du projet'
         readonly none: 'Aucune commande dans ce dossier.'
         readonly badge: 'Projet'
-        readonly intro: 'Un fichier Markdown par commande dans <code>{{dir}}</code> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
+        readonly intro: 'Un fichier Markdown par commande dans <path>{{dir}}</path> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
       }
       readonly none: 'Aucune commande personnelle.'
       readonly editLabel: 'Modifier {{name}}'
@@ -1648,15 +1720,44 @@ export type FrResources = {
         readonly none: 'Aucun.'
         readonly clean: 'Nettoyer'
         readonly cleanLabel: 'Nettoyer {{path}}'
-        readonly detail_dirty_one: '{{count}} fichier non commité'
-        readonly detail_dirty_other: '{{count}} fichiers non commités'
-        readonly detail_dirty_many: '{{count}} fichiers non commités'
-        readonly detail_ahead_one: '{{count}} commit non fusionné'
-        readonly detail_ahead_other: '{{count}} commits non fusionnés'
-        readonly detail_ahead_many: '{{count}} commits non fusionnés'
+        readonly detail_dirty_one: '{{count}} fichier non commité'
+        readonly detail_dirty_other: '{{count}} fichiers non commités'
+        readonly detail_dirty_many: '{{count}} fichiers non commités'
+        readonly detail_ahead_one: '{{count}} commit non fusionné'
+        readonly detail_ahead_other: '{{count}} commits non fusionnés'
+        readonly detail_ahead_many: '{{count}} commits non fusionnés'
         readonly refresh: 'Rechercher'
         readonly cleanAsk: 'Supprimer le worktree {{branch}} et sa branche ?'
-        readonly cleanAskLosing: 'Supprimer le worktree {{branch}} et sa branche ? Perdu avec eux : {{detail}}.'
+        readonly detail_ignored_one: '{{count}} élément ignoré'
+        readonly detail_ignored_many: '{{count}} éléments ignorés'
+        readonly detail_ignored_other: '{{count}} éléments ignorés'
+        readonly detail_unreadable: 'contenu illisible : Bobine refuse de le nettoyer'
+        readonly keep: 'Garder'
+        readonly ignoredNamed_one: '{{count}} élément ignoré par git : {{files}}'
+        readonly ignoredNamed_other: '{{count}} éléments ignorés par git : {{files}}'
+        readonly ignoredNamed_many: '{{count}} éléments ignorés par git : {{files}}'
+        readonly cleanAskNoBranch: 'Supprimer le worktree {{path}} ? Aucune branche n’est supprimée.'
+        readonly purge: 'Effacement interrompu : un worktree déjà nettoyé, pas encore entièrement effacé (l’app a été quittée pendant l’effacement).'
+        readonly resume: 'Reprendre'
+        readonly resumeLabel: 'Reprendre l’effacement de {{path}}'
+        readonly purgeFailed: 'L’effacement n’a pas pu reprendre : le dossier ne ressemble plus à un worktree mis de côté par Bobine (lien, ou worktree encore connu de git). Rien n’a été effacé.'
+        readonly purgeBlocked: {
+          readonly name: 'Ce dossier ne porte pas le nom d’un worktree mis de côté par Bobine : il n’est pas effacé.'
+          readonly link: 'C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.'
+          readonly outside: 'Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.'
+          readonly registered: 'git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.'
+          readonly unreadable: 'Illisible pour git : rien n’est effacé.'
+        }
+        readonly homeFree: 'Verrouillé, mis de côté : rien n’est effacé.'
+        readonly homeTaken: 'Verrouillé, mis de côté, sa place est prise : rien n’est effacé.'
+        readonly restore: 'Remettre à sa place'
+        readonly restoreLabel: 'Remettre {{path}} à sa place, {{home}}'
+        readonly reveal: 'Ouvrir le dossier'
+        readonly revealLabel: 'Ouvrir le dossier {{path}}'
+        readonly restoreTaken: 'Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.'
+        readonly restoreFailed: 'Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé.'
+        readonly setAside: 'Ce worktree est mis de côté : remettez-le à sa place d’abord. Rien n’a été effacé.'
+        readonly erasing: 'Effacement en cours (un gros dossier peut prendre quelques minutes) : rien d’autre n’attend.'
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'
@@ -2116,6 +2217,8 @@ export type FrResources = {
       readonly edit: 'Modifier'
       readonly copyLabel: 'Copier {{name}} vers {{agent}}'
       readonly copy: 'Copier vers {{agent}}'
+      readonly copyMenu: 'Copier vers un autre agent'
+      readonly copyMenuLabel: 'Copier {{name}} vers un autre agent'
       readonly copyExists: '{{agent}} a déjà un serveur « {{name}} ».'
       readonly removeLabel: 'Supprimer {{name}}'
       readonly remove: 'Supprimer'
@@ -2313,8 +2416,8 @@ export type FrResources = {
     readonly binary: 'Fichier binaire : pas de diff.'
     readonly tooLarge: 'Fichier trop gros pour être affiché.'
     readonly revertFailed: {
-      readonly conflict: 'Fichier modifié depuis (ou supprimé) : non touché.'
-      readonly outside: 'Fichier hors du dossier de la conversation : non touché.'
+      readonly conflict: '{{file}} a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
+      readonly outside: '{{file}} est hors du dossier de la conversation : Bobine ne l’a pas remis.'
       readonly failed: 'Impossible de remettre le fichier dans son état d’avant.'
     }
     readonly files_one: '{{count}} fichier'
@@ -2330,10 +2433,10 @@ export type FrResources = {
       readonly revealLabel: 'Afficher le worktree de « {{title}} » dans le Finder'
       readonly editorLabel: 'Ouvrir le worktree de « {{title}} » dans {{editor}}'
     }
-    readonly noTotals: 'sans totaux'
-    readonly someNoTotals_one: '{{count}} sans totaux'
-    readonly someNoTotals_many: '{{count}} sans totaux'
-    readonly someNoTotals_other: '{{count}} sans totaux'
+    readonly noTotals: 'sans compte de lignes'
+    readonly someNoTotals_one: '{{count}} sans compte de lignes'
+    readonly someNoTotals_many: '{{count}} sans compte de lignes'
+    readonly someNoTotals_other: '{{count}} sans compte de lignes'
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
@@ -2364,12 +2467,14 @@ export type FrResources = {
         readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
         readonly button: 'Publier sur {{remote}}'
         readonly follow: 'Suivre {{remote}}/{{branch}} et pousser'
-        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.'
-        readonly noteExisting: '<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.'
-        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.'
+        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).'
+        readonly noteExisting: '<code/>.'
+        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.'
         readonly confirmButton: 'Publier {{branch}}'
-        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.'
+        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.'
         readonly confirmButtonExisting: 'Pousser {{branch}}'
+        readonly noUndoPublish: 'Après la publication, « Défaire » n’est plus possible.'
+        readonly noUndoLater: '« Défaire » ne sera plus possible.'
       }
       readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
       readonly refusal: {
@@ -2387,6 +2492,11 @@ export type FrResources = {
       readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.'
       readonly configUnsafe: 'Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :'
       readonly configUnsafeAny: 'Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.'
+      readonly configProgram: 'Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :'
+      readonly configElsewhere: 'Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
+      readonly rawSummary_one: 'Sortie de git ({{count}} ligne)'
+      readonly rawSummary_many: 'Sortie de git ({{count}} lignes)'
+      readonly rawSummary_other: 'Sortie de git ({{count}} lignes)'
     }
     readonly git: {
       readonly mode: {
@@ -2408,9 +2518,9 @@ export type FrResources = {
         readonly modified: 'Modifiés'
         readonly new: 'Nouveaux'
         readonly deleted: 'Supprimés'
+        readonly conflict: 'En conflit'
       }
       readonly root: '(racine)'
-      readonly checkAll: 'cocher les {{count}}'
       readonly uncheckAll: 'tout décocher'
       readonly unfoldToCheck: 'Dépliez pour cocher'
       readonly noAll: 'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
@@ -2445,6 +2555,17 @@ export type FrResources = {
       readonly diffHiddenOf: 'Diff de {{name}} replié'
       readonly rawLabel: 'Réponse de git'
       readonly allAppearedHint: 'Apparus pendant votre relecture : à cocher un par un.'
+      readonly dropped_one: '{{names}} n’a plus de modification : décoché.'
+      readonly dropped_many: '{{names}} n’ont plus de modification : décochés.'
+      readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
+      readonly conflict: 'en conflit'
+      readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
+      readonly checkAll_one: 'cocher le fichier'
+      readonly checkAll_many: 'cocher les {{count}}'
+      readonly checkAll_other: 'cocher les {{count}}'
+      readonly markers: 'marqueurs ?'
+      readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
+      readonly expand: 'Agrandir le panneau ({{keys}})'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
@@ -2465,6 +2586,23 @@ export type FrResources = {
       readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
       readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
       readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
+      readonly conflict_one: '{{names}} est en conflit : rien ne peut être committé tant qu’il n’est pas résolu.'
+      readonly conflict_many: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly conflict_other: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly markersAt: '{{name}} (ligne {{lines}})'
+      readonly markers_one: '{{where}} : marqueurs de conflit.'
+      readonly markers_many: '{{where}} : marqueurs de conflit.'
+      readonly markers_other: '{{where}} : marqueurs de conflit.'
+      readonly commitAnyway: 'Committer quand même'
+      readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche.'
+      readonly detachedAnyway: 'Committer quand même'
+      readonly editedStale: 'Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.'
+      readonly useProposal: 'Reprendre la proposition'
+      readonly why: {
+        readonly conflict: 'Un fichier est en conflit : résolvez-le d’abord.'
+        readonly markers: 'Des marqueurs de conflit : confirmez par « Committer quand même ».'
+        readonly detached: 'HEAD détachée : confirmez par « Committer quand même ».'
+      }
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'
@@ -2490,6 +2628,14 @@ export type FrResources = {
       readonly none: 'Ce tour n’a modifié aucun fichier par un outil d’édition.'
       readonly seeAll: 'Voir toute la conversation'
     }
+    readonly allReverted: 'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
+    readonly tooLargeDiff_one: 'Gros changement ({{size}}, {{lines}} ligne) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeDiff_many: 'Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeDiff_other: 'Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeFile: 'Gros fichier ({{size}}) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeHard: 'Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.'
+    readonly showWhole: 'Afficher quand même'
+    readonly dismissRefusal: 'Fermer'
   }
   readonly install: {
     readonly title: 'Installer Bobine'
@@ -2970,7 +3116,7 @@ export type FrResources = {
     readonly list: {
       readonly clear: 'Nouvelle conversation, même agent et même dossier'
       readonly compact: 'Résumer la conversation pour libérer du contexte'
-      readonly context: 'Contexte utilisé et consommation'
+      readonly context: 'Contexte utilisé'
       readonly cost: 'Coût de la conversation'
       readonly model: 'Voir ou changer le modèle'
       readonly mode: 'Voir ou changer le mode (agent, plan…)'
@@ -3356,6 +3502,7 @@ export type FrResources = {
     readonly step: 'étape {{elapsed}}'
     readonly stepStarted: 'Étape en cours depuis {{elapsed}}'
     readonly silent: 'Réponse en cours'
+    readonly nothingSince: 'Rien reçu de l’agent depuis {{elapsed}}'
   }
   readonly mentions: {
     readonly gitChanges: {
@@ -3547,12 +3694,13 @@ export type FrResources = {
     readonly authExpired: '{{agent}} n’a pas répondu : connexion expirée.'
     readonly modelAuthRefused: 'Le modèle {{model}} n’a pas répondu : {{agent}} n’est pas connecté à son fournisseur.'
     readonly modelUnavailable: 'Le modèle {{model}} n’a pas répondu : {{agent}} le dit indisponible.'
-    readonly modelMissing: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles. Choisissez un modèle : aucun message ne part d’ici là.'
+    readonly modelMissing: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles : aucun message ne part avant le choix d’un modèle.'
+    readonly modelMissingMidTurn: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles : le prochain message attendra le choix d’un modèle.'
     readonly modelToChoose: 'Choisissez d’abord un modèle : {{model}} n’est pas dans la liste de l’agent.'
     readonly licenseAtPrompt: '{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.'
     readonly workspaceMissing: 'Dossier de travail introuvable : {{folder}}'
     readonly exit: {
-      readonly unresponsive: 'L’agent ne répondait plus à « Stop » : il a été arrêté.'
+      readonly unresponsive: 'L’agent ne répondait plus à « Arrêter » : il a été arrêté.'
       readonly ended: 'processus terminé ({{status}})'
       readonly code: 'code {{code}}'
       readonly killed: 'arrêt forcé par le système ou un autre programme (SIGKILL)'
@@ -3576,8 +3724,8 @@ export type FrResources = {
     readonly notice: {
       readonly controlFailed: 'Réglage « {{name}} » non appliqué ({{value}}) : {{error}}'
       readonly controlFailedKept: 'Réglage « {{name}} » non appliqué (« {{value}} ») : cette conversation garde « {{current}} ».'
-      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ». Changez le modèle par défaut dans Réglages › Agents.'
-      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise le modèle par défaut de l’agent. Changez le modèle par défaut dans Réglages › Agents.'
+      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ».'
+      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}}.'
       readonly controlNotOffered: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation utilise « {{current}} ».'
       readonly controlNotOfferedNone: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation garde le réglage de l’agent.'
       readonly modeFailed: 'Mode de départ non appliqué : {{error}}'
@@ -3589,6 +3737,8 @@ export type FrResources = {
       readonly noReload: 'L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé.'
     }
     readonly modelQuota: 'Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.'
+    readonly modelChangedResent: 'Modèle changé : {{model}}. Message renvoyé.'
+    readonly modelChanged: 'Modèle changé : {{model}}.'
   }
   readonly ipc: {
     readonly unavailable: {
@@ -3891,6 +4041,7 @@ export type FrResources = {
   }
   readonly worktrees: {
     readonly gitFailed: 'git {{command}} a échoué'
+    readonly removeTimedOut: 'La suppression du worktree « {{name}} » a pris trop de temps et s’est arrêtée en route : il est peut-être à moitié effacé. Rien d’autre n’a été touché ; relancez « Nettoyer » pour finir.'
     readonly notRepo: 'Ce dossier n’est pas dans un dépôt git.'
     readonly noCommit: 'Le dépôt n’a pas encore de commit : un worktree part d’un commit.'
     readonly outside: 'Worktree hors de {{root}} : {{path}}'
@@ -3920,6 +4071,50 @@ export type FrResources = {
     readonly nested_one: 'Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.'
     readonly nested_many: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
     readonly nested_other: 'Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.'
+    readonly notCommitted: 'Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé.'
+    readonly stillHeld: 'Ce worktree sert encore à une autre conversation : il n’est pas supprimé. {{path}}'
+    readonly baseOfOthers_one: 'La branche {{branch}} sert de départ à un travail encore là (lancé depuis ici) : fusionnez-le ou nettoyez-le d’abord. Rien n’a été supprimé.'
+    readonly baseOfOthers_many: 'La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.'
+    readonly baseOfOthers_other: 'La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.'
+    readonly lostCommitsHere_one: '{{count}} commit de ce worktree serait perdu : il n’est gardé par aucune branche. Rien n’a été supprimé.'
+    readonly lostCommitsHere_many: '{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.'
+    readonly lostCommitsHere_other: '{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.'
+    readonly dirtyUnseen_one: '{{count}} modification non commitée serait perdue, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly dirtyUnseen_many: '{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly dirtyUnseen_other: '{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_one: '{{count}} fichier ignoré par git serait effacé ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_many: '{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly ignoredUnseen_other: '{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.'
+    readonly changedSinceSeen: 'Le worktree a changé depuis ce qui vous a été montré, ou il reste quelque chose à perdre que vous n’avez pas vu : rien n’a été supprimé. Relisez, puis recommencez.'
+    readonly lossCommits_one: '{{count}} commit gardé nulle part ailleurs'
+    readonly lossCommits_other: '{{count}} commits gardés nulle part ailleurs'
+    readonly lossCommits_many: '{{count}} commits gardés nulle part ailleurs'
+    readonly lossDirty_one: '{{count}} modification non commitée'
+    readonly lossDirty_other: '{{count}} modifications non commitées'
+    readonly lossDirty_many: '{{count}} modifications non commitées'
+    readonly lossIgnored_one: '{{count}} élément ignoré : {{files}}'
+    readonly lossIgnored_other: '{{count}} éléments ignorés : {{files}}'
+    readonly lossIgnored_many: '{{count}} éléments ignorés : {{files}}'
+    readonly lossAbandoned_one: '{{count}} commit abandonné, retenu seulement par le journal du worktree'
+    readonly lossAbandoned_other: '{{count}} commits abandonnés, retenus seulement par le journal du worktree'
+    readonly lossAbandoned_many: '{{count}} commits abandonnés, retenus seulement par le journal du worktree'
+    readonly lossPrOnly_one: '{{count}} commit de la PR fusionnée, gardé seulement par la PR'
+    readonly lossPrOnly_other: '{{count}} commits de la PR fusionnée, gardés seulement par la PR'
+    readonly lossPrOnly_many: '{{count}} commits de la PR fusionnée, gardés seulement par la PR'
+    readonly lossSubmodule_one: '{{count}} commit dans le sous-module {{path}}'
+    readonly lossSubmodule_other: '{{count}} commits dans le sous-module {{path}}'
+    readonly lossSubmodule_many: '{{count}} commits dans le sous-module {{path}}'
+    readonly lossSubmoduleFiles_one: '{{count}} fichier modifié ou ignoré dans le sous-module {{path}}, effacé avec lui'
+    readonly lossSubmoduleFiles_other: '{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui'
+    readonly lossSubmoduleFiles_many: '{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui'
+    readonly lossRepo_one: 'Le dépôt git {{path}} (non déclaré) et son commit, effacés avec lui'
+    readonly lossRepo_other: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
+    readonly lossRepo_many: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
+    readonly lossUnseen: 'Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.'
+    readonly stillWriting_one: 'Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly stillWriting_other: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly stillWriting_many: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly leftAside: 'Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4195,12 +4390,22 @@ export type FrResources = {
       readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly mainChanged_many: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
+      readonly sideChanged: '« {{file}} » a changé sur le disque depuis l’affichage du conflit : rien n’a été écrasé. Relisez-le, puis choisissez à nouveau.'
       readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
       readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
+      readonly detachedStart: 'Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.'
+      readonly headDetached: 'La tête de ce worktree n’est plus sur une branche : rien n’a été fusionné ni poussé. Demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir).'
+      readonly prMoved: 'L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.'
+      readonly abortResolution: 'La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.'
+      readonly ignoredInTheWay: 'La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.'
+      readonly ignoredInWorktree: 'La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez.'
       readonly rootCommit: 'C’est le tout premier commit du dépôt : il ne peut pas être défait ici.'
       readonly mergeCommit: 'C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait.'
     }
     readonly pr: {
+      readonly merging: 'Une fusion est arrêtée sur des conflits : terminez-la ou abandonnez-la avant d’ouvrir une PR.'
+      readonly elsewhere: 'Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
+      readonly redirected: 'Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}'
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
       readonly notLogged: '« gh » n’est pas connecté à GitHub : lancez « gh auth login » dans un terminal.'
       readonly noRemote: 'Le dépôt n’a pas de dépôt distant : rien où pousser la branche.'
@@ -4233,6 +4438,10 @@ export type FrResources = {
       readonly unknownForge_nohost: 'Pas de PR depuis l’app : ce dépôt distant n’est ni GitHub ni GitLab. Si c’est un GitLab, connectez « glab » à son hôte, puis Actualiser.'
       readonly notFound: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
       readonly notFound_mr: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
+      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche de base pour une PR.'
+      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant d’ouvrir une PR.'
+      readonly moved: 'L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine.'
+      readonly renamed: 'La branche de Bobine n’existe plus (renommée par l’agent) : pas de PR depuis l’app.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4241,6 +4450,8 @@ export type FrResources = {
       readonly dirty_one: '{{count}} modification non commitée du dossier d’origine n’est pas ici.'
       readonly dirty_other: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
       readonly dirty_many: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
+      readonly detachedHead: 'HEAD détachée (depuis <code>{{branch}}</code>)'
+      readonly noBranch: 'Sans branche : pas de fusion ni de PR depuis l’app.'
     }
     readonly state: {
       readonly ahead_one: '{{count}} commit sur la branche'
@@ -4257,6 +4468,9 @@ export type FrResources = {
       readonly merging_other: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly merging_many: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly baseMissing: 'Branche de base « {{base}} » introuvable (renommée ou supprimée)'
+      readonly headDetachedCommits_one: '{{count}} commit hors de toute branche'
+      readonly headDetachedCommits_other: '{{count}} commits hors de toute branche'
+      readonly headDetachedCommits_many: '{{count}} commits hors de toute branche'
     }
     readonly commit: {
       readonly action: 'Committer'
@@ -4294,9 +4508,11 @@ export type FrResources = {
         }
         readonly keptYours: '{{agent}} a proposé un message ; le vôtre est gardé.'
         readonly useAgent: 'Utiliser sa proposition'
+        readonly changedFollows: 'Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection.'
       }
     }
     readonly merge: {
+      readonly stopped: 'Une fusion est arrêtée sur des conflits : terminez-la (« Réessayer ») ou abandonnez-la, ci-dessous.'
       readonly action: 'Fusionner dans {{base}}'
       readonly working: 'Fusion en cours…'
       readonly dirty_one: 'Committez d’abord : {{count}} modification non commitée.'
@@ -4321,24 +4537,45 @@ export type FrResources = {
       readonly keepBase: 'Garder celle de {{base}}'
       readonly keepBranchFile: 'Garder la version de la branche pour {{file}}'
       readonly keepBaseFile: 'Garder la version de {{base}} pour {{file}}'
+      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche où fusionner.'
+      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant de fusionner.'
+      readonly actionDetached: 'Fusionner'
+      readonly abortAsk: 'Abandonner la fusion ?'
+      readonly abortConfirm: 'Abandonner la fusion'
+      readonly abortKeep: 'Continuer la résolution'
+      readonly turnOther: 'L’agent de « {{title}} » travaille dans ce worktree : la fusion attend la fin de son tour.'
+      readonly abortLoss: 'Les fichiers en conflit reviennent à leur état d’avant la fusion : ce qui a été résolu (à la main ou par l’agent) est perdu.'
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
-      readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.'
+      readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Si vous la ressortez des archives, elle reprend dans le dossier principal.'
       readonly confirm: 'Nettoyer'
       readonly loss_one: '{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.'
       readonly loss_other: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly loss_many: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly keep: 'Garder'
-      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.'
+      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.'
       readonly done: 'Worktree nettoyé.'
-      readonly doneRemote: 'Worktree nettoyé ; branche <code>{{branch}}</code> supprimée aussi sur GitHub.'
-      readonly remoteKept: 'Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.'
-      readonly remoteFailed: 'La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.'
-      readonly dismiss: 'Masquer'
       readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
       readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
       readonly lost_other: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
+      readonly shared: 'Archive cette conversation ; le worktree reste à « {{title}} ».'
+      readonly askShared: '<b>Archiver la conversation ?</b> Le worktree et la branche <code>{{branch}}</code> restent à « {{title}} », qui y travaille aussi.'
+      readonly ignored_one: '{{count}} élément ignoré par git serait effacé : {{files}}'
+      readonly ignored_many: '{{count}} éléments ignorés par git seraient effacés : {{files}}'
+      readonly ignored_other: '{{count}} éléments ignorés par git seraient effacés : {{files}}'
+      readonly lostDetached_one: '{{count}} commit n’est gardé par aucune autre branche : il serait perdu. Demandez à l’agent de le fusionner dans la branche voulue, ou poussez-le d’abord.'
+      readonly lostDetached_other: '{{count}} commits ne sont gardés par aucune autre branche : ils seraient perdus. Demandez à l’agent de les fusionner dans la branche voulue, ou poussez-les d’abord.'
+      readonly lostDetached_many: '{{count}} commits ne sont gardés par aucune autre branche : ils seraient perdus. Demandez à l’agent de les fusionner dans la branche voulue, ou poussez-les d’abord.'
+      readonly archive: 'Archiver'
+      readonly sharedDone: '« {{title}} » est archivée ; son worktree, partagé, reste ici.'
+      readonly keepShared: 'Annuler'
+      readonly dependents: 'La branche sert de départ à {{titles}} : fusionnez-la ou nettoyez-la d’abord.'
+      readonly regenerable: 'Effacés aussi, régénérables : {{names}}.'
+      readonly changed: 'Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.'
+      readonly reread: 'Relire'
+      readonly quoted: '« {{title}} »'
+      readonly already: 'Le nettoyage de ce worktree est déjà en cours.'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'
@@ -4358,11 +4595,15 @@ export type FrResources = {
       readonly stashRestored_one: 'Votre modification mise de côté est revenue.'
       readonly stashRestored_other: 'Vos {{count}} modifications mises de côté sont revenues.'
       readonly stashRestored_many: 'Vos {{count}} modifications mises de côté sont revenues.'
-      readonly stashFailed: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : elles restent dans git stash ({{ref}}).'
+      readonly stashFailed: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash ({{ref}}). Pour les reprendre et résoudre le conflit vous-même : {{command}}'
+      readonly stashDirty: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}), et le dossier n’a pas pu être remis exactement comme après la fusion : vérifiez-le avant de committer. Elles sont intactes dans git stash : {{command}}'
       readonly stashKept: 'Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).'
       readonly left_one: '{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.'
       readonly left_many: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
       readonly left_other: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
+      readonly stillBlocking_one: 'Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.'
+      readonly stillBlocking_other: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
+      readonly stillBlocking_many: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
     }
     readonly mr: {
       readonly error: {
@@ -4391,6 +4632,17 @@ export type FrResources = {
       readonly none: 'Cochez au moins un fichier à committer.'
       readonly secret: 'secret ?'
       readonly secretHint: 'Ce nom ressemble à un fichier de secrets (clé, mot de passe) : vérifiez qu’il doit partir dans le commit.'
+    }
+    readonly warn: {
+      readonly movedLead: 'L’agent travaille sur <code>{{branch}}</code>, pas sur la branche de Bobine.'
+      readonly movedDetail: '« Fusionner » porte sur elle ; la PR ne part que de <code>{{from}}</code>, la branche de Bobine, et « Nettoyer » ne supprime qu’elle, ici.'
+      readonly renamedLead: 'L’agent a renommé la branche en <code>{{branch}}</code>.'
+      readonly renamedDetail: '« Fusionner » porte sur elle ; pas de PR depuis l’app (la branche de Bobine n’existe plus) ; « Nettoyer » ne supprime aucune branche.'
+      readonly detachedLead: 'Tête du worktree hors de toute branche.'
+      readonly detachedDetail: 'Demandez à l’agent de ramener ces commits sur <code>{{branch}}</code> (et d’y revenir) avant de fusionner.'
+      readonly startLead: 'Parti du commit <code>{{hash}}</code>, sans branche : Bobine ne sait pas où fusionner.'
+      readonly startDetail: 'Demandez à l’agent de fusionner ces commits dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est dit avant).'
+      readonly sharedLead: 'Ce worktree sert aussi à « {{title}} » (même dossier, même branche) : ce que fait l’une se voit dans l’autre.'
     }
   }
   readonly childrenMerge: {
@@ -4730,6 +4982,11 @@ export type FrResources = {
       readonly held: 'Votre message attend votre accord :'
       readonly heldSent: 'Votre message est parti :'
       readonly heldDropped: 'Message non envoyé : arrêté au plafond.'
+      readonly heldWake: 'Bobine relance l’agent : tous les travaux ont répondu.'
+      readonly heldApp: 'En attente de votre accord :'
+      readonly heldAppSent: 'Envoyé à l’agent :'
+      readonly heldAppDropped: 'Non envoyé : arrêté au plafond.'
+      readonly heldQuote: '« {{text}} »'
     }
     readonly settings: {
       readonly title: 'Pendant la réponse'
@@ -4747,10 +5004,12 @@ export type FrResources = {
       readonly capAmount: {
         readonly label: 'Montant'
         readonly hint: 'Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres.'
+        readonly unit: '$'
       }
       readonly capTokens: {
         readonly label: 'Agent sans montant connu'
         readonly hint: 'Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange.'
+        readonly unit: 'jetons'
       }
     }
     readonly search: {
@@ -4872,6 +5131,8 @@ export type FrResources = {
     readonly discussionDocuments: 'Documents de la discussion'
     readonly thisDiscussion: 'Cette discussion'
     readonly blocked: 'bloqué'
+    readonly lost: 'Suivi perdu : {{count}}'
+    readonly followLost: 'suivi perdu'
   }
   readonly prTrack: {
     readonly title: '#{{number}} {{title}}'
@@ -4959,6 +5220,7 @@ export type FrResources = {
     readonly mergingNow: 'Fusion…'
     readonly rulesUnreadable: 'Règles de la branche illisibles sur GitHub : une CI est supposée.'
     readonly mergeabilityUnreported: 'Fusion en attente : GitHub ne dit pas si la PR est fusionnable (rien depuis 10 min). Rien ne sera fusionné d’office ; fusionnez depuis GitHub.'
+    readonly deletesBranch: 'Ce dépôt est réglé pour que GitHub supprime la branche de la PR à sa fusion. Bobine ne la supprime jamais ; vos commits restent dans la base et dans la PR.'
   }
   readonly worktreeSetup: {
     readonly title: 'Préparation du worktree'
@@ -5239,7 +5501,7 @@ export type FrResources = {
   readonly scheduled: {
     readonly title: 'Tâches planifiées'
     readonly intro: 'À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne. Vous êtes prévenu à la fin ; l’exécution est rangée dans la barre latérale.'
-    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
     readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde le Mac éveillé.'
     readonly new: 'Nouvelle tâche'
     readonly empty: 'Aucune tâche planifiée'
@@ -5513,23 +5775,23 @@ export type FrResources = {
     readonly try: 'Essayer'
     readonly learn: 'Voir comment'
     readonly roundtable: {
-      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse.'
+      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse'
     }
     readonly review: {
-      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>).'
+      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)'
     }
     readonly restart: {
-      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche.'
+      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche'
     }
     readonly quick: {
-      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app.'
+      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app'
     }
-    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>.' }
+    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>' }
     readonly annotate: {
-      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture.'
+      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture'
     }
     readonly device: {
-      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème.'
+      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème'
     }
   }
   readonly homeAway: {
@@ -6428,7 +6690,7 @@ export type FrResources = {
         }
       }
       readonly scheduled: {
-        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
         readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde l’ordinateur éveillé.'
       }
       readonly onboarding: {
@@ -7073,5 +7335,9 @@ export type FrResources = {
     readonly mentionCount_one: '{{count}} proposition'
     readonly mentionCount_many: '{{count}} propositions'
     readonly mentionCount_other: '{{count}} propositions'
+  }
+  readonly repoQueue: {
+    readonly waitingPush: 'En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.'
+    readonly waitingOther: 'En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après.'
   }
 }

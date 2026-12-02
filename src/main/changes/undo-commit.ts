@@ -3,8 +3,9 @@
  * sans annonce (revue A) :
  * - jamais un commit de fusion (ses autres parents deviendraient inatteignables) ni le premier
  *   commit (rien à quoi revenir) : refus, avec une phrase claire ;
- * - jamais un commit déjà dans `keep` (la base d'un worktree, ou la branche suivie), ni publié sur
- *   n'importe quelle branche distante connue (`for-each-ref --contains`) ;
+ * - jamais un commit déjà dans `keep` (la base d'un worktree) **ni** dans la branche suivie (les
+ *   deux, fiche 316), ni publié sur n'importe quelle branche distante connue (`for-each-ref
+ *   --contains` : poussé par l'agent ou un terminal, même sans `-u`) ;
  * - l'écriture compare et échange d'un seul coup (`update-ref HEAD <parent> <hash>`) : si un autre
  *   commit (l'agent) est arrivé entre la vérification et l'écriture, git refuse, rien ne bouge.
  * Comme `reset --soft` : l'index et le dossier ne changent pas.
@@ -20,10 +21,16 @@ type Git = (args: string[]) => Promise<RunResult>
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 
+/** Référence dont un commit ne se défait plus, et ce qu'on dit alors. */
+export interface UndoGuard {
+  ref: string
+  error: string
+}
+
 export async function undoLastCommit(
   git: Git,
   hash: string,
-  keep: { ref: string; error: string } | undefined
+  keep: UndoGuard | undefined
 ): Promise<void> {
   const parents = text((await git(['rev-list', '--parents', '-n', '1', hash])).stdout)
     .split(/\s+/)
@@ -36,8 +43,11 @@ export async function undoLastCommit(
   if (head.code !== 0 || text(head.stdout) !== hash) {
     throw new Error(t('worktreeCycle.error.notLast'))
   }
-  if (keep && (await git(['merge-base', '--is-ancestor', hash, keep.ref])).code === 0) {
-    throw new Error(keep.error)
+  // Fiche 316 : la base **et** la branche suivie, jamais l'une à la place de l'autre.
+  for (const guard of [keep, await upstream(git)]) {
+    if (guard && (await git(['merge-base', '--is-ancestor', hash, guard.ref])).code === 0) {
+      throw new Error(guard.error)
+    }
   }
   const published = await git([
     'for-each-ref',
@@ -51,6 +61,13 @@ export async function undoLastCommit(
   }
   const moved = await git(['update-ref', '-m', 'bobine: undo', 'HEAD', parent, hash])
   if (moved.code !== 0) throw new Error(t('worktreeCycle.error.notLast'))
+}
+
+/** Branche suivie de la branche courante (`@{u}`), si elle en a une. */
+async function upstream(git: Git): Promise<UndoGuard | undefined> {
+  const found = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
+  const ref = text(found.stdout)
+  return found.code === 0 && ref ? { ref, error: t('worktreeCycle.error.pushed') } : undefined
 }
 
 /**

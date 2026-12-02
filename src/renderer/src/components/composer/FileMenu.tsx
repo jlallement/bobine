@@ -197,7 +197,11 @@ export function FileMenu({ listId, items, active, workspaceName, onHover, onPick
       </div>
       <div className="command-footer role-menu-footer">
         <span>{t('fileMenu.keys')}</span>
-        <RoleMenuFooterActions onCreate={roles?.onCreate} onManage={roles?.onManage} />
+        {/* « Nouveau rôle « … » » déjà dans la liste : pas une seconde fois au pied (chasse 1.4). */}
+        <RoleMenuFooterActions
+          onCreate={indexed.some((x) => x.entry.kind === 'role-new') ? undefined : roles?.onCreate}
+          onManage={roles?.onManage}
+        />
       </div>
     </div>
   )

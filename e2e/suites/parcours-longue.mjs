@@ -176,12 +176,13 @@ export async function parcoursLongueSuite(scheme) {
           await ui.ready()
           await settle(ui)
           total++
+          // Les 9 phrases, introduction et phrase d'avant la première commande comprises (F22).
           const group = `[...document.querySelectorAll('[data-testid=tool-group]')].at(-1)`
           check(
             (await ui.ev(`${group}?.dataset.count`)) === '8' &&
               (await ui.ev(
                 `${group}.querySelectorAll('[data-testid=tool-group-narration]').length`
-              )) === 7 &&
+              )) === 9 &&
               (await ui.ev(atBottom)),
             '8 commandes narrées sur une ligne, le fil en bas'
           )

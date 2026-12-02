@@ -19,7 +19,7 @@ import { DiscussionContext } from '../discussion/DocumentCards'
 
 /**
  * Outils regroupés (fiche 047) : une ligne de résumé, les cartes au dépliage. L'outil en cours
- * reste nommé, et les dernières captures restent visibles sans déplier. La narration entre deux
+ * reste nommé (par l'indicateur sous le fil pour le groupe en cours), et les dernières captures restent visibles sans déplier. La narration entre deux
  * outils (fiche 313) se relit au dépliage, à sa place ; la dernière phrase est sur la ligne.
  */
 export const ToolGroup = memo(
@@ -65,9 +65,12 @@ export const ToolGroup = memo(
                   {plainSentence(said.text)}
                 </span>
               ) : (
-                running && (
+                // La commande en cours du groupe en cours est dite par l'indicateur sous le fil
+                // (chasse UX, F23) ; un groupe plus ancien la nomme, avec le même séparateur.
+                running &&
+                !live && (
                   <span className="tool-group-current">
-                    {' — '}
+                    {t('toolGroup.saidSeparator')}
                     {running.appTool
                       ? appToolText(running.appTool)
                       : toolText(running, workspace, documents)}

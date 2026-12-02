@@ -1,15 +1,8 @@
 import { Keyboard, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileDiff } from '@shared/changes'
-import {
-  foldedByDefault,
-  pruneChecked,
-  sectionsByFolder,
-  sectionsByState,
-  setChecked,
-  stateOf
-} from '@shared/git-sections'
+import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
@@ -22,7 +15,9 @@ import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
 import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
 import type { RepoAt } from './last-commit'
-import { useLastCommit, useSeen, useStepFollowsRepo } from './useGitMemory'
+import { useLastCommit, useStepFollowsRepo } from './useGitMemory'
+import { DroppedNote, useSelection } from './useSelection'
+import { ConflictStop, useCommitGuard } from './CommitGuard'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
@@ -41,6 +36,7 @@ export function GitView({
   annotationsFor,
   focus,
   onAct,
+  onWhole,
   worktree,
   dock: withDock,
   agentBusy,
@@ -59,6 +55,8 @@ export function GitView({
   annotationsFor: (path: string) => DiffAnnotations | undefined
   focus?: ({ file: string } & DiffFocus) | undefined
   onAct: (action: 'open' | 'reveal', path: string) => void
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  onWhole?: ((path: string) => void) | undefined
   /** Conversation en worktree : sa barre, à la place du pupitre (elle reçoit les cochés). */
   worktree?: ((selected: CommitFile[]) => ReactNode) | undefined
   /** Le pupitre : seulement hors worktree, une fois le cycle connu. */
@@ -81,15 +79,6 @@ export function GitView({
   const files = git.files
   // La bascule n'est jamais mémorisée : la vue s'ouvre toujours sur « État » (D10).
   const [mode, setMode] = useState<'state' | 'folder'>('state')
-  const [checkedState, setCheckedState] = useState<ReadonlySet<string>>(new Set())
-  // Un fichier parti (commité ailleurs, remis en état) sort des cases : revenu, il n'est pas
-  // recoché. Ajusté pendant le rendu, à chaque nouvelle liste (pas dans un effet).
-  const [listed, setListed] = useState(files)
-  if (listed !== files) {
-    setListed(files)
-    setCheckedState((before) => pruneChecked(before, files))
-  }
-  const checked = pruneChecked(checkedState, files)
   const sections = useMemo(
     () => (mode === 'state' ? sectionsByState(files) : sectionsByFolder(files)),
     [files, mode]
@@ -102,19 +91,6 @@ export function GitView({
     [sections, foldChoice]
   )
   const truncated = (git.total ?? files.length) > files.length
-  const chosen: CommitFile[] = files
-    .filter((f) => checked.has(f.path))
-    .map((f) => ({ path: f.path, status: f.status }))
-  const chosenKey = chosen.map((f) => f.path).join('\n')
-  useEffect(() => {
-    onChecked?.(chosen)
-    // `chosen` suit `chosenKey`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- relu seulement quand les cochés changent
-  }, [chosenKey, onChecked])
-  const check = useCallback((paths: readonly string[], on: boolean) => {
-    setCheckedState((before) => setChecked(before, paths, on))
-  }, [])
-
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const {
     pushState,
@@ -132,13 +108,29 @@ export function GitView({
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
-  const { appeared, markSeen } = useSeen(files, !!turnName, turnEndRead)
-  // Coché à la main : relu, il n'est plus « apparu depuis » (R9). Les gestes groupés ne cochent
-  // jamais un « apparu » : pour eux, rien ne change.
-  const checkRead = (paths: readonly string[], on: boolean) => {
-    check(paths, on)
-    if (on) markSeen(paths)
-  }
+  const { checked, check, checkRead, clear, dropped, appeared, markSeen } = useSelection(
+    conversationId,
+    files,
+    !!turnName,
+    turnEndRead
+  )
+  const chosen: CommitFile[] = files
+    .filter((f) => checked.has(f.path))
+    .map((f) => ({ path: f.path, status: f.status }))
+  const chosenKey = chosen.map((f) => f.path).join('\n')
+  useEffect(() => {
+    onChecked?.(chosen)
+    // `chosen` suit `chosenKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relu seulement quand les cochés changent
+  }, [chosenKey, onChecked])
+  // Conflits (chasse dev 1.4, F2) : listés, ou trouvés au clic ; marqueurs des cochés.
+  const guard = useCommitGuard(
+    files.filter((f) => f.conflict).map((f) => f.path),
+    chosenKey,
+    conversationId,
+    chosen.map((f) => f.path),
+    files
+  )
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
   useStepFollowsRepo(repoAt, step, setStep)
@@ -160,8 +152,16 @@ export function GitView({
       readPush()
     }
   }
-  const commit = (message: string) =>
+  const commit = (message: string, force = false) =>
     void run(async () => {
+      if (
+        !(await guard.passes(
+          conversationId,
+          chosen.map((f) => f.path),
+          force
+        ))
+      )
+        return
       const done = await window.api.changes.commit(conversationId, {
         message,
         files: chosen.map((f) => f.path)
@@ -175,7 +175,7 @@ export function GitView({
       }
       setLast(() => ({ committed: made, undone: false, from: repoAt }))
       setStep(IDLE)
-      setCheckedState(new Set())
+      clear()
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
       markSeen(files.map((f) => f.path))
     })
@@ -205,6 +205,7 @@ export function GitView({
         step={step}
         blocked={turnName ? t('changes.dock.turnPush', { name: turnName }) : undefined}
         locked={working}
+        undoable={!!committed && !committed.pushed && committed.undoable !== false}
         handoff={handoff}
         onPush={() => pushNow(false)}
         onPublish={(confirmed) => pushNow(true, confirmed)}
@@ -246,17 +247,19 @@ export function GitView({
               </div>
               <span className="grow" />
               <span className="git-picked" data-testid="git-picked">
-                {chosen.length > 0 ? (
-                  <Trans
-                    t={t}
-                    i18nKey="changes.git.picked"
-                    count={chosen.length}
-                    values={{ checked: countText(chosen.length), total: countText(total) }}
-                    components={{ b: <b /> }}
-                  />
-                ) : (
-                  t('changes.git.nothingPicked')
-                )}
+                <span className="git-nowrap">
+                  {chosen.length > 0 ? (
+                    <Trans
+                      t={t}
+                      i18nKey="changes.git.picked"
+                      count={chosen.length}
+                      values={{ checked: countText(chosen.length), total: countText(total) }}
+                      components={{ b: <b /> }}
+                    />
+                  ) : (
+                    t('changes.git.nothingPicked')
+                  )}
+                </span>
                 {!truncated && (
                   <>
                     {' · '}
@@ -276,45 +279,19 @@ export function GitView({
                 )}
               </span>
             </div>
-            <div className="git-sub" data-testid="changes-summary">
-              {t('changes.git.since', { count: total })}
-              {' · '}
-              <span className="git-nowrap">
-                <LineTotals
-                  files={files.length}
-                  added={files.reduce((n, f) => n + (f.added ?? 0), 0)}
-                  removed={files.reduce((n, f) => n + (f.removed ?? 0), 0)}
-                  binary={files.filter((f) => f.added === null).length}
-                  spaced
-                />
-              </span>
-              {mode === 'folder' && news > 0 && (
-                <>
-                  {' · '}
-                  <span className="git-news">{t('changes.git.news', { count: news })}</span>
-                </>
-              )}
-            </div>
+            <SubLine
+              branch={git.branch}
+              files={files}
+              total={total}
+              news={mode === 'folder' ? news : 0}
+            />
             <KeysOnce />
-            {turnName && (
-              <p className="git-note" data-testid="git-turn">
-                {t('changes.git.turn', { name: turnName })}
-              </p>
-            )}
-            {appeared.size > 0 && (
-              <p className="git-note" data-testid="git-appeared-note">
-                {t('changes.git.appearedNote', { count: appeared.size })}
-              </p>
-            )}
-            {truncated && (
-              <p className="git-note warn" data-testid="git-truncated">
-                <TriangleAlert size={11} aria-hidden />{' '}
-                {t('changes.git.truncated', {
-                  shown: countText(files.length),
-                  total: countText(total)
-                })}
-              </p>
-            )}
+            <HeadNotes
+              turnName={turnName}
+              appeared={appeared.size}
+              dropped={dropped}
+              truncated={truncated ? { shown: files.length, total } : undefined}
+            />
           </div>
           <GitList
             sections={sections}
@@ -331,6 +308,8 @@ export function GitView({
             annotationsFor={annotationsFor}
             focus={focus}
             onAct={onAct}
+            onWhole={onWhole}
+            marked={guard.marked}
             onCommitKey={() => dockRef.current?.commit()}
             locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
           />
@@ -347,6 +326,18 @@ export function GitView({
           undone={undone}
           error={error}
           push={push}
+          stop={
+            guard.unmerged.length > 0 ? (
+              <ConflictStop
+                paths={guard.unmerged}
+                editor={handoff.editor}
+                takeFocus={guard.foundAtClick}
+              />
+            ) : undefined
+          }
+          markers={guard.markers}
+          onDismissMarkers={guard.dismissMarkers}
+          detached={isDetached(git)}
           onCommit={commit}
           onUndo={undo}
         />
@@ -377,6 +368,90 @@ function allGesture(
   }
 }
 
+/** Ce que la tête de la vue dit sous le compte : tour en cours, apparus, cochés partis, E4. */
+function HeadNotes({
+  turnName,
+  appeared,
+  dropped,
+  truncated
+}: {
+  turnName: string | undefined
+  appeared: number
+  dropped: readonly string[]
+  truncated: { shown: number; total: number } | undefined
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {turnName && (
+        <p className="git-note" data-testid="git-turn">
+          {t('changes.git.turn', { name: turnName })}
+        </p>
+      )}
+      {appeared > 0 && (
+        <p className="git-note" data-testid="git-appeared-note">
+          {t('changes.git.appearedNote', { count: appeared })}
+        </p>
+      )}
+      <DroppedNote paths={dropped} />
+      {truncated && (
+        <p className="git-note warn" data-testid="git-truncated">
+          <TriangleAlert size={11} aria-hidden />{' '}
+          {t('changes.git.truncated', {
+            shown: countText(truncated.shown),
+            total: countText(truncated.total)
+          })}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Sous la barre : la branche (panneau étroit, F3), le compte depuis le dernier commit, les lignes. */
+function SubLine({
+  branch,
+  files,
+  total,
+  news
+}: {
+  branch: string | undefined
+  files: GitChanges['files']
+  total: number
+  /** Nouveaux fichiers, dits en mode Dossier seulement (0 sinon). */
+  news: number
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="git-sub" data-testid="changes-summary">
+      {branch && (
+        <span className="git-sub-branch" data-testid="git-sub-branch">
+          {branch} ·{' '}
+        </span>
+      )}
+      {t('changes.git.since', { count: total })}
+      {' · '}
+      <span className="git-nowrap">
+        <LineTotals
+          files={files.length}
+          added={files.reduce((n, f) => n + (f.added ?? 0), 0)}
+          removed={files.reduce((n, f) => n + (f.removed ?? 0), 0)}
+          binary={files.filter((f) => f.added === null).length}
+          spaced
+        />
+      </span>
+      {news > 0 && (
+        <>
+          {' · '}
+          <span className="git-news">{t('changes.git.news', { count: news })}</span>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** HEAD détachée : un commit n'irait sur aucune branche (chasse dev 1.4, F6). */
+const isDetached = (git: GitChanges): boolean => !git.branch && !!git.head
+
 /** La légende du clavier, à la première ouverture seulement (D9) ; ensuite dans les Réglages. */
 function KeysOnce() {
   const { t } = useTranslation()
@@ -388,10 +463,20 @@ function KeysOnce() {
       <span className="git-once-icon">
         <Keyboard size={12} aria-hidden />
       </span>
+      {/* Chaque geste d'un bloc (chasse 1.4, F1) : jamais « diff » seul sur la ligne suivante. */}
       <span className="grow">
-        <kbd>↑</kbd>
-        <kbd>↓</kbd> {t('changes.git.keys.browse')} · <kbd>{t('changes.git.keys.space')}</kbd>{' '}
-        {t('changes.git.keys.check')} · <kbd>→</kbd> {t('changes.git.keys.diff')}
+        <span className="git-nowrap">
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> {t('changes.git.keys.browse')}
+        </span>{' '}
+        ·{' '}
+        <span className="git-nowrap">
+          <kbd>{t('changes.git.keys.space')}</kbd> {t('changes.git.keys.check')}
+        </span>{' '}
+        ·{' '}
+        <span className="git-nowrap">
+          <kbd>→</kbd> {t('changes.git.keys.diff')}
+        </span>
       </span>
       <button
         type="button"

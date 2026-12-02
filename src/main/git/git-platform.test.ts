@@ -11,8 +11,10 @@ const fail = (stderr: string): RunResult => ({ code: 1, stdout: Buffer.alloc(0),
 describe('git sous Windows (fiche 229, lot 4)', () => {
   it('Unix : rien ne change (programme, chemins, environnement)', () => {
     expect(isGitProgram('/usr/bin/git', 'posix')).toBe(true)
-    expect(isGitProgram('git.exe', 'posix')).toBe(false)
-    expect(isGitProgram('Git', 'posix')).toBe(false)
+    // Revue finale B 2 (F3) : le même nom que la barrière, partout — jamais un git qu'elle ne
+    // verrait pas, quel que soit le système.
+    expect(isGitProgram('/usr/bin/gitk', 'posix')).toBe(false)
+    expect(isGitProgram('/usr/bin/digit', 'posix')).toBe(false)
     expect(nativeGitPath('/Users/x/dépôt', 'posix')).toBe('/Users/x/dépôt')
     expect(nativeGitPath('C:/x', 'posix')).toBe('C:/x')
     expect(samePath('/a/B', '/a/b', 'posix')).toBe(false)
@@ -25,7 +27,8 @@ describe('git sous Windows (fiche 229, lot 4)', () => {
     expect(isGitProgram('C:\\Program Files\\Git\\cmd\\GIT.EXE', 'windows')).toBe(true)
     expect(isGitProgram('C:/Program Files/Git/cmd/git.exe', 'windows')).toBe(true)
     expect(isGitProgram('gh.exe', 'windows')).toBe(false)
-    expect(isGitProgram('git.cmd', 'windows')).toBe(false)
+    expect(isGitProgram('git.cmd', 'windows')).toBe(true)
+    expect(isGitProgram('git-receive-pack.exe', 'windows')).toBe(false)
   })
 
   it('Windows : chemins de git en chemins du système, lecteur en majuscule', () => {
@@ -136,22 +139,26 @@ describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
     const run: Run = async (_file, args) => {
       calls.push(args.join(' '))
       if (args[0] === 'worktree' && args[1] === 'remove') return removals.shift() ?? ok()
-      if (args[0] === 'status') return ok('')
-      return ok('0')
+      if (args[0] === 'status' || args[0] === '--no-optional-locks') return ok('')
+      // Fiche 316 : fichiers ignorés comptés avant la suppression (aucun ici).
+      if (args[0] === 'ls-files') return ok('')
+      // Fiche 316 : la mesure des pertes lit des listes (commits, sous-modules) : vides ici.
+      return ok('')
     }
-    const w = new Worktrees(run, 'git', { system, lockedRetryMs: 1, removeDir })
+    const w = new Worktrees(run, 'git', { held: () => [], system, lockedRetryMs: 1, removeDir })
     return { calls, worktrees: w }
   }
 
-  it('Windows : git a désinscrit le worktree ; le reste du dossier est effacé, puis prune', async () => {
+  it('Windows : git a désinscrit le worktree ; le reste du dossier est effacé, puis son seul enregistrement', async () => {
     const removed: string[] = []
     const { calls, worktrees: w } = worktrees('windows', [fail(LOCKED)], async (path) => {
       removed.push(path)
     })
     await w.remove(info)
     expect(removed).toEqual([info.path])
-    expect(calls.filter((c) => c.startsWith('worktree remove'))).toHaveLength(1)
-    expect(calls).toContain('worktree prune')
+    // Jamais `worktree prune` (revue finale A 2, G1) : `remove --force` de ce seul chemin.
+    expect(calls).toContain(`worktree remove --force ${info.path}`)
+    expect(calls.some((c) => c.includes('prune'))).toBe(false)
     expect(calls).toContain('branch -D bobine/w')
   })
 

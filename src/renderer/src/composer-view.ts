@@ -39,6 +39,13 @@ export interface ComposerView {
   profileLabel: string
   /** Action requise par l'agent (connexion, dossier) : son panneau passe au-dessus de la saisie. */
   blocker: AgentBlocker | undefined
+  /**
+   * La carte bloque la saisie. Pas une fois un autre modèle choisi sur la carte d'un modèle refusé
+   * (spec v5 de la fiche 323, états 3 et 4) : un nouveau message part avec lui et ferme la carte.
+   */
+  inputBlocked: boolean
+  /** Ce modèle choisi depuis le refus, s'il y en a un (spec v5). */
+  chosenModel: string | undefined
   /** Le mode courant est un mode plan (`isPlanMode`) : la zone de saisie le montre (fiche 098). */
   planMode: boolean
   /** Mode où mène Maj+Tab depuis un mode plan, s'il n'en est pas un lui-même (ligne de rappel). */
@@ -58,19 +65,44 @@ function planState(
   return { planMode, nextModeName: leaves ? next.name : undefined }
 }
 
-export function composerView(snapshot: AgentSnapshot | null): ComposerView {
+/**
+ * Modèle choisi depuis la carte d'un modèle refusé au message (indisponible, quota épuisé) : son
+ * nom, s'il diffère du modèle refusé (spec v5 de la fiche 323).
+ */
+export function chosenAfterRefusal(
+  blocker: AgentBlocker | undefined,
+  control: SessionControl | undefined
+): string | undefined {
+  if (blocker?.kind !== 'auth' || !blocker.atTurn) return undefined
+  const model = blocker.model
+  if (!model || (!model.unavailable && !model.quota) || !control) return undefined
+  if (control.currentValue === model.id) return undefined
+  return control.options.find((o) => o.value === control.currentValue)?.name
+}
+
+/**
+ * `settings` : le profil de la conversation, dont le nom est connu avant le premier état de l'agent ;
+ * pendant le démarrage, la barre dit son nom plutôt que « Agent » (chasse 1.4, n° 16).
+ */
+export function composerView(
+  snapshot: AgentSnapshot | null,
+  settings?: { profileId: string; profiles: readonly { id: string; label: string }[] } | null
+): ComposerView {
+  const known = settings?.profiles.find((p) => p.id === settings.profileId)?.label
   const status = snapshot?.status ?? 'idle'
   const busy = status === 'busy'
   const controls = snapshot?.controls ?? []
   const modeControl = controls.find((c) => c.category === 'mode' && c.type === 'select')
   const modelControl = modelControlOf(controls)
-  const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel
+  const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? known
   const agentLabel = named ?? i18next.t('composer.agent')
   const profileLabel = snapshot?.info.profileLabel ?? agentLabel
+  const blocker = status === 'needs-action' ? snapshot?.blocker : undefined
+  const chosen = chosenAfterRefusal(blocker, modelControl)
   return {
     status,
     busy,
-    canSendNow: status === 'ready' || busy || status === 'exited' || status === 'error',
+    canSendNow: status === 'ready' || busy || status === 'exited' || status === 'error' || !!chosen,
     locked: busy || status === 'starting',
     queued: snapshot?.queued ?? [],
     controls,
@@ -80,7 +112,9 @@ export function composerView(snapshot: AgentSnapshot | null): ComposerView {
     agentName: named ?? i18next.t('composer.theAgent'),
     agentLabel,
     profileLabel,
-    blocker: status === 'needs-action' ? snapshot?.blocker : undefined,
+    blocker,
+    inputBlocked: !!blocker && !chosen,
+    chosenModel: chosen,
     ...planState(modeControl)
   }
 }

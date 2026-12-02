@@ -1,11 +1,4 @@
-import {
-  CircleCheck,
-  GitBranch,
-  GitMerge,
-  GitPullRequestArrow,
-  Trash2,
-  TriangleExclamationPoint
-} from 'lucide-react'
+import { CircleCheck, GitBranch, TriangleExclamationPoint } from 'lucide-react'
 import { CommandText } from '../common/CommandText'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -19,17 +12,20 @@ import {
   type CommitFile,
   type MainDirty,
   type ResolveOutcome,
-  type RemoteBranchOutcome,
   type StashOutcome,
   type WorktreeCycleView
 } from '@shared/worktree-cycle'
 import { ipcErrorText } from '../../ipc-errors'
 import { usePrTrack } from '../../usePrTrack'
 import { CommitForm } from './CommitForm'
-import { ReasonButton } from '../common/ReasonButton'
+import { useCommitStop } from './useCommitStop'
 import { MainDirtyCard, stashSentence } from './MainDirtyCard'
 import { conflictsMode, SidePicker, withoutFile } from './WorktreeConflicts'
 import { PrCard } from './PrCard'
+import { BranchWarnings } from './WorktreeWarnings'
+import { MergeAbortConfirm, useMergeAbort } from './MergeAbort'
+import { CleanupQuestion, cleanupSeen, turnReason } from './WorktreeCleanupAsk'
+import { WorktreeActions } from './WorktreeActions'
 import { useTipsContext } from '../../useTips'
 import { TipTab } from '../tips/TipTab'
 import {
@@ -54,10 +50,14 @@ type Note =
   | { kind: 'resolved'; files: string[]; base: string }
   | { kind: 'pr'; url: string; existed: boolean; noun?: 'mr' }
 
-/** « Nettoyer », avec les commits annoncés perdus et acceptés dans la question (fiche 301). */
-function cleanupCall(id: string, lost: number) {
+/**
+ * « Nettoyer », avec ce que la question a annoncé (fiches 301, 316) : commits perdus,
+ * modifications non commitées, fichiers ignorés ; le main recompte et refuse au-delà.
+ */
+function cleanupCall(id: string, info: WorktreeCycleView) {
   const api = window.api.worktree
-  return lost > 0 ? api.cleanup(id, { lost }) : api.cleanup(id)
+  const seen = cleanupSeen(info)
+  return seen ? api.cleanup(id, seen) : api.cleanup(id)
 }
 
 /** Le côté de ce fichier est choisi : il sort du formulaire des conflits (fiche 301). */
@@ -71,7 +71,9 @@ type Mode =
   | { kind: 'pr'; title: string; body: string; noun?: 'mr' }
   /** `undecided` (fiche 301) : conflits sans marqueurs dont l'utilisateur choisit le côté. */
   | { kind: 'conflicts'; files: string[]; undecided?: string[] }
-  | { kind: 'cleanup' }
+  /** `shown` : la vue figée à l'ouverture de la question, celle qui est confirmée (revue B v3 D2). */
+  /** `opened` : la vue de la barre à l'ouverture de la question (`CleanupQuestion`). */
+  | { kind: 'cleanup'; opened: WorktreeCycleView }
 
 type Busy = 'commit' | 'pr' | 'merge' | 'resolve' | 'cleanup' | null
 
@@ -81,8 +83,9 @@ interface Actions {
   openPr: (title: string, body: string) => void
   resolve: () => void
   retry: () => void
-  abort: () => void
-  cleanup: () => void
+  abort: (confirmed: boolean) => Promise<unknown>
+  runMerge: (action: () => Promise<unknown>) => unknown
+  aborted: () => void
   pick: (file: string, side: 'branch' | 'base') => void
   close: () => void
 }
@@ -97,7 +100,6 @@ export function WorktreeBar({
   info,
   selected,
   onChanged,
-  onCleaned,
   resetKey = 0
 }: {
   conversationId: string
@@ -106,11 +108,6 @@ export function WorktreeBar({
   selected: CommitFile[]
   /** Après une action git : l'état et la liste des fichiers sont à relire. */
   onChanged: () => void
-  /**
-   * Worktree nettoyé après une PR fusionnée : ce qu'il est advenu de la branche distante
-   * (0.9.1, D19), dit par l'onglet, la barre disparaissant avec le worktree.
-   */
-  onCleaned?: (branch: string, remote: RemoteBranchOutcome) => void
   /** Compteur de « Actualiser » : l'issue affichée (erreur ou note) est effacée (fiche 189). */
   resetKey?: number
 }) {
@@ -123,12 +120,23 @@ export function WorktreeBar({
   )
   const [busy, setBusy] = useState<Busy>(null)
   // Fusion refusée d'avance : dossier principal non commité (fiche 123).
-  const [mainDirty, setMainDirty] = useState<MainDirty | null>(null)
+  // Revue finale C (F3) : le refus « dossier principal non commité » vaut pour l'actualisation où il
+  // a été dit ; « Actualiser » (`resetKey`) l'efface.
+  const [dirtyRefusal, setDirtyRefusal] = useState<{ value: MainDirty; at: number } | null>(null)
+  const mainDirty = dirtyRefusal?.at === resetKey ? dirtyRefusal.value : null
+  const setMainDirty = (value: MainDirty | null) =>
+    setDirtyRefusal(value ? { value, at: resetKey } : null)
   // « Mettre de côté » choisi : vaut aussi pour la reprise après un conflit, sans redemander.
   const [stashed, setStashed] = useState(false)
   // Fiche 176 : la PR de la branche, suivie par le main ; relue à chaque état du worktree.
   const pr = usePrTrack(conversationId, info)
   const prMerged = pr?.status === 'found' && pr.pr.state === 'merged'
+  // PR fusionnée depuis la dernière lecture : la vue est relue (ce que « Nettoyer » effacerait
+  // change : ses commits ne restent plus que dans la PR, e2e `pr-ci`).
+  useEffect(() => {
+    if (prMerged) onChanged()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relue au passage à « fusionnée », pas à chaque rendu
+  }, [prMerged])
   // Fiche 189 : une forge sans suivi (GitLab) dit seulement si la MR de la branche est ouverte.
   const forgeOpen = info.pr.ok ? info.pr.open : undefined
   const openPr =
@@ -232,15 +240,16 @@ export function WorktreeBar({
           )
         )?.value
       ),
-    abort: async () => {
-      if (!(await run('merge', () => api.mergeAbort(conversationId)))) return
+    // Fiche 316 : « Abandonner » une résolution commencée se confirme (`useMergeAbort`).
+    abort: (confirmed) =>
+      confirmed
+        ? api.mergeAbort(conversationId, { confirmed: true })
+        : api.mergeAbort(conversationId),
+    runMerge: (action) => run('merge', action),
+    aborted: () => {
       setMode(null)
       setNote({ kind: 'aborted' })
       onChanged()
-    },
-    cleanup: async () => {
-      const done = await run('cleanup', () => cleanupCall(conversationId, info.lost ?? 0))
-      if (done?.value.remote) onCleaned?.(info.branch, done.value.remote)
     },
     pick: async (file, side) => {
       if (!(await run('merge', () => api.pickSide(conversationId, file, side)))) return
@@ -249,6 +258,14 @@ export function WorktreeBar({
     },
     close: () => setMode(null)
   }
+  // Revue C B1, v3 D3 : la question d'abandon remplace la rangée du formulaire des conflits, et la
+  // rangée d'actions de la barre n'est plus là pendant qu'elle est posée.
+  const abort = useMergeAbort({
+    abort: actions.abort,
+    run: actions.runMerge,
+    onAborted: actions.aborted
+  })
+  const abortAsking = mode?.kind === 'conflicts' && abort.asking
   const undo = async (hash: string) => {
     if (!(await run('commit', () => api.undoCommit(conversationId, hash)))) return
     setNote({ kind: 'undone' })
@@ -261,7 +278,11 @@ export function WorktreeBar({
   }
   const prWhy = prBlocker(info)
   const prHint = prWhy
-    ? t(`worktreeCycle.pr.${prWhy}`, { ...nounContext, host: info.pr.host ?? '' })
+    ? t(`worktreeCycle.pr.${prWhy}`, {
+        ...nounContext,
+        host: info.pr.host ?? '',
+        branch: info.branch
+      })
     : undefined
   /*
    * Fiche 189 (verdict UX) : grisé quand l'utilisateur peut y remédier (outil absent, non connecté,
@@ -272,82 +293,62 @@ export function WorktreeBar({
     open: !!openPr,
     merged: prMerged
   })
-  const shownNote = noteOrReview(note, info)
+  // Revue finale C (F2) : un commit venu après celui de la note (l'agent) : plus de « Défaire ».
+  const shownNote = undoableHere(noteOrReview(note, info), info)
   const mergeHint = mergeReason(info, t)
 
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
-      <WorktreeStart info={info} />
-      <div className="worktree-actions">
-        <button
-          className="btn small"
-          disabled={selected.length === 0 || busy !== null || !!info.merging}
-          onClick={() => setMode({ kind: 'commit' })}
-          data-testid="worktree-commit"
-        >
-          {selected.length > 0
-            ? t('worktreeCycle.commit.actionCount', { count: selected.length })
-            : t('worktreeCycle.commit.action')}
-        </button>
-        {/* Fiche 176 : PR ouverte → « Pousser vers la PR », caché sans rien à pousser ; PR fusionnée → caché. */}
-        {showPrButton && (
-          <button
-            className="btn small"
-            disabled={!!prHint || busy !== null}
-            aria-disabled={!!prHint || busy !== null}
-            // Rien à proposer : l'explication reste en bulle (pas de ligne pour ce cas).
-            title={prWhy === 'nothing' ? prHint : undefined}
-            onClick={() =>
-              openPr
-                ? actions.openPr(openPr.title, '')
-                : setMode({
-                    kind: 'pr',
-                    ...proposePr(info.title, info.commits, []),
-                    ...(noun ? { noun } : {})
-                  })
-            }
-            data-testid="worktree-pr"
-          >
-            <GitPullRequestArrow size={13} />
-            {openPr
-              ? busy === 'pr'
-                ? t('worktreeCycle.pr.working', nounContext)
-                : t('worktreeCycle.pr.pushToPr', nounContext)
-              : t('worktreeCycle.pr.open', nounContext)}
-          </button>
-        )}
-        {/* Grisé : la raison au survol et au clavier, pas seulement un `title` (fiche 287). */}
-        <ReasonButton
-          className="btn small"
-          reason={mergeHint}
-          disabled={busy !== null}
-          onClick={async () =>
-            showMerge((await run('merge', () => api.merge(conversationId)))?.value)
-          }
-          // Gros changement pas encore relu : l'astuce « Faire relire » (fiche 191).
-          onMouseEnter={offerReview}
-          onFocus={offerReview}
-          data-testid="worktree-merge"
-        >
-          <GitMerge size={13} />
-          {busy === 'merge'
-            ? t('worktreeCycle.merge.working')
-            : t('worktreeCycle.merge.action', { base: info.baseBranch })}
-        </ReasonButton>
-        {(info.merged || prMerged) && (
-          <button
-            className="btn small"
-            // Fiche 301 : pas pendant un tour, l'agent travaille dans ce worktree.
-            disabled={busy !== null || !!info.turn}
-            title={info.turn ? t('worktreeCycle.merge.turn') : undefined}
-            onClick={() => setMode({ kind: 'cleanup' })}
-            data-testid="worktree-cleanup"
-          >
-            <Trash2 size={13} />
-            {t('worktreeCycle.cleanup.action')}
-          </button>
-        )}
-      </div>
+      {/* Revue C v4 V5 : « Fusionné dans main. » une fois — la note de la fusion le dit déjà. */}
+      <WorktreeStart info={info} mergedSaid={shownNote?.kind === 'merged'} />
+      {mode?.kind === 'cleanup' ? (
+        // Revue C v3 D3 : la question remplace la rangée d'actions, à sa place ; D2 : elle montre
+        // la vue figée à son ouverture (`mode.shown`), et redemande si elle a changé.
+        <CleanupQuestion
+          conversationId={conversationId}
+          opened={mode.opened}
+          live={info}
+          remoteToo={prMerged}
+          busy={busy !== null}
+          onClose={() => setMode(null)}
+          confirm={(shown) => run('cleanup', () => cleanupCall(conversationId, shown))}
+        />
+      ) : (
+        !abortAsking && (
+          <WorktreeActions
+            info={info}
+            selectedCount={selected.length}
+            busy={busy}
+            merging={!!info.merging}
+            pr={{
+              show: showPrButton,
+              reason: prHint,
+              open: !!openPr,
+              noun,
+              onClick: () =>
+                openPr
+                  ? actions.openPr(openPr.title, '')
+                  : setMode({
+                      kind: 'pr',
+                      ...proposePr(info.title, info.commits, []),
+                      ...(noun ? { noun } : {})
+                    })
+            }}
+            merge={{
+              reason: mergeHint,
+              label: mergeLabel(info, t),
+              onClick: async () =>
+                showMerge((await run('merge', () => api.merge(conversationId)))?.value),
+              onOffer: offerReview
+            }}
+            cleanup={{
+              show: info.merged || prMerged || !!info.detachedStart,
+              onAsk: () => setMode({ kind: 'cleanup', opened: info })
+            }}
+            onCommit={() => setMode({ kind: 'commit' })}
+          />
+        )
+      )}
       {tips?.current === 'review' && tips.review && (
         <TipTab
           id="review"
@@ -368,23 +369,21 @@ export function WorktreeBar({
           {t('tips.review.text')}
         </TipTab>
       )}
-      {prLine && (
+      {/* Revue C v3 D8 : une raison déjà dite par un avertissement ne l'est pas une seconde fois. */}
+      {prLine && !WARNED_PR.has(prWhy ?? '') && (
         <PrBlockerLine unknown={prWhy === 'unknownForge'} host={info.pr.host} hint={prHint} />
       )}
       <PrCard conversationId={conversationId} track={pr} onRefresh={onChanged} />
-      {mode && (
+      {mode && mode.kind !== 'cleanup' && (
         <WorktreeForm
           mode={mode}
           // Fiche 246 : message rédigé par l'agent, d'après les fichiers cochés.
           conversationId={conversationId}
           selected={selected}
           busy={busy}
-          branch={info.branch}
-          remoteToo={prMerged}
-          dirty={info.dirty}
-          lost={info.lost ?? 0}
           base={info.baseBranch}
           actions={actions}
+          abort={abort}
         />
       )}
       {mainDirty && (
@@ -392,6 +391,12 @@ export function WorktreeBar({
           conversationId={conversationId}
           dirty={mainDirty}
           busy={busy !== null}
+          onReread={() =>
+            void api
+              .mainDirty(conversationId)
+              .then((again) => setMainDirty(again))
+              .catch(() => {})
+          }
           onCommit={async (message, files, left) => {
             // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion, puis remis.
             // Fiche 287 : un seul appel, le main ne committe que si rien ne refuse la fusion.
@@ -422,7 +427,13 @@ export function WorktreeBar({
 }
 
 /** D'où part le worktree, l'avertissement sur le dossier d'origine, et son état. */
-function WorktreeStart({ info }: { info: WorktreeCycleView }) {
+function WorktreeStart({
+  info,
+  mergedSaid = false
+}: {
+  info: WorktreeCycleView
+  mergedSaid?: boolean
+}) {
   const { t } = useTranslation()
   const date = info.baseDate
     ? new Date(info.baseDate).toLocaleString(currentLocale(), {
@@ -436,11 +447,31 @@ function WorktreeStart({ info }: { info: WorktreeCycleView }) {
     state.push(t('worktreeCycle.state.behind', { count: info.behind, base: info.baseBranch }))
   }
   if (info.dirty > 0) state.push(t('worktreeCycle.state.dirty', { count: info.dirty }))
+  // Revue C H3 : les commits de la tête détachée ne sont pas dans « sur la branche ».
+  const detached =
+    info.headDetached && info.detachedCommits
+      ? [t('worktreeCycle.state.headDetachedCommits', { count: info.detachedCommits })]
+      : []
+  state.push(...detached)
   return (
     <>
       <div className="worktree-start" data-testid="worktree-start">
         <GitBranch size={13} />
-        <span className="mono">{info.branch}</span>
+        {info.headDetached ? (
+          // Revue C v3 D2 : la phrase en police normale, le seul nom en code, à côté de l'icône.
+          <span className="worktree-start-label" data-testid="worktree-start-branch">
+            <Trans
+              t={t}
+              i18nKey="worktreeCycle.start.detachedHead"
+              values={{ branch: info.branch }}
+              components={{ code: <code /> }}
+            />
+          </span>
+        ) : (
+          <span className="mono" data-testid="worktree-start-branch">
+            {info.branch}
+          </span>
+        )}
         <span className="muted">
           {info.baseBranch
             ? t('worktreeCycle.start.from', { branch: info.baseBranch, hash: info.baseShort, date })
@@ -456,57 +487,54 @@ function WorktreeStart({ info }: { info: WorktreeCycleView }) {
           {t('worktreeCycle.start.dirty', { count: info.dirtyAtStart })}
         </div>
       )}
+      <BranchWarnings info={info} />
       <div className="worktree-state muted" data-testid="worktree-state">
         {info.merging
           ? t('worktreeCycle.state.merging', { count: info.merging.files.length })
           : info.baseMissing
             ? t('worktreeCycle.state.baseMissing', { base: info.baseBranch })
             : info.merged
-              ? t('worktreeCycle.state.merged', { base: info.baseBranch })
+              ? // Fusionnée, mais des commits restent hors de toute branche : dit aussi.
+                [
+                  ...(mergedSaid
+                    ? []
+                    : [t('worktreeCycle.state.merged', { base: info.baseBranch })]),
+                  ...detached
+                ].join(' · ')
               : state.join(' · ')}
       </div>
     </>
   )
 }
 
-/** Le formulaire ouvert : message de commit, PR, conflits, ou la question du nettoyage. */
+/** Le formulaire ouvert : message de commit, PR ou conflits. */
 function WorktreeForm({
   mode,
   conversationId,
   selected,
   busy,
-  branch,
-  remoteToo,
-  dirty,
-  lost,
   base,
-  actions
+  actions,
+  abort
 }: {
-  mode: Mode
+  mode: Exclude<Mode, { kind: 'cleanup' }>
   conversationId: string
   /** Fichiers cochés en ce moment : d'eux part le message de commit. */
   selected: CommitFile[]
   busy: Busy
-  branch: string
-  /** PR fusionnée : la branche part aussi sur GitHub (0.9.1, D19). */
-  remoteToo: boolean
-  /** Fichiers non commités du worktree : « Nettoyer » les supprimerait (N1). */
-  dirty: number
-  /** Commits que « Nettoyer » perdrait, gardés par aucune autre branche (fiche 301). */
-  lost: number
   /** Branche de base : le côté « base » d'un conflit sans marqueurs (fiche 301). */
   base: string
   actions: Actions
+  /** La question d'abandon (revue C B1, v3 D3), tenue par la barre : elle masque aussi sa rangée. */
+  abort: ReturnType<typeof useMergeAbort>
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(mode)
-  // « Nettoyer » qui perdrait des fichiers : « Garder » prend le focus, même si le compte arrive
-  // après l'ouverture de la question (relecture du dépôt en cours, N1).
-  const keepRef = useRef<HTMLButtonElement>(null)
-  const losing = mode.kind === 'cleanup' && (dirty > 0 || lost > 0)
-  useEffect(() => {
-    if (losing) keepRef.current?.focus()
-  }, [losing])
+  // Fiche 316 : la règle de la 312 (conflit, marqueurs) avant le commit du worktree.
+  // Comme la vue Git (`useCommitGuard`) : sans le canal (essais d'un autre écran), rien à lire.
+  const check = (window.api.changes as Window['api']['changes'] | undefined)?.commitCheck as
+    Window['api']['changes']['commitCheck'] | undefined
+  const guard = useCommitStop(check && ((paths) => check(conversationId, paths)))
   // Seul le formulaire de PR garde une saisie ; les autres suivent `mode` (fiche 301 : la liste des
   // conflits change après « Réessayer » ou un côté choisi).
   const current = draft.kind === 'pr' && mode.kind === 'pr' ? draft : mode
@@ -518,15 +546,23 @@ function WorktreeForm({
   switch (current.kind) {
     case 'commit':
       return (
-        <CommitForm
-          conversationId={conversationId}
-          files={selected}
-          place="conversation"
-          busy={busy !== null}
-          testid="worktree-commit"
-          onCommit={actions.commit}
-          onCancel={actions.close}
-        />
+        <>
+          <CommitForm
+            conversationId={conversationId}
+            files={selected}
+            place="conversation"
+            busy={busy !== null}
+            testid="worktree-commit"
+            onCommit={(message) =>
+              void guard.gate(
+                selected.map((f) => f.path),
+                () => actions.commit(message)
+              )
+            }
+            onCancel={actions.close}
+          />
+          {guard.stop(busy !== null)}
+        </>
       )
     case 'pr':
       return (
@@ -578,104 +614,86 @@ function WorktreeForm({
                   <SidePicker
                     file={file}
                     base={base}
-                    disabled={busy !== null}
+                    // Revue C B1 : rien d'autre pendant la question d'abandon.
+                    disabled={busy !== null || abort.asking}
                     onPick={(side) => actions.pick(file, side)}
                   />
                 )}
               </li>
             ))}
           </ul>
-          <div className="worktree-form-actions">
-            <button
-              className="btn small ghost"
-              disabled={busy !== null}
-              onClick={actions.abort}
-              data-testid="worktree-merge-abort"
-            >
-              {t('worktreeCycle.merge.abort')}
-            </button>
-            <button
-              className="btn small"
-              disabled={busy !== null}
-              onClick={actions.retry}
-              data-testid="worktree-merge-retry"
-            >
-              {t('worktreeCycle.merge.retry')}
-            </button>
-            <button
-              className="btn small primary"
-              disabled={busy !== null}
-              onClick={actions.resolve}
-              data-testid="worktree-merge-resolve"
-            >
-              {busy === 'resolve'
-                ? t('worktreeCycle.merge.resolving')
-                : t('worktreeCycle.merge.resolve')}
-            </button>
-          </div>
-        </div>
-      )
-    case 'cleanup':
-      return (
-        <div className="worktree-form" data-testid="worktree-cleanup-ask">
-          <span>
-            <Trans
-              t={t}
-              i18nKey={remoteToo ? 'worktreeCycle.cleanup.askRemote' : 'worktreeCycle.cleanup.ask'}
-              values={{ branch }}
-              components={{ code: <code /> }}
+          {abort.asking ? (
+            <MergeAbortConfirm
+              testId="worktree-merge-abort"
+              busy={busy !== null}
+              confirm={abort.confirm}
+              cancel={abort.cancel}
             />
-          </span>
-          {/* Travail qui serait perdu (recette du 2026-11-25, N1) : dit, et « Garder » par défaut. */}
-          {dirty > 0 && (
-            <span
-              className="worktree-cleanup-loss"
-              role="alert"
-              data-testid="worktree-cleanup-loss"
-            >
-              {t('worktreeCycle.cleanup.loss', { count: dirty })}
-            </span>
+          ) : (
+            <div className="worktree-form-actions">
+              <button
+                className="btn small ghost"
+                disabled={busy !== null}
+                onClick={abort.start}
+                data-testid="worktree-merge-abort"
+              >
+                {t('worktreeCycle.merge.abort')}
+              </button>
+              <button
+                className="btn small"
+                disabled={busy !== null}
+                onClick={actions.retry}
+                data-testid="worktree-merge-retry"
+              >
+                {t('worktreeCycle.merge.retry')}
+              </button>
+              <button
+                className="btn small primary"
+                disabled={busy !== null}
+                onClick={actions.resolve}
+                data-testid="worktree-merge-resolve"
+              >
+                {busy === 'resolve'
+                  ? t('worktreeCycle.merge.resolving')
+                  : t('worktreeCycle.merge.resolve')}
+              </button>
+            </div>
           )}
-          {/* Fiche 301 : des commits qu'aucune autre branche ne garde seraient perdus. */}
-          {lost > 0 && (
-            <span
-              className="worktree-cleanup-loss"
-              role="alert"
-              data-testid="worktree-cleanup-lost"
-            >
-              {t('worktreeCycle.cleanup.lost', { count: lost })}
-            </span>
-          )}
-          <div className="worktree-form-actions">
-            <button
-              className={`btn small ${losing ? 'primary' : 'ghost'}`}
-              onClick={actions.close}
-              ref={keepRef}
-              data-testid="worktree-cleanup-keep"
-            >
-              {t('worktreeCycle.cleanup.keep')}
-            </button>
-            <button
-              className="btn small danger"
-              disabled={busy !== null}
-              onClick={actions.cleanup}
-              data-testid="worktree-cleanup-confirm"
-            >
-              {t('worktreeCycle.cleanup.confirm')}
-            </button>
-          </div>
         </div>
       )
   }
+}
+
+/** Raisons de la PR grisée déjà dites par un avertissement de la barre (`WorktreeWarnings`). */
+const WARNED_PR: ReadonlySet<string> = new Set([
+  // La fusion arrêtée a son bloc de conflits sous la barre (revue finale C, F5).
+  'merging',
+  'detachedStart',
+  'headDetached',
+  'moved',
+  'renamed'
+])
+
+/** « Fusionner dans main », ou « Fusionner » sans branche de base (fiche 316). */
+function mergeLabel(info: WorktreeCycleView, t: TFunction): string {
+  return info.detachedStart
+    ? t('worktreeCycle.merge.actionDetached')
+    : t('worktreeCycle.merge.action', { base: info.baseBranch })
 }
 
 /** Pourquoi « Fusionner » ne part pas (tour de l'agent, non commité, rien) ; `undefined` : il part. */
 function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined {
   switch (mergeBlocker(info)) {
     case 'turn':
-      return t('worktreeCycle.merge.turn')
+      return turnReason(info, t)
     case 'baseMissing':
       return t('worktreeCycle.merge.baseMissing', { base: info.baseBranch })
+    case 'detachedStart':
+      return t('worktreeCycle.merge.detachedStart')
+    case 'headDetached':
+      return t('worktreeCycle.merge.headDetached', { branch: info.branch })
+    case 'merging':
+      return t('worktreeCycle.merge.stopped')
     case 'dirty':
       return t('worktreeCycle.merge.dirty', { count: info.dirty })
     case 'nothing':
@@ -839,4 +857,10 @@ function useWorktreeOutcome(conversationId: string, info: WorktreeCycleView, res
       store(text ? { kind: 'error', text } : null, source),
     current: () => now.current.identity
   }
+}
+
+/** La note d'un commit fait ici ne propose « Défaire » que s'il est encore la tête relue. */
+function undoableHere<N extends Note | null | undefined>(note: N, info: WorktreeCycleView): N {
+  if (note?.kind !== 'committed' || !info.head || info.head === note.hash) return note
+  return { ...note, undoable: false } as N
 }

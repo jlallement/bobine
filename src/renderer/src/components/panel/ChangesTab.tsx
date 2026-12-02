@@ -1,7 +1,15 @@
-import { FileDiff, FileText } from 'lucide-react'
+import { FileDiff, FileText, X } from 'lucide-react'
 import { CommandText } from '../common/CommandText'
 import { diffFeedback, sameDiff, type DiffNote } from '@shared/diff-notes'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
 import {
   changesSummary,
   conversationChanges,
@@ -16,12 +24,12 @@ import { useTranslation } from 'react-i18next'
 import { chosenView, rememberView } from '../../changes-view-memory'
 import { ipcErrorText } from '../../ipc-errors'
 import { useWorktreeCycle } from '../../useWorktreeCycle'
+import { GIT_REFRESH_EVENT } from '../../useGitStatus'
 import { GitView } from './git/GitView'
 import { useChangeActions } from './useChangeActions'
 import { TurnEmpty, TurnHead, useTurnScope } from './TurnScope'
 import { useEditorAction } from '../../useEditor'
 import { WorktreeBar } from './WorktreeBar'
-import { WorktreeCleaned, rememberCleaned, useCleanedNote } from './WorktreeCleaned'
 import { ChangesFileList, type Row } from './ChangesList'
 import { ChangesViews, DiffNotesBar } from './ChangesBars'
 import type { FileTarget } from '@shared/files'
@@ -193,7 +201,7 @@ interface ChangesTabProps {
 
 /** Lignes comptées au total : sans les fichiers remis dans leur état d'avant (fiche 304). */
 function countedRows(view: View, rows: Row[], reverted: ReadonlySet<string>): Row[] {
-  return view === 'git' ? rows : rows.filter((row) => !reverted.has(row.key))
+  return view === 'git' ? rows : rows.filter((row) => !reverted.has(row.key) && !row.restored)
 }
 
 /**
@@ -231,7 +239,10 @@ export function ChangesTab({
   onShowTerminal
 }: ChangesTabProps) {
   const { t } = useTranslation()
-  const wholeConversation = useMemo(() => conversationChanges(items), [items])
+  const wholeConversation = useMemo(
+    () => conversationChanges(items, { keepRestored: true }),
+    [items]
+  )
   // Fiche 320 : « Toute la conversation | Ce tour » ; jamais mémorisé.
   const turnScope = useTurnScope(items)
   const scope = turnScope.scope
@@ -272,8 +283,6 @@ export function ChangesTab({
     () => new Set(fileAsked && !fileAsked.since ? [fileAsked.path] : [])
   )
   const [gitDiffs, setGitDiffs] = useState<Record<string, GitFileDiff | { error: string }>>({})
-  // Worktree nettoyé après une PR fusionnée : la branche distante (0.9.1, D19).
-  const cleaned = useCleanedNote(conversationId)
   // Remarques sur les lignes des diffs (fiche 085), gardées par conversation jusqu'à l'envoi.
   const diffNotes = useDiffNotes(conversationId)
   const annotationsFor = (anchor: DiffAnnotations['anchor']): DiffAnnotations | undefined =>
@@ -333,10 +342,14 @@ export function ChangesTab({
     },
     [conversationId, discussion]
   )
-  const refresh = useCallback(() => read(false), [read])
+  // « Actualiser » relit aussi la puce de branche (HEAD détachée, branche changée au terminal).
+  const refresh = useCallback(() => {
+    read(false)
+    window.dispatchEvent(new Event(GIT_REFRESH_EVENT))
+  }, [read])
   useReadOnTurn(read, running, `${finished}:${agentStatus ?? 'idle'}`)
-  const { error, setError, note, reverting, setReverting, reverted, act, revert } =
-    useChangeActions(conversationId, scope, turnScope.mark, refresh)
+  const actions = useChangeActions(conversationId, scope, turnScope.mark, refresh)
+  const { error, setError, note, reverting, setReverting, reverted, act, revert } = actions
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh
@@ -363,38 +376,17 @@ export function ChangesTab({
               : {}),
             added: file.added,
             removed: file.removed,
-            ...(file.unknown ? { unknown: true } : {})
+            ...(file.unknown ? { unknown: true } : {}),
+            ...(file.restored ? { restored: true } : {})
           }
         })
       : []
   const summary = changesSummary(countedRows(view, rows, reverted))
 
-  /**
-   * Diff git de chaque fichier déplié de la vue Git, lu une fois par état du dépôt : déplié, ou
-   * encore déplié quand le dépôt est relu (un fichier écrit par l'agent, « Actualiser »). Avant,
-   * seul le clic le lisait : un diff déplié pendant une relecture restait sur « Chargement… »
-   * jusqu'à être replié et redéplié (0.11, M2).
-   */
-  const asked = useRef(new Set<string>())
-  useEffect(() => {
-    if (view !== 'git' || !git) return
-    const at = generation.current
-    for (const key of open) {
-      const file = git.files.find((f) => f.path === key)
-      const ask = `${at}\u0000${key}`
-      if (!file || gitDiffs[key] || asked.current.has(ask)) continue
-      asked.current.add(ask)
-      const keep = (diff: GitFileDiff | { error: string }) => {
-        asked.current.delete(ask)
-        // Réponse d'avant une relecture : jetée, la génération en cours a sa propre demande.
-        if (generation.current === at) setGitDiffs((all) => ({ ...all, [key]: diff }))
-      }
-      window.api.changes
-        .gitFile(conversationId, file.path, file.from)
-        .then(keep)
-        .catch((e: unknown) => keep({ error: ipcErrorText(e) }))
-    }
-  }, [view, git, open, gitDiffs, conversationId])
+  const showWhole = useGitDiffs(view, git, open, conversationId, generation, [
+    gitDiffs,
+    setGitDiffs
+  ])
 
   const toggleKey = (key: string) =>
     setOpen((all) => {
@@ -452,6 +444,11 @@ export function ChangesTab({
               <CommandText text={error} />
             </div>
           )}
+          <RevertRefusal
+            text={actions.refusal}
+            shown={view === 'conversation'}
+            onDismiss={actions.dismissRefusal}
+          />
           {note && (
             <div className="panel-note" data-testid="changes-note">
               {note}
@@ -467,7 +464,6 @@ export function ChangesTab({
               {cycle.error}
             </div>
           )}
-          {cleaned.cleaned && <WorktreeCleaned {...cleaned.cleaned} onDismiss={cleaned.dismiss} />}
           {view === 'git' && git ? (
             <GitView
               conversationId={conversationId}
@@ -478,6 +474,7 @@ export function ChangesTab({
               annotationsFor={(path) => annotationsFor({ view: 'git', file: path, path })}
               focus={fileAsked?.since ? undefined : lineFocus(fileAsked, initialViewSeq ?? 0)}
               onAct={act}
+              onWhole={showWhole}
               worktree={
                 wtInfo
                   ? (selected) => (
@@ -524,10 +521,7 @@ export function ChangesTab({
                 <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
               ) : (
                 <>
-                  <div className="changes-summary" data-testid="changes-summary">
-                    {t('changes.files', { count: summary.files })}{' '}
-                    <LineTotals {...summary} spaced />
-                  </div>
+                  <SummaryLine summary={summary} />
                   <ChangesFileList
                     view="conversation"
                     turn={scope === 'turn'}
@@ -559,10 +553,8 @@ export function ChangesTab({
  * La barre du cycle d'un worktree (fiche 110), en tête de la vue Git, avec les fichiers cochés ;
  * hors worktree, le pupitre de la vue Git committe (fiche 312).
  */
-function WorktreeHead(bar: Omit<Parameters<typeof WorktreeBar>[0], 'onCleaned'>) {
-  return (
-    <WorktreeBar {...bar} onCleaned={(branch, remote) => rememberCleaned({ branch, remote })} />
-  )
+function WorktreeHead(bar: Parameters<typeof WorktreeBar>[0]) {
+  return <WorktreeBar {...bar} />
 }
 
 /**
@@ -600,6 +592,99 @@ function ChangesEmpty({
               : t('changes.empty.conversationNoGit')
             : t('changes.empty.git')}
       </p>
+    </div>
+  )
+}
+
+/** Le compte en tête de la vue Conversation ; tout remis (F9) : une phrase, pas « 0 fichier +0 −0 ». */
+function SummaryLine({ summary }: { summary: ReturnType<typeof changesSummary> }) {
+  const { t } = useTranslation()
+  return (
+    <div className="changes-summary" data-testid="changes-summary">
+      {summary.files === 0 ? (
+        t('changes.allReverted')
+      ) : (
+        <>
+          {t('changes.files', { count: summary.files })} <LineTotals {...summary} spaced />
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Diff git de chaque fichier déplié de la vue Git, lu une fois par état du dépôt : déplié, ou
+ * encore déplié quand le dépôt est relu (un fichier écrit par l'agent, « Actualiser »). Avant,
+ * seul le clic le lisait : un diff déplié pendant une relecture restait sur « Chargement… »
+ * jusqu'à être replié et redéplié (0.11, M2).
+ */
+function useGitDiffs(
+  view: View,
+  git: GitChanges | null | undefined,
+  open: ReadonlySet<string>,
+  conversationId: string,
+  generation: { current: number },
+  [gitDiffs, setGitDiffs]: [
+    Record<string, GitFileDiff | { error: string }>,
+    Dispatch<SetStateAction<Record<string, GitFileDiff | { error: string }>>>
+  ]
+) {
+  const asked = useRef(new Set<string>())
+  // « Afficher quand même » (chasse 1.4, F11) : ces fichiers sont redemandés en entier.
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (view !== 'git' || !git) return
+    const at = generation.current
+    for (const key of open) {
+      const file = git.files.find((f) => f.path === key)
+      const ask = `${at}\u0000${key}`
+      if (!file || gitDiffs[key] || asked.current.has(ask)) continue
+      asked.current.add(ask)
+      const keep = (diff: GitFileDiff | { error: string }) => {
+        asked.current.delete(ask)
+        // Réponse d'avant une relecture : jetée, la génération en cours a sa propre demande.
+        if (generation.current === at) setGitDiffs((all) => ({ ...all, [key]: diff }))
+      }
+      // « Afficher quand même » (F11) : demandé en entier.
+      ;(whole.has(key)
+        ? window.api.changes.gitFileWhole(conversationId, file.path, file.from)
+        : window.api.changes.gitFile(conversationId, file.path, file.from)
+      )
+        .then(keep)
+        .catch((e: unknown) => keep({ error: ipcErrorText(e) }))
+    }
+  }, [view, git, open, gitDiffs, conversationId, whole, generation, setGitDiffs])
+  return (key: string) => {
+    setWhole((all) => new Set(all).add(key))
+    setGitDiffs(({ [key]: _gone, ...rest }) => rest)
+  }
+}
+
+/** Refus d'une annulation (chasse 1.4, F24) : sous son choix et son tour seulement, à fermer. */
+function RevertRefusal({
+  text,
+  shown,
+  onDismiss
+}: {
+  text: string | null
+  /** Vue Conversation seulement : la vue Git n'a rien annulé. */
+  shown: boolean
+  onDismiss: () => void
+}) {
+  const { t } = useTranslation()
+  if (!text || !shown) return null
+  return (
+    <div role="alert" className="browser-error revert-refusal" data-testid="changes-revert-refusal">
+      <span className="grow">{text}</span>
+      <button
+        type="button"
+        className="icon-button small"
+        aria-label={t('changes.dismissRefusal')}
+        onClick={onDismiss}
+        data-testid="changes-revert-refusal-close"
+      >
+        <X size={12} />
+      </button>
     </div>
   )
 }

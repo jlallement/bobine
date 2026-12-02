@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { commandCoverage, commandParts, commandRuleVerdict, deniedPart } from './approval-rules'
 import { shellParts } from './shell-parts'
 import { MAX_COMMAND_LENGTH } from './command-wrappers'
+import { growth, MAX_GROWTH, MAX_MS, repeated } from './linear-time.testing'
 
 /**
  * Fiche 318 (F8 de la fiche 302) : une commande refusée partout ne passe plus cachée dans une
@@ -448,38 +449,44 @@ describe('revue 318 : la carte cite le texte d’origine, borné (Q1)', () => {
 })
 
 describe('revue 318 : pas de gel du main (déni de service)', () => {
-  const time = (command: string) => {
-    const start = performance.now()
-    const verdict = commandRuleVerdict(command, lists, '/w')
-    return { verdict, ms: performance.now() - start }
+  /**
+   * Pas de gel : temps × 4 environ quand l'entrée est quatre fois plus longue (linéaire), jamais
+   * × 16 (quadratique), sous un plafond large ; pas de seuil serré, la machine des essais peut
+   * être très chargée (chasse 1.4).
+   */
+  const expectLinear = (build: (size: number) => string, sizes?: [number, number]) => {
+    const run = (command: string) => commandRuleVerdict(command, lists, '/w')
+    const { ratio, largeMs } = growth(build, run, sizes)
+    expect(ratio).toBeLessThan(MAX_GROWTH)
+    expect(largeMs).toBeLessThan(MAX_MS)
   }
 
-  it('40 Ko : douteuse sans être analysée, en moins de 50 ms', () => {
-    for (const command of [
-      `ssh h ${'a '.repeat(20_000)}`,
-      `find . ${'-exec '.repeat(8_000)}`,
-      `echo ${'{'.repeat(40_000)}`,
-      '$(('.repeat(14_000)
-    ]) {
-      const { verdict, ms } = time(command)
+  // Une mesure de croissance par essai (chasse 1.4) : plusieurs à la suite dans un même essai
+  // additionnaient leur temps écoulé, qui s'étire sous la charge (7,5 s sur 15 à une charge de
+  // 61), alors que la vérification elle-même se fait en temps processeur. Mêmes vérifications.
+  it.each([
+    ['ssh et mots', repeated('a ', 'ssh h ')],
+    ['find -exec', repeated('-exec ', 'find . ')],
+    ['accolades', repeated('{', 'echo ')],
+    ['$((', repeated('$((')]
+  ])(
+    'au-delà de 16 Ko (%s) : douteuse sans être analysée, citée bornée, en temps linéaire',
+    (_name, build) => {
+      const verdict = commandRuleVerdict(build(40_000), lists, '/w')
       expect(verdict?.kind).toBe('unsure')
       expect(verdict?.part.length).toBeLessThanOrEqual(160)
-      expect(ms).toBeLessThan(50)
+      expectLinear(build, [20_000, 80_000])
     }
-  })
+  )
 
-  it('juste sous la borne, les cas qui étaient lents restent rapides', () => {
-    for (const command of [
-      `ssh h ${'a '.repeat(8_000)}`,
-      `pnpm exec ${'a '.repeat(8_000)}`,
-      `find . ${'-exec '.repeat(2_500)}`,
-      `echo ${'{'.repeat(16_000)}`
-    ]) {
-      expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
-      // Large marge : la machine des essais peut être chargée ; avant le correctif, plusieurs
-      // secondes (ou un débordement de pile pour `find -exec`).
-      expect(time(command).ms, command.slice(0, 20)).toBeLessThan(1000)
-    }
+  it.each([
+    ['ssh et mots', repeated('a ', 'ssh h ')],
+    ['pnpm exec', repeated('a ', 'pnpm exec ')],
+    ['find -exec', repeated('-exec ', 'find . ')],
+    ['accolades', repeated('{', 'echo ')]
+  ])('juste sous la borne (%s), un cas qui était lent reste linéaire', (_name, build) => {
+    expect(build(MAX_COMMAND_LENGTH).length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
+    expectLinear(build)
   })
 
   it('`find -exec` imbriqué au-delà de MAX_DEPTH : douteux, sans débordement de pile', () => {
@@ -536,24 +543,21 @@ describe('seconde revue 318 : tout mot avec `=` après env, sudo, doas est une a
 
 describe('seconde revue 318 : pires entrées juste sous la borne, sans gel (R2)', () => {
   it.each([
-    ['$(( non fermés', '$(('.repeat(5461)],
-    ['$(( fermés', '$((1))'.repeat(2730)],
-    ['$(( puis $(', '$(( $('.repeat(2730)],
-    ['eval répétés', 'eval '.repeat(3270)],
-    ['find -exec imbriqués', `find . ${'-exec find . '.repeat(1250)}`],
-    ['accolades', `echo ${'{a,'.repeat(5400)}`],
-    ['ssh et mots', `ssh h ${'rm '.repeat(5400)}`]
-  ])('%s : moins de 50 ms', (_name, command) => {
-    expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
-    // Le meilleur de dix : la machine des essais peut être très chargée (autres agents) ;
-    // coût réel mesuré : 5 à 18 ms.
-    let best = Infinity
-    for (let n = 0; n < 10; n++) {
-      const start = performance.now()
-      commandRuleVerdict(command, lists, '/w')
-      best = Math.min(best, performance.now() - start)
-    }
-    expect(best).toBeLessThan(50)
+    ['$(( non fermés', repeated('$((')],
+    ['$(( fermés', repeated('$((1))')],
+    ['$(( puis $(', repeated('$(( $(')],
+    ['eval répétés', repeated('eval ')],
+    ['find -exec imbriqués', repeated('-exec find . ', 'find . ')],
+    ['accolades', repeated('{a,', 'echo ')],
+    ['ssh et mots', repeated('rm ', 'ssh h ')]
+  ])('%s : lecture linéaire jusqu’à la borne', (_name, build) => {
+    expect(build(MAX_COMMAND_LENGTH).length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
+    // Croissance de 4 à 16 Ko (linéaire : × 4, quadratique : × 16), plafond large : la machine
+    // des essais peut être très chargée (chasse 1.4) ; coût réel mesuré : 5 à 18 ms.
+    const run = (command: string) => commandRuleVerdict(command, lists, '/w')
+    const { ratio, largeMs } = growth(build, run)
+    expect(ratio).toBeLessThan(MAX_GROWTH)
+    expect(largeMs).toBeLessThan(MAX_MS)
   })
 })
 

@@ -1122,3 +1122,4 @@ dans **ADR-0046** (accepté).
   Test : `roles-children.test.ts` (empreinte du dossier ralentie de 400 ms, aucune fille « finie »
   avant sa consigne) ; il échoue sans le correctif (état `done`, statut `ready`). Le verrou de fin
   de tour reste dans `roles-travail` : l'agent factice répond en 0,8 s.
+- 2026-12-02 — Suite de la chasse 1.4 (`1.4-chasse-fix2`) : menu `@` : « Nouveau rôle « … » » est dans la liste quand quelque chose est tapé ; « + Nouveau rôle… » du pied ne s'y ajoute plus (il apparaissait deux fois). Essai : `RoleComposer.test.tsx`.

@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { pushAction } from '@shared/git-push'
-import { runCommand, type Run } from '../simulator/run'
+// Fiche 316 : les commandes de l'essai passent par le lanceur gardé (barrière, réglages imposés).
+import { gitCommand as runCommand } from '../git/git-queue'
+import type { Run } from '../simulator/run'
 import { FolderPush } from './folder-push'
 
 const dirs: string[] = []
@@ -295,7 +297,10 @@ describe('revue v5 des poussées : trois retouches', () => {
       git(work, 'update-ref', 'refs/remotes/origin/bobine/x', 'HEAD~1')
       git(work, 'config', 'branch.bobine/x.remote', 'origin')
       git(work, 'config', 'branch.bobine/x.merge', 'refs/heads/bobine/x')
-      expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual', reason: 'config' })
+      // Recette 1.4 (3) : la clé nommée, et aucune commande (`git push` suivrait la redirection).
+      const manual = pushAction(await push.state(work))
+      expect(manual).toMatchObject({ kind: 'manual', reason: 'configUnsafe', commands: [] })
+      expect(manual.kind === 'manual' && manual.key).toMatch(/pushurl|pushInsteadOf/)
       expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
       expect(refs(other)).toEqual({})
     })

@@ -1,6 +1,7 @@
 /**
- * « Ouvrir une MR » sur GitLab (fiche 189, ADR-0041) : vrai git, dépôt distant nu local derrière
- * une URL GitLab (`pushurl`), `glab` simulé avec les sorties réelles de `fixtures/glab/`. Les refus
+ * « Ouvrir une MR » sur GitLab (fiche 189, ADR-0041) : vrai git, dépôt distant nu local joué
+ * pour une URL GitLab (`toLocal` : la poussée vers `origin` part au distant `local`, comme le
+ * ferait le serveur — fiche 316, revue finale B : un `pushurl` est refusé), `glab` simulé avec les sorties réelles de `fixtures/glab/`. Les refus
  * du serveur (droits, branche protégée) sont joués par un hook `pre-receive` du dépôt nu, avec
  * les messages relevés sur un GitLab CE.
  */
@@ -42,8 +43,10 @@ async function setup(url: string) {
   git(root, 'commit', '-q', '-m', 'init')
   git(bare, 'init', '-q', '--bare', '-b', 'main')
   git(root, 'remote', 'add', 'origin', url)
-  git(root, 'config', 'remote.origin.pushurl', bare)
-  const { workspace, ...worktree } = await new Worktrees(gitCommand).create(root)
+  git(root, 'remote', 'add', 'local', bare)
+  const { workspace, ...worktree } = await new Worktrees(gitCommand, 'git', {
+    held: () => []
+  }).create(root)
   const target: CycleTarget = { id: 'c1', title: 'Essai', workspace, worktree }
   const commit = (file: string) => {
     writeFileSync(join(worktree.path, file), `${file}\n`)
@@ -60,13 +63,29 @@ async function setup(url: string) {
   return { root, bare, target, commit, refuse, allow }
 }
 
+/**
+ * Le serveur GitLab joué par le dépôt nu : une poussée vers `origin` (l'URL GitLab) part au distant
+ * `local`, sans réseau ; tout le reste est lancé tel quel.
+ */
+function toLocal(args: string[]): string[] {
+  const dashes = args.indexOf('--')
+  if (!args.includes('push') || dashes < 0 || args[dashes + 1] !== 'origin') return args
+  // Sans le gel de l'adresse d'`origin` (l'URL GitLab, jamais jointe) : la poussée part par le nom.
+  const kept: string[] = []
+  for (let i = 0; i < dashes; i++) {
+    if (args[i] === '-c' && args[i + 1]?.startsWith('remote.origin.')) i++
+    else kept.push(args[i] ?? '')
+  }
+  return [...kept, '--', 'local', ...args.slice(dashes + 2)]
+}
+
 /** `glab` simulé : connexion, création (une fois, puis « existe déjà »), liste des MR. */
 function fakeGlab(options: { auth?: string; create?: () => Promise<RunResult> } = {}) {
   const calls: { args: string[]; input?: string | Buffer }[] = []
   let created = 0
   let open = false
   const run: Run = (file, args, opts) => {
-    if (file !== '/fake/glab') return gitCommand(file, args, opts)
+    if (file !== '/fake/glab') return gitCommand(file, toLocal(args), opts)
     calls.push({ args, ...(opts?.input !== undefined ? { input: opts.input } : {}) })
     if (args[0] === 'auth') {
       return options.auth

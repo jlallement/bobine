@@ -1086,7 +1086,6 @@ export const SUITES = [
     sources: [
       ...PR_SOURCES,
       `${C}panel/SessionTab.tsx`,
-      `${C}panel/WorktreeCleaned.tsx`,
       `${C}panel/ChangesTab.tsx`,
       `${R}useWorktreeCycle.ts`
     ]
@@ -1217,6 +1216,38 @@ export const SUITES = [
     ]
   },
   {
+    // Chasse 1.4, OpenCode (fiche 323) : sous-agent déplacé dans un worktree, carte du quota.
+    name: 'chasse-opencode',
+    file: 'chasse-opencode.mjs',
+    run: 'chasseOpenCodeSuite',
+    themes: BOTH,
+    sources: [
+      `${C}composer/BlockerPanel.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/useRefusedModelPick.ts`,
+      `${C}common/card-list-placement.ts`,
+      `${C}common/scroll-fades.ts`,
+      `${R}composer-view.ts`,
+      'e2e/suites/chasse-opencode-carte.mjs',
+      `${C}common/ModelMenu.tsx`,
+      `${C}thread/SubagentsCard.tsx`,
+      `${C}thread/WorkingIndicator.tsx`,
+      `${C}thread/TurnSummary.tsx`,
+      `${C}panel/SessionTab.tsx`,
+      `${C}panel/SessionEnvironment.tsx`,
+      `${C}panel/SessionRunning.tsx`,
+      `${R}session-running.ts`,
+      'src/shared/turn-duration.ts',
+      'src/main/agent/subagent-*.ts',
+      'src/main/agent/session-replay.ts',
+      'src/main/agent/opencode-contract.ts',
+      'src/main/agent/turn-auth.ts',
+      'src/main/conversations/helpers.ts',
+      'src/main/conversations/host-options.ts',
+      'src/shared/subagent.ts'
+    ]
+  },
+  {
     // Modèle courant absent de la liste de l'agent (fiche 314) : conversation et essai de l'accueil.
     name: 'modele-absent',
     file: 'modele-absent.mjs',
@@ -1224,6 +1255,13 @@ export const SUITES = [
     themes: BOTH,
     sources: [
       `${C}common/ModelMenu.tsx`,
+      `${C}Welcome.tsx`,
+      `${C}WelcomeNotices.tsx`,
+      `${C}thread/NoticeEntry.tsx`,
+      `${C}thread/NoticeChooseModel.tsx`,
+      `${R}welcome-shown.ts`,
+      `${R}useTurnGuards.ts`,
+      'src/main/agent/initial-controls.ts',
       `${C}composer/Composer.tsx`,
       `${C}composer/ComposerBar.tsx`,
       `${C}composer/BlockerPanel.tsx`,
