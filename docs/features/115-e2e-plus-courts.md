@@ -162,3 +162,10 @@ Aucune nouvelle dépendance.
   sinon bash `--noprofile --norc` ; `DISABLE_AUTO_UPDATE` et `DISABLE_UPDATE_PROMPT` en filet
   (`e2e/shell-isolation.mjs`, essai `scripts/e2e-shell-isolation.test.mjs`). `HOME` n'est pas
   touché ; l'app ne lit aucune de ces variables.
+- 2026-12-02 — **Le pilote aussi** (chasse technique de la 1.4, I1) : `pnpm pilote lancer` prend le
+  même isolement (`pilotShell`, dossier `shell/` du journal de la session) ; le terminal d'une
+  session pilotée ne lit plus le `.zshrc` réel et n'écrit plus dans `~/.zsh_history`. Le shell de
+  connexion y garde le `PATH` du terminal qui lance le pilote (`zdotdir/.zprofile`, option
+  `path` de `prepareIsolatedShell`), pour que les agents réels restent trouvés. `--shell-reel`
+  rend le vrai shell. Essai `scripts/pilote/shell.test.mjs` (zsh réel sur un dossier personnel
+  fictif : ni `.zshrc` ni `.zprofile` lus, `HISTFILE` dans le dossier d'essai).

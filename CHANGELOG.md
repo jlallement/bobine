@@ -42,6 +42,11 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
   désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
   iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
+- Les commandes « refusées partout » ne passent plus après une apostrophe échappée dans `$'…'`
+  (par exemple `git commit -m $'don\'t' && git push --force`) ni dans un `<<<"$(…)"`, ni derrière
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` ou `ssh-agent`. Les tournures de zsh qui
+  lancent du code (`*(e:…:)`, `${(e)…}`) vous sont demandées à chaque fois.
 
 ## 1.3.0 — 1er décembre 2026
 

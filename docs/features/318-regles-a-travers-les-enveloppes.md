@@ -31,11 +31,15 @@ dev, compilations) :
 
 - de refuser une commande refusée partout, même passée par une enveloppe courante (`sudo`,
   `doas`, `env`, `xargs`, `sh`/`bash`/`zsh -c`, `eval`, `nice`, `time`, `nohup`, `command`,
-  `exec`, `timeout`, `find -exec`…), affectations comprises après `env`, `sudo`, `doas` (tout mot
+  `exec`, `timeout`, `find -exec`, `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`,
+  `bundle exec`, `direnv exec`, `nix-shell --run`, `dtrace -c`, `launchctl asuser`,
+  `ssh-agent`…), affectations comprises après `env`, `sudo`, `doas` (tout mot
   avec `=`, même `env a-b=1` ou `env 'a b=1'`), en majuscules (`SUDO`, `BASH -c` : macOS ne
   distingue pas la casse), ou écrite autrement (`/bin/rm`, `\rm`, `'r'm`) ;
 - de **demander à chaque fois**, sans « toujours », ce qu'elle ne sait pas lire, en citant le
-  texte tapé ; une commande de plus de 16 Ko est demandée avec la raison « trop longue pour être
+  texte tapé ; y compris les tournures de zsh (shell par défaut de macOS) qui lancent du code :
+  qualificatifs de glob avec `e` ou `+` (`*(e:…:)`, `*(e{…})`, `*(+fonction)`) et drapeau `e`
+  d'une expansion (`${(e)…}`) ; une commande de plus de 16 Ko est demandée avec la raison « trop longue pour être
   vérifiée » ;
 - de ne pas figer l'app : au-delà de 16 Ko, la commande est douteuse sans analyse ; en dessous,
   la lecture est linéaire (parenthèses de `$(( ))` appariées en un passage, scripts imbriqués
@@ -56,6 +60,12 @@ dev, compilations) :
   `… | sh` n'est que douteux ;
 - **substitutions dans un heredoc non protégé** : `cat <<EOF` puis `$(rm x)` dans le corps (revue
   C6, déjà le cas en 1.4 avant cette fiche) ;
+- **autres particularités de zsh** : seules celles qui lancent du code et qu'on repère
+  sûrement (`*(e…)`, `*(+…)`, `${(e)…}`) sont douteuses ; un qualificatif de glob anodin avec `/`
+  ou `[…]` (`*(/)`, `*(om[1])`) peut être demandé en trop (lu comme un sous-shell) ;
+- **lanceurs non lus** : `uv tool run`/`uvx`, `nix develop -c`, `launchctl submit`, `lldb --`
+  (programmes lus de l'extérieur ou non lus du tout) ; les options inconnues de `uv`, `poetry`,
+  `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
 - **PowerShell** (terminal par défaut sous Windows) : `` r`m ``, `iex 'rm x'`, `cmd /c rm x` —
   toute l'analyse est en syntaxe POSIX (revue C7) ;
 - **options réordonnées** : la règle `rm -rf` n'arrête pas `rm -fr`, `rm -r -f`, `rm --recursive
@@ -81,6 +91,11 @@ deux fois tant qu'ils sont séparés).
   `caffeinate`, `noglob`, `nocorrect`, `find -exec/-execdir/-ok/-okdir`, leurs options, leurs
   combinaisons et imbrications (jusqu'à 8 niveaux), et quand le nom est écrit autrement (chemin,
   guillemets, échappement, `$'…'`).
+- [x] Chasse 1.4 : `$'…'` avec `\'` ne cache plus la suite (`echo $'a\'b'; rm x`), ni pour le
+  découpage du shell ni pour `commandParts` ; `<<<` n'est pas un heredoc (`cat <<<"$(rm x)"`) ;
+  `arch` (`-arm64`, `-x86_64`, `-e VAR=…`…), `xcrun -r`, `uv run`, `poetry run`, `bundle exec`,
+  `direnv exec`, `nix-shell --run`, `dtrace -c`, `launchctl asuser`, `ssh-agent` sont lus comme
+  des enveloppes ; les tournures de zsh qui lancent du code sont douteuses.
 - [x] Une règle de plusieurs mots (`git push --force`) voit aussi à travers (`sudo git push
   --force`, `git push "--force"`).
 - [x] Ce qui ne se lit pas avec certitude est **douteux** : nom de commande calculé (`$CMD`,
@@ -95,7 +110,8 @@ deux fois tant qu'ils sont séparés).
 - [x] Sans règle de refus, rien ne change. Les commandes ordinaires (pnpm, npm, git, docker,
   chemins avec espaces, guillemets, `sudo ls`, `sh -c "pnpm test"`, `command -v rm`, `"$(git
   rev-parse --show-toplevel)/scripts/verify"`…) ne sont ni refusées ni demandées en plus.
-- [x] `commandParts` (ce que Bob compare, ce que proposent ses cartes de règles) n'est pas touché.
+- [x] `commandParts` (ce que Bob compare, ce que proposent ses cartes de règles) n'est pas touché
+  par cette fiche, sauf la lecture de `$'…'` corrigée par la chasse de la 1.4 (T1).
 - [x] Testé en unitaires (analyse du texte, rien n'est exécuté) ; e2e `autorisation-commande`,
   `regles-approbation`, `terminal` en local.
 
@@ -283,3 +299,36 @@ Ajouté au périmètre le 2026-12-01 (décision de l'utilisateur), dans des comm
   `318-c-reglages-confidentialite`, `318-d-reglages-approbations` ; le panneau Terminal est fermé
   avant chaque capture (jamais l'invite réelle).
 
+### 2026-12-02 — chasse technique de la 1.4
+
+Rapport `chasse-1-4-tech.md` : chaque contournement exécuté pour de vrai sous `/bin/zsh -c` et
+`/bin/bash -c` avec la règle `touch` refusée (fichier témoin créé). Corrigé à la cause, chaque
+point par un essai rouge sur `f1d51651` puis vert (`command-wrappers-hunt.test.ts`, 63 rouges),
+et rejoué dans les deux shells après le correctif (plus aucun contournement : refusé ou douteux).
+
+- **T1 (majeur)** : `$'…'` contenant `\'` (`echo $'a\'b'; touch X`,
+  `git commit -m $'don\'t' && git push --force`) : le `'` après `$` ouvrait un guillemet simple,
+  fermé trop tôt, et toute la suite restait dans une partie. `$'…'` est désormais un contexte à
+  part où `\` échappe le caractère suivant, dans `shell-parts.ts` (`ansi`) et dans
+  `commandParts` (`approval-rules.ts`, seule retouche de ce lecteur : il découpait de travers une
+  tournure courante d'un message de commit).
+- **T2 (majeur)** : `<<<` (here-string) : au premier `<`, le heredoc était écarté, mais `<<"$(…)"`
+  était relu au tour suivant comme un heredoc dont la substitution était le délimiteur, jamais
+  lue. `<<<` est consommé d'un bloc ; les heredocs ordinaires (`<<EOF`, `<<-EOF`, `<<'EOF'`) sont
+  lus comme avant.
+- **T3** : `*(e:…:)`, `*(e{…})`, `*(+fonction)`, `${(e)…}` (aussi entre guillemets doubles) :
+  douteux, la carte à chaque fois (`zshCode`, `shell-parts.ts`). Repérés hors guillemets simples et
+  hors corps de heredoc (un `catch(e)` écrit par `cat <<'EOF'` n'est pas demandé), en temps
+  linéaire (positions suivantes calculées une fois). Le `(` doit être collé à un mot, hors `=`
+  (`a=(…)`, `=(cmd)`) ; un `:` avant le `e` est un modificateur (`*(:e)`), pas un qualificatif.
+- **T4** : `arch` (options d'un tiret en plusieurs lettres : nouveau champ `words` de `Spec`),
+  `xcrun` (`-r`, `--sdk`, `-sdk` ; `--find`, `--show-sdk-path` ne lancent rien : genre `none`),
+  `uv run`, `poetry run`, `bundle exec`, `direnv exec`, `launchctl asuser|bsexec` (champ `sub` :
+  la sous-commande qui lance, après les options globales), `ssh-agent` ; `nix-shell --run|--command`
+  et `dtrace -c` (la valeur de l'option est une commande, lue comme un script). `arch` et `xcrun`
+  quittent `OTHER_EXECUTORS`. Une option inconnue rend la commande douteuse, jamais permise en
+  silence ; `uv run -m`, `--script` lancent Python (rien de nommé).
+- Durée : essais de 16 Ko répétant chacune des nouvelles lectures (`a(`, `${(`, `$'\`, `<<<`,
+  `arch -arm64`, `uv run`) en moins de 50 ms. `readOptions` découpé (`readWhole`) pour rester
+  sous la complexité 40.
+- Limites ajoutées à « ne promet pas » : autres particularités de zsh, lanceurs non lus.

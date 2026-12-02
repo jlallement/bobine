@@ -42,6 +42,11 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
   command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
   starts, even if already approved.
+- Commands “denied everywhere” no longer get through after an escaped quote inside `$'…'` (for
+  example `git commit -m $'don\'t' && git push --force`) or inside `<<<"$(…)"`, nor behind
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` or `ssh-agent`. zsh constructs that run code
+  (`*(e:…:)`, `${(e)…}`) are asked every time.
 
 ## 1.3.0 — December 1, 2026
 

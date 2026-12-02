@@ -145,3 +145,14 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   `agent-host-session-requests.ts` et `agent-host-incoming.ts`) : la découpe de 1.4 remplace la
   mienne (`session-requests.ts`, supprimé) ; les lignes de la fiche 314 dans `agent-host.ts`
   (relevés, `assertChosen`, file retenue, réponse tardive) sont reportées telles quelles.
+- 2026-12-02 : chasse technique de la 1.4, **M1** : le message refusé au tour faute de connexion
+  (D10), renvoyé à la réouverture de la session (`applySession` puis `resendBlocked`), partait sans
+  regarder le modèle, alors que `prompt`, `sendNow`, `flushQueue` et `flushLateAnswer` le
+  vérifient. Si la session rouverte annonce un modèle absent de ses options, le message est
+  désormais retenu (`turnAuth.expect`, `TurnAuth.waiting`) et l'hôte passe à « prêt » : la puce
+  « Modèle à choisir » s'ouvre, tout autre message est refusé, et dès qu'un modèle est choisi (par
+  l'utilisateur ou par l'agent, `modelChosen`) le message retenu part une fois, avant la file.
+  Scénario `modele-absent-apres-connexion` (option `models.afterLogin` de l'agent factice : le
+  modèle de la session rouverte après la connexion). Essai
+  `agent-host-model-missing-resend.test.ts`, rouge sur `f1d51651` (le message partait pendant la
+  réouverture, l'hôte était « occupé ») puis vert ; le cas sans modèle absent repart comme avant.

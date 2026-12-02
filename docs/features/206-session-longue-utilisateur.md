@@ -140,3 +140,6 @@ humain était derrière le clavier**. On ne désactive rien et on ne contourne r
 - Pilote : code `accueil` ajouté aux raisons de fin d'attente (l'accueil du premier lancement
   attend l'utilisateur sans être un tour). Le pilote ne peut pas essayer l'agent factice contre
   l'app packagée (il n'y est jamais embarqué) : l'essai de bout en bout se fait sur le build.
+
+- 2026-12-02 — Chasse technique de la 1.4 (I1) : le terminal des sessions pilotées lance un shell
+  isolé comme celui des e2e (fiche 115), sauf `--shell-reel` ; voir `docs/pilote.md`.
