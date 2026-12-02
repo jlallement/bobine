@@ -449,6 +449,14 @@ se passe est dit.
     connexion à faire, quota) n'est plus « en train d'écrire » (ni côté main, ni dans la vue Git).
     Essais `stash-rollback-316` (f1), `worktree-purge-316` (w1), `WorktreeBar316`, `folder-turn`,
     `SidePanelBlocked` ; captures e2e `316-mise-de-cote-pas-revenue`, `316-nettoyer-verrouille`.
+  - **CI Windows de la 1.4** : chemins rendus par git (`C:/…`) comparés en texte brut à des chemins
+    de l'app (`C:\…`). Côté produit, l'effacement d'un dossier mis de côté comparait ainsi les
+    worktrees enregistrés : sous Windows, un enregistrement écrit autrement (casse, séparateurs)
+    pouvait ne pas bloquer l'effacement (I6) ; « Remettre à sa place » ne retrouvait pas la place.
+    Comparaisons par `samePath` / `insidePath` (sans casse ni séparateur sous Windows), place en
+    chemin du système (`nativeGitPath`). Côté essais, l'invariant « worktree absent gardé » et un
+    essai lisaient `worktree list` en texte brut : comparés entrée par entrée, sans rien relâcher.
+    Essais `worktree-purge-316` (enregistrement écrit à la Windows), `git-platform` (`insidePath`).
   - **Reste à faire (beta.2)** : le message rédigé par l'agent qui arrive pendant la frappe se colle
     au texte tapé, sans séparateur ; le compteur du bandeau (« 2 modifications non commitées ») pas
     relu après le refus ; l'ancien nom d'un renommage indexé absent du formulaire « Committer

@@ -3,7 +3,7 @@ import type { Run, RunResult } from '../simulator/run'
 import { GitChangesReader, gitConvertsEol } from '../changes/git'
 import { Worktrees, type WorktreeInfo } from '../changes/worktrees'
 import { explainMissingGit, gitEnv, missingGitMessage } from './git-queue'
-import { isGitProgram, nativeGitPath, samePath, windowsGitConfig } from './git-platform'
+import { insidePath, isGitProgram, nativeGitPath, samePath, windowsGitConfig } from './git-platform'
 
 const ok = (stdout = ''): RunResult => ({ code: 0, stdout: Buffer.from(stdout), stderr: '' })
 const fail = (stderr: string): RunResult => ({ code: 1, stdout: Buffer.alloc(0), stderr })
@@ -186,5 +186,27 @@ describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
     await expect(w.remove(info)).rejects.toThrow(/Permission denied/)
     expect(calls.filter((c) => c.startsWith('worktree remove'))).toHaveLength(1)
     expect(removed).toEqual([])
+  })
+})
+
+describe('insidePath (CI Windows de la 1.4)', () => {
+  it('Windows : sans casse ni `/` contre `\\` ; un voisin au nom proche n’est pas dedans', () => {
+    expect(
+      insidePath('C:/Users/A/.worktrees/w1/sub', 'c:\\users\\a\\.worktrees\\w1', 'windows')
+    ).toBe(true)
+    expect(insidePath('C:\\Users\\A\\.worktrees\\w10', 'C:/Users/A/.worktrees/w1', 'windows')).toBe(
+      false
+    )
+    expect(insidePath('C:/Users/A/.worktrees/w1', 'C:/Users/A/.worktrees/w1', 'windows')).toBe(
+      false
+    )
+    expect(samePath('C:/Users/A/.worktrees/w1/', 'c:\\users\\a\\.worktrees\\W1', 'windows')).toBe(
+      true
+    )
+  })
+
+  it('Unix : chaîne exacte', () => {
+    expect(insidePath('/r/.worktrees/w1/x', '/r/.worktrees/w1', 'posix')).toBe(true)
+    expect(insidePath('/r/.worktrees/W1/x', '/r/.worktrees/w1', 'posix')).toBe(false)
   })
 })

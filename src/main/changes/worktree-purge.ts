@@ -12,9 +12,10 @@
  *   verrouillé dont le renommage retour aurait échoué ne part jamais).
  */
 import { lstat, readdir, readFile, realpath, rename } from 'node:fs/promises'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { asideOrigin, PURGE_PREFIX } from '@shared/worktree-cycle'
 import type { RunResult } from '../simulator/run'
+import { insidePath, nativeGitPath, samePath } from '../git/git-platform'
 import { WORKTREES_DIR } from './worktree-folders'
 
 // Préfixe et nom d'origine partagés avec Réglages › Données (fiche 316).
@@ -77,11 +78,14 @@ export async function purgeBlock(
     .split('\n')
     .filter((line) => line.startsWith('worktree '))
     .map((line) => line.slice('worktree '.length))
-  for (const path of registered) {
+  // CI Windows : git écrit `C:/…`, l'app `C:\…` ; comparés sans casse ni séparateur (`samePath`),
+  // jamais en chaînes brutes (un enregistrement manqué ici laisserait effacer).
+  for (const listedPath of registered) {
+    const path = nativeGitPath(listedPath)
     const at = (await real(path)) ?? path
-    if (at === target || at.startsWith(`${target}${sep}`) || at === was || path === was) {
-      return 'registered'
-    }
+    const hit = (other: string | undefined) =>
+      !!other && (samePath(at, other) || samePath(path, other))
+    if (hit(target) || insidePath(at, target) || hit(was)) return 'registered'
   }
   return undefined
 }
@@ -184,7 +188,7 @@ export async function homeOf(
   const back = await readFile(join(resolve(aside, gitdir), 'gitdir'), 'utf8').catch(() => '')
   const dotGit = back.trim()
   if (!dotGit || basename(dotGit) !== '.git') return undefined
-  const home = dirname(dotGit)
+  const home = nativeGitPath(dirname(dotGit))
   const [parent, top] = await Promise.all([real(dirname(home)), real(repo)])
   if (!parent || !top || parent !== join(top, WORKTREES_DIR)) return undefined
   if (!basename(home) || basename(home).startsWith(PURGE_PREFIX)) return undefined
@@ -193,7 +197,7 @@ export async function homeOf(
   const named = listed.stdout
     .toString('utf8')
     .split('\n')
-    .some((line) => line === `worktree ${home}`)
+    .some((line) => line.startsWith('worktree ') && samePath(nativeGitPath(line.slice(9)), home))
   if (!named) return undefined
   return { home, taken: (await lstat(home).catch(() => undefined)) !== undefined }
 }

@@ -37,12 +37,25 @@ export function nativeGitPath(path: string, system: ProcessSystem = launchSystem
   return normalized.replace(/^[a-z]:/, (drive) => drive.toUpperCase())
 }
 
+/** Clé de comparaison d'un chemin : Windows, sans casse ni `/` contre `\` ni `\` final. */
+function pathKey(p: string, system: ProcessSystem): string {
+  if (system === 'posix') return p
+  return win32.normalize(nativeGitPath(p, system)).replace(/\\+$/, '').toLowerCase()
+}
+
 /** Deux chemins du système désignent-ils le même dossier ? Windows : sans casse ni `/` contre `\`. */
 export function samePath(a: string, b: string, system: ProcessSystem = launchSystem()): boolean {
-  if (system === 'posix') return a === b
-  const key = (p: string) =>
-    win32.normalize(nativeGitPath(p, system)).replace(/\\+$/, '').toLowerCase()
-  return key(a) === key(b)
+  return pathKey(a, system) === pathKey(b, system)
+}
+
+/** `child` est-il sous `parent` (pas égal) ? Même comparaison que `samePath`. */
+export function insidePath(
+  child: string,
+  parent: string,
+  system: ProcessSystem = launchSystem()
+): boolean {
+  const sep = system === 'posix' ? '/' : '\\'
+  return pathKey(child, system).startsWith(`${pathKey(parent, system)}${sep}`)
 }
 
 /** L'un de ces chemins (résolus) désigne-t-il `path` ? Ex. : un worktree tenu par une conversation. */
