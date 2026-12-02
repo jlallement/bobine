@@ -98,7 +98,7 @@ jobs:
   verify-windows:
     name: verify (Windows)
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
