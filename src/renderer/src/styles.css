@@ -3418,10 +3418,6 @@ a.btn {
   overflow: hidden;
 }
 
-/* Ouverte depuis la carte d'un modèle refusé (spec v5 de la fiche 323), du côté choisi d'avance :
-   la place restante, que Radix compte déjà sans les 12 px de marge au bord de la fenêtre
-   (`collisionPadding`, revue v5 : la marge était comptée deux fois) ; au-delà, la liste défile. */
-
 /* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
    gouttière (elle ne recouvre jamais une pastille). */
 .model-list-wrap {

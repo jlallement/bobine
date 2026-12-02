@@ -60,49 +60,56 @@ export function halfRowCut(box: {
   return last ? half(last) : undefined
 }
 
-/**
- * Coupe `box` à mi-ligne s'il ne tient pas : mesurée sans coupe, puis coupée. `fixedMenu` : le
- * menu à hauteur fixe (recherche) suit la coupe. Vrai si une coupe a été posée.
- */
-function applyHalfRowCut(box: HTMLElement, fixedMenu: boolean): boolean {
-  box.style.maxHeight = ''
-  const menu = fixedMenu ? box.closest<HTMLElement>('.model-menu') : null
-  if (menu) menu.style.height = ''
-  const natural = box.clientHeight
-  const rows = [...box.querySelectorAll<HTMLElement>('[role=option]')].map((o) => ({
+type Row = { top: number; height: number }
+
+const rowsOf = (box: HTMLElement): Row[] =>
+  [...box.querySelectorAll<HTMLElement>('[role=option]')].map((o) => ({
     top: o.offsetTop,
     height: o.offsetHeight
   }))
-  const at = halfRowCut({ natural, scrollHeight: box.scrollHeight, rows })
-  if (at === undefined) return false
+
+/**
+ * Coupe `box` à mi-ligne s'il ne tient pas : mesurée sans coupe, puis coupée. `fullRows` (menu à
+ * hauteur fixe, avec recherche) : les lignes de la liste entière, relevées à l'ouverture ; la
+ * coupe ne dépend alors que de la place, jamais de la frappe, et le menu suit la coupe.
+ */
+function applyHalfRowCut(box: HTMLElement, fullRows: Row[] | undefined): void {
+  box.style.maxHeight = ''
+  const menu = fullRows ? box.closest<HTMLElement>('.model-menu') : null
+  if (menu) menu.style.height = ''
+  const wrap = box.parentElement
+  const natural = fullRows && wrap ? wrap.clientHeight : box.clientHeight
+  const rows = fullRows ?? rowsOf(box)
+  const last = rows[rows.length - 1]
+  const scrollHeight = fullRows ? (last ? last.top + last.height : 0) : box.scrollHeight
+  const at = halfRowCut({ natural, scrollHeight, rows })
+  if (at === undefined) return
   box.style.maxHeight = `${at}px`
   if (menu) menu.style.height = `${menu.offsetHeight - (natural - at)}px`
-  return true
 }
 
 /**
  * Coupe la liste à mi-ligne quand elle ne tient pas (un seul réglage pour tout `ModelPopover`),
- * de nouveau quand la place change. `fixedMenu` : menu à hauteur fixe (recherche) : coupé une
- * fois à l'ouverture, pour que la frappe ne le fasse pas changer de taille.
+ * de nouveau quand la place change (fenêtre, placement du menu par Radix). `fixedMenu` : menu à
+ * hauteur fixe (recherche) : la coupe se calcule sur la liste entière, la frappe n'y change rien.
  */
 export function useHalfRowCut(list: RefObject<HTMLElement | null>, fixedMenu: boolean): void {
   useLayoutEffect(() => {
     const box = list.current
     if (!box) return
-    let done = false
-    const cut = () => {
-      if (fixedMenu && done) return
-      done = applyHalfRowCut(box, fixedMenu)
-    }
+    const fullRows = fixedMenu ? rowsOf(box) : undefined
+    const cut = () => applyHalfRowCut(box, fullRows)
     cut()
-    if (typeof ResizeObserver === 'undefined') return
-    // La place donnée au menu change : on recoupe. Recouper à l'identique ne change plus la
+    // Radix place le menu (et fixe sa place) après le premier rendu : on recoupe à l'image
+    // suivante, puis à chaque changement de place. Recouper à l'identique ne change plus la
     // taille, l'observateur s'arrête là.
-    const observer = new ResizeObserver(cut)
-    observer.observe(box.parentElement ?? box)
+    const frame = requestAnimationFrame(cut)
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(cut)
+    observer?.observe(box.parentElement ?? box)
     window.addEventListener('resize', cut)
     return () => {
-      observer.disconnect()
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
       window.removeEventListener('resize', cut)
     }
   }, [list, fixedMenu])

@@ -179,6 +179,8 @@ export async function cardKeyboard(ui, shoot, { audit }) {
     fBack.id === 'retry',
     `état 5, Échap : focus rendu à « Réessayer » (${JSON.stringify(fBack)})`
   )
+  await shoot('323-v5-etat-5-echap')
+  await zoom(ui, '323-v5-etat-5-echap-focus', $('retry'))
 
   // État 6 : « Réessayer », puis « Relancer ».
   await ui.enter()
@@ -439,4 +441,88 @@ export async function cardEightModels(ui, shoot) {
     `état 7 : renvoyé d’office, annoncé, focus dans la saisie (${JSON.stringify(f7)})`
   )
   await shoot('323-v5-etat-7')
+}
+
+/**
+ * Le menu de modèles ouvert, hors de la carte : hauteur, défilement, demi-ligne, fondus. En
+ * valeurs de mise en page (`offset*`, `scrollTop`) : l'animation d'ouverture (`menu-in`, une
+ * échelle) fausserait les rectangles ; on l'attend quand même finie.
+ */
+async function measureMenu(ui) {
+  await ui.waitFor(`${$('model-menu-content')}.getAnimations().length === 0`)
+  return ui.ev(`(() => {
+    const menu = ${$('model-menu-content')}
+    const list = menu.querySelector('.model-list')
+    const end = list.scrollTop + list.clientHeight
+    const rows = [...menu.querySelectorAll('[role=option]')]
+    const cutRow = rows.find((o) => o.offsetTop < end - 1 && o.offsetTop + o.offsetHeight > end + 1)
+    const partial = cutRow ? (end - cutRow.offsetTop) / cutRow.offsetHeight : 0
+    const wrap = menu.querySelector('.model-list-wrap')
+    const r = menu.getBoundingClientRect()
+    return {
+      height: menu.offsetHeight,
+      rows: rows.length,
+      scrolls: list.scrollHeight > list.clientHeight + 1,
+      partial: Math.round(partial * 100) / 100,
+      fadeTop: wrap.hasAttribute('data-fade-top'),
+      fadeBottom: wrap.hasAttribute('data-fade-bottom'),
+      top: r.top,
+      bottom: innerHeight - r.bottom
+    }
+  })()`)
+}
+
+/**
+ * Le fondu commun hors de la carte (revue v5-revue), liste avec recherche (`fixedMenu`) : demi-ligne
+ * et fondu, hauteur du menu fixe pendant la frappe.
+ */
+export async function chipLists(ui, shoot) {
+  await ui.ready()
+  // Liste avec recherche (plus de dix modèles).
+  await ui.click(ui.$('model-chip'))
+  await ui.waitFor(`!!${$('model-search')}`)
+  await ui.frames()
+  const open = await measureMenu(ui)
+  check(
+    open.scrolls && open.partial >= 0.4 && open.partial <= 0.6 && open.fadeBottom && !open.fadeTop,
+    `puce de la saisie, liste avec recherche (${open.rows} modèles) : demi-ligne sous le dernier modèle entier, fondu du bas (${JSON.stringify(open)})`
+  )
+  await shoot('323-v5-puce-recherche')
+  const heights = [open.height]
+  for (const letter of ['a', 'l', 'p']) {
+    await ui.type(letter)
+    await ui.frames()
+    heights.push((await measureMenu(ui)).height)
+  }
+  const typed = await measureMenu(ui)
+  check(
+    heights.every((x) => Math.abs(x - heights[0]) <= 0.5),
+    `liste avec recherche : hauteur du menu fixe pendant la frappe (${heights.join(' → ')} px, ${typed.rows} modèle(s) trouvé(s))`
+  )
+  await shoot('323-v5-puce-recherche-frappe')
+  await ui.press('Escape')
+  await ui.waitFor(`!${$('model-menu-content')}`)
+}
+
+/** Le fondu commun hors de la carte, liste sans recherche qui défile (dix modèles). */
+export async function chipScroll(ui, shoot) {
+  await ui.ready()
+  await ui.click(ui.$('model-chip'))
+  await ui.waitFor(`!!${$('model-menu-content')}`)
+  await ui.frames()
+  const m = await measureMenu(ui)
+  check(
+    m.rows <= 10 &&
+      m.scrolls &&
+      m.partial >= 0.4 &&
+      m.partial <= 0.6 &&
+      m.fadeBottom &&
+      m.top >= 11.5 &&
+      m.bottom >= 11.5,
+    `puce de la saisie, liste sans recherche (${m.rows} modèles) : elle défile, demi-ligne, fondu du bas, 12 px des bords (${JSON.stringify(m)})`
+  )
+  await shoot('323-v5-puce-saisie-liste-defile')
+  await zoom(ui, '323-v5-puce-saisie-demi-ligne', $('model-menu-content'))
+  await ui.press('Escape')
+  await ui.waitFor(`!${$('model-menu-content')}`)
 }
