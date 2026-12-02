@@ -69,9 +69,10 @@ dev, compilations) :
   commande refusée, comme `npx` ; `launchctl submit` et `lldb --` ne sont pas lus. Les options
   inconnues de `uv`, `poetry`, `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
 - **textes évalués en arithmétique** : tout texte littéral (guillemets simples, échappé) qui
-  contient `[` puis `$(` ou un accent grave est demandé, où qu'il soit (`printf -v`, `declare`,
-  `read`, `<<<`, `$(( ))`) ; un message de commit cité ainsi (`'fix [ci]: $(x)'`) l'est aussi,
-  coût accepté ;
+  contient un indice (un nom collé à `[`) avec `$(` ou un accent grave avant son `]` est demandé,
+  où qu'il soit (`printf -v`, `declare`, `read`, `<<<`, `$(( ))`), indices imbriqués compris ;
+  un message de commit ordinaire (`'fix[cli]: handle `x`'`, `'[README] `pnpm test`'`) ne l'est
+  pas ;
 - **valeurs de variables** : ce qu'une variable contient n'est lu que dans un cas, l'évaluation
   arithmétique de bash (contre-revue C4) : une variable qui reçoit un texte avec `$(` ou un
   accent grave puis revient dans la commande rend celle-ci douteuse. Une valeur venue d'ailleurs
@@ -401,3 +402,22 @@ qu'elle sépare une lecture linéaire d'une quadratique (`linear-time.test.ts`).
 de 16 Ko (douteux sans analyse) mesurent la croissance de 20 à 80 Ko. Pour gagner de la marge,
 l'analyse des enveloppes lit les commandes et les tournures de zsh d'un seul passage
 (`readShell`) : 19 ms environ au lieu de 30 sur la pire entrée.
+
+### 2026-12-02 — contre-revue 3
+
+« Fusionnable, avec un faux positif à corriger » sur `9a7ff1a2`. L'indice littéral prenait tout
+`[` suivi plus loin d'un accent grave ou d'un `$(` : `git commit -m 'fix[cli]: handle `--version`'`,
+`'docs: [README] mention `pnpm test`'`, `gh pr create --body 'Closes [#12]. Run `pnpm test`…'`,
+`'refactor: arr[i] now uses $(nproc)'` devenaient douteux. Corrigé, chaque point rouge sur
+`9a7ff1a2` puis vert (`command-wrappers-hunt.test.ts`, « contre-revue 3 ») :
+
+- **Faux positif** : un nom collé au `[`, et la substitution avant le `]` qui le ferme (forme
+  proposée par la relecture) ; les cinq messages passent.
+- **Indice imbriqué** (`x[a[0]+$(…)]`) : lu en comptant les crochets (`literalSubscript`), au lieu
+  de compter tout `[` intérieur comme douteux, ce qui aurait pris du code cité ordinaire
+  (`python3 -c 'print(d[k[0]])'`, `jq '.a[.b[0]]'`). Un indice plus long que 256 caractères,
+  jamais fermé, est douteux si une substitution suit dans le mot. Lecture linéaire (essais de
+  croissance, dont `a[` répété suivi d'une substitution).
+- Rejeux : `proof-fix.mts` (zsh et bash) sans contournement ; `legit*.mts` sans nouvelle commande
+  demandée (les cinq messages de `legit3.mts` passent) ; `diff.mts` sur 152 355 commandes face à
+  `b9e00030` : aucune plus lâche, 6 « autres » au lieu de 22.

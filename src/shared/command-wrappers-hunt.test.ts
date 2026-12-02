@@ -357,3 +357,55 @@ describe('contre-revue 2 de la chasse 1.4', () => {
     expect(verdict(command)).toBeUndefined()
   })
 })
+
+/**
+ * Contre-revue 3 (2026-12-02) : l'indice littéral exige un nom devant le `[`, et la substitution
+ * avant le `]` qui le ferme ; un `[` intérieur (indice imbriqué) compte aussi.
+ */
+describe('contre-revue 3 de la chasse 1.4 : indice littéral', () => {
+  it.each([
+    "git commit -m 'docs: [README] mention `pnpm test`'",
+    "git commit -m 'fix[cli]: handle `--version`'",
+    'git commit -m "feat(ui): [a11y] use \\`aria-label\\`"',
+    "gh pr create --title t --body 'Closes [#12]. Run `pnpm test` to check.'",
+    "git commit -m 'refactor: arr[i] now uses $(nproc)'",
+    // Indices imbriqués sans substitution : du code cité, pas un danger.
+    "python3 -c 'print(d[k[0]])'",
+    "jq '.a[.b[0]]' f.json",
+    "node -e 'console.log(a[b[0]])'"
+  ])('message ordinaire, ni refusé ni douteux : %s', (command) => {
+    expect(verdict(command)).toBeUndefined()
+  })
+
+  it.each([
+    "declare 'x[$(touch X)]=1'",
+    "declare 'x[`touch X`]=1'",
+    "declare 'a[ $(touch X) ]=1'",
+    "declare 'x[1+$(touch X)]=1'",
+    "printf -v 'arr[$(touch X)]' %s y",
+    "declare '_x[`id`]=1'",
+    "declare 'x[a[0]+$(touch X)]=1'",
+    "read a <<< 'x[a[0]+$(touch X)]'; echo $((a))",
+    `declare 'x[${' '.repeat(300)}$(touch X)]=1'`
+  ])('douteuse : %s', (command) => {
+    expect(verdict(command)?.kind).toBe('unsure')
+  })
+
+  it.each([
+    ["'", 'a', '[ '],
+    ["'", 'x[i] ', ''],
+    ["'", 'ab', ''],
+    ['echo ', "'x[a] y[b] $(", '']
+  ])('%s%s%s répété : lecture linéaire', (prefix, chunk, tail) =>
+    expectLinear(repeated(chunk + tail, prefix))
+  )
+
+  it.each(['a[', `x[${' '.repeat(300)}`, 'a[b] '])(
+    'indices %s répétés, une substitution au bout : lecture linéaire',
+    (chunk) => {
+      const build = (size: number) => `${repeated(chunk, "echo '")(size - 6)}$(x)'`
+      expect(verdict(build(4096))?.kind).toBe(chunk === 'a[b] ' ? undefined : 'unsure')
+      expectLinear(build)
+    }
+  )
+})
