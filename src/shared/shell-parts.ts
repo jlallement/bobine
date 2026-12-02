@@ -399,6 +399,9 @@ export function shellCommands(command: string): ShellCommand[] {
  * `shellCommands`, et le premier passage propre à zsh qui lance du code (`zshCode`), d'une seule
  * lecture (l'analyse des enveloppes demande les deux).
  */
+/** Caractères du texte tapé gardés pour citer une partie : bien plus que les 160 cités. */
+const SOURCE_LIMIT = 1024
+
 export function readShell(command: string): { parts: ShellCommand[]; zsh?: string } {
   let zsh: string | undefined
   const read = (comments: boolean) => {
@@ -409,9 +412,12 @@ export function readShell(command: string): { parts: ShellCommand[]; zsh?: strin
     if (span) zsh = zshPassage(command, span)
     return texts.map((text, n) => {
       const [start, end] = scanner.spans[n] ?? [0, command.length]
-      // Le passage commence au séparateur qui l'a ouvert (`;`, `&&`, `(`…) : retiré.
+      // Le passage commence au séparateur qui l'a ouvert (`;`, `&&`, `(`…) : retiré. Borné : il ne
+      // sert qu'à citer (160 caractères, `cite`) ; des milliers de substitutions non fermées
+      // (`'x[$(` répété) en copiaient chacune la fin du texte, en temps quadratique (CI macOS,
+      // chasse 1.4 : croissance 11 pour un seuil de 10).
       const source = command
-        .slice(start, end)
+        .slice(start, Math.min(end, start + SOURCE_LIMIT))
         .replace(/^[\s;&|()]+/, '')
         .trim()
       return { text: text.trim(), source: source || text.trim() }

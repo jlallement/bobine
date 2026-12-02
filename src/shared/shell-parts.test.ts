@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commandParts, deniedPart } from './approval-rules'
-import { shellParts } from './shell-parts'
+import { readShell, shellParts } from './shell-parts'
 
 /**
  * Commandes légitimes courantes (fiche 302) et leurs parties telles que Bob les compare
@@ -318,5 +318,28 @@ describe('tirages au hasard, graine fixe (fiche 302)', () => {
       if (before !== undefined)
         expect(deniedPart(command, lists, '/w'), JSON.stringify(command)).toBeDefined()
     }
+  })
+})
+
+/**
+ * Passage cité de chaque partie borné (CI macOS, chasse 1.4) : des milliers de substitutions non
+ * fermées (`'x[$(` répété) copiaient chacune la fin du texte, en temps quadratique. Compté, pas
+ * chronométré : rien ne dépend de la machine.
+ */
+describe('parties d’un long texte : passages cités bornés', () => {
+  it("'x[$( répété sur 16 Ko : chaque passage court, le total linéaire", () => {
+    const command = "'x[$(".repeat(3300)
+    const { parts } = readShell(command)
+    // Parties au même texte et au même passage cité : gardées une fois (même analyse).
+    expect(parts.length).toBeGreaterThan(50)
+    expect(Math.max(...parts.map((p) => p.source.length))).toBeLessThanOrEqual(1024)
+    const total = parts.reduce((sum, p) => sum + p.source.length, 0)
+    expect(total).toBeLessThan(1100 * parts.length)
+  })
+
+  it('une commande ordinaire est citée en entier', () => {
+    const command = `echo ${'a'.repeat(300)} && rm x`
+    expect(readShell(command).parts.map((p) => p.source)).toContain('rm x')
+    expect(readShell(command).parts[0]?.source).toBe(`echo ${'a'.repeat(300)}`)
   })
 })

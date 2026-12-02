@@ -596,7 +596,11 @@ describe('revue C v4 (V1, V3) et revue B v4 (N1, N3)', () => {
     await screen.findByTestId('worktree-cleanup-loss', {}, { timeout: 5_000 })
     expect(screen.queryByTestId('worktree-cleanup-changed')).toBeNull()
     expect(screen.queryByTestId('worktree-cleanup-reread')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+    // Le bloc relu est un nouveau rendu (sa clé change) : le focus passe à son refus dans l'effet
+    // qui suit l'affichage, pas forcément avant que l'élément soit trouvé (1 fois sur 5 sous charge).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+    )
     fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
     await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'bbbbbbbb' }))
   })
