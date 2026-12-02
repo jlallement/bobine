@@ -624,6 +624,13 @@
 }
 /* La place manque à la largeur d'ouverture du panneau : la branche quitte la barre (qui garde une
    rangée, l'en-tête collé ne recouvre rien) et passe dans la ligne du compte (chasse 1.4, F3). */
+.git-sub-branch {
+  /* Montrée seulement par la requête de conteneur qui suit (l'ordre compte). */
+  display: none;
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  overflow-wrap: anywhere;
+}
 @container changestab (max-width: 340px) {
   .changes-tab:has(.git-view) .changes-branch {
     display: none;
@@ -631,12 +638,6 @@
   .git-sub-branch {
     display: inline;
   }
-}
-.git-sub-branch {
-  display: none;
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  overflow-wrap: anywhere;
 }
 /* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
 @media (prefers-reduced-motion: reduce) {

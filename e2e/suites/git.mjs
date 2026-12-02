@@ -128,6 +128,13 @@ export async function gitSuite(scheme) {
           if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
           await ui.waitFor(`!!${ui.$('git-check-shown')}`)
           await inside(`fenêtre de ${width} px`)
+          // F3 : la branche reste lisible, dans la barre ou en tête de la ligne du compte.
+          check(
+            await ui.ev(
+              `[document.querySelector('.changes-branch'), document.querySelector('[data-testid=git-sub-branch]')].some((e) => !!e && e.getClientRects().length > 0 && e.innerText.includes('feat'))`
+            ),
+            `vue Git, fenêtre de ${width} px : la branche lisible`
+          )
           await ui.shot(`312-git-${width}`)
         }
         await ui.viewport()
