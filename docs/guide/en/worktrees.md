@@ -9,9 +9,11 @@ Here, you can:
 
 - [open a conversation in a worktree](#nouveau-worktree);
 - [set up each new worktree](#preparation): copy `.env`, run `pnpm install`;
-- [commit](#committer), [open a PR](#pr), [merge into `main`](#fusionner);
+- [commit](#committer), [push outside a worktree](#pousser), [open a PR](#pr),
+  [merge into `main`](#fusionner);
 - [clean up](#nettoyer) the worktree once merged;
-- find [orphan worktrees](#orphelins).
+- find [orphan worktrees](#orphelins);
+- know [what Bobine does with git, and what it will never do](#git-garanties).
 
 <a id="nouveau-worktree"></a>
 
@@ -130,21 +132,60 @@ without the setup, and says so. A command that is already allowed runs as usual.
 
 Open the **Changes** tab of the side panel (⇧⌘D), then the **Git** view. At the top: the branch,
 its starting point, and its state (“2 commits on the branch”, “3 files to commit”, “Merged into
-main.”…). Below: the changed files, checked, and the actions.
+main.”…). Below: the changed files (nothing is checked for you) and the actions.
 
 <a id="committer"></a>
 
 ## Commit
 
-1. Uncheck the files to leave out.
-2. Click **Commit (N)**.
-3. Review the suggested **Commit message** (based on the conversation title and the files), edit it
-   if needed, then **Commit**.
+The Git view checks nothing for you. Files are grouped by status (**Modified**, **New**,
+**Deleted**) or by **Folder**; clicking the name or the chevron expands the diff.
 
-**Undo** cancels the commit as long as it’s the latest one and isn’t in the base branch; its
-changes are back to be committed.
+1. Check the files to commit. **Check all**, “check all N” and ⌘A only check what is shown. A file
+   that appeared while you were reviewing is marked “appeared since” and is never checked for you.
+2. At the bottom, the desk suggests the message: a subject in English based on the checked files,
+   in the format set in Settings › General › **Commit message** (Conventional Commits on, gitmoji
+   off, with a preview). With **Written by the agent**, the agent’s suggestion replaces it as long
+   as you haven’t touched it.
+3. **Commit N files** (or ⌘↩).
+
+“secret?” flags a file that looks like a secret (`.env.local`…): once checked, a warning shows
+above the button, without blocking. While an agent is working in the folder, **Commit** is greyed
+out, with the reason. Beyond 500 files, the view shows the first 500: commit the rest from a
+terminal.
+
+A file still in conflict in the repository refuses the commit. Conflict markers (`<<<<<<<`,
+`=======`, `>>>>>>>`) in a checked file mark it “markers?”, and **Commit** then asks for **Commit
+anyway**. The same rule applies to **Commit** in a worktree’s bar and to **Commit first**.
+
+**Undo** cancels the latest commit; its changes are back to be committed. It refuses a commit
+already on a remote branch, and a merge commit.
 
 “Commit” is also available outside worktrees, in the Git view of an ordinary conversation.
+
+<a id="pousser"></a>
+
+## Push and publish, outside a worktree
+
+In the Git view of an ordinary conversation, when nothing is checked, the desk offers:
+
+- **Push**, when the branch tracks its remote branch and has commits to push;
+- **Publish to <remote>**, when the branch isn’t tracked anywhere and the repository has a single
+  remote (**Track <remote>/<branch> and push** if that branch already exists there). For `main`,
+  `master` or `develop`, you’re asked to confirm.
+
+Bobine only sends the branch: never a force push, never a fetch or pull, never a skipped hook.
+After pushing, **Undo** is no longer possible. While an agent is working in the folder, **Push** is
+greyed out.
+
+In other cases (several remotes, a branch that tracks another branch or a separately configured
+repository), there’s no button: the `git push` command is offered to copy. A refusal from the
+server (remote commits you don’t have, protected branch, `pre-push` hook) is said in one sentence,
+with git’s full output and **Open in <editor>** (the terminal, without an editor); if commits are
+missing, get them (`git pull`, to copy), resolve any conflicts, then push again.
+
+In a worktree, the branch is pushed with its PR: see [Open a pull request](#pr). What Bobine never
+does on a remote repository: [Git in Bobine](#git-garanties).
 
 <a id="pr"></a>
 
@@ -184,7 +225,10 @@ forward.
 ahead and lists the files. Two choices:
 
 - **Commit first**: a message is suggested, then **Commit, then merge**;
-- **Set aside**: the changes are put away (`git stash`) during the merge, then restored.
+- **Set aside**: only what blocks the merge is put away (`git stash`) during the merge, then
+  restored; untracked files the merge doesn’t write stay in place. If the changes can’t come back
+  without a conflict, the folder stays as the merge left it, they stay intact in `git stash`, and
+  the card gives the command that takes them back (`git stash apply <hash>`).
 
 While a turn is in progress in the main folder (an agent responding or waiting for your
 approval), **Commit, then merge** is refused before anything is committed, with the reason: try
@@ -195,7 +239,8 @@ again once the turn has ended.
 ## Clean up
 
 Once the branch is merged (or its PR merged on GitHub), **Clean up** archives the conversation,
-runs the `archive` command if you allowed it, then deletes the worktree and its branch. Brought
+runs the `archive` command if you allowed it, then deletes the worktree and its local branch. The
+remote branch stays (GitHub can delete it itself, depending on the repository’s setting). Brought
 back from the archive, the conversation continues in the main folder. If uncommitted files
 remain, the question says so (“1 uncommitted file would be lost”) and **Keep** is the default
 button. Cleaning up an open delegated task takes you back to its source conversation.
@@ -211,6 +256,52 @@ A worktree where nothing was done disappears on its own when Bobine quits.
 ## Orphan worktrees
 
 A worktree whose conversation was deleted stays on disk. To find them: Settings › Data
-› **Orphan worktrees**. **Clean up** deletes the worktree and its branch, after confirmation
-(Bobine says whether there are uncommitted files or unmerged commits left). The `archive` command
-isn’t run in this case.
+› **Orphan worktrees**. **Clean up** deletes the worktree and the branch Bobine
+created (never one of yours), after confirmation (Bobine says whether there are uncommitted files or
+unmerged commits left). The `archive` command isn’t run in this case.
+
+A big worktree is set aside, then erased in the background. If the app is quit while erasing, it
+resumes at the next launch; what remains shows in the same list, with **Resume**. A locked
+worktree (`git worktree lock`) left set aside has its line there, with nothing erased: **Put it
+back**, or **Open folder** if its place is taken.
+
+<a id="git-garanties"></a>
+
+## Git in Bobine: what it does and will never do
+
+**What Bobine does**, only when you click: commit the checked files, undo the latest commit, merge
+a working branch, and push **one** branch:
+
+- **Push** and **Publish**: your branch, to the remote branch of the same name;
+- **Open a PR**: the branch Bobine created for the worktree.
+
+Every push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), without `+`, and
+sends neither tags nor the repository’s push options (on GitLab: automatic merge, branch
+deletion). A repository setting that would redirect it (`remote.<remote>.push`, `pushurl`,
+`pushInsteadOf`) or run a program (`receivepack`, `vcs`) is refused and named.
+
+**What Bobine will never do on a remote repository**: delete a branch, force a push (`--force`,
+`--force-with-lease`, a `+` refspec), mirror or prune (`--mirror`, `--prune`), merge a PR while
+deleting its branch. Before running a `git`, `gh` or `glab` command, Bobine checks it against the
+list of what it actually runs: anything else is refused without running anything, even written
+another way (abbreviated or grouped option, alias). **Clean up** leaves the remote branch in place.
+Locally, `git stash` is only used in the app’s own forms: never `clear` or `pop`, and it only
+drops the entry it has just restored.
+
+**On your disk**, nothing is deleted without being shown first, then counted again at the moment
+of deleting: uncommitted changes, commits kept nowhere else (detached HEAD, submodules, merged
+PR), items ignored by git. If anything changed in between, nothing is deleted and you are told.
+
+**What this barrier doesn’t guard**:
+
+- the commands the **agent** runs itself, in its terminal: it can write `git push --force`. With
+  IBM Bob, deny it [everywhere](conversations.md#regles-bob); with OpenCode, set `permission` so
+  that it asks ([Agents](agents.md#autorisations));
+- the [worktree setup](#accord) commands, which you approve;
+- what the server does on its own: a GitHub repository set to delete the branch on merge deletes
+  it when Bobine merges the PR. The PR card says so beforehand.
+
+**Push yourself.** When Bobine offers no button, or the push is refused, push from your terminal
+or your editor (**Open in <editor>**): the `git push` command offered to copy; if remote commits
+are missing, `git pull`, then `git push`. Bobine never forces for you: forcing stays your
+decision, in your terminal.

@@ -49,6 +49,11 @@ field beyond 10 models. The provider is shown on the right. Or type `/model` fol
 
 With some models, OpenCode also offers an **Effort** setting.
 
+**Choose a model.** If the agent picked a model that isn’t in its own list (OpenCode with a single
+provider, for instance), a notice says so and the chip reads **Choose a model**. Nothing is sent
+until you pick one: ↩ opens the list of models, and your text stays in the message box. Bobine
+never chooses for you.
+
 <a id="reglages-de-session"></a>
 
 ## See all the session settings
@@ -81,4 +86,5 @@ It stays the same conversation: the history is kept, a “Continued with …” 
 and the earlier exchange is sent as text with your next message, not before. The previous agent
 receives nothing more; its session stays on its side.
 
-Under **New conversation with**, the same menu opens a new conversation instead.
+Under **New conversation with**, the same menu opens a new conversation instead. From a
+conversation in a worktree, it opens in the repository’s main folder, not in the worktree (only a draft stays there).

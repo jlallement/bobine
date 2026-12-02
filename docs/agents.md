@@ -87,7 +87,7 @@ Rien de propre à un agent dans l'app : chaque différence vient de ce que l'age
 | Modes | `agent`, `plan`, `ask`, et modes personnels | réglage « Session Mode » : `build`, `plan`, et agents personnels ; en `plan`, refuse d'écrire de lui-même |
 | Choix du modèle | ✗ (pas par ACP) | réglages « Model » et « Effort » (modèle à variantes) |
 | Continuer avec un autre agent (fiche 108) | vers Bob : sans choix de modèle ; destination affichée : son service en ligne (profil) | vers OpenCode : modèles récents et ceux des fournisseurs déclarés mis en avant ; destination : fournisseur déclaré (nom, adresse) ou préfixe du modèle |
-| Autorisations | demande pour écrire et lancer une commande | **ne demande rien** par défaut, hors du dossier compris (1.19 : demandait hors du dossier) ; pour retrouver la demande : `{ "action": "external_directory", "resource": "*", "effect": "ask" }` dans `permissions` de `opencode.json` |
+| Autorisations | demande pour écrire et lancer une commande (selon ses règles d'approbation, ligne `approval-rules`) | **ne demande rien** par défaut : écritures et commandes de son terminal partent sans carte, hors du dossier compris (1.19 : demandait hors du dossier). C'est le réglage d'OpenCode, pas celui de Bobine : une carte n'arrive que si `opencode.json` règle `permission` sur `"ask"` (voir « Autorisations d'OpenCode » plus bas) |
 | Diffs et remise en état | fichier entier : remise en état exacte | fichier entier pour `edit` : remise en état exacte ; rien pour un fichier créé par `write` (1.19 : extraits, remise en état approchée) |
 | Sous-agents | `spawn_subagent`, autorisation demandée | outil `subagent` (1.19 : `task`), sans autorisation ; travail transmis en direct ; 2.3.0 : toujours en arrière-plan, réponse du parent hors tour (fiche 232) |
 | `session/list` sans dossier | toutes les sessions | toutes (1.19 : seulement celles hors dépôt git ; l'app demande aussi chaque dossier connu, fiche 055) |
@@ -98,6 +98,37 @@ Rien de propre à un agent dans l'app : chaque différence vient de ce que l'age
 | Commandes « / » et skills | `.bob/commands`, `.bob/skills`… | `.opencode/commands`, `.opencode/skills`, `.agents/skills`, `.claude/skills`… |
 
 Détails et relevés : [acp.md](acp.md).
+
+### Autorisations d'OpenCode, et ce que valent les règles de Bobine
+
+**Avec OpenCode, les commandes de son terminal partent sans demander**, par défaut : c'est le
+réglage d'OpenCode (`permission`), Bobine ne le change pas et ne l'impose pas (décision du
+2026-10-16, [acp.md](acp.md), ligne « Autorisations » d'OpenCode). Bobine ne montre une carte que
+pour ce qu'OpenCode lui demande. Pour qu'il demande, réglez-le vous-même dans `opencode.json`, à la
+racine du projet (ou dans `~/.config/opencode/opencode.json` pour tous vos projets) :
+
+```json
+{ "permission": { "bash": "ask", "edit": "ask", "external_directory": "ask" } }
+```
+
+`bash` : les commandes ; `edit` : les écritures ; `external_directory` : ce qui touche un autre
+dossier. Forme relevée sur OpenCode 2.2.5 et utilisée par `pnpm opencode-probe` (relevé du
+2026-11-09 dans [acp.md](acp.md) : écriture, commande et écriture hors du dossier demandées,
+options `once` / `always` / `reject`). Bobine ne lit ni n'écrit ce fichier.
+
+**Les règles « refusé partout »** sont celles d'IBM Bob (ligne `approval-rules`, fiche 215) :
+
+- Bob les applique à ses propres commandes (refus sans carte) ;
+- Bobine les applique aussi aux commandes qu'elle lance avec **ses outils** (terminal, serveur de
+  dev, compilations) dans une conversation avec Bob, même passées par une enveloppe (`sudo`,
+  `env`, `sh -c`…, fiche 318). C'est un garde-fou contre les accidents, pas une barrière : la carte
+  d'accord reste la protection ;
+- **OpenCode n'en a pas** : rien n'est refusé d'office, ni dans son terminal ni dans les outils de
+  Bobine. Seuls valent ses propres réglages `permission`.
+
+Réglages › Confidentialité › « Toujours demander avant que Bobine lance une commande » (désactivé
+par défaut, fiche 318) vaut pour les deux agents, mais seulement pour les outils de Bobine : le
+terminal de l'agent suit les réglages de l'agent.
 
 ### Coût nul : gratuit ou non communiqué (fiche 266)
 

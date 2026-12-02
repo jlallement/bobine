@@ -41,6 +41,11 @@ Settings › Privacy › **Allowed without asking** lists everything you’ve al
 
 ✕ (**Revoke**), then confirm: next time, the agent (or Bobine) will ask again.
 
+Further down, **Always ask before Bobine runs a command** (off by default): every command run by
+Bobine’s tools (terminal, dev server, iOS or Android build) is shown to you before it starts, even
+if already approved. The commands the agent runs in its own terminal follow its own settings (see
+[Agents](agents.md#autorisations)).
+
 <a id="navigateur"></a>
 
 ## Built-in browser data

@@ -35,13 +35,22 @@ Here you can:
 
 <a id="autorisations"></a>
 
-**OpenCode and permissions.** By default, OpenCode asks for nothing, even to write outside the
-folder. To make it ask before touching another folder, add this rule to `permissions` in
-`opencode.json`:
+**OpenCode and permissions.** By default, OpenCode asks for nothing: the commands in its
+terminal and its edits go through without a card, even outside the folder. That is OpenCode’s
+setting, not Bobine’s, and Bobine doesn’t touch it. To make it ask, add `permission` to
+`opencode.json` yourself, at the root of the project (or in `~/.config/opencode/opencode.json` for
+all your projects):
 
 ```json
-{ "action": "external_directory", "resource": "*", "effect": "ask" }
+{ "permission": { "bash": "ask", "edit": "ask", "external_directory": "ask" } }
 ```
+
+`bash` covers commands, `edit` covers edits, `external_directory` covers anything that touches
+another folder. Bobine then shows a card for each of OpenCode’s requests.
+
+**“Deny everywhere” rules are IBM Bob’s** (see
+[Conversations](conversations.md#regles-bob)). OpenCode has none: with it, nothing is denied up
+front, neither in its terminal nor in Bobine’s tools.
 
 **IBM Bob’s quota** shows under its name, at the bottom of the sidebar: the share of the month
 used (orange at 80%, red at 95%). A click shows the details and **Refresh**. The figures come from
