@@ -482,10 +482,10 @@
       "byModel": "By model",
       "byProject": "By project",
       "topConversations": "Most active conversations",
-      "turnsCount_one": "{{count}} exchange",
-      "turnsCount_other": "{{count}} exchanges",
       "columns": {
         "model": "Model",
+        "project": "Project",
+        "conversation": "Conversation",
         "turns": "Exchanges",
         "tokens": "Tokens in · out",
         "cost": "Cost",

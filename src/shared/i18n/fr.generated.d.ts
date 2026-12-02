@@ -529,11 +529,10 @@ export type FrResources = {
       readonly byModel: 'Par modèle'
       readonly byProject: 'Par projet'
       readonly topConversations: 'Conversations les plus actives'
-      readonly turnsCount_one: '{{count}} échange'
-      readonly turnsCount_many: '{{count}} échanges'
-      readonly turnsCount_other: '{{count}} échanges'
       readonly columns: {
         readonly model: 'Modèle'
+        readonly project: 'Projet'
+        readonly conversation: 'Conversation'
         readonly turns: 'Échanges'
         readonly tokens: 'Jetons entrée · sortie'
         readonly cost: 'Coût'

@@ -529,11 +529,10 @@
       "byModel": "Par modèle",
       "byProject": "Par projet",
       "topConversations": "Conversations les plus actives",
-      "turnsCount_one": "{{count}} échange",
-      "turnsCount_many": "{{count}} échanges",
-      "turnsCount_other": "{{count}} échanges",
       "columns": {
         "model": "Modèle",
+        "project": "Projet",
+        "conversation": "Conversation",
         "turns": "Échanges",
         "tokens": "Jetons entrée · sortie",
         "cost": "Coût",

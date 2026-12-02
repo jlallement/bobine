@@ -420,12 +420,12 @@ describe('Mon activité (fiches 137 et 144)', () => {
     const projects = screen.getAllByTestId('usage-project-row')
     expect(projects).toHaveLength(3)
     // Les discussions (fiche 224) : une ligne, sans chemin en infobulle.
-    expect(projects[2]?.textContent).toBe('Discussions1 échange')
+    expect(projects[2]?.textContent).toBe('Discussions1')
     expect(projects[2]?.querySelector('[title]')).toBeNull()
-    // Rangées par échanges : l'unité est dite, le titre aussi (chasse 1.4, n° 14).
+    // Rangées par échanges : la colonne le dit, le titre aussi (chasse 1.4, n° 14).
     expect(screen.getByText('Conversations les plus actives')).toBeTruthy()
-    const conversations = screen.getAllByTestId('usage-conversation-row')
-    expect(conversations.every((r) => / échanges?$/.test(r.textContent ?? ''))).toBe(true)
+    for (const id of ['usage-projects', 'usage-conversations'])
+      expect(screen.getByTestId(id).querySelector('thead')?.textContent).toContain('Échanges')
     fireEvent.click(screen.getByTestId('usage-conversation-open'))
     expect(onOpen).toHaveBeenCalledWith('oc1')
     expect(screen.getByText('Conversation supprimée')).toBeTruthy()

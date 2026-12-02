@@ -125,6 +125,13 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
       <SettingsTitle>{t('usage.board.byProject')}</SettingsTitle>
       <SettingsCard testId="usage-projects">
         <table className="usage-table">
+          {/* Rangées par nombre d'échanges : la colonne le dit (chasse 1.4, n° 14). */}
+          <thead>
+            <tr>
+              <th>{t('usage.board.columns.project')}</th>
+              <th>{t('usage.board.columns.turns')}</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.key} data-testid="usage-project-row">
@@ -136,7 +143,7 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
                 <td>
                   <span className="usage-bar-cell">
                     <i style={{ width: `${Math.max(4, (row.turns / max) * 90)}px` }} />
-                    {t('usage.board.turnsCount', { count: row.turns })}
+                    {row.turns}
                   </span>
                 </td>
               </tr>
@@ -164,6 +171,13 @@ export function ConversationTable({
       <SettingsTitle>{t('usage.board.topConversations')}</SettingsTitle>
       <SettingsCard testId="usage-conversations">
         <table className="usage-table">
+          {/* Rangées par nombre d'échanges : la colonne le dit (chasse 1.4, n° 14). */}
+          <thead>
+            <tr>
+              <th>{t('usage.board.columns.conversation')}</th>
+              <th>{t('usage.board.columns.turns')}</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((row) => {
               // Pas de modèle connu par conversation ici : un coût nul est « coût inconnu ».
@@ -190,7 +204,7 @@ export function ConversationTable({
                     )}
                   </td>
                   {/* Rangées par nombre d'échanges : l'unité le dit (chasse 1.4, n° 14). */}
-                  <td>{t('usage.board.turnsCount', { count: row.turns })}</td>
+                  <td>{row.turns}</td>
                 </tr>
               )
             })}
