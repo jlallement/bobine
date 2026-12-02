@@ -4760,10 +4760,12 @@ export type FrResources = {
       readonly capAmount: {
         readonly label: 'Montant'
         readonly hint: 'Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres.'
+        readonly unit: '$'
       }
       readonly capTokens: {
         readonly label: 'Agent sans montant connu'
         readonly hint: 'Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange.'
+        readonly unit: 'jetons'
       }
     }
     readonly search: {

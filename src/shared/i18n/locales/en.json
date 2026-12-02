@@ -4734,11 +4734,13 @@
       },
       "capAmount": {
         "label": "Amount",
-        "hint": "One amount, counted in the agent’s unit: Bobcoins for Bob, dollars for the others."
+        "hint": "One amount, counted in the agent’s unit: Bobcoins for Bob, dollars for the others.",
+        "unit": "$"
       },
       "capTokens": {
         "label": "Agent with no known amount",
-        "hint": "For an agent that doesn’t report its cost, the cap counts every token it reports, cache included, tallied at the end of each turn."
+        "hint": "For an agent that doesn’t report its cost, the cap counts every token it reports, cache included, tallied at the end of each turn.",
+        "unit": "tokens"
       }
     },
     "search": {

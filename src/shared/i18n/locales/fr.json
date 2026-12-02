@@ -4934,11 +4934,13 @@
       },
       "capAmount": {
         "label": "Montant",
-        "hint": "Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres."
+        "hint": "Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres.",
+        "unit": "$"
       },
       "capTokens": {
         "label": "Agent sans montant connu",
-        "hint": "Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange."
+        "hint": "Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange.",
+        "unit": "jetons"
       }
     },
     "search": {
