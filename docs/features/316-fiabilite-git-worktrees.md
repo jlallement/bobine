@@ -372,4 +372,13 @@ se passe est dit.
     au démarrage (dépôts connus de Bobine seulement) et au nettoyage d'un orphelin ; ce qui reste se
     voit dans Réglages › Données (« Effacement interrompu », « Reprendre »). `remote.<r>.vcs` refuse
     la poussée. Essais `worktree-purge-316`, `OrphanWorktrees`, `worktree-ipc`, e2e `worktree-cycle`.
+  - **Incrément 3 bis (revues A et C de l'incrément 3 : I1, H1, H2)** : la purge refuse un dossier
+    dont le `.git` pointe vers un enregistrement git encore là (worktree verrouillé resté de côté),
+    ou qui est un dépôt ; toute purge passe par la file du dépôt (jamais pendant la fenêtre de
+    `moveAside`) ; un renommage retour raté est journalisé et dit (« resté mis de côté »), jamais
+    avalé ; « Reprendre » ne vise qu'un dépôt connu de Bobine (même liste qu'au démarrage). Un
+    effacement refusé reste visible avec sa raison, « Reprendre » grisé (`aria-description`).
+    Après « Reprendre », le focus va au bouton « Rechercher ». Essais `worktree-purge-316` (I1, H1,
+    renommage retour), `worktree-purge-attaque-a-316` (reproduction de A), `worktree-ipc` (H2),
+    `OrphanWorktrees` ; captures e2e `316-effacement-*` en clair, sombre, Aurore, 640 px et anglais.
 

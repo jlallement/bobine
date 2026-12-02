@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrphanWorktree } from '@shared/worktree-cycle'
 import { OrphanWorktrees } from './OrphanWorktrees'
@@ -124,5 +124,29 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     fireEvent.click(screen.getByTestId('orphans-resume'))
     expect(removeOrphan).toHaveBeenCalledWith(PURGE)
     expect(await screen.findByTestId('orphans-none')).toBeTruthy()
+    // I5 : le focus ne reste pas sur la ligne partie ; il va au bouton « Rechercher » du titre.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('orphans-refresh')))
+  })
+
+  it('revues A et C de l’incrément 3 : refusé (worktree encore connu de git), la raison dite, « Reprendre » grisé', async () => {
+    orphans.mockResolvedValue([
+      {
+        root: '/projets/demo',
+        path: '/projets/demo/.worktrees/.bobine-purge-w1-abcd',
+        branch: '',
+        dirty: 0,
+        ahead: 0,
+        ignored: 0,
+        print: '',
+        purge: true,
+        purgeBlocked: 'registered'
+      }
+    ])
+    render(<OrphanWorktrees />)
+    const row = await screen.findByTestId('orphans-purge')
+    expect(plain(row)).toContain('git connaît encore ce worktree')
+    const resume = screen.getByTestId('orphans-resume') as HTMLButtonElement
+    expect(resume.disabled).toBe(true)
+    expect(resume.getAttribute('aria-description')).toContain('git connaît encore ce worktree')
   })
 })

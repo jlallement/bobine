@@ -166,7 +166,8 @@ function setup(
     }),
     assertRemovable,
     purgeLeftovers: vi.fn(async () => []),
-    resumePurge: vi.fn(async () => true)
+    resumePurge: vi.fn(async () => true),
+    leftoverPurges: vi.fn(async () => [])
   }
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
@@ -553,6 +554,16 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     await handlers['worktree:removeOrphan'](purge)
     expect(worktrees.resumePurge).toHaveBeenCalledWith('/repo', '/repo/.worktrees/.bobine-purge-x')
     expect(cycle.removeOrphan).not.toHaveBeenCalled()
+    // H2 (revue C de l'incrément 3) : un dépôt que Bobine ne connaît pas : refusé, rien de lancé.
+    worktrees.resumePurge.mockClear()
+    await expect(
+      handlers['worktree:removeOrphan']({
+        ...purge,
+        root: '/inconnu',
+        path: '/inconnu/.worktrees/.bobine-purge-x'
+      })
+    ).rejects.toThrow(/Rien n’a été effacé/)
+    expect(worktrees.resumePurge).not.toHaveBeenCalled()
     worktrees.resumePurge.mockResolvedValueOnce(false)
     await expect(handlers['worktree:removeOrphan'](purge)).rejects.toThrow(/Rien n’a été effacé/)
     // Un orphelin ordinaire : nettoyé, puis les effacements interrompus du dépôt repris.

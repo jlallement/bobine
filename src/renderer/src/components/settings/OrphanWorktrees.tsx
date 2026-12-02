@@ -1,5 +1,5 @@
 import { RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { folderName } from '@shared/windows-paths'
 import type { OrphanWorktree } from '@shared/worktree-cycle'
@@ -30,6 +30,15 @@ export function OrphanWorktrees() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const confirm = useConfirm()
+  // Revue de l'incrément 3 (I5) : après « Reprendre », la ligne disparaît ; le focus va au bouton
+  // « Rechercher » du titre, une fois la liste relue (jamais sur une ligne partie).
+  const refreshButton = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!refocus.current || busy !== null) return
+    refocus.current = false
+    refreshButton.current?.focus()
+  }, [busy])
   // Revue B v3 D2 : la ligne telle qu'elle était à l'ouverture de la question, celle qui est confirmée.
   const [shown, setShown] = useState<OrphanWorktree | null>(null)
   const load = (promise: Promise<OrphanWorktree[]>) =>
@@ -89,6 +98,7 @@ export function OrphanWorktrees() {
       <h3 className="settings-h3 settings-heading-row">
         {t('settings.data.orphans.label')}
         <button
+          ref={refreshButton}
           className="icon-button small"
           aria-label={t('settings.data.orphans.refresh')}
           title={t('settings.data.orphans.refresh')}
@@ -120,14 +130,28 @@ export function OrphanWorktrees() {
                 <li key={orphan.path} className="orphan-row" data-testid="orphans-purge">
                   <span className="orphan-main" title={orphan.path}>
                     <span className="mono orphan-name">{folderName(orphan.path)}</span>
-                    <span className="muted">{t('settings.data.orphans.purge')}</span>
+                    <span className="muted">
+                      {orphan.purgeBlocked
+                        ? t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`)
+                        : t('settings.data.orphans.purge')}
+                    </span>
                   </span>
                   <button
                     className="btn small"
-                    disabled={busy !== null}
+                    // Revue A et C de l'incrément 3 : refusé, le bouton dit pourquoi (I6).
+                    disabled={busy !== null || !!orphan.purgeBlocked}
+                    {...(orphan.purgeBlocked
+                      ? {
+                          title: t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`),
+                          'aria-description': t(
+                            `settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`
+                          )
+                        }
+                      : {})}
                     aria-label={t('settings.data.orphans.resumeLabel', { path: orphan.path })}
                     onClick={() => {
                       setBusy(orphan.path)
+                      refocus.current = true
                       void load(clean(orphan))
                     }}
                     data-testid="orphans-resume"

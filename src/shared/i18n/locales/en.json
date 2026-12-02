@@ -1641,7 +1641,14 @@
         "purge": "Erasing interrupted: a worktree already cleaned up, not yet fully erased (the app was quit while erasing).",
         "resume": "Resume",
         "resumeLabel": "Resume erasing {{path}}",
-        "purgeFailed": "Erasing could not resume: the folder no longer looks like a worktree Bobine set aside (a link, or a worktree git still knows). Nothing was erased."
+        "purgeFailed": "Erasing could not resume: the folder no longer looks like a worktree Bobine set aside (a link, or a worktree git still knows). Nothing was erased.",
+        "purgeBlocked": {
+          "name": "This folder isn’t named like a worktree Bobine set aside: it is not erased.",
+          "link": "This is a link, not a folder set aside: Bobine doesn’t follow it and erases nothing.",
+          "outside": "This folder isn’t in the repository’s worktree folder: nothing is erased.",
+          "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased. Unlock it (git worktree unlock), then “Search”.",
+          "unreadable": "git’s worktree list can’t be read: when in doubt, nothing is erased."
+        }
       },
       "fresh": {
         "title": "Start fresh",
@@ -4011,7 +4018,8 @@
     "lossRepo_other": "The git repository {{path}} (not declared) and its {{count}} commits, erased with it",
     "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
     "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
-    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}"
+    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}",
+    "leftAside": "The worktree “{{name}}” is locked and could not go back to its place: it stayed set aside, nothing was erased. Settings › Data shows it."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",

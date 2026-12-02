@@ -1,3 +1,4 @@
+import { withPalette } from '../palette.mjs'
 import { execFileSync } from 'node:child_process'
 import {
   existsSync,
@@ -405,11 +406,33 @@ export async function worktreeCycleSuite(scheme) {
         writeFileSync(join(interrupted, 'node_modules', 'x', 'index.js'), 'x\n')
         await ui.click(ui.$('orphans-refresh'))
         await ui.waitFor(`!!${ui.$('orphans-purge')}`, 10000)
-        await ui.shot('316-effacement-interrompu')
+        /** La ligne, ou la liste vide après : thème, Aurore (ou Aurore nuit), puis à 640 px. */
+        const purgeShots = async (name) => {
+          await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+          await ui.shot(name)
+          await withPalette(ui, scheme === 'dark' ? 'auroraNight' : 'aurora', () =>
+            ui.shot(`${name}-aurore`)
+          )
+          await ui.viewport(640, 820)
+          await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+          await ui.shot(`${name}-640`)
+          await ui.viewport(0)
+        }
+        await purgeShots('316-effacement-interrompu')
         await ui.click(ui.$('orphans-resume'))
         await ui.waitFor(`!!${ui.$('orphans-none')}`, 10000)
-        await ui.shot('316-effacement-repris')
-        check(!existsSync(interrupted), 'effacement interrompu : repris depuis Réglages › Données')
+        // I5 : le focus va au bouton « Rechercher » du titre, jamais sur la ligne partie.
+        const focused = await ui
+          .waitFor(`document.activeElement === ${ui.$('orphans-refresh')}`, 5000)
+          .then(
+            () => true,
+            () => false
+          )
+        await purgeShots('316-effacement-repris')
+        check(
+          !existsSync(interrupted) && focused,
+          'effacement interrompu : repris depuis Réglages › Données, focus sur « Rechercher »'
+        )
       },
       userData,
       'conflits',

@@ -12,6 +12,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  renameSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
@@ -19,10 +20,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { pushAction } from '@shared/git-push'
-import { gitCommand } from '../git/git-queue'
+import { gitCommand, queuedGit } from '../git/git-queue'
 import { FolderPush } from './folder-push'
 import { pushRedirection } from './push-redirect'
-import { leftovers, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
+import { leftovers, purge, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
+import { Worktrees } from './worktrees'
+import type { Run } from '../simulator/run'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -109,6 +112,65 @@ describe('effacements interrompus (revue finale C 2, G1)', () => {
     writeFileSync(join(target, 'garde.txt'), 'garde\n')
     await purgeLeftovers(gitAt, root, erase)
     expect(existsSync(join(target, 'garde.txt'))).toBe(true)
+  })
+})
+
+describe('revues A et C de l’incrément 3 (I1, H1)', () => {
+  /** Un worktree verrouillé, un fichier indexé dedans. */
+  function locked(root: string) {
+    const path = join(root, '.worktrees', 'w1')
+    git(root, 'worktree', 'add', '-q', '-b', 'bobine/w1', path)
+    writeFileSync(join(path, 'travail.txt'), 'non commité, unique\n')
+    git(path, 'add', 'travail.txt')
+    git(root, 'worktree', 'lock', path)
+    return path
+  }
+
+  it('I1 : un worktree verrouillé resté de côté (renommage retour raté) n’est jamais effacé', async () => {
+    const root = repo()
+    const path = locked(root)
+    const aside = join(root, '.worktrees', `${PURGE_PREFIX}w1-abcd`)
+    renameSync(path, aside)
+    mkdirSync(path) // le chemin d'origine recréé : le renommage retour a échoué
+    expect(await purge(gitAt, root, aside, erase)).toBe(false)
+    expect(existsSync(join(aside, 'travail.txt'))).toBe(true)
+    expect(git(root, 'worktree', 'list', '--porcelain')).toContain('locked')
+  })
+
+  it('H1 : « Nettoyer » d’un worktree verrouillé et reprises simultanées : rien d’effacé', async () => {
+    const root = repo()
+    const path = locked(root)
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const info = { root, path, branch: 'bobine/w1', base: git(root, 'rev-parse', 'HEAD') }
+    const done = await Promise.allSettled([
+      worktrees.remove(info, { by: 'c1', seen: (await worktrees.status(info)).print ?? '' }),
+      worktrees.purgeLeftovers(root),
+      worktrees.purgeLeftovers(root)
+    ])
+    expect(done[0]?.status).toBe('rejected')
+    expect(existsSync(join(path, 'travail.txt'))).toBe(true)
+    expect(git(path, 'status', '--porcelain')).toBe('A  travail.txt')
+  })
+
+  it('C : un renommage retour raté est dit, jamais avalé ; le dossier reste visible et refusé', async () => {
+    const root = repo()
+    const path = locked(root)
+    // Le chemin d'origine se remplit pendant la fenêtre de mise de côté : le retour échoue.
+    const blocking: Run = (file, args, options) => {
+      if (args.includes('remove') && args.includes(path)) {
+        mkdirSync(path, { recursive: true })
+        writeFileSync(join(path, 'occupe.txt'), 'x\n')
+      }
+      return gitCommand(file, args, options)
+    }
+    const worktrees = new Worktrees(queuedGit(blocking), 'git', { held: () => [] })
+    const info = { root, path, branch: 'bobine/w1', base: git(root, 'rev-parse', 'HEAD') }
+    await expect(
+      worktrees.remove(info, { by: 'c1', seen: (await worktrees.status(info)).print ?? '' })
+    ).rejects.toThrow(/verrouillé et n’a pas pu revenir/)
+    const [left] = await worktrees.leftoverPurges(root)
+    expect(left?.block).toBe('registered')
+    expect(existsSync(join(left?.path ?? '', 'travail.txt'))).toBe(true)
   })
 })
 

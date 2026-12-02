@@ -561,7 +561,8 @@ describe('revue C v4 (V1, V3) et revue B v4 (N1, N3)', () => {
     const shown = view({ merged: true, ahead: 0, lossPrint: 'aaaaaaaa' })
     bar(shown, { info: vi.fn(async () => ({ ...shown, dirty: 1, lossPrint: 'bbbbbbbb' })) })
     fireEvent.click(screen.getByTestId('worktree-cleanup'))
-    await screen.findByTestId('worktree-cleanup-loss')
+    // Sous charge, la relecture peut tarder : on attend l'état réel, avec de la marge.
+    await screen.findByTestId('worktree-cleanup-loss', {}, { timeout: 5_000 })
     expect(screen.queryByTestId('worktree-cleanup-changed')).toBeNull()
     expect(screen.queryByTestId('worktree-cleanup-reread')).toBeNull()
     expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))

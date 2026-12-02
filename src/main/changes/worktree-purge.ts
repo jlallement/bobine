@@ -11,8 +11,8 @@
  * - git ne l'enregistre pas comme worktree, ni comme parent d'un worktree enregistré (un worktree
  *   verrouillé dont le renommage retour aurait échoué ne part jamais).
  */
-import { lstat, readdir, realpath } from 'node:fs/promises'
-import { basename, dirname, join, sep } from 'node:path'
+import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import type { RunResult } from '../simulator/run'
 import { WORKTREES_DIR } from './worktree-folders'
 
@@ -30,17 +30,29 @@ export async function leftovers(repo: string): Promise<string[]> {
   return names.filter((n) => n.startsWith(PURGE_PREFIX)).map((n) => join(dir, n))
 }
 
-/** `aside` peut-il être effacé sans rien emporter d'autre ? */
-export async function safeToPurge(git: Git, repo: string, aside: string): Promise<boolean> {
-  if (!basename(aside).startsWith(PURGE_PREFIX)) return false
+/** Pourquoi un dossier mis de côté n'est pas effacé (montré dans Réglages › Données). */
+export type PurgeBlock = 'name' | 'link' | 'outside' | 'registered' | 'unreadable'
+
+/**
+ * `aside` peut-il être effacé sans rien emporter d'autre ? `undefined` si oui, sinon la raison.
+ * Revue A et C de l'incrément 3 (I1, H1) : un worktree que git enregistre encore — son fichier
+ * `.git` pointe vers un `…/worktrees/<id>` qui existe (verrouillé, renommage retour raté) — ou un
+ * dépôt entier (`.git` dossier) n'est jamais effacé.
+ */
+export async function purgeBlock(
+  git: Git,
+  repo: string,
+  aside: string
+): Promise<PurgeBlock | undefined> {
+  if (!basename(aside).startsWith(PURGE_PREFIX)) return 'name'
   const stat = await lstat(aside).catch(() => undefined)
-  if (!stat?.isDirectory() || stat.isSymbolicLink()) return false
+  if (!stat?.isDirectory() || stat.isSymbolicLink()) return 'link'
   const [parent, home] = await Promise.all([real(dirname(aside)), real(repo)])
-  if (!parent || !home || parent !== join(home, WORKTREES_DIR)) return false
+  if (!parent || !home || parent !== join(home, WORKTREES_DIR)) return 'outside'
+  if (await stillKnownToGit(aside)) return 'registered'
   const listed = await git(repo, ['worktree', 'list', '--porcelain'])
-  if (listed.code !== 0) return false
   const target = await real(aside)
-  if (!target) return false
+  if (listed.code !== 0 || !target) return 'unreadable'
   const registered = listed.stdout
     .toString('utf8')
     .split('\n')
@@ -48,9 +60,26 @@ export async function safeToPurge(git: Git, repo: string, aside: string): Promis
     .map((line) => line.slice('worktree '.length))
   for (const path of registered) {
     const at = (await real(path)) ?? path
-    if (at === target || at.startsWith(`${target}${sep}`)) return false
+    if (at === target || at.startsWith(`${target}${sep}`)) return 'registered'
   }
-  return true
+  return undefined
+}
+
+/** Le `.git` du dossier : un dépôt (dossier), ou un `gitdir:` vers un enregistrement encore là. */
+async function stillKnownToGit(aside: string): Promise<boolean> {
+  const dotGit = join(aside, '.git')
+  const stat = await lstat(dotGit).catch(() => undefined)
+  if (!stat) return false
+  if (!stat.isFile()) return true
+  const content = await readFile(dotGit, 'utf8').catch(() => undefined)
+  const found = content ? /^gitdir:\s*(.+)$/m.exec(content) : null
+  if (!found?.[1]) return true
+  const gitdir = resolve(aside, found[1].trim())
+  return (await lstat(gitdir).catch(() => undefined)) !== undefined
+}
+
+export async function safeToPurge(git: Git, repo: string, aside: string): Promise<boolean> {
+  return (await purgeBlock(git, repo, aside)) === undefined
 }
 
 /**

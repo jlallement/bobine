@@ -285,6 +285,11 @@ export interface OrphanWorktree {
    * (`.worktrees/.bobine-purge-*`), dont l'effacement n'a pas fini ; « Reprendre » le finit.
    */
   purge?: true
+  /**
+   * Effacement interrompu que Bobine refuse de reprendre (revues A et C de l'incrément 3) : un lien,
+   * un dossier hors de `.worktrees`, ou un worktree que git enregistre encore (verrouillé).
+   */
+  purgeBlocked?: 'name' | 'link' | 'outside' | 'registered' | 'unreadable'
 }
 
 /**

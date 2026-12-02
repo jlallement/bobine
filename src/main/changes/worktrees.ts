@@ -19,7 +19,14 @@ import { assertAllowed, HARDENED } from '../git/command-guard'
 import { delay } from '../delay'
 import { log } from '../log'
 import { repoQueue } from './repo-queue'
-import { PURGE_PREFIX, purge, purgeLeftovers } from './worktree-purge'
+import {
+  leftovers,
+  PURGE_PREFIX,
+  purge,
+  purgeBlock,
+  purgeLeftovers,
+  type PurgeBlock
+} from './worktree-purge'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
 import { startFolder, storageRepo, WORKTREES_DIR } from './worktree-folders'
@@ -255,7 +262,15 @@ export class Worktrees {
       .split('\n')
       .some((line) => line.startsWith('worktree ') && samePath(line.slice(9), info.path))
     if (still.code !== 0 || listed) {
-      await rename(aside, info.path).catch(() => {})
+      // Revue C de l'incrément 3 : un renommage retour raté n'est jamais avalé. Le dossier reste
+      // mis de côté, git l'enregistre encore (la purge le refuse) ; c'est dit, et Réglages › Données
+      // le montre.
+      try {
+        await rename(aside, info.path)
+      } catch (error) {
+        log.warn(`Worktree resté mis de côté (${aside}) :`, error)
+        throw new Error(t('worktrees.leftAside', { name: basename(info.path) }))
+      }
       return false
     }
     void this.purge(repo, aside)
@@ -264,19 +279,39 @@ export class Worktrees {
 
   /** Efface un dossier mis de côté, après revérification (`worktree-purge.ts`). */
   private async purge(repo: string, aside: string): Promise<void> {
-    if (!(await purge(this.gitAt, repo, aside, this.removeDir))) {
+    if (!(await this.inQueue(repo, () => purge(this.gitAt, repo, aside, this.removeDir)))) {
       log.warn(`Worktree mis de côté pas encore effacé (${aside})`)
     }
   }
 
+  /**
+   * Toute purge passe par la file du dépôt (revue C de l'incrément 3, H1) : jamais pendant qu'un
+   * `moveAside` attend le renommage retour d'un worktree verrouillé.
+   */
+  private inQueue<T>(repo: string, action: () => Promise<T>): Promise<T> {
+    const git = (args: string[]) => this.run(this.git, args, { cwd: repo })
+    return repoQueue.inRepo(git, repo, action)
+  }
+
   /** Les effacements interrompus de `repo` (app quittée), repris ; rend ceux qui restent. */
   purgeLeftovers(repo: string): Promise<string[]> {
-    return purgeLeftovers(this.gitAt, repo, this.removeDir)
+    return this.inQueue(repo, () => purgeLeftovers(this.gitAt, repo, this.removeDir))
+  }
+
+  /** Les effacements interrompus de `repo`, avec la raison de ceux qui ne peuvent pas reprendre. */
+  async leftoverPurges(repo: string): Promise<{ path: string; block?: PurgeBlock }[]> {
+    const found = await leftovers(repo)
+    return Promise.all(
+      found.map(async (path) => {
+        const block = await purgeBlock(this.gitAt, repo, path)
+        return block ? { path, block } : { path }
+      })
+    )
   }
 
   /** Reprend un effacement interrompu (Réglages › Données) ; `true` si le dossier est parti. */
   resumePurge(repo: string, aside: string): Promise<boolean> {
-    return purge(this.gitAt, repo, aside, this.removeDir)
+    return this.inQueue(repo, () => purge(this.gitAt, repo, aside, this.removeDir))
   }
 
   /** `worktree remove` interrompu (délai) : dit en clair, avec la reprise (« Nettoyer » à nouveau). */

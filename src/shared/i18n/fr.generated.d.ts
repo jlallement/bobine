@@ -1686,6 +1686,13 @@ export type FrResources = {
         readonly resume: 'Reprendre'
         readonly resumeLabel: 'Reprendre l’effacement de {{path}}'
         readonly purgeFailed: 'L’effacement n’a pas pu reprendre : le dossier ne ressemble plus à un worktree mis de côté par Bobine (lien, ou worktree encore connu de git). Rien n’a été effacé.'
+        readonly purgeBlocked: {
+          readonly name: 'Ce dossier ne porte pas le nom d’un worktree mis de côté par Bobine : il n’est pas effacé.'
+          readonly link: 'C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.'
+          readonly outside: 'Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.'
+          readonly registered: 'git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé. Déverrouillez-le (git worktree unlock), puis « Rechercher ».'
+          readonly unreadable: 'La liste des worktrees de git est illisible : dans le doute, rien n’est effacé.'
+        }
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'
@@ -3995,6 +4002,7 @@ export type FrResources = {
     readonly stillWriting_one: 'Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly stillWriting_other: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly stillWriting_many: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly leftAside: 'Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
