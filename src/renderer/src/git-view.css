@@ -547,10 +547,9 @@
   pointer-events: none;
 }
 
-/* En-tête de la vue Git sur une seule rangée (D6) : la branche cède la place, jamais les vues. */
-.changes-tab:has(.git-view) .changes-bar {
-  flex-wrap: nowrap;
-}
+/* En-tête de la vue Git (D6) : les vues ne cèdent jamais ; quand la place manque (onglet « Travaux »
+   en plus, panneau étroit), le bloc des actions passe à la ligne entier, comme ailleurs (fiche 267),
+   jamais hors du panneau (régression vue par `relecture-commits`). */
 .changes-tab:has(.git-view) .changes-bar .segmented {
   flex-shrink: 0;
 }
