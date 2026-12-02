@@ -58,6 +58,15 @@ export const missingModelScenarios: Record<string, Scenario> = {
       { kind: 'text', text: 'Réponse du premier tour.' }
     ]
   },
+  'modele-absent-apres-connexion': {
+    description:
+      'Connexion expirée au premier message (refusé au tour, D10), puis la session rouverte après la connexion annonce openai/gpt-5.6, absent des options (chasse 1.4, M1 de la fiche 314) : le message refusé attend le choix d’un modèle avant d’être renvoyé',
+    session: {
+      expiredLogin: 'terminal',
+      models: { options: INTERNAL, start: INTERNAL[0]?.value ?? '', afterLogin: ABSENT_MODEL }
+    },
+    steps: [{ kind: 'login-required' }, { kind: 'text', text: 'Reconnecté, modèle choisi.' }]
+  },
   'modele-absent-question': {
     description:
       'Un config_option_update annonce openai/gpt-5.6, absent des options, puis l’agent pose une question ask_user (fiche 314, revue finale) : la réponse donnée après l’abandon de l’appel attend dans la file le choix du modèle',

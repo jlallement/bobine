@@ -439,6 +439,8 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
     const stored = store.load(sessionId)
     if (!stored) throw RequestError.resourceNotFound(sessionId)
     const session: SessionState = { ...stored, cwd, turn: null }
+    const afterLogin = scenario.session?.models?.afterLogin
+    if (afterLogin !== undefined && loggedInAt(cwd)) session.model = afterLogin
     if (options.forgetControls) {
       session.modeId = 'code'
       session.model = scenario.session?.models?.start ?? MODELS.rapide

@@ -322,7 +322,7 @@ export class AgentHost {
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
       // Modèle choisi (fiche 314) : la file retenue repart, avant tout nouveau message.
-      if (options && this.status !== 'starting' && this.missing.check()) this.flushQueue()
+      if (options && this.status !== 'starting' && this.missing.check()) this.modelChosen()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
@@ -856,7 +856,7 @@ export class AgentHost {
         } else if (route.configOptions) {
           this.configOptions = route.configOptions
           this.emitSnapshot()
-          if (this.status !== 'starting' && this.missing.check()) this.flushQueue()
+          if (this.status !== 'starting' && this.missing.check()) this.modelChosen()
         }
         this.options.emit({ type: 'update', update })
         // L'agent parle hors de tout tour : rapport d'un sous-agent en arrière-plan (OpenCode 2.3.0) ;
@@ -1127,8 +1127,29 @@ export class AgentHost {
     // Réglages de départ appliqués : le modèle qui reste est celui de la session (fiche 314).
     this.missing.check()
     const resend = this.turnAuth.opened()
-    if (resend) return this.resendBlocked(connection, session.sessionId, resend)
+    // Modèle à choisir (fiche 314, chasse 1.4) : le message attend le choix, comme la file.
+    if (resend && this.missing.pending()) this.turnAuth.expect(resend)
+    else if (resend) return this.resendBlocked(connection, session.sessionId, resend)
     this.setStatus('ready')
+  }
+
+  /** Modèle choisi (fiche 314) : le message refusé au tour qui l'attendait part, puis la file. */
+  private modelChosen(): void {
+    const { connection, sessionId } = this
+    if (
+      !this.turnAuth.waiting ||
+      !this.is('ready') ||
+      this.preparing ||
+      !connection ||
+      !sessionId
+    ) {
+      return this.flushQueue()
+    }
+    const turn = this.turnAuth.opened()
+    if (!turn) return
+    // Rien d'autre ne part pendant la préparation du renvoi.
+    this.setStatus('busy')
+    void this.resendBlocked(connection, sessionId, turn)
   }
 
   /**

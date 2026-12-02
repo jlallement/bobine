@@ -381,6 +381,12 @@ export interface Scenario {
        * la liste et l'annonce (`config_option_update`, fiche 314).
        */
       correctAfterMs?: number
+      /**
+       * Modèle de la session rouverte (`session/load`) une fois la connexion refaite (fichier
+       * `.mock-agent-logged-in`) : l'agent reconnecté a pris un autre modèle, absent ou non de la
+       * liste (chasse 1.4, M1 de la fiche 314).
+       */
+      afterLogin?: string
     }
     /** Licence à accepter (Bob) : `-32600` tant que `.mock-agent-license` n'est pas dans le dossier. */
     requireLicense?: boolean

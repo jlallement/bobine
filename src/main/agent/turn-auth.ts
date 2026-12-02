@@ -195,6 +195,11 @@ export class TurnAuth {
     return turn
   }
 
+  /** Un message attend son renvoi (session rouverte sur un modèle à choisir, fiche 314). */
+  get waiting(): boolean {
+    return this.pending !== undefined
+  }
+
   expect(turn: BlockedTurn | undefined): void {
     this.pending = turn
   }
