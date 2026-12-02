@@ -245,3 +245,16 @@ describe('planche contact du simulateur (fiche 075)', () => {
     await expect(t.call('ios_filmstrip')).rejects.toThrow(/no video stream to film.*ios_screenshot/)
   })
 })
+
+describe('réglage « Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
+  it('la compilation consulte le réglage à chaque appel ; refusée, xcodebuild ne part pas', async () => {
+    const t = setup({ answer: ['Refuser'] })
+    const askEvery = vi.fn(() => true)
+    t.context.askEveryCommand = askEvery
+    await t.call('ios_build', { scheme: 'Demo' })
+    await t.call('ios_build', { scheme: 'Demo' })
+    expect(askEvery).toHaveBeenCalledTimes(2)
+    expect(t.context.ask).toHaveBeenCalledTimes(2)
+    expect(t.calls.some((c) => c.startsWith('xcodebuild') && !c.includes('-list'))).toBe(false)
+  })
+})

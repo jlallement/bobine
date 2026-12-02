@@ -74,7 +74,8 @@ commandes dans les onglets de l'utilisateur restent permises, avec accord. Ce qu
     l'utilisateur : après accord).
   - Hors périmètre (limite connue, comme Bob) : commandes enveloppées par un autre programme
     (`sudo rm`, `env rm`, `xargs rm`, `find -exec rm`, `sh -c "rm …"`) — la règle compare les
-    premiers mots de chaque partie. Un commentaire `# ; rm x` compte comme une commande (faux refus
+    premiers mots de chaque partie. *Repris par la fiche 318 (1.4) : enveloppes lues, doutes
+    demandés à chaque fois.* Un commentaire `# ; rm x` compte comme une commande (faux refus
     possible, déjà le cas avant pour `\n`).
   - Une commande de plusieurs lignes retenue par « toujours » s'affiche sur une ligne dans
     Réglages (accords retenus) ; non modifié.

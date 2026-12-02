@@ -232,7 +232,10 @@ function Rules({
       </SettingsCard>
       <CommandsCard rules={rules} list="allowed" busy={busy} apply={apply} />
       <CommandsCard rules={rules} list="denied" busy={busy} apply={apply} />
-      <p className="settings-row-hint settings-after-card">{t('approvalRules.page.deniedHint')}</p>
+      {/* Fiche 318 : un garde-fou contre les accidents, pas une barrière ; une seule aide. */}
+      <p className="settings-row-hint settings-after-card" data-testid="denied-limit">
+        {t('approvalRules.page.deniedHint')} {t('approvalRules.page.deniedLimit')}
+      </p>
     </>
   )
 }

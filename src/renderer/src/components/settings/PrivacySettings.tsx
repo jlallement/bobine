@@ -30,6 +30,25 @@ export function PrivacySettings({
         onForgetTool={onForgetTool}
         onForgetApproval={onForgetApproval}
       />
+      {/* Fiche 318 : à côté des accords retenus, qu'elle met de côté pour les commandes. */}
+      <SettingsTitle>{t('settings.privacy.commandsTitle')}</SettingsTitle>
+      <SettingsCard>
+        <Row
+          label={t('settings.privacy.askEveryCommand.label')}
+          hint={t('settings.privacy.askEveryCommand.hint')}
+        >
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={settings.preferences.askEveryCommand}
+              onChange={(e) => onPreferences({ askEveryCommand: e.target.checked })}
+              aria-label={t('settings.privacy.askEveryCommand.label')}
+              data-testid="settings-ask-every-command"
+            />
+            <span />
+          </label>
+        </Row>
+      </SettingsCard>
       <SettingsTitle help="settingsBrowser">{t('settings.privacy.browser')}</SettingsTitle>
       <SettingsCard>
         <Row
