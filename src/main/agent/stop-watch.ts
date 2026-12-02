@@ -47,6 +47,14 @@ export class StopWatch {
     killIfConnectionLost(signal, child, current, () => (this.cause = 'connection'))
   }
 
+  /**
+   * Le processus a été arrêté parce qu'il ignorait « Stop » : c'est l'utilisateur qui l'a voulu, pas
+   * un plantage (chasse 1.4, n° 13).
+   */
+  get stoppedByUser(): boolean {
+    return this.cause === 'unresponsive'
+  }
+
   /** Ce que la conversation dit de la sortie du processus. */
   exitReason(code: number | null, signal: NodeJS.Signals | null, hint: string): string {
     if (this.cause === 'unresponsive') return t('agentHost.exit.unresponsive')

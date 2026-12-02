@@ -240,3 +240,4 @@ défilement de côté.
   - Passage final, version de `5f4b7fb4` (code inchangé depuis) : `pnpm e2e --changed` français
     241/241, code 0 ; `--lang en` 241/241, code 0 ; `./scripts/verify` code 0 (710 fichiers,
     7 038 tests).
+- 2026-12-02 — Exception d'alignement assumée (revue UI de la chasse 1.4, I11) : les avis du fil (budget épuisé, arrêt forcé) et les cartes sont alignés sur la colonne du fil, pas sur le cadre de la saisie. Écart relevé à la revue (I11) : bord gauche des avis 17 px à droite du cadre de la saisie, soit exactement `--composer-text-inset` (17 px) : le texte des avis tombe sur le texte de la saisie, ce que vise cette fiche. Aligner les avis sur le cadre les décalerait du reste du fil.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from './agent'
-import { emptyTranscript, reduceTranscript } from './transcript'
+import { emptyTranscript, reduceTranscript, type TranscriptItem } from './transcript'
 import { withoutCardedRefusal } from './transcript-notice'
 
 /**
@@ -143,5 +143,130 @@ describe('avis retiré par sujet (fiche 314)', () => {
     const withdrawn: AgentEvent = { type: 'notice-withdrawn', topic: 'model-missing' }
     expect(notices([user, missing, other, withdrawn])).toEqual(['Autre avis'])
     expect(notices([user, other, withdrawn])).toEqual(['Autre avis'])
+  })
+})
+
+describe('bouton d’un avis de modèle (chasse de la 1.4)', () => {
+  it('l’action de l’évènement passe à l’avis du fil', () => {
+    const state = reduceTranscript(emptyTranscript, {
+      type: 'notice',
+      level: 'warning',
+      message: { key: 'agentHost.modelMissing', params: { agent: 'OpenCode', model: 'x' } },
+      action: 'choose-model'
+    })
+    expect(state.items[0]).toMatchObject({ kind: 'notice', action: 'choose-model' })
+  })
+})
+
+describe('avis de modèle : un seul bouton, clos au choix (revue UI de la 314-fix)', () => {
+  const notOffered: AgentEvent = {
+    type: 'notice',
+    level: 'warning',
+    message: {
+      key: 'agentHost.notice.modelNotOfferedNone',
+      params: { wanted: 'Factice précis', agent: 'Agent factice' }
+    },
+    action: 'choose-model'
+  }
+  const missing: AgentEvent = {
+    type: 'notice',
+    level: 'warning',
+    message: { key: 'agentHost.modelMissing', params: { agent: 'Agent factice', model: 'x' } },
+    topic: 'model-missing',
+    action: 'choose-model'
+  }
+  const run = (events: AgentEvent[]) => events.reduce(reduceTranscript, emptyTranscript).items
+
+  it('deux avis : le bouton seulement sur le plus récent, l’autre en texte seul', () => {
+    const items = run([notOffered, missing])
+    expect(items.map((i) => (i.kind === 'notice' ? i.action : undefined))).toEqual([
+      undefined,
+      'choose-model'
+    ])
+  })
+
+  it('modèle choisi : l’avis reste, sans bouton, clos par une phrase au passé (revue UI v2)', () => {
+    const items = run([notOffered, missing, { type: 'model-chosen', name: 'Qwen3 32B' }])
+    const last = items.at(-1)
+    expect(last).toMatchObject({
+      kind: 'notice',
+      resolved: {
+        key: 'transcript.notice.closed.missing',
+        params: { model: 'x', name: 'Qwen3 32B' }
+      }
+    })
+    expect(last && 'action' in last ? last.action : undefined).toBeUndefined()
+  })
+
+  it('l’avis clos n’est plus retiré quand le modèle absent disparaît : il reste comme trace', () => {
+    const items = run([
+      missing,
+      { type: 'model-chosen', name: 'Qwen3 32B' },
+      { type: 'notice-withdrawn', topic: 'model-missing' }
+    ])
+    expect(items).toHaveLength(1)
+  })
+
+  it('aucun avis à bouton : le choix d’un modèle ne change rien au fil', () => {
+    const items = run([{ type: 'notice', level: 'info', message: 'x' }])
+    expect(
+      run([
+        { type: 'notice', level: 'info', message: 'x' },
+        { type: 'model-chosen', name: 'A' }
+      ])
+    ).toEqual(items)
+  })
+})
+
+describe('avis de modèle clos : exact au passé (revue UI v2 de la 314-fix)', () => {
+  it('« plus proposé » clos : « n’était plus proposé. Modèle choisi : … »', () => {
+    const events: AgentEvent[] = [
+      {
+        type: 'notice',
+        level: 'warning',
+        message: {
+          key: 'agentHost.notice.modelNotOffered',
+          params: { wanted: 'Interne/Qwen3 32B', agent: 'Agent factice', current: 'Factice rapide' }
+        },
+        action: 'choose-model'
+      },
+      { type: 'model-chosen', name: 'Factice précis' }
+    ]
+    const items: TranscriptItem[] = events.reduce(reduceTranscript, emptyTranscript).items
+    expect(items[0]).toMatchObject({
+      resolved: {
+        key: 'transcript.notice.closed.notOffered',
+        params: { wanted: 'Interne/Qwen3 32B', name: 'Factice précis' }
+      }
+    })
+  })
+})
+
+describe('deux avis de modèle, un choix : les deux réglés (revue UI v2 de la 314-fix)', () => {
+  it('l’avis remplacé est clos aussi, au passé, sans « Modèle choisi » répété', () => {
+    const events: AgentEvent[] = [
+      {
+        type: 'notice',
+        level: 'warning',
+        message: {
+          key: 'agentHost.notice.modelNotOfferedNone',
+          params: { wanted: 'Factice précis', agent: 'Agent factice' }
+        },
+        action: 'choose-model'
+      },
+      {
+        type: 'notice',
+        level: 'warning',
+        message: { key: 'agentHost.modelMissing', params: { agent: 'Agent factice', model: 'x' } },
+        topic: 'model-missing',
+        action: 'choose-model'
+      },
+      { type: 'model-chosen', name: 'Qwen3 32B' }
+    ]
+    const items = events.reduce(reduceTranscript, emptyTranscript).items
+    expect(items.map((i) => (i.kind === 'notice' ? i.resolved : undefined))).toEqual([
+      { key: 'transcript.notice.closed.notOfferedOnly', params: { wanted: 'Factice précis' } },
+      { key: 'transcript.notice.closed.missing', params: { model: 'x', name: 'Qwen3 32B' } }
+    ])
   })
 })

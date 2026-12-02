@@ -78,6 +78,28 @@ export async function turnGuardsSuite(scheme) {
         )
         await ui.key('Escape')
 
+        // 3 bis. Chasse 1.4 : plafond de 0,01 $ franchi par la consommation lue juste avant la
+        // fin du tour. La réponse va au bout : la carte dit « dépassé », jamais « interrompu ».
+        await setPreferences(ui, { costCapEnabled: true, costCapAmount: 0.01 })
+        await ui.click(ui.$('new-conversation'))
+        await ui.ready()
+        await ui.send('/scenario fil-long')
+        await ui.waitFor(`!!${ui.$('cost-cap-card')}`, 30000)
+        await ui.ready()
+        const interruptedTail = L('turnGuards.cap.interrupted', { spent: '§', limit: '§' })
+          .split('§')
+          .at(-1)
+        const capText = await ui.ev(`${ui.$('cost-cap-card')}.innerText`)
+        check(
+          !capText.includes(interruptedTail) &&
+            !(await ui.ev(
+              `document.body.innerText.includes(${JSON.stringify(L('transcript.notice.cancelled'))})`
+            )),
+          'plafond dépassé par un tour allé au bout : carte « dépassé », pas « interrompu »'
+        )
+        await ui.shot('chasse-plafond-depasse-fin-de-tour')
+        await setPreferences(ui, { costCapEnabled: true, costCapAmount: 1 })
+
         // 4. Réglages › Conversations : seuil et plafond par défaut.
         await main.evaluate(
           `(require('electron').Menu.getApplicationMenu().getMenuItemById('settings').click(), true)`

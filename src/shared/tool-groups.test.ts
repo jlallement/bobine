@@ -37,15 +37,15 @@ describe('groupTools (fiche 047)', () => {
       id: next++,
       text: 'Texte\nsur deux lignes'
     })
+    // La phrase courte qui ouvre la série entre dans le groupe (chasse UX, F22).
     expect(shape([text(), tool(), tool(), tool(), long(), tool(), text()])).toEqual([
-      'agent',
       3,
       'agent',
       'tool',
       'agent'
     ])
     // Une phrase courte après des outils, en fin de fil, reste dehors (essai d'origine, fiche 047).
-    expect(shape([text(), tool(), tool(), tool(), text()])).toEqual(['agent', 3, 'agent'])
+    expect(shape([text(), tool(), tool(), tool(), text()])).toEqual([3, 'agent'])
     const [group] = groupTools([tool(), tool()])
     expect(group?.kind === 'tools' && group.key).toBe(group?.kind === 'tools' && group.items[0]?.id)
   })
@@ -126,6 +126,7 @@ describe('groupTools (fiche 047)', () => {
       failed: 1,
       refused: 0,
       cancelled: 0,
+      lost: 0,
       cost: { amount: 0.0079, currency: 'bobcoins' }
     })
     expect(subagentsState([sub(cost(1)), sub(cost(1, 'USD'))]).cost).toBeUndefined()

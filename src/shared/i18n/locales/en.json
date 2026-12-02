@@ -118,7 +118,8 @@
       "restored_other": "{{count}} files restored to their state at that point.",
       "skipped_one": "{{count}} file changed since, left untouched.",
       "skipped_other": "{{count}} files changed since, left untouched.",
-      "banner": "New branch of “{{title}}”: the exchange above carries over, and the agent received it as context."
+      "banner": "New branch of “{{title}}”: the exchange above carries over, and the agent received it as context.",
+      "bannerFirst": "New branch of “{{title}}”: it starts over from its first message."
     },
     "edit": {
       "hint": "Starts a new conversation from this message",
@@ -142,12 +143,28 @@
       "refusal": "The agent declined to respond.",
       "maxTokens": "Response cut off: token limit reached.",
       "maxTurnRequests": "Stopped: maximum number of steps reached.",
-      "error": "Error: {{message}}",
+      "error": "The agent returned an error: “{{message}}”. Try again; if it comes back, the log (Settings › Diagnostics) says more.",
+      "stoppedUnresponsive": "You stopped the response; the agent no longer responded to “Stop”, so Bobine stopped it.",
+      "errorQuota": "Budget or quota used up at the model provider: “{{message}}”. Top it up, or choose another model, then send your message again.",
+      "retry": "Try again",
       "exited": "The agent stopped.",
       "exitedDetail": "The agent stopped. {{detail}}",
       "failed": "The agent couldn’t start.",
       "failedDetail": "The agent couldn’t start. {{detail}}",
       "diagnosticsLink": "Diagnostics",
+      "chooseModel": "Choose another model",
+      "chooseModelWait": "Available once the agent is ready.",
+      "chooseModelWaitTurn": "Available once the current reply ends.",
+      "carriesOver": "The model you choose carries over to your next conversations.",
+      "closed": {
+        "notOfferedOnly": "The model “{{wanted}}” was no longer offered.",
+        "missingOnly": "The model {{model}} wasn’t in the agent’s list.",
+        "settled": "Model settled.",
+        "notOffered": "The model “{{wanted}}” was no longer offered. Model chosen: {{name}}.",
+        "missing": "The model {{model}} wasn’t in the agent’s list. Model chosen: {{name}}."
+      },
+      "chooseModelNone": "Choose a model",
+      "modelChosen": "Model chosen: {{name}}",
       "appTools": {
         "iosPending": "Xcode project found in this folder. The agent only gets Bobine’s iOS tools (build, simulator) once it restarts.",
         "iosLive": "Xcode project found: Bobine’s iOS tools added to the conversation.",
@@ -166,6 +183,7 @@
       "underSecond": "< 1s",
       "seconds": "{{seconds}}s",
       "minutes": "{{minutes}}m {{seconds}}s",
+      "minutesOnly": "{{minutes}}m",
       "hours": "{{hours}}h {{minutes}}m",
       "title": "Turn duration: {{duration}}"
     }
@@ -206,6 +224,7 @@
       "default": "Reply to the agent…",
       "starting": "Starting the agent…",
       "busy": "Add a follow-up (sent when the response ends)…",
+      "busyModelToChoose": "Add a follow-up (sent once a model is chosen)…",
       "waiting": "Answer in the card above (⇧⇥), or add a follow-up…",
       "error": "The agent couldn’t start: write to try again",
       "exited": "Type to restart the agent…",
@@ -217,7 +236,8 @@
       "modelRefusedOnly": "Choose another model",
       "role": "Your request to {{role}}…",
       "roles_one": "Your request to the role…",
-      "roles_other": "Your request to the {{count}} roles…"
+      "roles_other": "Your request to the {{count}} roles…",
+      "modelChosen": "Try again, or write a new message"
     },
     "plan": {
       "placeholder": "Explore and plan with {{agent}}…",
@@ -249,6 +269,7 @@
       "chooseModel": "Choose a model first (Return)"
     },
     "failedToStart": "The agent couldn’t start.",
+    "startingReason": "The agent is starting: you can change this once it is ready.",
     "restart": "Restart",
     "pasted": {
       "size_one": "{{count}} line, {{chars}} characters",
@@ -270,7 +291,8 @@
       "completed": "done",
       "failed": "failed",
       "refused": "refused",
-      "cancelled": "interrupted"
+      "cancelled": "interrupted",
+      "lost": "tracking lost"
     },
     "image": {
       "alt": "Screenshot returned by the tool"
@@ -282,10 +304,12 @@
       "answer": "Response",
       "noWork": "The agent doesn’t share the subagent’s work, only its response.",
       "noAnswer": "Finished without a readable report: its session no longer moves and doesn’t end with a response. Its work can still be viewed.",
+      "followFailed": "Can’t follow it: the agent won’t reopen this subagent’s session, so how it ended is unknown. “View its work” tries again.",
       "work": "Its work",
       "nothingElse": "Nothing besides its response.",
       "loading": "Replaying its session…",
-      "showWork": "View its work"
+      "showWork": "View its work",
+      "details": "Details"
     },
     "subagents": {
       "title_one": "Subagent",
@@ -302,7 +326,9 @@
       "refused_other": "{{count}} refused",
       "cancelled_one": "{{count}} interrupted",
       "cancelled_other": "{{count}} interrupted",
-      "cost": "Cost of the subagents on this card"
+      "cost": "Cost of the subagents on this card",
+      "lost_one": "{{count}} tracking lost",
+      "lost_other": "{{count}} tracking lost"
     },
     "permission": {
       "cancelled": "Permission request cancelled",
@@ -478,9 +504,11 @@
       "deleted": "Deleted conversation",
       "byModel": "By model",
       "byProject": "By project",
-      "topConversations": "Conversations that used the most",
+      "topConversations": "Most active conversations",
       "columns": {
         "model": "Model",
+        "project": "Project",
+        "conversation": "Conversation",
         "turns": "Exchanges",
         "tokens": "Tokens in · out",
         "cost": "Cost",
@@ -720,7 +748,6 @@
       "modelSubtitle": "The agent isn’t signed in to this model’s provider.",
       "modelUnavailableSubtitle": "The agent says this model isn’t available.",
       "chooseModel": "Choose another model",
-      "toolsRan": "The agent had already started tools for this message: “Try again” runs it from the start.",
       "confirmToolsRan": "Tools already ran for this message; run them again?",
       "rerun": "Run again",
       "waitBrowser": "Finish signing in in your browser…",
@@ -732,7 +759,11 @@
       "keyHint": "Stored encrypted in the macOS Keychain; can be changed in Settings › Agents.",
       "subtitle": "{{agent}} needs you to sign in before you start.",
       "failed": "Sign-in failed: {{error}}",
-      "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider."
+      "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider.",
+      "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once.",
+      "modelChosen": "Model chosen: {{model}}",
+      "modelChosenSubtitle": "{{model}} didn’t answer. Try again to resend your message with this model.",
+      "changeModel": "Change model"
     },
     "runInTerminal": "Runs “{{command}}” in the terminal",
     "license": {
@@ -919,7 +950,8 @@
     "from": "↳ from “{{title}}”",
     "fromTitle": "Show the source conversation",
     "branchFrom": "↳ branch of “{{title}}”",
-    "branchFromTitle": "Show the original conversation"
+    "branchFromTitle": "Show the original conversation",
+    "branchMarkTitle": "Branch of “{{title}}”"
   },
   "conversationMenu": {
     "unpin": "Unpin",
@@ -966,7 +998,9 @@
     "authRequired": "sign-in needed",
     "authRequiredTip": "Refused because its provider isn’t signed in: you can pick it, but sign in first.",
     "authLikely": "likely",
-    "authLikelyTip": "Sign-in likely needed: a model from this provider was refused"
+    "authLikelyTip": "Sign-in likely needed: a model from this provider was refused",
+    "unavailable": "unavailable",
+    "quota": "quota used up"
   },
   "agentMenu": {
     "tip": "Agent: {{agent}}",
@@ -1283,7 +1317,8 @@
         "label": "Agents"
       },
       "none": "No agent installed.",
-      "ready": "Ready",
+      "ready": "Installed",
+      "signInNeeded": "Sign-in required",
       "missing": "Not installed: {{list}}.",
       "missingDiagnostics": "See Diagnostics",
       "capabilities": {
@@ -1334,7 +1369,7 @@
         "title": "Project commands",
         "none": "No commands in this folder.",
         "badge": "Project",
-        "intro": "One Markdown file per command in <code>{{dir}}</code> (<code>review.md</code> → <code>/review</code>): an optional <code>description:</code> / <code>hint:</code> header between <code>---</code>, the rest is the instructions. Shared with the team through git."
+        "intro": "One Markdown file per command in <path>{{dir}}</path> (<code>review.md</code> → <code>/review</code>): an optional <code>description:</code> / <code>hint:</code> header between <code>---</code>, the rest is the instructions. Shared with the team through git."
       },
       "none": "No personal commands.",
       "editLabel": "Edit {{name}}",
@@ -2077,6 +2112,8 @@
       "edit": "Edit",
       "copyLabel": "Copy {{name}} to {{agent}}",
       "copy": "Copy to {{agent}}",
+      "copyMenu": "Copy to another agent",
+      "copyMenuLabel": "Copy {{name}} to another agent",
       "copyExists": "{{agent}} already has a “{{name}}” server.",
       "removeLabel": "Delete {{name}}",
       "remove": "Delete",
@@ -2958,7 +2995,7 @@
     "list": {
       "clear": "New conversation, same agent and same folder",
       "compact": "Summarize the conversation to free up context",
-      "context": "Context used and usage",
+      "context": "Context used",
       "cost": "Conversation cost",
       "model": "Show or change the model",
       "mode": "Show or change the mode (agent, plan…)",
@@ -3436,7 +3473,8 @@
     },
     "step": "step {{elapsed}}",
     "stepStarted": "Current step started {{elapsed}} ago",
-    "silent": "Response in progress"
+    "silent": "Response in progress",
+    "nothingSince": "Nothing from the agent for {{elapsed}}"
   },
   "mentions": {
     "gitChanges": {
@@ -3632,7 +3670,8 @@
     "authExpired": "{{agent}} didn’t answer: sign-in expired.",
     "modelAuthRefused": "The {{model}} model didn’t answer: {{agent}} isn’t signed in to its provider.",
     "modelUnavailable": "The {{model}} model didn’t answer: {{agent}} says it isn’t available.",
-    "modelMissing": "{{agent}} picked the {{model}} model, which isn’t in its list of models. Choose a model: no message is sent until then.",
+    "modelMissing": "{{agent}} picked the {{model}} model, which isn’t in its list of models: no message is sent until a model is chosen.",
+    "modelMissingMidTurn": "{{agent}} picked the {{model}} model, which isn’t in its list of models: the next message will wait until a model is chosen.",
     "modelToChoose": "Choose a model first: {{model}} isn’t in the agent’s list.",
     "licenseAtPrompt": "{{name}} asks you to accept its license: send your message again, then accept it in the form that appears.",
     "workspaceMissing": "Working folder not found: {{folder}}",
@@ -3661,8 +3700,8 @@
     "notice": {
       "controlFailed": "Setting “{{name}}” not applied ({{value}}): {{error}}",
       "controlFailedKept": "Setting “{{name}}” not applied (“{{value}}”): this conversation keeps “{{current}}”.",
-      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”. Change the default model in Settings › Agents.",
-      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses the agent’s default model. Change the default model in Settings › Agents.",
+      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”.",
+      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”.",
       "controlNotOffered": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation uses “{{current}}”.",
       "controlNotOfferedNone": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation keeps the agent’s setting.",
       "modeFailed": "Starting mode not applied: {{error}}",
@@ -3673,7 +3712,9 @@
     "turnLimit": {
       "noReload": "The agent cannot reload its session: open a new session with the summary instead."
     },
-    "modelQuota": "The {{model}} model didn’t answer: its free quota with {{agent}} is used up."
+    "modelQuota": "The {{model}} model didn’t answer: its free quota with {{agent}} is used up.",
+    "modelChangedResent": "Model changed: {{model}}. Message resent.",
+    "modelChanged": "Model changed: {{model}}."
   },
   "ipc": {
     "unavailable": {
@@ -4759,7 +4800,12 @@
       "export": "Cap reached: {{limit}}",
       "held": "Your message is waiting for your approval:",
       "heldSent": "Your message was sent:",
-      "heldDropped": "Message not sent: stopped at the cap."
+      "heldDropped": "Message not sent: stopped at the cap.",
+      "heldWake": "Bobine is waking the agent: all tasks have replied.",
+      "heldApp": "Waiting for your approval:",
+      "heldAppSent": "Sent to the agent:",
+      "heldAppDropped": "Not sent: stopped at the cap.",
+      "heldQuote": "“{{text}}”"
     },
     "settings": {
       "title": "While the agent works",
@@ -4776,11 +4822,13 @@
       },
       "capAmount": {
         "label": "Amount",
-        "hint": "One amount, counted in the agent’s unit: Bobcoins for Bob, dollars for the others."
+        "hint": "One amount, counted in the agent’s unit: Bobcoins for Bob, dollars for the others.",
+        "unit": "$"
       },
       "capTokens": {
         "label": "Agent with no known amount",
-        "hint": "For an agent that doesn’t report its cost, the cap counts every token it reports, cache included, tallied at the end of each turn."
+        "hint": "For an agent that doesn’t report its cost, the cap counts every token it reports, cache included, tallied at the end of each turn.",
+        "unit": "tokens"
       }
     },
     "search": {
@@ -4898,7 +4946,9 @@
     "documents": "Documents",
     "discussionDocuments": "Chat documents",
     "thisDiscussion": "This chat",
-    "blocked": "blocked"
+    "blocked": "blocked",
+    "lost": "Tracking lost: {{count}}",
+    "followLost": "tracking lost"
   },
   "prTrack": {
     "title": "#{{number}} {{title}}",
@@ -5240,7 +5290,7 @@
   "scheduled": {
     "title": "Scheduled tasks",
     "intro": "When a task is due, Bobine opens a new conversation and sends the instruction. You are notified when it ends; the run is filed in the sidebar.",
-    "openOnly": "Tasks only run while Bobine is open. Missed runs (Mac asleep, app closed) are not replayed: at most one catch-up run.",
+    "openOnly": "Tasks only run while Bobine is open. Missed runs (Mac asleep, app closed) are not replayed one by one: a task set to catch up runs once, when Bobine is back.",
     "keepAwake": "During a run, “Prevent sleep” (Settings › General) keeps the Mac awake.",
     "new": "New task",
     "empty": "No scheduled tasks",
@@ -5505,25 +5555,25 @@
     "try": "Try it",
     "learn": "Show me how",
     "roundtable": {
-      "text": "A tricky question? Ask several models with <kbd>/roundtable</kbd>: they answer without seeing each other, then the conversation writes the synthesis."
+      "text": "A tricky question? Ask several models with <kbd>/roundtable</kbd>: they answer without seeing each other, then the conversation writes the synthesis"
     },
     "review": {
-      "text": "A big change? Have another agent or another model review it, from the Changes tab (<kbd>{{keys}}</kbd>)."
+      "text": "A big change? Have another agent or another model review it, from the Changes tab (<kbd>{{keys}}</kbd>)"
     },
     "restart": {
-      "text": "Not happy with a response? Hover your message: Edit or Try again starts over from there, in a new branch."
+      "text": "Not happy with a response? Hover your message: Edit or Try again starts over from there, in a new branch"
     },
     "quick": {
-      "text": "An idea on the go? <kbd>{{keys}}</kbd> opens Quick Entry from any app."
+      "text": "An idea on the go? <kbd>{{keys}}</kbd> opens Quick Entry from any app"
     },
     "help": {
-      "text": "The Bobine guide is one shortcut away: <kbd>{{keys}}</kbd>."
+      "text": "The Bobine guide is one shortcut away: <kbd>{{keys}}</kbd>"
     },
     "annotate": {
-      "text": "In the built-in browser, annotate the page where something is off: the agent gets your comments, with a screenshot."
+      "text": "In the built-in browser, annotate the page where something is off: the agent gets your comments, with a screenshot"
     },
     "device": {
-      "text": "See your page as on a phone: the Device button of the built-in browser changes the screen size and the theme."
+      "text": "See your page as on a phone: the Device button of the built-in browser changes the screen size and the theme"
     }
   },
   "homeAway": {
@@ -6432,7 +6482,7 @@
         }
       },
       "scheduled": {
-        "openOnly": "Tasks only run while Bobine is open. Missed runs (computer asleep, app closed) are not replayed: at most one catch-up run.",
+        "openOnly": "Tasks only run while Bobine is open. Missed runs (computer asleep, app closed) are not replayed one by one: a task set to catch up runs once, when Bobine is back.",
         "keepAwake": "During a run, “Prevent sleep” (Settings › General) keeps the computer awake."
       },
       "onboarding": {

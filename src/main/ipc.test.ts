@@ -569,6 +569,11 @@ describe('IPC', () => {
     expect(c.respondPermission).toHaveBeenCalledWith('c1', 'permission-1', 'allow')
     expect(c.respondPermission).toHaveBeenCalledWith('c1', 'permission-2', null)
     expect(c.setControl).toHaveBeenCalledWith('c1', 'mode', 'read-only')
+    // Revue UI 323 v3 : seul `choiceOnly: true` passe ; toute autre forme vaut « rien ».
+    await call('agent:setControl', 'c1', 'model', 'b', { choiceOnly: true, autre: 1 })
+    expect(c.setControl).toHaveBeenLastCalledWith('c1', 'model', 'b', { choiceOnly: true })
+    await call('agent:setControl', 'c1', 'model', 'b', { choiceOnly: 'oui' })
+    expect(c.setControl).toHaveBeenLastCalledWith('c1', 'model', 'b')
     expect(c.configure).toHaveBeenCalledWith('c1', { profileId: undefined, workspace: '/w' })
   })
 

@@ -1,13 +1,19 @@
 import { GitPullRequest } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentSettingsView, AgentSnapshot, ControlValue } from '@shared/agent'
+import type {
+  AgentSettingsView,
+  AgentSnapshot,
+  ControlValue,
+  SetControlOptions
+} from '@shared/agent'
 import { changesSummary } from '@shared/changes'
 import { contextBreakdown, type McpMeasure } from '@shared/context-breakdown'
 import { ipcErrorText } from '../../ipc-errors'
 import type { McpAgentView } from '@shared/mcp'
 import type { TranscriptState } from '@shared/transcript'
 import { composerView } from '../../composer-view'
+import { useRefusedModelPick } from '../composer/useRefusedModelPick'
 import { mcpKey, mcpStatus, testMcpServers, useMcpStatuses } from '../../mcp-status'
 import { platformFeatures } from '../../platform-features'
 import type { RunningEntry, RunningState } from '../../session-running'
@@ -35,7 +41,7 @@ export interface SessionTabData {
   /** Branche git du dossier (fiche 049). */
   gitBranch?: string | undefined
   running: RunningState
-  onSetControl: (id: string, value: ControlValue) => void
+  onSetControl: (id: string, value: ControlValue, options?: SetControlOptions) => void
   onRevealWorkspace: () => void
   /** Autres dossiers de la conversation (fiche 179). */
   additionalDirectories?: readonly string[] | undefined
@@ -155,7 +161,8 @@ export function SessionTab({
   data: SessionTabData
 }) {
   const { t } = useTranslation()
-  const view = composerView(data.snapshot)
+  // Nom de l’agent connu par son profil pendant le démarrage (chasse 1.4, n° 16).
+  const view = composerView(data.snapshot, data.settings)
   const finished = finishedTools(data.transcript)
   const appTools = useAppToolsTokens(conversationId, data.snapshot?.status)
   const { line: mcp, measure: measureMcp } = useMcpTokens(
@@ -169,6 +176,8 @@ export function SessionTab({
     () => contextBreakdown({ items, terminals, usage, appTools, mcp, memory }),
     [items, terminals, usage, appTools, mcp, memory]
   )
+  // Modèle refusé au message : la puce reste utilisable, même question que la carte (chasse 1.4).
+  const refusedPick = useRefusedModelPick(view.blocker, view.modelControl, data.onSetControl)
   const warn = (error: unknown) => data.onWarn(ipcErrorText(error))
   const foldersSupported = useFolderCapability(
     conversationId,
@@ -193,7 +202,8 @@ export function SessionTab({
         modelControl={view.modelControl}
         modeControl={view.modeControl}
         canSet={view.status === 'ready'}
-        onSetControl={data.onSetControl}
+        {...(view.status === 'needs-action' && refusedPick.refused ? { canSetModel: true } : {})}
+        onSetControl={refusedPick.pick}
         workspace={data.workspace}
         discussion={data.discussion}
         onRevealWorkspace={data.onRevealWorkspace}

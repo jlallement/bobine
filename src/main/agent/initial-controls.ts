@@ -250,7 +250,12 @@ function notOffered(
   return {
     type: 'notice',
     level: 'warning',
-    message: { key, params: { name: control.name, wanted, agent, ...(current ? { current } : {}) } }
+    message: {
+      key,
+      params: { name: control.name, wanted, agent, ...(current ? { current } : {}) }
+    },
+    // Modèle : le geste qui le change, la liste des modèles (chasse de la 1.4).
+    ...(model ? { action: 'choose-model' as const } : {})
   }
 }
 

@@ -4,6 +4,7 @@ import type { AgentSnapshot } from '@shared/agent'
 import type { CapPreferences, ConversationCap } from '@shared/cost-cap'
 import type { Preferences } from '@shared/preferences'
 import type { TurnControls } from './turn-controls'
+import { modelControl } from '@shared/models'
 
 /** Ce que la puce de consommation propose de plus (fiche 157). */
 export interface UsageActions {
@@ -48,6 +49,9 @@ export function useTurnGuards({
   const compactCommand = snapshot?.compactCommand
   const stalledMinutes = preferences?.stalledCommandMinutes ?? 3
   const memoryEnabled = preferences?.memoryEnabled ?? true
+  // Bouton « Choisir un autre modèle » des avis de modèle (chasse de la 1.4).
+  const model = modelControl(snapshot?.controls ?? [])
+  const toChoose = model && model.options.length > 0 ? model.currentMissing === true : undefined
   // Fonction des dialogues recréée à chaque rendu : lue au clic, sans refaire les contrôles.
   const openSettingsRef = useRef(openSettings)
   useEffect(() => {
@@ -72,6 +76,28 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
+            ...(toChoose !== undefined ? { modelChoice: { toChoose, ready, busy } } : {}),
+            ...(model
+              ? {
+                  model: {
+                    control: model,
+                    pick: (value: string) => {
+                      window.api.agent
+                        .setControl(conversationId, model.id, value)
+                        .catch((error: unknown) =>
+                          warn(error instanceof Error ? error.message : String(error))
+                        )
+                    }
+                  }
+                }
+              : {}),
+            retryLast: (text: string) => {
+              window.api.agent
+                .prompt(conversationId, text, [])
+                .catch((error: unknown) =>
+                  warn(error instanceof Error ? error.message : String(error))
+                )
+            },
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)
@@ -96,7 +122,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose, ready, model]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

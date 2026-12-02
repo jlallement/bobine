@@ -202,6 +202,16 @@ export interface AgentInfo {
 export type ControlValue = string | boolean
 
 /**
+ * Comment un réglage est changé (revue UI 323). `choiceOnly` : l'utilisateur a seulement choisi un
+ * autre modèle sur la carte d'un message refusé (ou par une puce) : ce n'est pas un accord pour
+ * renvoyer le message. Il repart d'office seulement si le modèle était indisponible et qu'aucun
+ * outil n'avait tourné ; sinon la carte reste, et « Réessayer » le renvoie.
+ */
+export interface SetControlOptions {
+  choiceOnly?: boolean
+}
+
+/**
  * Réglage de session exposé par l'agent : option de configuration ACP, ou modes ACP (contrôle `mode`).
  */
 export interface SessionControl {
@@ -255,6 +265,11 @@ export interface AgentCommand {
 
 export interface AgentSnapshot {
   status: AgentStatus
+  /**
+   * Arrêté (`exited`) parce qu'il ignorait « Stop » : voulu par l'utilisateur, « Arrêté », pas
+   * « planté » (chasse 1.4, n° 13).
+   */
+  stoppedByUser?: true
   info: AgentInfo
   /** Réglages de la session en cours (vide sans session). */
   controls: SessionControl[]
@@ -419,6 +434,11 @@ export interface ProfileSummary {
   roleExport?: RoleExportFormat
   /** Agent déclaré par l'utilisateur (fiche 141) : sa déclaration, pour la modifier. */
   custom?: CustomAgent
+  /**
+   * Une conversation de cet agent attend sa connexion (chasse 1.4) : Réglages › Agents le dit au
+   * lieu de « Installé ».
+   */
+  signInNeeded?: true
 }
 
 /** Session gardée par un agent, qu'on peut reprendre dans l'app (fiche 055). */
@@ -626,9 +646,16 @@ export type AgentEvent =
       topic?: string
       /** Fichier remis par « Annuler » (chasse 1.4, F8) : compté comme une modification. */
       restored?: RestoredFile
+      /** Bouton de l'avis : ouvrir la liste des modèles (chasse de la 1.4, fiche 314). */
+      action?: 'choose-model'
     }
   /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
   | { type: 'notice-withdrawn'; topic: string }
+  /**
+   * L'utilisateur a choisi un modèle (`name`) : l'avis de modèle à bouton est clos, sans bouton,
+   * avec ce choix (revue UI de la fiche 314).
+   */
+  | { type: 'model-chosen'; name: string }
   /**
    * Famille d'outils de l'app qui suit le dossier (projet Xcode, Android — fiche 241) : devenue
    * utile, l'agent ne l'a pas (`pending` : à redémarrer), l'a relue en cours de session (`live`),

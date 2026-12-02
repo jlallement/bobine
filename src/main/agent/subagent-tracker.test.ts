@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SubagentRun } from '@shared/subagent'
 import type { TranscriptItem } from '@shared/transcript'
 import type { SubagentCost } from './adapters'
-import { FOLLOW_MS, SubagentTracker } from './subagent-tracker'
+import { FOLLOW_FAILURES, FOLLOW_MS, SubagentTracker } from './subagent-tracker'
 import { SubagentMarker } from './subagent-marks'
 import { BOB_SUBAGENT_FORMAT } from './bob-subagents'
 import { OPENCODE_SUBAGENT_FORMAT } from './opencode-subagents'
+import { OPENCODE_SUBAGENT_STREAM } from './opencode-contract'
 
 /**
  * Le suivi ne lit que la marque posée par l'hôte (fiche 140) : les mises à jour passent d'abord par
@@ -485,14 +486,54 @@ describe('sous-agent lancé en arrière-plan (OpenCode 2, fiche 122)', () => {
       expect(t.follow.mock.calls.length).toBe(calls)
     })
 
-    it('relecture toujours en échec (session illisible) : fini sans rapport, borné', async () => {
+    it('relecture toujours refusée : suivi en échec, borné (chasse 1.4, F1)', async () => {
       const t = setupBackground([])
       t.follow.mockImplementation(async () => {
         throw new Error('session illisible')
       })
       start(t)
       await vi.advanceTimersByTimeAsync(3_600_000)
-      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number) }]])
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number), followFailed: true }]])
+      expect(t.follow).toHaveBeenCalledTimes(FOLLOW_FAILURES)
+    })
+
+    it('chasse 1.4, F1 : refus réel « does not belong to cwd », l’agent qui parle et relaie : jamais plus de N relectures', async () => {
+      // Le cas de la chasse : chaque relecture refusée, mais le parent parle hors tour (`nudge`) et
+      // le travail du sous-agent est relayé (`cardFor`) entre deux : 111 lancements en 18 min.
+      const t = setupBackground([])
+      const at: number[] = []
+      t.follow.mockImplementation(async () => {
+        at.push(Date.now())
+        throw new Error('Invalid params: session ses_fond does not belong to cwd: /tmp/projet')
+      })
+      start(t)
+      for (let i = 0; i < 120; i++) {
+        t.tracker.nudge()
+        t.tracker.cardFor({ id: 'ses_fond', parentId: 'ses_parent', depth: 1 })
+        await vi.advanceTimersByTimeAsync(10_000)
+      }
+      expect(FOLLOW_FAILURES).toBeLessThanOrEqual(5)
+      expect(t.follow.mock.calls.length).toBeLessThanOrEqual(FOLLOW_FAILURES)
+      expect(ended(t)).toEqual([['s1', { endedAt: expect.any(Number), followFailed: true }]])
+      // Attente croissante entre deux tentatives, même relancées par l'agent qui parle.
+      const gaps = at.slice(1).map((time, i) => time - (at[i] ?? 0))
+      for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeGreaterThanOrEqual(gaps[i - 1] ?? 0)
+      const calls = t.follow.mock.calls.length
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(t.follow.mock.calls.length).toBe(calls)
+    })
+
+    it('une relecture réussie remet le compte des refus à zéro', async () => {
+      const t = setupBackground([])
+      let n = 0
+      t.follow.mockImplementation(async () => {
+        n++
+        if (n % 3 === 0) return [tool('in_progress'), { ...tool('completed'), id: n + 10 }]
+        throw new Error('refus passager')
+      })
+      start(t)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(ended(t)).toEqual([])
     })
 
     it('outil figé « en cours » : borne plus longue, puis fini sans rapport', async () => {
@@ -645,5 +686,68 @@ describe('OpenCode 2.3.0 : rapport hors tour et travail relu (fiche 232)', () =>
     t.tracker.nudge()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(t.follow).not.toHaveBeenCalled()
+  })
+})
+
+describe('sous-agent déplacé dans un worktree (chasse 1.4, F1)', () => {
+  /** L'appel relayé de l'essai réel du 2026-12-02 (OpenCode 2.3.0), sans la marque. */
+  const moved = (directory: string): SessionUpdate => ({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'ses_fond:call_move',
+    status: 'completed',
+    content: [
+      {
+        type: 'content',
+        content: { type: 'text', text: JSON.stringify({ sessionID: 'ses_fond', directory }) }
+      }
+    ],
+    rawOutput: {
+      metadata: {
+        toolCalls: [{ tool: 'opencode.session_move', status: 'completed', input: { directory } }],
+        truncated: false
+      }
+    }
+  })
+
+  it('relu dans le dossier annoncé par le déplacement, et la carte le garde (« Voir son travail »)', async () => {
+    vi.useFakeTimers()
+    try {
+      const events: [string, SubagentRun][] = []
+      const follow = vi.fn(async () => [{ kind: 'agent', id: 1, text: 'Fini.' } as TranscriptItem])
+      const tracker = marked(
+        new SubagentTracker({
+          emit: (id, run) => events.push([id, run]),
+          replay: true,
+          background: (update) =>
+            update.sessionUpdate === 'tool_call_update' &&
+            (update.rawOutput as { metadata?: { status?: string } } | undefined)?.metadata
+              ?.status === 'running',
+          movedTo: OPENCODE_SUBAGENT_STREAM.movedTo,
+          follow
+        })
+      )
+      tracker.note({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 's1',
+        title: 'subagent',
+        status: 'in_progress',
+        rawInput: { agent: 'general', description: 'Worktree', prompt: 'Va dans le worktree' }
+      })
+      tracker.note({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 's1',
+        status: 'completed',
+        rawOutput: { metadata: { sessionID: 'ses_fond', status: 'running', truncated: false } }
+      })
+      const child = { id: 'ses_fond', parentId: 'ses_parent', depth: 1, title: 'Worktree' }
+      expect(tracker.cardFor(child, moved('/tmp/essai-a'))).toBe('s1')
+      tracker.settle()
+      expect(events).toContainEqual(['s1', { cwd: '/tmp/essai-a' }])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(follow).toHaveBeenCalledWith('ses_fond', '/tmp/essai-a')
+      expect(follow).not.toHaveBeenCalledWith('ses_fond')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

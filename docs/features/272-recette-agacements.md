@@ -394,6 +394,7 @@ content-search,draft-discard}.ts`, `main/git/{git-queue,repo}.ts`, `main/ipc.ts`
   coordonnées ne protège rien (comportement d'avant). Effet de bord voulu : le `title` du barré
   n'est plus mis de côté sous le pointeur immobile ; l'essai e2e `links` (pointeur écarté, puis
   lecture du `title`) reste valable, non relancé en local (ADR-0069). `./scripts/verify` : 0.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 17 : « sans totaux » (pied du tour, puce du titre) : jargon, devient « sans compte de lignes ». Essais : `LineTotals.test.tsx`, `TurnSummary.test.tsx`, `locales.test.ts`.
 
 ## Reste
 

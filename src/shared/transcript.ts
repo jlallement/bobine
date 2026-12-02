@@ -57,7 +57,9 @@ import { userMessageFields } from './user-message'
 import { reduceRoleRequest, type RoleRequest } from './role-request'
 import {
   reduceAppTools,
+  reduceModelChosen,
   reduceNotice,
+  turnErrorNotice,
   withoutTopic,
   withoutRefusal,
   type TranscriptNotice
@@ -73,7 +75,7 @@ import { withCompactionDone, withUsageUpdate } from './context-estimate'
 import { keptOnReset, withSentEntry } from './transcript-kept'
 import { backgroundWork, lateMark, stampReplies, turnStart, withoutBackground } from './turn-stamps'
 export { withSubagentWork } from './subagent'
-import { closeBackground, closeUnfinishedTools } from './transcript-closing'
+import { closeBackground, closeUnfinishedTools, pauseTurnPlan } from './transcript-closing'
 export { settleTranscript } from './transcript-closing'
 
 export type TranscriptItem =
@@ -193,6 +195,8 @@ export type TranscriptItem =
       /** Fichiers remis dans leur état d'alors, et ceux laissés tels quels (modifiés depuis). */
       restored: number
       skipped: number
+      /** Branche du premier message : rien n'est repris au-dessus (chasse 1.4, n° 10). */
+      first?: true
     }
   /** Conversation fille lancée depuis celle-ci (fiche 097) : ancre de la carte « Sous-tâches ». */
   | ({ kind: 'child-started'; id: number } & Children.ChildStart)
@@ -381,8 +385,9 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
     }
     case 'turn-end': {
       // Chaque tour est compté (fiche 109), même sans jetons : son coût peut venir d'ailleurs.
+      const stopped = event.stopReason === 'cancelled' ? pauseTurnPlan(state) : state
       const counted = {
-        ...withoutCancelling(withoutRefusal(state)),
+        ...withoutCancelling(withoutRefusal(stopped)),
         usage: endTurn(state.usage ?? {}, event.usage, event.at)
       }
       const ended = compactionReply(
@@ -405,17 +410,18 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return closeUnfinishedTools(markResent(state, false), true)
     case 'turn-error':
       return push(
-        closeUnfinishedTools(withEndedTurn(withoutCancelling(withoutRefusal(state))), true),
-        {
-          kind: 'notice',
-          level: 'error',
-          message: { key: 'transcript.notice.error', params: { message: event.message } }
-        }
+        closeUnfinishedTools(
+          withEndedTurn(withoutCancelling(withoutRefusal(pauseTurnPlan(state)))),
+          true
+        ),
+        turnErrorNotice(event.message)
       )
     case 'notice':
       return reduceNotice(state, event)
     case 'notice-withdrawn':
       return withoutTopic(state, event.topic)
+    case 'model-chosen':
+      return reduceModelChosen(state, event.name)
     case 'app-tools':
       return reduceAppTools(state, event)
     case 'usage-report':
@@ -636,10 +642,14 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
         // Les outils du tour interrompu n'aboutiront plus, ni les sous-agents en arrière-plan ; le
         // tour est compté, comme un tour en échec (fiche 139, comme le journal de la fiche 130).
         const closed = closeUnfinishedTools(closeBackground(withEndedTurn(kept)))
-        const message = haltMessage(status, detail)
+        // Arrêté sur « Stop » (agent figé) : voulu, un avis gris, pas une erreur (chasse 1.4).
+        const asked = status === 'exited' && event.snapshot.stoppedByUser
+        const message = asked
+          ? { key: 'transcript.notice.stoppedUnresponsive' as const }
+          : haltMessage(status, detail)
         return push(
           { ...closed, halted: { status, detail } },
-          { kind: 'notice', level: 'error', message }
+          { kind: 'notice', level: asked ? 'info' : 'error', message }
         )
       }
       return kept.halted ? { ...kept, halted: undefined } : kept

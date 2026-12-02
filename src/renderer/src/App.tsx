@@ -70,7 +70,7 @@ import { TurnControlsContext } from './turn-controls'
 import { GlobalRulesContext, type GlobalRules } from './components/thread/global-rules'
 import { ProfileNotices, ReadOnlyGate } from './components/common/Profile'
 import { modelControl } from '@shared/models'
-import { welcomeShown } from './welcome-shown'
+import { welcomeNotices, welcomeShown } from './welcome-shown'
 import { worktreeSetupActions } from './worktree-setup-actions'
 
 // eslint-disable-next-line max-lines-per-function, complexity -- décision 4 de la fiche 089 : hooks dédiés, dialogues à part ; le reste est le JSX de la fenêtre, à découper si App grossit
@@ -90,7 +90,7 @@ export function App() {
   const quota = useActiveQuota(snapshot?.info.profileId)
   const transcript = c.active?.transcript ?? { items: [], nextId: 1 }
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const empty = welcomeShown(transcript.items, onboarding.visible)
+  const empty = welcomeShown(transcript.items)
   // Conversation enregistrée, fil pas encore arrivé : jamais l'accueil, onglets posés (fiche 319).
   const threadLoading = useThreadLoading(!c.active && c.activeSummary?.draft !== true)
   // Titre de la barre : seulement pour une conversation de l'historique (pas un brouillon).
@@ -543,25 +543,30 @@ export function App() {
                     onNewConversation={() => c.create()}
                   />
                 ) : empty ? (
-                  <Welcome
-                    loading={threadLoading}
-                    discussion={discussion}
-                    requestedOnly={
-                      activeProfile?.writesWithoutAsking ? activeProfile.label : undefined
-                    }
-                    userName={prefs?.userName ?? ''}
-                    asideCard={asideCard}
-                    composer={composer}
-                    welcomeHint={snapshot?.info.welcomeHint}
-                    fill={(text) => composerInbox.fill(text)}
-                    onboarding={onboarding}
-                    configure={c.configure}
-                    workspace={c.activeSummary?.workspace ?? ''}
-                    onShowTerminal={panel.showTerminal}
-                    modelControl={modelControl(snapshot?.controls ?? [])}
-                    onSetControl={c.setControl}
-                    {...home}
-                  />
+                  // Avis d'une conversation sans message, sur l'accueil : leurs boutons agissent
+                  // comme dans le fil (chasse de la 1.4).
+                  <TurnControlsContext.Provider value={guards.turnControls}>
+                    <Welcome
+                      notices={welcomeNotices(transcript.items)}
+                      loading={threadLoading}
+                      discussion={discussion}
+                      requestedOnly={
+                        activeProfile?.writesWithoutAsking ? activeProfile.label : undefined
+                      }
+                      userName={prefs?.userName ?? ''}
+                      asideCard={asideCard}
+                      composer={composer}
+                      welcomeHint={snapshot?.info.welcomeHint}
+                      fill={(text) => composerInbox.fill(text)}
+                      onboarding={onboarding}
+                      configure={c.configure}
+                      workspace={c.activeSummary?.workspace ?? ''}
+                      onShowTerminal={panel.showTerminal}
+                      modelControl={modelControl(snapshot?.controls ?? [])}
+                      onSetControl={c.setControl}
+                      {...home}
+                    />
+                  </TurnControlsContext.Provider>
                 ) : (
                   <>
                     <ConversationOutline

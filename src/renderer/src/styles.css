@@ -727,6 +727,13 @@ html.native-frame .side-panel-head.with-lights {
   white-space: nowrap;
 }
 
+/* Marque d'une branche : ne se coupe pas, le titre se coupe avant elle. */
+.main-title-mark {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .main-title-chevron {
   flex-shrink: 0;
   color: var(--muted);
@@ -753,6 +760,12 @@ html.native-frame .side-panel-head.with-lights {
 
 span.main-title-origin {
   cursor: default;
+}
+
+/* Origine d'une branche sans la place d'en dire le début (`useOriginFit`, mesurée) : cachée, la
+   marque « · branche » la dit dans son infobulle ; la barre latérale y ramène. */
+.main-title-origin[data-hidden] {
+  display: none;
 }
 
 button.main-title-origin:hover {
@@ -787,13 +800,15 @@ button.main-title-origin:hover {
   color: var(--text);
 }
 
-.icon-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled, [aria-disabled='true']),
 .icon-button[data-state='open'] {
   background: var(--surface-3);
   color: var(--text);
 }
 
-.icon-button:disabled {
+/* Grisé avec sa raison (`aria-disabled`, relecture I6) : même aspect que `disabled`, au survol aussi. */
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
   opacity: 0.4;
 }
 
@@ -844,11 +859,64 @@ button.main-title-origin:hover {
 /* ===== Accueil ===== */
 
 .welcome {
+  /* Repère des avis posés par-dessus (chasse de la 1.4) ; rien d'autre n'est placé. */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding-bottom: 12vh;
+}
+
+/* Avis d'une conversation qui n'a que des avis (chasse de la 1.4) : à la place de la salutation,
+   au-dessus de la saisie, sans rien déplacer. Empilés vers le haut ; trop nombreux, ils défilent
+   dans leur zone. La salutation garde sa place, invisible : la saisie ne bouge pas. */
+.welcome-notices {
+  position: absolute;
+  /* Mêmes bords que le cadre de la saisie, qui déborde de la colonne de --composer-overhang ; à
+     droite, la place de la barre de défilement (6 px, toujours réservée) en plus : les cartes ne
+     passent jamais dessous (revue UI de la 314). */
+  left: calc(var(--column-gutter) - var(--composer-overhang));
+  right: calc(var(--column-gutter) - var(--composer-overhang) - 6px);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.welcome-notices::-webkit-scrollbar {
+  width: 6px;
+}
+.welcome-notices::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.welcome-notices::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Avis au-dessus ou au-dessous, à lire en faisant défiler : ce bord de la zone s'estompe. */
+.welcome-notices.more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 32px);
+}
+.welcome-notices.more-below {
+  mask-image: linear-gradient(to top, transparent, #000 32px);
+}
+.welcome-notices.more-above.more-below {
+  mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+.welcome-notices-stack {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome.has-notices .greeting {
+  visibility: hidden;
 }
 
 /* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre
@@ -2113,9 +2181,11 @@ tr.diff-selected td {
 
 /*
  * Carte pas encore armée (400 ms après son apparition ou un défilement fait par l'utilisateur,
- * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris.
+ * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris. Seules les
+ * cartes qui s'arment (`armable`) : les autres (questions, plan à valider) n'avaient jamais
+ * `data-armed`, et leurs boutons paraissaient désactivés pour toujours (chasse 1.4, n° 11).
  */
-.permission-card:not([data-armed]) .pc-actions .btn {
+.permission-card.armable:not([data-armed]) .pc-actions .btn {
   opacity: 0.55;
   cursor: default;
 }
@@ -2951,6 +3021,28 @@ a.btn {
   white-space: pre-wrap;
 }
 
+/*
+ * Avis à actions (chasse 1.4, revue UI) : le texte garde une largeur de lecture ; faute de place,
+ * les actions passent dessous, à droite, au lieu de réduire le texte à une colonne de mots.
+ */
+.notice:has(.notice-action) {
+  flex-wrap: wrap;
+}
+.notice:has(.notice-action) > .notice-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.notice-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  margin-left: auto;
+}
+.notice-actions .notice-action {
+  margin-left: 0;
+}
+
 .notice svg {
   flex-shrink: 0;
   margin-top: 2px;
@@ -3115,10 +3207,10 @@ a.btn {
 }
 
 /*
- * Repli de la barre quand la place manque (fiche 092), niveau décidé par `useBarFold` : la capture
- * passe dans le menu de 📎 (1), la consommation garde son anneau (2), le mode son icône (3). Aucune
- * puce ne rétrécit, sauf en dernier le modèle (jusqu'à `--model-min`), puis l'agent, qui peut ne
- * garder que son chevron. Au niveau 4 (conversation très étroite), la barre passe sur deux lignes.
+ * Repli de la barre quand la place manque (fiche 092), étapes décidées par `useBarFold` à la place
+ * mesurée (`data-fold`) : la capture passe dans le menu de 📎, la consommation garde son anneau, les
+ * réglages de la session passent sous 📎, l'agent garde son icône, le mode la sienne ; le modèle ne
+ * rétrécit qu'en dernier (jusqu'à `--model-min`). Faute de mieux, deux lignes (`data-wrapped`).
  */
 .composer-bar > *,
 .composer-bar-end > * {
@@ -3171,21 +3263,21 @@ a.btn {
   min-width: 0;
 }
 
-.composer-bar:not([data-fold='0']) .capture-chip,
-.composer-bar:is([data-fold='2'], [data-fold='3'], [data-fold='4'], [data-fold='5']) .usage-percent,
-.composer-bar:is([data-fold='3'], [data-fold='4'], [data-fold='5']) .mode-chip .chip-label,
-.composer-bar:not([data-no-capture]):is([data-fold='4'], [data-fold='5']) > .session-settings-slot,
-.composer-bar:is([data-fold='4'], [data-fold='5']) > .roundtable-toggle-slot {
+.composer-bar[data-fold~='capture'] .capture-chip,
+.composer-bar[data-fold~='percent'] .usage-percent,
+.composer-bar[data-fold~='mode'] .mode-chip .chip-label,
+.composer-bar:not([data-no-capture])[data-fold~='options'] > .session-settings-slot,
+.composer-bar[data-fold~='options'] > .roundtable-toggle-slot {
   display: none;
 }
 
-/* Réglages de la session : leur bouton, à sa place (caché au niveau 4, dans le menu de 📎). */
+/* Réglages de la session : leur bouton, à sa place (étape `options` : dans le menu de 📎). */
 .session-settings-slot {
   display: inline-flex;
 }
 
 /*
- * Bouton du tour de table : à sa place, caché au niveau 4 sur toutes les plateformes. Avec la
+ * Bouton du tour de table : à sa place, caché à l'étape `options` sur toutes les plateformes. Avec la
  * capture d'écran, il passe dans le menu de 📎 ; sans elle (Linux, Windows : 📎 reste un bouton
  * simple), il disparaît de la barre et `/roundtable` reste le chemin (GitHub, Linux à 760 px).
  */
@@ -3194,16 +3286,16 @@ a.btn {
 }
 
 /* Deux lignes : les outils, puis consommation, modèle, agent et envoi (à droite). */
-.composer-bar[data-fold='5'] {
+.composer-bar[data-wrapped] {
   flex-wrap: wrap;
   row-gap: 4px;
 }
 
-.composer-bar[data-fold='5'] > .composer-bar-end {
+.composer-bar[data-wrapped] > .composer-bar-end {
   flex-basis: 100%;
 }
 
-.composer-bar[data-fold='5'] .send-button {
+.composer-bar[data-wrapped] .send-button {
   margin-left: auto;
 }
 
@@ -3360,6 +3452,8 @@ a.btn {
 .link-button {
   color: var(--accent);
   font-weight: 500;
+  /* Anneau de focus aux coins arrondis, comme les autres boutons (revue UI de la chasse 1.4). */
+  border-radius: var(--radius-sm);
 }
 
 .link-button:hover {
@@ -3391,6 +3485,11 @@ a.btn {
   font-size: 13.5px;
   color: var(--text);
   animation: menu-in 0.12s ease-out;
+}
+
+/* Menu ouvert depuis une fenêtre (Réglages) : au-dessus d'elle (`.dialog`, z-index 61). */
+.menu.menu-over-dialog {
+  z-index: 62;
 }
 
 @keyframes menu-in {
@@ -3539,11 +3638,69 @@ a.btn {
 
 /* Liste des modèles (fiche 092) : en-tête et recherche fixes, la liste défile dessous. */
 .menu.model-menu {
+  /* Un seul réglage du fondu pour toute liste de modèles (revue v5 de la fiche 323) ; la liste
+     est coupée à mi-ligne (`useHalfRowCut`) pour qu'on devine la suite sous le dégradé. */
+  --model-list-fade: 24px;
+  /* Le dégradé ne couvre pas tout : la demi-ligne coupée reste lisible. */
+  --model-list-fade-end: color-mix(in srgb, var(--glass-menu) 70%, transparent);
   display: flex;
   flex-direction: column;
   width: 320px;
   max-height: min(440px, var(--radix-popover-content-available-height, 440px));
   overflow: hidden;
+}
+
+/* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
+   gouttière (elle ne recouvre jamais une pastille). */
+.model-list-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.model-list-wrap::before,
+.model-list-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 12px;
+  height: var(--model-list-fade);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms;
+  z-index: 1;
+}
+.model-list-wrap::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap[data-fade-top]::before,
+.model-list-wrap[data-fade-bottom]::after {
+  opacity: 1;
+}
+.model-list {
+  scrollbar-gutter: stable;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-list-wrap::before,
+  .model-list-wrap::after {
+    transition: none;
+  }
 }
 
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de
@@ -3719,8 +3876,14 @@ a.btn {
 /* Repère d'une branche (fiche 125) : jamais coupé, même quand le titre l'est. */
 .history-fork {
   display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex-shrink: 0;
   color: var(--muted);
+}
+
+.history-fork-text {
+  font-size: 12px;
 }
 
 /* Non lu (fiche 125) : un seul signal, le titre en gras et en couleur pleine. */
@@ -8444,6 +8607,10 @@ select.settings-input:disabled {
   font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
   resize: vertical;
+  /* Haute comme son texte, lignes repliées comprises : jamais une ligne coupée (chasse 1.4). */
+  field-sizing: content;
+  min-height: calc(3lh + 20px);
+  max-height: calc(16lh + 20px);
 }
 .msg-user-edit:focus {
   outline: none;
@@ -8929,6 +9096,15 @@ select.settings-input:disabled {
   font-size: 11.5px;
   word-break: break-all;
 }
+/* Commandes du projet : les mots du format restent entiers, seul le chemin se coupe (chasse 1.4). */
+.commands-intro code {
+  word-break: normal;
+  white-space: nowrap;
+}
+.commands-intro code.commands-path {
+  white-space: normal;
+  word-break: break-all;
+}
 /* Outils de Bobine (fiche 099) : une carte par famille, repliée ; dépliée, les noms des outils. */
 .app-tool-families {
   list-style: none;
@@ -9309,6 +9485,10 @@ select.settings-input:disabled {
 /* L'agent attend l'utilisateur : bobine immobile, estompée. */
 .working.waiting .working-icon {
   opacity: 0.7;
+}
+/* L'agent se tait : la roue de l'app, neutre (pas l'accent de l'attente de l'utilisateur). */
+.working-icon.quiet {
+  color: var(--muted);
 }
 .working-label {
   min-width: 0;
@@ -11758,12 +11938,19 @@ html.about-page body {
 }
 
 /* Place gardée d'une puce qui arrive (fiche 185, F11) : même hauteur, sans contenu. */
+/* Place d'une puce qui arrive (démarrage) : son dernier texte grisé, jamais une pastille vide. */
 .chip-placeholder {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 22px;
   margin: 4px 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 /* Raccourci dans l'infobulle (fiche 185, P9) : après le nom, plus discret. */

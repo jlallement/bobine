@@ -158,3 +158,7 @@ ajouter à `docs/acp.md` ni à la matrice de `docs/agents.md` (fonction généri
   format français (`2,00 $`) et échouait en `--lang en`, où l'app écrit bien « Cap: $2.00 ». Le
   texte attendu est maintenant construit avec `L('scheduled.cap')` et le format monétaire de la
   langue des essais (`Intl.NumberFormat`, comme `formatCap`). Rien de changé dans l'app.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 15 : « ne sont pas rejouées : au plus un rattrapage » se contredisait ; « ne sont pas rejouées une à une : une tâche réglée pour les rattraper s'exécute une seule fois, au retour ». Essai : `locales.test.ts`.
+- 2026-12-02 — Chasse technique de la 1.4 : « Arrêtée au plafond » seulement si le plafond a
+  vraiment arrêté le tour (carte `interrupted`) ; un tour allé au bout qui a dépassé le plafond
+  est « Terminée ». Détail dans la fiche 317.

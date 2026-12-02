@@ -95,12 +95,37 @@ function unavailableModel(
   const model = currentModel(controls)
   // Quota gratuit épuisé (fiche 267) : le modèle de la session, que le message ne nomme pas.
   if (rule.quota?.test(message.trim())) return model ? { ...model, quota: true } : undefined
+  // Indisponible sans être nommé (chasse 1.4, F4) : le modèle de la session, de même.
+  if (rule.unnamed?.test(message.trim())) return model
   const named = rule.pattern.exec(message)?.[1]
   if (named) return model?.id === named ? model : undefined
   // Nommé sans fournisseur (E6) : le nom entier, après le dernier « / » du modèle de la session.
   const bare = rule.unqualified?.exec(message.trim())?.[1]
   const tail = model?.id.slice(model.id.lastIndexOf('/') + 1)
   return bare && tail === bare ? model : undefined
+}
+
+/**
+ * Ligne du fil (spec v5 de la fiche 323) : le modèle choisi sur la carte d'un modèle refusé ;
+ * `resent` : renvoyé d'office (indisponible sans outil, état 7), sinon « Réessayer », « Relancer »
+ * ou un nouveau message l'ont fait partir (état 6).
+ */
+export function modelChangedNotice(
+  controls: readonly SessionControl[],
+  resent: boolean
+): AgentEvent {
+  const control = modelControl(controls)
+  const name =
+    control?.options.find((o) => o.value === control.currentValue)?.name ??
+    String(control?.currentValue ?? '')
+  return {
+    type: 'notice',
+    level: 'info',
+    message: {
+      key: resent ? 'agentHost.modelChangedResent' : 'agentHost.modelChanged',
+      params: { model: name }
+    }
+  }
 }
 
 /** Avis du fil à la place de l'erreur brute (traduit à l'affichage, ADR-0014). */
@@ -152,6 +177,28 @@ export class TurnAuth {
    * Le réglage changé pendant la carte d'un tour refusé est-il le modèle (fiche 210) ? Alors le
    * message refusé repart aussitôt avec le nouveau modèle, dans la même session.
    */
+  /**
+   * Un modèle choisi renvoie-t-il le message d'office (revue UI 323) ? Seulement s'il était
+   * indisponible et qu'aucun outil n'avait tourné : rien n'est relancé sans accord.
+   */
+  static resendsOnChoice(blocker: AgentBlocker | undefined): boolean {
+    return blocker?.kind === 'auth' && blocker.model?.unavailable === true && !blocker.toolsRan
+  }
+
+  /**
+   * Carte d'un modèle refusé au message (indisponible, quota) dont le modèle de la session a changé
+   * depuis : « Réessayer » le renvoie tel quel, sans relancer l'agent (revue UI 323).
+   */
+  static modelChanged(
+    blocker: AgentBlocker | undefined,
+    controls: readonly SessionControl[]
+  ): boolean {
+    if (blocker?.kind !== 'auth' || !blocker.atTurn || !blocker.model) return false
+    if (!blocker.model.unavailable && !blocker.model.quota) return false
+    const current = modelControl(controls)?.currentValue
+    return current !== undefined && current !== blocker.model.id
+  }
+
   static retriesWithModel(
     blocker: AgentBlocker | undefined,
     controls: readonly SessionControl[],
@@ -193,6 +240,11 @@ export class TurnAuth {
     const turn = this.take(blocker)
     this.resent = turn
     return turn
+  }
+
+  /** Un message attend son renvoi (session rouverte sur un modèle à choisir, fiche 314). */
+  get waiting(): boolean {
+    return this.pending !== undefined
   }
 
   expect(turn: BlockedTurn | undefined): void {

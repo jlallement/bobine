@@ -561,7 +561,7 @@ export function PermissionView({
   const agentName = agent?.name ?? t('toolCall.permission.theAgent')
   return (
     <div
-      className="permission-card"
+      className="permission-card armable"
       ref={card}
       data-testid="permission"
       data-awaiting=""

@@ -72,12 +72,13 @@ export async function failuresVisibleSuite(scheme) {
         await ui.click(ui.$('stop'))
         await ui.waitFor(`!!${ui.$('restart')}`, 25000)
         await sleep(1000)
+        // Arrêt demandé (chasse 1.4) : un seul avis, gris, pas une erreur.
         const stopped = await ui.ev(
-          `[...document.querySelectorAll('.notice-error')].filter((n) => n.innerText.includes(${JSON.stringify(L('agentHost.exit.unresponsive'))})).length`
+          `[...document.querySelectorAll('.notice')].filter((n) => n.innerText.includes(${JSON.stringify(L('transcript.notice.stoppedUnresponsive'))})).map((n) => n.classList.contains('notice-error'))`
         )
         check(
-          stopped === 1,
-          `agent figé qui ignore Stop et SIGTERM : arrêté, un seul avis clair (${stopped})`
+          stopped.length === 1 && !stopped[0],
+          `agent figé qui ignore Stop et SIGTERM : arrêté, un seul avis, pas en erreur (${JSON.stringify(stopped)})`
         )
         await ui.send('/scenario streaming-texte')
         await ui.ready()

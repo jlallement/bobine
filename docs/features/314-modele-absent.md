@@ -145,3 +145,114 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   `agent-host-session-requests.ts` et `agent-host-incoming.ts`) : la découpe de 1.4 remplace la
   mienne (`session-requests.ts`, supprimé) ; les lignes de la fiche 314 dans `agent-host.ts`
   (relevés, `assertChosen`, file retenue, réponse tardive) sont reportées telles quelles.
+- 2026-12-02 : chasse technique de la 1.4, **M1** : le message refusé au tour faute de connexion
+  (D10), renvoyé à la réouverture de la session (`applySession` puis `resendBlocked`), partait sans
+  regarder le modèle, alors que `prompt`, `sendNow`, `flushQueue` et `flushLateAnswer` le
+  vérifient. Si la session rouverte annonce un modèle absent de ses options, le message est
+  désormais retenu (`turnAuth.expect`, `TurnAuth.waiting`) et l'hôte passe à « prêt » : la puce
+  « Modèle à choisir » s'ouvre, tout autre message est refusé, et dès qu'un modèle est choisi (par
+  l'utilisateur ou par l'agent, `modelChosen`) le message retenu part une fois, avant la file.
+  Scénario `modele-absent-apres-connexion` (option `models.afterLogin` de l'agent factice : le
+  modèle de la session rouverte après la connexion). Essai
+  `agent-host-model-missing-resend.test.ts`, rouge sur `f1d51651` (le message partait pendant la
+  réouverture, l'hôte était « occupé ») puis vert ; le cas sans modèle absent repart comme avant.
+- 2026-12-02 : contre-revue de la chasse 1.4, réserve de M1 : le message retenu ne vivait que
+  dans `turnAuth`. « Relancer » (`Manager.restart`) le passe désormais au nouvel hôte
+  (`takeHeldTurn`, `restoreHeldTurn`) : renvoyé à l'ouverture de la session, ou retenu encore si
+  le modèle reste à choisir. Le message garde ses blocs d'origine (contexte, pièces jointes) et
+  n'apparaît pas deux fois dans le fil, ce qu'une remise en file (`takeQueued`, texte seul)
+  n'aurait pas permis. `restartable` (relance automatique, fiche 296) refuse tant qu'il attend.
+  Le scénario `modele-absent-apres-connexion` propose après la connexion un seul modèle
+  (`afterLoginOptions`) : celui de la conversation n'y est plus, l'app ne peut pas le remettre.
+  Essai `agent-host-model-missing-resend.test.ts` (« Relancer »), rouge sur `204e8958` pour
+  `restartable` puis pour la perte du message, vert ensuite.
+- 2026-12-02 : chasse de la 1.4, deux défauts de l'avis de modèle, corrigés sur `1.4-314-fix` :
+  - **texte faux** : l'avis d'un modèle retenu plus proposé (fiche 266) disait « Changez le modèle
+    par défaut dans Réglages › Agents », réglage qui n'existe pas (le « défaut » est le dernier
+    modèle choisi dans la puce, retenu par profil). Il dit désormais de choisir un autre modèle
+    dans la liste des modèles, que les prochaines conversations reprendront ; cet avis et celui du
+    modèle absent portent un bouton « Choisir un autre modèle » qui ouvre la liste (action
+    `choose-model` de l'avis, `modelPick` des contrôles du tour) ;
+  - **décision changée : un avis seul ne remplace plus l'accueil.** Avant cette fiche, tout avis
+    faisait passer l'accueil au fil (`items.length === 0`) ; la correction de l'e2e (2026-12-01)
+    n'avait gardé l'accueil que pendant celui du premier lancement, et ce journal disait « l'avis
+    se voit dans le fil une fois l'accueil fini ». À l'usage (Qwen3 32B choisi, agent relancé sans
+    lui, nouvelle discussion), l'accueil disparaissait derrière un avis : plus de suggestions ni
+    de zone de dépôt pour une conversation où rien n'a encore été dit. Décision : tant qu'une
+    conversation n'a que des avis, l'accueil reste, avis au-dessus de la zone de saisie, partout
+    (avis de la 314 compris) ; dès le premier message, le fil, avis à leur place chronologique.
+    Les avis sont posés par-dessus la place de la salutation (masquée, elle garde sa place) : la
+    saisie ne bouge ni quand un avis arrive ni quand il part ; trop nombreux pour la place, ils
+    défilent dans leur zone (`WelcomeNotices`), qui part de son bas : le dernier avis se lit en
+    entier au-dessus de la saisie, et le bord derrière lequel il reste à lire s'estompe (revue des
+    captures en petite hauteur : sans cela, le dernier avis était coupé au milieu d'une ligne).
+    Captures avant / après (clair, sombre, Aurore ; fr, en ; un avis, deux avis, petite hauteur) :
+    `314-10` à `314-14` de la suite `modele-absent`. L'avis du fil sort de `Transcript` dans
+    `NoticeEntry`, pour servir aux deux.
+- 2026-12-02 : revue UI de `22d64386` (`revue-314-fix-ui.md`), huit points corrigés :
+  1. le bouton ouvre le sélecteur de modèle de la zone de saisie lui-même (`requestModelMenu`,
+     écouté par `Composer`), plus une liste à lui partie en haut à droite de la fenêtre ;
+  2. un seul bouton : un nouvel avis à bouton retire celui des avis d'avant (réducteur), qui
+     restent en texte seul ; l'avis « plus proposé » sans modèle nommable ne dit plus « utilise le
+     modèle par défaut de l'agent », qui contredisait l'avis du modèle absent ;
+  3. « Choisir un modèle » quand aucun modèle n'est en cours (`currentMissing`), « Choisir un autre
+     modèle » sinon ;
+  4. un modèle choisi par l'utilisateur (`setControl`) émet `model-chosen` avant le relevé : l'avis
+     à bouton reste comme trace, sans bouton ni sujet (plus jamais retiré), clos par une ligne
+     grise « Modèle choisi : … » ;
+  5. avis étroit : requête de conteneur sur l'avis, bouton sous le texte et aligné sur lui. Seuil
+     600 px plutôt que les « environ 520 px » de la revue : l'avis du fil avec le panneau ouvert,
+     cité par la revue, mesure environ 545 px ;
+  6. cartes d'avis de l'accueil aux bords du cadre de la saisie (`--composer-overhang`) ;
+  7. barre de défilement de la zone d'avis à part (6 px, `scrollbar-gutter: stable`) ;
+  8. textes raccourcis, le bouton porte l'action : « … Le modèle choisi sera repris par les
+     prochaines conversations. » ; avis du modèle absent : « … aucun message ne part avant le choix
+     d'un modèle ».
+  Essais : réducteur (2, 4), hôte (4), rendu de l'avis (1, 3, 4), saisie (1), e2e `modele-absent`
+  (1 à 7, dont 5 avec le panneau latéral ouvert). Captures : `314-fix-captures/apres-v2/`.
+- 2026-12-02 : seconde revue UI (`revue-314-fix-ui.md`, section v2), quatre points :
+  1. un avis de modèle réglé devient une trace neutre (fond `surface-2`, texte gris, sans
+     triangle), réduite à une phrase exacte au passé : « Le modèle « X » n'était plus proposé.
+     Modèle choisi : Y. » ; l'avis remplacé, sans bouton, est réglé aussi, au passé sans « Modèle
+     choisi » répété (`modelPending`, `closing`) ;
+  2. à l'accueil, un avis réglé disparaît (`welcomeNotices`) ; la salutation revient, la saisie ne
+     bouge pas ; dans le fil, la trace reste ;
+  3. « Modèle choisi : … » prend le libellé de la puce (`shortModelName`) ;
+  4. « Le modèle choisi sera repris par les prochaines conversations » n'est plus dans le texte de
+     l'avis : ajouté au rendu, seulement sur l'avis qui porte le bouton.
+  Capture `314-17` : fenêtre étroite, panneau ouvert, avis sous 520 px, bouton sous le texte.
+  Essais : réducteur (1, 2 via `welcomeNotices`), hôte (3), rendu (1, 4), e2e (1 à 3, 314-17).
+  Captures : `314-fix-captures/apres-v3/`.
+- 2026-12-02 : auto-relecture avec la liste avant relecture (`outils-tl/liste-avant-relecture.md`) :
+  - I6 : le bouton de l'avis est grisé quand l'agent n'est pas prêt (la puce ne s'ouvrirait
+    pas), avec sa raison en infobulle et en `aria-description` ;
+  - débordement trouvé sur la capture `314-17` : le bouton passé sous le texte prenait toute la
+    ligne plus son retrait (barre de défilement horizontale) ; corrigé, essai « rien ne déborde » ;
+  - e2e `modele-absent` étendue : largeurs 640, 760, 820 px et panneau à 340 px (I2), liste de
+    7 modèles ouverte en bas de fenêtre (I3, `MOCK_MODELS`), clavier et focus (I5), aller-retour
+    entre conversations (I7), contraste des traces mesuré dans les quatre thèmes (I1).
+- 2026-12-02 : troisième revue UI (section v3), trois points :
+  1. liste des modèles de la puce : ouverte du côté où il y a le plus de place (`menuRoom`,
+     mesuré à l'ouverture), bornée à cette place, à 12 px au moins du bord ; le bord derrière
+     lequel il reste des modèles s'estompe (`scroll-edges.ts`, partagé avec la zone d'avis).
+     Le correctif 39d411de (`1.4-opencode-fix`) touche le même `ModelPopover` mais pour la carte
+     (`avoidCollisions`) : il ne règle pas la puce, qui laissait déjà Radix retourner la liste vers
+     le côté le plus étroit ; la fusion des deux branches demandera de réunir `side` et `anchor` ;
+  2. liste ouverte depuis un avis et fermée sans choix : le focus revient au bouton de l'avis,
+     anneau visible (`focusVisible`), pas à la puce ; après un choix, la règle de la puce ;
+  3. bouton grisé : il se voit inactif (texte atténué), plus seulement `disabled` ; capture
+     pendant un tour (pause du scénario `modele-courant-absent-apres-maj`).
+- 2026-12-02 : quatrième revue UI (section v4), quatre points :
+  1. bouton grisé : sa raison aussi sur une ligne visible sous lui, « Disponible à la fin de la
+     réponse en cours » pendant un tour, « Disponible quand l'agent est prêt » sinon ;
+  2. fondu de la liste des modèles : retiré de ce lot à la demande de la revue ; la fiche 323
+     (`1.4-opencode-fix`) livre un fondu commun à tout `ModelPopover`, repris après sa fusion ;
+  3. focus après un choix depuis un avis : tranché par la revue (il va à la saisie, l'avis perd
+     son bouton) ; le choix est annoncé aux lecteurs d'écran (`aria-live` polite, « Modèle
+     choisi : … »), seulement quand la liste a été ouverte depuis un avis ;
+  4. capture du panneau agrandi (`314-18-un-avis-panneau-agrandi`).
+- 2026-12-02 : revue UI v5 validée ; deux textes rendus exacts (I8) : le modèle devenu absent en
+  plein tour, l'avis dit « le prochain message attendra le choix d'un modèle »
+  (`agentHost.modelMissingMidTurn`), puisque le tour en cours finit ; pendant ce tour, l'invite de
+  la saisie dit « Ajouter une suite (envoyée une fois le modèle choisi) »
+  (`composer.placeholder.busyModelToChoose`), plus « envoyée à la fin de la réponse ».

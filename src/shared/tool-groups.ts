@@ -89,9 +89,10 @@ export interface GroupOptions {
 /**
  * Regroupe les outils (au moins deux), et les sous-agents consécutifs (dès un seul, fiche 117, y
  * compris celui qui attend une autorisation). Entre deux outils d'un même groupe, la narration
- * (réflexions, phrases courtes, `isNarration`) entre dans le groupe (fiche 313) ; ailleurs — avant
- * le premier outil, après le dernier, avant une carte, réponse d'un tour — elle reste seule. Une
- * phrase n'entre donc qu'une fois suivie d'un outil : tant qu'elle s'écrit, elle est seule.
+ * (réflexions, phrases courtes, `isNarration`) entre dans le groupe (fiche 313), comme celle qui
+ * précède son premier outil (chasse UX, F22 : sinon elle doublait la ligne du groupe) ; ailleurs —
+ * après le dernier outil, avant une carte, réponse d'un tour — elle reste seule. Une phrase n'entre
+ * donc qu'une fois suivie d'un outil : tant qu'elle s'écrit, elle est seule.
  * `standalone` : éléments à laisser seuls en plus (outil auquel une carte de plan est rattachée,
  * réponse qui porte un pied).
  */
@@ -104,7 +105,7 @@ export function groupTools(
   const entries: ThreadEntry[] = []
   /** Groupe en cours : commence et finit par un outil. */
   let run: GroupMember[] = []
-  /** Narration après le dernier outil du groupe : y entre si un outil la suit. */
+  /** Narration après le dernier outil du groupe, ou avant le premier : y entre si un outil la suit. */
   let held: NarrationItem[] = []
   let subagents: ToolItem[] = []
   const close = () => {
@@ -134,12 +135,10 @@ export function groupTools(
       closeSubagents()
       run.push(...held, item)
       held = []
-    } else if (
-      run.length > 0 &&
-      !replies.has(item.id) &&
-      (isNarration(item) || isBlankNarration(item))
-    ) {
-      // Narration, ou texte vide qui ne coupe rien (revue de la 313, point 5).
+    } else if (!replies.has(item.id) && (isNarration(item) || isBlankNarration(item))) {
+      // Narration, ou texte vide qui ne coupe rien (revue de la 313, point 5) ; sans groupe en
+      // cours, celle qui ouvre la série suivante (chasse UX, F22).
+      if (run.length === 0) closeSubagents()
       held.push(item)
     } else {
       close()
@@ -161,9 +160,14 @@ export interface SubagentsState {
   /** Refusés par l'utilisateur (fiche 122). */
   refused: number
   cancelled: number
+  /** Suivi perdu (chasse 1.4, revue UI 323) : on ne sait pas comment ils ont fini. */
+  lost: number
   /** Somme des coûts connus, s'ils sont tous dans la même unité. */
   cost?: { amount: number; currency: string }
 }
+
+/** Sous-agent dont le suivi est perdu (`followFailed`) : ni fini, ni en échec. */
+export const lostTrack = (item: ToolItem): boolean => item.subagentRun?.followFailed === true
 
 export function subagentsState(items: readonly ToolItem[]): SubagentsState {
   const waiting = (i: ToolItem) => i.permission?.state === 'pending'
@@ -183,7 +187,8 @@ export function subagentsState(items: readonly ToolItem[]): SubagentsState {
     done: count((i) => !waiting(i) && i.status === 'completed'),
     failed: count((i) => !waiting(i) && i.status === 'failed'),
     refused: count((i) => !waiting(i) && i.status === 'refused'),
-    cancelled: count((i) => !waiting(i) && i.status === 'cancelled'),
+    cancelled: count((i) => !waiting(i) && !lostTrack(i) && i.status === 'cancelled'),
+    lost: count((i) => !waiting(i) && lostTrack(i)),
     ...(cost ? { cost } : {})
   }
 }

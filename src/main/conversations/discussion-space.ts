@@ -356,12 +356,22 @@ export function spaceOf(
   return agentOnly && active.space === 'discussion' ? 'discussion' : 'code'
 }
 
-/** Dossier hérité par une conversation de l'espace Code : jamais celui d'une discussion. */
+/**
+ * Dossier hérité par une conversation de l'espace Code : jamais celui d'une discussion. Pour une
+ * nouvelle conversation (`fresh`), jamais le worktree d'une autre (une fille, fiche 097, ou
+ * « Nouvelle conversation dans un worktree ») : sa branche `bobine/…` est promise au « Nettoyer » ;
+ * le dépôt principal, même sous-dossier (chasse 1.4, n° 3). Un brouillon en worktree dont on change
+ * seulement l'agent y reste.
+ */
 export function inheritedFolder(
-  active: Pick<ConversationRecord, 'space' | 'workspace'>,
-  settings: { workspace?: string | undefined }
+  active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
+  settings: { workspace?: string | undefined },
+  fresh = false
 ): string {
-  return active.space === 'discussion' ? (settings.workspace ?? NO_FOLDER) : active.workspace
+  if (active.space === 'discussion') return settings.workspace ?? NO_FOLDER
+  const { workspace, worktree } = active
+  if (!fresh || !worktree) return workspace
+  return join(worktree.root, relative(worktree.path, workspace))
 }
 
 /** Dossier d'une nouvelle conversation : espace, dossier voulu, dossier retenu. */
@@ -378,7 +388,7 @@ export interface FolderPlan {
  */
 export function folderPlan(
   request: AgentConfigureRequest,
-  active: Pick<ConversationRecord, 'space' | 'workspace'>,
+  active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
   settings: {
     workspace?: string | undefined
     newConversation?: { workspace?: string } | undefined
@@ -388,7 +398,8 @@ export function folderPlan(
   const fresh = request.profileId === undefined && request.workspace === undefined
   const defaults = fresh ? settings.newConversation : undefined
   const discussion = spaceOf(request, active) === 'discussion'
-  const wanted = request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings)
+  const wanted =
+    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
   if (!discussion && request.workspace !== undefined && hasFolder(wanted) && !isDirectory(wanted))
     throw new Error(t('conversations.error.folderMissing', { folder: wanted }))
   return { discussion, wanted, workspace: usableFolder(wanted, fallbacks).workspace }

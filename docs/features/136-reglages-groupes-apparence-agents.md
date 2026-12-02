@@ -241,3 +241,5 @@ Pas de nouvelle dépendance.
   (`serif`) ; celle du code « JetBrains Mono » (par défaut, `system`) et « Chasse fixe du
   système » (`system-mono`) ; nouvel interrupteur « Ligatures du code » (`codeLigatures`, non par
   défaut). Sur les trois systèmes.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 6 : Réglages › Agents disait « Prêt » (point vert) pour un agent seulement installé, même quand sa conversation demandait la connexion. Il dit « Installé · version », et « Connexion requise » (point orange) quand une conversation de l'agent attend sa connexion (`signInNeeded`, lu des conversations vivantes à l'ouverture des réglages). Essais : `manager.test.ts`, `SettingsDialog.test.tsx`. 7 : l'exemple du prénom (« Bonsoir Jérôme ») devient « Bonsoir Camille » ; essai `locales.test.ts` (aucun prénom réel).
+- 2026-12-02 — Revue UI de la chasse 1.4 (`1.4-chasse-fix2`) : « Installé » prend un point neutre (`status-dot installed`) ; le vert reste à un état vérifié. Essai : `SettingsDialog.test.tsx`.

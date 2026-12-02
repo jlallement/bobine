@@ -9,6 +9,7 @@ import {
   BOB_LICENSE_FORM_MESSAGE,
   LICENSE_MESSAGE,
   modelUnavailable,
+  UPSTREAM_MODEL_UNAVAILABLE,
   type Scenario,
   type Step
 } from './scenario.mts'
@@ -27,6 +28,7 @@ import { commandScenarios } from './scenarios-commandes.mts'
 import { filCommandesScenarios } from './scenarios-fil-commandes.mts'
 import { overflowScenarios } from './scenarios-debordements.mts'
 import { openCode23Scenarios } from './scenarios-opencode-2-3.mts'
+import { openCodeMovedSubagentScenarios } from './scenarios-opencode-2-3-deplace.mts'
 import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
 import { missingModelScenarios } from './scenarios-modele-absent.mts'
@@ -1760,6 +1762,18 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'modele-indisponible-amont': {
+    description:
+      'Modèle indisponible sans être nommé (chasse 1.4, F4, comme OpenCode 2.3.0 avec Tidepool Alpha Free) : avec factice-rapide (modèle par défaut), le message est refusé par l’erreur exacte relevée (-32603 « Internal error: Upstream request failed: Model is unavailable. ») ; factice-precis répond',
+    steps: [
+      {
+        kind: 'when-model',
+        model: 'factice-rapide',
+        then: [UPSTREAM_MODEL_UNAVAILABLE],
+        else: [{ kind: 'text', text: 'Ce modèle est disponible, je peux répondre.' }]
+      }
+    ]
+  },
   'modele-indisponible-apres-connexion': {
     description:
       'Le parcours D6 du 2026-11-19 (fiche 259) : factice-rapide refusé faute de connexion (-32000) ; une fois connecté (« Réessayer »), refusé comme indisponible (-32603 « Model unavailable ») ; factice-precis répond',
@@ -3343,6 +3357,7 @@ export const scenarios: Record<string, Scenario> = {
   ...overflowScenarios,
   // Sous-agents d’OpenCode 2.3.0, toujours en arrière-plan.
   ...openCode23Scenarios,
+  ...openCodeMovedSubagentScenarios,
   ...outilsMcpScenarios,
   ...consumptionScenarios,
   ...missingModelScenarios,

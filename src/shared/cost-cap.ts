@@ -45,6 +45,8 @@ export interface CostCapReached {
   interrupted: boolean
   /** Message de l'utilisateur retenu au plafond : envoyé par « Continuer », pas par « Arrêter ». */
   held?: string
+  /** Le message retenu est une consigne de l'app (réveil, fusion, tour de table), pas le vôtre. */
+  heldByApp?: true
 }
 
 /** Carte du fil : le plafond atteint, puis la réponse (ou une carte plus récente la remplace). */
@@ -221,6 +223,22 @@ export function reduceCostCap(
       return event.cap ? { ...rest, costCap: event.cap } : rest
     }
     case 'cost-cap-reached': {
+      // Message retenu juste après la carte d'un tour fini au-delà du plafond (le réveil de la
+      // mère, chasse 1.4) : il rejoint cette carte, au lieu d'une seconde carte qui s'empile.
+      const open = state.items.findLastIndex((i) => i.kind === 'cost-cap')
+      const card = state.items[open]
+      if (
+        event.reached.held !== undefined &&
+        card?.kind === 'cost-cap' &&
+        !card.answer &&
+        !card.superseded &&
+        card.held === undefined &&
+        !state.items.slice(open + 1).some((i) => i.kind === 'user')
+      ) {
+        const merged = { ...card, ...event.reached, interrupted: card.interrupted, id: card.id }
+        const items = state.items.map((item, i) => (i === open ? merged : item))
+        return { ...state, items }
+      }
       // Une seule carte à laquelle répondre : les précédentes restées sans réponse s'effacent.
       const items = state.items.map((item) =>
         item.kind === 'cost-cap' && !item.answer && !item.superseded

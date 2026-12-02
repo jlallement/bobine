@@ -477,9 +477,13 @@ export const JOURNEYS: Journey[] = [
         app,
         id,
         issues: [
-          // Une carte à la fin du tour, une pour le message retenu, dans l'unité de l'agent ;
-          // aucune sans consommation.
-          ...check(cards.length === (unit ? 2 : 0), `${cards.length} carte(s) de plafond`),
+          // Une carte à la fin du tour, qui cite ensuite le message retenu (chasse 1.4 : pas de
+          // seconde carte empilée), dans l'unité de l'agent ; aucune sans consommation.
+          ...check(cards.length === (unit ? 1 : 0), `${cards.length} carte(s) de plafond`),
+          ...check(
+            !unit || cards.some((c) => c.kind === 'cost-cap' && c.held !== undefined),
+            'message retenu absent de la carte'
+          ),
           ...check(
             cards.every((c) => c.kind === 'cost-cap' && c.unit === unit),
             `plafond dans une autre unité que ${unit ?? '—'}`

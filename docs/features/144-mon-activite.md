@@ -224,3 +224,4 @@ Fiche créée d'après la maquette validée, plan écrit avant de coder.
   règles de la feuille de style), `usage-board.test.ts` (morceaux des semaines piégées, et 400
   dates tirées au hasard, graine fixe, dans les deux langues : les morceaux redonnent toujours
   `periodLabel`). La mise en page elle-même n'est vérifiée que par l'e2e `usage-board`.
+- 2026-12-02 — Suite de la chasse 1.4 (`1.4-chasse-fix2`) : le panneau qui reste ouvert à côté de « Mon activité » est un choix de cette fiche (page responsive panneau ouvert, e2e `usage-board`) : inchangé.

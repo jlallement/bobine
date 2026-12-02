@@ -82,10 +82,22 @@ function watched(event: AgentEvent): boolean {
 export function heldPreview(message: Held): string {
   const from = message.options.from
   if (from?.kind === 'roundtable') return t(`roundtable.held.${from.step}`)
+  // Consignes de l'app (en anglais, pour l'agent) : un libellé (chasse 1.4, n° 4).
+  if (from?.kind === 'wake') return t('turnGuards.cap.heldWake')
+  if (from?.kind === 'merge') return t('children.from.merge', { title: from.title })
   if (message.options.roundtableQuestion) return t('roundtable.held.question')
   // Message venu de l'app (autre conversation) : sans ses blocs ; tapé par l'utilisateur : tel quel.
   const text = from ? (stripAppContext(message.text) ?? '') : message.text.trim()
   return text || message.attachments.map(attachmentName).join(', ')
+}
+
+/**
+ * Le message retenu vient de l'app, pas de l'utilisateur : réveil de la mère, consigne de fusion,
+ * demande d'un tour de table. La carte ne dit alors pas « Votre message ».
+ */
+export function heldByApp(message: Held): boolean {
+  const kind = message.options.from?.kind
+  return kind === 'wake' || kind === 'merge' || kind === 'roundtable'
 }
 
 export class CostCapGuard {
@@ -219,8 +231,8 @@ export class CostCapGuard {
     const reached = capReached(view.transcript, prefs)
     if (!reached) return false
     this.held.set(id, message)
-    const preview = heldPreview(message)
-    this.post(id, reached.cap, reached.spent, prefs, false, preview.slice(0, HELD_PREVIEW))
+    const held = { text: heldPreview(message).slice(0, HELD_PREVIEW), byApp: heldByApp(message) }
+    this.post(id, reached.cap, reached.spent, prefs, false, held)
     return true
   }
 
@@ -230,7 +242,7 @@ export class CostCapGuard {
     spent: number,
     prefs: CapPreferences,
     interrupted: boolean,
-    held?: string
+    held?: { text: string; byApp: boolean }
   ): void {
     const reached: CostCapReached = {
       limit: cap.limit,
@@ -238,7 +250,8 @@ export class CostCapGuard {
       spent,
       step: capStep(prefs, cap.unit),
       interrupted,
-      ...(held !== undefined ? { held } : {})
+      ...(held ? { held: held.text } : {}),
+      ...(held?.byApp ? { heldByApp: true as const } : {})
     }
     this.manager.post(id, { type: 'cost-cap-reached', reached })
   }
@@ -254,7 +267,12 @@ export class CostCapGuard {
         (event.type === 'status' && event.snapshot.status !== 'busy')
       if (ended) {
         this.due.delete(id)
-        this.manager.post(id, { type: 'cost-cap-reached', reached: { ...due, interrupted: true } })
+        // Chasse 1.4 : la consommation qui franchit le plafond arrive souvent juste avant la fin
+        // du tour (`usage_update` puis `turn-end`) ; l'annulation arrive alors trop tard et le
+        // tour finit normalement. Seul un tour vraiment arrêté (`cancelled`, erreur, agent
+        // arrêté) a été interrompu ; sinon la carte dit « dépassé », sans « Continuer » relancé.
+        const interrupted = event.type !== 'turn-end' || event.stopReason === 'cancelled'
+        this.manager.post(id, { type: 'cost-cap-reached', reached: { ...due, interrupted } })
       }
       return
     }
