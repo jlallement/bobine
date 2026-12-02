@@ -290,3 +290,31 @@ se passe est dit.
     (`inRepoQueue`).
   - Le refus `notCommitted` porte un préfixe technique (`BOBINE_REFUSAL`) que l'interface retire ;
     lancé par l'outil des filles, l'agent le voit dans le texte de l'erreur.
+- 2026-12-02, intégration de la 312 (et de la 313) dans `1.4-316`.
+  - **N7** : « Pousser » et « Publier la branche » passent par la barrière. Leurs arguments sont
+    construits par elle (`pushCurrentBranch`) : refspec `refs/heads/<b>:refs/heads/<b>` sans `+`,
+    distant après `--`, `-c push.pushOption=` (vidé, jamais rempli), `--no-follow-tags
+    --recurse-submodules=check` ; `pushurl`/`pushInsteadOf` restent refusés par la 312 (poussée
+    redirigée). `remote get-url [--push] [--] <distant>` permis. Les essais de la 312
+    (`folder-push*`, `repo-spelling`, `commit-draft`) passent par le lanceur gardé ; formes et
+    contournements dans `command-guard-312.test.ts`. L'essai statique ne compte plus le renderer
+    (aucun processus ; `CommitDock.tsx` nomme `'push'` sans être une commande).
+  - **File du dépôt** : une seule pour l'app (`repoQueue`), partagée par `WorktreeCycle` et
+    `Worktrees`. Suppression d'un worktree (« Nettoyer », suppression d'une conversation, « Puis
+    nettoyer » des filles), « Abandonner la fusion », côté choisi d'un conflit et orphelins y
+    passent, après la fusion, le commit ou la poussée en cours ; juste avant la commande, les tours
+    (`idle` : la conversation, qui partage le worktree, qui travaille dedans — `busyIn`) et les
+    worktrees tenus (`held`) sont relus. La commande `archive` du projet reste hors de la file.
+    Essais : `worktrees-queue-316.test.ts` (un tour ou une tenue arrivés pendant l'attente
+    refusent ; rien n'est relu avant que la file se libère).
+  - **« Défaire »** (`undo-commit.ts`) : la version de la 312 (commit de fusion et premier commit
+    refusés, `update-ref` qui compare et échange), avec la règle de la 316 : la base du worktree
+    **et** la branche suivie, jamais l'une à la place de l'autre, plus toute branche distante
+    connue.
+  - Essai d'invariants : « Pousser » et « Publier » joués au hasard (dossier principal ou worktree,
+    parfois après une `remote.origin.push` forcée, `push.default = matching`, un miroir, une
+    branche suivie déplacée sur `main` ou une branche reculée) ; l'invariant 2 (aucune référence
+    distante ne recule ni ne disparaît) les couvre, et les 16 graines exigent au moins une poussée
+    réussie (`worktree-invariants-push.harness.ts`).
+  - `WorktreeBar.tsx` relu à la main après la fusion : « Défaire » masqué quand un autre commit est
+    venu derrière (312), « Fusionné dans main. » une fois (316) ; rien d'autre ne se recouvre.

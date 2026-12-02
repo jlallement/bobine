@@ -26,10 +26,14 @@ dans la branche locale.
    blanche** (revue A v3). Une commande refusée lève `CommandRefused` **sans rien lancer**.
    - git : options globales connues seulement (`-C`, `--no-optional-locks`, `--literal-pathspecs`,
      `-c` pour `core.quotePath`, `user.name`, `user.email`, `core.fsmonitor=false`,
-     `help.autocorrect=0`) ; sous-commandes que l'app lance ; `push` seulement
-     `push -u <distant> refs/heads/<branche de Bobine>:refs/heads/<la même>` (`pushBranch`),
-     `fetch` d'un commit seulement,
-     `config` en lecture, `submodule status`, `remote` en lecture ; jamais un programme
+     `help.autocorrect=0`, et `push.pushOption=` vide) ; sous-commandes que l'app lance ; `push`
+     seulement sous trois formes, toutes construites par la barrière : `push -u <distant>
+     refs/heads/<branche de Bobine>:refs/heads/<la même>` (« Ouvrir une PR », `pushBranch`), et
+     `push --porcelain --no-follow-tags --recurse-submodules=check [-u] -- <distant>
+     refs/heads/<b>:refs/heads/<b>` (« Pousser » et « Publier la branche » de la vue Git, fiche
+     312, `pushCurrentBranch` : la branche extraite de l'utilisateur, nom vérifié, distant après
+     `--`) ; `fetch` d'un commit seulement, `config` en lecture, `submodule status`, `remote` en
+     lecture (`get-url [--push] [--] <distant>`) ; jamais un programme
      `git-<commande>` direct. Tout le reste est refusé : alias, `include.*`, `--attr-source`,
      `core.hooksPath`, `rebase --exec`, `submodule foreach`…
    - Le lanceur impose `-c core.fsmonitor=false -c help.autocorrect=0` à chaque git, et retire de
