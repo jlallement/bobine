@@ -479,6 +479,13 @@ ADR, CHANGELOG.
   `changes`, `relecture-commits`, `pr-ci`, `pr-ci-sans-ci`, `gitlab`, `commit-choisi`,
   `commit-redige`, `worktree-cycle`, `replay-changes` verts.
 
+- 2026-12-02, auto-relecture (liste avant relecture) du premier incrément, F21 et refus des
+  conflits : focus après un « Committer » refusé (marqueurs : « Committer quand même » ; conflit
+  trouvé au clic : sa raison), un seul anneau (le champ du message n'a plus l'anneau du pupitre
+  entier), un message retouché pour d'autres cochés le dit avec « Reprendre la proposition »,
+  « Committer » grisé porte sa raison (infobulle, `aria-description`), pastille « en conflit » à
+  4,76:1 en sombre (3,96 avant). Contrastes mesurés dans les quatre thèmes : tous ≥ 4,5:1.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
