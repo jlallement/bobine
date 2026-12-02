@@ -1,5 +1,5 @@
 import { Check, KeyRound, LoaderCircle, Pencil, PlugZap, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import i18next from 'i18next'
 import { Trans, useTranslation } from 'react-i18next'
 import { numberFormat } from '@shared/i18n/format'
@@ -139,7 +139,7 @@ function AgentProviders({
         />
       </p>
       {view.error && (
-        <div className="settings-note error" data-testid="providers-file-error">
+        <div className="settings-note error" role="alert" data-testid="providers-file-error">
           {view.error}
         </div>
       )}
@@ -274,6 +274,7 @@ function ProviderRow({
   const [editingKey, setEditingKey] = useState(false)
   const [keyValue, setKeyValue] = useState('')
   const [keyError, setKeyError] = useState<string | null>(null)
+  const keyErrorId = useId()
   const [removingKey, setRemovingKey] = useState(false)
   const dotState = !provider.enabled
     ? 'off'
@@ -413,6 +414,9 @@ function ProviderRow({
             value={keyValue}
             placeholder={t('settings.apiKeys.placeholder')}
             onChange={(event) => setKeyValue(event.target.value)}
+            aria-label={t('a11y.apiKeyField', { name: provider.name })}
+            aria-invalid={keyError ? true : undefined}
+            aria-describedby={keyError ? keyErrorId : undefined}
             data-testid="provider-key-value"
           />
           <button type="submit" className="btn small primary" disabled={!keyValue.trim()}>
@@ -449,7 +453,16 @@ function ProviderRow({
           {t('settings.providers.key.help', { env: provider.key.env })}
         </div>
       )}
-      {keyError && <div className="api-key-error">{keyError}</div>}
+      {keyError && (
+        <div
+          className="api-key-error"
+          role="alert"
+          id={keyErrorId}
+          data-testid="provider-key-error"
+        >
+          {keyError}
+        </div>
+      )}
       {removingKey && (
         <ConfirmRow
           message={t('settings.apiKeys.removeAsk', { name: provider.name })}
@@ -480,6 +493,7 @@ export function ProviderTestLine({ result }: { result: TestStatus | undefined })
     return (
       <div
         className="mcp-test error"
+        role="alert"
         data-testid="provider-test-result"
         data-state="error"
         data-cause={result.cause}

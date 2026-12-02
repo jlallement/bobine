@@ -35,6 +35,7 @@ import { useFilesTabTitle } from '../files/useFilesTabTitle'
 import type { FileTarget } from '@shared/files'
 import { useFilesWork, type FilesRequest } from '../files/useFilesTab'
 import { mayCloseTab } from './tab-close-guard'
+import { moveTabFocus } from '../../tab-keys'
 
 /** Durée de « Page jointe au message » dans l'en-tête du panneau agrandi (fiche 094). */
 const ATTACHED_NOTICE_MS = 3000
@@ -269,7 +270,12 @@ export function SidePanel({
             </button>
           </Tip>
         )}
-        <div className="side-panel-tabs no-drag" role="tablist" ref={tabList}>
+        <div
+          className="side-panel-tabs no-drag"
+          role="tablist"
+          ref={tabList}
+          onKeyDown={moveTabFocus}
+        >
           {tabs.map((id) => {
             const Icon = (id === 'files' && filesTab.icon) || PANEL_ICONS[id]
             const count = counts?.[id]
@@ -291,6 +297,8 @@ export function SidePanel({
                   <button
                     role="tab"
                     aria-selected={id === tab}
+                    // Un seul arrêt de Tab : l'onglet choisi ; les flèches pour les autres (fiche 321).
+                    tabIndex={id === tab ? 0 : -1}
                     aria-label={label(id)}
                     className="side-panel-tab-main"
                     onClick={() => onTab(id)}

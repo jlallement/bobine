@@ -109,7 +109,7 @@ export function PrCard({
       <div className="pr-card" data-testid="pr-card">
         <div className="pr-head">
           <GitPullRequest size={13} />
-          <span className="pr-error" data-testid="pr-error">
+          <span className="pr-error" role="status" data-testid="pr-error">
             {t('prTrack.error', { message: track.message })}
           </span>
           {refresh}

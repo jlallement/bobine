@@ -76,6 +76,7 @@ export function cardLines(card) {
   for (const w of card.warnings ?? []) lines.push(`  ⚠ ${w}`)
   if (card.file) lines.push(`  Fichier : ${join([card.file, card.stats], ' ')}`)
   if (card.question) lines.push(`  Question : ${excerpt(card.question, 300)}`)
+  if (card.reason) lines.push(`  Raison : ${excerpt(card.reason, 300)}`)
   if (card.choices?.length)
     lines.push(`  Choix : ${card.choices.map((c) => excerpt(c, 60)).join(' | ')}`)
   if (card.body) lines.push(`  ${excerpt(card.body, 300)}`)

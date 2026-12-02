@@ -1586,6 +1586,11 @@ export type FrResources = {
       readonly none: 'Rien pour l’instant.'
       readonly revoke: 'Révoquer'
       readonly browser: 'Navigateur intégré'
+      readonly commandsTitle: 'Commandes de Bobine'
+      readonly askEveryCommand: {
+        readonly label: 'Toujours demander avant que Bobine lance une commande'
+        readonly hint: 'Terminal, serveur, compilation, même autorisés ; l’agent, lui, suit ses propres réglages.'
+      }
       readonly keepCookies: {
         readonly label: 'Garder les connexions'
         readonly hint: 'Cookies et connexions du navigateur intégré, d’un lancement à l’autre.'
@@ -1795,6 +1800,7 @@ export type FrResources = {
     readonly theme: 'apparence thème mode clair sombre système aurore nuit noire noir oled fjord couleurs'
     readonly accent: 'couleur orange bleu violet rose vert graphite boutons'
     readonly keepAwake: 'veille sommeil éveillé écran batterie'
+    readonly askEveryCommand: 'commande demander toujours accord autorisation terminal serveur compilation sécurité'
     readonly keepCookies: 'navigateur intégré cookies connexion session garder'
     readonly browserData: 'navigateur intégré effacer cookies cache connexions vider'
     readonly quickEntry: 'raccourci global option commande b espace capture écran barre flottante'
@@ -3628,6 +3634,10 @@ export type FrResources = {
   readonly approvals: {
     readonly alwaysInProject: 'Toujours cette commande ici'
     readonly alwaysInProjectDescription: 'Sans redemander pour cette commande exacte dans ce dossier ; révocable dans Réglages › Confidentialité.'
+    readonly ruleUnsure: 'Bobine ne peut pas lire cette commande en entier, donc pas la comparer à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly ruleTooLong: 'Commande trop longue pour que Bobine la compare à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly ruleUnsurePart: 'Bobine ne peut pas lire <code>{{part}}</code> en entier, donc pas comparer la commande à vos commandes refusées. Elle vous la montre à chaque fois, sans « Toujours ».'
+    readonly askEveryNote: '« Toujours » n’est pas proposé : le réglage « Toujours demander » est activé (Réglages › Confidentialité).'
     readonly refuse: 'Refuser'
     readonly site: {
       readonly allow: 'Autoriser'
@@ -4598,6 +4608,7 @@ export type FrResources = {
   readonly imageZoom: {
     readonly open: 'Voir en grand'
     readonly description: 'L’image en grand ; glissez-la vers le Finder pour l’enregistrer.'
+    readonly play: 'Voir en grand et lire l’animation'
   }
   readonly editor: {
     readonly open: 'Ouvrir dans {{editor}}'
@@ -5790,6 +5801,7 @@ export type FrResources = {
       readonly defaultNote: 'Votre fichier n’a pas encore de liste : Bob utilise celle-ci. Ajouter, modifier ou retirer une commande l’écrit dans le fichier, avec ces commandes, comme le fait Bob IDE.'
       readonly securityNote: 'Bob IDE fait aussi vérifier chaque commande par un modèle avant de la lancer. Cette vérification n’a pas lieu quand Bob travaille dans Bobine : une commande de cette liste y passe sans elle.'
       readonly deniedHint: 'Bob refuse ces commandes sans vous les montrer, dans tous vos projets.'
+      readonly deniedLimit: 'C’est un garde-fou contre les accidents, pas une barrière : Bob peut écrire une commande autrement. Ce qui protège, c’est de lire la carte d’accord avant d’accepter.'
       readonly unreadableHint: 'Bobine ne peut pas montrer ses règles et n’y écrit rien. Corrigez-le (ou ouvrez Bob IDE), puis relisez-le.'
       readonly reload: 'Relire'
       readonly cardsHidden: 'Sur les cartes de commande, « Pour tous les projets » est masqué tant que le fichier est illisible.'
@@ -6961,5 +6973,21 @@ export type FrResources = {
       readonly rebuttal: 'Réplique du tour de table'
       readonly question: 'Question du tour de table'
     }
+  }
+  readonly a11y: {
+    readonly turnDone: 'Réponse terminée'
+    readonly apiKeyField: 'Clé d’API de {{name}}'
+    readonly tasksProgress: 'Tâches de l’agent : {{done}} sur {{total}}'
+    readonly changes_one: '{{action}} : {{count}} fichier, +{{added}} −{{removed}}'
+    readonly changes_many: '{{action}} : {{count}} fichiers, +{{added}} −{{removed}}'
+    readonly changes_other: '{{action}} : {{count}} fichiers, +{{added}} −{{removed}}'
+    readonly composer: 'Message à l’agent'
+    readonly commandCount_one: '{{count}} commande'
+    readonly commandCount_many: '{{count}} commandes'
+    readonly commandCount_other: '{{count}} commandes'
+    readonly mentionMenu: 'Rôles, contexte et fichiers'
+    readonly mentionCount_one: '{{count}} proposition'
+    readonly mentionCount_many: '{{count}} propositions'
+    readonly mentionCount_other: '{{count}} propositions'
   }
 }

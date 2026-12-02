@@ -4,6 +4,7 @@
  * « Committer d'abord » dans le dossier principal, et « Committer » hors worktree
  * (`changes:commit`), par le même code, dans le dossier de la conversation.
  */
+import { appNotice, packagedApp } from '../app-notices'
 import type { Message } from '@shared/i18n/message'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -130,13 +131,15 @@ export function worktreeCycleDeps(
   env: {
     path?: () => string | undefined
     packaged?: boolean
-    appNotice?: (message: Message) => void
   } = {}
 ): WorktreeCycleDeps {
   const pathEnv = env.path ?? (() => process.env['PATH'])
   const log = (id: string | undefined, line: string) =>
     agentLog.line({ ...(id ? { conversation: id } : {}), agent: 'git' }, line)
-  const { gh: forced, glab: forcedGlab } = forcedForgeTools(process.env, env.packaged ?? false)
+  const { gh: forced, glab: forcedGlab } = forcedForgeTools(
+    process.env,
+    env.packaged ?? packagedApp()
+  )
   const cycle = new WorktreeCycle(run, {
     gh: () => (forced !== undefined ? forced || undefined : findExecutable('gh', pathEnv())),
     glab: () =>
@@ -178,8 +181,7 @@ export function worktreeCycleDeps(
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
-    ...(trash ? { trashed: () => trash.worktrees() } : {}),
-    ...(env.appNotice ? { appNotice: env.appNotice } : {})
+    ...(trash ? { trashed: () => trash.worktrees() } : {})
   }
 }
 
@@ -380,7 +382,8 @@ export function worktreeHandlers(
       if (found.sharedWithId) {
         conversations.post(found.sharedWithId, { type: 'notice', level: 'info', message })
       }
-      available().appNotice?.(message)
+      const notify = available().appNotice ?? appNotice
+      notify(message)
     }
     recorder.cleaned(conversation, motherId, merged)
     return { state: conversations.state() }

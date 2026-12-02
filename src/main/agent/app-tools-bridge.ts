@@ -5,6 +5,7 @@
  */
 import type { CreateElicitationResponse, SessionUpdate } from '../../shared/acp-sdk.mts'
 import type { AgentEvent, ElicitationPrompt, ToolOutcome } from '@shared/agent'
+import type { CommandRuleVerdict } from '@shared/approval-rules'
 import { appToolFallback, appToolLabel, type AppToolLabelContext } from '@shared/app-tools'
 import { askUserResult, askUserSchema, type AskUserArgs } from '@shared/ask-user'
 import {
@@ -24,6 +25,7 @@ import {
   type ToolContext,
   type ToolResult
 } from '../mcp/tools'
+import type { AgentHostOptions } from './agent-host-options'
 import type { PendingRequests } from './pending-requests'
 
 /**
@@ -59,27 +61,31 @@ export interface AppToolsBridgeOptions {
   connected: () => boolean
   /** Message à envoyer à l'agent dès que possible (réponse tardive à une question…). */
   tellAgent: (text: string) => void
-  /** Règles de l'agent : partie d'une commande refusée partout (fiche 215), ou `undefined`. */
-  deniedCommand?: (command: string) => string | undefined
+  /** Règles de l'agent sur une commande : refusée partout (fiche 215), douteuse (fiche 318). */
+  commandRule?: (command: string) => CommandRuleVerdict | undefined
+  /** « Toujours demander avant que Bobine lance une commande » (fiche 318), lu à chaque appel. */
+  askEveryCommand?: () => boolean
   /** Fille d'un rôle en lecture seule (fiche 223) : aucun accord « toujours » des outils de l'app. */
   readOnly?: boolean | undefined
 }
 
 /**
- * Les options du pont tirées de celles d'une conversation (comme `subagentTrackerOptions`), plus
- * ce que l'hôte seul connaît : ses demandes, sa connexion, ses messages tardifs.
+ * Options du pont tirées de celles de l'hôte d'agent, plus ce que l'hôte seul fournit (demandes
+ * en attente, session ouverte, réponse tardive) ; sorti d'`agent-host.ts` (fiche 089).
  */
-export function bridgeOptions(
+export function appToolsBridgeOptions(
   options: Pick<
-    AppToolsBridgeOptions,
+    AgentHostOptions,
     | 'workspace'
     | 'conversationId'
     | 'toolModules'
     | 'confirmAppTools'
     | 'askUserWaitMs'
     | 'emit'
-    | 'deniedCommand'
-  > & { readOnly?: unknown },
+    | 'commandRule'
+    | 'askEveryCommand'
+    | 'readOnly'
+  >,
   host: Pick<AppToolsBridgeOptions, 'requests' | 'connected' | 'tellAgent'>
 ): AppToolsBridgeOptions {
   return {
@@ -90,7 +96,8 @@ export function bridgeOptions(
     askUserWaitMs: options.askUserWaitMs,
     emit: options.emit,
     ...host,
-    ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
+    ...(options.commandRule ? { commandRule: options.commandRule } : {}),
+    ...(options.askEveryCommand ? { askEveryCommand: options.askEveryCommand } : {}),
     readOnly: !!options.readOnly
   }
 }
@@ -445,6 +452,8 @@ export class AppToolsBridge {
       message: args.question,
       schema: askUserSchema(args),
       outlivesTurn: true,
+      ...(args.note ? { note: args.note } : {}),
+      ...(args.footnote ? { footnote: args.footnote } : {}),
       ...(linked ? { toolCallId: linked.toolCallId } : {})
     }
   }
@@ -483,17 +492,18 @@ export class AppToolsBridge {
         return outcome === 'late' ? 'late' : decisionOf(outcome)
       },
       tellAgent: (text) => this.options.tellAgent(text),
-      deniedCommand: (command) => {
-        const denied = this.options.deniedCommand?.(command)
+      askEveryCommand: () => this.options.askEveryCommand?.() === true,
+      commandRule: (command) => {
+        const verdict = this.options.commandRule?.(command)
         // Dit dans le fil : la carte de l'outil seule (« refusé ») ne dirait pas pourquoi.
-        if (denied !== undefined) {
+        if (verdict?.kind === 'denied') {
           this.options.emit({
             type: 'notice',
             level: 'warning',
-            message: { key: 'approvalRules.terminal.denied', params: { command: denied } }
+            message: { key: 'approvalRules.terminal.denied', params: { command: verdict.part } }
           })
         }
-        return denied
+        return verdict
       }
     }
   }

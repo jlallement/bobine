@@ -11,7 +11,7 @@ import type {
   SessionNotification,
   SessionUpdate
 } from '../../shared/acp-sdk.mts'
-import type { AgentCommand, AgentEvent } from '@shared/agent'
+import type { AgentCommand } from '@shared/agent'
 import type { ChildSession, SubagentStream } from './adapters'
 
 /** État de la session dont dépend le tri. */
@@ -118,23 +118,4 @@ export function speaks(update: SessionUpdate): boolean {
     update.sessionUpdate === 'agent_thought_chunk' ||
     update.sessionUpdate === 'tool_call'
   )
-}
-
-/**
- * Mise à jour d'un sous-agent : sous sa carte (`card`) quand on la connaît ; sinon ses outils
- * restent visibles dans le fil (titrés « <tâche> : <outil> » par l'agent), et son texte, qui n'est
- * pas celui de la conversation, est écarté (`undefined`). Sorti de `agent-host.ts` (fiche 316).
- */
-export function childUpdateEvent(
-  stream: SubagentStream,
-  child: ChildSession,
-  update: SessionUpdate,
-  card: string | undefined
-): AgentEvent | undefined {
-  if (card)
-    return { type: 'subagent-update', toolCallId: card, update: stream.forCard(update, child) }
-  if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
-    return { type: 'update', update }
-  }
-  return undefined
 }

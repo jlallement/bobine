@@ -107,6 +107,10 @@ export function createApi(
       menuInvoke: (id: string) => invoke('app:menuInvoke', id),
       /** Mode présentation (fiche 159). */
       presentation: () => invoke('app:presentation'),
+      /** Images animées en pause, réglage du système (fiche 321) ; et ses changements. */
+      animatedImagesPaused: () => invoke('app:animatedImagesPaused'),
+      onAnimatedImages: (listener: (paused: boolean) => void) =>
+        subscribe('app:animatedImagesChanged', listener),
       setPresentation: (active: boolean) => invoke('app:setPresentation', active),
       /** Espace affiché, pour le menu (fiche 271). */
       setSpace: (space: 'code' | 'discussion') => invoke('app:setSpace', space),

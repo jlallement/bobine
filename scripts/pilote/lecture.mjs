@@ -241,6 +241,8 @@ function readScreen(main) {
         file: clean(diff?.getAttribute('title')),
         stats: text($('.diff-stats', c)),
         question: text($('[data-testid=question-text]', c)),
+        // Fiche 318 : raison d'une commande que Bobine ne lit pas (encadré au-dessus des choix).
+        reason: text($('[data-testid=question-note]', c)),
         choices: $$('[data-testid=choice]', c).map(text).filter(Boolean),
         note: text($('.pc-note', c)),
         buttons: actions(c)

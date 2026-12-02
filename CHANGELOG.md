@@ -4,8 +4,18 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
+### Amélioré
+
+- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
+  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
+  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
+  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
+  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
+
 ### Corrections
 
+- Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
+- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 - « Nettoyer » ne supprime plus la branche distante : elle reste sur GitHub après une PR fusionnée (GitHub peut la supprimer lui-même selon le réglage du dépôt). Bobine ne supprime ni ne force plus jamais rien sur un dépôt distant.
 - Supprimer ou nettoyer un worktree ne perd plus rien sans vous l’avoir dit : les modifications non commitées, les commits (y compris ceux faits sur une HEAD détachée, ceux des sous-modules et ceux qui ne sont plus que dans une PR fusionnée) et les éléments ignorés par git, nommés (`.env.local`, base locale…), sont annoncés, puis vérifiés au moment de supprimer : si quoi que ce soit a changé depuis, rien n’est supprimé et c’est dit. Une conversation supprimée garde alors son worktree, avec un avis et un lien vers la corbeille.
 - Tâches filles et worktrees : le worktree d’une fille lancée depuis une autre fille est rangé sous le dépôt principal, plus dans celui de sa mère ; la mère n’est pas supprimée tant qu’une fille part d’elle.
@@ -23,6 +33,19 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - « Défaire » refuse un commit déjà poussé, même sans branche suivie, aussi dans un worktree.
 - « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
 - « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
+
+### Sécurité
+
+- Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
+  enveloppe quand Bobine la lance avec ses outils : `sudo`, `env`, `xargs`, `sh -c`, `bash -c`,
+  `nice`, `time`, `nohup`, `command`, `exec`, `find -exec`, imbriqués ou non, ni écrite autrement
+  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). Une commande que Bobine ne sait pas lire (nom calculé comme
+  `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
+  commandes ordinaires passent comme avant. Une règle de refus évite les accidents, ce n’est pas
+  une barrière : Réglages le dit désormais, la carte d’accord reste la protection.
+- Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
+  désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
+  iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
 
 ## 1.3.0 — 1er décembre 2026
 

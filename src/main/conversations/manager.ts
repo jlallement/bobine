@@ -11,6 +11,7 @@
  *
  * N'importe pas `electron` : testable sous Vitest contre l'agent factice.
  */
+import { appNotice } from '../app-notices'
 import { attachmentName, type PromptAttachment } from '@shared/attachments'
 import { randomUUID } from 'node:crypto'
 import { ConversationTrash, TrashLink } from './trash'
@@ -592,6 +593,9 @@ export class ConversationManager {
    */
   queueGate?: (id: string) => boolean
 
+  /** Un plafond de coût suit cette conversation (fiche 317) : posé par le gardien du plafond. */
+  costWatched?: (id: string) => boolean
+
   /** La file d'attente repart si rien ne la retient plus (plafond relevé, fiche 303). */
   resumeQueue(id: string): void {
     this.conversations.get(id)?.host?.resumeQueue()
@@ -1011,7 +1015,7 @@ export class ConversationManager {
     if (id === this.activeId) this.replaceActive(conversation.record, true)
     // Fiche 316 : la suppression du worktree n'échoue jamais en silence ; dite en haut de la
     // fenêtre, jamais dans une conversation sans rapport (revue C v3 D5).
-    if (kept) this.options.appNotice?.(kept, 'data')
+    if (kept) (this.options.appNotice ?? appNotice)(kept, 'data')
     this.emitList()
     return this.state()
   }
@@ -1276,7 +1280,8 @@ export class ConversationManager {
             if (own || closing) this.onEvent(conversation, event)
           }
         }),
-        holdQueue: () => this.queueGate?.(conversation.record.id) ?? false
+        holdQueue: () => this.queueGate?.(conversation.record.id) ?? false,
+        costWatched: () => this.costWatched?.(conversation.record.id) ?? false
       })
       conversation.host = host
       void host.start()

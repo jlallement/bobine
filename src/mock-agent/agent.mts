@@ -32,7 +32,7 @@ import { SessionStore, type StoredSession } from './store.mts'
 import { DEFAULT_MAX_STEPS, playWithinLimit, StepCounters } from './limite-etapes.mts'
 import { describeSettings, say, sayAll, type MockLanguage } from './langue.mts'
 import { installedModes, type InstalledModesOptions } from './modes-installes.mts'
-import { waitForStartLock, waitWhileLocked } from './verrou-fin-de-tour.mts'
+import { waitForStartLock, waitWhileLocked, whenUnlocked } from './verrou-fin-de-tour.mts'
 import { followToolList } from './suit-outils.mts'
 
 export interface MockAgentOptions {
@@ -103,7 +103,8 @@ export interface MockAgentOptions {
    * (`plantage-initialize`), `session/new` ne répond jamais (`bloque-session-new`), ou rouvrir une
    * session (`session/load` et `session/resume`) ne répond jamais (`bloque-session-load`), ou
    * changer un réglage (`session/set_mode` et `session/set_config_option`) ne répond jamais
-   * (`bloque-reglages`, fiche 253).
+   * (`bloque-reglages`, fiche 253), ou fermer et supprimer une session (`session/close` et
+   * `session/delete`) ne répond jamais (`bloque-fermeture`, fiche 317).
    */
   failure?: MockFailure
   /** `initialize` répond après ce délai (ms) : démarrage lent (`--demarrage-lent`, fiche 139). */
@@ -140,6 +141,11 @@ export interface MockAgentOptions {
   bobCost?: boolean
   /** `--cout-bob-delai` : délai avant d'écrire le coût d'un tour (300 ms par défaut). */
   bobCostDelayMs?: number
+  /**
+   * `--cout-bob-verrou <fichier>` : passé son délai, le coût d'un tour attend que ce fichier
+   * n'existe plus (écritures dans l'ordre, `verrou-fin-de-tour.mts`, fiche 322).
+   */
+  bobCostLock?: string
   /** `--cout-bob-gratuit 2,3` : tours de la session (à partir de 1) qui ne dépensent rien. */
   bobFreeTurns?: number[]
   /** Nom annoncé à `initialize` (`--nom`) ; « Agent factice » par défaut. */
@@ -187,7 +193,8 @@ export const MOCK_FAILURES = [
   'plantage-initialize',
   'bloque-session-new',
   'bloque-session-load',
-  'bloque-reglages'
+  'bloque-reglages',
+  'bloque-fermeture'
 ] as const
 export type MockFailure = (typeof MOCK_FAILURES)[number]
 
@@ -611,12 +618,14 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         }))
       }
     })
-    .onRequest(methods.agent.session.close, ({ params }) => {
+    .onRequest(methods.agent.session.close, async ({ params }) => {
+      await stallIf('bloque-fermeture')
       sessions.get(params.sessionId)?.turn?.abort()
       sessions.delete(params.sessionId)
       return {}
     })
-    .onRequest(methods.agent.session.delete, ({ params }) => {
+    .onRequest(methods.agent.session.delete, async ({ params }) => {
+      await stallIf('bloque-fermeture')
       sessions.get(params.sessionId)?.turn?.abort()
       sessions.delete(params.sessionId)
       store.delete(params.sessionId)
@@ -792,7 +801,12 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           if (options.bobFreeTurns?.includes(played)) return
           session.cost = Math.round(((session.cost ?? 0) + MOCK_TURN_COST) * 1e6) / 1e6
           const [file, cost, id] = [options.bobDb, session.cost, session.sessionId]
-          setTimeout(() => writeBobTaskCostLogged(file, id, cost), options.bobCostDelayMs ?? 300)
+          const write = () => writeBobTaskCostLogged(file, id, cost)
+          const lock = options.bobCostLock
+          setTimeout(
+            () => (lock ? whenUnlocked(lock, write) : write()),
+            options.bobCostDelayMs ?? 300
+          )
         }
         // Limite d'étapes de la session (fiche 209) : refus sans rien envoyer, comme Bob 2.0.9.
         let stopReason = chosen.stopReason ?? 'end_turn'

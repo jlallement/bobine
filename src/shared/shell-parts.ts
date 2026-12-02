@@ -19,23 +19,16 @@
 
 type Context = 'code' | 'single' | 'double' | 'substitution' | 'subshell' | 'backtick'
 
-/** Mots du shell qui précèdent une commande sans en être une. */
-const RESERVED = new Set([
-  '!',
-  '{',
-  '}',
-  'if',
-  'then',
-  'elif',
-  'else',
-  'fi',
-  'do',
-  'done',
-  'while',
-  'until',
-  'time',
-  'esac'
-])
+/**
+ * Mots du shell qui précèdent une commande sans en être une (bash, zsh) ; la seule liste, partagée
+ * avec la lecture des enveloppes (fiche 318), qui lit `time` et `repeat` comme des enveloppes et
+ * saute le nom qui suit `function`.
+ */
+export const RESERVED_WORDS: ReadonlySet<string> = new Set(
+  '! { } if then elif else fi do done while until time esac coproc function select repeat'.split(
+    ' '
+  )
+)
 
 /** Affectation en tête de commande (`NODE_ENV=test npm test`), sans guillemets. */
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/
@@ -45,7 +38,12 @@ const WORD_START = ' \t\n\r;&|()<>`'
 
 class Scanner {
   readonly parts: string[] = []
+  /** Où chaque partie se trouve dans le texte d'origine (début, fin), pour la citer (fiche 318). */
+  readonly spans: [number, number][] = []
   private current = ''
+  /** Début de la partie en cours dans le texte ; position du caractère lu. */
+  private start = 0
+  private pos = 0
   private readonly stack: Context[] = ['code']
   /** Heredocs ouverts sur la ligne en cours : délimiteur, et `<<-` (tabulations ignorées). */
   private heredocs: { word: string; strip: boolean }[] = []
@@ -53,15 +51,32 @@ class Scanner {
   private readonly text: string
   /** `#` en début de mot commence un commentaire (lecture de bash), ou se lit à la lettre (zsh). */
   private readonly comments: boolean
+  /**
+   * Fiche 318 : une substitution laisse une marque `$(…)` dans la commande qui la contient, au
+   * lieu de la couper en deux (`$(echo rm) -rf x` : le nom de la commande n'est pas connu).
+   */
+  private readonly marks: boolean
+  /** Commandes interrompues par une substitution ouverte (`marks`), reprises à sa fin. */
+  private readonly outer: { text: string; start: number }[] = []
 
-  constructor(text: string, comments: boolean) {
+  constructor(text: string, comments: boolean, marks = false) {
     this.text = text
     this.comments = comments
+    this.marks = marks
   }
 
   run(): string[] {
-    for (let i = 0; i < this.text.length; i = this.step(i));
+    for (let i = 0; i < this.text.length;) {
+      this.pos = i
+      i = this.step(i)
+    }
+    this.pos = this.text.length
     this.flush()
+    // Substitution restée ouverte : les commandes qui la contenaient comptent aussi.
+    for (const { text, start } of this.outer.splice(0)) {
+      this.parts.push(text)
+      this.spans.push([start, this.text.length])
+    }
     return this.parts
   }
 
@@ -71,7 +86,31 @@ class Scanner {
 
   private flush(): void {
     this.parts.push(this.current)
+    this.spans.push([this.start, this.pos])
     this.current = ''
+    this.start = this.pos
+  }
+
+  /**
+   * Début d'une substitution (`width` : `$(` ou accent grave) : sa commande commence ; celle qui
+   * la contient est gardée (`marks`).
+   */
+  private open(width: number): void {
+    if (this.marks) {
+      this.outer.push({ text: this.current, start: this.start })
+      this.current = ''
+    } else this.flush()
+    this.start = this.pos + width
+  }
+
+  /** Fin d'une substitution : la commande qui la contient reprend, marquée (`marks`). */
+  private close(): void {
+    this.flush()
+    const outer = this.marks ? this.outer.pop() : undefined
+    if (outer) {
+      this.current = outer.text + '$(…)'
+      this.start = outer.start
+    } else if (this.marks) this.current = '$(…)'
   }
 
   /** Lit le caractère `i` ; rend la position suivante. */
@@ -90,23 +129,27 @@ class Scanner {
       return i + 2
     }
     if (c === '`') {
-      if (context === 'backtick') this.stack.pop()
-      else this.stack.push('backtick')
-      this.flush()
+      if (context === 'backtick') {
+        this.stack.pop()
+        this.close()
+      } else {
+        this.stack.push('backtick')
+        this.open(1)
+      }
       return i + 1
     }
     // Expression arithmétique `$(( … ))` : des noms de variables, pas des commandes.
     if (text.startsWith('$((', i)) {
       const end = this.arithmeticEnd(i)
       // Une substitution dedans (`$(( $(rm x) ))`) s'exécute : découpée comme ailleurs.
-      if (!/\$\(|`/.test(text.slice(i + 3, end))) {
+      if (!this.substitutionWithin(i + 3, end)) {
         this.current += text.slice(i, end)
         return end
       }
     }
     if (c === '$' && text[i + 1] === '(') {
       this.stack.push('substitution')
-      this.flush()
+      this.open(2)
       return i + 2
     }
     if (context === 'double') {
@@ -134,14 +177,18 @@ class Scanner {
       return i + 1
     }
     if (c === ')') {
-      if (this.context === 'substitution' || this.context === 'subshell') this.stack.pop()
-      this.flush()
+      const closing = this.context
+      if (closing === 'substitution' || closing === 'subshell') this.stack.pop()
+      if (closing === 'substitution') this.close()
+      else this.flush()
       return i + 1
     }
     if (c === '<' && text[i + 1] === '<' && text[i + 2] !== '<') return this.heredoc(i)
     if (c === '\n' || c === '\r') {
       this.flush()
-      return this.skipHeredocBodies(i + 1)
+      const next = this.skipHeredocBodies(i + 1)
+      this.start = next
+      return next
     }
     const separator = ['&&', '||', ';', '|'].find((s) => text.startsWith(s, i))
     if (separator) {
@@ -168,15 +215,45 @@ class Scanner {
     return j
   }
 
-  /** Fin de `$(( … ))` (après ses parenthèses fermantes) ; non fermée : la fin du texte. */
+  /** Parenthèse fermante de chaque ouvrante (tout le texte, un seul passage, à la demande). */
+  private closing: Int32Array | undefined
+  /** Plus proche début de substitution (`$(`, accent grave) à partir de chaque position. */
+  private nextSubstitution: Int32Array | undefined
+
+  /**
+   * Fin de `$(( … ))` (après ses parenthèses fermantes) ; non fermée : la fin du texte. Comme le
+   * comptage d'avant à partir de la première `(`, mais calculé une fois pour tout le texte : des
+   * milliers de `$((` non fermés ne coûtent plus un passage chacun (revue de la fiche 318).
+   */
   private arithmeticEnd(i: number): number {
-    let depth = 0
-    for (let j = i + 1; j < this.text.length; j++) {
-      const c = this.text[j]
-      if (c === '(') depth++
-      else if (c === ')' && --depth === 0) return j + 1
+    if (!this.closing) {
+      const closing = new Int32Array(this.text.length).fill(-1)
+      const open: number[] = []
+      for (let j = 0; j < this.text.length; j++) {
+        if (this.text[j] === '(') open.push(j)
+        else if (this.text[j] === ')') {
+          const from = open.pop()
+          if (from !== undefined) closing[from] = j
+        }
+      }
+      this.closing = closing
     }
-    return this.text.length
+    const end = this.closing[i + 1] ?? -1
+    return end === -1 ? this.text.length : end + 1
+  }
+
+  /** Une substitution commence entre `from` et `to` (exclu). */
+  private substitutionWithin(from: number, to: number): boolean {
+    if (!this.nextSubstitution) {
+      const length = this.text.length
+      const next = new Int32Array(length + 1).fill(length)
+      for (let j = length - 1; j >= 0; j--) {
+        const starts = this.text[j] === '`' || (this.text[j] === '$' && this.text[j + 1] === '(')
+        next[j] = starts ? j : (next[j + 1] ?? length)
+      }
+      this.nextSubstitution = next
+    }
+    return from < to && (this.nextSubstitution[from] ?? to) < to
   }
 
   /** `<<MOT`, `<<-MOT`, `<<'MOT'`, `<<"MOT"` : le corps commence à la ligne suivante. */
@@ -215,7 +292,10 @@ class Scanner {
 /** Retire les mots réservés et les affectations en tête, et un `}` final. */
 function bare(part: string): string {
   const words = part.split(' ')
-  while (words.length > 0 && (RESERVED.has(words[0] ?? '') || ASSIGNMENT.test(words[0] ?? ''))) {
+  while (
+    words.length > 0 &&
+    (RESERVED_WORDS.has(words[0] ?? '') || ASSIGNMENT.test(words[0] ?? ''))
+  ) {
     words.shift()
   }
   while (words.length > 0 && words.at(-1) === '}') words.pop()
@@ -234,4 +314,41 @@ export function shellParts(command: string): string[] {
     .filter(Boolean)
   const all = parts.flatMap((p) => [p, bare(p)]).filter(Boolean)
   return [...new Set(all)]
+}
+
+/** Commande simple lue pour l'analyse des enveloppes (fiche 318). */
+export interface ShellCommand {
+  /** Texte de la commande, une substitution y laissant la marque `$(…)`. */
+  text: string
+  /** Le même passage du texte d'origine (substitutions comprises), pour le citer. */
+  source: string
+}
+
+/**
+ * Commandes simples de `command` pour l'analyse des enveloppes (fiche 318) : même découpage que
+ * `shellParts` (deux lectures des commentaires, heredocs sautés), texte brut (guillemets et
+ * espaces gardés, pour être relu mot à mot), une substitution laissant la marque `$(…)` dans la
+ * commande qui la contient (et sa propre commande à part).
+ */
+export function shellCommands(command: string): ShellCommand[] {
+  const read = (comments: boolean) => {
+    const scanner = new Scanner(command, comments, true)
+    return scanner.run().map((text, n) => {
+      const [start, end] = scanner.spans[n] ?? [0, command.length]
+      // Le passage commence au séparateur qui l'a ouvert (`;`, `&&`, `(`…) : retiré.
+      const source = command
+        .slice(start, end)
+        .replace(/^[\s;&|()]+/, '')
+        .trim()
+      return { text: text.trim(), source: source || text.trim() }
+    })
+  }
+  const parts = [...read(false), ...(command.includes('#') ? read(true) : [])]
+  const seen = new Set<string>()
+  return parts.filter((p) => {
+    const key = `${p.text}\n${p.source}`
+    if (!p.text || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }

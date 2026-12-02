@@ -24,6 +24,11 @@ const LATE_READS_MS = [1500, 5000]
  * en prenait 2). Au plus une minute, pour ne pas guetter sans fin un agent qui n'écrit rien.
  */
 const WATCH_MAX_MS = 60_000
+/**
+ * Attente au plus de la lecture du coût d'un tour avant d'envoyer la file ou une réponse tardive
+ * (fiche 317) : la lecture finit d'elle-même à la dernière relecture à heure fixe (5 s).
+ */
+export const COST_WAIT_MS = 6_000
 /** Une écriture fait plusieurs évènements (base, journal) : relu une fois, un peu après. */
 const WATCH_SETTLE_MS = 50
 
@@ -33,6 +38,15 @@ const isToolEnd = (u: SessionUpdate) =>
 export class SessionCost {
   /** Dernier coût annoncé. */
   private last: number | undefined
+  /** Un plafond de coût suit la conversation (fiche 317) : seulement alors, `defer` retient. */
+  watched: (() => boolean) | undefined
+  /** Envois retenus jusqu'à la fin de la lecture du coût (`defer`), dans l'ordre d'envoi. */
+  private readonly deferred = new Map<'late' | 'queue', () => void>()
+  private deferTimer: ReturnType<typeof setTimeout> | undefined
+  /** Lecture (son numéro) pour laquelle le minuteur de `defer` est armé. */
+  private deferCycle = 0
+  /** Lecture (son numéro) dont l'attente a dépassé la borne : plus rien n'attend après elle. */
+  private gaveUp = 0
   /** Dernière relecture à la fin d'un outil. */
   private toolReadAt = 0
   /** Arrêt de la veille de la source après un tour, s'il y en a une. */
@@ -95,6 +109,52 @@ export class SessionCost {
     if (!this.reading) return
     this.reading = false
     this.emit({ type: 'cost-reading', active: false, ...(this.readable ? {} : { unknown: true }) })
+    this.runDeferred()
+  }
+
+  /**
+   * Plafond de coût suivi (`watched`) et coût du tour pas encore lu (relu après le tour, Bob) :
+   * l'envoi `run` attend la fin de la lecture, au plus `COST_WAIT_MS`, pour que le plafond juge
+   * sur le coût de ce tour (fiche 317). Rend `true` s'il est retenu ; un même envoi n'est retenu
+   * qu'une fois. Les réponses tardives repartent avant la file, comme à la fin d'un tour.
+   */
+  defer(kind: 'late' | 'queue', run: () => void): boolean {
+    if (!this.reading || this.gaveUp === this.cycle || !this.watched?.()) return false
+    this.deferred.set(kind, run)
+    // Un minuteur par lecture (seconde revue, R2) : armé pour une lecture plus ancienne, il est
+    // réarmé pour celle-ci, sans quoi il abandonnerait l'attente du tour suivant.
+    if (!this.deferTimer || this.deferCycle !== this.cycle) {
+      clearTimeout(this.deferTimer)
+      const cycle = (this.deferCycle = this.cycle)
+      this.deferTimer = setTimeout(() => {
+        this.gaveUp = cycle
+        this.runDeferred()
+      }, COST_WAIT_MS)
+      this.deferTimer.unref?.()
+    }
+    return true
+  }
+
+  /** Un envoi attend la lecture du coût : un message tapé maintenant rejoint la file (R1). */
+  get deferring(): boolean {
+    return this.deferred.size > 0
+  }
+
+  /** Agent arrêté : plus rien ne part de ce qui attendait la lecture (seconde revue, R3). */
+  clearDeferred(): void {
+    clearTimeout(this.deferTimer)
+    this.deferTimer = undefined
+    this.deferred.clear()
+  }
+
+  private runDeferred(): void {
+    clearTimeout(this.deferTimer)
+    this.deferTimer = undefined
+    const late = this.deferred.get('late')
+    const queue = this.deferred.get('queue')
+    this.deferred.clear()
+    late?.()
+    queue?.()
   }
 
   /** Fin d'un tour : relu tout de suite, puis plus tard jusqu'à ce que le coût change. */

@@ -4,8 +4,18 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### Improved
+
+- **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
+  stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
+  response finishes, fields with an error, and browser and device errors, and follow the composer’s
+  “/” and “@” menus. On macOS, with auto-play of animated images turned off, a GIF in the
+  conversation stays still until you open it larger.
+
 ### Fixes
 
+- Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
+- An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 - “Clean up” no longer deletes the remote branch: it stays on GitHub after a merged PR (GitHub can delete it itself, depending on the repository’s setting). Bobine never deletes or forces anything on a remote repository anymore.
 - Deleting or cleaning up a worktree no longer loses anything without telling you: uncommitted changes, commits (including those made on a detached HEAD, in submodules, and those now only in a merged PR) and items ignored by git, by name (`.env.local`, local database…), are shown, then checked at the moment of deleting: if anything changed since, nothing is deleted and you are told. A deleted conversation then keeps its worktree, with a notice and a link to the trash.
 - Child tasks and worktrees: the worktree of a child started from another child is stored under the main repository, no longer inside its mother’s; the mother is not deleted while a child starts from it.
@@ -23,6 +33,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - “Undo” refuses a commit that is already pushed, even without an upstream branch, in a worktree too.
 - “New worktree” from a subfolder that is not committed yet is refused, with the reason, instead of letting the agent work in the original folder.
 - “New conversation” from a child or a worktree starts in the repository’s main folder, no longer in the worktree.
+
+### Security
+
+- A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
+  when Bobine runs it with its own tools: `sudo`, `env`, `xargs`, `sh -c`, `bash -c`, `nice`,
+  `time`, `nohup`, `command`, `exec`, `find -exec`, nested or not, nor when written another way
+  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). A command Bobine can’t read (a computed name such as
+  `$CMD`, an unknown wrapper) is asked every time, with the reason on the card. Ordinary commands
+  run as before. A deny rule prevents accidents, it isn’t a barrier: Settings now says so, and the
+  approval card remains your protection.
+- New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
+  command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
+  starts, even if already approved.
 
 ## 1.3.0 — December 1, 2026
 

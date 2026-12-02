@@ -65,6 +65,7 @@ import { setupUsageJournal, USAGE_DB_FILE } from './usage/setup'
 import { buildMenuTemplate, zoomInterface } from './menu'
 import { appMenu } from './app-menu'
 import { Presentation } from './presentation'
+import { animatedImagesPaused, watchAnimatedImages } from './animated-images'
 import { followFullScreen, hideSystemFullScreenItem } from './full-screen-menu'
 import { setupMcpSettings } from './agent-config/mcp-oauth-setup'
 import { ApprovalRulesSettings } from './agent-config/approval-rules-settings'
@@ -565,6 +566,9 @@ async function start(): Promise<void> {
     refreshMenu()
     send('app:presentationChanged', active)
   })
+  watchAnimatedImages(systemPreferences, process.platform, (paused) =>
+    send('app:animatedImagesChanged', paused)
+  )
 
   // Conversations filles (fiche 097) : créées après le gestionnaire, dont elles ont besoin.
   let children: ChildConversations | undefined = undefined
@@ -584,14 +588,12 @@ async function start(): Promise<void> {
   })
   // Fiche 316 : le gestionnaire, créé juste après, dit quels worktrees servent encore ; appelé
   // avant qu'il existe, l'accès lève (jamais une liste vide qui laisserait tout supprimer).
-  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups, () =>
-    conversations.heldWorktrees()
-  )
+  const held = () => conversations.heldWorktrees()
+  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups, held)
   // Skills Office de la Discussion (fiche 296) : même dossier personnel que les agents.
   const officeSkills = appOfficeSkills(configHome, features, settings, profiles)
   const conversations = new ConversationManager({
     settings,
-    appNotice: (message, link) => failures.appAlerts.notice(message, link),
     trash: profile.trash,
     hiddenSessions: (profileId) => onboarding.hiddenSessions(profileId),
     history: { store: historyStore, writer },
@@ -868,6 +870,7 @@ async function start(): Promise<void> {
         fonts: fontLister(fontSource(process.platform)),
         menu,
         presentation: { active: () => presentation.active, set: (on) => presentation.set(on) },
+        animatedImagesPaused: () => animatedImagesPaused(systemPreferences),
         space: (next) => {
           if (next === space) return
           space = next
@@ -983,10 +986,7 @@ async function start(): Promise<void> {
         git: new GitRepo(gitRun),
         commands: { project: projectCommands },
         changes: { git: new GitChangesReader(gitRun), ...fileOpeners() },
-        worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile, {
-          packaged: app.isPackaged,
-          appNotice: (message) => failures.appAlerts.notice(message)
-        }),
+        worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile),
         childrenMerge: childrenMerger(
           gitRun,
           conversations,

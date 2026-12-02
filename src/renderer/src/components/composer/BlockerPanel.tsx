@@ -8,7 +8,7 @@ import {
   RotateCw,
   SquareTerminal
 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { AgentBlocker, ControlValue, SessionControl } from '@shared/agent'
 import { basename } from '../common/Menus'
 import { ModelPickButton } from '../common/ModelMenu'
@@ -157,6 +157,7 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
     apiKey ? props.onUseApiKey(apiKey.env, value) : Promise.resolve()
   )
   const { saving } = keySave
+  const keyErrorId = useId()
   // Refusée à un message (connexion expirée, D10) : « Réessayer » toujours là ; un seul bouton
   // principal, la connexion d'abord, puis « Réessayer » une fois l'étape lancée.
   const atTurn = blocker.atTurn === true
@@ -276,6 +277,8 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
               value={key}
               placeholder={t('blocker.auth.keyPlaceholder')}
               onChange={(event) => setKey(event.target.value)}
+              aria-invalid={keySave.error ? true : undefined}
+              aria-describedby={keySave.error ? keyErrorId : undefined}
               data-testid="api-key-input"
             />
             <button
@@ -308,14 +311,16 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
             )
           )}
           {keySave.error && (
-            <div className="blocker-error" data-testid="api-key-error">
+            <div className="blocker-error" role="alert" id={keyErrorId} data-testid="api-key-error">
               {keySave.error}
             </div>
           )}
         </form>
       )}
       {blocker.error && (
-        <div className="blocker-error">{t('blocker.auth.failed', { error: blocker.error })}</div>
+        <div className="blocker-error" role="status" data-testid="blocker-auth-failed">
+          {t('blocker.auth.failed', { error: blocker.error })}
+        </div>
       )}
     </div>
   )

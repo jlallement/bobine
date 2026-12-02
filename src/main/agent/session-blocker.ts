@@ -3,6 +3,7 @@
  * à accepter, dossier à approuver. Reconnus d'après le code JSON-RPC ou les motifs du profil
  * (ADR-0011) ; pur, sorti d'`AgentHost`.
  */
+import { t } from 'i18next'
 import { RequestError } from '../../shared/acp-sdk.mts'
 import type { AgentBlocker, ApiKeyInfo, TerminalStep } from '@shared/agent'
 import { errorMessage } from './process-utils'
@@ -61,4 +62,20 @@ export function sessionBlocker(error: unknown, ctx: BlockerContext): AgentBlocke
     }
   }
   return undefined
+}
+
+/**
+ * Carte de connexion sur laquelle lancer la méthode `methodId` par `authenticate` ; sinon une
+ * erreur dite (pas de carte de connexion, méthode inconnue ou à faire dans un terminal).
+ */
+export function authBlockerFor(
+  blocker: AgentBlocker | undefined,
+  methodId: string
+): Extract<AgentBlocker, { kind: 'auth' }> {
+  if (blocker?.kind !== 'auth') throw new Error(t('agentHost.auth.none'))
+  const method = blocker.methods.find((m) => m.id === methodId)
+  if (!method) throw new Error(t('agentHost.auth.unknownMethod', { method: methodId }))
+  // Connexion dans un terminal : jamais par `authenticate` (elle n'y ferait rien).
+  if (method.step) throw new Error(t('agentHost.auth.inTerminal'))
+  return blocker
 }

@@ -78,7 +78,7 @@ input[type='checkbox'] {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -3779,7 +3779,7 @@ a.btn {
 }
 
 .blocker-key-row input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
 
@@ -3912,6 +3912,40 @@ select.field-input:not([multiple]) {
 .question-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/*
+ * Mise en garde d'une commande que Bobine ne lit pas (fiche 318), au-dessus des choix, alignée
+ * sur eux : même famille que le bandeau des cartes à risque (`.pc-risks`, fiches 194 et 211).
+ */
+.question-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.question-note-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.question-note code {
+  overflow-wrap: anywhere;
+}
+
+/* « Toujours demander » actif (fiche 318) : d'où vient l'absence de « Toujours ». */
+.pc-note.question-footnote {
+  padding: 0 16px 10px 42px;
 }
 
 .elicitation-answered {
@@ -4363,6 +4397,12 @@ select.field-input:not([multiple]) {
 
 .command-list {
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/* Section de la liste « @ » (fiche 321) : un groupe nommé, même pas que la liste. */
+.command-group {
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -7025,7 +7065,7 @@ select.settings-input:disabled {
 }
 
 .switch input:focus-visible + span {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -7432,7 +7472,7 @@ select.settings-input:disabled {
   transform: rotate(90deg);
 }
 .settings-version > summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
   border-radius: var(--radius-md);
 }
@@ -8799,7 +8839,7 @@ select.settings-input:disabled {
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 .app-tool-family-head:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .app-tool-family-title {
@@ -9333,7 +9373,7 @@ select.settings-input:disabled {
 }
 
 .theme-choice:focus-visible .theme-thumb {
-  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -10507,7 +10547,7 @@ html.about-page body {
   text-underline-offset: 3px;
 }
 .launch-line-change:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .launch-line-change:disabled {
@@ -10729,7 +10769,7 @@ html.about-page body {
 }
 /* Carte « Tâches proposées » (fiche 112) : les propositions de filles d'un tour. */
 .proposals:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .proposals-summary {
@@ -10962,7 +11002,7 @@ html.about-page body {
 }
 
 .acp-row:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 

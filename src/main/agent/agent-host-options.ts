@@ -3,6 +3,7 @@
  * d'`agent-host.ts` pour lui faire de la place (fiche 303). Types seulement, plus `TIMEOUTS`.
  */
 import type { AgentEvent, ApiKeyInfo, ControlValue } from '@shared/agent'
+import type { CommandRuleVerdict } from '@shared/approval-rules'
 import type { MessageOrigin } from '@shared/children'
 import type { ContextSource } from '@shared/context-mentions'
 import type { TranscriptItem } from '@shared/transcript'
@@ -56,10 +57,13 @@ export interface AgentHostOptions {
   /** Conversation servie par cet agent (outils de l'app : un navigateur par conversation…). */
   conversationId?: string
   /**
-   * Partie d'une commande que les règles de l'agent refusent partout (fiche 215) : les outils de
-   * l'app ne la lancent pas. Absent : agent sans règles d'approbation.
+   * Règles « refusé partout » de l'agent sur une commande (fiche 215 ; enveloppes : fiche 318) :
+   * les outils de l'app ne lancent pas une commande refusée, demandent à chaque fois une commande
+   * douteuse. Absent : agent sans règles d'approbation.
    */
-  deniedCommand?: (command: string) => string | undefined
+  commandRule?: (command: string) => CommandRuleVerdict | undefined
+  /** « Toujours demander avant que Bobine lance une commande » (fiche 318), lu à chaque appel. */
+  askEveryCommand?: () => boolean
   /** Modules d'outils de l'app proposés en plus de `ask_user` (navigateur, simulateur…). */
   toolModules?: readonly AppToolModule[]
   /** Demander l'autorisation même pour les outils de l'app qui n'agissent que dans l'app. */
@@ -71,6 +75,11 @@ export interface AgentHostOptions {
    * et part quand rien ne la retient plus (`resumeQueue`) ou sur « Envoyer maintenant ».
    */
   holdQueue?: () => boolean
+  /**
+   * Un plafond de coût suit cette conversation (fiche 317) : la file et les réponses tardives
+   * attendent la fin de la lecture du coût du tour (relu après lui, Bob) avant de partir.
+   */
+  costWatched?: () => boolean
   /**
    * Outils autorisés d'office pour cet agent (« Toujours autoriser » retenu par l'app, fiche 042) :
    * consultés à chaque demande, enrichis quand l'utilisateur choisit « Toujours autoriser ».
@@ -163,7 +172,22 @@ export const TIMEOUTS = {
    * Un message envoyé dès la relance attend au plus ce délai le rejeu de `session/load` (fil
    * gardé, fiche 121) ; au-delà, il part quand même.
    */
-  replayWaitMs: 2_000
+  replayWaitMs: 2_000,
+  /**
+   * Réponse à `session/close` (fiche 317) : sans elle, un agent qui ne répond pas à la fermeture
+   * n'était jamais arrêté (conversation archivée ou mise en veille). Au-delà, l'appel échoue et
+   * l'appelant arrête le processus. Plus court que la suppression : rien n'attend la fermeture
+   * (elle précède seulement l'arrêt), et un délai dépassé ne perd rien (la session reste dans
+   * l'historique de l'agent, comme après une fermeture réussie).
+   */
+  sessionCloseMs: 10_000,
+  /**
+   * Réponse à `session/delete`, par requête : la même borne que la suppression des sessions par
+   * un agent de courte durée (`session-list.ts`, qui la reprend). Les suppressions qu'un
+   * utilisateur attend gardent une borne d'ensemble plus courte autour de l'appel (20 s pour une
+   * conversation, `AGENT_DELETE_TIMEOUT_MS` ; 3 s pour la rédaction du message de commit).
+   */
+  sessionDeleteMs: 30_000
 }
 
 export interface PromptOptions {
