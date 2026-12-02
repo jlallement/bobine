@@ -35,7 +35,8 @@ const mergeAbort = vi.fn(async () => undefined)
 function bar(
   info: WorktreeCycleView,
   more: Record<string, unknown> = {},
-  track: unknown = undefined
+  track: unknown = undefined,
+  selected: { path: string; status: 'modified' }[] = []
 ) {
   cleanup.mockClear()
   mergeAbort.mockClear()
@@ -48,7 +49,9 @@ function bar(
     },
     worktree: { ...original.worktree, cleanup, mergeAbort, ...more }
   } as unknown as Window['api']
-  return render(<WorktreeBar conversationId="c1" info={info} selected={[]} onChanged={() => {}} />)
+  return render(
+    <WorktreeBar conversationId="c1" info={info} selected={selected} onChanged={() => {}} />
+  )
 }
 
 const flat = (text: string | null | undefined) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ')
@@ -618,5 +621,69 @@ describe('revue C v4 V5 : « Fusionné dans main. » une seule fois', () => {
     await waitFor(() => expect(flat(document.body.textContent)).toMatch(/Fusionné dans main/))
     const said = flat(document.body.textContent).match(/Fusionné dans main/g) ?? []
     expect(said).toHaveLength(1)
+  })
+})
+
+describe('revue finale C du 316 intégré (F2, F3, F5)', () => {
+  const commitDone = (hash: string) => vi.fn(async () => ({ hash, short: hash.slice(0, 7) }))
+
+  it('F2 : un commit de l’agent après celui de la barre : plus de « Défaire »', async () => {
+    const hash = 'a'.repeat(40)
+    const files = [{ path: 'a.txt', status: 'modified' as const }]
+    const at = (head: string) => (
+      <WorktreeBar
+        conversationId="c1"
+        info={view({ head })}
+        selected={files}
+        onChanged={() => {}}
+      />
+    )
+    const { rerender } = bar(
+      view({ head: 'f'.repeat(40) }),
+      { commit: commitDone(hash) },
+      undefined,
+      files
+    )
+    fireEvent.click(screen.getByTestId('worktree-commit'))
+    const message = (await screen.findByTestId('worktree-commit-message')) as HTMLTextAreaElement
+    await waitFor(() => expect(message.disabled).toBe(false))
+    fireEvent.change(message, { target: { value: 'feat: x' } })
+    fireEvent.click(screen.getByTestId('worktree-commit-confirm'))
+    rerender(at(hash))
+    await waitFor(() =>
+      expect(screen.getAllByTestId('worktree-commit-undo').length).toBeGreaterThan(0)
+    )
+    // La tête relue n'est plus ce commit (l'agent a committé derrière) : « Défaire » disparaît.
+    rerender(at('b'.repeat(40)))
+    expect(screen.queryByTestId('worktree-commit-undo')).toBeNull()
+  })
+
+  it('F3 : « Actualiser » efface le refus « dossier principal non commité »', async () => {
+    const merge = vi.fn(async () => ({
+      status: 'main-dirty' as const,
+      count: 1,
+      files: ['README.md'],
+      base: 'main'
+    }))
+    const { rerender } = bar(view({ ahead: 1 }), { merge })
+    fireEvent.click(screen.getByTestId('worktree-merge'))
+    await screen.findByTestId('main-dirty')
+    rerender(
+      <WorktreeBar
+        conversationId="c1"
+        info={view({ ahead: 1 })}
+        selected={[]}
+        onChanged={() => {}}
+        resetKey={1}
+      />
+    )
+    expect(screen.queryByTestId('main-dirty')).toBeNull()
+  })
+
+  it('F5 : pendant une fusion arrêtée, « Ouvrir une PR » et « Fusionner » grisés, raison dite', () => {
+    bar(view({ ahead: 1, merging: { files: ['README.md'] } }))
+    expect(disabled('worktree-merge')).toBe(true)
+    const pr = screen.queryByTestId('worktree-pr')
+    if (pr) expect(disabled('worktree-pr')).toBe(true)
   })
 })

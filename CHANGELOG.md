@@ -47,6 +47,13 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
 - Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 
+- « Mettre de côté » pendant une fusion : si vos modifications ne peuvent pas revenir sans conflit, le dossier principal reste tel que la fusion l’a laissé (plus de fichier en conflit ni de marqueurs), elles restent intactes dans git stash, et la carte le dit avec la commande qui les reprend — pour une fille seule comme pour « Tout fusionner ».
+- « Abandonner » une fusion ne fait plus disparaître un fichier que l’agent a ajouté à l’index pendant le conflit (même ignoré ou ancien) : il reste sur le disque. « Garder un côté » n’écrase plus un fichier refait à la main depuis l’affichage du conflit.
+- La fusion d’un travail ne laisse plus de commit intermédiaire jetable : un seul commit de fusion, la base en premier parent.
+- « Nettoyer » un worktree avec un gros `node_modules` ne s’arrête plus en route : le dossier part d’un coup et s’efface ensuite.
+- Une fusion n’est plus refusée pour des fichiers non suivis du dossier principal qu’elle ne touche pas. Une conversation arrêtée sur un blocage (quota, modèle refusé) ne grise plus « Pousser » dans les autres.
+- « Repartir de ce message » ne remet plus d’office des fichiers qu’une autre conversation du worktree a pu changer : la case est décochée, et ce qui serait écrasé est dit.
+- Vue Git : « Défaire » disparaît quand l’agent a committé après vous ; « Actualiser » efface un refus périmé ; pendant une fusion arrêtée, « Fusionner » et « Ouvrir une PR » sont grisés avec leur raison ; la saisie montre le vrai nom d’une branche renommée ; une opération qui attend une poussée en cours le dit.
 ### Sécurité
 
 - Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
@@ -59,6 +66,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
   désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
   iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
+- « Ouvrir une PR », « Pousser » et « Publier » poussent tous de la même façon : ni les options de poussée du dépôt (sur GitLab : fusion d’office, suppression de la branche), ni les étiquettes ne partent ; un réglage qui enverrait la poussée ailleurs (`pushurl`, `pushInsteadOf`) ou y lancerait un programme (`receivepack`) est refusé et nommé.
 
 ## 1.3.0 — 1er décembre 2026
 

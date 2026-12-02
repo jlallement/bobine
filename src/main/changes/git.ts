@@ -328,6 +328,67 @@ export async function mergeIntoBase(
   }
 }
 
+/**
+ * Conclut une fusion en cours (`MERGE_HEAD`, index résolu) par un commit qui a **d'emblée** la base
+ * pour premier parent et la branche pour second (recette 1.4 de la 316, j3) : plus de commit
+ * « Merge branch 'main' into bobine/… » fait puis récrit, jetable, qui ne restait qu'au journal du
+ * worktree. Même message et mêmes parents que `mergeIntoBase` ; l'index et les fichiers ne
+ * changent pas. La branche n'avance que si elle est encore sur la tête lue (comparer-échanger).
+ */
+export async function commitMergeBaseFirst(
+  git: (args: string[]) => Promise<string>,
+  branch: string,
+  base: string
+): Promise<string> {
+  const [head, merged] = (await git(['rev-parse', 'HEAD', 'MERGE_HEAD'])).split('\n')
+  if (!head || !merged) throw new Error('no merge in progress')
+  const tree = (await git(['write-tree'])).trim()
+  const message = `Merge branch '${branch}' into ${base}`
+  // `commit-tree` ne lit pas `commit.gpgSign` : un dépôt qui exige la signature l'a quand même.
+  const sign = await git(['config', '--get', '--bool', 'commit.gpgSign']).catch(() => '')
+  const signed = sign.trim() === 'true' ? ['-S'] : []
+  const commit = (
+    await git(['commit-tree', ...signed, tree, '-p', merged, '-p', head, '-m', message])
+  ).trim()
+  const check = (await git(['rev-parse', `${commit}^{tree}`, `${commit}^1`, `${commit}^2`]))
+    .split('\n')
+    .join(' ')
+  if (check !== `${tree} ${merged} ${head}`) throw new Error('merge commit differs')
+  await git(['update-ref', '-m', `merge: ${branch} into ${base}`, 'HEAD', commit, head])
+  // La fusion est faite : l'état « en cours » est oublié, index et fichiers tels quels.
+  await git(['merge', '--quit'])
+  return commit
+}
+
+/**
+ * La fusion en cours, commitée base d'abord (`commitMergeBaseFirst`). Si ce commit-là est
+ * impossible (`commit-tree` refusé : dépôt inattendu, signature), `git commit` comme avant (E3),
+ * branche d'abord. `fresh` : la fusion vient d'être lancée sur un worktree propre ; si aucun commit
+ * n'est possible, elle est abandonnée (rien d'avancé, rien en cours).
+ */
+export async function concludeMerge(
+  exec: (args: string[]) => Promise<string>,
+  branch: string,
+  base: string,
+  options: { fresh?: boolean; log?: (line: string) => void } = {}
+): Promise<void> {
+  const before = await exec(['rev-parse', 'HEAD'])
+  try {
+    await commitMergeBaseFirst(exec, branch, base)
+    return
+  } catch (error) {
+    // La branche a déjà avancé (seul l'oubli de l'état « en cours » a échoué) : pas de second commit.
+    if ((await exec(['rev-parse', 'HEAD']).catch(() => before)) !== before) throw error
+    options.log?.(`merge base-first refused, plain commit (${String(error)})`)
+  }
+  try {
+    await exec(['commit', '-q', '--no-edit'])
+  } catch (error) {
+    if (options.fresh) await exec(['merge', '--abort']).catch(() => '')
+    throw error
+  }
+}
+
 /** Le chemin existe sur le disque (un lien vers rien compte). */
 export function onDisk(path: string): boolean {
   try {

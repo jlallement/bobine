@@ -155,3 +155,16 @@ export async function removeDeletedWorktree(
     }
   }
 }
+
+/** Le titre d'une autre conversation qui travaille dans le même worktree (« Repartir »), s'il y en a. */
+export function sharedTitle(
+  conversation: Conversation,
+  all: Iterable<Conversation>
+): string | undefined {
+  const path = conversation.record.worktree?.path
+  if (!path) return undefined
+  for (const c of all) {
+    if (c !== conversation && !c.draft && c.record.worktree?.path === path) return c.record.title
+  }
+  return undefined
+}

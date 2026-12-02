@@ -507,7 +507,14 @@ export interface BranchPreview {
     created: boolean
     /** À remettre, mais commité depuis le message (fiche 286) : la remise défairait ce commit. */
     committedSince?: true
+    /**
+     * Écrit après la dernière réponse de cette conversation (recette 1.4 de la 316) : quelqu'un
+     * d'autre (l'autre conversation du worktree) y a peut-être travaillé ; la remise l'écraserait.
+     */
+    changedSince?: true
   }[]
+  /** Le worktree sert aussi à cette conversation (« Repartir », fiche 316) : son titre. */
+  sharedWith?: string
   /** Commandes lancées depuis ce point (elles ne s'annulent pas). */
   commands: number
 }

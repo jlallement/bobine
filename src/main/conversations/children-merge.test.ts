@@ -585,12 +585,14 @@ describe('dossier principal non commité (fiche 123)', () => {
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nbrouillon\n')
     writeFileSync(join(env.root, 'note.txt'), 'n\n')
     const first = await env.merger.start('mere', ids(env.children), false, { stash: true })
-    expect(first.stash).toEqual({ state: 'kept', count: 2 })
+    // Recette 1.4 de la 316 : `note.txt`, non suivi et hors du chemin, n'est pas compté (il est
+    // mis de côté avec le reste, et revient).
+    expect(first.stash).toEqual({ state: 'kept', count: 1 })
     await env.merger.settled('mere')
     const done = last(env.merges)
     expect(done.status).toBe('done')
     expect(states(done)).toEqual(['merged', 'merged'])
-    expect(done.stash).toEqual({ state: 'restored', count: 2 })
+    expect(done.stash).toEqual({ state: 'restored', count: 1 })
     expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')
     expect(readFileSync(join(env.root, 'note.txt'), 'utf8')).toBe('n\n')
     expect(existsSync(join(env.root, 'a.txt')) && existsSync(join(env.root, 'b.txt'))).toBe(true)
@@ -629,7 +631,9 @@ describe('dossier principal non commité (fiche 123)', () => {
     expect(git(env.root, 'log', '--format=%s', '-1', 'main')).toBe('feat: plan')
     const done = last(env.merges)
     expect(states(done)).toEqual(['dirty'])
-    expect(done.stash).toEqual({ state: 'restored', count: 1 })
+    // Recette 1.4 de la 316 : le .env non suivi n'est pas sur le chemin de la fusion ; rien n'est
+    // mis de côté, il ne bouge pas.
+    expect(done.stash).toBeUndefined()
     expect(readFileSync(join(env.root, '.env'), 'utf8')).toBe('SECRET=1\n')
     expect(git(env.root, 'stash', 'list')).toBe('')
     expect(git(env.root, 'log', '--all', '--name-only', '--format=')).not.toContain('.env')
@@ -688,7 +692,8 @@ describe('« Committer puis fusionner » refusé avant tout commit (fiche 287)',
     const env = await setup(['A'])
     const [a] = env.children as [Child]
     env.commit(a, 'a.txt', 'a\n')
-    const mother = motherIn(env.root, 'needs-action')
+    // Un accord attendu : le tour tourne encore (`busy`, recette 1.4 de la 316).
+    const mother = motherIn(env.root, 'busy')
     env.others.push(mother)
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
     const request = { commit: { message: 'feat: mère', files: ['README.md'] } }
@@ -721,14 +726,15 @@ describe('« Committer puis fusionner » refusé avant tout commit (fiche 287)',
     const [a] = env.children as [Child]
     env.commit(a, 'a.txt', 'a\n')
     writeFileSync(join(env.root, 'README.md'), '# Démo\n\nmère\n')
-    // Écrit après que l'utilisateur a coché README.md (un agent, un outil).
-    writeFileSync(join(env.root, 'niveaux.ts'), 'export {}\n')
+    // Écrit après que l'utilisateur a coché README.md (un agent, un outil), sur le chemin de la
+    // fusion (recette 1.4 de la 316 : un fichier non suivi hors de ce chemin ne la refuse plus).
+    writeFileSync(join(env.root, 'a.txt'), 'à moi\n')
     const before = git(env.root, 'rev-parse', 'main')
     await expect(
       env.merger.start('mere', ['f1'], false, {
         commit: { message: 'feat: mère', files: ['README.md'] }
       })
-    ).rejects.toThrow('niveaux.ts')
+    ).rejects.toThrow('a.txt')
     expect(git(env.root, 'rev-parse', 'main')).toBe(before)
     expect(env.merges).toHaveLength(0)
   })

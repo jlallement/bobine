@@ -189,10 +189,15 @@ export async function changesSuite(scheme) {
         await ui.waitFor(`!!${ui.$('turn-scope-turn')}`)
         await ui.click(ui.$('turn-scope-turn'))
         await ui.waitFor(`${files}.length === 1`)
+        // « Voir dans Git » suit l'état git, lu à part (revue finale C de la 316) : l'essai attend
+        // la ligne complète, l'état réel, avant de la vérifier.
+        const commandsLine = `${L('changes.turn.commands', { count: 1 })} ${L('changes.turn.seeGit')}`
+        await ui
+          .waitFor(`${ui.$('turn-commands')}?.innerText === ${JSON.stringify(commandsLine)}`, 10000)
+          .catch(() => {})
         check(
           (await names())[0]?.startsWith('README.md') &&
-            (await ui.ev(`${ui.$('turn-commands')}?.innerText`)) ===
-              `${L('changes.turn.commands', { count: 1 })} ${L('changes.turn.seeGit')}`,
+            (await ui.ev(`${ui.$('turn-commands')}?.innerText`)) === commandsLine,
           '« Ce tour » : le seul fichier de ce tour, et la ligne de la commande'
         )
         await ui.shot('320-ce-tour')

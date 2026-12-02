@@ -20,6 +20,7 @@ import { redact as redactLog } from '../log-redact'
 import { redact as redactUrl } from './forge'
 import { nativeGitPath } from '../git/git-platform'
 import { pushCurrentBranch } from '../git/command-guard'
+import { pushRedirection } from './push-redirect'
 
 /** Délai d'une poussée (réseau, crochet `pre-push`). */
 export const PUSH_TIMEOUT_MS = 180_000
@@ -59,11 +60,15 @@ export class FolderPush {
    * et retard au dernier fetch, dépôts distants, et la référence distante du même nom.
    */
   async state(cwd: string): Promise<PushState | null> {
-    const head = await this.exec(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+    // Le nom complet (revue finale B, R4) : `--short` rend `heads/x` quand une étiquette `x` existe.
+    const head = await this.exec(cwd, ['symbolic-ref', '--quiet', 'HEAD'])
     const remotes = await this.exec(cwd, ['remote'])
     const list = remotes.code === 0 ? text(remotes.stdout).split('\n').filter(Boolean) : []
-    if (head.code !== 0) return { ahead: 0, behind: 0, remotes: list }
-    const branch = text(head.stdout)
+    const full = text(head.stdout)
+    if (head.code !== 0 || !full.startsWith('refs/heads/')) {
+      return { ahead: 0, behind: 0, remotes: list }
+    }
+    const branch = full.slice('refs/heads/'.length)
     const up = await this.exec(cwd, [
       'rev-parse',
       '--abbrev-ref',
@@ -143,11 +148,8 @@ export class FolderPush {
         return true
     }
     // `pushurl` ou `pushInsteadOf` : la poussée part vers un autre dépôt que celui que la vue nomme
-    // (revue v5, R2). Dans le doute (lecture en erreur), redirigée.
-    const fetchUrl = await this.exec(cwd, ['remote', 'get-url', '--', remote])
-    const pushUrl = await this.exec(cwd, ['remote', 'get-url', '--push', '--', remote])
-    if (fetchUrl.code !== 0 || pushUrl.code !== 0) return true
-    if (text(fetchUrl.stdout) !== text(pushUrl.stdout)) return true
+    // (revue v5, R2) ; `receivepack` : elle lancerait un programme du dépôt (revue finale B).
+    if (await pushRedirection((args) => this.exec(cwd, args), remote)) return true
     return (await this.exec(cwd, ['config', '--get-all', `remote.${remote}.push`])).code !== 1
   }
 
@@ -191,6 +193,14 @@ export class FolderPush {
     if (!remotes.includes(target)) {
       return unsafe((await first(pushRemote)) !== undefined ? pushRemote : 'remote.pushDefault')
     }
+    // Un programme lancé à chaque poussée (revue finale B) : la clé est nommée, la branche seule
+    // à copier. Une autre adresse (`pushurl`) reste une redirection ordinaire.
+    const program = `remote.${target}.receivepack`
+    if ((await this.exec(cwd, ['config', '--get-all', program])).code !== 1) return unsafe(program)
+    // Recette 1.4 (3) : une autre adresse de poussée (`pushurl`, `pushInsteadOf`) — toute commande
+    // `git push` la suivrait encore : la clé est nommée, aucune commande proposée.
+    const elsewhere = await pushRedirection((args) => this.exec(cwd, args), target)
+    if (elsewhere) return { command: '', unsafe: true as const, key: elsewhere }
     const pushKey = `remote.${target}.push`
     const found = await this.exec(cwd, ['config', '--get-all', pushKey])
     if (found.code === 1) return { command: plain(target) }
@@ -230,9 +240,9 @@ export class FolderPush {
   }
 
   private async pushRun(cwd: string, push: string[], id?: string): Promise<RunResult> {
-    // Les `push.pushOption` de la configuration (fusion ou suppression automatiques sur GitLab, par
-    // exemple) ne partent pas : une valeur vide en ligne de commande vide la liste (revue v5, R3).
-    const args = ['-c', 'push.pushOption=', ...push]
+    // `push` vient de `pushCurrentBranch` : les `push.pushOption` de la configuration y sont déjà
+    // vidés (revue v5, R3 ; revue finale B, R1), exigé par la barrière.
+    const args = push
     const result = await this.run(this.git, args, {
       cwd,
       timeoutMs: PUSH_TIMEOUT_MS,

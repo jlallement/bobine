@@ -218,7 +218,7 @@ describe('F2 — HEAD détachée au départ', () => {
     // part vers le réseau : `push` et `gh` sont relevés, jamais lancés.
     const sent: string[] = []
     const fake: typeof run = async (file, args, options) => {
-      if (file === '/faux/gh' || args[0] === 'push' || args[0] === 'ls-remote') {
+      if (file === '/faux/gh' || args.includes('push') || args.includes('ls-remote')) {
         sent.push(`${file} ${args.join(' ')}`)
         return {
           code: 0,

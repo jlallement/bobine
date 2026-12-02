@@ -8,8 +8,8 @@
  */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFile, mkdir, readFile, rm } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { appendFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isDirectory } from '../agent/process-utils'
 import type { Run } from '../simulator/run'
 import { gitError } from './git-errors'
@@ -17,6 +17,7 @@ import { nativeGitPath } from '../git/git-platform'
 import { gitEnv } from '../git/git-queue'
 import { assertAllowed, HARDENED } from '../git/command-guard'
 import { delay } from '../delay'
+import { log } from '../log'
 import { repoQueue } from './repo-queue'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
@@ -104,6 +105,12 @@ const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 
 /** Tirages d'un nom de worktree, au plus, avant de laisser l'erreur de git (fix20). */
 const NAME_ATTEMPTS = 5
+/** Préfixe d'un worktree mis de côté pour être effacé (revue finale C, F1). */
+const PURGE_PREFIX = '.bobine-purge-'
+/** `worktree remove` quand le dossier n'a pas pu être mis de côté : un gros worktree prend du temps. */
+const REMOVE_TIMEOUT_MS = 10 * 60_000
+/** Marque d'une commande git arrêtée par son délai (`exec`). */
+const TIMED_OUT = 'BOBINE_TIMED_OUT'
 
 /** Nom court et unique : date et heure, puis quatre caractères au hasard. */
 export function worktreeName(now = new Date(), random = randomBytes(2).toString('hex')): string {
@@ -193,8 +200,14 @@ export class Worktrees {
   private async removeWorktree(info: WorktreeInfo, force: boolean): Promise<void> {
     const args = ['worktree', 'remove', ...(force ? ['--force'] : []), info.path]
     const repo = storageRepo(info)
+    // Revue finale C (F1) : un gros `node_modules` (100 000 fichiers et plus) dépassait le délai de
+    // `worktree remove`, qui laissait un worktree à moitié effacé. Le dossier vérifié part d'un coup
+    // (renommé à côté, dans `.worktrees`), git oublie le worktree, et l'effacement se fait ensuite.
+    if (await this.moveAside(info, repo)) return
     if (this.system === 'posix') {
-      await this.exec(repo, args)
+      await this.exec(repo, args, REMOVE_TIMEOUT_MS).catch((error: unknown) => {
+        throw this.removeFailed(info, error)
+      })
       return
     }
     try {
@@ -213,6 +226,63 @@ export class Worktrees {
     }
   }
 
+  /**
+   * Renomme le worktree (déjà vérifié : exactement ce qui a été annoncé) en `.worktrees/` +
+   * `PURGE_PREFIX`, puis `git worktree prune` oublie son enregistrement ; le dossier renommé est
+   * effacé en arrière-plan, et le serait au prochain passage s'il restait. Rend `false` (rien n'a
+   * bougé) si le renommage échoue, ou si git garde l'enregistrement (worktree verrouillé) : le
+   * dossier revient alors à sa place, et `worktree remove` fait le reste.
+   */
+  private async moveAside(info: WorktreeInfo, repo: string): Promise<boolean> {
+    const aside = join(dirname(info.path), `${PURGE_PREFIX}${basename(info.path)}-${this.draw()}`)
+    try {
+      await rename(info.path, aside)
+    } catch {
+      return false
+    }
+    await this.exec(repo, ['worktree', 'prune']).catch(() => '')
+    const still = await this.run(this.git, ['worktree', 'list', '--porcelain'], { cwd: repo })
+    const listed = still.stdout
+      .toString('utf8')
+      .split('\n')
+      .some((line) => line.startsWith('worktree ') && samePath(line.slice(9), info.path))
+    if (still.code !== 0 || listed) {
+      await rename(aside, info.path).catch(() => {})
+      return false
+    }
+    void this.purge(aside)
+    return true
+  }
+
+  /** Efface un dossier mis de côté par `moveAside` ; jamais autre chose (nom et dossier vérifiés). */
+  private async purge(aside: string): Promise<void> {
+    if (!basename(aside).startsWith(PURGE_PREFIX) || basename(dirname(aside)) !== WORKTREES_DIR) {
+      return
+    }
+    await this.removeDir(aside).catch((error: unknown) => {
+      log.warn(`Worktree mis de côté pas encore effacé (${aside}) :`, error)
+    })
+  }
+
+  /** Les dossiers mis de côté d'un passage interrompu (app quittée), effacés à leur tour. */
+  async purgeLeftovers(repo: string): Promise<void> {
+    const dir = join(repo, WORKTREES_DIR)
+    const names = await readdir(dir).catch(() => [] as string[])
+    await Promise.all(
+      names.filter((n) => n.startsWith(PURGE_PREFIX)).map((n) => this.purge(join(dir, n)))
+    )
+  }
+
+  /** `worktree remove` interrompu (délai) : dit en clair, avec la reprise (« Nettoyer » à nouveau). */
+  private removeFailed(info: WorktreeInfo, error: unknown): Error {
+    const timedOut = String(error).includes(TIMED_OUT)
+    return timedOut
+      ? new Error(t('worktrees.removeTimedOut', { name: basename(info.path) }))
+      : error instanceof Error
+        ? error
+        : new Error(String(error))
+  }
+
   /** Reste d'un worktree que git n'a pas pu effacer (Windows) ; jamais hors de `.worktrees`. */
   private removeLeftover(path: string): Promise<void> {
     return this.removeDir(path)
@@ -220,6 +290,7 @@ export class Worktrees {
 
   private async exec(cwd: string, args: string[], timeoutMs = 30_000): Promise<string> {
     const result = await this.run(this.git, args, { cwd, timeoutMs })
+    if (result.timedOut) throw new Error(`${TIMED_OUT} ${args[0] ?? ''}`)
     if (result.code !== 0) {
       // En entier (fiche 123) : pour un verrou, la dernière ligne seule ne dit pas lequel.
       throw new Error(
@@ -465,6 +536,8 @@ export class Worktrees {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
     const loss = await this.assertRemovable(info, options)
+    // Un effacement d'avant, interrompu (app quittée) : fini maintenant (revue finale C, F1).
+    void this.purgeLeftovers(repo)
     if (await this.present(info.path)) await this.beforeRemove?.(info).catch(() => {})
     // Fiche 316 (intégration de la 312) : la suppression dans la file du dépôt, après une fusion,
     // un commit ou une poussée en cours ; tours et worktrees tenus relus là, au moment même.

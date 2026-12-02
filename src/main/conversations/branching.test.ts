@@ -4,6 +4,7 @@ import {
   readFileSync,
   realpathSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -110,6 +111,31 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     ])
     // Seuls les fichiers à remettre sont demandés, avec l'heure du message de départ.
     expect(calls).toEqual([{ paths: [a, b], since: 1_700_000_000_000 }])
+  })
+
+  it('recette 1.4 de la 316 : un fichier écrit après la dernière réponse est marqué « changé depuis »', async () => {
+    const { root, a, b } = scene()
+    const answered = build(
+      { type: 'user-message', text: 'Bonjour' },
+      reply('Bonjour !'),
+      end,
+      { type: 'user-message', text: 'Modifie', at: 1_700_000_000_000 },
+      edit('e1', a, 'avant', 'après'),
+      edit('e2', b, null, 'nouveau'),
+      end
+    )
+    const point = answered.items.filter((i) => i.kind === 'user')[1]?.id ?? -1
+    const items = [
+      ...answered.items,
+      { kind: 'agent' as const, id: 9_999, text: 'Fait.', at: Date.now() - 60_000 }
+    ]
+    // L'autre conversation du worktree écrit `a` après cette réponse.
+    utimesSync(a, new Date(), new Date())
+    utimesSync(b, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000))
+    const preview = await previewBranch(items, point, root, undefined, 'Autre')
+    expect(preview.sharedWith).toBe('Autre')
+    expect(preview.files.find((f) => f.path === a)?.changedSince).toBe(true)
+    expect(preview.files.find((f) => f.path === b)?.changedSince).toBeUndefined()
   })
 
   it('aperçu : un calcul « commité depuis » en échec tient tout pour commité, sans erreur', async () => {

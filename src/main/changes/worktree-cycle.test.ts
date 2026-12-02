@@ -296,10 +296,8 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'main-dirty',
       root,
       base: 'main',
-      files: [
-        { path: 'README.md', status: 'modified' },
-        { path: 'brouillon.txt', status: 'untracked' }
-      ]
+      // Recette 1.4 de la 316 : `brouillon.txt`, non suivi et hors du chemin, n'est pas listé.
+      files: [{ path: 'README.md', status: 'modified' }]
     })
     expect(git(root, 'rev-parse', 'main')).toBe(main)
     expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
@@ -327,7 +325,9 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'merged',
       kind: 'fast-forward',
       base: 'main',
-      stash: { restored: true, count: 2 }
+      // Recette 1.4 de la 316 : `brouillon.txt` (non suivi, hors du chemin) n'est pas compté ; il
+      // part pourtant avec la mise de côté, et revient.
+      stash: { restored: true, count: 1 }
     })
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('a\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')
@@ -464,6 +464,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
 
   it('fiche 287 : ce qui refuserait la fusion la refuse avant le commit du dossier principal', async () => {
     const { root, target, cycle } = await setup()
+    // Un fichier suivi de plus : modifié ensuite, il compte toujours (recette 1.4 de la 316 : un
+    // fichier non suivi hors du chemin de la fusion, lui, ne la refuse plus).
+    writeFileSync(join(root, 'niveaux.ts'), 'export {}\n')
+    git(root, 'add', 'niveaux.ts')
+    git(root, 'commit', '-q', '-m', 'niveaux')
     writeFileSync(join(root, 'README.md'), '# Démo\n\nmère\n')
     const head = git(root, 'rev-parse', 'HEAD')
     const request = { message: 'feat: mère', files: ['README.md'] }
@@ -477,19 +482,19 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(await commitThenMerge(cycle, target, request)).toEqual({ status: 'dirty', count: 1 })
     await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
     // Un fichier écrit depuis le choix, hors des cochés, sans « mettre de côté ».
-    writeFileSync(join(root, 'niveaux.ts'), 'export {}\n')
+    writeFileSync(join(root, 'niveaux.ts'), 'export const n = 1\n')
     await expect(commitThenMerge(cycle, target, request)).rejects.toThrow('niveaux.ts')
     expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
     expect(git(root, 'status', '--porcelain', '--', 'README.md', 'niveaux.ts')).toContain(
-      '?? niveaux.ts'
+      ' M niveaux.ts'
     )
-    expect(git(root, 'diff', '--name-only')).toBe('README.md')
+    expect(git(root, 'diff', '--name-only')).toBe('README.md\nniveaux.ts')
     // Mis de côté demandé : les décochés passent (fiche 244).
     expect(await commitThenMerge(cycle, target, request, { stash: true })).toMatchObject({
       status: 'merged',
       stash: { restored: true, count: 1 }
     })
-    expect(git(root, 'status', '--porcelain')).toBe('?? niveaux.ts')
+    expect(git(root, 'status', '--porcelain')).toBe('M niveaux.ts')
   })
 
   it('fiche 244 : « Committer d’abord » des cochés ; le .env décoché ne part pas, et revient après la fusion', async () => {
@@ -505,11 +510,11 @@ describe('cycle d’un worktree (fiche 110)', () => {
       'plan.md'
     ])
     expect(git(root, 'status', '--porcelain')).toBe('?? .env')
-    // Les décochés restent : la fusion les met de côté, puis les remet.
-    expect(await cycle.merge(target, { stash: true })).toMatchObject({
-      status: 'merged',
-      stash: { restored: true, count: 1 }
-    })
+    // Le décoché reste : non suivi et hors du chemin de la fusion, il n'est même pas mis de côté
+    // (recette 1.4 de la 316).
+    const merged = await cycle.merge(target, { stash: true })
+    expect(merged).toMatchObject({ status: 'merged' })
+    expect('stash' in merged).toBe(false)
     expect(readFileSync(join(root, '.env'), 'utf8')).toBe('SECRET=1\n')
     expect(git(root, 'status', '--porcelain')).toBe('?? .env')
     expect(git(root, 'log', '--all', '--name-only', '--format=')).not.toContain('.env')

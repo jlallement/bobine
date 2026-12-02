@@ -146,6 +146,28 @@ export function notExercised(outcomes: readonly Outcome[]): string | undefined {
   return outcomes.length >= 4 && done('pousser') === 0 ? 'aucune poussée réussie' : undefined
 }
 
+/** `content` est-il, à ce chemin, dans une entrée de `git stash` du dépôt (suivi ou non suivi) ? */
+function inStash(root: string, file: string, content: string): boolean {
+  const path = relative(root, file)
+  if (path.startsWith('..')) return false
+  const entries = (tryGit(root, 'stash', 'list', '--format=%H') ?? '').split('\n').filter(Boolean)
+  return entries.some((hash) =>
+    [`${hash}:${path}`, `${hash}^3:${path}`].some((spec) => {
+      try {
+        return (
+          execFileSync('git', ['show', spec], {
+            cwd: root,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore']
+          }) === content
+        )
+      } catch {
+        return false
+      }
+    })
+  )
+}
+
 /**
  * Commits gardés (revue A v3, H1) : branches, étiquettes, journaux (`--reflog`, tous les
  * worktrees), `refs/stash`, têtes de **tous** les worktrees (orphelins compris), et les commits
@@ -425,8 +447,22 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       if (allowed.rewritten.has(file)) continue
       if (allowed.files.has(file) || [...allowed.dirs].some((d) => file.startsWith(d))) continue
       const now = existsSync(file) ? readFileSync(file, 'utf8') : undefined
+      if (now === content) continue
+      // Mis de côté pour une fusion et pas revenu (chasse 1.4 dev, F2) : intact dans `git stash`.
+      if (inStash(root, file, content)) continue
       if (now === undefined) out.errors.push(`${name} : fichier ${file} disparu sans annonce`)
-      else if (now !== content) out.errors.push(`${name} : fichier ${file} écrasé sans annonce`)
+      else out.errors.push(`${name} : fichier ${file} écrasé sans annonce`)
+    }
+    // Jamais de fichier non fusionné ni de marqueurs laissés dans le dossier principal (F2).
+    const unmerged = tryGit(root, 'diff', '--name-only', '--diff-filter=U') ?? ''
+    if (unmerged) out.errors.push(`${name} : fichiers non fusionnés laissés : ${unmerged}`)
+    for (const [file, content] of files()) {
+      if (
+        file.startsWith(`${root}/`) &&
+        !file.includes('/.worktrees/') &&
+        /^<<<<<<< /m.test(content)
+      )
+        out.errors.push(`${name} : marqueurs de conflit laissés dans ${file}`)
     }
   }
 
@@ -668,7 +704,10 @@ async function step(ctx: Ctx): Promise<void> {
   } else if (r < 0.6) {
     // Le dossier principal parfois sale : « Mettre de côté » (écrit avant, par l'utilisateur).
     const stash = pick() < 0.3
-    if (stash) writeFileSync(join(root, 'README.md'), `brouillon ${++ctx.n}\n`)
+    // Parfois sur `commun.txt`, que les travaux touchent aussi : la remise entre en conflit
+    // (chasse 1.4 dev, F2) ; parfois avec un autre fichier non commité à côté.
+    const shared = pick() < 0.5 ? 'commun.txt' : 'README.md'
+    if (stash) writeFileSync(join(root, shared), `brouillon ${++ctx.n}\n`)
     await bobine('fusion', `fusion de ${w.id}`, async () => {
       const outcome = await handlers['worktree:merge'](w.id, stash ? { stash: true } : {})
       if (outcome && 'status' in outcome && outcome.status === 'conflicts' && pick() < 0.5) {

@@ -18,7 +18,8 @@ import type { WorkCardData } from '@shared/role-request'
 import type { TranscriptItem } from '@shared/transcript'
 import { useWorkFacts } from './work-layout-context'
 import { ipcErrorText } from '../../ipc-errors'
-import { MainDirtyCard } from '../panel/MainDirtyCard'
+import { MainDirtyCard, stashSentence } from '../panel/MainDirtyCard'
+import { stashOutcome } from './SubtasksMergeResult'
 import { ReasonButton } from '../common/ReasonButton'
 import { FileStats, type SubtasksInfo } from './Subtasks'
 import {
@@ -385,6 +386,8 @@ function MergeOutcome({
   if (lines.length === 0) return null
   const [first, ...rest] = lines
   const review = row.state === 'resolved'
+  // La mise de côté vaut pour toute la fusion : dite sur la dernière ligne qui a fusionné.
+  const stash = ok ? stashOutcome(merge) : undefined
   return (
     <div
       className={`work-merge-box${ok ? ' ok' : review ? ' review' : ' err'}`}
@@ -418,6 +421,17 @@ function MergeOutcome({
           {line}
         </div>
       ))}
+      {stash && (
+        // Chasse 1.4 dev (F2) : ce que « Mettre de côté » est devenu, toujours dit — revenu, ou
+        // resté dans git stash avec la commande qui le reprend.
+        <div
+          className={`work-merge-row${stash.restored ? ' muted' : ' warn'}`}
+          data-testid="work-merge-stash"
+          data-restored={stash.restored ? 'true' : 'false'}
+        >
+          {stashSentence(stash)}
+        </div>
+      )}
       {review && (
         <div className="work-merge-actions">
           <button

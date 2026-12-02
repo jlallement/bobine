@@ -84,3 +84,20 @@ dans la branche locale.
   (par exemple « Pousser » et « Publier » de la fiche 312) s'y ajoute explicitement, avec son essai.
 - Une commande lancée par l'agent (son propre terminal) n'est pas concernée : la barrière garde
   l'app, pas l'agent ; l'essai d'invariants vérifie ce que Bobine fait ensuite.
+
+### Ajout du 2026-12-02 (revue finale B du 316 intégré)
+
+- **Une seule forme de poussée**, exigée par la barrière pour toute poussée de l'app (« Ouvrir une
+  PR », « Pousser », « Publier la branche ») : `-c push.pushOption= push --porcelain
+  --no-follow-tags --recurse-submodules=check [-u] -- <distant> refs/heads/<b>:refs/heads/<b>`.
+  Les options de poussée du dépôt (sur GitLab : fusion d'office, suppression de la branche source)
+  ne partent plus, ni les étiquettes de `push.followTags`. Le distant est un nom (ni chemin, ni
+  URL), et le lanceur gardé vérifie juste avant que c'est un distant configuré.
+- **`remote.<r>.receivepack` refusé** : une poussée avec ce réglage lancerait un programme écrit
+  dans le dépôt. Rare et rarement légitime : « Pousser », « Publier » et « Ouvrir une PR » le
+  refusent, nomment la clé et donnent la commande à copier. `pushurl` et `pushInsteadOf` sont
+  refusés de même par « Ouvrir une PR » (comme par « Pousser » et « Publier »).
+- **Les crochets restent permis** (`core.hooksPath`, `.git/hooks/pre-push`) : husky et les outils
+  semblables doivent marcher, et `--no-verify` est exclu par l'ADR-0081. C'est un choix conscient :
+  un crochet écrit par l'agent s'exécute pendant une poussée de Bobine, avec les accès de
+  l'utilisateur ; la barrière ne le garde pas.

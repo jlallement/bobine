@@ -1090,7 +1090,11 @@
     "commands_other": "{{count}} commands run since this message: their effects remain.",
     "committedFile": "— committed since",
     "committedSince_one": "{{count}} of these files was committed since this message: restoring it would undo that commit in the folder, as uncommitted changes.",
-    "committedSince_other": "{{count}} of these files were committed since this message: restoring them would undo those commits in the folder, as uncommitted changes."
+    "committedSince_other": "{{count}} of these files were committed since this message: restoring them would undo those commits in the folder, as uncommitted changes.",
+    "changedFile": "— changed since: these changes would be overwritten",
+    "shared": "This worktree is also used by “{{title}}”: restoring these files would overwrite its uncommitted work on them. Left unchecked, nothing is touched.",
+    "changedSince_one": "{{count}} of these files changed since the last answer: restoring it would overwrite those changes. Left unchecked, nothing is touched.",
+    "changedSince_other": "{{count}} of these files changed since the last answer: restoring them would overwrite those changes. Left unchecked, nothing is touched."
   },
   "beside": {
     "makeMain": "Make it the main conversation",
@@ -2342,7 +2346,9 @@
       "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
       "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
       "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
-      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it."
+      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
+      "configProgram": "Your git configuration (<code>{{key}}</code>) runs a program on every push: Bobine doesn’t push this way. If you trust it, push from a terminal:",
+      "configElsewhere": "Your git configuration (<code>{{key}}</code>) sends this push to another address than the remote’s: Bobine doesn’t push this way. Any `git push` command would follow it too: check this setting before pushing."
     },
     "git": {
       "mode": {
@@ -3946,6 +3952,7 @@
   },
   "worktrees": {
     "gitFailed": "git {{command}} failed",
+    "removeTimedOut": "Removing the worktree “{{name}}” took too long and stopped partway: it may be half deleted. Nothing else was touched; run “Clean up” again to finish.",
     "notRepo": "This folder isn’t in a git repository.",
     "noCommit": "The repository has no commit yet: a worktree starts from a commit.",
     "lockedWindows": "A program is keeping files of the worktree open (dev server, editor, antivirus): close it, then try again.\n{{error}}",
@@ -4263,6 +4270,7 @@
       "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
       "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
       "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
+      "sideChanged": "“{{file}}” changed on disk since the conflict was shown: nothing was overwritten. Review it, then choose again.",
       "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
       "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
       "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
@@ -4275,6 +4283,9 @@
       "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
     },
     "pr": {
+      "merging": "A merge stopped on conflicts: finish or abort it before opening a PR.",
+      "elsewhere": "Your git configuration ({{key}}) would send this push to another address than the remote’s: Bobine pushed nothing. Any `git push` command would follow it too: check this setting before pushing.",
+      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}",
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
       "notLogged": "“gh” is not logged in to GitHub: run “gh auth login” in a terminal.",
       "noRemote": "The repository has no remote: nowhere to push the branch.",
@@ -4372,6 +4383,7 @@
       }
     },
     "merge": {
+      "stopped": "A merge stopped on conflicts: finish it (“Retry”) or abort it, below.",
       "action": "Merge into {{base}}",
       "working": "Merging…",
       "dirty_one": "Commit first: {{count}} uncommitted change.",
@@ -4444,7 +4456,8 @@
       "stashHint": "git stash for the duration of the merge, then put back",
       "stashRestored_one": "Your set-aside change is back.",
       "stashRestored_other": "Your {{count}} set-aside changes are back.",
-      "stashFailed": "Your set-aside changes could not come back without a conflict ({{files}}): they stay in git stash ({{ref}}).",
+      "stashFailed": "Your set-aside changes could not come back without a conflict ({{files}}): the folder was left as the merge made it, and they are intact in git stash ({{ref}}). To take them back and resolve the conflict yourself: {{command}}",
+      "stashDirty": "Your set-aside changes could not come back without a conflict ({{files}}), and the folder could not be put back exactly as after the merge: check it before committing. They are intact in git stash: {{command}}",
       "stashKept": "Your set-aside changes could not come back: they stay in git stash ({{ref}}).",
       "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
       "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back."
@@ -7077,5 +7090,9 @@
     "mentionMenu": "Roles, context and files",
     "mentionCount_one": "{{count}} suggestion",
     "mentionCount_other": "{{count}} suggestions"
+  },
+  "repoQueue": {
+    "waitingPush": "Waiting: a push is in progress on this repository; the requested operation runs right after it.",
+    "waitingOther": "Waiting: another git operation is in progress on this repository; the requested operation runs right after it."
   }
 }

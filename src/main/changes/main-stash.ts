@@ -5,8 +5,10 @@
  * sous-module modifié dedans, par exemple), `refs/stash` désigne une **ancienne** entrée de
  * l'utilisateur, que Bobine ne doit ni appliquer ni supprimer.
  */
+import { t } from 'i18next'
 import { shortHash, type StashOutcome } from '@shared/worktree-cycle'
 import { unmergedFiles, type GitIn } from './conflict-sides'
+import { rollbackApply, snapshotBeforeApply, type StashSnapshot } from './stash-rollback'
 
 /** Modifications du dossier principal mises de côté (`git stash -u`), à remettre après la fusion. */
 export interface StashHandle {
@@ -49,16 +51,49 @@ export async function stashPush(
  */
 export async function stashRestore(git: GitIn, handle: StashHandle): Promise<StashOutcome> {
   const { hash, count } = handle
+  // Chasse 1.4 dev (F2) : relevé avant d'appliquer, pour défaire une remise en conflit.
+  const snapshot = await snapshotBeforeApply(git, handle.root, hash)
   let applied = await git.run(['stash', 'apply', '--index', hash], 60_000)
   // L'index ne revient pas tel quel, mais rien n'a bougé : sans l'index.
-  if (applied.code !== 0 && lines((await git.run(['status', '--porcelain'])).stdout).length === 0) {
+  if (applied.code !== 0 && (await unchanged(git, snapshot))) {
     applied = await git.run(['stash', 'apply', hash], 60_000)
   }
   if (applied.code !== 0) {
-    return { restored: false, count, ref: shortHash(hash), conflicts: await unmergedFiles(git) }
+    const conflicts = await unmergedFiles(git)
+    // Jamais de fichier non fusionné ni de marqueurs laissés sur le disque : le dossier revient à
+    // son état d'après la fusion ; tout reste dans l'entrée, intacte, à reprendre à la main.
+    const clean = snapshot ? await rollbackApply(git, snapshot) : await unchanged(git, snapshot)
+    return {
+      restored: false,
+      count,
+      ref: shortHash(hash),
+      conflicts,
+      command: `git stash apply ${hash}`,
+      ...(clean ? {} : { dirty: true as const })
+    }
   }
   const stack = lines((await git.run(['stash', 'list', '--format=%H'])).stdout)
   const index = stack.indexOf(hash)
   if (index >= 0) await git.run(['stash', 'drop', '-q', `stash@{${index}}`])
   return { restored: true, count }
+}
+
+/** Le dossier n'a pas bougé depuis le relevé (sans relevé : aucune modification du tout). */
+async function unchanged(git: GitIn, snapshot: StashSnapshot | undefined): Promise<boolean> {
+  const status = await git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all'])
+  if (status.code !== 0) return false
+  return snapshot ? status.stdout.toString('utf8') === snapshot.status : status.stdout.length === 0
+}
+
+/** Ce que devient une mise de côté pas revenue : intacte dans git stash, la commande à copier. */
+export function stashKeptText(restored: Extract<StashOutcome, { restored: false }>): string {
+  const params = {
+    files: restored.conflicts.join(', '),
+    ref: restored.ref,
+    command: restored.command ?? `git stash apply ${restored.ref}`
+  }
+  if (restored.dirty) return t('worktreeCycle.mainDirty.stashDirty', params)
+  return restored.conflicts.length > 0
+    ? t('worktreeCycle.mainDirty.stashFailed', params)
+    : t('worktreeCycle.mainDirty.stashKept', params)
 }

@@ -4,7 +4,7 @@
  * une autre branche ou laisserait git choisir la destination est refusée sans rien lancer.
  */
 import { describe, expect, it } from 'vitest'
-import { assertAllowed, CommandRefused } from './command-guard'
+import { assertAllowed, CommandRefused, pushBranch } from './command-guard'
 
 const ONLY = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
 const ok = (args: string[]) => expect(() => assertAllowed('git', args)).not.toThrow()
@@ -15,15 +15,24 @@ describe('« Pousser » et « Publier » (fiche 312) dans la liste blanche', () 
     const own = 'refs/heads/main:refs/heads/main'
     ok(['-c', 'push.pushOption=', 'push', ...ONLY, '--', 'origin', own])
     ok(['-c', 'push.pushOption=', 'push', ...ONLY, '-u', '--', 'origin', own])
-    ok(['push', ...ONLY, '-u', '--', 'origin', 'refs/heads/feat/été:refs/heads/feat/été'])
+    ok([
+      '-c',
+      'push.pushOption=',
+      'push',
+      ...ONLY,
+      '-u',
+      '--',
+      'origin',
+      'refs/heads/feat/été:refs/heads/feat/été'
+    ])
     // Un distant nommé `--force` reste un nom après `--` (revue R1).
-    ok(['push', ...ONLY, '--', '--force', own])
+    ok(['-c', 'push.pushOption=', 'push', ...ONLY, '--', '--force', own])
     ok(['remote', 'get-url', '--', 'origin'])
     ok(['remote', 'get-url', '--push', '--', '--force'])
   })
 
   it('forçage, autre destination, refspec implicite ou option en plus : refusés', () => {
-    const base = ['push', ...ONLY, '--', 'origin']
+    const base = ['-c', 'push.pushOption=', 'push', ...ONLY, '--', 'origin']
     refused([...base, '+refs/heads/main:refs/heads/main'])
     refused([...base, 'refs/heads/x:refs/heads/main'])
     refused([...base, 'refs/heads/main'])
@@ -39,13 +48,15 @@ describe('« Pousser » et « Publier » (fiche 312) dans la liste blanche', () 
     refused(['push', '--porcelain', '--', 'origin', 'refs/heads/main:refs/heads/main'])
     refused(['push', ...ONLY, '--delete', '--', 'origin', 'refs/heads/main:refs/heads/main'])
     // L'option de poussée ne se remplit jamais, seulement se vide.
-    refused(['-c', 'push.pushOption=merge_request.merge_when_pipeline_succeeds', ...base])
+    refused(['-c', 'push.pushOption=merge_request.merge_when_pipeline_succeeds', ...base.slice(2)])
     refused(['remote', 'get-url', '--all', '--', 'origin'])
     refused(['remote', 'set-url', '--', 'origin', 'x'])
   })
 
-  it('« Ouvrir une PR » reste limitée aux branches de Bobine', () => {
-    ok(['push', '-u', 'origin', 'refs/heads/bobine/x:refs/heads/bobine/x'])
-    refused(['push', '-u', 'origin', 'refs/heads/main:refs/heads/main'])
+  it('« Ouvrir une PR » : la même forme, seulement pour une branche de Bobine', () => {
+    ok(pushBranch('origin', 'bobine/x'))
+    expect(() => pushBranch('origin', 'main')).toThrow(CommandRefused)
+    // L'ancienne forme nue (`push -u <distant> <refspec>`) : refusée (revue finale B, R1).
+    refused(['push', '-u', 'origin', 'refs/heads/bobine/x:refs/heads/bobine/x'])
   })
 })

@@ -2,7 +2,8 @@
  * Fiche 316 : essai d'invariants au hasard, part 1 sur 4 (lancées en parallèle par vitest).
  * Le monde, les opérations et les vérifications : `worktree-invariants.harness.ts`. Graines :
  * `seedsFor` (une tournante par part à chaque `verify`, écrite dans le journal, plus la graine 3 ;
- * les 16 avec `BOBINE_INVARIANTS=all`, la nuit et avant un tag).
+ * les 16 avec `BOBINE_INVARIANTS=all`, la nuit et avant un tag). Délai : 600 s par graine (revue finale A,
+ * H-final : la graine 6 prend jusqu'à 265 s seule, plus sous charge).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -36,6 +37,6 @@ describe('invariants de git au hasard (fiche 316), part 1', () => {
           `${outcome.errors.join('\n')}\n--- suite jouée ---\n${outcome.log.join('\n')}`
         )
       }
-    }, 300_000)
+    }, 600_000)
   }
 })

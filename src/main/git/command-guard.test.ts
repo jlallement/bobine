@@ -52,7 +52,7 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
 
   it('les commandes de l’app passent', () => {
     for (const [file, list] of [
-      ['git', ['push', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]],
+      ['git', pushBranch('origin', branch)],
       ['git', ['status', '--porcelain']],
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
       ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
@@ -70,13 +70,24 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
     }
+    // Revue finale B (R1, R2) : la seule forme de poussée, options du dépôt vidées.
     expect(pushBranch('origin', branch)).toEqual([
+      '-c',
+      'push.pushOption=',
       'push',
+      '--porcelain',
+      '--no-follow-tags',
+      '--recurse-submodules=check',
       '-u',
+      '--',
       'origin',
       `refs/heads/${branch}:refs/heads/${branch}`
     ])
-    expect(() => pushBranch('-f', branch)).toThrow(CommandRefused)
+    // Un distant nommé `-f` reste un nom, après `--` (jamais une option) ; le lanceur gardé exige
+    // en plus qu'il soit configuré (revue finale B, R5).
+    const named = pushBranch('-f', branch)
+    expect(named[named.indexOf('--') + 1]).toBe('-f')
+    expect(() => pushBranch('/tmp/autre.git', branch)).toThrow(CommandRefused)
     expect(() => pushBranch('origin', 'feature')).toThrow(CommandRefused)
   })
 

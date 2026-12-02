@@ -156,10 +156,11 @@ describe('ce qui marchait (caractérisation)', () => {
     commitIn(target.worktree.path, 'a.txt', 'a\n')
     writeFileSync(join(root, 'en-cours.txt'), 'x\n')
     const cycle = new WorktreeCycle(run)
-    expect(await cycle.merge(target, { stash: true })).toMatchObject({
-      status: 'merged',
-      stash: { restored: true, count: 1 }
-    })
+    // Recette 1.4 de la 316 : `en-cours.txt`, non suivi, hors du chemin de la fusion : rien à
+    // mettre de côté ; surtout pas le vieux stash de l'utilisateur.
+    const outcome = await cycle.merge(target, { stash: true })
+    expect(outcome).toMatchObject({ status: 'merged' })
+    expect('stash' in outcome).toBe(false)
     expect(git(root, 'stash', 'list')).toMatch(/^stash@\{0\}: On main: mon vieux brouillon$/)
     expect(readFileSync(join(root, 'en-cours.txt'), 'utf8')).toBe('x\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('un\n')
@@ -499,6 +500,9 @@ describe('« Mettre de côté » quand git n’a rien mis de côté (fiche 301)'
   it('deux mises de côté de suite, remises dans l’ordre inverse : chacune retrouve la sienne', async () => {
     const root = repo()
     const target = await child(root)
+    // Sur le chemin de la fusion (recette 1.4 de la 316) : la branche les écrit aussi.
+    commitIn(target.worktree.path, 'un.txt', 'branche\n')
+    commitIn(target.worktree.path, 'deux.txt', 'branche\n')
     const cycle = new WorktreeCycle(run)
     writeFileSync(join(root, 'un.txt'), '1\n')
     const first = await cycle.stashMain(target)

@@ -129,7 +129,8 @@ describe('ce qui bloque les boutons', () => {
     expect(mergeBlocker({ dirty: 2, ahead: 1 })).toBe('dirty')
     expect(mergeBlocker({ dirty: 0, ahead: 0 })).toBe('nothing')
     expect(mergeBlocker({ dirty: 0, ahead: 1 })).toBeUndefined()
-    expect(mergeBlocker({ merging: { files: ['a'] }, dirty: 1, ahead: 0 })).toBeUndefined()
+    // Revue finale C (F5) : une fusion arrêtée se reprend sous la barre, « Fusionner » attend.
+    expect(mergeBlocker({ merging: { files: ['a'] }, dirty: 1, ahead: 0 })).toBe('merging')
   })
 
   it('fiche 316 : sans branche de base, ou tête détachée, ni fusion ni PR', () => {

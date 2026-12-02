@@ -105,4 +105,21 @@ describe('repartir d’un message (fiche 023)', () => {
     fireEvent.click(screen.getByTestId('branch-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({ restoreFiles: false })
   })
+
+  it('recette 1.4 de la 316 : worktree partagé, case décochée, ce qui serait écrasé est dit', () => {
+    const { onConfirm } = setup({ sharedWith: 'Autre conversation' })
+    expect((screen.getByTestId('branch-restore') as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByTestId('branch-overwrite').textContent).toContain('Autre conversation')
+    fireEvent.click(screen.getByTestId('branch-confirm'))
+    expect(onConfirm).toHaveBeenCalledWith({ restoreFiles: false })
+  })
+
+  it('recette 1.4 de la 316 : un fichier changé depuis la dernière réponse, case décochée', () => {
+    setup({
+      files: [{ path: '/projet/todo.js', status: 'restore', created: false, changedSince: true }]
+    })
+    expect((screen.getByTestId('branch-restore') as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByTestId('branch-files').textContent).toContain('modifié depuis')
+    expect(screen.getByTestId('branch-overwrite')).toBeTruthy()
+  })
 })

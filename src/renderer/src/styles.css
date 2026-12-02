@@ -10490,6 +10490,8 @@ html.about-page body {
 .git-error,
 .subtasks-merge-result span {
   white-space: pre-line;
+  /* Revue finale C de la 316 (F1) : un chemin long ne déborde pas de la boîte. */
+  overflow-wrap: anywhere;
 }
 
 .main-dirty {

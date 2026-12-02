@@ -66,6 +66,7 @@ export interface ChildrenMergeDeps {
     | 'baseBranch'
     | 'mainDirty'
     | 'stashMain'
+    | 'inRepoQueue'
     | 'restoreMain'
     | 'commitMain'
     | 'shortHead'
@@ -345,7 +346,10 @@ export class ChildrenMerger {
           })
         )
       }
-      if (dirty) kept = await this.deps.cycle.stashMain(first)
+      // Revue finale C (le trou de la file) : la mise de côté et sa remise passent par la file du
+      // dépôt, comme les fusions, les commits et les poussées.
+      const { cycle } = this.deps
+      if (dirty) kept = await cycle.inRepoQueue(first.worktree.root, () => cycle.stashMain(first))
     } finally {
       this.starting.delete(motherId)
     }
@@ -554,7 +558,8 @@ export class ChildrenMerger {
   /** Remet ce qui a été mis de côté au départ ; si ça ne revient pas, l'entrée reste et c'est dit. */
   private async restore(motherId: string, run: Run, handle: StashHandle): Promise<void> {
     try {
-      const outcome = await this.deps.cycle.restoreMain(handle)
+      const { cycle } = this.deps
+      const outcome = await cycle.inRepoQueue(handle.root, () => cycle.restoreMain(handle))
       run.merge.stash = outcome.restored
         ? { state: 'restored', count: outcome.count }
         : { state: 'failed', ...outcome }

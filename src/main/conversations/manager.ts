@@ -65,6 +65,7 @@ import {
   heldWorktrees,
   leaveWorktreeOf,
   removeDeletedWorktree,
+  sharedTitle,
   worktreeStatusOf,
   worktreeTarget
 } from './worktree-holding'
@@ -745,7 +746,9 @@ export class ConversationManager {
     const conversation = this.get(id)
     const { workspace } = conversation.record
     const { items } = this.transcriptOf(conversation)
-    return previewBranch(items, itemId, workspace, this.options.committedSince)
+    // Recette 1.4 de la 316 : le worktree partagé (« Repartir ») est dit, la remise décochée.
+    const shared = sharedTitle(conversation, this.conversations.values())
+    return previewBranch(items, itemId, workspace, this.options.committedSince, shared)
   }
 
   /**

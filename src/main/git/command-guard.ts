@@ -26,9 +26,10 @@ const REMOTE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 const SHA = /^[0-9a-f]{40,64}$/
 /**
  * Nom d'un dépôt distant placé après `--` (fiche 312, revue R1) : git le lit alors comme un nom,
- * même `--force` ; jamais une URL (`:`), un chemin `.` ni un blanc.
+ * même `--force` ; jamais une URL (`:`), un chemin (`/`, `.`, `..`, `\\`) ni un blanc (revue finale
+ * B, R5). Que ce soit un distant **configuré**, le lanceur gardé le vérifie (`guarded`).
  */
-const REMOTE_AFTER_DASHES = /^(?!\.{1,2}$)[^\s:]+$/
+const REMOTE_AFTER_DASHES = /^(?![./])(?!.*\.\.)[^\s:\\]+$/
 /**
  * Une branche de l'utilisateur, telle que « Pousser » et « Publier » (fiche 312) la nomment : rien
  * qui change le sens d'une refspec (`+`, `:`, `*`), ni ce que `git check-ref-format` refuse.
@@ -52,21 +53,15 @@ function sameBranchRefspec(refspec: string): string | undefined {
 }
 
 /**
- * Les poussées que l'app lance, et elles seules (ADR-0083, ADR-0084) ; toutes nomment leur
- * destination par une refspec explicite, sans `+` :
- * - « Ouvrir une PR » (`pushBranch`) : `push -u <distant> refs/heads/<b>:refs/heads/<b>`, une
- *   branche de Bobine ;
- * - « Pousser » et « Publier la branche » (fiche 312) : `push --porcelain --no-follow-tags
- *   --recurse-submodules=check [-u] -- <distant> refs/heads/<b>:refs/heads/<b>`, la branche
- *   extraite de l'utilisateur.
+ * La seule forme de poussée que l'app lance (ADR-0083, ADR-0084 ; revue finale B, R1, R2) :
+ * `-c push.pushOption= push --porcelain --no-follow-tags --recurse-submodules=check [-u] --
+ * <distant> refs/heads/<b>:refs/heads/<b>`. Les options de poussée du dépôt sont vidées (sinon
+ * GitLab fusionnerait d'office ou supprimerait la branche), la branche part seule (ni étiquettes,
+ * ni sous-modules), le distant est un nom après `--`, la refspec est explicite, sans `+`.
+ * `cleared` : `-c push.pushOption=` vide est passé avant la commande ; sans lui, refusé.
  */
-function allowedPush(rest: readonly string[]): boolean {
-  if (rest[0] === '-u' && rest.length === 3) {
-    const [, remote = '', refspec = ''] = rest
-    const branch = sameBranchRefspec(refspec)
-    return REMOTE.test(remote) && !!branch && OWN_BRANCH.test(branch) && !/\.\.|[:+*]/.test(branch)
-  }
-  if (!ONLY_THE_BRANCH.every((flag, i) => rest[i] === flag)) return false
+function allowedPush(rest: readonly string[], cleared: boolean): boolean {
+  if (!cleared || !ONLY_THE_BRANCH.every((flag, i) => rest[i] === flag)) return false
   const tail = rest.slice(ONLY_THE_BRANCH.length)
   const [dashes, remote = '', refspec = '', ...more] = tail[0] === '-u' ? tail.slice(1) : tail
   const branch = sameBranchRefspec(refspec)
@@ -87,24 +82,24 @@ function allowedGetUrl(rest: readonly string[]): boolean {
 }
 
 /**
- * La seule poussée que l'app lance : la branche de Bobine vers sa jumelle du distant, avec suivi,
- * sans force, et une refspec **explicite** `src:dst` : `remote.<distant>.push` (réglable par
- * l'agent) ne peut alors ni changer la destination ni ajouter un `+` (revue A v4).
+ * « Ouvrir une PR » : la branche de Bobine (`bobine/…`) vers sa jumelle du distant, avec suivi, sous
+ * la seule forme permise (`pushCurrentBranch`) ; une autre branche est refusée.
  */
 export function pushBranch(remote: string, branch: string): string[] {
-  const args = ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]
-  assertGit(args)
-  return args
+  if (!OWN_BRANCH.test(branch) || /\.\.|[:+*]/.test(branch)) refuse(`git push ${branch}`)
+  return pushCurrentBranch(remote, branch, true)
 }
 
 /**
- * « Pousser » (fiche 312) : la branche extraite vers sa branche suivie du même nom, la branche
- * seule (`--no-follow-tags --recurse-submodules=check`), le distant après `--`, refspec explicite
- * sans `+`. `publish` : « Publier la branche », avec suivi (`-u`).
+ * Toute poussée de l'app, construite ici et nulle part ailleurs : « Pousser » (fiche 312) vers la
+ * branche suivie du même nom ; `publish` (« Publier la branche », « Ouvrir une PR ») avec suivi
+ * (`-u`). La forme est celle qu'exige `allowedPush`.
  */
 export function pushCurrentBranch(remote: string, branch: string, publish = false): string[] {
   const ref = `refs/heads/${branch}`
   const args = [
+    '-c',
+    'push.pushOption=',
     'push',
     ...ONLY_THE_BRANCH,
     ...(publish ? ['-u'] : []),
@@ -127,7 +122,7 @@ const CONFIG_KEYS: Record<string, RegExp> = {
   'user.email': /^[^\n]*$/,
   'core.fsmonitor': /^false$/i,
   'help.autocorrect': /^(0|false|never)$/i,
-  // « Pousser » et « Publier » (fiche 312) : la liste des options de poussée vidée, jamais remplie.
+  // Toute poussée (revue finale B, R1) : la liste des options de poussée vidée, jamais remplie.
   'push.pushoption': /^$/
 }
 
@@ -147,6 +142,8 @@ const GIT_COMMANDS: Record<string, Rule> = {
   'for-each-ref': true,
   'hash-object': true,
   'ls-files': true,
+  // Lecture d'un arbre (fichiers non suivis d'une mise de côté, chasse 1.4 dev F2).
+  'ls-tree': true,
   log: true,
   merge: true,
   'merge-base': true,
@@ -160,9 +157,10 @@ const GIT_COMMANDS: Record<string, Rule> = {
   status: true,
   'symbolic-ref': true,
   'update-ref': true,
+  // L'arbre de l'index, pour le commit de fusion fait base d'abord (recette 1.4, j3).
+  'write-tree': true,
   worktree: true,
   // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
-  push: allowedPush,
   fetch: (rest) => {
     const options = rest.filter((arg) => arg.startsWith('-'))
     const values = rest.filter((arg) => !arg.startsWith('-'))
@@ -183,6 +181,7 @@ const GIT_COMMANDS: Record<string, Rule> = {
 
 function assertGit(args: readonly string[]): void {
   let i = 0
+  let cleared = false
   for (; i < args.length; i++) {
     const arg = args[i] ?? ''
     if (!arg.startsWith('-')) break
@@ -193,7 +192,9 @@ function assertGit(args: readonly string[]): void {
       continue
     }
     if (arg === '-c') {
-      assertConfigPair(args[++i] ?? '')
+      const pair = args[++i] ?? ''
+      assertConfigPair(pair)
+      if (/^push\.pushoption=$/i.test(pair)) cleared = true
       continue
     }
     // `--attr-source`, `--config-env`, `--exec-path`, `-cclé=…` collé… : inconnu, refusé.
@@ -201,6 +202,10 @@ function assertGit(args: readonly string[]): void {
   }
   const command = args[i] ?? ''
   const rest = args.slice(i + 1)
+  if (command === 'push') {
+    if (!allowedPush(rest, cleared)) refuse(`git ${[command, ...rest].join(' ')}`)
+    return
+  }
   const rule = Object.hasOwn(GIT_COMMANDS, command) ? GIT_COMMANDS[command] : undefined
   if (!rule || (rule !== true && !rule(rest))) refuse(`git ${[command, ...rest].join(' ')}`)
 }
@@ -296,8 +301,41 @@ export function assertAllowed(file: string, args: readonly string[]): void {
 export function guarded(run: Run): Run {
   return (file, args, options) => {
     assertAllowed(file, args)
-    return run(file, args, options)
+    const push = pushedRemote(file, args)
+    if (!push) return run(file, args, options)
+    // Revue finale B, R5 : le distant d'une poussée est un distant configuré du dépôt, lu juste
+    // avant ; un nom inconnu (que git prendrait pour un chemin ou une adresse) est refusé.
+    const known = [...push.globals, 'config', '--get', `remote.${push.remote}.url`]
+    return run(file, known, options).then((found) => {
+      if (found.code !== 0 || !found.stdout.toString('utf8').trim()) {
+        refuse(`git push -- ${push.remote} (distant non configuré)`)
+      }
+      return run(file, args, options)
+    })
   }
+}
+
+/** Le distant d'une poussée (déjà passée par `assertAllowed`), et les options globales d'avant. */
+function pushedRemote(
+  file: string,
+  args: readonly string[]
+): { remote: string; globals: string[] } | undefined {
+  if (
+    basename(file)
+      .toLowerCase()
+      .replace(/\.exe$/, '') !== 'git'
+  )
+    return undefined
+  let at = 0
+  // Les options globales que `assertGit` permet : `-C <dossier>` et `-c <clé=valeur>` prennent
+  // une valeur, les autres non.
+  while (at < args.length && (args[at] ?? '').startsWith('-')) {
+    at += args[at] === '-C' || args[at] === '-c' ? 2 : 1
+  }
+  if (args[at] !== 'push') return undefined
+  const dashes = args.indexOf('--', at)
+  const remote = dashes < 0 ? undefined : args[dashes + 1]
+  return remote ? { remote, globals: args.slice(0, at) } : undefined
 }
 
 /**

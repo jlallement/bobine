@@ -1149,6 +1149,11 @@ export type FrResources = {
     readonly committedSince_one: '{{count}} de ces fichiers a été commité depuis ce message : le remettre déferait ce commit dans le dossier, en modifications non commitées.'
     readonly committedSince_many: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
     readonly committedSince_other: '{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.'
+    readonly changedFile: '— modifié depuis : ces changements seraient écrasés'
+    readonly shared: 'Ce worktree sert aussi à « {{title}} » : remettre ces fichiers écraserait son travail non commité sur eux. Laissé décoché, rien n’est touché.'
+    readonly changedSince_one: '{{count}} de ces fichiers a changé depuis la dernière réponse : le remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
+    readonly changedSince_many: '{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
+    readonly changedSince_other: '{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché.'
   }
   readonly beside: {
     readonly makeMain: 'En faire la conversation principale'
@@ -2407,6 +2412,8 @@ export type FrResources = {
       readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.'
       readonly configUnsafe: 'Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :'
       readonly configUnsafeAny: 'Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.'
+      readonly configProgram: 'Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :'
+      readonly configElsewhere: 'Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
     }
     readonly git: {
       readonly mode: {
@@ -3911,6 +3918,7 @@ export type FrResources = {
   }
   readonly worktrees: {
     readonly gitFailed: 'git {{command}} a échoué'
+    readonly removeTimedOut: 'La suppression du worktree « {{name}} » a pris trop de temps et s’est arrêtée en route : il est peut-être à moitié effacé. Rien d’autre n’a été touché ; relancez « Nettoyer » pour finir.'
     readonly notRepo: 'Ce dossier n’est pas dans un dépôt git.'
     readonly noCommit: 'Le dépôt n’a pas encore de commit : un worktree part d’un commit.'
     readonly outside: 'Worktree hors de {{root}} : {{path}}'
@@ -4258,6 +4266,7 @@ export type FrResources = {
       readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly mainChanged_many: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
+      readonly sideChanged: '« {{file}} » a changé sur le disque depuis l’affichage du conflit : rien n’a été écrasé. Relisez-le, puis choisissez à nouveau.'
       readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
       readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
       readonly detachedStart: 'Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.'
@@ -4270,6 +4279,9 @@ export type FrResources = {
       readonly mergeCommit: 'C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait.'
     }
     readonly pr: {
+      readonly merging: 'Une fusion est arrêtée sur des conflits : terminez-la ou abandonnez-la avant d’ouvrir une PR.'
+      readonly elsewhere: 'Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
+      readonly redirected: 'Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}'
       readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
       readonly notLogged: '« gh » n’est pas connecté à GitHub : lancez « gh auth login » dans un terminal.'
       readonly noRemote: 'Le dépôt n’a pas de dépôt distant : rien où pousser la branche.'
@@ -4375,6 +4387,7 @@ export type FrResources = {
       }
     }
     readonly merge: {
+      readonly stopped: 'Une fusion est arrêtée sur des conflits : terminez-la (« Réessayer ») ou abandonnez-la, ci-dessous.'
       readonly action: 'Fusionner dans {{base}}'
       readonly working: 'Fusion en cours…'
       readonly dirty_one: 'Committez d’abord : {{count}} modification non commitée.'
@@ -4457,7 +4470,8 @@ export type FrResources = {
       readonly stashRestored_one: 'Votre modification mise de côté est revenue.'
       readonly stashRestored_other: 'Vos {{count}} modifications mises de côté sont revenues.'
       readonly stashRestored_many: 'Vos {{count}} modifications mises de côté sont revenues.'
-      readonly stashFailed: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : elles restent dans git stash ({{ref}}).'
+      readonly stashFailed: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash ({{ref}}). Pour les reprendre et résoudre le conflit vous-même : {{command}}'
+      readonly stashDirty: 'Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}), et le dossier n’a pas pu être remis exactement comme après la fusion : vérifiez-le avant de committer. Elles sont intactes dans git stash : {{command}}'
       readonly stashKept: 'Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).'
       readonly left_one: '{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.'
       readonly left_many: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
@@ -7184,5 +7198,9 @@ export type FrResources = {
     readonly mentionCount_one: '{{count}} proposition'
     readonly mentionCount_many: '{{count}} propositions'
     readonly mentionCount_other: '{{count}} propositions'
+  }
+  readonly repoQueue: {
+    readonly waitingPush: 'En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.'
+    readonly waitingOther: 'En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après.'
   }
 }

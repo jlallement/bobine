@@ -318,3 +318,35 @@ se passe est dit.
     réussie (`worktree-invariants-push.harness.ts`).
   - `WorktreeBar.tsx` relu à la main après la fusion : « Défaire » masqué quand un autre commit est
     venu derrière (312), « Fusionné dans main. » une fois (316) ; rien d'autre ne se recouvre.
+- 2026-12-02, revues finales A, B, C du 316 intégré, chasse 1.4 dev et recette réelle.
+  - **Revue B** : une seule forme de poussée, exigée par la barrière (`-c push.pushOption=`,
+    `--no-follow-tags --recurse-submodules=check`, distant après `--`, refspec explicite) pour
+    « Ouvrir une PR », « Pousser », « Publier » (R1, R2) ; « Ouvrir une PR » refuse `pushurl`,
+    `pushInsteadOf` (R3) ; nom complet de la branche (`symbolic-ref` sans `--short`, R4) ; distant
+    ni chemin ni URL, et configuré, vérifié par le lanceur gardé (R5) ; `remote.<r>.receivepack`
+    refusé (ADR-0084, ajout daté). Essais : `push-hardening-316`, `push-redirect-316`.
+  - **Chasse 1.4 dev (bloquant)** : remise d'une mise de côté en conflit défaite exactement
+    (`stash-rollback.ts`) ; carte de groupe et carte d'une fille seule disent le stash gardé avec
+    `git stash apply <hash>`. Chemins qui mettent de côté puis remettent : `WorktreeCycle.stashed`
+    (fusion depuis la vue Git, « Réessayer », « Committer puis fusionner », fusion d'une fille par
+    son onglet Git) et `ChildrenMerger` (« Tout fusionner », « Fusionner dans … » d'une fille seule,
+    dans la file du dépôt) ; tous par `stashRestore`. Essais : `stash-rollback-316`, `WorkGroup`,
+    invariant (conflit à la remise, fichier à côté, aucun marqueur ni non fusionné laissé).
+  - **Revue A** : `keepOutsideMerge` avant `merge --abort` (fichier indexé hors de la fusion gardé,
+    sans regarder les dates, F1, F2) ; `pickSide` refuse un fichier refait depuis l'affichage (F3) ;
+    délai des essais d'invariant porté à 600 s (H-final). Essai : `merge-abort-316`.
+  - **Revue C** : worktree mis de côté puis effacé en arrière-plan (`moveAside`), délai de
+    `worktree remove` de repli à 10 min, message traduit (F1, `worktrees-gros-316`) ; « Défaire »
+    comparé à la tête relue (F2) ; refus « dossier principal » effacé par « Actualiser » (F3) ;
+    « Fusionner » et « PR » grisés pendant une fusion arrêtée, vrai nom de branche dans la saisie
+    (F5) ; mise de côté de « Tout fusionner » dans la file ; une action qui attend la file plus de
+    3 s le dit (avis en haut de la fenêtre) ; essai e2e `changes` attend la ligne complète.
+  - **Recette** : fusion commitée base d'abord, sans commit jetable (`commitMergeBaseFirst`,
+    signé si `commit.gpgSign`, repli sur `git commit`) ; « Repartir » décoché si partagé ou changé
+    depuis ; aucune commande à copier qui suivrait `pushurl` ; fichiers non suivis hors du chemin
+    de la fusion ignorés ; conversation bloquée (`needs-action`) hors des tours.
+- Écarts (après la bêta, recette) : case worktree de la boîte de suppression cochée et grisée sans
+  raison quand il est partagé ; refus de « Nettoyer » en trois paragraphes ; « apparu depuis »
+  manquant pour un fichier écrit pendant la relecture ; carte PR « Ouverte » sans « Actualiser » ;
+  « Ouvrir une PR » grisé sans raison ; HEAD détachée dite « depuis bobine/… ». Les crochets
+  (`core.hooksPath`) restent permis pendant une poussée (ADR-0084).

@@ -182,7 +182,7 @@ export function worktreeCycleDeps(
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
   const push = new FolderPush(run, {
     log,
-    queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
+    queue: (cwd, action) => cycle.inRepoQueue(cwd, action, 'push')
   })
   return {
     cycle,

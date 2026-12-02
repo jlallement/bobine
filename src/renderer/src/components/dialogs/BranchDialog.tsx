@@ -27,7 +27,12 @@ export function BranchDialog({
   // Fichiers commités depuis le message (fiche 286) : les remettre déferait ces commits. La case
   // n'est cochée d'office que s'il n'y en a aucun ; l'utilisateur peut toujours la cocher.
   const committed = restorable.filter((f) => f.committedSince).length
-  const [restore, setRestore] = useState(restorable.length > 0 && committed === 0)
+  // Recette 1.4 de la 316 : jamais le travail d'autrui écrasé d'office — décochée aussi si un
+  // fichier a changé depuis la dernière réponse, ou si le worktree sert à une autre conversation.
+  const changed = restorable.filter((f) => f.changedSince).length
+  const [restore, setRestore] = useState(
+    restorable.length > 0 && committed === 0 && changed === 0 && !preview.sharedWith
+  )
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -57,11 +62,21 @@ export function BranchDialog({
                       {f.committedSince && (
                         <span className="muted"> {t('branchDialog.committedFile')}</span>
                       )}
+                      {f.changedSince && (
+                        <span className="muted"> {t('branchDialog.changedFile')}</span>
+                      )}
                     </li>
                   ))}
                 </ul>
               </span>
             </label>
+          )}
+          {restorable.length > 0 && (preview.sharedWith || changed > 0) && (
+            <p className="confirm-text confirm-warning" data-testid="branch-overwrite">
+              {preview.sharedWith
+                ? t('branchDialog.shared', { title: preview.sharedWith })
+                : t('branchDialog.changedSince', { count: changed })}
+            </p>
           )}
           {committed > 0 && (
             <p className="confirm-text confirm-warning" data-testid="branch-committed">

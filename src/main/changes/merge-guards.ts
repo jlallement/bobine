@@ -98,3 +98,38 @@ function blockingParents(root: string, written: readonly string[]): string[] {
   }
   return [...found]
 }
+
+/**
+ * Revue finale A de la 316 (F1, F2) : avant `merge --abort`, les entrées de l'index qui diffèrent
+ * de `HEAD` hors des chemins de la fusion (`HEAD` contre `MERGE_HEAD`) — un fichier neuf, ou
+ * ignoré et ajouté par `git add -f` — sont désindexées : `reset --merge` les effacerait du disque,
+ * il les y laisse non suivies. Rien n'est jugé d'après les dates.
+ */
+export async function keepOutsideMerge(git: GitIn): Promise<string[]> {
+  const staged = await git.run(['diff', '--cached', '--name-only', '-z', 'HEAD'])
+  const merged = await git.run(['diff', '--name-only', '-z', 'HEAD', 'MERGE_HEAD'])
+  if (staged.code !== 0 || merged.code !== 0) return []
+  const inMerge = new Set(zPaths(merged.stdout))
+  const outside = zPaths(staged.stdout).filter((path) => !inMerge.has(path))
+  if (outside.length === 0) return []
+  await git.exec(['--literal-pathspecs', 'reset', '-q', 'HEAD', '--', ...outside])
+  return outside
+}
+
+/**
+ * Chemins que la base écrirait en avançant jusqu'à `branch` dans le dossier principal (`HEAD`
+ * contre la branche) ; `undefined` si illisible (tout fichier non suivi compte alors).
+ */
+export async function writtenByMerge(git: GitIn, branch: string): Promise<Set<string> | undefined> {
+  const diff = await git.run(['diff', '--no-renames', '--name-only', '-z', 'HEAD', branch])
+  return diff.code === 0 ? new Set(zPaths(diff.stdout)) : undefined
+}
+
+/** Le fichier non suivi `path` est-il sur le chemin d'une écriture (lui, un parent, un enfant) ? */
+export function blocks(path: string, written: ReadonlySet<string>): boolean {
+  if (written.has(path)) return true
+  for (const target of written) {
+    if (target.startsWith(`${path}/`) || path.startsWith(`${target}/`)) return true
+  }
+  return false
+}

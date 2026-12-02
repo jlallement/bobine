@@ -263,7 +263,14 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
           // La clé réelle en cause, en code, insécable (sixième revue, H2).
           <Trans
             t={t}
-            i18nKey="changes.push.configUnsafe"
+            // Un programme lancé à chaque poussée (`remote.<r>.receivepack`, revue finale B de la 316).
+            i18nKey={
+              action.key.endsWith('.receivepack')
+                ? 'changes.push.configProgram'
+                : action.commands.length === 0
+                  ? 'changes.push.configElsewhere'
+                  : 'changes.push.configUnsafe'
+            }
             values={{ key: action.key }}
             components={{ code: <code /> }}
           />

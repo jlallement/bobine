@@ -47,6 +47,13 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
 - Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
 
+- “Set aside” during a merge: if your changes can’t come back without a conflict, the main folder stays as the merge left it (no conflicted file or markers), they stay intact in git stash, and the card says so with the command that takes them back — for a single child as for “Merge all”.
+- “Abort” on a merge no longer deletes a file the agent added to the index during the conflict (even ignored or old): it stays on disk. “Keep a side” no longer overwrites a file you redid by hand after the conflict was shown.
+- Merging a task no longer leaves a throwaway intermediate commit: a single merge commit, with the base as first parent.
+- “Clean up” on a worktree with a big `node_modules` no longer stops partway: the folder goes at once and is erased afterwards.
+- A merge is no longer refused for untracked files of the main folder it doesn’t touch. A conversation stopped on a blocker (quota, refused model) no longer greys out “Push” in the others.
+- “Branch from this message” no longer restores by default files another conversation of the worktree may have changed: the box is unchecked, and what would be overwritten is said.
+- Git view: “Undo” disappears when the agent committed after you; “Refresh” clears a stale refusal; during a stopped merge, “Merge” and “Open a PR” are greyed out with their reason; the input shows the real name of a renamed branch; an operation waiting for a push in progress says so.
 ### Security
 
 - A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
@@ -59,6 +66,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
   command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
   starts, even if already approved.
+- “Open a PR”, “Push” and “Publish” all push the same way: neither the repository’s push options (on GitLab: automatic merge, branch deletion) nor tags are sent; a setting that would send the push elsewhere (`pushurl`, `pushInsteadOf`) or run a program there (`receivepack`) is refused and named.
 
 ## 1.3.0 — December 1, 2026
 

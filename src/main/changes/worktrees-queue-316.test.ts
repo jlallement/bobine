@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import type { Run } from '../simulator/run'
-import { repoQueue } from './repo-queue'
+import { RepoQueue, repoQueue } from './repo-queue'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees, type HeldWorktree, type WorktreeInfo } from './worktrees'
 
@@ -35,13 +35,22 @@ function repo(): string {
   return root
 }
 
-/** Tient la file du dépôt jusqu'à `release()` : une fusion ou une poussée en cours. */
-function holdQueue(root: string): { release: () => void; held: Promise<void> } {
+/**
+ * Tient la file du dépôt jusqu'à `release()` : une fusion ou une poussée en cours. Rendu une fois
+ * la file vraiment prise (l'action a commencé), sans quoi une suppression pourrait passer avant.
+ */
+async function holdQueue(root: string): Promise<{ release: () => void }> {
   let release = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
+  let started = () => {}
+  const taken = new Promise<void>((resolve) => (started = resolve))
   const run = (args: string[]) => gitCommand('git', args, { cwd: root })
-  const held = repoQueue.inRepo(run, root, () => gate)
-  return { release, held }
+  void repoQueue.inRepo(run, root, () => {
+    started()
+    return gate
+  })
+  await taken
+  return { release }
 }
 
 /**
@@ -58,7 +67,9 @@ function counted(): { run: Run; armed: () => (count: number) => Promise<void> } 
   const armed = () => {
     const start = entered
     return (count: number) =>
-      vi.waitFor(() => expect(entered - start).toBeGreaterThanOrEqual(count))
+      vi.waitFor(() => expect(entered - start).toBeGreaterThanOrEqual(count), {
+        timeout: 15_000
+      })
   }
   return { run: queuedGit(run), armed }
 }
@@ -74,7 +85,7 @@ async function setup(held: () => readonly HeldWorktree[] = () => []) {
 describe('suppression dans la file du dépôt (fiche 316, intégration 312)', () => {
   it('attend l’action en cours ; un tour commencé entre-temps la refuse, rien ne part', async () => {
     const { root, worktrees, info, queued } = await setup()
-    const queue = holdQueue(root)
+    const queue = await holdQueue(root)
     let turn = false
     const removing = worktrees.remove(info, {
       by: 'c1',
@@ -95,7 +106,7 @@ describe('suppression dans la file du dépôt (fiche 316, intégration 312)', ()
   it('tenu par une autre conversation entre-temps (restauration) : relu dans la file, refusé', async () => {
     let holders: HeldWorktree[] = []
     const { root, worktrees, info, queued } = await setup(() => holders)
-    const queue = holdQueue(root)
+    const queue = await holdQueue(root)
     const removing = worktrees.remove(info, { by: 'c1' })
     await queued(1)
     holders = [{ id: 'c2', worktree: info }]
@@ -106,7 +117,7 @@ describe('suppression dans la file du dépôt (fiche 316, intégration 312)', ()
 
   it('sans tour ni tenue : supprimé après l’action en cours, pas avant', async () => {
     const { root, worktrees, info, queued } = await setup()
-    const queue = holdQueue(root)
+    const queue = await holdQueue(root)
     const removing = worktrees.remove(info, { by: 'c1', idle: () => {} })
     await queued(1)
     expect(existsSync(info.path)).toBe(true)
@@ -124,7 +135,7 @@ describe('suppression dans la file du dépôt (fiche 316, intégration 312)', ()
     const busy = () => {
       throw new Error('un tour travaille dans ce worktree')
     }
-    const queue = holdQueue(root)
+    const queue = await holdQueue(root)
     const order: string[] = []
     const abort = cycle.mergeAbort(target, { confirmed: true }, () => {
       order.push('abandon')
@@ -141,12 +152,38 @@ describe('suppression dans la file du dépôt (fiche 316, intégration 312)', ()
     await queued(3)
     // Rien n'est relu ni lancé tant que l'action en cours tient la file.
     expect(order).toEqual([])
+    // Les trois issues suivies dès maintenant : aucun refus laissé sans réponse.
+    const outcomes = Promise.allSettled([abort, side, orphan])
     queue.release()
-    await expect(abort).rejects.toThrow('un tour travaille')
-    await expect(side).rejects.toThrow('un tour travaille')
-    await expect(orphan).rejects.toThrow()
+    const [aborted, sided, removed] = await outcomes
+    expect(aborted).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'un tour travaille dans ce worktree' }
+    })
+    expect(sided).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'un tour travaille dans ce worktree' }
+    })
+    expect(removed.status).toBe('rejected')
     // Chacune relue une fois, la file libérée (l'ordre d'arrivée dans la file n'est pas fixé).
     expect([...order].sort()).toEqual(['abandon', 'côté', 'orphelin'])
     expect(existsSync(info.path)).toBe(true)
+  })
+})
+
+describe('poussée lente : une action qui attend sa place le dit (revue finale C)', () => {
+  it('au-delà du délai, ce qui tient la file est dit ; sans attente, rien', async () => {
+    const said: string[] = []
+    const queue = new RepoQueue((ahead) => said.push(ahead ?? 'autre'), 20)
+    let release = () => {}
+    const push = queue.run('dépôt', () => new Promise<void>((r) => (release = r)), 'push')
+    await queue.run('ailleurs', async () => {})
+    expect(said).toEqual([])
+    const merge = queue.run('dépôt', async () => 'fusion')
+    await vi.waitFor(() => expect(said).toEqual(['push']))
+    release()
+    await push
+    expect(await merge).toBe('fusion')
+    expect(said).toEqual(['push'])
   })
 })

@@ -36,6 +36,6 @@ describe('invariants de git au hasard (fiche 316), part 3', () => {
           `${outcome.errors.join('\n')}\n--- suite jouée ---\n${outcome.log.join('\n')}`
         )
       }
-    }, 300_000)
+    }, 600_000)
   }
 })

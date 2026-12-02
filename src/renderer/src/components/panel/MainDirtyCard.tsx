@@ -112,10 +112,19 @@ export function stashSentence(outcome: StashOutcome): string {
       params: { count: outcome.count }
     })
   }
+  // Chasse 1.4 dev (F2) : le dossier est remis comme après la fusion, l'entrée intacte, la commande
+  // qui la reprend dite ; s'il n'a pas pu l'être exactement, c'est dit aussi.
+  const command = outcome.command ?? `git stash apply ${outcome.ref}`
+  if (outcome.dirty) {
+    return translate({
+      key: 'worktreeCycle.mainDirty.stashDirty',
+      params: { files: outcome.conflicts.join(', '), command }
+    })
+  }
   return outcome.conflicts.length > 0
     ? translate({
         key: 'worktreeCycle.mainDirty.stashFailed',
-        params: { files: outcome.conflicts.join(', '), ref: outcome.ref }
+        params: { files: outcome.conflicts.join(', '), ref: outcome.ref, command }
       })
     : translate({ key: 'worktreeCycle.mainDirty.stashKept', params: { ref: outcome.ref } })
 }

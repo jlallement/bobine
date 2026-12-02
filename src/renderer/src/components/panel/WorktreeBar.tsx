@@ -119,7 +119,12 @@ export function WorktreeBar({
   )
   const [busy, setBusy] = useState<Busy>(null)
   // Fusion refusée d'avance : dossier principal non commité (fiche 123).
-  const [mainDirty, setMainDirty] = useState<MainDirty | null>(null)
+  // Revue finale C (F3) : le refus « dossier principal non commité » vaut pour l'actualisation où il
+  // a été dit ; « Actualiser » (`resetKey`) l'efface.
+  const [dirtyRefusal, setDirtyRefusal] = useState<{ value: MainDirty; at: number } | null>(null)
+  const mainDirty = dirtyRefusal?.at === resetKey ? dirtyRefusal.value : null
+  const setMainDirty = (value: MainDirty | null) =>
+    setDirtyRefusal(value ? { value, at: resetKey } : null)
   // « Mettre de côté » choisi : vaut aussi pour la reprise après un conflit, sans redemander.
   const [stashed, setStashed] = useState(false)
   // Fiche 176 : la PR de la branche, suivie par le main ; relue à chaque état du worktree.
@@ -287,7 +292,8 @@ export function WorktreeBar({
     open: !!openPr,
     merged: prMerged
   })
-  const shownNote = noteOrReview(note, info)
+  // Revue finale C (F2) : un commit venu après celui de la note (l'agent) : plus de « Défaire ».
+  const shownNote = undoableHere(noteOrReview(note, info), info)
   const mergeHint = mergeReason(info, t)
 
   return (
@@ -641,6 +647,8 @@ function WorktreeForm({
 
 /** Raisons de la PR grisée déjà dites par un avertissement de la barre (`WorktreeWarnings`). */
 const WARNED_PR: ReadonlySet<string> = new Set([
+  // La fusion arrêtée a son bloc de conflits sous la barre (revue finale C, F5).
+  'merging',
   'detachedStart',
   'headDetached',
   'moved',
@@ -665,6 +673,8 @@ function mergeReason(info: WorktreeCycleView, t: TFunction): string | undefined 
       return t('worktreeCycle.merge.detachedStart')
     case 'headDetached':
       return t('worktreeCycle.merge.headDetached', { branch: info.branch })
+    case 'merging':
+      return t('worktreeCycle.merge.stopped')
     case 'dirty':
       return t('worktreeCycle.merge.dirty', { count: info.dirty })
     case 'nothing':
@@ -828,4 +838,10 @@ function useWorktreeOutcome(conversationId: string, info: WorktreeCycleView, res
       store(text ? { kind: 'error', text } : null, source),
     current: () => now.current.identity
   }
+}
+
+/** La note d'un commit fait ici ne propose « Défaire » que s'il est encore la tête relue. */
+function undoableHere<N extends Note | null | undefined>(note: N, info: WorktreeCycleView): N {
+  if (note?.kind !== 'committed' || !info.head || info.head === note.hash) return note
+  return { ...note, undoable: false } as N
 }

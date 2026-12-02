@@ -34,7 +34,7 @@ import {
   type RemoteInfo,
   type ResolvedForge
 } from './forge-resolver'
-import { insideWorkspace, mergeIntoBase, onDisk, parseStatus, statusOf } from './git'
+import { concludeMerge, insideWorkspace, onDisk, parseStatus, statusOf } from './git'
 import { isDirectory } from '../agent/process-utils'
 import { gitError, gitErrorLine } from './git-errors'
 import type { WorktreeInfo } from './worktrees'
@@ -48,15 +48,23 @@ import {
   type ConflictSide,
   type GitIn
 } from './conflict-sides'
-import { stashPush, stashRestore, type StashHandle } from './main-stash'
+import { stashKeptText, stashPush, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts } from './git-text'
-import { repoQueue } from './repo-queue'
+import { repoQueue, type QueueLabel } from './repo-queue'
 import { attached, checkout, detachedCount, detachedStart } from './branch-checkout'
 import { startFolder } from './worktree-folders'
 import { lossView, measureLoss } from './worktree-loss'
-import { ignoredInTheWay, ResolutionStarted, resolutionStarted } from './merge-guards'
+import {
+  blocks,
+  ignoredInTheWay,
+  keepOutsideMerge,
+  ResolutionStarted,
+  resolutionStarted,
+  writtenByMerge
+} from './merge-guards'
 import { headOf, madeCommit, undoLastCommit, type UndoGuard } from './undo-commit'
 import { pushBranch } from '../git/command-guard'
+import { assertPushHere } from './push-redirect'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -323,7 +331,14 @@ export class WorktreeCycle {
     const merging = (await this.isMerging(worktree.path))
       ? await this.mergingView(target)
       : undefined
+    // Revue finale C (F2) : la tête relue, à laquelle la note « Commit fait · Défaire » se compare.
+    const head = await this.gitRun(
+      worktree.path,
+      ['rev-parse', '-q', '--verify', 'HEAD'],
+      target.id
+    )
     return {
+      ...(head.code === 0 ? { head: text(head.stdout) } : {}),
       title: target.title,
       branch: worktree.branch,
       path: worktree.path,
@@ -550,10 +565,13 @@ export class WorktreeCycle {
       target.id
     )
     if (status.code !== 0) throw new Error(gitError(status.stderr) || t('git.statusFailed'))
-    const files = parseStatus(status.stdout.toString('utf8')).map((entry) => ({
+    const all = parseStatus(status.stdout.toString('utf8')).map((entry) => ({
       path: entry.path,
       status: statusOf(entry)
     }))
+    // Recette 1.4 de la 316 : un fichier non suivi que la fusion n'écrit pas ne la refuse pas.
+    const written = await writtenByMerge(this.gitIn(root, target.id), target.worktree.branch)
+    const files = all.filter((f) => f.status !== 'untracked' || !written || blocks(f.path, written))
     return files.length > 0 ? { root, base, files } : undefined
   }
 
@@ -588,14 +606,16 @@ export class WorktreeCycle {
     } catch (error) {
       const restored = await this.restoreMain(handle)
       if (restored.restored) throw error
-      throw new Error(
-        `${messageOf(error)}\n${t('worktreeCycle.mainDirty.stashKept', { ref: restored.ref })}`
-      )
+      throw new Error(`${messageOf(error)}\n${stashKeptText(restored)}`)
     }
     const restored = await this.restoreMain(handle)
-    return outcome.status === 'merged' || outcome.status === 'conflicts'
-      ? { ...outcome, stash: restored }
-      : outcome
+    if (outcome.status === 'merged' || outcome.status === 'conflicts') {
+      return { ...outcome, stash: restored }
+    }
+    // Chasse 1.4 dev (F2) : une mise de côté restée dans git stash est toujours dite, quelle que
+    // soit l'issue ; celles qui n'ont pas de place pour elle la disent en erreur.
+    if (!restored.restored) throw new Error(stashKeptText(restored))
+    return outcome
   }
 
   /**
@@ -635,7 +655,13 @@ export class WorktreeCycle {
         if (inWay.length > 0) {
           throw new Error(t('worktreeCycle.error.ignoredInWorktree', { files: inWay.join(', ') }))
         }
-        const merged = await this.gitRun(cwd, ['merge', '--no-edit', base], target.id, 120_000)
+        // Recette 1.4 (j3) : fusionnée sans commit, puis commitée base d'abord, en une fois.
+        const merged = await this.gitRun(
+          cwd,
+          ['merge', '--no-edit', '--no-commit', '--no-ff', base],
+          target.id,
+          120_000
+        )
         if (merged.code !== 0) {
           const files = await this.unmerged(cwd, target.id)
           if (files.length > 0) {
@@ -648,8 +674,9 @@ export class WorktreeCycle {
           }
           throw new Error(gitError(merged.stderr) || t('worktrees.gitFailed', { command: 'merge' }))
         }
+        await this.commitBaseFirst(target, base, true)
       }
-      await this.advanceBase(target, base, behind > 0)
+      await this.advanceBase(target, base)
       await agentMerge.clearMark(this.worktreeGit(target))
       return { status: 'merged', kind: behind > 0 ? 'merge' : 'fast-forward', base }
     })
@@ -681,11 +708,24 @@ export class WorktreeCycle {
     const main = await this.mainDirty(target)
     if (main && !options.stash) return { status: 'main-dirty', ...main }
     return this.stashed(target, !!main, async () => {
-      if (merging) await agentMerge.commitMerge(this.worktreeGit(target), files)
-      await this.advanceBase(target, base, merging)
+      if (merging) {
+        if (files.length > 0) {
+          await this.exec(cwd, ['--literal-pathspecs', 'add', '--', ...files], target.id)
+        }
+        await this.commitBaseFirst(target, base)
+      }
+      await this.advanceBase(target, base)
       await agentMerge.clearMark(this.worktreeGit(target))
       return { status: 'merged', kind: 'merge', base }
     })
+  }
+
+  /** La fusion en cours, conclue base d'abord (`concludeMerge`). */
+  private commitBaseFirst(target: CycleTarget, base: string, fresh = false): Promise<void> {
+    const { worktree } = target
+    const exec = (args: string[]) => this.exec(worktree.path, args, target.id, 60_000)
+    const note = (line: string) => this.options.log?.(target.id, line)
+    return concludeMerge(exec, worktree.branch, base, { fresh, log: note })
   }
 
   /** Fiche 289 : la résolution confiée à l'agent, vue par `merge-conclude.ts`. */
@@ -753,6 +793,10 @@ export class WorktreeCycle {
     return this.inRepoQueue(target.worktree.path, async () => {
       idle?.()
       const git = this.worktreeGit(target)
+      // Revue finale A (F1, F2) : ce que l'agent a indexé hors de la fusion (fichier neuf, ignoré
+      // ajouté par `add -f`, quelle que soit sa date) sort de l'index d'abord ; `merge --abort` le
+      // laisse alors sur le disque.
+      await keepOutsideMerge(git)
       if (!options.confirmed) {
         const started =
           (await agentMerge.readMark(git)) !== undefined || (await resolutionStarted(git))
@@ -768,10 +812,8 @@ export class WorktreeCycle {
    * de l'utilisateur reçoit le travail ; git refuse si ses modifications chevauchent), sinon la
    * référence seule ; refusé si la base est extraite dans un autre worktree.
    */
-  private async advanceBase(target: CycleTarget, base: string, merged = false): Promise<void> {
+  private async advanceBase(target: CycleTarget, base: string): Promise<void> {
     const { worktree } = target
-    if (merged)
-      await mergeIntoBase((a) => this.exec(worktree.path, a, target.id), worktree.branch, base)
     if (await this.baseInRoot(target, base)) {
       // Fiche 316 (audit 1.3.0, n° 5) : jamais un fichier ignoré du dossier principal écrasé.
       const main = this.gitIn(worktree.root, target.id)
@@ -810,8 +852,8 @@ export class WorktreeCycle {
    * File git du dépôt de `cwd`, clé : le dossier git commun. Les fusions d'un même dépôt l'une après
    * l'autre (fiche 301) ; « Pousser » et « Publier » après elles, jamais en même temps (fiche 312).
    */
-  inRepoQueue<T>(cwd: string, action: () => Promise<T>): Promise<T> {
-    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action)
+  inRepoQueue<T>(cwd: string, action: () => Promise<T>, label?: QueueLabel): Promise<T> {
+    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action, label)
   }
 
   /** Fusion arrêtée : fichiers en conflit, dont les conflits sans marqueurs indécis (fiche 301). */
@@ -950,8 +992,10 @@ export class WorktreeCycle {
       throw new Error(t('worktreeCycle.error.emptyTitle', noun.noun ? { context: 'mr' } : {}))
     const cwd = target.worktree.path
     const branch = target.worktree.branch
-    // Le seul `push` de l'app (ADR-0084) : la branche de Bobine, avec suivi, sans force.
+    // Le seul `push` de l'app (ADR-0084) : la branche de Bobine, avec suivi, sans force. Revue
+    // finale B, R3 : refusé si la configuration l'envoie ailleurs ou y lance un programme.
     const pushArgs = pushBranch(forge.remote, branch)
+    await assertPushHere((args) => this.gitRun(cwd, args, target.id), forge.remote, branch)
     if (adapter.kind === 'github') await this.exec(cwd, pushArgs, target.id, 180_000)
     else {
       const pushed = await this.gitRun(cwd, pushArgs, target.id, 180_000)

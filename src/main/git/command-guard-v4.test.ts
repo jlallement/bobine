@@ -76,8 +76,14 @@ describe('revue A v4 : la poussée de l’app nomme sa destination', () => {
   it('la barrière n’accepte qu’une poussée à refspec explicite, sans `+`, vers la même branche', () => {
     const b = 'bobine/x'
     expect(pushBranch('origin', b)).toEqual([
+      '-c',
+      'push.pushOption=',
       'push',
+      '--porcelain',
+      '--no-follow-tags',
+      '--recurse-submodules=check',
       '-u',
+      '--',
       'origin',
       `refs/heads/${b}:refs/heads/${b}`
     ])

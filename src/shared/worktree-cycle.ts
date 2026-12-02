@@ -37,6 +37,8 @@ export interface WorktreeCycleView {
   /** Fichiers modifiés ou nouveaux, pas encore commités. */
   dirty: number
   /** Commits de la branche que la base n'a pas, et l'inverse. */
+  /** Tête du worktree relue (revue finale C de la 316, F2 : « Défaire » seulement sur elle). */
+  head?: string
   ahead: number
   behind: number
   /** Sujets des commits de la branche que la base n'a pas (les plus récents d'abord). */
@@ -243,7 +245,16 @@ export interface MainDirty {
  */
 export type StashOutcome =
   | { restored: true; count: number }
-  | { restored: false; count: number; ref: string; conflicts: string[] }
+  | {
+      restored: false
+      count: number
+      ref: string
+      conflicts: string[]
+      /** La commande qui les reprend (`git stash apply <hash>`), à copier (chasse 1.4 dev, F2). */
+      command?: string
+      /** Le dossier n'a pas pu revenir exactement à son état d'après la fusion : à vérifier. */
+      dirty?: true
+    }
 
 export interface PrOutcome {
   url: string
@@ -506,8 +517,21 @@ export interface WorktreeStart {
 
 /** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
 export function prBlocker(
-  info: Pick<WorktreeCycleView, 'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved'>
-): PrBlockerKey | 'nothing' | 'detachedStart' | 'headDetached' | 'moved' | 'renamed' | undefined {
+  info: Pick<
+    WorktreeCycleView,
+    'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved' | 'merging'
+  >
+):
+  | PrBlockerKey
+  | 'nothing'
+  | 'detachedStart'
+  | 'headDetached'
+  | 'moved'
+  | 'renamed'
+  | 'merging'
+  | undefined {
+  // Revue finale C (F5) : une fusion arrêtée sur des conflits se termine ou s'abandonne d'abord.
+  if (info.merging) return 'merging'
   if (!info.pr.ok) return prBlockerKey(info.pr.reason)
   // Fiche 316 : sans branche de base, tête détachée, ou branche prise par l'agent (peut-être celle
   // d'un collègue : revue P2), pas de PR (refusée aussi côté main).
@@ -523,13 +547,22 @@ export function mergeBlocker(
     WorktreeCycleView,
     'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached'
   >
-): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | 'detachedStart' | 'headDetached' | undefined {
+):
+  | 'turn'
+  | 'dirty'
+  | 'nothing'
+  | 'baseMissing'
+  | 'detachedStart'
+  | 'headDetached'
+  | 'merging'
+  | undefined {
   if (info.turn) return 'turn'
   // Fiche 316 : pas de branche où fusionner (départ détaché), ou tête du worktree détachée.
   if (info.detachedStart) return 'detachedStart'
   if (info.headDetached) return 'headDetached'
   if (info.baseMissing) return 'baseMissing'
-  if (info.merging) return undefined
+  // Revue finale C (F5) : la fusion arrêtée se reprend par « Réessayer », sous la barre.
+  if (info.merging) return 'merging'
   if (info.dirty > 0) return 'dirty'
   return info.ahead === 0 ? 'nothing' : undefined
 }

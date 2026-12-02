@@ -42,8 +42,10 @@ export interface Checkout<T extends Target> {
  */
 export async function checkout<T extends Target>(git: GitIn, target: T): Promise<Checkout<T>> {
   if (!isDirectory(target.worktree.path)) return { target }
-  const head = await git.run(['symbolic-ref', '--quiet', '--short', 'HEAD'])
-  const current = text(head.stdout)
+  // Le nom complet (revue finale B, R4) : `--short` rend `heads/x` quand une étiquette `x` existe.
+  const head = await git.run(['symbolic-ref', '--quiet', 'HEAD'])
+  const full = text(head.stdout)
+  const current = full.startsWith('refs/heads/') ? full.slice('refs/heads/'.length) : ''
   // Code 1 : HEAD n'est pas une référence symbolique (tête détachée) ; autre échec : inconnu.
   if (head.code === 1) return { target, headDetached: true }
   if (head.code !== 0 || !current || current === target.worktree.branch) return { target }
