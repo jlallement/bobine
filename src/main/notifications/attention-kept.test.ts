@@ -53,7 +53,9 @@ describe('réponses à lire gardées d’un lancement à l’autre', () => {
   })
 
   it('fichier abîmé : rien de gardé, pas d’erreur', () => {
-    const saved = { value: { a: { reason: 'permission', since: 1 }, b: 'x' } as unknown as KeptUnseen }
+    const saved = {
+      value: { a: { reason: 'permission', since: 1 }, b: 'x' } as unknown as KeptUnseen
+    }
     expect(tracker(saved).state()).toEqual({})
   })
 })

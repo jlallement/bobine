@@ -32,7 +32,12 @@ describe('aperçu du message retenu au plafond', () => {
     expect(heldByApp({ ...typed, options: { roundtableQuestion: 'r1' } })).toBe(false)
     const child = { kind: 'child' as const, id: 'f', title: 'Fille' }
     expect(heldByApp({ ...typed, options: { from: child } })).toBe(false)
-    const synthesis = { kind: 'roundtable' as const, id: 'r', title: 'Q', step: 'synthesis' as const }
+    const synthesis = {
+      kind: 'roundtable' as const,
+      id: 'r',
+      title: 'Q',
+      step: 'synthesis' as const
+    }
     expect(heldByApp({ ...typed, options: { from: synthesis } })).toBe(true)
   })
 })

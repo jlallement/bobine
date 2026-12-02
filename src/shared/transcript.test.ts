@@ -368,7 +368,11 @@ describe('reduceTranscript', () => {
     const [quota] = run({ type: 'turn-error', message: budget })
     expect(quota).toMatchObject({ message: { key: 'transcript.notice.errorQuota' } })
     expect(quota?.kind === 'notice' && quota.action).toBeUndefined()
-    for (const m of ['Quota exceeded for model', 'Free usage limit reached', 'insufficient credits'])
+    for (const m of [
+      'Quota exceeded for model',
+      'Free usage limit reached',
+      'insufficient credits'
+    ])
       expect(run({ type: 'turn-error', message: m })[0]).toMatchObject({
         message: { key: 'transcript.notice.errorQuota' }
       })

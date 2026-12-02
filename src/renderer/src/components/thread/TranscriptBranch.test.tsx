@@ -7,13 +7,14 @@ import styles from '../../styles.css?raw'
 import { Transcript } from './Transcript'
 
 const noop = () => {}
-const branch = (id: number): TranscriptItem => ({
+const branch = (id: number, first = false): TranscriptItem => ({
   kind: 'branch',
   id,
   fromId: 'o',
   fromTitle: 'Ajoute sub()',
   restored: 0,
-  skipped: 0
+  skipped: 0,
+  ...(first ? { first: true as const } : {})
 })
 
 function show(items: TranscriptItem[]) {
@@ -26,7 +27,7 @@ function show(items: TranscriptItem[]) {
 /** « Repartir de ce message » (fiche 023), chasse 1.4, n° 10. */
 describe('début d’une branche', () => {
   it('branche du premier message : pas d’« échange ci-dessus », il n’y en a pas', () => {
-    const text = show([branch(1), { kind: 'user', id: 2, text: 'Autre départ' }])
+    const text = show([branch(1, true), { kind: 'user', id: 2, text: 'Autre départ' }])
     expect(text).toContain(t('transcript.branch.bannerFirst', { title: 'Ajoute sub()' }))
     expect(text).not.toContain(t('transcript.branch.banner', { title: 'Ajoute sub()' }))
   })

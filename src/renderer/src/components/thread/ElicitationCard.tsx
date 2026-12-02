@@ -20,7 +20,6 @@ export function ElicitationCard({
   item: ElicitationItem
   onRespond: RespondElicitation
 }) {
-  const { t } = useTranslation()
   if (item.state !== 'pending') return <Answered item={item} />
   const respond = (answer: ElicitationAnswer) => onRespond(item.requestId, answer)
   const { prompt } = item

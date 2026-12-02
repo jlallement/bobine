@@ -160,22 +160,8 @@ export function Sidebar(props: Props) {
     setWidth(SIDEBAR_DEFAULT_WIDTH)
     writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
   }
-  const { snapshot } = props
-  // Pas encore d'état de l'agent (conversation qui s'ouvre) : il démarre, sous son nom (chasse
-  // 1.4, n° 16) ; arrêté sur « Stop » (agent figé) : arrêté, pas planté (n° 13).
-  const active = props.conversations.find((c) => c.id === props.activeId)
-  const opening = !snapshot && !!active
-  const status = opening
-    ? 'starting'
-    : snapshot?.stoppedByUser
-      ? 'idle'
-      : (snapshot?.status ?? 'idle')
+  const { status, agentLabel } = footerAgent(props)
   const { afterTurn, statusText } = footerStatus(props)
-  const agentLabel =
-    snapshot?.info.agentName ??
-    snapshot?.info.profileLabel ??
-    active?.profileLabel ??
-    t('sidebar.agent')
   const launches = props.childLaunches ?? NO_LAUNCHES
   const listed = withChildLaunches(
     props.conversations.filter(
@@ -446,6 +432,28 @@ export function Sidebar(props: Props) {
       </div>
     </aside>
   )
+}
+
+/**
+ * Point et nom de l'agent au pied de la barre. Pas encore d'état de l'agent (conversation qui
+ * s'ouvre) : il démarre, sous son nom (chasse 1.4, n° 16) ; arrêté sur « Stop » (agent figé) :
+ * arrêté, pas planté (n° 13).
+ */
+function footerAgent(props: Pick<Props, 'snapshot' | 'conversations' | 'activeId'>) {
+  const { snapshot } = props
+  const active = props.conversations.find((c) => c.id === props.activeId)
+  const status =
+    !snapshot && active
+      ? 'starting'
+      : snapshot?.stoppedByUser
+        ? 'idle'
+        : (snapshot?.status ?? 'idle')
+  const agentLabel =
+    snapshot?.info.agentName ??
+    snapshot?.info.profileLabel ??
+    active?.profileLabel ??
+    i18next.t('sidebar.agent')
+  return { status, agentLabel }
 }
 
 /**

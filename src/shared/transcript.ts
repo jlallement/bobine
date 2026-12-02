@@ -194,6 +194,8 @@ export type TranscriptItem =
       /** Fichiers remis dans leur état d'alors, et ceux laissés tels quels (modifiés depuis). */
       restored: number
       skipped: number
+      /** Branche du premier message : rien n'est repris au-dessus (chasse 1.4, n° 10). */
+      first?: true
     }
   /** Conversation fille lancée depuis celle-ci (fiche 097) : ancre de la carte « Sous-tâches ». */
   | ({ kind: 'child-started'; id: number } & Children.ChildStart)

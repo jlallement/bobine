@@ -59,10 +59,14 @@ function planState(
 }
 
 /**
- * `known` : le nom de l'agent de la conversation, connu avant son premier état (son profil) ;
+ * `settings` : le profil de la conversation, dont le nom est connu avant le premier état de l'agent ;
  * pendant le démarrage, la barre dit son nom plutôt que « Agent » (chasse 1.4, n° 16).
  */
-export function composerView(snapshot: AgentSnapshot | null, known?: string): ComposerView {
+export function composerView(
+  snapshot: AgentSnapshot | null,
+  settings?: { profileId: string; profiles: readonly { id: string; label: string }[] } | null
+): ComposerView {
+  const known = settings?.profiles.find((p) => p.id === settings.profileId)?.label
   const status = snapshot?.status ?? 'idle'
   const busy = status === 'busy'
   const controls = snapshot?.controls ?? []

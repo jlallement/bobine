@@ -75,6 +75,7 @@ import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
 import { requestSettings } from '../../open-settings'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { NoticeRestart, NoticeRetry } from './NoticeRestart'
+import { threadMarks } from './transcript-retry'
 import { saveAsRoleAction } from '../../roles/save-as-role'
 
 const NOTICE_ICONS = {
@@ -223,8 +224,7 @@ export function Transcript({
   const planAt = new Map(plans.map((p) => [p.anchorId, p]))
   const replaced = new Set(plans.flatMap((p) => p.replyIds))
   // L'appel d'outil qui pose une question (ex. AskUserQuestion) est remplacé par la carte de questions.
-  const lastUser = items.findLast((i) => i.kind === 'user')?.id
-  const retryText = lastRetryable(items)
+  const { lastUser, retryOf } = threadMarks(items)
   // Réponse en cours d'écriture : son bloc de code ouvert attend sa clôture pour être coloré.
   const writing = streaming && items.at(-1)?.kind === 'agent' ? items.at(-1)?.id : undefined
   const asking = new Set(
@@ -409,7 +409,6 @@ export function Transcript({
           item={item}
           last={item.id === lastUser}
           arrive={arrivals.has(item.id)}
-          first={item.kind === 'branch' && !items.some((i) => i.id < item.id && i.kind === 'user')}
           {...(messageActions
             ? {
                 busy: messageActions.busy,
@@ -434,9 +433,7 @@ export function Transcript({
         onRespondPermission={respondPermission}
         onRespondElicitation={respondElicitation}
         letters={roundtables.letters(item.id)}
-        {...(retryText && item.kind === 'notice' && lastUser !== undefined && item.id > lastUser
-          ? { retry: retryText }
-          : {})}
+        {...retryOf(item)}
       />
     )
     return roundtables.frame(item.id, card ? [rendered, card] : rendered)
@@ -462,16 +459,6 @@ export function Transcript({
       </AgentCardContext.Provider>
     </WorkspaceContext.Provider>
   )
-}
-
-/**
- * Dernier message de l'utilisateur, à renvoyer tel quel après une erreur : le sien (pas celui d'une
- * autre conversation ni une compaction), sans pièce jointe (elles ne se renvoient pas d'ici).
- */
-function lastRetryable(items: readonly TranscriptItem[]): string | undefined {
-  const last = items.findLast((i) => i.kind === 'user')
-  if (last?.kind !== 'user' || last.from || last.compaction || last.attachments?.length) return
-  return last.text
 }
 
 /**
@@ -507,13 +494,10 @@ const MessageItem = memo(function MessageItem({
   busy = false,
   refused = false,
   onEdit,
-  onOpenConversation,
-  first = false
+  onOpenConversation
 }: {
   item: Extract<TranscriptItem, { kind: 'user' | 'branch' }>
   last: boolean
-  /** Début d'une branche sans rien de repris au-dessus (branche du premier message). */
-  first?: boolean
   /** Message tout juste envoyé : il se pose (fiche 311, 6). */
   arrive?: boolean
   busy?: boolean
@@ -535,7 +519,7 @@ const MessageItem = memo(function MessageItem({
         <span>
           {/* Titre de l'original : jamais ce que l'app a joint au message (fiche 125). */}
           {/* Branche du premier message : rien n'est repris au-dessus (chasse 1.4, n° 10). */}
-          {t(first ? 'transcript.branch.bannerFirst' : 'transcript.branch.banner', {
+          {t(item.first ? 'transcript.branch.bannerFirst' : 'transcript.branch.banner', {
             title: stripAppContext(item.fromTitle) ?? item.fromTitle
           })}
           {files}

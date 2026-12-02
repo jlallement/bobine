@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_FOLD, MODE_FOLD, OPTIONS_FOLD, WRAPPED, fitFold, foldFits, squeeze } from './useBarFold'
+import {
+  MAX_FOLD,
+  MODE_FOLD,
+  OPTIONS_FOLD,
+  WRAPPED,
+  fitFold,
+  foldFits,
+  squeeze
+} from './useBarFold'
 
 describe('repli de la barre de saisie (fiche 092)', () => {
   it('premier niveau auquel la barre tient', () => {

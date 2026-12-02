@@ -54,13 +54,15 @@ describe('ressources de traduction', () => {
 
     it(`${language} : aucun prénom réel dans les exemples (chasse 1.4)`, () => {
       // Les prénoms de l'équipe, pas un exemple : un prénom neutre (« Camille », « Alex »).
-      for (const [key, text] of texts) expect([key, /J[ée]r[ôo]me/.test(text)]).toEqual([key, false])
+      for (const [key, text] of texts)
+        expect([key, /J[ée]r[ôo]me/.test(text)]).toEqual([key, false])
     })
 
     it(`${language} : ni phrase qui se contredit, ni jargon relevés à la chasse 1.4`, () => {
       // Tâches planifiées (n° 15) : « pas rejouées : au plus un rattrapage » ; pied du tour (n° 17) ;
       // `/context` ne montre pas la consommation (c'est `/cost`).
-      const said = /pas rejouées\s*:\s*au plus|not replayed: at most|sans totaux|Contexte utilisé et consommation|Context used and usage/
+      const said =
+        /pas rejouées\s*:\s*au plus|not replayed: at most|sans totaux|Contexte utilisé et consommation|Context used and usage/
       for (const [key, text] of texts) expect([key, said.test(text)]).toEqual([key, false])
     })
 

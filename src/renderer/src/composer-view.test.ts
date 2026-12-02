@@ -111,7 +111,10 @@ describe('état de la zone de saisie (fiche 089)', () => {
 
 describe('pendant le démarrage (chasse 1.4, n° 16)', () => {
   it('pas encore d’état : le nom de l’agent connu par son profil, pas « Agent »', () => {
-    expect(composerView(null, 'OpenCode').agentLabel).toBe('OpenCode')
+    expect(
+      composerView(null, { profileId: 'oc', profiles: [{ id: 'oc', label: 'OpenCode' }] })
+        .agentLabel
+    ).toBe('OpenCode')
     expect(composerView(null).agentLabel).toBe('Agent')
   })
 })

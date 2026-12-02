@@ -398,7 +398,8 @@ export function folderPlan(
   const fresh = request.profileId === undefined && request.workspace === undefined
   const defaults = fresh ? settings.newConversation : undefined
   const discussion = spaceOf(request, active) === 'discussion'
-  const wanted = request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
+  const wanted =
+    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
   if (!discussion && request.workspace !== undefined && hasFolder(wanted) && !isDirectory(wanted))
     throw new Error(t('conversations.error.folderMissing', { folder: wanted }))
   return { discussion, wanted, workspace: usableFolder(wanted, fallbacks).workspace }
