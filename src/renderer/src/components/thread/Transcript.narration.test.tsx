@@ -327,8 +327,31 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     expect(line()).toContain('Je lis les deux fichiers.')
     rerender(view([...head, said, command(251), command(252, run)], { streaming: true }))
     expect(line()).not.toContain('Je lis les deux fichiers.')
-    // Plus rien ne tourne : la ligne garde son seul compte, la phrase ne revient pas.
+    // Plus rien ne tourne, le tour continue : la ligne garde son seul compte.
     rerender(view([...head, said, command(251), command(252)], { streaming: true }))
     expect(line()).toBe('3 commandes')
+    // Contre-revue, 1 : le tour fini, la dernière phrase revient sur la ligne (règle 2) ; un seul
+    // changement, à la fin du tour.
+    rerender(view([...head, said, command(251), command(252)]))
+    expect(line()).toBe('3 commandes · Je lis les deux fichiers.')
+  })
+
+  it('contre-revue, 1 : un groupe plus ancien garde sa dernière phrase pendant le tour', () => {
+    const items: TranscriptItem[] = [
+      ...narrated(1),
+      say(150, 'Je passe aux modules suivants (2–4).'),
+      command(252),
+      command(253),
+      command(254),
+      say(
+        155,
+        'Voici un constat d’étape, qui dépasse largement les cent caractères permis pour une narration de groupe.'
+      ),
+      command(256),
+      command(257, { status: 'in_progress' })
+    ]
+    render(view(items, { streaming: true }))
+    const lines = screen.getAllByTestId('tool-group-summary').map((l) => l.textContent)
+    expect(lines[0]).toBe('4 commandes · Je passe aux modules suivants (2–4).')
   })
 })

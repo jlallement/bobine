@@ -285,3 +285,15 @@ importante.
   la ligne parallèle). Films avant/après, clair et sombre (`313-revue/films-v3/`, G puis E dans le
   même fil avec la carte répondue par `pilote repondre`, H déplié puis replié, I parallèle) :
   avant, 169 px sous le bas après la carte et un groupe de 49 ; après, 0 px et un groupe de 50.
+- 2026-12-02 — **Contre-revue** (section « Contre-revue » de `revue-313.md`, films dans
+  `revue-313-v4/`) : bloquants de la troisième passe vus corrigés à l'écran (carte répondue à la
+  souris et au clavier, repli, recherche, tour fini sur 50 commandes). Corrigé ensuite :
+  1. *Règle 2 tenue au repos* : depuis `6dc81aab`, une phrase « dépassée » quittait la ligne pour
+     toujours (`fil-i` finissait sur « 16 lectures »). Elle ne cède la ligne que **pendant le
+     tour, sur le groupe en cours** (le dernier du fil, `live` passé à `ToolGroup`) ; le tour fini,
+     la dernière phrase revient, un seul changement. Essais de rendu : parallèle puis tour fini ;
+     groupe plus ancien qui garde sa phrase pendant le tour.
+  2. *e2e `fil-regroupe-50`* : la carte est aussi répondue au clavier (⇧⇥ puis Entrée, pointeur
+     hors du fil) dans le même fil ; la ligne finale des appels parallèles doit porter sa phrase
+     (« 16 lectures · Je lis les deux fichiers du module 8. ») ; les retours de phrase ne sont
+     comptés que pendant le tour.

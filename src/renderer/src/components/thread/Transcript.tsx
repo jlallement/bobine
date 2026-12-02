@@ -262,6 +262,8 @@ export function Transcript({
     (item) => planAt.has(item.id) || replaced.has(item.id) || roundtables.framed(item.id),
     { live: streaming }
   )
+  // Groupe en cours : le dernier du fil, pendant le tour (ligne du groupe, fiche 313).
+  const liveGroup = entries.findLast((entry) => entry.kind === 'tools')?.key
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
   const { start, sentinel } = useEntryWindow(entries, entryId, {
     complete: findQuery !== undefined,
@@ -290,6 +292,7 @@ export function Transcript({
         <ToolGroupEntry
           key={entry.key}
           entry={entry}
+          live={streaming && entry.key === liveGroup}
           terminals={terminals}
           onRespond={respondPermission}
           feet={feet}

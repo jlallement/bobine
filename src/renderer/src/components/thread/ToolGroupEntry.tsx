@@ -12,12 +12,15 @@ import { ReplyFoot, type ReplyFootState } from './TurnSummary'
  */
 export function ToolGroupEntry({
   entry,
+  live = false,
   terminals,
   onRespond,
   feet,
   onOpenChanges
 }: {
   entry: Extract<ThreadEntry, { kind: 'tools' }>
+  /** Le dernier groupe du fil, pendant le tour. */
+  live?: boolean
   terminals: Record<string, TerminalState>
   onRespond: RespondPermission
   feet: ReadonlyMap<number, ReplyFootState>
@@ -31,6 +34,7 @@ export function ToolGroupEntry({
     <ToolGroup
       items={entry.items}
       members={entry.members}
+      live={live}
       terminals={terminals}
       onRespond={onRespond}
     />

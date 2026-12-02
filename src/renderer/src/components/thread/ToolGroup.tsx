@@ -26,10 +26,13 @@ export const ToolGroup = memo(
   function ToolGroup({
     items,
     members = items,
+    live = false,
     terminals,
     onRespond
   }: {
     items: ToolItem[]
+    /** Groupe en cours : le dernier du fil, pendant le tour (contre-revue de la 313, 1). */
+    live?: boolean
     /** Outils et narration, dans l'ordre du fil (fiche 313) ; par défaut, les outils seuls. */
     members?: GroupMember[]
     terminals: Record<string, TerminalState>
@@ -43,7 +46,7 @@ export const ToolGroup = memo(
     const images = items.findLast((item) => item.images?.length)?.images
     // Dernière phrase de l'agent dans le groupe : lisible sur la ligne (fiche 313, règle 2), sauf
     // si une commande est en cours après celle que la phrase annonce (revue, point 4).
-    const said = lineSentence(members)
+    const said = lineSentence(members, live)
     const details = useFoundOpen(members)
     return (
       <div className="tool-group" data-testid="tool-group" data-count={items.length}>
@@ -103,6 +106,7 @@ export const ToolGroup = memo(
   // sont les mêmes.
   (a, b) =>
     a.onRespond === b.onRespond &&
+    a.live === b.live &&
     a.items.length === b.items.length &&
     (a.members ?? a.items).length === (b.members ?? b.items).length &&
     (a.members ?? a.items).every((member, i) => member === (b.members ?? b.items)[i]) &&
@@ -149,17 +153,19 @@ function useFoundOpen(members: readonly GroupMember[]) {
 }
 
 /**
- * Phrase à montrer sur la ligne du groupe : la dernière, jusqu'à ce qu'elle soit dépassée (une
- * commande qui la suit est finie, et une autre est arrivée après elle). Dépassée, elle ne revient
- * plus : la ligne nomme la commande en cours, ou garde son seul compte quand rien ne tourne, pour
- * qu'une phrase dite 30 commandes plus tôt ne cache pas ce qui tourne (revue, point 4). Les états
- * ne font que finir et les outils que s'ajouter : avec des appels en parallèle (OpenCode), la ligne
- * passe au plus une fois de la phrase à la commande, sans retour (troisième passe, point 3).
+ * Phrase à montrer sur la ligne du groupe : la dernière (règle 2). Pendant le tour, sur le groupe
+ * en cours (`live`), elle cède la ligne une fois dépassée (une commande qui la suit est finie, et
+ * une autre est arrivée après elle) : la ligne nomme la commande en cours, ou garde son seul
+ * compte, pour qu'une phrase dite 30 commandes plus tôt ne cache pas ce qui tourne (revue, 4).
+ * Les états ne font que finir et les outils que s'ajouter : avec des appels en parallèle
+ * (OpenCode), la ligne passe au plus une fois de la phrase à la commande pendant le tour
+ * (troisième passe, 3), et la phrase revient une fois, à la fin du tour (contre-revue, 1).
  */
-function lineSentence(members: readonly GroupMember[]) {
+function lineSentence(members: readonly GroupMember[], live: boolean) {
   const index = members.findLastIndex((m) => m.kind === 'agent' && !isBlankText(m.text))
   const said = members[index]
   if (index === -1 || said?.kind !== 'agent') return undefined
+  if (!live) return said
   const after = members.slice(index + 1).filter((m): m is ToolItem => m.kind === 'tool')
   const passed = after.some(
     (tool, i) => i < after.length - 1 && tool.status !== 'pending' && tool.status !== 'in_progress'

@@ -1,4 +1,4 @@
-import { check, L, withApp } from '../lib.mjs'
+import { check, L, M, withApp } from '../lib.mjs'
 
 /**
  * Fil regroupé sur 50 commandes (fiche 313, troisième passe de revue) : le bas suivi jusqu'au
@@ -71,6 +71,26 @@ async function followed(ui) {
     `après la carte répondue : le bas suivi jusqu'au Bilan (${after} relevés loin du bas)`
   )
   await ui.shot('fil-regroupe-50-apres-carte')
+  // La même chose, carte répondue au clavier, pointeur hors du fil (⇧⇥ puis Entrée depuis la
+  // saisie) : la hauteur gardée sous le pointeur (fiche 250) ne joue pas.
+  await ui.hover({ x: 5, y: 5 })
+  await watch(ui)
+  await ui.send('/scenario fil-e-autorisation')
+  await ui.waitFor(`!!${card}?.querySelector('button[data-kind=allow_once]')`)
+  await ui.ev(`${ui.$('composer-input')}.focus()`)
+  await ui.press('Tab', 8)
+  await ui.waitFor(`!!document.activeElement?.closest('[data-testid=permission]')`)
+  await ui.press('Enter')
+  await ui.waitFor(
+    `!document.querySelector('[data-testid=permission] button[data-kind=allow_once]')`
+  )
+  await ui.ready()
+  const keyboard = await far(ui)
+  check(
+    keyboard <= 2 && (await ui.ev(GAP)) < 80,
+    `carte répondue au clavier, pointeur hors du fil : le bas suivi jusqu'au Bilan (${keyboard} relevés loin du bas)`
+  )
+  await ui.shot('fil-regroupe-50-apres-carte-clavier')
 }
 
 async function folded(ui) {
@@ -125,22 +145,24 @@ async function parallel(ui) {
   const lines = await ui.ev(
     `(() => { window.__lineObserver.disconnect(); return window.__lines })()`
   )
-  // Une phrase quittée ne revient pas sur la ligne.
+  // Pendant le tour, une phrase quittée ne revient pas sur la ligne ; la dernière ligne, celle de
+  // la fin du tour, remet la dernière phrase, une fois.
   const phrase = (line) => line.split(' · ')[1] ?? ''
   let back = 0
   const left = new Set()
-  for (const [i, line] of lines.entries()) {
+  const during = lines.slice(0, -1)
+  for (const [i, line] of during.entries()) {
     const said = phrase(line)
     if (said && left.has(said)) back++
-    const previous = phrase(lines[i - 1] ?? '')
+    const previous = phrase(during[i - 1] ?? '')
     if (previous && previous !== said) left.add(previous)
   }
   check(back === 0, `appels en parallèle : aucune phrase ne revient sur la ligne (${back} retours)`)
-  check(
-    (
-      await ui.ev(`document.querySelector('[data-testid=tool-group-summary]')?.innerText ?? ''`)
-    ).startsWith(L('toolGroup.summary.kind.read', { count: 16 })),
-    `appels en parallèle : 16 lectures sur une ligne (${lines.length} états de la ligne)`
+  // Le tour fini, la dernière phrase revient sur la ligne (règle 2, contre-revue de la 313).
+  const final = await ui.ev(
+    `document.querySelector('[data-testid=tool-group-summary]')?.innerText ?? ''`
   )
+  const expected = `${L('toolGroup.summary.kind.read', { count: 16 })} · ${M('Je lis les deux fichiers du module 8.')}`
+  check(final === expected, `appels en parallèle : la ligne finale garde sa phrase (« ${final} »)`)
   await ui.shot('fil-regroupe-50-paralleles')
 }
