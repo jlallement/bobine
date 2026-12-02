@@ -13,13 +13,16 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode
+  type ReactNode,
+  type RefObject
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ControlValue, SessionControl } from '@shared/agent'
 import { modelProvider, shortModelName } from '@shared/models'
 import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
+import { modelMenuOrigin } from '../../model-menu-request'
+import { hiddenEdges } from '../../scroll-edges'
 import '../../model-chip.css'
 
 export { modelProvider, shortModelName }
@@ -69,12 +72,18 @@ export function ModelChip({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const returnFocus = useReturnFocus()
+  // Ouverte à la demande d'un autre élément (bouton d'un avis) : le focus y revient (revue UI v3).
+  const [requested, setRequested] = useState(false)
+  const returnFocus = useOriginFocus(useReturnFocus(), requested)
+  const trigger = useRef<HTMLButtonElement>(null)
   // Nouvelle demande d'ouverture : la liste s'ouvre (état dérivé, sans effet).
   const [seenRequest, setSeenRequest] = useState(openRequest)
   if (openRequest !== seenRequest) {
     setSeenRequest(openRequest)
-    if (openRequest && !disabled) setOpen(true)
+    if (openRequest && !disabled) {
+      setOpen(true)
+      setRequested(true)
+    }
   }
   const name = valueLabel(control)
   // Modèle courant absent de la liste de l'agent (fiche 314) : « à choisir », jamais choisi pour lui.
@@ -83,9 +92,17 @@ export function ModelChip({
     ? t('sessionSettings.modelToChooseTip', { value: String(control.currentValue) })
     : t('sessionSettings.modelTip', { name: controlName(control), value: name })
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        // Ouverte par la puce elle-même : le focus revient à la puce, comme toujours.
+        if (next) setRequested(false)
+      }}
+    >
       <Tip label={tip}>
         <Popover.Trigger
+          ref={trigger}
           className={`chip model-chip${toChoose ? ' to-choose' : ''}${className ? ` ${className}` : ''}`}
           disabled={disabled}
           data-testid="model-chip"
@@ -101,8 +118,11 @@ export function ModelChip({
       <ModelPopover
         control={control}
         align="end"
+        anchor={trigger}
         returnFocus={returnFocus}
         onPick={(value) => {
+          // Un choix : l'avis se clôt, son bouton part ; le focus suit la règle de la puce.
+          setRequested(false)
           setOpen(false)
           if (value !== control.currentValue) onSetControl(control.id, value)
         }}
@@ -148,27 +168,88 @@ export function ModelPickButton({
   )
 }
 
+/** Écart de la liste à la puce (`sideOffset`) plus sa marge au bord de la fenêtre. */
+const MENU_GAP = 8 + 12
+
+/**
+ * Côté où ouvrir la liste des modèles et hauteur qu'elle peut prendre (revue UI v3 de la 314) :
+ * celui où il y a le plus de place autour de la puce, à 12 px au moins du bord. Bornée à cette
+ * place, la liste tient de ce côté et n'est jamais retournée vers le côté le plus étroit.
+ */
+export function menuRoom(
+  rect: { top: number; bottom: number },
+  windowHeight: number
+): { side: 'top' | 'bottom'; max: number } {
+  const above = Math.round(rect.top - MENU_GAP)
+  const below = Math.round(windowHeight - rect.bottom - MENU_GAP)
+  return above >= below ? { side: 'top', max: above } : { side: 'bottom', max: below }
+}
+
+/**
+ * Liste ouverte à la demande d'un autre élément (bouton d'un avis, revue UI v3) : fermée sans
+ * choix, le focus revient à cet élément, avec son anneau, plutôt qu'à la puce.
+ */
+function useOriginFocus(
+  base: ReturnType<typeof useReturnFocus>,
+  requested: boolean
+): ReturnType<typeof useReturnFocus> {
+  return {
+    ...base,
+    onCloseAutoFocus: (event: Event) => {
+      const from = requested ? modelMenuOrigin() : null
+      if (from && !from.closest('[aria-hidden="true"]')) {
+        // Rappelé plusieurs fois par fermeture : toujours le même élément, jamais la puce.
+        event.preventDefault()
+        if (document.activeElement !== from) from.focus({ focusVisible: true } as FocusOptions)
+        return
+      }
+      base.onCloseAutoFocus(event)
+    }
+  }
+}
+
 function ModelPopover({
   control,
   align,
+  anchor,
   returnFocus,
   onPick
 }: {
   control: SessionControl
   align: 'start' | 'end'
+  /** Puce ou bouton qui ouvre la liste : la place autour décide du côté. */
+  anchor?: RefObject<HTMLElement | null>
   returnFocus: ReturnType<typeof useReturnFocus>
   onPick: (value: string) => void
 }) {
+  const [room, setRoom] = useState<ReturnType<typeof menuRoom> | null>(null)
+  // Mesurée à l'ouverture (référence de rappel : avant l'affichage, sans effet) ; inchangée, rien.
+  const measure = (node: HTMLDivElement | null) => {
+    const from = anchor?.current
+    if (!node || !from) return
+    const next = menuRoom(from.getBoundingClientRect(), window.innerHeight)
+    setRoom((was) => (was?.side === next.side && was.max === next.max ? was : next))
+  }
+  const searchable = control.options.length > MODEL_SEARCH_THRESHOLD
+  const height = room ? Math.min(440, room.max) : undefined
   return (
     <Popover.Portal>
       <Popover.Content
+        ref={measure}
         className="menu model-menu"
-        side="top"
+        side={room?.side ?? 'top'}
         align={align}
         sideOffset={8}
         collisionPadding={12}
+        style={
+          height === undefined
+            ? undefined
+            : searchable
+              ? { height, maxHeight: height }
+              : { maxHeight: height }
+        }
         data-testid="model-menu-content"
-        data-searchable={control.options.length > MODEL_SEARCH_THRESHOLD ? '' : undefined}
+        data-searchable={searchable ? '' : undefined}
         {...returnFocus}
         // Le focus va au champ de recherche (ou à la liste) : `ModelList` s'en charge.
         onOpenAutoFocus={(event) => event.preventDefault()}
@@ -204,6 +285,19 @@ function ModelList({
   /** Ouverture : focus, et l'option en cours au milieu de la liste ; ensuite, gardée visible. */
   const opened = useRef(false)
 
+  // Il reste des modèles à lire au-dessus ou au-dessous : ce bord s'estompe (revue UI v3).
+  const [edges, setEdges] = useState('')
+  useLayoutEffect(() => {
+    const box = list.current
+    if (!box) return
+    const measure = () => setEdges(hiddenEdges(box))
+    measure()
+    // Hauteur bornée une fois la liste placée (côté choisi) : les bords se relisent alors.
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [visible])
   useLayoutEffect(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>(`[data-index="${active}"]`)
@@ -266,7 +360,8 @@ function ModelList({
       <div
         ref={list}
         id={`model-list-${control.id}`}
-        className="model-list"
+        className={`model-list${edges}`}
+        onScroll={(event) => setEdges(hiddenEdges(event.currentTarget))}
         role="listbox"
         aria-label={controlName(control)}
         tabIndex={searchable ? -1 : 0}

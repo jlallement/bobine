@@ -1,7 +1,17 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { L, M, MAIN_PORT, NEUTRAL_AGENT_ENV, check, mainProcess, withApp } from '../lib.mjs'
+import {
+  L,
+  LANG,
+  M,
+  MAIN_PORT,
+  captures,
+  NEUTRAL_AGENT_ENV,
+  check,
+  mainProcess,
+  withApp
+} from '../lib.mjs'
 import { withPalette } from '../palette.mjs'
 
 /**
@@ -20,7 +30,13 @@ import { withPalette } from '../palette.mjs'
 export async function modeleAbsentSuite(scheme) {
   console.log(`\n— Modèle courant absent de la liste de l’agent (${scheme})`)
   await withApp(scheme, missingAtStart, undefined, 'modele-courant-absent')
-  await withApp(scheme, missingAfterUpdate, undefined, 'modele-courant-absent-apres-maj')
+  // L'avis arrive pendant le tour (pause du scénario) : bouton grisé avec sa raison (liste I6).
+  await withApp(
+    scheme,
+    (ui) => missingAfterUpdate(ui, scheme),
+    undefined,
+    'modele-courant-absent-apres-maj-lent'
+  )
   await withApp(scheme, refusedAtTurn, undefined, 'modele-indisponible')
   await notOfferedAfterRelaunch(scheme)
   await onboardingTrial(scheme, 'modele-courant-absent', trialMissing)
@@ -142,6 +158,23 @@ const edges = (card) =>
 const buttonBelow = (card) =>
   `(() => { const n = ${card}; const t = n.querySelector(':scope > span').getBoundingClientRect(); const b = n.querySelector('[data-testid="notice-choose-model"]').getBoundingClientRect(); return { width: Math.round(n.getBoundingClientRect().width), below: b.top >= t.bottom - 1, aligned: Math.abs(b.left - t.left) <= 1 } })()`
 const buttons = `document.querySelectorAll('[data-testid="notice-choose-model"]').length`
+/** Capture agrandie (×3) d'un élément et de ses abords : anneau de focus, bouton grisé. */
+async function zoomShot(ui, scheme, name, selector, margin = 16) {
+  const box = await ui.ev(
+    `(() => { const r = ${selector}.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } })()`
+  )
+  const clip = {
+    x: Math.max(0, box.x - margin),
+    y: Math.max(0, box.y - margin),
+    width: box.width + 2 * margin,
+    height: box.height + 2 * margin,
+    scale: 3
+  }
+  const shot = await ui.cdp('Page.captureScreenshot', { format: 'png', clip })
+  const file = `${LANG === 'fr' ? '' : `${LANG}-`}${name}-${scheme}.png`
+  writeFileSync(join(captures, file), Buffer.from(shot.result.data, 'base64'))
+}
+
 /** Contraste WCAG du texte d'un élément sur son fond (couleurs calculées). */
 const contrastOf = (selector) =>
   `(() => { const el = ${selector}; const parse = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number); const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }; let bg = el; while (bg && getComputedStyle(bg).backgroundColor.match(/[\\d.]+/g)?.[3] === '0') bg = bg.parentElement; const a = lum(parse(getComputedStyle(el).color)); const b = lum(parse(getComputedStyle(bg).backgroundColor)); return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100 })()`
@@ -259,30 +292,63 @@ async function oneNotice(ui, scheme, composerTop) {
     )
   }
   await ui.viewport(0)
-  // Clavier (liste I5) : le bouton pris au clavier, Entrée ouvre la liste, Échap la ferme.
-  await ui.ev(`${ui.$('notice-choose-model')}.focus()`)
+  // Clavier (liste I5) : Maj+Tab depuis la saisie jusqu'au bouton, Entrée ouvre la liste, Échap la
+  // ferme ; le focus revient au bouton, anneau visible.
+  const noticeButton = `${card}.querySelector('[data-testid="notice-choose-model"]')`
+  // Le contrôle qui précède le bouton dans l'ordre du clavier, puis une vraie touche Tab.
+  await ui.ev(
+    `(() => { const all = [...document.querySelectorAll('button, [href], input, textarea, select, [tabindex]')].filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length); const at = all.indexOf(${noticeButton}); all[at - 1].focus() })()`
+  )
+  await ui.press('Tab')
+  const ring = () =>
+    ui.ev(
+      `(() => { const e = document.activeElement; return { on: e?.dataset.testid ?? e?.tagName, visible: !!e?.matches(':focus-visible'), outline: getComputedStyle(e).outlineStyle + ' ' + getComputedStyle(e).outlineWidth } })()`
+    )
+  const reached = await ring()
+  console.log(`  focus au clavier : ${JSON.stringify(reached)}`)
+  check(
+    reached.on === 'notice-choose-model' && reached.visible,
+    `Maj+Tab : le bouton de l’avis, anneau visible (${JSON.stringify(reached)})`
+  )
   await ui.frames()
-  await ui.shot('314-20-focus-bouton')
-  check((await ui.ev(focused)) === 'notice-choose-model', 'focus sur le bouton de l’avis')
+  await zoomShot(ui, scheme, '314-20-focus-bouton-zoom', noticeButton)
   await ui.enter()
   await menuOnChip(ui)
   const inMenu = await ui.ev(`${ui.$('model-menu-content')}.contains(document.activeElement)`)
   check(inMenu, `liste ouverte au clavier : le focus dans la liste (${await ui.ev(focused)})`)
   await ui.key('Escape')
   await ui.waitFor(`!${ui.$('model-menu-content')}`)
-  console.log(`  focus après Échap : ${await ui.ev(focused)}`)
+  await ui.frames()
+  const returned = await ring()
+  console.log(`  focus après Échap : ${JSON.stringify(returned)}`)
+  check(
+    returned.on === 'notice-choose-model' && returned.visible,
+    `Échap : le focus revient au bouton de l’avis, anneau visible (${JSON.stringify(returned)})`
+  )
+  await zoomShot(ui, scheme, '314-20-focus-apres-echap-zoom', noticeButton)
   // Liste longue (7 modèles) ouverte en bas de fenêtre (liste I3) : à 12 px au moins des bords.
   await ui.viewport(1100, 470)
   await ui.click(ui.$('notice-choose-model'))
   await menuOnChip(ui)
   await ui.shot('314-19-liste-bas-7-choix')
   const low = await ui.ev(
-    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); return { n: m.querySelectorAll('[data-testid^="control-model-"]').length, top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), scrolls: m.scrollHeight > m.clientHeight || [...m.querySelectorAll('*')].some((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible') } })()`
+    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); const c = ${ui.$('model-chip')}.getBoundingClientRect(); const list = m.querySelector('.model-list'); return { n: m.querySelectorAll('[data-testid^="control-model-"]').length, above: Math.round(c.top), belowRoom: Math.round(innerHeight - c.bottom), side: r.bottom <= c.top ? 'top' : r.top >= c.bottom ? 'bottom' : 'over', top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), scrolls: list.scrollHeight > list.clientHeight, faded: /more-(above|below)/.test(list.className) } })()`
+  )
+  console.log(`  liste longue : ${JSON.stringify(low)}`)
+  const bigger = low.above >= low.belowRoom ? 'top' : 'bottom'
+  check(
+    low.n >= 5 && low.side === bigger,
+    `liste longue : ouverte du côté où il y a le plus de place (${JSON.stringify(low)})`
   )
   check(
-    low.n >= 5 && low.top >= 12 && low.bottom >= 12 && low.left >= 12 && low.right >= 12,
-    `liste longue en bas de fenêtre : dans l’écran, à 12 px des bords (${JSON.stringify(low)})`
+    low.top >= 12 && low.bottom >= 12 && low.left >= 12 && low.right >= 12,
+    `liste longue : à 12 px au moins des bords (${JSON.stringify(low)})`
   )
+  check(
+    !low.scrolls || low.faded,
+    `liste longue qui défile : le bord à lire s’estompe (${JSON.stringify(low)})`
+  )
+  await zoomShot(ui, scheme, '314-19-liste-bas-zoom', ui.$('model-menu-content'), 4)
   await ui.key('Escape')
   await ui.waitFor(`!${ui.$('model-menu-content')}`)
   await ui.viewport(0)
@@ -425,15 +491,50 @@ async function twoNotices(ui, scheme, composerTop) {
     'aller-retour : les deux traces closes, aucun bouton revenu'
   )
   await ui.shot('314-14-fil-aller-retour')
+  // Saisie en bas du fil : la liste s'ouvre vers le haut, à 12 px au moins du bord (liste I3).
+  await ui.click(ui.$('model-chip'))
+  await ui.waitFor(`!!${ui.$('model-menu-content')}`)
+  const up = await ui.ev(
+    `(() => { const r = ${ui.$('model-menu-content')}.getBoundingClientRect(); const c = ${ui.$('model-chip')}.getBoundingClientRect(); return { side: r.bottom <= c.top ? 'top' : 'bottom', top: Math.round(r.top) } })()`
+  )
+  check(
+    up.side === 'top' && up.top >= 12,
+    `fil : la liste s’ouvre vers le haut (${JSON.stringify(up)})`
+  )
+  await ui.shot('314-19-liste-fil-vers-le-haut')
+  await ui.key('Escape')
+  await ui.waitFor(`!${ui.$('model-menu-content')}`)
 }
 
-async function missingAfterUpdate(ui) {
+async function missingAfterUpdate(ui, scheme) {
   await ui.ready()
   check(!(await ui.ev(chipToChoose(ui))), 'session ouverte sur un modèle proposé : rien à choisir')
   await ui.send('Premier message')
+  // Pendant le tour : l'avis est là, son bouton grisé dit pourquoi (liste I6).
+  const grey = `document.querySelector('.scroll [data-testid="notice-choose-model"]')`
+  await ui.waitFor(`!!${grey}?.disabled`, 15000)
+  // Arrivée de l'avis finie (fondu d'apparition) : opacité pleine jusqu'à la page.
+  await ui.waitFor(
+    `(() => { let e = ${grey}; let o = 1; while (e) { o *= Number(getComputedStyle(e).opacity); e = e.parentElement } return o === 1 })()`
+  )
+  // Capturé tout de suite, puis relu : la capture montre bien l'état grisé.
+  await zoomShot(ui, scheme, '314-21-bouton-grise-zoom', `${grey}.closest('.notice')`)
+  await ui.shot('314-21-bouton-grise-pendant-le-tour')
+  const state = await ui.ev(
+    `(() => { const b = ${grey}; return { disabled: b.disabled, why: b.getAttribute('aria-description'), tip: b.title, color: getComputedStyle(b).color } })()`
+  )
+  check(
+    state.disabled &&
+      state.why === L('transcript.notice.chooseModelWait') &&
+      state.tip === state.why,
+    `bouton grisé pendant le tour, avec sa raison, encore grisé après les captures (${JSON.stringify(state)})`
+  )
   await ui.ready()
   await ui.waitFor(chipToChoose(ui))
   await ui.waitFor(inThread(noticeText().slice(0, 40)))
+  check(!(await ui.ev(`${grey}.disabled`)), 'tour fini : le bouton redevient actif')
+  const active = await ui.ev(`getComputedStyle(${grey}).color`)
+  check(active !== state.color, `grisé, il se voit inactif (${state.color} contre ${active} actif)`)
   await tryToSend(ui, 'Deuxième message')
   check((await ui.ev(users)) === 1, 'modèle devenu absent : le deuxième message attend')
   await ui.shot('314-4-absent-apres-maj')

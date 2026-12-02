@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { TranscriptItem } from '@shared/transcript'
+import { hiddenEdges } from '../scroll-edges'
 import { NoticeEntry } from './thread/NoticeEntry'
 
 /** Écart entre les avis et ce qui suit la salutation (saisie, aparté), et sous le haut de l'accueil. */
@@ -46,13 +47,6 @@ export function WelcomeNotices({
       </div>
     </div>
   )
-}
-
-/** Bords derrière lesquels il reste des avis à lire : classes qui les estompent. */
-function hiddenEdges(el: HTMLElement): string {
-  const above = el.scrollTop > 1
-  const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1
-  return `${above ? ' more-above' : ''}${below ? ' more-below' : ''}`
 }
 
 /** Hauteur entre le haut de l'accueil et ce qui suit la salutation, suivie au redimensionnement. */

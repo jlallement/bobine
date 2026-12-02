@@ -24,7 +24,7 @@ export function NoticeChooseModel() {
       disabled={!choice.ready}
       title={wait}
       aria-description={wait}
-      onClick={requestModelMenu}
+      onClick={(event) => requestModelMenu(event.currentTarget)}
     >
       <Cpu size={14} />
       {t(choice.toChoose ? 'transcript.notice.chooseModelNone' : 'transcript.notice.chooseModel')}

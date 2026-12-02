@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { SessionControl } from '@shared/agent'
 import { t } from 'i18next'
 import { ComposerFocus } from './Menus'
-import { ModelChip, modelOptions, modelProvider, shortModelName } from './ModelMenu'
+import { menuRoom, ModelChip, modelOptions, modelProvider, shortModelName } from './ModelMenu'
+import { requestModelMenu } from '../../model-menu-request'
 
 beforeAll(() => {
   // Le positionnement des menus (Radix) suit la taille de leur contenu ; jsdom ne la mesure pas.
@@ -287,5 +288,36 @@ describe('modèle à choisir (fiche 314)', () => {
       </Tooltip.Provider>
     )
     expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+  })
+})
+
+describe('liste ouverte depuis un avis, place et focus (revue UI v3 de la 314-fix)', () => {
+  it('Échap : le focus revient au bouton de l’avis qui l’a ouverte, pas à la puce', async () => {
+    const props = { control: model, disabled: false, onSetControl: vi.fn() }
+    const origin = document.createElement('button')
+    document.body.append(origin)
+    const { rerender } = render(
+      <Tooltip.Provider>
+        <ModelChip {...props} />
+      </Tooltip.Provider>
+    )
+    act(() => requestModelMenu(origin))
+    rerender(
+      <Tooltip.Provider>
+        <ModelChip {...props} openRequest={1} />
+      </Tooltip.Provider>
+    )
+    const menu = screen.getByTestId('model-menu-content')
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('model-menu-content')).toBeNull())
+    expect(document.activeElement).toBe(origin)
+    origin.remove()
+  })
+
+  it('côté de la liste : celui où il y a le plus de place, hauteur bornée à cette place', () => {
+    // Puce en bas d'une fenêtre de 470 px : 330 px au-dessus, 120 px au-dessous.
+    expect(menuRoom({ top: 350, bottom: 382 }, 470)).toEqual({ side: 'top', max: 330 })
+    // Puce en haut : la place est dessous.
+    expect(menuRoom({ top: 60, bottom: 92 }, 470)).toEqual({ side: 'bottom', max: 358 })
   })
 })

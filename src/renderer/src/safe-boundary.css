@@ -127,6 +127,13 @@
   flex: 1 1 0;
   min-width: 0;
 }
+/* Grisé tant que l'agent n'est pas prêt (liste I6) : il se voit inactif, sa raison en infobulle. */
+.notice-choose-model:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
 /* Avis réglé (revue UI v2) : une trace neutre, sans teinte d'alerte ni triangle. */
 .notice-closed {
   background: var(--surface-2);

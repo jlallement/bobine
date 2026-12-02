@@ -210,3 +210,14 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   - e2e `modele-absent` étendue : largeurs 640, 760, 820 px et panneau à 340 px (I2), liste de
     7 modèles ouverte en bas de fenêtre (I3, `MOCK_MODELS`), clavier et focus (I5), aller-retour
     entre conversations (I7), contraste des traces mesuré dans les quatre thèmes (I1).
+- 2026-12-02 : troisième revue UI (section v3), trois points :
+  1. liste des modèles de la puce : ouverte du côté où il y a le plus de place (`menuRoom`,
+     mesuré à l'ouverture), bornée à cette place, à 12 px au moins du bord ; le bord derrière
+     lequel il reste des modèles s'estompe (`scroll-edges.ts`, partagé avec la zone d'avis).
+     Le correctif 39d411de (`1.4-opencode-fix`) touche le même `ModelPopover` mais pour la carte
+     (`avoidCollisions`) : il ne règle pas la puce, qui laissait déjà Radix retourner la liste vers
+     le côté le plus étroit ; la fusion des deux branches demandera de réunir `side` et `anchor` ;
+  2. liste ouverte depuis un avis et fermée sans choix : le focus revient au bouton de l'avis,
+     anneau visible (`focusVisible`), pas à la puce ; après un choix, la règle de la puce ;
+  3. bouton grisé : il se voit inactif (texte atténué), plus seulement `disabled` ; capture
+     pendant un tour (pause du scénario `modele-courant-absent-apres-maj`).

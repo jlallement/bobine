@@ -6,12 +6,22 @@
 import { useSyncExternalStore } from 'react'
 
 let requests = 0
+let origin: HTMLElement | null = null
 const listeners = new Set<() => void>()
 
-/** Ouvre le sélecteur de modèle de la saisie. */
-export function requestModelMenu(): void {
+/**
+ * Ouvre le sélecteur de modèle de la saisie ; `from` : l'élément qui le demande (bouton d'un avis),
+ * où le focus revient si la liste est fermée sans choix (revue UI v3).
+ */
+export function requestModelMenu(from?: HTMLElement | null): void {
   requests += 1
+  origin = from ?? null
   for (const listener of listeners) listener()
+}
+
+/** L'élément qui a demandé la dernière ouverture, s'il est encore là. */
+export function modelMenuOrigin(): HTMLElement | null {
+  return origin?.isConnected ? origin : null
 }
 
 /** Écoute les demandes ; rend de quoi arrêter. */

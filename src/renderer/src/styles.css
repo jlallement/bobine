@@ -3466,6 +3466,18 @@ a.btn {
   overflow: hidden;
 }
 
+/* Modèles au-dessus ou au-dessous, à lire en faisant défiler : ce bord de la liste s'estompe
+   (revue UI v3 de la 314). */
+.model-list.more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 28px);
+}
+.model-list.more-below {
+  mask-image: linear-gradient(to top, transparent, #000 28px);
+}
+.model-list.more-above.more-below {
+  mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de
    côté (au-dessus ou au-dessous de la puce) pendant la frappe. */
 .menu.model-menu[data-searchable] {
