@@ -39,7 +39,7 @@ describe('stateOf (fiche 312)', () => {
     expect(stateOf(f('a', 'deleted'))).toBe('deleted')
     expect(stateOf(f('a'))).toBe('modified')
     // Non fusionné (chasse dev 1.4, F2) : « En conflit », quel que soit le statut.
-    expect(stateOf({ path: 'a', status: 'deleted', conflict: true })).toBe('conflict')
+    expect(stateOf({ status: 'deleted', conflict: true })).toBe('conflict')
     expect(
       sectionsByState([f('b'), { path: 'a', status: 'modified', conflict: true }]).map(
         (s) => s.state
