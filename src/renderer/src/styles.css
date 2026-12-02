@@ -859,11 +859,64 @@ button.main-title-origin:hover {
 /* ===== Accueil ===== */
 
 .welcome {
+  /* Repère des avis posés par-dessus (chasse de la 1.4) ; rien d'autre n'est placé. */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding-bottom: 12vh;
+}
+
+/* Avis d'une conversation qui n'a que des avis (chasse de la 1.4) : à la place de la salutation,
+   au-dessus de la saisie, sans rien déplacer. Empilés vers le haut ; trop nombreux, ils défilent
+   dans leur zone. La salutation garde sa place, invisible : la saisie ne bouge pas. */
+.welcome-notices {
+  position: absolute;
+  /* Mêmes bords que le cadre de la saisie, qui déborde de la colonne de --composer-overhang ; à
+     droite, la place de la barre de défilement (6 px, toujours réservée) en plus : les cartes ne
+     passent jamais dessous (revue UI de la 314). */
+  left: calc(var(--column-gutter) - var(--composer-overhang));
+  right: calc(var(--column-gutter) - var(--composer-overhang) - 6px);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.welcome-notices::-webkit-scrollbar {
+  width: 6px;
+}
+.welcome-notices::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.welcome-notices::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Avis au-dessus ou au-dessous, à lire en faisant défiler : ce bord de la zone s'estompe. */
+.welcome-notices.more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 32px);
+}
+.welcome-notices.more-below {
+  mask-image: linear-gradient(to top, transparent, #000 32px);
+}
+.welcome-notices.more-above.more-below {
+  mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+.welcome-notices-stack {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome.has-notices .greeting {
+  visibility: hidden;
 }
 
 /* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre

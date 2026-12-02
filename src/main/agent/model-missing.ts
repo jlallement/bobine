@@ -20,6 +20,8 @@ interface WatchHost {
   controls: readonly SessionControl[]
   profile: Pick<AgentProfile, 'label'>
   emit: (event: AgentEvent) => void
+  /** Statut de l'agent : en plein tour, l'avis dit que le prochain message attendra. */
+  status?: string
 }
 
 export class ModelMissingWatch {
@@ -50,7 +52,8 @@ export class ModelMissingWatch {
     const host = this.host?.()
     if (!host) return false
     const before = this.noticed
-    for (const event of this.note(host.controls, host.profile.label)) host.emit(event)
+    const midTurn = host.status === 'busy'
+    for (const event of this.note(host.controls, host.profile.label, midTurn)) host.emit(event)
     return before !== undefined && this.noticed === undefined
   }
 
@@ -58,7 +61,7 @@ export class ModelMissingWatch {
    * Avis à émettre pour ces réglages : une fois par valeur absente, celui d'avant retiré ; retiré
    * aussi dès qu'un modèle proposé est en place (fiche 314, revue). Rien si rien n'a changé.
    */
-  note(controls: readonly SessionControl[], agent: string): AgentEvent[] {
+  note(controls: readonly SessionControl[], agent: string, midTurn = false): AgentEvent[] {
     const missing = missingModel(controls)
     const first = this.first
     this.first = false
@@ -76,8 +79,13 @@ export class ModelMissingWatch {
       {
         type: 'notice',
         level: 'warning',
-        message: { key: 'agentHost.modelMissing', params: { agent, model: missing } },
-        topic: TOPIC
+        // En plein tour, le tour en cours finit : c'est le prochain message qui attendra (I8).
+        message: {
+          key: midTurn ? 'agentHost.modelMissingMidTurn' : 'agentHost.modelMissing',
+          params: { agent, model: missing }
+        },
+        topic: TOPIC,
+        action: 'choose-model'
       }
     ]
   }

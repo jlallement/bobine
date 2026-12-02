@@ -14,13 +14,15 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode
+  type ReactNode,
+  type RefObject
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ControlValue, SessionControl } from '@shared/agent'
 import { modelProvider, shortModelName } from '@shared/models'
 import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
+import { modelMenuOrigin } from '../../model-menu-request'
 import '../../model-chip.css'
 import { cardListPlacement, type CardListSide } from './card-list-placement'
 import { useHalfRowCut, useScrollFades } from './scroll-fades'
@@ -72,12 +74,20 @@ export function ModelChip({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const returnFocus = useReturnFocus()
+  // Ouverte à la demande d'un autre élément (bouton d'un avis) : le focus y revient (revue UI v3).
+  const [requested, setRequested] = useState(false)
+  // Choix fait depuis un avis : le focus quitte l'avis, le choix est dit aux lecteurs d'écran.
+  const [announced, setAnnounced] = useState('')
+  const returnFocus = useOriginFocus(useReturnFocus(), requested)
+  const trigger = useRef<HTMLButtonElement>(null)
   // Nouvelle demande d'ouverture : la liste s'ouvre (état dérivé, sans effet).
   const [seenRequest, setSeenRequest] = useState(openRequest)
   if (openRequest !== seenRequest) {
     setSeenRequest(openRequest)
-    if (openRequest && !disabled) setOpen(true)
+    if (openRequest && !disabled) {
+      setOpen(true)
+      setRequested(true)
+    }
   }
   const name = valueLabel(control)
   // Modèle courant absent de la liste de l'agent (fiche 314) : « à choisir », jamais choisi pour lui.
@@ -86,9 +96,20 @@ export function ModelChip({
     ? t('sessionSettings.modelToChooseTip', { value: String(control.currentValue) })
     : t('sessionSettings.modelTip', { name: controlName(control), value: name })
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        // Ouverte par la puce elle-même : le focus revient à la puce, comme toujours.
+        if (next) {
+          setRequested(false)
+          setAnnounced('')
+        }
+      }}
+    >
       <Tip label={tip}>
         <Popover.Trigger
+          ref={trigger}
           className={`chip model-chip${toChoose ? ' to-choose' : ''}${className ? ` ${className}` : ''}`}
           disabled={disabled}
           data-testid="model-chip"
@@ -104,12 +125,23 @@ export function ModelChip({
       <ModelPopover
         control={control}
         align="end"
+        anchor={trigger}
         returnFocus={returnFocus}
         onPick={(value) => {
+          // Un choix : l'avis se clôt, son bouton part ; le focus suit la règle de la puce.
+          if (requested && value !== control.currentValue) {
+            const option = control.options.find((o) => o.value === value)
+            const chosen = shortModelName(option?.name ?? String(value))
+            setAnnounced(t('transcript.notice.modelChosen', { name: chosen }))
+          }
+          setRequested(false)
           setOpen(false)
           if (value !== control.currentValue) onSetControl(control.id, value)
         }}
       />
+      <span className="sr-only" role="status" aria-live="polite" data-testid="model-chosen-live">
+        {announced}
+      </span>
     </Popover.Root>
   )
 }
@@ -191,9 +223,50 @@ export function ModelPickButton({
   )
 }
 
+/** Écart de la liste à la puce (`sideOffset`) plus sa marge au bord de la fenêtre. */
+const MENU_GAP = 8 + 12
+
+/**
+ * Côté où ouvrir la liste des modèles et hauteur qu'elle peut prendre (revue UI v3 de la 314) :
+ * celui où il y a le plus de place autour de la puce, à 12 px au moins du bord. Bornée à cette
+ * place, la liste tient de ce côté et n'est jamais retournée vers le côté le plus étroit.
+ */
+export function menuRoom(
+  rect: { top: number; bottom: number },
+  windowHeight: number
+): { side: 'top' | 'bottom'; max: number } {
+  const above = Math.round(rect.top - MENU_GAP)
+  const below = Math.round(windowHeight - rect.bottom - MENU_GAP)
+  return above >= below ? { side: 'top', max: above } : { side: 'bottom', max: below }
+}
+
+/**
+ * Liste ouverte à la demande d'un autre élément (bouton d'un avis, revue UI v3) : fermée sans
+ * choix, le focus revient à cet élément, avec son anneau, plutôt qu'à la puce.
+ */
+function useOriginFocus(
+  base: ReturnType<typeof useReturnFocus>,
+  requested: boolean
+): ReturnType<typeof useReturnFocus> {
+  return {
+    ...base,
+    onCloseAutoFocus: (event: Event) => {
+      const from = requested ? modelMenuOrigin() : null
+      if (from && !from.closest('[aria-hidden="true"]')) {
+        // Rappelé plusieurs fois par fermeture : toujours le même élément, jamais la puce.
+        event.preventDefault()
+        if (document.activeElement !== from) from.focus({ focusVisible: true } as FocusOptions)
+        return
+      }
+      base.onCloseAutoFocus(event)
+    }
+  }
+}
+
 function ModelPopover({
   control,
   align,
+  anchor,
   side = 'top',
   placement,
   refused,
@@ -202,6 +275,11 @@ function ModelPopover({
 }: {
   control: SessionControl
   align: 'start' | 'end'
+  /**
+   * Puce de la saisie qui ouvre la liste : la place autour décide du côté (revue UI v3 de la
+   * fiche 314). Sans elle, ou depuis une carte, `side`.
+   */
+  anchor?: RefObject<HTMLElement | null>
   side?: 'top' | 'bottom'
   /** `card` : ouverte depuis une carte, côté choisi d'avance (`cardListPlacement`), jamais retourné. */
   placement?: 'card'
@@ -209,11 +287,23 @@ function ModelPopover({
   returnFocus: Partial<ReturnType<typeof useReturnFocus>>
   onPick: (value: string) => void
 }) {
+  const [room, setRoom] = useState<ReturnType<typeof menuRoom> | null>(null)
+  // Mesurée à l'ouverture (référence de rappel : avant l'affichage, sans effet) ; inchangée, rien.
+  const measure = (node: HTMLDivElement | null) => {
+    const from = placement === 'card' ? null : anchor?.current
+    if (!node || !from) return
+    const next = menuRoom(from.getBoundingClientRect(), window.innerHeight)
+    setRoom((was) => (was?.side === next.side && was.max === next.max ? was : next))
+  }
+  const searchable = control.options.length > MODEL_SEARCH_THRESHOLD
+  const height = room ? Math.min(440, room.max) : undefined
   return (
     <Popover.Portal>
       <Popover.Content
+        ref={measure}
         className="menu model-menu"
-        side={side}
+        // Depuis la puce de la saisie : le côté où il y a le plus de place, mesuré (fiche 314).
+        side={room?.side ?? side}
         // Depuis une carte (spec v5 de la fiche 323) : le côté choisi d'avance, jamais retourné ; sa
         // hauteur bornée à la place restante (Radix en retire `collisionPadding`), elle défile.
         // Depuis la saisie : où il y a la place.
@@ -222,8 +312,11 @@ function ModelPopover({
         align={align}
         sideOffset={8}
         collisionPadding={12}
+        // Bornée à la place du côté choisi ; la coupe à mi-ligne (fiche 323) règle le reste, y
+        // compris la hauteur du menu avec recherche.
+        style={height === undefined ? undefined : { maxHeight: height }}
         data-testid="model-menu-content"
-        data-searchable={control.options.length > MODEL_SEARCH_THRESHOLD ? '' : undefined}
+        data-searchable={searchable ? '' : undefined}
         {...returnFocus}
         // Le focus va au champ de recherche (ou à la liste) : `ModelList` s'en charge.
         onOpenAutoFocus={(event) => event.preventDefault()}

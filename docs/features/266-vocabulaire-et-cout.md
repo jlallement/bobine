@@ -207,3 +207,10 @@ restent en synonymes, avec les nouveaux.
 - Non fait faute du texte : le point 23 de la revue UX (« les trois détails en anglais ») et les
   « textes proposés » (14, 15, 20) n'étaient pas joints : textes écrits par moi, à relire.
 
+- 2026-12-02 (chasse de la 1.4, fiche 314) : l'avis D32 « modèle plus proposé » disait « Changez
+  le modèle par défaut dans Réglages › Agents » ; ce réglage n'existe pas, le modèle d'une nouvelle
+  conversation est le dernier choisi dans la puce. Texte changé (fr, en) : « Pour en changer,
+  choisissez un autre modèle dans la liste des modèles : les prochaines conversations le
+  reprendront », avec un bouton « Choisir un autre modèle » qui ouvre la liste. Décision changée
+  aussi : cet avis, seul dans une nouvelle conversation, ne remplace plus l'accueil ; il s'affiche
+  au-dessus de la zone de saisie (raison et détail : journal de la fiche 314).
