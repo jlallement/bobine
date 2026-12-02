@@ -401,6 +401,42 @@ ADR, CHANGELOG.
   Les durées absolues diffèrent de celles de la chasse (1,1 à 1,3 s par dépliage, autre façon de
   mesurer) ; l'écart, lui, est d'un ordre de grandeur.
 
+- 2026-12-02, chasse dev 1.4, **F2 (bloquant)** : un fichier non fusionné (`UU`, `AA`, `DU`…)
+  est rangé à part, section « En conflit » en tête, pastille rouge « en conflit » ; tant qu'il en
+  reste un, le pupitre refuse de committer, le dit, et propose « Ouvrir dans » l'éditeur. Au clic,
+  le main revérifie (`changes:commitCheck`, `commit-check.ts`) : les non fusionnés de tout le
+  dépôt, et les marqueurs (`<<<<<<< `, `=======`, `>>>>>>> `, le triplet seulement : un titre
+  Markdown souligné n'en est pas un) dans les fichiers cochés seuls, jamais un lien, 2 Mo au plus
+  chacun ; trouvés, le pupitre les nomme avec leurs lignes et attend « Committer quand même ».
+  Écart : `commit --only` refuse un commit partiel pendant une fusion ; l'e2e confirme donc les
+  marqueurs sur une note hors fusion. Fichiers git du 316 non touchés. Essais :
+  `commit-check.test.ts` (dépôt en conflit réel), 3 dans `GitView.test.tsx` (rouges avant), étape
+  `git` de l'e2e.
+- 2026-12-02, régressions de `origin/1.4` : `pr-ci`, `pr-ci-sans-ci` et `gitlab` cliquaient
+  « Committer » du worktree sans rien cocher ; depuis D1 (rien de coché à l'ouverture) le bouton
+  est grisé : parcours mis à jour (`checkAllForCommit` de `e2e/pr-repo.mjs` vérifie d'abord que
+  rien n'est coché et que le bouton est grisé, puis « Tout cocher »), rien d'affaibli.
+  `relecture-commits` : vrai défaut de l'app, la règle « une seule rangée » de la vue Git
+  (`flex-wrap: nowrap`) faisait sortir « Actualiser » du panneau dès l'onglet « Travaux » ; la
+  barre passe de nouveau à la ligne. `perf` : n'attend plus 20 000 lignes dans le DOM (rendu par
+  fenêtre) mais la dernière, rendue une fois atteinte.
+- 2026-12-02, chasse UX 1.4, **F8** : « Annuler » inscrit sur son avis le fichier entier avant et
+  après la remise (`restored`) ; `conversationChanges` et `fileChangesSince` le comptent comme une
+  modification. « Toute la conversation » part ainsi du disque après l'annulation d'un tour, et son
+  « Annuler » remet l'état d'avant la conversation ; la remise ne se défait que si le fichier est
+  exactement celui laissé par Bobine (`whole`), jamais par-dessus une retouche de l'utilisateur.
+  **F9** : tout remis, une phrase au lieu de « 0 fichier +0 −0 », et « Ce tour » vide le dit.
+  Essais : `branching.test.ts` (la garde de la fiche 320 gardée), `TurnScope.test.tsx`.
+- 2026-12-02, **F11** : au-delà de 512 Ko, un fichier est montré d'office si son diff fait au plus
+  5 000 lignes (`git diff --numstat`) ; sinon la vue dit sa taille, les lignes du diff et la limite,
+  et « Afficher quand même » le redemande en entier, jusqu'à 16 Mo. Essais : `git-large.test.ts`
+  (rouge avant), `GitDiffLarge.test.tsx`.
+- 2026-12-02, **F12** : cause dans l'algorithme de diff, pas dans le comptage : au-delà de la borne
+  de Myers (1 000 modifications), tout le milieu passait en « retiré puis ajouté ». Diff ancré sur
+  les lignes uniques des deux côtés (plus longue sous-suite croissante), Myers borné entre deux
+  ancres, le bloc seulement faute d'ancre. Le lockfile de la chasse compte juste dans le fil, la
+  pastille et Conversation, et se lit ligne à ligne. Essais : `diff.test.ts` (rouges avant).
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
