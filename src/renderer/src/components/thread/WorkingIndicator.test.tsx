@@ -151,6 +151,11 @@ describe('ce que dit l’indicateur (base)', () => {
     wait(1_000)
     expect(label()).toBe('Réponse en cours')
     expect(working().getAttribute('data-activity')).toBe('quiet')
+    // La roue, pas la bobine d'accent de « Attend votre réponse » (revue UI).
+    expect(working().querySelector('.working-icon.quiet')).toBeTruthy()
+    expect(screen.queryByTestId('spool-mark')).toBeNull()
+    wait(60_000)
+    expect(label()).toBe('Rien reçu de l’agent depuis 1 min')
     // Le texte reprend : « Écrit… » revient.
     const more = { ...agent(2), text: 'Encore du texte' } as TranscriptItem
     view.rerender(<WorkingIndicator conversationId="c-muet" items={[user(1), more]} />)

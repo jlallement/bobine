@@ -3365,6 +3365,7 @@ export type FrResources = {
     readonly step: 'étape {{elapsed}}'
     readonly stepStarted: 'Étape en cours depuis {{elapsed}}'
     readonly silent: 'Réponse en cours'
+    readonly nothingSince: 'Rien reçu de l’agent depuis {{elapsed}}'
   }
   readonly mentions: {
     readonly gitChanges: {

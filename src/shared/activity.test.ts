@@ -170,8 +170,12 @@ describe('« Écrit… » seulement pendant que le texte arrive (chasse 1.4, n°
     const writing = { kind: 'writing' } as const
     expect(settledActivity(writing, WRITING_QUIET_MS - 1)).toEqual(writing)
     const quiet = settledActivity(writing, WRITING_QUIET_MS)
-    expect(quiet).toEqual({ kind: 'quiet' })
+    expect(quiet).toEqual({ kind: 'quiet', quietMs: WRITING_QUIET_MS })
     expect(activityLabel(quiet)).toBe('Réponse en cours')
+    // Au-delà d'une minute : ce qui est vrai (revue UI).
+    expect(activityLabel(settledActivity(writing, 65_000))).toBe(
+      'Rien reçu de l’agent depuis 1 min'
+    )
     // Réfléchit, outil en cours, attente : inchangés.
     expect(settledActivity({ kind: 'thinking' }, 600_000)).toEqual({ kind: 'thinking' })
     expect(settledActivity({ kind: 'permission' }, 600_000)).toEqual({ kind: 'permission' })

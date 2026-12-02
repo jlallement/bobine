@@ -9195,6 +9195,10 @@ select.settings-input:disabled {
 .working.waiting .working-icon {
   opacity: 0.7;
 }
+/* L'agent se tait : la roue de l'app, neutre (pas l'accent de l'attente de l'utilisateur). */
+.working-icon.quiet {
+  color: var(--muted);
+}
 .working-label {
   min-width: 0;
   overflow: hidden;

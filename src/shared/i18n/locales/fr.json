@@ -3516,7 +3516,8 @@
     },
     "step": "étape {{elapsed}}",
     "stepStarted": "Étape en cours depuis {{elapsed}}",
-    "silent": "Réponse en cours"
+    "silent": "Réponse en cours",
+    "nothingSince": "Rien reçu de l’agent depuis {{elapsed}}"
   },
   "mentions": {
     "gitChanges": {

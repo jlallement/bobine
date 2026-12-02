@@ -3391,7 +3391,8 @@
     },
     "step": "step {{elapsed}}",
     "stepStarted": "Current step started {{elapsed}} ago",
-    "silent": "Response in progress"
+    "silent": "Response in progress",
+    "nothingSince": "Nothing from the agent for {{elapsed}}"
   },
   "mentions": {
     "gitChanges": {
