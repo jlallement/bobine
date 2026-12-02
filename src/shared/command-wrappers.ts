@@ -13,7 +13,7 @@
  *
  * `commandParts` (ce que Bob compare) n'est pas touché : on ne suppose rien de Bob.
  */
-import { RESERVED_WORDS, shellCommands, zshCode, type ShellCommand } from './shell-parts.ts'
+import { RESERVED_WORDS, readShell, shellCommands, type ShellCommand } from './shell-parts.ts'
 
 /** Mot d'une commande simple, une fois les guillemets et échappements lus. */
 export interface Word {
@@ -136,6 +136,8 @@ const REDIRECT = /&>>?|\d*(?:<<<|<<-?|<>|<&-?|>&-?|>>|>\||<|>)/y
 /** Lecteur des mots d'une commande simple (une partie de `shellCommands`). */
 class WordReader {
   readonly words: Word[] = []
+  /** Cibles des redirections (`<<< 'texte'`, `> fichier`), lues à part. */
+  readonly targets: Word[] = []
   private word: Word | undefined
   /** Le prochain mot est la cible d'une redirection : il n'est pas un argument. */
   private target = false
@@ -166,8 +168,10 @@ class WordReader {
     if (!this.word) return
     const word = this.word
     this.word = undefined
-    if (this.target) this.target = false
-    else this.words.push(word)
+    if (this.target) {
+      this.target = false
+      this.targets.push(word)
+    } else this.words.push(word)
   }
 
   private step(i: number): number {
@@ -687,9 +691,8 @@ class Analysis {
       return
     }
     // zsh (shell par défaut de macOS) : `*(e:cmd:)`, `${(e)…}` lancent du code illisible d'ici.
-    const zsh = zshCode(text)
+    const { parts, zsh } = readShell(text)
     if (zsh !== undefined) this.doubt(zsh)
-    const parts = shellCommands(text)
     const tainted = arithmeticTaint(text, parts)
     if (tainted !== undefined) this.doubt(tainted)
     for (const part of parts) this.words(readWords(part.text), depth, part.source)
@@ -869,9 +872,12 @@ class Analysis {
       const before = words[n - 1]?.value ?? ''
       // Ni une option, ni la valeur d'une option (`--grep "rm button"`), sauf celle qui donne la
       // commande (`pwsh -c 'rm x'`).
-      const free =
-        !word.value.startsWith('-') &&
-        (!/^-./.test(before) || before === '--' || /^(-c|--command|-e)$/.test(before))
+      const afterOption =
+        /^-./.test(before) && before !== '--' && !/^(-c|--command|-e)$/.test(before)
+      // Contre-revue 2 : après une option, un mot seul suivi d'autres mots peut être la commande
+      // (`uvx -q rm -rf x`) ; une valeur faite de plusieurs mots (`--grep "rm button"`), non.
+      const loose = afterOption && n < words.length - 1 && !/[\s;&|]/.test(word.value)
+      const free = !word.value.startsWith('-') && (!afterOption || loose)
       const parts = /[\s;&|]/.test(word.value)
         ? shellCommands(word.value).map((p) => readWords(p.text).map((w) => w.value))
         : [[word.value]]
@@ -899,6 +905,50 @@ class Analysis {
   }
 }
 
+/** Début d'un indice : un nom collé à `[` (`x[`, `_a1[`). */
+const SUBSCRIPT_START = /(?<!\w)[A-Za-z_]\w*\[/g
+
+/** Caractères lus au plus dans un indice ; au-delà, toute substitution du mot compte. */
+const SUBSCRIPT_LIMIT = 256
+
+/**
+ * Texte littéral (entre guillemets simples, échappé) qui contient un indice avec une substitution
+ * (`'x[$(rm y)]'`) : bash l'évalue dès qu'il sert de nom ou de valeur en arithmétique (`printf -v`,
+ * `declare`, `read`, `$(( … ))`). Un nom devant le `[`, la substitution avant le `]` qui le ferme
+ * (contre-revue 3 : `'fix[cli]: handle `x`'`, `'[README] `pnpm test`'` ne sont pas des indices),
+ * indices imbriqués compris (`x[a[0]+$(rm y)]`, mais pas `d[k[0]]`). Une vraie substitution porte
+ * la marque `$(…)` : pas littérale. Lecture bornée, donc linéaire.
+ */
+export function literalSubscript(value: string): boolean {
+  // Dernière substitution littérale du mot (une fois) : pour un indice trop long.
+  let last = -1
+  for (let j = value.length - 1; j >= 0 && last < 0; j--) {
+    if (substitutionAt(value, j)) last = j
+  }
+  if (last < 0) return false
+  for (const match of value.matchAll(SUBSCRIPT_START)) {
+    let depth = 1
+    const from = (match.index ?? 0) + match[0].length
+    const stop = Math.min(value.length, from + SUBSCRIPT_LIMIT)
+    let j = from
+    for (; j < stop && depth > 0; j++) {
+      const c = value[j]
+      if (c === '[') depth++
+      else if (c === ']') depth--
+      else if (substitutionAt(value, j)) return true
+    }
+    // Indice trop long, jamais fermé : une substitution plus loin dans le mot compte.
+    if (depth > 0 && j === stop && last >= stop) return true
+  }
+  return false
+}
+
+/** Accent grave, ou `$(` littéral (pas la marque `$(…)` d'une vraie substitution), en `j`. */
+function substitutionAt(value: string, j: number): boolean {
+  const c = value[j]
+  return c === '`' || (c === '$' && value[j + 1] === '(' && !value.startsWith('$(…)', j))
+}
+
 /** Variables à valeur suspecte suivies au plus par commande ; au-delà, douteuse d'office. */
 const MAX_TAINTED = 8
 
@@ -911,7 +961,13 @@ const MAX_TAINTED = 8
 function arithmeticTaint(text: string, parts: readonly ShellCommand[]): string | undefined {
   let checked = 0
   for (const part of parts) {
-    for (const word of readWords(part.text)) {
+    const reader = new WordReader(part.text)
+    const words = reader.run()
+    // Contre-revue 2 : indice littéral, quel que soit le mot (argument, cible de `<<<`).
+    if ([...words, ...reader.targets].some((w) => literalSubscript(w.value))) {
+      return part.source
+    }
+    for (const word of words) {
       if (!word.assignment || word.dynamic || !/\$\(|`/.test(word.value)) continue
       if (++checked > MAX_TAINTED) return part.source
       const name = /^[A-Za-z_]\w*/.exec(word.value)?.[0] ?? ''

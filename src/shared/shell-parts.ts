@@ -392,9 +392,22 @@ export interface ShellCommand {
  * commande qui la contient (et sa propre commande à part).
  */
 export function shellCommands(command: string): ShellCommand[] {
+  return readShell(command).parts
+}
+
+/**
+ * `shellCommands`, et le premier passage propre à zsh qui lance du code (`zshCode`), d'une seule
+ * lecture (l'analyse des enveloppes demande les deux).
+ */
+export function readShell(command: string): { parts: ShellCommand[]; zsh?: string } {
+  let zsh: string | undefined
   const read = (comments: boolean) => {
     const scanner = new Scanner(command, comments, true)
-    return scanner.run().map((text, n) => {
+    const texts = scanner.run()
+    // `#` lu à la lettre (zsh interactif) : la lecture sans commentaires donne le passage.
+    const span = comments ? undefined : scanner.zsh[0]
+    if (span) zsh = zshPassage(command, span)
+    return texts.map((text, n) => {
       const [start, end] = scanner.spans[n] ?? [0, command.length]
       // Le passage commence au séparateur qui l'a ouvert (`;`, `&&`, `(`…) : retiré.
       const source = command
@@ -404,14 +417,15 @@ export function shellCommands(command: string): ShellCommand[] {
       return { text: text.trim(), source: source || text.trim() }
     })
   }
-  const parts = [...read(false), ...(command.includes('#') ? read(true) : [])]
+  const all = [...read(false), ...(command.includes('#') ? read(true) : [])]
   const seen = new Set<string>()
-  return parts.filter((p) => {
+  const parts = all.filter((p) => {
     const key = `${p.text}\n${p.source}`
     if (!p.text || seen.has(key)) return false
     seen.add(key)
     return true
   })
+  return zsh === undefined ? { parts } : { parts, zsh }
 }
 
 /**
@@ -420,13 +434,13 @@ export function shellCommands(command: string): ShellCommand[] {
  * hors corps de heredoc ; `#` lu à la lettre (zsh interactif).
  */
 export function zshCode(command: string): string | undefined {
-  if (!command.includes('(')) return undefined
-  const scanner = new Scanner(command, false, true)
-  scanner.run()
-  const span = scanner.zsh[0]
-  if (!span) return undefined
+  return readShell(command).zsh
+}
+
+/** Passage cité : de la commande qui contient la tournure jusqu'à sa fin. */
+function zshPassage(command: string, [start, end]: [number, number]): string {
   return command
-    .slice(span[0], Math.min(span[1], command.length))
+    .slice(start, Math.min(end, command.length))
     .replace(/^[\s;&|()]+/, '')
     .trim()
 }
