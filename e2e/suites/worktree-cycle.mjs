@@ -237,9 +237,8 @@ export async function worktreeCycleSuite(scheme) {
           60000
         )
         const resolved = '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
-        await ui.waitFor(
-          `${ui.$('worktree-state')}.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`
-        )
+        // Fiche 316 (revue UI v4) : la note dit déjà « Fusionné dans main » ; l'état ne le répète pas.
+        await ui.waitFor(`${ui.$('worktree-state')}?.innerText === ''`)
         const merged = {
           // Fiche 301 : la consigne de Bobine est repliée sous sa provenance (plus une bulle dépliée).
           asked: await ui.ev(
@@ -300,6 +299,14 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(refresh)
         await ui.click(ui.$('worktree-cleanup'))
         await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
+        // Fiche 316 : ouverte sur la vue de la barre d'avant la relecture (le fichier pas encore vu),
+        // la question dit « a changé » et attend « Relire » ; la relecture montre alors la perte.
+        await ui.waitFor(
+          `!!${ui.$('worktree-cleanup-loss')} || !!${ui.$('worktree-cleanup-reread')}`,
+          10000
+        )
+        if (await ui.ev(`!!${ui.$('worktree-cleanup-reread')}`))
+          await ui.click(ui.$('worktree-cleanup-reread'))
         const lossSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-loss')}`, 10000).then(
           () => true,
           () => false

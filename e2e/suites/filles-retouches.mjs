@@ -238,8 +238,9 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   const merge = ui.$('worktree-merge')
   await ui.waitFor(`!${merge}.disabled && !${merge}.hasAttribute('aria-disabled')`, 15000)
   await ui.click(merge)
+  // Fiche 316 (revue UI v4) : la note dit la fusion ; l'état ne la répète pas.
   await ui.waitFor(
-    `${ui.$('worktree-state')}?.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`,
+    `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(L('worktreeCycle.merge.merge', { base: 'main' }))} && ${ui.$('worktree-state')}?.innerText === ''`,
     30000
   )
   // L'onglet Git : « Fusionner » grisé dit aussi pourquoi (rien à fusionner), au clavier.
