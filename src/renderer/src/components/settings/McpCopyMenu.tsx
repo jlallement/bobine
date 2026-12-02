@@ -1,7 +1,7 @@
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ItemText, MenuContent } from '../common/Menus'
+import { ItemText } from '../common/Menus'
 
 interface Target {
   profileId: string
@@ -49,20 +49,29 @@ export function McpCopyMenu({
       >
         <Copy size={13} />
       </Dropdown.Trigger>
-      <MenuContent align="end" testId="mcp-copy-menu">
-        <div className="menu-label">{t('mcp.server.copyMenu')}</div>
-        {targets.map((target) => (
-          <Dropdown.Item
-            key={target.profileId}
-            className="menu-item"
-            onSelect={() => onCopy(target)}
-            data-testid="mcp-copy-to"
-            data-agent={target.profileId}
-          >
-            <ItemText title={target.label} />
-          </Dropdown.Item>
-        ))}
-      </MenuContent>
+      {/* Au-dessus de la fenêtre des réglages (`.dialog`, z-index 61), sous le bouton. */}
+      <Dropdown.Portal>
+        <Dropdown.Content
+          className="menu menu-over-dialog"
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          data-testid="mcp-copy-menu"
+        >
+          <div className="menu-label">{t('mcp.server.copyMenu')}</div>
+          {targets.map((target) => (
+            <Dropdown.Item
+              key={target.profileId}
+              className="menu-item"
+              onSelect={() => onCopy(target)}
+              data-testid="mcp-copy-to"
+              data-agent={target.profileId}
+            >
+              <ItemText title={target.label} />
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Content>
+      </Dropdown.Portal>
     </Dropdown.Root>
   )
 }

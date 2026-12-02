@@ -3264,6 +3264,11 @@ a.btn {
   animation: menu-in 0.12s ease-out;
 }
 
+/* Menu ouvert depuis une fenêtre (Réglages) : au-dessus d'elle (`.dialog`, z-index 61). */
+.menu.menu-over-dialog {
+  z-index: 62;
+}
+
 @keyframes menu-in {
   from {
     opacity: 0;

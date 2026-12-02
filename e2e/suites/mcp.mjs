@@ -174,6 +174,8 @@ export async function mcpSuite(scheme) {
         // Copie vers OpenCode : son fichier .jsonc garde son commentaire. Plusieurs autres agents
         // (agent factice des essais) : un seul bouton, et le menu des agents (chasse 1.4, n° 21).
         await ui.click(`${server('recherche')}.querySelector('[data-testid=mcp-copy]')`)
+        const copied = `${ui.$('mcp-agent-opencode')}.innerText.includes('1')`
+        await ui.waitFor(`!!${ui.$('mcp-copy-menu')} || ${copied}`, 5000)
         if (await ui.ev(`!!${ui.$('mcp-copy-menu')}`)) {
           await ui.shot('b1b-mcp-copier-vers')
           await ui.click(`document.querySelector('[data-testid=mcp-copy-to][data-agent=opencode]')`)
