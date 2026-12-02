@@ -165,7 +165,11 @@ describe('fusion de toutes les filles (fiche 120)', () => {
       expect.arrayContaining([mainAfterA, resolution])
     )
     expect(git(env.root, 'status', '--porcelain')).toBe('')
-  }, 30_000)
+    // Délai mesuré (CI Windows de la 1.4) : 2,4 s sur un Mac au repos ; ses voisines de même forme
+    // y passent 9 à 9,5 fois plus de temps (« deux filles » 0,86 → 8,2 s, « conflit qui reste »
+    // 1,6 → 14,5 s, « Puis nettoyer » 1,2 → 10,9 s), soit environ 23 s ici, deux chaînes et trois
+    // nettoyages : 30 s ne laissaient aucune marge. Trois fois le pire attendu.
+  }, 90_000)
 
   it('fiche 289 : un clic tombé entre « à relire » et la fin de la chaîne est refusé, rien ne part', async () => {
     const env = await setup(['A', 'B'])

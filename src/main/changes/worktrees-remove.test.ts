@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { nativeGitPath, samePath } from '../git/git-platform'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { Worktrees, type WorktreeInfo } from './worktrees'
@@ -116,7 +117,13 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     rmSync(info.path, { recursive: true, force: true })
     await worktrees.remove(info)
     expect(branchExists(root, info.branch)).toBe(false)
-    expect(git(root, 'worktree', 'list')).not.toContain(info.path)
+    // CI Windows : git écrit `C:/…` ; comparé sans casse ni séparateur, jamais en texte brut.
+    expect(
+      git(root, 'worktree', 'list', '--porcelain')
+        .split('\n')
+        .filter((line) => line.startsWith('worktree '))
+        .some((line) => samePath(nativeGitPath(line.slice('worktree '.length)), info.path))
+    ).toBe(false)
   })
 
   it('branche déjà supprimée à la main : le dossier part quand même, sans erreur', async () => {

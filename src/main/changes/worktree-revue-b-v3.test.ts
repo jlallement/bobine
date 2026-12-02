@@ -93,12 +93,17 @@ describe('revue B v3, D4 : une mesure bornée', () => {
       calls.push(args)
       return gitAt(cwd, args)
     }
-    const started = Date.now()
+    // Temps processeur de ce fil (`threadCpuUsage`, méthode des essais de durée de la chasse 1.4),
+    // pas l'horloge : sous Windows, lancer git coûte cher en temps écoulé (1 408 ms sur le runner)
+    // sans que la mesure de Bobine y soit pour rien. Le nombre de commandes git, lui, borne la part
+    // de git ; le temps du fil borne celle de Bobine (lecture des sorties).
+    const started = process.threadCpuUsage()
     const loss = await measureLoss(counted, info)
-    const elapsed = Date.now() - started
+    const used = process.threadCpuUsage(started)
+    const cpuMs = (used.user + used.system) / 1000
     expect(loss.abandoned).toHaveLength(150)
     expect(calls.length).toBeLessThanOrEqual(30)
-    expect(elapsed).toBeLessThan(1000)
+    expect(cpuMs).toBeLessThan(1000)
   }, 60_000)
 
   it('sous-module au chemin avec une espace : mesuré, pas d’erreur', async () => {
@@ -248,7 +253,8 @@ describe('revue B v4, N4 : quitter le worktree après sa suppression ne peut plu
     )
     expect(left).toBe(worktree)
     expect(mother.record.worktree).toBeUndefined()
-    expect(mother.record.workspace).toBe('/repo')
+    // Chemin du système (`\\repo` sous Windows) : le dossier principal est joint par `node:path`.
+    expect(mother.record.workspace).toBe(join('/repo'))
     expect(archive).not.toHaveBeenCalled()
     expect(notArchived).toHaveBeenCalledWith(expect.stringMatching(/Fille/))
   })

@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
+import { nativeGitPath, samePath } from '../git/git-platform'
 import type { Run } from '../simulator/run'
 import { Worktrees } from './worktrees'
 
@@ -35,6 +36,15 @@ beforeAll(() => {
 })
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+/**
+ * `path` est-il un worktree enregistré ? CI Windows : git écrit `C:/…`, comparé sans casse ni
+ * séparateur (`samePath`), jamais en texte brut (un `not.toContain` y passait toujours).
+ */
+const registered = (root: string, path: string) =>
+  git(root, 'worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .some((line) => samePath(nativeGitPath(line.slice('worktree '.length)), path))
 
 /**
  * `git worktree remove` « trop long » sur un dossier encore plein : arrêté par son délai, sans rien
@@ -69,7 +79,7 @@ describe('« Nettoyer » un gros worktree (revue finale C, F1)', () => {
     const { root, worktrees, info, print } = await bigWorktree(20_000)
     await worktrees.remove(info, { ...(print ? { seen: print } : {}), by: 'c1' })
     expect(existsSync(info.path)).toBe(false)
-    expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(info.path)
+    expect(registered(root, info.path)).toBe(false)
     expect(git(root, 'branch', '--list', info.branch)).toBe('')
     await vi.waitFor(
       () =>
@@ -89,7 +99,7 @@ describe('« Nettoyer » un gros worktree (revue finale C, F1)', () => {
       worktrees.remove(info, { ...(print ? { seen: print } : {}), by: 'c1' })
     ).rejects.toThrow(/Worktree verrouillé/)
     expect(readdirSync(join(info.path, 'node_modules')).length).toBe(before)
-    expect(git(root, 'worktree', 'list', '--porcelain')).toContain(info.path)
+    expect(registered(root, info.path)).toBe(true)
     expect(git(root, 'branch', '--list', info.branch)).not.toBe('')
   }, 120_000)
 })

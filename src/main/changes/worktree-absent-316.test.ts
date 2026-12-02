@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { nativeGitPath, samePath } from '../git/git-platform'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { assertAllowed, CommandRefused } from '../git/command-guard'
 import { gitCommand, queuedGit } from '../git/git-queue'
@@ -77,7 +78,13 @@ describe('un autre worktree absent survit (revue finale A 2, G1)', () => {
     const { workspace: _w, ...info } = await worktrees.create(root)
     rmSync(info.path, { recursive: true, force: true })
     await worktrees.remove(info, { by: 'c1' })
-    expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain(info.path)
+    // CI Windows : git écrit `C:/…` ; comparé sans casse ni séparateur, jamais en texte brut.
+    expect(
+      git(root, 'worktree', 'list', '--porcelain')
+        .split('\n')
+        .filter((line) => line.startsWith('worktree '))
+        .some((line) => samePath(nativeGitPath(line.slice('worktree '.length)), info.path))
+    ).toBe(false)
     expect(back()).toEqual({ status: 'A  indexe.txt', head: commit })
   })
 
