@@ -650,3 +650,59 @@ describe('revue UI 323 : carte du quota épuisé ou du modèle indisponible', ()
     expect(icon(show(quota({ model: undefined })))).toContain('lucide-key-round')
   })
 })
+
+describe('revue UI 323 v2 (2) : focus de la liste ouverte depuis la carte', () => {
+  it('sur le premier modèle disponible, jamais le refusé ; Entrée le choisit', () => {
+    const onSetControl = vi.fn()
+    const noop = () => {}
+    render(
+      <BlockerPanel
+        blocker={{
+          kind: 'auth',
+          methods: [],
+          authenticating: false,
+          atTurn: true,
+          model: { id: 'rapide', name: 'Factice rapide', unavailable: true }
+        }}
+        agentLabel="Agent factice"
+        workspace="/tmp/projet"
+        onAuthenticate={noop}
+        onRetry={noop}
+        onUseApiKey={async () => {}}
+        onRunStep={noop}
+        onTrustForSession={noop}
+        onOpenTerminal={noop}
+        onChooseWorkspace={noop}
+        modelControl={{
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'rapide',
+          options: [
+            { value: 'rapide', name: 'Factice rapide' },
+            { value: 'precis', name: 'Factice précis' },
+            { value: 'autre', name: 'Autre' }
+          ]
+        }}
+        onSetControl={onSetControl}
+      />
+    )
+    fireEvent.click(screen.getByTestId('auth-choose-model'))
+    const refused = screen.getByTestId('control-model-rapide')
+    expect(refused.getAttribute('aria-disabled')).toBe('true')
+    expect(refused.hasAttribute('data-highlighted')).toBe(false)
+    expect(screen.getByTestId('control-model-precis').hasAttribute('data-highlighted')).toBe(true)
+    // Le pointeur ne surligne pas non plus le modèle refusé.
+    fireEvent.mouseMove(refused)
+    expect(refused.hasAttribute('data-highlighted')).toBe(false)
+    // Les flèches le sautent.
+    const list = screen.getByRole('listbox')
+    fireEvent.keyDown(list, { key: 'ArrowUp' })
+    expect(screen.getByTestId('control-model-autre').hasAttribute('data-highlighted')).toBe(true)
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(screen.getByTestId('control-model-precis').hasAttribute('data-highlighted')).toBe(true)
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(onSetControl).toHaveBeenCalledWith('model', 'precis')
+  })
+})

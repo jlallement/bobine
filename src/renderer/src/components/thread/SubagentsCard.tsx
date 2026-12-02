@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import { memo, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDuration, subagentResult, type Subagent, type SubagentRun } from '@shared/subagent'
+import { subagentResult, type Subagent, type SubagentRun } from '@shared/subagent'
+import { turnDuration } from '../../time'
 import { lostTrack, subagentsState, type ToolItem } from '@shared/tool-groups'
 import type { TranscriptItem } from '@shared/transcript'
 import { costText } from '@shared/usage'
@@ -200,7 +201,8 @@ function SubagentMeta({ run, running }: { run: SubagentRun; running: boolean }) 
   const end = run.endedAt ?? (ticking ? Math.max(now, run.startedAt ?? 0) : undefined)
   const duration =
     run.startedAt !== undefined && end !== undefined
-      ? formatDuration(end - run.startedAt)
+      ? // Même formateur que le pied du tour (revue UI 323) : traduit, arrondi pareil.
+        turnDuration(end - run.startedAt)
       : undefined
   const cost = presenting ? undefined : run.cost
   if (!duration && !cost) return null

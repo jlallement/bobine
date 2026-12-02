@@ -21,7 +21,10 @@ export async function chasseOpenCodeSuite(scheme) {
   await withApp(scheme, run(movedSubagent), undefined, 'sous-agent-deplace')
   await withApp(scheme, run(notAnnounced), undefined, 'sous-agent-deplace-sans-annonce')
   await withApp(scheme, run(quotaAfterTools), undefined, 'quota-gratuit-apres-outils')
-  await withApp(scheme, run(unavailable), undefined, 'modele-indisponible-amont')
+  // Huit modèles (revue UI 323 v2) : la liste ouverte depuis une carte en bas de fenêtre.
+  await withApp(scheme, run(unavailable), undefined, 'modele-indisponible-amont', {
+    MOCK_MODELS: EXTRA_MODELS
+  })
 }
 
 const row = `[...document.querySelectorAll('[data-testid=subagent]')].at(-1)`
@@ -101,6 +104,15 @@ async function notAnnounced(ui, shoot) {
   await ui.waitFor(`!${working}`, 20_000)
   check(true, 'F1 : la conversation n’est plus « en cours »')
   await ui.reveal(row)
+  // Revue UI 323 v2 (3) : la ligne et le pied du tour écrivent la durée de la même façon.
+  const [rowTime, footTime] = await ui.ev(
+    `[${row}.querySelector('[data-testid=subagent-meta]').textContent, document.querySelector('[data-testid=turn-summary]').innerText]`
+  )
+  const style = (text) => (/\d s\b/.test(text) ? 'espace' : /\ds\b/.test(text) ? 'collé' : '?')
+  check(
+    style(rowTime) === style(footTime) && style(rowTime) !== '?',
+    `durée : même format dans la ligne (${rowTime}) et le pied (${footTime.replace(/\s+/g, ' ')})`
+  )
   await shoot('323-f1-suivi-perdu')
   // Session › En cours : « Suivi perdu : 1 », ni « Finis » ni « En échec ».
   const toggle = `document.querySelector('[data-testid=session-finished-toggle]')`
@@ -181,6 +193,10 @@ async function quotaAfterTools(ui, shoot) {
   )
 }
 
+const EXTRA_MODELS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
+  .map((n) => `opencode/${n.toLowerCase()}=opencode/${n}`)
+  .join(',')
+
 /** F4 et revue UI 323 (5, 6) : modèle indisponible, icône du modèle, liste qui le marque. */
 async function unavailable(ui, shoot) {
   await ui.ready()
@@ -203,7 +219,31 @@ async function unavailable(ui, shoot) {
     )) === L('modelMenu.unavailable'),
     'liste depuis la carte : modèle marqué « indisponible »'
   )
+  // Revue UI 323 v2 (1) : selon la place, entière, dans la fenêtre, à 12 px au moins du bord.
+  const placed = await ui.ev(`(() => {
+    const menu = ${ui.$('model-menu-content')}
+    const r = menu.getBoundingClientRect()
+    const list = menu.querySelector('.model-list')
+    return {
+      options: menu.querySelectorAll('[role=option]').length,
+      top: r.top,
+      bottom: innerHeight - r.bottom,
+      whole: list.scrollHeight <= list.clientHeight + 1,
+      cardBottom: innerHeight - ${card}.getBoundingClientRect().bottom
+    }
+  })()`)
+  check(
+    placed.options >= 7 && placed.top >= 12 && placed.bottom >= 12 && placed.whole,
+    `liste de ${placed.options} modèles depuis la carte en bas (${Math.round(placed.cardBottom)} px du bas) : entière, à ${Math.round(placed.top)} et ${Math.round(placed.bottom)} px des bords`
+  )
+  // Revue UI 323 v2 (2) : le focus sur le premier modèle disponible ; Entrée le choisit.
+  check(
+    await ui.ev(
+      `${ui.$('control-model-factice-precis')}.hasAttribute('data-highlighted') && !${ui.$('control-model-factice-rapide')}.hasAttribute('data-highlighted')`
+    ),
+    'liste depuis la carte : surlignage sur le premier modèle disponible, jamais le refusé'
+  )
   await shoot('323-modele-indisponible-liste')
-  await ui.click(ui.$('control-model-factice-precis'))
+  await ui.key('Enter')
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
 }

@@ -146,3 +146,21 @@ Rouges avant, verts après (sauf 7) : `subagent-background.test.ts`, `turn-durat
 Aurore nuit, anglais, panneau à 340 px (72 captures, relues). e2e via `avec-verrou-e2e.sh` :
 `chasse-opencode` et les suites touchées (29 suites, clair et sombre), `chasse-opencode` en
 anglais : tout vert.
+
+### 2026-12-02 (deuxième revue UI, 9d65b44e)
+
+1. **Placement de la liste ouverte depuis la carte** : vers le bas si elle y tient, sinon vers le
+   haut (`avoidCollisions`, `collisionPadding` 12 px), hauteur bornée à la place restante,
+   défilante. Prouvé en e2e avec 8 modèles (`MOCK_MODELS`), carte tout en bas de la fenêtre :
+   liste entière, à 12 px au moins des deux bords.
+2. **Focus** : à l'ouverture, sur le premier modèle disponible ; le modèle refusé est
+   `aria-disabled`, jamais surligné (pointeur ni flèches), et ne se choisit pas ; Entrée choisit le
+   modèle surligné.
+3. **Durée** : la ligne du sous-agent prend le formateur du pied du tour (`turnDuration`, traduit,
+   arrondi) : « 32s » en anglais. Les deux valeurs ne mesurent pas tout à fait la même chose (le
+   pied compte depuis l'envoi, la ligne depuis le lancement du sous-agent) : elles peuvent différer
+   d'une seconde ; le format, lui, est le même.
+
+Rouges avant, verts après : `BlockerPanel.test.tsx` (focus et Entrée), `SubagentsCard.test.tsx`
+(« 31 s » au lieu de « 32 s », format anglais). Le placement n'a pas de rendu dans jsdom : il est
+prouvé par `chasse-opencode` (mesures dans la fenêtre réelle). Captures `323-apres-v3/`.

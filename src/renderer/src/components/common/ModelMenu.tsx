@@ -174,8 +174,9 @@ function ModelPopover({
       <Popover.Content
         className="menu model-menu"
         side={side}
-        // Vers le bas, gardé de ce côté : la liste défile plutôt que de couvrir sa carte.
-        avoidCollisions={side === 'top'}
+        // Selon la place restante (revue UI 323) : vers le bas si elle y tient, sinon vers le haut,
+        // à 12 px au moins du bord de la fenêtre ; trop longue, elle défile (`.model-menu`).
+        avoidCollisions
         align={align}
         sideOffset={8}
         collisionPadding={12}
@@ -189,6 +190,21 @@ function ModelPopover({
       </Popover.Content>
     </Popover.Portal>
   )
+}
+
+/** Prochaine place utilisable dans ce sens (`step` : 1 ou count − 1), ou la même. */
+function nextUsable(
+  from: number,
+  step: number,
+  count: number,
+  usable: (index: number) => boolean
+): number {
+  let at = from
+  for (let i = 0; i < count; i++) {
+    at = (at + step) % count
+    if (usable(at)) return at
+  }
+  return from
 }
 
 /** Liste des modèles : recherche, ↑ ↓ Entrée, ouverte sur le modèle en cours. */
@@ -206,12 +222,18 @@ function ModelList({
   const [query, setQuery] = useState('')
   const visible = useMemo(() => modelOptions(control, query), [control, query])
   const current = String(control.currentValue)
-  /** Place du modèle en cours dans une liste (la première option s'il n'y est pas). */
-  const currentIn = (options: SessionControl['options']) =>
-    Math.max(
-      0,
-      options.findIndex((o) => o.value === current)
-    )
+  /** Modèle refusé au message (revue UI 323) : marqué, jamais surligné ni choisi. */
+  const usable = (o: SessionControl['options'][number] | undefined) =>
+    !!o && o.value !== refused?.value
+  /**
+   * Place du modèle en cours dans une liste (la première option s'il n'y est pas) ; s'il est le
+   * modèle refusé, le premier disponible.
+   */
+  const currentIn = (options: SessionControl['options']) => {
+    const at = options.findIndex((o) => o.value === current)
+    if (at >= 0 && usable(options[at])) return at
+    return Math.max(0, options.findIndex(usable))
+  }
   const [active, setActive] = useState(() => currentIn(visible))
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -245,11 +267,13 @@ function ModelList({
     const count = visible.length
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      if (count) setActive((i) => (i + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
+      const step = event.key === 'ArrowDown' ? 1 : count - 1
+      // Le modèle refusé est sauté (revue UI 323).
+      if (count) setActive((i) => nextUsable(i, step, count, (n) => usable(visible[n])))
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const option = visible[active]
-      if (option) onPick(option.value)
+      if (usable(option) && option) onPick(option.value)
     }
   }
 
@@ -298,7 +322,7 @@ function ModelList({
           // Même fournisseur qu'un modèle refusé (D31, fiche 266) : marqué par le main.
           const sibling = option.authLikely === true
           const selected = option.value === current
-          const isRefused = refused?.value === option.value
+          const isRefused = !usable(option)
           return (
             <Fragment key={option.value}>
               {group && (
@@ -310,11 +334,12 @@ function ModelList({
                 id={id(index)}
                 role="option"
                 aria-selected={selected}
+                aria-disabled={isRefused || undefined}
                 className={`menu-item model-option${option.authRequired || isRefused ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
                 data-index={index}
                 data-highlighted={index === active ? '' : undefined}
-                onMouseMove={() => index !== active && setActive(index)}
-                onClick={() => onPick(option.value)}
+                onMouseMove={() => !isRefused && index !== active && setActive(index)}
+                onClick={() => !isRefused && onPick(option.value)}
                 title={
                   option.authRequired
                     ? `${option.name} — ${t('modelMenu.authRequiredTip')}`

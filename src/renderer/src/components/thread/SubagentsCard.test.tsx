@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import i18next from 'i18next'
+import { turnDuration } from '../../time'
 import { describe, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { Transcript } from './Transcript'
@@ -224,5 +226,30 @@ describe('suivi en échec (chasse 1.4, F1)', () => {
     expect((await within(row).findByTestId('subagent-work')).textContent).toContain(
       'Mission accomplie.'
     )
+  })
+})
+
+describe('revue UI 323 v2 (3) : même formateur de durée que le pied du tour', () => {
+  it('31,6 s : « 32 s » comme le pied (arrondi), et « 32s » en anglais', async () => {
+    const run = { startedAt: 1_000, endedAt: 32_600, background: true, answer: 'Fait.' }
+    const show = () =>
+      render(
+        <Transcript
+          items={[{ kind: 'user', id: 1, text: 'x' }, subagent(2, { subagentRun: run })]}
+          onRespondPermission={vi.fn()}
+          onRespondElicitation={vi.fn()}
+        />
+      )
+    show()
+    expect(screen.getByTestId('subagent-meta').textContent).toBe(turnDuration(31_600))
+    expect(screen.getByTestId('subagent-meta').textContent).toBe('32 s')
+    cleanup()
+    await i18next.changeLanguage('en')
+    try {
+      show()
+      expect(screen.getByTestId('subagent-meta').textContent).toBe('32s')
+    } finally {
+      await i18next.changeLanguage('fr')
+    }
   })
 })
