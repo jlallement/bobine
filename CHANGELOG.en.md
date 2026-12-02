@@ -2,7 +2,7 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
-## Next version
+## 1.4.0-beta.1 — December 2, 2026
 
 ### New
 
