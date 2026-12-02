@@ -367,11 +367,15 @@ export function spaceOf(
 export function inheritedFolder(
   active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
   settings: { workspace?: string | undefined },
-  fresh = false
+  /**
+   * Revue A de l'incrément 4 (M1) : rester dans le worktree seulement pour un brouillon dont on
+   * change l'agent ; une conversation commencée ne le tient pas, « Nettoyer » effacerait son travail.
+   */
+  stay = false
 ): string {
   if (active.space === 'discussion') return settings.workspace ?? NO_FOLDER
   const { workspace, worktree } = active
-  if (!fresh || !worktree) return workspace
+  if (stay || !worktree) return workspace
   // Fiche 316 : le même sous-dossier dans le dépôt principal s'il existe, sinon le dépôt principal.
   const main = mainFolder(worktree, workspace)
   return isDirectory(main) ? main : mainFolder(worktree, worktree.path)
@@ -396,13 +400,15 @@ export function folderPlan(
     workspace?: string | undefined
     newConversation?: { workspace?: string } | undefined
   },
-  fallbacks: (string | undefined)[]
+  fallbacks: (string | undefined)[],
+  /** L'active est un brouillon (jamais commencée). */
+  draft = false
 ): FolderPlan {
   const fresh = request.profileId === undefined && request.workspace === undefined
   const defaults = fresh ? settings.newConversation : undefined
   const discussion = spaceOf(request, active) === 'discussion'
   const wanted =
-    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
+    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, !fresh && draft)
   if (!discussion && request.workspace !== undefined && hasFolder(wanted) && !isDirectory(wanted))
     throw new Error(t('conversations.error.folderMissing', { folder: wanted }))
   return { discussion, wanted, workspace: usableFolder(wanted, fallbacks).workspace }

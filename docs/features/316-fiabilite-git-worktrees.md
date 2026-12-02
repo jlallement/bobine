@@ -421,4 +421,8 @@ se passe est dit.
     dossier » mis de côté reste permis en lecture seule (seul « Remettre à sa place » est refusé).
     La ligne d'un worktree mis de côté montre son nom d'origine, le nom interne en infobulle.
     Essais `command-guard` (formes permises et refusées), `read-only-guard`, `OrphanWorktrees`.
+  - **M1 (revue A de l'incrément 4)** : « Autre agent » sur une conversation commencée en worktree
+    ne reste plus dans ce worktree (la nouvelle ne le tiendrait pas, « Nettoyer » effacerait son
+    travail) : seul un brouillon y reste ; sinon le dépôt principal, même sous-dossier. Le défaut
+    était aussi dans 1.4 seule. Essai `discussion-space` (M1).
 

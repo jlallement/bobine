@@ -64,9 +64,22 @@ describe('espace Discussion (fiche 224)', () => {
     const fille = { workspace: join(path, 'web'), worktree }
     // Réglage « Dossier : Comme maintenant » : le dépôt principal, même sous-dossier.
     expect(folderPlan({}, fille, {}, []).wanted).toBe(join(projet, 'web'))
-    expect(inheritedFolder(fille, {}, true)).toBe(join(projet, 'web'))
+    expect(inheritedFolder(fille, {})).toBe(join(projet, 'web'))
     // Agent changé sur un brouillon en worktree : il y reste (pas une nouvelle conversation).
-    expect(folderPlan({ profileId: 'bob' }, fille, {}, []).wanted).toBe(fille.workspace)
+    expect(folderPlan({ profileId: 'bob' }, fille, {}, [], true).wanted).toBe(fille.workspace)
+  })
+
+  it('revue A de l’incrément 4 (M1) : « Autre agent » sur une fille commencée : jamais son worktree', () => {
+    const projet = folder()
+    const path = join(projet, '.worktrees', '20261202-1000-abcd')
+    mkdirSync(path, { recursive: true })
+    const worktree = { root: projet, path, branch: 'bobine/20261202-1000-abcd', base: 'main' }
+    const fille = { workspace: path, worktree }
+    // Commencée (pas un brouillon) : la nouvelle conversation ne tiendrait pas ce worktree, que
+    // « Nettoyer » effacerait avec son travail ; elle part du dépôt principal.
+    expect(folderPlan({ profileId: 'autre-agent' }, fille, {}, [projet], false).wanted).toBe(projet)
+    expect(folderPlan({ profileId: 'autre-agent' }, fille, {}, [projet]).wanted).toBe(projet)
+    expect(folderPlan({}, fille, {}, [projet]).wanted).toBe(projet)
   })
 
   it('identifiant de discussion sûr exigé', () => {

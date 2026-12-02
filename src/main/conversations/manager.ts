@@ -284,8 +284,7 @@ export class ConversationManager {
       profileId: profile.id,
       profileLabel: profile.label,
       // Depuis une discussion (fiche 224) ou un worktree : pas son dossier, comme `create`.
-      workspace:
-        defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current, true)
+      workspace: defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current)
     }
   }
 
@@ -326,12 +325,8 @@ export class ConversationManager {
     const profileId = this.profileOrDefault(
       request.profileId ?? defaults?.profileId ?? active.record.profileId
     ).id
-    const plan = ds.folderPlan(
-      request,
-      active.record,
-      this.settings.current,
-      this.fallbackFolders()
-    )
+    const folders = this.fallbackFolders()
+    const plan = ds.folderPlan(request, active.record, this.settings.current, folders, active.draft)
     const { discussion, wanted, workspace } = plan
     // Toujours pas de dossier (agent changé avant d'en choisir un) : rien à retenir (fiche 093).
     if (!discussion && hasFolder(workspace)) this.settings.rememberWorkspace(profileId, workspace)
