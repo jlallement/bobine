@@ -13,12 +13,15 @@ import { L, check, withApp } from '../lib.mjs'
  */
 export async function chasseOpenCodeSuite(scheme) {
   console.log(`\n— Chasse 1.4, OpenCode : sous-agent déplacé, quota épuisé (${scheme})`)
-  await withApp(scheme, movedSubagent, undefined, 'echo')
+  // Options de session (`loadInOwnCwd`) : scénarios choisis au lancement, pas par `/scenario`.
+  await withApp(scheme, movedSubagent, undefined, 'sous-agent-deplace')
+  await withApp(scheme, notAnnounced, undefined, 'sous-agent-deplace-sans-annonce')
   await withApp(scheme, quotaAfterTools, undefined, 'quota-gratuit-apres-outils')
 }
 
 const row = `[...document.querySelectorAll('[data-testid=subagent]')].at(-1)`
-const working = `!!document.querySelector('[data-testid=working]')`
+// « Travaille encore… » : le pied de la réponse (fiche 255), ou l'indicateur du bas.
+const working = `!!document.querySelector('[data-testid=turn-working], [data-testid=working]')`
 
 async function openRow(ui) {
   if (!(await ui.ev(`${row}.open`))) await ui.click(`${row}.querySelector('summary')`)
@@ -27,7 +30,7 @@ async function openRow(ui) {
 async function movedSubagent(ui) {
   await ui.ready()
   // F1, cause : relu dans le dossier annoncé, fini avec sa réponse.
-  await ui.send('/scenario sous-agent-deplace')
+  await ui.send('Lance un sous-agent dans un worktree')
   await ui.waitFor(`!!${row}`)
   await ui.waitFor(`${row}?.dataset.status === 'completed'`, 40_000)
   await openRow(ui)
@@ -35,12 +38,17 @@ async function movedSubagent(ui) {
     `${row}.querySelector('[data-testid=subagent-answer]')?.textContent.includes('Mission accomplie')`
   )
   await ui.waitFor(`!${working}`, 20_000)
-  check(true, 'F1 : sous-agent déplacé relu dans son dossier, fini avec sa réponse')
+  await ui.waitFor(`!!document.querySelector('[data-testid=turn-summary]')`)
+  check(true, 'F1 : sous-agent déplacé relu dans son dossier, fini avec sa réponse, bilan du tour')
   await ui.reveal(row)
   await ui.shot('323-f1-sous-agent-deplace-fini')
+}
 
-  // F1, garde-fou : relectures refusées, bornées, puis « en échec ».
-  await ui.send('/scenario sous-agent-deplace-sans-annonce')
+/** F1, garde-fou : relectures refusées, bornées, puis « en échec ». */
+async function notAnnounced(ui) {
+  await ui.ready()
+  await ui.send('Lance un sous-agent dans un worktree')
+  await ui.waitFor(`!!${row}`)
   await ui.waitFor(`${row}?.dataset.status === 'failed'`, 90_000)
   await openRow(ui)
   check(

@@ -83,5 +83,24 @@ Aucune dépendance nouvelle.
 - **Écart** : `inTurn` (fiche 287) ne compte plus une conversation dont le message a été refusé
   (quota, modèle indisponible) : la fusion, « Pousser » et « Committer puis fusionner » ne
   l'attendent plus non plus. Une demande d'accord pendant un tour compte toujours.
-- Non fait ici : un essai réel de bout en bout dans Bobine elle-même (pilote) ; le contrat a été
-  relevé hors de l'app, puis rejoué par l'agent factice.
+- **Captures avant/après**, clair et sombre (suite e2e `chasse-opencode`, rejouée aussi sur la base
+  204e8958 avec les mêmes scénarios factices) : `~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/
+  323-avant-apres/`. Avant : carte « 1 en cours » et « Travaille encore… » au bout de 40 s et de
+  90 s ; carte du quota avec deux questions et la puce grisée. Après : « 1 fini » avec la réponse
+  et le bilan du tour, « Prêt » ; « 1 en échec » avec « Suivi impossible… » et « Voir son
+  travail » ; une seule question au pied de la carte, puce utilisable.
+- Relu sur les captures : le bilan du tour dit « < 1 s » alors que le sous-agent a travaillé
+  13 s (comportement de la fiche 255, inchangé ici) ; Session › En cours dit « Finis : 1 » pour un
+  suivi en échec. À trancher hors de cette fiche.
+- Non fait : la puce de modèle de l'onglet Session reste grisée sur la carte d'un modèle refusé
+  (elle n'a pas la question « les relancer ? » ; la rendre utilisable demanderait d'y porter la
+  même question). Un essai réel de bout en bout dans Bobine (pilote) n'a pas été fait : le contrat
+  a été relevé hors de l'app, puis rejoué par l'agent factice.
+- **Vérifications** : `./scripts/verify` vert (877 fichiers, 9 964 essais). `pnpm build && pnpm e2e
+  --changed` (toute la suite, clair et sombre, 266 tâches, fichiers partagés touchés) : 248 vertes,
+  18 rouges dans 7 suites — `perf` (« streaming : aucune tâche > 400 ms », machine chargée),
+  `relecture-commits`, `pr-ci`, `pr-ci-sans-ci`, `gitlab`, `filles-fusion`, `filles-retouches`.
+  Les mêmes 7 suites, rejouées sur la base 204e8958 (même build, mêmes scénarios factices), échouent
+  aux mêmes contrôles : rien n'est dû à cette fiche. Seul écart : `filles-retouches` en sombre a
+  échoué ici un pas plus tôt (délai « 3 travaux ont répondu », charge de 36 à 50) ; non rejoué.
+  La nouvelle suite `chasse-opencode` est verte en clair et en sombre.
