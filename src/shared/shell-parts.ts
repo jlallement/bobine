@@ -17,6 +17,8 @@
  * parties réunies (une partie de trop ne coûte qu'une demande d'accord).
  */
 
+import { zshFlagsCode, zshQualifierCode } from './zsh-code.ts'
+
 /** `ansi` : `$'…'` (bash, zsh), où `\` échappe le caractère suivant, `\'` compris. */
 type Context = 'code' | 'single' | 'ansi' | 'double' | 'substitution' | 'subshell' | 'backtick'
 
@@ -299,21 +301,20 @@ class Scanner {
   }
 
   /**
-   * `(` collé à un mot : en zsh, un qualificatif de glob (`*(.)`, `*(om[1])`). Avec `e`
-   * (`*(e:cmd:)`, `*(e{cmd})`) ou `+` (`*(+fonction)`) avant ses modificateurs (`:`), il lance du
-   * code. Pas après `=` (`a=(…)`, `=(cmd)`), ni `f()` (rien dedans).
+   * `(` collé à un mot : en zsh, une liste de qualificatifs de glob (`*(.)`, `*(om[1])`), lue par
+   * `zshQualifierCode`. Pas après `=` (`a=(…)`, `=(cmd)`), ni `$`.
    */
   private zshQualifier(i: number): void {
     const before = this.text[i - 1] ?? ' '
     if (WORD_START.includes(before) || before === '=' || before === '$') return
-    const stop = this.nextOf(':)', i + 1)
-    if (this.nextOf('e+', i + 1) < stop) this.zsh.push([this.start, this.nextOf(')', i + 1) + 1])
+    const end = zshQualifierCode(this.text, i)
+    if (end !== undefined) this.zsh.push([this.start, end])
   }
 
   /** `${(drapeaux)…}` : le drapeau `e` évalue la valeur (substitutions comprises). */
   private zshFlags(i: number): void {
-    const close = this.nextOf(')', i + 3)
-    if (this.nextOf('e', i + 3) < close) this.zsh.push([this.start, this.nextOf('}', close) + 1])
+    const end = zshFlagsCode(this.text, i + 2)
+    if (end !== undefined) this.zsh.push([this.start, this.nextOf('}', end) + 1])
   }
 
   /** `<<MOT`, `<<-MOT`, `<<'MOT'`, `<<"MOT"` : le corps commence à la ligne suivante. */

@@ -13,7 +13,7 @@
  *
  * `commandParts` (ce que Bob compare) n'est pas touché : on ne suppose rien de Bob.
  */
-import { RESERVED_WORDS, shellCommands, zshCode } from './shell-parts.ts'
+import { RESERVED_WORDS, shellCommands, zshCode, type ShellCommand } from './shell-parts.ts'
 
 /** Mot d'une commande simple, une fois les guillemets et échappements lus. */
 export interface Word {
@@ -113,6 +113,21 @@ function ansiC(body: string): string {
       return simple[head] ?? all
     }
   )
+}
+
+/**
+ * `$'…'` contient un échappement que bash et zsh lisent différemment (`\o` : bash garde le `\`,
+ * zsh le retire), lu de gauche à droite (`\\o` n'en est pas un).
+ */
+function unknownEscape(body: string): boolean {
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] !== '\\') continue
+    const next = body[i + 1] ?? ''
+    if ('xuU'.includes(next) && !/[0-9A-Fa-f]/.test(body[i + 2] ?? '')) return true
+    if (!next || !'xuU01234567cntrabeEfv\\\'"?'.includes(next)) return true
+    i++
+  }
+  return false
 }
 
 /** Opérateur de redirection, lu à une position donnée (`lastIndex`). */
@@ -216,7 +231,11 @@ class WordReader {
   private ansi(start: number): number {
     let j = start
     while (j < this.text.length && this.text[j] !== "'") j += this.text[j] === '\\' ? 2 : 1
-    this.current.value += ansiC(this.text.slice(start, j))
+    const body = this.text.slice(start, j)
+    // Contre-revue C1 : un échappement inconnu (`$'t\ouch'`) garde son `\` pour bash, le perd
+    // pour zsh ; deux valeurs possibles, donc pas connue d'avance.
+    if (unknownEscape(body)) this.current.dynamic = true
+    this.current.value += ansiC(body)
     return j + 1
   }
 
@@ -437,7 +456,8 @@ const UV: Spec = {
         'find-links config-file config-setting cache-dir color python-preference ' +
         'refresh-package upgrade-package reinstall-package no-binary-package no-build-package ' +
         'prerelease resolution index-strategy keyring-provider link-mode exclude-newer ' +
-        'allow-insecure-host python-platform no-sources-package'
+        'allow-insecure-host python-platform no-sources-package max-recursion-depth ' +
+        'torch-backend check-url'
     ),
     ...flags(
       'frozen locked no-sync isolated no-project no-dev dev all-extras all-packages all-groups ' +
@@ -599,6 +619,21 @@ const OTHER_EXECUTORS = new Set([
   'npx',
   'pnpx',
   'bunx',
+  // Contre-revue de la chasse 1.4 (C5) : gestionnaires d'environnement et de secrets qui lancent
+  // une commande (`uvx`, `pipx run`, `conda run -n x`, `mise exec`, `op run --`…).
+  'uvx',
+  'pipx',
+  'pdm',
+  'hatch',
+  'pipenv',
+  'conda',
+  'mise',
+  'asdf',
+  'rbenv',
+  'pyenv',
+  'op',
+  'doppler',
+  'aws-vault',
   // Fiche 318, revue : livrés avec macOS ou courants, options non lues.
   'sandbox-exec',
   'sg',
@@ -616,7 +651,10 @@ const PACKAGE_RUNNERS: Record<string, readonly string[]> = {
   pnpm: ['exec', 'dlx'],
   npm: ['exec'],
   yarn: ['exec', 'dlx'],
-  bun: ['x']
+  bun: ['x'],
+  // Contre-revue C5 : `uv tool run x`, `nix develop -c x`, `nix shell p -c x`.
+  uv: ['tool'],
+  nix: ['develop', 'shell']
 }
 
 /** Lisent un script ou une commande dans leurs arguments, chacun à sa façon. */
@@ -651,7 +689,10 @@ class Analysis {
     // zsh (shell par défaut de macOS) : `*(e:cmd:)`, `${(e)…}` lancent du code illisible d'ici.
     const zsh = zshCode(text)
     if (zsh !== undefined) this.doubt(zsh)
-    for (const part of shellCommands(text)) this.words(readWords(part.text), depth, part.source)
+    const parts = shellCommands(text)
+    const tainted = arithmeticTaint(text, parts)
+    if (tainted !== undefined) this.doubt(tainted)
+    for (const part of parts) this.words(readWords(part.text), depth, part.source)
   }
 
   private doubt(source: string): void {
@@ -856,6 +897,29 @@ class Analysis {
       }
     }
   }
+}
+
+/** Variables à valeur suspecte suivies au plus par commande ; au-delà, douteuse d'office. */
+const MAX_TAINTED = 8
+
+/**
+ * Contre-revue C4 (bash) : une variable qui reçoit un texte contenant `$(` ou un accent grave
+ * (`a='x[$(rm y)]'`), puis qui revient ailleurs dans la commande (`$((a))`, `(( a ))`,
+ * `[[ a -eq 0 ]]`, `typeset -i b=a`) : l'évaluation arithmétique de bash lance la substitution.
+ * Passage à citer, ou `undefined`. Large : toute autre mention du nom compte.
+ */
+function arithmeticTaint(text: string, parts: readonly ShellCommand[]): string | undefined {
+  let checked = 0
+  for (const part of parts) {
+    for (const word of readWords(part.text)) {
+      if (!word.assignment || word.dynamic || !/\$\(|`/.test(word.value)) continue
+      if (++checked > MAX_TAINTED) return part.source
+      const name = /^[A-Za-z_]\w*/.exec(word.value)?.[0] ?? ''
+      const uses = text.match(new RegExp(`(?<!\\w)${name}(?!\\w)`, 'g'))?.length ?? 0
+      if (uses > 1) return part.source
+    }
+  }
+  return undefined
 }
 
 const emptyWord: Word = { value: '', dynamic: false, globs: [], brace: false, assignment: false }

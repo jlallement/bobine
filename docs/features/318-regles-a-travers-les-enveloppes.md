@@ -63,9 +63,15 @@ dev, compilations) :
 - **autres particularités de zsh** : seules celles qui lancent du code et qu'on repère
   sûrement (`*(e…)`, `*(+…)`, `${(e)…}`) sont douteuses ; un qualificatif de glob anodin avec `/`
   ou `[…]` (`*(/)`, `*(om[1])`) peut être demandé en trop (lu comme un sous-shell) ;
-- **lanceurs non lus** : `uv tool run`/`uvx`, `nix develop -c`, `launchctl submit`, `lldb --`
-  (programmes lus de l'extérieur ou non lus du tout) ; les options inconnues de `uv`, `poetry`,
-  `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
+- **lanceurs lus de l'extérieur** : `uvx`, `uv tool run`, `pipx`, `pdm`, `hatch`, `pipenv`,
+  `conda run`, `mise exec`, `asdf`/`rbenv`/`pyenv exec`, `op run`, `doppler run`,
+  `aws-vault exec`, `nix develop -c`, `nix shell … -c` : douteux seulement s'ils nomment une
+  commande refusée, comme `npx` ; `launchctl submit` et `lldb --` ne sont pas lus. Les options
+  inconnues de `uv`, `poetry`, `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
+- **valeurs de variables** : ce qu'une variable contient n'est lu que dans un cas, l'évaluation
+  arithmétique de bash (contre-revue C4) : une variable qui reçoit un texte avec `$(` ou un
+  accent grave puis revient dans la commande rend celle-ci douteuse. Une valeur venue d'ailleurs
+  (fichier, sortie d'une commande) n'est pas lue ;
 - **PowerShell** (terminal par défaut sous Windows) : `` r`m ``, `iex 'rm x'`, `cmd /c rm x` —
   toute l'analyse est en syntaxe POSIX (revue C7) ;
 - **options réordonnées** : la règle `rm -rf` n'arrête pas `rm -fr`, `rm -r -f`, `rm --recursive
@@ -332,3 +338,29 @@ et rejoué dans les deux shells après le correctif (plus aucun contournement : 
   `arch -arm64`, `uv run`) en moins de 50 ms. `readOptions` découpé (`readWhole`) pour rester
   sous la complexité 40.
 - Limites ajoutées à « ne promet pas » : autres particularités de zsh, lanceurs non lus.
+
+### 2026-12-02 — contre-revue des correctifs de la chasse
+
+Verdict « fusionnable » sur `204e8958` ; points mineurs corrigés ensuite, chacun par un essai
+rouge sur `204e8958` puis vert (`command-wrappers-hunt.test.ts`, « contre-revue », 39 rouges),
+puis `proof-fix.mts` (92 cas exécutés sous zsh et bash : aucun contournement) et `legit.mts`
+(170 commandes légitimes : seul `arch -arm64 zsh` reste demandé, shell sans `-c` qui lit son
+entrée, doute voulu).
+
+- **C1** : `$'t\ouch'` : zsh retire le `\` d'un échappement inconnu, bash le garde. Le mot n'a
+  pas de valeur sûre : il est calculé (`dynamic`), donc douteux en nom de commande ou dans une
+  règle de plusieurs mots (`unknownEscape`, lu de gauche à droite : `\\o` n'en est pas un).
+- **C2** : `*(P:x:e:'cmd':)` : les qualificatifs sont lus un à un (`zsh-code.ts`, nouveau),
+  arguments délimités sautés (`P`, `u`, `g`, `f`), nombres (`L`, `a`, `m`, `c`, `Y`), `o`/`O`
+  et leur lettre ; un argument qui ne se ferme pas est douteux.
+- **C3** : `${(j.).e)…}` : les arguments délimités des drapeaux (`j s Z I g _`, `l r` jusqu'à
+  trois) sont sautés ; `${(s:e:)x}` n'est plus pris pour le drapeau `e`.
+- **C4** : documenté dans les limites et lu dans le cas simple (`arithmeticTaint`) :
+  `a='x[$(cmd)]'; echo $((a))`, `(( a ))`, `[[ a -eq 0 ]]`, `typeset -i b=a` sont douteux.
+- **C5** : lanceurs ajoutés à `OTHER_EXECUTORS` et `PACKAGE_RUNNERS` (`uv tool`, `nix
+  develop|shell`).
+- **Faux positifs** : `uv run --max-recursion-depth`, `--torch-backend`, `--check-url` ajoutées à
+  la spec ; un `(` après un mot fait seulement de `!` ou `@`, ou une liste avec `|` ou `(` hors
+  guillemets (motif de groupe, `@(a|b)`, `+(src|test)`) n'est pas une liste de qualificatifs
+  (zsh ne lance rien : vérifié). `*(Lk+3)`, `*(mh-2)` ne sont plus pris pour `+fonction`.
+- Lectures bornées (256 caractères par liste) : essais de durée de 16 Ko sous 50 ms.

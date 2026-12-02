@@ -225,3 +225,106 @@ describe('chasse 1.4 : lectures ajoutées sans gel', () => {
     expect(best).toBeLessThan(50)
   })
 })
+
+/**
+ * Contre-revue des correctifs (2026-12-02) : chaque contournement exécuté pour de vrai sous zsh ou
+ * bash (`proof-fix.mts`), et les commandes légitimes comparées avant et après (`legit.mts`).
+ */
+describe('contre-revue de la chasse 1.4 : contournements', () => {
+  it.each([
+    // C1 : zsh retire le `\` d'un échappement inconnu (`t\ouch` lance `touch`), bash le garde.
+    "$'t\\ouch' X",
+    "echo ok; $'r\\m' -rf x",
+    "git push $'--f\\orce'",
+    // C2 : un `e` après l'argument délimité d'un autre qualificatif.
+    "echo *(P:x:e:'touch X':)",
+    "ls *(Pxa:xe:'touch X':)",
+    "ls *(P[):]e:'touch X':)",
+    // C3 : délimiteur `)` dans l'argument d'un drapeau.
+    "echo ${(j.).e):-'$(touch X)'}",
+    'echo ${(s:x:e)v}',
+    'echo ${(l:2::):e)v}',
+    // C4 : bash évalue l'indice d'une variable en arithmétique.
+    "a='x[$(touch X)]'; echo $((a))",
+    "a='x[$(touch X)]'; (( a ))",
+    "a='x[$(touch X)]'; [[ a -eq 0 ]]",
+    "a='x[$(touch X)]'; typeset -i b=a",
+    "a='x[`touch X`]'; echo $(( a + 1 ))",
+    // C5 : lanceurs lus de l'extérieur, qui nomment une commande refusée.
+    'uvx touch X',
+    'uv tool run touch X',
+    'pipx run touch X',
+    'pdm run touch X',
+    'hatch run touch X',
+    'pipenv run touch X',
+    'conda run -n base touch X',
+    'mise exec -- touch X',
+    'mise x node@20 -- touch X',
+    'asdf exec touch X',
+    'rbenv exec touch X',
+    'pyenv exec touch X',
+    'op run -- touch X',
+    'doppler run -- touch X',
+    'aws-vault exec prof -- touch X',
+    'nix develop -c touch X',
+    'nix shell nixpkgs#hello -c touch X'
+  ])('douteuse : %s', (command) => {
+    expect(verdict(command)?.kind).toBe('unsure')
+  })
+
+  it.each([
+    // C1 : échappements connus, lus pareil par bash et zsh.
+    "echo $'a\\nb'",
+    "printf $'\\x41\\t\\\\o'",
+    "git commit -m $'fix: don\\'t crash'",
+    // C2, C3 : qualificatifs et drapeaux anodins.
+    'ls *(.)',
+    'ls *(Lk+3)',
+    'ls *(mh-2)',
+    'print -l *(:e)',
+    'echo ${(j:,:)arr}',
+    'echo ${(s:e:)x}',
+    'echo ${(l:10::e:)x}',
+    'echo ${(U)name}',
+    // Globs étendus : pas des qualificatifs.
+    'ls !(node_modules)',
+    'ls @(one|three)',
+    'shopt -s extglob; ls +(src|test)',
+    // C4 : valeurs calculées ou sans substitution.
+    'n=3; echo $((n + 1))',
+    'a="$(date +%s)"; echo $((a + 1))',
+    "msg='$(pas lancé)'; git commit -m done",
+    // C5 : usages ordinaires.
+    'uvx ruff check .',
+    'uv tool run black .',
+    'pipx install black',
+    'pdm run pytest',
+    'conda run -n base python x.py',
+    'mise exec -- node -v',
+    'op run -- pnpm test',
+    'aws-vault exec prof -- aws s3 ls',
+    'nix develop -c pnpm test',
+    // Options de `uv run` oubliées par la spec.
+    'uv run --max-recursion-depth 2 pytest',
+    'uv run --torch-backend cpu pytest',
+    'uv run --check-url x pytest'
+  ])('ni refusée ni douteuse : %s', (command) => {
+    expect(verdict(command)).toBeUndefined()
+  })
+
+  it.each([
+    ['*(', 'P:'],
+    ['${(', 'j.'],
+    ["a='$(x)'; ", 'a '],
+    ["$'\\", 'q']
+  ])('%s… répété sur 16 Ko : moins de 50 ms', (head, tail) => {
+    const command = `${head}${tail}`.repeat(4000).slice(0, 16 * 1024)
+    let best = Infinity
+    for (let n = 0; n < 10; n++) {
+      const started = performance.now()
+      commandRuleVerdict(command, lists, '/w')
+      best = Math.min(best, performance.now() - started)
+    }
+    expect(best).toBeLessThan(50)
+  })
+})
