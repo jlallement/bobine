@@ -1,15 +1,8 @@
 import { Keyboard, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileDiff } from '@shared/changes'
-import {
-  foldedByDefault,
-  pruneChecked,
-  sectionsByFolder,
-  sectionsByState,
-  setChecked,
-  stateOf
-} from '@shared/git-sections'
+import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
@@ -22,7 +15,8 @@ import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
 import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
 import type { RepoAt } from './last-commit'
-import { useLastCommit, useSeen, useStepFollowsRepo } from './useGitMemory'
+import { useLastCommit, useStepFollowsRepo } from './useGitMemory'
+import { DroppedNote, useSelection } from './useSelection'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
@@ -81,15 +75,6 @@ export function GitView({
   const files = git.files
   // La bascule n'est jamais mémorisée : la vue s'ouvre toujours sur « État » (D10).
   const [mode, setMode] = useState<'state' | 'folder'>('state')
-  const [checkedState, setCheckedState] = useState<ReadonlySet<string>>(new Set())
-  // Un fichier parti (commité ailleurs, remis en état) sort des cases : revenu, il n'est pas
-  // recoché. Ajusté pendant le rendu, à chaque nouvelle liste (pas dans un effet).
-  const [listed, setListed] = useState(files)
-  if (listed !== files) {
-    setListed(files)
-    setCheckedState((before) => pruneChecked(before, files))
-  }
-  const checked = pruneChecked(checkedState, files)
   const sections = useMemo(
     () => (mode === 'state' ? sectionsByState(files) : sectionsByFolder(files)),
     [files, mode]
@@ -102,19 +87,6 @@ export function GitView({
     [sections, foldChoice]
   )
   const truncated = (git.total ?? files.length) > files.length
-  const chosen: CommitFile[] = files
-    .filter((f) => checked.has(f.path))
-    .map((f) => ({ path: f.path, status: f.status }))
-  const chosenKey = chosen.map((f) => f.path).join('\n')
-  useEffect(() => {
-    onChecked?.(chosen)
-    // `chosen` suit `chosenKey`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- relu seulement quand les cochés changent
-  }, [chosenKey, onChecked])
-  const check = useCallback((paths: readonly string[], on: boolean) => {
-    setCheckedState((before) => setChecked(before, paths, on))
-  }, [])
-
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const {
     pushState,
@@ -132,13 +104,21 @@ export function GitView({
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
-  const { appeared, markSeen } = useSeen(files, !!turnName, turnEndRead)
-  // Coché à la main : relu, il n'est plus « apparu depuis » (R9). Les gestes groupés ne cochent
-  // jamais un « apparu » : pour eux, rien ne change.
-  const checkRead = (paths: readonly string[], on: boolean) => {
-    check(paths, on)
-    if (on) markSeen(paths)
-  }
+  const { checked, check, checkRead, clear, dropped, appeared, markSeen } = useSelection(
+    conversationId,
+    files,
+    !!turnName,
+    turnEndRead
+  )
+  const chosen: CommitFile[] = files
+    .filter((f) => checked.has(f.path))
+    .map((f) => ({ path: f.path, status: f.status }))
+  const chosenKey = chosen.map((f) => f.path).join('\n')
+  useEffect(() => {
+    onChecked?.(chosen)
+    // `chosen` suit `chosenKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relu seulement quand les cochés changent
+  }, [chosenKey, onChecked])
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
   useStepFollowsRepo(repoAt, step, setStep)
@@ -175,7 +155,7 @@ export function GitView({
       }
       setLast(() => ({ committed: made, undone: false, from: repoAt }))
       setStep(IDLE)
-      setCheckedState(new Set())
+      clear()
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
       markSeen(files.map((f) => f.path))
     })
@@ -306,6 +286,7 @@ export function GitView({
                 {t('changes.git.appearedNote', { count: appeared.size })}
               </p>
             )}
+            <DroppedNote paths={dropped} />
             {truncated && (
               <p className="git-note warn" data-testid="git-truncated">
                 <TriangleAlert size={11} aria-hidden />{' '}

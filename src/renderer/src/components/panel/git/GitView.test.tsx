@@ -635,6 +635,80 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
   })
 
+  it('cases et message retouché survivent à un aller-retour hors de la vue (chasse 1.4, F21)', async () => {
+    const { unmount } = setup()
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('src/app.js'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json and app.js'))
+    fireEvent.change(field(), { target: { value: 'chore: update package.json and app.js (relu)' } })
+    unmount()
+    // « Conversation », l'onglet Session ou le panneau masqué : la vue est démontée, puis revient.
+    setup()
+    expect(box('package.json').checked).toBe(true)
+    expect(box('src/app.js').checked).toBe(true)
+    expect(plain(screen.getByTestId('git-picked').textContent)).toMatch(/^2 sur 6 cochés/)
+    expect(field().value).toBe('chore: update package.json and app.js (relu)')
+    expect(screen.queryByTestId('changes-commit-empty')).toBeNull()
+    expect(screen.queryByTestId('git-dropped')).toBeNull()
+  })
+
+  it('au retour, un coché parti est décoché et c’est dit ; un apparu le reste, jamais coché (F21)', () => {
+    const { unmount, rerenderWith } = setup()
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('src/app.js'))
+    rerenderWith(repo([...FILES, f('src/new.js', 'untracked')]))
+    expect(within(row('src/new.js')).getByTestId('git-appeared')).toBeTruthy()
+    unmount()
+    // Pendant l'absence : src/app.js remis en état ailleurs, src/late.js écrit.
+    const now = [
+      ...FILES.filter((x) => x.path !== 'src/app.js'),
+      f('src/new.js', 'untracked'),
+      f('src/late.js', 'untracked')
+    ]
+    setup({ git: repo(now) })
+    expect(box('package.json').checked).toBe(true)
+    expect(plain(screen.getByTestId('git-dropped').textContent)).toBe(
+      'app.js n’a plus de modification : décoché.'
+    )
+    expect(within(row('src/new.js')).queryByTestId('git-appeared')).toBeTruthy()
+    expect(box('src/new.js').checked).toBe(false)
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('src/new.js').checked).toBe(false)
+    // Un geste efface la phrase.
+    expect(screen.queryByTestId('git-dropped')).toBeNull()
+  })
+
+  it('un coché qui disparaît la vue ouverte : décoché, et c’est dit (F21)', () => {
+    const { rerenderWith } = setup()
+    fireEvent.click(box('src/app.js'))
+    rerenderWith(repo(FILES.filter((x) => x.path !== 'src/app.js')))
+    expect(screen.getByTestId('git-dropped')).toBeTruthy()
+    rerenderWith(repo(FILES))
+    expect(box('src/app.js').checked).toBe(false)
+  })
+
+  it('après un commit, le retour ne recoche rien et le message repart de la proposition (F21)', async () => {
+    const { unmount } = setup()
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json'))
+    fireEvent.change(field(), { target: { value: 'chore: à la main' } })
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    // La vue restée ouverte : le prochain message ne reprend pas la retouche du commit fait.
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(field().value).toBe('chore: update app.js'))
+    fireEvent.click(box('src/app.js'))
+    unmount()
+    setup()
+    expect(
+      screen.getAllByTestId('changes-check').every((b) => !(b as HTMLInputElement).checked)
+    ).toBe(true)
+    fireEvent.click(box('notes.md'))
+    await waitFor(() => expect(field().value).toBe('docs: add notes.md'))
+  })
+
   it('l’issue d’une poussée tient à sa branche : une autre, la carte part (troisième revue, R1)', async () => {
     const output = 'To /tmp/origin.git\n!\t[rejected] (fetch first)'
     const { rerenderWith } = setup({

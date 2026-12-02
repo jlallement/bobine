@@ -67,7 +67,15 @@ export const CommitDock = forwardRef<
   ref
 ) {
   const { t } = useTranslation()
-  const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS)
+  // Retouche et réponse de l'agent gardées par conversation (F21) : un aller-retour sur
+  // « Conversation » ou le panneau masqué ne les perd pas.
+  const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS, true)
+  // Un nouveau commit fait : sa retouche est laissée, le prochain message part de la proposition.
+  const [madeHash, setMadeHash] = useState(committed?.hash)
+  if (madeHash !== committed?.hash) {
+    setMadeHash(committed?.hash)
+    if (committed?.hash) draft.forget()
+  }
   const field = useRef<HTMLTextAreaElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)

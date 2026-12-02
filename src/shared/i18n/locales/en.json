@@ -2380,7 +2380,9 @@
       "diffShownOf": "Diff of {{name}} expanded",
       "diffHiddenOf": "Diff of {{name}} collapsed",
       "rawLabel": "git’s response",
-      "allAppearedHint": "Appeared while you were reviewing: check them one by one."
+      "allAppearedHint": "Appeared while you were reviewing: check them one by one.",
+      "dropped_one": "{{names}} no longer has changes: unchecked.",
+      "dropped_other": "{{names}} no longer have changes: unchecked."
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

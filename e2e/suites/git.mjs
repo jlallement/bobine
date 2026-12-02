@@ -143,6 +143,30 @@ export async function gitSuite(scheme) {
           'cases changées puis remises : le message rédigé reste, sans relance'
         )
         await ui.shot('123-committer-hors-worktree')
+        // F21 (chasse 1.4) : relire « Ce tour », masquer le panneau, puis revenir committer. La case
+        // et le message retouché sont toujours là.
+        const field = ui.$('changes-commit-message')
+        await ui.ev(
+          `${field}.focus(); ${field}.setSelectionRange(${field}.value.length, ${field}.value.length); true`
+        )
+        await ui.type(' (relu)')
+        const retouched = await ui.ev(`${field}.value`)
+        const kept = `${checkOf('README.md')}?.checked === true && ${ui.$('changes-commit-message')}?.value === ${JSON.stringify(retouched)}`
+        await ui.click(ui.$('changes-view-conversation'))
+        await ui.waitFor(`!${ui.$('git-view')}`)
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(kept)
+        await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!${ui.$('side-panel')}`)
+        await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(kept)
+        check(
+          retouched.endsWith(' (relu)') && !(await ui.ev(`!!${ui.$('changes-commit-empty')}`)),
+          'F21 : Ce tour, panneau masqué puis rouvert : la case et le message retouché restent'
+        )
+        await ui.shot('312-retour-sur-git')
         await ui.click(ui.$('changes-commit-confirm'))
         await ui.waitFor(`!!${ui.$('changes-commit-undo')}`)
         await ui.waitFor(`${files}.length === 1`)

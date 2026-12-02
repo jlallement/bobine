@@ -2445,6 +2445,9 @@ export type FrResources = {
       readonly diffHiddenOf: 'Diff de {{name}} replié'
       readonly rawLabel: 'Réponse de git'
       readonly allAppearedHint: 'Apparus pendant votre relecture : à cocher un par un.'
+      readonly dropped_one: '{{names}} n’a plus de modification : décoché.'
+      readonly dropped_many: '{{names}} n’ont plus de modification : décochés.'
+      readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
