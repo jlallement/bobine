@@ -222,13 +222,22 @@ export class Worktrees {
           })
         )
       })
-      await this.exec(repo, ['worktree', 'prune']).catch(() => '')
+      await this.forget(repo, info.path)
     }
   }
 
   /**
+   * Oublie l'enregistrement de **ce** worktree seul, dossier déjà parti (revue finale A 2, G1) :
+   * jamais `git worktree prune`, qui oublierait aussi tout autre worktree absent à ce moment
+   * (déplacé, sur un disque débranché) avec son index et sa tête détachée.
+   */
+  private forget(repo: string, path: string): Promise<string> {
+    return this.exec(repo, ['worktree', 'remove', '--force', path]).catch(() => '')
+  }
+
+  /**
    * Renomme le worktree (déjà vérifié : exactement ce qui a été annoncé) en `.worktrees/` +
-   * `PURGE_PREFIX`, puis `git worktree prune` oublie son enregistrement ; le dossier renommé est
+   * `PURGE_PREFIX`, puis git oublie son seul enregistrement (`forget`) ; le dossier renommé est
    * effacé en arrière-plan, et le serait au prochain passage s'il restait. Rend `false` (rien n'a
    * bougé) si le renommage échoue, ou si git garde l'enregistrement (worktree verrouillé) : le
    * dossier revient alors à sa place, et `worktree remove` fait le reste.
@@ -240,7 +249,7 @@ export class Worktrees {
     } catch {
       return false
     }
-    await this.exec(repo, ['worktree', 'prune']).catch(() => '')
+    await this.forget(repo, info.path)
     const still = await this.run(this.git, ['worktree', 'list', '--porcelain'], { cwd: repo })
     const listed = still.stdout
       .toString('utf8')
@@ -554,7 +563,7 @@ export class Worktrees {
         // refuse sans, revue A D4), leurs commits comptés à part.
         await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
       } else {
-        await this.exec(repo, ['worktree', 'prune']).catch(() => '')
+        await this.forget(repo, info.path)
       }
       await this.exec(repo, ['branch', '-D', info.branch]).catch(() => '')
     })

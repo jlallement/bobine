@@ -23,6 +23,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync
@@ -260,6 +261,16 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
   git(root, 'commit', '-q', '-m', 'develop')
   git(root, 'push', '-q', 'origin', 'develop')
   git(root, 'switch', '-q', 'main')
+  // Revue finale A 2 (G1) : un worktree de l'utilisateur, en tête détachée, rangé ailleurs (disque
+  // débranché) : il reste enregistré, avec sa tête, après toute opération sur un autre worktree.
+  const away = temp('inv-316-ailleurs-')
+  const absent = join(away, 'hotfix')
+  git(root, 'worktree', 'add', '-q', '--detach', absent)
+  writeFileSync(join(absent, 'correctif.txt'), 'correctif\n')
+  git(absent, 'add', '.')
+  git(absent, 'commit', '-q', '-m', 'correctif en tête détachée')
+  const absentHead = git(absent, 'rev-parse', 'HEAD')
+  renameSync(absent, `${absent}-range`)
   // Une branche locale de l'utilisateur (revue A D5).
   git(root, 'branch', 'feature')
   // Un dossier ignoré du même nom dans le dossier principal (revue A D1).
@@ -421,6 +432,10 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       out.log.push(`${name} → refusé : ${(error as Error).message.split('\n')[0]}`)
     }
     const after = { commits: reachable(), remote: remoteRefs(), branches: branches() }
+    const listed = tryGit(root, 'worktree', 'list', '--porcelain') ?? ''
+    if (!listed.includes(`worktree ${absent}\nHEAD ${absentHead}`)) {
+      out.errors.push(`${name} : le worktree absent ${absent} a été oublié`)
+    }
     const lost = [...before.commits].filter(
       (c) => !after.commits.has(c) && !allowed.commits.has(c) && !rewrittenKept(root, c)
     )
@@ -529,6 +544,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
   }
   for (let i = 0; i < steps; i++) await step(ctx)
   rmSync(root, { recursive: true, force: true })
+  rmSync(away, { recursive: true, force: true })
   rmSync(bare, { recursive: true, force: true })
   return out
 }

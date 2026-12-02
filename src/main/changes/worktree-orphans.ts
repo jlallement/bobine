@@ -150,18 +150,11 @@ export async function removeOrphan(
   if (!nothingToLose(loss) && loss.print !== orphan.print) {
     throw new Error(await lossMessage(git, target, loss, orphan.print !== undefined))
   }
+  // Jamais `worktree prune` (revue finale A 2, G1) : il oublierait aussi tout autre worktree absent
+  // à ce moment. `remove --force` vaut aussi pour un dossier déjà parti ; un refus est dit.
   const removed = await git(orphan.root, ['worktree', 'remove', '--force', orphan.path])
   if (removed.code !== 0) {
-    const pruned = await git(orphan.root, ['worktree', 'prune'])
-    // Revue B v3 D10 : `prune` réussit sans rien faire sur un dossier encore là (verrouillé) :
-    // ce n'est pas un succès.
-    if (pruned.code !== 0 || isDirectory(orphan.path)) {
-      throw new Error(
-        gitError(removed.stderr) ||
-          gitError(pruned.stderr) ||
-          t('worktrees.gitFailed', { command: 'worktree' })
-      )
-    }
+    throw new Error(gitError(removed.stderr) || t('worktrees.gitFailed', { command: 'worktree' }))
   }
   // Revue A D5 : seulement la branche que Bobine a créée pour ce dossier, jamais celle qui y est
   // extraite si c'en est une autre (celle de l'utilisateur, que l'agent a prise).

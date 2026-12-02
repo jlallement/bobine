@@ -36,9 +36,12 @@ beforeAll(() => {
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
-/** `git worktree remove` « trop long » : arrêté par son délai, sans rien effacer (simulé). */
+/**
+ * `git worktree remove` « trop long » sur un dossier encore plein : arrêté par son délai, sans rien
+ * effacer (simulé). Sur un dossier déjà parti, il est instantané (ce seul enregistrement oublié).
+ */
 const slowRemove: Run = (file, args, options) =>
-  args.includes('worktree') && args.includes('remove')
+  args.includes('worktree') && args.includes('remove') && existsSync(args.at(-1) ?? '')
     ? Promise.resolve({ code: 1, stdout: Buffer.alloc(0), stderr: '', timedOut: true as const })
     : gitCommand(file, args, options)
 

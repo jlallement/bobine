@@ -146,15 +146,16 @@ describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
     return { calls, worktrees: w }
   }
 
-  it('Windows : git a désinscrit le worktree ; le reste du dossier est effacé, puis prune', async () => {
+  it('Windows : git a désinscrit le worktree ; le reste du dossier est effacé, puis son seul enregistrement', async () => {
     const removed: string[] = []
     const { calls, worktrees: w } = worktrees('windows', [fail(LOCKED)], async (path) => {
       removed.push(path)
     })
     await w.remove(info)
     expect(removed).toEqual([info.path])
-    expect(calls.filter((c) => c.startsWith('worktree remove'))).toHaveLength(1)
-    expect(calls).toContain('worktree prune')
+    // Jamais `worktree prune` (revue finale A 2, G1) : `remove --force` de ce seul chemin.
+    expect(calls).toContain(`worktree remove --force ${info.path}`)
+    expect(calls.some((c) => c.includes('prune'))).toBe(false)
     expect(calls).toContain('branch -D bobine/w')
   })
 

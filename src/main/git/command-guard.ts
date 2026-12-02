@@ -169,7 +169,8 @@ const GIT_COMMANDS: Record<string, Rule> = {
   'update-ref': true,
   // L'arbre de l'index, pour le commit de fusion fait base d'abord (recette 1.4, j3) : sans option.
   'write-tree': (rest) => rest.length === 0,
-  worktree: true,
+  // Jamais `prune` (revue finale A 2, G1) : il oublie tous les worktrees absents, pas un seul.
+  worktree: (rest) => rest[0] !== 'prune',
   // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
   fetch: (rest) => {
     const options = rest.filter((arg) => arg.startsWith('-'))
