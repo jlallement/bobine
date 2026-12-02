@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react'
-import { useLayoutEffect, useMemo, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { Tip } from '../common/Menus'
 
 /**
@@ -43,9 +43,16 @@ export function useRememberChipWidths(
   ready: boolean,
   chipsKey: string
 ): void {
+  // Puces déjà mesurées pour ce profil (mêmes valeurs) : rien à relire. Chaque fin de tour repasse
+  // par « prêt » ; relire `offsetWidth` dans le rendu forçait alors une mise en page de tout le
+  // document, long fil compris (≈ 100 ms sur 5 000 éléments, e2e `perf`, chasse 1.4).
+  const measured = useRef<string | null>(null)
   useLayoutEffect(() => {
     const element = bar.current
     if (!element || !ready || !profileId) return
+    const key = `${profileId}\n${chipsKey}`
+    if (measured.current === key) return
+    measured.current = key
     const widths: Widths = {}
     for (const slot of ['mode', 'model'] as const) {
       const chip = element.querySelector<HTMLElement>(SELECTORS[slot])

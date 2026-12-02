@@ -3162,6 +3162,10 @@ a.btn {
      de la conversation et le mode présentation ; l'invite aussi. */
   font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
+  /* Hauteur du contenu (texte, ou invite quand la zone est vide), calculée par le navigateur avec
+     la mise en page de l'image, jusqu'au maximum : aucun calcul en JavaScript, qui forçait la mise
+     en page de tout le fil à chaque fin de tour (chasse 1.4, e2e `perf`). */
+  field-sizing: content;
   max-height: 240px;
   padding: 2px 6px 8px 0;
 }

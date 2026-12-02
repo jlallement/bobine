@@ -6,6 +6,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Amélioré
 
+- La fin d’une réponse ne fige plus l’app un instant dans une longue conversation : la zone de saisie suit son texte sans faire recalculer tout le fil (jusqu’à une demi-seconde gagnée à chaque fin de tour sur 5 000 messages).
 - Vue Git : un gros diff se lit dans le panneau étroit. La ligne du fichier reste en haut pendant qu’on lit son diff, avec son nom, ses compteurs et une icône pour agrandir le panneau ; les lignes passent à la ligne ; retirées et ajoutées alternent deux à deux, et ce qui change dans la ligne est barré d’un côté, souligné de l’autre ; seules les fins de ligne changées sont dites en une phrase. Copier rend toujours l’ordre de git.
 - Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes (une phrase d’au plus 100 caractères) et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
 - **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
