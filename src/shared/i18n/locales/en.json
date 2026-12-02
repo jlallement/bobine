@@ -170,6 +170,7 @@
       "underSecond": "< 1s",
       "seconds": "{{seconds}}s",
       "minutes": "{{minutes}}m {{seconds}}s",
+      "minutesOnly": "{{minutes}}m",
       "hours": "{{hours}}h {{minutes}}m",
       "title": "Turn duration: {{duration}}"
     }

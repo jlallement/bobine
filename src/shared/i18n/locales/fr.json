@@ -195,6 +195,7 @@
       "underSecond": "< 1 s",
       "seconds": "{{seconds}} s",
       "minutes": "{{minutes}} min {{seconds}} s",
+      "minutesOnly": "{{minutes}} min",
       "hours": "{{hours}} h {{minutes}} min",
       "title": "Durée du tour : {{duration}}"
     }

@@ -197,6 +197,7 @@ export type FrResources = {
       readonly underSecond: '< 1 s'
       readonly seconds: '{{seconds}} s'
       readonly minutes: '{{minutes}} min {{seconds}} s'
+      readonly minutesOnly: '{{minutes}} min'
       readonly hours: '{{hours}} h {{minutes}} min'
       readonly title: 'Durée du tour : {{duration}}'
     }
