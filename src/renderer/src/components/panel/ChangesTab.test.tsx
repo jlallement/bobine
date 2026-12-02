@@ -784,13 +784,15 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       expect(file('a.txt').querySelector('[data-testid=changes-revert]')).toBeTruthy()
     })
 
-    it('tous remis : « 0 fichier » au total, les lignes restent visibles, remises', async () => {
+    it('tous remis : une phrase au lieu de « 0 fichier +0 −0 », les lignes restent visibles, remises (F9)', async () => {
       two()
       await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
       await putBack('README.md')
       await putBack('a.txt')
       expect(names()).toEqual(['README.md', 'a.txt'])
-      expect(screen.getByTestId('changes-summary').textContent).toMatch(/0 fichier/)
+      expect(
+        screen.getByTestId('changes-summary').textContent?.replace(/[\u00a0\u202f]/g, ' ')
+      ).toBe('Tout est remis : plus aucune modification de l’agent dans les fichiers.')
     })
 
     it('échec (fichier modifié depuis) : rien n’est marqué remis, le total ne bouge pas', async () => {

@@ -519,15 +519,16 @@ export function ChangesTab({
                 />
               )}
               {rows.length === 0 && scope === 'turn' ? (
-                <TurnEmpty running={running} onSeeAll={() => turnScope.setScope('all')} />
+                <TurnEmpty
+                  running={running}
+                  restored={turnScope.restored}
+                  onSeeAll={() => turnScope.setScope('all')}
+                />
               ) : rows.length === 0 ? (
                 <ChangesEmpty view={view} git={!!git} compact={false} discussion={discussion} />
               ) : (
                 <>
-                  <div className="changes-summary" data-testid="changes-summary">
-                    {t('changes.files', { count: summary.files })}{' '}
-                    <LineTotals {...summary} spaced />
-                  </div>
+                  <SummaryLine summary={summary} />
                   <ChangesFileList
                     view="conversation"
                     turn={scope === 'turn'}
@@ -600,6 +601,22 @@ function ChangesEmpty({
               : t('changes.empty.conversationNoGit')
             : t('changes.empty.git')}
       </p>
+    </div>
+  )
+}
+
+/** Le compte en tête de la vue Conversation ; tout remis (F9) : une phrase, pas « 0 fichier +0 −0 ». */
+function SummaryLine({ summary }: { summary: ReturnType<typeof changesSummary> }) {
+  const { t } = useTranslation()
+  return (
+    <div className="changes-summary" data-testid="changes-summary">
+      {summary.files === 0 ? (
+        t('changes.allReverted')
+      ) : (
+        <>
+          {t('changes.files', { count: summary.files })} <LineTotals {...summary} spaced />
+        </>
+      )}
     </div>
   )
 }

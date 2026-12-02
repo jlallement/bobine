@@ -230,6 +230,45 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     expect(within(file('README.md')).getByTestId('changes-revert')).toBeTruthy()
   })
 
+  it('après « Annuler » sous « Ce tour », « Toute la conversation » part du disque (chasse 1.4, F8)', async () => {
+    const restored = {
+      kind: 'notice',
+      id: next++,
+      level: 'info',
+      message: { key: 'conversations.notice.revertedTurn', params: { file: 'README.md' } },
+      restored: { path: '/depot/README.md', oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' }
+    } as TranscriptItem
+    const items = [...TWO_TURNS(), restored]
+    const readme = conversationChanges(items).find((c) => c.path === '/depot/README.md')
+    expect(readme?.diffs).toEqual([{ oldText: 'v0\n', newText: 'v0\nv1\n' }])
+    expect(readme).toMatchObject({ added: 1, removed: 0 })
+    // Sous « Ce tour », README.md n'a plus rien de ce tour : il sort de la liste.
+    expect(conversationChanges(lastTurn(items)?.items ?? []).map((c) => c.path)).toEqual([
+      '/depot/src/app.js'
+    ])
+  })
+
+  it('tout ce que le tour avait modifié est remis : « Ce tour » le dit (F9)', async () => {
+    const items = [
+      ...TWO_TURNS().slice(0, 5),
+      edit('/depot/README.md', 'v0\nv1\n', 'v0\nv1\nv2\n'),
+      reply(),
+      {
+        kind: 'notice',
+        id: next++,
+        level: 'info',
+        message: { key: 'conversations.notice.revertedTurn', params: { file: 'README.md' } },
+        restored: { path: '/depot/README.md', oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' }
+      } as TranscriptItem
+    ]
+    show(items)
+    await waitFor(() => screen.getByTestId('turn-scope-turn'))
+    fireEvent.click(screen.getByTestId('turn-scope-turn'))
+    expect(plain(screen.getByTestId('turn-empty').textContent)).toContain(
+      'Tout ce que ce tour avait modifié a été remis'
+    )
+  })
+
   it('« remis » sous « Ce tour » est remis à zéro au tour suivant (revue B, 8)', async () => {
     const items = TWO_TURNS()
     const { rerender } = show(items)

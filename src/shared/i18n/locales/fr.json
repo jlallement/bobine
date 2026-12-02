@@ -2545,8 +2545,10 @@
       "seeGit": "Voir la vue Git",
       "waiting": "L’agent n’a encore modifié aucun fichier dans ce tour.",
       "none": "Ce tour n’a modifié aucun fichier par un outil d’édition.",
-      "seeAll": "Voir toute la conversation"
-    }
+      "seeAll": "Voir toute la conversation",
+      "allRestored": "Tout ce que ce tour avait modifié a été remis : plus rien de ce tour dans les fichiers."
+    },
+    "allReverted": "Tout est remis : plus aucune modification de l’agent dans les fichiers."
   },
   "install": {
     "title": "Installer Bobine",

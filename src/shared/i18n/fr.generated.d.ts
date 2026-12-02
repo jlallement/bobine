@@ -2503,7 +2503,9 @@ export type FrResources = {
       readonly waiting: 'L’agent n’a encore modifié aucun fichier dans ce tour.'
       readonly none: 'Ce tour n’a modifié aucun fichier par un outil d’édition.'
       readonly seeAll: 'Voir toute la conversation'
+      readonly allRestored: 'Tout ce que ce tour avait modifié a été remis : plus rien de ce tour dans les fichiers.'
     }
+    readonly allReverted: 'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
   }
   readonly install: {
     readonly title: 'Installer Bobine'

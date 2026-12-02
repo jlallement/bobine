@@ -2431,8 +2431,10 @@
       "seeGit": "See the Git view",
       "waiting": "The agent hasn’t changed any file in this turn yet.",
       "none": "This turn changed no file with an editing tool.",
-      "seeAll": "See the whole conversation"
-    }
+      "seeAll": "See the whole conversation",
+      "allRestored": "Everything this turn changed has been put back: nothing from this turn is left in the files."
+    },
+    "allReverted": "Everything is put back: no change from the agent is left in the files."
   },
   "install": {
     "title": "Install Bobine",

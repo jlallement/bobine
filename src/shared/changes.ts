@@ -94,7 +94,24 @@ function statsOf(change: TextChange): { added: number; removed: number } {
 export function conversationChanges(items: readonly TranscriptItem[]): ConversationFileChange[] {
   const byPath = new Map<string, TextChange[]>()
   // Les modifications d'un sous-agent rangées sous sa carte comptent aussi (fiche 078).
+  // Fichiers dont les modifications s'annulent (remis par « Annuler ») : ils sortent de la liste.
+  const touched = new Set<string>()
+  const add = (path: string, oldText: string | null, newText: string) => {
+    if (oldText === newText) return
+    const diffs = byPath.get(path) ?? []
+    byPath.set(path, diffs)
+    touched.add(path)
+    const last = diffs.at(-1)
+    if (last && oldText !== null && last.newText === oldText) last.newText = newText
+    else diffs.push({ oldText, newText })
+  }
   for (const item of withSubagentWork(items)) {
+    // Un fichier remis par « Annuler » (chasse 1.4, F8) : les comptes partent du disque.
+    if (item.kind === 'notice' && item.restored) {
+      if (byPath.has(item.restored.path))
+        add(item.restored.path, item.restored.oldText, item.restored.newText)
+      continue
+    }
     // Seuls les outils aboutis ont modifié quelque chose (pas refusés, en attente ou annulés).
     if (item.kind !== 'tool' || item.status !== 'completed') continue
     // Écriture sans contenu (fiche 272) : un outil `edit` abouti sans `diff`, avec ses fichiers dans
@@ -107,29 +124,26 @@ export function conversationChanges(items: readonly TranscriptItem[]): Conversat
     }
     for (const content of item.content) {
       if (content.type !== 'diff') continue
-      const oldText = content.oldText ?? null
-      if (oldText === content.newText) continue
-      const diffs = byPath.get(content.path) ?? []
-      byPath.set(content.path, diffs)
-      const last = diffs.at(-1)
-      if (last && oldText !== null && last.newText === oldText) last.newText = content.newText
-      else diffs.push({ oldText, newText: content.newText })
+      add(content.path, content.oldText ?? null, content.newText)
     }
   }
-  return [...byPath].map(([path, diffs]) => {
-    let added = 0
-    let removed = 0
-    for (const change of diffs) {
-      const stats = statsOf(change)
-      added += stats.added
-      removed += stats.removed
-    }
-    // Règle générique : seul un ancien texte nul est une création (convention de l'app, comme la
-    // carte d'outil, `createsFile`). Un `oldText: ""` d'un fichier constaté absent est déjà remis à
-    // `null` par le main (fiche 203) ; celui qui reste est un fichier vide existant réécrit.
-    if (diffs.length === 0) return { path, diffs, created: false, added, removed, unknown: true }
-    return { path, diffs, created: diffs[0]?.oldText === null, added, removed }
-  })
+  return [...byPath]
+    .map(([path, diffs]) => [path, diffs.filter((d) => d.oldText !== d.newText)] as const)
+    .filter(([path, diffs]) => diffs.length > 0 || !touched.has(path))
+    .map(([path, diffs]) => {
+      let added = 0
+      let removed = 0
+      for (const change of diffs) {
+        const stats = statsOf(change)
+        added += stats.added
+        removed += stats.removed
+      }
+      // Règle générique : seul un ancien texte nul est une création (convention de l'app, comme la
+      // carte d'outil, `createsFile`). Un `oldText: ""` d'un fichier constaté absent est déjà remis à
+      // `null` par le main (fiche 203) ; celui qui reste est un fichier vide existant réécrit.
+      if (diffs.length === 0) return { path, diffs, created: false, added, removed, unknown: true }
+      return { path, diffs, created: diffs[0]?.oldText === null, added, removed }
+    })
 }
 
 /**
