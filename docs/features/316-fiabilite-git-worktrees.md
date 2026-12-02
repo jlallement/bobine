@@ -413,8 +413,7 @@ se passe est dit.
     `worktree:restoreAside` et `worktree:revealAside` réunis en `worktree:aside` (plafond de
     `ipc.ts`). Essais `main-stash-partial-316`, `worktree-purge-316` (K2, G5), `CommitBars` (G3),
     `WorktreeBarOutcome`, `useChildrenMerge`, `BranchDialog`, `OrphanWorktrees`.
-    **Pas fait** : la règle de la 312 (conflit ou marqueurs) sur « Committer » de la barre et
-    « Committer d'abord » attend que la 312 (`commit-check.ts`) soit dans 1.4.
+    La règle de la 312 attendait la fusion de la 312 dans 1.4 : faite à l'incrément 5.
   - **Barrière de `stash` (P4 de B)** : seules les formes de l'app passent (`push` avec ses
     options et des chemins après `--`, `apply [--index] <hash>`, `drop [-q] stash@{N}`, `list`,
     `show`) ; `clear`, `pop`, `save`, `branch`, `store`, `stash` nu sont refusés. « Ouvrir le
@@ -425,4 +424,14 @@ se passe est dit.
     ne reste plus dans ce worktree (la nouvelle ne le tiendrait pas, « Nettoyer » effacerait son
     travail) : seul un brouillon y reste ; sinon le dépôt principal, même sous-dossier. Le défaut
     était aussi dans 1.4 seule. Essai `discussion-space` (M1).
+  - **Incrément 5 (règle de la 312)** : 1.4 fusionnée (312 comprise). « Committer » de la barre
+    du worktree et « Committer d'abord » suivent la règle de la vue Git, avec ses fonctions et ses
+    textes (`commit-check.ts`, `ConflictStop`, `MarkersConfirm`) : un fichier non fusionné du
+    dépôt refuse le commit ; des marqueurs dans les cochés demandent « Committer quand même »
+    (une ligne, deux boutons de même hauteur, focus sur « Committer quand même ») ; une
+    vérification illisible ne laisse rien partir. « Committer d'abord » lit le dossier principal
+    (`worktree:commitCheckMain`, dépôt connu de Bobine seulement). Le hook commun
+    `useCommitStop` sert aux deux chemins ; les canaux des orphelins et mis de côté passent dans
+    `worktree-orphans-ipc.ts` (plafond de `ipc.ts`). Essais `CommitRule312` (un par chemin,
+    marqueurs et non fusionné), `worktree-aside-ipc` (dépôt inconnu refusé).
 

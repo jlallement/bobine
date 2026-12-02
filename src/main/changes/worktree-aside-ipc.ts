@@ -6,7 +6,9 @@
  */
 import { resolve } from 'node:path'
 import { t } from 'i18next'
-import type { OrphanRef, OrphanWorktree } from '@shared/worktree-cycle'
+import type { CommitCheck } from '@shared/commit-check'
+import type { MainDirty, OrphanRef, OrphanWorktree } from '@shared/worktree-cycle'
+import type { WorktreeCycle } from './worktree-cycle'
 import type { WorktreeInfo, Worktrees } from './worktrees'
 import type { WorktreeHost } from './worktree-ipc'
 import { leftovers } from './worktree-purge'
@@ -141,4 +143,35 @@ export async function asideNow(deps: AsideDeps, orphan: OrphanRef, action: unkno
     return
   }
   throw new Error('Requête invalide')
+}
+
+/** G3 : ce qui refuse encore la fusion dans le dossier principal, relu ; `null` : rien. */
+export async function mainDirtyNow(
+  deps: {
+    conversations: Pick<WorktreeHost, 'worktreeOf'>
+    cycle: Pick<WorktreeCycle, 'mainDirty'>
+  },
+  id: string
+): Promise<MainDirty | null> {
+  const found = deps.conversations.worktreeOf(id)
+  return found ? ((await deps.cycle.mainDirty(found)) ?? null) : null
+}
+
+/**
+ * Règle de la fiche 312 pour « Committer d'abord » : non fusionnés du dépôt et marqueurs des cochés,
+ * dans le dossier principal `root`, seulement un dépôt connu de Bobine (H2).
+ */
+export async function commitCheckMain(
+  deps: Omit<AsideDeps, 'worktrees'> & {
+    checkCommit?: (root: string, paths: readonly string[]) => Promise<CommitCheck>
+  },
+  _id: string,
+  root: string,
+  paths: unknown
+): Promise<CommitCheck> {
+  if (!knownRepos(deps).some((repo) => resolve(repo) === resolve(root))) {
+    throw new Error('Requête invalide')
+  }
+  const list = Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string') : []
+  return deps.checkCommit ? deps.checkCommit(root, list) : { unmerged: [], markers: [] }
 }

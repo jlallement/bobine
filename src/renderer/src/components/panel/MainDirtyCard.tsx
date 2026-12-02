@@ -44,6 +44,9 @@ export function MainDirtyCard({
 }) {
   const { t } = useTranslation()
   const [committing, setCommitting] = useState(false)
+  // Fiche 316 : la règle de la 312 avant « Committer d'abord » ; sans le canal (essais), rien.
+  const checkMain = window.api.worktree.commitCheckMain as
+    Window['api']['worktree']['commitCheckMain'] | undefined
   const count = dirty.files.length
   const more = count - MAX_SHOWN
   return (
@@ -82,6 +85,9 @@ export function MainDirtyCard({
           confirmLabel={t('worktreeCycle.mainDirty.commitConfirm')}
           leftNote={(left) => t('worktreeCycle.mainDirty.left', { count: left })}
           onCommit={onCommit}
+          {...(checkMain
+            ? { check: (paths: string[]) => checkMain(conversationId, dirty.root, paths) }
+            : {})}
           onCancel={() => {
             setCommitting(false)
             onReread?.()

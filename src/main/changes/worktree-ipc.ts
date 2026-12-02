@@ -33,8 +33,12 @@ import {
   purgesIn,
   refuseSetAside,
   resumeAside,
-  asideNow
+  asideNow,
+  commitCheckMain,
+  mainDirtyNow
 } from './worktree-aside-ipc'
+import { commitCheck } from './commit-check'
+import type { CommitCheck } from '@shared/commit-check'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { ResolutionStarted } from './merge-guards'
@@ -108,6 +112,8 @@ export interface WorktreeCycleDeps {
     | 'restoreAside'
     | 'setAside'
   >
+  /** Règle de la fiche 312 (conflit, marqueurs) dans un dossier ; absent : rien à signaler. */
+  checkCommit?: (root: string, paths: readonly string[]) => Promise<CommitCheck>
   /** « Ouvrir le dossier » (Finder) ; absent : celui de l’app (`file-openers.ts`). */
   reveal?: (path: string) => void
   /** Dossiers récents (Réglages) : des dépôts où chercher des orphelins. */
@@ -229,6 +235,7 @@ export function worktreeCycleDeps(
     cycle,
     prs,
     push,
+    checkCommit: (root, paths) => commitCheck(run, 'git', root, paths),
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
@@ -484,10 +491,9 @@ export function worktreeHandlers(
       })
       return undefined
     },
-    'worktree:mainDirty': async (id) => {
-      const found = available().conversations.worktreeOf(str(id, 'id'))
-      return found ? ((await available().cycle.mainDirty(found)) ?? null) : null
-    },
+    'worktree:commitCheckMain': (id, root, paths) =>
+      commitCheckMain(available(), str(id, 'id'), str(root, 'root'), paths),
+    'worktree:mainDirty': (id) => mainDirtyNow(available(), str(id, 'id')),
     'worktree:merge': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)

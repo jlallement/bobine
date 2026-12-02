@@ -526,6 +526,8 @@ export function createApi(
     /** Cycle complet d'un worktree (fiche 110) : commit, PR, fusion, nettoyage, orphelins. */
     worktree: {
       mainDirty: (id: string) => invoke('worktree:mainDirty', id),
+      commitCheckMain: (id: string, root: string, paths: string[]) =>
+        invoke('worktree:commitCheckMain', id, root, paths),
       info: (id: string, options?: { fresh?: boolean }) =>
         invoke('worktree:info', id, ...(options ? [options] : [])),
       commit: (id: string, request: { message: string; files: string[] }) =>

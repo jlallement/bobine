@@ -18,6 +18,7 @@ import {
 import { ipcErrorText } from '../../ipc-errors'
 import { usePrTrack } from '../../usePrTrack'
 import { CommitForm } from './CommitForm'
+import { useCommitStop } from './useCommitStop'
 import { MainDirtyCard, stashSentence } from './MainDirtyCard'
 import { conflictsMode, SidePicker, withoutFile } from './WorktreeConflicts'
 import { PrCard } from './PrCard'
@@ -529,6 +530,11 @@ function WorktreeForm({
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(mode)
+  // Fiche 316 : la règle de la 312 (conflit, marqueurs) avant le commit du worktree.
+  // Comme la vue Git (`useCommitGuard`) : sans le canal (essais d'un autre écran), rien à lire.
+  const check = (window.api.changes as Window['api']['changes'] | undefined)?.commitCheck as
+    Window['api']['changes']['commitCheck'] | undefined
+  const guard = useCommitStop(check && ((paths) => check(conversationId, paths)))
   // Seul le formulaire de PR garde une saisie ; les autres suivent `mode` (fiche 301 : la liste des
   // conflits change après « Réessayer » ou un côté choisi).
   const current = draft.kind === 'pr' && mode.kind === 'pr' ? draft : mode
@@ -540,15 +546,23 @@ function WorktreeForm({
   switch (current.kind) {
     case 'commit':
       return (
-        <CommitForm
-          conversationId={conversationId}
-          files={selected}
-          place="conversation"
-          busy={busy !== null}
-          testid="worktree-commit"
-          onCommit={actions.commit}
-          onCancel={actions.close}
-        />
+        <>
+          <CommitForm
+            conversationId={conversationId}
+            files={selected}
+            place="conversation"
+            busy={busy !== null}
+            testid="worktree-commit"
+            onCommit={(message) =>
+              void guard.gate(
+                selected.map((f) => f.path),
+                () => actions.commit(message)
+              )
+            }
+            onCancel={actions.close}
+          />
+          {guard.stop(busy !== null)}
+        </>
       )
     case 'pr':
       return (

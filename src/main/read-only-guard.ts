@@ -137,6 +137,8 @@ export const READ_ONLY_SAFE = [
   'documents:preview',
   'worktree:info',
   'worktree:mainDirty',
+  // Lit les cochés pour leurs marqueurs (fiche 312) : rien ne change.
+  'worktree:commitCheckMain',
   'worktree:orphans',
   'pr:status',
   'pr:refresh',
