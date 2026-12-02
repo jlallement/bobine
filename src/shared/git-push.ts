@@ -67,10 +67,10 @@ export function shellWord(word: string): string {
 /**
  * La commande de publication, telle qu'elle est montrée, citée pour le shell. `<b>:<b>` : la
  * destination écrite, sinon git la prendrait (avec un éventuel `+`) dans `remote.<r>.push`
- * (revue adversariale de la 316).
+ * (revue adversariale de la 316). `--` : un distant nommé `--force` reste un nom (revue v5, R1).
  */
 export const publishCommand = (remote: string, branch: string) =>
-  `git push -u ${shellWord(remote)} ${shellWord(`${branch}:${branch}`)}`
+  `git push -u -- ${shellWord(remote)} ${shellWord(`${branch}:${branch}`)}`
 
 /**
  * L'action du moment : « Pousser » avec une branche suivie et des commits en avance ; « Publier »

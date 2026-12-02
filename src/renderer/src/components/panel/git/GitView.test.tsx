@@ -868,7 +868,7 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
       'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
     )
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Envoie recherche sur origin et la suit (git push -u origin recherche:recherche). Après la publication, « Défaire » n’est plus possible.'
+      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche). Après la publication, « Défaire » n’est plus possible.'
     )
     expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
     fireEvent.click(screen.getByTestId('changes-publish'))
@@ -971,8 +971,8 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(screen.queryByTestId('changes-publish')).toBeNull()
     // Une commande par distant, Bobine ne choisit pas (revue B, 6).
     expect(screen.getAllByTestId('changes-push-copy').map((b) => b.textContent)).toEqual([
-      ' Copier git push -u origin recherche:recherche',
-      ' Copier git push -u upstream recherche:recherche'
+      ' Copier git push -u -- origin recherche:recherche',
+      ' Copier git push -u -- upstream recherche:recherche'
     ])
   })
 

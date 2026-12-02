@@ -209,22 +209,27 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
 
     // Aucune commande lancée ne force ni ne supprime.
     expect(launched.map(dangerous).filter(Boolean)).toEqual([])
-    expect(launched.some((a) => a[0] === 'push')).toBe(true)
+    expect(launched.some((a) => a.includes('push'))).toBe(true)
   })
 
   it('« Publier » ne lance qu’un `git push -u`, et « Pousser » vers la seule branche suivie', async () => {
     const { work, launched, push } = setup()
     git(work, 'switch', '-q', '-c', 'x')
     await push.publish(work, { remote: 'origin', branch: 'x' })
-    const pushes = launched.filter((a) => a[0] === 'push')
+    const pushes = launched.filter((a) => a.includes('push'))
     // La branche seule : ni étiquettes suivies ni sous-modules (contre-revue v3, 3).
     expect(pushes).toEqual([
       [
+        // Les `push.pushOption` de la configuration ne partent pas (revue v5, R3).
+        '-c',
+        'push.pushOption=',
         'push',
         '--porcelain',
         '--no-follow-tags',
         '--recurse-submodules=check',
         '-u',
+        // Un distant nommé `--force` reste un nom (revue v5, R1).
+        '--',
         'origin',
         'refs/heads/x:refs/heads/x'
       ]
@@ -271,7 +276,7 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
       expect(action, config[0]).toMatchObject({
         kind: 'manual',
         reason: 'config',
-        commands: ['git push fork refs/heads/main:refs/heads/main']
+        commands: ['git push -- fork refs/heads/main:refs/heads/main']
       })
       expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
       expect(git(origin, 'rev-parse', 'main')).toBe(before)
@@ -295,7 +300,7 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
     expect(action).toEqual({
       kind: 'manual',
       reason: 'configPublish',
-      commands: ['git push origin HEAD:refs/for/main']
+      commands: ['git push -- origin HEAD:refs/for/main']
     })
     expect(await push.publish(work, { remote: 'origin', branch: 'nouvelle' })).toMatchObject({
       ok: false,
@@ -304,11 +309,10 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
     expect(() => git(origin, 'rev-parse', '--verify', 'nouvelle')).toThrow()
     // La commande proposée suit la configuration : en revue, jamais sur `refs/heads/nouvelle`
     // (seconde revue B, R1).
-    git(
-      work,
-      ...(action.kind === 'manual' ? (action.commands[0] ?? '') : '').split(' ').slice(1),
-      '-q'
-    )
+    const [, verb = 'push', ...rest] = (
+      action.kind === 'manual' ? (action.commands[0] ?? '') : ''
+    ).split(' ')
+    git(work, verb, '-q', ...rest)
     expect(git(origin, 'rev-parse', 'refs/for/main')).toBe(git(work, 'rev-parse', 'HEAD'))
     expect(() => git(origin, 'rev-parse', '--verify', 'refs/heads/nouvelle')).toThrow()
   })

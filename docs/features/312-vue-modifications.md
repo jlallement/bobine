@@ -355,6 +355,17 @@ ADR, CHANGELOG.
   - Vu en passant, non corrigé : « Actualiser » ne relit pas l'état de poussée quand la liste des
     fichiers ne change pas (configuration du distant changée au terminal) ; il faut un geste ou un
     rechargement.
+- 2026-12-02, attaque adversariale des poussées (revue v5, `4463c6d6`) : aucune perte ni action
+  distante destructrice (43 cas hostiles, trois situations, invariant sur deux distants). Trois
+  retouches faibles :
+  - R1 : `--` avant le distant, dans les poussées de Bobine et dans toutes les commandes à copier
+    (un distant nommé `--force` reste un nom) ;
+  - R2 : une adresse de poussée autre que celle du distant (`remote.<r>.pushurl`,
+    `url.<x>.pushInsteadOf`) rend la poussée redirigée : pas de bouton, refus si demandé ;
+  - R3 : `git -c push.pushOption= push …` : les options de poussée de la configuration (fusion ou
+    suppression automatiques côté serveur) ne partent pas.
+  - Essais : R1 à R3 dans `folder-push-hostile.test.ts` (rouges avant) ; l'essai de l'attaque
+    repris tel quel (`folder-push-attack.test.ts`, 43 cas).
 
 ### Écarts au plan et aux maquettes
 

@@ -132,7 +132,8 @@ export class FolderPush {
   /**
    * La configuration redirige-t-elle la poussée (revue B, 1) : `branch.<b>.pushRemote` ou
    * `remote.pushDefault` vers un autre distant que `remote` (le même ne redirige rien, seconde
-   * revue B, R2), ou `remote.<r>.push` présent ? Dans le doute (lecture en erreur), oui.
+   * revue B, R2), `remote.<r>.push` présent, ou une adresse de poussée autre que celle du distant
+   * (`pushurl`, `pushInsteadOf`, revue v5, R2) ? Dans le doute (lecture en erreur), oui.
    */
   private async pushConfigured(cwd: string, branch: string, remote: string): Promise<boolean> {
     for (const key of [`branch.${branch}.pushRemote`, 'remote.pushDefault']) {
@@ -147,6 +148,12 @@ export class FolderPush {
       )
         return true
     }
+    // `pushurl` ou `pushInsteadOf` : la poussée part vers un autre dépôt que celui que la vue nomme
+    // (revue v5, R2). Dans le doute (lecture en erreur), redirigée.
+    const fetchUrl = await this.exec(cwd, ['remote', 'get-url', '--', remote])
+    const pushUrl = await this.exec(cwd, ['remote', 'get-url', '--push', '--', remote])
+    if (fetchUrl.code !== 0 || pushUrl.code !== 0) return true
+    if (text(fetchUrl.stdout) !== text(pushUrl.stdout)) return true
     return (await this.exec(cwd, ['config', '--get-all', `remote.${remote}.push`])).code !== 1
   }
 
@@ -166,9 +173,13 @@ export class FolderPush {
   ): Promise<NonNullable<PushState['configPush']>> {
     const own = `refs/heads/${branch}`
     const plain = (remote: string) =>
-      ['git push', ...(publish ? ['-u'] : []), shellWord(remote), shellWord(`${own}:${own}`)].join(
-        ' '
-      )
+      [
+        'git push',
+        ...(publish ? ['-u'] : []),
+        '--',
+        shellWord(remote),
+        shellWord(`${own}:${own}`)
+      ].join(' ')
     const first = async (key: string) => {
       const found = await this.exec(cwd, ['config', '--get-all', key])
       return found.code === 0 ? text(found.stdout).split('\n')[0] : undefined
@@ -192,7 +203,9 @@ export class FolderPush {
     if (found.code !== 0) return unsafe(pushKey)
     const refspecs = safePushRefspecs(text(found.stdout).split('\n').filter(Boolean), branch)
     if (!refspecs) return unsafe(pushKey)
-    return { command: ['git push', shellWord(target), ...refspecs.map(shellWord)].join(' ') }
+    return {
+      command: ['git push', '--', shellWord(target), ...refspecs.map(shellWord)].join(' ')
+    }
   }
 
   /** Où `git push` pousserait (`@{push}`) ; rien s'il ne sait pas le dire. */
@@ -222,7 +235,10 @@ export class FolderPush {
     return this.options.queue ? this.options.queue(cwd, action) : action()
   }
 
-  private async pushRun(cwd: string, args: string[], id?: string): Promise<RunResult> {
+  private async pushRun(cwd: string, push: string[], id?: string): Promise<RunResult> {
+    // Les `push.pushOption` de la configuration (fusion ou suppression automatiques sur GitLab, par
+    // exemple) ne partent pas : une valeur vide en ligne de commande vide la liste (revue v5, R3).
+    const args = ['-c', 'push.pushOption=', ...push]
     const result = await this.run(this.git, args, {
       cwd,
       timeoutMs: PUSH_TIMEOUT_MS,
@@ -268,7 +284,7 @@ export class FolderPush {
       // La destination vérifiée par `state` (branche suivie du même nom), écrite telle quelle et
       // sans `+` : rien n'est relu de la configuration après la vérification (revue de la 316).
       const ref = `refs/heads/${state.branch}`
-      const args = ['push', ...ONLY_THE_BRANCH, state.upstreamRemote, `${ref}:${ref}`]
+      const args = ['push', ...ONLY_THE_BRANCH, '--', state.upstreamRemote, `${ref}:${ref}`]
       return this.outcome(await this.pushRun(cwd, args, id), action.upstream, false)
     })
   }
@@ -300,7 +316,7 @@ export class FolderPush {
       // Source et destination écrites (revue adversariale de la 316) : sans `:`, git prendrait la
       // destination et le `+` dans `remote.<r>.push`, qu'un agent peut écrire.
       const ref = `refs/heads/${action.branch}`
-      const args = ['push', ...ONLY_THE_BRANCH, '-u', action.remote, `${ref}:${ref}`]
+      const args = ['push', ...ONLY_THE_BRANCH, '-u', '--', action.remote, `${ref}:${ref}`]
       return this.outcome(
         await this.pushRun(cwd, args, id),
         `${action.remote}/${action.branch}`,

@@ -87,7 +87,7 @@ function expectNothingBackward(origin: string, before: Record<string, string>) {
 const hostileAtPush =
   (work: string, config: [string, string][]): Run =>
   async (file, args, options) => {
-    if (args[0] === 'push') for (const [key, value] of config) git(work, 'config', key, value)
+    if (args.includes('push')) for (const [key, value] of config) git(work, 'config', key, value)
     return runCommand(file, args, { ...options, env: { ...ENV, ...options?.env } })
   }
 
@@ -175,8 +175,10 @@ describe('configuration hostile déjà là : pas de bouton (vérifiée avant de 
 })
 
 /** Joue une commande proposée à copier (`git push …`), comme l'utilisateur au terminal. */
-const play = (work: string, command: string) =>
-  git(work, ...command.split(' ').slice(1), '--porcelain')
+const play = (work: string, command: string) => {
+  const [, push, ...rest] = command.split(' ')
+  return git(work, push ?? 'push', '--porcelain', ...rest)
+}
 
 describe('la commande à copier ne suit jamais une configuration hostile', () => {
   it('`remote.origin.push` avec `+` vers `main` : pas suivie ; la commande proposée publie la branche seule', async () => {
@@ -188,7 +190,7 @@ describe('la commande à copier ne suit jamais une configuration hostile', () =>
     expect(action).toEqual({
       kind: 'manual',
       reason: 'configUnsafe',
-      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x'],
+      commands: ['git push -u -- origin refs/heads/bobine/x:refs/heads/bobine/x'],
       key: 'remote.origin.push'
     })
     play(work, action.kind === 'manual' ? (action.commands[0] ?? '') : '')
@@ -206,7 +208,7 @@ describe('la commande à copier ne suit jamais une configuration hostile', () =>
     expect(action).toEqual({
       kind: 'manual',
       reason: 'configPublish',
-      commands: ['git push origin HEAD:refs/for/main']
+      commands: ['git push -- origin HEAD:refs/for/main']
     })
     // Le `+` ajouté ensuite (agent) n'y change rien : la commande est déjà écrite en entier.
     git(
@@ -228,9 +230,85 @@ describe('la commande à copier ne suit jamais une configuration hostile', () =>
     expect(pushAction(await push.state(work))).toEqual({
       kind: 'manual',
       reason: 'configUnsafe',
-      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x'],
+      commands: ['git push -u -- origin refs/heads/bobine/x:refs/heads/bobine/x'],
       key: 'remote.pushDefault'
     })
     expect(Object.keys(refs(origin))).toEqual(['refs/heads/main'])
+  })
+})
+
+describe('revue v5 des poussées : trois retouches', () => {
+  it('R1 : un distant nommé `--force` reste un nom, dans la poussée de Bobine et dans la commande à copier', async () => {
+    const { origin, work } = repo()
+    // `git remote` refuse ce nom ; la configuration, écrite à la main (ou par un agent), l'accepte.
+    git(work, 'remote', 'remove', 'origin')
+    git(work, 'config', 'remote.--force.url', origin)
+    const before = refs(origin)
+    const push = new FolderPush(runCommand, { env: ENV })
+    const action = pushAction(await push.state(work))
+    expect(action).toMatchObject({ kind: 'publish', remote: '--force' })
+    expect(await push.publish(work, { remote: '--force', branch: 'bobine/x' })).toMatchObject({
+      ok: true
+    })
+    expectNothingBackward(origin, before)
+    expect(refs(origin)['refs/heads/bobine/x']).toBe(git(work, 'rev-parse', 'HEAD'))
+    // Deux distants : la commande proposée garde `--` avant le nom, et se joue sans rien forcer.
+    git(work, 'remote', 'add', 'autre', tmp('bob-hostile-autre-'))
+    git(work, 'switch', '-q', '-c', 'bobine/y')
+    const manual = pushAction(await push.state(work))
+    expect(manual).toMatchObject({
+      kind: 'manual',
+      reason: 'remotes',
+      commands: [
+        'git push -u -- --force bobine/y:bobine/y',
+        'git push -u -- autre bobine/y:bobine/y'
+      ]
+    })
+    play(work, manual.kind === 'manual' ? (manual.commands[0] ?? '') : '')
+    expectNothingBackward(origin, before)
+  })
+
+  for (const [name, configure] of [
+    [
+      'remote.origin.pushurl',
+      (work: string, other: string) => git(work, 'config', 'remote.origin.pushurl', other)
+    ],
+    [
+      'url.<autre>.pushInsteadOf',
+      (work: string, other: string, origin: string) =>
+        git(work, 'config', `url.${other}.pushInsteadOf`, origin)
+    ]
+  ] as const) {
+    it(`R2 : ${name} vers un autre dépôt : poussée redirigée, rien n'y part`, async () => {
+      const { origin, work } = repo()
+      const other = tmp('bob-hostile-ailleurs-')
+      git(other, 'init', '-q', '--bare', '-b', 'main')
+      configure(work, other, origin)
+      const push = new FolderPush(runCommand, { env: ENV })
+      expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual' })
+      expect(await push.publish(work, { remote: 'origin', branch: 'bobine/x' })).toMatchObject({
+        ok: false,
+        refusal: 'changed'
+      })
+      expect(refs(other)).toEqual({})
+      // Avec une branche suivie : « Pousser » non plus.
+      git(work, 'update-ref', 'refs/remotes/origin/bobine/x', 'HEAD~1')
+      git(work, 'config', 'branch.bobine/x.remote', 'origin')
+      git(work, 'config', 'branch.bobine/x.merge', 'refs/heads/bobine/x')
+      expect(pushAction(await push.state(work))).toMatchObject({ kind: 'manual', reason: 'config' })
+      expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
+      expect(refs(other)).toEqual({})
+    })
+  }
+
+  it('R3 : les `push.pushOption` de la configuration ne partent pas', async () => {
+    const { origin, work } = repo()
+    git(work, 'config', 'push.pushOption', 'merge_request.remove_source_branch')
+    // Un distant nu refuse toute option de poussée : la poussée passe parce qu'aucune ne part.
+    const push = new FolderPush(runCommand, { env: ENV })
+    expect(await push.publish(work, { remote: 'origin', branch: 'bobine/x' })).toMatchObject({
+      ok: true
+    })
+    expect(refs(origin)['refs/heads/bobine/x']).toBe(git(work, 'rev-parse', 'HEAD'))
   })
 })

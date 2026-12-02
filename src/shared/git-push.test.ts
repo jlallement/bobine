@@ -52,7 +52,7 @@ describe('pushAction (fiche 312, D7, D8)', () => {
     expect(pushAction(state({ branch: 'x', remotes: ['origin', 'upstream'] }))).toEqual({
       kind: 'manual',
       reason: 'remotes',
-      commands: ['git push -u origin x:x', 'git push -u upstream x:x']
+      commands: ['git push -u -- origin x:x', 'git push -u -- upstream x:x']
     })
     expect(pushAction(state({ remotes: [] })).kind).toBe('none')
   })
@@ -64,10 +64,12 @@ describe('pushAction (fiche 312, D7, D8)', () => {
   })
 
   it('la commande montrée, citée pour le shell (revue B, 6)', () => {
-    expect(publishCommand('origin', 'recherche')).toBe('git push -u origin recherche:recherche')
-    expect(publishCommand('origin', 'feat/x-1.2')).toBe('git push -u origin feat/x-1.2:feat/x-1.2')
+    expect(publishCommand('origin', 'recherche')).toBe('git push -u -- origin recherche:recherche')
+    expect(publishCommand('origin', 'feat/x-1.2')).toBe(
+      'git push -u -- origin feat/x-1.2:feat/x-1.2'
+    )
     expect(publishCommand('origin', 'feat;touch$(echo)x|sh')).toBe(
-      "git push -u origin 'feat;touch$(echo)x|sh:feat;touch$(echo)x|sh'"
+      "git push -u -- origin 'feat;touch$(echo)x|sh:feat;touch$(echo)x|sh'"
     )
     expect(shellWord("a'b")).toBe("'a'\\''b'")
   })
