@@ -2506,6 +2506,12 @@ export type FrResources = {
       readonly allRestored: 'Tout ce que ce tour avait modifié a été remis : plus rien de ce tour dans les fichiers.'
     }
     readonly allReverted: 'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
+    readonly tooLargeDiff_one: 'Fichier de {{size}}, {{lines}} ligne de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.'
+    readonly tooLargeDiff_many: 'Fichier de {{size}}, {{lines}} lignes de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.'
+    readonly tooLargeDiff_other: 'Fichier de {{size}}, {{lines}} lignes de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.'
+    readonly tooLargeFile: 'Fichier de {{size}} : au-delà de 512 Ko, un fichier nouveau n’est pas affiché d’office.'
+    readonly tooLargeHard: 'Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.'
+    readonly showWhole: 'Afficher quand même'
   }
   readonly install: {
     readonly title: 'Installer Bobine'

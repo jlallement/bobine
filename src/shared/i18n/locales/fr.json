@@ -2548,7 +2548,13 @@
       "seeAll": "Voir toute la conversation",
       "allRestored": "Tout ce que ce tour avait modifié a été remis : plus rien de ce tour dans les fichiers."
     },
-    "allReverted": "Tout est remis : plus aucune modification de l’agent dans les fichiers."
+    "allReverted": "Tout est remis : plus aucune modification de l’agent dans les fichiers.",
+    "tooLargeDiff_one": "Fichier de {{size}}, {{lines}} ligne de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.",
+    "tooLargeDiff_many": "Fichier de {{size}}, {{lines}} lignes de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.",
+    "tooLargeDiff_other": "Fichier de {{size}}, {{lines}} lignes de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.",
+    "tooLargeFile": "Fichier de {{size}} : au-delà de 512 Ko, un fichier nouveau n’est pas affiché d’office.",
+    "tooLargeHard": "Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.",
+    "showWhole": "Afficher quand même"
   },
   "install": {
     "title": "Installer Bobine",

@@ -18,6 +18,7 @@ export interface RowActions {
   act: (action: 'open' | 'reveal', path: string) => void
   save: (path: string, note: DiffNote) => void
   remove: (path: string, id: string) => void
+  whole: (path: string) => void
 }
 
 interface RowProps {
@@ -289,6 +290,7 @@ function RowView({
               }
             }
             focus={focus}
+            onWhole={() => actions.whole(file.path)}
           />
         </div>
       )}

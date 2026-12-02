@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, FolderOpen, SquareArrowUpRightExit, Undo2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import {
+  MAX_DIFF_LINES,
   splitPath,
   type conversationChanges,
   type GitFileChange,
@@ -10,6 +11,7 @@ import {
 import { DiffView, type DiffAnnotations, type DiffFocus } from '../thread/DiffView'
 import { Tip } from '../common/Menus'
 import { countText } from '@shared/i18n/format'
+import { sizeText } from '../../acp-view'
 
 /** Une ligne de la liste, quelle que soit la vue. */
 export interface Row {
@@ -268,12 +270,15 @@ export function GitDiff({
   path,
   diff,
   annotations,
-  focus
+  focus,
+  onWhole
 }: {
   path: string
   diff?: GitFileDiff | { error: string }
   annotations?: DiffAnnotations | undefined
   focus?: DiffFocus | undefined
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  onWhole?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
   if (!diff) return <div className="changes-caption">{t('changes.loading')}</div>
@@ -284,7 +289,7 @@ export function GitDiff({
       </div>
     )
   if (diff.binary) return <div className="changes-caption">{t('changes.binary')}</div>
-  if (diff.tooLarge) return <div className="changes-caption">{t('changes.tooLarge')}</div>
+  if (diff.tooLarge) return <TooLarge diff={diff} onWhole={onWhole} />
   return (
     <DiffView
       path={path}
@@ -294,5 +299,43 @@ export function GitDiff({
       focus={focus}
       {...(annotations ? { annotations } : {})}
     />
+  )
+}
+
+/**
+ * Gros fichier au diff long (chasse 1.4, F11) : sa taille et la limite, puis « Afficher quand
+ * même » tant qu'il reste sous la limite dure.
+ */
+function TooLarge({ diff, onWhole }: { diff: GitFileDiff; onWhole?: (() => void) | undefined }) {
+  const { t } = useTranslation()
+  const size = diff.size !== undefined ? sizeText(diff.size) : undefined
+  return (
+    <div className="changes-caption" data-testid="changes-too-large">
+      {size === undefined
+        ? t('changes.tooLarge')
+        : diff.forcible
+          ? diff.diffLines !== undefined
+            ? t('changes.tooLargeDiff', {
+                size,
+                lines: countText(diff.diffLines),
+                count: diff.diffLines,
+                max: countText(MAX_DIFF_LINES)
+              })
+            : t('changes.tooLargeFile', { size })
+          : t('changes.tooLargeHard', { size })}
+      {diff.forcible && onWhole && (
+        <>
+          {' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={onWhole}
+            data-testid="changes-show-whole"
+          >
+            {t('changes.showWhole')}
+          </button>
+        </>
+      )}
+    </div>
   )
 }

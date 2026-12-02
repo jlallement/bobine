@@ -197,11 +197,21 @@ export interface GitChanges {
 }
 
 /** Contenus d'un fichier avant (dernier commit) et après (disque), pour le diff. */
+/** Lignes de diff (ajoutées + retirées) montrées d'office pour un gros fichier (chasse 1.4, F11). */
+export const MAX_DIFF_LINES = 5000
+
 export interface GitFileDiff {
   oldText: string | null
   newText: string | null
   binary?: boolean
+  /** Gros fichier au diff long (chasse 1.4, F11) : pas montré d'office ; sa taille, son diff. */
   tooLarge?: boolean
+  /** Taille du fichier (octets, le plus gros des deux côtés), quand il est trop gros. */
+  size?: number
+  /** Lignes du diff (ajoutées + retirées), quand git les a comptées. */
+  diffLines?: number
+  /** « Afficher quand même » possible (sous `FORCE_DIFF_BYTES`). */
+  forcible?: true
   /**
    * Diff d'une portée relue (`until`, fiche 267) : le fichier sur le disque n'est plus la version
    * relue (corrigé depuis, par exemple).
@@ -244,5 +254,7 @@ export type GitFileArgs = [
   path: string,
   from?: string | null,
   since?: string,
-  until?: string
+  until?: string,
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  options?: { force?: boolean }
 ]

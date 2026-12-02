@@ -26,6 +26,8 @@ export interface GitListProps {
   annotationsFor: (path: string) => DiffAnnotations | undefined
   focus?: ({ file: string } & DiffFocus) | undefined
   onAct: (action: 'open' | 'reveal', path: string) => void
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  onWhole?: ((path: string) => void) | undefined
   /** ⌘↵ depuis la liste : committer les fichiers cochés. */
   onCommitKey: () => void
   /** Un tour écrit dans ce dossier (E1) : la raison ; les gestes groupés sont grisés (revue C, K). */
@@ -124,7 +126,8 @@ export function GitList(props: GitListProps) {
       toggle: (path) => latest.current.onToggle(path),
       act: (action, path) => latest.current.onAct(action, path),
       save: (path, note) => latest.current.annotationsFor(path)?.onSave(note),
-      remove: (path, id) => latest.current.annotationsFor(path)?.onDelete(id)
+      remove: (path, id) => latest.current.annotationsFor(path)?.onDelete(id),
+      whole: (path) => latest.current.onWhole?.(path)
     }),
     []
   )

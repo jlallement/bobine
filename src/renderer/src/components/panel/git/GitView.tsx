@@ -36,6 +36,7 @@ export function GitView({
   annotationsFor,
   focus,
   onAct,
+  onWhole,
   worktree,
   dock: withDock,
   agentBusy,
@@ -54,6 +55,8 @@ export function GitView({
   annotationsFor: (path: string) => DiffAnnotations | undefined
   focus?: ({ file: string } & DiffFocus) | undefined
   onAct: (action: 'open' | 'reveal', path: string) => void
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  onWhole?: ((path: string) => void) | undefined
   /** Conversation en worktree : sa barre, à la place du pupitre (elle reçoit les cochés). */
   worktree?: ((selected: CommitFile[]) => ReactNode) | undefined
   /** Le pupitre : seulement hors worktree, une fois le cycle connu. */
@@ -312,6 +315,7 @@ export function GitView({
             annotationsFor={annotationsFor}
             focus={focus}
             onAct={onAct}
+            onWhole={onWhole}
             onCommitKey={() => dockRef.current?.commit()}
             locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
           />

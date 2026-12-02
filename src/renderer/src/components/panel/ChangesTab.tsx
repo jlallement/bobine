@@ -1,7 +1,15 @@
 import { FileDiff, FileText } from 'lucide-react'
 import { CommandText } from '../common/CommandText'
 import { diffFeedback, sameDiff, type DiffNote } from '@shared/diff-notes'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
 import {
   changesSummary,
   conversationChanges,
@@ -369,32 +377,10 @@ export function ChangesTab({
       : []
   const summary = changesSummary(countedRows(view, rows, reverted))
 
-  /**
-   * Diff git de chaque fichier déplié de la vue Git, lu une fois par état du dépôt : déplié, ou
-   * encore déplié quand le dépôt est relu (un fichier écrit par l'agent, « Actualiser »). Avant,
-   * seul le clic le lisait : un diff déplié pendant une relecture restait sur « Chargement… »
-   * jusqu'à être replié et redéplié (0.11, M2).
-   */
-  const asked = useRef(new Set<string>())
-  useEffect(() => {
-    if (view !== 'git' || !git) return
-    const at = generation.current
-    for (const key of open) {
-      const file = git.files.find((f) => f.path === key)
-      const ask = `${at}\u0000${key}`
-      if (!file || gitDiffs[key] || asked.current.has(ask)) continue
-      asked.current.add(ask)
-      const keep = (diff: GitFileDiff | { error: string }) => {
-        asked.current.delete(ask)
-        // Réponse d'avant une relecture : jetée, la génération en cours a sa propre demande.
-        if (generation.current === at) setGitDiffs((all) => ({ ...all, [key]: diff }))
-      }
-      window.api.changes
-        .gitFile(conversationId, file.path, file.from)
-        .then(keep)
-        .catch((e: unknown) => keep({ error: ipcErrorText(e) }))
-    }
-  }, [view, git, open, gitDiffs, conversationId])
+  const showWhole = useGitDiffs(view, git, open, conversationId, generation, [
+    gitDiffs,
+    setGitDiffs
+  ])
 
   const toggleKey = (key: string) =>
     setOpen((all) => {
@@ -478,6 +464,7 @@ export function ChangesTab({
               annotationsFor={(path) => annotationsFor({ view: 'git', file: path, path })}
               focus={fileAsked?.since ? undefined : lineFocus(fileAsked, initialViewSeq ?? 0)}
               onAct={act}
+              onWhole={showWhole}
               worktree={
                 wtInfo
                   ? (selected) => (
@@ -619,4 +606,52 @@ function SummaryLine({ summary }: { summary: ReturnType<typeof changesSummary> }
       )}
     </div>
   )
+}
+
+/**
+ * Diff git de chaque fichier déplié de la vue Git, lu une fois par état du dépôt : déplié, ou
+ * encore déplié quand le dépôt est relu (un fichier écrit par l'agent, « Actualiser »). Avant,
+ * seul le clic le lisait : un diff déplié pendant une relecture restait sur « Chargement… »
+ * jusqu'à être replié et redéplié (0.11, M2).
+ */
+function useGitDiffs(
+  view: View,
+  git: GitChanges | null | undefined,
+  open: ReadonlySet<string>,
+  conversationId: string,
+  generation: { current: number },
+  [gitDiffs, setGitDiffs]: [
+    Record<string, GitFileDiff | { error: string }>,
+    Dispatch<SetStateAction<Record<string, GitFileDiff | { error: string }>>>
+  ]
+) {
+  const asked = useRef(new Set<string>())
+  // « Afficher quand même » (chasse 1.4, F11) : ces fichiers sont redemandés en entier.
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (view !== 'git' || !git) return
+    const at = generation.current
+    for (const key of open) {
+      const file = git.files.find((f) => f.path === key)
+      const ask = `${at}\u0000${key}`
+      if (!file || gitDiffs[key] || asked.current.has(ask)) continue
+      asked.current.add(ask)
+      const keep = (diff: GitFileDiff | { error: string }) => {
+        asked.current.delete(ask)
+        // Réponse d'avant une relecture : jetée, la génération en cours a sa propre demande.
+        if (generation.current === at) setGitDiffs((all) => ({ ...all, [key]: diff }))
+      }
+      // « Afficher quand même » (F11) : demandé en entier.
+      ;(whole.has(key)
+        ? window.api.changes.gitFileWhole(conversationId, file.path, file.from)
+        : window.api.changes.gitFile(conversationId, file.path, file.from)
+      )
+        .then(keep)
+        .catch((e: unknown) => keep({ error: ipcErrorText(e) }))
+    }
+  }, [view, git, open, gitDiffs, conversationId, whole, generation, setGitDiffs])
+  return (key: string) => {
+    setWhole((all) => new Set(all).add(key))
+    setGitDiffs(({ [key]: _gone, ...rest }) => rest)
+  }
 }
