@@ -643,11 +643,14 @@
 .git-dock.more::after {
   content: '';
   position: sticky;
+  /* Aucune place prise (marges = hauteur) : sinon le fondu fait lui-même déborder le pupitre, et
+     `more` ne retombe plus quand il redevient court (troisième revue, vu en direct). Le décalage
+     collant le descend sur la marge du bas, sans rien ajouter au défilement. */
   bottom: -10px;
   flex-shrink: 0;
   display: block;
   height: 32px;
-  margin: -32px -10px -10px;
+  margin: -32px -10px 0;
   background: linear-gradient(transparent, var(--surface));
   pointer-events: none;
 }
@@ -682,8 +685,31 @@
 .git-push.manual > svg {
   margin-top: 2px;
 }
-/* Q : dans un panneau agrandi, le nom et ses chiffres restent proches. */
-.git-section-head,
+/* Q : dans un panneau agrandi, le nom et ses chiffres restent proches. R5 (troisième revue) : toute
+   la vue est bornée, au même bord droit (768 px du bord du panneau) : l'en-tête et ses liens, la
+   case de section et « cocher les N », les lignes, le pupitre. */
+.git-head {
+  max-width: 774px; /* contenu jusqu'à 762 px, comme « cocher les N » */
+}
+.git-section-head {
+  max-width: 760px; /* 8 + 760 = 768 */
+}
 .git-rows {
-  max-width: 760px;
+  max-width: 776px; /* bord du contenu à 768 */
+}
+.git-dock {
+  width: auto;
+  max-width: 760px; /* 8 + 760 = 768 */
+}
+/* R6 : le cadre du diff s'arrête au bord des barres de taille ; ses lignes longues défilent dedans. */
+.changes-diff.git-diff {
+  min-width: 0;
+  margin-right: 8px; /* padding de la ligne (4) + marge de la barre (4) */
+}
+.changes-diff.git-diff > * {
+  min-width: 0;
+}
+/* R6 : un seul défilement dans le pupitre, le sien ; la sortie de git n'y défile qu'en largeur. */
+.git-dock .git-raw {
+  max-height: none;
 }

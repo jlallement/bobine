@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { splitPath } from '@shared/changes'
+import { MiddleCut } from './git/MiddleCut'
 import type { CommitDraftPlace } from '@shared/commit-draft'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
 import { sectionsByState } from '@shared/git-sections'
@@ -136,7 +137,8 @@ export function CommitChooser({
                     data-testid={`${testid}-check`}
                   />
                   <span className="changes-name">{name}</span>
-                  <span className="changes-dir">{dir}</span>
+                  {/* Coupé au milieu, comme la vue Git (troisième revue de la fiche 312, R4). */}
+                  <MiddleCut className="changes-dir" text={dir} testid={`${testid}-dir`} />
                   {looksSecret(file.path) && (
                     <span
                       className="commit-chooser-tag"

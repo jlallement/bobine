@@ -75,6 +75,14 @@ describe('« Committer d’abord » : fichiers à cocher (fiches 244, 312)', () 
     expect(screen.getByTestId('t-secret').closest('li')?.dataset.path).toBe('.env')
   })
 
+  it('le dossier est coupé au milieu, comme dans la vue Git (troisième revue de la fiche 312, R4)', () => {
+    setup([{ path: 'apps/desktop/src/renderer/components/Toolbar.tsx', status: 'untracked' }])
+    const dir = screen.getByTestId('t-dir')
+    // Le composant de la vue Git : le chemin entier en infobulle, la coupe mesurée au rendu.
+    expect(dir.dataset.full).toBe('apps/desktop/src/renderer/components/')
+    expect(dir.getAttribute('title')).toBe('apps/desktop/src/renderer/components/')
+  })
+
   it('seuls les cochés partent, et le message ne cite qu’eux', async () => {
     const files: CommitFile[] = [
       { path: 'plan.md', status: 'modified' },

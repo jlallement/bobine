@@ -17,6 +17,8 @@
 .commit-draft > span {
   flex: 1;
   min-width: 0;
+  /* Pas de mot seul en dernière ligne (« …from 1 / file », troisième revue de la fiche 312, R6). */
+  text-wrap: pretty;
 }
 .commit-draft .link-button {
   flex-shrink: 0;

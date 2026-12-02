@@ -276,6 +276,26 @@ ADR, CHANGELOG.
     défaut. La police est recomposée (`fontOf`, essai), et un titre du mode Dossier, à sa taille,
     mesure aussi la place libre de sa rangée (sinon il tombait à « … ») ; fondu du pupitre porté
     à 32 px pour être vu.
+- 2026-12-02, troisième revue (en direct, tête `1b9d08b6`) : A à Q validés ; restaient R1 à R6.
+  - R2 : un tour de ce dossier (E1) rend « vu » ce qui est listé pendant le tour, à sa fin, et dans
+    la première liste relue après la fin (ses dernières écritures) ; « apparu depuis » ne marque
+    plus que ce qui arrive pendant la relecture, tour fini. « Tout décocher » dès que tout ce qui
+    se coche d'un geste l'est, même à la main ; une case ou « Tout cocher » grisés disent pourquoi
+    (« à cocher un par un », « dépliez pour cocher », le tour).
+  - R1 : `GitChanges` porte `head` ; le dernier commit (et « Commit défait ») est rattaché à la
+    branche et à `HEAD` (`settleLastCommit`, pur) : la liste d'avant le geste est attendue, le
+    dépôt laissé par le geste est daté, tout autre état l'efface, aussi au retour sur la vue. L'issue
+    d'une poussée (refus, erreur, succès) part quand la branche ou `HEAD` change.
+  - R3 : « Défaire » rend « vus » les fichiers du commit défait (cochés et ajoutés par un crochet).
+  - R4 : « Committer d'abord » coupe le dossier au milieu (`MiddleCut`, comme la vue).
+  - R5 : en-tête, sections, lignes et pupitre bornés au même bord droit (mesuré à 980 px :
+    « Tout cocher » et « cocher les N » au même pixel, pupitre et têtes de section aussi).
+  - R6 : cadre du diff au bord des barres (marge droite 8 px, mesurée au pixel) ; dans le pupitre, la
+    sortie de git ne défile plus qu'en largeur (un seul défilement, vu avec 44 lignes) ; ligne de
+    l'agent en `text-wrap: pretty` (« 1 file » ensemble en anglais à 340 px).
+  - Vu en direct en plus : le fondu du pupitre (G) faisait lui-même déborder le pupitre de 10 px,
+    si bien qu'il restait sur « Committer » une fois le pupitre redevenu court (après un refus
+    long, par exemple). Il ne prend plus de place (marges égales à sa hauteur).
 
 ### Écarts au plan et aux maquettes
 
@@ -297,6 +317,9 @@ ADR, CHANGELOG.
   dernier commit. Le pupitre y montre « Pousser » s'il y a des commits en avance.
 - **Totaux de l'en-tête au-delà de 500** : `+a −d` additionne les 500 fichiers listés, pas le
   total réel.
+- **Dernier commit gardé** (seconde revue C, D ; troisième revue, R1) : en mémoire par
+  conversation, perdu au rechargement de la fenêtre ; oublié dès que la branche ou `HEAD` n'est
+  plus celle qu'il a laissée.
 - **Ligne de l'agent quand les cases changent** (seconde revue C, B) : elle reste (« Les fichiers
   cochés ont changé depuis la rédaction » et « Rédiger à nouveau ») : c'est le seul moyen de
   relancer une rédaction ; elle disparaît quand la rédaction est coupée ou le format changé.
