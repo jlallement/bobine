@@ -223,12 +223,13 @@ export function CommandsSettings({
         </button>
       )}
       <h3 className="commands-project-title">{t('settings.commands.project.title')}</h3>
-      <p className="settings-row-hint">
+      {/* Seul le chemin se coupe n'importe où ; `description:` reste entier (chasse 1.4, n° 21). */}
+      <p className="settings-row-hint commands-intro">
         <Trans
           t={t}
           i18nKey="settings.commands.project.intro"
           values={{ dir: `${displayPath(workspace.replace(/\/$/, ''))}/${PROJECT_COMMANDS_DIR}/` }}
-          components={{ code: <code /> }}
+          components={{ code: <code />, path: <code className="commands-path" /> }}
         />
       </p>
       {projectCommands.length === 0 ? (

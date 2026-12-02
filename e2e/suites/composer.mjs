@@ -20,7 +20,9 @@ const barState = `(() => {
   const composer = document.querySelector('.composer').getBoundingClientRect()
   const labels = [...bar.querySelectorAll('.chip-label')].filter((l) => l.offsetWidth > 0)
   return {
-    fold: Number(bar.dataset.fold),
+    fold: bar.dataset.fold ?? '',
+    // Place restée libre dans la barre (l'espace qui pousse la fin à droite).
+    spare: Math.round(bar.querySelector('.grow')?.getBoundingClientRect().width ?? 0),
     fits: bar.scrollWidth <= bar.clientWidth + 1,
     capture: shown('[data-testid="capture"]'),
     settings: shown('[data-testid="session-settings"]'),
@@ -36,6 +38,30 @@ const barState = `(() => {
     composerRight: Math.round(composer.right),
     width: innerWidth
   }
+})()`
+
+/**
+ * Repli honnête (revue UI de la chasse 1.4, v2) : chaque étape repliée, rendue seule à sa place,
+ * fait déborder la barre (mesure à largeur naturelle, comme `useBarFold`). Rend les étapes qui
+ * tiendraient pourtant, avec la place qu'il resterait.
+ */
+const foldFits = `(() => {
+  const bar = document.querySelector('[data-testid="composer-bar"]')
+  const saved = bar.dataset.fold ?? ''
+  const icon = bar.hasAttribute('data-agent-icon')
+  const steps = saved.split(' ').filter(Boolean)
+  const fit = []
+  bar.dataset.measure = ''
+  for (const step of steps) {
+    bar.dataset.fold = steps.filter((s) => s !== step).join(' ')
+    if (step === 'agent') bar.removeAttribute('data-agent-icon')
+    const over = bar.scrollWidth - bar.clientWidth
+    if (over <= 0) fit.push(step + ' (' + Math.round(bar.querySelector('.grow').getBoundingClientRect().width) + ' px de reste)')
+    if (icon) bar.setAttribute('data-agent-icon', '')
+  }
+  bar.dataset.fold = saved
+  delete bar.dataset.measure
+  return fit
 })()`
 
 /**
@@ -249,7 +275,7 @@ export async function composerSuite(scheme) {
       // Panneau « Session » ouvert de lui-même (fiche 166) : fermé, la barre a toute la place.
       await ui.closePanel()
       // La barre se déplie une fois la place rendue (mesure au rendu suivant).
-      await ui.waitFor(`${barState}.fold === 0`, 3000).catch(() => {})
+      await ui.waitFor(`${barState}.fold === ''`, 3000).catch(() => {})
       // Fenêtre large : tout est là, rien de tronqué.
       let bar = await ui.ev(barState)
       check(!bar.modelCut && !bar.agentCut && !bar.othersCut, '… et aucun nom tronqué')
@@ -259,9 +285,24 @@ export async function composerSuite(scheme) {
       await ui.viewport(760)
       bar = await ui.ev(barState)
       check(
-        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold === 4 : true),
+        // Agent en icône : son nom est caché exprès (lu par les lecteurs d'écran), pas coupé.
+        (!bar.agentCut || bar.agentIcon) &&
+          !bar.othersCut &&
+          (bar.modelCut ? bar.fold.includes('mode') : true),
         `760 px : rien de tronqué, sauf le modèle une fois tout replié (${Math.round(bar.model)} px)`
       )
+      // Rien de replié s'il reste la place (revue UI de la chasse 1.4, n° 9 et v2), à 820 puis
+      // 760 px : chaque élément replié, remis seul, ferait déborder la barre.
+      for (const width of [820, 760]) {
+        await ui.viewport(width)
+        await sleep(300)
+        const fit = await ui.ev(foldFits)
+        const fold = (await ui.ev(barState)).fold
+        check(
+          fit.length === 0,
+          `${width} px : replié seulement faute de place (« ${fold} »${fit.length ? ` ; tiendrait : ${fit.join(', ')}` : ''})`
+        )
+      }
       await ui.shot('composer-5-barre-760')
       // 📎 replié : un menu avec la capture d'écran, là où la plateforme la permet (capacité
       // `screenCapture`, fiche 145) ; sans elle, 📎 reste le bouton « Joindre des fichiers… ».
@@ -278,12 +319,22 @@ export async function composerSuite(scheme) {
       await ui.click(ui.$('control-mode-plan'))
       await ui.waitFor(`${ui.$('mode-chip')}.dataset.plan === 'true'`)
 
-      // Plus étroit encore : le mode garde son icône, les réglages de la session passent sous 📎
-      // (fiche 276, T10), puis seulement le modèle se tronque, l'agent en dernier.
+      // Plus étroit encore : les réglages de la session passent sous 📎 (fiche 276, T10), le
+      // modèle cède jusqu'à 110 px, puis seulement le mode garde son icône (chasse 1.4, n° 9) ;
+      // l'agent en dernier.
       await ui.viewport(640)
       bar = await ui.ev(barState)
+      check(
+        !bar.modelCut || !bar.modeLabel,
+        `640 px : le modèle n'est coupé qu'une fois le mode en icône (« ${bar.fold} »)`
+      )
+      const fit640 = await ui.ev(foldFits)
+      check(
+        fit640.length === 0,
+        `640 px : replié seulement faute de place (« ${bar.fold} »${fit640.length ? ` ; tiendrait : ${fit640.join(', ')}` : ''})`
+      )
       // Sans capture d'écran, 📎 reste un bouton simple : les réglages gardent leur bouton.
-      if (bar.fold === 4 && FEATURES.screenCapture) {
+      if (bar.fold.includes('options') && FEATURES.screenCapture) {
         await ui.click(ui.$('attach'))
         await ui.waitFor(`!!${ui.$('session-settings-item')}`)
         await ui.shot('composer-7b-reglages-sous-trombone')
@@ -409,12 +460,13 @@ async function planModeVisible(scheme) {
         )
         await ui.shot('composer-11-plan-conversation')
 
-        // Fenêtre étroite : la puce repliée en icône garde la couleur.
+        // Fenêtre étroite : la puce garde la couleur du Plan, avec son nom tant que le modèle et
+        // l'agent peuvent céder (chasse 1.4, n° 9), sinon en icône.
         await ui.viewport(640)
         state = await look()
         check(
-          state.chip && !state.chipLabel && state.chipFilled && state.chipText,
-          'fenêtre étroite : la puce repliée en icône garde la couleur du Plan'
+          state.chip && state.chipFilled && state.chipText,
+          `fenêtre étroite : la puce garde la couleur du Plan (${state.chipLabel ? 'avec son nom' : 'en icône'})`
         )
         await ui.shot('composer-12-plan-640')
         await ui.viewport()

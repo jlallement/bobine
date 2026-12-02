@@ -129,6 +129,55 @@ describe('turnAuthBlocker : modèle indisponible (fiche 259)', () => {
     expect(MODEL_UNAVAILABLE.code).toBe(REAL.code)
   })
 
+  /**
+   * Chasse 1.4 (2026-12-02, F4) : Tidepool Alpha Free, OpenCode 2.3.0 ; erreur relevée par un essai
+   * isolé (HOME jetable), code et `data` compris. Le message ne nomme aucun modèle : c'est celui de
+   * la session.
+   */
+  const UPSTREAM = new RequestError(
+    -32603,
+    'Internal error: Upstream request failed: Model is unavailable.',
+    { service: 'session', errorName: 'provider.invalid-request' }
+  )
+  const tidepool: SessionControl = {
+    ...model('opencode/tidepool-alpha-free'),
+    options: [
+      ...model('x').options,
+      { value: 'opencode/tidepool-alpha-free', name: 'opencode/Tidepool Alpha Free' }
+    ]
+  }
+
+  it('chasse 1.4, F4 : « Upstream request failed: Model is unavailable. » : la carte du modèle refusé', () => {
+    expect(turnAuthBlocker(UPSTREAM, blockerOf, opencode, [tidepool])).toMatchObject({
+      atTurn: true,
+      model: {
+        id: 'opencode/tidepool-alpha-free',
+        name: 'opencode/Tidepool Alpha Free',
+        unavailable: true
+      }
+    })
+    expect(turnAuthBlocker(UPSTREAM, blockerOf, opencode, [tidepool])?.model).not.toHaveProperty(
+      'quota'
+    )
+  })
+
+  it('chasse 1.4, F4 : faux positifs (autre code, texte cité plus loin, pas de modèle)', () => {
+    const at = (error: unknown, controls: SessionControl[]) =>
+      turnAuthBlocker(error, blockerOf, opencode, controls)
+    expect(at(new RequestError(-32602, UPSTREAM.message), [tidepool])).toBeUndefined()
+    expect(
+      at(new RequestError(-32603, 'Internal error: Upstream request failed: socket hang up'), [
+        tidepool
+      ])
+    ).toBeUndefined()
+    expect(
+      at(new RequestError(-32603, 'Internal error: tool said "Model is unavailable." earlier'), [
+        tidepool
+      ])
+    ).toBeUndefined()
+    expect(at(UPSTREAM, [])).toBeUndefined()
+  })
+
   /** Sonde du 2026-11-25 (2.3.0, abonnement ChatGPT, E6) : le modèle sans son fournisseur. */
   const NOT_SUPPORTED = new RequestError(
     -32603,
@@ -194,6 +243,17 @@ function setup(profile: AgentProfile) {
   const replies = () => items().flatMap((i) => (i.kind === 'agent' ? [i.text] : []))
   const login = () => writeFileSync(join(workspace, '.mock-agent-logged-in'), '')
   return { host, events, refused, notices, replies, login }
+}
+
+/** Avis « Modèle changé » du fil (spec v5, états 6 et 7). */
+function modelNotices(events: AgentEvent[]) {
+  return events.flatMap((e) =>
+    e.type === 'notice' &&
+    typeof e.message === 'object' &&
+    e.message.key.startsWith('agentHost.modelChanged')
+      ? [e.message]
+      : []
+  )
 }
 
 async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void> {
@@ -281,6 +341,97 @@ describe('hôte d’agent : modèle indisponible au tour (agent factice)', () =>
     await host.setControl('model', 'factice-precis')
     await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
     expect(notices()).toEqual([])
+    host.stop()
+  })
+
+  it('chasse 1.4, F4 : la forme « Upstream request failed » d’OpenCode 2.3.0 : même carte, même renvoi', async () => {
+    const { host, events, notices, replies } = setup(mockProfile('modele-indisponible-amont'))
+    await host.start()
+    await host.prompt('Ajoute un test')
+    expect(host.snapshot().status).toBe('needs-action')
+    expect(host.snapshot().blocker).toMatchObject({
+      atTurn: true,
+      model: { id: 'factice-rapide', unavailable: true }
+    })
+    expect(events.some((e) => e.type === 'turn-error')).toBe(false)
+    expect(notices()).toEqual([{ key: 'agentHost.modelUnavailable', level: 'warning' }])
+    await host.setControl('model', 'factice-precis')
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(notices()).toEqual([])
+    host.stop()
+  })
+
+  it('revue UI 323 v3 : choisir un modèle ne vaut pas accord — après des outils, la carte reste ; « Réessayer » renvoie', async () => {
+    const { host, events, replies } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    expect(host.snapshot().blocker).toMatchObject({ atTurn: true, toolsRan: true })
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    // Le modèle change, rien n'est renvoyé : la carte attend « Réessayer » (et sa question).
+    expect(host.snapshot().status).toBe('needs-action')
+    expect(host.snapshot().blocker).toMatchObject({ atTurn: true, toolsRan: true })
+    expect(host.snapshot().controls.find((c) => c.id === 'model')?.currentValue).toBe(
+      'factice-precis'
+    )
+    expect(events.filter((e) => e.type === 'resent')).toHaveLength(0)
+    // « Réessayer » : le message repart dans la même session, avec le modèle choisi.
+    const sessionId = host.currentSessionId
+    await host.retrySession()
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(replies()).toEqual(['Ce modèle a encore du quota, je peux répondre.'])
+    expect(host.currentSessionId).toBe(sessionId)
+    // Spec v5, état 6 : une ligne neutre, sans « Message renvoyé ».
+    expect(modelNotices(events)).toEqual([
+      { key: 'agentHost.modelChanged', params: { model: 'Factice précis' } }
+    ])
+    host.stop()
+  })
+
+  it('spec v5, états 3 et 4 : un nouveau message part avec le modèle choisi et ferme la carte', async () => {
+    const { host, events, replies } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    expect(host.snapshot().status).toBe('needs-action')
+    await host.send('Autre chose, plutôt')
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(host.snapshot().blocker).toBeUndefined()
+    expect(replies()).toEqual(['Ce modèle a encore du quota, je peux répondre.'])
+    expect(modelNotices(events)).toEqual([
+      { key: 'agentHost.modelChanged', params: { model: 'Factice précis' } }
+    ])
+    host.stop()
+  })
+
+  it('spec v5 : sans modèle choisi, un nouveau message reste refusé (carte)', async () => {
+    const { host } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    await expect(host.send('Encore')).rejects.toThrow()
+    expect(host.snapshot().status).toBe('needs-action')
+    host.stop()
+  })
+
+  it('revue UI 323 v3 : modèle indisponible sans outil, le choix renvoie, et le fil le dit', async () => {
+    const { host, events, replies } = setup(mockProfile('modele-indisponible'))
+    await host.start()
+    await host.prompt('Ajoute un test')
+    expect(host.snapshot().blocker).not.toHaveProperty('toolsRan')
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    const changed = events.filter(
+      (e) =>
+        e.type === 'notice' &&
+        typeof e.message === 'object' &&
+        e.message.key === 'agentHost.modelChangedResent'
+    )
+    expect(changed).toEqual([
+      {
+        type: 'notice',
+        level: 'info',
+        message: { key: 'agentHost.modelChangedResent', params: { model: 'Factice précis' } }
+      }
+    ])
     host.stop()
   })
 

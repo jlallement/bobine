@@ -10,7 +10,8 @@ import type {
   InitializeResponse,
   SessionConfigOption,
   SessionModeState,
-  SessionNotification
+  SessionNotification,
+  SessionUpdate
 } from '../../shared/acp-sdk.mts'
 import type {
   AgentBlocker,
@@ -18,6 +19,7 @@ import type {
   AgentSnapshot,
   AgentStatus,
   ControlValue,
+  SetControlOptions,
   ElicitationAnswer,
   QueuedMessage,
   TerminalStep
@@ -69,7 +71,13 @@ import {
   type SessionSupport
 } from './announced'
 import { authBlockerFor, sessionBlocker } from './session-blocker'
-import { TurnAuth, authExpiredNotice, turnAuthBlocker, type BlockedTurn } from './turn-auth'
+import {
+  TurnAuth,
+  authExpiredNotice,
+  modelChangedNotice,
+  turnAuthBlocker,
+  type BlockedTurn
+} from './turn-auth'
 import { t } from 'i18next'
 import {
   authenticateRequest,
@@ -237,6 +245,7 @@ export class AgentHost {
       queued: this.queue.views(),
       blocker: this.status === 'needs-action' ? this.blocker : undefined,
       retry: this.retry.view(),
+      ...(this.status === 'exited' && this.stopWatch.stoppedByUser ? { stoppedByUser: true } : {}),
       ...this.quiet.view()
     }
   }
@@ -280,9 +289,14 @@ export class AgentHost {
 
   /**
    * Change un réglage de session (mode, modèle…) à la demande de l'utilisateur. Autre modèle choisi
-   * sur la carte d'un message refusé faute de connexion (fiche 210) : le message repart avec lui.
+   * sur la carte d'un message refusé faute de connexion (fiche 210) : le message repart avec lui ;
+   * `choiceOnly` (revue UI 323) : seulement si ce renvoi ne relance rien (`TurnAuth.resendsOnChoice`).
    */
-  async setControl(id: string, value: ControlValue): Promise<void> {
+  async setControl(
+    id: string,
+    value: ControlValue,
+    options: SetControlOptions = {}
+  ): Promise<void> {
     const { connection, sessionId, blocker } = this
     const refused =
       this.is('needs-action') && TurnAuth.retriesWithModel(blocker, this.snapshot().controls, id)
@@ -295,9 +309,12 @@ export class AgentHost {
     // (« Réessayer », connexion) et n'est pas pris ici.
     const same = this.connection === connection && this.blocker === blocker
     if (!refused || !same || !this.is('needs-action')) return
+    // Un choix n'est pas un accord : la carte reste, avec le modèle choisi (revue UI 323).
+    if (options.choiceOnly && !TurnAuth.resendsOnChoice(blocker)) return this.emitSnapshot()
     const turn = this.turnAuth.resendNow(blocker)
     if (!turn) return
     this.blocker = undefined
+    if (options.choiceOnly) this.options.emit(modelChangedNotice(this.snapshot().controls, true))
     await this.resendBlocked(connection, sessionId, turn)
   }
 
@@ -435,7 +452,22 @@ export class AgentHost {
     attachments: PromptAttachment[] = [],
     options: PromptOptions = {}
   ): Promise<void> {
+    this.closeChosenModelCard()
     return this.promptTurn(text, attachments, options)
+  }
+
+  /**
+   * Nouveau message alors qu'un autre modèle est choisi sur la carte d'un modèle refusé (spec v5 de
+   * la fiche 323, états 3 et 4) : un acte explicite ; la carte se ferme, le message refusé n'est
+   * pas renvoyé, et le nouveau part avec le modèle choisi.
+   */
+  private closeChosenModelCard(): void {
+    const controls = this.snapshot().controls
+    if (!this.is('needs-action') || !TurnAuth.modelChanged(this.blocker, controls)) return
+    this.blocker = undefined
+    this.turnAuth.clear()
+    this.options.emit(modelChangedNotice(controls, false))
+    this.setStatus('ready')
   }
 
   /**
@@ -837,8 +869,8 @@ export class AgentHost {
   }
 
   /** Carte du sous-agent sous laquelle va sa mise à jour ; jamais pendant un rejeu. */
-  private childCard(child: ChildSession): string | undefined {
-    return this.replaying ? undefined : this.subagents.cardFor(child)
+  private childCard(child: ChildSession, update: SessionUpdate): string | undefined {
+    return this.replaying ? undefined : this.subagents.cardFor(child, update)
   }
 
   /**
@@ -875,7 +907,12 @@ export class AgentHost {
         this.emitSnapshot()
         return
       case 'subagent':
-        return routeChildUpdate(this.options.emit, this.childCard(route.child), route, update)
+        return routeChildUpdate(
+          this.options.emit,
+          this.childCard(route.child, update),
+          route,
+          update
+        )
       case 'thread':
         if (route.mode !== undefined && this.modes) {
           this.modes = { ...this.modes, currentModeId: route.mode }
@@ -1256,6 +1293,17 @@ export class AgentHost {
     const { connection, child, failed } = this
     if (this.status !== 'needs-action' || !connection || !child || !failed) {
       throw new Error(t('agentHost.noBlocker'))
+    }
+    // Autre modèle choisi sur la carte d'un modèle refusé (revue UI 323) : « Réessayer » renvoie
+    // le message dans la même session, avec ce modèle, sans relancer l'agent.
+    const sessionId = this.sessionId
+    if (sessionId && TurnAuth.modelChanged(this.blocker, this.snapshot().controls)) {
+      const turn = this.turnAuth.resendNow(this.blocker)
+      if (turn) {
+        this.blocker = undefined
+        this.options.emit(modelChangedNotice(this.snapshot().controls, false))
+        return this.resendBlocked(connection, sessionId, turn)
+      }
     }
     if (this.blocker?.kind === 'auth' || this.blocker?.kind === 'license') {
       // Refusé au tour (D10) : la même session, rouverte, reçoit de nouveau le message, une fois.

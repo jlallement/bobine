@@ -329,6 +329,9 @@ describe('Réglages › Conversations (fiches 102, 118, 157)', () => {
     const amount = screen.getByTestId('settings-cost-cap-amount') as HTMLInputElement
     expect(amount.value).toBe('1')
     expect(amount.disabled).toBe(false)
+    // L'unité dans le champ (chasse 1.4) : « $ » pour le montant, « jetons » pour les jetons.
+    expect(screen.getByTestId('settings-cost-cap-amount-unit').textContent).toBe('$')
+    expect(screen.getByTestId('settings-cost-cap-tokens-unit').textContent).toBe('jetons')
   })
 
   it('« Proposer des travaux » (ex-« conversations filles ») se trouve ; « Quand ça s’y prête » par défaut', () => {

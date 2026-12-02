@@ -160,9 +160,14 @@ export interface SubagentsState {
   /** Refusés par l'utilisateur (fiche 122). */
   refused: number
   cancelled: number
+  /** Suivi perdu (chasse 1.4, revue UI 323) : on ne sait pas comment ils ont fini. */
+  lost: number
   /** Somme des coûts connus, s'ils sont tous dans la même unité. */
   cost?: { amount: number; currency: string }
 }
+
+/** Sous-agent dont le suivi est perdu (`followFailed`) : ni fini, ni en échec. */
+export const lostTrack = (item: ToolItem): boolean => item.subagentRun?.followFailed === true
 
 export function subagentsState(items: readonly ToolItem[]): SubagentsState {
   const waiting = (i: ToolItem) => i.permission?.state === 'pending'
@@ -182,7 +187,8 @@ export function subagentsState(items: readonly ToolItem[]): SubagentsState {
     done: count((i) => !waiting(i) && i.status === 'completed'),
     failed: count((i) => !waiting(i) && i.status === 'failed'),
     refused: count((i) => !waiting(i) && i.status === 'refused'),
-    cancelled: count((i) => !waiting(i) && i.status === 'cancelled'),
+    cancelled: count((i) => !waiting(i) && !lostTrack(i) && i.status === 'cancelled'),
+    lost: count((i) => !waiting(i) && lostTrack(i)),
     ...(cost ? { cost } : {})
   }
 }

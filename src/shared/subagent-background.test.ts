@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionUpdate } from './acp-sdk.mts'
 import type { AgentEvent } from './agent'
+import { ranSubagent } from './subagent'
 import {
   emptyTranscript,
   reduceTranscript,
@@ -347,5 +348,21 @@ describe('demandes datées (fiche 255)', () => {
       askedAt: 5_000,
       answeredAt: 9_000
     })
+  })
+})
+
+describe('revue UI 323 (1) : suivi perdu, statut neutre', () => {
+  it('la carte n’est ni « finie » ni « en échec » : interrompue côté outil, marquée suivi perdu', () => {
+    const tool = {
+      kind: 'tool' as const,
+      id: 1,
+      toolCallId: 's',
+      title: 'subagent',
+      status: 'completed' as const,
+      content: [],
+      locations: []
+    }
+    const card = ranSubagent(tool, { background: true, endedAt: 9, followFailed: true })
+    expect(card.status).toBe('cancelled')
   })
 })

@@ -2500,6 +2500,9 @@ describe('relance : la conversation affichée est rouverte (fiche 243, recette D
     await app2.manager.startActive()
     await waitFor(() => app2.manager.view(id).snapshot?.blocker?.kind === 'auth')
     expect(kinds(app2.manager.view(id))).toEqual(['user', 'agent'])
+    // Réglages › Agents suit l'état réel : pas « Prêt » quand la connexion est demandée (chasse 1.4).
+    const listed = app2.manager.settingsView().profiles.find((p) => p.id === bob.id)
+    expect(listed?.signInNeeded).toBe(true)
     app2.manager.stopAll()
   })
 

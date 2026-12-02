@@ -160,10 +160,8 @@ export function Sidebar(props: Props) {
     setWidth(SIDEBAR_DEFAULT_WIDTH)
     writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
   }
-  const { snapshot } = props
-  const status = snapshot?.status ?? 'idle'
+  const { status, agentLabel } = footerAgent(props)
   const { afterTurn, statusText } = footerStatus(props)
-  const agentLabel = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? t('sidebar.agent')
   const launches = props.childLaunches ?? NO_LAUNCHES
   const listed = withChildLaunches(
     props.conversations.filter(
@@ -437,6 +435,28 @@ export function Sidebar(props: Props) {
 }
 
 /**
+ * Point et nom de l'agent au pied de la barre. Agent qui démarre, pas encore d'état reçu
+ * (conversation qui s'ouvre) : il démarre, sous son nom (chasse 1.4, n° 16) ; arrêté sur « Stop » (agent figé) :
+ * arrêté, pas planté (n° 13).
+ */
+function footerAgent(props: Pick<Props, 'snapshot' | 'conversations' | 'activeId'>) {
+  const { snapshot } = props
+  const active = props.conversations.find((c) => c.id === props.activeId)
+  const status =
+    !snapshot && active?.status === 'starting'
+      ? 'starting'
+      : snapshot?.stoppedByUser
+        ? 'idle'
+        : (snapshot?.status ?? 'idle')
+  const agentLabel =
+    snapshot?.info.agentName ??
+    snapshot?.info.profileLabel ??
+    active?.profileLabel ??
+    i18next.t('sidebar.agent')
+  return { status, agentLabel }
+}
+
+/**
  * Pied de la barre : travail après le tour (fiche 255 : tour fini, l'agent de la conversation
  * active travaille encore), sinon le statut de l'agent.
  */
@@ -451,6 +471,10 @@ function footerStatus(
     snapshot?.status === 'ready' &&
     props.conversations.some((c) => c.id === activeId && c.backgroundWork)
   if (afterTurn) return { afterTurn, statusText: i18next.t('sidebar.status.background') }
+  // Conversation qui s'ouvre, pas encore d'état : « Démarrage… », jamais « Arrêté » (chasse 1.4).
+  if (!snapshot && props.conversations.some((c) => c.id === activeId && c.status === 'starting')) {
+    return { afterTurn, statusText: i18next.t('sidebar.status.starting') }
+  }
   const waiting = activeId ? props.attentionDetails?.[activeId] : undefined
   return { afterTurn, statusText: agentStatusText(snapshot, waiting) }
 }
@@ -470,6 +494,7 @@ function agentStatusText(snapshot: AgentSnapshot | null, waiting?: AttentionDeta
   if (snapshot?.unreachable || snapshot?.retry?.at !== undefined) {
     return i18next.t('sidebar.status.retrying')
   }
+  if (snapshot?.stoppedByUser) return i18next.t('sidebar.status.idle')
   return i18next.t(`sidebar.status.${snapshot?.status ?? 'idle'}`)
 }
 

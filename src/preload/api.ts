@@ -19,6 +19,7 @@ import type {
   AgentConfigureRequest,
   AgentSessionView,
   ControlValue,
+  SetControlOptions,
   CostCapAnswer,
   ElicitationAnswer,
   NewConversationDefaults,
@@ -437,8 +438,12 @@ export function createApi(
         invoke('agent:useApiKey', id, env, value),
       runStep: (id: string, stepId: string) => invoke('agent:runStep', id, stepId),
       trustForSession: (id: string) => invoke('agent:trustForSession', id),
-      setControl: (id: string, controlId: string, value: ControlValue) =>
-        invoke('agent:setControl', id, controlId, value),
+      setControl: (
+        id: string,
+        controlId: string,
+        value: ControlValue,
+        options?: SetControlOptions
+      ) => invoke('agent:setControl', id, controlId, value, ...(options ? [options] : [])),
       configure: (id: string, request: AgentConfigureRequest) =>
         invoke('agent:configure', id, request),
       /** Événements de tous les agents, chacun rattaché à sa conversation. */

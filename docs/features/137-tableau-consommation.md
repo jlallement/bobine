@@ -222,3 +222,4 @@ Fiche créée, plan écrit avant de coder.
   8. Couleurs en Sépia et Nuit noire ; IBM Bob (orange) et OpenCode (bleu) gardent leur couleur
      quand on filtre sur un seul agent ; par modèle, « Autres » au-delà de trois.
   9. Recherche des réglages : « coût », « jetons », « quota », « remettre à zéro ».
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 14 : « Conversations qui ont le plus consommé » rangeait par nombre d'échanges, sans unité. Titre « Conversations les plus actives », et une colonne « Échanges » (par projet aussi) ; l'unité écrite dans chaque case (« 6 échanges ») débordait à 800 px panneau ouvert (e2e `usage-board`). Essai : `ActivityPage.test.tsx`.

@@ -357,17 +357,23 @@ export function spaceOf(
   return agentOnly && active.space === 'discussion' ? 'discussion' : 'code'
 }
 
-/** Dossier hérité par une conversation de l'espace Code : jamais celui d'une discussion. */
+/**
+ * Dossier hérité par une conversation de l'espace Code : jamais celui d'une discussion. Pour une
+ * nouvelle conversation (`fresh`), jamais le worktree d'une autre (une fille, fiche 097, ou
+ * « Nouvelle conversation dans un worktree ») : sa branche `bobine/…` est promise au « Nettoyer » ;
+ * le dépôt principal, même sous-dossier (chasse 1.4, n° 3). Un brouillon en worktree dont on change
+ * seulement l'agent y reste.
+ */
 export function inheritedFolder(
   active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
-  settings: { workspace?: string | undefined }
+  settings: { workspace?: string | undefined },
+  fresh = false
 ): string {
   if (active.space === 'discussion') return settings.workspace ?? NO_FOLDER
-  // Fiche 316 : jamais le worktree d'une autre conversation (une fille, que « Nettoyer »
-  // supprimera) ; le même sous-dossier dans le dépôt principal, sinon le dépôt principal.
-  const { worktree } = active
-  if (!worktree) return active.workspace
-  const main = mainFolder(worktree, active.workspace)
+  const { workspace, worktree } = active
+  if (!fresh || !worktree) return workspace
+  // Fiche 316 : le même sous-dossier dans le dépôt principal s'il existe, sinon le dépôt principal.
+  const main = mainFolder(worktree, workspace)
   return isDirectory(main) ? main : mainFolder(worktree, worktree.path)
 }
 
@@ -395,7 +401,8 @@ export function folderPlan(
   const fresh = request.profileId === undefined && request.workspace === undefined
   const defaults = fresh ? settings.newConversation : undefined
   const discussion = spaceOf(request, active) === 'discussion'
-  const wanted = request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings)
+  const wanted =
+    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
   if (!discussion && request.workspace !== undefined && hasFolder(wanted) && !isDirectory(wanted))
     throw new Error(t('conversations.error.folderMissing', { folder: wanted }))
   return { discussion, wanted, workspace: usableFolder(wanted, fallbacks).workspace }

@@ -124,6 +124,27 @@ describe('carte « Plafond atteint » (fiche 157)', () => {
     )
     expect(screen.queryByTestId('cost-cap-continue')).toBeNull()
   })
+
+  it('consigne de l’app retenue : jamais « Votre message » (chasse 1.4, n° 4)', () => {
+    const held = t('turnGuards.cap.heldWake')
+    const { rerender } = render(
+      <TurnControlsContext.Provider value={controls()}>
+        <CostCapCard item={{ ...item, interrupted: false, held, heldByApp: true }} />
+      </TurnControlsContext.Provider>
+    )
+    const quote = () => screen.getByTestId('cost-cap-held').textContent ?? ''
+    expect(quote()).toContain(t('turnGuards.cap.heldApp'))
+    expect(quote()).toContain(held)
+    // Guillemets français avec espaces insécables (revue UI).
+    expect(quote()).toContain(`«\u00a0${held.replace(/ :/g, '\u00a0:')}\u00a0»`)
+    expect(quote()).not.toContain(t('turnGuards.cap.held'))
+    rerender(<CostCapCard item={{ ...item, held, heldByApp: true, answer: 'stop' }} />)
+    expect(screen.getByTestId('cost-cap-answer').textContent).toBe(
+      t('turnGuards.cap.heldAppDropped')
+    )
+    rerender(<CostCapCard item={{ ...item, held, heldByApp: true, answer: 'continue' }} />)
+    expect(quote()).toContain(t('turnGuards.cap.heldAppSent'))
+  })
 })
 
 describe('carte « limite d’étapes » (fiche 209)', () => {

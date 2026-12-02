@@ -23,6 +23,10 @@ export interface TurnControls {
   memory?: MemoryControls
   /** Redémarre l'agent de la conversation, comme le menu ⚙ (avis d'outils apparus, fiche 241). */
   restartAgent?: () => void
+  /** Renvoie ce texte, le dernier message, après une erreur de l'agent (chasse 1.4, n° 12). */
+  retryLast?: (text: string) => void
+  /** Réglage du modèle de la session, et le choix d'une autre valeur (budget épuisé, chasse 1.4). */
+  model?: { control: import('@shared/agent').SessionControl; pick: (value: string) => void }
 }
 
 export interface MemoryControls {

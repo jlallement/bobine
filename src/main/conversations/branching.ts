@@ -168,7 +168,9 @@ export async function prepareBranch(
           fromId: source.id,
           fromTitle: sourceTitle,
           restored: restored.length,
-          skipped: skipped.length
+          skipped: skipped.length,
+          // Rien de repris au-dessus : la bannière ne parle pas d'un « échange ci-dessus ».
+          ...(inherited.items.some((i) => i.kind === 'user') ? {} : { first: true as const })
         }
       ],
       nextId: inherited.nextId + 1

@@ -126,6 +126,7 @@ describe('groupTools (fiche 047)', () => {
       failed: 1,
       refused: 0,
       cancelled: 0,
+      lost: 0,
       cost: { amount: 0.0079, currency: 'bobcoins' }
     })
     expect(subagentsState([sub(cost(1)), sub(cost(1, 'USD'))]).cost).toBeUndefined()

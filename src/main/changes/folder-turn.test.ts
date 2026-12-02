@@ -28,6 +28,18 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
     expect(inTurn(conversation({ status: 'error' }))).toBe(false)
   })
 
+  it('chasse 1.4, F5 : un message refusé (quota, modèle indisponible) a fini le tour, rien n’écrit', () => {
+    const refused = conversation({
+      status: 'needs-action',
+      modelRefused: { name: 'DeepSeek', quota: true }
+    })
+    expect(inTurn(refused)).toBe(false)
+    expect(inTurn(refused, { c: 'request' })).toBe(false)
+    expect(turnInFolder([refused], '/repo')).toBeUndefined()
+    // Un accord demandé pendant un tour, lui, compte toujours.
+    expect(inTurn(conversation({ status: 'busy' }), { c: 'request' })).toBe(true)
+  })
+
   it('dans le dossier principal ou un sous-dossier ; ni worktree, ni archivée, ni ailleurs', () => {
     const list = [
       conversation({

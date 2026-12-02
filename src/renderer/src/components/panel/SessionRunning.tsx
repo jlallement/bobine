@@ -10,6 +10,7 @@ import {
 import { RoundtableIcon } from '../roundtable/RoundtableIcon'
 import { useEffect, useState, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { RunningEntry, RunningKind, RunningState } from '../../session-running'
 import { turnDuration } from '../../time'
 import { Tip } from '../common/Menus'
@@ -77,7 +78,11 @@ function EntryRow({
         </span>
       )}
       <span className="session-entry-duration" data-testid="session-entry-duration">
-        {entry.blocked && !entry.endedAt ? t('sessionTab.blocked') : duration}
+        {entry.followLost
+          ? t('sessionTab.followLost')
+          : entry.blocked && !entry.endedAt
+            ? t('sessionTab.blocked')
+            : duration}
       </span>
       {onStop && entry.stop && (
         <Tip label={t('sessionTab.stop', { label: entry.label })}>
@@ -94,6 +99,18 @@ function EntryRow({
       )}
     </li>
   )
+}
+
+/** « Finis : N », et à part « Suivi perdu : M » (sous-agent qu'on ne suit plus, chasse 1.4). */
+function finishedLabel(entries: readonly RunningEntry[], t: TFunction): string {
+  const lost = entries.filter((entry) => entry.followLost).length
+  const done = entries.length - lost
+  return [
+    done > 0 && t('sessionTab.finished', { count: done }),
+    lost > 0 && t('sessionTab.lost', { count: lost })
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**
@@ -143,7 +160,7 @@ export function SessionRunning({
             data-testid="session-finished-toggle"
           >
             {showFinished ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            {t('sessionTab.finished', { count: finished.length })}
+            {finishedLabel(finished, t)}
           </button>
           {showFinished && (
             <ul className="session-entries finished" data-testid="session-finished">

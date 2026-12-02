@@ -129,7 +129,7 @@
   font-size: 13px;
 }
 
-.cost-cap-held q {
+.cost-cap-held .cost-cap-quote {
   display: block;
   margin-top: 2px;
   white-space: pre-wrap;
@@ -142,8 +142,30 @@
   margin-top: 10px;
 }
 
-/* Montants des réglages (plafond par défaut). */
+/* Montants des réglages (plafond par défaut), l'unité dans le champ, à droite (chasse 1.4). */
+.settings-number-field {
+  position: relative;
+  display: inline-flex;
+}
+
 .settings-input.settings-number {
-  width: 140px;
+  width: 180px;
   text-align: right;
+  padding-right: 64px;
+}
+
+.settings-number-unit {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.settings-number-field.disabled .settings-number-unit {
+  opacity: 0.5;
 }

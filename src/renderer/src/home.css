@@ -24,6 +24,24 @@
 .home-tip {
   /* La place de l'astuce du profil (`.welcome-hint`), qu'elle remplace. */
   margin-top: 14px;
+  /* Un paragraphe centré, pas une rangée qui passe à la ligne élément par élément : les « · »
+     restent collés à l'étiquette et à l'action (chasse 1.4, n° 20). */
+  display: block;
+}
+
+.home-tip-head,
+.home-tip-tail {
+  white-space: nowrap;
+}
+
+.home-tip-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.home-tip-tail .home-tip-sep {
+  margin-right: 6px;
 }
 
 .home-tip-icon {

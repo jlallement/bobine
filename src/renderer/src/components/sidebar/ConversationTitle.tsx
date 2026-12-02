@@ -5,6 +5,9 @@ import type { ConversationSummary } from '@shared/agent'
 import { ConversationMenuItems, type ConversationActions } from './ConversationMenu'
 import { useTranslation } from 'react-i18next'
 import { isComposing } from '../../ime'
+import { branchBase } from '@shared/branch'
+import { Tip } from '../common/Menus'
+import { useOriginFit } from './useOriginFit'
 
 /**
  * Titre de la conversation dans la barre de titre (fiche 049), aligné à gauche : un clic ouvre le
@@ -51,7 +54,7 @@ export function ConversationTitle({
     // (`pointer-events: none` sur le body) une fois la boîte refermée.
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger className="main-title no-drag" data-testid="title-menu">
-        <span className="main-title-text">{conversation.title}</span>
+        <TitleText title={conversation.title} origin={conversation.branchedFrom?.title} />
         <ChevronDown size={14} className="main-title-chevron" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
@@ -77,12 +80,15 @@ export function TitleOrigin({
   list,
   onSelect
 }: {
-  conversation: Pick<ConversationSummary, 'startedFrom' | 'branchedFrom'>
+  conversation: Pick<ConversationSummary, 'startedFrom' | 'branchedFrom'> & { title?: string }
   list: readonly Pick<ConversationSummary, 'id' | 'title'>[]
   onSelect: (id: string) => void
 }) {
   const { t } = useTranslation()
   const mother = conversation.startedFrom
+  // Le titre porte déjà « · branche » : l'origine ne le redit pas (revue UI, chasse 1.4).
+  const title = conversation.title
+  const marked = title !== undefined && branchBase(title, t('conversations.branchSuffix')) !== title
   if (mother) {
     return (
       <button
@@ -96,7 +102,12 @@ export function TitleOrigin({
     )
   }
   return conversation.branchedFrom ? (
-    <BranchOrigin origin={conversation.branchedFrom} list={list} onSelect={onSelect} />
+    <BranchOrigin
+      origin={conversation.branchedFrom}
+      list={list}
+      onSelect={onSelect}
+      short={marked}
+    />
   ) : null
 }
 
@@ -108,30 +119,69 @@ export function TitleOrigin({
 export function BranchOrigin({
   origin,
   list,
-  onSelect
+  onSelect,
+  short = false
 }: {
   origin: { id: string; title: string }
   list: readonly Pick<ConversationSummary, 'id' | 'title'>[]
   onSelect: (id: string) => void
+  /** Le titre dit déjà « branche » : « ↳ depuis « … » ». */
+  short?: boolean
 }) {
   const { t } = useTranslation()
   const current = list.find((c) => c.id === origin.id)
-  const label = t('conversationTitle.branchFrom', { title: current?.title ?? origin.title })
+  const values = { title: current?.title ?? origin.title }
+  const label = short
+    ? t('conversationTitle.from', values)
+    : t('conversationTitle.branchFrom', values)
+  // Faute de place dans l'en-tête, l'origine se cache : « · branche » la dit dans son infobulle.
+  const { ref, hidden: off } = useOriginFit<HTMLButtonElement & HTMLSpanElement>(label)
+  const hidden = off ? { 'data-hidden': '' } : {}
   if (!current) {
     return (
-      <span className="main-title-origin" data-testid="title-branch-origin">
+      <span
+        ref={ref}
+        className="main-title-origin branch-origin"
+        data-testid="title-branch-origin"
+        {...hidden}
+      >
         {label}
       </span>
     )
   }
   return (
     <button
-      className="main-title-origin no-drag"
+      ref={ref}
+      className="main-title-origin branch-origin no-drag"
       title={t('conversationTitle.branchFromTitle')}
       onClick={() => onSelect(current.id)}
       data-testid="title-branch-origin"
+      {...hidden}
     >
       {label}
     </button>
+  )
+}
+
+/**
+ * Titre de la barre : celui d'une branche garde sa marque « · branche » entière, le reste se coupe
+ * avant elle (revue UI, chasse 1.4, n° 10 : deux titres presque identiques dans la barre). La marque
+ * dit d'où vient la branche dans son infobulle : en-tête sans place, l'origine n'y est plus écrite.
+ */
+function TitleText({ title, origin }: { title: string; origin?: string }) {
+  const { t } = useTranslation()
+  const suffix = t('conversations.branchSuffix')
+  const base = origin === undefined ? title : branchBase(title, suffix)
+  if (base === title || origin === undefined)
+    return <span className="main-title-text">{title}</span>
+  return (
+    <>
+      <span className="main-title-text">{base}</span>
+      <Tip label={t('conversationTitle.branchMarkTitle', { title: origin })} side="bottom">
+        <span className="main-title-mark" data-testid="title-branch-mark">
+          · {title.slice(base.length + 3)}
+        </span>
+      </Tip>
+    </>
   )
 }

@@ -611,11 +611,16 @@ export function createHandlers(
       await deps.openTerminal(c.workspaceOf(str(id, 'id')))
       return undefined
     },
-    'agent:setControl': async (id, controlId, value) => {
+    'agent:setControl': async (id, controlId, value, options) => {
       if (typeof value !== 'string' && typeof value !== 'boolean') {
         throw new Error('Réglage invalide')
       }
-      await c.setControl(str(id, 'id'), str(controlId, 'controlId'), value)
+      // Seul `choiceOnly: true` compte (revue UI 323) ; toute autre forme vaut « rien ».
+      const choiceOnly =
+        typeof options === 'object' && options !== null && options.choiceOnly === true
+      const where = [str(id, 'id'), str(controlId, 'controlId')] as const
+      if (choiceOnly) await c.setControl(...where, value, { choiceOnly })
+      else await c.setControl(...where, value)
       return undefined
     },
     'agent:configure': (id, request) => c.configure(str(id, 'id'), parseConfigureRequest(request)),

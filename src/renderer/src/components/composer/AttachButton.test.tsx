@@ -13,7 +13,7 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver
 })
 
-const show = (capture: boolean, folded = true) =>
+const show = (capture: boolean, folded = true, options = folded) =>
   render(
     <Tooltip.Provider>
       <AttachButton
@@ -21,7 +21,9 @@ const show = (capture: boolean, folded = true) =>
         disabled={false}
         onPickFiles={() => {}}
         onCaptureScreen={capture ? () => {} : undefined}
-        extra={<span data-testid="extra">{t('sessionSettings.label')}</span>}
+        {...(options
+          ? { extra: <span data-testid="extra">{t('sessionSettings.label')}</span> }
+          : {})}
       />
     </Tooltip.Provider>
   )
@@ -42,6 +44,14 @@ describe('📎 de la barre de saisie (fiches 092, 145, 276)', () => {
   it('avec capture d’écran, déplié : bouton simple', () => {
     show(true, false)
     expect(screen.getByTestId('attach').getAttribute('aria-haspopup')).toBeNull()
+  })
+
+  it('réglages repliés, capture encore dans la barre : un menu, sans la capture (chasse 1.4)', () => {
+    show(true, false, true)
+    fireEvent.keyDown(screen.getByTestId('attach'), { key: 'Enter' })
+    expect(screen.getByTestId('extra')).toBeTruthy()
+    expect(screen.queryByTestId('attach-capture')).toBeNull()
+    expect(screen.getByTestId('capture')).toBeTruthy()
   })
 
   // Remplace `e2e/suites/composer.mjs` n° 21 : le menu de 📎 replié contient les deux entrées.

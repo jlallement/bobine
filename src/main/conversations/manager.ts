@@ -91,6 +91,7 @@ import {
   titleFrom,
   AGENT_DELETE_TIMEOUT_MS,
   deleteAtAgent,
+  subagentFolder,
   subagentWorkOf,
   worktreeStartEvent,
   rulesOf,
@@ -268,7 +269,18 @@ export class ConversationManager {
 
   /** Réglages globaux pour les menus, rapportés à la conversation active. */
   settingsView(): AgentSettingsView {
-    return settingsViewOf(this.get(this.activeId).record, this.settings, this.options)
+    const view = settingsViewOf(this.get(this.activeId).record, this.settings, this.options)
+    // L'état réel de la connexion : une conversation de l'agent qui la demande (chasse 1.4, n° 6).
+    const waiting = new Set(
+      [...this.conversations.values()]
+        .filter((c) => c.snapshot?.blocker?.kind === 'auth')
+        .map((c) => c.record.profileId)
+    )
+    if (!waiting.size) return view
+    const profiles = view.profiles.map((p) =>
+      waiting.has(p.id) ? { ...p, signInNeeded: true as const } : p
+    )
+    return { ...view, profiles }
   }
 
   /** Où partirait une « Nouvelle conversation » : agent et dossier (fenêtre rapide, fiche 062). */
@@ -279,8 +291,9 @@ export class ConversationManager {
     return {
       profileId: profile.id,
       profileLabel: profile.label,
-      // Depuis une discussion (fiche 224) : pas son dossier, comme `create` (`inheritedFolder`).
-      workspace: defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current)
+      // Depuis une discussion (fiche 224) ou un worktree : pas son dossier, comme `create`.
+      workspace:
+        defaults?.workspace ?? ds.inheritedFolder(active.record, this.settings.current, true)
     }
   }
 
@@ -733,8 +746,11 @@ export class ConversationManager {
       clientVersion: this.options.clientVersion,
       credentials: () => this.settings.credentials(profile)
     }
-    const load = (sessionId: string, fresh: boolean) =>
-      this.subagentWorks.load({ ...context, sessionId }, { fresh })
+    const load = (sessionId: string, fresh: boolean, cwd?: string) =>
+      this.subagentWorks.load(
+        { ...context, workspace: subagentFolder(cwd, context.workspace), sessionId },
+        { fresh }
+      )
     return subagentWorkOf(this.transcriptOf(conversation).items, toolCallId, profile, load)
   }
 
@@ -961,11 +977,11 @@ export class ConversationManager {
     id: string,
     controlId: string,
     value: ControlValue,
-    { remember = true }: { remember?: boolean } = {}
+    { remember = true, choiceOnly }: { remember?: boolean; choiceOnly?: boolean } = {}
   ): Promise<void> {
     const conversation = this.get(id)
     if (!conversation.host) throw new Error(t('conversations.error.noLiveAgent'))
-    await conversation.host.setControl(controlId, value)
+    await conversation.host.setControl(controlId, value, choiceOnly ? { choiceOnly } : {})
     // Mode d'un rôle, modèle d'une fille (fiche 223) : pour cette conversation seulement.
     if (remember) this.settings.rememberControl(conversation.record.profileId, controlId, value)
   }
