@@ -1,7 +1,6 @@
 # 324 — Démarrer un simulateur iOS ou un émulateur Android depuis le panneau
 
-- **Statut** : à faire — fiche et maquette relues, en attente de validation par Jérôme ; rien de
-  codé (1.4.0-beta.2)
+- **Statut** : en cours — maquette validée par Jérôme le 2026-12-02 (1.4.0-beta.2)
 - **Dépend de** : 008, 009, 044 (simulateur iOS), 032, 033, 076, 081 (émulateur Android), 241
   (familles d'outils qui suivent le dossier)
 - **Agents** : les deux — fonction du panneau, sans agent ; rien n'est propre à Bob ni à OpenCode
@@ -121,7 +120,7 @@ en fin de fiche.
       confirmé), et n'arrête jamais un appareil déjà démarré avant le geste. Retour au choix, focus
       sur « Démarrer », annonce « « … » arrêté ». Un `ios_boot` / `android_boot` appelé ensuite
       relance un démarrage, comme aujourd'hui : **aucune réponse des outils ne change**.
-- [ ] **C12.** Pas prêt au bout de 4 min (iOS) ou 5 min (Android) : « « … » n'est toujours pas
+- [ ] **C12.** Pas prêt au bout de 5 min (iOS comme Android, Q1) : « « … » n'est toujours pas
       prêt » — « Démarrage en cours depuis {{n}} min. Il peut encore aboutir. » / « It's been
       starting for {{n}} min and may still finish. » (minutes entières, pluriel i18n) ; « Attendre
       encore » (plein, relance le délai) et « Arrêter » (contour, C11) **s'il est réalisable** :
@@ -235,7 +234,10 @@ en fin de fiche.
       de la conversation (`device()` inchangé) ; un autre appareil démarré est en tête du sélecteur, et
       le choisir en fait celui de la conversation sans le redémarrer (C23). Focus sur « Démarrer ».
       Pas d'« Arrêter » pour un téléphone branché (seules les séries `emulator-*` s'arrêtent).
-- [ ] **C28.** Changer d'appareil ou l'arrêter pendant un tour de l'agent : voir **Q2**. Arrêter un
+- [ ] **C28.** Changer d'appareil ou l'arrêter pendant un tour de l'agent : permis, et le prochain
+      résultat d'outil de cette famille commence par une ligne pour l'agent (« The user switched this
+      conversation's simulator to "…". » / « The user stopped "…". ») — Q2, décidé ; c'est le seul
+      changement des réponses des outils. Arrêter un
       appareil que montre aussi une autre conversation : permis ; son onglet passe à C2 (C22).
 
 ### Clavier, focus, lecteur d'écran
@@ -382,17 +384,18 @@ Aucun code propre à un agent. **Aucune ligne dans `main/index.ts`** (849/850).
   (`test-platform.ts`).
 - Bob : rien de nouveau côté ACP, `docs/acp.md` inchangé.
 
-## Questions pour Jérôme
+## Décisions de Jérôme (2026-12-02, maquette validée)
 
-- **Q1.** Délais avant « n'est toujours pas prêt » : 4 min (iOS), 5 min (Android) — d'accord ?
-- **Q2.** Changer d'appareil ou l'arrêter (C25, C27) pendant un tour de l'agent : recommandé,
-  **permis**, et le prochain résultat d'outil de cette famille commence par une ligne pour l'agent
-  (« The user switched this conversation's simulator to "…". » / « … stopped "…" »). Ce serait le
-  seul changement des réponses des outils. Autre choix : permis sans rien dire à l'agent (ses
-  outils répondent alors « … is Shutdown » ou visent le nouvel appareil), ou refusé pendant un tour.
-- **Q3.** À la fermeture de Bobine, des appareils démarrés depuis le panneau tournent encore :
-  recommandé, **rien** (comme pour ceux de l'agent ; l'aide le dit, « Arrêter » est dans le menu).
-  Autre choix : une question « Arrêter les appareils démarrés ? ».
+- **Q1.** 5 min avant « n'est toujours pas prêt », pour iOS comme pour Android.
+- **Q2.** Oui : l'agent est prévenu par une ligne quand l'utilisateur change ou arrête l'appareil
+  pendant un tour (C28).
+- **Q3.** Non : les appareils démarrés depuis le panneau restent ouverts à la fermeture de Bobine,
+  sans question (C7).
+
+Découpage de l'implémentation : 1. main (outils, liste, file partagée avec `ios_boot` /
+`android_boot`, IPC à part) ; 2. panneau vide, choix, « Démarrer » ; 3. démarrage, échec, outils
+absents ; 4. menu de la barre et ligne pour l'agent. Chaque incrément poussé sur
+`1.4-demarrer-appareil`, avec sa preuve d'auto-relecture et ses essais rouges puis verts.
 
 ## Tableau « phrase → fait » (I8)
 
@@ -452,3 +455,4 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
 - 2026-12-02 — Quatrième tour technique : deux phrases ajoutées (deux arrêts distincts dans
   `device-ipc.ts` ; asymétrie iOS / Android de C2 avec `device()` inchangé). Les deux relecteurs
   n'ont plus de remarque bloquante ; la fiche attend la validation de la maquette par Jérôme.
+- 2026-12-02 — Maquette validée par Jérôme : Q1 5 min partout, Q2 ligne pour l'agent, Q3 rien à la fermeture.
