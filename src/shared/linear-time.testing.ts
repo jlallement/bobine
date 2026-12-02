@@ -34,10 +34,16 @@ const SAMPLE_MS = 5
 /** Mesures de chaque taille, intercalées (courte, longue, courte…). */
 const SAMPLES = 9
 
-/** Temps processeur de ce fil, en millisecondes. */
+/** `process` de Node, lu sans ses types : `src/shared` est aussi vérifié pour le renderer. */
+const node = (
+  globalThis as { process?: { threadCpuUsage?: () => { user: number; system: number } } }
+).process
+
+/** Temps processeur de ce fil, en millisecondes (essais sous Node 24 et plus seulement). */
 function cpuMs(): number {
-  const { user, system } = process.threadCpuUsage()
-  return (user + system) / 1000
+  const usage = node?.threadCpuUsage?.()
+  if (!usage) throw new Error('process.threadCpuUsage indisponible : essais de durée sous Node')
+  return (usage.user + usage.system) / 1000
 }
 
 /** Temps processeur de `reps` lectures enchaînées. */
