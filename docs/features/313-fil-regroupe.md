@@ -312,3 +312,9 @@ importante.
   `reprise-lancement`, `sommaire`, `long-thread`, `fun` verts ; `perf` rouge sur « streaming :
   aucune tâche > 400 ms » (pics 677 et 436 ms, charge ≈ 17), **aussi rouge sur le build de
   `bf01135c` seul** à la même charge (534 et 500 ms) : charge de la machine, pas la 313.
+- **Fusion d'`origin/1.4` (`43bdf37f`, fiche 314).** Seul conflit : l'index, la ligne 313 avant la
+  314. `transcript.ts` passait à 801 lignes comptées (limite 800, inchangée) : la fermeture du fil
+  (`settleTranscript`, `closeUnfinishedTools`, `closeBackground`, `closeWork`) va dans
+  `transcript-closing.ts`, `settleTranscript` toujours exporté par `transcript.ts`. `verify` vert
+  (859 fichiers, 9573 essais) ; e2e `fil-regroupe`, `fil-regroupe-50`, `sommaire` verts en clair et
+  en sombre, sous le verrou le temps des suites.
