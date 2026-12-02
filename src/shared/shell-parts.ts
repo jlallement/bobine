@@ -17,7 +17,8 @@
  * parties réunies (une partie de trop ne coûte qu'une demande d'accord).
  */
 
-type Context = 'code' | 'single' | 'double' | 'substitution' | 'subshell' | 'backtick'
+/** `ansi` : `$'…'` (bash, zsh), où `\` échappe le caractère suivant, `\'` compris. */
+type Context = 'code' | 'single' | 'ansi' | 'double' | 'substitution' | 'subshell' | 'backtick'
 
 /**
  * Mots du shell qui précèdent une commande sans en être une (bash, zsh) ; la seule liste, partagée
@@ -118,7 +119,12 @@ class Scanner {
     const text = this.text
     const c = text[i] ?? ''
     const context = this.context
-    if (context === 'single') {
+    if (context === 'single' || context === 'ansi') {
+      // Chasse 1.4 (T1) : dans `$'…'`, `\'` n'est pas la fin (`echo $'a\'b'; rm x`).
+      if (context === 'ansi' && c === '\\') {
+        this.current += c + (text[i + 1] ?? '')
+        return i + 2
+      }
       if (c === "'") this.stack.pop()
       this.current += c
       return i + 1
@@ -147,6 +153,8 @@ class Scanner {
         return end
       }
     }
+    // zsh : `${(e)…}` évalue la valeur ; aussi entre guillemets doubles.
+    if (text.startsWith('${(', i)) this.zshFlags(i)
     if (c === '$' && text[i + 1] === '(') {
       this.stack.push('substitution')
       this.open(2)
@@ -166,12 +174,18 @@ class Scanner {
     if (this.comments && c === '#' && (i === 0 || WORD_START.includes(text[i - 1] ?? ''))) {
       return this.commentEnd(i)
     }
+    if (c === '$' && text[i + 1] === "'") {
+      this.stack.push('ansi')
+      this.current += "$'"
+      return i + 2
+    }
     if (c === '"' || c === "'") {
       this.stack.push(c === '"' ? 'double' : 'single')
       this.current += c
       return i + 1
     }
     if (c === '(') {
+      this.zshQualifier(i)
       this.stack.push('subshell')
       this.flush()
       return i + 1
@@ -183,7 +197,13 @@ class Scanner {
       else this.flush()
       return i + 1
     }
-    if (c === '<' && text[i + 1] === '<' && text[i + 2] !== '<') return this.heredoc(i)
+    // Chasse 1.4 (T2) : `<<<` (here-string) d'un bloc ; sinon `<<"$(…)"` serait relu comme un
+    // heredoc dont la substitution est le délimiteur.
+    if (text.startsWith('<<<', i)) {
+      this.current += '<<<'
+      return i + 3
+    }
+    if (c === '<' && text[i + 1] === '<') return this.heredoc(i)
     if (c === '\n' || c === '\r') {
       this.flush()
       const next = this.skipHeredocBodies(i + 1)
@@ -254,6 +274,46 @@ class Scanner {
       this.nextSubstitution = next
     }
     return from < to && (this.nextSubstitution[from] ?? to) < to
+  }
+
+  /**
+   * Passages propres à zsh qui lancent du code sans qu'on sache le lire (chasse 1.4, T3) : début
+   * de la commande qui les contient, fin du passage. La commande est alors douteuse.
+   */
+  readonly zsh: [number, number][] = []
+  /** Pour chaque jeu de caractères, la prochaine position de l'un d'eux (un passage, à la demande). */
+  private readonly nexts = new Map<string, Int32Array>()
+
+  /** Prochaine position, à partir de `from`, d'un des caractères de `chars` ; sinon la longueur. */
+  private nextOf(chars: string, from: number): number {
+    let next = this.nexts.get(chars)
+    if (!next) {
+      const length = this.text.length
+      next = new Int32Array(length + 1).fill(length)
+      for (let j = length - 1; j >= 0; j--) {
+        next[j] = chars.includes(this.text[j] ?? '') ? j : (next[j + 1] ?? length)
+      }
+      this.nexts.set(chars, next)
+    }
+    return next[Math.min(from, this.text.length)] ?? this.text.length
+  }
+
+  /**
+   * `(` collé à un mot : en zsh, un qualificatif de glob (`*(.)`, `*(om[1])`). Avec `e`
+   * (`*(e:cmd:)`, `*(e{cmd})`) ou `+` (`*(+fonction)`) avant ses modificateurs (`:`), il lance du
+   * code. Pas après `=` (`a=(…)`, `=(cmd)`), ni `f()` (rien dedans).
+   */
+  private zshQualifier(i: number): void {
+    const before = this.text[i - 1] ?? ' '
+    if (WORD_START.includes(before) || before === '=' || before === '$') return
+    const stop = this.nextOf(':)', i + 1)
+    if (this.nextOf('e+', i + 1) < stop) this.zsh.push([this.start, this.nextOf(')', i + 1) + 1])
+  }
+
+  /** `${(drapeaux)…}` : le drapeau `e` évalue la valeur (substitutions comprises). */
+  private zshFlags(i: number): void {
+    const close = this.nextOf(')', i + 3)
+    if (this.nextOf('e', i + 3) < close) this.zsh.push([this.start, this.nextOf('}', close) + 1])
   }
 
   /** `<<MOT`, `<<-MOT`, `<<'MOT'`, `<<"MOT"` : le corps commence à la ligne suivante. */
@@ -351,4 +411,21 @@ export function shellCommands(command: string): ShellCommand[] {
     seen.add(key)
     return true
   })
+}
+
+/**
+ * Premier passage propre à zsh qui lance du code (qualificatif de glob `e` ou `+`, drapeau `e`
+ * d'une expansion), tel que tapé, ou `undefined` (chasse 1.4, T3). Lu hors guillemets simples et
+ * hors corps de heredoc ; `#` lu à la lettre (zsh interactif).
+ */
+export function zshCode(command: string): string | undefined {
+  if (!command.includes('(')) return undefined
+  const scanner = new Scanner(command, false, true)
+  scanner.run()
+  const span = scanner.zsh[0]
+  if (!span) return undefined
+  return command
+    .slice(span[0], Math.min(span[1], command.length))
+    .replace(/^[\s;&|()]+/, '')
+    .trim()
 }

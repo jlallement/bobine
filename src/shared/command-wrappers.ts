@@ -13,7 +13,7 @@
  *
  * `commandParts` (ce que Bob compare) n'est pas touché : on ne suppose rien de Bob.
  */
-import { RESERVED_WORDS, shellCommands } from './shell-parts.ts'
+import { RESERVED_WORDS, shellCommands, zshCode } from './shell-parts.ts'
 
 /** Mot d'une commande simple, une fois les guillemets et échappements lus. */
 export interface Word {
@@ -291,8 +291,13 @@ interface Spec {
   flags?: string
   /** Options courtes dont l'argument facultatif est collé (`xargs -i{}`). */
   attached?: string
-  /** Options longues : `arg` (argument, `=` ou mot suivant), `flag`, `optional` (`=` seul). */
-  long?: Record<string, 'arg' | 'flag' | 'optional'>
+  /**
+   * Options longues : `arg` (argument, `=` ou mot suivant), `flag`, `optional` (`=` seul), `none`
+   * (rien n'est lancé : `xcrun --find`).
+   */
+  long?: Record<string, 'arg' | 'flag' | 'optional' | 'none'>
+  /** Options d'un tiret en plusieurs lettres (`arch -arm64`, `xcrun -sdk x`), mêmes genres. */
+  words?: Record<string, 'arg' | 'flag' | 'none'>
   /** `nice -10` : nombre en option. */
   numeric?: boolean
   /** `-` seul est une option (`env -`). */
@@ -308,6 +313,11 @@ interface Spec {
    * entre guillemets ou échappées (`env 'A=1' rm x`), elles en restent pour lui.
    */
   assignments?: boolean
+  /**
+   * Sous-commande qui lance la commande (`uv run`, `bundle exec`, `launchctl asuser`), après les
+   * options globales ; toute autre sous-commande ne lance rien.
+   */
+  sub?: { names: readonly string[]; spec: Spec }
 }
 
 type Options = { rest: Word[] } | 'none' | 'unsure'
@@ -328,14 +338,10 @@ function readOptions(words: readonly Word[], spec: Spec): Options {
     if (!v.startsWith('-') || (v === '-' && !spec.dash)) break
     if (word.dynamic) return 'unsure'
     if (v === '-') continue
-    if (v.startsWith('--')) {
-      const [name = '', ...value] = v.slice(2).split('=')
-      const kind = spec.long?.[name]
-      if (!kind) return 'unsure'
-      if (spec.split?.long === name) {
-        if (value.length > 0) take(value.join('='))
-        else take(words[++i]?.value ?? '')
-      } else if (kind === 'arg' && value.length === 0) i++
+    const whole = readWhole(v, words[i + 1], spec, take)
+    if (whole === 'none' || whole === 'unsure') return whole
+    if (whole !== undefined) {
+      i += whole
       continue
     }
     if (spec.numeric && /^-\d+$/.test(v)) continue
@@ -358,6 +364,41 @@ function readOptions(words: readonly Word[], spec: Spec): Options {
   return { rest }
 }
 
+/**
+ * Option écrite en entier, longue (`--user=x`) ou d'un tiret en plusieurs lettres (`-arm64`) :
+ * le nombre de mots suivants qu'elle prend (0 ou 1), ou rien de lancé, ou un doute ; `undefined`
+ * si ce n'est pas une telle option (options courtes groupées).
+ */
+function readWhole(
+  v: string,
+  next: Word | undefined,
+  spec: Spec,
+  take: (value: string) => void
+): number | 'none' | 'unsure' | undefined {
+  const whole = spec.words?.[v]
+  if (whole) return whole === 'none' ? 'none' : whole === 'arg' ? 1 : 0
+  if (!v.startsWith('--')) return undefined
+  const [name = '', ...value] = v.slice(2).split('=')
+  const kind = spec.long?.[name]
+  if (!kind) return 'unsure'
+  if (kind === 'none') return 'none'
+  if (spec.split?.long === name) {
+    take(value.length > 0 ? value.join('=') : (next?.value ?? ''))
+    return value.length > 0 ? 0 : 1
+  }
+  return kind === 'arg' && value.length === 0 ? 1 : 0
+}
+
+/** Options, puis la sous-commande qui lance (`Spec.sub`) et ses propres options. */
+function readSpec(words: readonly Word[], spec: Spec): Options {
+  const options = readOptions(words, spec)
+  if (!spec.sub || typeof options === 'string') return options
+  const [first, ...after] = options.rest
+  if (!first) return 'none'
+  if (first.dynamic) return 'unsure'
+  return spec.sub.names.includes(first.value) ? readOptions(after, spec.sub.spec) : 'none'
+}
+
 /** Lettres d'une option courte groupée (`-nu root`) ; `argument` : `''` s'il est le mot suivant. */
 function readCluster(
   v: string,
@@ -378,6 +419,56 @@ const flags = (names: string) =>
 const args = (names: string) => Object.fromEntries(names.split(' ').map((n) => [n, 'arg' as const]))
 const optional = (names: string) =>
   Object.fromEntries(names.split(' ').map((n) => [n, 'optional' as const]))
+const none = (names: string) =>
+  Object.fromEntries(names.split(' ').map((n) => [n, 'none' as const]))
+
+/**
+ * `uv` (options globales et celles de `uv run`, mêlées) : une option inconnue rend la commande
+ * douteuse. `-m`, `--script` lancent Python, pas une commande nommée.
+ */
+const UV: Spec = {
+  flags: 'qvnU',
+  arg: 'pPwifC',
+  noRun: 'mshV',
+  long: {
+    ...args(
+      'with with-editable with-requirements python project directory package extra no-extra ' +
+        'group only-group no-group env-file index default-index index-url extra-index-url ' +
+        'find-links config-file config-setting cache-dir color python-preference ' +
+        'refresh-package upgrade-package reinstall-package no-binary-package no-build-package ' +
+        'prerelease resolution index-strategy keyring-provider link-mode exclude-newer ' +
+        'allow-insecure-host python-platform no-sources-package'
+    ),
+    ...flags(
+      'frozen locked no-sync isolated no-project no-dev dev all-extras all-packages all-groups ' +
+        'only-dev no-default-groups active no-active exact inexact quiet verbose offline ' +
+        'no-offline no-cache native-tls no-env-file no-editable refresh upgrade reinstall ' +
+        'no-build-isolation no-binary no-build no-python-downloads managed-python ' +
+        'no-managed-python no-config preview no-preview show-resolution compile-bytecode ' +
+        'no-progress no-installer-metadata no-sources'
+    ),
+    ...none('module script gui-script help version')
+  }
+}
+
+/** `poetry` : options globales, aussi après `run`. */
+const POETRY: Spec = {
+  flags: 'qvn',
+  arg: 'PC',
+  noRun: 'hV',
+  long: {
+    ...flags('quiet verbose ansi no-ansi no-interaction no-plugins no-cache'),
+    ...args('project directory'),
+    ...none('help version')
+  }
+}
+
+/** `bundle` : options globales et celles de `bundle exec`. */
+const BUNDLE: Spec = {
+  flags: 'V',
+  arg: 'r',
+  long: { ...flags('no-color verbose keep-file-descriptors'), ...args('retry gemfile') }
+}
 
 /** Enveloppes lues : leurs options, puis la commande qu'elles lancent (macOS et GNU). */
 const WRAPPERS: Record<string, Spec> = {
@@ -446,7 +537,33 @@ const WRAPPERS: Record<string, Spec> = {
   repeat: { positional: 1 },
   // Une seule commande, ses applets : `busybox rm x`.
   busybox: {},
-  toybox: {}
+  toybox: {},
+  // Chasse 1.4 (T4) : `arch -arm64 cmd` (macOS), `xcrun -r cmd`, lanceurs d'environnement.
+  arch: {
+    words: {
+      ...flags('-32 -64 -arm64 -arm64e -x86_64 -x86_64h -i386 -ppc -ppc64 -c -h'),
+      ...args('-arch -d -e')
+    }
+  },
+  xcrun: {
+    flags: 'lvnkr',
+    noRun: 'fh',
+    words: { ...args('-sdk -toolchain'), ...none('-version -help') },
+    long: {
+      ...args('sdk toolchain'),
+      ...flags('log verbose no-cache kill-cache run'),
+      ...none(
+        'find show-sdk-path show-sdk-version show-sdk-build-version show-sdk-platform-path ' +
+          'show-sdk-platform-version version help'
+      )
+    }
+  },
+  uv: { ...UV, sub: { names: ['run'], spec: UV } },
+  poetry: { ...POETRY, sub: { names: ['run'], spec: POETRY } },
+  bundle: { ...BUNDLE, sub: { names: ['exec'], spec: BUNDLE } },
+  direnv: { sub: { names: ['exec'], spec: { positional: 1 } } },
+  launchctl: { sub: { names: ['asuser', 'bsexec'], spec: { positional: 1 } } },
+  'ssh-agent': { flags: 'cDds', arg: 'aEOPt', noRun: 'k' }
 }
 
 /** Shells : `-c` lance le texte qui suit, `-s` ou rien lit les commandes sur l'entrée. */
@@ -479,7 +596,6 @@ const OTHER_EXECUTORS = new Set([
   'chronic',
   'firejail',
   'systemd-run',
-  'arch',
   'npx',
   'pnpx',
   'bunx',
@@ -487,7 +603,6 @@ const OTHER_EXECUTORS = new Set([
   'sandbox-exec',
   'sg',
   'prlimit',
-  'xcrun',
   'pwsh',
   'powershell',
   'cmd'
@@ -503,6 +618,9 @@ const PACKAGE_RUNNERS: Record<string, readonly string[]> = {
   yarn: ['exec', 'dlx'],
   bun: ['x']
 }
+
+/** Lisent un script ou une commande dans leurs arguments, chacun à sa façon. */
+const SCRIPTED = ['eval', 'trap', 'su', 'find', 'nix-shell', 'dtrace']
 
 /** `find … -exec cmd {} ;` (aussi `-execdir`, `-ok`, `-okdir`, fin `;` ou `+`). */
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
@@ -530,6 +648,9 @@ class Analysis {
       this.doubt(text)
       return
     }
+    // zsh (shell par défaut de macOS) : `*(e:cmd:)`, `${(e)…}` lancent du code illisible d'ici.
+    const zsh = zshCode(text)
+    if (zsh !== undefined) this.doubt(zsh)
     for (const part of shellCommands(text)) this.words(readWords(part.text), depth, part.source)
   }
 
@@ -581,15 +702,17 @@ class Analysis {
       return
     }
     const spec = WRAPPERS[key]
-    const reads = spec || SHELLS.has(key) || ['eval', 'trap', 'su', 'find'].includes(key)
+    const reads = spec || SHELLS.has(key) || SCRIPTED.includes(key)
     if (reads && depth >= MAX_DEPTH) return this.doubt(source)
     if (SHELLS.has(key)) return this.shell(rest, depth, source)
     if (key === 'eval') return this.script(rest, depth, source)
     if (key === 'trap') return this.trap(rest, depth, source)
     if (key === 'su') return this.su(rest, depth, source)
     if (key === 'find') return this.find(rest, depth, source)
+    if (key === 'nix-shell') return this.optionScript(rest, /^--(run|command)$/, depth, source)
+    if (key === 'dtrace') return this.optionScript(rest, /^-[A-Za-z]*c/, depth, source)
     if (!spec) return
-    const options = readOptions(rest, spec)
+    const options = readSpec(rest, spec)
     if (options === 'unsure') this.doubt(source)
     else if (options !== 'none') this.words(options.rest, depth + 1, source)
   }
@@ -641,6 +764,27 @@ class Analysis {
     if (command) return this.script(words.slice(i, i + 1), depth, source)
     // Pas de script : les commandes arrivent sur l'entrée (`… | sh`), illisibles d'ici.
     if (stdin || i >= words.length) this.doubt(source)
+  }
+
+  /**
+   * `nix-shell --run 'cmd'`, `dtrace -c 'cmd'` : la valeur de l'option est une commande, où
+   * qu'elle soit parmi les autres options (dont on ne lit rien d'autre). `-qc 'cmd'`, `-c'cmd'` :
+   * la valeur suit la lettre `c`, collée ou au mot suivant.
+   */
+  private optionScript(
+    words: readonly Word[],
+    option: RegExp,
+    depth: number,
+    source: string
+  ): void {
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i] ?? emptyWord
+      const match = option.exec(word.value)
+      if (!match) continue
+      const attached = word.value.slice(match[0].length)
+      const value = attached ? { ...word, value: attached } : (words[++i] ?? emptyWord)
+      this.script([value], depth, source)
+    }
   }
 
   private su(words: readonly Word[], depth: number, source: string): void {

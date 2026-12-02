@@ -360,11 +360,17 @@ export function commandParts(command: string, workspace?: string): string[] {
   if (!whole) return []
   const parts: string[] = []
   let current = ''
-  let quote: '"' | "'" | undefined
+  let quote: '"' | "'" | "$'" | undefined
   for (let i = 0; i < whole.length; i++) {
     const c = whole[i] ?? ''
-    // Entre guillemets simples, rien n'est spécial jusqu'au guillemet fermant.
-    if (quote === "'") {
+    // Entre guillemets simples, rien n'est spécial jusqu'au guillemet fermant ; dans `$'…'`
+    // (chasse 1.4, T1), `\` échappe le caractère suivant, `\'` compris.
+    if (quote === "'" || quote === "$'") {
+      if (quote === "$'" && c === '\\') {
+        current += c + (whole[i + 1] ?? '')
+        i++
+        continue
+      }
       if (c === "'") quote = undefined
       current += c
       continue
@@ -380,6 +386,12 @@ export function commandParts(command: string, workspace?: string): string[] {
     if (quote === '"') {
       if (c === '"') quote = undefined
       current += c
+      continue
+    }
+    if (c === '$' && whole[i + 1] === "'") {
+      quote = "$'"
+      current += "$'"
+      i++
       continue
     }
     if (c === '"' || c === "'") {
