@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionUpdate } from './acp-sdk.mts'
 import type { AgentEvent, AgentSnapshot } from './agent'
+import type { TranscriptItem } from './transcript'
 import {
   emptyTranscript,
   noticeText,
@@ -324,6 +325,32 @@ describe('reduceTranscript', () => {
     )
     const statuses = items.flatMap((i) => (i.kind === 'tool' ? [`${i.title}:${i.status}`] : []))
     expect(statuses).toEqual(['ancien:pending', 'a:cancelled', 'b:cancelled', 'c:completed'])
+  })
+
+  it('tour arrêté (Stop) ou en erreur : l’étape du plan n’est plus « en cours » (chasse 1.4)', () => {
+    const plan = (...statuses: ('pending' | 'in_progress' | 'completed')[]): AgentEvent =>
+      update({
+        sessionUpdate: 'plan',
+        entries: statuses.map((status, i) => ({ content: `É${i}`, priority: 'low', status }))
+      })
+    const statusesOf = (items: TranscriptItem[]) =>
+      items.flatMap((i) => (i.kind === 'plan' ? [i.entries.map((e) => e.status)] : []))
+    const go = { type: 'user-message', text: 'Go' } as const
+    const stopped = run(go, plan('completed', 'in_progress', 'pending'), {
+      type: 'turn-end',
+      stopReason: 'cancelled'
+    })
+    expect(statusesOf(stopped)).toEqual([['completed', 'pending', 'pending']])
+    const failed = run(go, plan('in_progress'), { type: 'turn-error', message: 'Panne' })
+    expect(statusesOf(failed)).toEqual([['pending']])
+    // Tour fini normalement : le plan tel que l'agent l'a laissé ; un plan d'un tour d'avant non plus.
+    const ended = run(go, plan('in_progress'), { type: 'turn-end', stopReason: 'end_turn' })
+    expect(statusesOf(ended)).toEqual([['in_progress']])
+    const before = run(go, plan('in_progress'), { type: 'turn-end', stopReason: 'end_turn' }, go, {
+      type: 'turn-end',
+      stopReason: 'cancelled'
+    })
+    expect(statusesOf(before)).toEqual([['in_progress']])
   })
 
   it('arrêt de l’agent : avis d’erreur avec le détail', () => {

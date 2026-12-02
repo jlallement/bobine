@@ -73,7 +73,7 @@ import { withCompactionDone, withUsageUpdate } from './context-estimate'
 import { keptOnReset, withSentEntry } from './transcript-kept'
 import { backgroundWork, lateMark, stampReplies, turnStart, withoutBackground } from './turn-stamps'
 export { withSubagentWork } from './subagent'
-import { closeBackground, closeUnfinishedTools } from './transcript-closing'
+import { closeBackground, closeUnfinishedTools, pauseTurnPlan } from './transcript-closing'
 export { settleTranscript } from './transcript-closing'
 
 export type TranscriptItem =
@@ -381,8 +381,9 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
     }
     case 'turn-end': {
       // Chaque tour est compté (fiche 109), même sans jetons : son coût peut venir d'ailleurs.
+      const stopped = event.stopReason === 'cancelled' ? pauseTurnPlan(state) : state
       const counted = {
-        ...withoutCancelling(withoutRefusal(state)),
+        ...withoutCancelling(withoutRefusal(stopped)),
         usage: endTurn(state.usage ?? {}, event.usage, event.at)
       }
       const ended = compactionReply(
@@ -405,7 +406,10 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return closeUnfinishedTools(markResent(state, false), true)
     case 'turn-error':
       return push(
-        closeUnfinishedTools(withEndedTurn(withoutCancelling(withoutRefusal(state))), true),
+        closeUnfinishedTools(
+          withEndedTurn(withoutCancelling(withoutRefusal(pauseTurnPlan(state)))),
+          true
+        ),
         {
           kind: 'notice',
           level: 'error',
