@@ -294,7 +294,13 @@ function RowView({
           <div className="git-diff-path" data-testid="git-diff-path">
             {/* Le chemin entier ; nom et compteurs sont sur la ligne collée au-dessus (2b). */}
             {/* Une ligne, coupée au milieu (2b, « le minimum de texte ») ; entier en infobulle. */}
-            <MiddleCut className="git-diff-name" text={shown} />
+            {/* Renommé : l'ancien nom reste lisible devant le chemin coupé. */}
+            <span className="git-diff-name" title={shown}>
+              {file.from && <span className="git-diff-from">{nameOf(file.from)} → </span>}
+              <span className="git-diff-tail">
+                <bdi>{file.path}</bdi>
+              </span>
+            </span>
             {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
             {openable && (
               <span className="git-diff-actions">

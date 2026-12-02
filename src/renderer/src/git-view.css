@@ -608,10 +608,26 @@
   gap: 6px;
 }
 .git-diff-name {
+  display: flex;
   flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+}
+/* Le chemin coupé au début (« …/accounts/sync.ts ») : sa fin, le nom, reste lisible. */
+.git-diff-tail {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.git-diff-from {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .git-diff-actions {
   display: inline-flex;
