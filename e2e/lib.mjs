@@ -287,11 +287,15 @@ const neutral = mkdtempSync(join(tmpdir(), 'bob-e2e-outils-'))
 const AGENTLESS_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 mkdirSync(join(neutral, 'sdk', 'platform-tools'), { recursive: true })
 mkdirSync(join(neutral, 'sdk', 'emulator'), { recursive: true })
+// Xcode neutre (fiche 324) : `xcode-select -p` désigne ce dossier vide, jamais l'Xcode de la machine.
+mkdirSync(join(neutral, 'Xcode.app', 'Contents', 'Developer'), { recursive: true })
+mkdirSync(join(neutral, 'avd'), { recursive: true })
 for (const [file, script] of [
   [
     'xcrun',
-    `#!/bin/sh\n[ "$2" = list ] && echo '{"devices":{}}'\n[ "$1" = xcodebuild ] && printf 'Xcode 26.0\\nBuild version 17A324\\n'\nexit 0\n`
+    `#!/bin/sh\n[ "$2 $3" = "list runtimes" ] && { echo '{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-5","platform":"iOS","name":"iOS 26.5","isAvailable":true}]}'; exit 0; }\n[ "$2" = list ] && echo '{"devices":{}}'\n[ "$1" = xcodebuild ] && printf 'Xcode 26.0\\nBuild version 17A324\\n'\nexit 0\n`
   ],
+  ['xcode-select', `#!/bin/sh\necho '${join(neutral, 'Xcode.app', 'Contents', 'Developer')}'\n`],
   [
     'sdk/platform-tools/adb',
     '#!/bin/sh\n[ "$1" = devices ] && echo "List of devices attached"\nexit 0\n'
@@ -347,6 +351,11 @@ export const NEUTRAL_ENV = {
   // Dossier personnel des fichiers des agents (serveurs MCP, fiche 025) : jamais les vrais.
   BOBINE_CONFIG_HOME: join(neutral, 'home'),
   BOBINE_XCRUN: join(neutral, 'xcrun'),
+  // Fiche 324 : Xcode et AVD neutres ; ni `mdfind`, ni Android Studio de la machine.
+  BOBINE_XCODE_SELECT: join(neutral, 'xcode-select'),
+  BOBINE_XCODE_SEARCH: '',
+  ANDROID_AVD_HOME: join(neutral, 'avd'),
+  BOBINE_ANDROID_STUDIO: '',
   // Vide : pas d'AXe (ni celui livré avec l'app, ni celui du PATH).
   BOBINE_AXE: '',
   ANDROID_HOME: join(neutral, 'sdk'),

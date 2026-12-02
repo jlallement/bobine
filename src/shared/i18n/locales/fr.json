@@ -2762,6 +2762,26 @@
     },
     "unknown": "Aucun serveur « {{name}} » lancé pour ce dossier"
   },
+  "deviceStart": {
+    "noSimulator": "Aucun simulateur démarré",
+    "noAndroid": "Aucun appareil Android prêt",
+    "agentCanToo": "L’agent peut aussi en démarrer un quand il en a besoin.",
+    "agentCanIt": "L’agent peut aussi le démarrer quand il en a besoin.",
+    "stopped": "« {{name}} » est arrêté",
+    "start": "Démarrer",
+    "pickSimulator": "Simulateur à démarrer :",
+    "pickAndroid": "Appareil Android à démarrer :",
+    "booting": "Démarrage de « {{name}} »…",
+    "agentBooting": "L’agent démarre « {{name}} »…",
+    "elsewhere": "« {{name}} » est en train de démarrer",
+    "slow": "Un premier démarrage peut prendre plusieurs minutes.",
+    "stop": "Arrêter",
+    "announce": {
+      "booting": "Démarrage de « {{name}} »",
+      "ready": "« {{name}} » est prêt",
+      "stopped": "« {{name}} » arrêté"
+    }
+  },
   "simulator": {
     "shutdown": "« {{name}} » est arrêté. L’agent peut le démarrer (ios_boot).",
     "none": "Aucun simulateur démarré. L’agent peut en démarrer un, ou ouvrez-en un dans Xcode.",

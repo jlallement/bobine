@@ -2716,6 +2716,26 @@ export type FrResources = {
     }
     readonly unknown: 'Aucun serveur « {{name}} » lancé pour ce dossier'
   }
+  readonly deviceStart: {
+    readonly noSimulator: 'Aucun simulateur démarré'
+    readonly noAndroid: 'Aucun appareil Android prêt'
+    readonly agentCanToo: 'L’agent peut aussi en démarrer un quand il en a besoin.'
+    readonly agentCanIt: 'L’agent peut aussi le démarrer quand il en a besoin.'
+    readonly stopped: '« {{name}} » est arrêté'
+    readonly start: 'Démarrer'
+    readonly pickSimulator: 'Simulateur à démarrer :'
+    readonly pickAndroid: 'Appareil Android à démarrer :'
+    readonly booting: 'Démarrage de « {{name}} »…'
+    readonly agentBooting: 'L’agent démarre « {{name}} »…'
+    readonly elsewhere: '« {{name}} » est en train de démarrer'
+    readonly slow: 'Un premier démarrage peut prendre plusieurs minutes.'
+    readonly stop: 'Arrêter'
+    readonly announce: {
+      readonly booting: 'Démarrage de « {{name}} »'
+      readonly ready: '« {{name}} » est prêt'
+      readonly stopped: '« {{name}} » arrêté'
+    }
+  }
   readonly simulator: {
     readonly shutdown: '« {{name}} » est arrêté. L’agent peut le démarrer (ios_boot).'
     readonly none: 'Aucun simulateur démarré. L’agent peut en démarrer un, ou ouvrez-en un dans Xcode.'

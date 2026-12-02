@@ -88,9 +88,22 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     screenshot: vi.fn(async () => ({ data: 'U0hPVA==', width: 402, height: 874 })),
     tap: vi.fn(async () => undefined),
     swipe: vi.fn(async () => undefined),
-    button: vi.fn(async () => undefined)
+    button: vi.fn(async () => undefined),
+    // Démarrage depuis le panneau (fiche 324) : catalogue d'un seul simulateur.
+    catalog: vi.fn(async () => ({
+      tools: 'ok',
+      canOpenIde: true,
+      preferred: 'U1',
+      devices: [{ id: 'U1', name: 'iPhone 17', group: 'iOS 26.5', running: false, kind: 'phone' }]
+    })),
+    boot: vi.fn(async () => true),
+    stopBoot: vi.fn(async () => true)
   }
-  window.api = { ...original, simulator } as unknown as Window['api']
+  const conversations = {
+    ...original.conversations,
+    appTools: async () => ({ names: [], tokens: 0 })
+  }
+  window.api = { ...original, simulator, conversations } as unknown as Window['api']
   return {
     simulator,
     frame: () => listeners.frame?.({ conversationId: 'c1', data: new Uint8Array([1, 2, 3]) }),
@@ -162,10 +175,14 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     expect(screen.queryByTestId('simulator-fps')).toBeNull()
   })
 
-  it('aucun appareil, ou arrêté : c’est dit, sans écran', async () => {
+  it('appareil de la conversation arrêté : c’est dit, sans écran, avec « Démarrer » (fiche 324)', async () => {
     main({ state: { ...STATE, device: { ...DEVICE, state: 'Shutdown' } } })
     show()
-    expect((await screen.findByTestId('simulator-empty')).textContent).toContain('iPhone 17')
+    await waitFor(() =>
+      expect(screen.getByTestId('device-start').textContent).toMatch(/«\s+iPhone 17\s+» est arrêté/)
+    )
+    expect(screen.getByTestId('device-start-button')).toBeTruthy()
+    expect(screen.queryByTestId('simulator-screen')).toBeNull()
   })
 
   it('en direct : débit affiché à la place de la version d’AXe, qui passe en infobulle', async () => {

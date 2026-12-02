@@ -1,7 +1,8 @@
-import { Circle, Lock, Smartphone } from 'lucide-react'
+import { Circle, Lock } from 'lucide-react'
 import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
 import { useDeviceRoom } from '../../device-room'
@@ -43,10 +44,18 @@ export function SimulatorTab({
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const busy = useRef(false)
-  const booted = state?.device?.state === 'Booted'
+  // Un démarrage en cours prime sur « Booted » de `simctl`, dit avant la fin de `bootstatus` (C6).
+  const booting =
+    !!state?.boot && state.boot.status !== 'failed' && state.boot.id === state.device?.udid
+  const booted = state?.device?.state === 'Booted' && !booting
   const udid = state?.device?.udid
   // Place disponible pour le cadre, suivie quand le panneau change de taille.
   const room = useDeviceRoom(area, booted, controls)
+  // Démarrage depuis l'onglet (fiche 324) : annonce et focus quand l'appareil arrive.
+  const handoff = useStarterHandoff(state?.boot, !booted, controls)
+  const refresh = useCallback(() => {
+    void window.api.simulator.getState(conversationId).then(setState)
+  }, [conversationId])
 
   useEffect(() => {
     let alive = true
@@ -184,16 +193,25 @@ export function SimulatorTab({
   const press = (button: 'home' | 'lock') =>
     report(window.api.simulator.button(conversationId, button))
 
+  const announce = (
+    <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
+      {handoff.announce}
+    </span>
+  )
   if (!state?.device || !booted) {
     return (
-      <div className="side-panel-empty" data-testid="simulator-empty">
-        <Smartphone size={22} />
-        <p>
-          {state?.device
-            ? t('simulator.shutdown', { name: state.device.name })
-            : t('simulator.none')}
-        </p>
-      </div>
+      <>
+        {announce}
+        <DeviceStarter
+          kind="ios"
+          conversationId={conversationId}
+          boot={state?.boot}
+          stopped={state?.device?.state === 'Shutdown' ? state.device.udid : undefined}
+          refresh={refresh}
+          onAnnounce={handoff.setAnnounce}
+          focusInsideRef={handoff.focusInsideRef}
+        />
+      </>
     )
   }
 
@@ -213,150 +231,159 @@ export function SimulatorTab({
   )
   const homeSize = 44
   return (
-    <div className="simulator-tab" data-testid="simulator-tab">
-      <div className="simulator-bar">
-        <span className="simulator-name" title={state.device.udid}>
-          {state.device.name} <span>{state.device.runtime}</span>
-        </span>
-        {streaming && (
-          <span className="simulator-live" data-testid="simulator-live">
-            {t('panel.device.live')}
+    <>
+      {announce}
+      <div className="simulator-tab" data-testid="simulator-tab">
+        <div className="simulator-bar">
+          <span className="simulator-name" title={state.device.udid}>
+            {state.device.name} <span>{state.device.runtime}</span>
           </span>
-        )}
-        {streaming && fps !== null ? (
-          <span
-            className="simulator-name"
-            title={
-              state.axe?.version
-                ? t('simulator.fpsWithAxe', { version: state.axe.version })
-                : t('simulator.fps')
-            }
-            data-testid="simulator-fps"
-          >
-            <span>{t('panel.device.fps', { fps })}</span>
-          </span>
-        ) : (
-          state.axe?.version &&
-          state.touch && (
+          {streaming && (
+            <span className="simulator-live" data-testid="simulator-live">
+              {t('panel.device.live')}
+            </span>
+          )}
+          {streaming && fps !== null ? (
             <span
               className="simulator-name"
               title={
-                state.axe.path
-                  ? t('simulator.axeVersionAt', { path: state.axe.path })
-                  : t('simulator.axeVersion')
+                state.axe?.version
+                  ? t('simulator.fpsWithAxe', { version: state.axe.version })
+                  : t('simulator.fps')
               }
+              data-testid="simulator-fps"
             >
-              <span>{t('simulator.axe', { version: state.axe.version })}</span>
+              <span>{t('panel.device.fps', { fps })}</span>
             </span>
-          )
-        )}
-        <span className="grow" />
-        {screen && chassis && (
-          <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="simulator-zoom" />
-        )}
-      </div>
-      {error && (
-        <div className="browser-error" role="alert" data-testid="simulator-error">
-          {error}
-        </div>
-      )}
-      {!state.touch && (
-        <div className="simulator-hint" data-testid="simulator-axe-hint">
-          {state.axe?.error ?? t('simulator.noAxe')}
-        </div>
-      )}
-      {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
-      <div className="simulator-screen" ref={area}>
-        <div
-          className={`device-stage${screen && chassis && outer && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}
-          ref={stage}
-          data-testid="simulator-stage"
-        >
-          {screen && chassis && outer && scale > 0 ? (
-            <div
-              className="simulator-device"
-              style={{
-                width: outer.width * scale,
-                height: outer.height * scale,
-                padding: `${chassis.top * scale}px ${chassis.side * scale}px`,
-                borderRadius:
-                  (chassis.radius > 0 ? chassis.radius + chassis.side : chassis.side * 2.5) * scale
-              }}
-              data-testid="simulator-device"
-              data-home-button={chassis.homeButton ? 'true' : undefined}
-            >
-              <div
-                className={`simulator-display${state.touch ? ' touchable' : ''}`}
-                style={{
-                  width: screen.width * scale,
-                  height: screen.height * scale,
-                  borderRadius: chassis.radius * scale
-                }}
-                {...gestures}
-                data-testid="simulator-display"
-              >
-                {picture}
-              </div>
-              {chassis.homeButton && (
-                <button
-                  type="button"
-                  className="simulator-home"
-                  aria-label={t('panel.device.home')}
-                  style={{
-                    width: homeSize * scale,
-                    height: homeSize * scale,
-                    bottom: ((chassis.top - homeSize) / 2) * scale
-                  }}
-                  onClick={() => press('home')}
-                />
-              )}
-            </div>
           ) : (
-            picture
+            state.axe?.version &&
+            state.touch && (
+              <span
+                className="simulator-name"
+                title={
+                  state.axe.path
+                    ? t('simulator.axeVersionAt', { path: state.axe.path })
+                    : t('simulator.axeVersion')
+                }
+              >
+                <span>{t('simulator.axe', { version: state.axe.version })}</span>
+              </span>
+            )
+          )}
+          <span className="grow" />
+          {screen && chassis && (
+            <DeviceZoomControls
+              zoom={zoom}
+              scale={scale}
+              onZoom={setZoom}
+              testId="simulator-zoom"
+            />
           )}
         </div>
-        <DeviceControls testId="simulator-controls" ref={controls}>
-          {state.touch && (
-            <>
-              <Tip label={t('panel.device.home')}>
-                <button
-                  className="icon-button"
-                  aria-label={t('panel.device.home')}
-                  onClick={() => press('home')}
+        {error && (
+          <div className="browser-error" role="alert" data-testid="simulator-error">
+            {error}
+          </div>
+        )}
+        {!state.touch && (
+          <div className="simulator-hint" data-testid="simulator-axe-hint">
+            {state.axe?.error ?? t('simulator.noAxe')}
+          </div>
+        )}
+        {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
+        <div className="simulator-screen" ref={area}>
+          <div
+            className={`device-stage${screen && chassis && outer && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}
+            ref={stage}
+            data-testid="simulator-stage"
+          >
+            {screen && chassis && outer && scale > 0 ? (
+              <div
+                className="simulator-device"
+                style={{
+                  width: outer.width * scale,
+                  height: outer.height * scale,
+                  padding: `${chassis.top * scale}px ${chassis.side * scale}px`,
+                  borderRadius:
+                    (chassis.radius > 0 ? chassis.radius + chassis.side : chassis.side * 2.5) *
+                    scale
+                }}
+                data-testid="simulator-device"
+                data-home-button={chassis.homeButton ? 'true' : undefined}
+              >
+                <div
+                  className={`simulator-display${state.touch ? ' touchable' : ''}`}
+                  style={{
+                    width: screen.width * scale,
+                    height: screen.height * scale,
+                    borderRadius: chassis.radius * scale
+                  }}
+                  {...gestures}
+                  data-testid="simulator-display"
                 >
-                  <Circle size={16} />
-                </button>
-              </Tip>
-              <Tip label={t('simulator.lock')}>
-                <button
-                  className="icon-button"
-                  aria-label={t('simulator.lock')}
-                  onClick={() => press('lock')}
-                >
-                  <Lock size={16} />
-                </button>
-              </Tip>
-            </>
-          )}
-          {onAttach && (
-            <>
-              {state.touch && <ControlSeparator />}
-              <AttachImageButton
-                label={t('panel.device.attach')}
-                testId="simulator-attach"
-                size="normal"
-                take={async () =>
-                  screenAttachment(
-                    await window.api.simulator.screenshot(conversationId),
-                    t('simulator.title', { name: state.device?.name ?? '' }).trim()
-                  )
-                }
-                onAttach={onAttach}
-              />
-            </>
-          )}
-        </DeviceControls>
+                  {picture}
+                </div>
+                {chassis.homeButton && (
+                  <button
+                    type="button"
+                    className="simulator-home"
+                    aria-label={t('panel.device.home')}
+                    style={{
+                      width: homeSize * scale,
+                      height: homeSize * scale,
+                      bottom: ((chassis.top - homeSize) / 2) * scale
+                    }}
+                    onClick={() => press('home')}
+                  />
+                )}
+              </div>
+            ) : (
+              picture
+            )}
+          </div>
+          <DeviceControls testId="simulator-controls" ref={controls}>
+            {state.touch && (
+              <>
+                <Tip label={t('panel.device.home')}>
+                  <button
+                    className="icon-button"
+                    aria-label={t('panel.device.home')}
+                    onClick={() => press('home')}
+                  >
+                    <Circle size={16} />
+                  </button>
+                </Tip>
+                <Tip label={t('simulator.lock')}>
+                  <button
+                    className="icon-button"
+                    aria-label={t('simulator.lock')}
+                    onClick={() => press('lock')}
+                  >
+                    <Lock size={16} />
+                  </button>
+                </Tip>
+              </>
+            )}
+            {onAttach && (
+              <>
+                {state.touch && <ControlSeparator />}
+                <AttachImageButton
+                  label={t('panel.device.attach')}
+                  testId="simulator-attach"
+                  size="normal"
+                  take={async () =>
+                    screenAttachment(
+                      await window.api.simulator.screenshot(conversationId),
+                      t('simulator.title', { name: state.device?.name ?? '' }).trim()
+                    )
+                  }
+                  onAttach={onAttach}
+                />
+              </>
+            )}
+          </DeviceControls>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

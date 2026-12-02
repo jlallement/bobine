@@ -494,3 +494,19 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   lu à la demande ; une demande arrivée pendant un arrêt ne relançait pas `simctl boot` (appareil
   vu « Booted » avant son extinction) — relu au lancement. Journal ouvert sans suivre les liens
   (`O_NOFOLLOW`, mode 600).
+- 2026-12-02 — **Incrément 2 (panneau vide, choix, « Démarrer », démarrage et « Arrêter »)** :
+  `DeviceStarter.tsx` (choix, démarrage ; relecture de l'état toutes les 3 s fenêtre visible ;
+  catalogue relu à l'ouverture du sélecteur et au retour de la fenêtre), `DevicePicker.tsx`
+  (Radix, groupes par runtime, nom accessible « libellé : valeur »), `device-starter.ts` (vue,
+  groupes, appareil proposé), `device-starter.css` ; branché dans `SimulatorTab` et `AndroidTab`
+  (un démarrage prime sur « Booted » / `device`, C6) ; région annoncée gardée par l'onglet, focus
+  rendu à la première commande de l'appareil quand il arrive (le bouton du nom vient à
+  l'incrément 4). Textes `deviceStart.*` ; anciens `simulator.none`, `simulator.shutdown`,
+  `android.none` retirés de l'affichage. E2e `demarrer-appareil` (faux `xcrun` à état, faux
+  `xcode-select`, faux SDK et AVD) ; outils neutres complétés (`BOBINE_XCODE_SELECT`,
+  `BOBINE_XCODE_SEARCH`, `ANDROID_AVD_HOME`, `BOBINE_ANDROID_STUDIO`, `list runtimes`).
+  - **Défauts trouvés par les preuves** : la zone ne prenait pas la largeur du panneau (corps en
+    rangée flex : sélecteur à 183 px) ; le menu dépassait de 14 px la place de Radix et passait à
+    10 px du bas d'une fenêtre basse (`box-sizing`). Corrigés.
+  - **Reste aux incréments suivants** : délai, échec, outils absents (3) ; bouton du nom, bandeau
+    d'échec d'un autre appareil, ligne pour l'agent (4). D'ici là, ces états tombent sur le choix.

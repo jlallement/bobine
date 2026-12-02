@@ -1,0 +1,316 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FEATURES, L, root, check, withApp } from '../lib.mjs'
+
+/**
+ * Démarrer un appareil depuis le panneau (fiche 324), sans vrai simulateur ni émulateur : un faux
+ * `xcrun` dont `simctl boot` fait passer un fichier d'état à « Booted » après une seconde et demie
+ * (`bootstatus` l'attend), un faux `xcode-select`, et un faux SDK Android dont `emulator -avd`
+ * écrit un marqueur que le faux `adb` lit, puis s'arrête seul (rien ne survit à la suite).
+ * L'onglet est ouvert par le menu « + » du panneau : l'agent ne fait rien.
+ */
+export async function demarrerAppareilSuite(scheme) {
+  console.log(`\n— Démarrer un appareil depuis le panneau (${scheme})`)
+  const workspace = mkdtempSync(join(tmpdir(), 'bob-e2e-demarrer-'))
+  const bin = mkdtempSync(join(tmpdir(), 'bob-e2e-demarrer-bin-'))
+  const jpeg = join(root, 'e2e/fixtures/simulateur.jpg')
+  const log = join(bin, 'appels.log')
+  const developer = join(bin, 'Xcode.app', 'Contents', 'Developer')
+  mkdirSync(developer, { recursive: true })
+  writeFileSync(join(bin, 'etat-U2'), 'Shutdown')
+  const device = (udid, name, type) =>
+    `{"udid":"${udid}","name":"${name}","state":"'"$(cat '${bin}/etat-${udid}' 2>/dev/null || echo Shutdown)"'","isAvailable":true,"deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.${type}"}`
+  const program = (name, script) => {
+    writeFileSync(join(bin, name), script)
+    chmodSync(join(bin, name), 0o755)
+  }
+  program('xcode-select', `#!/bin/sh\necho '${developer}'\n`)
+  program(
+    'xcrun',
+    `#!/bin/sh
+echo "xcrun $*" >> '${log}'
+case "$2" in
+  list)
+    if [ "$3" = runtimes ]; then
+      echo '{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-5","platform":"iOS","name":"iOS 26.5","isAvailable":true}]}'
+    else
+      echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')}]}}'
+    fi ;;
+  boot) echo Booting > '${bin}'/etat-"$3"; (sleep 1.5; echo Booted > '${bin}'/etat-"$3") >/dev/null 2>&1 & ;;
+  bootstatus) [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booted ] || { sleep 0.3; exit 1; } ;;
+  shutdown) echo Shutdown > '${bin}'/etat-"$3" ;;
+  io) for last; do :; done; cp '${jpeg}' "$last" ;;
+esac
+exit 0
+`
+  )
+  const calls = () => {
+    try {
+      return readFileSync(log, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  const startTab = async (ui, tab) => {
+    await ui.send('/scenario echo Bonjour')
+    await ui.ready()
+    if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
+    await ui.click(ui.$('panel-more'))
+    await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
+    await ui.click(`${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=${tab}]')`)
+    await ui.waitFor(`!!${ui.$('device-start-button')}`, 10_000)
+  }
+  const flat = (expression) => `(${expression}).replace(/\\s+/g, ' ')`
+  /**
+   * Preuves de la liste de contrôle (I1, I2, I3, I11) sur l'état « choix » : thème Aurore du même
+   * mode, fenêtre à 820, 760 et 640 px, panneau à 340 px, menu de six choix en bas d'une fenêtre
+   * basse, bords mesurés.
+   */
+  const proofs = async (ui, scheme) => {
+    const palette = scheme === 'dark' ? 'auroraNight' : 'aurora'
+    const key = scheme === 'dark' ? 'darkTheme' : 'lightTheme'
+    await ui.ev(`window.api.settings.setPreferences({ ${key}: '${palette}' }).then(() => true)`)
+    await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+    await ui.shot(`324-choix-${palette}`)
+    await ui.ev(`window.api.settings.setPreferences({ ${key}: '${scheme}' }).then(() => true)`)
+    await ui.waitFor(`!document.documentElement.dataset.palette`)
+    const edges = () =>
+      ui.ev(`(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect()
+        const p = box('[data-testid=device-start-picker]'), b = box('[data-testid=device-start-button]')
+        const t = box('[data-testid=device-start] .side-panel-empty-title'), z = box('[data-testid=device-start]')
+        const panel = box('[data-testid=side-panel]')
+        return { picker: [Math.round(p.left), Math.round(p.right)], pickerCenter: (p.left + p.right) / 2,
+          buttonCenter: (b.left + b.right) / 2, titleCenter: (t.left + t.right) / 2,
+          zoneCenter: (z.left + z.right) / 2, inside: p.left >= panel.left && p.right <= panel.right,
+          panel: Math.round(panel.width) }
+      })()`)
+    const measured = await edges()
+    check(
+      Math.abs(measured.pickerCenter - measured.buttonCenter) < 1 &&
+        Math.abs(measured.pickerCenter - measured.titleCenter) < 1 &&
+        Math.abs(measured.pickerCenter - measured.zoneCenter) < 1,
+      `alignement : sélecteur, bouton et titre sur le même axe (x ${JSON.stringify(measured)})`
+    )
+    for (const width of [820, 760, 640]) {
+      await ui.viewport(width)
+      const at = await ui.ev(`!!${ui.$('side-panel')}`)
+      if (at) {
+        const m = await edges()
+        check(
+          m.inside,
+          `fenêtre à ${width} px : le sélecteur tient dans le panneau (${JSON.stringify(m)})`
+        )
+      }
+      await ui.shot(`324-choix-${width}`)
+    }
+    await ui.viewport()
+    // Panneau à 340 px : la poignée glissée de 20 px vers la gauche (320 par défaut). La place
+    // se compte sur la vraie fenêtre : la barre latérale est masquée le temps de la capture.
+    await ui.click(ui.$('sidebar-hide'))
+    const handle = await ui.ev(
+      `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+    )
+    // Largeur = fenêtre − abscisse du pointeur (`SidePanel`) : on relâche à `innerWidth − 340`.
+    await ui.drag(handle, { x: (await ui.ev('innerWidth')) - 340, y: handle.y })
+    const panelWidth = `${ui.$('side-panel')}.getBoundingClientRect().width`
+    await ui.waitFor(`Math.abs(${panelWidth} - 340) <= 2`).catch(() => {})
+    check(
+      Math.abs((await ui.ev(panelWidth)) - 340) <= 2,
+      `panneau à 340 px (${await ui.ev(panelWidth)} px, poignée ${JSON.stringify(handle)}, fenêtre ${await ui.ev('innerWidth')})`
+    )
+    await ui.shot('324-choix-p340')
+    await ui.click(`document.querySelector('[aria-label="${L('app.showSidebar')}"]')`)
+    await ui.waitFor(`!!${ui.$('sidebar-hide')}`)
+    // Fenêtre basse : le menu de six choix s'ouvre du côté où il y a la place, borné, défilant.
+    await ui.viewport(1280, 420)
+    await ui.click(ui.$('device-start-picker'))
+    await ui.waitFor(`!!${ui.$('device-start-menu')}`)
+    const menu = await ui.ev(`(() => {
+      const m = document.querySelector('[data-testid=device-start-menu]').getBoundingClientRect()
+      return { top: m.top, bottom: m.bottom, height: innerHeight, scroll: document.querySelector('[data-testid=device-start-menu]').scrollHeight > document.querySelector('[data-testid=device-start-menu]').clientHeight }
+    })()`)
+    check(
+      menu.top >= 12 && menu.bottom <= menu.height - 12,
+      `menu en fenêtre basse : à 12 px au moins des bords (${JSON.stringify(menu)})`
+    )
+    await ui.shot('324-choix-menu-bas')
+    await ui.key('Escape')
+    await ui.viewport()
+  }
+  try {
+    if (FEATURES.simulator) {
+      await withApp(
+        scheme,
+        async (ui) => {
+          await ui.ready()
+          await startTab(ui, 'simulator')
+          const zone = ui.$('device-start')
+          const picker = ui.$('device-start-picker')
+          check(
+            (await ui.ev(flat(`${zone}.innerText`))).includes(L('deviceStart.noSimulator')) &&
+              // Proposé d'office : le premier iPhone du runtime le plus récent, par nom (C4).
+              (await ui.ev(`${picker}.innerText`)).includes('iPhone 16e') &&
+              (await ui.ev(`${zone}.querySelectorAll('.btn.primary').length`)) === 1,
+            'onglet iOS vide : titre, sélecteur, un seul bouton plein « Démarrer »'
+          )
+          await ui.shot('324-choix')
+          await proofs(ui, scheme)
+          // Sélecteur au clavier : ouvert, flèches, Entrée choisit, focus rendu au sélecteur.
+          await ui.ev(`${picker}.focus()`)
+          await ui.press('Enter')
+          await ui.waitFor(`!!${ui.$('device-start-menu')}`)
+          await ui.shot('324-choix-menu')
+          check(
+            await ui.ev(
+              `${ui.$('device-start-menu')}.innerText.includes('iOS 26.5') && ${ui.$('device-start-menu')}.querySelectorAll('[role=menuitemradio]').length === 6`
+            ),
+            'menu : groupe du runtime, six simulateurs, iPhone puis iPad'
+          )
+          // Le menu s'ouvre sur le choix coché (iPhone 16e) : ↓ ↓ va à « iPhone 17 Pro ».
+          await ui.arrow('ArrowDown')
+          await ui.arrow('ArrowDown')
+          await ui.waitFor(`document.activeElement === ${ui.$('device-start-choice-U2')}`)
+          await ui.enter()
+          await ui.waitFor(`!${ui.$('device-start-menu')}`)
+          // Radix rend le focus au bouton à la fermeture du menu, une image plus tard.
+          await ui.waitFor(`document.activeElement === ${picker}`, 2000).catch(() => {})
+          const focused = await ui.ev(
+            `document.activeElement?.dataset?.testid ?? document.activeElement?.tagName`
+          )
+          check(
+            focused === 'device-start-picker' &&
+              (await ui.ev(`${picker}.innerText`)).includes('iPhone 17 Pro'),
+            `Entrée choisit « iPhone 17 Pro » ; focus rendu au sélecteur (focus : ${focused})`
+          )
+          // « Démarrer » au clavier : le démarrage s'affiche, focus sur « Arrêter ».
+          await ui.ev(`${ui.$('device-start-button')}.focus()`)
+          await ui.enter()
+          await ui.waitFor(`!!${ui.$('device-start-stop')}`)
+          check(
+            (await ui.ev(flat(`${zone}.innerText`))).includes(
+              L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
+            ) && (await ui.ev(`document.activeElement === ${ui.$('device-start-stop')}`)),
+            'démarrage : titre, temps écoulé, focus sur « Arrêter »'
+          )
+          await ui.shot('324-demarrage')
+          check(calls().includes('xcrun simctl boot U2'), '`simctl boot` demandé pour U2')
+          // Aller-retour Session → iOS pendant le démarrage : même état, le temps a avancé (C9).
+          await ui.click(
+            `document.querySelector('.side-panel-tab[data-tab=session] .side-panel-tab-main')`
+          )
+          await ui.waitFor(`!${ui.$('device-start')}`)
+          await ui.click(
+            `document.querySelector('.side-panel-tab[data-tab=simulator] .side-panel-tab-main')`
+          )
+          await ui.waitFor(`!!${ui.$('device-start-stop')} || !!${ui.$('simulator-tab')}`)
+          if (await ui.ev(`!!${ui.$('device-start-stop')}`)) {
+            check(
+              (await ui.ev(flat(`${zone}.innerText`))).includes(
+                L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
+              ),
+              'aller-retour d’onglet pendant le démarrage : le même démarrage est montré'
+            )
+            await ui.shot('324-demarrage-aller-retour')
+          }
+          // Prêt : l'écran arrive sans autre clic, et c'est annoncé.
+          await ui.waitFor(`!!${ui.$('simulator-tab')}`, 15_000)
+          await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 15_000)
+          check(
+            (await ui.ev(flat(`${ui.$('device-start-announce')}.textContent`))).includes(
+              L('deviceStart.announce.ready', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
+            ),
+            'prêt : l’écran remplace l’état vide, « est prêt » annoncé'
+          )
+          await ui.shot('324-pret')
+          check(
+            (
+              await ui.ev(`${ui.$('simulator-tab')}.querySelector('.simulator-name').innerText`)
+            ).startsWith('iPhone 17 Pro'),
+            'mêmes noms : « iPhone 17 Pro » dans le sélecteur, le titre du démarrage et la barre'
+          )
+        },
+        undefined,
+        'demo',
+        {
+          BOBINE_WORKSPACE: workspace,
+          BOBINE_XCRUN: join(bin, 'xcrun'),
+          BOBINE_XCODE_SELECT: join(bin, 'xcode-select'),
+          BOBINE_XCODE_SEARCH: ''
+        }
+      )
+    }
+    // Android, partout : AVD nommé par Android Studio (config.ini), émulateur lancé puis prêt.
+    const sdk = join(bin, 'sdk')
+    const avdHome = join(bin, 'avd')
+    mkdirSync(join(sdk, 'platform-tools'), { recursive: true })
+    mkdirSync(join(sdk, 'emulator'), { recursive: true })
+    mkdirSync(join(avdHome, 'Pixel_E2E.avd'), { recursive: true })
+    writeFileSync(join(avdHome, 'Pixel_E2E.ini'), `path=${join(avdHome, 'Pixel_E2E.avd')}\n`)
+    writeFileSync(
+      join(avdHome, 'Pixel_E2E.avd', 'config.ini'),
+      'avd.ini.displayname=Pixel E2E API 37\n'
+    )
+    const marker = join(bin, 'emulateur-lance')
+    program(
+      'sdk/emulator/emulator',
+      `#!/bin/sh
+if [ "$1" = -list-avds ]; then echo Pixel_E2E; exit 0; fi
+echo "emulator $*" >> '${log}'
+echo lance > '${marker}'
+# S'arrête seul, après « prêt » : rien ne survit à la suite.
+sleep 4
+`
+    )
+    program(
+      'sdk/platform-tools/adb',
+      `#!/bin/sh
+[ "$1" = "-s" ] && shift 2
+case "$*" in
+  "devices -l")
+    printf 'List of devices attached\n'
+    [ -f '${marker}' ] && printf 'emulator-5554\tdevice model:sdk_gphone64\n' ;;
+  "emu avd name") printf 'Pixel_E2E\nOK\n' ;;
+  "shell getprop sys.boot_completed") echo 1 ;;
+  "shell wm size") echo "Physical size: 1080x2400" ;;
+  "shell wm density") echo "Physical density: 420" ;;
+esac
+exit 0
+`
+    )
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await startTab(ui, 'android')
+        const zone = ui.$('device-start')
+        check(
+          (await ui.ev(flat(`${zone}.innerText`))).includes(L('deviceStart.noAndroid')) &&
+            (await ui.ev(`${ui.$('device-start-picker')}.innerText`)).includes('Pixel E2E API 37'),
+          'onglet Android vide : titre, AVD sous son nom d’Android Studio'
+        )
+        await ui.shot('324-android-choix')
+        await ui.click(ui.$('device-start-button'))
+        await ui.waitFor(`!!${ui.$('device-start-stop')}`)
+        await ui.shot('324-android-demarrage')
+        await ui.waitFor(`!${ui.$('device-start')}`, 15_000)
+        check(
+          calls().includes('emulator -avd Pixel_E2E -no-window -no-audio -no-boot-anim'),
+          'émulateur lancé sans fenêtre, puis l’onglet passe à l’appareil'
+        )
+      },
+      undefined,
+      'demo',
+      {
+        BOBINE_WORKSPACE: workspace,
+        ANDROID_HOME: sdk,
+        ANDROID_SDK_ROOT: sdk,
+        ANDROID_AVD_HOME: avdHome
+      }
+    )
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+    rmSync(bin, { recursive: true, force: true })
+  }
+}

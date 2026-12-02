@@ -1,0 +1,149 @@
+/*
+ * Démarrer un appareil depuis le panneau (fiche 324) : l'état vide des onglets iOS et Android, sur
+ * les jetons et les classes de l'app (`side-panel-empty`, `btn`, `menu`, `spin`). Maquette validée
+ * par Jérôme le 2026-12-02 : `demarrer-appareil-maquette/device-start.css`.
+ */
+
+/* Dans le corps sans marge du panneau (une rangée flex) : toute la largeur, comme l'onglet. */
+.device-start-zone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Pastille : accent quand le vide invite à démarrer ; grise (outil absent, délai) ; rouge pâle
+   pour un échec, le seul danger réel. */
+.device-start.ds-neutral > svg:first-child {
+  background: color-mix(in srgb, var(--muted) 12%, var(--surface));
+  color: var(--muted);
+}
+
+.device-start.ds-err > svg:first-child {
+  background: color-mix(in srgb, var(--err) 12%, var(--surface));
+  color: var(--err);
+}
+
+/* Une colonne de 280 px pour tout : phrase, sélecteur, commande, journal. */
+.device-start > p {
+  max-width: 280px;
+}
+
+.ds-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 280px;
+  margin-top: 8px;
+}
+
+/* Sélecteur : bouton contour pleine largeur, nom puis runtime en gris (le runtime passe à la ligne
+   avant que le nom soit coupé). */
+.ds-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.ds-select:hover,
+.ds-select[data-state='open'] {
+  background: var(--surface-2);
+}
+
+.ds-select-icon,
+.ds-select-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.ds-select-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  align-items: baseline;
+}
+
+.ds-select-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.ds-select-sub {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ds-main {
+  align-self: center;
+}
+
+/* Menu du sélecteur : à la largeur du bouton (Radix), hauteur bornée, défilement. La hauteur
+   compte la marge intérieure et le bord : sans cela, le menu dépassait de 14 px la place laissée
+   par Radix et passait à moins de 12 px du bas d'une fenêtre basse (I3). */
+.menu.ds-menu {
+  box-sizing: border-box;
+  min-width: 0;
+  /* La place donnée par Radix part du bouton, sans l'écart de 6 px (`sideOffset`) : retiré ici,
+     pour garder les 12 px du bord (relevé : 10,7 px sans lui). */
+  max-height: min(320px, calc(var(--radix-dropdown-menu-content-available-height, 326px) - 6px));
+}
+
+.ds-check-room {
+  width: 15px;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ds-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.ds-progress .spin {
+  color: var(--accent);
+}
+
+.ds-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-progress .spin {
+    animation: none;
+  }
+}
+
+.ds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ds-error {
+  color: var(--err);
+}

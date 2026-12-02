@@ -16,7 +16,7 @@ import type { PanelTab } from '@shared/panel'
 type IconProps = Pick<LucideProps, 'size' | 'className'>
 
 /** Contour d'une pomme, au trait des icônes Lucide (qui n'ont pas d'icônes de marque). */
-function AppleIcon({ size = 24, className }: IconProps) {
+export function AppleIcon({ size = 24, className }: IconProps) {
   return (
     <svg
       width={size}
@@ -37,7 +37,7 @@ function AppleIcon({ size = 24, className }: IconProps) {
 }
 
 /** Tête du robot Android, au même trait. */
-function AndroidIcon({ size = 24, className }: IconProps) {
+export function AndroidIcon({ size = 24, className }: IconProps) {
   return (
     <svg
       width={size}

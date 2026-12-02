@@ -1,7 +1,8 @@
 import { ChevronLeft, Circle, Smartphone, Square } from 'lucide-react'
 import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
 import type { AndroidState } from '@shared/android'
 import { androidChassis, type Rect, type SideKey } from '../../android-chassis'
 import { useDeviceRoom } from '../../device-room'
@@ -51,10 +52,20 @@ export function AndroidTab({
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const busy = useRef(false)
-  const ready = state?.device?.state === 'device'
+  // Un démarrage en cours prime sur l'appareil vu par `adb` avant la fin du démarrage (C6).
+  const booting =
+    !!state?.boot &&
+    state.boot.status !== 'failed' &&
+    (!state.device || state.device.name === state.boot.id)
+  const ready = state?.device?.state === 'device' && !booting
   const serial = state?.device?.serial
   // Place disponible pour le cadre, suivie quand le panneau change de taille.
   const room = useDeviceRoom(area, ready, controls)
+  // Démarrage depuis l'onglet (fiche 324) : annonce et focus quand l'appareil arrive.
+  const handoff = useStarterHandoff(state?.boot, !ready, controls)
+  const refresh = useCallback(() => {
+    void window.api.android.getState(conversationId).then(setState)
+  }, [conversationId])
   // `screenrecord` garde la taille de son départ : la vidéo repart quand l'écran tourne.
   const orientation = state?.screen
     ? `${state.screen.width}x${state.screen.height}@${state.rotation ?? 0}`
@@ -220,15 +231,32 @@ export function AndroidTab({
       </div>
     )
   }
-  if (!state.device || !ready) {
+  const announce = (
+    <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
+      {handoff.announce}
+    </span>
+  )
+  if (!state.device || booting) {
+    return (
+      <>
+        {announce}
+        <DeviceStarter
+          kind="android"
+          conversationId={conversationId}
+          boot={state.boot}
+          stopped={state.avd}
+          refresh={refresh}
+          onAnnounce={handoff.setAnnounce}
+          focusInsideRef={handoff.focusInsideRef}
+        />
+      </>
+    )
+  }
+  if (!ready) {
     return (
       <div className="side-panel-empty" data-testid="android-empty">
         <Smartphone size={22} />
-        <p>
-          {state.device
-            ? t('android.notReady', { name: state.device.name, state: state.device.state })
-            : t('android.none')}
-        </p>
+        <p>{t('android.notReady', { name: state.device.name, state: state.device.state })}</p>
       </div>
     )
   }
@@ -248,152 +276,155 @@ export function AndroidTab({
     </>
   )
   return (
-    <div className="simulator-tab" data-testid="android-tab">
-      <div className="simulator-bar">
-        <span className="simulator-name" title={state.device.serial}>
-          {state.device.name} <span>{state.device.serial}</span>
-        </span>
-        {showVideo && (
-          <span className="simulator-live" data-testid="android-live">
-            {t('panel.device.live')}
+    <>
+      {announce}
+      <div className="simulator-tab" data-testid="android-tab">
+        <div className="simulator-bar">
+          <span className="simulator-name" title={state.device.serial}>
+            {state.device.name} <span>{state.device.serial}</span>
           </span>
-        )}
-        {showVideo && fps !== null && (
-          <span className="simulator-name" title={t('android.fps')} data-testid="android-fps">
-            <span>{t('panel.device.fps', { fps })}</span>
-          </span>
-        )}
-        <span className="grow" />
-        {chassis && screen && (
-          <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="android-zoom" />
-        )}
-      </div>
-      {error && (
-        <div className="browser-error" role="alert" data-testid="android-error">
-          {error}
+          {showVideo && (
+            <span className="simulator-live" data-testid="android-live">
+              {t('panel.device.live')}
+            </span>
+          )}
+          {showVideo && fps !== null && (
+            <span className="simulator-name" title={t('android.fps')} data-testid="android-fps">
+              <span>{t('panel.device.fps', { fps })}</span>
+            </span>
+          )}
+          <span className="grow" />
+          {chassis && screen && (
+            <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="android-zoom" />
+          )}
         </div>
-      )}
-      {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
-      <div className="simulator-screen" ref={area}>
-        <div
-          className={`device-stage${chassis && screen && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}
-          ref={stage}
-          data-testid="android-stage"
-        >
-          {chassis && screen && scale > 0 ? (
-            <div
-              className="android-device-box"
-              style={{
-                width: (chassis.width + 2 * chassis.overhang) * scale,
-                height: (chassis.height + 2 * chassis.overhang) * scale
-              }}
-            >
-              {chassis.buttons.map((button) => (
-                <Tip key={button.key} label={t(SIDE_LABEL[button.key])}>
-                  <button
-                    type="button"
-                    className="android-side-button"
-                    aria-label={t(SIDE_LABEL[button.key])}
-                    style={place(button.rect, scale, chassis.overhang)}
-                    onClick={() => press(button.key)}
-                    data-testid={`android-${button.key}`}
-                  />
-                </Tip>
-              ))}
+        {error && (
+          <div className="browser-error" role="alert" data-testid="android-error">
+            {error}
+          </div>
+        )}
+        {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
+        <div className="simulator-screen" ref={area}>
+          <div
+            className={`device-stage${chassis && screen && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}
+            ref={stage}
+            data-testid="android-stage"
+          >
+            {chassis && screen && scale > 0 ? (
               <div
-                className="android-device"
+                className="android-device-box"
                 style={{
-                  ...place(
-                    { x: 0, y: 0, width: chassis.width, height: chassis.height },
-                    scale,
-                    chassis.overhang
-                  ),
-                  borderRadius: (chassis.radius + chassis.bezel + chassis.rim) * scale
+                  width: (chassis.width + 2 * chassis.overhang) * scale,
+                  height: (chassis.height + 2 * chassis.overhang) * scale
                 }}
-                data-testid="android-device"
-                data-kind={chassis.kind}
-                data-rotation={state.rotation ?? 0}
               >
+                {chassis.buttons.map((button) => (
+                  <Tip key={button.key} label={t(SIDE_LABEL[button.key])}>
+                    <button
+                      type="button"
+                      className="android-side-button"
+                      aria-label={t(SIDE_LABEL[button.key])}
+                      style={place(button.rect, scale, chassis.overhang)}
+                      onClick={() => press(button.key)}
+                      data-testid={`android-${button.key}`}
+                    />
+                  </Tip>
+                ))}
                 <div
-                  className="android-bezel"
+                  className="android-device"
                   style={{
-                    inset: chassis.rim * scale,
-                    borderRadius: (chassis.radius + chassis.bezel) * scale
+                    ...place(
+                      { x: 0, y: 0, width: chassis.width, height: chassis.height },
+                      scale,
+                      chassis.overhang
+                    ),
+                    borderRadius: (chassis.radius + chassis.bezel + chassis.rim) * scale
                   }}
-                />
-                <div
-                  className="android-display touchable"
-                  style={{
-                    left: (chassis.bezel + chassis.rim) * scale,
-                    top: (chassis.bezel + chassis.rim) * scale,
-                    width: screen.width * scale,
-                    height: screen.height * scale,
-                    borderRadius: chassis.radius * scale
-                  }}
-                  {...gestures}
-                  data-testid="android-display"
+                  data-testid="android-device"
+                  data-kind={chassis.kind}
+                  data-rotation={state.rotation ?? 0}
                 >
-                  {picture}
+                  <div
+                    className="android-bezel"
+                    style={{
+                      inset: chassis.rim * scale,
+                      borderRadius: (chassis.radius + chassis.bezel) * scale
+                    }}
+                  />
+                  <div
+                    className="android-display touchable"
+                    style={{
+                      left: (chassis.bezel + chassis.rim) * scale,
+                      top: (chassis.bezel + chassis.rim) * scale,
+                      width: screen.width * scale,
+                      height: screen.height * scale,
+                      borderRadius: chassis.radius * scale
+                    }}
+                    {...gestures}
+                    data-testid="android-display"
+                  >
+                    {picture}
+                  </div>
+                  <div
+                    className="android-camera"
+                    style={place(chassis.camera, scale, 0)}
+                    data-testid="android-camera"
+                  />
                 </div>
-                <div
-                  className="android-camera"
-                  style={place(chassis.camera, scale, 0)}
-                  data-testid="android-camera"
-                />
               </div>
-            </div>
-          ) : (
-            picture
-          )}
+            ) : (
+              picture
+            )}
+          </div>
+          <DeviceControls testId="android-controls" ref={controls}>
+            <Tip label={t('android.back')}>
+              <button
+                className="icon-button"
+                aria-label={t('android.back')}
+                onClick={() => press('back')}
+              >
+                <ChevronLeft size={19} />
+              </button>
+            </Tip>
+            <Tip label={t('panel.device.home')}>
+              <button
+                className="icon-button"
+                aria-label={t('panel.device.home')}
+                onClick={() => press('home')}
+              >
+                <Circle size={16} />
+              </button>
+            </Tip>
+            <Tip label={t('android.recents')}>
+              <button
+                className="icon-button"
+                aria-label={t('android.recents')}
+                onClick={() => press('recents')}
+              >
+                <Square size={15} />
+              </button>
+            </Tip>
+            {onAttach && (
+              <>
+                <ControlSeparator />
+                <AttachImageButton
+                  label={t('panel.device.attach')}
+                  testId="android-attach"
+                  size="normal"
+                  take={async () =>
+                    screenAttachment(
+                      await window.api.android.screenshot(conversationId),
+                      t('android.title', { name: state.device?.name ?? '' }).trim()
+                    )
+                  }
+                  onAttach={onAttach}
+                />
+              </>
+            )}
+          </DeviceControls>
         </div>
-        <DeviceControls testId="android-controls" ref={controls}>
-          <Tip label={t('android.back')}>
-            <button
-              className="icon-button"
-              aria-label={t('android.back')}
-              onClick={() => press('back')}
-            >
-              <ChevronLeft size={19} />
-            </button>
-          </Tip>
-          <Tip label={t('panel.device.home')}>
-            <button
-              className="icon-button"
-              aria-label={t('panel.device.home')}
-              onClick={() => press('home')}
-            >
-              <Circle size={16} />
-            </button>
-          </Tip>
-          <Tip label={t('android.recents')}>
-            <button
-              className="icon-button"
-              aria-label={t('android.recents')}
-              onClick={() => press('recents')}
-            >
-              <Square size={15} />
-            </button>
-          </Tip>
-          {onAttach && (
-            <>
-              <ControlSeparator />
-              <AttachImageButton
-                label={t('panel.device.attach')}
-                testId="android-attach"
-                size="normal"
-                take={async () =>
-                  screenAttachment(
-                    await window.api.android.screenshot(conversationId),
-                    t('android.title', { name: state.device?.name ?? '' }).trim()
-                  )
-                }
-                onAttach={onAttach}
-              />
-            </>
-          )}
-        </DeviceControls>
       </div>
-    </div>
+    </>
   )
 }
 
