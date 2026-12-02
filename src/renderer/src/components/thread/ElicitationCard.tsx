@@ -301,8 +301,11 @@ function Field({
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
           />
-          {label}
-          {required && <span className="required">*</span>}
+          {/* L'astérisque collé au libellé, comme au-dessus d'un champ (pas l'écart de la case). */}
+          <span>
+            {label}
+            {required && <span className="required">*</span>}
+          </span>
         </label>
       )
     case 'array':
