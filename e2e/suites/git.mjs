@@ -104,6 +104,48 @@ export async function gitSuite(scheme) {
           'vue Git hors worktree : rien de coché, sections par état, sans PR ni fusion'
         )
         await ui.shot('312-git-rien-coche')
+        // Largeurs étroites (revue du 316 : « Tout cocher » sortait de 11 px à 760 px) : à 760 et
+        // 820 px de fenêtre, puis panneau à sa largeur minimale, rien ne sort de l'onglet.
+        const inside = async (when) => {
+          const out = await ui.ev(`(() => {
+            const tab = document.querySelector('[data-testid=changes-tab]')
+            const box = tab.getBoundingClientRect()
+            return [...tab.querySelectorAll('*')]
+              .filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().right > box.right + 1)
+              .slice(0, 5)
+              .map((e) => e.dataset.testid || e.getAttribute('class') || e.tagName)
+          })()`)
+          check(
+            out.length === 0,
+            `vue Git, ${when} : rien ne sort du panneau (${JSON.stringify(out)})`
+          )
+        }
+        for (const width of [760, 820]) {
+          await ui.viewport(width, 900)
+          // Le panneau a pu se replier faute de place : rouvert, sur la vue Git.
+          if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('changes-toggle'))
+          await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+          if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
+          await ui.waitFor(`!!${ui.$('git-check-shown')}`)
+          await inside(`fenêtre de ${width} px`)
+          await ui.shot(`312-git-${width}`)
+        }
+        await ui.viewport()
+        if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('changes-toggle'))
+        await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+        if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(`!!${ui.$('git-view')}`)
+        const grip = await ui.ev(
+          `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+        )
+        await ui.drag(grip, { x: grip.x + 900, y: grip.y })
+        await ui.waitFor(`${ui.$('side-panel')}.getBoundingClientRect().width < 290`)
+        await inside('panneau à sa largeur minimale')
+        await ui.shot('312-git-panneau-min')
+        const back = await ui.ev(
+          `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+        )
+        await ui.drag(back, { x: grip.x, y: back.y })
         // « Tout cocher » visible (décision du 2026-12-01) : ce qui est affiché, puis « Tout décocher ».
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => r.querySelector('input').checked)`)
