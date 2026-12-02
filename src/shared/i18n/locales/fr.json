@@ -5714,25 +5714,25 @@
     "try": "Essayer",
     "learn": "Voir comment",
     "roundtable": {
-      "text": "Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse."
+      "text": "Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse"
     },
     "review": {
-      "text": "Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)."
+      "text": "Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)"
     },
     "restart": {
-      "text": "Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche."
+      "text": "Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche"
     },
     "quick": {
-      "text": "Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app."
+      "text": "Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app"
     },
     "help": {
-      "text": "Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>."
+      "text": "Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>"
     },
     "annotate": {
-      "text": "Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture."
+      "text": "Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture"
     },
     "device": {
-      "text": "Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème."
+      "text": "Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème"
     }
   },
   "homeAway": {

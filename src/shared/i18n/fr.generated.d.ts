@@ -5530,23 +5530,23 @@ export type FrResources = {
     readonly try: 'Essayer'
     readonly learn: 'Voir comment'
     readonly roundtable: {
-      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse.'
+      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse'
     }
     readonly review: {
-      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>).'
+      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)'
     }
     readonly restart: {
-      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche.'
+      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche'
     }
     readonly quick: {
-      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app.'
+      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app'
     }
-    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>.' }
+    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>' }
     readonly annotate: {
-      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture.'
+      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture'
     }
     readonly device: {
-      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème.'
+      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème'
     }
   }
   readonly homeAway: {

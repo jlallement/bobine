@@ -1,3 +1,4 @@
+import { resources } from '@shared/i18n'
 /**
  * Accueil (fiche 306) : astuce du jour et « Pendant votre absence ». Apparition, disparition,
  * « Essayer » qui fait la chose, liens qui ouvrent la bonne conversation, accessibilité (une note,
@@ -331,5 +332,17 @@ describe('« Pendant votre absence »', () => {
     render(<>{result.current.away}</>)
     fireEvent.click(screen.getByTestId('home-away-link'))
     expect(select).toHaveBeenCalledWith('a')
+  })
+})
+
+describe('astuce du jour : une seule ponctuation avant « · Essayer » (revue UI, chasse 1.4)', () => {
+  it('aucun texte d’astuce ne finit par un point', () => {
+    for (const language of ['fr', 'en'] as const) {
+      const tips = resources[language].translation.homeTip as Record<string, unknown>
+      for (const [id, tip] of Object.entries(tips)) {
+        if (typeof tip !== 'object' || tip === null || !('text' in tip)) continue
+        expect([language, id, String(tip.text).endsWith('.')]).toEqual([language, id, false])
+      }
+    }
   })
 })
