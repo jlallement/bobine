@@ -39,6 +39,7 @@ export function PushRow({
   step,
   blocked,
   locked = false,
+  undoable = false,
   handoff,
   onPush,
   onPublish
@@ -49,6 +50,8 @@ export function PushRow({
   blocked?: string | undefined
   /** Un commit ou « Défaire » en cours (revue B, 2) : bouton grisé. */
   locked?: boolean
+  /** « Défaire » est montré : la poussée le retirera, c'est dit (chasse 1.4, F7) ; sinon, rien. */
+  undoable?: boolean
   handoff: Handoff
   onPush: () => void
   onPublish: (confirmed: boolean) => void
@@ -108,7 +111,6 @@ export function PushRow({
       ? t('changes.push.publish.follow', { remote: action.remote, branch: action.branch })
       : t('changes.push.publish.button', { remote: action.remote })
     : t('changes.push.button')
-  const command = publish ? publishCommand(action.remote, action.branch) : ''
   const text = busy ? (
     <Trans
       t={t}
@@ -164,29 +166,7 @@ export function PushRow({
           {blocked}
         </p>
       ) : (
-        !busy &&
-        !refused && (
-          <p className="git-reason" data-testid="changes-push-note">
-            {publish ? (
-              <Trans
-                t={t}
-                i18nKey={
-                  action.existing
-                    ? 'changes.push.publish.noteExisting'
-                    : 'changes.push.publish.note'
-                }
-                values={{ remote: action.remote, branch: action.branch, command }}
-                components={{ mono: <Mono />, code: <code /> }}
-              />
-            ) : (
-              <>
-                {action.behind > 0 &&
-                  `${t('changes.push.behind', { count: action.behind, upstream: action.upstream })} `}
-                {t('changes.push.noUndo')}
-              </>
-            )}
-          </p>
-        )
+        !busy && !refused && <PushNote action={action} undoable={undoable} />
       )}
       {confirming && publish && (
         <div className="git-confirm" data-testid="changes-publish-confirm">
@@ -201,6 +181,7 @@ export function PushRow({
               values={{ remote: action.remote, branch: action.branch }}
               components={{ strong: <strong />, mono: <Mono /> }}
             />
+            {undoable && ` ${t('changes.push.publish.noUndoLater')}`}
           </span>
           <div className="worktree-form-actions">
             <button
@@ -283,6 +264,47 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
         ))}
       </span>
     </div>
+  )
+}
+
+/**
+ * Sous « Pousser » ou « Publier » : la commande de la publication, entière, le retard au dernier
+ * fetch, et « Défaire » seulement s'il est montré (chasse 1.4, F7) ; rien à dire, pas de ligne.
+ */
+function PushNote({
+  action,
+  undoable
+}: {
+  action: Extract<PushAction, { kind: 'push' | 'publish' }>
+  undoable: boolean
+}) {
+  const { t } = useTranslation()
+  const publish = action.kind === 'publish'
+  const behind = action.kind === 'push' ? action.behind : 0
+  if (!publish && behind === 0 && !undoable) return null
+  const noUndo = t(
+    publish && !action.existing ? 'changes.push.publish.noUndoPublish' : 'changes.push.noUndo'
+  )
+  return (
+    <p className="git-reason" data-testid="changes-push-note">
+      {action.kind === 'publish' ? (
+        <Trans
+          t={t}
+          i18nKey={
+            action.existing ? 'changes.push.publish.noteExisting' : 'changes.push.publish.note'
+          }
+          values={{ remote: action.remote, branch: action.branch }}
+          // La commande entière, coupée seulement après `/` et `:`.
+          components={{
+            mono: <Mono />,
+            code: <code>{breakable(publishCommand(action.remote, action.branch))}</code>
+          }}
+        />
+      ) : (
+        behind > 0 && t('changes.push.behind', { count: behind, upstream: action.upstream })
+      )}
+      {undoable && `${publish || behind > 0 ? ' ' : ''}${noUndo}`}
+    </p>
   )
 }
 

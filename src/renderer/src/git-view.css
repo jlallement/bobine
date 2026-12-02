@@ -466,9 +466,13 @@
   margin-top: 6px;
 }
 .git-push code,
-.git-reason code,
 .git-refusal code {
   white-space: nowrap;
+}
+/* La commande d'une note, entière (chasse 1.4, F7) : coupée aux `<wbr>` de `breakable`. */
+.git-reason code {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .git-copy {
   color: var(--text);

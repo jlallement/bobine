@@ -895,9 +895,8 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
       '1 commit à pousser vers origin/mainPousser'
     )
-    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Après la poussée, « Défaire » n’est plus possible.'
-    )
+    // Aucun « Défaire » montré : la poussée n'a rien à en dire (chasse 1.4, F7).
+    expect(screen.queryByTestId('changes-push-note')).toBeNull()
     fireEvent.click(screen.getByTestId('changes-push-button'))
     await waitFor(() => screen.getByTestId('changes-push-done'))
     expect(push).toHaveBeenCalledWith('c1')
@@ -970,11 +969,28 @@ describe('« Pousser » (fiche 312, D7)', () => {
     expect(screen.queryByTestId('changes-push')).toBeNull()
   })
 
+  it('« Défaire » montré : la poussée dit qu’il ne sera plus possible (chasse 1.4, F7)', async () => {
+    setup({ push: tracked })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await screen.findByTestId('changes-commit-undo')
+    await waitFor(() =>
+      expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
+        'Après la poussée, « Défaire » n’est plus possible.'
+      )
+    )
+  })
+
   it('retard au dernier fetch : une phrase de prudence, le bouton reste', async () => {
     setup({ push: { ...tracked, behind: 2 } })
     await waitFor(() => screen.getByTestId('changes-push-note'))
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée. Après la poussée, « Défaire » n’est plus possible.'
+      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée.'
     )
   })
 
@@ -1032,7 +1048,7 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
       'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
     )
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche). Après la publication, « Défaire » n’est plus possible.'
+      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche).'
     )
     expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
     fireEvent.click(screen.getByTestId('changes-publish'))

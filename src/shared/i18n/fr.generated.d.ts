@@ -2365,12 +2365,14 @@ export type FrResources = {
         readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
         readonly button: 'Publier sur {{remote}}'
         readonly follow: 'Suivre {{remote}}/{{branch}} et pousser'
-        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.'
-        readonly noteExisting: '<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.'
-        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.'
+        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).'
+        readonly noteExisting: '<code/>.'
+        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.'
         readonly confirmButton: 'Publier {{branch}}'
-        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.'
+        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.'
         readonly confirmButtonExisting: 'Pousser {{branch}}'
+        readonly noUndoPublish: 'Après la publication, « Défaire » n’est plus possible.'
+        readonly noUndoLater: '« Défaire » ne sera plus possible.'
       }
       readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
       readonly refusal: {

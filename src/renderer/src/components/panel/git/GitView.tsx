@@ -202,6 +202,7 @@ export function GitView({
         step={step}
         blocked={turnName ? t('changes.dock.turnPush', { name: turnName }) : undefined}
         locked={working}
+        undoable={!!committed && !committed.pushed && committed.undoable !== false}
         handoff={handoff}
         onPush={() => pushNow(false)}
         onPublish={(confirmed) => pushNow(true, confirmed)}

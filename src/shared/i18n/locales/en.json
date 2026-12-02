@@ -2302,12 +2302,14 @@
         "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
         "button": "Publish to {{remote}}",
         "follow": "Track {{remote}}/{{branch}} and push",
-        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code>{{command}}</code>). After publishing, “Undo” is no longer possible.",
-        "noteExisting": "<code>{{command}}</code>. After the push, “Undo” is no longer possible.",
-        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it. “Undo” will no longer be possible.",
+        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code/>).",
+        "noteExisting": "<code/>.",
+        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it.",
         "confirmButton": "Publish {{branch}}",
-        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits. “Undo” will no longer be possible.",
-        "confirmButtonExisting": "Push {{branch}}"
+        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits.",
+        "confirmButtonExisting": "Push {{branch}}",
+        "noUndoPublish": "After publishing, “Undo” is no longer possible.",
+        "noUndoLater": "“Undo” will no longer be possible."
       },
       "what": {
         "push": "Push",

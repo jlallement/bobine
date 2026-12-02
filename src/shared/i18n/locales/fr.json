@@ -2405,12 +2405,14 @@
         "existing": "<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie",
         "button": "Publier sur {{remote}}",
         "follow": "Suivre {{remote}}/{{branch}} et pousser",
-        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.",
-        "noteExisting": "<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.",
-        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.",
+        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).",
+        "noteExisting": "<code/>.",
+        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.",
         "confirmButton": "Publier {{branch}}",
-        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.",
-        "confirmButtonExisting": "Pousser {{branch}}"
+        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.",
+        "confirmButtonExisting": "Pousser {{branch}}",
+        "noUndoPublish": "Après la publication, « Défaire » n’est plus possible.",
+        "noUndoLater": "« Défaire » ne sera plus possible."
       },
       "what": {
         "push": "Poussée",
