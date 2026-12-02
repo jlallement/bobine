@@ -790,10 +790,14 @@ describe('travail après le tour (fiche 255)', () => {
   })
 
   it('pied de la barre : conversation qui s’ouvre, sans état : « Démarrage… » sous son nom (chasse 1.4)', () => {
-    render(sidebar([conversation('a', { profileLabel: 'OpenCode' })], { activeId: 'a' }))
+    const opening = conversation('a', { profileLabel: 'OpenCode', status: 'starting' })
+    const view = render(sidebar([opening], { activeId: 'a' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Démarrage…')
     expect(document.querySelector('.sidebar-footer .who .name')?.textContent).toBe('OpenCode')
     expect(document.querySelector('.sidebar-footer .status-dot.starting')).toBeTruthy()
+    // Sans agent qui démarre (dossier à choisir…) : pas de « Démarrage… » inventé.
+    view.rerender(sidebar([{ ...opening, status: 'stopped' }], { activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).not.toBe('Démarrage…')
   })
 
   it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
