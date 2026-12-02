@@ -41,6 +41,30 @@ const barState = `(() => {
 })()`
 
 /**
+ * Repli honnête (revue UI de la chasse 1.4, v2) : chaque étape repliée, rendue seule à sa place,
+ * fait déborder la barre (mesure à largeur naturelle, comme `useBarFold`). Rend les étapes qui
+ * tiendraient pourtant, avec la place qu'il resterait.
+ */
+const foldFits = `(() => {
+  const bar = document.querySelector('[data-testid="composer-bar"]')
+  const saved = bar.dataset.fold ?? ''
+  const icon = bar.hasAttribute('data-agent-icon')
+  const steps = saved.split(' ').filter(Boolean)
+  const fit = []
+  bar.dataset.measure = ''
+  for (const step of steps) {
+    bar.dataset.fold = steps.filter((s) => s !== step).join(' ')
+    if (step === 'agent') bar.removeAttribute('data-agent-icon')
+    const over = bar.scrollWidth - bar.clientWidth
+    if (over <= 0) fit.push(step + ' (' + Math.round(bar.querySelector('.grow').getBoundingClientRect().width) + ' px de reste)')
+    if (icon) bar.setAttribute('data-agent-icon', '')
+  }
+  bar.dataset.fold = saved
+  delete bar.dataset.measure
+  return fit
+})()`
+
+/**
  * Mode Plan (fiche 098) : ce que montrent la zone de saisie, la puce du mode et la ligne de rappel,
  * couleurs rendues (un pixel de canevas : `color-mix` et transparence compris) et contrastes WCAG.
  */
@@ -267,12 +291,18 @@ export async function composerSuite(scheme) {
           (bar.modelCut ? bar.fold.includes('mode') : true),
         `760 px : rien de tronqué, sauf le modèle une fois tout replié (${Math.round(bar.model)} px)`
       )
-      // Rien de replié s'il reste la place (revue UI de la chasse 1.4, n° 9) : moins de place libre
-      // que la plus petite chose repliée (la capture, 28 px).
-      check(
-        bar.fold === '' || bar.spare < 28,
-        `760 px : replié seulement faute de place (« ${bar.fold} », ${bar.spare} px libres)`
-      )
+      // Rien de replié s'il reste la place (revue UI de la chasse 1.4, n° 9 et v2), à 820 puis
+      // 760 px : chaque élément replié, remis seul, ferait déborder la barre.
+      for (const width of [820, 760]) {
+        await ui.viewport(width)
+        await sleep(300)
+        const fit = await ui.ev(foldFits)
+        const fold = (await ui.ev(barState)).fold
+        check(
+          fit.length === 0,
+          `${width} px : replié seulement faute de place (« ${fold} »${fit.length ? ` ; tiendrait : ${fit.join(', ')}` : ''})`
+        )
+      }
       await ui.shot('composer-5-barre-760')
       // 📎 replié : un menu avec la capture d'écran, là où la plateforme la permet (capacité
       // `screenCapture`, fiche 145) ; sans elle, 📎 reste le bouton « Joindre des fichiers… ».
@@ -298,9 +328,10 @@ export async function composerSuite(scheme) {
         !bar.modelCut || !bar.modeLabel,
         `640 px : le modèle n'est coupé qu'une fois le mode en icône (« ${bar.fold} »)`
       )
+      const fit640 = await ui.ev(foldFits)
       check(
-        bar.fold === '' || bar.spare < 28,
-        `640 px : replié seulement faute de place (« ${bar.fold} », ${bar.spare} px libres)`
+        fit640.length === 0,
+        `640 px : replié seulement faute de place (« ${bar.fold} »${fit640.length ? ` ; tiendrait : ${fit640.join(', ')}` : ''})`
       )
       // Sans capture d'écran, 📎 reste un bouton simple : les réglages gardent leur bouton.
       if (bar.fold.includes('options') && FEATURES.screenCapture) {
