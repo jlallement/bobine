@@ -62,14 +62,15 @@ async function narrated(ui) {
     ),
     'la réponse du tour (« Bilan ») reste dans le fil'
   )
-  // Introduction, phrase d'avant la première commande, réponse : trois messages, pas 41.
+  // Introduction et phrase d'avant la première commande dans le groupe (chasse UX, F22) : seule la
+  // réponse reste dans le fil, pas 42 messages.
   const messages = await ui.ev(`document.querySelectorAll('.msg-agent').length`)
-  check(messages === 3, `messages hors du groupe : ${messages} (attendu 3)`)
+  check(messages === 1, `messages hors du groupe : ${messages} (attendu 1)`)
   await ui.shot('fil-regroupe-fin')
   await ui.ev(`(() => { ${GROUP}.querySelector('details').open = true; return true })()`)
   check(
-    (await ui.ev(`${GROUP}.querySelectorAll('[data-testid=tool-group-narration]').length`)) === 39,
-    'au dépliage : les 39 phrases à leur place, entre les commandes'
+    (await ui.ev(`${GROUP}.querySelectorAll('[data-testid=tool-group-narration]').length`)) === 41,
+    'au dépliage : les 41 phrases à leur place, introduction comprise (F22)'
   )
   await ui.shot('fil-regroupe-deplie')
   await ui.ev(`(() => { ${GROUP}.querySelector('details').open = false; return true })()`)

@@ -88,7 +88,7 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     )
   })
 
-  it('règle 2 : sans phrase, l’outil en cours reste nommé ; réflexions repliées au dépliage', () => {
+  it('règle 2 : sans phrase, rien d’autre sur la ligne (F23) ; réflexions repliées au dépliage', () => {
     render(
       view(
         [
@@ -100,7 +100,8 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
         { streaming: true }
       )
     )
-    expect(screen.getByTestId('tool-group-summary').textContent).toContain('2 commandes — ')
+    // L'outil en cours est nommé par l'indicateur sous le fil, pas une seconde fois ici (F23).
+    expect(screen.getByTestId('tool-group-summary').textContent).toBe('2 commandes')
     const thought = screen.getByTestId('tool-group-thought')
     expect(thought.tagName).toBe('DETAILS')
     expect((thought as HTMLDetailsElement).open).toBe(false)
@@ -190,7 +191,7 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     ).not.toBeNull()
   })
 
-  it('revue, point 4 : la commande en cours, plus récente que la phrase, est sur la ligne', () => {
+  it('revue, point 4, et F23 : la commande en cours n’est dite qu’une fois', () => {
     const base = narrated(2)
     // Juste après sa phrase : la phrase.
     const { rerender } = render(
@@ -216,10 +217,26 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
         { streaming: true }
       )
     )
+    // Chasse UX, F23 : la commande en cours n'est dite qu'une fois, par l'indicateur sous le fil
+    // (`WorkingIndicator`) ; la ligne du groupe en cours n'en dit rien, sans « — ».
     const line = screen.getByTestId('tool-group-summary').textContent ?? ''
-    expect(line).toContain('4 commandes — ')
-    expect(line).toContain('module-251')
-    expect(line).not.toContain('Je regarde le module 3.')
+    expect(line).toBe('4 commandes')
+    // Un groupe plus ancien qui a encore une commande en cours la nomme, avec le même séparateur.
+    rerender(
+      view(
+        [
+          { kind: 'user', id: 1, text: 'Va.' },
+          command(249),
+          command(250, { status: 'in_progress' }),
+          say(151, 'Le module 4 est plus long, je regarde à part :\n\n- a\n- b'),
+          command(252),
+          command(253)
+        ],
+        { streaming: true }
+      )
+    )
+    const [older] = screen.getAllByTestId('tool-group-summary')
+    expect(older?.textContent).toBe('2 commandes · rg -n useThread src/module-250')
   })
 
   it('revue, points 5 et 6 : rien de vide sur la ligne ni au dépliage ; la phrase en infobulle', () => {
@@ -277,11 +294,12 @@ describe('fil regroupé pendant un tour (fiche 313)', () => {
     // Le second finit d'abord : toujours la phrase.
     rerender(view([...head, said, command(251, run), command(252)], { streaming: true }))
     expect(line()).toContain('Je lance les trois recherches.')
-    // Le premier finit, un troisième part : la commande en cours, une fois pour toutes.
+    // Le premier finit, un troisième part : la phrase s'efface, une fois pour toutes (la commande
+    // en cours est dite par l'indicateur sous le fil, F23).
     rerender(
       view([...head, said, command(251), command(252), command(253, run)], { streaming: true })
     )
-    expect(line()).toContain('module-253')
+    expect(line()).toBe('4 commandes')
     rerender(
       view([...head, said, command(251), command(252), command(253, run), command(254, run)], {
         streaming: true
