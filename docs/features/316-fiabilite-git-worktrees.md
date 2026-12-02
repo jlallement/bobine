@@ -214,3 +214,55 @@ se passe est dit.
     le refus est en texte seul, si bien qu'un seul bouton plein se voit (M3).
   - L'avis d'une suppression refusée ne détaille pas ce qui a changé (« il a changé depuis votre
     choix, ou il sert encore ») ; le lien ouvre Réglages › Données (H4).
+- 2026-12-02, quatrième passage (revues A, B et C v3 de `8e1c1e78`). Les nouveaux essais rejoués sur
+  une copie de `8e1c1e78` (installée à part, sans lien vers ce worktree) : **30 rouges**
+  (`scratchpad/lots-1.4/316/rouge-v3.log`), tous verts après.
+  - Revue A v3 : P1, P1 inverse, P1b, P2, P3, P4, P5 (`worktree-perte-v3.test.ts`, 6 rouges, le
+    cas inverse était déjà refusé) ; barrière B1, B2, B3 (`command-guard-v3.test.ts`, 6 rouges ;
+    « `remote.origin.mirror` réglé par l'agent » vert avant comme après : git refuse). Le harnais
+    d'invariants ne permet plus `sub/` d'office, compte journaux, `refs/stash`, têtes des
+    orphelins et sous-modules, joue P1, P1b, P2, P3, P5 et l'agent qui réécrit un fichier montré,
+    et exige des suppressions réussies dans chaque part.
+  - Revue B v3 : D1 (taille et date de chaque fichier dans l'empreinte), D2 (question figée,
+    redemandée si l'empreinte change), D4 (journal en lots, 150 commits abandonnés sous 30
+    commandes et une seconde, sous-module au nom avec espace, mesure une fois de moins), D5
+    (`canLeaveWorktree` avant toute suppression), D6 (essais du gestionnaire sur
+    `manager.heldWorktrees()`), D7 (délai dépassé = rien de supprimé), D9 (job de nuit lançable à
+    la main, `pnpm invariants` dans la procédure de publication), D10 (message « sans vous avoir été
+    montré », `log -g` illisible = refus, `detachedCount` illisible = rien de montré, orphelin
+    verrouillé = échec dit). `worktree-revue-b-v3.test.ts` : 7 rouges sur 9.
+  - D3 (tailles) : `agent-host.ts` 999 lignes comptées (plafond 1 050), `worktree-cycle.ts` 749
+    (plafond 800), par des sorties propres (`answerPermission`, `childUpdateEvent`,
+    `validControl`, `authBlocker`, `bridgeOptions`, `respondAndRemember`, `ForgeBudget`, `PrHeads`,
+    `forgeErrorText`, `commitDateIn`).
+  - Revue C v3 : D1 à D9 (`ConfirmBlock.test.tsx`, `WorktreeBar316`, `DeleteDialog`,
+    `AppAlertsBar`, `worktree-ipc`), 11 rouges composant. PR fusionnée avec commits seulement dans
+    la PR (`askRemote`, `lossPrOnly`) : essai composant.
+  - CI Windows : les noms des éléments ignorés étaient écrits avec `\` (`path.join`) ; ils le sont
+    avec `/`, comme git.
+  - Captures après correction, par une instance du pilote (profil temporaire, agent factice, bac
+    jetable de `recette-git-1.4`), arrêtée ensuite : `scratchpad/cap316/captures/` — question de
+    « Nettoyer » à la place des boutons, tête détachée (en-tête, raison dite une fois), boîte de
+    suppression (branche renommée, commits hors de toute branche, régénérables), avis en haut de la
+    fenêtre après une suppression refusée, orphelin et sa question ; sombre, clair, Aurore ; 1 280 et
+    760 ; une en anglais. Vu en capturant et corrigé : Échap dans la question d'un orphelin fermait
+    aussi les Réglages (`SettingsDialog`, essai) ; « Fusionné dans main » taisait les commits hors de
+    toute branche ; les régénérables avaient une majuscule au milieu de la phrase de la boîte.
+  - Invariants : `pnpm invariants` 16 sur 16 verts. Une graine (8) a d'abord été rouge par le
+    harnais lui-même : la fusion par squash de la « forge » se faisait dans le dossier de
+    l'utilisateur ; elle se fait maintenant dans un clone à part.
+  - e2e de `8e1c1e78` rouges sur GitHub (`worktree-cycle` et `pr-ci`, « Nettoyer » sans effet) : la
+    question confirmait l'empreinte d'une vue qui datait (fichier effacé juste avant, PR fusionnée
+    depuis la dernière lecture), et le main refusait, sans rien dire de plus qu'à l'ouverture.
+    Corrigé : la vue est relue quand la PR passe à « fusionnée » ; la question relit la mesure à
+    son ouverture ; une confirmation avant cette relecture l'attend et la confirme si elle ne fait
+    que retirer des parties montrées (`lossParts`), sinon redemande. Essais composant ; en local,
+    sous le verrou : `worktree-cycle` et `pr-ci` (clair et sombre) et les six suites `filles*`
+    vertes. CI Windows : noms des éléments ignorés avec `/` (`path.join` y mettait `\`).
+- Écarts du quatrième passage :
+  - `GIT_CONFIG_GLOBAL` et `GIT_CONFIG_NOSYSTEM` restent dans l'environnement de git (configuration
+    de l'utilisateur, isolement des essais) ; la liste blanche rend leurs alias sans effet.
+  - Le refus de `worktrees.notCommitted` reste couvert côté main (`conversations/worktree-316`),
+    sans essai d'écran ni capture. À 760 px, le panneau se ferme : la question de « Nettoyer » n'a
+    été capturée qu'à 1 280 (l'orphelin, la boîte et l'avis aux deux largeurs).
+  - Les courses (`inRepoQueue`) restent à la fusion de la 312, comme prévu.

@@ -22,14 +22,23 @@ dans la branche locale.
 ## Décision
 
 1. **Barrière à l'exécution** (`src/main/git/command-guard.ts`) devant le lanceur de commandes git
-   de l'app (`gitCommand`) et devant chaque appel de `gh` et `glab` : une commande refusée lève
-   `CommandRefused` **sans rien lancer**.
-   - git : `push` seulement sous la forme exacte `push -u <distant> <branche de Bobine>`
-     (`bobine/…`, `bob/…`), construite par `pushBranch` ; jamais `send-pack`, `http-push`,
-     `receive-pack`, ni `-c alias.*` / `--config-env` ; jamais `remote remove|prune|set-url`.
-   - gh et glab : une liste blanche de sous-commandes ; `gh api` en lecture seule (GET, sans
-     `-f`/`-F`/`--input`) ; `pr merge` sans `-d`, `--delete-branch`, `--admin` ni `--auto` ;
-     `glab` sans `--remove-source-branch`.
+   de l'app (`gitCommand`, donc aussi `gh` et `glab`, et la fermeture de l'app) : une **liste
+   blanche** (revue A v3). Une commande refusée lève `CommandRefused` **sans rien lancer**.
+   - git : options globales connues seulement (`-C`, `--no-optional-locks`, `--literal-pathspecs`,
+     `-c` pour `core.quotePath`, `user.name`, `user.email`, `core.fsmonitor=false`,
+     `help.autocorrect=0`) ; sous-commandes que l'app lance ; `push` seulement
+     `push -u <distant> <branche de Bobine>` (`pushBranch`), `fetch` d'un commit seulement,
+     `config` en lecture, `submodule status`, `remote` en lecture ; jamais un programme
+     `git-<commande>` direct. Tout le reste est refusé : alias, `include.*`, `--attr-source`,
+     `core.hooksPath`, `rebase --exec`, `submodule foreach`…
+   - Le lanceur impose `-c core.fsmonitor=false -c help.autocorrect=0` à chaque git, et retire de
+     l'environnement `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n`, `GIT_CONFIG_VALUE_n`,
+     `GIT_CONFIG_PARAMETERS` et `GIT_CONFIG_SYSTEM`. `GIT_CONFIG_GLOBAL` et `GIT_CONFIG_NOSYSTEM`
+     restent : ils désignent la configuration de l'utilisateur (ou l'isolent dans les essais), et
+     aucun alias ne peut y remplacer une sous-commande permise.
+   - gh et glab : les **formes exactes** que l'app lance (options groupées ou inconnues refusées) ;
+     `gh api` limité à la lecture (GET) des règles de la branche de base.
+   - `BOBINE_GH` et `BOBINE_GLAB` (faux outils des essais) sont sans effet dans l'app installée.
    - Un essai (`command-guard.test.ts`) rejoue chaque contournement trouvé ; l'essai statique de
      l'ADR-0083 reste, renforcé : seule la barrière construit un `push`.
 2. **Réglage du dépôt dit avant de fusionner** : Bobine lit `deleteBranchOnMerge` (`gh repo view`,
@@ -47,6 +56,16 @@ dans la branche locale.
 - **Fusionner avec `--delete-branch=false`** — `gh` ne garantit pas de passer outre le réglage du
   dépôt ; et ce serait une option de plus à surveiller. Dire le réglage est plus honnête.
 - **Désactiver le réglage du dépôt** — modifierait la configuration d'un dépôt partagé.
+
+## Ce que la barrière ne garde pas
+
+- Les **commandes de préparation** d'un worktree (fiche 248, lancées par `sh -c` avec l'accord de
+  l'utilisateur) et **tout ce que lance l'agent** (son terminal, ses outils) : la barrière garde les
+  commandes de l'app, pas celles de l'agent.
+- La configuration du dépôt écrite par l'agent (`.git/config`) : un réglage qui lancerait un
+  programme pendant une commande permise (`core.fsmonitor`) est neutralisé par le lanceur ;
+  d'autres (`diff.external`, filtres) restent possibles pour l'agent, qui pourrait aussi bien les
+  lancer lui-même.
 
 ## Conséquences
 
