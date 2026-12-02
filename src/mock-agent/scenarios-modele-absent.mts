@@ -58,6 +58,31 @@ export const missingModelScenarios: Record<string, Scenario> = {
       { kind: 'text', text: 'Réponse du premier tour.' }
     ]
   },
+  'modele-courant-absent-apres-maj-lent': {
+    description:
+      'Comme modele-courant-absent-apres-maj, mais le tour dure encore 250 pas après l’avis (liste avant relecture, I6) : son bouton est grisé pendant ce temps. Modèle courant valable au session/new, puis un config_option_update en plein tour annonce openai/gpt-5.6, absent des options (fiche 314) : le message suivant attend un choix',
+    session: { models: { options: INTERNAL, start: INTERNAL[0]?.value ?? '' } },
+    steps: [
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'config_option_update',
+          configOptions: [
+            {
+              id: 'model',
+              name: 'Modèle',
+              category: 'model',
+              type: 'select',
+              currentValue: ABSENT_MODEL,
+              options: INTERNAL
+            }
+          ]
+        }
+      },
+      { kind: 'pause', ticks: 250 },
+      { kind: 'text', text: 'Réponse du premier tour.' }
+    ]
+  },
   'modele-absent-apres-connexion': {
     description:
       'Connexion expirée au premier message (refusé au tour, D10), puis la session rouverte après la connexion annonce openai/gpt-5.6, absent des options (chasse 1.4, M1 de la fiche 314) : le message refusé attend le choix d’un modèle avant d’être renvoyé (seul interne/qwen3-32b est encore proposé)',

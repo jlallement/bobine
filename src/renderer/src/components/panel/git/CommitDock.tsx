@@ -9,12 +9,15 @@ import {
   type ReactNode
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import type { CommitCheck } from '@shared/commit-check'
 import { formatSample } from '@shared/commit-message'
 import { displayKeys } from '@shared/shortcuts'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
 import { requestSettings } from '../../../open-settings'
 import { DraftLine } from '../CommitForm'
 import { useCommitMessage } from '../useCommitMessage'
+import { MarkersConfirm } from './CommitGuard'
 import '../../../commit-draft.css'
 
 /** Délai sans changement des cases avant que la rédaction par l'agent parte (fiche 312). */
@@ -59,18 +62,54 @@ export const CommitDock = forwardRef<
     error?: string | undefined
     /** Ligne de « Pousser » ou « Publier » ; rien sans action. */
     push?: ReactNode
-    onCommit: (message: string) => void
+    /** Fichiers non fusionnés (chasse dev 1.4, F2) : leur phrase, « Committer » grisé. */
+    stop?: ReactNode
+    /** Marqueurs de conflit dans les cochés : « Committer quand même » les confirme. */
+    markers?: CommitCheck['markers'] | undefined
+    /** Renoncer à l'avertissement des marqueurs. */
+    onDismissMarkers?: () => void
+    /** HEAD détachée (chasse dev 1.4, F6) : dit, et le commit attend « Committer quand même ». */
+    detached?: boolean
+    onCommit: (message: string, force?: boolean) => void
     onUndo: (hash: string) => void
   }
 >(function CommitDock(
-  { conversationId, files, busy, blocked, committed, undone, error, push, onCommit, onUndo },
+  {
+    conversationId,
+    files,
+    busy,
+    blocked,
+    committed,
+    undone,
+    error,
+    push,
+    stop,
+    markers,
+    onDismissMarkers,
+    detached = false,
+    onCommit,
+    onUndo
+  },
   ref
 ) {
   const { t } = useTranslation()
-  const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS)
+  // Retouche et réponse de l'agent gardées par conversation (F21) : un aller-retour sur
+  // « Conversation » ou le panneau masqué ne les perd pas.
+  const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS, true)
+  useForgetAfterCommit(draft.forget, committed?.hash, !!undone)
   const field = useRef<HTMLTextAreaElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  // Renoncer aux marqueurs : le focus revient à « Committer » dès qu'il n'est plus grisé.
+  const focusConfirm = useRef(false)
+  useEffect(() => {
+    const button = confirmButton.current
+    if (focusConfirm.current && button && !button.disabled) {
+      focusConfirm.current = false
+      button.focus()
+    }
+  })
   const note = useRef<HTMLDivElement>(null)
   const more = useScrollsMore(box)
   // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
@@ -87,7 +126,10 @@ export const CommitDock = forwardRef<
     if (undone && !wasUndone.current) note.current?.focus()
     wasUndone.current = undone
   }, [undone])
-  const ready = files.length > 0 && !!draft.message.trim() && !busy && !blocked
+  const able = files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop
+  const ready = able && !markers?.length && !detached
+  // Grisé, avec sa raison (liste avant relecture, I6) : infobulle et lecteur d'écran.
+  const why = commitWhy(t, { blocked, stop: !!stop, markers: !!markers?.length, detached })
   const commit = () => {
     if (ready) onCommit(draft.message)
   }
@@ -146,6 +188,54 @@ export const CommitDock = forwardRef<
       </>
     )
   )
+  // Un seul avis à la fois au-dessus de « Committer », le plus important d'abord (revue de
+  // l'utilisateur : « des écrans simples, pas des usines ») : conflit, marqueurs, HEAD détachée,
+  // raison du blocage, secret, message retouché pour d'autres cochés, puis la ligne de l'agent.
+  const notice = stop ? (
+    stop
+  ) : markers && markers.length > 0 ? (
+    <MarkersConfirm
+      markers={markers}
+      busy={busy || !!blocked}
+      onConfirm={() => onCommit(draft.message, true)}
+      onCancel={() => {
+        // « Committer » se dégrise au rendu suivant : le focus lui revient alors (effet).
+        focusConfirm.current = true
+        onDismissMarkers?.()
+      }}
+    />
+  ) : detached ? (
+    <DetachedWarn able={able} onCommit={() => onCommit(draft.message)} />
+  ) : blocked ? (
+    <p className="git-reason" data-testid="changes-commit-blocked">
+      {blocked}
+    </p>
+  ) : secrets.length > 0 ? (
+    <div className="git-warn" role="status" data-testid="changes-commit-secret">
+      <TriangleAlert size={13} aria-hidden />
+      <span>
+        {t('changes.dock.secret', {
+          count: secrets.length,
+          names: secrets.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
+        })}
+      </span>
+    </div>
+  ) : draft.editedStale && !draft.stale ? (
+    // Retouché pour d'autres cochés (I8) : le dire, et de quoi reprendre la proposition.
+    <p className="git-reason" data-testid="changes-commit-edited-stale">
+      {t('changes.dock.editedStale')}{' '}
+      <button
+        type="button"
+        className="link-button"
+        onClick={draft.useAgent}
+        data-testid="changes-commit-use-proposal"
+      >
+        {t('changes.dock.useProposal')}
+      </button>
+    </p>
+  ) : (
+    <DraftLine draft={draft} testid="changes-commit" />
+  )
   const compose =
     files.length > 0 ? (
       <div className="git-compose" data-testid="changes-commit-form">
@@ -164,18 +254,7 @@ export const CommitDock = forwardRef<
           }}
           data-testid="changes-commit-message"
         />
-        <DraftLine draft={draft} testid="changes-commit" />
-        {secrets.length > 0 && (
-          <div className="git-warn" role="status" data-testid="changes-commit-secret">
-            <TriangleAlert size={13} aria-hidden />
-            <span>
-              {t('changes.dock.secret', {
-                count: secrets.length,
-                names: secrets.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
-              })}
-            </span>
-          </div>
-        )}
+        {notice}
         <div className="git-dock-foot">
           <button
             type="button"
@@ -193,17 +272,15 @@ export const CommitDock = forwardRef<
             type="button"
             className="btn small primary"
             disabled={!ready}
+            ref={confirmButton}
+            title={why}
+            aria-description={why}
             onClick={commit}
             data-testid="changes-commit-confirm"
           >
             {t('changes.dock.commit', { count: files.length })} <kbd>{displayKeys('⌘↩')}</kbd>
           </button>
         </div>
-        {blocked && (
-          <p className="git-reason" data-testid="changes-commit-blocked">
-            {blocked}
-          </p>
-        )}
       </div>
     ) : !card && !push ? (
       <p className="git-placeholder" data-testid="changes-commit-empty">
@@ -254,4 +331,50 @@ function useScrollsMore(box: React.RefObject<HTMLDivElement | null>): boolean {
     }
   })
   return more
+}
+
+/**
+ * Un nouveau commit fait, ou « Défaire » (chasse dev 1.4, F3) : la retouche et la rédaction sont
+ * laissées ; la prochaine sélection part de la proposition et a sa propre rédaction.
+ */
+function useForgetAfterCommit(forget: () => void, hash: string | undefined, undone: boolean) {
+  const [seen, setSeen] = useState({ hash, undone })
+  if (seen.hash !== hash || seen.undone !== undone) {
+    setSeen({ hash, undone })
+    if (hash || undone) forget()
+  }
+}
+
+/** HEAD détachée (chasse dev 1.4, F6) : dit, et « Committer quand même ». */
+function DetachedWarn({ able, onCommit }: { able: boolean; onCommit: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="git-warn git-stop" role="status" data-testid="changes-commit-detached">
+      <TriangleAlert size={13} aria-hidden />
+      <span>{t('changes.dock.detached')}</span>
+      <span className="git-warn-actions">
+        <button
+          type="button"
+          className="btn small git-risky"
+          disabled={!able}
+          onClick={onCommit}
+          data-testid="changes-commit-detached-anyway"
+        >
+          {t('changes.dock.detachedAnyway')}
+        </button>
+      </span>
+    </div>
+  )
+}
+
+/** Pourquoi « Committer » est grisé, quand une raison l'empêche (autre que rien de coché). */
+function commitWhy(
+  t: TFunction,
+  state: { blocked: string | undefined; stop: boolean; markers: boolean; detached: boolean }
+): string | undefined {
+  if (state.blocked) return state.blocked
+  if (state.stop) return t('changes.dock.why.conflict')
+  if (state.markers) return t('changes.dock.why.markers')
+  if (state.detached) return t('changes.dock.why.detached')
+  return undefined
 }

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Welcome } from './Welcome'
 import type { OnboardingController } from './onboarding/useOnboarding'
+import type { TranscriptItem } from '@shared/transcript'
 
 /**
  * Page d'accueil d'une conversation vide (fiches 088, 188) : remplace les vérifications de
@@ -26,6 +27,7 @@ function setup(
     away?: ReactNode
     tip?: ReactNode
     loading?: boolean
+    notices?: Extract<TranscriptItem, { kind: 'notice' }>[]
   } = {}
 ) {
   const open = vi.fn()
@@ -51,6 +53,7 @@ function setup(
       {...(options.away ? { away: options.away } : {})}
       {...(options.tip ? { tip: options.tip } : {})}
       {...(options.loading ? { loading: true } : {})}
+      {...(options.notices ? { notices: options.notices } : {})}
     />
   )
   return { fill, open }
@@ -196,5 +199,32 @@ describe('accueil : lignes de la fiche 306', () => {
     expect(screen.queryByTestId('welcome')).toBeNull()
     expect(screen.queryByTestId('composer-input')).toBeNull()
     expect(screen.queryByTestId('suggestions')).toBeNull()
+  })
+})
+
+describe('accueil d’une conversation qui n’a que des avis (chasse de la 1.4)', () => {
+  const notice = (id: number, text: string): Extract<TranscriptItem, { kind: 'notice' }> => ({
+    kind: 'notice',
+    id,
+    level: 'warning',
+    text
+  })
+
+  it('l’accueil reste : avis au-dessus de la saisie, suggestions et saisie là', () => {
+    setup({ notices: [notice(1, 'Modèle plus proposé'), notice(2, 'Modèle à choisir')] })
+    const zone = screen.getByTestId('welcome-notices')
+    expect(zone.textContent).toContain('Modèle plus proposé')
+    expect(zone.textContent).toContain('Modèle à choisir')
+    expect(zone.querySelectorAll('.notice')).toHaveLength(2)
+    expect(screen.getByTestId('suggestions')).toBeTruthy()
+    expect(screen.getByTestId('composer-input')).toBeTruthy()
+    // Les avis prennent la place de la salutation, qui la garde (rien ne bouge).
+    expect(screen.getByTestId('welcome').classList.contains('has-notices')).toBe(true)
+  })
+
+  it('sans avis : ni zone d’avis ni salutation masquée', () => {
+    setup()
+    expect(screen.queryByTestId('welcome-notices')).toBeNull()
+    expect(screen.getByTestId('welcome').classList.contains('has-notices')).toBe(false)
   })
 })

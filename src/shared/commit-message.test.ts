@@ -90,9 +90,13 @@ describe('filesSubjectLine (fiche 312)', () => {
     )
   })
 
-  it('le reste compte tous les fichiers non nommés, toutes sections', () => {
+  it('« and N more » seulement pour des fichiers du même état ; mêlés : compté (chasse 1.4, F4)', () => {
+    expect(filesSubjectLine([a('a.ts'), a('b.ts'), a('c.ts'), a('d.ts')])).toBe(
+      'add a.ts, b.ts, c.ts and 1 more'
+    )
+    // Jamais « add a.ts, b.ts, c.ts and 3 more » quand deux des trois sont modifié et supprimé.
     const files = [a('a.ts'), a('b.ts'), a('c.ts'), a('d.ts'), m('e.ts'), d('f.ts')]
-    expect(filesSubjectLine(files)).toBe('add a.ts, b.ts, c.ts and 3 more')
+    expect(filesSubjectLine(files)).toBe('update 6 files')
   })
 
   it('trop long : change de forme, sans couper un mot', () => {

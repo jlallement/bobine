@@ -1,20 +1,11 @@
 import { ReviewCard } from './ReviewCard'
 import { useArrivals } from './useArrivals'
 import { DocumentCards } from '../discussion/DocumentCards'
-import {
-  Brain,
-  ChevronRight,
-  Smartphone,
-  CircleExclamationPoint,
-  CircleCheck,
-  Info,
-  ListChecks,
-  TriangleExclamationPoint
-} from 'lucide-react'
+import { Brain, ChevronRight, ListChecks } from 'lucide-react'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { planVersions } from '@shared/plan-doc'
 import { groupTools, type ThreadEntry } from '@shared/tool-groups'
-import { noticeText, type TranscriptItem } from '@shared/transcript'
+import type { TranscriptItem } from '@shared/transcript'
 import type { TerminalState } from '@shared/terminal-output'
 import { turnTimes } from '@shared/turn-duration'
 import type { ConversationUsage } from '@shared/usage'
@@ -54,23 +45,13 @@ import { entryKey, entryKind, ItemBoundary } from '../common/SafeBoundary'
 import { Compaction, HandoverDivider } from './ThreadMarkers'
 import { useRoundtableThread } from './RoundtableTurn'
 
-/** Avis de l'app qui renvoient au journal (fiche 194) : un lien « Afficher le journal ». */
-const SHOW_LOG_NOTICES: ReadonlySet<string> = new Set(['appTools.serverDown'])
 import { useEntryWindow, useSliceSignals, type RevealRequest } from './useEntryWindow'
 import { FindQueryContext } from './CappedText'
-import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
-import { requestSettings } from '../../open-settings'
 import { MemoryProposalCard } from './MemoryProposalCard'
-import { NoticeModelRetry, NoticeRestart, NoticeRetry } from './NoticeRestart'
+import { NoticeEntry } from './NoticeEntry'
 import { threadMarks } from './transcript-retry'
 import { saveAsRoleAction } from '../../roles/save-as-role'
 
-const NOTICE_ICONS = {
-  info: Info,
-  warning: TriangleExclamationPoint,
-  error: CircleExclamationPoint,
-  success: CircleCheck
-} as const
 /** Aucun pied (fil en lecture seule). */
 const NO_FEET: ReadonlyMap<number, ReplyFootState> = new Map()
 /** Même objet d'un rendu à l'autre quand il n'y a aucun terminal (éléments mémoïsés). */
@@ -576,53 +557,8 @@ const Item = memo(function Item({
           <PlanList entries={item.entries} />
         </div>
       )
-    case 'notice': {
-      // Outils apparus avec un projet (fiche 241) : l'icône d'un appareil.
-      const Icon = item.appTools ? Smartphone : NOTICE_ICONS[item.level]
-      const text = noticeText(item)
-      const block = !!item.title || text.includes('\n')
-      return (
-        <div
-          className={`notice notice-${item.level}${block ? ' notice-block' : ''}${item.link ? ' notice-linked' : ''}`}
-          data-testid={
-            item.title
-              ? 'notice-report'
-              : item.appTools
-                ? 'notice-app-tools'
-                : modelChanged(item)
-                  ? 'notice-model-changed'
-                  : undefined
-          }
-          // Modèle changé sur la carte d'un modèle refusé (spec v5 de la fiche 323) : annoncé.
-          role={modelChanged(item) ? 'status' : undefined}
-          data-family={item.appTools}
-        >
-          {item.level !== 'info' && <Icon size={15} />}
-          {item.title ? (
-            <div className="notice-body">
-              <strong className="notice-title">{item.title}</strong>
-              <span>{text}</span>
-            </div>
-          ) : (
-            <span className="notice-text">
-              {text}
-              {item.link && <NoticeLink link={item.link} />}
-            </span>
-          )}
-          {item.message && SHOW_LOG_NOTICES.has(item.message.key) && (
-            <button
-              className="link-button notice-action"
-              onClick={() => void window.api.app.showLog()}
-            >
-              {t('errorBoundary.showLog')}
-            </button>
-          )}
-          {item.action === 'restart-agent' && <NoticeRestart />}
-          {item.action === 'retry-last' && retry !== undefined && <NoticeRetry text={retry} />}
-          {item.action === 'model-retry' && <NoticeModelRetry text={retry} />}
-        </div>
-      )
-    }
+    case 'notice':
+      return <NoticeEntry item={item} {...(retry !== undefined ? { retry } : {})} />
     case 'elicitation':
       return <ElicitationCard item={item} onRespond={onRespondElicitation} />
     case 'compaction':
@@ -639,27 +575,3 @@ const Item = memo(function Item({
       return <MemoryProposalCard item={item} />
   }
 }, sameItemProps)
-
-/** Lien à la suite d'un avis (fiche 198) : ouvre la section des Réglages qu'il nomme. */
-function NoticeLink({ link }: { link: NoticeLinkTarget }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      {' '}
-      <button
-        type="button"
-        className="link-button notice-link"
-        data-testid="notice-link"
-        onClick={() => requestSettings(link)}
-      >
-        {link === 'data'
-          ? t('transcript.notice.trashLink')
-          : t('transcript.notice.diagnosticsLink')}
-      </button>
-    </>
-  )
-}
-
-/** Ligne « Modèle changé … » du fil (spec v5 de la fiche 323). */
-const modelChanged = (item: Extract<TranscriptItem, { kind: 'notice' }>): boolean =>
-  !!item.message?.key.startsWith('agentHost.modelChanged')

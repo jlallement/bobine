@@ -21,8 +21,9 @@
 }
 .git-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 12.5px;
 }
 .git-toolbar .segmented button {
@@ -39,6 +40,13 @@
 .git-picked {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  /* Étroit (760 px de fenêtre, revue 316) : le compte puis « Tout cocher » passent à la ligne,
+     chacun d'un bloc, jamais hors du panneau. */
+  min-width: 0;
+  margin-left: auto;
+  text-align: right;
+}
+.git-picked .git-all {
   white-space: nowrap;
 }
 .git-picked b {
@@ -466,9 +474,13 @@
   margin-top: 6px;
 }
 .git-push code,
-.git-reason code,
 .git-refusal code {
   white-space: nowrap;
+}
+/* La commande d'une note, entière (chasse 1.4, F7) : coupée aux `<wbr>` de `breakable`. */
+.git-reason code {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .git-copy {
   color: var(--text);
@@ -547,10 +559,9 @@
   pointer-events: none;
 }
 
-/* En-tête de la vue Git sur une seule rangée (D6) : la branche cède la place, jamais les vues. */
-.changes-tab:has(.git-view) .changes-bar {
-  flex-wrap: nowrap;
-}
+/* En-tête de la vue Git (D6) : les vues ne cèdent jamais ; quand la place manque (onglet « Travaux »
+   en plus, panneau étroit), le bloc des actions passe à la ligne entier, comme ailleurs (fiche 267),
+   jamais hors du panneau (régression vue par `relecture-commits`). */
 .changes-tab:has(.git-view) .changes-bar .segmented {
   flex-shrink: 0;
 }
@@ -583,7 +594,8 @@
 }
 
 /* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
-.git-compose:focus-within .git-subject {
+.git-compose .git-subject:focus-visible,
+.git-compose .git-subject:focus {
   /* Un seul anneau (revue C, M), celui de tous les contrôles (`--focus-ring`, fiche 321). */
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
@@ -596,8 +608,26 @@
   gap: 6px;
 }
 .git-diff-name {
+  display: flex;
   flex: 1;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Le chemin coupé au début (« …/accounts/sync.ts ») : sa fin, le nom, reste lisible. */
+.git-diff-tail {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.git-diff-from {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .git-diff-actions {
   display: inline-flex;
@@ -611,9 +641,21 @@
 .changes-tab:has(.git-view) {
   container: changestab / inline-size;
 }
+/* La place manque à la largeur d'ouverture du panneau : la branche quitte la barre (qui garde une
+   rangée, l'en-tête collé ne recouvre rien) et passe dans la ligne du compte (chasse 1.4, F3). */
+.git-sub-branch {
+  /* Montrée seulement par la requête de conteneur qui suit (l'ordre compte). */
+  display: none;
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  overflow-wrap: anywhere;
+}
 @container changestab (max-width: 340px) {
   .changes-tab:has(.git-view) .changes-branch {
     display: none;
+  }
+  .git-sub-branch {
+    display: inline;
   }
 }
 /* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
@@ -735,4 +777,118 @@
 .git-refusal .git-copy code {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* Fichier non fusionné (chasse dev 1.4, F2) : l'état, en rouge, et le pupitre qui refuse. */
+.git-pill.conflict {
+  /* Au-dessus de 4,5:1 dans les quatre thèmes (sombre : 3,96 avec le rouge seul). */
+  color: color-mix(in srgb, var(--err) 75%, var(--text));
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+.git-stop {
+  color: var(--err);
+}
+.git-stop .link-button {
+  font-size: inherit;
+}
+
+/* Sortie de git d'un refus, repliée (chasse 1.4) : un résumé discret, ouvert à la demande. */
+.git-raw-details > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 12px;
+  margin: 4px 0;
+}
+/* Marqueurs (revue de l'incrément 1, 4) : un « attention », pas une erreur — l'icône ambrée, le
+   texte courant ; liens et anneau arrondis comme ailleurs (5). */
+.git-caution {
+  color: var(--text-2);
+}
+.git-caution > svg {
+  color: var(--warn);
+}
+.git-stop .link-button,
+.git-caution .link-button {
+  border-radius: var(--radius-xs);
+}
+/* L'anneau ne touche pas les lettres (revue 1b, 2). */
+.git-stop .link-button:focus-visible,
+.git-caution .link-button:focus-visible {
+  outline-offset: 2px;
+}
+/* Les boutons d'un avis : de vrais boutons de même taille, à droite, sous la phrase. */
+.git-warn {
+  flex-wrap: wrap;
+}
+.git-warn > span:not(.git-warn-actions) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.git-warn-actions {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Action risquée confirmée : contour ambré, jamais pleine (le bouton principal reste
+   « Committer »). */
+.btn.small.git-risky {
+  border-color: var(--warn);
+}
+/*
+ * Gros diff lisible à la largeur d'ouverture (fiche 312, 2b). La ligne d'un fichier déplié colle
+ * sous la barre de l'onglet le temps de son diff ; celle du fichier suivant la pousse (revue UX,
+ * 1 et 2). Le nom garde sa fin et son extension ; le dossier cède le premier ; les compteurs
+ * s'affichent sur la ligne dépliée, quelle que soit la largeur ; « Agrandir » sous 400 px.
+ */
+/* La barre de l'onglet reste par-dessus la ligne collée que le fichier suivant pousse. */
+.changes-tab:has(.git-view) .changes-bar {
+  z-index: 4;
+}
+.git-file.open > .git-row {
+  position: sticky;
+  top: var(--sticky-top, 52px);
+  z-index: 3;
+  background: var(--bg);
+}
+.git-name {
+  display: inline-flex;
+  max-width: 60%;
+  flex-shrink: 0;
+}
+.git-name-stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.git-name-tail {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* Pas la place : un compteur est caché entier, jamais coupé au milieu (`useWholeCounts`). */
+.git-file.open .git-num {
+  display: inline-flex;
+  column-gap: 4px;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.git-file.open .git-num[data-cut] > * {
+  visibility: hidden;
+}
+.git-file.open .git-bar {
+  display: none;
+}
+/* Le dossier est sur la ligne du dessous : la ligne collée n'a pas de « … » vide. */
+.git-file.open > .git-row .git-dir {
+  display: none;
+}
+.git-expand {
+  flex-shrink: 0;
+}
+/* `.git-row` : plus précis que `.icon-button` (inline-flex), sinon l'icône resterait. */
+@container changestab (min-width: 400px) {
+  .git-row .git-expand {
+    display: none;
+  }
 }

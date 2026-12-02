@@ -179,6 +179,19 @@ export type FrResources = {
       readonly failed: 'L’agent n’a pas pu démarrer.'
       readonly failedDetail: 'L’agent n’a pas pu démarrer. {{detail}}'
       readonly diagnosticsLink: 'Diagnostic'
+      readonly chooseModel: 'Choisir un autre modèle'
+      readonly chooseModelWait: 'Disponible quand l’agent est prêt.'
+      readonly chooseModelWaitTurn: 'Disponible à la fin de la réponse en cours.'
+      readonly carriesOver: 'Le modèle choisi sera repris par les prochaines conversations.'
+      readonly closed: {
+        readonly notOfferedOnly: 'Le modèle « {{wanted}} » n’était plus proposé.'
+        readonly missingOnly: 'Le modèle {{model}} n’était pas dans la liste de l’agent.'
+        readonly settled: 'Modèle réglé.'
+        readonly notOffered: 'Le modèle « {{wanted}} » n’était plus proposé. Modèle choisi : {{name}}.'
+        readonly missing: 'Le modèle {{model}} n’était pas dans la liste de l’agent. Modèle choisi : {{name}}.'
+      }
+      readonly chooseModelNone: 'Choisir un modèle'
+      readonly modelChosen: 'Modèle choisi : {{name}}'
       readonly appTools: {
         readonly iosPending: 'Projet Xcode trouvé dans ce dossier. L’agent n’aura les outils iOS de Bobine (compiler, simulateur) qu’après son redémarrage.'
         readonly iosLive: 'Projet Xcode trouvé : outils iOS de Bobine ajoutés à la conversation.'
@@ -241,6 +254,7 @@ export type FrResources = {
       readonly default: 'Répondre à l’agent…'
       readonly starting: 'Démarrage de l’agent…'
       readonly busy: 'Ajouter une suite (envoyée à la fin de la réponse)…'
+      readonly busyModelToChoose: 'Ajouter une suite (envoyée une fois le modèle choisi)…'
       readonly waiting: 'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
       readonly error: 'L’agent n’a pas pu démarrer : écrivez pour réessayer'
       readonly exited: 'Écrivez pour relancer l’agent…'
@@ -628,6 +642,8 @@ export type FrResources = {
     readonly costPartialTip_one: 'Sans le coût de {{count}} travail'
     readonly costPartialTip_other: 'Sans le coût de {{count}} travaux'
     readonly costPartialTip_many: 'Sans le coût de {{count}} travaux'
+    readonly asideCost: 'dont messages de commit et apartés'
+    readonly asideOnlyTip: 'Coût d’une rédaction à côté de la conversation (message de commit, aparté) : aucun message encore.'
   }
   readonly elicitation: {
     readonly decline: 'Refuser'
@@ -824,6 +840,22 @@ export type FrResources = {
     readonly unchanged_other: '{{n}} lignes inchangées'
     readonly unchanged_many: '{{n}} lignes inchangées'
     readonly simplified: 'Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.'
+    readonly wholeLine: 'Afficher la ligne entière ({{n}} caractères)'
+    readonly sr: {
+      readonly removed: 'Retirée, ligne {{line}} :'
+      readonly added: 'Ajoutée, ligne {{line}} :'
+      readonly unchanged: 'Ligne {{line}} :'
+    }
+    readonly oldLine: 'Ligne {{line}} de l’ancienne version'
+    readonly notHighlighted: {
+      readonly many: 'Changement non surligné dans la ligne : plus de 5 000 paires dans ce fichier.'
+      readonly long: 'Changement non surligné dans la ligne : ligne de plus de 2 000 caractères.'
+    }
+    readonly layoutOnly: {
+      readonly crlf: 'Seules les fins de ligne changent (CRLF → LF).'
+      readonly blanks: 'Seuls des blancs changent (espaces, tabulations).'
+      readonly show: 'Afficher le détail'
+    }
   }
   readonly terminalView: {
     readonly truncated: '… début de la sortie omis'
@@ -924,7 +956,7 @@ export type FrResources = {
       readonly revertFailed: 'Impossible de remettre {{file}} dans son état d’avant.'
       readonly untouched: '{{file}} n’a pas été touché : {{why}}.'
       readonly why: {
-        readonly conflict: 'il a été modifié depuis (ou supprimé)'
+        readonly conflict: 'il a changé depuis la modification de l’agent (ou a été supprimé)'
         readonly outside: 'il est hors du dossier de la conversation'
         readonly unchanged: 'il est déjà dans son état d’avant la conversation'
       }
@@ -1065,6 +1097,7 @@ export type FrResources = {
     readonly dirty_many: '{{count}} fichiers modifiés'
     readonly ahead_many: '{{count}} commits à pousser'
     readonly behind_many: '{{count}} commits à récupérer'
+    readonly detached: 'HEAD détachée'
   }
   readonly sessionSettings: {
     readonly on: 'Activé'
@@ -2383,8 +2416,8 @@ export type FrResources = {
     readonly binary: 'Fichier binaire : pas de diff.'
     readonly tooLarge: 'Fichier trop gros pour être affiché.'
     readonly revertFailed: {
-      readonly conflict: 'Fichier modifié depuis (ou supprimé) : non touché.'
-      readonly outside: 'Fichier hors du dossier de la conversation : non touché.'
+      readonly conflict: '{{file}} a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
+      readonly outside: '{{file}} est hors du dossier de la conversation : Bobine ne l’a pas remis.'
       readonly failed: 'Impossible de remettre le fichier dans son état d’avant.'
     }
     readonly files_one: '{{count}} fichier'
@@ -2434,12 +2467,14 @@ export type FrResources = {
         readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
         readonly button: 'Publier sur {{remote}}'
         readonly follow: 'Suivre {{remote}}/{{branch}} et pousser'
-        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.'
-        readonly noteExisting: '<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.'
-        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.'
+        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).'
+        readonly noteExisting: '<code/>.'
+        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.'
         readonly confirmButton: 'Publier {{branch}}'
-        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.'
+        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.'
         readonly confirmButtonExisting: 'Pousser {{branch}}'
+        readonly noUndoPublish: 'Après la publication, « Défaire » n’est plus possible.'
+        readonly noUndoLater: '« Défaire » ne sera plus possible.'
       }
       readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
       readonly refusal: {
@@ -2459,6 +2494,9 @@ export type FrResources = {
       readonly configUnsafeAny: 'Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.'
       readonly configProgram: 'Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :'
       readonly configElsewhere: 'Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
+      readonly rawSummary_one: 'Sortie de git ({{count}} ligne)'
+      readonly rawSummary_many: 'Sortie de git ({{count}} lignes)'
+      readonly rawSummary_other: 'Sortie de git ({{count}} lignes)'
     }
     readonly git: {
       readonly mode: {
@@ -2480,9 +2518,9 @@ export type FrResources = {
         readonly modified: 'Modifiés'
         readonly new: 'Nouveaux'
         readonly deleted: 'Supprimés'
+        readonly conflict: 'En conflit'
       }
       readonly root: '(racine)'
-      readonly checkAll: 'cocher les {{count}}'
       readonly uncheckAll: 'tout décocher'
       readonly unfoldToCheck: 'Dépliez pour cocher'
       readonly noAll: 'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
@@ -2517,6 +2555,17 @@ export type FrResources = {
       readonly diffHiddenOf: 'Diff de {{name}} replié'
       readonly rawLabel: 'Réponse de git'
       readonly allAppearedHint: 'Apparus pendant votre relecture : à cocher un par un.'
+      readonly dropped_one: '{{names}} n’a plus de modification : décoché.'
+      readonly dropped_many: '{{names}} n’ont plus de modification : décochés.'
+      readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
+      readonly conflict: 'en conflit'
+      readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
+      readonly checkAll_one: 'cocher le fichier'
+      readonly checkAll_many: 'cocher les {{count}}'
+      readonly checkAll_other: 'cocher les {{count}}'
+      readonly markers: 'marqueurs ?'
+      readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
+      readonly expand: 'Agrandir le panneau ({{keys}})'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
@@ -2537,6 +2586,23 @@ export type FrResources = {
       readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
       readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
       readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
+      readonly conflict_one: '{{names}} est en conflit : rien ne peut être committé tant qu’il n’est pas résolu.'
+      readonly conflict_many: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly conflict_other: '{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.'
+      readonly markersAt: '{{name}} (ligne {{lines}})'
+      readonly markers_one: '{{where}} : marqueurs de conflit.'
+      readonly markers_many: '{{where}} : marqueurs de conflit.'
+      readonly markers_other: '{{where}} : marqueurs de conflit.'
+      readonly commitAnyway: 'Committer quand même'
+      readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche.'
+      readonly detachedAnyway: 'Committer quand même'
+      readonly editedStale: 'Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.'
+      readonly useProposal: 'Reprendre la proposition'
+      readonly why: {
+        readonly conflict: 'Un fichier est en conflit : résolvez-le d’abord.'
+        readonly markers: 'Des marqueurs de conflit : confirmez par « Committer quand même ».'
+        readonly detached: 'HEAD détachée : confirmez par « Committer quand même ».'
+      }
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'
@@ -2562,6 +2628,14 @@ export type FrResources = {
       readonly none: 'Ce tour n’a modifié aucun fichier par un outil d’édition.'
       readonly seeAll: 'Voir toute la conversation'
     }
+    readonly allReverted: 'Tout est remis : plus aucune modification de l’agent dans les fichiers.'
+    readonly tooLargeDiff_one: 'Gros changement ({{size}}, {{lines}} ligne) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeDiff_many: 'Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeDiff_other: 'Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeFile: 'Gros fichier ({{size}}) : pas affiché d’office, pour garder la vue rapide.'
+    readonly tooLargeHard: 'Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.'
+    readonly showWhole: 'Afficher quand même'
+    readonly dismissRefusal: 'Fermer'
   }
   readonly install: {
     readonly title: 'Installer Bobine'
@@ -3620,7 +3694,8 @@ export type FrResources = {
     readonly authExpired: '{{agent}} n’a pas répondu : connexion expirée.'
     readonly modelAuthRefused: 'Le modèle {{model}} n’a pas répondu : {{agent}} n’est pas connecté à son fournisseur.'
     readonly modelUnavailable: 'Le modèle {{model}} n’a pas répondu : {{agent}} le dit indisponible.'
-    readonly modelMissing: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles. Choisissez un modèle : aucun message ne part d’ici là.'
+    readonly modelMissing: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles : aucun message ne part avant le choix d’un modèle.'
+    readonly modelMissingMidTurn: '{{agent}} a pris le modèle {{model}}, qui n’est pas dans sa liste de modèles : le prochain message attendra le choix d’un modèle.'
     readonly modelToChoose: 'Choisissez d’abord un modèle : {{model}} n’est pas dans la liste de l’agent.'
     readonly licenseAtPrompt: '{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.'
     readonly workspaceMissing: 'Dossier de travail introuvable : {{folder}}'
@@ -3649,8 +3724,8 @@ export type FrResources = {
     readonly notice: {
       readonly controlFailed: 'Réglage « {{name}} » non appliqué ({{value}}) : {{error}}'
       readonly controlFailedKept: 'Réglage « {{name}} » non appliqué (« {{value}} ») : cette conversation garde « {{current}} ».'
-      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ». Changez le modèle par défaut dans Réglages › Agents.'
-      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise le modèle par défaut de l’agent. Changez le modèle par défaut dans Réglages › Agents.'
+      readonly modelNotOffered: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}} : cette conversation utilise « {{current}} ».'
+      readonly modelNotOfferedNone: 'Le modèle « {{wanted}} » n’est plus proposé par {{agent}}.'
       readonly controlNotOffered: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation utilise « {{current}} ».'
       readonly controlNotOfferedNone: '« {{name}} » : « {{wanted}} » n’est plus proposé par {{agent}} ; cette conversation garde le réglage de l’agent.'
       readonly modeFailed: 'Mode de départ non appliqué : {{error}}'
@@ -4433,6 +4508,7 @@ export type FrResources = {
         }
         readonly keptYours: '{{agent}} a proposé un message ; le vôtre est gardé.'
         readonly useAgent: 'Utiliser sa proposition'
+        readonly changedFollows: 'Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection.'
       }
     }
     readonly merge: {

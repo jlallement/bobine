@@ -88,6 +88,7 @@ import i18next from 'i18next'
 import { lastSegment } from '@shared/windows-paths'
 import { RoundtableComposerTag, RoundtableLine } from '../roundtable/RoundtableLine'
 import { useComposerRoundtable, type ComposerRoundtable } from '../roundtable/useRoundtableCompose'
+import { useModelMenuRequests } from '../../model-menu-request'
 
 interface Props {
   /** Fichiers déposés sur la conversation, à joindre au message (`useFileDrop`). */
@@ -212,6 +213,10 @@ function placeholderOf(
   // le statut : une question ou des travaux proposés survivent à la fin du tour (réponse tardive).
   if (where.waiting === 'permission' || where.waiting === 'question') {
     return i18next.t('composer.placeholder.waiting')
+  }
+  // Modèle à choisir pendant un tour : la suite attend aussi ce choix (revue UI v5, I8).
+  if (status === 'busy' && view.modelToChoose) {
+    return i18next.t('composer.placeholder.busyModelToChoose')
   }
   if (hasPlaceholder(status)) return i18next.t(`composer.placeholder.${status}`)
   const [role] = roles
@@ -417,6 +422,8 @@ export function Composer(props: Props) {
   const canSend = view.canSendNow && hasContent
   // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
   const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
+  // Bouton d'un avis de modèle : il ouvre ce sélecteur-ci (revue UI de la fiche 314).
+  const noticeAsk = useModelMenuRequests()
   const refusedPick = useRefusedModelPick(blocker, view.modelControl, props.onSetControl)
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
@@ -685,7 +692,7 @@ export function Composer(props: Props) {
           modeControl={modeControl}
           hideMode={props.discussion}
           modelControl={view.modelControl}
-          modelAsk={modelAsk}
+          modelAsk={modelAsk + noticeAsk}
           modelRefused={refusedPick.refused}
           onPickModel={refusedPick.pick}
           agentLabel={agentLabel}

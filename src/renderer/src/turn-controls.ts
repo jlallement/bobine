@@ -23,6 +23,12 @@ export interface TurnControls {
   memory?: MemoryControls
   /** Redémarre l'agent de la conversation, comme le menu ⚙ (avis d'outils apparus, fiche 241). */
   restartAgent?: () => void
+  /**
+   * Bouton « Choisir un modèle » d'un avis de modèle (chasse de la 1.4) : présent quand la
+   * conversation a un réglage de modèle à choisir (absent pour Bob) ; `toChoose` : aucun modèle en
+   * cours, le bouton dit « Choisir un modèle » plutôt que « … un autre modèle ».
+   */
+  modelChoice?: { toChoose: boolean; ready: boolean; busy: boolean }
   /** Renvoie ce texte, le dernier message, après une erreur de l'agent (chasse 1.4, n° 12). */
   retryLast?: (text: string) => void
   /** Réglage du modèle de la session, et le choix d'une autre valeur (budget épuisé, chasse 1.4). */

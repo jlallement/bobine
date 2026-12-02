@@ -49,12 +49,14 @@ export function useTurnGuards({
   const compactCommand = snapshot?.compactCommand
   const stalledMinutes = preferences?.stalledCommandMinutes ?? 3
   const memoryEnabled = preferences?.memoryEnabled ?? true
+  // Bouton « Choisir un autre modèle » des avis de modèle (chasse de la 1.4).
+  const model = modelControl(snapshot?.controls ?? [])
+  const toChoose = model && model.options.length > 0 ? model.currentMissing === true : undefined
   // Fonction des dialogues recréée à chaque rendu : lue au clic, sans refaire les contrôles.
   const openSettingsRef = useRef(openSettings)
   useEffect(() => {
     openSettingsRef.current = openSettings
   })
-  const model = modelControl(snapshot?.controls ?? [])
   const turnControls = useMemo<TurnControls>(
     () => ({
       busy,
@@ -74,6 +76,7 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
+            ...(toChoose !== undefined ? { modelChoice: { toChoose, ready, busy } } : {}),
             ...(model
               ? {
                   model: {
@@ -119,7 +122,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, model]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose, ready, model]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

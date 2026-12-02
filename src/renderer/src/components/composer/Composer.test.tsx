@@ -7,6 +7,7 @@ import i18next from 'i18next'
 import { setKeyNotation } from '@shared/shortcuts'
 import { ComposerInbox } from '../../useFileDrop'
 import { Composer } from './Composer'
+import { requestModelMenu } from '../../model-menu-request'
 
 // Le terminal (xterm.js) n'a rien à faire ici : seule sa constante d'évènement est utilisée.
 vi.mock('../panel/TerminalTab', () => ({ INSERT_TEXT_EVENT: 'bob:insert-text' }))
@@ -888,6 +889,22 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(screen.getByTestId('model-menu-content')).toBeTruthy()
     fireEvent.click(screen.getByTestId('control-model-interne/b'))
     expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+  })
+
+  it('bouton d’un avis de modèle : il ouvre ce sélecteur-ci, ancré sur la puce (revue UI)', () => {
+    const t = setup({ controls: missing })
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+    act(() => requestModelMenu())
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('control-model-interne/b'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+  })
+
+  it('pendant un tour, modèle à choisir : l’invite ne promet pas un envoi à la fin de la réponse', () => {
+    setup({ controls: missing, status: 'busy' })
+    expect(screen.getByTestId('composer-input').getAttribute('placeholder')).toBe(
+      i18next.t('composer.placeholder.busyModelToChoose')
+    )
   })
 
   it('commandes de l’app (`/model`, `/clear`) : jamais retenues', () => {

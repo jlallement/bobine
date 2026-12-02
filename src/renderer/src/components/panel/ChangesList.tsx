@@ -10,6 +10,7 @@ import {
 import { DiffView, type DiffAnnotations, type DiffFocus } from '../thread/DiffView'
 import { Tip } from '../common/Menus'
 import { countText } from '@shared/i18n/format'
+import { sizeText } from '../../acp-view'
 
 /** Une ligne de la liste, quelle que soit la vue. */
 export interface Row {
@@ -23,6 +24,8 @@ export interface Row {
   removed: number | null
   /** Écrit sans diff connu (fiche 272) : ni totaux, ni annulation, une phrase à la place du diff. */
   unknown?: boolean
+  /** Tout remis par « Annuler » (F8) : montré « remis », même après un rechargement. */
+  restored?: boolean
 }
 
 /** Pastille d'un fichier dans la vue git ; son libellé : clé `changes.badge.<statut>`. */
@@ -81,7 +84,7 @@ export function ChangesFileList({
         const { dir, name } = splitPath(row.path)
         const expanded = open.has(row.key)
         // Remis dans son état d'avant la conversation (fiche 304) : la ligne le montre, le diff aussi.
-        const putBack = view === 'conversation' && reverted.has(row.key)
+        const putBack = view === 'conversation' && (reverted.has(row.key) || !!row.restored)
         return (
           <li
             key={row.key}
@@ -106,7 +109,7 @@ export function ChangesFileList({
                 <span className="changes-dir">{dir}</span>
               </button>
               <span className="changes-stats">
-                {row.unknown ? (
+                {row.restored ? null : row.unknown ? (
                   <span className="muted">{t('changes.unknownBadge')}</span>
                 ) : row.added === null ? (
                   <span className="muted">{t('changes.binaryBadge')}</span>
@@ -174,12 +177,23 @@ export function ChangesFileList({
                 </span>
                 <button
                   className="btn small primary"
-                  onClick={() => onRevert(row.key)}
+                  onClick={(e) => {
+                    // La confirmation se ferme : le focus reste sur la ligne, jamais dans la saisie.
+                    rowToggle(e.currentTarget)?.focus()
+                    onRevert(row.key)
+                  }}
                   data-testid="changes-revert-confirm"
                 >
                   {t('changes.revertConfirm')}
                 </button>
-                <button className="btn small ghost" onClick={() => setReverting(null)}>
+                <button
+                  className="btn small ghost"
+                  onClick={(e) => {
+                    rowToggle(e.currentTarget)?.focus()
+                    setReverting(null)
+                  }}
+                  data-testid="changes-revert-keep"
+                >
                   {t('changes.keep')}
                 </button>
               </div>
@@ -268,12 +282,15 @@ export function GitDiff({
   path,
   diff,
   annotations,
-  focus
+  focus,
+  onWhole
 }: {
   path: string
   diff?: GitFileDiff | { error: string }
   annotations?: DiffAnnotations | undefined
   focus?: DiffFocus | undefined
+  /** « Afficher quand même » un gros fichier (chasse 1.4, F11). */
+  onWhole?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
   if (!diff) return <div className="changes-caption">{t('changes.loading')}</div>
@@ -284,15 +301,61 @@ export function GitDiff({
       </div>
     )
   if (diff.binary) return <div className="changes-caption">{t('changes.binary')}</div>
-  if (diff.tooLarge) return <div className="changes-caption">{t('changes.tooLarge')}</div>
+  if (diff.tooLarge) return <TooLarge diff={diff} onWhole={onWhole} />
   return (
     <DiffView
       path={path}
       oldText={diff.oldText}
       newText={diff.newText ?? ''}
       bare
+      layout="compact"
       focus={focus}
       {...(annotations ? { annotations } : {})}
     />
   )
 }
+
+/**
+ * Gros fichier au diff long (chasse 1.4, F11) : sa taille et la limite, puis « Afficher quand
+ * même » tant qu'il reste sous la limite dure.
+ */
+function TooLarge({ diff, onWhole }: { diff: GitFileDiff; onWhole?: (() => void) | undefined }) {
+  const { t } = useTranslation()
+  const size = diff.size !== undefined ? sizeText(diff.size) : undefined
+  return (
+    <div className="changes-caption" data-testid="changes-too-large">
+      {size === undefined
+        ? t('changes.tooLarge')
+        : diff.forcible
+          ? diff.diffLines !== undefined
+            ? t('changes.tooLargeDiff', {
+                size,
+                lines: countText(diff.diffLines),
+                count: diff.diffLines
+              })
+            : t('changes.tooLargeFile', { size })
+          : t('changes.tooLargeHard', { size })}
+      {diff.forcible && onWhole && (
+        <>
+          {' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={(e) => {
+              // La phrase laisse la place au diff : le focus revient à la case du fichier (I5).
+              e.currentTarget.closest('li')?.querySelector<HTMLElement>('.changes-check')?.focus()
+              onWhole()
+            }}
+            data-testid="changes-show-whole"
+          >
+            {t('changes.showWhole')}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Le bouton de la ligne d'un fichier, où rendre le focus quand sa confirmation se ferme. */
+const rowToggle = (from: HTMLElement): HTMLElement | null =>
+  from.closest('li')?.querySelector<HTMLElement>('.changes-toggle') ?? null

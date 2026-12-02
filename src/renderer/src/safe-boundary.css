@@ -103,13 +103,55 @@
   flex-shrink: 0;
 }
 
-/* « Redémarrer l'agent » d'un avis d'outils apparus (fiche 241) : icône et texte sur une ligne. */
-.notice-restart {
+/* « Redémarrer l'agent » d'un avis d'outils apparus (fiche 241), « Choisir un autre modèle » d'un
+   avis de modèle (chasse de la 1.4) : icône et texte sur une ligne. */
+.notice-restart,
+.notice-choose-model {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
-.notice-restart svg {
+.notice-restart svg,
+.notice-choose-model svg {
   margin-top: 0;
+}
+
+/* Avis à bouton ou clos (revue UI de la fiche 314) : le texte prend la place libre ; étroit (moins
+   de 600 px, panneau latéral ouvert), le bouton passe sous le texte, aligné sur lui. */
+.notice:has(> .notice-action) {
+  container: notice / inline-size;
+  flex-wrap: wrap;
+}
+.notice:has(> .notice-action) > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Grisé tant que l'agent n'est pas prêt (liste I6) : il se voit inactif, sa raison en infobulle. */
+.notice-choose-model:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+/* Raison du grisé, visible sous le bouton (revue UI v4) : toute la ligne, alignée sur le texte. */
+.notice-wait {
+  flex-basis: calc(100% - 23px);
+  margin-left: 23px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Avis réglé (revue UI v2) : une trace neutre, sans teinte d'alerte ni triangle. */
+.notice-closed {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+@container notice (max-width: 600px) {
+  .notice-choose-model,
+  .notice-restart {
+    /* Toute la ligne moins l'icône et son écart : jamais de débordement de côté. */
+    flex-basis: calc(100% - 23px);
+    margin-left: 23px;
+  }
 }

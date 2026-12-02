@@ -2,7 +2,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { t } from 'i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { endTurn, type ConversationUsage } from '@shared/usage'
+import { endTurn, withAsideCost, type ConversationUsage } from '@shared/usage'
 import { UsageMeter } from './UsageMeter'
 
 beforeAll(() => {
@@ -275,5 +275,16 @@ describe('puce de consommation — remplaçants des e2e', () => {
     }
     const average = screen.queryByTestId('usage-average')
     if (average) expect(plain(average.textContent)).not.toMatch(/\$US/)
+  })
+})
+
+describe('coût d’une rédaction à côté (chasse 1.4, F20)', () => {
+  it('conversation neuve : le coût dit d’où il vient', () => {
+    const usage = withAsideCost(undefined, { amount: 0.0125, currency: 'USD' })
+    render(meter(usage))
+    fireEvent.click(screen.getByTestId('usage-meter'))
+    expect(plain(screen.getByTestId('usage-aside-cost').textContent)).toBe(
+      'dont messages de commit et apartés≈ 0,0125 $US'
+    )
   })
 })

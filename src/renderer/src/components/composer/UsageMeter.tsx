@@ -74,6 +74,7 @@ export function UsageMeter({
   const cost = conversationCost(usage)
   // Coût nul d'un modèle qui ne se dit pas gratuit : « coût non communiqué » (fiche 266, D12).
   const free = usage?.turns?.length ? freeModels(usage) : !!model && isFreeModel(model)
+  const asideOnly = !usage.tokens && asideAmount(usage, cost.total) > 0
   const r = 7
   const circumference = 2 * Math.PI * r
 
@@ -85,7 +86,10 @@ export function UsageMeter({
           label={
             compact && percent !== undefined
               ? t(estimated ? 'usage.compactTipEstimated' : 'usage.compactTip', { percent })
-              : t('usage.label')
+              : asideOnly
+                ? // Aucun tour encore (chasse 1.4, F20) : d'où vient le coût.
+                  t('usage.asideOnlyTip')
+                : t('usage.label')
           }
         >
           <Popover.Trigger
@@ -193,6 +197,7 @@ export function UsageMeter({
                     <span>{costText(cost.session, free)}</span>
                   </div>
                 )}
+                <AsideCostRow usage={usage} total={cost.total} />
                 {cost.others.map((other) => (
                   <div
                     className="usage-row sub"
@@ -374,5 +379,32 @@ function Rows({ rows }: { rows: [string, number][] }) {
           </div>
         ))}
     </>
+  )
+}
+
+/** Part du coût venue d'à côté des tours (message de commit, aparté), dans la devise du total. */
+function asideAmount(
+  usage: ConversationUsage,
+  total: { amount: number; currency: string } | undefined
+): number {
+  return total ? (usage.aside?.[total.currency] ?? 0) : 0
+}
+
+/** « dont messages de commit et apartés » (chasse 1.4, F20). */
+function AsideCostRow({
+  usage,
+  total
+}: {
+  usage: ConversationUsage
+  total: { amount: number; currency: string } | undefined
+}) {
+  const { t } = useTranslation()
+  const amount = asideAmount(usage, total)
+  if (!total || amount <= 0) return null
+  return (
+    <div className="usage-row sub" data-testid="usage-aside-cost">
+      <span>{t('usage.asideCost')}</span>
+      <span>{costText({ amount, currency: total.currency }, false)}</span>
+    </div>
   )
 }

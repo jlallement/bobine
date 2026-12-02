@@ -1800,7 +1800,7 @@ describe('ConversationManager', () => {
       'Modification annulée\u00a0: README.md est revenu à son état d’avant la conversation.',
       `Modification annulée\u00a0: ${native('src/app.js')}, créé par l’agent, a été supprimé.`,
       'README.md n’a pas été touché\u00a0: il est déjà dans son état d’avant la conversation.',
-      'README.md n’a pas été touché\u00a0: il a été modifié depuis (ou supprimé).'
+      'README.md n’a pas été touché\u00a0: il a changé depuis la modification de l’agent (ou a été supprimé).'
     ])
     app.manager.stopAll()
   })

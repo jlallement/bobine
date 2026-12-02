@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CommitDraftPlace, CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
+import { keepDraft, keptDraftOf } from './git/view-memory'
 
 /**
  * Nom de l'agent de chaque conversation (« OpenCode »), pour « Rédaction par… » avant la réponse :
@@ -34,13 +35,20 @@ const keyOf = (files: readonly CommitFile[]) => files.map((f) => `${f.status}:${
  * Rédaction par l'agent à l'ouverture du formulaire de commit (fiche 246, ADR-0056) : une demande
  * au main par rédaction, jamais relancée sans clic (« Rédiger à nouveau », « Réessayer ») ; une
  * réponse d'une rédaction dépassée est jetée. `files` : les fichiers cochés en ce moment.
+ * `memory` : la réponse reçue est gardée sous cette clé et reprise au remontage (F21).
  */
 export function useCommitDraft(
   conversationId: string,
   files: readonly CommitFile[],
-  place: CommitDraftPlace
+  place: CommitDraftPlace,
+  memory?: string
 ) {
-  const [state, setState] = useState<CommitDraftState | null>(null)
+  const [state, setState] = useState<CommitDraftState | null>(() =>
+    memory ? (keptDraftOf<CommitDraftState>(memory) ?? null) : null
+  )
+  useEffect(() => {
+    if (memory) keepDraft(memory, state?.status === 'done' ? state : undefined)
+  }, [memory, state])
   /** Numéro de la rédaction : le formulaire oublie le message retouché à chaque nouvelle. */
   const [round, setRound] = useState(0)
   const generation = useRef(0)
@@ -85,6 +93,15 @@ export function useCommitDraft(
       })
   }, [conversationId, place])
 
+  /**
+   * Après un commit ou « Défaire » (chasse dev 1.4, F3) : la rédaction d'avant est oubliée, la
+   * prochaine sélection a la sienne sans clic.
+   */
+  const reset = useCallback(() => {
+    generation.current++
+    setState(null)
+  }, [])
+
   const stop = useCallback(() => {
     void window.api.commit.stop(conversationId).catch(() => undefined)
   }, [conversationId])
@@ -104,7 +121,7 @@ export function useCommitDraft(
   )
 
   const stale = state?.status === 'done' && state.files !== keyOf(files)
-  return { state, round, start, stop, stale }
+  return { state, round, start, stop, stale, reset }
 }
 
 /** Secondes écoulées depuis `startedAt`, relues chaque seconde tant que `on`. */

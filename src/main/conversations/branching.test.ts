@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
+import { conversationChanges } from '@shared/changes'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import {
   branchFields,
@@ -198,6 +199,7 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       outcome: 'restored',
       notice: {
         level: 'info',
+        restored: { path: a, oldText: expect.any(String), newText: 'avant' },
         message: { key: 'conversations.notice.reverted', params: { file: 'a.txt' } }
       }
     })
@@ -227,12 +229,19 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       edit('t3', g, null, 'créé ce tour'),
       end
     )
-    expect(
-      await revertChange(transcript.items, f, root, 'turn', turnMark(lastTurn(transcript.items)))
-    ).toEqual({
+    const turnRevert = await revertChange(
+      transcript.items,
+      f,
+      root,
+      'turn',
+      turnMark(lastTurn(transcript.items))
+    )
+    expect(turnRevert).toEqual({
       outcome: 'restored',
       notice: {
         level: 'info',
+        // La remise inscrite dans le fil (chasse 1.4, F8) : fichier entier, avant et après.
+        restored: { path: f, oldText: 'v0\nv1\nv2\n', newText: 'v0\nv1\n' },
         message: { key: 'conversations.notice.revertedTurn', params: { file: 'f.txt' } }
       }
     })
@@ -246,10 +255,23 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
       notice: { message: { key: 'conversations.notice.revertedCreatedTurn' } }
     })
     expect(existsSync(g)).toBe(false)
-    // Ensuite, sous « Toute la conversation » : le fichier n'est plus celui que le fil a laissé ;
-    // dans le doute, rien n'est touché (jamais de perte), et l'avis le dit.
+    // Sans la remise inscrite dans le fil, le fichier n'est plus celui que le fil a laissé : dans
+    // le doute, rien n'est touché (jamais de perte).
     expect((await revertChange(transcript.items, f, root)).outcome).toBe('conflict')
     expect(readFileSync(f, 'utf8')).toBe('v0\nv1\n')
+    // Avec elle, comme le main l'inscrit (chasse 1.4, F8) : « Toute la conversation » part du
+    // disque, et l'annulation complète remet l'état d'avant la conversation.
+    const after = reduceTranscript(transcript, { type: 'notice', ...turnRevert.notice })
+    expect(conversationChanges(after.items).find((c) => c.path === f)?.diffs).toEqual([
+      { oldText: 'v0\n', newText: 'v0\nv1\n' }
+    ])
+    // Modifié par l'utilisateur entre-temps : toujours refusé, rien d'écrit.
+    writeFileSync(f, 'v0\nv1\nà moi\n')
+    expect((await revertChange(after.items, f, root)).outcome).toBe('conflict')
+    expect(readFileSync(f, 'utf8')).toBe('v0\nv1\nà moi\n')
+    writeFileSync(f, 'v0\nv1\n')
+    expect((await revertChange(after.items, f, root)).outcome).toBe('restored')
+    expect(readFileSync(f, 'utf8')).toBe('v0\n')
   })
 
   it('fiche 320 (revue B, 9) : la borne affichée diffère de celle du main : refus, rien d’écrit', async () => {

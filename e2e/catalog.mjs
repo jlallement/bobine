@@ -1255,6 +1255,13 @@ export const SUITES = [
     themes: BOTH,
     sources: [
       `${C}common/ModelMenu.tsx`,
+      `${C}Welcome.tsx`,
+      `${C}WelcomeNotices.tsx`,
+      `${C}thread/NoticeEntry.tsx`,
+      `${C}thread/NoticeChooseModel.tsx`,
+      `${R}welcome-shown.ts`,
+      `${R}useTurnGuards.ts`,
+      'src/main/agent/initial-controls.ts',
       `${C}composer/Composer.tsx`,
       `${C}composer/ComposerBar.tsx`,
       `${C}composer/BlockerPanel.tsx`,

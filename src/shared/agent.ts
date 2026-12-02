@@ -382,6 +382,17 @@ export interface QueuedMessage {
 }
 
 /** `success` : action réussie (fiche 194, variante `.notice-success` du composant partagé). */
+/**
+ * Fichier remis en état par Bobine (« Annuler », fiches 043 et 320) : son contenu juste avant et
+ * celui remis, entiers. Inscrit sur l'avis, il compte dans les modifications de la conversation,
+ * pour que « Toute la conversation » parte du disque après l'annulation d'un tour (chasse 1.4, F8).
+ */
+export interface RestoredFile {
+  path: string
+  oldText: string
+  newText: string
+}
+
 export type NoticeLevel = 'info' | 'warning' | 'error' | 'success'
 
 /** Où en est une famille d'outils de l'app apparue en cours de conversation (fiche 241). */
@@ -656,9 +667,18 @@ export type AgentEvent =
       refusal?: true
       local?: true
       topic?: string
+      /** Fichier remis par « Annuler » (chasse 1.4, F8) : compté comme une modification. */
+      restored?: RestoredFile
+      /** Bouton de l'avis : ouvrir la liste des modèles (chasse de la 1.4, fiche 314). */
+      action?: 'choose-model'
     }
   /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
   | { type: 'notice-withdrawn'; topic: string }
+  /**
+   * L'utilisateur a choisi un modèle (`name`) : l'avis de modèle à bouton est clos, sans bouton,
+   * avec ce choix (revue UI de la fiche 314).
+   */
+  | { type: 'model-chosen'; name: string }
   /**
    * Famille d'outils de l'app qui suit le dossier (projet Xcode, Android — fiche 241) : devenue
    * utile, l'agent ne l'a pas (`pending` : à redémarrer), l'a relue en cours de session (`live`),

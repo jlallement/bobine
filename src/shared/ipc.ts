@@ -3,6 +3,7 @@
  * Toute nouvelle capacité exposée au renderer s'ajoute ici, et nulle part ailleurs.
  * Les actions sur un agent désignent toujours leur conversation (`id`).
  */
+import type { CommitCheck } from './commit-check'
 import { APP_MENU_CHANNELS, type AppMenuIpcContract } from './app-menu'
 import type { AppAlert, AppAlertKind } from './app-alerts'
 import type { UpdateView } from './update-check'
@@ -36,6 +37,7 @@ import type { HandoverTarget } from './handover'
 import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
 import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
+import { WORKTREE_ORPHANS_CHANNELS, type WorktreeOrphansIpcContract } from './worktree-orphans-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
 import { OFFICE_SKILLS_CHANNELS, type OfficeSkillsIpcContract } from './office-skills-ipc'
 import { QUICK_CHANNELS, type QuickIpcContract } from './quick-ipc'
@@ -49,14 +51,10 @@ import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
 import type {
-  AsideAction,
   CommitOutcome,
   CommitRequest,
-  MainDirty,
   MergeOutcome,
   ResolveOutcome,
-  OrphanRef,
-  OrphanWorktree,
   PrOutcome,
   ConflictSide,
   WorktreeCleanup,
@@ -132,6 +130,7 @@ export interface IpcInvokeContract
     ApprovalRulesIpcContract,
     RolesIpcContract,
     RoundtableIpcContract,
+    WorktreeOrphansIpcContract,
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
@@ -540,6 +539,8 @@ export interface IpcInvokeContract
   'changes:git': { args: [id: string]; result: GitChanges | null }
   /** Contenu au dernier commit et sur le disque d'un fichier du dossier (`from` : renommage). */
   'changes:gitFile': { args: GitFileArgs; result: GitFileDiff }
+  /** Avant un commit de la vue Git : conflits du dépôt, marqueurs des cochés (chasse dev 1.4, F2). */
+  'changes:commitCheck': { args: [id: string, paths: string[]]; result: CommitCheck }
   /** Ouvre un fichier du dossier dans son application par défaut. */
   'changes:open': { args: [id: string, path: string]; result: FileOpenOutcome }
   /** Montre un fichier du dossier dans le Finder. */
@@ -587,7 +588,6 @@ export interface IpcInvokeContract
     args: [id: string, options?: { fresh?: boolean }]
     result: WorktreeCycleView | null
   }
-  'worktree:mainDirty': { args: [id: string]; result: MainDirty | null }
   /** Committe les fichiers cochés du worktree avec ce message. */
   'worktree:commit': {
     args: [id: string, request: { message: string; files: string[] }]
@@ -669,12 +669,6 @@ export interface IpcInvokeContract
    * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
    */
   'worktree:cleanup': { args: [id: string, options?: { seen?: string }]; result: WorktreeCleanup }
-  /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
-  'worktree:orphans': { args: []; result: OrphanWorktree[] }
-  /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
-  'worktree:removeOrphan': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
-  /** Mis de côté (fiche 316) : « Remettre à sa place », ou « Ouvrir le dossier » ; la liste relue. */
-  'worktree:aside': { args: [orphan: OrphanRef, action: AsideAction]; result: OrphanWorktree[] }
   /**
    * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
    * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
@@ -1053,7 +1047,6 @@ export const IPC_CHANNELS = [
   'changes:git',
   'git:status',
   'worktree:info',
-  'worktree:mainDirty',
   'pr:status',
   'pr:refresh',
   'pr:options',
@@ -1073,9 +1066,6 @@ export const IPC_CHANNELS = [
   'worktree:resolveWithAgent',
   'worktree:pullRequest',
   'worktree:cleanup',
-  'worktree:orphans',
-  'worktree:removeOrphan',
-  'worktree:aside',
   'children:mergePlan',
   'children:merge',
   'children:mergeStop',
@@ -1092,6 +1082,7 @@ export const IPC_CHANNELS = [
   'onboarding:trialFolder',
   'onboarding:hints',
   'changes:gitFile',
+  'changes:commitCheck',
   'changes:open',
   'changes:reveal',
   'editors:list',
@@ -1134,6 +1125,7 @@ export const IPC_CHANNELS = [
   ...APPROVAL_RULES_CHANNELS,
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
+  ...WORKTREE_ORPHANS_CHANNELS,
   ...DOCUMENTS_CHANNELS,
   ...OFFICE_SKILLS_CHANNELS,
   ...QUICK_CHANNELS,

@@ -125,6 +125,7 @@ export const READ_ONLY_SAFE = [
   'changes:git',
   'changes:pushState',
   'changes:gitFile',
+  'changes:commitCheck',
   'changes:open',
   'changes:reveal',
   'git:status',

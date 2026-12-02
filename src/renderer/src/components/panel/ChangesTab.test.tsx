@@ -784,13 +784,15 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       expect(file('a.txt').querySelector('[data-testid=changes-revert]')).toBeTruthy()
     })
 
-    it('tous remis : « 0 fichier » au total, les lignes restent visibles, remises', async () => {
+    it('tous remis : une phrase au lieu de « 0 fichier +0 −0 », les lignes restent visibles, remises (F9)', async () => {
       two()
       await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
       await putBack('README.md')
       await putBack('a.txt')
       expect(names()).toEqual(['README.md', 'a.txt'])
-      expect(screen.getByTestId('changes-summary').textContent).toMatch(/0 fichier/)
+      expect(
+        screen.getByTestId('changes-summary').textContent?.replace(/[\u00a0\u202f]/g, ' ')
+      ).toBe('Tout est remis : plus aucune modification de l’agent dans les fichiers.')
     })
 
     it('échec (fichier modifié depuis) : rien n’est marqué remis, le total ne bouge pas', async () => {
@@ -817,8 +819,29 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       fireEvent.click(screen.getByTestId('changes-revert-confirm'))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent?.replace(/\u00a0/g, ' ')).toBe(
-        'Fichier modifié depuis (ou supprimé) : non touché.'
+        // Le fichier nommé, ce qui s'est passé, et qui n'a rien touché (chasse 1.4, F10).
+        'README.md a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
       )
+    })
+
+    it('le refus se ferme, et ne suit pas dans une autre vue (chasse 1.4, F24)', async () => {
+      revert.mockResolvedValue('conflict')
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      const refuse = async () => {
+        fireEvent.click(
+          file('README.md').querySelector('[data-testid=changes-revert]') as HTMLElement
+        )
+        fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+        await screen.findByTestId('changes-revert-refusal')
+      }
+      await refuse()
+      fireEvent.click(screen.getByTestId('changes-revert-refusal-close'))
+      expect(screen.queryByTestId('changes-revert-refusal')).toBeNull()
+      await refuse()
+      // Une autre vue n'a rien annulé : le refus n'y est pas.
+      fireEvent.click(screen.getByTestId('changes-view-git'))
+      expect(screen.queryByTestId('changes-revert-refusal')).toBeNull()
     })
   })
 

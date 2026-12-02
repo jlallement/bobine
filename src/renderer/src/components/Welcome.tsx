@@ -10,10 +10,12 @@ import {
   ShieldCheck,
   Table
 } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import type { AgentConfigureRequest, ControlValue, SessionControl } from '@shared/agent'
+import type { TranscriptItem } from '@shared/transcript'
+import { WelcomeNotices } from './WelcomeNotices'
 import { CodeText } from './common/CodeText'
 import { SpoolMark } from './common/SpoolMark'
 import { useSuggestionGrid } from '../useSuggestionGrid'
@@ -74,6 +76,11 @@ interface Props {
   /** Carte de l'aparté et zone de saisie, rendues par l'app. */
   asideCard: ReactNode
   composer: ReactNode
+  /**
+   * Avis d'une conversation qui n'a encore que des avis (chasse de la 1.4) : au-dessus de la
+   * saisie, l'accueil reste.
+   */
+  notices?: Extract<TranscriptItem, { kind: 'notice' }>[]
   welcomeHint?: string | undefined
   /** Remplit la zone de saisie, sans envoyer. */
   fill: (text: string) => void
@@ -103,6 +110,8 @@ export function Welcome(props: Props) {
   // Les suggestions tirées du dossier ne servent qu'à la première conversation.
   useEffect(() => () => clearHints(), [clearHints])
   const grid = useSuggestionGrid()
+  // Salutation : les avis d'une conversation sans message prennent sa place (chasse de la 1.4).
+  const greetingRef = useRef<HTMLHeadingElement>(null)
   if (props.loading) {
     return <div className="welcome-loading" aria-busy="true" data-testid="thread-loading" />
   }
@@ -119,11 +128,17 @@ export function Welcome(props: Props) {
     )
   }
   const testCommand = onboarding.hints?.testCommand
+  const notices = props.notices ?? []
   return (
     // Toute la largeur disponible, pas celle de son contenu : en fenêtre étroite, la barre de
     // saisie et les suggestions débordaient (fiche 092).
-    <div className="welcome column" style={{ width: '100%' }} data-testid="welcome">
-      <h1 className="greeting">
+    <div
+      className={`welcome column${notices.length > 0 ? ' has-notices' : ''}`}
+      style={{ width: '100%' }}
+      data-testid="welcome"
+    >
+      {notices.length > 0 && <WelcomeNotices items={notices} greeting={greetingRef} />}
+      <h1 className="greeting" ref={greetingRef}>
         <SpoolMark size={38} motion="intro" />
         {greeting(props.userName, undefined, props.discussion)}
       </h1>
