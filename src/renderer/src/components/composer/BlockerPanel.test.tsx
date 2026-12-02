@@ -691,6 +691,9 @@ describe('revue UI 323 v2 (2) : focus de la liste ouverte depuis la carte', () =
     fireEvent.click(screen.getByTestId('auth-choose-model'))
     const refused = screen.getByTestId('control-model-rapide')
     expect(refused.getAttribute('aria-disabled')).toBe('true')
+    // Grisé avec sa raison (liste avant relecture, I6).
+    expect(refused.getAttribute('aria-description')).toBe('indisponible')
+    expect(refused.getAttribute('title')).toBe('Factice rapide — indisponible')
     expect(refused.hasAttribute('data-highlighted')).toBe(false)
     expect(screen.getByTestId('control-model-precis').hasAttribute('data-highlighted')).toBe(true)
     // Le pointeur ne surligne pas non plus le modèle refusé.

@@ -164,3 +164,8 @@ anglais : tout vert.
 Rouges avant, verts après : `BlockerPanel.test.tsx` (focus et Entrée), `SubagentsCard.test.tsx`
 (« 31 s » au lieu de « 32 s », format anglais). Le placement n'a pas de rendu dans jsdom : il est
 prouvé par `chasse-opencode` (mesures dans la fenêtre réelle). Captures `323-apres-v3/`.
+- Auto-relecture (`outils-tl/liste-avant-relecture.md`) : le modèle refusé dit pourquoi il est
+  grisé (`aria-description` et infobulle) ; `chasse-opencode` affirme désormais les largeurs 640,
+  760 et 820 px, les contrastes des textes nouveaux dans les quatre thèmes, l'alignement carte /
+  saisie et le focus (liste, « Relancer »). Relevé, non tranché : après un choix depuis la carte,
+  la saisie reprend le focus (`useFocusWhenFree`, fiche 321).

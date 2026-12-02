@@ -1,4 +1,5 @@
 import { L, check, withApp } from '../lib.mjs'
+import { affirm, probes } from '../affirm.mjs'
 
 /**
  * Chasse 1.4 du 2026-12-02, défauts liés à OpenCode (fiche 323), avec l'agent factice qui rejoue
@@ -16,6 +17,7 @@ export async function chasseOpenCodeSuite(scheme) {
   // Options de session (`loadInOwnCwd`) : scénarios choisis au lancement, pas par `/scenario`.
   const run = (fn) => async (ui) => {
     await narrowPanel(ui)
+    ui.scheme = scheme
     await fn(ui, (name) => shots(ui, scheme, name))
   }
   await withApp(scheme, run(movedSubagent), undefined, 'sous-agent-deplace')
@@ -58,6 +60,54 @@ async function shots(ui, scheme, name) {
   await ui.waitFor(`!document.documentElement.dataset.palette`)
 }
 
+/**
+ * Liste avant relecture (I1, I2, I11) : la scène à 640, 760 et 820 px de large, rien qui défile de
+ * côté ni coupé sans infobulle, dans la fenêtre ; les textes nouveaux à 4,5:1 au moins ; la carte
+ * alignée sur la saisie. `inside` : la boîte qui doit tenir dans la fenêtre.
+ */
+async function audit(ui, name, { inside, texts = [], aligned }) {
+  const fit = [
+    probes.noSideScroll(),
+    probes.inWidth(inside),
+    probes.nothingClipped(inside, { allowTitled: true })
+  ]
+  for (const width of [640, 760, 820]) {
+    await ui.viewport(width, 820)
+    await affirm(ui, `${name}-${width}`, fit)
+  }
+  await ui.viewport(0)
+  await affirm(ui, `${name}-mesures`, [
+    ...texts.map((selector) => probes.contrast(selector)),
+    ...(aligned ? [probes.sameLeft(aligned, 1)] : [])
+  ])
+  await auroraContrast(ui, name, texts)
+}
+
+/** Les mêmes contrastes en Aurore (clair) ou Aurore nuit (sombre) : I1, les quatre thèmes. */
+async function auroraContrast(ui, name, texts) {
+  if (texts.length === 0) return
+  const dark = ui.scheme === 'dark'
+  const key = dark ? 'darkTheme' : 'lightTheme'
+  const palette = dark ? 'auroraNight' : 'aurora'
+  const set = (value) =>
+    ui.ev(`window.api.settings.setPreferences({ ${key}: '${value}' }).then(() => true)`)
+  await set(palette)
+  await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+  await affirm(
+    ui,
+    `${name}-mesures-${palette}`,
+    texts.map((selector) => probes.contrast(selector))
+  )
+  await set(dark ? 'dark' : 'light')
+  await ui.waitFor(`!document.documentElement.dataset.palette`)
+}
+
+/** Le contrôle qui a le focus (I5) : son `data-testid`, son rôle, ou sa balise. */
+const focused = (ui) =>
+  ui.ev(
+    `(() => { const a = document.activeElement; return a ? (a.dataset.testid || a.getAttribute('role') || a.tagName) : 'aucun' })()`
+  )
+
 async function openRow(ui) {
   if (!(await ui.ev(`${row}.open`))) await ui.click(`${row}.querySelector('summary')`)
 }
@@ -84,6 +134,10 @@ async function movedSubagent(ui, shoot) {
   )
   await ui.reveal(row)
   await shoot('323-f1-sous-agent-deplace-fini')
+  await audit(ui, '323-f1-sous-agent-deplace-fini', {
+    inside: '[data-testid=subagents]',
+    texts: ['[data-testid=subagents-counts]', '[data-testid=subagent-toggle]']
+  })
 }
 
 /** F1, garde-fou : relectures refusées, bornées, puis « en échec ». */
@@ -91,6 +145,9 @@ async function notAnnounced(ui, shoot) {
   await ui.ready()
   await ui.send('Lance un sous-agent dans un worktree')
   await ui.waitFor(`!!${row}`)
+  // Pendant (I7) : relu, pas encore perdu.
+  await ui.reveal(row)
+  await ui.shot('323-f1-pendant')
   // Suivi perdu : statut neutre (revue UI 323), ni « fini » ni « en échec ».
   await ui.waitFor(`${row}?.dataset.status === 'lost'`, 90_000)
   await openRow(ui)
@@ -114,6 +171,15 @@ async function notAnnounced(ui, shoot) {
     `durée : même format dans la ligne (${rowTime}) et le pied (${footTime.replace(/\s+/g, ' ')})`
   )
   await shoot('323-f1-suivi-perdu')
+  await audit(ui, '323-f1-suivi-perdu', {
+    inside: '[data-testid=subagents]',
+    texts: [
+      '[data-testid=subagents-counts]',
+      '[data-testid=subagent-toggle]',
+      '[data-testid=subagent-follow-failed]',
+      '[data-testid=subagent-work-show]'
+    ]
+  })
   // Session › En cours : « Suivi perdu : 1 », ni « Finis » ni « En échec ».
   const toggle = `document.querySelector('[data-testid=session-finished-toggle]')`
   await ui.waitFor(`!!${toggle}`)
@@ -124,6 +190,16 @@ async function notAnnounced(ui, shoot) {
   await ui.click(toggle)
   await ui.reveal(toggle)
   await shoot('323-session-suivi-perdu')
+  const sessionTexts = [
+    '[data-testid=session-finished-toggle]',
+    '[data-testid=session-entry-duration]'
+  ]
+  await affirm(
+    ui,
+    '323-session-suivi-perdu-mesures',
+    sessionTexts.map((selector) => probes.contrast(selector))
+  )
+  await auroraContrast(ui, '323-session-suivi-perdu', sessionTexts)
 }
 
 async function quotaAfterTools(ui, shoot) {
@@ -146,6 +222,11 @@ async function quotaAfterTools(ui, shoot) {
   )
   await ui.reveal(card)
   await shoot('323-quota-carte')
+  await audit(ui, '323-quota-carte', {
+    inside: '[data-testid=blocker-auth]',
+    texts: ['[data-testid=blocker-auth] .pc-sub', '[data-testid=blocker-auth] .blocker-body p'],
+    aligned: '[data-testid=blocker-auth], form.composer'
+  })
   // Le parcours de la chasse : un autre modèle sur la carte, puis « Réessayer ».
   await ui.click(ui.$('auth-choose-model'))
   await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
@@ -168,6 +249,10 @@ async function quotaAfterTools(ui, shoot) {
   )
   await ui.reveal(card)
   await shoot('323-f5-une-question')
+  check(
+    (await focused(ui)) === 'model-rerun',
+    `focus après le choix d'un modèle : « Relancer » (${await focused(ui)})`
+  )
   await ui.click(ui.$('model-cancel'))
   // La puce pose la même question, au même endroit.
   await ui.click(ui.$('model-chip'))
@@ -191,6 +276,8 @@ async function quotaAfterTools(ui, shoot) {
   await ui.waitFor(
     `document.querySelector('.scroll')?.innerText.includes('Ce modèle a encore du quota')`
   )
+  // Après (I7) : ni carte, ni question, ni avis périmé ; la réponse du nouveau modèle.
+  await shoot('323-quota-apres')
 }
 
 const EXTRA_MODELS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
@@ -244,6 +331,25 @@ async function unavailable(ui, shoot) {
     'liste depuis la carte : surlignage sur le premier modèle disponible, jamais le refusé'
   )
   await shoot('323-modele-indisponible-liste')
+  check(
+    (await focused(ui)) === 'listbox',
+    `focus à l'ouverture de la liste : la liste, sur « Factice précis » (${await focused(ui)})`
+  )
+  await auroraContrast(ui, '323-modele-indisponible-liste', ['[data-testid=model-unavailable]'])
+  await affirm(ui, '323-modele-indisponible-liste-mesures', [
+    probes.contrast('[data-testid=model-unavailable]'),
+    probes.custom(
+      'le modèle refusé dit pourquoi il est grisé',
+      `const o = document.querySelector('[data-testid=control-model-factice-rapide]')
+      const why = o.getAttribute('aria-description')
+      return { ok: o.getAttribute('aria-disabled') === 'true' && !!why && o.title.includes(why), detail: why }`
+    )
+  ])
   await ui.key('Enter')
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
+  await ui.ready()
+  await shoot('323-modele-indisponible-apres')
+  // Relevé, pas affirmé : la carte partie, la saisie reprend le focus (fiche 321,
+  // `useFocusWhenFree`) ; le message est renvoyé, la suite se tape là. À trancher (I5).
+  console.log(`  · focus après le choix depuis la carte : ${await focused(ui)}`)
 }

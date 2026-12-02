@@ -335,17 +335,21 @@ function ModelList({
                 role="option"
                 aria-selected={selected}
                 aria-disabled={isRefused || undefined}
+                // Grisé, avec sa raison (revue UI 323) : lue au lecteur d'écran et en infobulle.
+                aria-description={isRefused ? refused?.label : undefined}
                 className={`menu-item model-option${option.authRequired || isRefused ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
                 data-index={index}
                 data-highlighted={index === active ? '' : undefined}
                 onMouseMove={() => !isRefused && index !== active && setActive(index)}
                 onClick={() => !isRefused && onPick(option.value)}
                 title={
-                  option.authRequired
-                    ? `${option.name} — ${t('modelMenu.authRequiredTip')}`
-                    : sibling
-                      ? `${option.name} — ${t('modelMenu.authLikelyTip')}`
-                      : option.name
+                  isRefused
+                    ? `${option.name} — ${refused?.label ?? ''}`
+                    : option.authRequired
+                      ? `${option.name} — ${t('modelMenu.authRequiredTip')}`
+                      : sibling
+                        ? `${option.name} — ${t('modelMenu.authLikelyTip')}`
+                        : option.name
                 }
                 data-testid={`control-${control.id}-${option.value}`}
               >
