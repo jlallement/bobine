@@ -1774,6 +1774,8 @@ tr.diff-del {
 .diff-table .diff-whole-line {
   font-family: var(--font-ui);
   font-size: 11px;
+  /* Au-dessus de 4,5:1 sur les fonds des lignes ajoutées et retirées (4,05 avec l'accent seul). */
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
 }
 
 /* Rendu par fenêtre d'un long diff (chasse 1.4, F14) : repères sans hauteur, vides à la place des blocs loin de l'écran. */
