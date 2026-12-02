@@ -3,6 +3,7 @@ import type { AppToolGroup } from '@shared/app-tools'
 import { ALL_FEATURES } from '@shared/platform'
 import type { TranscriptItem } from '@shared/transcript'
 import {
+  orderedLike,
   fittedPanelWidth,
   hiddenPanelTabs,
   loadClosedTabs,
@@ -260,5 +261,22 @@ describe('onglet montré (fiche 272, recette : Navigateur affiché en Discussion
     expect(
       shownPanelTab('browser', ['session', 'browser'], unavailablePanelTabs(ALL_FEATURES))
     ).toBe('browser')
+  })
+})
+
+describe('ordre retenu au lancement (fiche 319)', () => {
+  it('les onglets retenus à leur place, les nouveaux à droite, « Session » en tête', () => {
+    expect(orderedLike(['session', 'tasks', 'changes'], ['session', 'changes', 'tasks'])).toEqual([
+      'session',
+      'changes',
+      'tasks'
+    ])
+    expect(orderedLike(['tasks', 'browser', 'session', 'changes'], ['changes', 'tasks'])).toEqual([
+      'session',
+      'changes',
+      'tasks',
+      'browser'
+    ])
+    expect(orderedLike(['session', 'tasks'], [])).toEqual(['session', 'tasks'])
   })
 })

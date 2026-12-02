@@ -51,6 +51,7 @@ const { values } = parseArgs({
     'journal-messages': { type: 'string' },
     'cout-bob': { type: 'boolean' },
     'cout-bob-delai': { type: 'string' },
+    'cout-bob-verrou': { type: 'string' },
     'cout-bob-gratuit': { type: 'string' },
     'sans-cout': { type: 'boolean' },
     'cout-nul': { type: 'boolean' },
@@ -182,6 +183,7 @@ const connection = connectMockAgent(stream, {
   ...(values['journal-messages'] ? { promptLog: values['journal-messages'] } : {}),
   ...(values['cout-bob'] ? { bobCost: true } : {}),
   ...(values['cout-bob-delai'] ? { bobCostDelayMs: Number(values['cout-bob-delai']) } : {}),
+  ...(values['cout-bob-verrou'] ? { bobCostLock: values['cout-bob-verrou'] } : {}),
   ...(values['cout-bob-gratuit']
     ? { bobFreeTurns: values['cout-bob-gratuit'].split(',').map(Number) }
     : {}),

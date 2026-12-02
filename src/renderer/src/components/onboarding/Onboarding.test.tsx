@@ -538,3 +538,13 @@ describe('modèle absent ou refusé pendant l’essai (fiche 314)', () => {
     expect(screen.getByTestId('auth-choose-model')).toBeTruthy()
   })
 })
+
+describe('focus de la première étape (revue de la fiche 321)', () => {
+  it('« Bienvenue dans Bobine » : le focus va au titre, plus sur la page', async () => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await setup()
+    const title = screen.getByRole('heading', { level: 1, name: /Bienvenue dans Bobine/ })
+    expect(document.activeElement).toBe(title)
+    expect(title.tabIndex).toBe(-1)
+  })
+})

@@ -239,6 +239,29 @@ export const SUITES = [
     ]
   },
   {
+    // Reprendre où on en était au lancement (fiche 319) : position de lecture, panneau, replis.
+    name: 'reprise-lancement',
+    file: 'reprise-lancement.mjs',
+    run: 'repriseLancementSuite',
+    themes: BOTH,
+    sources: [
+      ...REPLAY,
+      ...PANEL,
+      `${R}reading-position.ts`,
+      `${R}useReadingPosition.ts`,
+      `${R}useThreadScroll.ts`,
+      `${C}thread/useEntryWindow.ts`,
+      `${C}thread/Transcript.tsx`,
+      `${C}thread/ThreadDock.tsx`,
+      `${C}thread/ScrollDownButton.tsx`,
+      `${C}thread/ConversationOutline.tsx`,
+      `${C}Welcome.tsx`,
+      'src/main/conversations/shown-at-launch.ts',
+      'src/main/launch-request.ts',
+      'src/main/launch-app.ts'
+    ]
+  },
+  {
     name: 'startup',
     file: 'startup.mjs',
     run: 'startupSuite',
@@ -1874,6 +1897,34 @@ export const SUITES = [
       ...APPEARANCE,
       `${C}common/ModelMenu.tsx`,
       `${C}thread/ToolCall.tsx`,
+      'scripts/themes-css.mts'
+    ]
+  },
+  {
+    // Accessibilité (fiche 321) : contrôles sans nom (arbre d'accessibilité de Chromium) sur un
+    // parcours de l'app, fin de tour annoncée, menus « / » et « @ », barre latérale repliée au
+    // clavier, contraste élevé du système (captures).
+    name: 'accessibilite',
+    file: 'accessibilite.mjs',
+    run: 'accessibiliteSuite',
+    themes: BOTH,
+    // Rendu sombre vérifié (ADR-0071) : contraste élevé en sombre, jetons renforcés relus.
+    dark: true,
+    sources: [
+      ...SETTINGS,
+      ...APPEARANCE,
+      `${C}composer/Composer.tsx`,
+      `${C}composer/ComposerMenus.tsx`,
+      `${C}composer/CommandMenu.tsx`,
+      `${C}composer/FileMenu.tsx`,
+      `${C}composer/menu-aria.ts`,
+      `${C}sidebar/Sidebar.tsx`,
+      `${C}sidebar/CollapsedSidebarButtons.tsx`,
+      `${C}thread/TurnFooter.tsx`,
+      `${C}thread/TurnDoneAnnounce.tsx`,
+      `${R}App.tsx`,
+      'src/shared/theme-contrast.ts',
+      `${R}a11y.css`,
       'scripts/themes-css.mts'
     ]
   },

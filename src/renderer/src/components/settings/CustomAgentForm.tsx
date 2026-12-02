@@ -1,5 +1,5 @@
 import { platformFeatures } from '../../platform-features'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EMPTY_DRAFT,
@@ -38,17 +38,28 @@ export function CustomAgentForm({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const problems = draftProblems(draft, style)
+  const formId = useId()
   const field = (name: keyof CustomAgentDraft) => ({
     value: draft[name],
     onChange: (e: { target: { value: string } }) => setDraft({ ...draft, [name]: e.target.value }),
     onBlur: () => setTouched((current) => new Set(current).add(name)),
     'aria-invalid': touched.has(name) && problems.some((p) => p.field === name),
+    // Message du problème lié au champ (fiche 321).
+    'aria-describedby':
+      touched.has(name) && problems.some((p) => p.field === name)
+        ? `${formId}-${name}-problem`
+        : undefined,
     'data-testid': `custom-agent-${name}`
   })
   const problemOf = (name: keyof CustomAgentDraft) => {
     const problem = touched.has(name) ? problems.find((p) => p.field === name) : undefined
     return problem ? (
-      <small className="custom-agent-error" role="alert" data-testid="custom-agent-problem">
+      <small
+        className="custom-agent-error"
+        role="alert"
+        id={`${formId}-${name}-problem`}
+        data-testid="custom-agent-problem"
+      >
         <CodeText text={translate(problem)} />
       </small>
     ) : null

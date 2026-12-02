@@ -143,7 +143,11 @@ export function ActivityHeatmap({
           </Dropdown.Content>
         </Dropdown.Root>
       </div>
-      {error && <p className="settings-row-hint">{error}</p>}
+      {error && (
+        <p className="settings-row-hint" role="alert" data-testid="activity-heat-error">
+          {error}
+        </p>
+      )}
       <div className="activity-heat-body" onMouseLeave={() => setTip(null)}>
         {/* lun., mer., ven. (le 19 octobre 2026 est un lundi) : visibles quand la grille défile. */}
         <svg className="activity-heat-days" width={LEFT} height={height} aria-hidden>

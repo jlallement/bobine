@@ -31,7 +31,7 @@ import { composerKeyDown } from './composer-key-down'
 import { useComposerHistory } from './useComposerHistory'
 import { LostAttachments, SentHistoryHint, SentHistoryPill } from './SentHistory'
 import { composerView, type ComposerView } from '../../composer-view'
-import { FileMenu, type MentionEntry } from './FileMenu'
+import type { MentionEntry } from './FileMenu'
 import { OfficeTip } from '../discussion/OfficeTip'
 import type { DraftAttachment } from '../../useAttachments'
 import { ComposerAttachments } from './ComposerAttachments'
@@ -53,7 +53,9 @@ import type { ConversationUsage } from '@shared/usage'
 import type { UsageActions } from '../../useTurnGuards'
 import { ComposerFocus, type GitBranchInfo } from '../common/Menus'
 import { ComposerContext } from './ComposerContext'
-import { CommandMenu } from './CommandMenu'
+import { ComposerMenus, openMenu } from './ComposerMenus'
+import { composerInputAria } from './menu-aria'
+import { useFocusWhenFree } from './useFocusWhenFree'
 import { QueuedMessages } from './QueuedMessages'
 import {
   appCommandOf,
@@ -406,6 +408,7 @@ export function Composer(props: Props) {
   // Après un choix dans un menu de la barre, le focus revient ici (fiche 092).
   const focusInput = useCallback(() => textarea.current?.focus(), [textarea])
   const planHintId = useId()
+  useFocusWhenFree(textarea, props.autoFocus === true && !blocker)
   const hasContent = text.trim().length > 0 || attachments.items.length > 0
   const canSend = view.canSendNow && hasContent
   // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
@@ -585,25 +588,16 @@ export function Composer(props: Props) {
           modelControl={view.modelControl}
         />
       )}
-      {commandMenu.open && (
-        <CommandMenu
-          items={commandMenu.matches}
-          active={commandMenu.active}
-          agentLabel={view.profileLabel}
-          onHover={commandMenu.setActive}
-          onPick={(command) => pickCommand(command, false)}
-        />
-      )}
-      {mentions.open && (
-        <FileMenu
-          items={mentions.entries}
-          active={mentions.active}
-          workspaceName={fileMenuName(snapshot?.info.workspace, props.discussion)}
-          onHover={mentions.setActive}
-          onPick={pickEntry}
-          {...(props.roles ? { roles: roleCompose.menu(mentions.mention?.query) ?? {} } : {})}
-        />
-      )}
+      <ComposerMenus
+        id={planHintId}
+        commands={commandMenu}
+        mentions={mentions}
+        agentLabel={view.profileLabel}
+        workspaceName={fileMenuName(snapshot?.info.workspace, props.discussion)}
+        onPickCommand={(command) => pickCommand(command, false)}
+        onPickEntry={pickEntry}
+        {...(props.roles ? { roles: roleCompose.menu(mentions.mention?.query) ?? {} } : {})}
+      />
       {/* Astuces de la saisie (fiche 191), sur son bord haut. */}
       <ComposerTip
         busy={busy}
@@ -657,7 +651,10 @@ export function Composer(props: Props) {
           {...history.focusProps}
           onPaste={onPaste}
           placeholder={placeholderOf(view, props, snapshot?.info.profileLabel, roleView.targets)}
-          aria-describedby={view.planMode ? planHintId : undefined}
+          {...composerInputAria(
+            openMenu(planHintId, commandMenu, mentions),
+            view.planMode ? planHintId : undefined
+          )}
           rows={1}
           disabled={!!blocker}
           autoFocus={props.autoFocus}

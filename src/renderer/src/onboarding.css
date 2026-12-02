@@ -147,6 +147,10 @@
   }
 }
 
+/* Titre focalisé (tabIndex -1, fiche 321) : lu par le lecteur d'écran, pas un contrôle, sans anneau. */
+.onboarding-title:focus {
+  outline: none;
+}
 .onboarding-title {
   margin-bottom: 6px;
   font-size: 28px;

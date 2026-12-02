@@ -25,6 +25,7 @@ function setup(
     asideCard?: ReactNode
     away?: ReactNode
     tip?: ReactNode
+    loading?: boolean
   } = {}
 ) {
   const open = vi.fn()
@@ -49,6 +50,7 @@ function setup(
       {...(options.discussion ? { discussion: true } : {})}
       {...(options.away ? { away: options.away } : {})}
       {...(options.tip ? { tip: options.tip } : {})}
+      {...(options.loading ? { loading: true } : {})}
     />
   )
   return { fill, open }
@@ -186,5 +188,13 @@ describe('accueil : lignes de la fiche 306', () => {
       (e) => e.tagName + '.' + e.className
     )
     expect(children).toEqual(['H1.greeting', 'TEXTAREA.', 'DIV.suggestions'])
+  })
+
+  it('conversation enregistrée pas encore arrivée (fiche 319) : une zone neutre, pas l’accueil', () => {
+    setup({ loading: true, testCommand: 'pnpm test' })
+    expect(screen.getByTestId('thread-loading').getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByTestId('welcome')).toBeNull()
+    expect(screen.queryByTestId('composer-input')).toBeNull()
+    expect(screen.queryByTestId('suggestions')).toBeNull()
   })
 })

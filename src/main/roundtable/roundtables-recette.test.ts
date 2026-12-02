@@ -1001,8 +1001,45 @@ describe('coût tardif de l’échange d’avant : jamais compté dans le tour (
   }, 40_000)
 
   it('relecture trop tardive (attente bornée dépassée) : un total bas, jamais gonflé', async () => {
-    const { env, mother } = await lateBob({ previousCostWaitMs: 200 })
+    // Sans horloge (fiche 322) : la synthèse doit partir pendant la relecture du coût de l'échange
+    // d'avant. Avec un coût écrit 3 s après la réponse, des participants lents (machine chargée)
+    // laissaient la relecture finir avant le départ, et le départ devenait connu. Ici, l'échange
+    // de la mère finit quand les avis sont là (verrou de fin de tour) : la synthèse part aussitôt,
+    // et le coût de l'échange reste retenu (verrou des coûts) jusqu'à ce que le départ soit dit
+    // inconnu.
+    const dir = mkdtempSync(join(tmpdir(), 'tour-verrou-'))
+    const [turnLock, costLock, bobDb] = [join(dir, 'tour'), join(dir, 'cout'), join(dir, 'bob.db')]
+    writeFileSync(turnLock, '')
+    writeFileSync(costLock, '')
+    const env = await roundtableEnv({
+      lead: 'synthese-tour-de-table',
+      leadArgs: [
+        ...['--bob-db', bobDb, '--cout-bob', '--cout-bob-delai', '3000'],
+        ...['--verrou-fin-de-tour', turnLock, '--cout-bob-verrou', costLock]
+      ],
+      leadProfile: { costSource: bobDbCosts(bobDb) },
+      previousCostWaitMs: 200
+    })
+    envs.push(env)
+    // L'échange de la mère, tenu ouvert pendant que les participants répondent.
+    const mother = env.manager.state().activeId
+    await env.manager.startActive()
+    const exchange = env.manager.prompt(mother, 'Quelle moyenne pour calc.js ?')
     await env.roundtables.start(mother, { question: QUESTION, participants: [FAST, PRECISE] })
+    await env.waitFor(
+      () => env.rt(mother).phase === 'synthesizing',
+      'avis reçus, synthèse attendue',
+      20_000
+    )
+    expect(env.rt(mother).synthesis?.state).toBe('waiting')
+    rmSync(turnLock)
+    await exchange
+    await env.waitFor(
+      () => env.rt(mother).synthesis?.attempts?.[0]?.startUnknown === true,
+      'départ de la synthèse dit inconnu',
+      20_000
+    )
+    rmSync(costLock)
     await env.waitFor(() => env.rt(mother).phase === 'synthesized', 'synthèse rendue', 20_000)
     await env.waitFor(() => cost(env, mother) === 0.025, 'coûts relus', 20_000)
     await env.waitFor(

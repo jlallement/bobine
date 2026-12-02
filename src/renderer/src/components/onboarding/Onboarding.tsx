@@ -1,5 +1,5 @@
 import { ArrowRight, Cpu, Folder, FolderOpen, Sparkles, TriangleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
   AgentConfigureRequest,
@@ -164,10 +164,20 @@ export function Onboarding(props: Props) {
   )
 }
 
+/**
+ * Titre d'une étape. Étape sans choix pris d'office (« Bienvenue dans Bobine ») : le focus, resté
+ * sur la page, va au titre (`tabIndex` -1, revue de la fiche 321) ; le lecteur d'écran le lit et
+ * Tab mène au premier choix. Un choix qui a déjà le focus (`autoFocus`) le garde.
+ */
 function Title(props: { title: string; subtitle?: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const active = document.activeElement
+    if (!active || active === document.body) heading.current?.focus({ preventScroll: true })
+  }, [])
   return (
     <>
-      <h1 className="greeting onboarding-title">
+      <h1 ref={heading} tabIndex={-1} className="greeting onboarding-title">
         <SpoolMark size={30} motion="intro" />
         {props.title}
       </h1>

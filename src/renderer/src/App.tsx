@@ -1,7 +1,6 @@
 import { useContinueInProject } from './components/discussion/ContinueInProjectDialog'
 import { roundtableInProgress } from './components/roundtable/roundtable-view'
 import { useSpace } from './useSpace'
-import { onSettingsRequest } from './open-settings'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { ListChecks, PanelRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -9,7 +8,7 @@ import { childRows, childrenOf } from '@shared/children-rows'
 import { changesSummary, conversationChanges } from '@shared/changes'
 import { applyAppearance } from './appearance'
 import type { AppCommandName } from '@shared/app-commands'
-import { appCommandActions, applyAppCommand, stepConversation } from './app-commands'
+import { appCommandActions, applyAppCommand } from './app-commands'
 import { BesidePane } from './components/thread/BesidePane'
 import { AppDialogs, useAppDialogs } from './components/dialogs/AppDialogs'
 import { InstallDialog } from './components/dialogs/InstallDialog'
@@ -23,19 +22,20 @@ import { ConversationScope } from './components/thread/ConversationScope'
 import { ResumeCard } from './components/thread/ResumeCard'
 import { Composer } from './components/composer/Composer'
 import { FindBar } from './components/thread/FindBar'
-import { useThreadFind } from './useThreadFind'
-import { useThreadScroll } from './useThreadScroll'
+import { useConversationFind } from './useConversationFind'
+import { useAppMenuCommands } from './useAppMenuCommands'
+import { messageActionsFor } from './message-actions'
+import { useThreadLoading, useThreadReading } from './useReadingPosition'
 import { useTopFade } from './useTopFade'
 import { usePanel } from './usePanel'
 import { useSessionRunning } from './useSessionRunning'
 import { excludedIn } from './useAttachments'
 import { useFileLinks } from './useFileLinks'
 import { useBeside } from './useBeside'
-import { focusComposer, useAside } from './useAside'
+import { useAside } from './useAside'
 import { TipsContext, useAppTips } from './useTips'
 import { useHomeExtras } from './components/home/useHomeExtras'
 import { AsideCard } from './components/thread/AsideCard'
-import { useMenuCommands } from './useMenuCommands'
 import { Tip } from './components/common/Menus'
 import { planActionsFor, planBadges } from './plan-badges'
 import { Sidebar } from './components/sidebar/Sidebar'
@@ -50,8 +50,8 @@ import { ScheduledPage } from './components/scheduled/ScheduledPage'
 import { useActiveQuota } from './useAgentQuotas'
 import { useGitStatus } from './useGitStatus'
 import { useProjectCommands } from './useProjectCommands'
-import { ComposerInbox, useFileDrop } from './useFileDrop'
-import { freshStartInfo } from './fresh-start'
+import { useFileDrop } from './useFileDrop'
+import { useLaunchInbox, useSettingsRequests } from './app-requests'
 import { TemporaryProfileChip } from './components/settings/FreshStart'
 import { PresentationPill } from './components/common/PresentationPill'
 import { DropOverlay } from './components/composer/DropOverlay'
@@ -90,6 +90,8 @@ export function App() {
   const transcript = c.active?.transcript ?? { items: [], nextId: 1 }
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const empty = welcomeShown(transcript.items, onboarding.visible)
+  // Conversation enregistrée, fil pas encore arrivé : jamais l'accueil, onglets posés (fiche 319).
+  const threadLoading = useThreadLoading(!c.active && c.activeSummary?.draft !== true)
   // Titre de la barre : seulement pour une conversation de l'historique (pas un brouillon).
   const activeTitle =
     c.activeSummary && !c.activeSummary.draft && !activity.open ? c.activeSummary : null
@@ -154,12 +156,13 @@ export function App() {
     if (prefs) applyAppearance({ preferences: prefs })
   }, [prefs])
 
-  // Suivi du bas du fil, et l'élément qui défile (où cherche ⌘F).
+  // Suivi du bas du fil, l'élément qui défile (où cherche ⌘F), position de lecture (fiche 319).
   const { scroller, atBottom, onScroll, scrollToBottom, followSent, leave, reveal } =
-    useThreadScroll({
+    useThreadReading({
       conversation: c.activeId,
       items: transcript.items,
-      empty
+      empty,
+      draft: c.activeSummary?.draft !== false
     })
   const aside = useAside(c.activeId, c.warn)
   // Astuces de Bobine (fiche 191) : aparté, « Faire relire », message répété.
@@ -182,94 +185,32 @@ export function App() {
   // Plan annoté (fiche 040) : remarques renvoyées à l'agent, ou retour en mode d'exécution.
   const planActions = planActionsFor(c.activeId, snapshot, transcript.items, send)
 
-  // Modifier / réessayer un message (fiche 023) : branche, avec confirmation si des fichiers ont
-  // changé depuis ce point.
-  const editMessage = async (itemId: number, text: string) => {
-    try {
-      const preview = await c.branchPreview(itemId)
-      const ask = preview.commands > 0 || preview.files.some((f) => f.status !== 'unchanged')
-      if (ask) dialogs.setBranching({ itemId, text, preview })
-      else await c.branch(itemId, text)
-    } catch (error) {
-      c.warn(ipcErrorText(error))
-    }
-  }
-  const messageActions = c.activeId
-    ? {
-        busy: snapshot?.status === 'busy' || snapshot?.status === 'starting',
-        // Tour fini, travail encore en cours (fiche 255) : pas encore de bilan.
-        background: c.activeSummary?.backgroundWork === true,
-        // Message refusé, carte en attente (fiche 210) : pas de « Réessayer » en branche.
-        refused:
-          snapshot?.status === 'needs-action' &&
-          snapshot.blocker?.kind === 'auth' &&
-          snapshot.blocker.atTurn === true,
-        onEdit: (itemId: number, text: string) => void editMessage(itemId, text),
-        onOpenConversation: (id: string) => c.select(id)
-      }
-    : undefined
+  // Modifier / réessayer un message (fiche 023), ouvrir la conversation d'origine.
+  const messageActions = messageActionsFor(c, snapshot, dialogs.setBranching)
 
   // Vue côte à côte (fiche 036) : une seconde conversation à côté de l'active.
   const beside = useBeside({ conversations: c, openFileLink: links.openFileLink })
 
-  // Recherche dans la conversation ouverte (⌘F, fiche 086) ; `focus` change à chaque ⌘F.
-  const [find, setFind] = useState({ open: false, query: '', focus: 0 })
-  const openFind = (query?: string) => {
-    panel.setMaximized(false)
-    setFind((f) => ({ open: true, query: query ?? f.query, focus: f.focus + 1 }))
-  }
-  // ⌘K → ⌘F : ouverte une fois la conversation affichée (son fil chargé), après la zone de saisie
-  // qui prend le clavier en arrivant ; la barre le garde (ajustement pendant le rendu).
-  const [pendingFind, setPendingFind] = useState<{ id: string; query: string } | null>(null)
-  if (pendingFind && pendingFind.id === c.activeId && !empty) {
-    setPendingFind(null)
-    openFind(pendingFind.query)
-  }
-  const threadFind = useThreadFind({
-    container: scroller,
-    query: find.query,
-    active: find.open,
-    content: transcript.items,
-    conversation: c.activeId
+  // Recherche dans la conversation ouverte (⌘F, fiche 086).
+  const conversationFind = useConversationFind({
+    conversationId: c.activeId,
+    empty,
+    scroller,
+    items: transcript.items,
+    unmaximizePanel: () => panel.setMaximized(false)
   })
+  const { find, setFind, setPendingFind, threadFind } = conversationFind
 
   /** Commandes du menu macOS et de leurs raccourcis (fiche 027). */
-  const goTo = (delta: number) => {
-    const id = stepConversation(c.list, c.activeId, delta)
-    if (id) c.select(id)
-  }
-  useMenuCommands({
-    'new-conversation': spaces.create,
-    'space-code': () => spaces.choose('code'),
-    'space-discussion': () => spaces.choose('discussion'),
-    search: dialogs.openSearch,
-    find: () => panel.findInFile() || openFind(),
-    'find-next': () => (find.open ? threadFind.next() : openFind()),
-    'find-previous': () => (find.open ? threadFind.previous() : openFind()),
-    'resume-session': () => dialogs.setResuming(true),
-    settings: () => dialogs.setSettingsSection('general'),
-    shortcuts: () => dialogs.setSettingsSection('shortcuts'),
-    diagnostics: () => dialogs.setSettingsSection('diagnostics'),
-    'focus-composer': focusComposer,
-    aside: () => startAside(),
-    stop: () => c.cancel(),
-    'toggle-sidebar': () => setSidebarOpen((open) => !open),
-    // Page des tâches planifiées : pas de panneau, rien à basculer (fiche 185, F3).
-    'toggle-panel': () => activity.page !== 'scheduled' && panel.update({ open: !panel.open }),
-    'maximize-panel': () => {
-      if (activity.page === 'scheduled') return
-      if (!panel.open) panel.update({ open: true })
-      panel.setMaximized(!panel.maximized)
-    },
-    'toggle-terminal': () => panel.toggleTerminal(),
-    'show-changes': () =>
-      panel.changesOpen ? panel.update({ open: false }) : panel.openChanges('conversation'),
-    ...panel.filesCommands,
-    'previous-conversation': () => goTo(-1),
-    'next-conversation': () => goTo(1),
-    activity: activity.show,
-    // Traitée par le main (fenêtre d'aide, fiche 186) ; jamais envoyée ici.
-    help: () => void window.api.help.open(null)
+  useAppMenuCommands({
+    c,
+    spaces,
+    dialogs,
+    panel,
+    find: conversationFind,
+    startAside,
+    toggleSidebar: () => setSidebarOpen((open) => !open),
+    activity
   })
 
   // Plan, liste épinglée, comptes des onglets, ce que fait l'agent (fiches 077, 082).
@@ -305,41 +246,19 @@ export function App() {
     openSettings: dialogs.setSettingsSection
   })
 
-  // Fichiers déposés n'importe où sur la conversation : joints au message en cours.
-  const [composerInbox] = useState(() => new ComposerInbox())
+  // Fichiers déposés, messages de la fenêtre rapide et de `bobine <dossier>` (fiche 158).
+  const composerInbox = useLaunchInbox()
   const home = useHomeExtras({
     ...c,
     space: spaces.space,
     fill: (text) => composerInbox.fill(text),
     firstConversation: !!onboarding.hints
   })
-  // Message de la fenêtre rapide que l'agent n'a pas pu recevoir : dans la zone de saisie.
-  useEffect(
-    () => window.api.app.onPrefill((message) => composerInbox.prefill(message)),
-    [composerInbox]
-  )
-  // `bobine <dossier> "message"` au premier lancement (fiche 158) : le message est posé dans la
-  // saisie de la conversation ouverte, sans être envoyé ; les suivants arrivent par `onPrefill`.
-  useEffect(() => {
-    void window.api.app.takeLaunch().then((launch) => {
-      if (launch) composerInbox.prefill({ id: launch.id, text: launch.text, attachments: [] })
-    })
-  }, [composerInbox])
-  // « Nouveautés » de la fenêtre À propos (fiche 116) : Réglages › À propos. Un seul abonnement.
   // Fondus sous la barre et au-dessus de la saisie : seulement quand la page affichée défile.
   const mainPane = useRef<HTMLElement>(null)
   useTopFade(mainPane)
-  const openSettings = useRef(dialogs.setSettingsSection)
-  useEffect(() => {
-    openSettings.current = dialogs.setSettingsSection
-  })
-  useEffect(() => window.api.app.onShowChangelog(() => openSettings.current('about')), [])
-  // Lien « Diagnostic » d'un avis de version d'agent (fiche 198).
-  useEffect(() => onSettingsRequest((section) => openSettings.current(section)), [])
-  // `--reinitialiser` (fiche 148) : Réglages › Données, où la confirmation s'ouvre.
-  useEffect(() => {
-    void freshStartInfo().then((info) => info.askReset && openSettings.current('data'))
-  }, [])
+  // Réglages demandés d'ailleurs : Nouveautés, Diagnostic, `--reinitialiser`.
+  useSettingsRequests(dialogs.setSettingsSection)
   const drop = useFileDrop(composerInbox)
   const revealWorkspace = () => {
     const id = c.activeId
@@ -576,6 +495,10 @@ export function App() {
                       <button
                         className="icon-button panel-toggle no-drag"
                         onClick={() => panel.update({ open: true, tab: 'tasks' })}
+                        aria-label={t('a11y.tasksProgress', {
+                          done: planDone,
+                          total: plan.entries.length
+                        })}
                         data-testid="panel-toggle"
                       >
                         <ListChecks size={16} />
@@ -618,6 +541,7 @@ export function App() {
                   />
                 ) : empty ? (
                   <Welcome
+                    loading={threadLoading}
                     discussion={discussion}
                     requestedOnly={
                       activeProfile?.writesWithoutAsking ? activeProfile.label : undefined
@@ -683,7 +607,8 @@ export function App() {
                               usage={transcript.usage}
                               streaming={snapshot?.status === 'busy'}
                               findQuery={find.open ? find.query : undefined}
-                              reveal={reveal.id}
+                              reveal={reveal.request}
+                              {...reveal.slice}
                               {...(c.activeId
                                 ? { worktreeSetup: worktreeSetupActions(c.activeId, c.warn) }
                                 : {})}
@@ -726,8 +651,9 @@ export function App() {
                     <ThreadDock
                       conversationId={c.activeId}
                       items={transcript.items}
-                      atBottom={atBottom}
+                      atBottom={atBottom && !reveal.bounded}
                       onScrollDown={scrollToBottom}
+                      news={reveal.news}
                       pinnedPlan={pinnedPlan}
                       aside={asideCard}
                       composer={composer}
@@ -768,6 +694,7 @@ export function App() {
                 {...(c.activeSummary ? { workspace: c.activeSummary.workspace } : {})}
                 tab={panel.tab}
                 tabs={panel.tabs}
+                loading={threadLoading}
                 counts={panelCounts}
                 onCloseTab={panel.closeTab}
                 // Remarques sur les modifications (fiche 085) : un message à la conversation active.

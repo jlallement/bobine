@@ -19,6 +19,26 @@
   overflow: hidden;
   background: var(--surface-2);
 }
+/*
+ * Image animée figée (fiche 321, images animées en pause dans le système) : un repère « ▶ » dans
+ * le coin dit qu'elle joue en grand.
+ */
+.image-zoom-trigger[data-still] {
+  position: relative;
+}
+.image-zoom-trigger[data-still]::after {
+  content: '▶';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 1;
+  box-shadow: var(--shadow);
+}
 .image-zoom-trigger.msg-image img {
   display: block;
   max-width: 240px;

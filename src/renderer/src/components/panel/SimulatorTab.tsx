@@ -255,7 +255,11 @@ export function SimulatorTab({
           <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="simulator-zoom" />
         )}
       </div>
-      {error && <div className="browser-error">{error}</div>}
+      {error && (
+        <div className="browser-error" role="alert" data-testid="simulator-error">
+          {error}
+        </div>
+      )}
       {!state.touch && (
         <div className="simulator-hint" data-testid="simulator-axe-hint">
           {state.axe?.error ?? t('simulator.noAxe')}

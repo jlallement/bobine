@@ -89,7 +89,9 @@ export function ReviewFileDiff({
       {!diff ? (
         <div className="changes-caption">{t('changes.loading')}</div>
       ) : 'error' in diff ? (
-        <div className="browser-error">{diff.error}</div>
+        <div className="browser-error" role="alert">
+          {diff.error}
+        </div>
       ) : diff.binary ? (
         <div className="changes-caption">{t('changes.binary')}</div>
       ) : diff.tooLarge ? (

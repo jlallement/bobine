@@ -1,0 +1,108 @@
+/*
+ * Accessibilité (fiche 321) : anneau de focus des champs et contraste élevé du système.
+ * `:root` devant chaque sélecteur : ces règles l'emportent sur celles des composants, quel que soit
+ * l'ordre de chargement des feuilles. Gardé par `scripts/focus-ring-css.test.ts`.
+ */
+
+/*
+ * Champs dont le focus ne se voyait qu'au bord (`--border-strong`, l'accent, une ombre pâle) : un
+ * anneau `--focus-ring` (l'accent plein, le texte en contraste élevé), comme les autres contrôles.
+ * Les champs logés dans un cadre (recherche, adresse) le posent sur le cadre.
+ */
+:root
+  :is(
+    .settings-search,
+    .model-search,
+    .acp-search,
+    .browser-address-field,
+    .search-field,
+    .resume-search,
+    .files-filter
+  ):has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+:root
+  :is(
+    .field-input,
+    .review-dialog .field-input,
+    .device-field,
+    .msg-user-edit,
+    .mcp-form input,
+    .mcp-form textarea,
+    .file-row,
+    .usage-all
+  ):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+/*
+ * Contrôles logés dans un parent qui coupe ce qui dépasse (`overflow: hidden`) : l'anneau, dessiné
+ * dehors, n'y laissait qu'un trait de 2 px. Il est tracé dedans (revue UI v3 de la fiche 321).
+ */
+:root :is(.side-panel-tab-main, .stepper button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+:root :is(.question-card, .plan-card):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  /*
+   * Contrôles dont le bord est la seule limite : `--border` reste à 2:1 en contraste élevé (le
+   * texte posé dessus doit garder 4,5:1) ; leur bord passe à `--border-strong` (4,5:1), au-delà
+   * des 3:1 du WCAG 1.4.11.
+   */
+  :root
+    :is(
+      .settings-input,
+      .composer,
+      .settings-search,
+      .search-field,
+      .model-search,
+      .acp-search,
+      .browser-address-field,
+      .main-title-input,
+      .worktree-form input,
+      .worktree-form textarea,
+      .diff-note-editor,
+      .diff-note-editor textarea,
+      .plan-note-editor,
+      .plan-note-editor textarea,
+      .plan-note-comment,
+      .plan-comment-button,
+      .device-field,
+      .global-rule-input,
+      .folder-path-input,
+      .stepper
+    ) {
+    border-color: var(--border-strong);
+  }
+
+  /*
+   * Haut du fil : plus de fondu sous la barre de titre (il estompait la première ligne), mais une
+   * limite franche : la barre elle-même prend un fond plein et un filet `--border-strong`, au même
+   * niveau que celui du panneau latéral ; le fil défile dessous et s'arrête net au filet. Rien ne
+   * déborde sous la barre (seconde revue UI : une bande de 28 px cachait l'indicateur d'étapes de
+   * l'accueil et « Passer l'accueil »).
+   */
+  :root .main-header {
+    background: var(--touch-fade, var(--bg));
+    border-bottom: 1px solid var(--border-strong);
+  }
+  :root .main-header::after {
+    display: none;
+  }
+  :root .side-panel-head {
+    border-bottom-color: var(--border-strong);
+  }
+
+  /* Bas du fil : plus de fondu au-dessus de la saisie, pour la même raison. */
+  :root .thread-dock::before {
+    animation: none;
+    opacity: 0;
+  }
+}

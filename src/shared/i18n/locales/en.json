@@ -867,7 +867,8 @@
         "unchanged": "it is already in its state before the conversation"
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
-      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”."
+      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
+      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -2192,7 +2193,8 @@
     "scrollDown": "Scroll to bottom",
     "scrollDownNew_one": "{{count}} new",
     "scrollDownNew_other": "{{count}} new",
-    "scrollDownMany": "99+ new"
+    "scrollDownMany": "99+ new",
+    "scrollDownSinceLast": "Scroll to bottom: new since you last read"
   },
   "presentation": {
     "pill": "Presenting",
@@ -4476,7 +4478,8 @@
   },
   "imageZoom": {
     "open": "View larger",
-    "description": "The image, larger; drag it to the Finder to save it."
+    "description": "The image, larger; drag it to the Finder to save it.",
+    "play": "View larger and play the animation"
   },
   "editor": {
     "open": "Open in {{editor}}",
@@ -6786,5 +6789,18 @@
       "rebuttal": "Roundtable rebuttal",
       "question": "Roundtable question"
     }
+  },
+  "a11y": {
+    "turnDone": "Response finished",
+    "apiKeyField": "{{name}} API key",
+    "tasksProgress": "Agent’s to-dos: {{done}} of {{total}}",
+    "changes_one": "{{action}}: {{count}} file, +{{added}} −{{removed}}",
+    "changes_other": "{{action}}: {{count}} files, +{{added}} −{{removed}}",
+    "composer": "Message to the agent",
+    "commandCount_one": "{{count}} command",
+    "commandCount_other": "{{count}} commands",
+    "mentionMenu": "Roles, context and files",
+    "mentionCount_one": "{{count}} suggestion",
+    "mentionCount_other": "{{count}} suggestions"
   }
 }

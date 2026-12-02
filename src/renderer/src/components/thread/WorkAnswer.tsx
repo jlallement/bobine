@@ -263,7 +263,7 @@ function AnswerBody({
   const { t } = useTranslation()
   if (report.outcome === 'error') {
     return (
-      <div className="work-error" data-testid="work-error">
+      <div className="work-error" role="status" data-testid="work-error">
         {text}
       </div>
     )
