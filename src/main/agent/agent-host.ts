@@ -383,6 +383,20 @@ export class AgentHost {
     return [...this.flights.take(), ...late, ...this.queue.drain()]
   }
 
+  /**
+   * Message refusé au tour qui attend le choix d'un modèle (fiche 314, contre-revue de la chasse
+   * 1.4) : rendu pour « Relancer », il ne partira plus d'ici. Le nouvel hôte le reprend
+   * (`restoreHeldTurn`) et le renvoie à l'ouverture de la session, ou l'y retient encore.
+   */
+  takeHeldTurn(): BlockedTurn | undefined {
+    return this.turnAuth.waiting ? this.turnAuth.take(undefined) : undefined
+  }
+
+  /** Message retenu repris d'un hôte précédent (`takeHeldTurn`), avant `start()`. */
+  restoreHeldTurn(turn: BlockedTurn): void {
+    this.turnAuth.expect(turn)
+  }
+
   /** Messages en attente repris d'un hôte précédent ; ils partent à la demande de l'utilisateur. */
   restoreQueued(messages: readonly QueuedMessage[]): void {
     this.queue.restore(messages)
@@ -636,7 +650,9 @@ export class AgentHost {
    * l'arrêterait ; elle attend sa fin (évènement `background-work` retombé).
    */
   get restartable(): boolean {
-    const drained = this.queue.length === 0 && this.lateAnswers.length === 0
+    // Un message qui attend le choix d'un modèle compte comme la file (contre-revue, chasse 1.4).
+    const drained =
+      this.queue.length === 0 && this.lateAnswers.length === 0 && !this.turnAuth.waiting
     return this.idle && !this.settling && drained && !this.subagents.workingAfterTurn
   }
 

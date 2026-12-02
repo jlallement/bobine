@@ -825,12 +825,15 @@ export class ConversationManager {
     // La file d'attente passe au nouvel hôte (fiche 043) ; elle repart à la demande de l'utilisateur.
     const old = conversation.host
     const queued = old?.takeQueued() ?? []
+    // Message refusé au tour qui attend le choix d'un modèle (fiche 314) : il passe aussi.
+    const held = old?.takeHeldTurn()
     conversation.host = undefined
     // Avant le premier message, la session rouverte est neuve : l'ancienne, vide, est supprimée.
     if (old && conversation.draft) trackDraftDrop(this.dropping, old, AGENT_DELETE_TIMEOUT_MS)
     else old?.stop()
     const host = this.ensureLive(conversation, { keepTranscript: true })
     if (queued.length > 0) host.restoreQueued(queued)
+    if (held) host.restoreHeldTurn(held)
     await host.start()
   }
 

@@ -156,3 +156,13 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   modèle de la session rouverte après la connexion). Essai
   `agent-host-model-missing-resend.test.ts`, rouge sur `f1d51651` (le message partait pendant la
   réouverture, l'hôte était « occupé ») puis vert ; le cas sans modèle absent repart comme avant.
+- 2026-12-02 : contre-revue de la chasse 1.4, réserve de M1 : le message retenu ne vivait que
+  dans `turnAuth`. « Relancer » (`Manager.restart`) le passe désormais au nouvel hôte
+  (`takeHeldTurn`, `restoreHeldTurn`) : renvoyé à l'ouverture de la session, ou retenu encore si
+  le modèle reste à choisir. Le message garde ses blocs d'origine (contexte, pièces jointes) et
+  n'apparaît pas deux fois dans le fil, ce qu'une remise en file (`takeQueued`, texte seul)
+  n'aurait pas permis. `restartable` (relance automatique, fiche 296) refuse tant qu'il attend.
+  Le scénario `modele-absent-apres-connexion` propose après la connexion un seul modèle
+  (`afterLoginOptions`) : celui de la conversation n'y est plus, l'app ne peut pas le remettre.
+  Essai `agent-host-model-missing-resend.test.ts` (« Relancer »), rouge sur `204e8958` pour
+  `restartable` puis pour la perte du message, vert ensuite.

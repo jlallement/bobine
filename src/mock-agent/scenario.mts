@@ -387,6 +387,8 @@ export interface Scenario {
        * liste (chasse 1.4, M1 de la fiche 314).
        */
       afterLogin?: string
+      /** Avec `afterLogin` : les modèles que propose alors la session (sinon ceux d'avant). */
+      afterLoginOptions?: { value: string; name: string }[]
     }
     /** Licence à accepter (Bob) : `-32600` tant que `.mock-agent-license` n'est pas dans le dossier. */
     requireLicense?: boolean

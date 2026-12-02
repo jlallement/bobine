@@ -60,10 +60,17 @@ export const missingModelScenarios: Record<string, Scenario> = {
   },
   'modele-absent-apres-connexion': {
     description:
-      'Connexion expirée au premier message (refusé au tour, D10), puis la session rouverte après la connexion annonce openai/gpt-5.6, absent des options (chasse 1.4, M1 de la fiche 314) : le message refusé attend le choix d’un modèle avant d’être renvoyé',
+      'Connexion expirée au premier message (refusé au tour, D10), puis la session rouverte après la connexion annonce openai/gpt-5.6, absent des options (chasse 1.4, M1 de la fiche 314) : le message refusé attend le choix d’un modèle avant d’être renvoyé (seul interne/qwen3-32b est encore proposé)',
     session: {
       expiredLogin: 'terminal',
-      models: { options: INTERNAL, start: INTERNAL[0]?.value ?? '', afterLogin: ABSENT_MODEL }
+      models: {
+        options: INTERNAL,
+        start: INTERNAL[0]?.value ?? '',
+        afterLogin: ABSENT_MODEL,
+        // Le fournisseur reconnecté ne propose plus le modèle de la conversation : l'app ne peut
+        // pas le remettre, le modèle reste à choisir (contre-revue de la chasse 1.4).
+        afterLoginOptions: INTERNAL.slice(1)
+      }
     },
     steps: [{ kind: 'login-required' }, { kind: 'text', text: 'Reconnecté, modèle choisi.' }]
   },
