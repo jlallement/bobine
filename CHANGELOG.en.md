@@ -33,6 +33,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - Replies to read stay marked after Bobine restarts; Settings › Agents says “Installed”, or “Sign-in required” when the agent waits for its sign-in, instead of “Ready”.
 - An agent error is explained, with “Try again”; a used-up budget or quota says what to do. “Writing…” no longer stays on when nothing arrives, and an agent stopped with Stop is “Stopped”, not “crashed”, with no red notice or error mark. After Stop, the plan step is no longer “in progress”.
 - Small details: the mode name stays in a narrow input bar, the message editor takes the height of its text, agent forms have clear buttons and consistent error messages, a single “Copy to another agent” button for an MCP server, a new terminal opens at the right size (no repeated prompt), no lone “·” at the end of a line in the tip, no real first name as an example, no duplicate “New role” in the `@` menu; the unit shows in the cost cap fields; “Starting…” while a conversation opens; My activity, scheduled tasks and `/context` say what they show.
+- With a cost cap, a response that ran to completion is no longer called “interrupted” when its last usage pushes past the cap: the card only says the conversation went over its cap, and a scheduled task that ended this way is “Finished”, not “Stopped at the cap”.
 
 ### Security
 
@@ -46,6 +47,11 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
   command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
   starts, even if already approved.
+- Commands “denied everywhere” no longer get through after an escaped quote inside `$'…'` (for
+  example `git commit -m $'don\'t' && git push --force`) or inside `<<<"$(…)"`, nor behind
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` or `ssh-agent`. zsh constructs that run code
+  (`*(e:…:)`, `${(e)…}`) are asked every time.
 
 ## 1.3.0 — December 1, 2026
 

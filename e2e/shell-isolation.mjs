@@ -34,10 +34,19 @@ export function isolatedShellEnv(dir, userShell, exists = existsSync) {
   return { SHELL: join(dir, 'bin', 'bash'), ZDOTDIR: zdotdir, ...OMZ_QUIET }
 }
 
-/** Écrit le dossier d'essai : `zdotdir/.zshrc` vide, et le lanceur de bash sans profil ni rc. */
-export function prepareIsolatedShell(dir) {
+/**
+ * Écrit le dossier d'essai : `zdotdir/.zshrc` vide, et le lanceur de bash sans profil ni rc.
+ * `path` (pilote, chasse 1.4) : le PATH que garde le shell de connexion (`zdotdir/.zprofile`),
+ * celui du terminal qui a lancé l'essai ; sans lui, les outils que le `.zprofile` de
+ * l'utilisateur ajoute (Homebrew…) manqueraient aux agents réels.
+ */
+export function prepareIsolatedShell(dir, { path } = {}) {
   mkdirSync(join(dir, 'zdotdir'), { recursive: true })
   writeFileSync(join(dir, 'zdotdir', '.zshrc'), '# Shell des essais e2e : aucune configuration.\n')
+  if (path) {
+    const quoted = `'${path.replaceAll("'", "'\\''")}'`
+    writeFileSync(join(dir, 'zdotdir', '.zprofile'), `export PATH=${quoted}\n`)
+  }
   mkdirSync(join(dir, 'bin'), { recursive: true })
   const bash = existsSync('/bin/bash') ? '/bin/bash' : 'bash'
   writeFileSync(join(dir, 'bin', 'bash'), `#!/bin/sh\nexec ${bash} --noprofile --norc "$@"\n`)

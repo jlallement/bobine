@@ -28,6 +28,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
 - Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 - Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
+- Avec un plafond de coût, une réponse allée au bout n’est plus dite « interrompue » quand sa dernière consommation fait dépasser le plafond : la carte dit seulement que la conversation a dépassé son plafond, et une tâche planifiée finie ainsi est « Terminée », pas « Arrêtée au plafond ».
 - Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 - « Nouvelle conversation » ouverte depuis un travail délégué part dans le dossier du projet, plus dans le worktree ni sur la branche du travail. Une consigne interne de Bobine retenue au plafond n’est plus montrée comme « votre message » : « Bobine relance l’agent : tous les travaux ont répondu. »
 - Les réponses à lire restent marquées après une relance de Bobine ; Réglages › Agents dit « Installé », ou « Connexion requise » quand l’agent attend sa connexion, au lieu de « Prêt ».
@@ -46,6 +47,11 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
   désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
   iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
+- Les commandes « refusées partout » ne passent plus après une apostrophe échappée dans `$'…'`
+  (par exemple `git commit -m $'don\'t' && git push --force`) ni dans un `<<<"$(…)"`, ni derrière
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` ou `ssh-agent`. Les tournures de zsh qui
+  lancent du code (`*(e:…:)`, `${(e)…}`) vous sont demandées à chaque fois.
 
 ## 1.3.0 — 1er décembre 2026
 

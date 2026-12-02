@@ -46,6 +46,11 @@ function fakeManager() {
 
 const at = (s: string) => parseLocalDateTime(s) as Date
 const firstId = (s: Scheduler) => s.list()[0]?.id ?? ''
+/** Carte « Plafond atteint » ; `interrupted` : le tour a été arrêté par le plafond. */
+const capReached = (interrupted: boolean): AgentEvent => ({
+  type: 'cost-cap-reached',
+  reached: { limit: 0.01, unit: 'USD', spent: 0.02, step: 1, interrupted }
+})
 const transcriptOf = (env: ReturnType<typeof fakeManager>, id: string) => {
   const transcript = env.transcripts.get(id)
   if (!transcript) throw new Error(id)
@@ -214,9 +219,28 @@ describe('Scheduler (fiche 178)', () => {
     expect(env.posts.map((p) => p.event)).toEqual([
       { type: 'cost-cap-set', cap: { limit: 2, unit: 'bobcoins' } }
     ])
-    // Plafond atteint : l'exécution est notée arrêtée au plafond.
-    env.emit({ conversationId: 'c1', event: { type: 'cost-cap-reached' } as AgentEvent })
+    // Plafond atteint, tour interrompu : l'exécution est notée arrêtée au plafond.
+    env.emit({ conversationId: 'c1', event: capReached(true) })
     env.emit({ conversationId: 'c1', event: { type: 'turn-end' } as AgentEvent })
+    expect(last().runs[0]?.outcome).toBe('capped')
+  })
+
+  it('chasse 1.4 : plafond dépassé par un tour allé au bout : terminée, pas « arrêtée »', async () => {
+    const scheduler = start()
+    scheduler.create(input({ cap: { amount: 0.01 } }))
+    await scheduler.runNow(firstId(scheduler))
+    env.emit({ conversationId: 'c1', event: capReached(false) })
+    env.emit({ conversationId: 'c1', event: { type: 'turn-end' } as AgentEvent })
+    expect(last().runs[0]?.outcome).toBe('done')
+    // Carte posée après la fin du tour (gardien abonné après le planificateur) : pareil.
+    await scheduler.runNow(firstId(scheduler))
+    env.emit({ conversationId: 'c2', event: { type: 'turn-end' } as AgentEvent })
+    env.emit({ conversationId: 'c2', event: capReached(false) })
+    expect(last().runs[0]?.outcome).toBe('done')
+    // Interrompu, vu après la fin du tour : arrêtée au plafond, comme avant.
+    await scheduler.runNow(firstId(scheduler))
+    env.emit({ conversationId: 'c3', event: { type: 'turn-end' } as AgentEvent })
+    env.emit({ conversationId: 'c3', event: capReached(true) })
     expect(last().runs[0]?.outcome).toBe('capped')
   })
 

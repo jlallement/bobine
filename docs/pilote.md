@@ -29,7 +29,7 @@ détail) : `capture --demi` pour vérifier, taille réelle pour juger.
 pnpm pilote lancer [--app <Bobine.app | exécutable ou dossier Linux | dossier buildé>] [--dossier <projet>]
                    [--profil <dossier> | (profil temporaire par défaut)] [--agents-reels]
                    [--port N] [--lang fr|en] [--journal <dossier>] [--agent-factice <scénario>]
-                   [--vrai-trousseau] [--verif-versions]
+                   [--vrai-trousseau] [--shell-reel] [--verif-versions]
 pnpm pilote etat [--json] [--long]
 pnpm pilote attendre [--max 20m] [--calme 3m] [--json]
 pnpm pilote capture [--demi] [--zone fil|carte|panneau|fenetre]
@@ -65,7 +65,13 @@ pnpm pilote arreter
   Bobine n'y trouvent ni identité ni connexion ; une recette qui pousse vers un vrai dépôt prend
   aussi `--agents-reels`. Trousseau
   simulé (`--use-mock-keychain`) sauf `--vrai-trousseau` : la boîte du trousseau bloquerait Bobine,
-  et Claude n'y tape pas de mot de passe. `--agent-factice <scénario>` : l'agent factice imposé
+  et Claude n'y tape pas de mot de passe. **Shell isolé** (chasse 1.4) : le terminal intégré
+  lance le shell de l'utilisateur sans ses fichiers de démarrage, comme dans les e2e
+  (`e2e/shell-isolation.mjs` : `ZDOTDIR` sous `shell/` du journal, `.zshrc` vide, oh-my-zsh
+  muet) ; l'historique va dans ce dossier, jamais dans `~/.zsh_history`, et aucune question
+  d'oh-my-zsh n'avale une frappe. Le shell de connexion garde le `PATH` du terminal qui lance le
+  pilote (les agents réels y sont trouvés). `--shell-reel` rend le vrai shell et sa configuration.
+  `--agent-factice <scénario>` : l'agent factice imposé
   (build de développement seulement, jamais dans l'app packagée). Une seule instance pilotée à la
   fois. La vérification des nouvelles versions (fiche 274) est **coupée**
   (`BOBINE_UPDATE_CHECK=off`) : aucune recette ni session longue n'appelle GitHub sans le

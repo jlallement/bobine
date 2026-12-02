@@ -62,14 +62,15 @@ async function narrated(ui) {
     ),
     'la réponse du tour (« Bilan ») reste dans le fil'
   )
-  // Introduction, phrase d'avant la première commande, réponse : trois messages, pas 41.
+  // Introduction et phrase d'avant la première commande dans le groupe (chasse UX, F22) : seule la
+  // réponse reste dans le fil, pas 42 messages.
   const messages = await ui.ev(`document.querySelectorAll('.msg-agent').length`)
-  check(messages === 3, `messages hors du groupe : ${messages} (attendu 3)`)
+  check(messages === 1, `messages hors du groupe : ${messages} (attendu 1)`)
   await ui.shot('fil-regroupe-fin')
   await ui.ev(`(() => { ${GROUP}.querySelector('details').open = true; return true })()`)
   check(
-    (await ui.ev(`${GROUP}.querySelectorAll('[data-testid=tool-group-narration]').length`)) === 39,
-    'au dépliage : les 39 phrases à leur place, entre les commandes'
+    (await ui.ev(`${GROUP}.querySelectorAll('[data-testid=tool-group-narration]').length`)) === 41,
+    'au dépliage : les 41 phrases à leur place, introduction comprise (F22)'
   )
   await ui.shot('fil-regroupe-deplie')
   await ui.ev(`(() => { ${GROUP}.querySelector('details').open = false; return true })()`)
@@ -94,6 +95,31 @@ async function search(ui) {
     'recherche : le groupe s’ouvre sur la phrase trouvée, surlignée'
   )
   await ui.shot('fil-regroupe-recherche')
+  await ui.press('Escape')
+  await ui.waitFor(`!${ui.$('find-bar')}`)
+  // Chasse UX : ⌘F dans un groupe replié, sur la phrase qui ouvre la série (entrée par F22).
+  await ui.ev(`(() => { ${GROUP}.querySelector('details').open = false; return true })()`)
+  const main2 = await mainProcess()
+  try {
+    await main2.evaluate(
+      `require('electron').BrowserWindow.getAllWindows()[0].webContents.send('app:command', 'find'); true`
+    )
+  } finally {
+    main2.close()
+  }
+  await ui.waitFor(`document.activeElement === ${ui.$('find-input')}`)
+  // La barre peut garder la recherche précédente : sélectionnée, elle est remplacée.
+  await ui.ev(`${ui.$('find-input')}.select()`)
+  await ui.type(M('Je fais le tour des modules'))
+  await ui.waitFor(`${GROUP}.querySelector('details').open`)
+  await ui.waitFor(`(${ui.$('find-count')}?.innerText ?? '') === '1 / 1'`)
+  check(
+    await ui.ev(
+      `(() => { const r = CSS.highlights.get('thread-find-current'); const range = r && [...r][0]; return !!range && !!range.startContainer.parentElement.closest('[data-testid=tool-group-narration]') })()`
+    ),
+    'recherche dans un groupe replié : la phrase d’ouverture trouvée, dans le groupe, surlignée'
+  )
+  await ui.shot('fil-regroupe-recherche-ouverture')
   await ui.press('Escape')
   await ui.waitFor(`!${ui.$('find-bar')}`)
 }

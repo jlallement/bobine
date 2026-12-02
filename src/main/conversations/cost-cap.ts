@@ -267,7 +267,12 @@ export class CostCapGuard {
         (event.type === 'status' && event.snapshot.status !== 'busy')
       if (ended) {
         this.due.delete(id)
-        this.manager.post(id, { type: 'cost-cap-reached', reached: { ...due, interrupted: true } })
+        // Chasse 1.4 : la consommation qui franchit le plafond arrive souvent juste avant la fin
+        // du tour (`usage_update` puis `turn-end`) ; l'annulation arrive alors trop tard et le
+        // tour finit normalement. Seul un tour vraiment arrêté (`cancelled`, erreur, agent
+        // arrêté) a été interrompu ; sinon la carte dit « dépassé », sans « Continuer » relancé.
+        const interrupted = event.type !== 'turn-end' || event.stopReason === 'cancelled'
+        this.manager.post(id, { type: 'cost-cap-reached', reached: { ...due, interrupted } })
       }
       return
     }
