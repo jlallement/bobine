@@ -165,3 +165,31 @@ Pas de nouvelle dépendance.
   - I11 alignement : **fait**, avec l'exception des avis à 17 px (fiche 294).
   - I13 typographie : **fait**, `git diff origin/1.4 -- src/shared/i18n/locales/` relu.
   - I3, I6, I9, I12 : non relevés point par point. G1 à G5 : sans objet (aucun fichier git touché).
+- 2026-12-02 — Preuves de clôture de `1.4-chasse-fix2` (relecture UI v4 : I3 et I7 sans objet pour ce lot).
+  - **I6, grisé avec sa raison : défaut trouvé, corrigé.** Au démarrage, la place du mode et du modèle (grisée) et le bouton des réglages de la session (`disabled`) ne disaient pas pourquoi. Ils sont maintenant atteignables, `aria-disabled`, avec la raison en infobulle et en `aria-description` : « L’agent démarre : ce réglage se choisit dès qu’il est prêt. » / « The agent is starting: you can change this once it is ready. » (`composer.startingReason`). Le bouton des réglages suit la même condition que les puces (nouvelle conversation en préparation, ou agent qui démarre) : un premier essai ne la prenait que sur `starting` et laissait le bouton muet dans une nouvelle conversation. Essais : `chip-slots.test.tsx`, `Composer.test.tsx` (rouge avant). Captures `apres-v5/v5-{fr,en}-demarrage-raison-{modele,reglages}-{light,dark}`. Non couvert : les puces du mode et du modèle grisées pendant un tour (`disabled`, sans raison), hors de ce lot.
+  - **I9, textes changés relus contre le glossaire (`docs/traduction.md`) : deux défauts trouvés, corrigés.**
+
+    | Clé | Français | Anglais | Glossaire |
+    |---|---|---|---|
+    | `transcript.notice.stoppedUnresponsive` | « … ne répondait plus à « Arrêter », Bobine l’a arrêté. » | “… no longer responded to “Stop”, so Bobine stopped it.” | Le bouton s’appelle « Arrêter » en français : le texte disait « Stop » (**corrigé**, et dans `agentHost.unresponsive`). « arrêté » / « stopped » : conforme. |
+    | `transcript.notice.errorQuota` | « … choisissez un autre modèle, puis renvoyez votre message. » | “… choose another model, then send your message again.” | Le bouton dit « Choose another model » : l’anglais disait « pick » (**corrigé**). |
+    | `transcript.notice.retry` | Réessayer | Try again | « réessayer » → « try again » : conforme. |
+    | `activity.nothingSince` | Rien reçu de l’agent depuis {{elapsed}} | Nothing from the agent for {{elapsed}} | « agent » : conforme ; durée au format du pied du tour (I12). |
+    | `activity.silent` | Réponse en cours | Response in progress | « réponse (de l’agent) » → « response » : conforme. |
+    | `composer.startingReason` | L’agent démarre : ce réglage se choisit dès qu’il est prêt. | The agent is starting: you can change this once it is ready. | « démarrer » → « start / starting » : conforme. |
+    | `conversationTitle.branchMarkTitle` | Branche de « {{title}} » | Branch of “{{title}}” | « branche » → « branch » ; guillemets courbes en anglais : conforme. |
+    | `turnGuards.cap.heldQuote`, `heldAppDropped` | « {{text}} » ; Non envoyé : arrêté au plafond. | “{{text}}” ; Not sent: stopped at the cap. | « arrêté : plafond… » → « stopped: … cap » : conforme. |
+
+  - **I12, même format de durée : défaut trouvé en anglais, corrigé.** Le silence s’écrivait « 1 min » en anglais et « 65 min » au-delà d’une heure, alors que le pied du tour écrit « 1m 05s » et « 1h 05m ». Il prend maintenant les unités du pied du tour (`transcript.duration`), à la minute près (le texte est dans une région annoncée) : « 2 min », « 1 h 05 min » ; « 2m », « 1h 05m » (`transcript.duration.minutesOnly`). Essai : `activity.test.ts` (rouge avant : « 65 min », « 2 min » en anglais). Captures à 1 min : `apres-v5/v5-{fr,en}-muet-1min-{light,dark}` (« 1 min », « 1m ») ; 2 min et 1 h par l’essai unitaire.
+  - **E1, l’e2e `branch` sait échouer.** Retour à l’état d’avant (seuil fixe de 480 px en CSS, `useOriginFit` sans effet), sortie rouge :
+
+    ```
+      ✓ 820 px : origine montrée selon la place (146 px sur 254)
+      ✓ 820 px : l’origine de la branche est écrite
+      ✗ 760 px : origine cachée selon la place (140 px sur 254)
+      ✗ 640 px : origine cachée selon la place (140 px sur 254)
+      ✗ délai dépassé : innerWidth === 1280 — {"innerWidth":760,"outerWidth":1280,"screen":1512,"visibility":"visible","natural":1280}
+    ✗ 3 échec(s) en 15 s — captures et journaux dans e2e/captures/
+    ```
+
+    La première tentative passait au vert à tort : l’essai lisait `data-hidden`, pas ce qui se voit. Il juge maintenant l’affichage réel (`display`) et remet l’origine de force pour la mesurer. Remis au vert : 820 montrée (146 px sur 254), 760 montrée (140 px), 640 cachée (109 px).
