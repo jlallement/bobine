@@ -68,6 +68,10 @@ dev, compilations) :
   `aws-vault exec`, `nix develop -c`, `nix shell … -c` : douteux seulement s'ils nomment une
   commande refusée, comme `npx` ; `launchctl submit` et `lldb --` ne sont pas lus. Les options
   inconnues de `uv`, `poetry`, `bundle`, `xcrun`, `arch` rendent la commande douteuse ;
+- **textes évalués en arithmétique** : tout texte littéral (guillemets simples, échappé) qui
+  contient `[` puis `$(` ou un accent grave est demandé, où qu'il soit (`printf -v`, `declare`,
+  `read`, `<<<`, `$(( ))`) ; un message de commit cité ainsi (`'fix [ci]: $(x)'`) l'est aussi,
+  coût accepté ;
 - **valeurs de variables** : ce qu'une variable contient n'est lu que dans un cas, l'évaluation
   arithmétique de bash (contre-revue C4) : une variable qui reçoit un texte avec `$(` ou un
   accent grave puis revient dans la commande rend celle-ci douteuse. Une valeur venue d'ailleurs
@@ -80,8 +84,8 @@ dev, compilations) :
 - options globales avant une sous-commande (`git -C d push --force`), motifs et variables en
   **argument** (`rm *` face à `rm -rf`) ;
 - programmes lus de l'extérieur (`ssh`, `watch`, `npx`, `pnpm exec`…) : la valeur d'une option
-  n'y est pas lue comme une commande (`npx -y rm x` n'est pas demandé), sauf `-c`, `-e`,
-  `--command` ;
+  n'y est lue comme une commande que pour `-c`, `-e`, `--command`, ou quand c'est un mot seul
+  suivi d'autres mots (`npx -y rm x`, `uvx -q rm x` sont demandés ; `--grep "rm button"` non) ;
 - les commandes que **l'agent lance lui-même** (son propre outil shell) : ce sont ses réglages qui
   décident ; la règle et le réglage « Toujours demander » ne valent que pour les outils de l'app.
 
@@ -364,3 +368,19 @@ entrée, doute voulu).
   guillemets (motif de groupe, `@(a|b)`, `+(src|test)`) n'est pas une liste de qualificatifs
   (zsh ne lance rien : vérifié). `*(Lk+3)`, `*(mh-2)` ne sont plus pris pour `+fonction`.
 - Lectures bornées (256 caractères par liste) : essais de durée de 16 Ko sous 50 ms.
+
+### 2026-12-02 — contre-revue 2
+
+Verdict « fusionnable » sur `b9e00030`, deux points mineurs corrigés, chacun par un essai rouge sur
+`b9e00030` puis vert (`command-wrappers-hunt.test.ts`, « contre-revue 2 », 17 rouges) :
+
+- **Indice littéral** : `printf -v 'x[$(…)]'`, `declare 'x[$(…)]=1'`, `read 'x[$(…)]'`,
+  `$(( 'x[$(…)]' ))`, `read a <<< 'x[$(…)]'` puis `$((a))`, `a=( '…' )` : tout mot littéral (et
+  toute cible de redirection, lue à part par `WordReader.targets`) qui contient `[` puis `$(` ou un
+  accent grave rend la commande douteuse (`LITERAL_SUBSCRIPT`). Une vraie substitution porte la
+  marque `$(…)` et n'est pas concernée : `[ "$(git status)" = "" ]` reste passant.
+- **Lanceurs façon `npx`** : après une option, un mot seul qui commence une règle de refus et qui
+  est suivi d'autres mots compte comme la commande (`uvx -q rm …`, `pipx run --verbose rm …`,
+  `npx --yes rm …`) ; `--grep "rm button"` reste passant (plusieurs mots dans la valeur).
+- Rejeux : `proof-fix.mts` sur `cases-fix.txt` et `cases-fix2.txt` (zsh et bash) sans
+  contournement ; `legit.mts` et `legit2.mts` sans nouvelle commande demandée.

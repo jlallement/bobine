@@ -136,6 +136,8 @@ const REDIRECT = /&>>?|\d*(?:<<<|<<-?|<>|<&-?|>&-?|>>|>\||<|>)/y
 /** Lecteur des mots d'une commande simple (une partie de `shellCommands`). */
 class WordReader {
   readonly words: Word[] = []
+  /** Cibles des redirections (`<<< 'texte'`, `> fichier`), lues à part. */
+  readonly targets: Word[] = []
   private word: Word | undefined
   /** Le prochain mot est la cible d'une redirection : il n'est pas un argument. */
   private target = false
@@ -166,8 +168,10 @@ class WordReader {
     if (!this.word) return
     const word = this.word
     this.word = undefined
-    if (this.target) this.target = false
-    else this.words.push(word)
+    if (this.target) {
+      this.target = false
+      this.targets.push(word)
+    } else this.words.push(word)
   }
 
   private step(i: number): number {
@@ -869,9 +873,12 @@ class Analysis {
       const before = words[n - 1]?.value ?? ''
       // Ni une option, ni la valeur d'une option (`--grep "rm button"`), sauf celle qui donne la
       // commande (`pwsh -c 'rm x'`).
-      const free =
-        !word.value.startsWith('-') &&
-        (!/^-./.test(before) || before === '--' || /^(-c|--command|-e)$/.test(before))
+      const afterOption =
+        /^-./.test(before) && before !== '--' && !/^(-c|--command|-e)$/.test(before)
+      // Contre-revue 2 : après une option, un mot seul suivi d'autres mots peut être la commande
+      // (`uvx -q rm -rf x`) ; une valeur faite de plusieurs mots (`--grep "rm button"`), non.
+      const loose = afterOption && n < words.length - 1 && !/[\s;&|]/.test(word.value)
+      const free = !word.value.startsWith('-') && (!afterOption || loose)
       const parts = /[\s;&|]/.test(word.value)
         ? shellCommands(word.value).map((p) => readWords(p.text).map((w) => w.value))
         : [[word.value]]
@@ -899,6 +906,13 @@ class Analysis {
   }
 }
 
+/**
+ * Texte littéral (entre guillemets simples, échappé) qui contient un indice avec une substitution
+ * (`'x[$(rm y)]'`) : bash l'évalue dès qu'il sert de nom ou de valeur en arithmétique (`printf -v`,
+ * `declare`, `read`, `$(( … ))`). Une vraie substitution porte la marque `$(…)` : pas littérale.
+ */
+const LITERAL_SUBSCRIPT = /\[[^]*?(?:\$\((?!…\))|`)/
+
 /** Variables à valeur suspecte suivies au plus par commande ; au-delà, douteuse d'office. */
 const MAX_TAINTED = 8
 
@@ -911,7 +925,13 @@ const MAX_TAINTED = 8
 function arithmeticTaint(text: string, parts: readonly ShellCommand[]): string | undefined {
   let checked = 0
   for (const part of parts) {
-    for (const word of readWords(part.text)) {
+    const reader = new WordReader(part.text)
+    const words = reader.run()
+    // Contre-revue 2 : indice littéral, quel que soit le mot (argument, cible de `<<<`).
+    if ([...words, ...reader.targets].some((w) => LITERAL_SUBSCRIPT.test(w.value))) {
+      return part.source
+    }
+    for (const word of words) {
       if (!word.assignment || word.dynamic || !/\$\(|`/.test(word.value)) continue
       if (++checked > MAX_TAINTED) return part.source
       const name = /^[A-Za-z_]\w*/.exec(word.value)?.[0] ?? ''

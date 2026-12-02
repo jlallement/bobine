@@ -328,3 +328,43 @@ describe('contre-revue de la chasse 1.4 : contournements', () => {
     expect(best).toBeLessThan(50)
   })
 })
+
+/** Contre-revue 2 (2026-12-02) : les deux points mineurs laissés ouverts sur `b9e00030`. */
+describe('contre-revue 2 de la chasse 1.4', () => {
+  it.each([
+    // Indice littéral : bash (et zsh pour certains) évalue l'indice, donc la substitution.
+    "printf -v 'x[$(touch X)]' %s y",
+    "declare 'x[$(touch X)]=1'",
+    "read 'x[$(touch X)]' <<< y",
+    "echo $(( 'x[$(touch X)]' ))",
+    "read a <<< 'x[$(touch X)]'; echo $((a))",
+    "printf -v a '%s' 'x[$(touch X)]'; echo $((a))",
+    "a=( 'x[$(touch X)]' ); echo $((a))",
+    'declare x\\[\\$\\(touch\\ X\\)\\]=1',
+    "declare 'x[`touch X`]=1'",
+    // Lanceurs façon npx : une option juste avant la commande.
+    'uvx -q touch X',
+    'uvx --quiet rm -rf x',
+    'pipx run --verbose rm -rf x',
+    'conda run --live-stream rm x',
+    'mise exec --yes rm x',
+    'op run --no-masking rm x',
+    'uv tool run --quiet rm x',
+    'npx --yes rm -rf x'
+  ])('douteuse : %s', (command) => {
+    expect(verdict(command)?.kind).toBe('unsure')
+  })
+
+  it.each([
+    'npx playwright test --grep "rm button"',
+    'npx playwright test --grep "rm button" --headed',
+    'pnpm exec eslint src/rm/x.ts',
+    'uvx --from black black .',
+    'op run --env-file .env -- pnpm dev',
+    '[ "$(git status --porcelain)" = "" ] && echo propre',
+    '[[ $(git rev-parse HEAD) == abc ]]',
+    "echo 'tableau [x] et $HOME'"
+  ])('ni refusée ni douteuse : %s', (command) => {
+    expect(verdict(command)).toBeUndefined()
+  })
+})
