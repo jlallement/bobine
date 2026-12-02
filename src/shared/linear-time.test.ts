@@ -56,6 +56,14 @@ describe('croissance du temps sous une horloge à tops de 4 ms (CI Linux)', () =
   })
   afterEach(() => vi.restoreAllMocks())
 
+  /**
+   * Lectures au plus. L'ancienne calibration en faisait toujours 9 004 (500 par mesure, d'une
+   * lecture lue 0) ; la nouvelle s'adapte au pas réel de l'horloge, qui l'emporte sur celui simulé
+   * quand il est plus grand : environ 2 500 pour 4 ms (macOS, Linux), 5 121 pour les 15,6 ms de
+   * Windows (CI Windows, chasse 1.4).
+   */
+  const MAX_READS = 8000
+
   const counted = (run: (text: string) => unknown) => {
     const calls = { n: 0 }
     return {
@@ -76,7 +84,7 @@ describe('croissance du temps sous une horloge à tops de 4 ms (CI Linux)', () =
       return sum
     })
     expect(growth(repeated('ab'), run).ratio).toBeLessThan(MAX_GROWTH)
-    expect(calls.n).toBeLessThan(4000)
+    expect(calls.n).toBeLessThan(MAX_READS)
   }, 60_000)
 
   it('quadratique : au-dessus du seuil, en peu de lectures', () => {
@@ -90,6 +98,6 @@ describe('croissance du temps sous une horloge à tops de 4 ms (CI Linux)', () =
     const { ratio, largeMs } = growth(repeated('ab'), run)
     expect(largeMs).toBeGreaterThan(2)
     expect(ratio).toBeGreaterThan(MAX_GROWTH)
-    expect(calls.n).toBeLessThan(4000)
+    expect(calls.n).toBeLessThan(MAX_READS)
   }, 60_000)
 })

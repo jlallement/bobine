@@ -1,4 +1,5 @@
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
+import { posix, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   childSessionOf,
@@ -214,5 +215,24 @@ describe('sous-agent déplacé (chasse 1.4, F1 ; essai réel OpenCode 2.3.0 du 2
       movedSessionDirectory(with_({ ...ok, tool: 'opencode.worktree_create' }))
     ).toBeUndefined()
     expect(movedSessionDirectory(with_({ ...ok, input: { directory: '/a\nb' } }))).toBeUndefined()
+  })
+
+  it('Windows : un dossier `C:\\…` annoncé est suivi (CI Windows, chasse 1.4)', () => {
+    const at = (directory: string) =>
+      ({
+        ...REAL,
+        rawOutput: {
+          metadata: {
+            toolCalls: [
+              { tool: 'opencode.session_move', status: 'completed', input: { directory } }
+            ]
+          }
+        }
+      }) as SessionUpdate
+    const windows = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws-essai-a'
+    expect(movedSessionDirectory(at(windows), win32.isAbsolute)).toBe(windows)
+    expect(movedSessionDirectory(at('essai-a'), win32.isAbsolute)).toBeUndefined()
+    // Sur un système POSIX, un tel texte n'est pas un chemin absolu.
+    expect(movedSessionDirectory(at(windows), posix.isAbsolute)).toBeUndefined()
   })
 })

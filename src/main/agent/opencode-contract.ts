@@ -5,6 +5,7 @@
  *
  * Sans alias (`@shared`) ni import de valeur : la sonde le charge sous Node, sans bundler.
  */
+import { isAbsolute } from 'node:path'
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
 import type { CalledTool } from '../../shared/called-tools.ts'
 import type { CalledToolsSource, ChildSession, SubagentStream, ToolStatusSource } from './adapters'
@@ -120,8 +121,14 @@ export function runsInBackground(update: SessionUpdate): boolean {
  * "opencode.session_move", status: "completed", input: { directory } }]`. Sa session appartient
  * dès lors à ce dossier : `session/load` d'ailleurs est refusé (`-32602` « does not belong to
  * cwd »). Seulement un chemin absolu, sur une ligne : il est renvoyé à l'agent comme dossier.
+ * Absolu au sens du système (`absolute`, `path.isAbsolute` par défaut) : sous Windows, `C:\…` ; un
+ * test sur `/` seul ignorait tout dossier annoncé (CI Windows, chasse 1.4 : sous-agent non suivi,
+ * carte « annulée »).
  */
-export function movedSessionDirectory(update: SessionUpdate): string | undefined {
+export function movedSessionDirectory(
+  update: SessionUpdate,
+  absolute: (path: string) => boolean = isAbsolute
+): string | undefined {
   if (update.sessionUpdate !== 'tool_call_update' || update.status !== 'completed') return undefined
   const calls = record(record(update.rawOutput)?.['metadata'])?.['toolCalls']
   if (!Array.isArray(calls)) return undefined
@@ -130,7 +137,7 @@ export function movedSessionDirectory(update: SessionUpdate): string | undefined
     const c = record(call)
     if (c?.['tool'] !== 'opencode.session_move' || c['status'] !== 'completed') continue
     const directory = record(c['input'])?.['directory']
-    if (typeof directory === 'string' && directory.startsWith('/') && !/[\n\r\0]/.test(directory))
+    if (typeof directory === 'string' && absolute(directory) && !/[\n\r\0]/.test(directory))
       found = directory
   }
   return found

@@ -26,7 +26,13 @@ afterEach(() => {
 describe('shell des sessions pilotées (chasse 1.4, I1)', () => {
   it('environnement : ZDOTDIR d’essai et oh-my-zsh silencieux, le shell gardé', () => {
     const env = launchEnv({ SHELL: '/bin/zsh', PATH: '/bin' }, {}, '/j/shell')
-    expect(env).toMatchObject({ SHELL: '/bin/zsh', ZDOTDIR: '/j/shell/zdotdir', ...OMZ_QUIET })
+    if (process.platform === 'win32') {
+      // Windows : le terminal y lance PowerShell, rien à isoler (`isolatedShellEnv`).
+      expect(env.ZDOTDIR).toBeUndefined()
+      expect(env.SHELL).toBe('/bin/zsh')
+    } else {
+      expect(env).toMatchObject({ SHELL: '/bin/zsh', ZDOTDIR: '/j/shell/zdotdir', ...OMZ_QUIET })
+    }
   })
 
   it('le dossier du shell est préparé dans le journal ; --shell-reel l’écarte', () => {

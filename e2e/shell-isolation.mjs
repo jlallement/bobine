@@ -18,20 +18,25 @@
  * variables elle-même, rien ne change pour l'utilisateur réel.
  */
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, posix } from 'node:path'
 
 /** Variables d'oh-my-zsh qui coupent sa vérification de mise à jour et sa question. */
 export const OMZ_QUIET = { DISABLE_AUTO_UPDATE: 'true', DISABLE_UPDATE_PROMPT: 'true' }
 
 /**
  * Environnement d'un shell isolé dans `dir`, pour le shell de l'utilisateur `userShell`. Pur :
- * `exists` dit si un fichier existe (zsh du système).
+ * `exists` dit si un fichier existe (zsh du système), `platform` le système.
+ *
+ * Windows : rien à isoler ici. Le terminal intégré y lance PowerShell (`terminal-shell.ts`), qui
+ * ne lit ni `SHELL`, ni `ZDOTDIR`, ni les fichiers de zsh ou de bash ; ces variables n'y feraient
+ * rien (CI Windows, chasse 1.4). Ailleurs, chemins POSIX.
  */
-export function isolatedShellEnv(dir, userShell, exists = existsSync) {
-  const zdotdir = join(dir, 'zdotdir')
+export function isolatedShellEnv(dir, userShell, exists = existsSync, platform = process.platform) {
+  if (platform === 'win32') return {}
+  const zdotdir = posix.join(dir, 'zdotdir')
   if (basename(userShell ?? '') === 'zsh') return { ZDOTDIR: zdotdir, ...OMZ_QUIET }
   if (exists('/bin/zsh')) return { SHELL: '/bin/zsh', ZDOTDIR: zdotdir, ...OMZ_QUIET }
-  return { SHELL: join(dir, 'bin', 'bash'), ZDOTDIR: zdotdir, ...OMZ_QUIET }
+  return { SHELL: posix.join(dir, 'bin', 'bash'), ZDOTDIR: zdotdir, ...OMZ_QUIET }
 }
 
 /**
