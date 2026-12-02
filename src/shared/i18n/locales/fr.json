@@ -249,7 +249,8 @@
       "role": "Votre demande à {{role}}…",
       "roles_one": "Votre demande au rôle…",
       "roles_many": "Votre demande aux {{count}} rôles…",
-      "roles_other": "Votre demande aux {{count}} rôles…"
+      "roles_other": "Votre demande aux {{count}} rôles…",
+      "modelChosen": "Réessayez, ou écrivez un nouveau message"
     },
     "plan": {
       "placeholder": "Explorer et planifier avec {{agent}}…",
@@ -303,7 +304,8 @@
       "completed": "terminé",
       "failed": "échec",
       "refused": "refusé",
-      "cancelled": "interrompu"
+      "cancelled": "interrompu",
+      "lost": "suivi perdu"
     },
     "image": {
       "alt": "Capture renvoyée par l’outil"
@@ -315,10 +317,12 @@
       "answer": "Réponse",
       "noWork": "L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.",
       "noAnswer": "Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.",
+      "followFailed": "Suivi impossible : l’agent refuse de rouvrir la session de ce sous-agent, on ne sait pas comment il a fini. « Voir son travail » réessaie.",
       "work": "Son travail",
       "nothingElse": "Rien d’autre que sa réponse.",
       "loading": "Relecture de sa session…",
-      "showWork": "Voir son travail"
+      "showWork": "Voir son travail",
+      "details": "Détails"
     },
     "subagents": {
       "title_one": "Sous-agent",
@@ -342,7 +346,10 @@
       "cancelled_one": "{{count}} interrompu",
       "cancelled_many": "{{count}} interrompus",
       "cancelled_other": "{{count}} interrompus",
-      "cost": "Coût des sous-agents de cette carte"
+      "cost": "Coût des sous-agents de cette carte",
+      "lost_one": "{{count}} suivi perdu",
+      "lost_many": "{{count}} suivis perdus",
+      "lost_other": "{{count}} suivis perdus"
     },
     "permission": {
       "cancelled": "Demande d’autorisation annulée",
@@ -777,7 +784,6 @@
       "modelSubtitle": "L’agent n’est pas connecté au fournisseur de ce modèle.",
       "modelUnavailableSubtitle": "L’agent dit que ce modèle n’est pas disponible.",
       "chooseModel": "Choisir un autre modèle",
-      "toolsRan": "L’agent avait déjà lancé des outils pour ce message : « Réessayer » le reprend depuis le début.",
       "confirmToolsRan": "Des outils ont déjà tourné pour ce message ; les relancer ?",
       "rerun": "Relancer",
       "waitBrowser": "Terminez la connexion dans votre navigateur…",
@@ -789,7 +795,11 @@
       "keyHint": "Enregistrée chiffrée dans le trousseau macOS ; modifiable dans Réglages → Agents.",
       "subtitle": "{{agent}} demande une connexion avant de commencer.",
       "failed": "La connexion a échoué : {{error}}",
-      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur."
+      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.",
+      "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.",
+      "modelChosen": "Modèle choisi : {{model}}",
+      "modelChosenSubtitle": "{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.",
+      "changeModel": "Changer de modèle"
     },
     "runInTerminal": "Lance « {{command}} » dans le terminal",
     "license": {
@@ -1017,7 +1027,9 @@
     "authRequired": "connexion à faire",
     "authRequiredTip": "Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.",
     "authLikely": "sans doute",
-    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé"
+    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé",
+    "unavailable": "indisponible",
+    "quota": "quota épuisé"
   },
   "agentMenu": {
     "tip": "Agent : {{agent}}",
@@ -3762,7 +3774,9 @@
     "turnLimit": {
       "noReload": "L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé."
     },
-    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé."
+    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.",
+    "modelChangedResent": "Modèle changé : {{model}}. Message renvoyé.",
+    "modelChanged": "Modèle changé : {{model}}."
   },
   "ipc": {
     "unavailable": {
@@ -5064,7 +5078,9 @@
     "documents": "Documents",
     "discussionDocuments": "Documents de la discussion",
     "thisDiscussion": "Cette discussion",
-    "blocked": "bloqué"
+    "blocked": "bloqué",
+    "lost": "Suivi perdu : {{count}}",
+    "followLost": "suivi perdu"
   },
   "prTrack": {
     "title": "#{{number}} {{title}}",

@@ -266,9 +266,17 @@ export interface AgentProfile {
    * (OpenCode 2.3.0 : `-32603` « Free usage limit reached… »), au même code ; le message ne nomme
    * pas le modèle, la session doit en avoir un. `unqualified` (E6) : refus qui nomme le modèle sans
    * son fournisseur (groupe 1), égal à ce qui suit le dernier « / » du modèle de la session.
-   * Absent : une erreur de tour ordinaire.
+   * `unnamed` (chasse 1.4, F4) : modèle de la session dit indisponible sans être nommé (OpenCode
+   * 2.3.0 : « Upstream request failed: Model is unavailable. »). Absent : une erreur de tour
+   * ordinaire.
    */
-  modelRefusedAtTurn?: { code: number; pattern: RegExp; quota?: RegExp; unqualified?: RegExp }
+  modelRefusedAtTurn?: {
+    code: number
+    pattern: RegExp
+    quota?: RegExp
+    unqualified?: RegExp
+    unnamed?: RegExp
+  }
   /**
    * Mode de départ passé dans `_meta` de `session/new` (fiche 163 ; Bob 2.0.6+ lit `bob/mode`), au
    * lieu d'un `session/set_mode` après l'ouverture. `ids` : identifiants de ses modes. Mode refusé

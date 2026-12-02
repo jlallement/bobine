@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto'
  * tiré d'un message, suppression de la session d'une conversation vide. Sorties de `manager.ts`
  * pour lui faire de la place (fiche 097).
  */
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { t } from 'i18next'
 import { borrowsAppWords, stripAppContext } from '@shared/app-context'
 import type {
@@ -508,14 +508,31 @@ export function subagentWorkOf(
   items: readonly TranscriptItem[],
   toolCallId: string,
   profile: AgentProfile | undefined,
-  load: (sessionId: string, fresh: boolean) => Promise<TranscriptItem[]>
+  load: (sessionId: string, fresh: boolean, cwd?: string) => Promise<TranscriptItem[]>
 ): Promise<TranscriptItem[]> {
   const tool = items.find((item) => item.kind === 'tool' && item.toolCallId === toolCallId)
   const run = tool?.kind === 'tool' ? tool.subagentRun : undefined
   if (!run?.sessionId || !profile?.subagentReplay) {
     return Promise.reject(new Error(t('conversations.error.noSubagentWork')))
   }
-  return load(run.sessionId, !!run.background && run.endedAt === undefined)
+  const fresh = !!run.background && run.endedAt === undefined
+  // Session déplacée (chasse 1.4, F1) : relue dans son dossier ; en échec de suivi, jamais gardée.
+  return run.cwd
+    ? load(run.sessionId, fresh || !!run.followFailed, run.cwd)
+    : load(run.sessionId, fresh || !!run.followFailed)
+}
+
+/**
+ * Dossier où relire la session d'un sous-agent : celui où l'agent dit l'avoir déplacée (chasse
+ * 1.4, F1), s'il est un dossier existant, donné en chemin absolu ; sinon celui de la conversation.
+ */
+export function subagentFolder(cwd: string | undefined, workspace: string): string {
+  if (!cwd || !isAbsolute(cwd)) return workspace
+  try {
+    return statSync(cwd).isDirectory() ? cwd : workspace
+  } catch {
+    return workspace
+  }
 }
 
 /**

@@ -252,6 +252,7 @@ export type FrResources = {
       readonly roles_one: 'Votre demande au rôle…'
       readonly roles_many: 'Votre demande aux {{count}} rôles…'
       readonly roles_other: 'Votre demande aux {{count}} rôles…'
+      readonly modelChosen: 'Réessayez, ou écrivez un nouveau message'
     }
     readonly plan: {
       readonly placeholder: 'Explorer et planifier avec {{agent}}…'
@@ -306,6 +307,7 @@ export type FrResources = {
       readonly failed: 'échec'
       readonly refused: 'refusé'
       readonly cancelled: 'interrompu'
+      readonly lost: 'suivi perdu'
     }
     readonly image: { readonly alt: 'Capture renvoyée par l’outil' }
     readonly subagent: {
@@ -315,10 +317,12 @@ export type FrResources = {
       readonly answer: 'Réponse'
       readonly noWork: 'L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.'
       readonly noAnswer: 'Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.'
+      readonly followFailed: 'Suivi impossible : l’agent refuse de rouvrir la session de ce sous-agent, on ne sait pas comment il a fini. « Voir son travail » réessaie.'
       readonly work: 'Son travail'
       readonly nothingElse: 'Rien d’autre que sa réponse.'
       readonly loading: 'Relecture de sa session…'
       readonly showWork: 'Voir son travail'
+      readonly details: 'Détails'
     }
     readonly subagents: {
       readonly title_one: 'Sous-agent'
@@ -343,6 +347,9 @@ export type FrResources = {
       readonly cancelled_many: '{{count}} interrompus'
       readonly cancelled_other: '{{count}} interrompus'
       readonly cost: 'Coût des sous-agents de cette carte'
+      readonly lost_one: '{{count}} suivi perdu'
+      readonly lost_many: '{{count}} suivis perdus'
+      readonly lost_other: '{{count}} suivis perdus'
     }
     readonly permission: {
       readonly cancelled: 'Demande d’autorisation annulée'
@@ -772,7 +779,6 @@ export type FrResources = {
       readonly modelSubtitle: 'L’agent n’est pas connecté au fournisseur de ce modèle.'
       readonly modelUnavailableSubtitle: 'L’agent dit que ce modèle n’est pas disponible.'
       readonly chooseModel: 'Choisir un autre modèle'
-      readonly toolsRan: 'L’agent avait déjà lancé des outils pour ce message : « Réessayer » le reprend depuis le début.'
       readonly confirmToolsRan: 'Des outils ont déjà tourné pour ce message ; les relancer ?'
       readonly rerun: 'Relancer'
       readonly waitBrowser: 'Terminez la connexion dans votre navigateur…'
@@ -785,6 +791,10 @@ export type FrResources = {
       readonly subtitle: '{{agent}} demande une connexion avant de commencer.'
       readonly failed: 'La connexion a échoué : {{error}}'
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
+      readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
+      readonly modelChosen: 'Modèle choisi : {{model}}'
+      readonly modelChosenSubtitle: '{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.'
+      readonly changeModel: 'Changer de modèle'
     }
     readonly runInTerminal: 'Lance « {{command}} » dans le terminal'
     readonly license: {
@@ -1004,6 +1014,8 @@ export type FrResources = {
     readonly authRequiredTip: 'Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.'
     readonly authLikely: 'sans doute'
     readonly authLikelyTip: 'Connexion sans doute à faire : un modèle de ce fournisseur a été refusé'
+    readonly unavailable: 'indisponible'
+    readonly quota: 'quota épuisé'
   }
   readonly agentMenu: {
     readonly tip: 'Agent : {{agent}}'
@@ -3600,6 +3612,8 @@ export type FrResources = {
       readonly noReload: 'L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé.'
     }
     readonly modelQuota: 'Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.'
+    readonly modelChangedResent: 'Modèle changé : {{model}}. Message renvoyé.'
+    readonly modelChanged: 'Modèle changé : {{model}}.'
   }
   readonly ipc: {
     readonly unavailable: {
@@ -4890,6 +4904,8 @@ export type FrResources = {
     readonly discussionDocuments: 'Documents de la discussion'
     readonly thisDiscussion: 'Cette discussion'
     readonly blocked: 'bloqué'
+    readonly lost: 'Suivi perdu : {{count}}'
+    readonly followLost: 'suivi perdu'
   }
   readonly prTrack: {
     readonly title: '#{{number}} {{title}}'

@@ -848,8 +848,16 @@ const Item = memo(function Item({
         <div
           className={`notice notice-${item.level}${block ? ' notice-block' : ''}${item.link ? ' notice-linked' : ''}`}
           data-testid={
-            item.title ? 'notice-report' : item.appTools ? 'notice-app-tools' : undefined
+            item.title
+              ? 'notice-report'
+              : item.appTools
+                ? 'notice-app-tools'
+                : modelChanged(item)
+                  ? 'notice-model-changed'
+                  : undefined
           }
+          // Modèle changé sur la carte d'un modèle refusé (spec v5 de la fiche 323) : annoncé.
+          role={modelChanged(item) ? 'status' : undefined}
           data-family={item.appTools}
         >
           {item.level !== 'info' && <Icon size={15} />}
@@ -912,3 +920,7 @@ function NoticeLink({ link }: { link: NoticeLinkTarget }) {
     </>
   )
 }
+
+/** Ligne « Modèle changé … » du fil (spec v5 de la fiche 323). */
+const modelChanged = (item: Extract<TranscriptItem, { kind: 'notice' }>): boolean =>
+  !!item.message?.key.startsWith('agentHost.modelChanged')

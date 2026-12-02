@@ -27,7 +27,7 @@ import { versionNotice as noticeFor } from '../agent/version-check'
 import type { SubagentWorks } from '../agent/subagent-works'
 import type { SettingsStore } from '../settings-store'
 import { openingControls } from './conversation-controls'
-import { joinContext } from './helpers'
+import { joinContext, subagentFolder } from './helpers'
 import type { ConversationManagerOptions } from './manager'
 import type { ConversationRecord } from './store'
 
@@ -238,11 +238,12 @@ export function hostOptions(input: HostOptionsInput): AgentHostOptions {
     // Sous-agents en arrière-plan suivis jusqu'à leur fin, leur session relue sans cache (fiche 122).
     ...(profile.subagentReplay && works
       ? {
-          loadSubagentWork: (sessionId: string) =>
+          loadSubagentWork: (sessionId: string, cwd?: string) =>
             works.load(
               {
                 profile,
-                workspace: record.workspace,
+                // Session déplacée par le sous-agent (chasse 1.4, F1) : relue dans son dossier.
+                workspace: subagentFolder(cwd, record.workspace),
                 clientVersion: app.clientVersion,
                 sessionId,
                 credentials: () => settings.credentials(profile)

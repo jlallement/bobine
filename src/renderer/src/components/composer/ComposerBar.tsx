@@ -42,6 +42,12 @@ interface Props {
   modelControl: SessionControl | undefined
   /** Demande d'ouvrir la liste des modèles (modèle à choisir, fiche 314). */
   modelAsk?: number
+  /**
+   * Modèle refusé au message (chasse 1.4, F5) : la puce reste utilisable malgré la carte, et son
+   * choix passe par `onPickModel` (même question que la carte si des outils avaient tourné).
+   */
+  modelRefused?: boolean
+  onPickModel?: (id: string, value: ControlValue) => void
   agentLabel: string
   usage: ConversationUsage | undefined
   /** Compaction en un clic, plafond de coût (fiche 157). */
@@ -188,8 +194,8 @@ export function ComposerBar(props: Props) {
           {props.modelControl ? (
             <ModelChip
               control={props.modelControl}
-              disabled={status !== 'ready'}
-              onSetControl={props.onSetControl}
+              disabled={status !== 'ready' && !(status === 'needs-action' && props.modelRefused)}
+              onSetControl={props.onPickModel ?? props.onSetControl}
               {...(props.modelAsk ? { openRequest: props.modelAsk } : {})}
             />
           ) : (

@@ -202,6 +202,16 @@ export interface AgentInfo {
 export type ControlValue = string | boolean
 
 /**
+ * Comment un réglage est changé (revue UI 323). `choiceOnly` : l'utilisateur a seulement choisi un
+ * autre modèle sur la carte d'un message refusé (ou par une puce) : ce n'est pas un accord pour
+ * renvoyer le message. Il repart d'office seulement si le modèle était indisponible et qu'aucun
+ * outil n'avait tourné ; sinon la carte reste, et « Réessayer » le renvoie.
+ */
+export interface SetControlOptions {
+  choiceOnly?: boolean
+}
+
+/**
  * Réglage de session exposé par l'agent : option de configuration ACP, ou modes ACP (contrôle `mode`).
  */
 export interface SessionControl {

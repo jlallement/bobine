@@ -138,7 +138,7 @@ export interface AgentHostOptions {
    */
   newSession?: 'always' | 'if-deletable' | 'never'
   /** Relit la session d'un sous-agent (profil `subagentReplay`) : suit ceux en arrière-plan (fiche 122). */
-  loadSubagentWork?: (sessionId: string) => Promise<TranscriptItem[]>
+  loadSubagentWork?: (sessionId: string, cwd?: string) => Promise<TranscriptItem[]>
   /** Retour du réseau et sortie de veille : un tour en attente réessaie tout de suite (fiche 142). */
   network?: NetworkWatch
   /** Réseau d'entreprise d'un agent lancé maintenant, et ses changements (fiche 276). */

@@ -3450,11 +3450,73 @@ a.btn {
 
 /* Liste des modèles (fiche 092) : en-tête et recherche fixes, la liste défile dessous. */
 .menu.model-menu {
+  /* Un seul réglage du fondu pour toute liste de modèles (revue v5 de la fiche 323) ; la liste
+     est coupée à mi-ligne (`useHalfRowCut`) pour qu'on devine la suite sous le dégradé. */
+  --model-list-fade: 24px;
+  /* Le dégradé ne couvre pas tout : la demi-ligne coupée reste lisible. */
+  --model-list-fade-end: color-mix(in srgb, var(--glass-menu) 70%, transparent);
   display: flex;
   flex-direction: column;
   width: 320px;
   max-height: min(440px, var(--radix-popover-content-available-height, 440px));
   overflow: hidden;
+}
+
+/* Ouverte depuis la carte d'un modèle refusé (spec v5 de la fiche 323), du côté choisi d'avance :
+   la place restante, que Radix compte déjà sans les 12 px de marge au bord de la fenêtre
+   (`collisionPadding`, revue v5 : la marge était comptée deux fois) ; au-delà, la liste défile. */
+
+/* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
+   gouttière (elle ne recouvre jamais une pastille). */
+.model-list-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.model-list-wrap::before,
+.model-list-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 12px;
+  height: var(--model-list-fade);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms;
+  z-index: 1;
+}
+.model-list-wrap::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap[data-fade-top]::before,
+.model-list-wrap[data-fade-bottom]::after {
+  opacity: 1;
+}
+.model-list {
+  scrollbar-gutter: stable;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-list-wrap::before,
+  .model-list-wrap::after {
+    transition: none;
+  }
 }
 
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de

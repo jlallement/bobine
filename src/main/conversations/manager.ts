@@ -82,6 +82,7 @@ import {
   titleFrom,
   AGENT_DELETE_TIMEOUT_MS,
   deleteAtAgent,
+  subagentFolder,
   subagentWorkOf,
   worktreeStartEvent,
   rulesOf,
@@ -720,8 +721,11 @@ export class ConversationManager {
       clientVersion: this.options.clientVersion,
       credentials: () => this.settings.credentials(profile)
     }
-    const load = (sessionId: string, fresh: boolean) =>
-      this.subagentWorks.load({ ...context, sessionId }, { fresh })
+    const load = (sessionId: string, fresh: boolean, cwd?: string) =>
+      this.subagentWorks.load(
+        { ...context, workspace: subagentFolder(cwd, context.workspace), sessionId },
+        { fresh }
+      )
     return subagentWorkOf(this.transcriptOf(conversation).items, toolCallId, profile, load)
   }
 
@@ -946,11 +950,11 @@ export class ConversationManager {
     id: string,
     controlId: string,
     value: ControlValue,
-    { remember = true }: { remember?: boolean } = {}
+    { remember = true, choiceOnly }: { remember?: boolean; choiceOnly?: boolean } = {}
   ): Promise<void> {
     const conversation = this.get(id)
     if (!conversation.host) throw new Error(t('conversations.error.noLiveAgent'))
-    await conversation.host.setControl(controlId, value)
+    await conversation.host.setControl(controlId, value, choiceOnly ? { choiceOnly } : {})
     // Mode d'un rôle, modèle d'une fille (fiche 223) : pour cette conversation seulement.
     if (remember) this.settings.rememberControl(conversation.record.profileId, controlId, value)
   }
