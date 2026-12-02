@@ -7,6 +7,7 @@ import {
   screen,
   waitFor
 } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProfileSummary } from '@shared/agent'
 import { PROBE_PROMPT, type AgentReadiness, type CheckRequest } from '@shared/onboarding'
@@ -51,8 +52,12 @@ function mount(agents: ProfileSummary[] = [MOCK, BOB as ProfileSummary], launchF
   } as unknown as Window['api']
 }
 
+/** Props ajoutées à l'accueil rendu (fiche 314 : modèle de la conversation de l'accueil). */
+let extraProps: Partial<ComponentProps<typeof Onboarding>> = {}
+
 afterEach(() => {
   window.api = original
+  extraProps = {}
 })
 
 async function setup(agents?: ProfileSummary[], launchFolder?: string) {
@@ -66,6 +71,7 @@ async function setup(agents?: ProfileSummary[], launchFolder?: string) {
       configure={configure}
       workspace=""
       onShowTerminal={() => {}}
+      {...extraProps}
     />
   )
   const rerender = () =>
@@ -75,6 +81,7 @@ async function setup(agents?: ProfileSummary[], launchFolder?: string) {
         configure={configure}
         workspace=""
         onShowTerminal={() => {}}
+        {...extraProps}
       />
     )
   return { hook, configure, rerender }
@@ -416,6 +423,119 @@ describe('accueil du premier lancement — remplaçants des e2e', () => {
     expect(details.open).toBe(false)
     expect(details.textContent).toContain('panic: boom')
     expect(focused()).toBe('onboarding-retry')
+  })
+})
+
+describe('modèle absent ou refusé pendant l’essai (fiche 314)', () => {
+  const control = {
+    id: 'model',
+    name: 'Modèle',
+    category: 'model',
+    type: 'select' as const,
+    currentValue: 'openai/gpt-5.6',
+    currentMissing: true as const,
+    options: [
+      { value: 'interne/a', name: 'Interne/A' },
+      { value: 'interne/b', name: 'Interne/B' }
+    ]
+  }
+
+  async function toTrial() {
+    const s = await setup()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-continue')))
+    await act(async () => resolveCheck({ state: 'ready', level: 'connect', ms: 900 }))
+    s.rerender()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-continue')))
+    s.rerender()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-trial-folder')))
+    s.rerender()
+    return s
+  }
+
+  it('avant l’envoi : l’essai tourne hors du projet, c’est dit', async () => {
+    await toTrial()
+    expect(screen.getByTestId('onboarding-trial-outside').textContent).toBe(
+      i18next.t('onboarding.trial.outside')
+    )
+  })
+
+  it('modèle absent : rien envoyé, le modèle nommé ; un choix pose le modèle puis relance', async () => {
+    const onSetControl = vi.fn(async () => undefined)
+    extraProps = { modelControl: control, onSetControl }
+    const { rerender } = await toTrial()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () =>
+      resolveCheck({ state: 'model-missing', model: 'openai/gpt-5.6', requested: 'Interne/C' })
+    )
+    rerender()
+    const card = screen.getByTestId('onboarding-model-missing')
+    expect(card.textContent).toContain('openai/gpt-5.6')
+    expect(card.textContent).toContain('Interne/C')
+    expect(screen.queryByTestId('onboarding-retry')).toBeNull()
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    fireEvent.click(screen.getByTestId('onboarding-choose-model'))
+    await act(async () => fireEvent.click(screen.getByTestId('control-model-interne/b')))
+    expect(onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+    await waitFor(() =>
+      expect(api['check']).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'reply' }))
+    )
+    expect(api['check']).toHaveBeenCalledTimes(3)
+  })
+
+  it('choix du modèle refusé : l’erreur est dite, l’essai ne repart pas', async () => {
+    const onSetControl = vi.fn(async () => {
+      throw new Error('Agent non prêt (statut : starting)')
+    })
+    extraProps = { modelControl: control, onSetControl }
+    const { rerender } = await toTrial()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () => resolveCheck({ state: 'model-missing', model: 'openai/gpt-5.6' }))
+    rerender()
+    fireEvent.click(screen.getByTestId('onboarding-choose-model'))
+    await act(async () => fireEvent.click(screen.getByTestId('control-model-interne/b')))
+    rerender()
+    await waitFor(() => expect(document.body.textContent).toContain('Agent non prêt'))
+    expect(api['check']).toHaveBeenCalledTimes(2)
+  })
+
+  it('modèle absent sans modèle à choisir ici : dit de le choisir dans la conversation', async () => {
+    const { rerender } = await toTrial()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () => resolveCheck({ state: 'model-missing', model: 'openai/gpt-5.6' }))
+    rerender()
+    expect(screen.getByTestId('onboarding-model-missing').textContent).toContain(
+      i18next.t('onboarding.trial.modelMissingLater')
+    )
+    expect(screen.queryByTestId('onboarding-choose-model')).toBeNull()
+  })
+
+  it('modèle refusé au tour : carte « Modèle refusé » avec « Choisir un autre modèle »', async () => {
+    const onSetControl = vi.fn(async () => undefined)
+    extraProps = {
+      modelControl: { ...control, currentValue: 'interne/a', currentMissing: undefined },
+      onSetControl
+    }
+    const { rerender } = await toTrial()
+    await act(async () => fireEvent.click(screen.getByTestId('onboarding-send')))
+    await act(async () =>
+      resolveCheck({
+        state: 'auth',
+        blocker: {
+          kind: 'auth',
+          methods: [],
+          authenticating: false,
+          atTurn: true,
+          model: { id: 'interne/a', name: 'Interne/A', unavailable: true }
+        }
+      })
+    )
+    rerender()
+    expect(screen.getByTestId('blocker-auth').textContent).toContain('Interne/A')
+    expect(screen.getByTestId('auth-choose-model')).toBeTruthy()
   })
 })
 

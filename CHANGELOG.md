@@ -22,6 +22,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 - Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
 - Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
+- Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
 
 ### Sécurité
 

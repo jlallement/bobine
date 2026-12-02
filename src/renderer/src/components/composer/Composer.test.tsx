@@ -837,3 +837,95 @@ describe('Composer : nom accessible d’« Envoyer » (fiche 304)', () => {
     )
   })
 })
+
+describe('modèle à choisir (fiche 314)', () => {
+  const missing: AgentSnapshot['controls'] = [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'openai/gpt-5.6',
+      currentMissing: true,
+      options: [
+        { value: 'interne/a', name: 'Interne/A' },
+        { value: 'interne/b', name: 'Interne/B' }
+      ]
+    }
+  ]
+
+  it('Entrée : rien ne part, le texte reste, la liste des modèles s’ouvre', () => {
+    const t = setup({ controls: missing })
+    t.type('Bonjour')
+    t.enter()
+    expect(t.onSend).not.toHaveBeenCalled()
+    expect(t.input.value).toBe('Bonjour')
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('control-model-interne/b'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
+  })
+
+  it('commandes de l’app (`/model`, `/clear`) : jamais retenues', () => {
+    const t = setup({ controls: missing })
+    t.type('/model interne')
+    t.enter()
+    expect(t.onAppCommand).toHaveBeenCalledWith('model', 'interne')
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+  })
+
+  it('pendant un tour : Entrée met le message en file, qui dit attendre un modèle', () => {
+    const t = setup({
+      controls: missing,
+      status: 'busy',
+      queued: [{ id: 'q1', text: 'Suite', attachments: [] }]
+    })
+    t.type('Encore')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Encore', [])
+    expect(screen.getByTestId('queued').textContent).toContain(i18next.t('queued.waitingForModel'))
+  })
+
+  it('« Envoyer » d’un message en file, agent prêt : la liste des modèles s’ouvre, rien ne part', () => {
+    const t = setup({ controls: missing, queued: [{ id: 'q1', text: 'Suite', attachments: [] }] })
+    fireEvent.click(screen.getByTestId('queued-send-now'))
+    expect(t.onSendNow).not.toHaveBeenCalled()
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+  })
+
+  it('bouton d’envoi : dit de choisir un modèle, sans la couleur d’un envoi', () => {
+    const t = setup({ controls: missing })
+    t.type('Bonjour')
+    const send = screen.getByTestId('send')
+    expect(send.className).toContain('to-choose')
+    expect(send.getAttribute('aria-label')).toBe(i18next.t('composer.send.chooseModel'))
+    fireEvent.click(send)
+    expect(t.onSend).not.toHaveBeenCalled()
+    expect(screen.getByTestId('model-menu-content')).toBeTruthy()
+  })
+
+  it('pendant un tour, modèle à choisir : « Envoyer maintenant » grisé, il le dit', () => {
+    const t = setup({
+      controls: missing,
+      status: 'busy',
+      queued: [{ id: 'q1', text: 'Suite', attachments: [] }]
+    })
+    const button = screen.getByTestId('queued-send-now') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    // Grisé, il dit pourquoi aux lecteurs d'écran aussi, pas « Envoyer maintenant ».
+    expect(button.getAttribute('aria-label')).toBe(i18next.t('queued.chooseModelFirst'))
+    fireEvent.click(button)
+    expect(t.onSendNow).not.toHaveBeenCalled()
+  })
+
+  it('modèle choisi : Entrée envoie', () => {
+    const chosen = missing.map((c) => ({
+      ...c,
+      currentValue: 'interne/a',
+      currentMissing: undefined
+    }))
+    const t = setup({ controls: chosen })
+    t.type('Bonjour')
+    t.enter()
+    expect(t.onSend).toHaveBeenCalledWith('Bonjour', [])
+  })
+})

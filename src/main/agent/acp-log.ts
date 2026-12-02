@@ -235,8 +235,9 @@ function resultSummary(method: string | undefined, result: unknown): string {
   if (!isObject(result)) return ''
   if (result['stopReason'] !== undefined) return `${str(result['stopReason'])} `
   if (method === 'session/new' && result['sessionId'] !== undefined) {
-    return `s ${short(result['sessionId'])} `
+    return `s ${short(result['sessionId'])} ${modelSummary(result['configOptions'])}`
   }
+  if (method && SESSION_STATE.has(method)) return modelSummary(result['configOptions'])
   if (isObject(result['outcome'])) {
     const outcome = result['outcome']
     return `${str(outcome['outcome']) ?? '?'}${outcome['optionId'] ? ` ${str(outcome['optionId'])}` : ''} `
@@ -246,6 +247,29 @@ function resultSummary(method: string | undefined, result: unknown): string {
     return `${str(info['name']) ?? ''} ${str(info['version']) ?? ''} `.replace(/^\s+/, '')
   }
   return ''
+}
+
+/** Réponses qui donnent les réglages de la session (et donc son modèle). */
+const SESSION_STATE = new Set(['session/load', 'session/resume', 'session/set_config_option'])
+
+/**
+ * Modèle de la session, au niveau Détaillé (fiche 314) : identifiant courant et nombre d'options du
+ * premier `select` de catégorie `model`, « absent » s'il n'y est pas. Rien sans réglage de modèle.
+ */
+export function modelSummary(configOptions: unknown): string {
+  if (!Array.isArray(configOptions)) return ''
+  const control = (configOptions as unknown[]).find(
+    (o): o is Json => isObject(o) && o['category'] === 'model' && o['type'] === 'select'
+  )
+  if (!control || !Array.isArray(control['options'])) return ''
+  const values = (control['options'] as unknown[]).flatMap((entry) =>
+    isObject(entry) && Array.isArray(entry['options'])
+      ? (entry['options'] as unknown[]).map((o) => (isObject(o) ? str(o['value']) : undefined))
+      : [isObject(entry) ? str(entry['value']) : undefined]
+  )
+  const current = str(control['currentValue']) ?? '?'
+  const absent = values.includes(current) ? '' : ', absent'
+  return `modèle ${current} (${values.length} option(s)${absent}) `
 }
 
 function contentSummary(content: unknown): string {
@@ -288,6 +312,7 @@ function updateSummary(kind: string, update: Json): string {
         .map((o) => (isObject(o) ? `${str(o['id'])}=${str(o['currentValue'])}` : '?'))
         .join(' ')
     )
+    parts.push(modelSummary(update['configOptions']).trim())
   }
   const text = parts.filter(Boolean).join(' ')
   return text ? `${text} ` : ''

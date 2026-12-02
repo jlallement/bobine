@@ -58,6 +58,7 @@ import { reduceRoleRequest, type RoleRequest } from './role-request'
 import {
   reduceAppTools,
   reduceNotice,
+  withoutTopic,
   withoutRefusal,
   type TranscriptNotice
 } from './transcript-notice'
@@ -406,6 +407,8 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       )
     case 'notice':
       return reduceNotice(state, event)
+    case 'notice-withdrawn':
+      return withoutTopic(state, event.topic)
     case 'app-tools':
       return reduceAppTools(state, event)
     case 'usage-report':

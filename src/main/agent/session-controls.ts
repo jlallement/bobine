@@ -13,8 +13,8 @@ export function buildControls(
   modes: SessionModeState | null | undefined,
   configOptions: SessionConfigOption[] | null | undefined
 ): SessionControl[] {
-  const controls: SessionControl[] = (configOptions ?? []).flatMap((option) =>
-    fromConfigOption(option)
+  const controls: SessionControl[] = markMissingModel(
+    (configOptions ?? []).flatMap((option) => fromConfigOption(option))
   )
   // Les modes ne sont montrés que si aucune option ne joue déjà ce rôle (Codex expose les deux).
   const modeAlreadyShown = controls.some((c) => c.category === 'mode' || c.id === MODE_CONTROL_ID)
@@ -33,6 +33,18 @@ export function buildControls(
     })
   }
   return controls
+}
+
+/**
+ * Modèle courant absent de la liste que l'agent annonce (fiche 314) : marqué, jamais remplacé.
+ * Seul le réglage du modèle de la session (le premier `select` de catégorie `model`) compte, et
+ * seulement s'il propose des modèles : une liste vide ne bloque rien (revue de la fiche 314).
+ */
+function markMissingModel(controls: SessionControl[]): SessionControl[] {
+  const control = modelControl(controls)
+  if (!control || control.options.length === 0) return controls
+  if (control.options.some((o) => o.value === control.currentValue)) return controls
+  return controls.map((c) => (c === control ? { ...c, currentMissing: true as const } : c))
 }
 
 function fromConfigOption(option: SessionConfigOption): SessionControl[] {
@@ -85,6 +97,15 @@ function chosen(control: SessionControl | undefined): { id: string; name: string
 export const currentModel = (
   controls: readonly SessionControl[]
 ): { id: string; name: string } | undefined => chosen(modelControl(controls))
+
+/**
+ * Valeur du modèle de la session quand elle n'est pas dans les options annoncées (fiche 314) :
+ * modèle « à choisir » ; `undefined` sinon, ou sans réglage de modèle (Bob).
+ */
+export function missingModel(controls: readonly SessionControl[]): string | undefined {
+  const control = modelControl(controls)
+  return control?.currentMissing ? String(control.currentValue) : undefined
+}
 
 /** Mode et modèle à l'envoi d'un message, à joindre à l'évènement `user-message`. */
 export function sessionChoices(controls: readonly SessionControl[]): {

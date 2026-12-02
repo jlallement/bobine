@@ -319,19 +319,45 @@ function useInbox(
       c.changeText(value, value.length)
       c.focus()
     },
-    restore: (value, items) => {
-      if (value) {
-        const next = c.text.trim() ? `${c.text}\n${value}` : value
-        c.changeText(next, next.length)
-      }
-      c.attachments.restore(items)
-      c.focus()
-    },
+    restore: (value, items) => appendRestored(c, value, items),
     insert: (value) => {
       c.setText((current) => (current.trim() ? `${current.trimEnd()}\n\n${value}` : value))
       c.focus()
     }
   })
+}
+
+/** Texte inséré au curseur de la saisie, qui reprend le focus. */
+function insertAtCaret(
+  value: string,
+  c: {
+    text: string
+    caret: number
+    changeText: (value: string, caret?: number) => void
+    focusInput: () => void
+  }
+): void {
+  c.changeText(c.text.slice(0, c.caret) + value + c.text.slice(c.caret), c.caret + value.length)
+  c.focusInput()
+}
+
+/** Texte et pièces jointes remis dans la saisie, à la suite du texte en cours. */
+function appendRestored(
+  c: {
+    text: string
+    changeText: (value: string, caret?: number) => void
+    attachments: Pick<ReturnType<typeof useComposerDraft>['attachments'], 'restore'>
+    focus: () => void
+  },
+  value: string,
+  items: Parameters<ReturnType<typeof useComposerDraft>['attachments']['restore']>[0]
+): void {
+  if (value) {
+    const next = c.text.trim() ? `${c.text}\n${value}` : value
+    c.changeText(next, next.length)
+  }
+  c.attachments.restore(items)
+  c.focus()
 }
 
 /**
@@ -343,6 +369,19 @@ const sendEnabled = (
   blocked: boolean,
   canSend: boolean
 ) => (roleView.targets.length > 0 ? roleView.ready && !blocked : canSend)
+
+/**
+ * Modèle à choisir (fiche 314) : l'envoi est retenu (`true`), le texte reste, et la liste des
+ * modèles s'ouvre ; le compteur change à chaque demande.
+ */
+function useModelAsk(toChoose: boolean): [number, () => boolean] {
+  const [ask, setAsk] = useState(0)
+  const hold = () => {
+    if (toChoose) setAsk((n) => n + 1)
+    return toChoose
+  }
+  return [ask, hold]
+}
 
 export function Composer(props: Props) {
   const { snapshot, settings, onSend, onCancel, draftKey } = props
@@ -372,6 +411,8 @@ export function Composer(props: Props) {
   useFocusWhenFree(textarea, props.autoFocus === true && !blocker)
   const hasContent = text.trim().length > 0 || attachments.items.length > 0
   const canSend = view.canSendNow && hasContent
+  // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
+  const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
   const listed = useCommands(snapshot, userCommands, agentLabel, commandFlags(props))
@@ -447,11 +488,7 @@ export function Composer(props: Props) {
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) =>
     attachments.paste(event.clipboardData) && event.preventDefault()
   /** Texte collé remis dans la saisie, au curseur (fiche 155). */
-  const putBack = (value: string) => {
-    const next = text.slice(0, caret) + value + text.slice(caret)
-    changeText(next, caret + value.length)
-    textarea.current?.focus()
-  }
+  const putBack = (value: string) => insertAtCaret(value, { text, caret, changeText, focusInput })
   // Fichiers déposés, suggestion de départ, message repris de la fenêtre rapide, extrait du terminal.
   useInbox(props.composerInbox, draftKey, {
     ...{ text, setText, changeText, attachments },
@@ -476,11 +513,8 @@ export function Composer(props: Props) {
   /** Message en attente remis dans la zone de saisie, à la suite du texte en cours. */
   const editQueued = async (id: string) => {
     const message = await props.onUnqueue(id, true)
-    if (!message) return
-    const next = text.trim() ? `${text}\n${message.text}` : message.text
-    changeText(next, next.length)
-    attachments.restore(message.attachments)
-    textarea.current?.focus()
+    const target = { text, changeText, attachments, focus: focusInput }
+    if (message) appendRestored(target, message.text, message.attachments)
   }
 
   const submit = (event?: FormEvent) => {
@@ -496,11 +530,13 @@ export function Composer(props: Props) {
     }
     sendToConversation()
   }
+  // Envoi à l'agent retenu : modèle à choisir (fiche 314), ou agent qui démarre (fiche 272).
+  const holdSend = () => (hasContent && holdForModel()) || (!canSend && (later.hold(), true))
   const sendToConversation = () => {
     // Commande personnelle ou du projet (fiche 045) : la consigne développée part à l'agent.
     const own = userCommandOf(text, userCommands, agentCommands)
     if (own) {
-      if (!canSend) return void later.hold()
+      if (holdSend()) return
       onSend(expandCommand(own.command.prompt, own.args), attachments.toSend())
       // L'historique garde la commande tapée, jamais sa consigne développée (fiche 227).
       recordSent(text)
@@ -514,7 +550,7 @@ export function Composer(props: Props) {
       changeText('', 0)
       return
     }
-    if (!canSend) return void later.hold()
+    if (holdSend()) return
     onSend(text, attachments.toSend())
     recordSent(text)
     // Message tapé par l'utilisateur : compté pour l'astuce « Planifier… » (fiche 191).
@@ -588,6 +624,7 @@ export function Composer(props: Props) {
           items={queued}
           busy={busy}
           onSendNow={props.onSendNow}
+          {...(view.modelToChoose ? { holdForModel } : {})}
           onEdit={(id) => void editQueued(id)}
           onRemove={(id) => void props.onUnqueue(id)}
         />
@@ -643,6 +680,7 @@ export function Composer(props: Props) {
           modeControl={modeControl}
           hideMode={props.discussion}
           modelControl={view.modelControl}
+          modelAsk={modelAsk}
           agentLabel={agentLabel}
           usage={props.usage}
           {...(props.usageActions ? { usageActions: props.usageActions } : {})}
