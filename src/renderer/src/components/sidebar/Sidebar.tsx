@@ -161,10 +161,21 @@ export function Sidebar(props: Props) {
     writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
   }
   const { snapshot } = props
-  // Arrêté sur « Stop » (agent figé) : arrêté, pas planté (chasse 1.4, n° 13).
-  const status = snapshot?.stoppedByUser ? 'idle' : (snapshot?.status ?? 'idle')
+  // Pas encore d'état de l'agent (conversation qui s'ouvre) : il démarre, sous son nom (chasse
+  // 1.4, n° 16) ; arrêté sur « Stop » (agent figé) : arrêté, pas planté (n° 13).
+  const active = props.conversations.find((c) => c.id === props.activeId)
+  const opening = !snapshot && !!active
+  const status = opening
+    ? 'starting'
+    : snapshot?.stoppedByUser
+      ? 'idle'
+      : (snapshot?.status ?? 'idle')
   const { afterTurn, statusText } = footerStatus(props)
-  const agentLabel = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? t('sidebar.agent')
+  const agentLabel =
+    snapshot?.info.agentName ??
+    snapshot?.info.profileLabel ??
+    active?.profileLabel ??
+    t('sidebar.agent')
   const launches = props.childLaunches ?? NO_LAUNCHES
   const listed = withChildLaunches(
     props.conversations.filter(
@@ -452,6 +463,10 @@ function footerStatus(
     snapshot?.status === 'ready' &&
     props.conversations.some((c) => c.id === activeId && c.backgroundWork)
   if (afterTurn) return { afterTurn, statusText: i18next.t('sidebar.status.background') }
+  // Conversation qui s'ouvre, pas encore d'état : « Démarrage… », jamais « Arrêté » (chasse 1.4).
+  if (!snapshot && props.conversations.some((c) => c.id === activeId)) {
+    return { afterTurn, statusText: i18next.t('sidebar.status.starting') }
+  }
   const waiting = activeId ? props.attentionDetails?.[activeId] : undefined
   return { afterTurn, statusText: agentStatusText(snapshot, waiting) }
 }

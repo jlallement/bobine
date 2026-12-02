@@ -789,6 +789,13 @@ describe('travail après le tour (fiche 255)', () => {
     expect(document.querySelector('.sidebar-footer .status-dot.idle')).toBeTruthy()
   })
 
+  it('pied de la barre : conversation qui s’ouvre, sans état : « Démarrage… » sous son nom (chasse 1.4)', () => {
+    render(sidebar([conversation('a', { profileLabel: 'OpenCode' })], { activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Démarrage…')
+    expect(document.querySelector('.sidebar-footer .who .name')?.textContent).toBe('OpenCode')
+    expect(document.querySelector('.sidebar-footer .status-dot.starting')).toBeTruthy()
+  })
+
   it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
     const { container, rerender } = render(sidebar([conversation('a')], { open: false }))
     const aside = container.querySelector('aside.sidebar') as HTMLElement

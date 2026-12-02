@@ -58,13 +58,17 @@ function planState(
   return { planMode, nextModeName: leaves ? next.name : undefined }
 }
 
-export function composerView(snapshot: AgentSnapshot | null): ComposerView {
+/**
+ * `known` : le nom de l'agent de la conversation, connu avant son premier état (son profil) ;
+ * pendant le démarrage, la barre dit son nom plutôt que « Agent » (chasse 1.4, n° 16).
+ */
+export function composerView(snapshot: AgentSnapshot | null, known?: string): ComposerView {
   const status = snapshot?.status ?? 'idle'
   const busy = status === 'busy'
   const controls = snapshot?.controls ?? []
   const modeControl = controls.find((c) => c.category === 'mode' && c.type === 'select')
   const modelControl = modelControlOf(controls)
-  const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel
+  const named = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? known
   const agentLabel = named ?? i18next.t('composer.agent')
   const profileLabel = snapshot?.info.profileLabel ?? agentLabel
   return {
