@@ -71,6 +71,7 @@ function host(convs: Conv[]) {
         : null
     },
     worktreePaths: () => convs.flatMap((c) => c.worktree ?? []),
+    canLeaveWorktree: () => {},
     leaveWorktree: (id: string) => {
       const c = byId(id)
       const w = c?.worktree
@@ -149,7 +150,7 @@ describe('revue A : rien de perdu sans annonce', () => {
     git(subPath, 'add', '.')
     git(subPath, 'commit', '-q', '-m', 'travail sous-module')
     const view = await h.info('f')
-    expect(view.lossDetail?.submodules).toEqual([{ path: 'sub', count: 1 }])
+    expect(view.lossDetail?.submodules).toEqual([{ path: 'sub', count: 1, files: 0 }])
     // Ancienne confirmation (comptes seulement) : refusée, le commit reste.
     await expect(h.handlers['worktree:cleanup']('f', {})).rejects.toThrow()
     expect(existsSync(subPath)).toBe(true)

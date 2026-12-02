@@ -15,6 +15,7 @@ import type { Run } from '../simulator/run'
 import { gitError } from './git-errors'
 import { nativeGitPath } from '../git/git-platform'
 import { gitEnv } from '../git/git-queue'
+import { assertAllowed, HARDENED } from '../git/command-guard'
 import { delay } from '../delay'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
@@ -72,9 +73,13 @@ export interface WorktreeStatus {
   dirty: number
   /**
    * Commits de la branche qui seraient perdus avec elle : faits depuis le départ et gardés par
-   * aucune autre branche, étiquette ou branche distante (D1 de la recette 1.0.0, fiche 280).
+   * aucune autre branche ni étiquette (D1 de la recette 1.0.0, fiche 280 ; hors `offBranch`).
    */
   ahead: number
+  /** Commits perdus qui ne sont sur aucune branche (tête détachée, revue C v3 D4). */
+  offBranch?: number
+  /** La branche n'existe plus (renommée) : aucune branche n'est supprimée. */
+  branchGone?: true
   /**
    * Fichiers ou dossiers ignorés que la suppression effacerait (`.env.local`, base locale… —
    * fiche 316), hors copies du dossier de départ.
@@ -360,7 +365,10 @@ export class Worktrees {
       branch: info.branch,
       path: info.path,
       dirty: dirtyOf(loss.changes),
-      ahead: loss.commits.length,
+      // Revue C v3 D4 : les commits de la branche, et à part ceux qui ne sont sur aucune.
+      ahead: loss.commits.length - loss.offBranch.length,
+      ...(loss.offBranch.length > 0 ? { offBranch: loss.offBranch.length } : {}),
+      ...(loss.branchKept ? {} : { branchGone: true as const }),
       ignored: loss.ignored.length,
       ignoredNames: loss.ignored,
       detail: lossDetail(loss),
@@ -412,7 +420,7 @@ export class Worktrees {
     if (nested.length > 0) throw new Error(t('worktrees.nested', { count: nested.length }))
     const loss = await measureLoss(this.gitAt, info, options.kept ?? [])
     if (!nothingToLose(loss) && loss.print !== options.seen) {
-      throw new Error(await lossMessage(this.gitAt, info, loss))
+      throw new Error(await lossMessage(this.gitAt, info, loss, options.seen !== undefined))
     }
     return loss
   }
@@ -452,7 +460,9 @@ export class Worktrees {
       await this.beforeRemove?.(info).catch(() => {})
       // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
       const again = await this.assertRemovable(info, options)
-      if (again.print !== loss.print) throw new Error(await lossMessage(this.gitAt, info, again))
+      if (again.print !== loss.print) {
+        throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
+      }
       // `--force` seulement pour ce qui a été vu : des modifications, ou des sous-modules (git refuse
       // sans, revue A D4), leurs commits comptés à part.
       await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
@@ -475,11 +485,14 @@ export class Worktrees {
     if (!this.held) return
     if (this.othersThan(by).some((w) => samePath(w.path, info.path))) return
     if (this.dependentsOf(info, by).length > 0) return
-    // Windows (fiche 229) : environnement de git de l'app (chemins longs) ; Unix : comme avant.
-    const env = this.system === 'windows' ? { env: gitEnv(process.env, 'windows') } : {}
+    // L'environnement de git de l'app : chemins longs sous Windows (fiche 229), configuration
+    // venue de l'environnement retirée partout (revue A v3, B1).
+    const env = { env: gitEnv(process.env, this.system) }
     // Borné : à la fermeture, jamais plus de quelques secondes par brouillon (revue B, P3-2).
-    const git = (cwd: string, args: readonly string[], timeout = 5_000) =>
-      execFileSync(...relayed(this.git, [...args], process.env, { cwd }), {
+    // La même barrière et les mêmes réglages imposés que le lanceur de l'app (revue A v3).
+    const git = (cwd: string, args: readonly string[], timeout = 5_000) => {
+      assertAllowed(this.git, args)
+      return execFileSync(...relayed(this.git, [...HARDENED, ...args], process.env, { cwd }), {
         cwd,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
@@ -487,6 +500,7 @@ export class Worktrees {
         maxBuffer: 16 * 1024 * 1024,
         ...env
       })
+    }
     try {
       // Le même compte que `worktree-loss.ts` : tête du worktree, branche si elle existe,
       // modifications, ignorés (`--directory`, hors copies du départ) — rien, ou il reste.

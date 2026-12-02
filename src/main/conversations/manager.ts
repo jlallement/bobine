@@ -59,6 +59,7 @@ import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
 import type { HeldWorktree, WorktreeInfo } from '../changes/worktrees'
 import {
+  canLeaveWorktreeOf,
   heldWorktrees,
   leaveWorktreeOf,
   removeDeletedWorktree,
@@ -535,6 +536,14 @@ export class ConversationManager {
    * Nettoyage après fusion (fiche 110) : la conversation est archivée et repart dans le dossier
    * principal ; l'appelant supprime le worktree et la branche une fois l'agent arrêté.
    */
+  /**
+   * La conversation peut-elle quitter son worktree (archivage permis) ? Levé sinon, sans rien
+   * changer : vérifié **avant** toute suppression (revue B v3 D5).
+   */
+  canLeaveWorktree(id: string): void {
+    canLeaveWorktreeOf(this.get(id), this.conversations.values())
+  }
+
   leaveWorktree(id: string): WorktreeInfo {
     const all = this.conversations.values()
     const worktree = leaveWorktreeOf(this.get(id), all, () => this.setArchived(id, true))
@@ -989,10 +998,9 @@ export class ConversationManager {
     this.contentSearch.forget(id)
     this.saveIndex()
     if (id === this.activeId) this.replaceActive(conversation.record, true)
-    // Fiche 316 : la suppression du worktree n'échoue jamais en silence.
-    const shown = this.conversations.get(this.activeId)
-    if (kept && shown)
-      this.onEvent(shown, { type: 'notice', level: 'warning', message: kept, link: 'data' })
+    // Fiche 316 : la suppression du worktree n'échoue jamais en silence ; dite en haut de la
+    // fenêtre, jamais dans une conversation sans rapport (revue C v3 D5).
+    if (kept) this.options.appNotice?.(kept, 'data')
     this.emitList()
     return this.state()
   }

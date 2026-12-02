@@ -124,7 +124,7 @@
       "send": "Send",
       "action": "Edit"
     },
-    "retryBranch": "Try again in a new branch",
+    "retryBranch": "Try again in a separate conversation",
     "copyReply": "Copy response",
     "thought": "Thinking",
     "plan": "Plan",
@@ -866,7 +866,8 @@
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
       "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
-      "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore."
+      "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore.",
+      "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -914,10 +915,13 @@
     "loss": {
       "dirty_one": "{{count}} uncommitted changed file",
       "dirty_other": "{{count}} uncommitted changed files",
-      "ahead_one": "{{count}} commit on the branch",
-      "ahead_other": "{{count}} commits on the branch",
+      "ahead_one": "{{count}} commit kept nowhere else",
+      "ahead_other": "{{count}} commits kept nowhere else",
       "ignored_one": "{{count}} ignored item ({{files}})",
-      "ignored_other": "{{count}} ignored items ({{files}})"
+      "ignored_other": "{{count}} ignored items ({{files}})",
+      "offBranch_one": "{{count}} commit on no branch",
+      "offBranch_other": "{{count}} commits on no branch",
+      "regenerable": "regenerable folders erased too ({{names}})"
     },
     "title": "Delete “{{title}}”?",
     "fromAgent": "Also delete in {{agent}} <muted>(permanent: the conversation can’t be resumed anymore)</muted>",
@@ -935,7 +939,8 @@
     "childrenKeep_other": "They will become ordinary conversations; their thread will say so.",
     "fromAgents": "Also delete in {{agent}} <muted>(permanent: these conversations can’t be resumed anymore)</muted>",
     "fromAgentKeeping_one": "{{agents}} can’t delete a session: its conversations’ sessions stay there.",
-    "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there."
+    "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there.",
+    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)"
   },
   "modelMenu": {
     "search": "Search models…",
@@ -3787,7 +3792,12 @@
     "lossPrOnly_one": "{{count}} commit of the merged PR, kept only by the PR",
     "lossPrOnly_other": "{{count}} commits of the merged PR, kept only by the PR",
     "lossSubmodule_one": "{{count}} commit in the submodule {{path}}",
-    "lossSubmodule_other": "{{count}} commits in the submodule {{path}}"
+    "lossSubmodule_other": "{{count}} commits in the submodule {{path}}",
+    "lossSubmoduleFiles_one": "{{count}} changed or ignored file in the submodule {{path}}, erased with it",
+    "lossSubmoduleFiles_other": "{{count}} changed or ignored files in the submodule {{path}}, erased with it",
+    "lossRepo_one": "The git repository {{path}} (not declared) and its commit, erased with it",
+    "lossRepo_other": "The git repository {{path}} (not declared) and its {{count}} commits, erased with it",
+    "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4103,7 +4113,7 @@
       "subject": "“{{subject}}”",
       "dirty_one": "{{count}} uncommitted change in the original folder is not here.",
       "dirty_other": "{{count}} uncommitted changes in the original folder are not here.",
-      "detachedHead": "Detached HEAD (from {{branch}})",
+      "detachedHead": "Detached HEAD (from <code>{{branch}}</code>)",
       "noBranch": "No branch: no merge or PR from the app."
     },
     "state": {
@@ -4208,7 +4218,10 @@
       "sharedDone": "“{{title}}” is archived; its shared worktree stays here.",
       "keepShared": "Cancel",
       "dependents": "The branch is the starting point of {{titles}}: merge it or clean it up first.",
-      "regenerable": "Also erased, regenerable: {{names}}."
+      "regenerable": "Also erased, regenerable: {{names}}.",
+      "changed": "What would be erased has changed since this question opened: review it before confirming.",
+      "reread": "Review",
+      "quoted": "“{{title}}”"
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",

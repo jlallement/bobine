@@ -15,7 +15,7 @@ import type { HeldWorktree, WorktreeInfo, Worktrees } from '../changes/worktrees
 import { log } from '../log'
 import type { Conversation } from './conversation'
 import { archiveTargets } from './family'
-import { sharesWorktree, sharingTitle } from './helpers'
+import { sharesWorktree, sharingWith } from './helpers'
 
 /**
  * Conversation en worktree (fiche 110) : dossier et worktree ; `null` sinon. Fiche 316 : un
@@ -27,8 +27,20 @@ export function worktreeTarget(
 ): CycleTarget | null {
   const { id, worktree, workspace, title } = conversation.record
   if (!worktree) return null
-  const sharedWith = sharingTitle(conversation, all)
-  return { id, title, workspace, worktree, ...(sharedWith !== undefined ? { sharedWith } : {}) }
+  const other = sharingWith(conversation, all)
+  return {
+    id,
+    title,
+    workspace,
+    worktree,
+    ...(other ? { sharedWith: other.title, sharedWithId: other.id } : {})
+  }
+}
+
+/** Archivage permis pour quitter le worktree ? Levé sinon (un membre de la famille répond). */
+export function canLeaveWorktreeOf(conversation: Conversation, all: Iterable<Conversation>): void {
+  if (!conversation.record.worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
+  if (!conversation.record.archived) archiveTargets(all, conversation.record.id, true)
 }
 
 /**
@@ -94,7 +106,15 @@ export async function removeDeletedWorktree(
   const { worktree } = conversation.record
   if (!context.options.removeWorktree || !worktree || !context.worktrees) return undefined
   if (sharesWorktree(conversation, context.all)) return undefined
-  if (conversation.host) await conversation.host.stopAndWait()
+  // Revue B v3 D7 : un agent qui ne s'arrête pas dans le délai peut encore écrire : rien n'est
+  // supprimé, et c'est dit.
+  if (conversation.host && !(await conversation.host.stopAndWait())) {
+    log.warn('Worktree non supprimé : l’agent ne s’est pas arrêté à temps')
+    return {
+      key: 'conversations.notice.worktreeKeptRunning',
+      params: { title: conversation.record.title }
+    }
+  }
   const seen = context.options.worktreeSeen
   try {
     await context.worktrees.remove(worktree, {

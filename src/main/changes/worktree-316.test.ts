@@ -293,7 +293,8 @@ describe('F2 — la branche bouge dans le worktree', () => {
     commitIn(target.worktree.path, 'perdu.txt')
     const tip = git(target.worktree.path, 'rev-parse', 'HEAD')
     const worktrees = new Worktrees(run, 'git', { held: () => [] })
-    expect((await worktrees.status(target.worktree)).ahead).toBe(1)
+    // Revue C v3 D4 : hors de toute branche, dit à part (jamais « dans la branche »).
+    expect(await worktrees.status(target.worktree)).toMatchObject({ ahead: 0, offBranch: 1 })
     expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
     await expect(worktrees.remove(target.worktree, {})).rejects.toThrow(/perdu/)
     expect(existsSync(target.worktree.path)).toBe(true)
@@ -312,7 +313,7 @@ describe('revue P4 — un seul compte des commits perdus', () => {
     const worktrees = new Worktrees(run, 'git', { held: () => [] })
     // `a` est gardé par `feature/renommee` ; `b` n'est sur aucune branche.
     expect((await new WorktreeCycle(run).info(target)).lost).toBe(1)
-    expect((await worktrees.status(target.worktree)).ahead).toBe(1)
+    expect(await worktrees.status(target.worktree)).toMatchObject({ ahead: 0, offBranch: 1 })
     const refused = await worktrees.remove(target.worktree, {}).catch((e: Error) => e)
     expect(refused).toBeInstanceOf(Error)
     // Le message ne nomme pas une branche qui n'existe plus.

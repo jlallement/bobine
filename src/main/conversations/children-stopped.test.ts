@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { childState } from '@shared/children'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { ChildConversations } from './children'
 import { ConversationManager } from './manager'
@@ -39,7 +39,7 @@ function environment(dirs?: { root: string; repo: string }) {
     env: {}
   })
   const holder: { children?: ChildConversations } = {}
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [mock('echo', 'echo'), mock('stop', 'attend-stop', '5')],
     keepLive: (id) => holder.children?.keepLive(id) ?? false,
     settingsFile: join(root, 'settings.json'),
@@ -47,7 +47,10 @@ function environment(dirs?: { root: string; repo: string }) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const module = new ChildConversations(manager)

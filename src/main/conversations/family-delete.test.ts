@@ -13,7 +13,7 @@ import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { WorktreeCycle } from '../changes/worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from '../changes/worktree-ipc'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { ChildConversations } from './children'
 import { deleteConversation, familyOf } from './family-delete'
@@ -45,7 +45,7 @@ function environment(dirs?: { root: string; repo: string }) {
   const holder: { children?: ChildConversations } = {}
   // La même corbeille que l'app donne au gestionnaire et aux canaux (index.ts).
   const trash = new ConversationTrash(join(root, 'conversations'))
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     trash,
     profiles: [
       mock('echo', 'echo'),
@@ -59,7 +59,10 @@ function environment(dirs?: { root: string; repo: string }) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const module = new ChildConversations(manager)
@@ -387,7 +390,7 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     const deps = {
       cycle: new WorktreeCycle(gitCommand),
       conversations: env.manager,
-      worktrees: new Worktrees(gitCommand, 'git', { held: () => [] }),
+      worktrees: new Worktrees(gitCommand, 'git', { held: () => env.manager.heldWorktrees() }),
       recentWorkspaces: () => [env.repo],
       trashed: () => env.trash.worktrees()
     } as unknown as WorktreeCycleDeps

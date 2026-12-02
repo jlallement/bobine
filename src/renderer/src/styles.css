@@ -10276,6 +10276,17 @@ html.about-page body {
   flex-wrap: wrap;
 }
 
+/* Revue C v3 D2 : « HEAD détachée (depuis <branche>) » reste à côté de l'icône, le nom passe à la
+   ligne au lieu d'être coupé. */
+.worktree-start-label {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.worktree-start-label code {
+  overflow-wrap: anywhere;
+}
+
 .worktree-start .mono,
 .worktree-conflicts .mono {
   font-family: var(--font-mono);

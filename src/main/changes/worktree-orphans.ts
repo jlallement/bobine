@@ -148,13 +148,19 @@ export async function removeOrphan(
   if (nested.length > 0) throw new Error(t('worktrees.nested', { count: nested.length }))
   const loss = await measureLoss(git, target)
   if (!nothingToLose(loss) && loss.print !== orphan.print) {
-    throw new Error(await lossMessage(git, target, loss))
+    throw new Error(await lossMessage(git, target, loss, orphan.print !== undefined))
   }
   const removed = await git(orphan.root, ['worktree', 'remove', '--force', orphan.path])
   if (removed.code !== 0) {
     const pruned = await git(orphan.root, ['worktree', 'prune'])
-    if (pruned.code !== 0) {
-      throw new Error(gitError(pruned.stderr) || t('worktrees.gitFailed', { command: 'worktree' }))
+    // Revue B v3 D10 : `prune` réussit sans rien faire sur un dossier encore là (verrouillé) :
+    // ce n'est pas un succès.
+    if (pruned.code !== 0 || isDirectory(orphan.path)) {
+      throw new Error(
+        gitError(removed.stderr) ||
+          gitError(pruned.stderr) ||
+          t('worktrees.gitFailed', { command: 'worktree' })
+      )
     }
   }
   // Revue A D5 : seulement la branche que Bobine a créée pour ce dossier, jamais celle qui y est

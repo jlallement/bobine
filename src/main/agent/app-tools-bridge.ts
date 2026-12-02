@@ -65,6 +65,36 @@ export interface AppToolsBridgeOptions {
   readOnly?: boolean | undefined
 }
 
+/**
+ * Les options du pont tirées de celles d'une conversation (comme `subagentTrackerOptions`), plus
+ * ce que l'hôte seul connaît : ses demandes, sa connexion, ses messages tardifs.
+ */
+export function bridgeOptions(
+  options: Pick<
+    AppToolsBridgeOptions,
+    | 'workspace'
+    | 'conversationId'
+    | 'toolModules'
+    | 'confirmAppTools'
+    | 'askUserWaitMs'
+    | 'emit'
+    | 'deniedCommand'
+  > & { readOnly?: unknown },
+  host: Pick<AppToolsBridgeOptions, 'requests' | 'connected' | 'tellAgent'>
+): AppToolsBridgeOptions {
+  return {
+    workspace: options.workspace,
+    conversationId: options.conversationId,
+    toolModules: options.toolModules,
+    confirmAppTools: options.confirmAppTools,
+    askUserWaitMs: options.askUserWaitMs,
+    emit: options.emit,
+    ...host,
+    ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
+    readOnly: !!options.readOnly
+  }
+}
+
 export class AppToolsBridge {
   private readonly options: AppToolsBridgeOptions
   private tools: AppTool[] = []

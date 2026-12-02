@@ -49,7 +49,7 @@ import type { ConversationManager } from './manager'
 /** Ce que la fusion demande au gestionnaire de conversations. */
 export type ChildrenMergeHost = Pick<
   ConversationManager,
-  'state' | 'view' | 'worktreeOf' | 'post' | 'prompt' | 'leaveWorktree'
+  'state' | 'view' | 'worktreeOf' | 'post' | 'prompt' | 'leaveWorktree' | 'canLeaveWorktree'
 >
 
 export interface ChildrenMergeDeps {
@@ -590,7 +590,9 @@ export class ChildrenMerger {
         if (target.sharedWith !== undefined) {
           throw new Error(t('worktreeCycle.cleanup.shared', { title: target.sharedWith }))
         }
-        // Revue A D4 : supprimé d'abord (garde-fou compris), la fille ne quitte son worktree qu'ensuite.
+        // Revue A D4 : supprimé d'abord (garde-fou compris), la fille ne quitte son worktree qu'ensuite ;
+        // revue B v3 D5 : seulement si elle pourra le quitter (archivage permis), vérifié avant.
+        this.deps.conversations.canLeaveWorktree(row.childId)
         await this.deps.worktrees.remove(target.worktree, { by: row.childId })
         this.deps.conversations.leaveWorktree(row.childId)
         row.cleaned = true

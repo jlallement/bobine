@@ -8,7 +8,7 @@ import { WAKE_TEXT, type ChildLaunchState } from '@shared/children'
 import type { TranscriptItem } from '@shared/transcript'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { AppToolServer } from '../mcp/tool-server'
 import { childrenToolsModule } from '../mcp/children-tools'
@@ -59,7 +59,7 @@ function environment(toolServer?: AppToolServer, maxLive?: number, options: Chil
   // Profil sans choix du modèle d'une fille, comme Bob (fiche 160).
   const { childModelChoice: _bobLike, ...withoutModel } = mock('sans-modele', 'filles-modele')
   let children: ChildConversations | undefined = undefined
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [
       mock('echo', 'echo'),
       mock('modifs', 'modifications'),
@@ -82,7 +82,10 @@ function environment(toolServer?: AppToolServer, maxLive?: number, options: Chil
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   current = manager

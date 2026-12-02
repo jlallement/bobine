@@ -71,7 +71,7 @@ describe('audit 1.3.0 : rien de perdu sans annonce', () => {
     const info = await made(w, root)
     git(info.path, 'checkout', '-q', '--detach')
     const sha = commit(info.path, 'travail.txt')
-    expect((await w.status(info)).ahead).toBe(1)
+    expect(await w.status(info)).toMatchObject({ ahead: 0, offBranch: 1 })
     await expect(w.remove(info, {})).rejects.toThrow(/perdu/)
     expect(existsSync(info.path)).toBe(true)
     expect(git(info.path, 'rev-parse', 'HEAD')).toBe(sha)

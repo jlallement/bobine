@@ -465,6 +465,10 @@ export interface WorktreeStatusView {
   path: string
   dirty: number
   ahead: number
+  /** Commits perdus qui ne sont sur aucune branche (tête détachée, fiche 316, revue C v3 D4). */
+  offBranch?: number
+  /** La branche n'existe plus (renommée par l'agent) : aucune branche n'est supprimée. */
+  branchGone?: true
   /** Fichiers ou dossiers ignorés effacés avec le worktree (fiche 316). */
   ignored?: number
   /** Leurs noms, cités tels quels (fiche 316, revue C M1). */

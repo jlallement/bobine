@@ -21,24 +21,35 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import { t } from 'i18next'
 import type { LossDetail } from '@shared/worktree-cycle'
-import type { RunResult } from '../simulator/run'
 import { gitError } from './git-errors'
 import { startFolder, storageRepo } from './worktree-folders'
+import {
+  branchExists,
+  historyLoss,
+  isDir,
+  knownCommits,
+  lostCommits,
+  nestedRepos,
+  offBranchCommits,
+  submoduleLoss,
+  type GitAt,
+  type LossTarget,
+  type RepoLoss,
+  type SubmoduleLoss
+} from './worktree-loss-history'
 
-/** Git lancé dans un dossier. */
-export type GitAt = (cwd: string, args: string[]) => Promise<RunResult>
-
-/** Ce qu'il faut d'un worktree pour compter. */
-export interface LossTarget {
-  root: string
-  home?: string
-  path: string
-  /** Branche créée par Bobine ; vide : aucune (orphelin en HEAD détachée). */
-  branch: string
-}
+export {
+  branchExists,
+  knownCommits,
+  lostCommits,
+  lostRevisions,
+  worktreeHead,
+  type GitAt,
+  type LossTarget
+} from './worktree-loss-history'
 
 /** Ce que la suppression emporterait, et l'empreinte de ce qui est montré. */
 export interface Loss {
@@ -63,8 +74,22 @@ export interface Loss {
    * ils ne resteront que dans la PR (revue A D8) ; annoncés, jamais effacés en silence.
    */
   prOnly: string[]
-  /** Sous-modules peuplés du worktree, et leurs commits gardés nulle part ailleurs (revue A D3). */
-  submodules: { path: string; commits: string[] }[]
+  /**
+   * Sous-modules peuplés du worktree : leurs commits gardés nulle part ailleurs, leurs
+   * modifications et leurs fichiers ignorés (revue A v2 D3, v3 P2).
+   */
+  submodules: SubmoduleLoss[]
+  /** Parmi `commits`, ceux qui ne sont sur aucune branche (tête détachée, revue C v3 D4). */
+  offBranch: string[]
+  /** La branche de Bobine existe encore (sinon, aucune branche n'est supprimée). */
+  branchKept: boolean
+  /** Dépôts git imbriqués non déclarés, et leurs commits (revue A v3 P3). */
+  repos: RepoLoss[]
+  /**
+   * Taille et date de chaque fichier modifié ou ignoré (revue B v3 D1) : un fichier réécrit après
+   * l'affichage change l'empreinte. Jamais montrés.
+   */
+  stamps: string[]
   /** Le dossier n'existe plus : rien sur le disque. */
   missing: boolean
   /** Hash de tout ce qui précède : ce que l'utilisateur a vu. */
@@ -87,7 +112,18 @@ export const REGENERABLE: ReadonlySet<string> = new Set([
   '.next',
   '.nuxt',
   '.turbo',
-  '.gradle'
+  '.gradle',
+  // Revue B v3 (D4) : d'autres dossiers courants refaits par une commande.
+  'Pods',
+  'vendor',
+  '.dart_tool',
+  '.svelte-kit',
+  '.angular',
+  '.parcel-cache',
+  'coverage',
+  '.tox',
+  '.mypy_cache',
+  '.expo'
 ])
 
 /** `ls-files` des ignorés : un dossier entier sur une entrée (jamais des milliers de lignes). */
@@ -100,39 +136,16 @@ export const IGNORED_ARGS: readonly string[] = [
   '--directory'
 ]
 
-const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 const zEntries = (buffer: Buffer) => buffer.toString('utf8').split('\0').filter(Boolean)
-
-/**
- * Révisions de `git rev-list` : les commits de `branch` (si elle existe) et de `tips` (la tête du
- * worktree) qu'aucune autre référence ne garde ; `kept` : têtes de PR fusionnées (squash, rebase,
- * fiche 301), dont le contenu est dans la base. Les noms de branche ne contiennent ni `*`, ni `?`,
- * ni `[` (`git check-ref-format`) : `--exclude` les prend tels quels.
- */
-export function lostRevisions(facts: {
-  branch?: string
-  tips?: readonly string[]
-  kept?: readonly string[]
-}): string[] {
-  const { branch } = facts
-  return [
-    ...(branch ? [branch] : []),
-    ...(facts.tips ?? []),
-    ...(facts.kept ?? []).map((commit) => `^${commit}`),
-    '--not',
-    ...(branch ? [`--exclude=${branch}`] : []),
-    '--branches',
-    '--tags',
-    // Aucune branche de suivi (`origin/*`) n'est un gardien : elle peut être périmée, et partir au
-    // prochain `fetch --prune` (audit 1.3.0 n° 3, revue A D10).
-    '--'
-  ]
-}
 
 /** L'empreinte de ce qui est montré : mêmes entrées, même hash ; l'ordre ne compte pas. */
 export function lossPrint(loss: Omit<Loss, 'print'>): string {
   const hash = createHash('sha256')
-  const subs = loss.submodules.map((m) => `${m.path}:${[...m.commits].sort().join(',')}`)
+  const subs = loss.submodules.map(
+    (m) =>
+      `${m.path}:${[...m.commits].sort().join(',')}:${[...m.changes].sort().join(',')}:${[...m.ignored].sort().join(',')}`
+  )
+  const repos = loss.repos.map((r) => `${r.path}:${r.commits}`)
   for (const list of [
     loss.commits,
     loss.changes,
@@ -140,7 +153,9 @@ export function lossPrint(loss: Omit<Loss, 'print'>): string {
     loss.regenerable,
     loss.abandoned,
     loss.prOnly,
-    subs
+    subs,
+    repos,
+    loss.stamps
   ]) {
     hash.update(`${[...list].sort().join('\0')}\0\0`)
   }
@@ -148,164 +163,29 @@ export function lossPrint(loss: Omit<Loss, 'print'>): string {
   return hash.digest('hex').slice(0, 32)
 }
 
-/** Tête du worktree ; `undefined` si le dossier n'existe plus ou n'a pas de commit. */
-export async function worktreeHead(git: GitAt, path: string): Promise<string | undefined> {
-  if (!isDir(path)) return undefined
-  const head = await git(path, ['rev-parse', '--verify', '--quiet', 'HEAD'])
-  return head.code === 0 ? text(head.stdout) || undefined : undefined
-}
-
-/** La branche existe-t-elle dans le dépôt ? */
-async function branchExists(git: GitAt, repo: string, branch: string): Promise<boolean> {
-  if (!branch) return false
-  const ref = await git(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`])
-  return ref.code === 0
-}
-
-/** Commits présents dans le dépôt, parmi ceux-là (une tête de PR jamais récupérée est ignorée). */
-async function knownCommits(git: GitAt, repo: string, commits: readonly string[]) {
-  const known: string[] = []
-  for (const commit of commits) {
-    if (!/^[0-9a-f]{7,64}$/i.test(commit)) continue
-    if ((await git(repo, ['cat-file', '-e', `${commit}^{commit}`])).code === 0) known.push(commit)
-  }
-  return known
-}
-
-/** Commits que la suppression du worktree (et de sa branche) perdrait. Illisible : lève. */
-export async function lostCommits(
-  git: GitAt,
-  info: LossTarget,
-  kept: readonly string[] = []
-): Promise<string[]> {
-  const repo = storageRepo(info)
-  const exists = await branchExists(git, repo, info.branch)
-  const head = await worktreeHead(git, info.path)
-  if (!exists && !head) return []
-  const revisions = lostRevisions({
-    ...(exists ? { branch: info.branch } : {}),
-    tips: head ? [head] : [],
-    kept: await knownCommits(git, repo, kept)
-  })
-  const result = await git(repo, ['rev-list', ...revisions])
-  if (result.code !== 0) {
-    throw new Error(gitError(result.stderr) || t('worktrees.gitFailed', { command: 'rev-list' }))
-  }
-  return text(result.stdout).split('\n').filter(Boolean)
-}
-
-/** `rev-list` des révisions données ; illisible : lève. */
-async function revList(git: GitAt, cwd: string, revisions: readonly string[]): Promise<string[]> {
-  const result = await git(cwd, ['rev-list', ...revisions])
-  if (result.code !== 0) {
-    throw new Error(gitError(result.stderr) || t('worktrees.gitFailed', { command: 'rev-list' }))
-  }
-  return text(result.stdout).split('\n').filter(Boolean)
-}
-
 /**
- * Commits que la seule tête d'une PR fusionnée (`kept`) fait passer pour sûrs : sans elle, ils
- * seraient perdus (revue A D8). Annoncés à part.
+ * L'empreinte par partie (commits ; fichiers, avec leur taille et leur date ; journal et PR ;
+ * sous-modules et dépôts imbriqués) ; une partie vide vaut `''`. L'interface s'en sert pour savoir
+ * si une relecture ne fait que **retirer** des parties montrées (rien de neuf à perdre) : elle peut
+ * alors confirmer la relecture sans redemander (e2e `worktree-cycle`).
  */
-async function prOnlyCommits(
-  git: GitAt,
-  info: LossTarget,
-  kept: readonly string[],
-  lost: readonly string[]
-): Promise<string[]> {
-  if (kept.length === 0) return []
-  const all = await lostCommits(git, info, [])
-  const known = new Set(lost)
-  return all.filter((commit) => !known.has(commit))
-}
-
-/**
- * Commits que seul le reflog de la tête du worktree retient (revue A D9) : `git log -g` dans le
- * worktree, que ne garde aucune branche ni étiquette, ni la tête d'une PR fusionnée.
- */
-async function abandonedCommits(
-  git: GitAt,
-  info: LossTarget,
-  kept: readonly string[],
-  lost: readonly string[]
-): Promise<string[]> {
-  const log = await git(info.path, ['log', '-g', '--format=%H', 'HEAD', '--'])
-  if (log.code !== 0) return []
-  const tips = [...new Set(text(log.stdout).split('\n').filter(Boolean))]
-  if (tips.length === 0) return []
-  const repo = storageRepo(info)
-  const known = await knownCommits(git, repo, tips)
-  if (known.length === 0) return []
-  const unkept = await revList(git, repo, [
-    ...known,
-    ...kept.map((commit) => `^${commit}`),
-    '--not',
-    '--branches',
-    '--tags',
-    '--'
-  ])
-  const seen = new Set(lost)
-  const left = unkept.filter((commit) => !seen.has(commit))
-  return left.length === 0 ? [] : withoutCopies(git, repo, left)
-}
-
-/**
- * Retire les commits abandonnés qui n'emportent rien : leurs parents sont gardés, et leur contenu
- * (arbre) est exactement celui d'une tête de branche — par exemple la fusion que « Tout fusionner »
- * refait avec la base en premier parent (fiche 289). Dans le doute (git illisible), gardés.
- */
-async function withoutCopies(git: GitAt, repo: string, commits: string[]): Promise<string[]> {
-  const tips = await git(repo, ['log', '--no-walk', '--branches', '--format=%T'])
-  if (tips.code !== 0) return commits
-  const trees = new Set(text(tips.stdout).split('\n').filter(Boolean))
-  const abandoned = new Set(commits)
-  const kept: string[] = []
-  for (const commit of commits) {
-    const shown = await git(repo, ['log', '-1', '--format=%T %P', commit, '--'])
-    const [tree, ...parents] = text(shown.stdout).trim().split(' ').filter(Boolean)
-    const copy =
-      shown.code === 0 && !!tree && trees.has(tree) && parents.every((p) => !abandoned.has(p))
-    if (!copy) kept.push(commit)
+export function lossParts(loss: Omit<Loss, 'print'>): Record<string, string> {
+  const part = (lists: readonly (readonly string[])[]) => {
+    if (lists.every((list) => list.length === 0)) return ''
+    const hash = createHash('sha256')
+    for (const list of lists) hash.update(`${[...list].sort().join('\0')}\0\0`)
+    return hash.digest('hex').slice(0, 16)
   }
-  return kept
-}
-
-/**
- * Sous-modules peuplés du worktree, et leurs commits que rien ne garde hors du worktree (revue A
- * D3) : faits depuis le commit enregistré, et absents du sous-module du dossier de départ. Ses objets
- * vivent dans le dossier du worktree, qui part avec lui. Illisible : lève (dans le doute, refusé).
- */
-async function submoduleLoss(
-  git: GitAt,
-  info: LossTarget
-): Promise<{ path: string; commits: string[] }[]> {
-  const status = await git(info.path, ['submodule', 'status', '--recursive'])
-  if (status.code !== 0) {
-    throw new Error(gitError(status.stderr) || t('worktrees.gitFailed', { command: 'submodule' }))
+  const subs = loss.submodules.map(
+    (m) =>
+      `${m.path}:${[...m.commits].sort().join(',')}:${[...m.changes].sort().join(',')}:${[...m.ignored].sort().join(',')}`
+  )
+  return {
+    commits: part([loss.commits]),
+    files: part([loss.changes, loss.ignored, loss.regenerable, loss.stamps]),
+    history: part([loss.abandoned, loss.prOnly]),
+    modules: part([subs, loss.repos.map((r) => `${r.path}:${r.commits}`)])
   }
-  const found: { path: string; commits: string[] }[] = []
-  for (const line of text(status.stdout).split('\n').filter(Boolean)) {
-    // « -sha chemin » : pas peuplé, rien sur le disque ; sinon « [ +U]sha chemin (…) ».
-    if (line.startsWith('-')) continue
-    const path = line.slice(1).split(' ')[1] ?? ''
-    if (!path) continue
-    const here = join(info.path, path)
-    const recorded = await git(info.path, ['rev-parse', `HEAD:${path}`])
-    const since = await revList(git, here, [
-      'HEAD',
-      '--branches',
-      ...(recorded.code === 0 ? [`^${text(recorded.stdout)}`] : []),
-      '--'
-    ])
-    const start = join(startFolder(info), path)
-    const commits: string[] = []
-    for (const commit of since) {
-      const there = await git(start, ['cat-file', '-e', `${commit}^{commit}`])
-      if (there.code !== 0) commits.push(commit)
-    }
-    found.push({ path, commits })
-  }
-  return found
 }
 
 /** Nombre de commits perdus (voir `lostCommits`). Illisible : lève. */
@@ -355,18 +235,26 @@ const WALK_MAX = 5000
  * autre dossier est parcouru. Comparaison asynchrone, taille d'abord : le main n'est jamais figé.
  * Illisible : lève.
  */
-export async function ignoredEntries(
+export function ignoredEntries(
   git: GitAt,
   info: LossTarget
 ): Promise<{ ignored: string[]; regenerable: string[] }> {
-  const result = await git(info.path, [...IGNORED_ARGS])
+  return ignoredUnder(git, info.path, startFolder(info))
+}
+
+/** Les fichiers ignorés de `dir`, comparés à ceux de `from` (le même dossier au départ). */
+async function ignoredUnder(
+  git: GitAt,
+  dir: string,
+  from: string
+): Promise<{ ignored: string[]; regenerable: string[] }> {
+  const result = await git(dir, [...IGNORED_ARGS])
   if (result.code !== 0) throw new Error(gitError(result.stderr) || t('git.statusFailed'))
-  const from = startFolder(info)
   const ignored: string[] = []
   const regenerable: string[] = []
   for (const entry of zEntries(result.stdout)) {
     const name = entry.replace(/[/\\]+$/, '')
-    const here = join(info.path, name)
+    const here = join(dir, name)
     const mine = await lstat(here).catch(() => undefined)
     if (!mine) continue
     if (mine.isDirectory() && REGENERABLE.has(basename(name))) {
@@ -398,7 +286,10 @@ async function differing(here: string, there: string, rel: string): Promise<stri
       if (!stats) continue
       if (++seen > WALK_MAX) return [`${rel}/`]
       if (stats.isDirectory() && !stats.isSymbolicLink()) queue.push(path)
-      else if (!(await disposable(join(here, path), join(there, path)))) found.push(join(rel, path))
+      // Noms montrés et comparés avec `/`, comme git, sous Windows aussi (`join` y met des `\`).
+      else if (!(await disposable(join(here, path), join(there, path)))) {
+        found.push(`${rel}/${path.split(sep).join('/')}`)
+      }
     }
   }
   return found
@@ -410,24 +301,65 @@ export async function measureLoss(
   info: LossTarget,
   kept: readonly string[] = []
 ): Promise<Loss> {
-  const repo = storageRepo(info)
-  const known = await knownCommits(git, repo, kept)
+  const known = await knownCommits(git, storageRepo(info), kept)
   const commits = await lostCommits(git, info, known)
-  const prOnly = await prOnlyCommits(git, info, known, commits)
   const missing = !isDir(info.path)
   const changes = missing ? [] : await changedEntries(git, info.path)
   const { ignored, regenerable } = missing
     ? { ignored: [], regenerable: [] }
     : await ignoredEntries(git, info)
-  const abandoned = missing ? [] : await abandonedCommits(git, info, known, [...commits, ...prOnly])
-  const submodules = missing ? [] : await submoduleLoss(git, info)
-  const loss = { commits, changes, ignored, regenerable, abandoned, prOnly, submodules, missing }
+  const { abandoned, prOnly } = await historyLoss(git, info, missing ? [] : known, commits)
+  const submodules = missing
+    ? []
+    : await submoduleLoss(git, info, async (dir, from) => {
+        const found = await ignoredUnder(git, dir, from)
+        return [...found.ignored, ...found.regenerable]
+      })
+  const repos = missing ? [] : await nestedRepos(git, info.path, changes)
+  const off = new Set(missing ? [] : await offBranchCommits(git, info))
+  const offBranch = commits.filter((commit) => off.has(commit))
+  const branchKept = await branchExists(git, storageRepo(info), info.branch)
+  const stamps = missing ? [] : stampsOf(info.path, [...pathsOf(changes), ...ignored])
+  const loss = {
+    commits,
+    changes,
+    ignored,
+    regenerable,
+    abandoned,
+    prOnly,
+    submodules,
+    repos,
+    stamps,
+    offBranch,
+    branchKept,
+    missing
+  }
   return { ...loss, print: lossPrint(loss) }
 }
 
-/** Rien à perdre : ni commit, ni modification, ni fichier ignoré. */
+/** Les chemins d'entrées de `status -z` (`XY chemin`, l'origine d'un renommage à part). */
+function pathsOf(changes: readonly string[]): string[] {
+  return changes.map((entry) => (/^.. /.test(entry) ? entry.slice(3) : entry))
+}
+
+/** `chemin@taille:date` de chaque chemin ; absent : `chemin@absent`. */
+function stampsOf(root: string, paths: readonly string[]): string[] {
+  return paths.map((path) => {
+    try {
+      const stats = lstatSync(join(root, path.replace(/[/\\]+$/, '')))
+      return `${path}@${stats.size}:${Math.round(stats.mtimeMs)}`
+    } catch {
+      return `${path}@absent`
+    }
+  })
+}
+
+/** Rien à perdre : ni commit, ni modification, ni fichier ignoré, ni dépôt imbriqué. */
 export function nothingToLose(
-  loss: Pick<Loss, 'commits' | 'changes' | 'ignored' | 'abandoned' | 'prOnly' | 'submodules'>
+  loss: Pick<
+    Loss,
+    'commits' | 'changes' | 'ignored' | 'abandoned' | 'prOnly' | 'submodules' | 'repos'
+  >
 ): boolean {
   return (
     loss.commits.length === 0 &&
@@ -435,19 +367,14 @@ export function nothingToLose(
     loss.ignored.length === 0 &&
     loss.abandoned.length === 0 &&
     loss.prOnly.length === 0 &&
-    loss.submodules.every((m) => m.commits.length === 0)
+    loss.repos.length === 0 &&
+    loss.submodules.every(
+      (m) => m.commits.length === 0 && m.changes.length === 0 && m.ignored.length === 0
+    )
   )
 }
 
 /* ----- Copies du départ ----- */
-
-function isDir(path: string): boolean {
-  try {
-    return statSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
 
 /** Résultats déjà comparés, par fichier, taille et date des deux côtés (revue B, P2-4). */
 const sameCache = new Map<string, boolean>()
@@ -519,7 +446,12 @@ export function lossDetail(loss: Loss): LossDetail {
   return {
     abandoned: loss.abandoned.length,
     prOnly: loss.prOnly.length,
-    submodules: loss.submodules.map((m) => ({ path: m.path, count: m.commits.length })),
+    submodules: loss.submodules.map((m) => ({
+      path: m.path,
+      count: m.commits.length,
+      files: dirtyOf(m.changes) + m.ignored.length
+    })),
+    repos: loss.repos,
     regenerable: loss.regenerable
   }
 }
@@ -533,7 +465,12 @@ function shortList(entries: readonly string[]): string {
  * Pourquoi une suppression est refusée : que cela a changé depuis ce qui a été vu, et ce qui serait
  * perdu, une ligne par perte. Le même texte pour `Worktrees` et les orphelins.
  */
-export async function lossMessage(git: GitAt, info: LossTarget, loss: Loss): Promise<string> {
+export async function lossMessage(
+  git: GitAt,
+  info: LossTarget,
+  loss: Loss,
+  shown = true
+): Promise<string> {
   const named = await branchStillThere(git, info)
   const parts: (string | false)[] = [
     loss.commits.length > 0 &&
@@ -550,8 +487,15 @@ export async function lossMessage(git: GitAt, info: LossTarget, loss: Loss): Pro
   for (const sub of more.submodules) {
     if (sub.count > 0)
       parts.push(t('worktrees.lossSubmodule', { count: sub.count, path: sub.path }))
+    if (sub.files > 0)
+      parts.push(t('worktrees.lossSubmoduleFiles', { count: sub.files, path: sub.path }))
   }
-  return `${t('worktrees.changedSinceSeen')}\n${parts.join('\n')}`
+  for (const repo of more.repos) {
+    parts.push(t('worktrees.lossRepo', { count: repo.commits, path: repo.path }))
+  }
+  // Revue B v3 D10 : « a changé depuis ce que vous avez vu » seulement si quelque chose a été vu.
+  const lead = shown ? t('worktrees.changedSinceSeen') : t('worktrees.lossUnseen')
+  return `${lead}\n${parts.join('\n')}`
 }
 
 /** Ce que la vue Git montre d'une mesure (`WorktreeCycle.info`) : comptes, noms, empreinte. */
@@ -560,6 +504,7 @@ export function lossView(loss: Loss): {
   ignored: number
   ignoredNames?: string[]
   lossPrint: string
+  lossParts: Record<string, string>
   lossDetail: LossDetail
 } {
   return {
@@ -567,6 +512,7 @@ export function lossView(loss: Loss): {
     ignored: loss.ignored.length,
     ...(loss.ignored.length ? { ignoredNames: loss.ignored } : {}),
     lossPrint: loss.print,
+    lossParts: lossParts(loss),
     lossDetail: lossDetail(loss)
   }
 }

@@ -31,7 +31,66 @@
   font-weight: 500;
 }
 
+.confirm-block-losses {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/*
+ * Revue C v3 D3 : le refus à gauche, l'action toujours à droite, même quand la rangée passe à la
+ * ligne (le refus pousse l'action à droite).
+ */
 .confirm-block .worktree-form-actions {
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: 2px;
+}
+
+.confirm-block .worktree-form-actions > :first-child {
+  margin-right: auto;
+}
+
+/*
+ * Revue C v3 D6 : en sombre, le rouge du thème est trop proche de l'accent terracotta ; l'action
+ * qui efface prend un rouge franc, texte blanc (contraste 4,6:1). « Archiver » reste en bouton
+ * normal.
+ */
+@media (prefers-color-scheme: dark) {
+  .confirm-block .btn.danger,
+  .confirm-block .btn.danger:hover:not(:disabled) {
+    background: #d73a49;
+    border-color: #d73a49;
+    color: #ffffff;
+  }
+}
+
+/*
+ * Ligne d'un worktree orphelin (Réglages › Données, revue C v3 D3, D9) : le nom reste visible (coupé
+ * en dernier recours), les pertes passent à la ligne, la question prend toute la largeur dessous.
+ */
+.settings-list li.orphan-row {
+  flex-wrap: wrap;
+}
+
+.orphan-main {
+  flex: 1 1 0;
+  min-width: 8em;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.orphan-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orphan-loss {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.orphan-row > .confirm-block {
+  flex: 1 1 100%;
 }

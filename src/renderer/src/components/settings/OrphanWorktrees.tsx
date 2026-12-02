@@ -29,6 +29,8 @@ export function OrphanWorktrees() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const confirm = useConfirm()
+  // Revue B v3 D2 : la ligne telle qu'elle était à l'ouverture de la question, celle qui est confirmée.
+  const [shown, setShown] = useState<OrphanWorktree | null>(null)
   const load = (promise: Promise<OrphanWorktree[]>) =>
     promise
       .then((found) => {
@@ -109,51 +111,104 @@ export function OrphanWorktrees() {
         </ul>
       ) : (
         <ul className="settings-list" data-testid="orphans">
-          {(orphans ?? []).map((orphan) => (
-            <li key={orphan.path}>
-              <span className="settings-list-main" title={orphan.path}>
-                <span className="mono">{orphan.branch || orphan.path}</span>
-                {detail(orphan) && (
-                  <span className="worktree-loss-inline" data-testid="orphans-loss">
-                    {' '}
-                    · {detail(orphan)}
-                  </span>
+          {(orphans ?? []).map((orphan) => {
+            const asking = confirm.asking === orphan.path && shown !== null
+            return (
+              <li key={orphan.path} className="orphan-row">
+                <span className="orphan-main" title={orphan.path}>
+                  <span className="mono orphan-name">{orphan.branch || orphan.path}</span>
+                  {/* Revue C v3 D9 : une perte ne se coupe pas, elle passe à la ligne. */}
+                  {detail(orphan) && (
+                    <span className="worktree-loss-inline orphan-loss" data-testid="orphans-loss">
+                      {detail(orphan)}
+                    </span>
+                  )}
+                </span>
+                {/* Revue C v3 D3 : pendant la question, elle remplace le bouton, en dessous. */}
+                {!asking && (
+                  <button
+                    className="btn small"
+                    disabled={busy !== null}
+                    aria-label={t('settings.data.orphans.cleanLabel', { path: orphan.path })}
+                    data-orphan-path={orphan.path}
+                    onClick={() => {
+                      setShown(orphan)
+                      confirm.ask(orphan.path)
+                    }}
+                    data-testid="orphans-clean"
+                  >
+                    <Trash2 size={13} />
+                    {t('settings.data.orphans.clean')}
+                  </button>
                 )}
-              </span>
-              <button
-                className="btn small"
-                disabled={busy !== null}
-                aria-label={t('settings.data.orphans.cleanLabel', { path: orphan.path })}
-                aria-expanded={confirm.asking === orphan.path}
-                onClick={() => confirm.ask(orphan.path)}
-                data-testid="orphans-clean"
-              >
-                <Trash2 size={13} />
-                {t('settings.data.orphans.clean')}
-              </button>
-              {confirm.asking === orphan.path && (
-                <ConfirmBlock
-                  testId="orphans-confirm"
-                  question={
-                    orphan.branch
-                      ? t('settings.data.orphans.cleanAsk', { branch: orphan.branch })
-                      : t('settings.data.orphans.cleanAskNoBranch', { path: orphan.path })
-                  }
-                  losses={losses(orphan, true)}
-                  refuse={t('settings.data.orphans.keep')}
-                  action={t('settings.data.orphans.clean')}
-                  onRefuse={confirm.done}
-                  onAction={() => {
-                    confirm.done()
-                    setBusy(orphan.path)
-                    void load(clean(orphan))
-                  }}
-                />
-              )}
-            </li>
-          ))}
+                {asking && (
+                  <OrphanQuestion
+                    shown={shown}
+                    current={orphan}
+                    losses={losses}
+                    onRefuse={confirm.done}
+                    onReread={() => setShown(orphan)}
+                    onClean={() => {
+                      confirm.done()
+                      setBusy(orphan.path)
+                      void load(clean(shown))
+                    }}
+                  />
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </>
+  )
+}
+
+/**
+ * La question d'un orphelin (fiche 316) : la ligne figée à son ouverture (`shown`) ; si la liste
+ * relue dit autre chose (`current`), la question le dit et redemande. Le focus revient ensuite au
+ * bouton « Nettoyer » de la ligne.
+ */
+function OrphanQuestion({
+  shown,
+  current,
+  losses,
+  onRefuse,
+  onReread,
+  onClean
+}: {
+  shown: OrphanWorktree
+  current: OrphanWorktree
+  losses: (orphan: OrphanWorktree, named: boolean) => { id: string; text: string }[]
+  onRefuse: () => void
+  onReread: () => void
+  onClean: () => void
+}) {
+  const { t } = useTranslation()
+  const changed = current.print !== shown.print
+  const path = shown.path
+  return (
+    <ConfirmBlock
+      testId="orphans-confirm"
+      question={
+        shown.branch
+          ? t('settings.data.orphans.cleanAsk', { branch: shown.branch })
+          : t('settings.data.orphans.cleanAskNoBranch', { path: shown.path })
+      }
+      losses={[
+        ...losses(shown, true),
+        ...(changed ? [{ id: 'changed', text: t('worktreeCycle.cleanup.changed') }] : [])
+      ]}
+      refuse={t('settings.data.orphans.keep')}
+      action={changed ? t('worktreeCycle.cleanup.reread') : t('settings.data.orphans.clean')}
+      danger={!changed}
+      onRefuse={onRefuse}
+      onAction={changed ? onReread : onClean}
+      returnFocus={() =>
+        [...document.querySelectorAll<HTMLElement>('[data-orphan-path]')].find(
+          (button) => button.dataset['orphanPath'] === path
+        )
+      }
+    />
   )
 }

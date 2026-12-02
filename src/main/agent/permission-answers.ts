@@ -14,6 +14,7 @@ import type {
   RequestPermissionResponse,
   ToolCallLocation
 } from '../../shared/acp-sdk.mts'
+import { homedir } from 'node:os'
 import { resolve, sep } from 'node:path'
 import type { AgentEvent } from '@shared/agent'
 import { rememberableTool } from '@shared/permissions'
@@ -252,4 +253,44 @@ export function askReadOnly(
     const once = chosen ? onceOf(chosen.kind) : undefined
     return once ? selected(once.optionId) : answer
   })
+}
+
+/** Ce qu'il faut de l'hôte d'agent pour répondre à une demande d'autorisation (`answerPermission`). */
+export interface PermissionHost {
+  options: Parameters<typeof hostRules>[0] & { workspace: string }
+  updates: {
+    permission(toolCall: RequestPermissionRequest['toolCall']): RequestPermissionRequest['toolCall']
+    knownLocations(toolCallId: string): ToolCallLocation[] | undefined
+  }
+  autoAllowed(call: { title?: string | null; kind?: string | null }): boolean
+  ask(
+    asked: RequestPermissionRequest,
+    risks: ReturnType<typeof permissionRisks>
+  ): Promise<RequestPermissionResponse>
+}
+
+/**
+ * Demande d'autorisation de l'agent (sortie de `agent-host.ts`, fiche 316, revue B v3 D3) :
+ * accordée d'office pour les outils de l'app qui n'agissent que dans l'app et pour les outils
+ * « toujours autorisés » ; sinon posée à l'utilisateur, avec ses risques (fiche 211).
+ */
+export function answerPermission(
+  params: RequestPermissionRequest,
+  host: PermissionHost
+): RequestPermissionResponse | Promise<RequestPermissionResponse> {
+  // Écriture hors du dossier, droits d'administrateur… : dits sur la carte (fiche 211).
+  const place = { workspace: host.options.workspace, home: homedir() }
+  // Genre retenu des mises à jour de l'outil : une demande peut venir sans `kind` (relecture 223).
+  const toolCall = host.updates.permission(params.toolCall)
+  const known = host.updates.knownLocations(toolCall.toolCallId)
+  const automatic = automaticAnswer(
+    { ...params, toolCall },
+    { ...hostRules(host.options, known), autoAllowed: (call) => host.autoAllowed(call), place }
+  )
+  if (automatic) return automatic
+  // Emplacements du `tool_call` aussi (Bob 2.1.0 n'en met pas dans la demande) : une écriture
+  // d'une discussion reposée pour un lien physique dit pourquoi (fiche 230).
+  const risks = permissionRisks(withKnownLocations(toolCall, known), place)
+  const ask = (asked: RequestPermissionRequest) => host.ask(asked, risks)
+  return askReadOnly({ ...params, toolCall }, !!host.options.readOnly, ask)
 }

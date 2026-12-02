@@ -4,6 +4,7 @@
  * « Committer d'abord » dans le dossier principal, et « Committer » hors worktree
  * (`changes:commit`), par le même code, dans le dossier de la conversation.
  */
+import type { Message } from '@shared/i18n/message'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { t } from 'i18next'
@@ -35,6 +36,7 @@ export type WorktreeHost = Pick<
   | 'worktreeOf'
   | 'worktreePaths'
   | 'leaveWorktree'
+  | 'canLeaveWorktree'
   | 'prompt'
   | 'state'
   | 'workspaceOf'
@@ -88,9 +90,27 @@ export interface WorktreeCycleDeps {
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
   trashed?: () => WorktreeInfo[]
+  /** Retour après coup sans conversation affichée où se poser (avis en haut de la fenêtre). */
+  appNotice?: (message: Message) => void
 }
 
 /** Branchement réel (`index.ts`) : `gh` cherché dans le PATH, commandes dans `agents.log`. */
+/**
+ * BOBINE_GH, BOBINE_GLAB : outil imposé (essais de bout en bout : un faux `gh` ou `glab`, jamais
+ * GitHub ni GitLab) ; vide = pas d'outil. Sans effet dans l'app installée (fiche 316, revue A v3,
+ * B3) : un programme d'un autre nom y échapperait à la barrière.
+ */
+export function forcedForgeTools(
+  env: NodeJS.ProcessEnv,
+  packaged: boolean
+): { gh?: string; glab?: string } {
+  if (packaged) return {}
+  return {
+    ...(env['BOBINE_GH'] !== undefined ? { gh: env['BOBINE_GH'] } : {}),
+    ...(env['BOBINE_GLAB'] !== undefined ? { glab: env['BOBINE_GLAB'] } : {})
+  }
+}
+
 export function worktreeCycleDeps(
   run: Run,
   conversations: WorktreeHost,
@@ -107,14 +127,16 @@ export function worktreeCycleDeps(
   ) => void,
   /** Le profil : sa corbeille tient des worktrees, et dit quand elle change (fiche 228). */
   profile?: { trash: Pick<ConversationTrash, 'worktrees' | 'onChange'> },
-  pathEnv: () => string | undefined = () => process.env['PATH']
+  env: {
+    path?: () => string | undefined
+    packaged?: boolean
+    appNotice?: (message: Message) => void
+  } = {}
 ): WorktreeCycleDeps {
+  const pathEnv = env.path ?? (() => process.env['PATH'])
   const log = (id: string | undefined, line: string) =>
     agentLog.line({ ...(id ? { conversation: id } : {}), agent: 'git' }, line)
-  // BOBINE_GH, BOBINE_GLAB : outil imposé (essais de bout en bout : un faux `gh` ou `glab`, jamais
-  // GitHub ni GitLab) ; vide = pas d'outil.
-  const forced = process.env['BOBINE_GH']
-  const forcedGlab = process.env['BOBINE_GLAB']
+  const { gh: forced, glab: forcedGlab } = forcedForgeTools(process.env, env.packaged ?? false)
   const cycle = new WorktreeCycle(run, {
     gh: () => (forced !== undefined ? forced || undefined : findExecutable('gh', pathEnv())),
     glab: () =>
@@ -156,7 +178,8 @@ export function worktreeCycleDeps(
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
-    ...(trash ? { trashed: () => trash.worktrees() } : {})
+    ...(trash ? { trashed: () => trash.worktrees() } : {}),
+    ...(env.appNotice ? { appNotice: env.appNotice } : {})
   }
 }
 
@@ -459,7 +482,9 @@ export function worktreeHandlers(
       const shared = found?.sharedWith !== undefined
       if (found) {
         assertOwnIdle(found)
-        if (!shared) await worktrees.assertRemovable(found.worktree, guard)
+        // Revue B v3 D5 : la conversation pourra-t-elle quitter le worktree (une fille qui répond
+        // ailleurs refuse l'archivage) ? Vérifié avant toute suppression ; `remove` vérifie le reste.
+        conversations.canLeaveWorktree(conversation)
       }
       // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
       const recorder = new ChildMergeRecorder(conversations)
@@ -471,13 +496,16 @@ export function worktreeHandlers(
       available().prs?.forget(conversation)
       conversations.leaveWorktree(conversation)
       if (found && shared) {
-        // Revue C M5 : ce qui s'est passé, dit dans la conversation affichée ensuite.
-        const shown = conversations.state().activeId
-        conversations.post(shown, {
-          type: 'notice',
-          level: 'info',
-          message: { key: 'worktreeCycle.cleanup.sharedDone', params: { title: found.title } }
-        })
+        // Revue C M5, v3 D5 : dit dans la conversation qui garde le worktree, et en haut de la
+        // fenêtre (la conversation affichée ensuite n'y est pour rien).
+        const message: Message = {
+          key: 'worktreeCycle.cleanup.sharedDone',
+          params: { title: found.title }
+        }
+        if (found.sharedWithId) {
+          conversations.post(found.sharedWithId, { type: 'notice', level: 'info', message })
+        }
+        available().appNotice?.(message)
       }
       recorder.cleaned(conversation, motherId, merged)
       return { state: conversations.state() }

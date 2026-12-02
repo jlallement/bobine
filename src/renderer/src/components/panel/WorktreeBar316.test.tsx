@@ -32,14 +32,18 @@ afterEach(() => {
 
 const cleanup = vi.fn(async () => ({}))
 const mergeAbort = vi.fn(async () => undefined)
-function bar(info: WorktreeCycleView, more: Record<string, unknown> = {}) {
+function bar(
+  info: WorktreeCycleView,
+  more: Record<string, unknown> = {},
+  track: unknown = undefined
+) {
   cleanup.mockClear()
   mergeAbort.mockClear()
   window.api = {
     ...original,
     pr: {
       ...original.pr,
-      status: async () => ({ status: 'none', checkedAt: 0 }),
+      status: async () => track ?? { status: 'none', checkedAt: 0 },
       onChanged: () => () => {}
     },
     worktree: { ...original.worktree, cleanup, mergeAbort, ...more }
@@ -72,7 +76,9 @@ describe('départ d’une HEAD détachée (fiche 316)', () => {
     expect(flat(merge.textContent)).not.toContain('dans')
     expect(disabled('worktree-merge')).toBe(true)
     expect(disabled('worktree-pr')).toBe(true)
-    expect(flat(document.body.textContent)).toContain('Parti d’une HEAD détachée')
+    // Revue C v3 D8 : la raison est dite une fois, par l'avertissement.
+    expect(flat(screen.getByTestId('worktree-detachedStart').textContent)).toContain('sans branche')
+    expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
     expect(flat(screen.getByTestId('worktree-start').textContent)).toContain('abc1234')
   })
 
@@ -205,7 +211,9 @@ describe('revue C de la fiche 316', () => {
     const line = flat(screen.getByTestId('worktree-moved').textContent)
     expect(line).toContain('renommé')
     expect(line).toContain('feature/new')
-    expect(flat(screen.getByTestId('worktree-pr-blocker').textContent)).toMatch(/renomm/)
+    expect(line).toMatch(/pas de PR/)
+    expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
+    expect(disabled('worktree-pr')).toBe(true)
   })
 
   it('H3 : tête détachée — en-tête, commits hors branche comptés, consigne qui nomme la branche', () => {
@@ -219,9 +227,11 @@ describe('revue C de la fiche 316', () => {
     const warning = flat(screen.getByTestId('worktree-headDetached').textContent)
     expect(warning).toContain('ramener ces commits sur bobine/x')
     expect(reason('worktree-merge')).toContain('ramener ces commits sur bobine/x')
-    expect(flat(screen.getByTestId('worktree-pr-blocker').textContent)).toContain(
-      'ramener ces commits sur bobine/x'
+    // Revue C v3 D2 : la phrase en police normale, seul le nom en code ; D8 : la raison une fois.
+    expect(screen.getByTestId('worktree-start-branch').querySelector('code')?.textContent).toBe(
+      'bobine/x'
     )
+    expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
   })
 
   it('M1 : les vrais noms des éléments ignorés, le mot « éléments »', () => {
@@ -287,5 +297,227 @@ describe('revue C de la fiche 316', () => {
   it('F4 : pendant le tour de l’autre conversation, la raison la nomme', () => {
     bar(view({ turn: true, turnBy: 'Bonjour · branche' }))
     expect(reason('worktree-merge')).toContain('« Bonjour · branche »')
+  })
+})
+
+describe('revue C v3 et revue B v3 (D2) de la fiche 316', () => {
+  it('D3 : la question de « Nettoyer » remplace la rangée d’actions, plus rien d’autre de cliquable', () => {
+    bar(view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'abcdef12' }))
+    expect(screen.getByTestId('worktree-actions')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    expect(screen.getByTestId('worktree-cleanup-ask')).toBeTruthy()
+    expect(screen.queryByTestId('worktree-actions')).toBeNull()
+    expect(screen.queryByTestId('worktree-merge')).toBeNull()
+    expect(screen.queryByTestId('worktree-commit')).toBeNull()
+    fireEvent.keyDown(screen.getByTestId('worktree-cleanup-keep'), { key: 'Escape' })
+    expect(screen.getByTestId('worktree-actions')).toBeTruthy()
+  })
+
+  it('D3 : pendant la question d’abandon, « Fusionner » et « Ouvrir une PR » ne sont plus là', async () => {
+    const merge = vi.fn(async () => ({ status: 'conflicts' as const, files: ['a.txt'] }))
+    bar(view(), { merge })
+    mergeAbort.mockResolvedValueOnce({ needsConfirm: true } as never)
+    fireEvent.click(screen.getByTestId('worktree-merge'))
+    await waitFor(() => screen.getByTestId('worktree-conflicts'))
+    fireEvent.click(screen.getByTestId('worktree-merge-abort'))
+    await screen.findByTestId('worktree-merge-abort-ask')
+    expect(screen.queryByTestId('worktree-actions')).toBeNull()
+  })
+
+  it('revue B v3 D2 : la vue relue sous la question ouverte n’est jamais confirmée à l’aveugle', async () => {
+    const shown = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    const { rerender } = bar(shown)
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    // Relue (focus, fin de tour) : un fichier remplacé par un autre, même compte, autre empreinte.
+    const relue = { ...shown, lossPrint: 'bbbbbbbb' }
+    rerender(<WorktreeBar conversationId="c1" info={relue} selected={[]} onChanged={() => {}} />)
+    expect(flat(screen.getByTestId('worktree-cleanup-changed').textContent)).toMatch(/a changé/)
+    const action = screen.getByTestId('worktree-cleanup-confirm')
+    expect(flat(action.textContent)).toBe('Relire')
+    fireEvent.click(action)
+    expect(cleanup).not.toHaveBeenCalled()
+    // Relue : la nouvelle vue est montrée ; la confirmation envoie ce qui est maintenant montré.
+    expect(screen.queryByTestId('worktree-cleanup-changed')).toBeNull()
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'bbbbbbbb' }))
+  })
+
+  it('PR fusionnée, commits seulement dans la PR : la branche distante reste, et ces commits sont dits', async () => {
+    const merged = {
+      status: 'found',
+      checkedAt: 0,
+      options: { autoFix: false, autoMerge: false },
+      pr: {
+        number: 7,
+        url: 'https://github.com/o/r/pull/7',
+        title: 'Fais les modifications',
+        state: 'merged',
+        draft: false,
+        head: 'h1',
+        checks: [],
+        summary: 'none',
+        comments: 0,
+        mergeable: 'mergeable',
+        base: 'main',
+        mergeState: 'clean'
+      }
+    }
+    bar(
+      view({
+        merged: false,
+        ahead: 1,
+        lossPrint: 'abcdef12',
+        lossDetail: { abandoned: 0, prOnly: 3, submodules: [], repos: [], regenerable: [] }
+      }),
+      {},
+      merged
+    )
+    await screen.findByTestId('worktree-cleanup')
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    expect(flat(screen.getByTestId('worktree-cleanup-ask').textContent)).toContain(
+      'La branche reste sur GitHub'
+    )
+    expect(flat(screen.getByTestId('worktree-cleanup-pr').textContent)).toContain(
+      '3 commits de la PR fusionnée, gardés seulement par la PR'
+    )
+  })
+})
+
+describe('tête détachée après une fusion (captures de la revue C v3)', () => {
+  it('« Fusionné dans main » dit aussi les commits hors de toute branche', () => {
+    bar(view({ merged: true, ahead: 0, headDetached: true, detachedCommits: 1 }))
+    const line = flat(screen.getByTestId('worktree-state').textContent)
+    expect(line).toContain('Fusionné dans main')
+    expect(line).toContain('1 commit hors de toute branche')
+  })
+})
+
+describe('« Nettoyer » sur une vue qui date (e2e pr-ci et worktree-cycle de 8e1c1e78)', () => {
+  it('la question montre la mesure relue à son ouverture, et c’est elle qui est confirmée', async () => {
+    const stale = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    const relue = { ...stale, dirty: 0, lossPrint: 'cccccccc' }
+    bar(stale, { info: vi.fn(async () => relue) })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    // Le fichier effacé depuis n'est plus annoncé, et l'empreinte envoyée est celle de la relecture.
+    await waitFor(() => expect(screen.queryByTestId('worktree-cleanup-loss')).toBeNull())
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'cccccccc' }))
+  })
+})
+
+describe('« Nettoyer » confirmé tout de suite (e2e pr-ci)', () => {
+  it('la relecture dit la même chose : supprimé au premier clic', async () => {
+    const shown = view({ merged: true, ahead: 0, lossPrint: 'aaaaaaaa' })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(shown, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    answer({ ...shown })
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'aaaaaaaa' }))
+  })
+})
+
+describe('e2e worktree-cycle et pr-ci de 8e1c1e78 : la vue qui date', () => {
+  it('confirmé avant la relecture, qui n’a plus rien à effacer : supprimé au premier clic', async () => {
+    const stale = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(stale, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    answer({ ...stale, dirty: 0, lossPrint: undefined })
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1'))
+  })
+
+  it('confirmé avant la relecture, qui annonce autre chose : rien de supprimé, la question se redemande', async () => {
+    const stale = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(stale, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    answer({ ...stale, dirty: 2, lossPrint: 'bbbbbbbb' })
+    await waitFor(() =>
+      expect(flat(screen.getByTestId('worktree-cleanup-loss').textContent)).toContain('2')
+    )
+    expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('PR fusionnée depuis la dernière lecture : la vue est relue', async () => {
+    const onChanged = vi.fn()
+    window.api = {
+      ...original,
+      pr: {
+        ...original.pr,
+        status: async () => ({
+          status: 'found',
+          checkedAt: 0,
+          options: { autoFix: false, autoMerge: false },
+          pr: {
+            number: 7,
+            url: 'u',
+            title: 't',
+            state: 'merged',
+            draft: false,
+            head: 'h',
+            checks: [],
+            summary: 'none',
+            comments: 0,
+            mergeable: 'mergeable',
+            base: 'main',
+            mergeState: 'clean'
+          }
+        }),
+        onChanged: () => () => {}
+      },
+      worktree: { ...original.worktree, cleanup, mergeAbort }
+    } as unknown as Window['api']
+    render(<WorktreeBar conversationId="c1" info={view()} selected={[]} onChanged={onChanged} />)
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+})
+
+describe('relecture qui ne fait que retirer (e2e worktree-cycle)', () => {
+  it('le fichier montré a été effacé, le commit abandonné reste : supprimé au premier clic, avec la relecture', async () => {
+    const parts = { commits: '', files: 'f1', history: 'h1', modules: '' }
+    const stale = view({
+      merged: true,
+      ahead: 0,
+      dirty: 1,
+      lossPrint: 'aaaaaaaa',
+      lossParts: parts
+    })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(stale, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    answer({ ...stale, dirty: 0, lossPrint: 'cccccccc', lossParts: { ...parts, files: '' } })
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'cccccccc' }))
+  })
+
+  it('une partie a changé (autre commit abandonné) : la question se redemande', async () => {
+    const parts = { commits: '', files: 'f1', history: 'h1', modules: '' }
+    const stale = view({
+      merged: true,
+      ahead: 0,
+      dirty: 1,
+      lossPrint: 'aaaaaaaa',
+      lossParts: parts
+    })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(stale, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    answer({
+      ...stale,
+      dirty: 0,
+      lossPrint: 'dddddddd',
+      lossParts: { ...parts, files: '', history: 'h2' }
+    })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(cleanup).not.toHaveBeenCalled()
   })
 })

@@ -92,7 +92,9 @@ export async function attached<T extends Target>(
 }
 
 /** Commits de la tête du worktree que ne garde aucune branche ni étiquette (revue C, H3). */
-export async function detachedCount(git: GitIn): Promise<number> {
+export async function detachedCount(git: GitIn): Promise<number | undefined> {
   const n = await git.run(['rev-list', '--count', 'HEAD', '--not', '--branches', '--tags', '--'])
-  return n.code === 0 ? Number(n.stdout.toString('utf8').trim()) || 0 : 0
+  // Illisible : rien de montré (revue B v3 D10), jamais « 0 ».
+  const count = Number(n.stdout.toString('utf8').trim())
+  return n.code === 0 && Number.isFinite(count) ? count : undefined
 }

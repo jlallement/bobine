@@ -591,6 +591,7 @@ async function start(): Promise<void> {
   const officeSkills = appOfficeSkills(configHome, features, settings, profiles)
   const conversations = new ConversationManager({
     settings,
+    appNotice: (message, link) => failures.appAlerts.notice(message, link),
     trash: profile.trash,
     hiddenSessions: (profileId) => onboarding.hiddenSessions(profileId),
     history: { store: historyStore, writer },
@@ -982,7 +983,10 @@ async function start(): Promise<void> {
         git: new GitRepo(gitRun),
         commands: { project: projectCommands },
         changes: { git: new GitChangesReader(gitRun), ...fileOpeners() },
-        worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile),
+        worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile, {
+          packaged: app.isPackaged,
+          appNotice: (message) => failures.appAlerts.notice(message)
+        }),
         childrenMerge: childrenMerger(
           gitRun,
           conversations,

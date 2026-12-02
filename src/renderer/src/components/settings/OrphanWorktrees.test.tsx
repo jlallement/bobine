@@ -51,7 +51,7 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     expect(list.textContent).toContain('bobine/essai')
     expect(plain(list)).toContain('2 fichiers non commités · 1 commit non fusionné')
     // Revue C (F2, F3) : les pertes en ambre, comme dans la vue Git.
-    expect(screen.getByTestId('orphans-loss').className).toBe('worktree-loss-inline')
+    expect(screen.getByTestId('orphans-loss').classList.contains('worktree-loss-inline')).toBe(true)
     expect(list.querySelector(`[title="${ORPHAN.path}"]`)).toBeTruthy()
   })
 

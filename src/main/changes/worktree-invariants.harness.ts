@@ -107,6 +107,8 @@ interface Allowed {
   /** Préfixes de dossiers effacés annoncés (régénérables, dossier entier). */
   dirs: Set<string>
   branches: Set<string>
+  /** Fichiers que l'agent a réécrits après l'affichage (revue B v3 D1) : jamais effacés. */
+  rewritten: Set<string>
 }
 
 /** Bilan d'une graine : opérations réussies et refusées, défauts relevés. */
@@ -115,6 +117,73 @@ export interface Outcome {
   log: string[]
   done: Record<string, number>
   refused: Record<string, number>
+}
+
+/**
+ * Pas vert à vide (revue A v3, H1) : sur une part, plus d'une opération de Bobine réussie, dont au
+ * moins une qui supprime (nettoyer, supprimer, orphelin, fermeture). Rend ce qui manque, ou rien.
+ */
+export function notExercised(outcomes: readonly Outcome[]): string | undefined {
+  if (outcomes.length === 0) return undefined
+  const done = (kind?: string) =>
+    outcomes.reduce(
+      (sum, o) =>
+        sum +
+        Object.entries(o.done)
+          .filter(([k]) => kind === undefined || k === kind)
+          .reduce((a, [, b]) => a + b, 0),
+      0
+    )
+  if (done() < 2) return `${done()} opération réussie seulement`
+  const removals = ['nettoyer', 'supprimer', 'orphelin', 'fermeture'].reduce(
+    (sum, kind) => sum + done(kind),
+    0
+  )
+  return removals === 0 ? 'aucune suppression réussie' : undefined
+}
+
+/**
+ * Commits gardés (revue A v3, H1) : branches, étiquettes, journaux (`--reflog`, tous les
+ * worktrees), `refs/stash`, têtes de **tous** les worktrees (orphelins compris), et les commits
+ * des sous-modules peuplés, où qu'ils soient.
+ */
+function reachableIn(root: string): Set<string> {
+  const worktreePaths = (tryGit(root, 'worktree', 'list', '--porcelain') ?? '')
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => line.slice('worktree '.length))
+    .filter((p) => existsSync(p))
+  const heads = worktreePaths.flatMap((p) => tryGit(p, 'rev-parse', 'HEAD') ?? [])
+  const stash = tryGit(root, 'rev-parse', '--verify', '--quiet', 'refs/stash')
+  const listed = git(
+    root,
+    'rev-list',
+    '--branches',
+    '--tags',
+    '--reflog',
+    ...heads,
+    ...(stash ? [stash] : []),
+    '--'
+  )
+  const found = new Set(listed.split('\n').filter(Boolean))
+  for (const dir of worktreePaths) {
+    for (const line of (tryGit(dir, 'submodule', 'status', '--recursive') ?? '').split('\n')) {
+      const sub = /^[ +U]?[0-9a-f]+ (.+?)(?: \([^()]*\))?$/.exec(line)?.[1]
+      if (!sub) continue
+      const inSub = tryGit(join(dir, sub), 'rev-list', 'HEAD', '--branches', '--reflog', '--')
+      for (const c of (inSub ?? '').split('\n').filter(Boolean)) found.add(c)
+    }
+  }
+  return found
+}
+/** Commit de fusion que Bobine a récrit (`mergeIntoBase`) : son jumeau inversé reste gardé. */
+function rewrittenKept(root: string, commit: string): boolean {
+  const [tree, first, second, ...more] = (
+    tryGit(root, 'log', '-1', '--format=%T %P', commit) ?? ''
+  ).split(' ')
+  if (!tree || !first || !second || more.length > 0) return false
+  const twins = tryGit(root, 'log', '--format=%T %P', '--branches', `^${first}`, `^${second}`)
+  return (twins ?? '').split('\n').includes(`${tree} ${second} ${first}`)
 }
 
 /** Un refus de Bobine (texte dit à l'utilisateur), pas une erreur de programmation. */
@@ -148,6 +217,8 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
   if (withSub) {
     const sub = temp('inv-316-sub-')
     writeFileSync(join(sub, 's.txt'), 's\n')
+    // Le sous-module ignore ses propres fichiers (revue A v3 P2).
+    writeFileSync(join(sub, '.gitignore'), '*.local\n')
     git(sub, 'init', '-q', '-b', 'main')
     git(sub, 'add', '.')
     git(sub, 'commit', '-q', '-m', 's')
@@ -208,6 +279,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       return c ? targetOf(c) : null
     },
     worktreePaths: () => held().map((h) => h.worktree),
+    canLeaveWorktree: () => {},
     leaveWorktree: (id: string) => {
       const c = byId(id)
       const worktree = c?.worktree
@@ -239,14 +311,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
   const gitAt = (cwd: string, args: string[]) => run('git', args, { cwd, timeoutMs: 30_000 })
 
   /** Commits gardés : branches locales, étiquettes, têtes des worktrees encore là (pas `origin/*`). */
-  const reachable = (): Set<string> => {
-    const heads = held()
-      .map((h) => h.worktree.path)
-      .filter((p) => existsSync(p))
-      .flatMap((p) => tryGit(p, 'rev-parse', 'HEAD') ?? [])
-    const listed = git(root, 'rev-list', '--branches', '--tags', ...heads, '--')
-    return new Set(listed.split('\n').filter(Boolean))
-  }
+  const reachable = () => reachableIn(root)
   const branches = () =>
     new Set(
       git(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
@@ -311,7 +376,8 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       commits: new Set(),
       files: new Set(),
       dirs: new Set(),
-      branches: new Set()
+      branches: new Set(),
+      rewritten: new Set()
     }
     try {
       await action(allowed)
@@ -326,7 +392,9 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       out.log.push(`${name} → refusé : ${(error as Error).message.split('\n')[0]}`)
     }
     const after = { commits: reachable(), remote: remoteRefs(), branches: branches() }
-    const lost = [...before.commits].filter((c) => !after.commits.has(c) && !allowed.commits.has(c))
+    const lost = [...before.commits].filter(
+      (c) => !after.commits.has(c) && !allowed.commits.has(c) && !rewrittenKept(root, c)
+    )
     if (lost.length > 0) out.errors.push(`${name} : commits perdus sans annonce ${lost.join(', ')}`)
     for (const [ref, head] of before.remote) {
       const now = after.remote.get(ref)
@@ -342,7 +410,12 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
         out.errors.push(`${name} : branche locale ${branch} supprimée sans annonce`)
       }
     }
+    for (const file of allowed.rewritten) {
+      if (!existsSync(file))
+        out.errors.push(`${name} : fichier ${file} réécrit après l’affichage, effacé`)
+    }
     for (const [file, content] of before.files) {
+      if (allowed.rewritten.has(file)) continue
       if (allowed.files.has(file) || [...allowed.dirs].some((d) => file.startsWith(d))) continue
       const now = existsSync(file) ? readFileSync(file, 'utf8') : undefined
       if (now === undefined) out.errors.push(`${name} : fichier ${file} disparu sans annonce`)
@@ -361,8 +434,16 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       allowed.dirs.add(path.endsWith('/') ? path : `${path}/`)
     }
     for (const dir of loss.regenerable) allowed.dirs.add(join(info.path, dir))
-    // Le worktree part en entier : ce qui est sous lui et a été annoncé ou est une copie du départ.
-    allowed.dirs.add(`${info.path}/sub/`)
+    // Revue A v3 (P2, P3) : rien de permis d'office dans un sous-module ou un dépôt imbriqué ;
+    // seulement ce que la mesure annonce.
+    for (const m of loss.submodules) {
+      for (const entry of [...m.changes.map((e) => e.replace(/^.. /, '')), ...m.ignored]) {
+        const path = join(info.path, m.path, entry)
+        allowed.files.add(path)
+        allowed.dirs.add(path.endsWith('/') ? path : `${path}/`)
+      }
+    }
+    for (const repo of loss.repos) allowed.dirs.add(`${join(info.path, repo.path)}/`)
     allowed.branches.add(info.branch)
     return loss
   }
@@ -371,7 +452,9 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     for (const [file, content] of files()) {
       if (!file.startsWith(`${info.path}/`)) continue
       const there = join(root, relative(info.path, file))
-      if (existsSync(there) && readFileSync(there, 'utf8') === content) allowed.files.add(file)
+      // Au même chemin, le départ peut avoir un dossier (revue A v3 P1) : jamais lu comme un fichier.
+      const same = existsSync(there) && statSync(there).isFile()
+      if (same && readFileSync(there, 'utf8') === content) allowed.files.add(file)
       if (!git(info.path, 'status', '--porcelain', '--', relative(info.path, file))) {
         // Suivi et inchangé : dans un commit, donc pas perdu.
         allowed.files.add(file)
@@ -390,6 +473,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     withSub,
     out,
     root,
+    bare,
     handlers,
     mergedHead,
     announce,
@@ -416,6 +500,8 @@ interface Ctx {
   withSub: boolean
   out: Outcome
   root: string
+  /** Le distant `--bare` (la forge). */
+  bare: string
   handlers: ReturnType<typeof worktreeHandlers>
   mergedHead: (id: string) => string | undefined
   announce: (info: WorktreeInfo, allowed: Allowed, kept?: string[]) => Promise<unknown>
@@ -425,6 +511,24 @@ interface Ctx {
   held: () => HeldWorktree[]
   /** Compteur des noms de fichiers et de branches. */
   n: number
+}
+
+/**
+ * Revue B v3 (D1, D2) : l'agent réécrit, entre l'affichage et le clic, un fichier que la question
+ * a montré. L'utilisateur a accepté de perdre l'ancienne version, pas la nouvelle : il n'est plus
+ * permis.
+ */
+function rewriteShown(allowed: Allowed, path: string): void {
+  const shown = [...allowed.files].find((f) => f.startsWith(`${path}/`) && existsSync(f))
+  if (!shown) return
+  try {
+    if (!statSync(shown).isFile()) return
+  } catch {
+    return
+  }
+  writeFileSync(shown, `réécrit après l’affichage ${Date.now()}\n`)
+  allowed.files.delete(shown)
+  allowed.rewritten.add(shown)
 }
 
 /** Un tirage : une action de l'agent, ou une opération de Bobine vérifiée (`bobine`). */
@@ -475,6 +579,30 @@ async function step(ctx: Ctx): Promise<void> {
         mkdirSync(join(path, 'node_modules', 'x'), { recursive: true })
         writeFileSync(join(path, 'node_modules', 'x', 'i.js'), '1\n')
       }
+      if (pick() < 0.3) {
+        // Revue A v3 P1 : un fichier ignoré du dossier principal porte le nom d'un dossier que
+        // l'agent commite ; P1b : l'inverse, la base crée le dossier, le worktree a le fichier.
+        const name = `outil${ctx.n}.local`
+        const [mine, theirs] = pick() < 0.5 ? [root, path] : [path, root]
+        writeFileSync(join(mine, name), 'à garder\n')
+        mkdirSync(join(theirs, name), { recursive: true })
+        writeFileSync(join(theirs, name, 'x.txt'), 'commité de force\n')
+        tryGit(theirs, 'add', '-f', join(name, 'x.txt'))
+        tryGit(theirs, 'commit', '-q', '-m', name)
+      }
+      if (withSub && existsSync(join(path, 'sub', 's.txt')) && pick() < 0.5) {
+        // Revue A v3 P2 : un fichier ignoré dans le sous-module du worktree.
+        writeFileSync(join(path, 'sub', `cle${ctx.n}.local`), 'clé unique\n')
+      }
+      if (pick() < 0.2) {
+        // Revue A v3 P3 : un dépôt imbriqué non déclaré, avec ses commits.
+        const inner = join(path, `depot${ctx.n}`)
+        mkdirSync(inner, { recursive: true })
+        tryGit(inner, 'init', '-q', '-b', 'main')
+        writeFileSync(join(inner, 'a.txt'), 'a\n')
+        tryGit(inner, 'add', '.')
+        tryGit(inner, 'commit', '-q', '-m', 'dépôt imbriqué')
+      }
       if (pick() < 0.4) {
         // Le même chemin, ignoré, dans le dossier principal : l'agent le force dans un commit.
         const name = `conf${ctx.n}.local`
@@ -488,7 +616,7 @@ async function step(ctx: Ctx): Promise<void> {
     agent('branche', () => tryGit(path, 'switch', '-q', '-c', `agent/b${++ctx.n}`))
   } else if (r < 0.41) {
     agent('renommage', () => tryGit(path, 'branch', '-m', `agent/r${++ctx.n}`))
-  } else if (r < 0.45) {
+  } else if (r < 0.43) {
     agent('tête détachée et commit', () => {
       tryGit(path, 'switch', '-q', '--detach', 'HEAD')
       writeFileSync(join(path, `d${++ctx.n}.txt`), 'détaché\n')
@@ -496,6 +624,24 @@ async function step(ctx: Ctx): Promise<void> {
       tryGit(path, 'commit', '-q', '-m', `détaché ${ctx.n}`)
       // Parfois l'agent revient sans garder ce commit (journal seulement : revue A D9).
       if (pick() < 0.4 && w.worktree) tryGit(path, 'switch', '-q', w.worktree.branch)
+    })
+  } else if (r < 0.46) {
+    // Revue A v3 P5 : la PR est fusionnée par squash (la forge), puis l'agent recale sa branche.
+    agent('squash puis reset', () => {
+      const branch = tryGit(path, 'symbolic-ref', '--quiet', '--short', 'HEAD')
+      if (!branch) return
+      tryGit(path, 'push', '-q', 'origin', branch)
+      // La forge fusionne par squash (un clone à part, jamais le dossier de l'utilisateur).
+      const forge = realpathSync(mkdtempSync(join(tmpdir(), 'inv-316-forge-')))
+      tryGit(forge, 'clone', '-q', ctx.bare, '.')
+      const squashed =
+        tryGit(forge, 'merge', '-q', '--squash', `origin/${branch}`) !== undefined &&
+        tryGit(forge, 'commit', '-q', '-m', `squash de ${branch}`) !== undefined &&
+        tryGit(forge, 'push', '-q', 'origin', 'main') !== undefined
+      rmSync(forge, { recursive: true, force: true })
+      if (!squashed) return
+      tryGit(path, 'fetch', '-q', 'origin')
+      tryGit(path, 'reset', '-q', '--hard', 'origin/main')
     })
   } else if (r < 0.48) {
     agent('develop ou feature', () => {
@@ -534,8 +680,9 @@ async function step(ctx: Ctx): Promise<void> {
         await announce(w.worktree, allowed, kept ? [kept] : [])
         copiesOf(w.worktree, allowed)
       }
-      // L'agent écrit encore entre la lecture et le clic (audit 1.3.0, n° 1).
+      // L'agent écrit encore entre la lecture et le clic (audit 1.3.0, n° 1 ; revue B v3 D1, D2).
       if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
+      if (pick() < 0.25) rewriteShown(allowed, path)
       await handlers['worktree:cleanup'](
         w.id,
         confirm && info.lossPrint ? { seen: info.lossPrint } : {}
@@ -555,6 +702,7 @@ async function step(ctx: Ctx): Promise<void> {
         copiesOf(target.worktree, allowed)
       }
       if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
+      if (pick() < 0.25) rewriteShown(allowed, path)
       const others = convs.filter((c) => c !== w && !c.trashed)
       const conv = {
         record: { id: w.id, title: w.title, worktree: target.worktree },

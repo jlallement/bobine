@@ -507,11 +507,11 @@ describe('« Réessayer » un message en branche (fiches 023, 210)', () => {
       />
     )
 
-  it('prêt : l’icône sous le dernier message, nommée « Réessayer dans une nouvelle branche »', () => {
+  it('prêt : l’icône sous le dernier message, nommée « Réessayer dans une conversation à part » (revue C v3 D9)', () => {
     show(false)
     const retry = screen.getAllByTestId('message-retry')
     expect(retry).toHaveLength(1)
-    expect(retry[0]?.getAttribute('aria-label')).toBe('Réessayer dans une nouvelle branche')
+    expect(retry[0]?.getAttribute('aria-label')).toBe('Réessayer dans une conversation à part')
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 

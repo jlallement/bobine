@@ -46,7 +46,8 @@ export function samePathIn(paths: Iterable<string>, path: string): boolean {
  * Réglages ajoutés aux commandes git de l'app sous Windows, par l'environnement
  * (`GIT_CONFIG_COUNT`, git 2.31+), sans toucher à la configuration de l'utilisateur :
  * `core.longpaths`, car les worktrees (`<dépôt>\.worktrees\<nom>\…`) dépassent vite 260
- * caractères. Un `GIT_CONFIG_COUNT` déjà posé (par l'utilisateur) est prolongé, pas remplacé.
+ * caractères. Un `GIT_CONFIG_COUNT` déjà posé est prolongé ; dans l'app, `gitEnv` retire avant
+ * toute configuration venue de l'environnement (fiche 316, revue A v3), si bien qu'il n'en reste pas.
  */
 const WINDOWS_GIT_CONFIG: ReadonlyArray<readonly [string, string]> = [['core.longpaths', 'true']]
 

@@ -312,3 +312,45 @@ describe('supprimer une mère : ses filles (fiche 228)', () => {
     composer.remove()
   })
 })
+
+describe('boîte de suppression, revue C v3 (D4)', () => {
+  const open = (status: Record<string, unknown>) =>
+    render(
+      <DeleteDialog
+        conversation={conversation({ branch: 'bobine/essai' })}
+        onWorktreeStatus={async () =>
+          ({ branch: 'bobine/essai', path: '/w/.wt', dirty: 0, ahead: 0, ...status }) as never
+        }
+        onClose={() => {}}
+        onConfirm={vi.fn()}
+      />
+    )
+  const plainText = (el: HTMLElement) => (el.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
+
+  it('branche renommée : aucune branche nommée, « aucune branche supprimée »', async () => {
+    open({ branchGone: true, ahead: 1 })
+    await screen.findByTestId('delete-worktree-losses')
+    const label = plainText(screen.getByTestId('delete-worktree').closest('label') as HTMLElement)
+    expect(label).toContain('aucune branche supprimée')
+    expect(label).not.toContain('bobine/essai')
+  })
+
+  it('commits de la branche et commits hors de toute branche, dits à part ; régénérables nommés', async () => {
+    open({
+      ahead: 1,
+      offBranch: 2,
+      detail: {
+        abandoned: 0,
+        prOnly: 0,
+        submodules: [],
+        repos: [],
+        regenerable: ['node_modules/', 'dist/']
+      }
+    })
+    const losses = plainText(await screen.findByTestId('delete-worktree-losses'))
+    expect(losses).toContain('1 commit gardé nulle part ailleurs')
+    expect(losses).toContain('2 commits hors de toute branche')
+    expect(losses).toContain('régénérables effacés aussi (node_modules/, dist/)')
+    expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
+  })
+})

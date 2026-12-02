@@ -49,16 +49,16 @@ export function WorktreeStart({
           </button>
         )}
       </div>
-      {!item.branch && (
-        // Revue C M7 : un départ sans branche se dit dès la carte de départ.
-        <div className="worktree-origin-dirty" data-testid="worktree-origin-no-branch">
-          <TriangleExclamationPoint size={14} />
-          <span>{t('worktreeCycle.start.noBranch')}</span>
-        </div>
-      )}
       {item.subject && (
         <div className="worktree-origin-subject" data-testid="worktree-origin-subject">
           {t('worktrees.start.subject', { subject: item.subject })}
+        </div>
+      )}
+      {!item.branch && (
+        // Revue C M7 : un départ sans branche se dit dès la carte de départ (après le sujet, v3 D9).
+        <div className="worktree-origin-dirty" data-testid="worktree-origin-no-branch">
+          <TriangleExclamationPoint size={14} />
+          <span>{t('worktreeCycle.start.noBranch')}</span>
         </div>
       )}
       {item.dirty ? (

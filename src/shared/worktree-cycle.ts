@@ -13,7 +13,10 @@ import type { ConversationsState } from './agent'
 export interface LossDetail {
   abandoned: number
   prOnly: number
-  submodules: { path: string; count: number }[]
+  /** Par sous-module : commits, et fichiers modifiés ou ignorés (revue A v3 P2). */
+  submodules: { path: string; count: number; files: number }[]
+  /** Dépôts git imbriqués non déclarés et leurs commits (revue A v3 P3). */
+  repos: { path: string; commits: number }[]
   regenerable: string[]
 }
 
@@ -84,6 +87,8 @@ export interface WorktreeCycleView {
    * exigée identique au moment de supprimer.
    */
   lossPrint?: string
+  /** L'empreinte par partie (`lossParts`) : une relecture qui ne fait que retirer se confirme. */
+  lossParts?: Record<string, string>
   /** Le reste de ce qui serait perdu (fiche 316). */
   lossDetail?: LossDetail
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */

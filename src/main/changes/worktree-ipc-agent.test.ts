@@ -51,6 +51,7 @@ async function setup(withMother = true) {
     worktreeOf: (id: string) => (id === 'c1' ? target : null),
     worktreePaths: () => [worktree],
     leaveWorktree: () => worktree,
+    canLeaveWorktree: () => {},
     prompt: async (_id: string, text: string) => agent.turn(text),
     state: () => ({
       activeId: 'c1',

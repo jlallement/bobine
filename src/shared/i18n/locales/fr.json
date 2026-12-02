@@ -148,7 +148,7 @@
       "send": "Envoyer",
       "action": "Modifier"
     },
-    "retryBranch": "Réessayer dans une nouvelle branche",
+    "retryBranch": "Réessayer dans une conversation à part",
     "copyReply": "Copier la réponse",
     "thought": "Réflexion",
     "plan": "Plan",
@@ -921,7 +921,8 @@
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
       "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
-      "worktreeKept": "« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer."
+      "worktreeKept": "« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
+      "worktreeKeptRunning": "« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer."
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -969,13 +970,17 @@
     "loss": {
       "dirty_one": "{{count}} fichier modifié non commité",
       "dirty_other": "{{count}} fichiers modifiés non commités",
-      "ahead_one": "{{count}} commit dans la branche",
-      "ahead_other": "{{count}} commits dans la branche",
+      "ahead_one": "{{count}} commit gardé nulle part ailleurs",
+      "ahead_other": "{{count}} commits gardés nulle part ailleurs",
       "dirty_many": "{{count}} fichiers modifiés non commités",
-      "ahead_many": "{{count}} commits dans la branche",
+      "ahead_many": "{{count}} commits gardés nulle part ailleurs",
       "ignored_one": "{{count}} élément ignoré ({{files}})",
       "ignored_many": "{{count}} éléments ignorés ({{files}})",
-      "ignored_other": "{{count}} éléments ignorés ({{files}})"
+      "ignored_other": "{{count}} éléments ignorés ({{files}})",
+      "offBranch_one": "{{count}} commit hors de toute branche",
+      "offBranch_other": "{{count}} commits hors de toute branche",
+      "offBranch_many": "{{count}} commits hors de toute branche",
+      "regenerable": "régénérables effacés aussi ({{names}})"
     },
     "title": "Supprimer « {{title}} » ?",
     "fromAgent": "Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>",
@@ -998,7 +1003,8 @@
     "fromAgents": "Supprimer aussi chez {{agent}} <muted>(définitif : ces conversations ne pourront plus être reprises)</muted>",
     "fromAgentKeeping_one": "{{agents}} ne sait pas supprimer une session : celles de ses conversations y restent.",
     "fromAgentKeeping_other": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
-    "fromAgentKeeping_many": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent."
+    "fromAgentKeeping_many": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
+    "worktreeNoBranch": "Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)"
   },
   "modelMenu": {
     "search": "Rechercher un modèle…",
@@ -3926,7 +3932,14 @@
     "lossPrOnly_many": "{{count}} commits de la PR fusionnée, gardés seulement par la PR",
     "lossSubmodule_one": "{{count}} commit dans le sous-module {{path}}",
     "lossSubmodule_other": "{{count}} commits dans le sous-module {{path}}",
-    "lossSubmodule_many": "{{count}} commits dans le sous-module {{path}}"
+    "lossSubmodule_many": "{{count}} commits dans le sous-module {{path}}",
+    "lossSubmoduleFiles_one": "{{count}} fichier modifié ou ignoré dans le sous-module {{path}}, effacé avec lui",
+    "lossSubmoduleFiles_other": "{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui",
+    "lossSubmoduleFiles_many": "{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui",
+    "lossRepo_one": "Le dépôt git {{path}} (non déclaré) et son commit, effacés avec lui",
+    "lossRepo_other": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
+    "lossRepo_many": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
+    "lossUnseen": "Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré."
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4258,7 +4271,7 @@
       "dirty_one": "{{count}} modification non commitée du dossier d’origine n’est pas ici.",
       "dirty_other": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
       "dirty_many": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
-      "detachedHead": "HEAD détachée (depuis {{branch}})",
+      "detachedHead": "HEAD détachée (depuis <code>{{branch}}</code>)",
       "noBranch": "Sans branche : pas de fusion ni de PR depuis l’app."
     },
     "state": {
@@ -4353,13 +4366,13 @@
     },
     "cleanup": {
       "action": "Nettoyer",
-      "ask": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.",
+      "ask": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Si vous la ressortez des archives, elle reprend dans le dossier principal.",
       "confirm": "Nettoyer",
       "loss_one": "{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.",
       "loss_other": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "loss_many": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "keep": "Garder",
-      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Ressortie, la conversation continue dans le dossier principal.",
+      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.",
       "done": "Worktree nettoyé.",
       "lost_one": "{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.",
       "lost_many": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
@@ -4376,7 +4389,10 @@
       "sharedDone": "« {{title}} » est archivée ; son worktree, partagé, reste ici.",
       "keepShared": "Annuler",
       "dependents": "La branche sert de départ à {{titles}} : fusionnez-la ou nettoyez-la d’abord.",
-      "regenerable": "Effacés aussi, régénérables : {{names}}."
+      "regenerable": "Effacés aussi, régénérables : {{names}}.",
+      "changed": "Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.",
+      "reread": "Relire",
+      "quoted": "« {{title}} »"
     },
     "mainDirty": {
       "title_one": "Fusion refusée : le dossier principal a une modification non commitée.",

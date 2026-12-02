@@ -62,6 +62,8 @@ export function MergeAbortConfirm({
       busy={busy}
       onRefuse={cancel}
       onAction={confirm}
+      // Revue C v3 D1 : le focus revient au bouton « Abandonner » remis à sa place.
+      returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)}
     />
   )
 }

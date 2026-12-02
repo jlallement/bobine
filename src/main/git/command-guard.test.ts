@@ -61,13 +61,11 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['gh', ['pr', 'view', branch, '--json', 'url']],
       ['gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', 't', '--body', 'b']],
       ['gh', ['pr', 'merge', '1', '--squash', '--match-head-commit', 'a'.repeat(40)]],
-      ['gh', ['api', 'repos/o/r/branches/main/protection']],
-      ['gh', ['api', '-X', 'GET', 'repos/o/r']],
+      ['gh', ['api', 'repos/{owner}/{repo}/branches/main']],
       ['gh', ['run', 'view', '--job', '1', '--log-failed']],
       ['gh', ['repo', 'view', '--json', 'squashMergeAllowed']],
       ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
-      ['glab', ['mr', 'create', '--source-branch', branch]],
-      ['glab', ['mr', 'list', '--source-branch', branch]],
+      ['glab', ['mr', 'list', `--source-branch=${branch}`, '--output', 'json']],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()

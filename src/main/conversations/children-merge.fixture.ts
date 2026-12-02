@@ -126,6 +126,7 @@ export async function setup(titles: string[], launchOrder?: number[]) {
       const files = [...text.matchAll(/^- (.+)$/gm)].map((m) => m[1] as string)
       await options.resolve(child, files)
     },
+    canLeaveWorktree: () => {},
     leaveWorktree: (id: string) => {
       const child = children.find((c) => c.id === id) as Child
       left.push(id)

@@ -297,7 +297,9 @@ jobs:
   # `BOBINE_INVARIANT_SEED=<graine> pnpm vitest run --project node worktree-invariants-1`.
   invariants:
     name: invariants des worktrees (16 graines)
-    if: github.event_name == 'schedule'
+    # Revue B v3 D9 : aussi à la main (onglet Actions, sur la branche choisie), pas seulement la
+    # nuit sur la branche par défaut.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

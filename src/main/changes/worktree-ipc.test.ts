@@ -120,6 +120,7 @@ function setup(
     ),
     worktreePaths: vi.fn(() => [{ ...target.worktree }, { ...target.worktree }]),
     leaveWorktree: vi.fn(() => target.worktree),
+    canLeaveWorktree: vi.fn(() => {}),
     prompt: vi.fn(async () => {}),
     state: vi.fn(() => ({
       activeId: 'c1',
@@ -145,13 +146,18 @@ function setup(
     }),
     workspaceOf: vi.fn((id: string) => (id === 'c2' ? '/autre/app' : target.workspace))
   }
+  // Fiche 301 : garde-fou d'avant toute suppression ; refus imposé par `options.unremovable`.
+  // Comme `Worktrees.remove`, la suppression passe d'abord par lui (revue B v3 : plus d'appel à
+  // part dans le canal, une mesure de moins).
+  const assertRemovable = vi.fn(async (_worktree: unknown, _guard?: unknown) => {
+    if (options.unremovable) throw new Error(options.unremovable)
+  })
   const worktrees = {
     dependentsOf: vi.fn(() => []),
-    remove: vi.fn(async () => {}),
-    // Fiche 301 : garde-fou d'avant toute suppression ; refus imposé par `options.unremovable`.
-    assertRemovable: vi.fn(async () => {
-      if (options.unremovable) throw new Error(options.unremovable)
-    })
+    remove: vi.fn(async (worktree: unknown, guard?: unknown) => {
+      await assertRemovable(worktree, guard)
+    }),
+    assertRemovable
   }
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
@@ -177,6 +183,7 @@ function setup(
   } as unknown as WorktreeCycleDeps
   return {
     handlers: worktreeHandlers(deps),
+    deps,
     cycle,
     conversations,
     worktrees,
@@ -356,7 +363,8 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const refused = setup({ merged: true, unremovable: '2 commits seraient perdus' })
     await expect(refused.handlers['worktree:cleanup']('c1')).rejects.toThrow('2 commits')
     expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
-    expect(refused.worktrees.remove).not.toHaveBeenCalled()
+    // Le garde-fou est celui de `remove` : il refuse avant de rien supprimer.
+    expect(refused.worktrees.assertRemovable).toHaveBeenCalled()
     expect(refused.prs.forget).not.toHaveBeenCalled()
   })
 
@@ -479,6 +487,27 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     await env.handlers['worktree:cleanup']('c1')
     expect(env.conversations.leaveWorktree).toHaveBeenCalledWith('c1')
     expect(env.worktrees.remove).not.toHaveBeenCalled()
+  })
+
+  it('revue C v3 D5 : « Archiver » d’un worktree partagé le dit à la conversation qui le garde, et en haut de la fenêtre', async () => {
+    const env = setup({ sharedBusy: true })
+    env.extra.splice(0)
+    const appNotice = vi.fn()
+    const before = env.conversations.worktreeOf
+    env.conversations.worktreeOf = vi.fn((id: string) => {
+      const found = before(id)
+      return found && id === 'c1' ? { ...found, sharedWithId: 'c3' } : found
+    }) as never
+    const handlers = worktreeHandlers({ ...env.deps, appNotice } as unknown as WorktreeCycleDeps)
+    await handlers['worktree:cleanup']('c1')
+    const message = { key: 'worktreeCycle.cleanup.sharedDone', params: { title: 'Essai' } }
+    expect(env.conversations.post).toHaveBeenCalledWith('c3', {
+      type: 'notice',
+      level: 'info',
+      message
+    })
+    expect(env.conversations.post).not.toHaveBeenCalledWith('c1', expect.anything())
+    expect(appNotice).toHaveBeenCalledWith(message)
   })
 
   it('fiche 316 : « Abandonner » transmet la confirmation de l’utilisateur', async () => {

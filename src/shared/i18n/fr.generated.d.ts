@@ -150,7 +150,7 @@ export type FrResources = {
       readonly send: 'Envoyer'
       readonly action: 'Modifier'
     }
-    readonly retryBranch: 'Réessayer dans une nouvelle branche'
+    readonly retryBranch: 'Réessayer dans une conversation à part'
     readonly copyReply: 'Copier la réponse'
     readonly thought: 'Réflexion'
     readonly plan: 'Plan'
@@ -908,6 +908,7 @@ export type FrResources = {
       readonly historyDamaged_many: 'Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).'
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
       readonly worktreeKept: '« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
+      readonly worktreeKeptRunning: '« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -955,13 +956,17 @@ export type FrResources = {
     readonly loss: {
       readonly dirty_one: '{{count}} fichier modifié non commité'
       readonly dirty_other: '{{count}} fichiers modifiés non commités'
-      readonly ahead_one: '{{count}} commit dans la branche'
-      readonly ahead_other: '{{count}} commits dans la branche'
+      readonly ahead_one: '{{count}} commit gardé nulle part ailleurs'
+      readonly ahead_other: '{{count}} commits gardés nulle part ailleurs'
       readonly dirty_many: '{{count}} fichiers modifiés non commités'
-      readonly ahead_many: '{{count}} commits dans la branche'
+      readonly ahead_many: '{{count}} commits gardés nulle part ailleurs'
       readonly ignored_one: '{{count}} élément ignoré ({{files}})'
       readonly ignored_many: '{{count}} éléments ignorés ({{files}})'
       readonly ignored_other: '{{count}} éléments ignorés ({{files}})'
+      readonly offBranch_one: '{{count}} commit hors de toute branche'
+      readonly offBranch_other: '{{count}} commits hors de toute branche'
+      readonly offBranch_many: '{{count}} commits hors de toute branche'
+      readonly regenerable: 'régénérables effacés aussi ({{names}})'
     }
     readonly title: 'Supprimer « {{title}} » ?'
     readonly fromAgent: 'Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>'
@@ -985,6 +990,7 @@ export type FrResources = {
     readonly fromAgentKeeping_one: '{{agents}} ne sait pas supprimer une session : celles de ses conversations y restent.'
     readonly fromAgentKeeping_other: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
     readonly fromAgentKeeping_many: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
+    readonly worktreeNoBranch: 'Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)'
   }
   readonly modelMenu: {
     readonly search: 'Rechercher un modèle…'
@@ -3770,6 +3776,13 @@ export type FrResources = {
     readonly lossSubmodule_one: '{{count}} commit dans le sous-module {{path}}'
     readonly lossSubmodule_other: '{{count}} commits dans le sous-module {{path}}'
     readonly lossSubmodule_many: '{{count}} commits dans le sous-module {{path}}'
+    readonly lossSubmoduleFiles_one: '{{count}} fichier modifié ou ignoré dans le sous-module {{path}}, effacé avec lui'
+    readonly lossSubmoduleFiles_other: '{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui'
+    readonly lossSubmoduleFiles_many: '{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui'
+    readonly lossRepo_one: 'Le dépôt git {{path}} (non déclaré) et son commit, effacés avec lui'
+    readonly lossRepo_other: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
+    readonly lossRepo_many: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
+    readonly lossUnseen: 'Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4099,7 +4112,7 @@ export type FrResources = {
       readonly dirty_one: '{{count}} modification non commitée du dossier d’origine n’est pas ici.'
       readonly dirty_other: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
       readonly dirty_many: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
-      readonly detachedHead: 'HEAD détachée (depuis {{branch}})'
+      readonly detachedHead: 'HEAD détachée (depuis <code>{{branch}}</code>)'
       readonly noBranch: 'Sans branche : pas de fusion ni de PR depuis l’app.'
     }
     readonly state: {
@@ -4194,13 +4207,13 @@ export type FrResources = {
     }
     readonly cleanup: {
       readonly action: 'Nettoyer'
-      readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.'
+      readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Si vous la ressortez des archives, elle reprend dans le dossier principal.'
       readonly confirm: 'Nettoyer'
       readonly loss_one: '{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.'
       readonly loss_other: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly loss_many: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly keep: 'Garder'
-      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Ressortie, la conversation continue dans le dossier principal.'
+      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.'
       readonly done: 'Worktree nettoyé.'
       readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
       readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
@@ -4218,6 +4231,9 @@ export type FrResources = {
       readonly keepShared: 'Annuler'
       readonly dependents: 'La branche sert de départ à {{titles}} : fusionnez-la ou nettoyez-la d’abord.'
       readonly regenerable: 'Effacés aussi, régénérables : {{names}}.'
+      readonly changed: 'Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.'
+      readonly reread: 'Relire'
+      readonly quoted: '« {{title}} »'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'

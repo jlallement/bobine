@@ -18,7 +18,7 @@ import type { AgentProfile } from '../agent/profiles'
 import { OPENCODE_SUBAGENT_FORMAT } from '../agent/opencode-subagents'
 import { execFileSync } from 'node:child_process'
 import { gitCommand, queuedGit } from '../git/git-queue'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { WorktreePreparation } from '../changes/worktree-setup'
 import { connectWorktreePreparation } from '../changes/worktree-setup-wiring'
 import { AgentHost } from '../agent/agent-host'
@@ -128,7 +128,7 @@ function environment(extraArgs: string[] = []) {
   ) {
     const events: ConversationEvent[] = []
     const lists: ConversationsState[] = []
-    const manager = new ConversationManager({
+    const manager: ConversationManager = new ConversationManager({
       profiles: [
         ...(options.before ?? []),
         ...(options.only ? profiles.filter((p) => options.only?.includes(p.id)) : profiles)
@@ -146,7 +146,10 @@ function environment(extraArgs: string[] = []) {
       ...(options.maxIdleTranscripts !== undefined
         ? { maxIdleTranscripts: options.maxIdleTranscripts }
         : {}),
-      worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
+      worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+        // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+        held: (): HeldWorktree[] => manager.heldWorktrees()
+      }),
       ...(options.onReleased ? { onReleased: options.onReleased } : {}),
       ...(options.keepLive ? { keepLive: options.keepLive } : {}),
       ...(options.onSettingsChanged ? { onSettingsChanged: options.onSettingsChanged } : {}),

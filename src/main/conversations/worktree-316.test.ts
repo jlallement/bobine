@@ -69,6 +69,7 @@ function app(start?: (repo: string) => string) {
   const worktrees = new Worktrees(queuedGit(gitCommand), 'git', {
     held: (): HeldWorktree[] => manager.heldWorktrees()
   })
+  const notices: { message: unknown; link?: string }[] = []
   const manager: ConversationManager = new ConversationManager({
     profiles: [profile],
     settingsFile: join(root, 'settings.json'),
@@ -79,7 +80,9 @@ function app(start?: (repo: string) => string) {
     emit: () => {},
     emitList: () => {},
     worktrees,
-    agentHome: temp('conv-316-home-')
+    agentHome: temp('conv-316-home-'),
+    // Comme l'app : les retours sans conversation où se poser vont en haut de la fenêtre.
+    appNotice: (message, link) => notices.push({ message, ...(link ? { link } : {}) })
   })
   managers.push(manager)
   const status = (id: string) => manager.view(id).snapshot?.status
@@ -87,6 +90,7 @@ function app(start?: (repo: string) => string) {
     repo,
     manager,
     worktrees,
+    notices,
     ready: (id: string) => waitFor(() => status(id) === 'ready')
   }
 }
@@ -163,7 +167,7 @@ describe('revue P1 et audit : rien de perdu sans le dire', () => {
   })
 
   it('supprimer une conversation dont le worktree a changé depuis la boîte : gardé, et c’est dit', async () => {
-    const { manager, ready } = app()
+    const { manager, ready, notices } = app()
     const view = await manager.createInWorktree(manager.state().activeId)
     const id = view.summary.id
     await ready(id)
@@ -173,8 +177,16 @@ describe('revue P1 et audit : rien de perdu sans le dire', () => {
     writeFileSync(join(view.summary.workspace, 'en-cours.ts'), 'travail\n')
     await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
     expect(existsSync(join(view.summary.workspace, 'en-cours.ts'))).toBe(true)
+    // Revue C v3 D5 : dit en haut de la fenêtre, avec le lien vers la corbeille, jamais dans une
+    // conversation sans rapport.
+    expect(notices).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({ key: 'conversations.notice.worktreeKept' }),
+        link: 'data'
+      })
+    ])
     const active = manager.view(manager.state().activeId).transcript.items
-    expect(JSON.stringify(active)).toMatch(/worktree/i)
+    expect(JSON.stringify(active)).not.toMatch(/worktreeKept/)
   })
 })
 

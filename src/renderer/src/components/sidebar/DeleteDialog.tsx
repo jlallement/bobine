@@ -1,11 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import type { LossDetail } from '@shared/worktree-cycle'
 import type { ConversationSummary, DeleteOptions, WorktreeStatusView } from '@shared/agent'
 import type { FamilyMember } from '@shared/children'
 import { focusComposer } from '../../useAside'
+import { detailLoses, lossDetailLines } from '../../worktree-loss-lines'
 import { agentsOf, familyRows } from './delete-family'
 
 /**
@@ -67,22 +66,28 @@ export function DeleteDialog({
   const safe =
     !!worktree &&
     worktree.ahead === 0 &&
+    !worktree.offBranch &&
     (worktree.missing || worktree.dirty === 0) &&
     (worktree.ignored ?? 0) === 0 &&
-    !detail?.abandoned &&
-    !detail?.prOnly &&
-    !detail?.submodules.some((m) => m.count > 0)
+    !detailLoses(detail)
   const remove = removeWorktree ?? safe
   const losses = worktree
     ? [
         worktree.dirty > 0 && t('deleteDialog.loss.dirty', { count: worktree.dirty }),
+        // Revue C v3 D4 : gardés nulle part ailleurs, et à part ceux hors de toute branche.
         worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead }),
+        !!worktree.offBranch && t('deleteDialog.loss.offBranch', { count: worktree.offBranch }),
         (worktree.ignored ?? 0) > 0 &&
           t('deleteDialog.loss.ignored', {
             count: worktree.ignored ?? 0,
             files: shortNames(worktree.ignoredNames ?? [])
           }),
-        ...lossDetailLines(detail, t)
+        // Dans la phrase de la boîte : sans majuscule ni point (revue C v3, captures).
+        ...lossDetailLines(detail, t).map((line) =>
+          line.id === 'regenerable'
+            ? t('deleteDialog.loss.regenerable', { names: shortNames(detail?.regenerable ?? []) })
+            : line.text
+        )
       ].filter(Boolean)
     : []
   // Chaque conversation supprimée l'est chez son propre agent (fiche 228).
@@ -160,12 +165,17 @@ export function DeleteDialog({
                 data-testid="delete-worktree"
               />
               <span>
-                <Trans
-                  t={t}
-                  i18nKey="deleteDialog.worktree"
-                  values={{ branch: conversation.branch }}
-                  components={{ code: <code /> }}
-                />
+                {worktree?.branchGone ? (
+                  // Revue C v3 D4 : renommée par l'agent, la branche de Bobine n'existe plus.
+                  t('deleteDialog.worktreeNoBranch')
+                ) : (
+                  <Trans
+                    t={t}
+                    i18nKey="deleteDialog.worktree"
+                    values={{ branch: conversation.branch }}
+                    components={{ code: <code /> }}
+                  />
+                )}
                 {losses.length > 0 && (
                   <span className="worktree-loss-inline" data-testid="delete-worktree-losses">
                     {' '}
@@ -270,16 +280,4 @@ function FamilyOption({
 /** Les premiers noms, tels quels (revue C, M1). */
 function shortNames(names: readonly string[]): string {
   return names.length > 3 ? `${names.slice(0, 3).join(', ')}…` : names.join(', ')
-}
-
-/** Le reste de ce qui serait perdu (fiche 316) : commits abandonnés, de la PR, des sous-modules. */
-function lossDetailLines(detail: LossDetail | undefined, t: TFunction): string[] {
-  if (!detail) return []
-  return [
-    ...(detail.abandoned > 0 ? [t('worktrees.lossAbandoned', { count: detail.abandoned })] : []),
-    ...(detail.prOnly > 0 ? [t('worktrees.lossPrOnly', { count: detail.prOnly })] : []),
-    ...detail.submodules
-      .filter((m) => m.count > 0)
-      .map((m) => t('worktrees.lossSubmodule', { count: m.count, path: m.path }))
-  ]
 }

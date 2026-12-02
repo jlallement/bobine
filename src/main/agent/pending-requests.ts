@@ -14,7 +14,7 @@ import type {
 } from '../../shared/acp-sdk.mts'
 import type { AgentEvent, ElicitationAnswer, ElicitationPrompt } from '@shared/agent'
 import { validateElicitationContent } from '@shared/elicitation'
-import type { PermissionRisk } from '@shared/permissions'
+import { rememberableTool, type PermissionRisk } from '@shared/permissions'
 import { safeUrl } from './process-utils'
 import { elicitationPrompt } from './announced'
 import { t } from 'i18next'
@@ -171,6 +171,22 @@ export class PendingRequests {
     if (!pending) return undefined
     const option = pending.options.find((o) => o.optionId === optionId)
     return { toolCall: pending.toolCall, risks: pending.risks, ...(option ? { option } : {}) }
+  }
+
+  /**
+   * Réponse de l'utilisateur (`respondPermission`) ; « Toujours autoriser » sur un outil sans effet
+   * sur les fichiers est retenu pour les prochaines conversations (`remembered`) — l'agent, lui, ne
+   * le garde que pour la tâche. Jamais une carte à risque.
+   */
+  respondAndRemember(
+    requestId: string,
+    optionId: string | null,
+    remembered: { add(title: string): void } | undefined
+  ): void {
+    const choice = this.permissionChoice(requestId, optionId)
+    this.respondPermission(requestId, optionId)
+    const title = choice && choice.risks.length === 0 && rememberableTool(choice.toolCall)
+    if (title && choice.option?.kind === 'allow_always') remembered?.add(title)
   }
 
   /** Réponse de l'utilisateur à une demande de permission (`null` = annuler). */

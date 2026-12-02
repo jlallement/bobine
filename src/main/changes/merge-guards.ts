@@ -5,7 +5,7 @@
  * - « Abandonner » une fusion dont la résolution a commencé (un fichier de la fusion écrit après
  *   son arrêt, ou une résolution confiée à l'agent) demande une confirmation.
  */
-import { statSync } from 'node:fs'
+import { lstatSync, statSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { t } from 'i18next'
 import type { GitIn } from './conflict-sides'
@@ -17,14 +17,20 @@ const zPaths = (buffer: Buffer) => buffer.toString('utf8').split('\0').filter(Bo
 
 /**
  * Chemins que l'avance de `from` à `to` écrirait et qui sont des fichiers ignorés présents dans le
- * dossier de `git` : la fusion les écraserait.
+ * dossier de `git` : la fusion les écraserait. Revue A v3 (P1, P1b) : aussi un fichier ignoré qui
+ * porte le nom d'un **dossier** que la fusion crée (`data` pour `data/x.txt`), et, dans l'autre
+ * sens, un dossier ignoré à la place d'un fichier de la fusion (ses éléments ignorés).
  */
 export async function ignoredInTheWay(git: GitIn, from: string, to: string): Promise<string[]> {
   // Illisible : la fusion est refusée (revue B, P2-1), jamais « rien sur le chemin ».
   const diff = await git.run(['diff', '--name-only', '-z', '--no-renames', from, to])
   if (diff.code !== 0) throw new Error(t('worktrees.gitFailed', { command: 'diff' }))
-  const paths = zPaths(diff.stdout)
-  if (paths.length === 0) return []
+  const written = zPaths(diff.stdout)
+  if (written.length === 0) return []
+  const top = await git.run(['rev-parse', '--show-toplevel'])
+  if (top.code !== 0) throw new Error(t('worktrees.gitFailed', { command: 'rev-parse' }))
+  const root = top.stdout.toString('utf8').trim()
+  const paths = [...new Set([...written, ...blockingParents(root, written)])]
   const ignored = await git.run([
     '--literal-pathspecs',
     'ls-files',
@@ -69,4 +75,26 @@ export async function resolutionStarted(git: GitIn): Promise<boolean> {
     if (at === undefined || at > stopped) return true
   }
   return false
+}
+
+/**
+ * Dossiers parents des chemins écrits qui existent sur le disque sans être des dossiers (fichier,
+ * lien) : la fusion devrait les remplacer par un dossier. Suivis ou non, `ls-files --ignored` dit
+ * ensuite lesquels sont des fichiers ignorés (un fichier non suivi et non ignoré, git refuse seul).
+ */
+function blockingParents(root: string, written: readonly string[]): string[] {
+  const found = new Set<string>()
+  for (const path of written) {
+    const parts = path.split('/')
+    for (let n = 1; n < parts.length; n++) {
+      const parent = parts.slice(0, n).join('/')
+      if (found.has(parent)) continue
+      try {
+        if (!lstatSync(join(root, parent)).isDirectory()) found.add(parent)
+      } catch {
+        // Absent : rien sur le chemin à ce niveau.
+      }
+    }
+  }
+  return [...found]
 }

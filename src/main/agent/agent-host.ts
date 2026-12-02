@@ -3,7 +3,6 @@
  * N'importe pas `electron` : testable sous Vitest contre l'agent factice.
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { homedir } from 'node:os'
 import { client, methods, ndJsonStream } from '../../shared/acp-sdk.mts'
 import type {
   ClientConnection,
@@ -14,8 +13,7 @@ import type {
   RequestPermissionResponse,
   SessionConfigOption,
   SessionModeState,
-  SessionNotification,
-  SessionUpdate
+  SessionNotification
 } from '../../shared/acp-sdk.mts'
 import type {
   AgentBlocker,
@@ -29,15 +27,13 @@ import type {
 } from '@shared/agent'
 import type { PromptAttachment, PromptCapabilities } from '@shared/attachments'
 import type { Handover } from '@shared/handover'
-import { rememberableTool } from '@shared/permissions'
 import { appToolsServers } from '../mcp/tools'
 import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
-import type { ChildSession, SubagentStream } from './adapters'
 import { launchAgent, launchInputs, turnErrorMessage, type AgentProcess } from './agent-process'
 import { agentInfo } from './agent-info'
-import { AppToolsBridge } from './app-tools-bridge'
+import { AppToolsBridge, bridgeOptions } from './app-tools-bridge'
 import { AppToolsEndpoint } from './app-tools-endpoint'
 import { announcementOf } from './capabilities'
 import { AgentIncompatible, refuseIncompatible } from './version-check'
@@ -51,15 +47,20 @@ import {
 } from './initial-controls'
 import { MessageQueue } from './message-queue'
 import { PendingRequests } from './pending-requests'
-import { askReadOnly, automaticAnswer, hostRules, withKnownLocations } from './permission-answers'
-import { permissionRisks } from './permission-risk'
+import { answerPermission } from './permission-answers'
 import { errorMessage, isDirectory, killTree, race, settleNotifications } from './process-utils'
 import { exitedWithin, StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
-import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
-import { routeUpdate, speaks } from './session-updates'
+import {
+  authBlocker,
+  buildControls,
+  MODE_CONTROL_ID,
+  sessionChoices,
+  validControl
+} from './session-controls'
+import { childUpdateEvent, routeUpdate, speaks } from './session-updates'
 import { SessionCost } from './session-cost'
 import { ReplayBuffer } from './replay-buffer'
 import { SubagentTracker, subagentTrackerOptions } from './subagent-tracker'
@@ -205,22 +206,16 @@ export class AgentHost {
     this.subagents = new SubagentTracker(
       subagentTrackerOptions(options, this.cost.subagentOptions(), () => this.is('busy'))
     )
-    this.appTools = new AppToolsBridge({
-      workspace: options.workspace,
-      conversationId: options.conversationId,
-      toolModules: options.toolModules,
-      confirmAppTools: options.confirmAppTools,
-      askUserWaitMs: options.askUserWaitMs,
-      emit: options.emit,
-      requests: this.requests,
-      connected: () => this.connection !== undefined,
-      tellAgent: (text) => {
-        this.lateAnswers.push(text)
-        this.flushLateAnswer()
-      },
-      ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
-      readOnly: !!options.readOnly
-    })
+    this.appTools = new AppToolsBridge(
+      bridgeOptions(options, {
+        requests: this.requests,
+        connected: () => this.connection !== undefined,
+        tellAgent: (text) => {
+          this.lateAnswers.push(text)
+          this.flushLateAnswer()
+        }
+      })
+    )
     this.appEndpoint = new AppToolsEndpoint({
       bridge: this.appTools,
       server: options.toolServer,
@@ -312,11 +307,7 @@ export class AgentHost {
     id: string,
     value: ControlValue
   ): Promise<void> {
-    const control = this.snapshot().controls.find((c) => c.id === id)
-    if (!control) throw new Error(t('agentHost.control.unknown', { id }))
-    if (!isValidValue(control, value)) {
-      throw new Error(t('agentHost.control.badValue', { name: control.name, value: String(value) }))
-    }
+    const control = validControl(this.snapshot().controls, id, value)
     const fromModes = id === MODE_CONTROL_ID && !this.configOptions?.some((o) => o.id === id)
     // État mis à jour par la réponse, même arrivée après le délai (même agent, même session).
     const current = () => this.connection === connection && this.sessionId === sessionId
@@ -758,12 +749,7 @@ export class AgentHost {
 
   /** Réponse de l'utilisateur à une demande de permission (`null` = annuler). */
   respondPermission(requestId: string, optionId: string | null): void {
-    const choice = this.requests.permissionChoice(requestId, optionId)
-    this.requests.respondPermission(requestId, optionId)
-    // « Toujours autoriser » sur un outil sans effet sur les fichiers : retenu pour les prochaines
-    // conversations (l'agent, lui, ne le garde que pour la tâche). Jamais une carte à risque.
-    const title = choice && choice.risks.length === 0 && rememberableTool(choice.toolCall)
-    if (title && choice.option?.kind === 'allow_always') this.options.rememberedTools?.add(title)
+    this.requests.respondAndRemember(requestId, optionId, this.options.rememberedTools)
   }
 
   /** Réponse de l'utilisateur à un formulaire ou une page demandés par l'agent. */
@@ -772,15 +758,9 @@ export class AgentHost {
   }
 
   /**
-   * Arrête l'agent sans émettre d'erreur. `forGood` (fermeture de l'app, `stopAll`) : plus aucun
-   * lancement ensuite. Sans cela, un démarrage en cours rendait la main comme réussi à qui
-   * l'attendait, et son envoi suivant relançait l'agent : un processus né après la fermeture, qui
-   * faisait encore son tour (CI Windows du 2026-11-21, `children-review`).
-   */
-  /**
    * Arrête l'agent et attend que son processus soit vraiment parti (au plus `timeoutMs`) : un agent
    * qui écrit encore ne doit pas écrire après qu'on a compté ce qu'une suppression emporterait
-   * (fiche 316, revue B, P3-1). Rend `false` si le délai est passé.
+   * (fiche 316, revue B, P3-1). Rend `false` si le délai est passé : rien n'est alors supprimé.
    */
   stopAndWait(timeoutMs = 5000): Promise<boolean> {
     const child = this.child
@@ -788,6 +768,12 @@ export class AgentHost {
     return exitedWithin(child, timeoutMs)
   }
 
+  /**
+   * Arrête l'agent sans émettre d'erreur. `forGood` (fermeture de l'app, `stopAll`) : plus aucun
+   * lancement ensuite. Sans cela, un démarrage en cours rendait la main comme réussi à qui
+   * l'attendait, et son envoi suivant relançait l'agent : un processus né après la fermeture, qui
+   * faisait encore son tour (CI Windows du 2026-11-21, `children-review`).
+   */
   stop({ forGood = false } = {}): void {
     if (forGood) this.closed = true
     const { child, connection } = this
@@ -812,57 +798,17 @@ export class AgentHost {
     if (this.status !== 'idle') this.setStatus('idle')
   }
 
-  /**
-   * Mise à jour d'un sous-agent : sous sa carte quand on la connaît ; sinon ses outils restent
-   * visibles dans le fil (titrés « <tâche> : <outil> » par l'agent), et son texte, qui n'est pas
-   * celui de la conversation, est écarté.
-   */
-  private routeChildUpdate(
-    stream: SubagentStream,
-    child: ChildSession,
-    update: SessionUpdate
-  ): void {
-    const toolCallId = this.replaying ? undefined : this.subagents.cardFor(child)
-    if (toolCallId) {
-      this.options.emit({
-        type: 'subagent-update',
-        toolCallId,
-        update: stream.forCard(update, child)
-      })
-      return
-    }
-    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
-      this.options.emit({ type: 'update', update })
-    }
-  }
-
-  /**
-   * Demande d'autorisation de l'agent : accordée d'office pour les outils de l'app qui n'agissent
-   * que dans l'app et pour les outils « toujours autorisés » ; sinon posée à l'utilisateur.
-   */
+  /** Demande d'autorisation de l'agent (`answerPermission`, `permission-answers.ts`). */
   private onPermissionRequest(
     params: RequestPermissionRequest,
     signal?: AbortSignal
   ): RequestPermissionResponse | Promise<RequestPermissionResponse> {
-    // Écriture hors du dossier, droits d'administrateur… : dits sur la carte (fiche 211).
-    const place = { workspace: this.options.workspace, home: homedir() }
-    // Genre retenu des mises à jour de l'outil : une demande peut venir sans `kind` (relecture 223).
-    const toolCall = this.updates.permission(params.toolCall)
-    const known = this.updates.knownLocations(toolCall.toolCallId)
-    const automatic = automaticAnswer(
-      { ...params, toolCall },
-      {
-        ...hostRules(this.options, known),
-        autoAllowed: (call) => this.appTools.autoAllowed(call),
-        place
-      }
-    )
-    if (automatic) return automatic
-    // Emplacements du `tool_call` aussi (Bob 2.1.0 n'en met pas dans la demande) : une écriture
-    // d'une discussion reposée pour un lien physique dit pourquoi (fiche 230).
-    const risks = permissionRisks(withKnownLocations(toolCall, known), place)
-    const ask = (asked: RequestPermissionRequest) => this.requests.permission(asked, risks, signal)
-    return askReadOnly({ ...params, toolCall }, !!this.options.readOnly, ask)
+    return answerPermission(params, {
+      options: this.options,
+      updates: this.updates,
+      autoAllowed: (call) => this.appTools.autoAllowed(call),
+      ask: (asked, risks) => this.requests.permission(asked, risks, signal)
+    })
   }
 
   /**
@@ -899,7 +845,11 @@ export class AgentHost {
         this.emitSnapshot()
         return
       case 'subagent':
-        this.routeChildUpdate(route.stream, route.child, update)
+        {
+          const card = this.replaying ? undefined : this.subagents.cardFor(route.child)
+          const event = childUpdateEvent(route.stream, route.child, update, card)
+          if (event) this.options.emit(event)
+        }
         return
       case 'thread':
         if (route.mode !== undefined && this.modes) {
@@ -1275,21 +1225,10 @@ export class AgentHost {
 
   /** Lance la connexion proposée par l'agent (ex. SSO de Bob), puis réessaie d'ouvrir la session. */
   async authenticate(methodId: string): Promise<void> {
-    const { connection, child, failed, blocker } = this
-    if (
-      this.status !== 'needs-action' ||
-      blocker?.kind !== 'auth' ||
-      !connection ||
-      !child ||
-      !failed
-    ) {
-      throw new Error(t('agentHost.auth.none'))
-    }
-    const method = blocker.methods.find((m) => m.id === methodId)
-    if (!method) throw new Error(t('agentHost.auth.unknownMethod', { method: methodId }))
-    // Connexion dans un terminal : jamais par `authenticate` (elle n'y ferait rien).
-    if (method.step) throw new Error(t('agentHost.auth.inTerminal'))
-    if (blocker.authenticating) return
+    const { connection, child, failed } = this
+    const live = this.status === 'needs-action' && !!connection && !!child && !!failed
+    const blocker = authBlocker(live ? this.blocker : undefined, methodId)
+    if (!connection || !child || !failed || blocker.authenticating) return
     this.blocker = { ...blocker, authenticating: true, error: undefined }
     this.emitSnapshot()
     try {
@@ -1354,9 +1293,7 @@ export class AgentHost {
    */
   async trustForSession(): Promise<void> {
     const flag = this.options.profile.trust?.flag
-    if (this.blocker?.kind !== 'trust' || !flag) {
-      throw new Error(t('agentHost.noSessionTrust'))
-    }
+    if (this.blocker?.kind !== 'trust' || !flag) throw new Error(t('agentHost.noSessionTrust'))
     this.extraArgs = [flag]
     await this.restart()
   }

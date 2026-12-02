@@ -5,7 +5,13 @@
  * les 16 avec `BOBINE_INVARIANTS=all`, la nuit et avant un tag).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isolatedGit, playSeed, seedsFor, type Outcome } from './worktree-invariants.harness'
+import {
+  isolatedGit,
+  notExercised,
+  playSeed,
+  seedsFor,
+  type Outcome
+} from './worktree-invariants.harness'
 
 const STEPS = 45
 const outcomes: Outcome[] = []
@@ -13,16 +19,15 @@ beforeAll(() => {
   isolatedGit()
 })
 afterAll(() => {
-  // Pas vert à vide : des opérations de Bobine ont vraiment eu lieu.
-  const done = outcomes.reduce(
-    (sum, o) => sum + Object.values(o.done).reduce((a, b) => a + b, 0),
-    0
-  )
-  if (outcomes.length > 0) expect(done).toBeGreaterThan(0)
+  // Pas vert à vide : des opérations de Bobine, dont des suppressions, ont vraiment réussi.
+  expect(notExercised(outcomes)).toBeUndefined()
 })
 
 describe('invariants de git au hasard (fiche 316), part 2', () => {
-  for (const seed of seedsFor(1)) {
+  const seeds = seedsFor(1)
+  // `BOBINE_INVARIANT_SEED` rejoue une graine dans la part 1 : les autres parts n'ont rien à jouer.
+  if (seeds.length === 0) it.skip('aucune graine pour cette part', () => {})
+  for (const seed of seeds) {
     it(`graine ${seed} : ${STEPS} tirages, rien de perdu ni d’effacé au distant sans annonce`, async () => {
       const outcome = await playSeed(seed, STEPS)
       outcomes.push(outcome)

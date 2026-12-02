@@ -15,7 +15,7 @@ import { lastRoundtable, type RoundtableChoice, type RoundtableItem } from '@sha
 import type { TranscriptItem } from '@shared/transcript'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import type { ChildConversations } from '../conversations/children'
 import { setupChildren } from '../conversations/children-setup'
 import { ConversationManager } from '../conversations/manager'
@@ -117,7 +117,7 @@ export async function roundtableEnv(options: EnvOptions = {}) {
   // Serveur MCP de l'app : la mère reçoit ses outils, un participant aucun.
   const toolServer = new AppToolServer()
   await toolServer.start()
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [
       mock(
         'lead',
@@ -138,7 +138,10 @@ export async function roundtableEnv(options: EnvOptions = {}) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] }),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const children = setupChildren(manager, {})

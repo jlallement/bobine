@@ -397,3 +397,37 @@ describe('Réglages › Données : restaurer (fiche 197)', () => {
     expect(within(screen.getByTestId('settings')).getByTestId('settings-restore')).toBeTruthy()
   })
 })
+
+describe('Réglages › Données : worktree orphelin (fiche 316, revue C v3 D1)', () => {
+  it('Échap ferme la question de l’orphelin, pas les réglages, et rend le focus à « Nettoyer »', async () => {
+    const api = window.api.worktree
+    window.api.worktree = {
+      ...api,
+      orphans: async () => [
+        {
+          root: '/repo',
+          path: '/repo/.worktrees/o',
+          branch: 'bobine/o',
+          dirty: 1,
+          ahead: 0,
+          ignored: 0,
+          print: 'abcdef12'
+        }
+      ],
+      onOrphansChanged: () => () => {}
+    } as unknown as Window['api']['worktree']
+    try {
+      const onOpenChange = vi.fn()
+      render(<Harness initial="data" onOpenChange={onOpenChange} />)
+      fireEvent.click(await screen.findByTestId('orphans-clean'))
+      const keep = screen.getByTestId('orphans-confirm-keep')
+      expect(document.activeElement).toBe(keep)
+      fireEvent.keyDown(keep, { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByTestId('orphans-confirm')).toBeNull())
+      expect(onOpenChange).not.toHaveBeenCalled()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('orphans-clean')))
+    } finally {
+      window.api.worktree = api
+    }
+  })
+})

@@ -1,11 +1,15 @@
 /**
- * Barrière à l'exécution (fiche 316, ADR-0083 et ADR-0084, revue A D7) : avant que l'app lance
- * `git`, `gh` ou `glab`, la commande est vérifiée. Rien ne peut supprimer, forcer ou réécrire une
- * référence d'un dépôt distant, quelle que soit la façon dont la commande a été construite.
- * - git : `push` seulement sous la forme `push -u <distant> <branche de Bobine>` (`pushBranch`),
- *   jamais `send-pack`, jamais d'alias passé par `-c alias.*` ;
- * - gh, glab : une liste blanche de sous-commandes et d'options ; `api` en lecture seule (GET).
- * Une commande refusée lève `CommandRefused` sans rien lancer.
+ * Barrière à l'exécution (fiche 316, ADR-0083 et ADR-0084, revues A v2 D7 et v3 B1, B2) : avant
+ * que l'app lance `git`, `gh` ou `glab`, la commande est comparée à ce que l'app lance vraiment.
+ * C'est une **liste blanche** : tout ce qui n'y est pas est refusé.
+ * - git : options globales connues (`-C`, `--no-optional-locks`, `--literal-pathspecs`, `-c` pour
+ *   quelques clés), sous-commandes que l'app lance ; `push` seulement `push -u <distant> <branche
+ *   de Bobine>` (`pushBranch`), `fetch` seulement d'un commit, `config` en lecture,
+ *   `submodule status`, `remote` en lecture ; jamais un programme `git-<commande>` direct.
+ * - gh, glab : les formes exactes que l'app lance (comme `pushBranch`) ; une option courte
+ *   groupée ou inconnue est refusée.
+ * Une commande refusée lève `CommandRefused` sans rien lancer. Ce que la barrière ne garde pas
+ * (ADR-0084) : les commandes de préparation d'un worktree (`sh -c`) et tout ce que lance l'agent.
  */
 import { basename } from 'node:path'
 import type { Run } from '../simulator/run'
@@ -16,6 +20,7 @@ export class CommandRefused extends Error {}
 const OWN_BRANCH = /^(bobine|bob)\/[A-Za-z0-9._/-]+$/
 /** Nom d'un dépôt distant : jamais une option, une URL forcée ou un chemin `.`. */
 const REMOTE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
+const SHA = /^[0-9a-f]{40,64}$/
 
 /** La seule poussée que l'app lance : la branche de Bobine, avec suivi, sans force. */
 export function pushBranch(remote: string, branch: string): string[] {
@@ -24,86 +29,169 @@ export function pushBranch(remote: string, branch: string): string[] {
   return args
 }
 
-/** Options globales de git qui prennent une valeur (`git -C dir`, `git -c clé=valeur`). */
-const VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path'])
+/**
+ * Clés `-c` permises et leurs valeurs : lecture des chemins (`core.quotePath`), identité d'un
+ * commit, et les deux réglages que le lanceur impose (`HARDENED`). Toute autre clé est refusée
+ * (`alias.*`, `include.*`, `includeIf.*`, `core.hooksPath`, `core.sshCommand`…).
+ */
+const CONFIG_KEYS: Record<string, RegExp> = {
+  'core.quotepath': /^(false|true)$/i,
+  'user.name': /^[^\n]*$/,
+  'user.email': /^[^\n]*$/,
+  'core.fsmonitor': /^false$/i,
+  'help.autocorrect': /^(0|false|never)$/i
+}
+
+type Rule = true | ((rest: readonly string[]) => boolean)
+
+/** Sous-commandes que l'app lance ; `true` : toutes leurs formes (elles n'écrivent qu'en local). */
+const GIT_COMMANDS: Record<string, Rule> = {
+  add: true,
+  branch: true,
+  'cat-file': true,
+  'check-ignore': true,
+  checkout: true,
+  commit: true,
+  'commit-tree': true,
+  diff: true,
+  'diff-tree': true,
+  'for-each-ref': true,
+  'hash-object': true,
+  'ls-files': true,
+  log: true,
+  merge: true,
+  'merge-base': true,
+  reset: true,
+  'rev-list': true,
+  'rev-parse': true,
+  rm: true,
+  show: true,
+  'show-ref': true,
+  stash: true,
+  status: true,
+  'symbolic-ref': true,
+  'update-ref': true,
+  worktree: true,
+  // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
+  push: (rest) => {
+    const [flag, remote = '', branch = '', ...more] = rest
+    return (
+      flag === '-u' &&
+      more.length === 0 &&
+      REMOTE.test(remote) &&
+      OWN_BRANCH.test(branch) &&
+      !/\.\.|[:+]/.test(branch)
+    )
+  },
+  fetch: (rest) => {
+    const options = rest.filter((arg) => arg.startsWith('-'))
+    const values = rest.filter((arg) => !arg.startsWith('-'))
+    return (
+      options.every((arg) => arg === '--quiet' || arg === '--no-tags') &&
+      values.length === 2 &&
+      REMOTE.test(values[0] ?? '') &&
+      SHA.test(values[1] ?? '')
+    )
+  },
+  config: (rest) => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(rest[0] ?? ''),
+  submodule: (rest) => rest[0] === 'status',
+  remote: (rest) =>
+    rest.length === 0 ||
+    (rest.length === 1 && rest[0] === '-v') ||
+    (rest[0] === 'get-url' && rest.length === 2 && REMOTE.test(rest[1] ?? ''))
+}
 
 function assertGit(args: readonly string[]): void {
   let i = 0
   for (; i < args.length; i++) {
     const arg = args[i] ?? ''
-    if (arg === '-c' || arg.startsWith('-c')) {
-      const value = arg === '-c' ? (args[i + 1] ?? '') : arg.slice(2)
-      if (/^\s*alias\./i.test(value)) refuse('git -c alias.*')
-    }
-    if (arg.startsWith('--config-env')) refuse('git --config-env')
-    if (VALUED.has(arg)) {
+    if (!arg.startsWith('-')) break
+    if (arg === '--no-optional-locks' || arg === '--literal-pathspecs') continue
+    if (arg === '--version' && args.length === 1) return
+    if (arg === '-C') {
       i++
       continue
     }
-    if (!arg.startsWith('-')) break
+    if (arg === '-c') {
+      assertConfigPair(args[++i] ?? '')
+      continue
+    }
+    // `--attr-source`, `--config-env`, `--exec-path`, `-cclé=…` collé… : inconnu, refusé.
+    refuse(`git ${arg}`)
   }
   const command = args[i] ?? ''
   const rest = args.slice(i + 1)
-  if (command === 'send-pack' || command === 'http-push' || command === 'receive-pack') {
-    refuse(`git ${command}`)
-  }
-  if (command === 'push') {
-    const [flag, remote = '', branch = '', ...more] = rest
-    if (flag !== '-u' || more.length > 0 || !REMOTE.test(remote) || !OWN_BRANCH.test(branch)) {
-      refuse(`git push ${rest.join(' ')}`)
-    }
-    if (branch.includes('..') || branch.includes(':') || branch.includes('+')) {
-      refuse(`git push ${rest.join(' ')}`)
-    }
-  }
-  if (command === 'remote' && ['remove', 'rm', 'prune', 'set-url'].includes(rest[0] ?? '')) {
-    refuse(`git remote ${rest[0]}`)
-  }
+  const rule = Object.hasOwn(GIT_COMMANDS, command) ? GIT_COMMANDS[command] : undefined
+  if (!rule || (rule !== true && !rule(rest))) refuse(`git ${[command, ...rest].join(' ')}`)
 }
 
-/** Sous-commandes de `gh` que l'app lance, et leurs options interdites. */
-const GH: Record<string, { allowed: readonly string[]; forbidden?: RegExp }> = {
-  auth: { allowed: ['status'] },
-  pr: {
-    allowed: ['create', 'view', 'list', 'merge', 'checks'],
-    forbidden: /^(-d|--delete-branch|--admin|--auto)(=|$)/
-  },
-  run: { allowed: ['view', 'list'] },
-  repo: { allowed: ['view'] }
+function assertConfigPair(pair: string): void {
+  const at = pair.indexOf('=')
+  const key = (at < 0 ? pair : pair.slice(0, at)).trim().toLowerCase()
+  const allowed = Object.hasOwn(CONFIG_KEYS, key) ? CONFIG_KEYS[key] : undefined
+  if (at < 0 || !allowed || !allowed.test(pair.slice(at + 1))) refuse(`git -c ${pair}`)
 }
 
-/** Sous-commandes de `glab` que l'app lance, et leurs options interdites. */
-const GLAB: Record<string, { allowed: readonly string[]; forbidden?: RegExp }> = {
-  auth: { allowed: ['status'] },
-  mr: {
-    allowed: ['create', 'list', 'view'],
-    forbidden: /^(-d|--remove-source-branch|--squash-before-merge|--auto-merge)(=|$)/
+/** Une pièce d'une forme : un mot exact, une valeur qui suit un motif, ou une suite facultative. */
+type Piece = string | RegExp | { optional: readonly Piece[] }
+
+/** Une valeur libre (titre, description) : elle suit toujours son option, jamais interprétée. */
+const VALUE = /^[\s\S]*$/
+const BRANCH = /^[^\s-][^\s]*$/
+const HOST = /^[A-Za-z0-9.-]+(:\d+)?$/
+const FIELDS = /^[A-Za-z,]+$/
+
+/** Les formes de `gh` que l'app lance (fiches 110, 176, 316), et rien d'autre. */
+const GH_FORMS: readonly (readonly Piece[])[] = [
+  ['auth', 'status', { optional: ['--hostname', HOST] }],
+  ['pr', 'create', '--base', BRANCH, '--head', BRANCH, '--title', VALUE, '--body', VALUE],
+  ['pr', 'view', BRANCH, '--json', FIELDS, { optional: ['--jq', '.url'] }],
+  ['pr', 'merge', /^\d+$/, /^--(merge|squash|rebase)$/, '--match-head-commit', SHA],
+  ['run', 'view', '--job', /^\d+$/, '--log-failed'],
+  ['repo', 'view', '--json', FIELDS],
+  // Lecture seule (GET par défaut, sans champ) : protection et règles de la branche de base.
+  ['api', /^repos\/\{owner\}\/\{repo\}\/(rules\/)?branches\/[^\s?#]+$/]
+]
+
+/** Les formes de `glab` que l'app lance (fiche 189). */
+const GLAB_FORMS: readonly (readonly Piece[])[] = [
+  ['auth', 'status', '--hostname', HOST],
+  [
+    'mr',
+    'create',
+    { optional: [/^--repo=\S+$/] },
+    /^--source-branch=\S+$/,
+    /^--target-branch=\S+$/,
+    /^--title=[\s\S]*$/,
+    '--description-file',
+    '-',
+    '--yes'
+  ],
+  ['mr', 'list', { optional: [/^--repo=\S+$/] }, /^--source-branch=\S+$/, '--output', 'json']
+]
+
+/** `args` suit-elle exactement la forme ? */
+function fits(args: readonly string[], form: readonly Piece[]): boolean {
+  const go = (a: number, f: number): boolean => {
+    if (f === form.length) return a === args.length
+    const piece = form[f]
+    if (piece === undefined) return false
+    if (typeof piece === 'object' && 'optional' in piece) {
+      const length = piece.optional.length
+      const taken = fits(args.slice(a, a + length), piece.optional) && go(a + length, f + 1)
+      return taken || go(a, f + 1)
+    }
+    const arg = args[a]
+    if (arg === undefined) return false
+    const ok = typeof piece === 'string' ? arg === piece : piece.test(arg)
+    return ok && go(a + 1, f + 1)
   }
+  return go(0, 0)
 }
 
 function assertForge(tool: 'gh' | 'glab', args: readonly string[]): void {
-  const [command = '', sub = '', ...rest] = args
-  if (command === 'api') {
-    // Lecture seule : aucun champ envoyé, et une méthode, si elle est donnée, GET.
-    for (let i = 1; i < args.length; i++) {
-      const arg = args[i] ?? ''
-      if (/^(-f|-F|--field|--raw-field|--input)(=|$)|^-[fF]./.test(arg))
-        refuse(`${tool} api ${arg}`)
-      if (arg === '-X' || arg === '--method') {
-        if (!/^GET$/i.test(args[i + 1] ?? '')) refuse(`${tool} api ${arg} ${args[i + 1] ?? ''}`)
-        i++
-      } else if (/^(-X|--method=)/.test(arg) && !/^(-X|--method=)GET$/i.test(arg)) {
-        refuse(`${tool} api ${arg}`)
-      }
-    }
-    return
-  }
-  const table = tool === 'gh' ? GH : GLAB
-  const entry = table[command]
-  if (!entry || !entry.allowed.includes(sub)) refuse(`${tool} ${command} ${sub}`)
-  if (entry.forbidden && rest.some((arg) => entry.forbidden?.test(arg))) {
-    refuse(`${tool} ${command} ${sub} ${rest.join(' ')}`)
-  }
+  const forms = tool === 'gh' ? GH_FORMS : GLAB_FORMS
+  if (!forms.some((form) => fits(args, form))) refuse(`${tool} ${args.join(' ')}`)
 }
 
 function refuse(what: string): never {
@@ -117,6 +205,8 @@ export function assertAllowed(file: string, args: readonly string[]): void {
   const name = basename(file)
     .toLowerCase()
     .replace(/\.(exe|cmd)$/, '')
+  // `git-push`, `git-receive-pack`… lancés directement : jamais.
+  if (name.startsWith('git-')) refuse(name)
   if (name === 'git') assertGit(args)
   else if (name === 'gh') assertForge('gh', args)
   else if (name === 'glab') assertForge('glab', args)
@@ -128,4 +218,24 @@ export function guarded(run: Run): Run {
     assertAllowed(file, args)
     return run(file, args, options)
   }
+}
+
+/**
+ * Réglages imposés à chaque git de l'app, devant la commande (revue A v3, B1) : pas de commande
+ * corrigée d'office (`help.autocorrect`), pas de programme de surveillance lancé par un simple
+ * `status` (`core.fsmonitor`, réglable par l'agent dans le dépôt).
+ */
+export const HARDENED: readonly string[] = [
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'help.autocorrect=0'
+]
+
+/** Le lanceur de git de l'app : réglages imposés devant chaque commande git (après la barrière). */
+export function hardenedGit(run: Run, isGit: (file: string) => boolean): Run {
+  return (file, args, options) =>
+    isGit(file) && !(args.length === 1 && args[0] === '--version')
+      ? run(file, [...HARDENED, ...args], options)
+      : run(file, args, options)
 }

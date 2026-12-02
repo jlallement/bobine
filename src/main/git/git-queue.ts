@@ -15,7 +15,7 @@ import { isDirectory } from '../is-directory'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 import { runCommand, type Run, type RunResult } from '../simulator/run'
 import { isGitProgram, windowsGitConfig } from './git-platform'
-import { guarded } from './command-guard'
+import { guarded, hardenedGit } from './command-guard'
 
 export type GitKind = 'read' | 'write'
 
@@ -167,8 +167,23 @@ export function gitEnv(
 ): NodeJS.ProcessEnv {
   // `GIT_TERMINAL_PROMPT=0` (fiche 195) : sans terminal, git échoue vite au lieu d'attendre un nom
   // d'utilisateur ou un mot de passe que personne ne tapera.
-  const base = { ...env, LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' }
+  const base = { ...withoutInjectedConfig(env), LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' }
   return system === 'posix' ? base : windowsGitEnv(base)
+}
+
+/**
+ * Configuration passée à git par l'environnement, retirée (fiche 316, revue A v3, B1) : elle
+ * pourrait définir un alias, un `include.path` ou un programme lancé par git (`GIT_CONFIG_COUNT`,
+ * `GIT_CONFIG_KEY_n`, `GIT_CONFIG_VALUE_n`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_SYSTEM`). Restent
+ * `GIT_CONFIG_GLOBAL` et `GIT_CONFIG_NOSYSTEM` : ils désignent la configuration de l'utilisateur
+ * (ou l'isolent, dans les essais), qui ne peut de toute façon rien lancer que la barrière refuse.
+ */
+function withoutInjectedConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) => !/^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+|PARAMETERS|SYSTEM)$/i.test(key)
+    )
+  )
 }
 
 /**
@@ -268,7 +283,7 @@ export function queuedGit(run: Run, options: QueuedGitOptions = {}): Run {
 
 /** git sans file d'attente, messages en anglais : ce que les essais sur un vrai dépôt lancent. */
 /** Fiche 316 (ADR-0084) : toute commande git, gh ou glab de l'app passe par la barrière. */
-export const gitCommand: Run = guarded(withGitLanguage(runCommand))
+export const gitCommand: Run = guarded(hardenedGit(withGitLanguage(runCommand), isGitProgram))
 
 /** Les commandes git du main, toutes par la même file (`index.ts`), messages en anglais. */
 export const gitRun: Run = queuedGit(gitCommand)

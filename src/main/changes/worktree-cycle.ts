@@ -25,7 +25,9 @@ import {
   type WorktreeCycleView
 } from '@shared/worktree-cycle'
 import type { Run, RunResult } from '../simulator/run'
-import { forgeFailure, redact } from './forge'
+import { redact } from './forge'
+import { ForgeBudget, FORGE_BUDGET_MS } from './forge-budget'
+import { commitDateIn, forgeErrorText, PrHeads, remoteOfBase } from './pr-heads'
 import {
   ForgeResolver,
   type ForgeResolverOptions,
@@ -47,7 +49,7 @@ import {
   type GitIn
 } from './conflict-sides'
 import { stashPush, stashRestore, type StashHandle } from './main-stash'
-import { lineCounts, toolError } from './git-text'
+import { lineCounts } from './git-text'
 import { RepoQueue } from './repo-queue'
 import { attached, checkout, detachedCount, detachedStart } from './branch-checkout'
 import { startFolder } from './worktree-folders'
@@ -77,6 +79,8 @@ export interface CycleTarget {
    * « Nettoyer » attend qu'il n'y en ait plus qu'une.
    */
   sharedWith?: string
+  /** Son identifiant : les retours après « Archiver » s'y posent (revue C v3 D5). */
+  sharedWithId?: string
 }
 
 /**
@@ -129,7 +133,6 @@ export interface WorktreeCycleOptions extends ForgeResolverOptions {
 
 /** Sans demande ouverte connue, relue au plus toutes les minutes (pour « Pousser vers la MR »). */
 const OPEN_TTL_MS = 60_000
-const FORGE_BUDGET_MS = 250
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 const lines = (buffer: Buffer) => text(buffer).split('\n').filter(Boolean)
@@ -144,8 +147,8 @@ export class WorktreeCycle {
     string,
     { at: number; open?: { url: string; title?: string } }
   >()
-  /** Dernier état de « Ouvrir une PR / MR » par worktree et dépôt distant (voir `budgeted`). */
-  private readonly lastPr = new Map<string, PrAvailability>()
+  /** La forge attendue au plus `forgeBudgetMs` (`forge-budget.ts`). */
+  private readonly budget: ForgeBudget
   /** File des fusions par dépôt (fiche 301). */
   private readonly queues = new RepoQueue()
   private readonly openInflight = new Map<
@@ -158,6 +161,7 @@ export class WorktreeCycle {
     this.git = options.git ?? 'git'
     this.options = options
     this.forges = new ForgeResolver(run, options)
+    this.budget = new ForgeBudget(options.forgeBudgetMs ?? FORGE_BUDGET_MS, options.onForgeSettled)
   }
 
   /** Lance git, journalise, et rend le résultat tel quel. */
@@ -348,7 +352,7 @@ export class WorktreeCycle {
       ...(target.sharedWith ? { sharedWith: target.sharedWith } : {}),
       ...lossView(loss),
       ...(merging ? { merging } : {}),
-      pr: await this.budgeted(
+      pr: await this.budget.of(
         target,
         remote,
         this.forgeStatus(found.target, remote, Number.isFinite(unpushed), options.fresh)
@@ -812,97 +816,32 @@ export class WorktreeCycle {
     return { name: remote, ...(url.code === 0 ? { url: text(url.stdout) } : {}) }
   }
 
-  /**
-   * La forge attendue au plus `forgeBudgetMs` : la vue git ne reste jamais bloquée par un hôte
-   * qui ne répond pas ; « en cours de vérification » d'ici là, puis `onForgeSettled`.
-   */
-  private async budgeted(
-    target: CycleTarget,
-    remote: RemoteInfo | undefined,
-    pr: Promise<PrAvailability>
-  ): Promise<PrAvailability> {
-    // Dernier état connu de ce worktree et de ce dépôt distant : gardé pendant une nouvelle
-    // vérification (gh lent toutes les 5 min), pour que ni le bouton ni la MR ne sautent.
-    const key = JSON.stringify([
-      target.id,
-      target.worktree.path,
-      target.worktree.branch,
-      remote?.name,
-      remote?.url
-    ])
-    const remember = (value: PrAvailability) => {
-      if (value.ok || value.reason !== 'checking') this.lastPr.set(key, value)
-      return value
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const late = new Promise<'late'>((resolve) => {
-      timer = setTimeout(() => resolve('late'), this.options.forgeBudgetMs ?? FORGE_BUDGET_MS)
-    })
-    const first = await Promise.race([pr, late])
-    clearTimeout(timer)
-    if (first !== 'late') return remember(first)
-    void pr.then(
-      (value) => {
-        remember(value)
-        this.options.onForgeSettled?.(target.id)
-      },
-      () => this.options.onForgeSettled?.(target.id)
-    )
-    // « Vérification en cours » seulement au tout premier chargement.
-    return this.lastPr.get(key) ?? { ok: false, reason: 'checking' }
-  }
-
-  /**
-   * Date (ms) d'un commit du worktree, par le même git que le reste du cycle ; `undefined` si le
-   * commit n'est pas connu ici (suivi de la PR, 0.9.1).
-   */
-  async commitDate(target: CycleTarget, commit: string): Promise<number | undefined> {
-    if (!/^[0-9a-f]{7,64}$/.test(commit)) return undefined
-    const shown = await this.gitRun(
-      target.worktree.path,
-      ['show', '-s', '--format=%ct', commit],
-      target.id,
-      10_000
-    )
-    const seconds = Number(text(shown.stdout))
-    return shown.code === 0 && seconds > 0 ? seconds * 1000 : undefined
+  /** Date (ms) d'un commit du worktree ; `undefined` s'il n'est pas connu ici (0.9.1). */
+  commitDate(target: CycleTarget, commit: string): Promise<number | undefined> {
+    const git = (cwd: string, args: string[], timeoutMs?: number) =>
+      this.gitRun(cwd, args, target.id, timeoutMs)
+    return commitDateIn(git, target.worktree.path, commit)
   }
 
   /** « Actualiser » : l'état des outils (`gh`, `glab`) et des MR ouvertes est relu ensuite. */
   forgetGh(): void {
     this.forges.forget()
     this.opened.clear()
-    // « Actualiser » : plus d'ancien état gardé (« vérification » plutôt qu'un vieux refus).
-    this.lastPr.clear()
+    this.budget.clear()
   }
 
-  /** Têtes déjà demandées au distant (une fois par session, réussie ou non). */
-  private readonly fetchedHeads = new Set<string>()
+  /** Têtes de PR récupérées en lecture seule (`pr-heads.ts`). */
+  private readonly heads = new PrHeads()
 
-  /**
-   * Le commit est-il connu ici ? Sinon, `git fetch <distant> <commit>` **en lecture seule** : rien
-   * n'est écrit sur le distant, aucune référence locale n'est créée (ADR-0083). Une fois par commit.
-   */
-  async knowCommit(target: CycleTarget, commit: string): Promise<void> {
-    if (!/^[0-9a-f]{40,64}$/.test(commit) || this.fetchedHeads.has(commit)) return
-    const cwd = startFolder(target.worktree)
-    if ((await this.gitRun(cwd, ['cat-file', '-e', `${commit}^{commit}`])).code === 0) return
-    this.fetchedHeads.add(commit)
-    const remote = await this.remoteOf(target, await this.baseBranch(target))
-    if (!remote || remote === '.' || remote.startsWith('-')) return
-    await this.gitRun(cwd, ['fetch', '--quiet', '--no-tags', remote, commit], target.id, 60_000)
+  /** Tête d'une PR jamais vue ici : récupérée en lecture seule (ADR-0083), une fois par commit. */
+  knowCommit(target: CycleTarget, commit: string): Promise<void> {
+    const git = (cwd: string, args: string[], timeoutMs?: number) =>
+      this.gitRun(cwd, args, target.id, timeoutMs)
+    return this.heads.know(git, target.worktree, commit, () => this.baseBranch(target))
   }
 
-  /** Dépôt distant de la base, sinon `origin`, sinon le seul qu'il y a. */
-  private async remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
-    // Dépôt principal, même configuration que le worktree : lu aussi une fois le worktree supprimé
-    // (branche distante d'une PR fusionnée, supprimée après le nettoyage local, fiche 301).
-    const cwd = startFolder(target.worktree)
-    // Sans base (HEAD détachée, fiche 316) : `branch..remote` n'est pas une clé, git échoue.
-    const configured = await this.gitRun(cwd, ['config', '--get', `branch.${base}.remote`])
-    if (configured.code === 0 && text(configured.stdout)) return text(configured.stdout)
-    const remotes = lines((await this.gitRun(cwd, ['remote'])).stdout)
-    return remotes.includes('origin') ? 'origin' : remotes[0]
+  private remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
+    return remoteOfBase((cwd, args) => this.gitRun(cwd, args), target.worktree, base)
   }
 
   private async forgeStatus(
@@ -987,7 +926,8 @@ export class WorktreeCycle {
     if (adapter.kind === 'github') await this.exec(cwd, pushArgs, target.id, 180_000)
     else {
       const pushed = await this.gitRun(cwd, pushArgs, target.id, 180_000)
-      if (pushed.code !== 0) throw new Error(this.forgeError(forge, pushed.stderr, 'push', branch))
+      if (pushed.code !== 0)
+        throw new Error(forgeErrorText(forge.host, pushed.stderr, 'push', branch))
     }
     const repo = forge.repo ? { repo: forge.repo } : {}
     const created = await adapter.create(this.run, forge.path, {
@@ -1020,7 +960,12 @@ export class WorktreeCycle {
       throw new Error(gitError(created.stderr) || t('worktreeCycle.pr.failed'))
     }
     throw new Error(
-      this.forgeError(forge, created.timedOut ? 'i/o timeout' : created.stderr, 'create', branch)
+      forgeErrorText(
+        forge.host,
+        created.timedOut ? 'i/o timeout' : created.stderr,
+        'create',
+        branch
+      )
     )
   }
 
@@ -1029,19 +974,6 @@ export class WorktreeCycle {
    * (non connecté, hôte injoignable, certificat, droits, branche protégée), sinon la ligne utile
    * de l'erreur ; jamais de jeton.
    */
-  private forgeError(
-    forge: Extract<ResolvedForge, { ok: true }>,
-    stderr: string,
-    step: 'push' | 'create',
-    branch: string
-  ): string {
-    const failure = forgeFailure(stderr)
-    const host = forge.host ?? ''
-    if (failure) return t(`worktreeCycle.mr.error.${failure}`, { host, branch })
-    const detail = redact(step === 'push' ? gitError(stderr) : toolError(stderr))
-    return detail || t('worktreeCycle.pr.failed', { context: 'mr' })
-  }
-
   /* ----- Nettoyage (`worktree-orphans.ts`) ----- */
 
   private worktreeList(root: string): Promise<{ path: string; branch?: string }[]> {
