@@ -17,7 +17,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees, WORKTREES_DIR } from './worktrees'
@@ -122,7 +122,10 @@ describe('F1 — worktrees toujours rangés sous le dépôt principal', () => {
     await new Worktrees(run, 'git', { held: () => [] }).remove(mother.worktree, {})
     await new Worktrees(run, 'git', { held: () => [] }).remove(grandchild.worktree, {})
     expect(existsSync(grandchild.worktree.path)).toBe(false)
-    expect(readdirSync(join(root, WORKTREES_DIR))).toEqual([])
+    // Les dossiers mis de côté s'effacent en arrière-plan (revue finale C, F1).
+    await vi.waitFor(() => expect(readdirSync(join(root, WORKTREES_DIR))).toEqual([]), {
+      timeout: 15_000
+    })
   })
 
   it('revue P1 : la mère dont part une fille encore tenue n’est pas supprimée, rien n’est touché', async () => {

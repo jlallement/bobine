@@ -55,6 +55,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Une fusion n’est plus refusée pour des fichiers non suivis du dossier principal qu’elle ne touche pas. Une conversation arrêtée sur un blocage (quota, modèle refusé) ne grise plus « Pousser » dans les autres.
 - « Repartir de ce message » ne remet plus d’office des fichiers qu’une autre conversation du worktree a pu changer : la case est décochée, et ce qui serait écrasé est dit.
 - Vue Git : « Défaire » disparaît quand l’agent a committé après vous ; « Actualiser » efface un refus périmé ; pendant une fusion arrêtée, « Fusionner » et « Ouvrir une PR » sont grisés avec leur raison ; la saisie montre le vrai nom d’une branche renommée ; une opération qui attend une poussée en cours le dit.
+- « Nettoyer » un gros worktree : si l’app est quittée pendant l’effacement, il reprend au démarrage suivant, et ce qui reste se voit dans Réglages › Données, avec « Reprendre ». Un dépôt réglé pour lancer un programme d’aide (`remote.<distant>.vcs`) n’est plus poussé.
 ### Sécurité
 
 - Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une

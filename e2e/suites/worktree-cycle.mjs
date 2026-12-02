@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, Lpart, check, sleep, withApp } from '../lib.mjs'
@@ -389,6 +397,19 @@ export async function worktreeCycleSuite(scheme) {
         await ui.shot('117-orphelin-confirmer')
         await ui.click(ui.$('orphans-confirm-confirm'))
         await ui.waitFor(`!!${ui.$('orphans-none')}`)
+
+        // Revue finale C 2 (G1) : un effacement interrompu (app quittée pendant l'effacement d'un
+        // worktree nettoyé) se voit ici, et « Reprendre » le finit.
+        const interrupted = join(workspace, '.worktrees', '.bobine-purge-20261001-1300-beef-0001')
+        mkdirSync(join(interrupted, 'node_modules', 'x'), { recursive: true })
+        writeFileSync(join(interrupted, 'node_modules', 'x', 'index.js'), 'x\n')
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-purge')}`, 10000)
+        await ui.shot('316-effacement-interrompu')
+        await ui.click(ui.$('orphans-resume'))
+        await ui.waitFor(`!!${ui.$('orphans-none')}`, 10000)
+        await ui.shot('316-effacement-repris')
+        check(!existsSync(interrupted), 'effacement interrompu : repris depuis Réglages › Données')
       },
       userData,
       'conflits',

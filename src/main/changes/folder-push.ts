@@ -195,8 +195,10 @@ export class FolderPush {
     }
     // Un programme lancé à chaque poussée (revue finale B) : la clé est nommée, la branche seule
     // à copier. Une autre adresse (`pushurl`) reste une redirection ordinaire.
-    const program = `remote.${target}.receivepack`
-    if ((await this.exec(cwd, ['config', '--get-all', program])).code !== 1) return unsafe(program)
+    for (const program of [`remote.${target}.receivepack`, `remote.${target}.vcs`]) {
+      if ((await this.exec(cwd, ['config', '--get-all', program])).code !== 1)
+        return unsafe(program)
+    }
     // Recette 1.4 (3) : une autre adresse de poussée (`pushurl`, `pushInsteadOf`) — toute commande
     // `git push` la suivrait encore : la clé est nommée, aucune commande proposée.
     const elsewhere = await pushRedirection((args) => this.exec(cwd, args), target)

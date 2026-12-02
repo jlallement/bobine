@@ -164,7 +164,9 @@ function setup(
     remove: vi.fn(async (worktree: unknown, guard?: unknown) => {
       await assertRemovable(worktree, guard)
     }),
-    assertRemovable
+    assertRemovable,
+    purgeLeftovers: vi.fn(async () => []),
+    resumePurge: vi.fn(async () => true)
   }
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
@@ -538,6 +540,28 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       { confirmed: false },
       IDLE
     )
+  })
+
+  it('revue finale C 2 (G1) : « Reprendre » un effacement interrompu, revérifié par Worktrees', async () => {
+    const { handlers, cycle, worktrees } = setup()
+    const purge = {
+      root: '/repo',
+      path: '/repo/.worktrees/.bobine-purge-x',
+      branch: '',
+      purge: true as const
+    }
+    await handlers['worktree:removeOrphan'](purge)
+    expect(worktrees.resumePurge).toHaveBeenCalledWith('/repo', '/repo/.worktrees/.bobine-purge-x')
+    expect(cycle.removeOrphan).not.toHaveBeenCalled()
+    worktrees.resumePurge.mockResolvedValueOnce(false)
+    await expect(handlers['worktree:removeOrphan'](purge)).rejects.toThrow(/Rien n’a été effacé/)
+    // Un orphelin ordinaire : nettoyé, puis les effacements interrompus du dépôt repris.
+    await handlers['worktree:removeOrphan']({
+      root: '/repo',
+      path: '/repo/.worktrees/o',
+      branch: 'b'
+    })
+    expect(worktrees.purgeLeftovers).toHaveBeenCalledWith('/repo')
   })
 
   it('orphelins : dépôts des worktrees tenus, dossiers récents et dossiers des conversations', async () => {

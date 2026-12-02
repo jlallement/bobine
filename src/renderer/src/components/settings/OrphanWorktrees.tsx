@@ -1,6 +1,7 @@
 import { RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { folderName } from '@shared/windows-paths'
 import type { OrphanWorktree } from '@shared/worktree-cycle'
 import { ipcErrorText } from '../../ipc-errors'
 import { ConfirmBlock } from '../panel/ConfirmBlock'
@@ -113,6 +114,29 @@ export function OrphanWorktrees() {
         <ul className="settings-list" data-testid="orphans">
           {(orphans ?? []).map((orphan) => {
             const asking = confirm.asking === orphan.path && shown !== null
+            // Revue finale C 2 (G1) : un effacement interrompu, déjà nettoyé : rien à confirmer.
+            if (orphan.purge) {
+              return (
+                <li key={orphan.path} className="orphan-row" data-testid="orphans-purge">
+                  <span className="orphan-main" title={orphan.path}>
+                    <span className="mono orphan-name">{folderName(orphan.path)}</span>
+                    <span className="muted">{t('settings.data.orphans.purge')}</span>
+                  </span>
+                  <button
+                    className="btn small"
+                    disabled={busy !== null}
+                    aria-label={t('settings.data.orphans.resumeLabel', { path: orphan.path })}
+                    onClick={() => {
+                      setBusy(orphan.path)
+                      void load(clean(orphan))
+                    }}
+                    data-testid="orphans-resume"
+                  >
+                    {t('settings.data.orphans.resume')}
+                  </button>
+                </li>
+              )
+            }
             return (
               <li key={orphan.path} className="orphan-row">
                 <span className="orphan-main" title={orphan.path}>

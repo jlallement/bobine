@@ -265,7 +265,7 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
             t={t}
             // Un programme lancé à chaque poussée (`remote.<r>.receivepack`, revue finale B de la 316).
             i18nKey={
-              action.key.endsWith('.receivepack')
+              action.key.endsWith('.receivepack') || action.key.endsWith('.vcs')
                 ? 'changes.push.configProgram'
                 : action.commands.length === 0
                   ? 'changes.push.configElsewhere'

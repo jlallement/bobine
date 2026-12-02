@@ -280,6 +280,11 @@ export interface OrphanWorktree {
   print: string
   /** Compte illisible : montré, mais la suppression est refusée (revue B, P3-3). */
   unreadable?: true
+  /**
+   * Effacement interrompu (revue finale C 2, G1) : un worktree déjà nettoyé, mis de côté
+   * (`.worktrees/.bobine-purge-*`), dont l'effacement n'a pas fini ; « Reprendre » le finit.
+   */
+  purge?: true
 }
 
 /**
@@ -287,7 +292,7 @@ export interface OrphanWorktree {
  * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
  */
 export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
-  Partial<Pick<OrphanWorktree, 'print'>>
+  Partial<Pick<OrphanWorktree, 'print' | 'purge'>>
 
 /** Un fichier à committer, tel que la vue « Git » le liste. */
 export interface CommitFile {

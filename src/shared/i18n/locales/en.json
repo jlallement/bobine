@@ -1637,7 +1637,11 @@
         "keep": "Keep",
         "ignoredNamed_one": "{{count}} item ignored by git: {{files}}",
         "ignoredNamed_other": "{{count}} items ignored by git: {{files}}",
-        "cleanAskNoBranch": "Delete the {{path}} worktree? No branch is deleted."
+        "cleanAskNoBranch": "Delete the {{path}} worktree? No branch is deleted.",
+        "purge": "Erasing interrupted: a worktree already cleaned up, not yet fully erased (the app was quit while erasing).",
+        "resume": "Resume",
+        "resumeLabel": "Resume erasing {{path}}",
+        "purgeFailed": "Erasing could not resume: the folder no longer looks like a worktree Bobine set aside (a link, or a worktree git still knows). Nothing was erased."
       },
       "fresh": {
         "title": "Start fresh",

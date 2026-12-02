@@ -104,4 +104,25 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     render(<OrphanWorktrees />)
     expect((await screen.findByTestId('orphans-none')).textContent).toBe('Aucun.')
   })
+
+  it('revue finale C 2 (G1) : un effacement interrompu se voit, et « Reprendre » le finit', async () => {
+    const PURGE: OrphanWorktree = {
+      root: '/projets/demo',
+      path: '/projets/demo/.worktrees/.bobine-purge-20261202-1000-ab12-cd34',
+      branch: '',
+      dirty: 0,
+      ahead: 0,
+      ignored: 0,
+      print: '',
+      purge: true
+    }
+    orphans.mockResolvedValue([PURGE])
+    render(<OrphanWorktrees />)
+    const row = await screen.findByTestId('orphans-purge')
+    expect(plain(row)).toContain('Effacement interrompu')
+    expect(screen.queryByTestId('orphans-clean')).toBeNull()
+    fireEvent.click(screen.getByTestId('orphans-resume'))
+    expect(removeOrphan).toHaveBeenCalledWith(PURGE)
+    expect(await screen.findByTestId('orphans-none')).toBeTruthy()
+  })
 })

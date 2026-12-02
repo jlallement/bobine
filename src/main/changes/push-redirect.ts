@@ -21,6 +21,10 @@ export async function pushRedirection(
   const program = await read(['config', '--get-all', `remote.${remote}.receivepack`])
   // 1 : clé absente ; tout autre code compte comme réglée.
   if (program.code !== 1) return `remote.${remote}.receivepack`
+  // Revue B de l'incrément 2 (P4) : `remote.<r>.vcs` lance un programme d'aide `git-remote-<x>`
+  // pris dans le PATH, même avec le gel.
+  const helper = await read(['config', '--get-all', `remote.${remote}.vcs`])
+  if (helper.code !== 1) return `remote.${remote}.vcs`
   const raw = await read(['config', '--get', `remote.${remote}.url`])
   const fetchUrl = await read(['remote', 'get-url', '--', remote])
   const pushUrl = await read(['remote', 'get-url', '--push', '--', remote])
@@ -43,7 +47,8 @@ export async function pushRedirection(
 }
 
 /** La clé qui lance un programme à la poussée (`configProgram` de la vue Git). */
-export const runsProgram = (key: string | undefined): boolean => !!key?.endsWith('.receivepack')
+export const runsProgram = (key: string | undefined): boolean =>
+  !!key && (key.endsWith('.receivepack') || key.endsWith('.vcs'))
 
 /**
  * « Ouvrir une PR » (revue finale B, R3 ; recette 1.4, 3) : refusée si la poussée partirait à une

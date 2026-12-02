@@ -1682,6 +1682,10 @@ export type FrResources = {
         readonly ignoredNamed_other: '{{count}} éléments ignorés par git : {{files}}'
         readonly ignoredNamed_many: '{{count}} éléments ignorés par git : {{files}}'
         readonly cleanAskNoBranch: 'Supprimer le worktree {{path}} ? Aucune branche n’est supprimée.'
+        readonly purge: 'Effacement interrompu : un worktree déjà nettoyé, pas encore entièrement effacé (l’app a été quittée pendant l’effacement).'
+        readonly resume: 'Reprendre'
+        readonly resumeLabel: 'Reprendre l’effacement de {{path}}'
+        readonly purgeFailed: 'L’effacement n’a pas pu reprendre : le dossier ne ressemble plus à un worktree mis de côté par Bobine (lien, ou worktree encore connu de git). Rien n’a été effacé.'
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'

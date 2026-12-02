@@ -31,6 +31,7 @@ import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { ResolutionStarted } from './merge-guards'
 import { FolderPush } from './folder-push'
+import { leftovers } from './worktree-purge'
 import { assertIdle, folderPushHandlers, type FolderPushChannel } from './folder-push-ipc'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
@@ -89,7 +90,10 @@ export interface WorktreeCycleDeps {
   >
   conversations: WorktreeHost
   /** Suppression d'un worktree et de sa branche (fiche 036), et son garde-fou (fiche 301). */
-  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable' | 'dependentsOf'>
+  worktrees: Pick<
+    Worktrees,
+    'remove' | 'assertRemovable' | 'dependentsOf' | 'purgeLeftovers' | 'resumePurge'
+  >
   /** Dossiers récents (Réglages) : des dépôts où chercher des orphelins. */
   recentWorkspaces: () => string[]
   /** Worktrees des conversations de la corbeille : gardés avec elles, jamais orphelins (fiche 228). */
@@ -120,7 +124,10 @@ export function forcedForgeTools(
 export function worktreeCycleDeps(
   run: Run,
   conversations: WorktreeHost,
-  worktrees: Pick<Worktrees, 'remove' | 'assertRemovable' | 'dependentsOf'>,
+  worktrees: Pick<
+    Worktrees,
+    'remove' | 'assertRemovable' | 'dependentsOf' | 'purgeLeftovers' | 'resumePurge'
+  >,
   settings: { current: { recentWorkspaces: string[] } },
   /**
    * Évènements vers les fenêtres (`pr:changed`, fiche 176). Donné, le suivi des PR suit aussi le
@@ -180,6 +187,17 @@ export function worktreeCycleDeps(
   // Conversation mise à la corbeille, restaurée ou effacée : la liste des orphelins est à relire.
   const trash = profile?.trash
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
+  // Revue finale C 2 (G1) : au démarrage, les effacements interrompus des dépôts connus de Bobine
+  // (conversations, corbeille, dossiers récents ; jamais un balayage du disque) sont repris.
+  const known = [
+    ...conversations.worktreePaths().flatMap((w) => [w.root, w.home ?? w.root]),
+    ...(trash?.worktrees() ?? []).map((w) => w.home ?? w.root),
+    ...settings.current.recentWorkspaces
+  ]
+  void Promise.all([...new Set(known)].map((repo) => worktrees.purgeLeftovers(repo))).then(
+    () => send?.('worktree:orphansChanged', null),
+    () => {}
+  )
   const push = new FolderPush(run, {
     log,
     queue: (cwd, action) => cycle.inRepoQueue(cwd, action, 'push')
@@ -238,7 +256,10 @@ export function worktreeHandlers(
       ...recentWorkspaces(),
       ...conversations.state().conversations.map((c) => c.workspace)
     ]
-    return cycle.orphans([...new Set(roots)], new Set(holding.map((w) => w.path)))
+    const known = [...new Set(roots)]
+    const found = await cycle.orphans(known, new Set(holding.map((w) => w.path)))
+    // Revue finale C 2 (G1) : les effacements interrompus restent visibles, à reprendre.
+    return [...found, ...(await purgesIn(known))]
   }
   /**
    * La conversation du worktree est-elle au travail (tour en cours, accord attendu) ? Un agent qui
@@ -549,13 +570,8 @@ export function worktreeHandlers(
     },
     ...folderHandlers(available),
     'worktree:orphans': orphans,
-    'worktree:removeOrphan': async (orphan) => {
-      // Revérifié au moment de supprimer, dans la file du dépôt : la liste de l'interface a pu
-      // vieillir (restauration). Fiche 316 : ni le dossier d'où part un worktree tenu.
-      await available().cycle.removeOrphan(parseOrphan(orphan), () => ({
-        holding: new Set(held().map((w) => w.path)),
-        starts: new Set(held().map((w) => w.root))
-      }))
+    'worktree:removeOrphan': async (value) => {
+      await removeOrphanNow(available(), parseOrphan(value), held)
       return orphans()
     }
   }
@@ -734,12 +750,57 @@ function parsePrOptions(value: unknown): Partial<PrOptions> {
 
 function parseOrphan(value: unknown): OrphanRef {
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { root, path, branch, print } = value as Record<string, unknown>
+  const { root, path, branch, print, purge } = value as Record<string, unknown>
   return {
     root: str(root, 'root'),
     path: str(path, 'path'),
     branch: typeof branch === 'string' ? branch : '',
+    ...(purge === true ? { purge: true as const } : {}),
     // Fiche 316 : l'empreinte de ce que la liste a montré ; différente, la suppression est refusée.
     ...(typeof print === 'string' && /^[0-9a-f]{8,64}$/.test(print) ? { print } : {})
   }
+}
+
+/** Les effacements interrompus des dépôts connus, montrés comme des orphelins à reprendre. */
+async function purgesIn(repos: readonly string[]): Promise<OrphanWorktree[]> {
+  const found = await Promise.all(
+    repos.map(async (root) => ({ root, left: await leftovers(root) }))
+  )
+  return found.flatMap(({ root, left }) =>
+    left.map((path) => ({
+      root,
+      path,
+      branch: '',
+      dirty: 0,
+      ahead: 0,
+      ignored: 0,
+      print: '',
+      purge: true as const
+    }))
+  )
+}
+
+/**
+ * « Nettoyer » un orphelin (Réglages › Données), ou reprendre un effacement interrompu (revue
+ * finale C 2, G1). Les worktrees tenus et les dossiers d'où ils partent sont relus dans la file du
+ * dépôt, au moment de supprimer : la liste de l'interface a pu vieillir (restauration).
+ */
+async function removeOrphanNow(
+  deps: WorktreeCycleDeps,
+  orphan: OrphanRef,
+  held: () => WorktreeInfo[]
+): Promise<void> {
+  const { cycle, worktrees } = deps
+  if (orphan.purge) {
+    if (!(await worktrees.resumePurge(orphan.root, orphan.path))) {
+      throw new Error(t('settings.data.orphans.purgeFailed'))
+    }
+    return
+  }
+  await cycle.removeOrphan(orphan, () => ({
+    holding: new Set(held().map((w) => w.path)),
+    starts: new Set(held().map((w) => w.root))
+  }))
+  // Les effacements interrompus du même dépôt sont repris au passage.
+  await worktrees.purgeLeftovers(orphan.root).catch(() => [])
 }

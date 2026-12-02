@@ -366,3 +366,10 @@ se passe est dit.
     masqué au journal et à l'écran. `GIT_*` en liste blanche (`GIT_DIR`, `GIT_NAMESPACE`… retirées ;
     `core.longpaths` de Windows ajouté après le filtre). Un seul `toolName` pour la barrière, le
     lanceur durci et la file (`git.cmd`, `GIT.EXE`). Essais `push-freeze-316`, `git-env-316`.
+  - **Incrément 3 (G1 de C, avec la revue A du plan ; P4 de B)** : `worktree-purge.ts` revérifie
+    avant chaque effacement d'un `.bobine-purge-*` (nom, vrai dossier et pas un lien, parent réel
+    `realpath(dépôt)/.worktrees`, ni enregistré par git ni parent d'un worktree enregistré) ; repris
+    au démarrage (dépôts connus de Bobine seulement) et au nettoyage d'un orphelin ; ce qui reste se
+    voit dans Réglages › Données (« Effacement interrompu », « Reprendre »). `remote.<r>.vcs` refuse
+    la poussée. Essais `worktree-purge-316`, `OrphanWorktrees`, `worktree-ipc`, e2e `worktree-cycle`.
+

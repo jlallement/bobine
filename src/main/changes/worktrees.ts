@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isDirectory } from '../agent/process-utils'
 import type { Run } from '../simulator/run'
@@ -19,6 +19,7 @@ import { assertAllowed, HARDENED } from '../git/command-guard'
 import { delay } from '../delay'
 import { log } from '../log'
 import { repoQueue } from './repo-queue'
+import { PURGE_PREFIX, purge, purgeLeftovers } from './worktree-purge'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
 import { startFolder, storageRepo, WORKTREES_DIR } from './worktree-folders'
@@ -105,8 +106,6 @@ const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 
 /** Tirages d'un nom de worktree, au plus, avant de laisser l'erreur de git (fix20). */
 const NAME_ATTEMPTS = 5
-/** Préfixe d'un worktree mis de côté pour être effacé (revue finale C, F1). */
-const PURGE_PREFIX = '.bobine-purge-'
 /** `worktree remove` quand le dossier n'a pas pu être mis de côté : un gros worktree prend du temps. */
 const REMOVE_TIMEOUT_MS = 10 * 60_000
 /** Marque d'une commande git arrêtée par son délai (`exec`). */
@@ -259,27 +258,25 @@ export class Worktrees {
       await rename(aside, info.path).catch(() => {})
       return false
     }
-    void this.purge(aside)
+    void this.purge(repo, aside)
     return true
   }
 
-  /** Efface un dossier mis de côté par `moveAside` ; jamais autre chose (nom et dossier vérifiés). */
-  private async purge(aside: string): Promise<void> {
-    if (!basename(aside).startsWith(PURGE_PREFIX) || basename(dirname(aside)) !== WORKTREES_DIR) {
-      return
+  /** Efface un dossier mis de côté, après revérification (`worktree-purge.ts`). */
+  private async purge(repo: string, aside: string): Promise<void> {
+    if (!(await purge(this.gitAt, repo, aside, this.removeDir))) {
+      log.warn(`Worktree mis de côté pas encore effacé (${aside})`)
     }
-    await this.removeDir(aside).catch((error: unknown) => {
-      log.warn(`Worktree mis de côté pas encore effacé (${aside}) :`, error)
-    })
   }
 
-  /** Les dossiers mis de côté d'un passage interrompu (app quittée), effacés à leur tour. */
-  async purgeLeftovers(repo: string): Promise<void> {
-    const dir = join(repo, WORKTREES_DIR)
-    const names = await readdir(dir).catch(() => [] as string[])
-    await Promise.all(
-      names.filter((n) => n.startsWith(PURGE_PREFIX)).map((n) => this.purge(join(dir, n)))
-    )
+  /** Les effacements interrompus de `repo` (app quittée), repris ; rend ceux qui restent. */
+  purgeLeftovers(repo: string): Promise<string[]> {
+    return purgeLeftovers(this.gitAt, repo, this.removeDir)
+  }
+
+  /** Reprend un effacement interrompu (Réglages › Données) ; `true` si le dossier est parti. */
+  resumePurge(repo: string, aside: string): Promise<boolean> {
+    return purge(this.gitAt, repo, aside, this.removeDir)
   }
 
   /** `worktree remove` interrompu (délai) : dit en clair, avec la reprise (« Nettoyer » à nouveau). */
