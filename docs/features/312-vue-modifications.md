@@ -437,6 +437,29 @@ ADR, CHANGELOG.
   ancres, le bloc seulement faute d'ancre. Le lockfile de la chasse compte juste dans le fil, la
   pastille et Conversation, et se lit ligne à ligne. Essais : `diff.test.ts` (rouges avant).
 
+- 2026-12-02, chasse UX 1.4, **F13** : une ligne de plus de 1 000 caractères (code minifié) est
+  montrée par un extrait : 60 caractères de part et d'autre du passage qui diffère de la ligne
+  d'en face (début et fin communs), le passage surligné (200 caractères au plus), puis « Afficher
+  la ligne entière » ; l'extrait passe à la ligne. `shared/long-line.ts`, `LongLine.tsx`. Essais :
+  `long-line.test.ts`, `LongLine.test.tsx`. Pas de surlignage mot à mot ailleurs (F16, après la
+  bêta).
+- 2026-12-02, mineurs de la chasse : **F1** légende du clavier par blocs insécables ; **F2**
+  « cocher le fichier » pour une section d'un fichier ; **F3** la branche n'est plus masquée à la
+  largeur d'ouverture, elle est coupée (nom entier en infobulle) ; **F4** « and N more » seulement
+  pour des fichiers du même état, sinon le sujet compté (« update 6 files ») — l'essai qui figeait
+  l'ancien sujet est remplacé ; **F5** cases changées après la rédaction : « le message est celui
+  de Bobine pour cette sélection » quand le champ suit, l'ancienne phrase seulement s'il est
+  retouché ; **F6** case de section indéterminée tant qu'un « apparu » y reste décoché ; **F7**
+  commande de publication entière (coupée après `/` et `:`), la phrase « Défaire » seulement
+  quand le bouton est montré, pas de note vide ; **F10** refus d'annulation qui nomme le fichier
+  et dit que Bobine ne l'a pas remis ; **F20** le coût d'une rédaction à côté des tours (message
+  de commit, aparté) est gardé à part (`usage.aside`) et dit dans le détail, l'infobulle de la
+  puce l'explique quand aucun message n'est encore parti ; sortie de git d'un refus de poussée
+  repliée sous « Sortie de git (N lignes) ».
+- 2026-12-02, revue du 316 : à 760 px de fenêtre, « Tout cocher » sortait du panneau de 11 px :
+  la rangée « État | Dossier » passe à la ligne, le compte puis « Tout cocher » chacun d'un bloc.
+  Vérifié par l'e2e `git` à 760 et 820 px et au panneau minimal (280 px), clair et sombre.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
