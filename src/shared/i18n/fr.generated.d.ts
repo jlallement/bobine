@@ -909,6 +909,7 @@ export type FrResources = {
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
       readonly worktreeKept: '« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
       readonly worktreeKeptRunning: '« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.'
+      readonly leftNotArchived: 'Le worktree est nettoyé, mais la conversation n’est pas archivée : {{reason}}'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -3783,6 +3784,9 @@ export type FrResources = {
     readonly lossRepo_other: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
     readonly lossRepo_many: 'Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui'
     readonly lossUnseen: 'Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.'
+    readonly stillWriting_one: 'Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly stillWriting_other: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly stillWriting_many: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -4234,6 +4238,7 @@ export type FrResources = {
       readonly changed: 'Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.'
       readonly reread: 'Relire'
       readonly quoted: '« {{title}} »'
+      readonly already: 'Le nettoyage de ce worktree est déjà en cours.'
     }
     readonly mainDirty: {
       readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'

@@ -336,6 +336,56 @@ export function worktreeHandlers(
       .conversations.find((c) => c.id === id)
     return summary?.startedFrom ? { ...outcome, title: summary.startedFrom.title } : outcome
   }
+  /** Worktrees en cours de nettoyage (revue B v4 N3). */
+  const cleaning = new Set<string>()
+  /** « Nettoyer » (fiches 110, 301, 316) : le corps du canal, appelé un seul à la fois par worktree. */
+  async function cleanupNow(
+    conversation: string,
+    found: ReturnType<WorktreeHost['worktreeOf']>,
+    options: unknown
+  ) {
+    const { conversations, worktrees, cycle } = available()
+    // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour
+    // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
+    // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
+    const head = available().prs?.mergedHead(conversation)
+    // Tête de la PR jamais vue ici : récupérée en lecture seule avant de compter (revue B, P3-5).
+    if (found && head) await cycle.knowCommit(found, head)
+    // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
+    const guard = { ...seenOf(options), ...(head ? { kept: [head] } : {}), by: conversation }
+    // Fiche 316 : partagé (« Repartir »), cette conversation le quitte, il reste à l'autre.
+    const shared = found?.sharedWith !== undefined
+    if (found) {
+      assertOwnIdle(found)
+      // Revue B v3 D5 : la conversation pourra-t-elle quitter le worktree (une fille qui répond
+      // ailleurs refuse l'archivage) ? Vérifié avant toute suppression ; `remove` vérifie le reste.
+      conversations.canLeaveWorktree(conversation)
+    }
+    // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
+    const recorder = new ChildMergeRecorder(conversations)
+    const motherId = recorder.motherOf(conversation)
+    const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
+    // Revue A D4 : supprimé d'abord ; la conversation ne quitte son worktree qu'en cas de succès
+    // (un refus de git la laisse telle quelle). ADR-0083 : rien sur le distant.
+    if (found && !shared) await worktrees.remove(found.worktree, guard)
+    available().prs?.forget(conversation)
+    conversations.leaveWorktree(conversation)
+    if (found && shared) {
+      // Revue C M5, v3 D5 : dit dans la conversation qui garde le worktree, et en haut de la
+      // fenêtre (la conversation affichée ensuite n'y est pour rien).
+      const message: Message = {
+        key: 'worktreeCycle.cleanup.sharedDone',
+        params: { title: found.title }
+      }
+      if (found.sharedWithId) {
+        conversations.post(found.sharedWithId, { type: 'notice', level: 'info', message })
+      }
+      available().appNotice?.(message)
+    }
+    recorder.cleaned(conversation, motherId, merged)
+    return { state: conversations.state() }
+  }
+
   return {
     'worktree:info': (id, options) => {
       const found = available().conversations.worktreeOf(str(id, 'id'))
@@ -467,48 +517,17 @@ export function worktreeHandlers(
     'pr:fixChecks': (id) => prs().fixChecks(str(id, 'id')),
     'pr:mergeNow': (id) => prs().mergeNow(str(id, 'id')),
     'worktree:cleanup': async (id, options) => {
-      const { conversations, worktrees, cycle } = available()
       const conversation = str(id, 'id')
-      const found = conversations.worktreeOf(conversation)
-      // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour
-      // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
-      // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
-      const head = available().prs?.mergedHead(conversation)
-      // Tête de la PR jamais vue ici : récupérée en lecture seule avant de compter (revue B, P3-5).
-      if (found && head) await cycle.knowCommit(found, head)
-      // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
-      const guard = { ...seenOf(options), ...(head ? { kept: [head] } : {}), by: conversation }
-      // Fiche 316 : partagé (« Repartir »), cette conversation le quitte, il reste à l'autre.
-      const shared = found?.sharedWith !== undefined
-      if (found) {
-        assertOwnIdle(found)
-        // Revue B v3 D5 : la conversation pourra-t-elle quitter le worktree (une fille qui répond
-        // ailleurs refuse l'archivage) ? Vérifié avant toute suppression ; `remove` vérifie le reste.
-        conversations.canLeaveWorktree(conversation)
+      const found = available().conversations.worktreeOf(conversation)
+      // Revue B v4 N3 : un seul nettoyage à la fois par worktree (double clic) ; le second est refusé.
+      const key = found?.worktree.path ?? conversation
+      if (cleaning.has(key)) throw new Error(t('worktreeCycle.cleanup.already'))
+      cleaning.add(key)
+      try {
+        return await cleanupNow(conversation, found, options)
+      } finally {
+        cleaning.delete(key)
       }
-      // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
-      const recorder = new ChildMergeRecorder(conversations)
-      const motherId = recorder.motherOf(conversation)
-      const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
-      // Revue A D4 : supprimé d'abord ; la conversation ne quitte son worktree qu'en cas de succès
-      // (un refus de git la laisse telle quelle). ADR-0083 : rien sur le distant.
-      if (found && !shared) await worktrees.remove(found.worktree, guard)
-      available().prs?.forget(conversation)
-      conversations.leaveWorktree(conversation)
-      if (found && shared) {
-        // Revue C M5, v3 D5 : dit dans la conversation qui garde le worktree, et en haut de la
-        // fenêtre (la conversation affichée ensuite n'y est pour rien).
-        const message: Message = {
-          key: 'worktreeCycle.cleanup.sharedDone',
-          params: { title: found.title }
-        }
-        if (found.sharedWithId) {
-          conversations.post(found.sharedWithId, { type: 'notice', level: 'info', message })
-        }
-        available().appNotice?.(message)
-      }
-      recorder.cleaned(conversation, motherId, merged)
-      return { state: conversations.state() }
     },
     'changes:commit': (id, request) => available().cycle.commitIn(folder(id), parseCommit(request)),
     'changes:undoCommit': async (id, hash) => {

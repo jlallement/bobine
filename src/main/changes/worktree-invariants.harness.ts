@@ -665,9 +665,16 @@ async function step(ctx: Ctx): Promise<void> {
       }
     })
   } else if (r < 0.64) {
-    await bobine('pr', `PR de ${w.id}`, async () => {
+    // Revue A v4 : parfois, l'agent a réglé une poussée hostile dans la configuration du dépôt
+    // (`remote.origin.push` forcé vers `main`) ; la poussée de l'app ne doit pas la suivre.
+    const hostile = pick() < 0.3
+    const branch = w.worktree?.branch ?? ''
+    if (hostile)
+      tryGit(root, 'config', 'remote.origin.push', `+refs/heads/${branch}:refs/heads/main`)
+    await bobine('pr', `PR de ${w.id}${hostile ? ' (remote.push hostile)' : ''}`, async () => {
       await handlers['worktree:pullRequest'](w.id, { title: 'PR', body: '' })
     })
+    if (hostile) tryGit(root, 'config', '--unset-all', 'remote.origin.push')
   } else if (r < 0.74) {
     await bobine('nettoyer', `nettoyer ${w.id}`, async (allowed) => {
       const info = (await handlers['worktree:info'](w.id, {})) as WorktreeCycleView | null

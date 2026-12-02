@@ -3,8 +3,10 @@
  * que l'app lance `git`, `gh` ou `glab`, la commande est comparée à ce que l'app lance vraiment.
  * C'est une **liste blanche** : tout ce qui n'y est pas est refusé.
  * - git : options globales connues (`-C`, `--no-optional-locks`, `--literal-pathspecs`, `-c` pour
- *   quelques clés), sous-commandes que l'app lance ; `push` seulement `push -u <distant> <branche
- *   de Bobine>` (`pushBranch`), `fetch` seulement d'un commit, `config` en lecture,
+ *   quelques clés), sous-commandes que l'app lance ; `push` seulement
+ *   `push -u <distant> refs/heads/<branche de Bobine>:refs/heads/<la même>` (`pushBranch`) : toute
+ *   poussée permise nomme sa destination, sans `+` (revue A v4 : sans refspec, git prendrait
+ *   destination et forçage dans `remote.<distant>.push`), `fetch` seulement d'un commit, `config` en lecture,
  *   `submodule status`, `remote` en lecture ; jamais un programme `git-<commande>` direct.
  * - gh, glab : les formes exactes que l'app lance (comme `pushBranch`) ; une option courte
  *   groupée ou inconnue est refusée.
@@ -22,9 +24,13 @@ const OWN_BRANCH = /^(bobine|bob)\/[A-Za-z0-9._/-]+$/
 const REMOTE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 const SHA = /^[0-9a-f]{40,64}$/
 
-/** La seule poussée que l'app lance : la branche de Bobine, avec suivi, sans force. */
+/**
+ * La seule poussée que l'app lance : la branche de Bobine vers sa jumelle du distant, avec suivi,
+ * sans force, et une refspec **explicite** `src:dst` : `remote.<distant>.push` (réglable par
+ * l'agent) ne peut alors ni changer la destination ni ajouter un `+` (revue A v4).
+ */
 export function pushBranch(remote: string, branch: string): string[] {
-  const args = ['push', '-u', remote, branch]
+  const args = ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]
   assertGit(args)
   return args
 }
@@ -74,13 +80,18 @@ const GIT_COMMANDS: Record<string, Rule> = {
   worktree: true,
   // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
   push: (rest) => {
-    const [flag, remote = '', branch = '', ...more] = rest
+    const [flag, remote = '', refspec = '', ...more] = rest
+    const [source = '', target, ...extra] = refspec.split(':')
+    const branch = source.replace(/^refs\/heads\//, '')
     return (
       flag === '-u' &&
       more.length === 0 &&
+      extra.length === 0 &&
       REMOTE.test(remote) &&
+      source === `refs/heads/${branch}` &&
+      target === source &&
       OWN_BRANCH.test(branch) &&
-      !/\.\.|[:+]/.test(branch)
+      !/\.\.|[:+*]/.test(branch)
     )
   },
   fetch: (rest) => {

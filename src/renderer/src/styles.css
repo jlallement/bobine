@@ -2392,6 +2392,20 @@ a.btn {
   filter: brightness(0.92);
 }
 
+/*
+ * Fiche 316 (revue C v3 D6, v4 V4) : en sombre, le rouge du thème est trop proche de l'accent
+ * terracotta ; tout bouton qui efface prend un rouge franc, texte blanc (contraste 4,6:1), partout
+ * dans l'app.
+ */
+@media (prefers-color-scheme: dark) {
+  .btn.danger,
+  .btn.danger:hover:not(:disabled) {
+    background: #d73a49;
+    border-color: #d73a49;
+    color: #ffffff;
+  }
+}
+
 .permission-answer {
   display: inline-flex;
   align-items: center;

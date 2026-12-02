@@ -922,7 +922,8 @@
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
       "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
       "worktreeKept": "« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
-      "worktreeKeptRunning": "« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer."
+      "worktreeKeptRunning": "« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
+      "leftNotArchived": "Le worktree est nettoyé, mais la conversation n’est pas archivée : {{reason}}"
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -3939,7 +3940,10 @@
     "lossRepo_one": "Le dépôt git {{path}} (non déclaré) et son commit, effacés avec lui",
     "lossRepo_other": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
     "lossRepo_many": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
-    "lossUnseen": "Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré."
+    "lossUnseen": "Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.",
+    "stillWriting_one": "Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "stillWriting_other": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "stillWriting_many": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}"
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4392,7 +4396,8 @@
       "regenerable": "Effacés aussi, régénérables : {{names}}.",
       "changed": "Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.",
       "reread": "Relire",
-      "quoted": "« {{title}} »"
+      "quoted": "« {{title}} »",
+      "already": "Le nettoyage de ce worktree est déjà en cours."
     },
     "mainDirty": {
       "title_one": "Fusion refusée : le dossier principal a une modification non commitée.",

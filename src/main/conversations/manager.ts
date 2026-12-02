@@ -546,7 +546,18 @@ export class ConversationManager {
 
   leaveWorktree(id: string): WorktreeInfo {
     const all = this.conversations.values()
-    const worktree = leaveWorktreeOf(this.get(id), all, () => this.setArchived(id, true))
+    const conversation = this.get(id)
+    const worktree = leaveWorktreeOf(
+      conversation,
+      all,
+      () => this.setArchived(id, true),
+      (reason) =>
+        this.onEvent(conversation, {
+          type: 'notice',
+          level: 'warning',
+          message: { key: 'conversations.notice.leftNotArchived', params: { reason } }
+        })
+    )
     this.indexChanged()
     return worktree
   }

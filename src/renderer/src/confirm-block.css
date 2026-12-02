@@ -50,18 +50,11 @@
   margin-right: auto;
 }
 
-/*
- * Revue C v3 D6 : en sombre, le rouge du thème est trop proche de l'accent terracotta ; l'action
- * qui efface prend un rouge franc, texte blanc (contraste 4,6:1). « Archiver » reste en bouton
- * normal.
- */
-@media (prefers-color-scheme: dark) {
-  .confirm-block .btn.danger,
-  .confirm-block .btn.danger:hover:not(:disabled) {
-    background: #d73a49;
-    border-color: #d73a49;
-    color: #ffffff;
-  }
+/* Revue C v4 V2 : « ce qui serait effacé a changé », un avis dans le ton du texte, pas une perte. */
+.confirm-block-notice {
+  color: var(--text-2);
+  padding-left: 8px;
+  border-left: 2px solid var(--border-strong);
 }
 
 /*

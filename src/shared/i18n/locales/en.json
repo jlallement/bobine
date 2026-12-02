@@ -867,7 +867,8 @@
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
       "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
       "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore.",
-      "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore."
+      "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore.",
+      "leftNotArchived": "The worktree is cleaned up, but the conversation is not archived: {{reason}}"
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -3797,7 +3798,9 @@
     "lossSubmoduleFiles_other": "{{count}} changed or ignored files in the submodule {{path}}, erased with it",
     "lossRepo_one": "The git repository {{path}} (not declared) and its commit, erased with it",
     "lossRepo_other": "The git repository {{path}} (not declared) and its {{count}} commits, erased with it",
-    "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you."
+    "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
+    "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
+    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}"
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4221,7 +4224,8 @@
       "regenerable": "Also erased, regenerable: {{names}}.",
       "changed": "What would be erased has changed since this question opened: review it before confirming.",
       "reread": "Review",
-      "quoted": "“{{title}}”"
+      "quoted": "“{{title}}”",
+      "already": "This worktree is already being cleaned up."
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",

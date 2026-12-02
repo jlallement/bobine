@@ -218,3 +218,57 @@ describe('revue B v3, D10 : le message dit si quelque chose a été montré', ()
     await expect(w.remove(info, { seen })).rejects.toThrow(/a changé depuis/)
   })
 })
+
+describe('revue B v4, N4 : quitter le worktree après sa suppression ne peut plus échouer', () => {
+  it('une fille qui commence un tour entre-temps : le worktree est quitté, l’archivage reporté et dit', async () => {
+    const { leaveWorktreeOf } = await import('../conversations/worktree-holding')
+    const worktree = { root: '/repo', path: '/repo/.worktrees/x', branch: 'bobine/x', base: 'a' }
+    const mother = {
+      record: { id: 'm', title: 'Mère', workspace: worktree.path, worktree, archived: false },
+      draft: false,
+      snapshot: { status: 'ready' }
+    }
+    const child = {
+      record: {
+        id: 'f',
+        title: 'Fille',
+        workspace: '/autre',
+        startedFrom: { id: 'm', title: 'Mère' }
+      },
+      draft: false,
+      snapshot: { status: 'busy' }
+    }
+    const archive = vi.fn()
+    const notArchived = vi.fn()
+    const left = leaveWorktreeOf(
+      mother as unknown as Conversation,
+      [mother, child] as unknown as Conversation[],
+      archive,
+      notArchived
+    )
+    expect(left).toBe(worktree)
+    expect(mother.record.worktree).toBeUndefined()
+    expect(mother.record.workspace).toBe('/repo')
+    expect(archive).not.toHaveBeenCalled()
+    expect(notArchived).toHaveBeenCalledWith(expect.stringMatching(/Fille/))
+  })
+})
+
+describe('revue B v4, N5 : un fichier qu’un programme écrit encore', () => {
+  it('refusé, et le message nomme le fichier qui change', async () => {
+    const root = repo()
+    writeFileSync(join(root, '.gitignore'), '*.log\n')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'ignore')
+    const w = worktreesOf()
+    const { workspace: _w, ...info } = await w.create(root)
+    writeFileSync(join(info.path, 'app.log'), 'démarrage\n')
+    const seen = (await w.status(info)).print
+    appendFileSync(join(info.path, 'app.log'), 'requête\n')
+    await expect(w.remove(info, { seen })).rejects.toThrow(/app\.log[\s\S]*|écrit/)
+    const error = await w.remove(info, { seen }).catch((e: Error) => e.message)
+    expect(error).toMatch(/programme/)
+    expect(error).toMatch(/app\.log/)
+    expect(existsSync(join(info.path, 'app.log'))).toBe(true)
+  })
+})

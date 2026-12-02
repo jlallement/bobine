@@ -456,6 +456,15 @@ export function lossDetail(loss: Loss): LossDetail {
   }
 }
 
+/** Les fichiers modifiés dans les 30 dernières secondes, d'après leurs `stamps` (`chemin@taille:date`). */
+function recentlyWritten(stamps: readonly string[], now = Date.now()): string[] {
+  return stamps.flatMap((stamp) => {
+    const at = stamp.lastIndexOf('@')
+    const date = Number(stamp.slice(at + 1).split(':')[1])
+    return at > 0 && Number.isFinite(date) && now - date < 30_000 ? [stamp.slice(0, at)] : []
+  })
+}
+
 /** Quelques noms, pour un message. */
 function shortList(entries: readonly string[]): string {
   return entries.length > 3 ? `${entries.slice(0, 3).join(', ')}…` : entries.join(', ')
@@ -492,6 +501,13 @@ export async function lossMessage(
   }
   for (const repo of more.repos) {
     parts.push(t('worktrees.lossRepo', { count: repo.commits, path: repo.path }))
+  }
+  // Revue B v4 N5 : un fichier qu'un programme écrit encore (journal d'un serveur) change à chaque
+  // mesure : il est nommé, pour que l'utilisateur arrête ce programme. La suppression reste refusée
+  // tant qu'il bouge (le plus sûr : on ne sait pas ce qu'il écrira ensuite).
+  const moving = recentlyWritten(loss.stamps)
+  if (shown && moving.length > 0) {
+    parts.unshift(t('worktrees.stillWriting', { count: moving.length, files: shortList(moving) }))
   }
   // Revue B v3 D10 : « a changé depuis ce que vous avez vu » seulement si quelque chose a été vu.
   const lead = shown ? t('worktrees.changedSinceSeen') : t('worktrees.lossUnseen')

@@ -872,4 +872,18 @@ describe('fusion et nettoyage depuis l’onglet Git, dits chez la mère (fiche 2
     await env.handlers['worktree:cleanup']('c1')
     expect(env.posted).toHaveLength(0)
   })
+
+  it('revue B v4 N3 : deux « Nettoyer » du même worktree à la fois : le second est refusé', async () => {
+    const env = setup()
+    let release: () => void = () => {}
+    env.worktrees.remove.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve))
+    )
+    const first = env.handlers['worktree:cleanup']('c1')
+    await new Promise((r) => setTimeout(r, 0))
+    await expect(env.handlers['worktree:cleanup']('c1')).rejects.toThrow(/déjà en cours/)
+    release()
+    await first
+    expect(env.worktrees.remove).toHaveBeenCalledTimes(1)
+  })
 })

@@ -35,6 +35,7 @@ import {
 
 export { WORKTREES_DIR, lossDetail }
 import type { LossDetail } from '@shared/worktree-cycle'
+import { REFUSAL_NOTICE } from '@shared/agent'
 
 /** Branche d'un worktree : `bobine/<date>-<heure>-<hasard>` (`bob/…` avant la fiche 096). */
 export const BRANCH_PREFIX = 'bobine/'
@@ -287,7 +288,9 @@ export class Worktrees {
       cwd: workspace,
       timeoutMs: 10_000
     })
-    if (found.code !== 0) throw new Error(t('worktrees.notCommitted', { folder }))
+    if (found.code !== 0) {
+      throw new Error(`${REFUSAL_NOTICE}: ${t('worktrees.notCommitted', { folder })}`)
+    }
   }
 
   /**

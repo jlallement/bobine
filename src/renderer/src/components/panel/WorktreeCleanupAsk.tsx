@@ -62,20 +62,20 @@ export function cleanupLosses(
 
 export function WorktreeCleanupAsk({
   info,
-  current,
+  stale = false,
   remoteToo,
   busy,
   onKeep,
   onConfirm,
   onReread
 }: {
-  /** La vue figée à l'ouverture de la question : c'est elle qui est montrée et confirmée. */
+  /** La vue montrée : c'est elle qui est confirmée. */
   info: WorktreeCycleView
   /**
-   * La vue relue depuis (focus, fin de tour) : si ce qui serait effacé a changé, la question le
-   * dit et redemande (`onReread`), au lieu de confirmer ce qui n'a pas été vu (revue B v3 D2).
+   * Ce qui serait effacé a changé depuis ce qui est montré (revue B v3 D2, v4 N1) : la question le
+   * dit, ne propose plus l'action qui efface, seulement « Relire » et le refus (revue C v4 V1).
    */
-  current?: WorktreeCycleView
+  stale?: boolean
   /** PR fusionnée : la question dit que la branche distante reste. */
   remoteToo: boolean
   busy: boolean
@@ -85,41 +85,56 @@ export function WorktreeCleanupAsk({
 }) {
   const { t } = useTranslation()
   const shared = info.sharedWith !== undefined
-  const changed = !!current && !shared && current.lossPrint !== info.lossPrint
   const key = shared
     ? 'worktreeCycle.cleanup.askShared'
     : remoteToo
       ? 'worktreeCycle.cleanup.askRemote'
       : 'worktreeCycle.cleanup.ask'
-  const losses = shared ? [] : cleanupLosses(info, t)
+  const question = (
+    <Trans
+      t={t}
+      i18nKey={key}
+      values={{ branch: info.moved?.from ?? info.branch, title: info.sharedWith ?? '' }}
+      components={{ code: <code />, b: <b /> }}
+    />
+  )
+  const refuse = shared ? t('worktreeCycle.cleanup.keepShared') : t('worktreeCycle.cleanup.keep')
+  const returnFocus = () => document.querySelector<HTMLElement>('[data-testid="worktree-cleanup"]')
+  if (stale && !shared && onReread) {
+    // Un autre bloc (clé distincte) : jamais le même bouton qui passerait de « Relire » à
+    // « Nettoyer » sous le focus ; les anciennes pertes ne sont plus montrées (revue C v4 V2).
+    return (
+      <ConfirmBlock
+        key={`stale-${info.lossPrint ?? ''}`}
+        testId="worktree-cleanup-ask"
+        idPrefix="worktree-cleanup"
+        actionTestId="worktree-cleanup-reread"
+        question={question}
+        notice={t('worktreeCycle.cleanup.changed')}
+        refuse={refuse}
+        action={t('worktreeCycle.cleanup.reread')}
+        danger={false}
+        busy={busy}
+        onRefuse={onKeep}
+        onAction={onReread}
+        returnFocus={returnFocus}
+      />
+    )
+  }
   return (
     <ConfirmBlock
+      key={`ask-${info.lossPrint ?? ''}`}
       testId="worktree-cleanup-ask"
       idPrefix="worktree-cleanup"
-      question={
-        <Trans
-          t={t}
-          i18nKey={key}
-          values={{ branch: info.moved?.from ?? info.branch, title: info.sharedWith ?? '' }}
-          components={{ code: <code />, b: <b /> }}
-        />
-      }
-      losses={
-        changed ? [...losses, { id: 'changed', text: t('worktreeCycle.cleanup.changed') }] : losses
-      }
-      refuse={shared ? t('worktreeCycle.cleanup.keepShared') : t('worktreeCycle.cleanup.keep')}
-      action={
-        changed
-          ? t('worktreeCycle.cleanup.reread')
-          : shared
-            ? t('worktreeCycle.cleanup.archive')
-            : t('worktreeCycle.cleanup.confirm')
-      }
-      danger={!shared && !changed}
+      question={question}
+      losses={shared ? [] : cleanupLosses(info, t)}
+      refuse={refuse}
+      action={shared ? t('worktreeCycle.cleanup.archive') : t('worktreeCycle.cleanup.confirm')}
+      danger={!shared}
       busy={busy}
       onRefuse={onKeep}
-      onAction={changed && onReread ? onReread : onConfirm}
-      returnFocus={() => document.querySelector<HTMLElement>('[data-testid="worktree-cleanup"]')}
+      onAction={onConfirm}
+      returnFocus={returnFocus}
     />
   )
 }
@@ -224,40 +239,63 @@ export function CleanupQuestion({
   /** Supprime, avec l'empreinte de ce qui est montré. */
   confirm: (shown: WorktreeCycleView) => Promise<unknown>
 }) {
-  const [shown, setShown] = useState({ view: opened, base: opened.lossPrint })
+  // `next` : une mesure plus récente qui dit autre chose que ce qui est montré ; « Relire » la prend.
+  const [shown, setShown] = useState<{
+    view: WorktreeCycleView
+    base: string | undefined
+    next?: WorktreeCycleView
+  }>({ view: opened, base: opened.lossPrint })
+  // Revue B v4 N3 : une seule confirmation à la fois (double clic pendant la relecture).
+  const [confirming, setConfirming] = useState(false)
   const fresh = useRef<Promise<WorktreeCycleView | null> | null>(null)
   useEffect(() => {
     let alive = true
     const read = window.api.worktree.info(conversationId).catch(() => null)
     fresh.current = read
     void read.then((view) => {
-      if (alive && view) setShown((now) => (now.view === opened ? { ...now, view } : now))
+      if (!alive || !view || view.lossPrint === opened.lossPrint) return
+      // Revue B v4 N1 : une relecture qui ne fait que retirer remplace la vue ; sinon, la question
+      // dit « a changé » et attend « Relire ».
+      setShown((now) =>
+        now.view !== opened
+          ? now
+          : onlyLess(view, opened)
+            ? { ...now, view }
+            : { ...now, next: view }
+      )
     })
     return () => {
       alive = false
     }
   }, [conversationId, opened])
   const onConfirm = async () => {
-    const view = await fresh.current
-    fresh.current = null
-    // Relu autrement que ce qui était affiché au clic : la question se redemande, sauf si la
-    // relecture ne fait que retirer ce qui était montré (rien de neuf ne peut partir sans être vu).
-    if (view && view.lossPrint !== shown.view.lossPrint && !onlyLess(view, shown.view)) {
-      setShown({ view, base: live.lossPrint })
-      return
+    if (confirming) return
+    setConfirming(true)
+    try {
+      const view = await fresh.current
+      fresh.current = null
+      if (view && view.lossPrint !== shown.view.lossPrint) {
+        // Relu autrement que ce qui était affiché au clic : la question se redemande, sauf si la
+        // relecture ne fait que retirer ce qui était montré (rien de neuf ne peut partir sans être vu).
+        if (!onlyLess(view, shown.view)) return setShown((now) => ({ ...now, next: view }))
+        await confirm(view)
+        return
+      }
+      await confirm(shown.view)
+    } finally {
+      setConfirming(false)
     }
-    await confirm(view && view.lossPrint !== shown.view.lossPrint ? view : shown.view)
   }
-  const changed = live.lossPrint !== shown.base && live.lossPrint !== shown.view.lossPrint
+  const liveMoved = live.lossPrint !== shown.base && live.lossPrint !== shown.view.lossPrint
   return (
     <WorktreeCleanupAsk
       info={shown.view}
-      {...(changed ? { current: live } : {})}
+      stale={!!shown.next || liveMoved}
       remoteToo={remoteToo}
-      busy={busy}
+      busy={busy || confirming}
       onKeep={onClose}
       onConfirm={() => void onConfirm()}
-      onReread={() => setShown({ view: live, base: live.lossPrint })}
+      onReread={() => setShown({ view: shown.next ?? live, base: live.lossPrint })}
     />
   )
 }

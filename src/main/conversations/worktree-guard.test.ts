@@ -105,7 +105,9 @@ describe('« Nettoyer » pendant un tour (fiche 301)', () => {
     await ready(id)
     const long = manager.prompt(id, '/scenario lent')
     await waitFor(() => status(id) === 'busy')
-    expect(() => manager.leaveWorktree(id)).toThrow()
+    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
+    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
+    expect(() => manager.canLeaveWorktree(id)).toThrow()
     const after = manager.view(id).summary
     expect(after.workspace).toBe(view.summary.workspace)
     expect(after.workspace).not.toBe(repo)
@@ -127,7 +129,9 @@ describe('« Nettoyer » pendant un tour (fiche 301)', () => {
     expect(manager.view(id).summary.archived).toBe(true)
     expect(manager.worktreeOf(id)).toBeNull()
     // Une seconde fois : plus de worktree, refus clair.
-    expect(() => manager.leaveWorktree(id)).toThrow()
+    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
+    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
+    expect(() => manager.canLeaveWorktree(id)).toThrow()
   })
 })
 

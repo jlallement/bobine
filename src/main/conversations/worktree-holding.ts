@@ -52,18 +52,29 @@ export function canLeaveWorktreeOf(conversation: Conversation, all: Iterable<Con
 export function leaveWorktreeOf(
   conversation: Conversation,
   all: Iterable<Conversation>,
-  archive: () => void
+  archive: () => void,
+  notArchived: (reason: string) => void = () => {}
 ): WorktreeInfo {
   const { id, worktree, workspace } = conversation.record
   if (!worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
-  // Fiche 301 : un archivage refusé (tour en cours) l'est avant que rien change.
-  if (!conversation.record.archived) archiveTargets(all, id, true)
+  // Revue B v4 N4 : appelé après une suppression réussie, la sortie ne peut plus échouer. Un membre
+  // de la famille qui a commencé un tour entre-temps (vérifié avant par `canLeaveWorktreeOf`)
+  // reporte seulement l'archivage, et c'est dit.
+  let archivable = !conversation.record.archived
+  if (archivable) {
+    try {
+      archiveTargets(all, id, true)
+    } catch (error) {
+      archivable = false
+      notArchived(messageOf(error))
+    }
+  }
   // Ressortie d'abord, archivée ensuite : la nouvelle conversation affichée à sa place part du
   // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21 ; fiche 316 : même pour une
   // fille de fille, jamais le worktree de sa mère).
   conversation.record.workspace = mainFolder(worktree, workspace)
   delete conversation.record.worktree
-  if (!conversation.record.archived) archive()
+  if (archivable) archive()
   return worktree
 }
 

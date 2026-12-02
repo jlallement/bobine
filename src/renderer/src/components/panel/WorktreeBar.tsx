@@ -291,7 +291,8 @@ export function WorktreeBar({
 
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
-      <WorktreeStart info={info} />
+      {/* Revue C v4 V5 : « Fusionné dans main. » une fois — la note de la fusion le dit déjà. */}
+      <WorktreeStart info={info} mergedSaid={shownNote?.kind === 'merged'} />
       {mode?.kind === 'cleanup' ? (
         // Revue C v3 D3 : la question remplace la rangée d'actions, à sa place ; D2 : elle montre
         // la vue figée à son ouverture (`mode.shown`), et redemande si elle a changé.
@@ -413,7 +414,13 @@ export function WorktreeBar({
 }
 
 /** D'où part le worktree, l'avertissement sur le dossier d'origine, et son état. */
-function WorktreeStart({ info }: { info: WorktreeCycleView }) {
+function WorktreeStart({
+  info,
+  mergedSaid = false
+}: {
+  info: WorktreeCycleView
+  mergedSaid?: boolean
+}) {
   const { t } = useTranslation()
   const date = info.baseDate
     ? new Date(info.baseDate).toLocaleString(currentLocale(), {
@@ -475,9 +482,12 @@ function WorktreeStart({ info }: { info: WorktreeCycleView }) {
             ? t('worktreeCycle.state.baseMissing', { base: info.baseBranch })
             : info.merged
               ? // Fusionnée, mais des commits restent hors de toute branche : dit aussi.
-                [t('worktreeCycle.state.merged', { base: info.baseBranch }), ...detached].join(
-                  ' · '
-                )
+                [
+                  ...(mergedSaid
+                    ? []
+                    : [t('worktreeCycle.state.merged', { base: info.baseBranch })]),
+                  ...detached
+                ].join(' · ')
               : state.join(' · ')}
       </div>
     </>

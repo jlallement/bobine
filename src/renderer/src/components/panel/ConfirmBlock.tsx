@@ -22,6 +22,8 @@ export function ConfirmBlock({
   onAction,
   testId,
   idPrefix = testId,
+  actionTestId,
+  notice,
   returnFocus
 }: {
   question: ReactNode
@@ -36,15 +38,21 @@ export function ConfirmBlock({
   testId: string
   /** Préfixe des repères des boutons et des pertes (`<préfixe>-keep`, `-confirm`, `-<id>`). */
   idPrefix?: string
+  /** Repère de l'action, s'il diffère de `<préfixe>-confirm` (« Relire »). */
+  actionTestId?: string
+  /** Un avis sous la question, hors des pertes (revue C v4 V2) : « ce qui serait effacé a changé ». */
+  notice?: ReactNode
   /** Le bouton qui a ouvert la question, relu après le refus (il a pu être rendu de nouveau). */
   returnFocus?: () => HTMLElement | null | undefined
 }) {
   const refuseRef = useRef<HTMLButtonElement>(null)
   const id = useId()
   const losing = losses.length > 0
+  // Revue C v4 (V1, V3) : à chaque bloc rendu (la clé change avec ce qui est montré), le focus va
+  // au refus — jamais à l'action, jamais dans la zone de saisie.
   useEffect(() => {
-    if (losing) refuseRef.current?.focus()
-  }, [losing])
+    refuseRef.current?.focus()
+  }, [])
   const refused = () => {
     onRefuse()
     // Après le rendu qui retire la question et remet la rangée d'actions.
@@ -73,6 +81,11 @@ export function ConfirmBlock({
       <span className="confirm-block-question" id={`${id}-question`}>
         {question}
       </span>
+      {notice && (
+        <span className="confirm-block-notice" data-testid={`${idPrefix}-changed`}>
+          {notice}
+        </span>
+      )}
       {losing && (
         <span className="confirm-block-losses" id={`${id}-losses`}>
           {losses.map((loss) => (
@@ -82,6 +95,10 @@ export function ConfirmBlock({
               data-testid={`${idPrefix}-${loss.id}`}
             >
               {loss.text}
+              {/* Revue C v4 V5 : le lecteur d'écran marque une pause entre deux pertes. */}
+              {!(typeof loss.text === 'string' && /[.!?:]$/.test(loss.text)) && (
+                <span className="sr-only">.</span>
+              )}
             </span>
           ))}
         </span>
@@ -102,7 +119,7 @@ export function ConfirmBlock({
           className={`btn small${danger ? ' danger' : ''}`}
           disabled={busy}
           onClick={onAction}
-          data-testid={`${idPrefix}-confirm`}
+          data-testid={actionTestId ?? `${idPrefix}-confirm`}
         >
           {action}
         </button>

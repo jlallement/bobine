@@ -332,7 +332,7 @@ describe('revue C v3 et revue B v3 (D2) de la fiche 316', () => {
     const relue = { ...shown, lossPrint: 'bbbbbbbb' }
     rerender(<WorktreeBar conversationId="c1" info={relue} selected={[]} onChanged={() => {}} />)
     expect(flat(screen.getByTestId('worktree-cleanup-changed').textContent)).toMatch(/a changé/)
-    const action = screen.getByTestId('worktree-cleanup-confirm')
+    const action = screen.getByTestId('worktree-cleanup-reread')
     expect(flat(action.textContent)).toBe('Relire')
     fireEvent.click(action)
     expect(cleanup).not.toHaveBeenCalled()
@@ -438,9 +438,7 @@ describe('e2e worktree-cycle et pr-ci de 8e1c1e78 : la vue qui date', () => {
     fireEvent.click(screen.getByTestId('worktree-cleanup'))
     fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
     answer({ ...stale, dirty: 2, lossPrint: 'bbbbbbbb' })
-    await waitFor(() =>
-      expect(flat(screen.getByTestId('worktree-cleanup-loss').textContent)).toContain('2')
-    )
+    await screen.findByTestId('worktree-cleanup-reread')
     expect(cleanup).not.toHaveBeenCalled()
   })
 
@@ -519,5 +517,90 @@ describe('relecture qui ne fait que retirer (e2e worktree-cycle)', () => {
     })
     await new Promise((r) => setTimeout(r, 50))
     expect(cleanup).not.toHaveBeenCalled()
+  })
+})
+
+describe('revue C v4 (V1, V3) et revue B v4 (N1, N3)', () => {
+  it('V1 : « Relire » et « Nettoyer » sont deux boutons distincts ; Entrée deux fois de suite ne supprime pas', async () => {
+    const shown = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    const { rerender } = bar(shown)
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    rerender(
+      <WorktreeBar
+        conversationId="c1"
+        info={{ ...shown, lossPrint: 'bbbbbbbb' }}
+        selected={[]}
+        onChanged={() => {}}
+      />
+    )
+    // État « a changé » : pas d'action qui efface, les anciennes pertes ne sont plus montrées.
+    expect(screen.queryByTestId('worktree-cleanup-confirm')).toBeNull()
+    expect(screen.queryByTestId('worktree-cleanup-loss')).toBeNull()
+    const reread = screen.getByTestId('worktree-cleanup-reread')
+    expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+    // « Entrée » sur « Relire », puis encore sur ce qui a le focus : le refus, jamais « Nettoyer ».
+    fireEvent.click(reread)
+    const confirm = screen.getByTestId('worktree-cleanup-confirm')
+    expect(confirm).not.toBe(reread)
+    expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+    fireEvent.click(document.activeElement as HTMLElement)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('V3 : une question sans perte (« Archiver ») donne le focus à son refus', () => {
+    bar(view({ merged: true, ahead: 0, sharedWith: 'Bonjour' }))
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    expect(document.activeElement).toBe(screen.getByTestId('worktree-cleanup-keep'))
+  })
+
+  it('N1 : relecture arrivée avant le clic, avec une autre empreinte : « a changé », le premier clic relit', async () => {
+    const shown = view({ merged: true, ahead: 0, dirty: 1, lossPrint: 'aaaaaaaa' })
+    bar(shown, { info: vi.fn(async () => ({ ...shown, lossPrint: 'bbbbbbbb' })) })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    await screen.findByTestId('worktree-cleanup-reread')
+    expect(screen.queryByTestId('worktree-cleanup-confirm')).toBeNull()
+    fireEvent.click(screen.getByTestId('worktree-cleanup-reread'))
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'bbbbbbbb' }))
+  })
+
+  it('N3 : double clic pendant la relecture : un seul nettoyage', async () => {
+    const shown = view({ merged: true, ahead: 0, lossPrint: 'aaaaaaaa' })
+    let answer: (v: WorktreeCycleView) => void = () => {}
+    const info = vi.fn(() => new Promise<WorktreeCycleView>((resolve) => (answer = resolve)))
+    bar(shown, { info })
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    const confirm = screen.getByTestId('worktree-cleanup-confirm')
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    answer({ ...shown })
+    await waitFor(() => expect(cleanup).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('revue C v4 V5 : « Fusionné dans main. » une seule fois', () => {
+  it('après une fusion faite ici, la note le dit, la ligne d’état ne le répète pas', async () => {
+    const merge = vi.fn(async () => ({
+      status: 'merged' as const,
+      kind: 'merge' as const,
+      base: 'main'
+    }))
+    const { rerender } = bar(view(), { merge })
+    fireEvent.click(screen.getByTestId('worktree-merge'))
+    await waitFor(() => expect(merge).toHaveBeenCalled())
+    rerender(
+      <WorktreeBar
+        conversationId="c1"
+        info={view({ merged: true, ahead: 0 })}
+        selected={[]}
+        onChanged={() => {}}
+      />
+    )
+    await waitFor(() => expect(flat(document.body.textContent)).toMatch(/Fusionné dans main/))
+    const said = flat(document.body.textContent).match(/Fusionné dans main/g) ?? []
+    expect(said).toHaveLength(1)
   })
 })

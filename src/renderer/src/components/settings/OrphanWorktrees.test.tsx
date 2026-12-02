@@ -62,8 +62,9 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     const ask = plain(screen.getByTestId('orphans-confirm'))
     expect(ask).toContain('Supprimer le worktree bobine/essai et sa branche ?')
     // Revue C (M3, F3) : le modèle unique, pertes en ambre, une ligne chacune.
-    expect(plain(screen.getByTestId('orphans-confirm-dirty'))).toBe('2 fichiers non commités')
-    expect(plain(screen.getByTestId('orphans-confirm-ahead'))).toBe('1 commit non fusionné')
+    // Revue C v4 V5 : chaque perte finit par une pause pour le lecteur d'écran.
+    expect(plain(screen.getByTestId('orphans-confirm-dirty'))).toBe('2 fichiers non commités.')
+    expect(plain(screen.getByTestId('orphans-confirm-ahead'))).toBe('1 commit non fusionné.')
     expect(screen.getByTestId('orphans-confirm-dirty').className).toBe('confirm-block-loss')
     expect(document.activeElement).toBe(screen.getByTestId('orphans-confirm-keep'))
     fireEvent.click(screen.getByTestId('orphans-confirm-keep'))

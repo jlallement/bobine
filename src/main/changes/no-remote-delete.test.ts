@@ -107,6 +107,9 @@ describe('rien d’effacé ni de réécrit sur un distant (fiche 316)', () => {
   it('aucun `git push` qui supprime, force ou réécrit', () => {
     const bad: string[] = []
     for (const file of files) {
+      // La barrière construit la seule poussée, à refspec explicite `src:dst` (revue A v4) ; sa
+      // forme exacte est vérifiée par `assertGit` et par `command-guard-v4.test.ts`.
+      if (relative(SRC, file) === GUARD) continue
       for (const array of pushArrays(readFileSync(file, 'utf8'))) {
         if (FORBIDDEN.some((rule) => rule.test(array))) {
           bad.push(`${relative(SRC, file)} : ${array.replace(/\s+/g, ' ')}`)

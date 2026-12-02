@@ -52,7 +52,7 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
 
   it('les commandes de l’app passent', () => {
     for (const [file, list] of [
-      ['git', ['push', '-u', 'origin', branch]],
+      ['git', ['push', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]],
       ['git', ['status', '--porcelain']],
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
       ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
@@ -70,7 +70,12 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
     }
-    expect(pushBranch('origin', branch)).toEqual(['push', '-u', 'origin', branch])
+    expect(pushBranch('origin', branch)).toEqual([
+      'push',
+      '-u',
+      'origin',
+      `refs/heads/${branch}:refs/heads/${branch}`
+    ])
     expect(() => pushBranch('-f', branch)).toThrow(CommandRefused)
     expect(() => pushBranch('origin', 'feature')).toThrow(CommandRefused)
   })
