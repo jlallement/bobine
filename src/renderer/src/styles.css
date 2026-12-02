@@ -1761,7 +1761,7 @@ tr.diff-del {
 .diff-table mark.diff-changed {
   color: inherit;
   background: color-mix(in srgb, var(--accent) 28%, transparent);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .diff-table .diff-long {
   /* L'extrait passe à la ligne : il ne fait pas, à lui seul, la largeur du tableau. */
