@@ -28,7 +28,7 @@ export interface TurnControls {
    * conversation a un réglage de modèle à choisir (absent pour Bob) ; `toChoose` : aucun modèle en
    * cours, le bouton dit « Choisir un modèle » plutôt que « … un autre modèle ».
    */
-  modelChoice?: { toChoose: boolean; ready: boolean }
+  modelChoice?: { toChoose: boolean; ready: boolean; busy: boolean }
 }
 
 export interface MemoryControls {

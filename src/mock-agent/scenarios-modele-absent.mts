@@ -60,7 +60,7 @@ export const missingModelScenarios: Record<string, Scenario> = {
   },
   'modele-courant-absent-apres-maj-lent': {
     description:
-      'Comme modele-courant-absent-apres-maj, mais le tour dure encore 100 pas après l’avis (liste avant relecture, I6) : son bouton est grisé pendant ce temps. Modèle courant valable au session/new, puis un config_option_update en plein tour annonce openai/gpt-5.6, absent des options (fiche 314) : le message suivant attend un choix',
+      'Comme modele-courant-absent-apres-maj, mais le tour dure encore 250 pas après l’avis (liste avant relecture, I6) : son bouton est grisé pendant ce temps. Modèle courant valable au session/new, puis un config_option_update en plein tour annonce openai/gpt-5.6, absent des options (fiche 314) : le message suivant attend un choix',
     session: { models: { options: INTERNAL, start: INTERNAL[0]?.value ?? '' } },
     steps: [
       {
@@ -79,7 +79,7 @@ export const missingModelScenarios: Record<string, Scenario> = {
           ]
         }
       },
-      { kind: 'pause', ticks: 100 },
+      { kind: 'pause', ticks: 250 },
       { kind: 'text', text: 'Réponse du premier tour.' }
     ]
   },

@@ -150,6 +150,7 @@
       "diagnosticsLink": "Diagnostics",
       "chooseModel": "Choose another model",
       "chooseModelWait": "Available once the agent is ready.",
+      "chooseModelWaitTurn": "Available once the current reply ends.",
       "carriesOver": "The model you choose carries over to your next conversations.",
       "closed": {
         "notOfferedOnly": "The model “{{wanted}}” was no longer offered.",

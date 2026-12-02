@@ -221,3 +221,12 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
      anneau visible (`focusVisible`), pas à la puce ; après un choix, la règle de la puce ;
   3. bouton grisé : il se voit inactif (texte atténué), plus seulement `disabled` ; capture
      pendant un tour (pause du scénario `modele-courant-absent-apres-maj`).
+- 2026-12-02 : quatrième revue UI (section v4), quatre points :
+  1. bouton grisé : sa raison aussi sur une ligne visible sous lui, « Disponible à la fin de la
+     réponse en cours » pendant un tour, « Disponible quand l'agent est prêt » sinon ;
+  2. fondu de la liste des modèles : retiré de ce lot à la demande de la revue ; la fiche 323
+     (`1.4-opencode-fix`) livre un fondu commun à tout `ModelPopover`, repris après sa fusion ;
+  3. focus après un choix depuis un avis : tranché par la revue (il va à la saisie, l'avis perd
+     son bouton) ; le choix est annoncé aux lecteurs d'écran (`aria-live` polite, « Modèle
+     choisi : … »), seulement quand la liste a été ouverte depuis un avis ;
+  4. capture du panneau agrandi (`314-18-un-avis-panneau-agrandi`).

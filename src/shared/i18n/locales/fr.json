@@ -175,6 +175,7 @@
       "diagnosticsLink": "Diagnostic",
       "chooseModel": "Choisir un autre modèle",
       "chooseModelWait": "Disponible quand l’agent est prêt.",
+      "chooseModelWaitTurn": "Disponible à la fin de la réponse en cours.",
       "carriesOver": "Le modèle choisi sera repris par les prochaines conversations.",
       "closed": {
         "notOfferedOnly": "Le modèle « {{wanted}} » n’était plus proposé.",

@@ -48,21 +48,21 @@ describe('bouton d’un avis de modèle', () => {
   it('ouvre le sélecteur de modèle de la saisie, pas une liste à lui', () => {
     const asked = vi.fn()
     off = onModelMenuRequest(asked)
-    view(notice({}), turn({ toChoose: false, ready: true }))
+    view(notice({}), turn({ toChoose: false, ready: true, busy: false }))
     fireEvent.click(screen.getByTestId('notice-choose-model'))
     expect(asked).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('model-menu-content')).toBeNull()
   })
 
   it('un modèle en cours : « Choisir un autre modèle »', () => {
-    view(notice({}), turn({ toChoose: false, ready: true }))
+    view(notice({}), turn({ toChoose: false, ready: true, busy: false }))
     expect(screen.getByTestId('notice-choose-model').textContent).toBe(
       i18next.t('transcript.notice.chooseModel')
     )
   })
 
   it('aucun modèle en cours (modèle à choisir) : « Choisir un modèle »', () => {
-    view(notice({}), turn({ toChoose: true, ready: true }))
+    view(notice({}), turn({ toChoose: true, ready: true, busy: false }))
     expect(screen.getByTestId('notice-choose-model').textContent).toBe(
       i18next.t('transcript.notice.chooseModelNone')
     )
@@ -77,7 +77,7 @@ describe('bouton d’un avis de modèle', () => {
       TranscriptItem,
       { kind: 'notice' }
     >
-    view(closed, turn({ toChoose: false, ready: true }))
+    view(closed, turn({ toChoose: false, ready: true, busy: false }))
     expect(screen.queryByTestId('notice-choose-model')).toBeNull()
     const trace = screen.getByTestId('notice-closed')
     expect(trace.textContent).toBe(i18next.t(resolved.key, resolved.params))
@@ -88,28 +88,44 @@ describe('bouton d’un avis de modèle', () => {
 
   it('« repris par les prochaines conversations » : seulement sur l’avis qui porte le bouton', () => {
     const carry = i18next.t('transcript.notice.carriesOver')
-    const { unmount } = view(notice({}), turn({ toChoose: false, ready: true }))
+    const { unmount } = view(notice({}), turn({ toChoose: false, ready: true, busy: false }))
     expect(document.querySelector('.notice')?.textContent).toContain(carry)
     unmount()
     const { action: _action, ...replaced } = notice({}) as Extract<
       TranscriptItem,
       { kind: 'notice' }
     >
-    view(replaced, turn({ toChoose: false, ready: true }))
+    view(replaced, turn({ toChoose: false, ready: true, busy: false }))
     expect(document.querySelector('.notice')?.textContent).not.toContain(carry)
   })
 
   it('agent pas prêt : bouton grisé, qui dit pourquoi (liste avant relecture, I6)', () => {
     const asked = vi.fn()
     off = onModelMenuRequest(asked)
-    view(notice({}), turn({ toChoose: false, ready: false }))
+    view(notice({}), turn({ toChoose: false, ready: false, busy: true }))
     const button = screen.getByTestId('notice-choose-model') as HTMLButtonElement
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('aria-description')).toBe(
-      i18next.t('transcript.notice.chooseModelWait')
+      i18next.t('transcript.notice.chooseModelWaitTurn')
     )
     fireEvent.click(button)
     expect(asked).not.toHaveBeenCalled()
+    // La raison se lit aussi à l'écran, sous le bouton (revue UI v4).
+    expect(screen.getByTestId('notice-choose-model-wait').textContent).toBe(
+      i18next.t('transcript.notice.chooseModelWaitTurn')
+    )
+  })
+
+  it('agent qui démarre (pas de tour) : la raison dit qu’il n’est pas prêt', () => {
+    view(notice({}), turn({ toChoose: false, ready: false, busy: false }))
+    expect(screen.getByTestId('notice-choose-model-wait').textContent).toBe(
+      i18next.t('transcript.notice.chooseModelWait')
+    )
+  })
+
+  it('agent prêt : aucune ligne d’attente', () => {
+    view(notice({}), turn({ toChoose: false, ready: true, busy: false }))
+    expect(screen.queryByTestId('notice-choose-model-wait')).toBeNull()
   })
 
   it('sans agent pour le changer (fil relu, pas de contrôles) : le texte, sans bouton', () => {

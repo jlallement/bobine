@@ -74,6 +74,8 @@ export function ModelChip({
   const [open, setOpen] = useState(false)
   // Ouverte à la demande d'un autre élément (bouton d'un avis) : le focus y revient (revue UI v3).
   const [requested, setRequested] = useState(false)
+  // Choix fait depuis un avis : le focus quitte l'avis, le choix est dit aux lecteurs d'écran.
+  const [announced, setAnnounced] = useState('')
   const returnFocus = useOriginFocus(useReturnFocus(), requested)
   const trigger = useRef<HTMLButtonElement>(null)
   // Nouvelle demande d'ouverture : la liste s'ouvre (état dérivé, sans effet).
@@ -97,7 +99,10 @@ export function ModelChip({
       onOpenChange={(next) => {
         setOpen(next)
         // Ouverte par la puce elle-même : le focus revient à la puce, comme toujours.
-        if (next) setRequested(false)
+        if (next) {
+          setRequested(false)
+          setAnnounced('')
+        }
       }}
     >
       <Tip label={tip}>
@@ -122,11 +127,19 @@ export function ModelChip({
         returnFocus={returnFocus}
         onPick={(value) => {
           // Un choix : l'avis se clôt, son bouton part ; le focus suit la règle de la puce.
+          if (requested && value !== control.currentValue) {
+            const option = control.options.find((o) => o.value === value)
+            const chosen = shortModelName(option?.name ?? String(value))
+            setAnnounced(t('transcript.notice.modelChosen', { name: chosen }))
+          }
           setRequested(false)
           setOpen(false)
           if (value !== control.currentValue) onSetControl(control.id, value)
         }}
       />
+      <span className="sr-only" role="status" aria-live="polite" data-testid="model-chosen-live">
+        {announced}
+      </span>
     </Popover.Root>
   )
 }

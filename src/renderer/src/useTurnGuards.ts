@@ -76,7 +76,7 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
-            ...(toChoose !== undefined ? { modelChoice: { toChoose, ready } } : {}),
+            ...(toChoose !== undefined ? { modelChoice: { toChoose, ready, busy } } : {}),
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)

@@ -321,3 +321,33 @@ describe('liste ouverte depuis un avis, place et focus (revue UI v3 de la 314-fi
     expect(menuRoom({ top: 60, bottom: 92 }, 470)).toEqual({ side: 'bottom', max: 358 })
   })
 })
+
+describe('choix depuis un avis : annoncé (revue UI v4 de la 314-fix)', () => {
+  it('le focus quitte l’avis : « Modèle choisi : … » dit aux lecteurs d’écran', () => {
+    const props = { control: model, disabled: false, onSetControl: vi.fn() }
+    const origin = document.createElement('button')
+    document.body.append(origin)
+    const { rerender } = render(
+      <Tooltip.Provider>
+        <ModelChip {...props} />
+      </Tooltip.Provider>
+    )
+    act(() => requestModelMenu(origin))
+    rerender(
+      <Tooltip.Provider>
+        <ModelChip {...props} openRequest={1} />
+      </Tooltip.Provider>
+    )
+    fireEvent.click(screen.getByTestId('control-model-openai/gpt-5.5'))
+    const live = screen.getByTestId('model-chosen-live')
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    expect(live.textContent).toBe(t('transcript.notice.modelChosen', { name: 'GPT-5.5' }))
+    origin.remove()
+  })
+
+  it('choix depuis la puce elle-même : rien d’annoncé (la puce le montre déjà)', () => {
+    open(model)
+    fireEvent.click(screen.getByTestId('control-model-openai/gpt-5.5'))
+    expect(screen.getByTestId('model-chosen-live').textContent).toBe('')
+  })
+})

@@ -226,6 +226,18 @@ async function oneNotice(ui, scheme, composerTop) {
   await ui.waitFor(`!!${ui.$('side-panel')}`)
   await ui.frames()
   await shots(ui, scheme, '314-15-un-avis-panneau-ouvert')
+  // Panneau agrandi (liste I2) : il couvre la conversation ; rétréci, l'avis revient entier.
+  await ui.click(ui.$('panel-maximize'))
+  await ui.waitFor(`!!document.querySelector('.side-panel.maximized')`)
+  await ui.frames()
+  await shots(ui, scheme, '314-18-un-avis-panneau-agrandi')
+  await ui.click(ui.$('panel-maximize'))
+  await ui.waitFor(`!document.querySelector('.side-panel.maximized')`)
+  await ui.frames()
+  check(
+    await ui.ev(`${card}.scrollWidth <= ${card}.clientWidth`),
+    'panneau rétréci : l’avis entier'
+  )
   {
     // Panneau à 340 px (liste I2).
     const pw = await ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
@@ -344,6 +356,7 @@ async function oneNotice(ui, scheme, composerTop) {
     low.top >= 12 && low.bottom >= 12 && low.left >= 12 && low.right >= 12,
     `liste longue : à 12 px au moins des bords (${JSON.stringify(low)})`
   )
+  // Fondu de la liste : celui de la v4 ; le fondu commun de la 323 le remplacera après la fusion.
   check(
     !low.scrolls || low.faded,
     `liste longue qui défile : le bord à lire s’estompe (${JSON.stringify(low)})`
@@ -358,6 +371,15 @@ async function oneNotice(ui, scheme, composerTop) {
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(
     `${ui.$('model-chip')}?.innerText.includes(${JSON.stringify(M('Factice précis'))})`
+  )
+  // Le focus quitte l'avis pour la saisie : le choix est annoncé (revue UI v4).
+  const live = await ui.ev(
+    `(() => { const l = ${ui.$('model-chosen-live')}; return { text: l.innerText.trim(), polite: l.getAttribute('aria-live'), focus: document.activeElement?.dataset.testid } })()`
+  )
+  check(
+    live.polite === 'polite' &&
+      live.text === L('transcript.notice.modelChosen', { name: M('Factice précis') }),
+    `choix annoncé aux lecteurs d’écran (${JSON.stringify(live)})`
   )
   // Modèle choisi : l'avis réglé quitte l'accueil (il reste, comme trace, dans le fil).
   await ui.waitFor(`${welcomeNotices} === 0`)
@@ -519,14 +541,20 @@ async function missingAfterUpdate(ui, scheme) {
   )
   // Capturé tout de suite, puis relu : la capture montre bien l'état grisé.
   await zoomShot(ui, scheme, '314-21-bouton-grise-zoom', `${grey}.closest('.notice')`)
-  await ui.shot('314-21-bouton-grise-pendant-le-tour')
+  await withPalette(ui, scheme === 'dark' ? 'auroraNight' : 'aurora', async () => {
+    await ui.frames()
+    await zoomShot(ui, scheme, '314-21-bouton-grise-zoom-aurore', `${grey}.closest('.notice')`)
+  })
+  await shots(ui, scheme, '314-21-bouton-grise-pendant-le-tour')
   const state = await ui.ev(
-    `(() => { const b = ${grey}; return { disabled: b.disabled, why: b.getAttribute('aria-description'), tip: b.title, color: getComputedStyle(b).color } })()`
+    `(() => { const b = ${grey}; const line = b.closest('.notice').querySelector('[data-testid="notice-choose-model-wait"]'); return { disabled: b.disabled, why: b.getAttribute('aria-description'), tip: b.title, line: line?.innerText ?? null, lineShown: !!line?.getClientRects().length, color: getComputedStyle(b).color } })()`
   )
   check(
     state.disabled &&
-      state.why === L('transcript.notice.chooseModelWait') &&
-      state.tip === state.why,
+      state.why === L('transcript.notice.chooseModelWaitTurn') &&
+      state.tip === state.why &&
+      state.line === state.why &&
+      state.lineShown,
     `bouton grisé pendant le tour, avec sa raison, encore grisé après les captures (${JSON.stringify(state)})`
   )
   await ui.ready()

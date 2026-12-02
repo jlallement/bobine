@@ -177,6 +177,7 @@ export type FrResources = {
       readonly diagnosticsLink: 'Diagnostic'
       readonly chooseModel: 'Choisir un autre modèle'
       readonly chooseModelWait: 'Disponible quand l’agent est prêt.'
+      readonly chooseModelWaitTurn: 'Disponible à la fin de la réponse en cours.'
       readonly carriesOver: 'Le modèle choisi sera repris par les prochaines conversations.'
       readonly closed: {
         readonly notOfferedOnly: 'Le modèle « {{wanted}} » n’était plus proposé.'
