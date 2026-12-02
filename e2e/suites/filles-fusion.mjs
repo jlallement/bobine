@@ -157,11 +157,14 @@ export async function fillesFusionSuite(scheme) {
         await ui.shot('123-fusion-refusee')
         await ui.click(ui.$('main-dirty-commit'))
         await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`)
+        // Fiche 312 (ADR-0081) : rien n'est coché d'office ; l'utilisateur coche tout.
+        await ui.click(ui.$('main-dirty-commit-check-all'))
         // Fiche 246 : rédigé par l'agent de la mère (factice), d'après les fichiers cochés.
         await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
         check(
           (await ui.ev(`${ui.$('main-dirty-commit-message')}.value`)).startsWith(
-            'feat: update TODO.md and brouillon.txt\n\nMock agent draft: 2 file(s)'
+            // Fiche 312 : la réponse de l'agent est remise au format, le sujet seul.
+            'feat: update TODO.md and brouillon.txt'
           ),
           '« Committer d’abord » : message rédigé par l’agent de la mère, modifiable'
         )

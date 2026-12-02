@@ -179,6 +179,8 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   await ui.waitFor(`!!${ui.$('main-dirty')}`, 30000)
   await ui.reveal(ui.$('main-dirty-commit'))
   await ui.click(ui.$('main-dirty-commit'))
+  // Fiche 312 (ADR-0081) : rien n'est coché d'office ; l'utilisateur coche tout.
+  await ui.click(ui.$('main-dirty-commit-check-all'))
   await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
   const heads = () => ({
     main: git(workspace, 'rev-parse', 'main'),
