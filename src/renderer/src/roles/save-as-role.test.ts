@@ -44,7 +44,7 @@ describe('« Enregistrer comme rôle » (fiche 223, maquette 01-C2)', () => {
         ]
       }
     }))
-    vi.stubGlobal('window', Object.assign(window, { api: { conversations: { view } } }))
+    vi.stubGlobal('api', { conversations: { view } })
     const { result } = renderHook(() => useRolesUi())
     saveAsRoleAction(report, launch, children)?.()
     await vi.waitFor(() => expect(result.current.wizard).not.toBeNull())

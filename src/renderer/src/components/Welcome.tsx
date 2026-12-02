@@ -58,6 +58,11 @@ const DISCUSSION_SUGGESTIONS = [
 ] as const
 
 interface Props {
+  /**
+   * Conversation enregistrée dont le fil n'est pas encore arrivé (lancement, fiche 319) : une zone
+   * neutre, jamais l'accueil d'une nouvelle conversation sous le titre de la conversation rouverte.
+   */
+  loading?: boolean
   /** Espace Discussion (fiche 224) : salutation, suggestions et zone de dépôt propres. */
   discussion?: boolean
   /**
@@ -95,6 +100,9 @@ export function Welcome(props: Props) {
   // Les suggestions tirées du dossier ne servent qu'à la première conversation.
   useEffect(() => () => clearHints(), [clearHints])
   const grid = useSuggestionGrid()
+  if (props.loading) {
+    return <div className="welcome-loading" aria-busy="true" data-testid="thread-loading" />
+  }
   if (onboarding.visible) {
     return (
       <Onboarding

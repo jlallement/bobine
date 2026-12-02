@@ -23,9 +23,11 @@ import {
   PLAN_SOFT_PERCENT,
   radiusVariables,
   themeTokens,
+  VARIANT_PALETTES,
   type Palette
 } from '../src/shared/themes.ts'
 import { touchFallbackVariables, type AuroraPalette } from '../src/shared/theme-aurora.ts'
+import { highContrastVariables } from '../src/shared/theme-contrast.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const target = join(root, 'src', 'renderer', 'src', 'themes.generated.css')
@@ -67,6 +69,26 @@ function fallbackRules(palette: AuroraPalette, selector: string): string[] {
   return rules
 }
 
+/**
+ * Contraste élevé du système (fiche 321) pour une palette : le jeu complet de
+ * `HIGH_CONTRAST_VARIABLES` sur `selector` et sur chaque accent. Complet, et non seulement ce qui
+ * change : une règle d'accent ordinaire (`:root[data-accent='blue']`, plus spécifique que `:root`)
+ * poserait sinon son `--focus-ring` par-dessus. Les blocs de Clair et de Sombre viennent avant ceux
+ * des variantes : à spécificité égale, la variante (`[data-palette]`) gagne par l'ordre.
+ */
+function contrastRules(palette: Palette, selector: string): string[] {
+  return ACCENTS.map((accent) =>
+    block(
+      accent === 'orange' ? selector : `${selector}[data-accent='${accent}']`,
+      highContrastVariables(themeTokens(palette, accent))
+    )
+  )
+}
+
+/** Un bloc de contraste élevé, dans le mode de sa palette. */
+const contrastMedia = (palette: Palette, selector: string) =>
+  `@media (prefers-color-scheme: ${themeTokens(palette, 'orange').scheme}) and (prefers-contrast: more) {\n${contrastRules(palette, selector).join('\n')}\n}`
+
 /** « Réduire la transparence » ou « Augmenter le contraste » de macOS, dans un mode. */
 const reduced = (scheme: 'light' | 'dark') =>
   `(prefers-color-scheme: ${scheme}) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: ${scheme}) and (prefers-contrast: more)`
@@ -85,7 +107,10 @@ export async function generate(): Promise<string> {
     `@media (prefers-color-scheme: light) {\n${paletteRules('aurora', ":root[data-palette='aurora']").join('\n')}\n}`,
     `@media (prefers-color-scheme: dark) {\n${paletteRules('auroraNight', ":root[data-palette='auroraNight']").join('\n')}\n}`,
     `@media ${reduced('light')} {\n${fallbackRules('aurora', ":root[data-palette='aurora']").join('\n')}\n}`,
-    `@media ${reduced('dark')} {\n${fallbackRules('auroraNight', ":root[data-palette='auroraNight']").join('\n')}\n}`
+    `@media ${reduced('dark')} {\n${fallbackRules('auroraNight', ":root[data-palette='auroraNight']").join('\n')}\n}`,
+    contrastMedia('light', ':root'),
+    contrastMedia('dark', ':root'),
+    ...VARIANT_PALETTES.map((palette) => contrastMedia(palette, `:root[data-palette='${palette}']`))
   ].join('\n\n')
   const options = await prettier.resolveConfig(target)
   return prettier.format(css, { ...options, filepath: target })

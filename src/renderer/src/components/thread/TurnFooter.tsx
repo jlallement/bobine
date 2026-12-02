@@ -5,6 +5,7 @@ import { SilenceBanner } from './SilenceBanner'
 import { TurnRetryBanner } from './TurnRetryBanner'
 import { WorkingIndicator } from './WorkingIndicator'
 import { SpoolSettle, useTurnSettle } from './SpoolSettle'
+import { TurnDoneAnnounce } from './TurnDoneAnnounce'
 import { hasWorkingFoot } from './TurnSummary'
 import { useMemo } from 'react'
 import type { ComposerInbox } from '../../useFileDrop'
@@ -108,6 +109,7 @@ export function TurnFooter({
         )
       )}
       {showSettle && <SpoolSettle key={settling.settle} onDone={settling.done} />}
+      <TurnDoneAnnounce conversationId={conversationId} status={snapshot?.status} />
       {busy && !unreachable && snapshot.silentSince !== undefined && (
         <SilenceBanner
           since={snapshot.silentSince}

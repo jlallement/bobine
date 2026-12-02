@@ -4,8 +4,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### Improved
+
+- **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
+  stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
+  response finishes, fields with an error, and browser and device errors, and follow the composer’s
+  “/” and “@” menus. On macOS, with auto-play of animated images turned off, a GIF in the
+  conversation stays still until you open it larger.
+
 ### New
 
+- **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
+  even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
+  folder is gone, Bobine opens on the home screen and says so.
 - Changes › Git: nothing is checked for you any more. Files are grouped by status (Modified, New, Deleted) or by folder; clicking the name or the chevron expands the diff; “Check all”, “check all N” and ⌘A only check what is shown; a file that appears while you review is never checked, and “secret?” warns you when you commit. At the bottom, the desk suggests the message and “Commit”.
 - “Push” and “Publish branch” from Changes: the simple case in one click (tracked branch, or a single remote), never forcing or fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
 - Changes › Conversation: “Whole conversation | This turn”. “This turn” only shows what the agent’s last turn changed with its editing tools (the same count as the turn footer), says when commands may have written something else, and “Revert” there puts the file back to how it was before this turn, leaving earlier turns’ work alone.
@@ -766,6 +777,7 @@ The essentials:
 - Conversation opened side by side: the file search after `@` completes even while that
   conversation is writing its answer.
 - Quitting Bobine is faster: only the conversations that changed are written to disk again.
+
 ### New
 
 - macOS 15 Sequoia or later is now required: it is the oldest macOS each release is tried on
@@ -801,6 +813,7 @@ The essentials:
 - “All my activity…”, at the bottom of the usage details, finally looks like a link.
 - A stopped tool group shows all its states: “✕ 1 failed · ⊘ 1 interrupted” instead of the
   failure alone.
+
 ### New
 
 - The commit message proposed by “Commit” (Git view, “Commit first”) is written by the

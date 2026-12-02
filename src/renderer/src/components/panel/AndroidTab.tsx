@@ -268,7 +268,11 @@ export function AndroidTab({
           <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="android-zoom" />
         )}
       </div>
-      {error && <div className="browser-error">{error}</div>}
+      {error && (
+        <div className="browser-error" role="alert" data-testid="android-error">
+          {error}
+        </div>
+      )}
       {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
       <div className="simulator-screen" ref={area}>
         <div

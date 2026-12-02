@@ -37,12 +37,15 @@ export function roleMenuEntries(
 /** Une entrée de rôle du menu ; `index` : sa place parmi toutes les entrées (clavier). */
 export function RoleMenuRow({
   entry,
+  id,
   index,
   active,
   onHover,
   onPick
 }: {
   entry: RoleMenuEntry
+  /** Identifiant de l'option, que la saisie désigne (fiche 321). */
+  id?: string
   index: number
   active: boolean
   onHover: (index: number) => void
@@ -52,6 +55,7 @@ export function RoleMenuRow({
   const common = {
     type: 'button' as const,
     role: 'option',
+    id,
     'aria-selected': active,
     'data-index': index,
     onMouseDown: (e: { preventDefault: () => void }) => {

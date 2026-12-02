@@ -4,8 +4,19 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
-### Nouveau
+### Amélioré
 
+- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
+  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
+  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
+  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
+  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
+
+### Nouveautés
+
+- **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
+  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
+  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
 - Modifications › Git : rien n’est plus coché d’office. Les fichiers sont rangés par état (Modifiés, Nouveaux, Supprimés) ou par dossier ; un clic sur le nom ou le chevron déplie le diff ; « Tout cocher », « cocher les N » et ⌘A ne cochent que ce qui est affiché ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous prévient au moment de committer. En bas, le pupitre propose le message et « Committer ».
 - « Pousser » et « Publier la branche » depuis Modifications : le cas simple d’un clic (branche suivie, ou un seul dépôt distant), sans jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec « Ouvrir dans » votre éditeur.
 - Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
@@ -805,6 +816,7 @@ préversions de la 1.2. L’essentiel :
 - Conversation ouverte à côté : la recherche de fichiers après `@` aboutit même pendant que cette
   conversation écrit sa réponse.
 - Fermer Bobine est plus rapide : seules les conversations modifiées sont réécrites sur le disque.
+
 ### Nouveautés
 
 - macOS 15 Sequoia ou plus récent est désormais requis : c’est le plus ancien macOS sur lequel
@@ -841,6 +853,7 @@ préversions de la 1.2. L’essentiel :
 - « Toute mon activité… », au pied du détail de la consommation, ressemble enfin à un lien.
 - Un groupe d’outils arrêté montre tous ses états : « ✕ 1 échec · ⊘ 1 interrompu » au lieu du
   seul échec.
+
 ### Nouveautés
 
 - Le message de commit proposé par « Committer » (vue Git, « Committer d’abord ») est rédigé par

@@ -1,5 +1,5 @@
 import { KeyRound, LoaderCircle, RotateCw, X } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ApiKeyInfo } from '@shared/agent'
 import { ConfirmRow } from './ConfirmRow'
@@ -21,6 +21,7 @@ export function ApiKeyRow(props: {
   const [value, setValue] = useState('')
   const keySave = useKeySave(props.onSave)
   const { saving, error } = keySave
+  const errorId = useId()
   const [removing, setRemoving] = useState(false)
   const state = info.unreadable
     ? t('settings.apiKeys.state.unreadable')
@@ -100,6 +101,9 @@ export function ApiKeyRow(props: {
             value={value}
             placeholder={t('settings.apiKeys.placeholder')}
             onChange={(event) => setValue(event.target.value)}
+            aria-label={t('a11y.apiKeyField', { name: info.label })}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             data-testid="api-key-value"
           />
           <button
@@ -139,7 +143,7 @@ export function ApiKeyRow(props: {
         editing && info.help && !keySave.timedOut && <div className="api-key-help">{info.help}</div>
       )}
       {error && (
-        <div role="alert" className="api-key-error" data-testid="api-key-error">
+        <div role="alert" id={errorId} className="api-key-error" data-testid="api-key-error">
           {error}
         </div>
       )}

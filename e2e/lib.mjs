@@ -21,6 +21,7 @@ import { currentPlatformFeatures } from '../src/main/platform.ts'
 import { formatKeys } from '../src/shared/shortcuts.ts'
 import { withSystemTexts } from '../src/shared/i18n/system-texts.ts'
 import { mockLanguage, say } from '../src/mock-agent/langue.mts'
+import { isolatedShellEnv, prepareIsolatedShell } from './shell-isolation.mjs'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const electron = createRequire(import.meta.url)('electron')
@@ -307,6 +308,12 @@ for (const [file, script] of [
 }
 process.on('exit', () => rmSync(neutral, { recursive: true, force: true }))
 
+/** Shell des terminaux de l'app, sans la configuration de l'utilisateur (`shell-isolation.mjs`). */
+const SHELL_ISOLATION = isolatedShellEnv(
+  prepareIsolatedShell(join(neutral, 'shell')),
+  process.env['SHELL']
+)
+
 /** Comme la suite diagnostic : un shell de connexion qui conserve le PATH sans agents réels. */
 export const NEUTRAL_AGENT_ENV = {
   PATH: AGENTLESS_PATH,
@@ -347,7 +354,10 @@ export const NEUTRAL_ENV = {
   // Avis de nouvelle version (fiche 274) : jamais GitHub dans un essai. Vérification automatique
   // coupée, et l'adresse pointe vers un port local fermé (la suite `nouvelle-version` la remplace).
   BOBINE_UPDATE_CHECK: 'off',
-  BOBINE_RELEASES_URL: 'http://127.0.0.1:9/repos/jlallement/bobine/releases'
+  BOBINE_RELEASES_URL: 'http://127.0.0.1:9/repos/jlallement/bobine/releases',
+  // Terminal intégré : le shell sans les fichiers de démarrage de l'utilisateur (une question
+  // d'oh-my-zsh avalait la première frappe, fiche 115).
+  ...SHELL_ISOLATION
 }
 
 /**
@@ -748,8 +758,15 @@ export async function withApp(
         writeFileSync(captureFile(name, scheme, 'png'), Buffer.from(png, 'base64'))
       },
       send: async (text) => {
+        // La bulle envoyée elle-même : un message de l'utilisateur plus récent que tous ceux rendus
+        // avant l'envoi (fiche 319 : le nombre de bulles rendues peut baisser quand un long fil
+        // ouvert au milieu passe à sa dernière page). À défaut d'identifiant (file d'attente), une
+        // bulle de plus.
         const users = `document.querySelectorAll('.msg-user').length`
+        const lastUser = `Math.max(0, ...[...document.querySelectorAll('[data-testid=user-message][data-item-id]')].map((u) => Number(u.dataset.itemId)))`
         const before = await ev(users)
+        const lastBefore = await ev(lastUser)
+        const sent = `(${lastUser} > ${lastBefore} || ${users} > ${before})`
         const input = `${$('composer-input')}.value`
         // Le texte attendu après la frappe : ce qui est là, la sélection remplacée par le texte.
         const expected = await ev(
@@ -782,10 +799,10 @@ export async function withApp(
         // ultérieur attendra donc bien la fin de la réponse. Entrée perdue sur une machine
         // chargée : le texte attend encore dans la zone de saisie, on l'envoie une seconde fois.
         try {
-          await waitFor(`${users} > ${before}`, 5000)
+          await waitFor(sent, 5000)
         } catch {
           if (await ev(`${$('composer-input')}.value.trim() !== ''`)) await enter()
-          await waitFor(`${users} > ${before}`)
+          await waitFor(sent)
         }
       },
       // Vrai clic souris (les menus Radix réagissent au pointeur, pas à element.click()).

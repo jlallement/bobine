@@ -84,7 +84,7 @@ export function WorktreeCleaned({
           <span>{t('worktreeCycle.cleanup.done')}</span>
           {dismiss}
         </div>
-        <div className="browser-error git-error" data-testid="worktree-cleaned-error">
+        <div className="browser-error git-error" role="alert" data-testid="worktree-cleaned-error">
           <Trans
             t={t}
             i18nKey="worktreeCycle.cleanup.remoteFailed"

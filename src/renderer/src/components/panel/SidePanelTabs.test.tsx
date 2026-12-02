@@ -24,7 +24,13 @@ vi.stubGlobal(
   }
 )
 
-function Panel({ onCloseTab }: { onCloseTab: (tab: PanelTab) => void }) {
+function Panel({
+  onCloseTab,
+  loading
+}: {
+  onCloseTab: (tab: PanelTab) => void
+  loading?: boolean
+}) {
   const [tab, setTab] = useState<PanelTab>('tasks')
   return (
     <Tooltip.Provider>
@@ -32,6 +38,7 @@ function Panel({ onCloseTab }: { onCloseTab: (tab: PanelTab) => void }) {
         conversationId={null}
         tab={tab}
         tabs={['tasks', 'changes']}
+        {...(loading ? { loading } : {})}
         width={420}
         maxWidth={800}
         maximized={false}
@@ -78,5 +85,14 @@ describe('onglets du panneau (fiche 272)', () => {
     expect(onCloseTab).not.toHaveBeenCalled()
     fireEvent.click(close as HTMLElement, { detail: 1 })
     expect(onCloseTab).toHaveBeenCalledWith('changes')
+  })
+
+  it('fil pas encore arrivé (fiche 319) : la barre attend, cachée, sans basculer', () => {
+    const { rerender } = render(<Panel onCloseTab={() => {}} loading />)
+    const list = () => document.querySelector('.side-panel-tabs')
+    expect(list()?.getAttribute('data-loading')).toBe('true')
+    expect(list()?.getAttribute('aria-busy')).toBe('true')
+    rerender(<Panel onCloseTab={() => {}} />)
+    expect(list()?.hasAttribute('data-loading')).toBe(false)
   })
 })

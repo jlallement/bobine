@@ -20,6 +20,7 @@ export const READ_ONLY_SAFE = [
   'app:showCrashReport',
   'app:fonts',
   'app:presentation',
+  'app:animatedImagesPaused',
   'app:setPresentation',
   'app:setSpace',
   // Menu ☰ (fiche 145) : ses entrées passent ensuite par leurs propres canaux, gardés.

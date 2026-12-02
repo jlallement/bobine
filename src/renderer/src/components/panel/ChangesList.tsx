@@ -277,7 +277,12 @@ export function GitDiff({
 }) {
   const { t } = useTranslation()
   if (!diff) return <div className="changes-caption">{t('changes.loading')}</div>
-  if ('error' in diff) return <div className="browser-error">{diff.error}</div>
+  if ('error' in diff)
+    return (
+      <div className="browser-error" role="alert">
+        {diff.error}
+      </div>
+    )
   if (diff.binary) return <div className="changes-caption">{t('changes.binary')}</div>
   if (diff.tooLarge) return <div className="changes-caption">{t('changes.tooLarge')}</div>
   return (

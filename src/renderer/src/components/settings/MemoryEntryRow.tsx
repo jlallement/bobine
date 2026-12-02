@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight, Pencil, Trash, TriangleAlert } from 'lucide-react'
 import { currentLocale } from '@shared/i18n/format'
@@ -206,7 +206,11 @@ export function MemoryEntryRow({
               onCancel={() => setDeleting(false)}
             />
           )}
-          {error && <div className="memory-error">{error}</div>}
+          {error && (
+            <div className="memory-error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
       )}
       {open && editing && !entry.approved && (
@@ -295,6 +299,10 @@ function MemoryEditor({
   const [type, setType] = useState<MemoryType>(entry.type)
   const [body, setBody] = useState(entry.body)
   const [error, setError] = useState<{ field?: 'description' | 'body'; text: string }>()
+  const errorId = useId()
+  /** Champ en erreur (fiche 321) : dit au lecteur d'écran, lié au message. */
+  const invalid = (field: 'description' | 'body') =>
+    error?.field === field ? { 'aria-invalid': true, 'aria-describedby': errorId } : {}
   const [changed, setChanged] = useState(false)
   // « Modifier » : on écrit tout de suite, dans le premier champ (seconde chasse rc.4 : le bouton
   // parti, le focus tombait sur la page).
@@ -336,6 +344,7 @@ function MemoryEditor({
           value={description}
           maxLength={MEMORY_LIMITS.description}
           onChange={(e) => setDescription(e.target.value)}
+          {...invalid('description')}
         />
       </label>
       <label className="memory-field">
@@ -359,11 +368,12 @@ function MemoryEditor({
           rows={6}
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          {...invalid('body')}
           data-testid="memory-editor-body"
         />
       </label>
       {error && (
-        <div className="memory-error" data-testid="memory-editor-error">
+        <div className="memory-error" role="alert" id={errorId} data-testid="memory-editor-error">
           {error.text}
         </div>
       )}
