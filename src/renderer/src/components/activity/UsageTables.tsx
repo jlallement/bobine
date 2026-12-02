@@ -136,7 +136,7 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
                 <td>
                   <span className="usage-bar-cell">
                     <i style={{ width: `${Math.max(4, (row.turns / max) * 90)}px` }} />
-                    {row.turns}
+                    {t('usage.board.turnsCount', { count: row.turns })}
                   </span>
                 </td>
               </tr>
@@ -148,7 +148,7 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
   )
 }
 
-/** Les conversations qui ont le plus consommé ; un clic ouvre la conversation. */
+/** Les conversations les plus actives (par échanges) ; un clic ouvre la conversation. */
 export function ConversationTable({
   rows,
   units,
@@ -189,7 +189,8 @@ export function ConversationTable({
                       <small title={tip}>{t('usage.board.deleted')}</small>
                     )}
                   </td>
-                  <td>{row.turns}</td>
+                  {/* Rangées par nombre d'échanges : l'unité le dit (chasse 1.4, n° 14). */}
+                  <td>{t('usage.board.turnsCount', { count: row.turns })}</td>
                 </tr>
               )
             })}

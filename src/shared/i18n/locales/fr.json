@@ -528,7 +528,10 @@
       "deleted": "Conversation supprimée",
       "byModel": "Par modèle",
       "byProject": "Par projet",
-      "topConversations": "Conversations qui ont le plus consommé",
+      "topConversations": "Conversations les plus actives",
+      "turnsCount_one": "{{count}} échange",
+      "turnsCount_many": "{{count}} échanges",
+      "turnsCount_other": "{{count}} échanges",
       "columns": {
         "model": "Modèle",
         "turns": "Échanges",

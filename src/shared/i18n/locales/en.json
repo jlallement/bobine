@@ -481,7 +481,9 @@
       "deleted": "Deleted conversation",
       "byModel": "By model",
       "byProject": "By project",
-      "topConversations": "Conversations that used the most",
+      "topConversations": "Most active conversations",
+      "turnsCount_one": "{{count}} exchange",
+      "turnsCount_other": "{{count}} exchanges",
       "columns": {
         "model": "Model",
         "turns": "Exchanges",
