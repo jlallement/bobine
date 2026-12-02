@@ -172,3 +172,81 @@ describe('file des démarrages (fiche 324)', () => {
     )
   })
 })
+
+describe('file des démarrages : courses (revue 324-1)', () => {
+  it('panneau et agent sur le même échec : chacun reçoit la raison, le panneau la garde', async () => {
+    const { queue } = setup()
+    const boot = controllable()
+    const panel = queue.start(
+      'U1',
+      'iPhone 17',
+      { conversationId: 'a', origin: 'panel' },
+      boot.run,
+      stopper()
+    )
+    const agent = queue.start(
+      'U1',
+      'iPhone 17',
+      { conversationId: 'a', origin: 'agent' },
+      boot.run,
+      stopper()
+    )
+    const other = queue.start(
+      'U1',
+      'iPhone 17',
+      { conversationId: 'b', origin: 'agent' },
+      boot.run,
+      stopper()
+    )
+    boot.fail(new BootFailure('simctl boot : Unable to boot'))
+    const results = await Promise.all([panel, agent, other])
+    expect(results.map((r) => r.failure?.message)).toEqual([
+      'simctl boot : Unable to boot',
+      'simctl boot : Unable to boot',
+      'simctl boot : Unable to boot'
+    ])
+    expect(queue.view('U1', 'a')?.status).toBe('failed')
+  })
+
+  it('« Arrêter » : un second « Arrêter » est refusé ; l’arrêt réel n’a lieu qu’une fois', async () => {
+    const { queue } = setup()
+    const boot = controllable()
+    let release: () => void = () => {}
+    const stop = {
+      possible: () => true,
+      stop: vi.fn(() => new Promise<void>((resolve) => (release = resolve)))
+    }
+    void queue.start('U1', 'iPhone 17', { conversationId: 'c1', origin: 'panel' }, boot.run, stop)
+    const first = queue.stop('U1', 'c1')
+    expect(queue.canStop('U1', 'c1')).toBe(false)
+    expect(await queue.stop('U1', 'c1')).toBe(false)
+    release()
+    expect(await first).toBe(true)
+    expect(stop.stop).toHaveBeenCalledOnce()
+  })
+
+  it('demande pendant l’arrêt : attend la fin de l’arrêt, puis un démarrage neuf est lancé', async () => {
+    const { queue } = setup()
+    const boot = controllable()
+    let release: () => void = () => {}
+    const stop = { possible: () => true, stop: () => new Promise<void>((r) => (release = r)) }
+    void queue.start('U1', 'iPhone 17', { conversationId: 'c1', origin: 'panel' }, boot.run, stop)
+    const stopping = queue.stop('U1', 'c1')
+    const fresh = controllable()
+    const runFresh = vi.fn(fresh.run)
+    const again = queue.start(
+      'U1',
+      'iPhone 17',
+      { conversationId: 'c2', origin: 'agent' },
+      runFresh,
+      stopper()
+    )
+    await Promise.resolve()
+    expect(runFresh).not.toHaveBeenCalled()
+    release()
+    await stopping
+    await vi.waitFor(() => expect(runFresh).toHaveBeenCalledOnce())
+    fresh.ready()
+    expect((await again).outcome).toBe('ready')
+  })
+})

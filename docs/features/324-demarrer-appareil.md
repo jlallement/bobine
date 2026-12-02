@@ -119,7 +119,11 @@ en fin de fiche.
       lancé — `taskkill /T /F` sous Windows —, jamais `emu kill` sur une série dont l'AVD n'est pas
       confirmé), et n'arrête jamais un appareil déjà démarré avant le geste. Retour au choix, focus
       sur « Démarrer », annonce « « … » arrêté ». Un `ios_boot` / `android_boot` appelé ensuite
-      relance un démarrage, comme aujourd'hui : **aucune réponse des outils ne change**.
+      relance un démarrage. Réponses des outils : inchangées, sauf deux cas nouveaux — un agent qui
+      attendait un démarrage arrêté par l'utilisateur reçoit « "…" was stopped before it finished
+      booting. », et `android_boot` dit l'échec d'un émulateur sorti avant d'être prêt (« "…" did
+      not start: … », erreur) au lieu d'attendre en vain. Pendant l'arrêt réel, le démarrage reste
+      connu : un second « Arrêter » est refusé, une nouvelle demande attend la fin puis relance.
 - [ ] **C12.** Pas prêt au bout de 5 min (iOS comme Android, Q1) : « « … » n'est toujours pas
       prêt » — « Démarrage en cours depuis {{n}} min. Il peut encore aboutir. » / « It's been
       starting for {{n}} min and may still finish. » (minutes entières, pluriel i18n) ; « Attendre
@@ -144,7 +148,8 @@ en fin de fiche.
       sur le disque : l'émulateur a besoin de 12 Go, il en reste 8,8 Go. Libérez de la place, puis
       réessayez. »), image système absente, AVD déjà ouvert ailleurs (traité comme C23 si l'appareil
       tourne), `/dev/kvm` refusé (Linux).
-- [ ] **C15.** Sortie de l'émulateur dans `<données de l'app>/emulator/<avd nettoyé>.log`, tronqué au
+- [ ] **C15.** Sortie de l'émulateur dans `<données de l'app>/emulator/<avd nettoyé>.log` (dossier
+      propre au compte, jamais `/tmp`, partagé sous Linux), tronqué au
       démarrage suivant (jamais effacé pendant qu'il écrit) ; descripteur fermé dans le main après
       le lancement ; émulateur toujours détaché et **hors** du registre des processus (`trackChild`,
       `stopRemainingTrees`) : il survit à Bobine (C7). Sa sortie **après** « prêt » n'est pas un échec
@@ -475,3 +480,17 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     encore partagée) ; table des raisons d'échec vide en attendant les relevés de C40 (rien n'est
     reconnu sans relevé) ; `android_boot` dit désormais l'échec d'un émulateur sorti avant d'être prêt
     (`"…" did not start: …`, erreur) au lieu d'attendre en vain — seul changement de ses réponses.
+- 2026-12-02 — **Revue technique de l'incrément 1** (`revue-324-inc1-tech.md`, 7 moyens, 7 mineurs),
+  corrigée : la file rend sa fin (et l'échec) à chaque demandeur, plus d'effacement de l'échec par
+  l'outil ; état « arrêt en cours » (second « Arrêter » refusé, nouvelle demande qui attend puis
+  relance) ; plus d'abandon à 30 min (« toujours pas prêt » jusqu'à l'arrêt) ; `spawn` en erreur =
+  échec immédiat ; journal de l'émulateur sous `userData/emulator` ; commande `sudo` entre guillemets
+  simples, `mdfind` limité aux dossiers d'applications et volumes, `/Applications` d'abord ;
+  SIGKILL du groupe 5 s après SIGTERM ; `xcode-select` jamais lancé hors macOS ; Android Studio
+  lancé détaché sous Linux et Windows ; `android_boot` passe la liste d'AVD déjà lue. Essais ajoutés
+  (échec d'`ios_boot` au même message, échec et arrêt d'`android_boot`, catalogue iOS, C16 sans
+  `xcrun`, courses de la file), rouges sur une variante cassée ou sur le code de `2afaec1f`
+  (preuves dans le rapport 1b). Défaut de plus trouvé par ces essais : l'état de l'appareil était
+  lu à la demande ; une demande arrivée pendant un arrêt ne relançait pas `simctl boot` (appareil
+  vu « Booted » avant son extinction) — relu au lancement. Journal ouvert sans suivre les liens
+  (`O_NOFOLLOW`, mode 600).

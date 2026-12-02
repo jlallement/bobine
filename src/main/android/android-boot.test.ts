@@ -100,7 +100,7 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
 
   it('démarrer : lancé, AVD retenu à la demande, série choisie une fois prêt', async () => {
     const t = setup()
-    expect(await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')).toBe(true)
+    expect(await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')).toBeTruthy()
     expect(t.manager.wantedOf('c1')).toBe('Medium_Phone_API_37.0')
     await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
     expect(t.boot.view('c1')).toMatchObject({ origin: 'panel', status: 'booting', canStop: true })
@@ -117,7 +117,7 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
 
   it('AVD inconnu : refusé, rien de lancé', async () => {
     const t = setup()
-    expect(await t.boot.start('c1', 'Pixel_99', 'panel')).toBe(false)
+    expect(await t.boot.start('c1', 'Pixel_99', 'panel')).toBeUndefined()
     expect(t.machine.calls.some((c) => c.startsWith('launch'))).toBe(false)
   })
 
@@ -134,6 +134,18 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
       said: 'ERROR | Quelque chose de non relevé',
       detail: expect.stringContaining('Android emulator version')
     })
+  })
+
+  it('lancement impossible (`spawn` en erreur, sans `exit`) : échec tout de suite (revue 324-1)', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.children.length).toBe(1))
+    t.children[0]?.emit(
+      'error',
+      Object.assign(new Error('spawn /sdk/emulator/emulator ENOENT'), { code: 'ENOENT' })
+    )
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
+    expect(t.boot.view('c1')?.said).toContain('ENOENT')
   })
 
   it('arrêter : l’arbre de l’émulateur lancé est arrêté', async () => {

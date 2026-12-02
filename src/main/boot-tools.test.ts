@@ -53,7 +53,13 @@ function context(workspace: string, conversationId = 'c1'): ToolContext {
  * Deux simulateurs ; `bootstatus` répond « prêt » seulement si `ready`. `queue` : `ios_boot` passe
  * par la file du panneau (fiche 324), comme dans l'app ; sans elle, l'ancien chemin direct.
  */
-function ios(options: { ready: boolean; queue?: boolean }) {
+function ios(options: {
+  ready: boolean
+  queue?: boolean
+  bootFails?: boolean
+  /** `simctl shutdown` lent (arrêt réel en cours, revue 324-1). */
+  shutdownMs?: number
+}) {
   const state: Record<string, string> = { U1: 'Shutdown', U2: 'Booted' }
   const calls: string[] = []
   const run: Run = async (file, args) => {
@@ -72,8 +78,15 @@ function ios(options: { ready: boolean; queue?: boolean }) {
         })
       )
     }
+    if (sub === 'boot' && options.bootFails) {
+      return fail('Unable to boot device because it cannot be located on disk.\nSecond line')
+    }
     if (sub === 'boot' && udid) state[udid] = 'Booted'
     if (sub === 'bootstatus') return options.ready ? ok() : fail('Waiting on BackBoard')
+    if (sub === 'shutdown' && udid) {
+      await new Promise((r) => setTimeout(r, options.shutdownMs ?? 0))
+      state[udid] = 'Shutdown'
+    }
     return ok()
   }
   const workspace = mkdtempSync(join(tmpdir(), 'ios-boot-'))
@@ -86,7 +99,8 @@ function ios(options: { ready: boolean; queue?: boolean }) {
         xcrun: 'xcrun',
         home: '/Users/u',
         env: { BOBINE_XCODE_SEARCH: '' },
-        exists: () => true
+        exists: () => true,
+        platform: 'darwin'
       })
     : undefined
   const module = simulatorToolsModule({
@@ -98,16 +112,18 @@ function ios(options: { ready: boolean; queue?: boolean }) {
     ...(boot ? { boot } : {})
   })
   const tools = module.tools(context(workspace))
-  const call = async (name: string, args: unknown = {}) => {
-    const result = await tools.find((t) => t.definition.name === name)?.call(args)
+  const callAs = async (conversationId: string, name: string, args: unknown = {}) => {
+    const list = conversationId === 'c1' ? tools : module.tools(context(workspace, conversationId))
+    const result = await list.find((t) => t.definition.name === name)?.call(args)
     const first = result?.content[0]
     return { text: first?.type === 'text' ? first.text : '', isError: result?.isError }
   }
-  return { call, calls, manager, tools }
+  const call = (name: string, args: unknown = {}) => callAs('c1', name, args)
+  return { call, callAs, calls, manager, tools, boot }
 }
 
 /** Un émulateur prêt (`Pixel_Pret`), un AVD connu à l'arrêt (`Pixel_Arrete`). */
-function android(options: { queue?: boolean } = {}) {
+function android(options: { queue?: boolean; exits?: boolean } = {}) {
   const calls: string[] = []
   const run: Run = async (file, args) => {
     calls.push([file.split('/').pop(), ...args].join(' '))
@@ -141,7 +157,9 @@ function android(options: { queue?: boolean } = {}) {
         exists: () => true,
         launch: (avd) => {
           launched.push(avd)
-          return new EventEmitter() as ChildProcess
+          const child = new EventEmitter() as ChildProcess
+          if (options.exits) setTimeout(() => child.emit('exit', 1), 5)
+          return child
         },
         pollMs: 5
       })
@@ -204,6 +222,14 @@ describe.each([
     expect(t.calls.some((c) => c.includes('boot '))).toBe(false)
   })
 
+  it('`simctl boot` en échec : même message d’erreur qu’avant (première ligne)', async () => {
+    const t = ios({ ready: true, queue, bootFails: true })
+    const tool = t.tools.find((x) => x.definition.name === 'ios_boot')
+    await expect(tool?.call({ device: 'iPhone 17' })).rejects.toThrow(
+      /^simctl boot : Unable to boot device because it cannot be located on disk\.$/
+    )
+  })
+
   it('appareil déjà démarré : pas de `simctl boot`', async () => {
     const t = ios({ ready: true, queue })
     await t.call('ios_boot', { device: 'iPhone Air' })
@@ -244,4 +270,57 @@ describe.each([
       expect(t.launched).toEqual(['Pixel_Arrete'])
     }
   )
+
+  it.runIf(queue)(
+    'émulateur sorti avant d’être prêt : l’échec est dit (seul changement de réponse)',
+    async () => {
+      const t = android({ queue, exits: true })
+      const { text, isError } = await t.call('android_boot', { avd: 'Pixel_Arrete' })
+      expect(text).toMatch(/^"Pixel_Arrete" did not start: /)
+      expect(isError).toBe(true)
+    }
+  )
+})
+
+describe('ios_boot et le panneau sur le même démarrage (revue 324-1)', () => {
+  it('échec : l’agent reçoit la raison, le panneau la montre encore', async () => {
+    const t = ios({ ready: true, queue: true, bootFails: true })
+    await t.boot?.start('c1', 'U1', 'panel')
+    const tool = t.tools.find((x) => x.definition.name === 'ios_boot')
+    await expect(tool?.call({ device: 'U1' })).rejects.toThrow(/^simctl boot : Unable to boot/)
+    expect(t.boot?.view('c1')?.status).toBe('failed')
+  })
+
+  it('deux agents sur le même échec : les deux reçoivent la raison', async () => {
+    const t = ios({ ready: true, queue: true, bootFails: true })
+    const [a, b] = await Promise.allSettled([
+      t.callAs('c1', 'ios_boot', { device: 'U1' }),
+      t.callAs('c2', 'ios_boot', { device: 'U1' })
+    ])
+    const reasons = [a, b].map((r) => (r.status === 'rejected' ? String(r.reason) : r.value.text))
+    expect(reasons).toEqual([
+      expect.stringContaining('simctl boot : Unable to boot device'),
+      expect.stringContaining('simctl boot : Unable to boot device')
+    ])
+  })
+
+  it('demande de l’agent pendant l’arrêt réel : attend la fin, puis relance (jamais éteinte)', async () => {
+    const t = ios({ ready: false, queue: true, shutdownMs: 80 })
+    await t.boot?.start('c1', 'U1', 'panel')
+    await vi.waitFor(() => expect(t.calls).toContain('simctl boot U1'))
+    const stopping = t.boot?.stopBoot('c1', 'U1')
+    const agent = t.call('ios_boot', { device: 'U1' })
+    await stopping
+    // L'agent rend « still booting » au bout de son budget ; le démarrage neuf part après l'arrêt.
+    expect((await agent).text).toBe(
+      '"iPhone 17" is still booting. Call ios_boot again to keep waiting.'
+    )
+    await vi.waitFor(() =>
+      expect(t.calls.filter((c) => /simctl (boot|shutdown) U1/.test(c))).toEqual([
+        'simctl boot U1',
+        'simctl shutdown U1',
+        'simctl boot U1'
+      ])
+    )
+  })
 })

@@ -6,9 +6,6 @@
  */
 import { BOOT_TIMEOUT_MS, type BootOrigin, type DeviceBoot } from '@shared/device-boot'
 
-/** Au-delà, la file abandonne un démarrage qui ne finit jamais (il n'est plus sondé). */
-const GIVE_UP_MS = 30 * 60_000
-
 export interface BootRequester {
   conversationId: string
   origin: BootOrigin
@@ -39,6 +36,12 @@ export interface BootStopper {
 
 export type BootOutcome = 'ready' | 'failed' | 'stopped'
 
+/** Fin d'un démarrage, rendue à chacun de ses demandeurs (l'échec avec sa raison, revue 324-1). */
+export interface BootResult {
+  outcome: BootOutcome
+  failure?: BootFailure
+}
+
 interface Job {
   key: string
   name: string
@@ -49,16 +52,16 @@ interface Job {
   controller: AbortController
   stopper: BootStopper
   timer: ReturnType<typeof setTimeout> | undefined
-  giveUp: ReturnType<typeof setTimeout> | undefined
   failure: BootFailure | undefined
-  done: Promise<BootOutcome>
+  done: Promise<BootResult>
+  /** Arrêt en cours : le démarrage reste dans la table jusqu'à la fin de l'arrêt réel. */
+  stopping: Promise<void> | undefined
 }
 
 export interface DeviceBootQueueOptions {
   /** Conversations dont l'état d'appareil a changé (début, délai, fin, échec, arrêt). */
   changed: (conversationIds: string[]) => void
   timeoutMs?: number
-  giveUpMs?: number
   now?: () => number
 }
 
@@ -71,25 +74,30 @@ export class DeviceBootQueue {
   }
 
   /**
-   * Démarre l'appareil `key`, ou rejoint son démarrage en cours. Un démarrage raté est remplacé.
-   * `run` démarre et attend « prêt » ; il s'arrête quand `signal` est levé.
+   * Démarre l'appareil `key`, ou rejoint son démarrage en cours ; rend sa fin. Un démarrage raté
+   * est remplacé ; un démarrage en train d'être arrêté est attendu, puis un neuf est lancé (jamais
+   * rejoint : son appareil s'éteint). `run` démarre et attend « prêt » ; il s'arrête sur `signal`.
+   * Un démarrage qui n'aboutit jamais reste « toujours pas prêt » jusqu'à son arrêt (C12).
    */
-  start(
+  async start(
     key: string,
     name: string,
     requester: BootRequester,
     run: (signal: AbortSignal) => Promise<void>,
     stopper: BootStopper
-  ): void {
-    const current = this.jobs.get(key)
+  ): Promise<BootResult> {
+    let current = this.jobs.get(key)
+    while (current?.stopping) {
+      await current.stopping
+      current = this.jobs.get(key)
+    }
     if (current && current.status !== 'failed') {
       this.addRequester(current, requester)
       this.options.changed([requester.conversationId])
-      return
+      return current.done
     }
     if (current) this.forget(current)
     const controller = new AbortController()
-    let gaveUp = false
     const job: Job = {
       key,
       name,
@@ -99,53 +107,31 @@ export class DeviceBootQueue {
       controller,
       stopper,
       timer: undefined,
-      giveUp: undefined,
       failure: undefined,
-      done: Promise.resolve('ready')
+      done: Promise.resolve({ outcome: 'ready' }),
+      stopping: undefined
     }
     this.addRequester(job, requester)
     this.jobs.set(key, job)
     this.arm(job)
-    job.giveUp = setTimeout(() => {
-      gaveUp = true
-      controller.abort()
-    }, this.options.giveUpMs ?? GIVE_UP_MS)
-    job.giveUp.unref?.()
     job.done = run(controller.signal).then(
       () => this.finish(job, 'ready'),
       (error: unknown) => {
-        if (gaveUp) {
-          return this.fail(
-            job,
-            new BootFailure('gave up', { reason: { key: 'deviceStart.reason.gaveUp' } })
-          )
-        }
-        if (controller.signal.aborted) return this.finish(job, 'stopped')
+        if (controller.signal.aborted) return { outcome: 'stopped' as const }
         return this.fail(job, error instanceof BootFailure ? error : asFailure(error))
       }
     )
     this.options.changed([requester.conversationId])
+    return job.done
   }
 
-  /** Attend la fin du démarrage au plus `budgetMs` (outils de l'agent) ; `pending` sinon. */
+  /** Attend la fin du démarrage au plus `budgetMs` ; `pending` sinon, `none` sans démarrage. */
   async wait(key: string, budgetMs: number): Promise<BootOutcome | 'pending' | 'none'> {
     const job = this.jobs.get(key)
     if (!job) return 'none'
     if (job.status === 'failed') return 'failed'
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const pending = new Promise<'pending'>((resolve) => {
-      timer = setTimeout(() => resolve('pending'), budgetMs)
-    })
-    try {
-      return await Promise.race([job.done, pending])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  /** Échec retenu pour `key` (texte d'erreur rendu à l'agent). */
-  failure(key: string): BootFailure | undefined {
-    return this.jobs.get(key)?.failure
+    const result = await withinBudget(job.done, budgetMs)
+    return result === 'pending' ? 'pending' : result.outcome
   }
 
   /** « Attendre encore » : le délai repart (C12). */
@@ -163,7 +149,7 @@ export class DeviceBootQueue {
    */
   canStop(key: string, conversationId: string): boolean {
     const job = this.jobs.get(key)
-    if (!job || job.status === 'failed' || !job.stopper.possible()) return false
+    if (!job || job.stopping || job.status === 'failed' || !job.stopper.possible()) return false
     if (job.status === 'timeout') return true
     const only = [...job.requesters.entries()]
     return (
@@ -178,9 +164,21 @@ export class DeviceBootQueue {
   async stop(key: string, conversationId: string): Promise<boolean> {
     const job = this.jobs.get(key)
     if (!job || !this.canStop(key, conversationId)) return false
-    job.controller.abort()
-    await job.stopper.stop()
-    await job.done
+    // Gardé dans la table pendant l'arrêt réel : un second « Arrêter » est refusé, une nouvelle
+    // demande attend la fin au lieu de rejoindre un démarrage qu'on éteint (revue 324-1).
+    job.stopping = (async () => {
+      job.controller.abort()
+      try {
+        await job.stopper.stop()
+      } catch {
+        // L'appareil est peut-être déjà éteint ; la fin de `run` suffit.
+      }
+      await job.done
+      this.forget(job)
+    })()
+    this.options.changed(this.conversationsOf(job))
+    await job.stopping
+    this.options.changed(this.conversationsOf(job))
     return true
   }
 
@@ -247,25 +245,24 @@ export class DeviceBootQueue {
     job.timer.unref?.()
   }
 
-  private finish(job: Job, outcome: 'ready' | 'stopped'): BootOutcome {
+  private finish(job: Job, outcome: 'ready'): BootResult {
     this.forget(job)
     this.options.changed(this.conversationsOf(job))
-    return outcome
+    return { outcome }
   }
 
-  private fail(job: Job, failure: BootFailure): BootOutcome {
+  private fail(job: Job, failure: BootFailure): BootResult {
     clearTimeout(job.timer)
-    clearTimeout(job.giveUp)
-    if (this.jobs.get(job.key) !== job) return 'failed'
-    job.status = 'failed'
-    job.failure = failure
-    this.options.changed(this.conversationsOf(job))
-    return 'failed'
+    if (this.jobs.get(job.key) === job) {
+      job.status = 'failed'
+      job.failure = failure
+      this.options.changed(this.conversationsOf(job))
+    }
+    return { outcome: 'failed', failure }
   }
 
   private forget(job: Job): void {
     clearTimeout(job.timer)
-    clearTimeout(job.giveUp)
     if (this.jobs.get(job.key) === job) this.jobs.delete(job.key)
   }
 
@@ -275,6 +272,22 @@ export class DeviceBootQueue {
 
   private now(): number {
     return (this.options.now ?? Date.now)()
+  }
+}
+
+/** Fin d'un démarrage, ou `pending` au-delà du budget (outils de l'agent, 40 s). */
+export async function withinBudget(
+  done: Promise<BootResult>,
+  budgetMs: number
+): Promise<BootResult | 'pending'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pending = new Promise<'pending'>((resolve) => {
+    timer = setTimeout(() => resolve('pending'), budgetMs)
+  })
+  try {
+    return await Promise.race([done, pending])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

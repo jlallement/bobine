@@ -9,6 +9,18 @@ import { fileOpeners } from './file-openers'
 import { androidStudioPath } from './android/android-boot'
 import { runCommand } from './simulator/run'
 import { xcodePresence } from './simulator/xcode-presence'
+import { spawn } from 'node:child_process'
+
+/** Programme lancé détaché, sans descripteurs ni attente : il vit sa vie hors de Bobine. */
+function launchDetached(program: string): void {
+  const child = spawn(program, [], {
+    detached: true,
+    stdio: 'ignore',
+    ...(process.platform === 'win32' ? { windowsHide: true } : {})
+  })
+  child.on('error', () => {})
+  child.unref()
+}
 
 /** Page de Xcode dans l'App Store (l'installation reste à l'utilisateur). */
 export const XCODE_APP_STORE = 'macappstore://apps.apple.com/app/id497799835'
@@ -22,7 +34,11 @@ export async function openDeviceTarget(
   if (target === 'androidStudioPage') return openers.openExternal(ANDROID_STUDIO_PAGE)
   if (target === 'androidStudio') {
     const studio = androidStudioPath()
-    if (studio) await openers.openPath(studio)
+    if (!studio) return
+    // Linux, Windows : un script ou un programme se lance (ouvert par `xdg-open`, `studio.sh`
+    // s'ouvrirait dans un éditeur, revue 324-1) ; macOS : l'app s'ouvre.
+    if (studio.endsWith('.app') || process.env['BOBINE_OPEN_LOG']) await openers.openPath(studio)
+    else launchDetached(studio)
     return
   }
   const { apps, developer } = await xcodePresence({ run: runCommand, home: homedir() })

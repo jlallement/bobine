@@ -83,9 +83,30 @@ describe.skipIf(!MACOS_FEATURES)('présence d’Xcode (fiche 324, C16)', () => {
     expect(calls).toEqual(['xcode-select -p'])
   })
 
-  it('commande à copier : chemin entre guillemets', () => {
+  it('commande à copier : guillemets simples, rien d’interprété par le shell (revue 324-1)', () => {
     expect(selectXcodeCommand('/Applications/Xcode 26.app')).toBe(
-      'sudo xcode-select -s "/Applications/Xcode 26.app"'
+      "sudo xcode-select -s '/Applications/Xcode 26.app'"
     )
+    expect(selectXcodeCommand("/Volumes/X/Xcode$(id)`id`'s.app")).toBe(
+      "sudo xcode-select -s '/Volumes/X/Xcode$(id)`id`'\\''s.app'"
+    )
+  })
+
+  it('mdfind : seulement sous /Applications, ~/Applications ou /Volumes ; /Applications d’abord', async () => {
+    const { run } = fakeRun(
+      '/Library/Developer/CommandLineTools',
+      '/Users/u/Downloads/Xcode$(curl x).app\n/Volumes/Ext/Xcode-beta.app\n/Applications/Xcode.app\n'
+    )
+    const presence = await xcodePresence({
+      run,
+      home: '/Users/u',
+      env: {},
+      list: dirs({ '/Applications': ['Xcode.app'], '/Users/u/Applications': ['Xcode-26.app'] })
+    })
+    expect(presence.apps).toEqual([
+      '/Applications/Xcode.app',
+      '/Users/u/Applications/Xcode-26.app',
+      '/Volumes/Ext/Xcode-beta.app'
+    ])
   })
 })

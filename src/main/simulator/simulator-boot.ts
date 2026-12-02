@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs'
 import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@shared/device-boot'
 import type { SimDevice } from '@shared/simulator'
-import { BootFailure, DeviceBootQueue, lastUsefulLine } from '../device-boot-queue'
+import { BootFailure, DeviceBootQueue, lastUsefulLine, type BootResult } from '../device-boot-queue'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
 import { selectXcodeCommand, xcodePresence, xcodeState, type XcodeSearch } from './xcode-presence'
@@ -24,6 +24,8 @@ export interface SimulatorBootOptions {
   env?: NodeJS.ProcessEnv
   exists?: (path: string) => boolean
   timeoutMs?: number
+  /** Système (essais) ; le simulateur iOS n'existe que sous macOS. */
+  platform?: NodeJS.Platform
 }
 
 export class SimulatorBoot {
@@ -47,6 +49,8 @@ export class SimulatorBoot {
 
   /** Xcode choisi : `xcrun` peut être appelé (gardé 2 s). */
   toolsReady(): Promise<boolean> {
+    // Hors macOS, ni Xcode ni `xcode-select` : rien à lancer (revue 324-1).
+    if ((this.options.platform ?? process.platform) !== 'darwin') return Promise.resolve(false)
     const cached = this.toolsCache
     if (cached && Date.now() - cached.at < TOOLS_CACHE_MS) return cached.ready
     const ready = this.presence(false).then((p) => xcodeState(p, this.exists) === 'ok')
@@ -103,14 +107,14 @@ export class SimulatorBoot {
 
   /**
    * Démarre `udid` pour la conversation (ou rejoint son démarrage) ; il devient l'appareil de la
-   * conversation dès la demande (C6, comme `ios_boot`). Rend l'appareil, ou `undefined` s'il est
-   * inconnu.
+   * conversation dès la demande (C6, comme `ios_boot`). Rend l'appareil et la fin du démarrage, ou
+   * `undefined` s'il est inconnu (ou Xcode pas choisi, pour le panneau).
    */
   async start(
     conversationId: string,
     udid: string,
     origin: BootOrigin
-  ): Promise<SimDevice | undefined> {
+  ): Promise<{ device: SimDevice; done: Promise<BootResult> } | undefined> {
     const { manager } = this.options
     // Le panneau ne lance jamais `xcrun` sans Xcode choisi (C16) ; l'agent garde son comportement.
     if (origin === 'panel' && !(await this.toolsReady())) return undefined
@@ -118,14 +122,14 @@ export class SimulatorBoot {
     if (!device) return undefined
     manager.select(conversationId, udid)
     if (origin === 'panel') this.lastStarted = udid
-    this.queue.start(
+    const done = this.queue.start(
       udid,
       device.name,
       { conversationId, origin },
-      (signal) => this.boot(udid, device.state, signal),
+      (signal) => this.boot(udid, signal),
       { possible: () => true, stop: () => manager.simctl.shutdown(udid) }
     )
-    return device
+    return { device, done }
   }
 
   /** « Arrêter » pendant le démarrage (C11, C12). */
@@ -166,8 +170,14 @@ export class SimulatorBoot {
     return key ? this.queue.view(key, conversationId) : undefined
   }
 
-  /** Démarre si besoin, puis attend `bootstatus` jusqu'à « prêt » ou l'arrêt. */
-  private async boot(udid: string, state: string, signal: AbortSignal): Promise<void> {
+  /**
+   * Démarre si besoin, puis attend `bootstatus` jusqu'à « prêt » ou l'arrêt. L'état est relu au
+   * lancement, pas à la demande : une demande arrivée pendant un arrêt attend sa fin, et
+   * l'appareil, « Booted » à la demande, est alors éteint (revue 324-1).
+   */
+  private async boot(udid: string, signal: AbortSignal): Promise<void> {
+    const state = (await this.options.manager.simctl.devices()).find((d) => d.udid === udid)?.state
+    if (signal.aborted) throw new Error('aborted')
     if (state !== 'Booted') {
       const result = await this.options.run(this.options.xcrun, ['simctl', 'boot', udid], {
         timeoutMs: 60_000,

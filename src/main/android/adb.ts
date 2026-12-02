@@ -3,7 +3,7 @@
  * lecture de l'écran, journaux. Rien d'autre à installer.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { closeSync, openSync } from 'node:fs'
+import { closeSync, constants, openSync } from 'node:fs'
 import type { AndroidDevice } from '@shared/android'
 import type { Run } from '../simulator/run'
 import { t } from 'i18next'
@@ -79,6 +79,10 @@ export function parseOrientation(output: string): Orientation | null {
   }
 }
 
+/** Journal de l'émulateur : écrit, créé, tronqué, jamais à travers un lien (`O_NOFOLLOW`, absent sous Windows). */
+const LOG_FLAGS =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0)
+
 export class Adb {
   private readonly run: Run
   readonly adb: string
@@ -134,7 +138,8 @@ export class Adb {
       '-no-audio',
       '-no-boot-anim'
     ])
-    const out = options.log ? openSync(options.log, 'w') : 'ignore'
+    // Sans suivre un lien posé à la place du journal (revue 324-1) ; tronqué, propre au compte.
+    const out = options.log ? openSync(options.log, LOG_FLAGS, 0o600) : 'ignore'
     try {
       const child = spawn(file, args, {
         detached: true,
@@ -142,7 +147,8 @@ export class Adb {
         // Sous Windows, `detached` ouvrirait une console pour l'émulateur (fiche 229).
         ...(process.platform === 'win32' ? { windowsHide: true } : {})
       })
-      // Lancement impossible (`emulator` effacé entre-temps) : rendu par `exit`, pas une exception.
+      // Lancement impossible (`emulator` effacé, pas exécutable) : `error` sans `exit` ; écouté ici
+      // pour ne pas lever d'exception, et par l'appelant pour dire l'échec (revue 324-1).
       child.on('error', () => {})
       child.unref()
       return child

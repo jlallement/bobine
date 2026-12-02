@@ -55,6 +55,8 @@ export interface BootableDevice {
   running: boolean
   /** Forme de l'appareil, pour l'icône. */
   kind: 'phone' | 'tablet'
+  /** Téléphone branché : seulement dans « Démarrés », jamais démarré ni arrêté par Bobine. */
+  plugged?: boolean
 }
 
 /** Ce que le sélecteur propose (`simulator:catalog`, `android:catalog`). */

@@ -3,6 +3,8 @@
  * pour l'agent quand le SDK est sur la machine, et ce que l'interface lui demande par IPC (avec ou
  * sans SDK).
  */
+import { join } from 'node:path'
+import { app } from 'electron'
 import { t } from 'i18next'
 import type { CommandMemory } from '../approvals'
 import type { ImageCodec } from '../filmstrip/sheet'
@@ -51,7 +53,10 @@ export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
     emitState: (state) => options.send('android:state', state)
   })
   const studio = androidStudioPath()
-  const boot = new AndroidBoot({ manager, run: runCommand, ...(studio ? { studio } : {}) })
+  // Journal de l'émulateur sous les données de l'app (propres au compte ; jamais `/tmp`, partagé
+  // sous Linux, revue 324-1).
+  const logDir = join(app.getPath('userData'), 'emulator')
+  const boot = new AndroidBoot({ manager, run: runCommand, logDir, ...(studio ? { studio } : {}) })
   return {
     manager,
     boot,
@@ -86,7 +91,7 @@ export function androidBootController(boot?: AndroidBoot): DeviceBootController 
   }
   return {
     catalog: (id) => boot.catalog(id),
-    boot: (id, avd) => boot.start(id, avd, 'panel'),
+    boot: async (id, avd) => !!(await boot.start(id, avd, 'panel')),
     stopBoot: (id, avd) => boot.stopBoot(id, avd),
     waitMore: (avd) => boot.waitMore(avd),
     select: (id, serial) => boot.select(id, serial),

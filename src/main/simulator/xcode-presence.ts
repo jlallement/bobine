@@ -56,12 +56,17 @@ export async function xcodePresence(search: XcodeSearch): Promise<XcodePresence>
       timeoutMs: 5000
     })
     if (found.code === 0) {
+      // Seulement les dossiers d'applications et les volumes : `mdfind` indexe tout le disque,
+      // téléchargements compris (revue 324-1).
+      const places = ['/Applications/', join(search.home, 'Applications') + '/', '/Volumes/']
       for (const line of found.stdout.toString('utf8').split('\n')) {
-        if (line.trim().endsWith('.app')) apps.add(line.trim())
+        const path = line.trim()
+        if (path.endsWith('.app') && places.some((p) => path.startsWith(p))) apps.add(path)
       }
     }
   }
-  return { developer, apps: [...apps].sort() }
+  // Ordre de recherche gardé : `/Applications`, puis `~/Applications`, puis `mdfind`.
+  return { developer, apps: [...apps] }
 }
 
 /** Xcode choisi (et présent sur le disque), présent mais pas choisi, ou absent. */
@@ -74,9 +79,12 @@ export function xcodeState(
   return presence.apps.length ? 'xcode-not-selected' : 'no-xcode'
 }
 
-/** Commande qui choisit Xcode, chemin entre guillemets (un nom peut contenir des espaces). */
+/**
+ * Commande qui choisit Xcode, chemin entre guillemets simples : rien n'y est interprété par le
+ * shell (`$(…)`, accents graves), elle est lancée avec `sudo` (revue 324-1).
+ */
 export function selectXcodeCommand(app: string): string {
-  return `sudo xcode-select -s "${app.replace(/"/g, '\\"')}"`
+  return `sudo xcode-select -s '${app.replace(/'/g, "'\\''")}'`
 }
 
 function listDir(dir: string): string[] {

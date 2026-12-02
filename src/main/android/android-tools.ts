@@ -13,6 +13,7 @@ import type { Run } from '../simulator/run'
 import { KEYS } from './adb'
 import type { AndroidManager } from './android-manager'
 import type { AndroidBoot } from './android-boot'
+import { withinBudget } from '../device-boot-queue'
 import {
   findAndroidProjects,
   gradleCommand,
@@ -186,16 +187,23 @@ function createTools(
             )
           }
           if (options.boot) {
-            // Par la file du panneau (fiche 324) : un seul lancement, l'échec est dit.
-            await options.boot.start(id, wanted, 'agent')
-            const outcome = await options.boot.queue.wait(wanted, budget)
-            if (outcome === 'failed') {
-              const failure = options.boot.queue.failure(wanted)
-              options.boot.queue.clearFailed(wanted)
+            // Par la file du panneau (fiche 324) : un seul lancement ; l'échec est dit, lu dans la
+            // fin rendue à ce demandeur (jamais effacé : le panneau le montre encore).
+            const started = await options.boot.start(id, wanted, 'agent', avds)
+            const result = started
+              ? await withinBudget(started.done, Math.max(0, until - Date.now()))
+              : 'pending'
+            if (result === 'pending') {
               return textResult(
-                `"${wanted}" did not start: ${failure?.message ?? 'emulator exited'}`,
-                true
+                `"${wanted}" is still booting. Call android_boot again to keep waiting.`
               )
+            }
+            if (result.outcome === 'failed') {
+              const said = result.failure?.message ?? 'emulator exited'
+              return textResult(`"${wanted}" did not start: ${said}`, true)
+            }
+            if (result.outcome === 'stopped') {
+              return textResult(`"${wanted}" was stopped before it finished booting.`)
             }
           } else manager.adb.startEmulator(wanted)
         }

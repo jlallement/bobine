@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { POSIX_PATHS } from '../test-platform'
 import { describe, expect, it } from 'vitest'
 import type { Run } from '../simulator/run'
 import { Adb, parseDevices, parseOrientation, shellQuote } from './adb'
@@ -77,5 +81,22 @@ describe('adb', () => {
     await expect(adb.install('emulator-5554', '/b/app.apk')).rejects.toThrow(
       'adb install -r : Performing Streamed Install\nadb: failed to install /b/app.apk:\nFailure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location]'
     )
+  })
+})
+
+describe.skipIf(!POSIX_PATHS)('journal de l’émulateur (fiche 324, revue 324-1)', () => {
+  it('un lien posé à la place du journal n’est jamais suivi : le fichier visé reste intact', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'emu-log-'))
+    const victim = join(dir, 'victime')
+    writeFileSync(victim, 'à garder')
+    const log = join(dir, 'Pixel.log')
+    symlinkSync(victim, log)
+    const adb = new Adb(
+      async () => ({ code: 0, stdout: Buffer.alloc(0), stderr: '' }),
+      '/x/adb',
+      '/x/emulator'
+    )
+    expect(() => adb.startEmulator('Pixel', { log })).toThrow(/ELOOP|symbolic/i)
+    expect(readFileSync(victim, 'utf8')).toBe('à garder')
   })
 })

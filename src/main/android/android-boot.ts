@@ -6,11 +6,17 @@
  */
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { AndroidDevice } from '@shared/android'
 import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@shared/device-boot'
-import { BootFailure, DeviceBootQueue, lastUsefulLine } from '../device-boot-queue'
+import {
+  asFailure,
+  BootFailure,
+  DeviceBootQueue,
+  lastUsefulLine,
+  type BootResult
+} from '../device-boot-queue'
 import type { Run } from '../simulator/run'
 import { delay } from '../delay'
 import type { AndroidManager } from './android-manager'
@@ -18,14 +24,16 @@ import { emulatorFailure } from './emulator-failure'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
+/** Émulateur arrêté qui ignore SIGTERM : SIGKILL au bout de ce délai. */
+const KILL_AFTER_MS = 5000
 
 export interface AndroidBootOptions {
   manager: AndroidManager
   run: Run
   env?: NodeJS.ProcessEnv
   home?: string
-  /** Dossier des journaux de l'émulateur (un par lancement de Bobine). */
-  logDir?: string
+  /** Dossier des journaux de l'émulateur, propre au compte (`<données de l'app>/emulator`). */
+  logDir: string
   exists?: (path: string) => boolean
   read?: (path: string) => string
   /** Lance l'émulateur (injecté en essai : jamais de vrai processus). */
@@ -74,7 +82,8 @@ export class AndroidBoot {
           name: names.get(avd) ?? avd,
           group: '',
           running: running.some((d) => d.name === avd && d.state === 'device'),
-          kind: 'phone' as const
+          kind: 'phone' as const,
+          plugged: true
         }))
         .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })),
       // Téléphones branchés (et émulateurs d'un AVD inconnu) : seulement dans « Démarrés ».
@@ -98,16 +107,24 @@ export class AndroidBoot {
    * Démarre l'AVD pour la conversation (ou rejoint son démarrage). L'AVD est retenu à la demande ; la
    * série devient celle de la conversation quand l'émulateur est prêt (C6, comme `android_boot`).
    */
-  async start(conversationId: string, avd: string, origin: BootOrigin): Promise<boolean> {
+  async start(
+    conversationId: string,
+    avd: string,
+    origin: BootOrigin,
+    /** AVD déjà lus par l'appelant (`android_boot`) : pas de seconde lecture qui pourrait échouer. */
+    known?: string[]
+  ): Promise<{ done: Promise<BootResult> } | undefined> {
     const { manager } = this.options
-    if (!(await manager.adb.avds().catch(() => [] as string[])).includes(avd)) return false
+    const avds = known ?? (await manager.adb.avds().catch(() => [] as string[]))
+    if (!avds.includes(avd)) return undefined
     if (origin === 'panel') {
       manager.want(conversationId, avd)
       this.lastStarted = avd
     }
     const names = avdDisplayNames([avd], this.avdHome(), this.read)
     let child: ChildProcess | undefined
-    this.queue.start(
+    // Dans un objet : une promesse rendue par une fonction `async` serait attendue jusqu'au bout.
+    const done = this.queue.start(
       avd,
       names.get(avd) ?? avd,
       { conversationId, origin },
@@ -124,7 +141,7 @@ export class AndroidBoot {
         }
       }
     )
-    return true
+    return { done }
   }
 
   stopBoot(conversationId: string, avd: string): Promise<boolean> {
@@ -186,6 +203,8 @@ export class AndroidBoot {
       // Sorti avant d'être prêt : échec, avec la fin de son journal (après « prêt » : rien, C15).
       exited = new Promise<never>((_, reject) => {
         child.once('exit', () => reject(this.failureFrom(log)))
+        // `spawn` impossible (ENOENT, EACCES) : `error`, jamais `exit` (revue 324-1).
+        child.once('error', (error: Error) => reject(asFailure(error)))
       })
       exited.catch(() => {})
     }
@@ -219,8 +238,8 @@ export class AndroidBoot {
   }
 
   private logFile(avd: string): string {
-    const dir = this.options.logDir ?? join(tmpdir(), `bobine-emulator-${process.pid}`)
-    mkdirSync(dir, { recursive: true })
+    const dir = this.options.logDir
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
     return join(dir, `${avd.replace(/[^\w.-]/g, '_')}.log`)
   }
 
@@ -240,12 +259,20 @@ export class AndroidBoot {
       await this.options.run('taskkill', ['/PID', String(pid), '/T', '/F'], { timeoutMs: 15_000 })
       return
     }
-    try {
-      // `detached` : l'émulateur a son propre groupe ; tout le groupe s'arrête (qemu compris).
-      process.kill(-pid, 'SIGTERM')
-    } catch {
-      // Déjà sorti.
+    // `detached` : l'émulateur a son propre groupe ; tout le groupe s'arrête (qemu compris). S'il
+    // ignore SIGTERM, SIGKILL après 5 s ; jamais un groupe dont le chef est déjà sorti (PGID réutilisé).
+    const alive = () => child.exitCode === null && child.signalCode === null
+    const signal = (name: NodeJS.Signals) => {
+      try {
+        if (alive()) process.kill(-pid, name)
+      } catch {
+        // Déjà sorti.
+      }
     }
+    signal('SIGTERM')
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+    await Promise.race([exited, delay(KILL_AFTER_MS, { unref: true })])
+    signal('SIGKILL')
   }
 
   private readonly exists = (path: string) => (this.options.exists ?? existsSync)(path)
