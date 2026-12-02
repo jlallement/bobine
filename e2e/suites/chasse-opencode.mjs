@@ -40,6 +40,13 @@ async function movedSubagent(ui) {
   await ui.waitFor(`!${working}`, 20_000)
   await ui.waitFor(`!!document.querySelector('[data-testid=turn-summary]')`)
   check(true, 'F1 : sous-agent déplacé relu dans son dossier, fini avec sa réponse, bilan du tour')
+  // Le bilan compte le travail du sous-agent (≈ 3 s ici), pas seulement la réponse du tour.
+  const summary = await ui.ev(`document.querySelector('[data-testid=turn-summary]').innerText`)
+  const seconds = Number(/(\d+)\s*s\b/.exec(summary)?.[1] ?? 0)
+  check(
+    !summary.includes('< 1') && seconds >= 2,
+    `bilan du tour : le temps du sous-agent compté (${summary.replace(/\s+/g, ' ')})`
+  )
   await ui.reveal(row)
   await ui.shot('323-f1-sous-agent-deplace-fini')
 }
@@ -62,6 +69,16 @@ async function notAnnounced(ui) {
   check(true, 'F1 : la conversation n’est plus « en cours »')
   await ui.reveal(row)
   await ui.shot('323-f1-suivi-en-echec')
+  // Session › En cours : « En échec : 1 », jamais « Finis : 1 ».
+  const toggle = `document.querySelector('[data-testid=session-finished-toggle]')`
+  await ui.waitFor(`!!${toggle}`)
+  check(
+    (await ui.ev(`${toggle}.textContent`)) === L('sessionTab.failed', { count: 1 }),
+    'Session › En cours : le suivi en échec est dit « en échec »'
+  )
+  await ui.click(toggle)
+  await ui.reveal(toggle)
+  await ui.shot('323-session-en-echec')
 }
 
 async function quotaAfterTools(ui) {
@@ -93,6 +110,16 @@ async function quotaAfterTools(ui) {
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(`!!${ui.$('model-confirm')}`)
   check((await ui.ev(asked)) === 1, 'F5 : la puce pose la question de la carte, une fois')
+  await ui.click(ui.$('model-cancel'))
+  // La puce de l'onglet Session aussi : utilisable, même question.
+  const sessionChip = `document.querySelector('[data-testid=session-environment] [data-testid=model-chip]')`
+  check(!(await ui.ev(`${sessionChip}.disabled`)), 'Session : la puce de modèle reste utilisable')
+  await ui.click(sessionChip)
+  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
+  await ui.click(ui.$('control-model-factice-precis'))
+  await ui.waitFor(`!!${ui.$('model-confirm')}`)
+  check((await ui.ev(asked)) === 1, 'Session : la puce pose la question de la carte, une fois')
+  await ui.shot('323-session-puce')
   await ui.click(ui.$('model-rerun'))
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
   await ui.ready()

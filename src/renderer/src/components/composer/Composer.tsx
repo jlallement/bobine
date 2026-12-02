@@ -414,7 +414,7 @@ export function Composer(props: Props) {
   const canSend = view.canSendNow && hasContent
   // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
   const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
-  const refusedPick = useRefusedModelPick(blocker, view.modelControl, props.onSetControl)
+  const refusedPick = useRefusedModelPick(blocker, view.modelControl, props.onSetControl, draftKey)
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
   const listed = useCommands(snapshot, userCommands, agentLabel, commandFlags(props))

@@ -120,3 +120,46 @@ describe('temps de travail de l’agent (fiche 255)', () => {
     expect([...turnTimes(items)]).toEqual([[3, { ms: 80_000, waitedMs: 0 }]])
   })
 })
+
+describe('sous-agent en arrière-plan fini après la réponse (chasse 1.4)', () => {
+  const sub = (id: number, run: Record<string, unknown>): TranscriptItem => ({
+    kind: 'tool',
+    id,
+    toolCallId: `s${id}`,
+    title: 'subagent',
+    status: 'completed',
+    content: [],
+    locations: [],
+    subagent: { task: 'Worktree' },
+    subagentRun: { startedAt: 1_200, background: true, ...run }
+  })
+
+  it('le tour compte jusqu’à la fin du sous-agent, pas seulement jusqu’à la réponse', () => {
+    // Réponse à 1,5 s, sous-agent fini à 14 s : « < 1 s » affiché avant.
+    const items = [user(1, 1_000), sub(2, { endedAt: 14_000 }), agent(3, 1_500)]
+    expect(turnTimes(items).get(3)).toEqual({ ms: 13_000, waitedMs: 0 })
+  })
+
+  it('suivi en échec ou perdu : sa fin n’est pas celle du sous-agent, rien d’ajouté', () => {
+    const failed = [
+      user(1, 1_000),
+      sub(2, { endedAt: 40_000, followFailed: true }),
+      agent(3, 1_500)
+    ]
+    expect(turnTimes(failed).get(3)?.ms).toBe(500)
+    const lost = [user(1, 1_000), sub(2, { lost: true }), agent(3, 1_500)]
+    expect(turnTimes(lost).get(3)?.ms).toBe(500)
+  })
+
+  it('un sous-agent d’un tour suivant ne prolonge pas le tour d’avant', () => {
+    const items = [
+      user(1, 1_000),
+      agent(2, 1_500),
+      user(3, 2_000),
+      sub(4, { endedAt: 9_000 }),
+      agent(5, 2_500)
+    ]
+    expect(turnTimes(items).get(2)?.ms).toBe(500)
+    expect(turnTimes(items).get(5)?.ms).toBe(7_000)
+  })
+})

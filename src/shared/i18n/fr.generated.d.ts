@@ -4835,6 +4835,8 @@ export type FrResources = {
     readonly stop: 'Arrêter « {{label}} »'
     readonly openChild: 'Ouvrir « {{label}} »'
     readonly finished: 'Finis : {{count}}'
+    readonly failed: 'En échec : {{count}}'
+    readonly followFailed: 'en échec'
     readonly noStop: 'Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.'
     readonly pr: 'Pull request'
     readonly prTip: 'Voir la PR dans la vue Git'

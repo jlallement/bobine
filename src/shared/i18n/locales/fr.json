@@ -5010,6 +5010,8 @@
     "stop": "Arrêter « {{label}} »",
     "openChild": "Ouvrir « {{label}} »",
     "finished": "Finis : {{count}}",
+    "failed": "En échec : {{count}}",
+    "followFailed": "en échec",
     "noStop": "Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.",
     "pr": "Pull request",
     "prTip": "Voir la PR dans la vue Git",

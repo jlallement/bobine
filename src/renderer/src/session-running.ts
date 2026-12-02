@@ -39,6 +39,8 @@ export interface RunningEntry {
   blocked?: true
   /** Participant d'un tour de table (fiche 285) : l'icône du tour, pas celle d'une fille. */
   roundtable?: true
+  /** Sous-agent dont le suivi a échoué (chasse 1.4, F1) : « en échec », pas « fini ». */
+  failed?: true
 }
 
 /** Ce que les sources disent maintenant ; `ended` : fini, à l'heure `endedAt` si connue. */
@@ -152,6 +154,7 @@ export function subagentObservations(items: readonly TranscriptItem[]): RunningO
         kind: 'subagent',
         label: item.subagent?.task || item.title,
         ...(run.startedAt !== undefined ? { startedAt: run.startedAt } : {}),
+        ...(run.followFailed ? { failed: true as const } : {}),
         ...(ended
           ? { ended: true, ...(run.endedAt !== undefined ? { endedAt: run.endedAt } : {}) }
           : {})

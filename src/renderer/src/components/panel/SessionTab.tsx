@@ -8,6 +8,7 @@ import { ipcErrorText } from '../../ipc-errors'
 import type { McpAgentView } from '@shared/mcp'
 import type { TranscriptState } from '@shared/transcript'
 import { composerView } from '../../composer-view'
+import { useRefusedModelPick } from '../composer/useRefusedModelPick'
 import { mcpKey, mcpStatus, testMcpServers, useMcpStatuses } from '../../mcp-status'
 import { platformFeatures } from '../../platform-features'
 import type { RunningEntry, RunningState } from '../../session-running'
@@ -169,6 +170,13 @@ export function SessionTab({
     () => contextBreakdown({ items, terminals, usage, appTools, mcp, memory }),
     [items, terminals, usage, appTools, mcp, memory]
   )
+  // Modèle refusé au message : la puce reste utilisable, même question que la carte (chasse 1.4).
+  const refusedPick = useRefusedModelPick(
+    view.blocker,
+    view.modelControl,
+    data.onSetControl,
+    conversationId
+  )
   const warn = (error: unknown) => data.onWarn(ipcErrorText(error))
   const foldersSupported = useFolderCapability(
     conversationId,
@@ -193,7 +201,8 @@ export function SessionTab({
         modelControl={view.modelControl}
         modeControl={view.modeControl}
         canSet={view.status === 'ready'}
-        onSetControl={data.onSetControl}
+        {...(view.status === 'needs-action' && refusedPick.refused ? { canSetModel: true } : {})}
+        onSetControl={refusedPick.pick}
         workspace={data.workspace}
         discussion={data.discussion}
         onRevealWorkspace={data.onRevealWorkspace}

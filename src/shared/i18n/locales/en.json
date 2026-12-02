@@ -4807,6 +4807,8 @@
     "stop": "Stop “{{label}}”",
     "openChild": "Open “{{label}}”",
     "finished": "Finished: {{count}}",
+    "failed": "Failed: {{count}}",
+    "followFailed": "failed",
     "noStop": "Bobine cannot stop a single subagent: stopping the turn stops it.",
     "pr": "Pull request",
     "prTip": "See the PR in the Git view",

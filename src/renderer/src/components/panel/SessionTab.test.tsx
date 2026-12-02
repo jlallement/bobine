@@ -16,6 +16,7 @@ import i18next from 'i18next'
 import { SessionContext } from './SessionContext'
 import { SessionEnvironment } from './SessionEnvironment'
 import { SessionRunning } from './SessionRunning'
+import { pendingRefusedModel } from '../composer/useRefusedModelPick'
 import { SessionTab, useMcpTokens, type SessionTabData } from './SessionTab'
 
 const items: TranscriptItem[] = [{ kind: 'user', id: 1, text: 'x'.repeat(4000) }]
@@ -353,5 +354,128 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     show()
     await waitFor(() => expect(screen.getByTestId('session-tab')).toBeTruthy())
     expect(screen.queryByTestId('session-pr')).toBeNull()
+  })
+})
+
+describe('puce de modèle de l’onglet Session, modèle refusé au message (chasse 1.4, F5 suite)', () => {
+  const originalApi = window.api
+  afterEach(() => {
+    cleanup()
+    window.api = originalApi
+  })
+  const refused = (toolsRan: boolean) =>
+    ({
+      status: 'needs-action',
+      info: { profileId: 'mock', profileLabel: 'Agent factice', agentName: 'Agent factice' },
+      controls: [
+        {
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'opencode/deepseek',
+          options: [
+            { value: 'opencode/deepseek', name: 'DeepSeek' },
+            { value: 'opencode/flint', name: 'Flint' }
+          ]
+        }
+      ],
+      blocker: {
+        kind: 'auth',
+        methods: [],
+        authenticating: false,
+        atTurn: true,
+        model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true },
+        ...(toolsRan ? { toolsRan: true } : {})
+      },
+      commands: [],
+      promptCapabilities: {},
+      queued: []
+    }) as unknown as SessionTabData['snapshot']
+
+  function show(snapshot: SessionTabData['snapshot']) {
+    window.api = {
+      ...originalApi,
+      conversations: { appTools: async () => ({ tokens: 0 }) },
+      changes: { git: async () => null },
+      pr: { status: async () => ({ status: 'none', checkedAt: 0 }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+    const onSetControl = vi.fn()
+    wrap(
+      <SessionTab
+        conversationId="c-refus"
+        data={{
+          snapshot,
+          settings: null,
+          transcript: emptyTranscript,
+          workspace: '/Users/moi/demo',
+          running: { running: [], finished: [] },
+          onSetControl,
+          onRevealWorkspace: () => {},
+          onRevealFolder: () => {},
+          onWarn: () => {},
+          onOpenGit: () => {},
+          onOpenConversationChanges: () => {},
+          onOpenConversation: () => {},
+          onLoadMcp: async () => undefined
+        }}
+      />
+    )
+    const chip = screen
+      .getByTestId('session-environment')
+      .querySelector('[data-testid=model-chip]') as HTMLButtonElement
+    return { onSetControl, chip }
+  }
+
+  it('utilisable : un autre modèle renvoie le message', () => {
+    const { onSetControl, chip } = show(refused(false))
+    expect(chip.disabled).toBe(false)
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
+  })
+
+  it('des outils avaient tourné : rien ne part, le choix attend la question de la carte', () => {
+    const { onSetControl, chip } = show(refused(true))
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(onSetControl).not.toHaveBeenCalled()
+    expect(pendingRefusedModel('c-refus')).toBe('opencode/flint')
+  })
+})
+
+describe('En cours : suivi d’un sous-agent en échec (chasse 1.4, F1 suite)', () => {
+  afterEach(cleanup)
+  it('« En échec : 1 », jamais « Finis : 1 » ; la ligne dit « en échec »', () => {
+    wrap(
+      <SessionRunning
+        running={{
+          running: [],
+          finished: [
+            {
+              key: 'subagent:a',
+              kind: 'subagent',
+              label: 'Worktree',
+              startedAt: 1_000,
+              endedAt: 33_000,
+              failed: true
+            },
+            { key: 'subagent:b', kind: 'subagent', label: 'Lire', startedAt: 1_000, endedAt: 5_000 }
+          ]
+        }}
+        onStop={() => {}}
+        onOpenChild={() => {}}
+      />
+    )
+    const toggle = screen.getByTestId('session-finished-toggle')
+    expect(toggle.textContent).toBe(
+      `${i18next.t('sessionTab.finished', { count: 1 })} · ${i18next.t('sessionTab.failed', { count: 1 })}`
+    )
+    fireEvent.click(toggle)
+    const rows = screen.getAllByTestId('session-entry')
+    const failed = rows.find((r) => r.textContent?.includes('Worktree'))
+    expect(failed?.querySelector('[data-testid=session-entry-duration]')?.textContent).toBe(
+      i18next.t('sessionTab.followFailed')
+    )
   })
 })

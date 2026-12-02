@@ -92,9 +92,7 @@ Aucune dépendance nouvelle.
 - Relu sur les captures : le bilan du tour dit « < 1 s » alors que le sous-agent a travaillé
   13 s (comportement de la fiche 255, inchangé ici) ; Session › En cours dit « Finis : 1 » pour un
   suivi en échec. À trancher hors de cette fiche.
-- Non fait : la puce de modèle de l'onglet Session reste grisée sur la carte d'un modèle refusé
-  (elle n'a pas la question « les relancer ? » ; la rendre utilisable demanderait d'y porter la
-  même question). Un essai réel de bout en bout dans Bobine (pilote) n'a pas été fait : le contrat
+- Non fait (alors) : la puce de modèle de l'onglet Session ; fait dans la suite ci-dessous. Un essai réel de bout en bout dans Bobine (pilote) n'a pas été fait : le contrat
   a été relevé hors de l'app, puis rejoué par l'agent factice.
 - **Vérifications** : `./scripts/verify` vert (877 fichiers, 9 964 essais). `pnpm build && pnpm e2e
   --changed` (toute la suite, clair et sombre, 266 tâches, fichiers partagés touchés) : 248 vertes,
@@ -104,3 +102,19 @@ Aucune dépendance nouvelle.
   aux mêmes contrôles : rien n'est dû à cette fiche. Seul écart : `filles-retouches` en sombre a
   échoué ici un pas plus tôt (délai « 3 travaux ont répondu », charge de 36 à 50) ; non rejoué.
   La nouvelle suite `chasse-opencode` est verte en clair et en sombre.
+
+### 2026-12-02 (suite, demandée après la relecture)
+
+- **Puce de modèle de l'onglet Session** : utilisable sur la carte d'un modèle refusé, comme celle
+  de la saisie. Le modèle en attente de « Relancer » est partagé par conversation
+  (`useRefusedModelPick`, magasin externe) : la puce de la saisie, celle de l'onglet et la carte
+  posent la même et unique question, au pied de la carte. La puce du mode reste grisée.
+- **Bilan du tour** : un sous-agent en arrière-plan fini après la réponse prolonge le tour jusqu'à
+  sa fin vue par le suivi (`turn-duration.ts`) ; « < 1 s » devenait « 13 s » sur le parcours de la
+  capture. Un suivi en échec ou perdu ne prolonge rien (son heure n'est pas celle de sa fin).
+- **Session › En cours** : un suivi en échec est rangé « En échec : N » (« Finis : N » pour les
+  autres), sa ligne dit « en échec » au lieu d'une durée.
+- Rouges avant, verts après : `SessionTab.test.tsx` (puce grisée ; question partagée),
+  `turn-duration.test.ts` (500 ms au lieu de 13 s ; tour suivant), `session-running.test.ts` et
+  `SessionTab.test.tsx` (« Finis : 2 »). Suite e2e `chasse-opencode` étendue (bilan, « En échec »,
+  puce de l'onglet), captures avant/après dans `chasse-1-4-dev-captures/323-avant-apres/suite-*`.
