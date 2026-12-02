@@ -486,6 +486,13 @@ ADR, CHANGELOG.
   « Committer » grisé porte sa raison (infobulle, `aria-description`), pastille « en conflit » à
   4,76:1 en sombre (3,96 avant). Contrastes mesurés dans les quatre thèmes : tous ≥ 4,5:1.
 
+- 2026-12-02, auto-relecture de l'incrément 2 (F8, F11 à F14) : focus gardé sur la ligne du
+  fichier après « Remettre » et « Garder » (il partait dans la saisie), sur la case après
+  « Afficher quand même », sur la ligne entière après « Afficher la ligne entière », et sur la
+  ligne focalisée quand le rendu par fenêtre la défile hors de vue ; une ligne entièrement remise
+  dit « remis » sans « +0 −0 » ; lien « Afficher la ligne entière » à 5,69:1 (4,05 avant) ; unités
+  de taille identiques dans la phrase et la taille (« ko », « kB »).
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
