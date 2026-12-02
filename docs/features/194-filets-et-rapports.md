@@ -110,4 +110,4 @@ corrections (`VERDICT-expert-ux.md`), toutes appliquées.
   - rapport et avis : les minidumps contiennent la mémoire de Bobine (conversations, voire
     secrets) ; rapport dans la langue de l'interface ;
   - niveau d'avis `success` (icône ✓ en `--ok`) pour la variante `.notice-success`.
-
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 12 : erreur de l'agent montrée brute (« Erreur : Internal error: … », « Budget Exceeded ») sans action. L'avis l'explique et la cite (« L'agent a renvoyé une erreur : « … ». Réessayez ; si elle revient, le journal… »), avec « Réessayer » (renvoie le dernier message tel quel, sans pièce jointe, seulement sous la dernière erreur) ; un budget ou quota épuisé (mots génériques) dit quoi faire, sans réessai. Essais : `transcript.test.ts`, `TranscriptError.test.tsx`.

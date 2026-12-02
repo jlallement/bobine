@@ -152,3 +152,4 @@ Pas de nouvelle dépendance.
   autre conversation, démontage), `ConversationOutline.test.tsx` (2 : `onLeave` avant le
   défilement doux ; message à rendre par `onGo` seul). Le lien avec la bobine reste une
   hypothèse appuyée sur le calendrier (rien ne la mesure hors de l'e2e).
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 20 : l'astuce du jour passait à la ligne élément par élément, « · » seuls en bout de ligne. Paragraphe centré, chaque « · » collé à l'étiquette ou à l'action. Essai : `home.test.tsx`.

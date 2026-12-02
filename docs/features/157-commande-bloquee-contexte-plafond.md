@@ -209,3 +209,4 @@ Aucune nouvelle dépendance.
   (lecture ouverte pendant l'écriture du tour suivant : en mode journal, l'écriture attend 5 s
   puis échoue, `database is locked` ; en WAL, immédiate). Pas de ligne au CHANGELOG (rien de
   visible).
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 4 : au plafond, le réveil de la mère (consigne anglaise de l'app) s'affichait « Votre message attend votre accord : «All the child conversations…» ». Une consigne de l'app (réveil, fusion, tour de table) n'est plus jamais « votre message » : libellé traduit (« Bobine relance l'agent : tous les travaux ont répondu. », consigne de fusion par sa provenance), carte « En attente de votre accord » / « Envoyé à l'agent » / « Non envoyé » (`heldByApp` dans le fil). Essais : `cost-cap-held.test.ts`, `TurnGuards.test.tsx`. Le libellé dit « l'agent » et non « la conversation mère » : le glossaire (fiche 266) remplace « mère » par « conversation d'origine ».

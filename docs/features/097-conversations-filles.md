@@ -699,3 +699,4 @@ autorisation, puis `tools/call`.
   deux lancements). Même nuit, `SubtasksMerge.test.tsx` : « Abandonner » cliqué pendant que
   « Réessayer » tournait encore (bouton désactivé, clic perdu sous charge) ; l'essai attend que le
   bouton revienne.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 3 : « Nouvelle conversation » depuis une fille (ou toute conversation en worktree) partait dans son worktree, sur sa branche `bobine/…` promise au « Nettoyer », même avec « Dossier : Comme maintenant ». Elle part maintenant du dépôt principal, même sous-dossier (`inheritedFolder`, `discussion-space.ts`, aussi pour la fenêtre rapide) ; un brouillon en worktree dont on change seulement l'agent y reste. Essai : `discussion-space.test.ts`.

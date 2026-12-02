@@ -54,3 +54,4 @@
   pas ceux du projet et ne doivent pas servir.
 - Limites : en dev, les notifications porteraient le nom et l'icône d'« Electron ». Son par défaut
   de macOS ; pas de rebond de l'icône dans le Dock.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 5 : les marques « Réponse à lire » / erreur non vue se perdaient à chaque relance (7 → 0). Gardées dans le profil (`unread.json`, écrit seulement quand elles changent) ; une demande (autorisation, question) ne l'est jamais, une conversation supprimée entre-temps est oubliée. Essai : `attention-kept.test.ts`.

@@ -177,3 +177,4 @@ proposées dans le journal), `e2e/suites/git.mjs` (une ligne, à cause du dépla
       - "The model menu opens on the selected model, fits in the window and offers a search
         beyond 10 models (OpenCode); the provider is dimmed on the right."
       - "The home screen fits a narrow window."
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 9 : faute de place (« Compacter », nom de modèle long), le nom du mode disparaissait dès le niveau 3. Nouvel ordre : capture (1), anneau seul (2), réglages de la session sous 📎 (3, toujours avant que le modèle ne cède, fiche 276 T10), puis le modèle cède jusqu'à 110 px, et seulement alors le mode passe à son icône (4). `foldFits`, CSS des niveaux, essais `useBarFold.test.ts`, `composer-css.test.ts`, e2e `composer` adaptée.

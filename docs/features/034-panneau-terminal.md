@@ -84,3 +84,4 @@ liste les onglets et arrête une commande ; l'utilisateur peut joindre un extrai
 - 2026-10-27 — Préparation 0.6.0 (fiche 152) : l’essai de vrai shell relit jusqu’à la ligne de
   résultat dans le budget initial de deux secondes, au lieu de conclure sur le seul écho de la
   commande. Toutes les assertions restent présentes ; aucun changement du terminal de l’app.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 19 : un nouveau shell s'ouvrait à 100 × 30 puis était ajusté : zsh redessinait son invite (répétée, « % » inversé en haut). Il s'ouvre à la taille que mesure une instance d'essai aux mêmes police et place (`proposedSize`). Essai : `TerminalTab.test.tsx` ; vrai zsh non essayé (consigne des essais).

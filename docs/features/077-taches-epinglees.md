@@ -152,3 +152,4 @@ Aucune nouvelle dépendance (icônes `lucide-react` déjà là).
   épinglée dès la première mise à jour, passée de 0 / 3 à 3 / 3 en direct, tâche en cours qui
   tourne ; disparue à la fin du tour, carte « Plan » revenue dans le fil. Chaque mise à jour a
   demandé l'autorisation « Updating todo list », comme prévu (« Always allow » la retient).
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 8 : après Stop (ou une erreur), l'étape « en cours » du plan du tour le restait pour toujours. Elle redevient « à faire » (`pauseTurnPlan`) ; un tour fini normalement garde le plan tel que l'agent l'a laissé. Essai : `transcript.test.ts`.

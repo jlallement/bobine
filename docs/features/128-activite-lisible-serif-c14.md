@@ -123,3 +123,4 @@ Aucune nouvelle dépendance. Aucun ADR (pas de choix structurant).
   - **Reste** : l'essai à la vraie souris (ci-dessus). Tour reconstitué en revenant sur une
     conversation : le temps de l'étape repart de zéro si l'étape a changé pendant l'absence (on ne
     garde que ce qu'on a vu), alors que celui du tour est gardé.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 13 : « Écrit… » restait affiché pendant 5 min de silence. Sans nouveau texte depuis 8 s, l'indicateur dit « Réponse en cours » (`settledActivity`). Agent figé arrêté sur « Stop » : « Arrêté », plus « Arrêté (planté) » (`stoppedByUser` du statut). Essais : `activity.test.ts`, `WorkingIndicator.test.tsx`, `agent-host.test.ts`, `Sidebar.test.tsx`.
