@@ -109,14 +109,15 @@ describe('AgentHost : sous-agent déplacé dans un worktree (chasse 1.4, F1)', (
     }
   }, 30_000)
 
-  it('déplacement non annoncé : relectures refusées bornées, carte en échec, plus « Travaille encore »', async () => {
+  it('déplacement non annoncé : relectures refusées bornées, suivi perdu, plus « Travaille encore »', async () => {
     const { host, events, follows } = setup('sous-agent-deplace-sans-annonce')
     try {
       await host.start()
       await host.prompt('Lance un sous-agent dans un worktree')
       await waitFor(() => cardOf(events)?.subagentRun?.endedAt !== undefined, 20_000)
       expect(cardOf(events)).toMatchObject({
-        status: 'failed',
+        // Suivi perdu : statut neutre (revue UI 323), ni fini ni en échec.
+        status: 'cancelled',
         subagentRun: { background: true, followFailed: true }
       })
       expect(follows).toHaveLength(FOLLOW_FAILURES)

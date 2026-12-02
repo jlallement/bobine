@@ -200,7 +200,7 @@ describe('participants d’un tour de table (fiche 285, B2)', () => {
 })
 
 describe('sous-agent dont le suivi a échoué (chasse 1.4, F1)', () => {
-  it('rangé à part : « en échec », pas parmi les finis', () => {
+  it('revue UI 323 (1) : rangé à part, « suivi perdu » (neutre), pas parmi les finis', () => {
     const items: TranscriptItem[] = [
       {
         kind: 'tool',
@@ -221,7 +221,7 @@ describe('sous-agent dont le suivi a échoué (chasse 1.4, F1)', () => {
     ]
     const state = trackRunning(EMPTY_RUNNING, subagentObservations(items), 10_000, SINCE)
     expect(state.finished).toEqual([
-      expect.objectContaining({ key: 'subagent:a', failed: true, endedAt: 9_000 })
+      expect.objectContaining({ key: 'subagent:a', followLost: true, endedAt: 9_000 })
     ])
   })
 })

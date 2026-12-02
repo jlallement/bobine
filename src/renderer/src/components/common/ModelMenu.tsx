@@ -120,12 +120,15 @@ export function ModelPickButton({
   className,
   testId,
   onPick,
+  refused,
   children
 }: {
   control: SessionControl
   className: string
   testId: string
   onPick: (value: string) => void
+  /** Modèle refusé au message, marqué dans la liste (« indisponible », « quota épuisé »). */
+  refused?: { value: string; label: string }
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -135,9 +138,12 @@ export function ModelPickButton({
       <Popover.Trigger className={className} data-testid={testId}>
         {children}
       </Popover.Trigger>
+      {/* Vers le bas : ouverte vers le haut, la liste couvrait le titre de sa carte (revue 323). */}
       <ModelPopover
         control={control}
         align="start"
+        side="bottom"
+        {...(refused ? { refused } : {})}
         returnFocus={returnFocus}
         onPick={(value) => {
           setOpen(false)
@@ -151,11 +157,15 @@ export function ModelPickButton({
 function ModelPopover({
   control,
   align,
+  side = 'top',
+  refused,
   returnFocus,
   onPick
 }: {
   control: SessionControl
   align: 'start' | 'end'
+  side?: 'top' | 'bottom'
+  refused?: { value: string; label: string }
   returnFocus: ReturnType<typeof useReturnFocus>
   onPick: (value: string) => void
 }) {
@@ -163,7 +173,9 @@ function ModelPopover({
     <Popover.Portal>
       <Popover.Content
         className="menu model-menu"
-        side="top"
+        side={side}
+        // Vers le bas, gardé de ce côté : la liste défile plutôt que de couvrir sa carte.
+        avoidCollisions={side === 'top'}
         align={align}
         sideOffset={8}
         collisionPadding={12}
@@ -173,7 +185,7 @@ function ModelPopover({
         // Le focus va au champ de recherche (ou à la liste) : `ModelList` s'en charge.
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
-        <ModelList control={control} onPick={onPick} />
+        <ModelList control={control} onPick={onPick} {...(refused ? { refused } : {})} />
       </Popover.Content>
     </Popover.Portal>
   )
@@ -182,10 +194,12 @@ function ModelPopover({
 /** Liste des modèles : recherche, ↑ ↓ Entrée, ouverte sur le modèle en cours. */
 function ModelList({
   control,
-  onPick
+  onPick,
+  refused
 }: {
   control: SessionControl
   onPick: (value: string) => void
+  refused?: { value: string; label: string }
 }) {
   const { t } = useTranslation()
   const searchable = control.options.length > MODEL_SEARCH_THRESHOLD
@@ -284,6 +298,7 @@ function ModelList({
           // Même fournisseur qu'un modèle refusé (D31, fiche 266) : marqué par le main.
           const sibling = option.authLikely === true
           const selected = option.value === current
+          const isRefused = refused?.value === option.value
           return (
             <Fragment key={option.value}>
               {group && (
@@ -295,7 +310,7 @@ function ModelList({
                 id={id(index)}
                 role="option"
                 aria-selected={selected}
-                className={`menu-item model-option${option.authRequired ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
+                className={`menu-item model-option${option.authRequired || isRefused ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
                 data-index={index}
                 data-highlighted={index === active ? '' : undefined}
                 onMouseMove={() => index !== active && setActive(index)}
@@ -319,13 +334,19 @@ function ModelList({
                     {t('modelMenu.authRequired')}
                   </span>
                 )}
+                {/* Refusé au message (quota, indisponible) : dit, jamais seulement coché. */}
+                {isRefused && (
+                  <span className="model-auth-tag" data-testid="model-unavailable">
+                    {refused?.label}
+                  </span>
+                )}
                 {sibling && (
                   <span className="model-auth-tag likely" data-testid="model-auth-likely">
                     {t('modelMenu.authLikely')}
                   </span>
                 )}
                 {provider && <span className="model-provider">{provider}</span>}
-                {selected && <Check size={16} className="menu-check" />}
+                {selected && !isRefused && <Check size={16} className="menu-check" />}
               </div>
             </Fragment>
           )

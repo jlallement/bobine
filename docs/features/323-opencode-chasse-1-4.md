@@ -118,3 +118,31 @@ Aucune dépendance nouvelle.
   `turn-duration.test.ts` (500 ms au lieu de 13 s ; tour suivant), `session-running.test.ts` et
   `SessionTab.test.tsx` (« Finis : 2 »). Suite e2e `chasse-opencode` étendue (bilan, « En échec »,
   puce de l'onglet), captures avant/après dans `chasse-1-4-dev-captures/323-avant-apres/suite-*`.
+
+### 2026-12-02 (revue UI de 722f9178, `revue-323-ui.md`)
+
+1. **Suivi perdu, statut neutre** : plus « en échec » ni croix rouge. Carte « 1 suivi perdu »,
+   icône point d'interrogation en gris (`data-status="lost"`, outil `cancelled` dessous) ;
+   Session › En cours « Suivi perdu : N », ligne « suivi perdu ».
+2. **Bilan du tour** : un suivi perdu compte le temps connu jusqu'à la perte (son `endedAt`).
+3. **Carte du quota** : un seul bouton plein, « Choisir un autre modèle » ; « Réessayer » en
+   contour quand un autre modèle est proposé.
+4. **Texte de la carte** : pour un modèle refusé, « Après avoir changé de modèle ou de connexion,
+   « Réessayer » renvoie votre dernier message, une seule fois. » (« Une fois connecté » reste pour
+   la connexion expirée). Question ouverte : plus de phrase sur « Réessayer » ni de redite des
+   outils.
+5. **Liste ouverte depuis la carte** : le modèle refusé y est marqué « quota épuisé » ou
+   « indisponible », grisé et plus coché ; elle s'ouvre vers le bas (et y reste, défilante), sans couvrir le
+   titre de sa carte.
+6. **Icône** : l'icône du modèle pour « quota épuisé » et « modèle indisponible » ; la clé reste à
+   la connexion.
+7. **Puce de l'onglet Session pendant la question** : déjà active depuis 722f9178 (la capture
+   relevée datait d'avant) ; essai ajouté, vert d'emblée, pas de rouge à montrer.
+8. **« Réponse ⌄ » sans réponse** : « Détails ».
+
+Rouges avant, verts après (sauf 7) : `subagent-background.test.ts`, `turn-duration.test.ts`,
+`session-running.test.ts`, `SessionTab.test.tsx`, `SubagentsCard.test.tsx`,
+`BlockerPanel.test.tsx` (3, 4, 5, 6). Captures refaites (`323-apres-v2/`) : clair, sombre, Aurore,
+Aurore nuit, anglais, panneau à 340 px (72 captures, relues). e2e via `avec-verrou-e2e.sh` :
+`chasse-opencode` et les suites touchées (29 suites, clair et sombre), `chasse-opencode` en
+anglais : tout vert.

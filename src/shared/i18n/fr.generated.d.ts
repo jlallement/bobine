@@ -302,6 +302,7 @@ export type FrResources = {
       readonly failed: 'échec'
       readonly refused: 'refusé'
       readonly cancelled: 'interrompu'
+      readonly lost: 'suivi perdu'
     }
     readonly image: { readonly alt: 'Capture renvoyée par l’outil' }
     readonly subagent: {
@@ -316,6 +317,7 @@ export type FrResources = {
       readonly nothingElse: 'Rien d’autre que sa réponse.'
       readonly loading: 'Relecture de sa session…'
       readonly showWork: 'Voir son travail'
+      readonly details: 'Détails'
     }
     readonly subagents: {
       readonly title_one: 'Sous-agent'
@@ -340,6 +342,9 @@ export type FrResources = {
       readonly cancelled_many: '{{count}} interrompus'
       readonly cancelled_other: '{{count}} interrompus'
       readonly cost: 'Coût des sous-agents de cette carte'
+      readonly lost_one: '{{count}} suivi perdu'
+      readonly lost_many: '{{count}} suivis perdus'
+      readonly lost_other: '{{count}} suivis perdus'
     }
     readonly permission: {
       readonly cancelled: 'Demande d’autorisation annulée'
@@ -780,6 +785,7 @@ export type FrResources = {
       readonly subtitle: '{{agent}} demande une connexion avant de commencer.'
       readonly failed: 'La connexion a échoué : {{error}}'
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
+      readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
     }
     readonly runInTerminal: 'Lance « {{command}} » dans le terminal'
     readonly license: {
@@ -998,6 +1004,8 @@ export type FrResources = {
     readonly authRequiredTip: 'Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.'
     readonly authLikely: 'sans doute'
     readonly authLikelyTip: 'Connexion sans doute à faire : un modèle de ce fournisseur a été refusé'
+    readonly unavailable: 'indisponible'
+    readonly quota: 'quota épuisé'
   }
   readonly agentMenu: {
     readonly tip: 'Agent : {{agent}}'
@@ -4835,8 +4843,6 @@ export type FrResources = {
     readonly stop: 'Arrêter « {{label}} »'
     readonly openChild: 'Ouvrir « {{label}} »'
     readonly finished: 'Finis : {{count}}'
-    readonly failed: 'En échec : {{count}}'
-    readonly followFailed: 'en échec'
     readonly noStop: 'Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.'
     readonly pr: 'Pull request'
     readonly prTip: 'Voir la PR dans la vue Git'
@@ -4875,6 +4881,8 @@ export type FrResources = {
     readonly discussionDocuments: 'Documents de la discussion'
     readonly thisDiscussion: 'Cette discussion'
     readonly blocked: 'bloqué'
+    readonly lost: 'Suivi perdu : {{count}}'
+    readonly followLost: 'suivi perdu'
   }
   readonly prTrack: {
     readonly title: '#{{number}} {{title}}'

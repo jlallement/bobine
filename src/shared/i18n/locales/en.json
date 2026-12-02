@@ -270,7 +270,8 @@
       "completed": "done",
       "failed": "failed",
       "refused": "refused",
-      "cancelled": "interrupted"
+      "cancelled": "interrupted",
+      "lost": "tracking lost"
     },
     "image": {
       "alt": "Screenshot returned by the tool"
@@ -286,7 +287,8 @@
       "work": "Its work",
       "nothingElse": "Nothing besides its response.",
       "loading": "Replaying its session…",
-      "showWork": "View its work"
+      "showWork": "View its work",
+      "details": "Details"
     },
     "subagents": {
       "title_one": "Subagent",
@@ -303,7 +305,9 @@
       "refused_other": "{{count}} refused",
       "cancelled_one": "{{count}} interrupted",
       "cancelled_other": "{{count}} interrupted",
-      "cost": "Cost of the subagents on this card"
+      "cost": "Cost of the subagents on this card",
+      "lost_one": "{{count}} tracking lost",
+      "lost_other": "{{count}} tracking lost"
     },
     "permission": {
       "cancelled": "Permission request cancelled",
@@ -731,7 +735,8 @@
       "keyHint": "Stored encrypted in the macOS Keychain; can be changed in Settings › Agents.",
       "subtitle": "{{agent}} needs you to sign in before you start.",
       "failed": "Sign-in failed: {{error}}",
-      "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider."
+      "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider.",
+      "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once."
     },
     "runInTerminal": "Runs “{{command}}” in the terminal",
     "license": {
@@ -949,7 +954,9 @@
     "authRequired": "sign-in needed",
     "authRequiredTip": "Refused because its provider isn’t signed in: you can pick it, but sign in first.",
     "authLikely": "likely",
-    "authLikelyTip": "Sign-in likely needed: a model from this provider was refused"
+    "authLikelyTip": "Sign-in likely needed: a model from this provider was refused",
+    "unavailable": "unavailable",
+    "quota": "quota used up"
   },
   "agentMenu": {
     "tip": "Agent: {{agent}}",
@@ -4807,8 +4814,6 @@
     "stop": "Stop “{{label}}”",
     "openChild": "Open “{{label}}”",
     "finished": "Finished: {{count}}",
-    "failed": "Failed: {{count}}",
-    "followFailed": "failed",
     "noStop": "Bobine cannot stop a single subagent: stopping the turn stops it.",
     "pr": "Pull request",
     "prTip": "See the PR in the Git view",
@@ -4846,7 +4851,9 @@
     "documents": "Documents",
     "discussionDocuments": "Chat documents",
     "thisDiscussion": "This chat",
-    "blocked": "blocked"
+    "blocked": "blocked",
+    "lost": "Tracking lost: {{count}}",
+    "followLost": "tracking lost"
   },
   "prTrack": {
     "title": "#{{number}} {{title}}",

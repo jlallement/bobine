@@ -78,8 +78,8 @@ function EntryRow({
         </span>
       )}
       <span className="session-entry-duration" data-testid="session-entry-duration">
-        {entry.failed
-          ? t('sessionTab.followFailed')
+        {entry.followLost
+          ? t('sessionTab.followLost')
           : entry.blocked && !entry.endedAt
             ? t('sessionTab.blocked')
             : duration}
@@ -101,13 +101,13 @@ function EntryRow({
   )
 }
 
-/** « Finis : N », et à part « En échec : M » (suivi d'un sous-agent en échec, chasse 1.4). */
+/** « Finis : N », et à part « Suivi perdu : M » (sous-agent qu'on ne suit plus, chasse 1.4). */
 function finishedLabel(entries: readonly RunningEntry[], t: TFunction): string {
-  const failed = entries.filter((entry) => entry.failed).length
-  const done = entries.length - failed
+  const lost = entries.filter((entry) => entry.followLost).length
+  const done = entries.length - lost
   return [
     done > 0 && t('sessionTab.finished', { count: done }),
-    failed > 0 && t('sessionTab.failed', { count: failed })
+    lost > 0 && t('sessionTab.lost', { count: lost })
   ]
     .filter(Boolean)
     .join(' · ')

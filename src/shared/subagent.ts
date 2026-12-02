@@ -34,8 +34,9 @@ export interface SubagentRun {
    */
   cwd?: string
   /**
-   * Suivi en échec (chasse 1.4, F1) : l'agent a refusé de rouvrir sa session à chaque relecture,
-   * jusqu'à la borne ; on ne sait pas comment il a fini. « Voir son travail » réessaie.
+   * Suivi perdu (chasse 1.4, F1) : l'agent a refusé de rouvrir sa session à chaque relecture,
+   * jusqu'à la borne ; on ne sait pas comment il a fini (statut neutre, « suivi perdu »).
+   * `endedAt` : l'heure de la perte. « Voir son travail » réessaie.
    */
   followFailed?: true
 }
@@ -82,8 +83,9 @@ type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
  */
 function backgroundStatus(status: ToolItem['status'], run: SubagentRun): ToolItem['status'] {
   if (!run.background) return status
+  // Suivi perdu (revue UI 323) : on ne sait pas comment il a fini, ni fini ni en échec.
   if (run.followFailed)
-    return status === 'in_progress' || status === 'completed' ? 'failed' : status
+    return status === 'in_progress' || status === 'completed' ? 'cancelled' : status
   if (run.endedAt !== undefined) return status === 'in_progress' ? 'completed' : status
   if (run.lost) return status === 'in_progress' ? 'cancelled' : status
   return status === 'completed' ? 'in_progress' : status

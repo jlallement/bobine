@@ -299,7 +299,8 @@
       "completed": "terminé",
       "failed": "échec",
       "refused": "refusé",
-      "cancelled": "interrompu"
+      "cancelled": "interrompu",
+      "lost": "suivi perdu"
     },
     "image": {
       "alt": "Capture renvoyée par l’outil"
@@ -315,7 +316,8 @@
       "work": "Son travail",
       "nothingElse": "Rien d’autre que sa réponse.",
       "loading": "Relecture de sa session…",
-      "showWork": "Voir son travail"
+      "showWork": "Voir son travail",
+      "details": "Détails"
     },
     "subagents": {
       "title_one": "Sous-agent",
@@ -339,7 +341,10 @@
       "cancelled_one": "{{count}} interrompu",
       "cancelled_many": "{{count}} interrompus",
       "cancelled_other": "{{count}} interrompus",
-      "cost": "Coût des sous-agents de cette carte"
+      "cost": "Coût des sous-agents de cette carte",
+      "lost_one": "{{count}} suivi perdu",
+      "lost_many": "{{count}} suivis perdus",
+      "lost_other": "{{count}} suivis perdus"
     },
     "permission": {
       "cancelled": "Demande d’autorisation annulée",
@@ -784,7 +789,8 @@
       "keyHint": "Enregistrée chiffrée dans le trousseau macOS ; modifiable dans Réglages → Agents.",
       "subtitle": "{{agent}} demande une connexion avant de commencer.",
       "failed": "La connexion a échoué : {{error}}",
-      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur."
+      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.",
+      "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois."
     },
     "runInTerminal": "Lance « {{command}} » dans le terminal",
     "license": {
@@ -1011,7 +1017,9 @@
     "authRequired": "connexion à faire",
     "authRequiredTip": "Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.",
     "authLikely": "sans doute",
-    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé"
+    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé",
+    "unavailable": "indisponible",
+    "quota": "quota épuisé"
   },
   "agentMenu": {
     "tip": "Agent : {{agent}}",
@@ -5010,8 +5018,6 @@
     "stop": "Arrêter « {{label}} »",
     "openChild": "Ouvrir « {{label}} »",
     "finished": "Finis : {{count}}",
-    "failed": "En échec : {{count}}",
-    "followFailed": "en échec",
     "noStop": "Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.",
     "pr": "Pull request",
     "prTip": "Voir la PR dans la vue Git",
@@ -5049,7 +5055,9 @@
     "documents": "Documents",
     "discussionDocuments": "Documents de la discussion",
     "thisDiscussion": "Cette discussion",
-    "blocked": "bloqué"
+    "blocked": "bloqué",
+    "lost": "Suivi perdu : {{count}}",
+    "followLost": "suivi perdu"
   },
   "prTrack": {
     "title": "#{{number}} {{title}}",

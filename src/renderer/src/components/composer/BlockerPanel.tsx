@@ -191,6 +191,7 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
           {otherModel && onSetControl && (
             <ChooseModel
               control={otherModel}
+              refused={refusedTag(model)}
               primary={!retryFirst}
               onPick={(value) =>
                 blocker.toolsRan ? askModel(value) : onSetControl(otherModel.id, value)
@@ -243,7 +244,7 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
           onlyRetry(blocker, !!otherModel)) && (
           <ExpiredAuthBody
             blocker={blocker}
-            retryFirst={retryFirst || !blocker.methods.length}
+            retryFirst={retryIsMain(retryFirst, blocker, !!otherModel)}
             confirming={confirming}
             onConfirming={setConfirming}
             onRetry={props.onRetry}
@@ -377,6 +378,22 @@ function modelQuestion(
   return { model: { onCancel, onRerun } }
 }
 
+/**
+ * « Réessayer » est le bouton plein : une fois la connexion lancée ou une question ouverte, ou
+ * quand la carte n'a rien d'autre à proposer. Un autre modèle à choisir reste le seul plein sinon
+ * (revue UI 323 : un seul bouton principal sur la carte du quota).
+ */
+const retryIsMain = (retryFirst: boolean, blocker: Blocker<'auth'>, otherModel: boolean) =>
+  retryFirst || (!blocker.methods.length && !otherModel)
+
+/** Le modèle refusé, marqué dans la liste ouverte depuis la carte (revue UI 323). */
+function refusedTag(
+  model: { id: string; unavailable?: true; quota?: true } | undefined
+): { value: string; quota: boolean } | undefined {
+  if (!model || (!model.unavailable && !model.quota)) return undefined
+  return { value: model.id, quota: model.quota === true }
+}
+
 /** Rien d'autre à proposer que « Réessayer » : ni autre modèle, ni connexion, ni clé (fiche 259). */
 const onlyRetry = (blocker: Blocker<'auth'>, otherModel: boolean): boolean =>
   !otherModel && !blocker.methods.length && !blocker.apiKey
@@ -387,10 +404,12 @@ const onlyRetry = (blocker: Blocker<'auth'>, otherModel: boolean): boolean =>
  */
 function ChooseModel({
   control,
+  refused,
   primary,
   onPick
 }: {
   control: SessionControl
+  refused: { value: string; quota: boolean } | undefined
   primary: boolean
   onPick: (value: string) => void
 }) {
@@ -398,6 +417,14 @@ function ChooseModel({
   return (
     <ModelPickButton
       control={control}
+      {...(refused
+        ? {
+            refused: {
+              value: refused.value,
+              label: t(refused.quota ? 'modelMenu.quota' : 'modelMenu.unavailable')
+            }
+          }
+        : {})}
       className={`btn ${primary ? 'primary' : ''}`}
       testId="auth-choose-model"
       onPick={onPick}
@@ -443,7 +470,12 @@ function AuthHead({
       : [t('blocker.auth.title'), t('blocker.auth.subtitle', { agent: agentLabel })]
   return (
     <div className="pc-head">
-      <KeyRound size={18} className="pc-icon" />
+      {/* Modèle indisponible ou quota épuisé : l'icône du modèle ; la clé reste à la connexion. */}
+      {model?.unavailable || model?.quota ? (
+        <Cpu size={18} className="pc-icon" />
+      ) : (
+        <KeyRound size={18} className="pc-icon" />
+      )}
       <div>
         <div className="pc-title">{title}</div>
         <div className="pc-sub">{subtitle}</div>
@@ -518,6 +550,7 @@ function ExpiredAuthBody({
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
   const step = blocker.methods.find((m) => m.step)?.step
+  const asking = !!model || confirming
   const retry = () => {
     setConfirming(false)
     setPending(true)
@@ -538,8 +571,13 @@ function ExpiredAuthBody({
             />
           </p>
         )}
-        <p>{t('blocker.auth.expiredRetry')}</p>
-        {blocker.toolsRan && <p data-testid="auth-tools-ran">{t('blocker.auth.toolsRan')}</p>}
+        {/* Une question ouverte porte tout : plus de phrase sur « Réessayer », absent du pied. */}
+        {!asking && (
+          <p>{t(blocker.model ? 'blocker.auth.modelRetry' : 'blocker.auth.expiredRetry')}</p>
+        )}
+        {!asking && blocker.toolsRan && (
+          <p data-testid="auth-tools-ran">{t('blocker.auth.toolsRan')}</p>
+        )}
       </div>
       <div className="pc-actions">
         {model ? (

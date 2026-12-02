@@ -3,6 +3,7 @@ import {
   Bot,
   Check,
   ChevronRight,
+  CircleHelp,
   LoaderCircle,
   ShieldAlert,
   ShieldX,
@@ -12,7 +13,7 @@ import {
 import { memo, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDuration, subagentResult, type Subagent, type SubagentRun } from '@shared/subagent'
-import { subagentsState, type ToolItem } from '@shared/tool-groups'
+import { lostTrack, subagentsState, type ToolItem } from '@shared/tool-groups'
 import type { TranscriptItem } from '@shared/transcript'
 import { costText } from '@shared/usage'
 import { ipcErrorText } from '../../ipc-errors'
@@ -44,7 +45,8 @@ export const SubagentsCard = memo(
       state.done && t('toolCall.subagents.done', { count: state.done }),
       state.failed && t('toolCall.subagents.failed', { count: state.failed }),
       state.refused && t('toolCall.subagents.refused', { count: state.refused }),
-      state.cancelled && t('toolCall.subagents.cancelled', { count: state.cancelled })
+      state.cancelled && t('toolCall.subagents.cancelled', { count: state.cancelled }),
+      state.lost && t('toolCall.subagents.lost', { count: state.lost })
     ].filter(Boolean)
     return (
       <div className="subagents-block">
@@ -113,7 +115,7 @@ function SubagentRow({ item, onRespond }: { item: ToolItem; onRespond: RespondPe
   )
   const attributes = {
     'data-testid': 'subagent',
-    'data-status': waiting ? 'waiting' : item.status,
+    'data-status': waiting ? 'waiting' : lostTrack(item) ? 'lost' : item.status,
     'data-subagent': subagent.type ?? ''
   }
   // En attente d'accord : le détail est dans la carte d'autorisation, sous la carte.
@@ -129,7 +131,8 @@ function SubagentRow({ item, onRespond }: { item: ToolItem; onRespond: RespondPe
       <summary className="subagent-row">
         {row}
         <span className="subagent-toggle" data-testid="subagent-toggle">
-          {t('toolCall.subagent.answer')}
+          {/* Sans réponse (pas encore, ou suivi perdu) : « Détails », pas « Réponse » (revue 323). */}
+          {t(hasAnswer(item) ? 'toolCall.subagent.answer' : 'toolCall.subagent.details')}
           <ChevronRight size={13} className="chevron" />
         </span>
       </summary>
@@ -147,7 +150,7 @@ function SubagentState({ item, waiting }: { item: ToolItem; waiting: boolean }) 
   const { t } = useTranslation()
   const icon = (
     Icon: LucideIcon,
-    state: 'waiting' | 'running' | 'completed' | 'failed' | 'refused' | 'cancelled',
+    state: 'waiting' | 'running' | 'completed' | 'failed' | 'refused' | 'cancelled' | 'lost',
     size = 14
   ) => (
     <Icon
@@ -157,6 +160,8 @@ function SubagentState({ item, waiting }: { item: ToolItem; waiting: boolean }) 
     />
   )
   if (waiting) return icon(ShieldAlert, 'waiting')
+  // Suivi perdu : neutre, ni coche ni croix (revue UI 323).
+  if (lostTrack(item)) return icon(CircleHelp, 'lost')
   switch (item.status) {
     case 'pending':
     case 'in_progress':
@@ -207,20 +212,28 @@ function SubagentMeta({ run, running }: { run: SubagentRun; running: boolean }) 
   )
 }
 
+/**
+ * Réponse d'un sous-agent, sans les balises de l'agent. Lancé en arrière-plan (fiche 122) : son
+ * outil n'a rendu qu'un accusé de lancement ; c'est celle lue dans sa session à sa fin.
+ */
+function answerOf(item: ToolItem): string {
+  const run = item.subagentRun
+  if (run?.background) return run.answer ?? ''
+  return item.content
+    .flatMap((c) => (c.type === 'content' && c.content.type === 'text' ? [c.content.text] : []))
+    .map(subagentResult)
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+const hasAnswer = (item: ToolItem): boolean => answerOf(item).trim().length > 0
+
 /** Détail d'un sous-agent : sa consigne, puis sa réponse (sans les balises de l'agent). */
 function SubagentDetails({ item, subagent }: { item: ToolItem; subagent: Subagent }) {
   const { t } = useTranslation()
   const load = useContext(SubagentWorkContext)
-  // Lancé en arrière-plan (fiche 122) : son outil n'a rendu qu'un accusé de lancement ; la
-  // réponse est celle lue dans sa session à sa fin, rien tant qu'il travaille.
   const run = item.subagentRun
-  const answer = run?.background
-    ? (run.answer ?? '')
-    : item.content
-        .flatMap((c) => (c.type === 'content' && c.content.type === 'text' ? [c.content.text] : []))
-        .map(subagentResult)
-        .filter(Boolean)
-        .join('\n\n')
+  const answer = answerOf(item)
   return (
     <div className="subagent-details" data-testid="subagent-details">
       <div className="subagent-section">

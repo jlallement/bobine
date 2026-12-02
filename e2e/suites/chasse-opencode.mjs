@@ -14,20 +14,52 @@ import { L, check, withApp } from '../lib.mjs'
 export async function chasseOpenCodeSuite(scheme) {
   console.log(`\n— Chasse 1.4, OpenCode : sous-agent déplacé, quota épuisé (${scheme})`)
   // Options de session (`loadInOwnCwd`) : scénarios choisis au lancement, pas par `/scenario`.
-  await withApp(scheme, movedSubagent, undefined, 'sous-agent-deplace')
-  await withApp(scheme, notAnnounced, undefined, 'sous-agent-deplace-sans-annonce')
-  await withApp(scheme, quotaAfterTools, undefined, 'quota-gratuit-apres-outils')
+  const run = (fn) => async (ui) => {
+    await narrowPanel(ui)
+    await fn(ui, (name) => shots(ui, scheme, name))
+  }
+  await withApp(scheme, run(movedSubagent), undefined, 'sous-agent-deplace')
+  await withApp(scheme, run(notAnnounced), undefined, 'sous-agent-deplace-sans-annonce')
+  await withApp(scheme, run(quotaAfterTools), undefined, 'quota-gratuit-apres-outils')
+  await withApp(scheme, run(unavailable), undefined, 'modele-indisponible-amont')
 }
 
 const row = `[...document.querySelectorAll('[data-testid=subagent]')].at(-1)`
 // « Travaille encore… » : le pied de la réponse (fiche 255), ou l'indicateur du bas.
 const working = `!!document.querySelector('[data-testid=turn-working], [data-testid=working]')`
 
+/** Panneau de droite à 340 px (revue UI 323) : tiré à la main, retenu, puis la page rechargée. */
+async function narrowPanel(ui) {
+  await ui.ready()
+  await ui.ev(`(() => {
+    const saved = JSON.parse(localStorage.getItem('bobine.panel') ?? '{}') ?? {}
+    localStorage.setItem('bobine.panel', JSON.stringify({ ...saved, open: true, customWidth: 340 }))
+    location.reload()
+    return true
+  })()`)
+  await ui.waitFor(`!!document.querySelector('[data-testid=side-panel]')`, 20_000)
+  await ui.ready()
+}
+
+/** Capture dans le thème de l'essai, puis en Aurore (clair) ou Aurore nuit (sombre). */
+async function shots(ui, scheme, name) {
+  await ui.shot(name)
+  const key = scheme === 'dark' ? 'darkTheme' : 'lightTheme'
+  const palette = scheme === 'dark' ? 'auroraNight' : 'aurora'
+  const set = (value) =>
+    ui.ev(`window.api.settings.setPreferences({ ${key}: '${value}' }).then(() => true)`)
+  await set(palette)
+  await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+  await ui.shot(`${name}-${palette}`)
+  await set(scheme)
+  await ui.waitFor(`!document.documentElement.dataset.palette`)
+}
+
 async function openRow(ui) {
   if (!(await ui.ev(`${row}.open`))) await ui.click(`${row}.querySelector('summary')`)
 }
 
-async function movedSubagent(ui) {
+async function movedSubagent(ui, shoot) {
   await ui.ready()
   // F1, cause : relu dans le dossier annoncé, fini avec sa réponse.
   await ui.send('Lance un sous-agent dans un worktree')
@@ -48,15 +80,16 @@ async function movedSubagent(ui) {
     `bilan du tour : le temps du sous-agent compté (${summary.replace(/\s+/g, ' ')})`
   )
   await ui.reveal(row)
-  await ui.shot('323-f1-sous-agent-deplace-fini')
+  await shoot('323-f1-sous-agent-deplace-fini')
 }
 
 /** F1, garde-fou : relectures refusées, bornées, puis « en échec ». */
-async function notAnnounced(ui) {
+async function notAnnounced(ui, shoot) {
   await ui.ready()
   await ui.send('Lance un sous-agent dans un worktree')
   await ui.waitFor(`!!${row}`)
-  await ui.waitFor(`${row}?.dataset.status === 'failed'`, 90_000)
+  // Suivi perdu : statut neutre (revue UI 323), ni « fini » ni « en échec ».
+  await ui.waitFor(`${row}?.dataset.status === 'lost'`, 90_000)
   await openRow(ui)
   check(
     (await ui.ev(
@@ -68,20 +101,20 @@ async function notAnnounced(ui) {
   await ui.waitFor(`!${working}`, 20_000)
   check(true, 'F1 : la conversation n’est plus « en cours »')
   await ui.reveal(row)
-  await ui.shot('323-f1-suivi-en-echec')
-  // Session › En cours : « En échec : 1 », jamais « Finis : 1 ».
+  await shoot('323-f1-suivi-perdu')
+  // Session › En cours : « Suivi perdu : 1 », ni « Finis » ni « En échec ».
   const toggle = `document.querySelector('[data-testid=session-finished-toggle]')`
   await ui.waitFor(`!!${toggle}`)
   check(
-    (await ui.ev(`${toggle}.textContent`)) === L('sessionTab.failed', { count: 1 }),
-    'Session › En cours : le suivi en échec est dit « en échec »'
+    (await ui.ev(`${toggle}.textContent`)) === L('sessionTab.lost', { count: 1 }),
+    'Session › En cours : le suivi perdu est dit « Suivi perdu »'
   )
   await ui.click(toggle)
   await ui.reveal(toggle)
-  await ui.shot('323-session-en-echec')
+  await shoot('323-session-suivi-perdu')
 }
 
-async function quotaAfterTools(ui) {
+async function quotaAfterTools(ui, shoot) {
   await ui.ready()
   await ui.send('Ajoute une section Installation au README')
   await ui.waitFor(`!!${ui.$('blocker-auth')}`, 30000)
@@ -92,9 +125,29 @@ async function quotaAfterTools(ui) {
     !(await ui.ev(`${ui.$('model-chip')}.disabled`)),
     'F5 : la puce de modèle reste utilisable sur la carte du quota'
   )
+  // Revue UI 323 : un seul bouton plein, « Choisir un autre modèle ».
+  check(
+    (await ui.ev(
+      `[...${card}.querySelectorAll('button.primary')].map((b) => b.dataset.testid).join()`
+    )) === 'auth-choose-model',
+    'carte du quota : un seul bouton plein, « Choisir un autre modèle »'
+  )
+  await ui.reveal(card)
+  await shoot('323-quota-carte')
   // Le parcours de la chasse : un autre modèle sur la carte, puis « Réessayer ».
   await ui.click(ui.$('auth-choose-model'))
   await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
+  // La liste marque le modèle refusé et s'ouvre sous le bouton, sans couvrir le titre de la carte.
+  check(
+    (await ui.ev(
+      `${ui.$('control-model-factice-rapide')}.querySelector('[data-testid=model-unavailable]')?.textContent`
+    )) === L('modelMenu.quota') &&
+      (await ui.ev(
+        `${ui.$('model-menu-content')}.getBoundingClientRect().top >= ${card}.querySelector('.pc-title').getBoundingClientRect().bottom`
+      )),
+    'liste depuis la carte : modèle refusé marqué « quota épuisé », titre de la carte visible'
+  )
+  await shoot('323-quota-liste')
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(`!!${ui.$('model-confirm')}`)
   check(
@@ -102,7 +155,7 @@ async function quotaAfterTools(ui) {
     'F5 : une seule question « les relancer ? », sans « Réessayer » à côté'
   )
   await ui.reveal(card)
-  await ui.shot('323-f5-une-question')
+  await shoot('323-f5-une-question')
   await ui.click(ui.$('model-cancel'))
   // La puce pose la même question, au même endroit.
   await ui.click(ui.$('model-chip'))
@@ -119,11 +172,38 @@ async function quotaAfterTools(ui) {
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(`!!${ui.$('model-confirm')}`)
   check((await ui.ev(asked)) === 1, 'Session : la puce pose la question de la carte, une fois')
-  await ui.shot('323-session-puce')
+  await shoot('323-session-puce')
   await ui.click(ui.$('model-rerun'))
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
   await ui.ready()
   await ui.waitFor(
     `document.querySelector('.scroll')?.innerText.includes('Ce modèle a encore du quota')`
   )
+}
+
+/** F4 et revue UI 323 (5, 6) : modèle indisponible, icône du modèle, liste qui le marque. */
+async function unavailable(ui, shoot) {
+  await ui.ready()
+  await ui.send('Ajoute un test')
+  await ui.waitFor(`!!${ui.$('blocker-auth')}`, 30000)
+  const card = ui.$('blocker-auth')
+  check(
+    (
+      await ui.ev(`${card}.querySelector('.pc-head .pc-icon')?.getAttribute('class') ?? ''`)
+    ).includes('lucide-cpu'),
+    'modèle indisponible : l’icône du modèle, pas la clé'
+  )
+  await ui.reveal(card)
+  await shoot('323-modele-indisponible')
+  await ui.click(ui.$('auth-choose-model'))
+  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
+  check(
+    (await ui.ev(
+      `${ui.$('control-model-factice-rapide')}.querySelector('[data-testid=model-unavailable]')?.textContent`
+    )) === L('modelMenu.unavailable'),
+    'liste depuis la carte : modèle marqué « indisponible »'
+  )
+  await shoot('323-modele-indisponible-liste')
+  await ui.click(ui.$('control-model-factice-precis'))
+  await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
 }

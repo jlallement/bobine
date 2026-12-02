@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentBlocker, SessionControl } from '@shared/agent'
 import { BlockerPanel } from './BlockerPanel'
@@ -543,5 +543,110 @@ describe('modèle indisponible (fiche 259, D6)', () => {
     show(unavailable([]), models(['openai/gpt-6.1-sol', 'openai/gpt-6.2-sol']))
     expect(screen.queryByTestId('retry')).toBeNull()
     expect(buttons()).toEqual([{ text: 'Choisir un autre modèle', primary: true }])
+  })
+})
+
+describe('revue UI 323 : carte du quota épuisé ou du modèle indisponible', () => {
+  /** Le cas des captures : agent factice, pas de connexion par terminal, une clé d'API. */
+  const quota = (extra: Partial<Extract<AgentBlocker, { kind: 'auth' }>> = {}): AgentBlocker => ({
+    kind: 'auth',
+    methods: [],
+    authenticating: false,
+    atTurn: true,
+    apiKey: { env: 'MOCK_KEY', label: 'Clé', stored: false, fromEnvironment: false },
+    model: { id: 'rapide', name: 'Factice rapide', quota: true },
+    toolsRan: true,
+    ...extra
+  })
+  const control: SessionControl = {
+    id: 'model',
+    name: 'Modèle',
+    category: 'model',
+    type: 'select',
+    currentValue: 'rapide',
+    options: [
+      { value: 'rapide', name: 'Factice rapide' },
+      { value: 'precis', name: 'Factice précis' }
+    ]
+  }
+  function show(blocker: AgentBlocker) {
+    const noop = () => {}
+    render(
+      <BlockerPanel
+        blocker={blocker}
+        agentLabel="Agent factice"
+        workspace="/tmp/projet"
+        onAuthenticate={noop}
+        onRetry={noop}
+        onUseApiKey={async () => {}}
+        onRunStep={noop}
+        onTrustForSession={noop}
+        onOpenTerminal={noop}
+        onChooseWorkspace={noop}
+        modelControl={control}
+        onSetControl={vi.fn()}
+      />
+    )
+    return screen.getByTestId('blocker-auth')
+  }
+  const primaries = (card: HTMLElement) =>
+    [...card.querySelectorAll('button.primary')].map((b) => b.textContent?.trim())
+
+  it('(3) un seul bouton plein, « Choisir un autre modèle » ; « Réessayer » en contour', () => {
+    const card = show(quota())
+    expect(primaries(card)).toEqual(['Choisir un autre modèle'])
+    expect(screen.getByTestId('retry').classList.contains('primary')).toBe(false)
+  })
+
+  it('(4) pas de « Une fois connecté » pour un modèle refusé ; pendant la question, plus de redite', () => {
+    const card = show(quota())
+    expect(card.textContent).not.toContain('Une fois connecté')
+    expect(card.textContent).toMatch(/Après avoir changé de modèle ou de connexion/)
+    fireEvent.click(screen.getByTestId('retry'))
+    // La question porte tout : plus de phrase qui parle de « Réessayer », bouton absent.
+    expect(card.textContent).not.toMatch(/Réessayer/)
+    expect(card.textContent).not.toContain('avait déjà lancé des outils')
+    expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
+  })
+
+  it('(4) connexion expirée sans modèle : « Une fois connecté » reste juste', () => {
+    const card = show(quota({ model: undefined, toolsRan: undefined }))
+    expect(card.textContent).toContain('Une fois connecté')
+  })
+
+  it('(5) la liste ouverte depuis la carte marque le modèle refusé et s’ouvre vers le bas', () => {
+    show(quota())
+    fireEvent.click(screen.getByTestId('auth-choose-model'))
+    const refused = screen.getByTestId('control-model-rapide')
+    expect(refused.querySelector('[data-testid=model-unavailable]')?.textContent).toBe(
+      'quota épuisé'
+    )
+    expect(
+      screen.getByTestId('control-model-precis').querySelector('[data-testid=model-unavailable]')
+    ).toBeNull()
+    expect(screen.getByTestId('model-menu-content').dataset['side']).toBe('bottom')
+    // Marqué, et plus coché : on ne le reprend pas sans s'en rendre compte.
+    expect(refused.querySelector('.menu-check')).toBeNull()
+  })
+
+  it('(5) modèle indisponible : marqué « indisponible »', () => {
+    show(quota({ model: { id: 'rapide', name: 'Factice rapide', unavailable: true } }))
+    fireEvent.click(screen.getByTestId('auth-choose-model'))
+    expect(
+      screen.getByTestId('control-model-rapide').querySelector('[data-testid=model-unavailable]')
+        ?.textContent
+    ).toBe('indisponible')
+  })
+
+  it('(6) icône du modèle pour quota et indisponible ; la clé reste pour la connexion', () => {
+    const icon = (card: HTMLElement) =>
+      card.querySelector('.pc-head .pc-icon')?.getAttribute('class')
+    expect(icon(show(quota()))).toContain('lucide-cpu')
+    cleanup()
+    expect(
+      icon(show(quota({ model: { id: 'rapide', name: 'Factice rapide', unavailable: true } })))
+    ).toContain('lucide-cpu')
+    cleanup()
+    expect(icon(show(quota({ model: undefined })))).toContain('lucide-key-round')
   })
 })

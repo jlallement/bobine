@@ -179,7 +179,7 @@ describe('Carte « Sous-agents » (fiche 117)', () => {
 })
 
 describe('suivi en échec (chasse 1.4, F1)', () => {
-  it('« en échec », la raison dite, et « Voir son travail » pour réessayer', async () => {
+  it('« suivi perdu », la raison dite, et « Voir son travail » pour réessayer', async () => {
     const load = vi.fn(
       async () => [{ kind: 'agent', id: 1, text: 'Mission accomplie.' }] as TranscriptItem[]
     )
@@ -189,7 +189,7 @@ describe('suivi en échec (chasse 1.4, F1)', () => {
           items={[
             { kind: 'user', id: 1, text: 'Lance un sous-agent dans un worktree' },
             subagent(2, {
-              status: 'failed',
+              status: 'cancelled',
               subagentRun: {
                 startedAt: 1000,
                 endedAt: 9000,
@@ -205,9 +205,15 @@ describe('suivi en échec (chasse 1.4, F1)', () => {
         />
       </SubagentWorkContext.Provider>
     )
-    expect(screen.getByTestId('subagents-counts').textContent).toContain('1 en échec')
+    // Revue UI 323 (1) : neutre, « suivi perdu », jamais « en échec » ni une croix rouge.
+    expect(screen.getByTestId('subagents-counts').textContent).toContain('1 suivi perdu')
+    expect(screen.getByTestId('subagents-counts').textContent).not.toContain('échec')
     const row = screen.getByTestId('subagent')
-    expect(row.dataset['status']).toBe('failed')
+    expect(row.dataset['status']).toBe('lost')
+    expect(row.querySelector('.subagent-state')?.getAttribute('aria-label')).toBe('suivi perdu')
+    expect(row.querySelector('.subagent-state.failed')).toBeNull()
+    // Revue UI 323 (8) : pas de réponse, pas de « Réponse » : « Détails ».
+    expect(within(row).getByTestId('subagent-toggle').textContent).toBe('Détails')
     fireEvent.click(within(row).getByTestId('subagent-toggle'))
     expect(within(row).getByTestId('subagent-follow-failed').textContent).toContain(
       'Suivi impossible'

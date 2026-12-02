@@ -446,7 +446,7 @@ describe('puce de modèle de l’onglet Session, modèle refusé au message (cha
 
 describe('En cours : suivi d’un sous-agent en échec (chasse 1.4, F1 suite)', () => {
   afterEach(cleanup)
-  it('« En échec : 1 », jamais « Finis : 1 » ; la ligne dit « en échec »', () => {
+  it('revue UI 323 (1) : « Suivi perdu : 1 », jamais « Finis » ni « En échec » ; la ligne dit « suivi perdu »', () => {
     wrap(
       <SessionRunning
         running={{
@@ -458,7 +458,7 @@ describe('En cours : suivi d’un sous-agent en échec (chasse 1.4, F1 suite)', 
               label: 'Worktree',
               startedAt: 1_000,
               endedAt: 33_000,
-              failed: true
+              followLost: true
             },
             { key: 'subagent:b', kind: 'subagent', label: 'Lire', startedAt: 1_000, endedAt: 5_000 }
           ]
@@ -469,13 +469,43 @@ describe('En cours : suivi d’un sous-agent en échec (chasse 1.4, F1 suite)', 
     )
     const toggle = screen.getByTestId('session-finished-toggle')
     expect(toggle.textContent).toBe(
-      `${i18next.t('sessionTab.finished', { count: 1 })} · ${i18next.t('sessionTab.failed', { count: 1 })}`
+      `${i18next.t('sessionTab.finished', { count: 1 })} · ${i18next.t('sessionTab.lost', { count: 1 })}`
     )
     fireEvent.click(toggle)
     const rows = screen.getAllByTestId('session-entry')
     const failed = rows.find((r) => r.textContent?.includes('Worktree'))
     expect(failed?.querySelector('[data-testid=session-entry-duration]')?.textContent).toBe(
-      i18next.t('sessionTab.followFailed')
+      i18next.t('sessionTab.followLost')
     )
+  })
+})
+
+describe('revue UI 323 (7) : puce de l’onglet Session pendant la question « les relancer ? »', () => {
+  afterEach(cleanup)
+  it('active, comme celle de la saisie', () => {
+    wrap(
+      <SessionEnvironment
+        agentLabel="Agent factice"
+        modelControl={{
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'a',
+          options: [
+            { value: 'a', name: 'A' },
+            { value: 'b', name: 'B' }
+          ]
+        }}
+        modeControl={undefined}
+        canSet={false}
+        canSetModel
+        onSetControl={() => {}}
+        onRevealWorkspace={() => {}}
+        onOpenGit={() => {}}
+        finder
+      />
+    )
+    expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(false)
   })
 })

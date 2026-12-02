@@ -140,13 +140,13 @@ describe('sous-agent en arrière-plan fini après la réponse (chasse 1.4)', () 
     expect(turnTimes(items).get(3)).toEqual({ ms: 13_000, waitedMs: 0 })
   })
 
-  it('suivi en échec ou perdu : sa fin n’est pas celle du sous-agent, rien d’ajouté', () => {
+  it('revue UI 323 (2) : suivi perdu, le temps connu jusqu’à la perte ; sans heure, rien d’ajouté', () => {
     const failed = [
       user(1, 1_000),
-      sub(2, { endedAt: 40_000, followFailed: true }),
+      sub(2, { endedAt: 33_000, followFailed: true }),
       agent(3, 1_500)
     ]
-    expect(turnTimes(failed).get(3)?.ms).toBe(500)
+    expect(turnTimes(failed).get(3)?.ms).toBe(32_000)
     const lost = [user(1, 1_000), sub(2, { lost: true }), agent(3, 1_500)]
     expect(turnTimes(lost).get(3)?.ms).toBe(500)
   })
