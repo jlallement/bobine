@@ -23,7 +23,7 @@ import type { ApprovalRulesHooks } from './approval-rules'
 import {
   ApprovalRulesSettings,
   approvalRulesHandlers,
-  deniedCommandOf
+  commandRuleOf
 } from './approval-rules-settings'
 import { native, POSIX_MODES } from '../test-platform'
 
@@ -629,7 +629,7 @@ describe('règles d’approbation : profils et IPC (fiche 215)', () => {
 describe('commandes refusées partout, pour les outils de l’app (fiche 215, recette QA)', () => {
   it('relues à chaque appel ; profil sans règles ou fichier illisible : rien de refusé', () => {
     const { home, file } = setup('{}')
-    const denied = deniedCommandOf({ id: 'bob', approvalRules: BOB_APPROVAL_RULES }, home)
+    const denied = commandRuleOf({ id: 'bob', approvalRules: BOB_APPROVAL_RULES }, home)
     expect(denied?.('node --version', '/w')).toBeUndefined()
     writeFileSync(
       file,
@@ -645,10 +645,19 @@ describe('commandes refusées partout, pour les outils de l’app (fiche 215, re
         }
       })
     )
-    expect(denied?.('npm test && node --version', '/w')).toBe('node --version')
+    expect(denied?.('npm test && node --version', '/w')).toEqual({
+      kind: 'denied',
+      part: 'node --version'
+    })
+    // Fiche 318 : à travers une enveloppe aussi ; ce qui ne se lit pas est douteux.
+    expect(denied?.('sudo env A=1 node --version', '/w')).toEqual({
+      kind: 'denied',
+      part: 'node --version'
+    })
+    expect(denied?.('$NODE --version', '/w')).toEqual({ kind: 'unsure', part: '$NODE --version' })
     expect(denied?.('node script.js', '/w')).toBeUndefined()
     writeFileSync(file, '{ abîmé')
     expect(denied?.('node --version', '/w')).toBeUndefined()
-    expect(deniedCommandOf({ id: 'opencode' }, home)).toBeUndefined()
+    expect(commandRuleOf({ id: 'opencode' }, home)).toBeUndefined()
   })
 })

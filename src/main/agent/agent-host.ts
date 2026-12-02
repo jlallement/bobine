@@ -220,7 +220,8 @@ export class AgentHost {
         this.lateAnswers.push(text)
         this.flushLateAnswer()
       },
-      ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
+      ...(options.commandRule ? { commandRule: options.commandRule } : {}),
+      ...(options.askEveryCommand ? { askEveryCommand: options.askEveryCommand } : {}),
       readOnly: !!options.readOnly
     })
     this.appEndpoint = new AppToolsEndpoint({
