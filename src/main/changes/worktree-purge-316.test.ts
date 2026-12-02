@@ -23,7 +23,9 @@ import { pushAction } from '@shared/git-push'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { FolderPush } from './folder-push'
 import { pushRedirection } from './push-redirect'
-import { leftovers, purge, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
+import { leftovers, purge, purgeBlock, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
+import { configureProcessLaunch } from '../process-launch'
+import { nativeGitPath, samePath } from '../git/git-platform'
 import { repoQueue } from './repo-queue'
 import { oneRowPerWorktree, purgesIn, refuseSetAside } from './worktree-aside-ipc'
 import { WorktreeCycle } from './worktree-cycle'
@@ -250,7 +252,12 @@ describe('« Remettre à sa place » (revue C de 3 bis, J2)', () => {
     expect(await worktrees.restoreAside(root, left)).toBe('restored')
     expect(existsSync(left)).toBe(false)
     const list = git(root, 'worktree', 'list', '--porcelain')
-    expect(list).toContain(`worktree ${path}`)
+    // CI Windows : git écrit `C:/…` ; comparé sans casse ni séparateur.
+    const listedPaths = list
+      .split('\n')
+      .filter((line) => line.startsWith('worktree '))
+      .map((line) => nativeGitPath(line.slice('worktree '.length)))
+    expect(listedPaths.some((p) => samePath(p, path))).toBe(true)
     expect(list).toContain('locked')
     expect(list).not.toContain('prunable')
     expect(git(path, 'status', '--porcelain')).toBe('A  travail.txt')
@@ -403,5 +410,29 @@ describe('`remote.<r>.vcs` (revue B de l’incrément 2, P4)', () => {
     })
     expect(outcome.ok).toBe(false)
     expect(git(bare, 'for-each-ref')).toBe('')
+  })
+})
+
+describe('chemins à la Windows (CI Windows de la 1.4)', () => {
+  it('I6 : l’enregistrement que git écrit autrement (casse, séparateurs) bloque toujours l’effacement', async () => {
+    const root = repo()
+    const left = aside(root, 'w1-abcd')
+    rmSync(join(left, '.git'), { force: true })
+    const was = join(root, '.worktrees', 'w1')
+    // Ce que rendrait git sous Windows : la même place, en majuscules et séparateurs `/` ou `\`.
+    const listed = `worktree ${root}\nHEAD ${'a'.repeat(40)}\n\nworktree ${was.toUpperCase()}\nHEAD ${'b'.repeat(40)}\nlocked\n`
+    const fakeGit = async (cwd: string, args: string[]) => {
+      const real = await gitAt(cwd, args)
+      return args[0] === 'worktree' && args[1] === 'list'
+        ? { ...real, code: 0, stdout: Buffer.from(listed) }
+        : real
+    }
+    configureProcessLaunch('windows')
+    try {
+      expect(await purgeBlock(fakeGit, root, left)).toBe('registered')
+    } finally {
+      configureProcessLaunch('posix')
+    }
+    expect(existsSync(join(left, 'node_modules', 'x', 'i.js'))).toBe(true)
   })
 })

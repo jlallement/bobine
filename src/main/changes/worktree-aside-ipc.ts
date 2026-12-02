@@ -12,6 +12,10 @@ import type { WorktreeCycle } from './worktree-cycle'
 import type { WorktreeInfo, Worktrees } from './worktrees'
 import type { WorktreeHost } from './worktree-ipc'
 import { leftovers } from './worktree-purge'
+import { samePath } from '../git/git-platform'
+
+/** Même dossier (Windows : sans casse ni `/` contre `\`, CI Windows de la 1.4). */
+const same = (a: string, b: string) => samePath(resolve(a), resolve(b))
 
 interface AsideDeps {
   conversations: Pick<WorktreeHost, 'worktreePaths' | 'state'>
@@ -75,7 +79,7 @@ function assertKnown(
   orphan: OrphanRef,
   error: 'settings.data.orphans.purgeFailed' | 'settings.data.orphans.restoreFailed'
 ): void {
-  if (!knownRepos(deps).some((repo) => resolve(repo) === resolve(orphan.root))) {
+  if (!knownRepos(deps).some((repo) => same(repo, orphan.root))) {
     throw new Error(t(error))
   }
 }
@@ -100,7 +104,7 @@ export async function restoreAsideNow(deps: AsideDeps, orphan: OrphanRef): Promi
 export async function revealAsideNow(deps: AsideDeps, orphan: OrphanRef): Promise<undefined> {
   assertKnown(deps, orphan, 'settings.data.orphans.restoreFailed')
   const found = await leftovers(orphan.root)
-  if (!found.some((path) => resolve(path) === resolve(orphan.path))) {
+  if (!found.some((path) => same(path, orphan.path))) {
     throw new Error(t('settings.data.orphans.restoreFailed'))
   }
   // Electron chargé à part : les essais de ce module ne l'importent pas (ils donnent `reveal`).
@@ -118,7 +122,7 @@ export async function refuseSetAside(
   orphan: OrphanRef
 ): Promise<void> {
   const left = await worktrees.leftoverPurges(orphan.root)
-  if (left.some((aside) => aside.home && resolve(aside.home) === resolve(orphan.path))) {
+  if (left.some((aside) => aside.home && same(aside.home, orphan.path))) {
     throw new Error(t('settings.data.orphans.setAside'))
   }
 }
@@ -131,8 +135,8 @@ export function oneRowPerWorktree(
   found: OrphanWorktree[],
   asides: OrphanWorktree[]
 ): OrphanWorktree[] {
-  const homes = new Set(asides.flatMap((a) => (a.purgeHome ? [resolve(a.purgeHome)] : [])))
-  return [...found.filter((o) => !homes.has(resolve(o.path))), ...asides]
+  const homes = asides.flatMap((a) => (a.purgeHome ? [a.purgeHome] : []))
+  return [...found.filter((o) => !homes.some((home) => same(home, o.path))), ...asides]
 }
 
 /** « Remettre à sa place » ou « Ouvrir le dossier » (canal `worktree:aside`). */
@@ -169,7 +173,7 @@ export async function commitCheckMain(
   root: string,
   paths: unknown
 ): Promise<CommitCheck> {
-  if (!knownRepos(deps).some((repo) => resolve(repo) === resolve(root))) {
+  if (!knownRepos(deps).some((repo) => same(repo, root))) {
     throw new Error('Requête invalide')
   }
   const list = Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string') : []

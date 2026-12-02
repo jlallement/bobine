@@ -33,6 +33,7 @@ import { join, relative } from 'node:path'
 import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import type { Run } from '../simulator/run'
 import { gitCommand, queuedGit } from '../git/git-queue'
+import { nativeGitPath, samePath } from '../git/git-platform'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 import { measureLoss } from './worktree-loss'
@@ -433,7 +434,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     }
     const after = { commits: reachable(), remote: remoteRefs(), branches: branches() }
     const listed = tryGit(root, 'worktree', 'list', '--porcelain') ?? ''
-    if (!listed.includes(`worktree ${absent}\nHEAD ${absentHead}`)) {
+    if (!absentKept(listed, absent, absentHead)) {
       out.errors.push(`${name} : le worktree absent ${absent} a été oublié`)
     }
     const lost = [...before.commits].filter(
@@ -841,4 +842,16 @@ async function step(ctx: Ctx): Promise<void> {
       worktrees.removeIfUntouchedSync(draft, 'brouillon')
     })
   }
+}
+
+/**
+ * Le worktree absent est-il toujours enregistré, avec sa tête ? CI Windows : git écrit `C:/…` ; le
+ * chemin et la tête sont comparés entrée par entrée, sans casse ni séparateur (`samePath`).
+ */
+function absentKept(listed: string, absent: string, head: string): boolean {
+  return listed.split(/\r?\n\r?\n/).some((block) => {
+    const lines = block.split(/\r?\n/)
+    const path = lines[0]?.startsWith('worktree ') ? lines[0].slice('worktree '.length) : ''
+    return !!path && samePath(nativeGitPath(path), absent) && lines[1] === `HEAD ${head}`
+  })
 }
