@@ -49,6 +49,7 @@ const HELD_PREVIEW = 300
 type Manager = Pick<ConversationManager, 'subscribe' | 'view' | 'post' | 'cancel' | 'prompt'> & {
   promptGate?: ConversationManager['promptGate']
   queueGate?: ConversationManager['queueGate']
+  costWatched?: ConversationManager['costWatched']
   resumeQueue?: ConversationManager['resumeQueue']
 }
 
@@ -110,6 +111,7 @@ export class CostCapGuard {
       this.hold(id, { text, attachments, options })
     const previousQueue = this.manager.queueGate
     this.manager.queueGate = (id) => (previousQueue?.(id) ?? false) || this.reached(id)
+    this.manager.costWatched = (id) => this.watched(id)
     const stop = this.manager.subscribe({
       event: (payload) => this.onEvent(payload),
       deleted: (id) => {
@@ -123,6 +125,7 @@ export class CostCapGuard {
       else delete this.manager.promptGate
       if (previousQueue) this.manager.queueGate = previousQueue
       else delete this.manager.queueGate
+      delete this.manager.costWatched
     }
   }
 
@@ -180,6 +183,19 @@ export class CostCapGuard {
     send?.catch((error: unknown) => log.warn(`Envoi après le plafond impossible (${id}) :`, error))
     // Rien à renvoyer : la file retenue au plafond repart (sinon, après le tour qui part).
     if (!send) this.manager.resumeQueue?.(id)
+  }
+
+  /**
+   * Un plafond suit cette conversation (fiche 317) : le sien, ou celui des réglages figé au
+   * premier message (comme `capReached`). La file attend alors la lecture du coût du tour.
+   */
+  private watched(id: string): boolean {
+    try {
+      const cap = this.manager.view(id).transcript.costCap
+      return cap !== undefined && cap !== 'none'
+    } catch {
+      return false // Conversation supprimée entre-temps.
+    }
   }
 
   /** Plafond de cette conversation atteint (la file d'attente ne part pas seule, fiche 303). */

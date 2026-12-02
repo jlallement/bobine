@@ -42,6 +42,13 @@ function store(initial: Settings = { recentWorkspaces: [] }, profiles: AgentProf
 }
 
 describe('SettingsStore (fiche 089)', () => {
+  it('fiche 318 : « Toujours demander avant que Bobine lance une commande », non par défaut, retenu', () => {
+    const { settings } = store()
+    expect(settings.preferences().askEveryCommand).toBe(false)
+    settings.setPreferences({ askEveryCommand: true })
+    expect(settings.preferences().askEveryCommand).toBe(true)
+  })
+
   it('éditeur choisi (fiche 156) : relu dans les préférences', () => {
     const { settings } = store()
     expect(settings.preferences().editor).toBeUndefined()

@@ -143,6 +143,21 @@ describe('état en texte', () => {
     expect(text).toContain('  Dossier : ~/carnet')
     expect(text).toContain('  Boutons : [Autoriser une fois] [Toujours autoriser] [Refuser]')
   })
+  it('fiche 318 : carte de question avec une raison (commande que Bobine ne lit pas) : dite', () => {
+    const text = formatState(
+      working({
+        cards: [
+          {
+            ...card,
+            type: 'question',
+            question: 'L’agent veut lancer : sh -c "$CMD"',
+            reason: 'Bobine ne peut pas lire cette commande en entier'
+          }
+        ]
+      })
+    )
+    expect(text).toContain('  Raison : Bobine ne peut pas lire cette commande en entier')
+  })
   it('message de l’agent : extrait et nombre de mots ; en entier avec --long', () => {
     const long = Array.from({ length: 120 }, (_, i) => `mot${i}`).join(' ')
     const short = formatState(idle({ lastAgent: long }))

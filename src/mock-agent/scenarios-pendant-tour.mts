@@ -14,6 +14,17 @@ export const RISING_COSTS = [0.4, 0.8, 1.2, 1.6]
 
 const HOLD: Step = { kind: 'hold' }
 
+/** Question `ask_user` à choix unique ; le résultat de l'outil est redit en texte. */
+const askStep = (question: string, labels: string[]): Step => ({
+  kind: 'ask-user',
+  args: {
+    question,
+    options: labels.map((label) => ({ label, description: label })),
+    multiSelect: false
+  },
+  onResult: (text) => [{ kind: 'text', text: `Résultat de l’outil : ${text} ` }]
+})
+
 const update = (u: Extract<Step, { kind: 'update' }>['update']): Step => ({
   kind: 'update',
   update: u
@@ -113,5 +124,26 @@ export const turnGuardScenarios: Record<string, Scenario> = {
     description:
       'Réponse comptée en jetons, sans coût (à lancer avec `--sans-cout`, `MOCK_AGENT_USAGE=tokens`) : plafond en jetons à la fin du tour (fiche 157)',
     steps: [{ kind: 'text', text: 'Voici une réponse comptée en jetons, sans coût annoncé.' }]
+  },
+  'question-plafond': {
+    description:
+      'Pose deux questions (`ask_user`), puis finit le tour compté en jetons (`--sans-cout`) ou en coût relu après le tour (`--cout-bob`) : des réponses données après l’abandon des appels arrivent quand le plafond est atteint (fiche 317)',
+    steps: [
+      { kind: 'text', text: 'Il me faut deux précisions. ' },
+      askStep('Quel shell veux-tu utiliser ?', ['bash', 'zsh']),
+      askStep('Quel éditeur veux-tu utiliser ?', ['vim', 'nano'])
+    ]
+  },
+  'question-compactee': {
+    description:
+      'Pose une question (`ask_user`), puis compacte son contexte (`compaction_update`) : le message suivant, la réponse tardive comprise, attend le contexte de session (fiche 317)',
+    steps: [
+      askStep('Quel shell veux-tu utiliser ?', ['bash', 'zsh']),
+      update({
+        sessionUpdate: 'compaction_update',
+        compactionId: 'compact_317',
+        status: 'completed'
+      })
+    ]
   }
 }
