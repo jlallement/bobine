@@ -17,6 +17,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { check, root } from './lib.mjs'
 
+/** Tête de la PR du faux `gh`. */
+export const HEAD_OID = 'c0ffee'.padEnd(40, '0')
+
 export const PR_URL = 'https://github.com/demo/app/pull/7'
 export const JOB_URL = 'https://github.com/demo/app/actions/runs/11/job/42'
 
@@ -27,7 +30,9 @@ export const prJson = (checks, over = {}) => ({
   title: 'Fais les modifications',
   state: 'OPEN',
   isDraft: false,
-  headRefOid: 'h1',
+  // Un hash complet : la barrière n'accepte `--match-head-commit` que suivi d'un hash entier
+  // (fiche 316), ce que rend le vrai `gh`.
+  headRefOid: HEAD_OID,
   mergeable: 'MERGEABLE',
   reviewDecision: '',
   mergeStateStatus: 'CLEAN',
