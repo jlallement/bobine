@@ -16,6 +16,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - Merging no longer overwrites an ignored file (`config.local`…), neither in the main folder nor in the worktree, even when the merge creates a folder with the same name: it is refused, with the reason.
 - “Clean up” and deleting a conversation also show the files of a submodule and git repositories created in the worktree, and refuse if a file that was shown has been rewritten since; the question asks again if what would be erased changes while it is open.
 - Confirmation questions (“Clean up”, “Abort”, orphans): read by screen readers, closed with Escape, in place of the buttons; a notice at the top of the window says when a worktree is kept on deletion or left to another conversation.
+- “Open a PR” pushes Bobine’s branch with an explicit destination: a `remote.<remote>.push` setting in the repository can no longer redirect or force it.
 - PR card: if the repository is set for GitHub to delete the branch on merge, you are told before Bobine merges. Bobine itself never deletes or forces anything on a remote repository, whatever the command.
 - Worktree shared through “Branch from this message”: the button says “Archive” (nothing is erased), and a note confirms it afterwards. “Clean up” is greyed out in advance when a child starts from this worktree, naming it.
 - Settings › Data › Orphan worktrees: only the branch Bobine created is deleted with an orphan, never one of yours; an unreadable orphan is not cleaned up, and you are told.

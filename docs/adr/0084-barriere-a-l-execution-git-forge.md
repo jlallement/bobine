@@ -27,7 +27,8 @@ dans la branche locale.
    - git : options globales connues seulement (`-C`, `--no-optional-locks`, `--literal-pathspecs`,
      `-c` pour `core.quotePath`, `user.name`, `user.email`, `core.fsmonitor=false`,
      `help.autocorrect=0`) ; sous-commandes que l'app lance ; `push` seulement
-     `push -u <distant> <branche de Bobine>` (`pushBranch`), `fetch` d'un commit seulement,
+     `push -u <distant> refs/heads/<branche de Bobine>:refs/heads/<la même>` (`pushBranch`),
+     `fetch` d'un commit seulement,
      `config` en lecture, `submodule status`, `remote` en lecture ; jamais un programme
      `git-<commande>` direct. Tout le reste est refusé : alias, `include.*`, `--attr-source`,
      `core.hooksPath`, `rebase --exec`, `submodule foreach`…
@@ -39,6 +40,10 @@ dans la branche locale.
    - gh et glab : les **formes exactes** que l'app lance (options groupées ou inconnues refusées) ;
      `gh api` limité à la lecture (GET) des règles de la branche de base.
    - `BOBINE_GH` et `BOBINE_GLAB` (faux outils des essais) sont sans effet dans l'app installée.
+   - **Règle générale (revue A v4)** : toute poussée permise nomme sa refspec explicite `src:dst`,
+     sans `+`. Sans refspec, git prend la destination **et** le forçage dans
+     `remote.<distant>.push` (réglable par l'agent dans `.git/config`, ou par la configuration
+     globale) : une poussée « exacte » pouvait faire reculer le `main` du distant.
    - Un essai (`command-guard.test.ts`) rejoue chaque contournement trouvé ; l'essai statique de
      l'ADR-0083 reste, renforcé : seule la barrière construit un `push`.
 2. **Réglage du dépôt dit avant de fusionner** : Bobine lit `deleteBranchOnMerge` (`gh repo view`,
@@ -64,8 +69,10 @@ dans la branche locale.
   commandes de l'app, pas celles de l'agent.
 - La configuration du dépôt écrite par l'agent (`.git/config`) : un réglage qui lancerait un
   programme pendant une commande permise (`core.fsmonitor`) est neutralisé par le lanceur ;
-  d'autres (`diff.external`, filtres) restent possibles pour l'agent, qui pourrait aussi bien les
-  lancer lui-même.
+  d'autres restent possibles : `diff.external`, filtres, `core.sshCommand`, `credential.helper`,
+  une URL `ext::`, des crochets, qui s'exécutent pendant un `push` ou un `fetch` de l'app. C'est un
+  droit que l'agent détient déjà (il pourrait lancer ces programmes lui-même) : hors du périmètre
+  de la barrière, qui garde ce que **l'app** demande au distant.
 
 ## Conséquences
 

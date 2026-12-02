@@ -266,3 +266,27 @@ se passe est dit.
     sans essai d'écran ni capture. À 760 px, le panneau se ferme : la question de « Nettoyer » n'a
     été capturée qu'à 1 280 (l'orphelin, la boîte et l'avis aux deux largeurs).
   - Les courses (`inRepoQueue`) restent à la fusion de la 312, comme prévu.
+- 2026-12-02, cinquième passage (revues A, B et C v4 de `a0584e22`).
+  - **V4-1 (bloquant)** : `push -u origin bobine/x` sans refspec prenait destination et `+` dans
+    `remote.origin.push` (dépôt ou configuration globale) : le `main` du distant reculait, code 0.
+    La poussée de l'app est maintenant `refs/heads/<b>:refs/heads/<b>`, seule forme permise ; règle
+    générale et limites (crochets, `sshCommand`, `credential.helper`, `ext::` écrits par l'agent)
+    dans ADR-0084. `command-guard-v4.test.ts` : 3 rouges sur `a0584e22`, verts. Le harnais joue une
+    `remote.origin.push` hostile avant « Ouvrir une PR » : avec l'ancienne poussée, la graine 2 est
+    rouge (« `refs/heads/main` reculée »), verte avec la nouvelle.
+  - Revue C v4 : V1 (« Relire » et « Nettoyer » deux blocs distincts, rien qui efface dans l'état
+    « a changé », focus au refus à chaque nouveau bloc), V2 (anciennes pertes retirées, avis dans
+    le ton du texte), V3 (focus au refus même sans perte), V4 (un seul rouge danger en sombre, sur
+    `.btn.danger` de toute l'app), V5 (« Fusionné dans main. » une fois, pause entre les pertes pour
+    le lecteur d'écran, `notCommitted` en avertissement).
+  - Revue B v4 : N1 (relecture qui ne fait pas que retirer = « a changé »), N3 (un seul nettoyage à
+    la fois : bouton occupé pendant la relecture, et refus côté main par worktree), N4 (après une
+    suppression réussie, quitter le worktree ne peut plus échouer : l'archivage seul est reporté,
+    et dit), N5 (un fichier qu'un programme écrit encore est nommé dans le refus ; la suppression
+    reste refusée tant qu'il bouge — le plus sûr ; aucune exception pour les journaux).
+- Écarts du cinquième passage :
+  - N6 : l'essai d'invariants reste séquentiel ; les courses (nettoyage et fusion en même temps,
+    double nettoyage, tour lancé pendant `remove`) viennent avec l'intégration de la 312
+    (`inRepoQueue`).
+  - Le refus `notCommitted` porte un préfixe technique (`BOBINE_REFUSAL`) que l'interface retire ;
+    lancé par l'outil des filles, l'agent le voit dans le texte de l'erreur.
