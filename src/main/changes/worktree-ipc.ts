@@ -29,7 +29,9 @@ import type { WorktreeInfo, Worktrees } from './worktrees'
 import { commitThenMerge } from './commit-then-merge'
 import {
   knownRepos,
+  oneRowPerWorktree,
   purgesIn,
+  refuseSetAside,
   resumeAside,
   restoreAsideNow,
   revealAsideNow
@@ -105,6 +107,7 @@ export interface WorktreeCycleDeps {
     | 'resumePurge'
     | 'leftoverPurges'
     | 'restoreAside'
+    | 'setAside'
   >
   /** « Ouvrir le dossier » (Finder) ; absent : celui de l’app (`file-openers.ts`). */
   reveal?: (path: string) => void
@@ -147,6 +150,7 @@ export function worktreeCycleDeps(
     | 'resumePurge'
     | 'leftoverPurges'
     | 'restoreAside'
+    | 'setAside'
   >,
   settings: { current: { recentWorkspaces: string[] } },
   /**
@@ -279,7 +283,7 @@ export function worktreeHandlers(
     const known = [...new Set(roots)]
     const found = await cycle.orphans(known, new Set(holding.map((w) => w.path)))
     // Revue finale C 2 (G1) : les effacements interrompus restent visibles, à reprendre.
-    return [...found, ...(await purgesIn(available().worktrees, known))]
+    return oneRowPerWorktree(found, await purgesIn(available().worktrees, known))
   }
   /**
    * La conversation du worktree est-elle au travail (tour en cours, accord attendu) ? Un agent qui
@@ -799,10 +803,16 @@ async function removeOrphanNow(
 ): Promise<void> {
   const { cycle, worktrees } = deps
   if (orphan.purge) return resumeAside(deps, orphan)
-  await cycle.removeOrphan(orphan, () => ({
-    holding: new Set(held().map((w) => w.path)),
-    starts: new Set(held().map((w) => w.root))
-  }))
-  // Les effacements interrompus du même dépôt sont repris au passage.
-  await worktrees.purgeLeftovers(orphan.root).catch(() => [])
+  await refuseSetAside(worktrees, orphan)
+  await cycle.removeOrphan(
+    orphan,
+    () => ({
+      holding: new Set(held().map((w) => w.path)),
+      starts: new Set(held().map((w) => w.root))
+    }),
+    (root, path) => worktrees.setAside(root, path)
+  )
+  // Les effacements interrompus du même dépôt sont repris au passage, sans les attendre : la
+  // liste rendue montre l'effacement en cours (revue C, G5).
+  void worktrees.purgeLeftovers(orphan.root).catch(() => [])
 }

@@ -28,8 +28,6 @@ export function WorktreeActions({
   pr: {
     show: boolean
     reason: string | undefined
-    /** La raison en infobulle seulement (« rien à proposer »). */
-    reasonAsTitle: boolean
     open: boolean
     noun: 'mr' | undefined
     onClick: () => void
@@ -54,11 +52,13 @@ export function WorktreeActions({
       </button>
       {/* Fiche 176 : PR ouverte → « Pousser vers la PR », caché sans rien à pousser ; PR fusionnée → caché. */}
       {pr.show && (
+        // Revue C (G5) : grisé, il dit toujours pourquoi, en infobulle et au lecteur d'écran.
         <button
           className="btn small"
           disabled={!!pr.reason || busy !== null}
           aria-disabled={!!pr.reason || busy !== null}
-          title={pr.reasonAsTitle ? pr.reason : undefined}
+          title={pr.reason}
+          aria-description={pr.reason}
           onClick={pr.onClick}
           data-testid="worktree-pr"
         >

@@ -124,7 +124,12 @@ export async function removeOrphan(
   git: GitAt,
   orphan: OrphanRef,
   held: ReadonlySet<string>,
-  starts: ReadonlySet<string> = new Set()
+  starts: ReadonlySet<string> = new Set(),
+  /**
+   * Revue C (G5) : met le dossier vérifié de côté et fait oublier son enregistrement (`Worktrees.
+   * setAside`), l'effacement se faisant après la file ; `false` : rien n'a bougé.
+   */
+  setAside?: (root: string, path: string) => Promise<boolean>
 ): Promise<void> {
   if (!isInside(join(orphan.root, WORKTREES_DIR), orphan.path)) {
     throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: orphan.path }))
@@ -152,6 +157,12 @@ export async function removeOrphan(
   }
   // Jamais `worktree prune` (revue finale A 2, G1) : il oublierait aussi tout autre worktree absent
   // à ce moment. `remove --force` vaut aussi pour un dossier déjà parti ; un refus est dit.
+  // Un gros dossier (`node_modules`) ne retient pas la file : mis de côté, effacé ensuite.
+  if (await setAside?.(orphan.root, orphan.path)) {
+    const own = await ownBranch(git, orphan.root, orphan.path)
+    if (own) await git(orphan.root, ['branch', '-D', own])
+    return
+  }
   const removed = await git(orphan.root, ['worktree', 'remove', '--force', orphan.path])
   if (removed.code !== 0) {
     throw new Error(gitError(removed.stderr) || t('worktrees.gitFailed', { command: 'worktree' }))

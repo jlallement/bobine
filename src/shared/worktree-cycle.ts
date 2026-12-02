@@ -235,6 +235,11 @@ export interface MainDirty {
   base: string
   /** Fichiers modifiés ou nouveaux, relatifs au dossier principal. */
   files: CommitFile[]
+  /**
+   * Fiche 316 (G2 de la revue A) : fichiers non suivis que la fusion n'écrit pas ; « Mettre de
+   * côté » les laisse en place, et « Committer d'abord » ne demande pas de les cocher.
+   */
+  untouched?: string[]
   /** Titre d'où proposer le message de « Committer d'abord » (la mère) ; neutre sans. */
   title?: string
 }
@@ -296,6 +301,8 @@ export interface OrphanWorktree {
    */
   purgeHome?: string
   purgeHomeTaken?: true
+  /** Revue C (G5) : l'effacement tourne (gros dossier, après la file) ; montré « en cours ». */
+  purgeErasing?: true
 }
 
 /**

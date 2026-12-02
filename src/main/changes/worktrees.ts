@@ -20,6 +20,7 @@ import { delay } from '../delay'
 import { log } from '../log'
 import { repoQueue } from './repo-queue'
 import {
+  beingErased,
   homeOf,
   leftovers,
   PURGE_PREFIX,
@@ -280,10 +281,27 @@ export class Worktrees {
     return true
   }
 
+  /**
+   * Revue C (G5) : « Nettoyer » un orphelin (dans la file du dépôt, après ses vérifications) : le
+   * dossier part de côté, git oublie son enregistrement, et l'effacement se fait après la file.
+   * `false` : rien n'a bougé (renommage impossible, ou worktree verrouillé remis à sa place).
+   */
+  setAside(root: string, path: string): Promise<boolean> {
+    return this.moveAside({ root, path, branch: '', base: '' }, root)
+  }
+
+  /** Dossiers mis de côté dont l'effacement attend la file ou tourne (Réglages : « en cours »). */
+  private readonly scheduled = new Set<string>()
+
   /** Efface un dossier mis de côté, après revérification (`worktree-purge.ts`). */
   private async purge(repo: string, aside: string): Promise<void> {
-    if (!(await purge(this.gitAt, repo, aside, this.removeDir, this.queueOf(repo)))) {
-      log.warn(`Worktree mis de côté pas encore effacé (${aside})`)
+    this.scheduled.add(aside)
+    try {
+      if (!(await purge(this.gitAt, repo, aside, this.removeDir, this.queueOf(repo)))) {
+        log.warn(`Worktree mis de côté pas encore effacé (${aside})`)
+      }
+    } finally {
+      this.scheduled.delete(aside)
     }
   }
 
@@ -307,6 +325,8 @@ export class Worktrees {
     const found = await leftovers(repo)
     return Promise.all(
       found.map(async (path) => {
+        // Revue C (G5) : un effacement qui tourne se dit « en cours », sans « Reprendre ».
+        if (this.scheduled.has(path) || beingErased(path)) return { path, erasing: true }
         const block = await purgeBlock(this.gitAt, repo, path)
         if (!block) return { path }
         // J2 : un worktree que git enregistre encore peut revenir à sa place, si elle est libre.

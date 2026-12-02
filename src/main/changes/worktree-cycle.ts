@@ -571,8 +571,12 @@ export class WorktreeCycle {
     // Recette 1.4 de la 316 : des fichiers non suivis que la fusion n'écrit pas ne la refusent
     // pas ; refusée pour autre chose, elle les liste tous (« Committer d'abord » peut les prendre).
     const written = await writtenByMerge(this.gitIn(root, target.id), target.worktree.branch)
-    const refuses = all.some((f) => f.status !== 'untracked' || !written || blocks(f.path, written))
-    return refuses ? { root, base, files: all } : undefined
+    const blocking = (f: { path: string; status: string }) =>
+      f.status !== 'untracked' || !written || blocks(f.path, written)
+    if (!all.some(blocking)) return undefined
+    // G2 de la revue A : ceux-là restent en place pendant la mise de côté.
+    const untouched = all.filter((f) => !blocking(f)).map((f) => f.path)
+    return { root, base, files: all, ...(untouched.length ? { untouched } : {}) }
   }
 
   /**
@@ -584,7 +588,22 @@ export class WorktreeCycle {
     if (!dirty) return undefined
     const { root, branch } = target.worktree
     const message = `bobine: before merging ${branch}`
-    return stashPush(this.gitIn(root, target.id), root, target.id, message, dirty.files.length)
+    const kept = dirty.untouched ?? []
+    const git = this.gitIn(root, target.id)
+    const count = dirty.files.length - kept.length
+    const handle = await stashPush(git, root, target.id, message, count, kept)
+    // G2 de la revue A : ce qui refuse encore la fusion (dépôt imbriqué, fichier écrit entre-temps)
+    // est relu ; la mise de côté est alors remise, et la fusion refusée en le nommant.
+    const still = await this.mainDirty(target)
+    if (!still) return handle
+    const left = still.files.filter((f) => !(still.untouched ?? []).includes(f.path))
+    const refusal = t('worktreeCycle.mainDirty.stillBlocking', {
+      count: left.length,
+      files: left.map((f) => f.path).join(', ')
+    })
+    const restored = handle ? await this.restoreMain(handle) : undefined
+    if (restored && !restored.restored) throw new Error(`${refusal}\n${stashKeptText(restored)}`)
+    throw new Error(refusal)
   }
 
   /** Remet ce qui a été mis de côté, puis retire cette entrée (et elle seule) de la pile. */
@@ -1061,11 +1080,13 @@ export class WorktreeCycle {
    */
   removeOrphan(
     orphan: OrphanRef,
-    held: () => { holding: ReadonlySet<string>; starts: ReadonlySet<string> }
+    held: () => { holding: ReadonlySet<string>; starts: ReadonlySet<string> },
+    setAside?: (root: string, path: string) => Promise<boolean>
   ): Promise<void> {
     return this.inRepoQueue(orphan.root, () => {
       const { holding, starts } = held()
-      return removeOrphan((cwd, args) => this.gitRun(cwd, args), orphan, holding, starts)
+      const git = (cwd: string, args: string[]) => this.gitRun(cwd, args)
+      return removeOrphan(git, orphan, holding, starts, setAside)
     })
   }
 }

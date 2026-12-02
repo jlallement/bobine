@@ -7897,6 +7897,14 @@ select.settings-input:disabled {
   color: var(--err);
 }
 
+/*
+ * Revue C (G5) : une phrase qui dit un état sûr (« Laissé décoché, rien n’est touché ») est en
+ * ambre, jamais en rouge (le rouge dit « danger »).
+ */
+.confirm-caution {
+  color: var(--warn);
+}
+
 /* Descendance d'une mère dans la confirmation de suppression (fiche 228). */
 .family-list {
   list-style: none;

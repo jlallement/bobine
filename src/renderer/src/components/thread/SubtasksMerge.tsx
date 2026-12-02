@@ -154,6 +154,14 @@ export function useChildrenMerge(
   const refresh = useCallback(() => {
     if (motherId) forgetPlans(motherId)
   }, [motherId])
+  // Revue C (G5) : une fille commitée depuis un terminal (rien dans le fil) ; au retour sur la
+  // fenêtre, ses branches sont relues, comme la vue Git (`useWorktreeCycle`).
+  useEffect(() => {
+    if (!active || !motherId) return
+    const again = () => forgetPlans(motherId)
+    window.addEventListener('focus', again)
+    return () => window.removeEventListener('focus', again)
+  }, [active, motherId])
   const read = active && motherId ? readPlan(motherId, key) : undefined
   const full = read?.plan
   const plan = full && ids ? planFor(full, ids) : full

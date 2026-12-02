@@ -322,7 +322,6 @@ export function WorktreeBar({
             pr={{
               show: showPrButton,
               reason: prHint,
-              reasonAsTitle: prWhy === 'nothing',
               open: !!openPr,
               noun,
               onClick: () =>

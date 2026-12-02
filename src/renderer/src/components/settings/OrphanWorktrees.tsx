@@ -49,6 +49,13 @@ export function OrphanWorktrees() {
       })
       .catch((e: unknown) => setError(ipcErrorText(e)))
       .finally(() => setBusy(null))
+  // Revue C (G5) : un effacement en cours (gros dossier) : la liste est relue jusqu'à sa fin.
+  const erasing = !!orphans?.some((o) => o.purgeErasing)
+  useEffect(() => {
+    if (!erasing) return
+    const timer = setTimeout(() => void load(window.api.worktree.orphans()), 1500)
+    return () => clearTimeout(timer)
+  }, [erasing, orphans])
   useEffect(() => {
     void load(window.api.worktree.orphans())
     return window.api.worktree.onOrphansChanged(() => void load(window.api.worktree.orphans()))
@@ -260,20 +267,18 @@ function AsideRow({
 }) {
   const { t } = useTranslation()
   const home = orphan.purgeBlocked === 'registered' ? orphan.purgeHome : undefined
-  // Le chemin depuis le dépôt (« .worktrees/… ») : court, entier dans l'infobulle de la ligne.
-  const shortHome = home?.startsWith(`${orphan.root}/`)
-    ? home.slice(orphan.root.length + 1)
-    : (home ?? '')
-  const reason = home
-    ? t(
-        orphan.purgeHomeTaken
-          ? 'settings.data.orphans.homeTaken'
-          : 'settings.data.orphans.homeFree',
-        { home: shortHome }
-      )
-    : orphan.purgeBlocked
-      ? t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`)
-      : t('settings.data.orphans.purge')
+  // Revue C de 9017cfab (K1) : une ligne ; la place, entière, est dans l'infobulle de la ligne.
+  const reason = orphan.purgeErasing
+    ? t('settings.data.orphans.erasing')
+    : home
+      ? t(
+          orphan.purgeHomeTaken
+            ? 'settings.data.orphans.homeTaken'
+            : 'settings.data.orphans.homeFree'
+        )
+      : orphan.purgeBlocked
+        ? t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`)
+        : t('settings.data.orphans.purge')
   const ref = { root: orphan.root, path: orphan.path, branch: '', purge: true as const }
   // Revue A de 3 bis (I6) : sans place sûre (illisible, ou git l'enregistre ailleurs), seul « Ouvrir
   // le dossier » est proposé ; rien n'est effacé.
@@ -284,7 +289,7 @@ function AsideRow({
         <span className="mono orphan-name">{folderName(orphan.path)}</span>
         <span className="muted orphan-why">{reason}</span>
       </span>
-      {home && !orphan.purgeHomeTaken ? (
+      {orphan.purgeErasing ? null : home && !orphan.purgeHomeTaken ? (
         <button
           className="btn small"
           disabled={busy}

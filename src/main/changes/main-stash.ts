@@ -36,10 +36,19 @@ export async function stashPush(
   root: string,
   id: string | undefined,
   message: string,
-  count: number
+  count: number,
+  /**
+   * G2 de la revue A : fichiers non suivis laissés en place (la fusion ne les écrit pas). Exclus
+   * par chemin littéral depuis la racine : un renommage indexé part entier, ses deux chemins avec
+   * son index (un `stash push -- <chemins>` le coupait en deux).
+   */
+  keep: readonly string[] = []
 ): Promise<StashHandle | undefined> {
   const before = await stashTop(git)
-  await git.exec(['stash', 'push', '--include-untracked', '-m', message], 60_000)
+  const only = keep.length
+    ? ['--', ':(top)', ...keep.map((path) => `:(exclude,top,literal)${path}`)]
+    : []
+  await git.exec(['stash', 'push', '--include-untracked', '-m', message, ...only], 60_000)
   const after = await stashTop(git)
   if (!after || after === before) return undefined
   return { ...(id ? { id } : {}), root, hash: after, count }

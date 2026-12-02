@@ -25,6 +25,8 @@ import { FolderPush } from './folder-push'
 import { pushRedirection } from './push-redirect'
 import { leftovers, purge, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
 import { repoQueue } from './repo-queue'
+import { oneRowPerWorktree, purgesIn, refuseSetAside } from './worktree-aside-ipc'
+import { WorktreeCycle } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 import type { Run } from '../simulator/run'
 
@@ -249,6 +251,33 @@ describe('« Remettre à sa place » (revue C de 3 bis, J2)', () => {
     const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
     expect(await worktrees.restoreAside(root, left)).toBe('refused')
     expect(existsSync(left)).toBe(true)
+  })
+})
+
+describe('une ligne par worktree (revue C de 9017cfab, K2)', () => {
+  it('l’enregistrement d’un worktree mis de côté : masqué, « Nettoyer » refusé, rien d’effacé', async () => {
+    const root = repo()
+    const path = join(root, '.worktrees', '20261001-1400-lock')
+    git(root, 'worktree', 'add', '-q', '-b', 'bobine/20261001-1400-lock', path)
+    writeFileSync(join(path, 'travail.txt'), 'unique\n')
+    git(path, 'add', 'travail.txt')
+    git(root, 'worktree', 'lock', path)
+    const left = join(root, '.worktrees', `${PURGE_PREFIX}20261001-1400-lock-0002`)
+    renameSync(path, left)
+    const run = queuedGit(gitCommand)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
+    const cycle = new WorktreeCycle(run)
+    const found = await cycle.orphans([root], new Set())
+    expect(found.map((o) => o.path)).toContain(path)
+    const asides = await purgesIn(worktrees, [root])
+    const rows = oneRowPerWorktree(found, asides)
+    expect(rows.map((o) => o.path)).toEqual([left])
+    await expect(
+      refuseSetAside(worktrees, { root, path, branch: 'bobine/20261001-1400-lock' })
+    ).rejects.toThrow(/mis de côté/)
+    expect(existsSync(join(left, 'travail.txt'))).toBe(true)
+    expect(await worktrees.restoreAside(root, left)).toBe('restored')
+    expect(git(path, 'status', '--porcelain')).toBe('A  travail.txt')
   })
 })
 

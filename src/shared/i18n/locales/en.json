@@ -1647,16 +1647,18 @@
           "link": "This is a link, not a folder set aside: Bobine doesn’t follow it and erases nothing.",
           "outside": "This folder isn’t in the repository’s worktree folder: nothing is erased.",
           "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased.",
-          "unreadable": "Bobine can’t tell whether git still keeps this worktree (git’s list unreadable, or a folder with no .git and no known name): when in doubt, nothing is erased. Open the folder to decide."
+          "unreadable": "Unreadable for git: nothing is erased."
         },
-        "homeFree": "Locked worktree, left set aside: git still expects it at {{home}}. Nothing is erased; “Put it back” renames it there, as is.",
-        "homeTaken": "Locked worktree, left set aside: git expects it at {{home}}, but that place is taken. Nothing is erased or moved; open the folder to decide.",
+        "homeFree": "Locked, set aside: nothing is erased.",
+        "homeTaken": "Locked, set aside, its place is taken: nothing is erased.",
         "restore": "Put it back",
         "restoreLabel": "Put {{path}} back at {{home}}",
         "reveal": "Open folder",
         "revealLabel": "Open folder {{path}}",
         "restoreTaken": "Its place is taken: the worktree stays set aside, nothing was erased or moved.",
-        "restoreFailed": "The worktree could not go back to its place: git no longer expects it there, or the folder changed. Nothing was erased."
+        "restoreFailed": "The worktree could not go back to its place: git no longer expects it there, or the folder changed. Nothing was erased.",
+        "setAside": "This worktree is set aside: put it back first. Nothing was erased.",
+        "erasing": "Erasing (a big folder can take a few minutes): nothing else waits for it."
       },
       "fresh": {
         "title": "Start fresh",
@@ -4480,7 +4482,9 @@
       "stashDirty": "Your set-aside changes could not come back without a conflict ({{files}}), and the folder could not be put back exactly as after the merge: check it before committing. They are intact in git stash: {{command}}",
       "stashKept": "Your set-aside changes could not come back: they stay in git stash ({{ref}}).",
       "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
-      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back."
+      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
+      "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",
+      "stillBlocking_other": "Set-aside changes put back: {{files}} still block the merge (a nested repository, or files written meanwhile). Nothing was merged."
     },
     "mr": {
       "error": {

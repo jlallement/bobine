@@ -46,7 +46,12 @@ export async function assertOnlyChecked(
   const chosen = new Set(
     files.map((file) => relative(root, resolve(root, file)).split(sep).join('/'))
   )
-  const others = (dirty?.files ?? []).filter((file) => !chosen.has(file.path))
+  // G2 de la revue A : un non suivi que la fusion n'écrit pas peut rester décoché, comme il reste
+  // en place pendant une mise de côté.
+  const left = new Set(dirty?.untouched ?? [])
+  const others = (dirty?.files ?? []).filter(
+    (file) => !chosen.has(file.path) && !left.has(file.path)
+  )
   if (others.length === 0) return
   const shown = others
     .slice(0, MAX_FILES)

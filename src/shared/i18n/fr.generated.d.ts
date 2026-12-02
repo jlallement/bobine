@@ -1691,16 +1691,18 @@ export type FrResources = {
           readonly link: 'C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.'
           readonly outside: 'Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.'
           readonly registered: 'git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.'
-          readonly unreadable: 'Bobine ne peut pas savoir si git garde ce worktree (liste de git illisible, ou dossier sans .git ni nom reconnu) : dans le doute, rien n’est effacé. Ouvrez le dossier pour décider.'
+          readonly unreadable: 'Illisible pour git : rien n’est effacé.'
         }
-        readonly homeFree: 'Worktree verrouillé, resté mis de côté : git l’attend encore à {{home}}. Rien n’est effacé ; « Remettre à sa place » l’y renomme, tel quel.'
-        readonly homeTaken: 'Worktree verrouillé, resté mis de côté : git l’attend à {{home}}, mais cette place est prise. Rien n’est effacé ni déplacé ; ouvrez le dossier pour décider.'
+        readonly homeFree: 'Verrouillé, mis de côté : rien n’est effacé.'
+        readonly homeTaken: 'Verrouillé, mis de côté, sa place est prise : rien n’est effacé.'
         readonly restore: 'Remettre à sa place'
         readonly restoreLabel: 'Remettre {{path}} à sa place, {{home}}'
         readonly reveal: 'Ouvrir le dossier'
         readonly revealLabel: 'Ouvrir le dossier {{path}}'
         readonly restoreTaken: 'Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.'
         readonly restoreFailed: 'Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé.'
+        readonly setAside: 'Ce worktree est mis de côté : remettez-le à sa place d’abord. Rien n’a été effacé.'
+        readonly erasing: 'Effacement en cours (un gros dossier peut prendre quelques minutes) : rien d’autre n’attend.'
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'
@@ -4496,6 +4498,9 @@ export type FrResources = {
       readonly left_one: '{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.'
       readonly left_many: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
       readonly left_other: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
+      readonly stillBlocking_one: 'Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.'
+      readonly stillBlocking_other: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
+      readonly stillBlocking_many: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
     }
     readonly mr: {
       readonly error: {

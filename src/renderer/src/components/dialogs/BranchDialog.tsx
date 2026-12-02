@@ -72,19 +72,19 @@ export function BranchDialog({
             </label>
           )}
           {restorable.length > 0 && (preview.sharedWith || changed > 0) && (
-            <p className="confirm-text confirm-warning" data-testid="branch-overwrite">
+            <p className="confirm-text confirm-caution" data-testid="branch-overwrite">
               {preview.sharedWith
                 ? t('branchDialog.shared', { title: preview.sharedWith })
                 : t('branchDialog.changedSince', { count: changed })}
             </p>
           )}
           {committed > 0 && (
-            <p className="confirm-text confirm-warning" data-testid="branch-committed">
+            <p className="confirm-text confirm-caution" data-testid="branch-committed">
               {t('branchDialog.committedSince', { count: committed })}
             </p>
           )}
           {untouched.length > 0 && (
-            <p className="confirm-text confirm-warning" data-testid="branch-conflicts">
+            <p className="confirm-text confirm-caution" data-testid="branch-conflicts">
               {t('branchDialog.untouched', {
                 files: untouched.map((f) => basename(f.path)).join(', ')
               })}

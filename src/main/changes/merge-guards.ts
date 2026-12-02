@@ -125,11 +125,19 @@ export async function writtenByMerge(git: GitIn, branch: string): Promise<Set<st
   return diff.code === 0 ? new Set(zPaths(diff.stdout)) : undefined
 }
 
-/** Le fichier non suivi `path` est-il sur le chemin d'une écriture (lui, un parent, un enfant) ? */
+/**
+ * Le fichier non suivi `path` est-il sur le chemin d'une écriture (lui, un parent, un enfant) ?
+ * G2 de la revue A : sans tenir compte de la casse (« readme » face au « README » de la fusion, sur
+ * un disque qui ne la distingue pas) ; dans le doute, il refuse.
+ */
 export function blocks(path: string, written: ReadonlySet<string>): boolean {
-  if (written.has(path)) return true
-  for (const target of written) {
-    if (target.startsWith(`${path}/`) || path.startsWith(`${target}/`)) return true
+  // Un dépôt imbriqué non suivi vient de `status` avec un « / » final (`vendor/`).
+  const mine = path.replace(/\/+$/, '').toLowerCase()
+  for (const raw of written) {
+    const target = raw.toLowerCase()
+    if (target === mine || target.startsWith(`${mine}/`) || mine.startsWith(`${target}/`)) {
+      return true
+    }
   }
   return false
 }

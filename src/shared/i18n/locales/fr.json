@@ -1729,16 +1729,18 @@
           "link": "C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.",
           "outside": "Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.",
           "registered": "git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.",
-          "unreadable": "Bobine ne peut pas savoir si git garde ce worktree (liste de git illisible, ou dossier sans .git ni nom reconnu) : dans le doute, rien n’est effacé. Ouvrez le dossier pour décider."
+          "unreadable": "Illisible pour git : rien n’est effacé."
         },
-        "homeFree": "Worktree verrouillé, resté mis de côté : git l’attend encore à {{home}}. Rien n’est effacé ; « Remettre à sa place » l’y renomme, tel quel.",
-        "homeTaken": "Worktree verrouillé, resté mis de côté : git l’attend à {{home}}, mais cette place est prise. Rien n’est effacé ni déplacé ; ouvrez le dossier pour décider.",
+        "homeFree": "Verrouillé, mis de côté : rien n’est effacé.",
+        "homeTaken": "Verrouillé, mis de côté, sa place est prise : rien n’est effacé.",
         "restore": "Remettre à sa place",
         "restoreLabel": "Remettre {{path}} à sa place, {{home}}",
         "reveal": "Ouvrir le dossier",
         "revealLabel": "Ouvrir le dossier {{path}}",
         "restoreTaken": "Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.",
-        "restoreFailed": "Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé."
+        "restoreFailed": "Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé.",
+        "setAside": "Ce worktree est mis de côté : remettez-le à sa place d’abord. Rien n’a été effacé.",
+        "erasing": "Effacement en cours (un gros dossier peut prendre quelques minutes) : rien d’autre n’attend."
       },
       "fresh": {
         "title": "Recommencer à neuf",
@@ -4668,7 +4670,10 @@
       "stashKept": "Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).",
       "left_one": "{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.",
       "left_many": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",
-      "left_other": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis."
+      "left_other": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",
+      "stillBlocking_one": "Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.",
+      "stillBlocking_other": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.",
+      "stillBlocking_many": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné."
     },
     "mr": {
       "error": {

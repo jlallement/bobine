@@ -449,6 +449,22 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(ui.$('orphans-refresh'))
         await ui.waitFor(`!!${ui.$('orphans-restore')}`, 10000)
         await purgeShots('316-effacement-bloque')
+        // K2 : une seule ligne pour ce worktree (pas de « Nettoyer » sur son enregistrement).
+        const oneRow = !(await ui.ev(`!!${ui.$('orphans-clean')}`))
+        // K3 : sa place prise, seul « Ouvrir le dossier » est proposé.
+        mkdirSync(lockedHome)
+        writeFileSync(join(lockedHome, 'autre.txt'), 'autre\n')
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-reveal')}`, 10000)
+        await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+        await ui.shot('316-effacement-place-prise')
+        rmSync(lockedHome, { recursive: true, force: true })
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-restore')}`, 10000)
+        check(
+          oneRow,
+          'worktree mis de côté : une seule ligne, sans « Nettoyer » sur son enregistrement'
+        )
         await ui.click(ui.$('orphans-restore'))
         await ui.waitFor(`!${ui.$('orphans-purge')}`, 10000)
         const back =

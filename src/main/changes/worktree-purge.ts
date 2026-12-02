@@ -37,6 +37,8 @@ export interface LeftoverPurge {
   /** J2 : la place où git attend ce worktree (bloqué `registered`), et si elle est prise. */
   home?: string
   homeTaken?: boolean
+  /** L'effacement tourne (ou attend la file) : rien à reprendre. */
+  erasing?: boolean
 }
 
 /** Pourquoi un dossier mis de côté n'est pas effacé (montré dans Réglages › Données). */

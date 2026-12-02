@@ -50,7 +50,7 @@ export async function purgesIn(
     repos.map(async (root) => ({ root, left: await worktrees.leftoverPurges(root) }))
   )
   return found.flatMap(({ root, left }) =>
-    left.map(({ path, block, home, homeTaken }) => ({
+    left.map(({ path, block, home, homeTaken, erasing }) => ({
       root,
       path,
       branch: '',
@@ -61,7 +61,8 @@ export async function purgesIn(
       purge: true as const,
       ...(block ? { purgeBlocked: block } : {}),
       ...(home ? { purgeHome: home } : {}),
-      ...(homeTaken ? { purgeHomeTaken: true as const } : {})
+      ...(homeTaken ? { purgeHomeTaken: true as const } : {}),
+      ...(erasing ? { purgeErasing: true as const } : {})
     }))
   )
 }
@@ -104,4 +105,30 @@ export async function revealAsideNow(deps: AsideDeps, orphan: OrphanRef): Promis
   const reveal = deps.reveal ?? (await import('../file-openers')).fileOpeners().reveal
   reveal(orphan.path)
   return undefined
+}
+
+/**
+ * Revue C de 9017cfab (K2) : « Nettoyer » un enregistrement de git dont le dossier est mis de côté
+ * (`purgeHome`) est refusé : « Reprendre » effacerait ensuite ce que « Remettre à sa place » garde.
+ */
+export async function refuseSetAside(
+  worktrees: Pick<Worktrees, 'leftoverPurges'>,
+  orphan: OrphanRef
+): Promise<void> {
+  const left = await worktrees.leftoverPurges(orphan.root)
+  if (left.some((aside) => aside.home && resolve(aside.home) === resolve(orphan.path))) {
+    throw new Error(t('settings.data.orphans.setAside'))
+  }
+}
+
+/**
+ * K2 : une seule ligne par worktree. L'enregistrement de git dont le dossier est mis de côté
+ * (`purgeHome`) ne propose pas « Nettoyer » ; seule la ligne mise de côté reste.
+ */
+export function oneRowPerWorktree(
+  found: OrphanWorktree[],
+  asides: OrphanWorktree[]
+): OrphanWorktree[] {
+  const homes = new Set(asides.flatMap((a) => (a.purgeHome ? [resolve(a.purgeHome)] : [])))
+  return [...found.filter((o) => !homes.has(resolve(o.path))), ...asides]
 }
