@@ -4718,7 +4718,8 @@
       "heldWake": "Bobine is waking the agent: all tasks have replied.",
       "heldApp": "Waiting for your approval:",
       "heldAppSent": "Sent to the agent:",
-      "heldAppDropped": "Not sent: stopped at the cap."
+      "heldAppDropped": "Not sent: stopped at the cap.",
+      "heldQuote": "“{{text}}”"
     },
     "settings": {
       "title": "While the agent works",

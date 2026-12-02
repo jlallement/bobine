@@ -4918,7 +4918,8 @@
       "heldWake": "Bobine relance l’agent : tous les travaux ont répondu.",
       "heldApp": "En attente de votre accord :",
       "heldAppSent": "Envoyé à l’agent :",
-      "heldAppDropped": "Non envoyé : arrêté au plafond."
+      "heldAppDropped": "Non envoyé : arrêté au plafond.",
+      "heldQuote": "« {{text}} »"
     },
     "settings": {
       "title": "Pendant la réponse",

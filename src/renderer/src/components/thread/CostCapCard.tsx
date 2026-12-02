@@ -45,7 +45,12 @@ export function CostCapCard({ item }: { item: Card }) {
       {item.held !== undefined && (
         <blockquote className="cost-cap-held" data-testid="cost-cap-held">
           <span>{t(heldLabel(item))}</span>
-          {item.held && <q>{item.held}</q>}
+          {/* Guillemets de la langue, espaces insécables comprises (revue UI, chasse 1.4). */}
+          {item.held && (
+            <span className="cost-cap-quote">
+              {t('turnGuards.cap.heldQuote', { text: item.held })}
+            </span>
+          )}
         </blockquote>
       )}
       {item.answer ? (

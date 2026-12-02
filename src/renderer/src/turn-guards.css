@@ -129,7 +129,7 @@
   font-size: 13px;
 }
 
-.cost-cap-held q {
+.cost-cap-held .cost-cap-quote {
   display: block;
   margin-top: 2px;
   white-space: pre-wrap;

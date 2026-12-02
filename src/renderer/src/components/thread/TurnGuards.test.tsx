@@ -135,6 +135,8 @@ describe('carte « Plafond atteint » (fiche 157)', () => {
     const quote = () => screen.getByTestId('cost-cap-held').textContent ?? ''
     expect(quote()).toContain(t('turnGuards.cap.heldApp'))
     expect(quote()).toContain(held)
+    // Guillemets français avec espaces insécables (revue UI).
+    expect(quote()).toContain(`«\u00a0${held.replace(/ :/g, '\u00a0:')}\u00a0»`)
     expect(quote()).not.toContain(t('turnGuards.cap.held'))
     rerender(<CostCapCard item={{ ...item, held, heldByApp: true, answer: 'stop' }} />)
     expect(screen.getByTestId('cost-cap-answer').textContent).toBe(

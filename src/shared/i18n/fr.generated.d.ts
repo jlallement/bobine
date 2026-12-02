@@ -4744,6 +4744,7 @@ export type FrResources = {
       readonly heldApp: 'En attente de votre accord :'
       readonly heldAppSent: 'Envoyé à l’agent :'
       readonly heldAppDropped: 'Non envoyé : arrêté au plafond.'
+      readonly heldQuote: '« {{text}} »'
     }
     readonly settings: {
       readonly title: 'Pendant la réponse'
