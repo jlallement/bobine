@@ -173,8 +173,11 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
       screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
     ).toBe(false)
     expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
+    // La branche, en tête de la ligne : affichée seulement quand le panneau est étroit et que la
+    // barre n'a plus sa place (CSS, chasse 1.4, F3).
+    expect(screen.getByTestId('git-sub-branch').textContent).toBe('main · ')
     expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
-      '6 changements depuis le dernier commit · +24 −15'
+      'main · 6 changements depuis le dernier commit · +24 −15'
     )
     expect(plain(screen.getByTestId('changes-commit-empty').textContent)).toBe(
       'Cochez les fichiers à committer : Bobine proposera le message.'

@@ -276,25 +276,12 @@ export function GitView({
                 )}
               </span>
             </div>
-            <div className="git-sub" data-testid="changes-summary">
-              {t('changes.git.since', { count: total })}
-              {' · '}
-              <span className="git-nowrap">
-                <LineTotals
-                  files={files.length}
-                  added={files.reduce((n, f) => n + (f.added ?? 0), 0)}
-                  removed={files.reduce((n, f) => n + (f.removed ?? 0), 0)}
-                  binary={files.filter((f) => f.added === null).length}
-                  spaced
-                />
-              </span>
-              {mode === 'folder' && news > 0 && (
-                <>
-                  {' · '}
-                  <span className="git-news">{t('changes.git.news', { count: news })}</span>
-                </>
-              )}
-            </div>
+            <SubLine
+              branch={git.branch}
+              files={files}
+              total={total}
+              news={mode === 'folder' ? news : 0}
+            />
             <KeysOnce />
             <HeadNotes
               turnName={turnName}
@@ -408,6 +395,48 @@ function HeadNotes({
         </p>
       )}
     </>
+  )
+}
+
+/** Sous la barre : la branche (panneau étroit, F3), le compte depuis le dernier commit, les lignes. */
+function SubLine({
+  branch,
+  files,
+  total,
+  news
+}: {
+  branch: string | undefined
+  files: GitChanges['files']
+  total: number
+  /** Nouveaux fichiers, dits en mode Dossier seulement (0 sinon). */
+  news: number
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="git-sub" data-testid="changes-summary">
+      {branch && (
+        <span className="git-sub-branch" data-testid="git-sub-branch">
+          {branch} ·{' '}
+        </span>
+      )}
+      {t('changes.git.since', { count: total })}
+      {' · '}
+      <span className="git-nowrap">
+        <LineTotals
+          files={files.length}
+          added={files.reduce((n, f) => n + (f.added ?? 0), 0)}
+          removed={files.reduce((n, f) => n + (f.removed ?? 0), 0)}
+          binary={files.filter((f) => f.added === null).length}
+          spaced
+        />
+      </span>
+      {news > 0 && (
+        <>
+          {' · '}
+          <span className="git-news">{t('changes.git.news', { count: news })}</span>
+        </>
+      )}
+    </div>
   )
 }
 
