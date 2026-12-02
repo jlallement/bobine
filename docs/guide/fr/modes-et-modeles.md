@@ -87,4 +87,5 @@ La conversation reste la même : le fil est gardé, un trait « Suite avec … �
 l'échange précédent part en texte avec votre prochain message, pas avant. L'ancien agent ne reçoit
 plus rien ; sa session reste chez lui.
 
-Sous **Nouvelle conversation avec**, le même menu ouvre plutôt une nouvelle conversation.
+Sous **Nouvelle conversation avec**, le même menu ouvre plutôt une nouvelle conversation. Depuis
+une conversation en worktree, elle s'ouvre dans le dossier principal du dépôt, pas dans le worktree.

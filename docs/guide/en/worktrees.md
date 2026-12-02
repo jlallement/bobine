@@ -154,6 +154,10 @@ above the button, without blocking. While an agent is working in the folder, **C
 out, with the reason. Beyond 500 files, the view shows the first 500: commit the rest from a
 terminal.
 
+A file still in conflict in the repository refuses the commit. Conflict markers (`<<<<<<<`,
+`=======`, `>>>>>>>`) in a checked file mark it “markers?”, and **Commit** then asks for **Commit
+anyway**. The same rule applies to **Commit** in a worktree’s bar and to **Commit first**.
+
 **Undo** cancels the latest commit; its changes are back to be committed. It refuses a commit
 already on a remote branch, and a merge commit.
 
@@ -221,7 +225,10 @@ forward.
 ahead and lists the files. Two choices:
 
 - **Commit first**: a message is suggested, then **Commit, then merge**;
-- **Set aside**: the changes are put away (`git stash`) during the merge, then restored.
+- **Set aside**: only what blocks the merge is put away (`git stash`) during the merge, then
+  restored; untracked files the merge doesn’t write stay in place. If the changes can’t come back
+  without a conflict, the folder stays as the merge left it, they stay intact in `git stash`, and
+  the card gives the command that takes them back (`git stash apply <hash>`).
 
 While a turn is in progress in the main folder (an agent responding or waiting for your
 approval), **Commit, then merge** is refused before anything is committed, with the reason: try
@@ -250,9 +257,13 @@ A worktree where nothing was done disappears on its own when Bobine quits.
 
 A worktree whose conversation was deleted stays on disk. To find them: Settings › Data
 › **Orphan worktrees**. **Clean up** deletes the worktree and the branch Bobine
-created (never one of yours), after confirmation
-(Bobine says whether there are uncommitted files or unmerged commits left). The `archive` command
-isn’t run in this case.
+created (never one of yours), after confirmation (Bobine says whether there are uncommitted files or
+unmerged commits left). The `archive` command isn’t run in this case.
+
+A big worktree is set aside, then erased in the background. If the app is quit while erasing, it
+resumes at the next launch; what remains shows in the same list, with **Resume**. A locked
+worktree (`git worktree lock`) left set aside has its line there, with nothing erased: **Put it
+back**, or **Open folder** if its place is taken.
 
 <a id="git-garanties"></a>
 
@@ -264,14 +275,18 @@ a working branch, and push **one** branch:
 - **Push** and **Publish**: your branch, to the remote branch of the same name;
 - **Open a PR**: the branch Bobine created for the worktree.
 
-Every push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), without `+`: a
-repository setting (`remote.<remote>.push`) can neither redirect nor force it.
+Every push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), without `+`, and
+sends neither tags nor the repository’s push options (on GitLab: automatic merge, branch
+deletion). A repository setting that would redirect it (`remote.<remote>.push`, `pushurl`,
+`pushInsteadOf`) or run a program (`receivepack`, `vcs`) is refused and named.
 
 **What Bobine will never do on a remote repository**: delete a branch, force a push (`--force`,
 `--force-with-lease`, a `+` refspec), mirror or prune (`--mirror`, `--prune`), merge a PR while
 deleting its branch. Before running a `git`, `gh` or `glab` command, Bobine checks it against the
 list of what it actually runs: anything else is refused without running anything, even written
 another way (abbreviated or grouped option, alias). **Clean up** leaves the remote branch in place.
+Locally, `git stash` is only used in the app’s own forms: never `clear` or `pop`, and it only
+drops the entry it has just restored.
 
 **On your disk**, nothing is deleted without being shown first, then counted again at the moment
 of deleting: uncommitted changes, commits kept nowhere else (detached HEAD, submodules, merged

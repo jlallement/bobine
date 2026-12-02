@@ -158,6 +158,11 @@ avertissement s'affiche au-dessus du bouton, sans bloquer. Pendant qu'un agent t
 dossier, **Committer** est grisé, avec la raison. Au-delà de 500 fichiers, la vue montre les 500
 premiers : committez le reste depuis un terminal.
 
+Un fichier encore en conflit dans le dépôt refuse le commit. Des marqueurs de conflit (`<<<<<<<`,
+`=======`, `>>>>>>>`) dans un fichier coché le font marquer « marqueurs ? », et **Committer**
+demande alors **Committer quand même**. La même règle vaut pour **Committer** dans la barre d'un
+worktree et pour **Committer d'abord**.
+
 **Défaire** annule le dernier commit, ses modifications redeviennent à committer. Il refuse un
 commit déjà présent sur une branche distante, et un commit de fusion.
 
@@ -224,8 +229,11 @@ Bobine met d'abord le worktree à jour avec la base si elle a avancé, puis avan
 Bobine refuse de partir et liste les fichiers. Deux choix :
 
 - **Committer d'abord** : un message est proposé, puis **Committer puis fusionner** ;
-- **Mettre de côté** : les modifications sont rangées (`git stash`) le temps de la fusion, puis
-  remises.
+- **Mettre de côté** : seul ce qui gêne la fusion est rangé (`git stash`) le temps de la fusion,
+  puis remis ; les fichiers non suivis qu'elle n'écrit pas restent en place. Si les modifications
+  ne peuvent pas revenir sans conflit, le dossier reste tel que la fusion l'a laissé, elles restent
+  intactes dans `git stash`, et la carte donne la commande qui les reprend
+  (`git stash apply <hash>`).
 
 Tant qu'un tour est en cours dans le dossier principal (agent qui répond ou attend votre accord),
 **Committer puis fusionner** est refusé avant tout commit, avec la raison : réessayez une fois le
@@ -255,9 +263,14 @@ Un worktree où rien n'a été fait disparaît tout seul à la fermeture de Bobi
 
 Un worktree dont la conversation a été supprimée reste sur le disque. Pour les retrouver :
 Réglages › Données › **Worktrees orphelins**. **Nettoyer** supprime le worktree et la branche
-que Bobine avait créée (jamais une branche à vous),
-après confirmation (Bobine dit s'il reste des fichiers non commités ou des commits non fusionnés).
-La commande `archive` n'est pas lancée dans ce cas.
+que Bobine avait créée (jamais une branche à vous), après confirmation (Bobine dit s'il reste des
+fichiers non commités ou des commits non fusionnés). La commande `archive` n'est pas lancée dans
+ce cas.
+
+Un gros worktree est mis de côté, puis effacé en arrière-plan. Si l'app est quittée pendant
+l'effacement, il reprend au lancement suivant ; ce qui reste se voit dans la même liste, avec
+**Reprendre**. Un worktree verrouillé (`git worktree lock`) resté mis de côté y a sa ligne, sans
+rien effacer : **Remettre à sa place**, ou **Ouvrir le dossier** si sa place est prise.
 
 <a id="git-garanties"></a>
 
@@ -269,15 +282,18 @@ dernier commit, fusionner une branche de travail, et pousser **une** branche :
 - **Pousser** et **Publier** : votre branche, vers la branche distante du même nom ;
 - **Ouvrir une PR** : la branche que Bobine a créée pour le worktree.
 
-Chaque poussée nomme sa destination (`refs/heads/<branche>:refs/heads/<branche>`), sans `+` : un
-réglage du dépôt (`remote.<distant>.push`) ne peut ni la détourner ni la forcer.
+Chaque poussée nomme sa destination (`refs/heads/<branche>:refs/heads/<branche>`), sans `+`, et
+n'envoie ni étiquettes ni options de poussée du dépôt (sur GitLab : fusion d'office, suppression de
+la branche). Un réglage du dépôt qui la détournerait (`remote.<distant>.push`, `pushurl`,
+`pushInsteadOf`) ou lancerait un programme (`receivepack`, `vcs`) est refusé et nommé.
 
 **Ce que Bobine ne fera jamais sur un dépôt distant** : supprimer une branche, forcer une poussée
 (`--force`, `--force-with-lease`, refspec en `+`), pousser en miroir ou élaguer (`--mirror`,
 `--prune`), fusionner une PR en supprimant sa branche. Avant de lancer une commande `git`, `gh` ou
 `glab`, Bobine la compare à la liste de ce qu'elle lance vraiment : le reste est refusé sans rien
 lancer, même écrit autrement (option abrégée ou groupée, alias). **Nettoyer** laisse la branche
-distante en place.
+distante en place. Localement, `git stash` ne sert que sous les formes de l'app : jamais `clear`
+ni `pop`, et elle ne retire que l'entrée qu'elle vient de remettre.
 
 **Sur votre disque**, rien n'est supprimé sans avoir été annoncé, puis recompté au moment de
 supprimer : modifications non commitées, commits gardés nulle part ailleurs (tête détachée,
