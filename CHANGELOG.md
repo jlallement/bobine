@@ -45,6 +45,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
 - « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
 - Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
+- Avec un plafond de coût, une réponse allée au bout n’est plus dite « interrompue » quand sa dernière consommation fait dépasser le plafond : la carte dit seulement que la conversation a dépassé son plafond, et une tâche planifiée finie ainsi est « Terminée », pas « Arrêtée au plafond ».
 - Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 
 - « Mettre de côté » pendant une fusion : si vos modifications ne peuvent pas revenir sans conflit, le dossier principal reste tel que la fusion l’a laissé (plus de fichier en conflit ni de marqueurs), elles restent intactes dans git stash, et la carte le dit avec la commande qui les reprend — pour une fille seule comme pour « Tout fusionner ».
@@ -67,6 +68,11 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
   iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
 - « Ouvrir une PR », « Pousser » et « Publier » poussent tous de la même façon : ni les options de poussée du dépôt (sur GitLab : fusion d’office, suppression de la branche), ni les étiquettes ne partent ; un réglage qui enverrait la poussée ailleurs (`pushurl`, `pushInsteadOf`) ou y lancerait un programme (`receivepack`) est refusé et nommé.
+- Les commandes « refusées partout » ne passent plus après une apostrophe échappée dans `$'…'`
+  (par exemple `git commit -m $'don\'t' && git push --force`) ni dans un `<<<"$(…)"`, ni derrière
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` ou `ssh-agent`. Les tournures de zsh qui
+  lancent du code (`*(e:…:)`, `${(e)…}`) vous sont demandées à chaque fois.
 
 ## 1.3.0 — 1er décembre 2026
 

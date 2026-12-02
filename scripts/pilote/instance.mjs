@@ -21,6 +21,7 @@ import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isolatedShellEnv, prepareIsolatedShell } from '../../e2e/shell-isolation.mjs'
 import { connect, sleep } from './cdp.mjs'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -161,8 +162,11 @@ export function launchArgs({ base, port, options }) {
  * `--dossier` sur le profil temporaire, le premier « Choisir… » (étape « Où travailler ? » de
  * l'accueil) rend ce dossier sans la fenêtre de macOS (`BOBINE_PRESET_FOLDER`, une seule fois).
  */
-export function launchEnv(env, options) {
+export function launchEnv(env, options, shell) {
   const out = { ...env }
+  // Terminal de la session pilotée (chasse 1.4, I1) : shell isolé comme celui des e2e, jamais le
+  // `.zshrc` ni l'historique réels de l'utilisateur (`pilotShell`).
+  if (shell) Object.assign(out, isolatedShellEnv(shell, env.SHELL))
   // Jamais GitHub sans le vouloir (fiche 274) : vérification des versions coupée, sauf
   // `--verif-versions` (essai de l'avis de nouvelle version en recette).
   if (options['verif-versions']) delete out.BOBINE_UPDATE_CHECK
@@ -177,6 +181,16 @@ export function launchEnv(env, options) {
     out.MOCK_AGENT_SCENARIO = options['agent-factice']
   }
   return out
+}
+
+/**
+ * Dossier du shell isolé (`e2e/shell-isolation.mjs`) dans le journal de la session, ou rien avec
+ * `--shell-reel`. Le shell de connexion garde le PATH du pilote : les agents réels y sont trouvés
+ * comme dans le terminal de l'utilisateur, sans lire ses fichiers de démarrage.
+ */
+export function pilotShell(journal, options, env = process.env) {
+  if (options['shell-reel']) return undefined
+  return prepareIsolatedShell(join(journal, 'shell'), { path: env.PATH })
 }
 
 /** Début de la ligne de Bobine qui donne le HOME des agents isolés (`AGENTS_HOME_LOG` de l'app). */
@@ -239,7 +253,7 @@ export async function launch(options) {
   const logStart = fileSize(logFile)
   const log = openSync(logFile, 'a')
   const child = spawn(command, launchArgs({ base, port, options }), {
-    env: launchEnv(process.env, options),
+    env: launchEnv(process.env, options, pilotShell(journal, options)),
     detached: true,
     stdio: ['ignore', log, log]
   })

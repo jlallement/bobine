@@ -158,3 +158,7 @@ ajouter à `docs/acp.md` ni à la matrice de `docs/agents.md` (fonction généri
   format français (`2,00 $`) et échouait en `--lang en`, où l'app écrit bien « Cap: $2.00 ». Le
   texte attendu est maintenant construit avec `L('scheduled.cap')` et le format monétaire de la
   langue des essais (`Intl.NumberFormat`, comme `formatCap`). Rien de changé dans l'app.
+
+- 2026-12-02 — Chasse technique de la 1.4 : « Arrêtée au plafond » seulement si le plafond a
+  vraiment arrêté le tour (carte `interrupted`) ; un tour allé au bout qui a dépassé le plafond
+  est « Terminée ». Détail dans la fiche 317.

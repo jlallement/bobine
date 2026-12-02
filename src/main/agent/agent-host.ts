@@ -322,7 +322,7 @@ export class AgentHost {
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
       // Modèle choisi (fiche 314) : la file retenue repart, avant tout nouveau message.
-      if (options && this.status !== 'starting' && this.missing.check()) this.flushQueue()
+      if (options && this.status !== 'starting' && this.missing.check()) this.modelChosen()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
@@ -381,6 +381,20 @@ export class AgentHost {
     // les réponses tardives pas encore parties (fiche 317), dans l'ordre d'envoi de `settleTurn`.
     const late = this.lateAnswers.splice(0).map((text) => ({ text, attachments: [] }))
     return [...this.flights.take(), ...late, ...this.queue.drain()]
+  }
+
+  /**
+   * Message refusé au tour qui attend le choix d'un modèle (fiche 314, contre-revue de la chasse
+   * 1.4) : rendu pour « Relancer », il ne partira plus d'ici. Le nouvel hôte le reprend
+   * (`restoreHeldTurn`) et le renvoie à l'ouverture de la session, ou l'y retient encore.
+   */
+  takeHeldTurn(): BlockedTurn | undefined {
+    return this.turnAuth.waiting ? this.turnAuth.take(undefined) : undefined
+  }
+
+  /** Message retenu repris d'un hôte précédent (`takeHeldTurn`), avant `start()`. */
+  restoreHeldTurn(turn: BlockedTurn): void {
+    this.turnAuth.expect(turn)
   }
 
   /** Messages en attente repris d'un hôte précédent ; ils partent à la demande de l'utilisateur. */
@@ -636,7 +650,9 @@ export class AgentHost {
    * l'arrêterait ; elle attend sa fin (évènement `background-work` retombé).
    */
   get restartable(): boolean {
-    const drained = this.queue.length === 0 && this.lateAnswers.length === 0
+    // Un message qui attend le choix d'un modèle compte comme la file (contre-revue, chasse 1.4).
+    const drained =
+      this.queue.length === 0 && this.lateAnswers.length === 0 && !this.turnAuth.waiting
     return this.idle && !this.settling && drained && !this.subagents.workingAfterTurn
   }
 
@@ -867,7 +883,7 @@ export class AgentHost {
         } else if (route.configOptions) {
           this.configOptions = route.configOptions
           this.emitSnapshot()
-          if (this.status !== 'starting' && this.missing.check()) this.flushQueue()
+          if (this.status !== 'starting' && this.missing.check()) this.modelChosen()
         }
         this.options.emit({ type: 'update', update })
         // L'agent parle hors de tout tour : rapport d'un sous-agent en arrière-plan (OpenCode 2.3.0) ;
@@ -1138,8 +1154,29 @@ export class AgentHost {
     // Réglages de départ appliqués : le modèle qui reste est celui de la session (fiche 314).
     this.missing.check()
     const resend = this.turnAuth.opened()
-    if (resend) return this.resendBlocked(connection, session.sessionId, resend)
+    // Modèle à choisir (fiche 314, chasse 1.4) : le message attend le choix, comme la file.
+    if (resend && this.missing.pending()) this.turnAuth.expect(resend)
+    else if (resend) return this.resendBlocked(connection, session.sessionId, resend)
     this.setStatus('ready')
+  }
+
+  /** Modèle choisi (fiche 314) : le message refusé au tour qui l'attendait part, puis la file. */
+  private modelChosen(): void {
+    const { connection, sessionId } = this
+    if (
+      !this.turnAuth.waiting ||
+      !this.is('ready') ||
+      this.preparing ||
+      !connection ||
+      !sessionId
+    ) {
+      return this.flushQueue()
+    }
+    const turn = this.turnAuth.opened()
+    if (!turn) return
+    // Rien d'autre ne part pendant la préparation du renvoi.
+    this.setStatus('busy')
+    void this.resendBlocked(connection, sessionId, turn)
   }
 
   /**
