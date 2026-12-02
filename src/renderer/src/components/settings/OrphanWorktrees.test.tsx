@@ -199,6 +199,10 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     render(<OrphanWorktrees />)
     const row = await screen.findByTestId('orphans-purge')
     expect(plain(row)).toContain('Verrouillé, mis de côté')
+    // Le nom d'origine du worktree, le nom interne en infobulle.
+    const name = row.querySelector('.orphan-name')
+    expect(name?.textContent).toBe('w1')
+    expect(name?.getAttribute('title')).toBe('.bobine-purge-w1-abcd')
     expect(row.querySelector('[title]')?.getAttribute('title')).toBe('/projets/demo/.worktrees/w1')
     expect(plain(row)).not.toContain('Déverrouillez')
     expect(screen.queryByTestId('orphans-resume')).toBeNull()

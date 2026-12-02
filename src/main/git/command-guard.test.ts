@@ -109,3 +109,51 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
     ).rejects.toThrow(CommandRefused)
   })
 })
+
+describe('`git stash` borné (fiche 316, revue B, P4)', () => {
+  const hash = 'a'.repeat(40)
+  it('les formes de l’app passent', () => {
+    for (const list of [
+      ['stash', 'push', '--include-untracked', '-m', 'bobine: before merging bobine/x'],
+      [
+        'stash',
+        'push',
+        '--include-untracked',
+        '-m',
+        'm',
+        '--',
+        ':(top)',
+        ':(exclude,top,literal)a b'
+      ],
+      ['stash', 'apply', '--index', hash],
+      ['stash', 'apply', hash],
+      ['stash', 'list', '--format=%H'],
+      ['stash', 'drop', '-q', 'stash@{2}'],
+      ['--literal-pathspecs', 'stash', 'show', '--name-only', hash]
+    ]) {
+      expect(() => assertAllowed('git', list), list.join(' ')).not.toThrow()
+    }
+  })
+
+  it('jamais `clear`, `pop`, ni un `drop` ou un `apply` d’une autre forme', () => {
+    for (const list of [
+      ['stash', 'clear'],
+      ['stash', 'pop'],
+      ['stash', 'pop', '--index', hash],
+      ['stash'],
+      ['stash', 'save', 'x'],
+      ['stash', 'branch', 'b'],
+      ['stash', 'store', hash],
+      ['stash', 'drop'],
+      ['stash', 'drop', 'stash@{0}', 'stash@{1}'],
+      ['stash', 'drop', hash],
+      ['stash', 'apply', 'stash@{0}'],
+      ['stash', 'apply', '--quiet', hash],
+      ['stash', 'push', '--all', '-m', 'x'],
+      ['stash', 'push', '--keep-index'],
+      ['-c', 'alias.s=stash clear', 'stash', 'clear']
+    ]) {
+      expect(() => assertAllowed('git', list), list.join(' ')).toThrow(CommandRefused)
+    }
+  })
+})

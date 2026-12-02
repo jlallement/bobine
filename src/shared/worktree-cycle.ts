@@ -616,3 +616,16 @@ export function requestRef(url: string): string {
   if (github) return `${github[1]}#${github[2]}`
   return url
 }
+
+/** Préfixe d'un worktree mis de côté pour être effacé (fiche 316, revue finale C, F1). */
+export const PURGE_PREFIX = '.bobine-purge-'
+
+/**
+ * Le nom d'origine d'un worktree mis de côté (`.bobine-purge-<nom>-<tirage>` → `<nom>`) ;
+ * `undefined` si le nom ne se relie à rien (revue A de 3 bis, I6).
+ */
+export function asideOrigin(name: string): string | undefined {
+  if (!name.startsWith(PURGE_PREFIX)) return undefined
+  const found = /^(.+)-[^-]+$/.exec(name.slice(PURGE_PREFIX.length))
+  return found?.[1] && !found[1].startsWith('.') ? found[1] : undefined
+}

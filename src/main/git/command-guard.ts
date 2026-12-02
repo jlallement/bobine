@@ -217,7 +217,9 @@ const GIT_COMMANDS: Record<string, Rule> = {
   rm: true,
   show: true,
   'show-ref': true,
-  stash: true,
+  // Fiche 316 (revue B, P4), zéro perte : seulement les formes que l'app emploie. Jamais `clear`
+  // ni `pop` (une remise en conflit garderait ou perdrait l'entrée), ni `drop` d'une autre forme.
+  stash: (rest) => stashForm(rest),
   status: true,
   'symbolic-ref': true,
   'update-ref': true,
@@ -431,4 +433,44 @@ export function hardenedGit(run: Run, isGit: (file: string) => boolean): Run {
     isGit(file) && !(args.length === 1 && args[0] === '--version')
       ? run(file, [...HARDENED, ...args], options)
       : run(file, args, options)
+}
+
+/** Options de `stash push` que l'app emploie ; `-m` prend une valeur. */
+const STASH_PUSH = new Set(['--include-untracked', '-u', '-q', '--quiet'])
+
+/**
+ * Les formes de `git stash` permises (fiche 316) : `push [-u] [-q] [-m <message>] [-- <chemins>]`,
+ * `apply [--index] <hash>`, `drop [-q] stash@{N}`, `list [--format=…]`, `show …` (lecture).
+ */
+function stashForm(rest: readonly string[]): boolean {
+  const [sub, ...args] = rest
+  switch (sub) {
+    case 'push': {
+      for (let i = 0; i < args.length; i++) {
+        const arg = args[i] ?? ''
+        if (arg === '--') return true
+        if (arg === '-m' && i + 1 < args.length) i++
+        else if (!STASH_PUSH.has(arg)) return false
+      }
+      return true
+    }
+    case 'apply': {
+      const hash = args.at(-1) ?? ''
+      const options = args.slice(0, -1)
+      return SHA.test(hash) && options.every((arg) => arg === '--index')
+    }
+    case 'drop': {
+      const ref = args.at(-1) ?? ''
+      const options = args.slice(0, -1)
+      return (
+        /^stash@\{\d+\}$/.test(ref) && options.every((arg) => arg === '-q' || arg === '--quiet')
+      )
+    }
+    case 'list':
+      return args.every((arg) => arg.startsWith('--format='))
+    case 'show':
+      return true
+    default:
+      return false
+  }
 }

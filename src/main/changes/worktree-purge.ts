@@ -13,11 +13,12 @@
  */
 import { lstat, readdir, readFile, realpath, rename } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
+import { asideOrigin, PURGE_PREFIX } from '@shared/worktree-cycle'
 import type { RunResult } from '../simulator/run'
 import { WORKTREES_DIR } from './worktree-folders'
 
-/** Préfixe d'un worktree mis de côté pour être effacé (revue finale C, F1). */
-export const PURGE_PREFIX = '.bobine-purge-'
+// Préfixe et nom d'origine partagés avec Réglages › Données (fiche 316).
+export { PURGE_PREFIX }
 
 type Git = (cwd: string, args: string[]) => Promise<RunResult>
 
@@ -87,8 +88,7 @@ export async function purgeBlock(
 
 /** Le `<nom>` d'origine de `.bobine-purge-<nom>-<tirage>` (`moveAside`) ; `undefined` sinon. */
 function originName(aside: string): string | undefined {
-  const found = /^(.+)-[^-]+$/.exec(basename(aside).slice(PURGE_PREFIX.length))
-  return found?.[1] && !found[1].startsWith('.') ? found[1] : undefined
+  return asideOrigin(basename(aside))
 }
 
 /**

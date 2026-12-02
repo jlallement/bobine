@@ -2,7 +2,7 @@ import { RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { folderName } from '@shared/windows-paths'
-import type { OrphanWorktree } from '@shared/worktree-cycle'
+import { asideOrigin, type OrphanWorktree } from '@shared/worktree-cycle'
 import { ipcErrorText } from '../../ipc-errors'
 import { ConfirmBlock } from '../panel/ConfirmBlock'
 import { useConfirm } from './ConfirmRow'
@@ -286,7 +286,10 @@ function AsideRow({
   return (
     <li className="orphan-row" data-testid="orphans-purge">
       <span className="orphan-main orphan-aside" title={home ?? orphan.path}>
-        <span className="mono orphan-name">{folderName(orphan.path)}</span>
+        {/* Le nom du worktree que l'utilisateur reconnaît ; le nom interne en infobulle. */}
+        <span className="mono orphan-name" title={folderName(orphan.path)}>
+          {asideOrigin(folderName(orphan.path)) ?? folderName(orphan.path)}
+        </span>
         <span className="muted orphan-why">{reason}</span>
       </span>
       {orphan.purgeErasing ? null : home && !orphan.purgeHomeTaken ? (

@@ -415,4 +415,10 @@ se passe est dit.
     `WorktreeBarOutcome`, `useChildrenMerge`, `BranchDialog`, `OrphanWorktrees`.
     **Pas fait** : la règle de la 312 (conflit ou marqueurs) sur « Committer » de la barre et
     « Committer d'abord » attend que la 312 (`commit-check.ts`) soit dans 1.4.
+  - **Barrière de `stash` (P4 de B)** : seules les formes de l'app passent (`push` avec ses
+    options et des chemins après `--`, `apply [--index] <hash>`, `drop [-q] stash@{N}`, `list`,
+    `show`) ; `clear`, `pop`, `save`, `branch`, `store`, `stash` nu sont refusés. « Ouvrir le
+    dossier » mis de côté reste permis en lecture seule (seul « Remettre à sa place » est refusé).
+    La ligne d'un worktree mis de côté montre son nom d'origine, le nom interne en infobulle.
+    Essais `command-guard` (formes permises et refusées), `read-only-guard`, `OrphanWorktrees`.
 
