@@ -1,5 +1,6 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { fireEvent, render, screen } from '@testing-library/react'
+import i18next from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { ScrollDownButton } from './ScrollDownButton'
@@ -54,5 +55,23 @@ describe('« Aller en bas » (fiche 185, P8)', () => {
     expect(button.classList.contains('with-count')).toBe(true)
     rerender(false, replies(1 + 120))
     expect(screen.getByTestId('scroll-to-bottom').textContent).toBe('99+ nouveaux')
+  })
+
+  it('du nouveau depuis la position reprise au lancement (fiche 319) : une pastille, dite', () => {
+    render(
+      <Tooltip.Provider>
+        <ScrollDownButton
+          atBottom={false}
+          items={replies(1)}
+          conversation="c-news"
+          onClick={() => {}}
+          news
+        />
+      </Tooltip.Provider>
+    )
+    expect(screen.getByTestId('scroll-news')).toBeTruthy()
+    expect(screen.getByTestId('scroll-to-bottom').getAttribute('aria-label')).toBe(
+      i18next.t('app.scrollDownSinceLast')
+    )
   })
 })

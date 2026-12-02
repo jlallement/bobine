@@ -33,7 +33,7 @@ const testTimeout = Number.isInteger(timeout) && timeout >= 15_000 ? timeout : 1
 
 /**
  * Deux projets (fiche 043) : « node » pour le main, le preload, le partagé et l'agent factice ;
- * « renderer » (jsdom + Testing Library) pour les composants React. `pnpm coverage` ajoute le
+ * « renderer » (jsdom + Testing Library, pool `vmThreads`, fiche 322) pour les composants React. `pnpm coverage` ajoute le
  * rapport de couverture (texte, et `coverage/` en HTML, ignoré par git).
  */
 export default defineConfig({
@@ -76,6 +76,14 @@ export default defineConfig({
           name: 'renderer',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
+          // Le module jsdom et le code des dépendances chargés une fois par worker, au lieu d'un
+          // processus neuf par fichier (fiche 322) ; chaque fichier a toujours son DOM neuf (un
+          // `new JSDOM` par fichier), son contexte VM et ses modules. Seul `process` (variables
+          // d'environnement, écouteurs) est partagé entre les fichiers d'un même worker : ESLint
+          // l'interdit dans le renderer. Dans ce pool, `window` et `document` ne se remplacent
+          // pas (« Cannot redefine property ») : `vi.stubGlobal('api', …)` pour `window.api`, une
+          // propriété posée sur `document` pour le reste.
+          pool: 'vmThreads',
           // La feuille de style de l'app, lisible par `?raw` (cascade des règles d'une carte,
           // fiche 124), et celle du tour de table (formes courtes en saisie étroite, fiche 285) ;
           // celles des petits détails (« réduire les animations », fiche 306) ; celle de « Mon

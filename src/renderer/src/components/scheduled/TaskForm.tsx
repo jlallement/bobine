@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProfileSummary } from '@shared/agent'
 import {
@@ -106,6 +106,7 @@ export function TaskForm({
   const [openedAt] = useState(() => Date.now())
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value })
   const hours = Number(d.hours)
+  const atErrorId = useId()
   const pastDate = d.kind === 'once' && (parseLocalDateTime(d.at)?.getTime() ?? 0) <= openedAt
   const perDay =
     d.kind === 'interval' && Number.isInteger(hours) && hours >= 1
@@ -224,9 +225,20 @@ export function TaskForm({
               className="field-input"
               value={d.at}
               onChange={(e) => set('at', e.target.value)}
+              aria-invalid={pastDate || undefined}
+              aria-describedby={pastDate ? atErrorId : undefined}
               data-testid="scheduled-at"
             />
-            {pastDate && <span className="field-error">{t('scheduled.form.pastDate')}</span>}
+            {pastDate && (
+              <span
+                className="field-error"
+                role="alert"
+                id={atErrorId}
+                data-testid="scheduled-at-error"
+              >
+                {t('scheduled.form.pastDate')}
+              </span>
+            )}
           </label>
         ) : d.kind === 'interval' ? (
           <label className="form-field">

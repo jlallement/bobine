@@ -76,7 +76,9 @@ Fil de 50 Mo (diffs de 20 Kio) : ouverture 249 ms, tâche la plus longue 108 ms.
 
 Limites connues : ouvrir la recherche dans un fil de 5 000 éléments, ou aller par le sommaire à
 son tout premier message, rend tout le fil d'un coup (≈ 2 s, comme l'ouverture d'avant). Ce sont
-des gestes explicites ; à reprendre si l'essai réel le montre gênant.
+des gestes explicites ; à reprendre si l'essai réel le montre gênant. **Mis à jour le 2026-12-02
+(fiche 319)** : le sommaire rend désormais une tranche autour du message visé, au-dessus comme en
+dessous de ce qui est rendu ; seule la recherche rend encore tout le fil.
 
 ## Journal
 

@@ -65,6 +65,7 @@ import { setupUsageJournal, USAGE_DB_FILE } from './usage/setup'
 import { buildMenuTemplate, zoomInterface } from './menu'
 import { appMenu } from './app-menu'
 import { Presentation } from './presentation'
+import { animatedImagesPaused, watchAnimatedImages } from './animated-images'
 import { followFullScreen, hideSystemFullScreenItem } from './full-screen-menu'
 import { setupMcpSettings } from './agent-config/mcp-oauth-setup'
 import { ApprovalRulesSettings } from './agent-config/approval-rules-settings'
@@ -565,6 +566,9 @@ async function start(): Promise<void> {
     refreshMenu()
     send('app:presentationChanged', active)
   })
+  watchAnimatedImages(systemPreferences, process.platform, (paused) =>
+    send('app:animatedImagesChanged', paused)
+  )
 
   // Conversations filles (fiche 097) : créées après le gestionnaire, dont elles ont besoin.
   let children: ChildConversations | undefined = undefined
@@ -863,6 +867,7 @@ async function start(): Promise<void> {
         fonts: fontLister(fontSource(process.platform)),
         menu,
         presentation: { active: () => presentation.active, set: (on) => presentation.set(on) },
+        animatedImagesPaused: () => animatedImagesPaused(systemPreferences),
         space: (next) => {
           if (next === space) return
           space = next

@@ -64,3 +64,33 @@ export function waitWhileLocked(
     check()
   })
 }
+
+/** Écritures retenues par fichier de verrou, dans l'ordre où elles sont arrivées. */
+const heldWrites = new Map<string, (() => void)[]>()
+
+/**
+ * Verrou des coûts tardifs (`--cout-bob-verrou <fichier>`, fiche 322) : `write` part tout de
+ * suite si le fichier n'existe pas, sinon dès qu'il disparaît. Les écritures retenues partent dans
+ * l'ordre où elles sont arrivées : un coût cumulé plus ancien n'écrase jamais un plus récent.
+ * L'essai décide ainsi du moment où un coût « tardif » arrive, au lieu de parier sur une durée.
+ */
+export function whenUnlocked(
+  lockFile: string,
+  write: () => void,
+  pollMs = TURN_LOCK_POLL_MS
+): void {
+  const queue = heldWrites.get(lockFile)
+  if (queue) {
+    queue.push(write)
+    return
+  }
+  if (!existsSync(lockFile)) return write()
+  heldWrites.set(lockFile, [write])
+  const check = () => {
+    if (existsSync(lockFile)) return void setTimeout(check, pollMs)
+    const held = heldWrites.get(lockFile) ?? []
+    heldWrites.delete(lockFile)
+    for (const next of held) next()
+  }
+  setTimeout(check, pollMs)
+}

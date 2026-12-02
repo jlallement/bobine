@@ -17,7 +17,7 @@ import {
   FileText,
   Split
 } from 'lucide-react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { planVersions } from '@shared/plan-doc'
 import { groupTools, type ThreadEntry } from '@shared/tool-groups'
 import { noticeText, type TranscriptItem } from '@shared/transcript'
@@ -69,7 +69,7 @@ import { isComposing } from '../../ime'
 
 /** Avis de l'app qui renvoient au journal (fiche 194) : un lien « Afficher le journal ». */
 const SHOW_LOG_NOTICES: ReadonlySet<string> = new Set(['appTools.serverDown'])
-import { useEntryWindow } from './useEntryWindow'
+import { useEntryWindow, useSliceSignals, type RevealRequest } from './useEntryWindow'
 import { FindQueryContext } from './CappedText'
 import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
 import { requestSettings } from '../../open-settings'
@@ -128,7 +128,10 @@ export function Transcript({
   usage,
   streaming = false,
   findQuery,
-  reveal
+  reveal,
+  around,
+  toEnd,
+  onBounded
 }: {
   items: TranscriptItem[]
   /** Sortie des commandes, par terminal. */
@@ -165,7 +168,16 @@ export function Transcript({
    */
   findQuery?: string | undefined
   /** Élément pas encore rendu à rendre et à montrer (sommaire, fiche 193). */
-  reveal?: number | undefined
+  reveal?: RevealRequest | undefined
+  /**
+   * Élément sur lequel le fil s'ouvre, au lieu de sa fin (position de lecture reprise au lancement,
+   * fiche 319) : seulement à l'ouverture ; le fil est remis à sa place par la reprise.
+   */
+  around?: number | undefined
+  /** Demandes du bas (un compteur) : une tranche bornée en bas passe à la dernière page (fiche 319). */
+  toEnd?: number
+  /** La tranche rendue s'arrête avant la fin du fil (repère du bas) : dit à l'app (fiche 319). */
+  onBounded?: (bounded: boolean) => void
 }) {
   // Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
   // rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
@@ -257,23 +269,20 @@ export function Transcript({
   const arrivals = useArrivals(items, streaming)
   // Outils regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée ; la narration
   // courte entre deux outils y entre (fiche 313), jamais une réponse encadrée d'un tour de table.
-  const entries = groupTools(
-    shown,
-    (item) => planAt.has(item.id) || replaced.has(item.id) || roundtables.framed(item.id),
-    { live: streaming }
-  )
+  const standalone = (item: TranscriptItem) =>
+    planAt.has(item.id) || replaced.has(item.id) || roundtables.framed(item.id)
+  const entries = groupTools(shown, standalone, { live: streaming })
   // Groupe en cours : le dernier du fil, pendant le tour (ligne du groupe, fiche 313).
   const liveGroup = entries.findLast((entry) => entry.kind === 'tools')?.key
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
-  const { start, sentinel } = useEntryWindow(entries, entryId, {
+  const { start, end, sentinel, sentinelBelow } = useEntryWindow(entries, entryId, {
     complete: findQuery !== undefined,
-    reveal
+    reveal,
+    around,
+    toEnd
   })
   const thread = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (reveal === undefined) return
-    thread.current?.querySelector(`[data-item-id="${reveal}"]`)?.scrollIntoView({ block: 'start' })
-  }, [reveal])
+  useSliceSignals(thread, reveal, end < entries.length, onBounded)
   // Carte « Sous-tâches » au dernier lancement d'une fille (fiche 097) ; filles lancées par l'agent,
   // dont les comptes rendus partiront à son réveil.
   const lastLaunch = items.findLast(
@@ -434,11 +443,14 @@ export function Transcript({
           <WorkLayoutContext.Provider value={layout}>
             <div className="thread" data-testid="thread" ref={thread}>
               {start > 0 && <div ref={sentinel} className="thread-older" aria-hidden />}
-              {entries.slice(start).map((entry) => (
+              {entries.slice(start, end).map((entry) => (
                 <ItemBoundary key={entryKey(entry)} kind={entryKind(entry)}>
                   {renderEntry(entry)}
                 </ItemBoundary>
               ))}
+              {end < entries.length && (
+                <div ref={sentinelBelow} className="thread-older thread-newer" aria-hidden />
+              )}
             </div>
           </WorkLayoutContext.Provider>
         </FindQueryContext.Provider>

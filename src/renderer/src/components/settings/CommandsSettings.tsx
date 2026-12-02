@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   ARGUMENTS_PLACEHOLDER,
   PROJECT_COMMANDS_DIR,
@@ -41,6 +41,8 @@ export function CommandsSettings({
   const confirm = useConfirm()
   const name = draft?.name.trim().toLowerCase() ?? ''
   const nameOk = USER_COMMAND_NAME.test(name)
+  const ruleId = useId()
+  const takenId = useId()
   const taken = !!draft && name !== draft.previousName && commands.some((c) => c.name === name)
   const canSave = !!draft && nameOk && !taken && draft.prompt.trim().length > 0
 
@@ -146,14 +148,30 @@ export function CommandsSettings({
               value={draft.name}
               placeholder={t('settings.commands.form.namePlaceholder')}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              aria-invalid={(!!draft.name && !nameOk) || taken || undefined}
+              aria-describedby={draft.name && !nameOk ? ruleId : taken ? takenId : undefined}
               data-testid="command-name"
             />
           </label>
           {draft.name && !nameOk && (
-            <p className="settings-row-hint">{t('settings.commands.form.nameRule')}</p>
+            <p
+              className="settings-row-hint"
+              role="alert"
+              id={ruleId}
+              data-testid="command-name-rule"
+            >
+              {t('settings.commands.form.nameRule')}
+            </p>
           )}
           {taken && (
-            <p className="settings-row-hint">{t('settings.commands.form.taken', { name })}</p>
+            <p
+              className="settings-row-hint"
+              role="alert"
+              id={takenId}
+              data-testid="command-name-taken"
+            >
+              {t('settings.commands.form.taken', { name })}
+            </p>
           )}
           <label>
             <span>{t('settings.commands.form.description')}</span>

@@ -27,8 +27,9 @@ const BUDGET = {
   /** Tâche la plus longue pendant le streaming du bloc de code, sur ce fil. */
   streamTaskMs: 400,
   /**
-   * Sommaire vers le premier message, tout le fil rendu d'un coup (avant : 17 s figées, une mise en
-   * page forcée par ligne d'outil de fichier ; 60 s et plus sous charge).
+   * Sommaire vers le premier message (avant : 17 s figées, une mise en page forcée par ligne
+   * d'outil de fichier ; 60 s et plus sous charge). Depuis la fiche 319, une tranche autour de lui
+   * seulement, plus tout le fil d'un coup.
    */
   revealFirstMs: 5000
 }
@@ -174,7 +175,8 @@ const FIRST_RENDERED = `!!${THREAD}.querySelector('[data-item-id="1"]')`
 
 /**
  * Long fil ouvert par la fin (fiche 193) : les précédents se rendent en remontant sans déplacer
- * ce qu'on lit ; le sommaire, la recherche et « Aller en bas » voient tout le fil.
+ * ce qu'on lit ; la recherche voit tout le fil ; le sommaire rend une tranche autour du message
+ * visé (fiche 319), et « Aller en bas » revient à la dernière page.
  */
 async function longThreadWindow(ui) {
   const anchor = await ui.ev(
@@ -237,7 +239,7 @@ async function longThreadWindow(ui) {
     60_000
   )
   const revealMs = Date.now() - revealStart
-  console.log(`    sommaire vers le premier message (tout le fil rendu) : ${revealMs} ms`)
+  console.log(`    sommaire vers le premier message (une tranche autour de lui) : ${revealMs} ms`)
   check(
     revealMs < BUDGET.revealFirstMs,
     `sommaire : premier message rendu et amené à l’écran en < ${BUDGET.revealFirstMs} ms`

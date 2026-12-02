@@ -69,6 +69,9 @@ Cas prévus ailleurs, inchangés :
   agent, comme quand on la choisit.
 - Dossier de la conversation rouverte disparu : elle s'affiche, avec l'avis « Dossier de travail
   introuvable : … » dans le fil, comme quand on la choisit ; pas de plantage.
+  **Remplacé par la fiche 319 (2026-12-01)** : elle n'est plus rouverte ; l'accueil s'ouvre avec
+  l'avis « “Titre” n'a pas été rouverte : son dossier … est introuvable », et elle reste retenue
+  pour le lancement suivant (disque monté plus tard).
 - Connexion perdue (clé illisible, Bob déconnecté) : Bob refuse aussi la réouverture
   (`session/load` → `-32000`, `docs/acp.md`, fiche 200) ; la carte « Connexion requise » s'affiche
   dans la conversation rouverte **dès le lancement**, sans attendre de message ; la clé ressaisie,
@@ -94,6 +97,7 @@ ouverte à côté (vue côte à côte, fiche 036) n'est pas rouverte.
       nouvelle conversation avec.
 - [x] Dossier de la rouverte disparu : avis, pas de plantage. Connexion perdue : carte de connexion
       dans la rouverte dès le lancement.
+      (Dossier disparu : remplacé par la fiche 319, voir plus haut.)
 - [x] Test unitaire qui échoue sans le correctif ; e2e contre l'agent factice (quitter en plein
       tour, relancer).
 
@@ -171,3 +175,7 @@ ouverte à côté (vue côte à côte, fiche 036) n'est pas rouverte.
   (`pagehide`). Preuve : `drafts.test.ts`, deux essais qui échouent sans le correctif ; `reprise`
   vérifie aussi la saisie vide à la relance, mais dépend du minutage (sans le correctif, échec
   3 fois sur 3 puis une réussite) : la preuve qui ne dépend pas du minutage est l'essai unitaire.
+- 2026-12-01 — Fiche 319 (X1 de la 1.4) : dossier de la conversation retenue disparu → nouvelle
+  conversation (l'accueil) au lancement, au lieu de la rouvrir avec l'avis « Dossier de travail
+  introuvable » (`folderGone`, `shown-at-launch.ts`) ; la conversation reste dans l'historique.
+  Elle revient aussi à sa position de lecture, panneau compris (voir la fiche 319).

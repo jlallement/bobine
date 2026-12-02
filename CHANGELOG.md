@@ -7,6 +7,17 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Amélioré
 
 - Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes (une phrase d’au plus 100 caractères) et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
+- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
+  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
+  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
+  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
+  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
+
+### Nouveautés
+
+- **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
+  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
+  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
 
 ### Corrections
 
@@ -801,6 +812,7 @@ préversions de la 1.2. L’essentiel :
 - Conversation ouverte à côté : la recherche de fichiers après `@` aboutit même pendant que cette
   conversation écrit sa réponse.
 - Fermer Bobine est plus rapide : seules les conversations modifiées sont réécrites sur le disque.
+
 ### Nouveautés
 
 - macOS 15 Sequoia ou plus récent est désormais requis : c’est le plus ancien macOS sur lequel
@@ -837,6 +849,7 @@ préversions de la 1.2. L’essentiel :
 - « Toute mon activité… », au pied du détail de la consommation, ressemble enfin à un lien.
 - Un groupe d’outils arrêté montre tous ses états : « ✕ 1 échec · ⊘ 1 interrompu » au lieu du
   seul échec.
+
 ### Nouveautés
 
 - Le message de commit proposé par « Committer » (vue Git, « Committer d’abord ») est rédigé par

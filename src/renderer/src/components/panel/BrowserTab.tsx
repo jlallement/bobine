@@ -315,7 +315,11 @@ export function BrowserTab({
       </form>
       {state?.device && <DeviceBar state={state} report={reportDevice} refused={deviceRefused} />}
       {annotating && <AnnotateHint />}
-      {error && <div className="browser-error">{error}</div>}
+      {error && (
+        <div className="browser-error" role="alert" data-testid="browser-error">
+          {error}
+        </div>
+      )}
       {download && (
         <DownloadNotice
           download={download}

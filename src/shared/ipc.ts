@@ -138,6 +138,8 @@ export interface IpcInvokeContract
   'app:fonts': { args: []; result: InstalledFonts }
   /** Mode présentation actif (fiche 159) ; jamais enregistré. */
   'app:presentation': { args: []; result: boolean }
+  /** Images animées en pause, réglage du système (fiche 321). */
+  'app:animatedImagesPaused': { args: []; result: boolean }
   'app:setPresentation': { args: [active: boolean]; result: undefined }
   /** Espace affiché (fiche 224) : le menu désactive ce qui n'y a pas cours (⌘P, ⇧⌘Y, fiche 271). */
   'app:setSpace': { args: [space: 'code' | 'discussion']; result: undefined }
@@ -842,6 +844,8 @@ export interface IpcEventContract {
   'app:language': Language
   /** Mode présentation changé, par le menu ou les Réglages (fiche 159). */
   'app:presentationChanged': boolean
+  /** Réglage « images animées » du système changé (fiche 321, macOS). */
+  'app:animatedImagesChanged': boolean
   /** « Nouveautés » de la fenêtre À propos : ouvrir Réglages › À propos (fiche 116). */
   'app:showChangelog': null
   /** Avis de l'app changés (fiche 194). */
@@ -876,6 +880,7 @@ export const IPC_CHANNELS = [
   'app:getInfo',
   'app:fonts',
   'app:presentation',
+  'app:animatedImagesPaused',
   'app:setPresentation',
   'app:setSpace',
   'about:technicalInfo',

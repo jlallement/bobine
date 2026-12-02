@@ -3,10 +3,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 /** Familles d'une pile CSS, sans guillemets. */
 const families = (css: string) => css.split(',').map((f) => f.trim().replace(/^"|"$/g, ''))
 
+/**
+ * `document.fonts` donné par l'essai : jsdom n'en a pas. Posé sur le `document` de l'essai, pas à
+ * la place du `document` (non reconfigurable dans le pool `vmThreads`, fiche 322), et retiré après.
+ */
+const stubFonts = (fonts: { load: (font: string, text: string) => Promise<unknown> }) =>
+  Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+
 describe('police du terminal (fiche 201)', () => {
   afterEach(() => {
     vi.useRealTimers()
-    vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, 'fonts')
     vi.resetModules()
   })
 
@@ -29,7 +36,7 @@ describe('police du terminal (fiche 201)', () => {
 
   it('charge la police des icônes une seule fois, avec une icône', async () => {
     const load = vi.fn(() => Promise.resolve([]))
-    vi.stubGlobal('document', { fonts: { load } })
+    stubFonts({ load })
     const { loadTerminalSymbols, terminalSymbolsSettled } = await import('./appearance')
     expect(terminalSymbolsSettled()).toBe(false)
     await Promise.all([loadTerminalSymbols(), loadTerminalSymbols()])
@@ -39,7 +46,7 @@ describe('police du terminal (fiche 201)', () => {
   })
 
   it('police illisible : ne rejette pas, le terminal s’ouvre quand même', async () => {
-    vi.stubGlobal('document', { fonts: { load: () => Promise.reject(new Error('corrompue')) } })
+    stubFonts({ load: () => Promise.reject(new Error('corrompue')) })
     const { loadTerminalSymbols, terminalSymbolsSettled } = await import('./appearance')
     await expect(loadTerminalSymbols()).resolves.toBeUndefined()
     expect(terminalSymbolsSettled()).toBe(true)
@@ -47,7 +54,7 @@ describe('police du terminal (fiche 201)', () => {
 
   it('chargement qui traîne : rend la main au bout du délai', async () => {
     vi.useFakeTimers()
-    vi.stubGlobal('document', { fonts: { load: () => new Promise(() => undefined) } })
+    stubFonts({ load: () => new Promise(() => undefined) })
     const { loadTerminalSymbols, terminalSymbolsSettled } = await import('./appearance')
     const done = loadTerminalSymbols(100)
     await vi.advanceTimersByTimeAsync(100)

@@ -155,3 +155,10 @@ Aucune nouvelle dépendance.
   suites et le sombre pour celles déclarées `dark` ; le sombre partout quand un fichier de thème ou
   de style est touché, la nuit et avec `--if-needed` ; `--themes both|light|dark` (`--light`,
   `--dark` restent). `--jobs` par défaut : un pour 3 cœurs, au plus 5, et 3 en CI.
+- 2026-12-02 — **Shell du terminal isolé** : le terminal intégré lançait le vrai shell de
+  connexion de l'utilisateur ; la question de mise à jour d'oh-my-zsh avalait la première frappe
+  (`sleep 30` → `leep 30`), et `session` tombait sur n'importe quel code. `NEUTRAL_ENV` pose
+  `ZDOTDIR` vers un dossier d'essai (`.zshrc` vide), zsh du système à la place d'un autre shell,
+  sinon bash `--noprofile --norc` ; `DISABLE_AUTO_UPDATE` et `DISABLE_UPDATE_PROMPT` en filet
+  (`e2e/shell-isolation.mjs`, essai `scripts/e2e-shell-isolation.test.mjs`). `HOME` n'est pas
+  touché ; l'app ne lit aucune de ces variables.

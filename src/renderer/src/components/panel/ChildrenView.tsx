@@ -49,7 +49,11 @@ export function ChildrenView({
   const merging = useChildrenMerge(merge?.motherId, merge?.actions, rows, merge?.items ?? NO_ITEMS)
   return (
     <div className="children-view" data-testid="children-view">
-      {error && <div className="browser-error">{error}</div>}
+      {error && (
+        <div className="browser-error" role="alert">
+          {error}
+        </div>
+      )}
       {rows.map((row) => (
         <ChildWorktree
           key={row.child.id}

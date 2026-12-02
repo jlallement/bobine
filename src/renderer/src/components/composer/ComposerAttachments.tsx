@@ -6,6 +6,7 @@ import { ContextIcon } from './ContextIcon'
 import { ImageAnnotator } from './ImageAnnotator'
 import { ExcludedConfirm } from './ExcludedConfirm'
 import { PastedTextDialog, PastedTextLabel } from './PastedText'
+import { StillImage } from '../common/StillImage'
 
 /**
  * Pièces jointes du message en cours, au-dessus de la zone de saisie (sorti de `Composer`, fiche
@@ -57,7 +58,11 @@ export function ComposerAttachments({
                   aria-label={t('composer.attachment.annotate', { name: item.name })}
                   data-testid="attachment-annotate"
                 >
-                  <img src={`data:${item.mimeType};base64,${item.data}`} alt={item.name} />
+                  <StillImage
+                    src={`data:${item.mimeType};base64,${item.data}`}
+                    mimeTypeOrName={item.mimeType}
+                    alt={item.name}
+                  />
                 </button>
               ) : item.kind === 'text' ? (
                 <button

@@ -8,19 +8,23 @@ import { Tip } from '../common/Menus'
 
 /**
  * « Aller en bas », quand le fil n'y est pas ; avec le nombre de blocs arrivés depuis qu'on l'a
- * remonté (fiche 185, P8).
+ * remonté (fiche 185, P8), ou une pastille quand le fil rouvert au lancement a reçu des éléments
+ * depuis la position retenue (`news`, fiche 319 : avis de la relance, compte rendu, suite).
  */
 export function ScrollDownButton({
   atBottom,
   items,
   conversation,
-  onClick
+  onClick,
+  news = false
 }: {
   atBottom: boolean
   /** Fil : les réponses de l'agent qui arrivent pendant qu'on relit plus haut sont comptées. */
   items: readonly TranscriptItem[]
   conversation: string | null
   onClick: () => void
+  /** Du nouveau plus bas depuis la position reprise au lancement (fiche 319). */
+  news?: boolean
 }) {
   const { t } = useTranslation()
   // Compté seulement fil remonté, et par morceaux : seul ce qui s'est ajouté est parcouru.
@@ -35,7 +39,9 @@ export function ScrollDownButton({
       ? t('app.scrollDownMany')
       : unseen > 0
         ? t('app.scrollDownNew', { count: unseen })
-        : t('app.scrollDown')
+        : news
+          ? t('app.scrollDownSinceLast')
+          : t('app.scrollDown')
   return (
     <>
       {/* Annoncé aux lecteurs d'écran à chaque nouveau compte (fiche 185, P8). */}
@@ -51,6 +57,9 @@ export function ScrollDownButton({
         >
           <ArrowDown size={16} />
           {unseen > 0 && name}
+          {unseen === 0 && news && (
+            <span className="scroll-news-dot" aria-hidden data-testid="scroll-news" />
+          )}
         </button>
       </Tip>
     </>
