@@ -130,6 +130,12 @@ export function GitView({
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
   const { appeared, markSeen } = useSeen(files, !!turnName, turnEndRead)
+  // Coché à la main : relu, il n'est plus « apparu depuis » (R9). Les gestes groupés ne cochent
+  // jamais un « apparu » : pour eux, rien ne change.
+  const checkRead = (paths: readonly string[], on: boolean) => {
+    check(paths, on)
+    if (on) markSeen(paths)
+  }
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
   useStepFollowsRepo(repoAt, step, setStep)
@@ -311,7 +317,7 @@ export function GitView({
             sections={sections}
             mode={mode}
             checked={checked}
-            onCheck={check}
+            onCheck={checkRead}
             folded={folded}
             onFold={(key) => setFoldChoice((all) => ({ ...all, [key]: !folded.has(key) }))}
             truncated={truncated}

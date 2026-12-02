@@ -361,6 +361,7 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
   it('un fichier écrit après la fin du tour, lu par « Actualiser » : « apparu depuis » (quatrième revue, R7)', () => {
     const before = [f('a.txt')]
     const { rerenderWith } = setup({ git: repo(before) })
+    rerenderWith(repo(before), true)
     rerenderWith(repo([...before, f('tour.txt', 'untracked')]), true)
     // La liste lue pour la fin du tour (jeton 1) arrive quand la vue tient encore le tour pour en
     // cours (l'état E1 du dépôt n'est pas encore relu), puis le tour est dit fini.
@@ -372,6 +373,31 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     fireEvent.click(screen.getByTestId('git-check-shown'))
     expect(box('tmp/brouillon.txt').checked).toBe(false)
     expect(box('tour.txt').checked).toBe(true)
+  })
+
+  it('un « apparu » le reste à travers un tour ; coché à la main, il ne l’est plus (cinquième revue, R9)', () => {
+    const before = [f('a.txt')]
+    const { rerenderWith } = setup({ git: repo(before) })
+    // Écrit pendant la relecture : « apparu depuis ».
+    const withDraft = [...before, f('tmp/brouillon.txt', 'untracked')]
+    rerenderWith(repo(withDraft))
+    expect(within(row('tmp/brouillon.txt')).getByTestId('git-appeared')).toBeTruthy()
+    // Un nouveau tour, ses écritures, sa fin et la liste lue pour elle (jeton 1).
+    rerenderWith(repo(withDraft), true)
+    const after = [...withDraft, f('tour.txt', 'untracked')]
+    rerenderWith(repo(after), true)
+    rerenderWith(repo(after), false)
+    rerenderWith(repo(after), false, 1)
+    expect(screen.getAllByTestId('git-appeared').map((e) => e.closest('li')?.dataset.path)).toEqual(
+      ['tmp/brouillon.txt']
+    )
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('tour.txt').checked).toBe(true)
+    expect(box('tmp/brouillon.txt').checked).toBe(false)
+    // Coché à la main : relu.
+    fireEvent.click(box('tmp/brouillon.txt'))
+    expect(box('tmp/brouillon.txt').checked).toBe(true)
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
   })
 
   it('tout coché, même à la main : « Tout décocher » (troisième revue, R2)', () => {

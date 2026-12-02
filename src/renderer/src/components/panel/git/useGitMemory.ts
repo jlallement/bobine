@@ -17,19 +17,29 @@ import { IDLE } from './usePush'
  * le commit ; ce qui est listé pendant le tour et à sa fin est vu. Quatrième revue, R7 : après la
  * fin, seule la liste lue *pour* la fin du tour de la conversation (`turnEndRead`, un jeton, pas
  * une durée) est vue, avec les dernières écritures du tour ; toute autre lecture (« Actualiser »,
- * plus tard) ne marque rien : un fichier écrit après le tour est « apparu depuis ».
+ * plus tard) ne marque rien : un fichier écrit après le tour est « apparu depuis ». Cinquième
+ * revue, R9 : un fichier déjà « apparu » quand le tour commence le reste (`held`), pendant le tour
+ * et à sa fin, jusqu'au commit ou jusqu'à ce qu'on le coche à la main (`markSeen`).
  */
 export function useSeen(files: readonly GitFileChange[], running: boolean, turnEndRead: number) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(files.map((f) => f.path)))
-  const [turn, setTurn] = useState({ running, token: turnEndRead })
+  const [turn, setTurn] = useState<{
+    running: boolean
+    token: number
+    held: ReadonlySet<string>
+  }>({ running, token: turnEndRead, held: new Set() })
   let absorb = running
+  let held = turn.held
   if (turn.running !== running || turn.token !== turnEndRead) {
-    setTurn({ running, token: turnEndRead })
+    // Un tour commence : ce qui est « apparu » à cet instant le reste (R9).
+    if (running && !turn.running) held = appearedSince(files, seen)
+    setTurn({ running, token: turnEndRead, held })
     absorb = true
   }
   const markSeen = (paths: readonly string[]) => setSeen((before) => new Set([...before, ...paths]))
   // Ajusté pendant le rendu (pas dans un effet), seulement s'il manque quelque chose.
-  if (absorb && files.some((f) => !seen.has(f.path))) markSeen(files.map((f) => f.path))
+  const owned = files.filter((f) => !seen.has(f.path) && !held.has(f.path))
+  if (absorb && owned.length > 0) markSeen(owned.map((f) => f.path))
   const appeared = useMemo(() => appearedSince(files, seen), [files, seen])
   return { appeared, markSeen }
 }

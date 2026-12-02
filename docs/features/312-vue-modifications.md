@@ -341,6 +341,10 @@ ADR, CHANGELOG.
     `remote.<r>.push` avec `+`, `push.default=matching`, `remote.<r>.mirror`, `pushDefault`,
     `pushRemote` ; les commandes proposées jouées contre le distant ; invariant : aucune référence
     distante ne recule ni ne disparaît), `safePushRefspecs` ; rouge avant le correctif.
+- 2026-12-02, cinquième revue (en direct, `f6c49d11`) : R7, R8 validés ; R9. Un fichier déjà
+  « apparu » quand un tour commence le reste, pendant le tour et à sa fin (`useSeen`, `held`),
+  hors des gestes groupés ; il ne perd son repère qu'au commit, ou coché à la main (relu). Essai
+  rouge avec l'ancien `useSeen`.
 
 ### Écarts au plan et aux maquettes
 
