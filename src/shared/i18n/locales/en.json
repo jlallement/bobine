@@ -253,6 +253,7 @@
       "chooseModel": "Choose a model first (Return)"
     },
     "failedToStart": "The agent couldn’t start.",
+    "startingReason": "The agent is starting: you can change this once it is ready.",
     "restart": "Restart",
     "pasted": {
       "size_one": "{{count}} line, {{chars}} characters",

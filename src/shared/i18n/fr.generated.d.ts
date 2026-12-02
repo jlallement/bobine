@@ -283,6 +283,7 @@ export type FrResources = {
       readonly chooseModel: 'Choisir d’abord un modèle (Entrée)'
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
+    readonly startingReason: 'L’agent démarre : ce réglage se choisit dès qu’il est prêt.'
     readonly restart: 'Relancer'
     readonly pasted: {
       readonly size_one: '{{count}} ligne, {{chars}} caractères'

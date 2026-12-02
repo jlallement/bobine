@@ -281,6 +281,7 @@
       "chooseModel": "Choisir d’abord un modèle (Entrée)"
     },
     "failedToStart": "L’agent n’a pas pu démarrer.",
+    "startingReason": "L’agent démarre : ce réglage se choisit dès qu’il est prêt.",
     "restart": "Relancer",
     "pasted": {
       "size_one": "{{count}} ligne, {{chars}} caractères",
