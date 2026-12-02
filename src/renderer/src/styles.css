@@ -11315,6 +11315,14 @@ html.about-page body {
   text-overflow: ellipsis;
 }
 /* En-tête étroit : la fiole seule ; le texte reste lu (infobulle, lecteurs d'écran). */
+/* En-tête étroit (640 px, revue UI de la chasse 1.4) : une branche n'y garde que « · branche »,
+   son origine passe dans l'infobulle de la marque ; la barre latérale y ramène. */
+@container main-header (max-width: 480px) {
+  .main-title-origin.branch-origin {
+    display: none;
+  }
+}
+
 @container main-header (max-width: 760px) {
   .temporary-chip {
     width: 30px;

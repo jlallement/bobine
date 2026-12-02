@@ -962,7 +962,8 @@
     "from": "↳ depuis « {{title}} »",
     "fromTitle": "Afficher la conversation d’origine",
     "branchFrom": "↳ branche de « {{title}} »",
-    "branchFromTitle": "Afficher la conversation d’origine"
+    "branchFromTitle": "Afficher la conversation d’origine",
+    "branchMarkTitle": "Branche de « {{title}} »"
   },
   "conversationMenu": {
     "unpin": "Désépingler",

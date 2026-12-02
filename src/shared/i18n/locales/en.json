@@ -907,7 +907,8 @@
     "from": "↳ from “{{title}}”",
     "fromTitle": "Show the source conversation",
     "branchFrom": "↳ branch of “{{title}}”",
-    "branchFromTitle": "Show the original conversation"
+    "branchFromTitle": "Show the original conversation",
+    "branchMarkTitle": "Branch of “{{title}}”"
   },
   "conversationMenu": {
     "unpin": "Unpin",

@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
 import { ConversationTitle, TitleOrigin } from './ConversationTitle'
+import styles from '../../styles.css?raw'
 
 /**
  * Titre de la conversation dans l'en-tête (fiches 049, 117, 131) : remplace les vérifications de
@@ -173,6 +174,13 @@ describe('titre d’une branche dans l’en-tête (chasse 1.4, n° 10)', () => {
     const title = screen.getByTestId('title-menu')
     expect(title.querySelector('.main-title-text')?.textContent).toBe('Corriger le parseur')
     expect(screen.getByTestId('title-branch-mark').textContent).toBe('· branche')
+    // En-tête étroit (640 px) : l'origine n'est plus écrite, la marque la dit dans son infobulle.
+    expect(screen.getByTestId('title-branch-mark').title).toBe(
+      i18next.t('conversationTitle.branchMarkTitle', { title: 'Corriger le parseur' })
+    )
+    expect(styles).toMatch(
+      /@container main-header \(max-width: 480px\) \{\s*\.main-title-origin\.branch-origin \{\s*display: none;/
+    )
   })
 
   it('l’origine ne redit pas « branche » quand le titre le dit déjà', () => {

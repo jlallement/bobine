@@ -52,7 +52,7 @@ export function ConversationTitle({
     // (`pointer-events: none` sur le body) une fois la boîte refermée.
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger className="main-title no-drag" data-testid="title-menu">
-        <TitleText title={conversation.title} branch={!!conversation.branchedFrom} />
+        <TitleText title={conversation.title} origin={conversation.branchedFrom?.title} />
         <ChevronDown size={14} className="main-title-chevron" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
@@ -134,14 +134,14 @@ export function BranchOrigin({
     : t('conversationTitle.branchFrom', values)
   if (!current) {
     return (
-      <span className="main-title-origin" data-testid="title-branch-origin">
+      <span className="main-title-origin branch-origin" data-testid="title-branch-origin">
         {label}
       </span>
     )
   }
   return (
     <button
-      className="main-title-origin no-drag"
+      className="main-title-origin branch-origin no-drag"
       title={t('conversationTitle.branchFromTitle')}
       onClick={() => onSelect(current.id)}
       data-testid="title-branch-origin"
@@ -153,17 +153,23 @@ export function BranchOrigin({
 
 /**
  * Titre de la barre : celui d'une branche garde sa marque « · branche » entière, le reste se coupe
- * avant elle (revue UI, chasse 1.4, n° 10 : deux titres presque identiques dans la barre).
+ * avant elle (revue UI, chasse 1.4, n° 10 : deux titres presque identiques dans la barre). La marque
+ * dit d'où vient la branche dans son infobulle : en-tête étroit, l'origine n'y est plus écrite.
  */
-function TitleText({ title, branch }: { title: string; branch: boolean }) {
+function TitleText({ title, origin }: { title: string; origin?: string }) {
   const { t } = useTranslation()
   const suffix = t('conversations.branchSuffix')
-  const base = branch ? branchBase(title, suffix) : title
-  if (base === title) return <span className="main-title-text">{title}</span>
+  const base = origin === undefined ? title : branchBase(title, suffix)
+  if (base === title || origin === undefined)
+    return <span className="main-title-text">{title}</span>
   return (
     <>
       <span className="main-title-text">{base}</span>
-      <span className="main-title-mark" data-testid="title-branch-mark">
+      <span
+        className="main-title-mark"
+        title={t('conversationTitle.branchMarkTitle', { title: origin })}
+        data-testid="title-branch-mark"
+      >
         · {title.slice(base.length + 3)}
       </span>
     </>

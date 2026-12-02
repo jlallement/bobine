@@ -949,6 +949,7 @@ export type FrResources = {
     readonly fromTitle: 'Afficher la conversation d’origine'
     readonly branchFrom: '↳ branche de « {{title}} »'
     readonly branchFromTitle: 'Afficher la conversation d’origine'
+    readonly branchMarkTitle: 'Branche de « {{title}} »'
   }
   readonly conversationMenu: {
     readonly unpin: 'Désépingler'
