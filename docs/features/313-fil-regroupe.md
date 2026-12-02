@@ -302,3 +302,13 @@ importante.
   sous le verrou le temps des suites. La variante clavier de `fil-regroupe-50` (focus amené par
   ⇧⇥ sur « Autoriser une fois », Entrée avec son caractère) est rouge sur le build de `630460d0`
   (7 relevés loin du bas) et verte sur la tête.
+- **Fusion d'`origin/1.4` (`bf01135c` : 319 reprise au lancement, 321, 322, découpe d'`App.tsx`).**
+  `useThreadScroll` passe désormais par `useThreadReading` (`useReadingPosition.ts`) : `busy` et
+  `cards` (plancher du tour) y sont ajoutés et transmis tels quels à `useThreadScroll`. Le prédicat
+  des outils hors groupe de `Transcript` est nommé (`standalone`) pour garder la fonction sous 300
+  lignes. `verify` vert (857 fichiers, 9523 essais ; une première passe rouge sur
+  `worktrees.test.ts` fix20, verrou de ref git sous charge, hors de la branche, vert seul 3 fois
+  sur 3). e2e en clair et sombre, sous le verrou : `fil-regroupe`, `fil-regroupe-50`,
+  `reprise-lancement`, `sommaire`, `long-thread`, `fun` verts ; `perf` rouge sur « streaming :
+  aucune tâche > 400 ms » (pics 677 et 436 ms, charge ≈ 17), **aussi rouge sur le build de
+  `bf01135c` seul** à la même charge (534 et 500 ms) : charge de la machine, pas la 313.
