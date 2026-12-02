@@ -20,6 +20,7 @@ import { FileActionItems, FileActionsMenu, type FileActions } from './FileAction
 import { CodeView, type CodeNotes } from './CodeView'
 import type { OpenContent } from './useFilesTab'
 import { isComposing } from '../../ime'
+import { StillImage } from '../common/StillImage'
 
 interface Props {
   /**
@@ -303,7 +304,7 @@ function FileBody(
   }
   if ('error' in content) {
     return (
-      <div className="file-view-note error" data-testid="file-error">
+      <div className="file-view-note error" role="alert" data-testid="file-error">
         {content.missing ? t('files.missing') : filesErrorText(content.error)}
       </div>
     )
@@ -441,8 +442,11 @@ function ImageView({ url, name, size }: { url: string; name: string; size: strin
   return (
     <div className={`file-image${actual ? ' actual' : ''}`} data-testid="file-image">
       <button className="file-image-frame" onClick={() => setActual(!actual)} onKeyDown={onKey}>
-        <img
+        {/* Image animée figée si le système le demande (fiche 321) ; elle joue en taille réelle. */}
+        <StillImage
           src={url}
+          mimeTypeOrName={name}
+          play={actual}
           alt={name}
           className={scale > 1 ? 'enlarged' : undefined}
           style={scale > 1 && natural ? { width: natural.width * scale } : undefined}

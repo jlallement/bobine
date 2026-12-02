@@ -4498,6 +4498,7 @@ export type FrResources = {
   readonly imageZoom: {
     readonly open: 'Voir en grand'
     readonly description: 'L’image en grand ; glissez-la vers le Finder pour l’enregistrer.'
+    readonly play: 'Voir en grand et lire l’animation'
   }
   readonly editor: {
     readonly open: 'Ouvrir dans {{editor}}'
@@ -6861,5 +6862,21 @@ export type FrResources = {
       readonly rebuttal: 'Réplique du tour de table'
       readonly question: 'Question du tour de table'
     }
+  }
+  readonly a11y: {
+    readonly turnDone: 'Réponse terminée'
+    readonly apiKeyField: 'Clé d’API de {{name}}'
+    readonly tasksProgress: 'Tâches de l’agent : {{done}} sur {{total}}'
+    readonly changes_one: '{{action}} : {{count}} fichier, +{{added}} −{{removed}}'
+    readonly changes_many: '{{action}} : {{count}} fichiers, +{{added}} −{{removed}}'
+    readonly changes_other: '{{action}} : {{count}} fichiers, +{{added}} −{{removed}}'
+    readonly composer: 'Message à l’agent'
+    readonly commandCount_one: '{{count}} commande'
+    readonly commandCount_many: '{{count}} commandes'
+    readonly commandCount_other: '{{count}} commandes'
+    readonly mentionMenu: 'Rôles, contexte et fichiers'
+    readonly mentionCount_one: '{{count}} proposition'
+    readonly mentionCount_many: '{{count}} propositions'
+    readonly mentionCount_other: '{{count}} propositions'
   }
 }

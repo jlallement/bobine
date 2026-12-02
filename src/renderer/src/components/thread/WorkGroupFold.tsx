@@ -199,7 +199,7 @@ export function WorkGroupFoldLine({
         )}
       </div>
       {error && (
-        <div className="browser-error git-error" data-testid="work-group-fold-error">
+        <div className="browser-error git-error" role="alert" data-testid="work-group-fold-error">
           {error}
         </div>
       )}

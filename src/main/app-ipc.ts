@@ -50,6 +50,8 @@ export interface AppIpcDeps {
   menu?: Pick<AppMenu, 'model' | 'invoke'>
   /** Mode présentation (fiche 159) : lecture et changement. */
   presentation?: { active: () => boolean; set: (active: boolean) => void }
+  /** Images animées en pause, réglage du système (fiche 321). */
+  animatedImagesPaused?: () => boolean
   /** Espace affiché (fiche 224) : le menu le suit (fiche 271). */
   space?: (space: 'code' | 'discussion') => void
   /** Fenêtre À propos (fiche 116, injectée : fenêtres, agents). */
@@ -121,6 +123,7 @@ export function appHandlers(
       return undefined
     },
     'app:presentation': () => deps.presentation?.active() ?? false,
+    'app:animatedImagesPaused': () => deps.animatedImagesPaused?.() ?? false,
     'app:setPresentation': (active) => {
       if (typeof active !== 'boolean') throw new Error('Paramètre invalide : active')
       deps.presentation?.set(active)

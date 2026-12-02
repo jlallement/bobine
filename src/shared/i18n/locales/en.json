@@ -4469,7 +4469,8 @@
   },
   "imageZoom": {
     "open": "View larger",
-    "description": "The image, larger; drag it to the Finder to save it."
+    "description": "The image, larger; drag it to the Finder to save it.",
+    "play": "View larger and play the animation"
   },
   "editor": {
     "open": "Open in {{editor}}",
@@ -6773,5 +6774,18 @@
       "rebuttal": "Roundtable rebuttal",
       "question": "Roundtable question"
     }
+  },
+  "a11y": {
+    "turnDone": "Response finished",
+    "apiKeyField": "{{name}} API key",
+    "tasksProgress": "Agent’s to-dos: {{done}} of {{total}}",
+    "changes_one": "{{action}}: {{count}} file, +{{added}} −{{removed}}",
+    "changes_other": "{{action}}: {{count}} files, +{{added}} −{{removed}}",
+    "composer": "Message to the agent",
+    "commandCount_one": "{{count}} command",
+    "commandCount_other": "{{count}} commands",
+    "mentionMenu": "Roles, context and files",
+    "mentionCount_one": "{{count}} suggestion",
+    "mentionCount_other": "{{count}} suggestions"
   }
 }

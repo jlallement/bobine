@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { DiscussionDocument, DocumentPreview } from '@shared/documents'
 import type { TranscriptItem } from '@shared/transcript'
 import { Tip } from '../common/Menus'
+import { StillImage } from '../common/StillImage'
 
 /** Taille lisible : « 24 Ko », « 1,2 Mo ». */
 export function sizeText(bytes: number, language: string): string {
@@ -180,7 +181,13 @@ function PreviewBody({ preview }: { preview: DocumentPreview | null }) {
         </>
       )
     case 'image':
-      return <img src={`data:${preview.mimeType};base64,${preview.data}`} alt="" />
+      return (
+        <StillImage
+          src={`data:${preview.mimeType};base64,${preview.data}`}
+          mimeTypeOrName={preview.mimeType}
+          alt=""
+        />
+      )
     default:
       return <p className="documents-note">{t('discussion.documents.noPreview')}</p>
   }

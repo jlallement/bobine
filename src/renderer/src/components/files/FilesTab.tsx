@@ -208,7 +208,7 @@ export function FilesTab(props: Props) {
   if (model.rootsError) {
     return (
       <div className="files-tab" data-testid="files-tab">
-        <div className="file-view-note error" data-testid="files-error">
+        <div className="file-view-note error" role="alert" data-testid="files-error">
           {model.rootsError}
         </div>
       </div>

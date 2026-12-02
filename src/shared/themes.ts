@@ -439,6 +439,11 @@ export interface ThemeTokens {
   accent: string
   accentHover: string
   onAccent: string
+  /**
+   * Anneau de focus (`--focus-ring`, fiche 321) : l'accent plein, à 3:1 au moins sur chaque fond
+   * (l'accent à 60 % d'opacité tombait sous ce seuil en clair) ; le texte en contraste élevé.
+   */
+  focusRing: string
   /** Couleur du mode Plan (fiche 098) : violet, ou bleu quand l'accent est déjà violet. */
   plan: string
   ok: string
@@ -487,6 +492,7 @@ export function themeTokens(palette: Palette, accent: AccentColor): ThemeTokens 
     accent: tint.accent,
     accentHover: tint.hover,
     onAccent: tint.on,
+    focusRing: tint.accent,
     // Le bleu du Plan en sombre : le vif, l'autre sert aussi de fond aux invites (voir `Hues`).
     plan: accent !== 'violet' ? h.violet : scheme === 'dark' ? h.blueBright : h.blue,
     ok: h.green,

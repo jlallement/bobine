@@ -62,6 +62,7 @@ import { FolderGroup, SidebarSection, readLocal, useFoldedSet, writeLocal } from
 import { useProfileStatus } from '../common/Profile'
 import { TeamSection } from '../roles/TeamSection'
 import { UpdateLine } from './UpdateLine'
+import { useFocusOnReopen } from './CollapsedSidebarButtons'
 
 interface Props {
   open: boolean
@@ -242,6 +243,7 @@ export function Sidebar(props: Props) {
     />
   )
 
+  const hideButton = useFocusOnReopen(props.open)
   return (
     <aside
       className={`sidebar${props.open ? '' : ' collapsed'}`}
@@ -278,6 +280,7 @@ export function Sidebar(props: Props) {
         </Tip>
         <Tip label={t('sidebar.hide')} command="toggle-sidebar">
           <button
+            ref={hideButton}
             className="icon-button no-drag"
             onClick={props.onToggle}
             aria-label={t('sidebar.hide')}

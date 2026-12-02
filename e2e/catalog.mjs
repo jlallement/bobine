@@ -1856,6 +1856,34 @@ export const SUITES = [
     ]
   },
   {
+    // Accessibilité (fiche 321) : contrôles sans nom (arbre d'accessibilité de Chromium) sur un
+    // parcours de l'app, fin de tour annoncée, menus « / » et « @ », barre latérale repliée au
+    // clavier, contraste élevé du système (captures).
+    name: 'accessibilite',
+    file: 'accessibilite.mjs',
+    run: 'accessibiliteSuite',
+    themes: BOTH,
+    // Rendu sombre vérifié (ADR-0071) : contraste élevé en sombre, jetons renforcés relus.
+    dark: true,
+    sources: [
+      ...SETTINGS,
+      ...APPEARANCE,
+      `${C}composer/Composer.tsx`,
+      `${C}composer/ComposerMenus.tsx`,
+      `${C}composer/CommandMenu.tsx`,
+      `${C}composer/FileMenu.tsx`,
+      `${C}composer/menu-aria.ts`,
+      `${C}sidebar/Sidebar.tsx`,
+      `${C}sidebar/CollapsedSidebarButtons.tsx`,
+      `${C}thread/TurnFooter.tsx`,
+      `${C}thread/TurnDoneAnnounce.tsx`,
+      `${R}App.tsx`,
+      'src/shared/theme-contrast.ts',
+      `${R}a11y.css`,
+      'scripts/themes-css.mts'
+    ]
+  },
+  {
     name: 'fun',
     file: 'fun.mjs',
     run: 'funSuite',
