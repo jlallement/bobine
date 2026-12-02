@@ -323,6 +323,12 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
       '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
     )
+    // La case de la section dit qu'un fichier n'est pas coché (chasse 1.4, F6).
+    const sectionBox = within(section('state:new')).getByTestId(
+      'git-section-check'
+    ) as HTMLInputElement
+    expect(sectionBox.checked).toBe(false)
+    expect(sectionBox.indeterminate).toBe(true)
   })
 
   it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
@@ -570,6 +576,24 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     await setPrefs({ ...prefs, commitDraftEnabled: false })
     expect(field().value).toBe('chore: update package.json')
     expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
+  })
+
+  it('cases changées après la rédaction : la ligne dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5)', async () => {
+    setup({
+      prefs: { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true },
+      drafted: { source: 'agent', message: 'feat: tidy the package' }
+    })
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(box('src/app.js'))
+    const line = () => plain(screen.getByTestId('changes-commit-draft').textContent)
+    await waitFor(() =>
+      expect(line()).toMatch(/^Les fichiers cochés ont changé : le message est celui de Bobine/)
+    )
+    expect(field().value).toBe('chore: update package.json and app.js')
+    fireEvent.change(field(), { target: { value: 'chore: à la main' } })
+    expect(line()).toMatch(/^Les fichiers cochés ont changé depuis la rédaction/)
   })
 
   it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {

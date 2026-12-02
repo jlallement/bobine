@@ -132,11 +132,11 @@ export async function gitSuite(scheme) {
         const line = `${ui.$('changes-commit-draft')}.innerText`
         await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
-          `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
+          `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changedFollows'))})`
         )
         await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
-          `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changed'))})`
+          `!${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changedFollows'))})`
         )
         check(
           (await ui.ev(message)).startsWith('feat: update README.md'),

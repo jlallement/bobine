@@ -166,6 +166,9 @@ function Section({
   // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
   const bulk = { ...section, files: section.files.filter((f) => !props.appeared.has(f.path)) }
   const state = sectionCheck(bulk, checked)
+  // La case dit toute la section (chasse 1.4, F6) : un « apparu » décoché la rend indéterminée,
+  // même si tout ce qui se coche d'un geste l'est.
+  const boxState = sectionCheck(section, checked)
   const allowed = bulkAllowed(isFolded, truncated) && bulk.files.length > 0 && !props.locked
   const paths = bulk.files.map((f) => f.path)
   const label =
@@ -192,9 +195,9 @@ function Section({
         <input
           type="checkbox"
           className="changes-check"
-          checked={state === 'all'}
+          checked={boxState === 'all'}
           ref={(el) => {
-            if (el) el.indeterminate = state === 'some'
+            if (el) el.indeterminate = boxState === 'some'
           }}
           disabled={!allowed}
           title={why}

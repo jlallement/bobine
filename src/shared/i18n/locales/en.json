@@ -4328,7 +4328,8 @@
           "tooLong": "{{agent}}’s answer isn’t a commit message: message based on the files."
         },
         "keptYours": "{{agent}} suggested a message; yours is kept.",
-        "useAgent": "Use its suggestion"
+        "useAgent": "Use its suggestion",
+        "changedFollows": "The checked files changed: the message is Bobine’s for this selection."
       }
     },
     "merge": {

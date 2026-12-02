@@ -4491,7 +4491,8 @@
           "tooLong": "La réponse de {{agent}} n’est pas un message de commit : message déduit des fichiers."
         },
         "keptYours": "{{agent}} a proposé un message ; le vôtre est gardé.",
-        "useAgent": "Utiliser sa proposition"
+        "useAgent": "Utiliser sa proposition",
+        "changedFollows": "Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection."
       }
     },
     "merge": {

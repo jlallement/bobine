@@ -4319,6 +4319,7 @@ export type FrResources = {
         }
         readonly keptYours: '{{agent}} a proposé un message ; le vôtre est gardé.'
         readonly useAgent: 'Utiliser sa proposition'
+        readonly changedFollows: 'Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection.'
       }
     }
     readonly merge: {
