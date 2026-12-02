@@ -338,3 +338,7 @@ importante.
     `panel/useChangeActions.ts`, `ChangesTab`, fiche 320) : signalé au tech lead, non touché.
   - **⌘F dans un groupe replié** : `fil-regroupe` cherche aussi la phrase d'ouverture, repliée
     dans le groupe : le groupe s'ouvre, la phrase est surlignée.
+  - Vérifié : `verify` vert (872 fichiers, 9822 essais) ; `pnpm build && pnpm e2e --changed --base
+    f1d51651` (28 passes : les suites que touchent les fichiers de la chasse ; contre `main`,
+    `--changed` demandait toute la suite) sous le verrou : 27 vertes, `parcours-longue` rouge sur
+    son compte de phrases (7, désormais 9 avec l'ouverture, F22), corrigé, verte en clair et sombre.
