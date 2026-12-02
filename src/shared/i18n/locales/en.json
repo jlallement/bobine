@@ -2419,7 +2419,14 @@
       "markers_other": "Conflict markers in {{where}}: left over from a merge? A file can also contain them on purpose (docs, tests).",
       "commitAnyway": "Commit anyway",
       "detached": "Detached HEAD: this commit won’t be on any branch. After the next branch switch, only the reflog will find it. Create a branch first (git switch -c <name>), or commit anyway.",
-      "detachedAnyway": "Commit anyway"
+      "detachedAnyway": "Commit anyway",
+      "editedStale": "The checked files changed since you edited the message: it may no longer match them.",
+      "useProposal": "Use the suggestion",
+      "why": {
+        "conflict": "A file has a conflict: resolve it first.",
+        "markers": "Conflict markers: confirm with “Commit anyway”.",
+        "detached": "Detached HEAD: confirm with “Commit anyway”."
+      }
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
     "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",

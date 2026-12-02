@@ -2492,6 +2492,13 @@ export type FrResources = {
       readonly commitAnyway: 'Committer quand même'
       readonly detached: 'HEAD détachée : ce commit ne sera sur aucune branche. Au prochain changement de branche, il ne sera plus retrouvable que par le reflog. Créez d’abord une branche (git switch -c <nom>), ou committez quand même.'
       readonly detachedAnyway: 'Committer quand même'
+      readonly editedStale: 'Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.'
+      readonly useProposal: 'Reprendre la proposition'
+      readonly why: {
+        readonly conflict: 'Un fichier est en conflit : résolvez-le d’abord.'
+        readonly markers: 'Des marqueurs de conflit : confirmez par « Committer quand même ».'
+        readonly detached: 'HEAD détachée : confirmez par « Committer quand même ».'
+      }
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'
     readonly revertCreatedTurn: 'Créé par l’agent pendant ce tour : il sera supprimé.'

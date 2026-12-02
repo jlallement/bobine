@@ -324,7 +324,11 @@ export function GitView({
           push={push}
           stop={
             guard.unmerged.length > 0 ? (
-              <ConflictStop paths={guard.unmerged} editor={handoff.editor} />
+              <ConflictStop
+                paths={guard.unmerged}
+                editor={handoff.editor}
+                takeFocus={guard.foundAtClick}
+              />
             ) : undefined
           }
           markers={guard.markers}

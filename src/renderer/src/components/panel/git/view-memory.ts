@@ -27,6 +27,8 @@ export const forgetViewMemories = (): void => kept.clear()
 export interface KeptMessage {
   text: string
   during: boolean
+  /** Les cochés au moment de la retouche. */
+  files: string
 }
 
 const messages = new Map<string, KeptMessage>()

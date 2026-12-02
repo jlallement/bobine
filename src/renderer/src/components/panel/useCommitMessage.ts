@@ -80,10 +80,13 @@ export function useCommitMessage(
   // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa
   // proposition » la laisse : `resets` compte ces clics. `during` : retouchée avant toute réponse.
   const [resets, setResets] = useState(0)
+  const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
+  // `files` : les cochés au moment de la retouche ; d'autres depuis, c'est dit (I8).
   const [retouched, setRetouched] = useState<{
     resets: number
     text: string
     during: boolean
+    files: string
   } | null>(() => {
     const kept = memory ? keptMessageOf(memory) : undefined
     return kept ? { resets: 0, ...kept } : null
@@ -91,21 +94,26 @@ export function useCommitMessage(
   const edited = retouched?.resets === resets ? retouched.text : null
   useEffect(() => {
     if (memory)
-      keepMessage(memory, edited === null ? null : { text: edited, during: !!retouched?.during })
-  }, [memory, edited, retouched?.during])
+      keepMessage(
+        memory,
+        edited === null
+          ? null
+          : { text: edited, during: !!retouched?.during, files: retouched?.files ?? '' }
+      )
+  }, [memory, edited, retouched?.during, retouched?.files])
   const drafting = state?.status === 'drafting'
   const answered = state?.status === 'done'
   const setEdited = (text: string) =>
     setRetouched((before) => ({
       resets,
       text,
-      during: before?.resets === resets ? before.during : !answered
+      during: before?.resets === resets ? before.during : !answered,
+      files: key
     }))
   const restart = () => {
     setResets((n) => n + 1)
     start()
   }
-  const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const startable = !state && files.length > 0 && !!conversationId && prefs.draft
   useEffect(() => {
     if (!startable) return
@@ -134,6 +142,8 @@ export function useCommitMessage(
     prefs,
     message,
     edited: edited !== null,
+    /** Le message retouché a été écrit pour d'autres cochés (liste avant relecture, I8). */
+    editedStale: edited !== null && !!retouched && retouched.files !== key,
     /** Le champ montre la réponse de l'agent (ni retouchée, ni remplacée par la proposition). */
     agentShown: edited === null && !!agent,
     setEdited,

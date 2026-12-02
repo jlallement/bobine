@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CommitCheck } from '@shared/commit-check'
 import type { EditorAction } from '../../../useEditor'
@@ -19,6 +19,8 @@ export function useCommitGuard(listedConflicts: readonly string[], chosenKey: st
   const markers = current?.markers ?? []
   return {
     unmerged,
+    /** Les non fusionnés viennent du clic (la liste ne les montrait pas encore). */
+    foundAtClick: listedConflicts.length === 0 && unmerged.length > 0,
     markers,
     /** Vérifie au clic : `true` si le commit peut partir (`force` : marqueurs confirmés). */
     passes: async (conversationId: string, paths: string[], force: boolean) => {
@@ -39,15 +41,28 @@ export function useCommitGuard(listedConflicts: readonly string[], chosenKey: st
 /** Le commit refusé : des fichiers non fusionnés, à résoudre dans l'éditeur. */
 export function ConflictStop({
   paths,
-  editor
+  editor,
+  takeFocus = false
 }: {
   paths: readonly string[]
   editor: EditorAction | null
+  /** Trouvé au clic sur « Committer » (qui se grise) : le focus vient ici (I5). */
+  takeFocus?: boolean
 }) {
   const { t } = useTranslation()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (takeFocus) box.current?.focus()
+  }, [takeFocus])
   const first = paths[0]
   return (
-    <div className="git-warn git-stop" role="status" data-testid="changes-commit-conflict">
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="git-warn git-stop"
+      role="status"
+      data-testid="changes-commit-conflict"
+    >
       <TriangleAlert size={13} aria-hidden />
       <span>
         {t('changes.dock.conflict', { count: paths.length, names: names(paths) })}
@@ -80,6 +95,12 @@ export function MarkersConfirm({
   onConfirm: () => void
 }) {
   const { t } = useTranslation()
+  // Arrivée après un clic sur « Committer », qui se grise : le focus passe à « Committer quand
+  // même », jamais à la saisie de la conversation (liste avant relecture, I5).
+  const anyway = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    anyway.current?.focus()
+  }, [])
   const where = markers
     .map((m) => t('changes.dock.markersAt', { name: names([m.path]), lines: m.lines.join(', ') }))
     .join(' ; ')
@@ -89,6 +110,7 @@ export function MarkersConfirm({
       <span>
         {t('changes.dock.markers', { count: markers.length, where })}{' '}
         <button
+          ref={anyway}
           type="button"
           className="link-button"
           disabled={busy}

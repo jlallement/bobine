@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { CommitCheck } from '@shared/commit-check'
 import { formatSample } from '@shared/commit-message'
 import { displayKeys } from '@shared/shortcuts'
@@ -114,6 +115,8 @@ export const CommitDock = forwardRef<
   }, [undone])
   const able = files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop
   const ready = able && !markers?.length && !detached
+  // Grisé, avec sa raison (liste avant relecture, I6) : infobulle et lecteur d'écran.
+  const why = commitWhy(t, { blocked, stop: !!stop, markers: !!markers?.length, detached })
   const commit = () => {
     if (ready) onCommit(draft.message)
   }
@@ -191,6 +194,20 @@ export const CommitDock = forwardRef<
           data-testid="changes-commit-message"
         />
         <DraftLine draft={draft} testid="changes-commit" />
+        {draft.editedStale && !draft.stale && (
+          // Retouché pour d'autres cochés (I8) : le dire, et de quoi reprendre la proposition.
+          <p className="git-reason" data-testid="changes-commit-edited-stale">
+            {t('changes.dock.editedStale')}{' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={draft.useAgent}
+              data-testid="changes-commit-use-proposal"
+            >
+              {t('changes.dock.useProposal')}
+            </button>
+          </p>
+        )}
         {secrets.length > 0 && (
           <div className="git-warn" role="status" data-testid="changes-commit-secret">
             <TriangleAlert size={13} aria-hidden />
@@ -219,6 +236,8 @@ export const CommitDock = forwardRef<
             type="button"
             className="btn small primary"
             disabled={!ready}
+            title={why}
+            aria-description={why}
             onClick={commit}
             data-testid="changes-commit-confirm"
           >
@@ -323,4 +342,16 @@ function DetachedWarn({ able, onCommit }: { able: boolean; onCommit: () => void 
       </span>
     </div>
   )
+}
+
+/** Pourquoi « Committer » est grisé, quand une raison l'empêche (autre que rien de coché). */
+function commitWhy(
+  t: TFunction,
+  state: { blocked: string | undefined; stop: boolean; markers: boolean; detached: boolean }
+): string | undefined {
+  if (state.blocked) return state.blocked
+  if (state.stop) return t('changes.dock.why.conflict')
+  if (state.markers) return t('changes.dock.why.markers')
+  if (state.detached) return t('changes.dock.why.detached')
+  return undefined
 }

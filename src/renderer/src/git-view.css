@@ -594,7 +594,8 @@
 }
 
 /* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
-.git-compose:focus-within .git-subject {
+.git-compose .git-subject:focus-visible,
+.git-compose .git-subject:focus {
   /* Un seul anneau (revue C, M), celui de tous les contrôles (`--focus-ring`, fiche 321). */
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
@@ -761,7 +762,8 @@
 }
 /* Fichier non fusionné (chasse dev 1.4, F2) : l'état, en rouge, et le pupitre qui refuse. */
 .git-pill.conflict {
-  color: var(--err);
+  /* Au-dessus de 4,5:1 dans les quatre thèmes (sombre : 3,96 avec le rouge seul). */
+  color: color-mix(in srgb, var(--err) 75%, var(--text));
   background: color-mix(in srgb, var(--err) 12%, transparent);
 }
 .git-stop {

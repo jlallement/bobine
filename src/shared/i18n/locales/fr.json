@@ -2534,7 +2534,14 @@
       "markers_other": "Marqueurs de conflit dans {{where}} : des restes de fusion ? Un fichier peut aussi en contenir pour de bon (documentation, essais).",
       "commitAnyway": "Committer quand même",
       "detached": "HEAD détachée : ce commit ne sera sur aucune branche. Au prochain changement de branche, il ne sera plus retrouvable que par le reflog. Créez d’abord une branche (git switch -c <nom>), ou committez quand même.",
-      "detachedAnyway": "Committer quand même"
+      "detachedAnyway": "Committer quand même",
+      "editedStale": "Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.",
+      "useProposal": "Reprendre la proposition",
+      "why": {
+        "conflict": "Un fichier est en conflit : résolvez-le d’abord.",
+        "markers": "Des marqueurs de conflit : confirmez par « Committer quand même ».",
+        "detached": "HEAD détachée : confirmez par « Committer quand même »."
+      }
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
     "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",

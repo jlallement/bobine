@@ -636,8 +636,28 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       ).toBe(false)
     )
     expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    expect(plain(screen.getByTestId('changes-commit-confirm').getAttribute('title'))).toBe(
+      'HEAD détachée : confirmez par « Committer quand même ».'
+    )
     fireEvent.click(screen.getByTestId('changes-commit-detached-anyway'))
     await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
+  })
+
+  it('un message retouché pour d’autres cochés : c’est dit, « Reprendre la proposition » (liste I8)', async () => {
+    setup()
+    fireEvent.click(box('package.json'))
+    const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    await waitFor(() => expect(field().value).toBe('chore: update package.json'))
+    fireEvent.change(field(), { target: { value: 'chore: package (relu)' } })
+    expect(screen.queryByTestId('changes-commit-edited-stale')).toBeNull()
+    fireEvent.click(box('src/app.js'))
+    expect(plain(screen.getByTestId('changes-commit-edited-stale').textContent)).toMatch(
+      /^Les fichiers cochés ont changé depuis votre retouche/
+    )
+    expect(field().value).toBe('chore: package (relu)')
+    fireEvent.click(screen.getByTestId('changes-commit-use-proposal'))
+    expect(field().value).toBe('chore: update package.json and app.js')
+    expect(screen.queryByTestId('changes-commit-edited-stale')).toBeNull()
   })
 
   it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {
@@ -803,6 +823,10 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       /^todo\.js est en conflit : rien ne peut être committé/
     )
     expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    // Grisé avec sa raison, en infobulle et pour le lecteur d'écran (liste I6).
+    expect(
+      plain(screen.getByTestId('changes-commit-confirm').getAttribute('aria-description'))
+    ).toBe('Un fichier est en conflit : résolvez-le d’abord.')
     fireEvent.click(screen.getByTestId('changes-commit-conflict-open'))
     expect(open).toHaveBeenCalledWith('todo.js')
     fireEvent.keyDown(screen.getByTestId('changes-commit-message'), { key: 'Enter', metaKey: true })
@@ -819,6 +843,10 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     await screen.findByTestId('changes-commit-conflict')
+    // « Committer » grisé : le focus va sur la raison, jamais dans la saisie (I5).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-conflict'))
+    )
     expect(commitCheck).toHaveBeenCalledWith('c1', ['package.json'])
     expect(commit).not.toHaveBeenCalled()
   })
@@ -838,6 +866,8 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(plain(alert.textContent)).toMatch(/^Marqueurs de conflit dans app\.js \(ligne 3, 9\)/)
     expect(commit).not.toHaveBeenCalled()
     expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
+    // Le focus passe à « Committer quand même » (I5).
+    expect(document.activeElement).toBe(screen.getByTestId('changes-commit-anyway'))
     fireEvent.click(screen.getByTestId('changes-commit-anyway'))
     await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
   })
