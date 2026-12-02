@@ -107,7 +107,7 @@ function setup(
       : {})
   } as unknown as Window['api']
   const onChanged = vi.fn()
-  const view = (git: GitChanges) => (
+  const view = (git: GitChanges, busy = !!options.agentBusy) => (
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
@@ -119,7 +119,7 @@ function setup(
         onAct={vi.fn()}
         {...(options.worktree ? { worktree: () => <div data-testid="wt-bar" /> } : {})}
         dock
-        agentBusy={!!options.agentBusy}
+        agentBusy={busy}
         handoff={{ editor: options.editor ?? null, onShowTerminal: vi.fn() }}
         onChanged={onChanged}
         empty={<p data-testid="empty">vide</p>}
@@ -137,7 +137,7 @@ function setup(
     onChanged,
     moveTo,
     setPrefs: (p: NonNullable<typeof options.prefs>) => act(() => prefsChanged?.(asSettings(p))),
-    rerenderWith: (git: GitChanges) => utils.rerender(view(git))
+    rerenderWith: (git: GitChanges, busy?: boolean) => utils.rerender(view(git, busy))
   }
 }
 
@@ -327,6 +327,55 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(box('package.json').checked).toBe(false)
   })
 
+  it('vue ouverte pendant le tour : à sa fin, ses fichiers sont vus, pas « apparus depuis » (troisième revue, R2)', () => {
+    const before = [f('a.txt')]
+    const { rerenderWith } = setup({ git: repo(before) })
+    rerenderWith(repo(before), true)
+    // Le tour écrit : E1 bloque le commit ; rien n'est « apparu ».
+    rerenderWith(repo([...before, f('tour-1.txt', 'untracked')]), true)
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
+    // Fin du tour, puis la liste relue avec ses dernières écritures : vues aussi.
+    rerenderWith(repo([...before, f('tour-1.txt', 'untracked')]), false)
+    rerenderWith(repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked')]))
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
+    expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(false)
+    // Ce qui arrive ensuite, pendant la relecture, est « apparu depuis » (E3).
+    rerenderWith(
+      repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked'), f('apres.txt')])
+    )
+    expect(within(row('apres.txt')).getByTestId('git-appeared')).toBeTruthy()
+    expect(screen.getAllByTestId('git-appeared')).toHaveLength(1)
+  })
+
+  it('tout coché, même à la main : « Tout décocher » (troisième revue, R2)', () => {
+    const { rerenderWith } = setup({ git: repo([f('a.txt')]) })
+    rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))
+    fireEvent.click(box('a.txt'))
+    fireEvent.click(box('neuf.txt'))
+    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
+    expect(plain(all.textContent)).toBe('Tout décocher')
+    fireEvent.click(all)
+    expect(box('a.txt').checked).toBe(false)
+    expect(box('neuf.txt').checked).toBe(false)
+  })
+
+  it('une case ou « Tout cocher » grisés disent pourquoi (troisième revue, R2)', () => {
+    const { rerenderWith } = setup({ git: repo([f('a.txt', 'untracked')]) })
+    rerenderWith(repo([f('a.txt', 'untracked'), f('b.txt')]))
+    const check = within(section('state:modified')).getByTestId('git-section-check')
+    expect((check as HTMLInputElement).disabled).toBe(true)
+    expect(plain(check.getAttribute('title'))).toBe(
+      'Apparus pendant votre relecture : à cocher un par un.'
+    )
+    fireEvent.click(box('a.txt'))
+    rerenderWith(repo([f('b.txt')]))
+    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
+    expect(all.disabled).toBe(true)
+    expect(plain(all.getAttribute('title'))).toBe(
+      'Apparus pendant votre relecture : à cocher un par un.'
+    )
+  })
+
   it('« Tout cocher », ⌘A et « cocher les N » laissent les fichiers « apparus depuis » (revue B, 4)', () => {
     const { rerenderWith } = setup()
     rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
@@ -471,6 +520,90 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     unmount()
     setup()
     expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+  })
+
+  it('le dernier commit tient à sa branche et à HEAD : ailleurs, il est oublié (troisième revue, R1)', async () => {
+    const at = (branch: string, head: string) => repo(FILES, { branch, head })
+    const { rerenderWith, unmount } = setup({ git: at('main', 'p0') })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    // La liste d'avant le commit, puis celle d'après : « Défaire » reste.
+    rerenderWith(at('main', 'p0'))
+    rerenderWith(at('main', 'a1b2c3d4e5'))
+    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+    // Autre branche : oublié, et pas de retour en revenant sur la vue.
+    rerenderWith(at('essai2', 'e2'))
+    expect(screen.queryByTestId('changes-commit-note')).toBeNull()
+    unmount()
+    setup({ git: at('main', 'a1b2c3d4e5') })
+    expect(screen.queryByTestId('changes-commit-note')).toBeNull()
+  })
+
+  it('le dernier commit, vue démontée pendant un changement de branche : oublié au retour (R1)', async () => {
+    const { unmount } = setup({ git: repo(FILES, { branch: 'main', head: 'p0' }) })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    unmount()
+    setup({ git: repo(FILES, { branch: 'essai2', head: 'a1b2c3d4e5' }) })
+    expect(screen.queryByTestId('changes-commit-note')).toBeNull()
+  })
+
+  it('« Défaire » après Conversation → Git : les fichiers revenus ne sont pas « apparus » (troisième revue, R3)', async () => {
+    const after = FILES.filter((x) => x.path !== 'package.json')
+    const { unmount } = setup({ git: repo(FILES, { head: 'p0' }) })
+    fireEvent.click(box('package.json'))
+    await waitFor(() =>
+      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
+        false
+      )
+    )
+    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
+    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    unmount()
+    // La vue revient : le commit fait, package.json n'est plus listé.
+    const { rerenderWith } = setup({ git: repo(after, { head: 'a1b2c3d4e5' }) })
+    fireEvent.click(screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => screen.getByText(/Commit défait/))
+    rerenderWith(repo(FILES, { head: 'p0' }))
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
+    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
+  })
+
+  it('l’issue d’une poussée tient à sa branche : une autre, la carte part (troisième revue, R1)', async () => {
+    const output = 'To /tmp/origin.git\n!\t[rejected] (fetch first)'
+    const { rerenderWith } = setup({
+      git: repo(FILES, { head: 'p0' }),
+      push: {
+        branch: 'main',
+        upstream: 'origin/main',
+        upstreamRemote: 'origin',
+        ahead: 1,
+        behind: 0,
+        remotes: ['origin']
+      },
+      outcome: { ok: false, refusal: 'behind', output }
+    })
+    fireEvent.click(box('package.json'))
+    fireEvent.click(box('package.json'))
+    await waitFor(() => screen.getByTestId('changes-push-button'))
+    fireEvent.click(screen.getByTestId('changes-push-button'))
+    await screen.findByTestId('changes-push-refused')
+    rerenderWith(repo(FILES, { head: 'p0' }))
+    expect(screen.getByTestId('changes-push-refused')).toBeTruthy()
+    rerenderWith(repo(FILES, { branch: 'essai2', head: 'e2' }))
+    expect(screen.queryByTestId('changes-push-refused')).toBeNull()
   })
 
   it('un crochet pre-commit a ajouté un fichier non coché : le pupitre le dit (revue A)', async () => {

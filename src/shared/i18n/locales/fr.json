@@ -2470,7 +2470,8 @@
       "diffHidden": "diff replié",
       "diffShownOf": "Diff de {{name}} déplié",
       "diffHiddenOf": "Diff de {{name}} replié",
-      "rawLabel": "Réponse de git"
+      "rawLabel": "Réponse de git",
+      "allAppearedHint": "Apparus pendant votre relecture : à cocher un par un."
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",

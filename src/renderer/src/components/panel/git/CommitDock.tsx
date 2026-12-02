@@ -28,6 +28,8 @@ export interface Committed {
   pushed?: boolean
   /** Entrés dans le commit sans avoir été cochés (crochet `pre-commit`, revue A). */
   extra?: string[]
+  /** Les fichiers cochés du commit : vus de nouveau s'il est défait (troisième revue, R3). */
+  files?: string[]
 }
 
 export interface CommitDockHandle {

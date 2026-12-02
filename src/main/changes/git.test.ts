@@ -135,6 +135,8 @@ describe('GitChangesReader (vrai dépôt)', () => {
     const changes = await reader.changes(workspace)
     expect(changes?.root).toBe(realpathSync(dir))
     expect(changes?.branch).toBe('main')
+    // Le commit extrait rattache les gestes de la vue Git (fiche 312, troisième revue R1).
+    expect(changes?.head).toBe(git('rev-parse', 'HEAD').toString().trim())
     const files = Object.fromEntries((changes?.files ?? []).map((f) => [f.path, f]))
     expect(Object.keys(files).sort()).toEqual(['README.md', 'image.bin', 'nouveau.ts', 'old.txt'])
     expect(files['README.md']).toMatchObject({ status: 'modified', added: 2, removed: 1 })

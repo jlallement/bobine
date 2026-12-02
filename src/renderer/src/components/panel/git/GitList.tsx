@@ -158,7 +158,9 @@ function Section({
       ? props.locked
       : isFolded
         ? t('changes.git.unfoldToCheck')
-        : undefined
+        : bulk.files.length === 0
+          ? t('changes.git.allAppearedHint')
+          : undefined
   return (
     <section
       className={`git-section${section.kind === 'folder' ? ' folder' : ''}`}

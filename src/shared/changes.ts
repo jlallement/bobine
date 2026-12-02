@@ -173,6 +173,8 @@ export interface GitChanges {
   root: string
   /** Branche courante (absente : HEAD détachée ou dépôt sans commit). */
   branch?: string
+  /** Commit extrait (absent : dépôt sans commit) ; rattache les gestes de la vue Git (fiche 312, R1). */
+  head?: string
   files: GitFileChange[]
   /** Nombre réel de fichiers quand la liste s'arrête à 500 (fiche 312, E4) ; absent sinon. */
   total?: number

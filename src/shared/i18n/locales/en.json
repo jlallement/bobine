@@ -2363,7 +2363,8 @@
       "diffHidden": "diff collapsed",
       "diffShownOf": "Diff of {{name}} expanded",
       "diffHiddenOf": "Diff of {{name}} collapsed",
-      "rawLabel": "git’s response"
+      "rawLabel": "git’s response",
+      "allAppearedHint": "Appeared while you were reviewing: check them one by one."
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

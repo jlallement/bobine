@@ -124,9 +124,11 @@ export class GitChangesReader {
     if (top.code !== 0) return notARepoOrError(top.stderr, workspace)
     const [gitRoot, prefix = ''] = text(top.stdout).split('\n')
     const root = gitRoot ? nativeGitPath(gitRoot) : workspace
-    const hasHead =
-      (await this.run(this.git, ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: workspace }))
-        .code === 0
+    const headRead = await this.run(this.git, ['rev-parse', '--verify', '--quiet', 'HEAD'], {
+      cwd: workspace
+    })
+    const hasHead = headRead.code === 0
+    const head = hasHead ? text(headRead.stdout).trim() : ''
     const branch = await this.run(this.git, ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
       cwd: workspace
     })
@@ -169,6 +171,7 @@ export class GitChangesReader {
     return {
       root,
       ...(branch.code === 0 ? { branch: text(branch.stdout).trim() } : {}),
+      ...(head ? { head } : {}),
       files,
       // E4 (fiche 312) : la vue dit « 500 premiers fichiers sur T ».
       ...(entries.length > MAX_FILES ? { total: entries.length } : {})

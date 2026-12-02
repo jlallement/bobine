@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Trans, useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileDiff } from '@shared/changes'
 import {
-  appeared as appearedSince,
   foldedByDefault,
   pruneChecked,
   sectionsByFolder,
@@ -22,7 +21,8 @@ import { useCommitPrefs } from '../useCommitMessage'
 import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
 import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
-import { lastCommitOf, rememberLastCommit, type LastCommit } from './last-commit'
+import type { RepoAt } from './last-commit'
+import { useLastCommit, useSeen, useStepFollowsRepo } from './useGitMemory'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
@@ -84,9 +84,6 @@ export function GitView({
     setCheckedState((before) => pruneChecked(before, files))
   }
   const checked = pruneChecked(checkedState, files)
-  // E3 : les fichiers vus à l'ouverture (et à chaque commit) ; les autres sont « apparus depuis ».
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(files.map((f) => f.path)))
-  const appeared = useMemo(() => appearedSince(files, seen), [files, seen])
   const sections = useMemo(
     () => (mode === 'state' ? sectionsByState(files) : sectionsByFolder(files)),
     [files, mode]
@@ -125,14 +122,14 @@ export function GitView({
     `${git.branch}|${git.total}|${filesKey}|${agentBusy}`
   )
 
-  // Le dernier commit survit au démontage de la vue (seconde revue C, D).
-  const [last, setLastState] = useState<LastCommit>(() => lastCommitOf(conversationId))
-  const setLast = (update: (before: LastCommit) => LastCommit) =>
-    setLastState((before) => {
-      const next = update(before)
-      rememberLastCommit(conversationId, next)
-      return next
-    })
+  // E1 : un tour écrit dans ce dossier (la conversation, ou une autre du même dépôt).
+  const turnName = agentBusy
+    ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
+    : pushState?.turn
+  const { appeared, markSeen } = useSeen(files, !!turnName)
+  const repoAt: RepoAt = { branch: git.branch, head: git.head }
+  const [last, setLast] = useLastCommit(conversationId, repoAt)
+  useStepFollowsRepo(repoAt, step, setStep)
   const { committed, undone } = last
   const [working, setBusy] = useState(false)
   // Un seul état occupé (revue B, 2) : commit, « Défaire » et poussée s'excluent.
@@ -160,18 +157,22 @@ export function GitView({
       const made: Committed = {
         hash: done.hash,
         message,
+        files: chosen.map((f) => f.path),
         ...(done.extra ? { extra: done.extra } : {})
       }
-      setLast(() => ({ committed: made, undone: false }))
+      setLast(() => ({ committed: made, undone: false, from: repoAt }))
       setStep(IDLE)
       setCheckedState(new Set())
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
-      setSeen((before) => new Set([...before, ...files.map((f) => f.path)]))
+      markSeen(files.map((f) => f.path))
     })
   const undo = (hash: string) =>
     void run(async () => {
       await window.api.changes.undoCommit(conversationId, hash)
-      setLast(() => ({ undone: true }))
+      // Les fichiers du commit défait reviennent : déjà vus, jamais « apparus depuis » (R3).
+      const back = [...(committed?.files ?? []), ...(committed?.extra ?? [])]
+      markSeen(back)
+      setLast(() => ({ undone: true, undoneHash: hash, from: { ...repoAt, head: hash } }))
     })
   const pushNow = (publish: boolean, confirmed = false) => {
     if (busy) return
@@ -181,10 +182,6 @@ export function GitView({
     }).finally(onChanged)
   }
 
-  // E1 : un tour écrit dans ce dossier (la conversation, ou une autre du même dépôt).
-  const turnName = agentBusy
-    ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
-    : pushState?.turn
   const dockRef = useRef<CommitDockHandle>(null)
   const dock = withDock && !worktree
   const action = pushAction(pushState)
@@ -204,7 +201,8 @@ export function GitView({
   // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
   // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
   const shown = truncated ? [] : shownPaths(sections, folded, appeared)
-  const allShown = shown.length > 0 && shown.every((p) => checked.has(p))
+  const all = allGesture(shown, checked, files.length > 0 && appeared.size === files.length)
+  const allWhy = turnName ? t('changes.git.turn', { name: turnName }) : all.why && t(all.why)
   const news = files.filter((f) => stateOf(f) === 'new').length
   return (
     <div className="git-view" data-testid="git-view">
@@ -252,12 +250,14 @@ export function GitView({
                     <button
                       type="button"
                       className="link-button git-all"
-                      disabled={shown.length === 0 || !!turnName}
-                      title={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
-                      onClick={() => check(shown, !allShown)}
+                      disabled={all.disabled || !!turnName}
+                      title={allWhy}
+                      onClick={() =>
+                        all.uncheck ? check([...checked], false) : check(shown, true)
+                      }
                       data-testid="git-check-shown"
                     >
-                      {t(allShown ? 'changes.git.uncheckShown' : 'changes.git.checkShown')}
+                      {t(all.uncheck ? 'changes.git.uncheckShown' : 'changes.git.checkShown')}
                     </button>
                   </>
                 )}
@@ -340,6 +340,28 @@ export function GitView({
       )}
     </div>
   )
+}
+
+/**
+ * « Tout cocher » de l'en-tête : « Tout décocher » quand tout ce qui se coche d'un geste l'est, même
+ * coché à la main (troisième revue, R2) ; grisé avec sa raison quand rien n'est à cocher d'un geste.
+ */
+function allGesture(
+  shown: readonly string[],
+  checked: ReadonlySet<string>,
+  allAppeared: boolean
+): {
+  uncheck: boolean
+  disabled: boolean
+  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck'
+} {
+  const uncheck = checked.size > 0 && shown.every((p) => checked.has(p))
+  if (uncheck || shown.length > 0) return { uncheck, disabled: false }
+  return {
+    uncheck,
+    disabled: true,
+    why: allAppeared ? 'changes.git.allAppearedHint' : 'changes.git.unfoldToCheck'
+  }
 }
 
 /** La légende du clavier, à la première ouverture seulement (D9) ; ensuite dans les Réglages. */
