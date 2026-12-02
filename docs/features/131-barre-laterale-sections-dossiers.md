@@ -189,3 +189,4 @@ Pas de nouvelle dépendance.
     `a4-branches-a-plat` (renommée), `d2-archivees`.
   - **Pas fait** : l'essai à la vraie souris (laissé à la session de coordination, voir « À
     vérifier à la souris »).
+- 2026-12-02 — Revue UI v2 de la chasse 1.4 (`1.4-chasse-fix2`) : en-tête étroit (moins de 480 px, soit une fenêtre de 640 px, ou panneau ouvert), une branche ne garde que « · branche » ; « ↳ depuis « … » » est caché (`@container main-header`) et la marque le dit dans son infobulle (« Branche de « … » », clé `conversationTitle.branchMarkTitle`). La barre latérale ramène toujours à l'origine. Essai : `ConversationTitle.test.tsx`. Captures `apres-v3/v3-branche-{760,640}-{light,dark}`.
