@@ -47,7 +47,7 @@ export const gitViewScenarios: Record<string, Scenario> = {
   },
   'git-apparu': {
     description:
-      'Vue Git (fiche 312, E3) : écrit `tmp/essai-2.txt` pendant que la vue est ouverte : « apparu depuis », jamais coché',
+      'Vue Git (fiche 312) : écrit `tmp/essai-2.txt` pendant un tour ; écrit par le tour, il est « vu » à sa fin (R2), et un fichier déjà « apparu depuis » le reste (R9)',
     steps: [
       write('tmp/essai-2.txt', 'brouillon\n'),
       { kind: 'text', text: 'J’ai laissé un brouillon dans tmp/.' }

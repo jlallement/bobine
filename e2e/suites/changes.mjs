@@ -82,6 +82,8 @@ export async function changesSuite(scheme) {
         await ui.waitFor(`${files}.length === 3`)
         const row = (name) => `${files}.find((f) => f.innerText.includes('${name}'))`
         await ui.click(`${row('notes.txt')}.querySelector('[data-testid=changes-open]')`)
+        // Vue Git de la fiche 312 : « Ouvrir » est dans la tête du diff déplié.
+        await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-chevron]')`)
         await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-open]')`)
         await ui.waitFor(
           `${ui.$('changes-note')}?.innerText.includes(${JSON.stringify(Lpart('fileLink.executable'))})`

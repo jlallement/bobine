@@ -196,8 +196,13 @@ export async function gitSuite(scheme) {
           { cwd: other }
         )
         execFileSync('git', ['push', '-q'], { cwd: other })
-        await ui.send('/scenario git-apparu')
-        await ui.ready()
+        // Écrit pendant la relecture, hors de tout tour (ce qu'un tour écrit est « vu » à sa fin,
+        // troisième revue, R2), puis « Actualiser ».
+        mkdirSync(join(workspace, 'tmp'), { recursive: true })
+        writeFileSync(join(workspace, 'tmp', 'essai-2.txt'), 'brouillon\n')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
         await ui.waitFor(`!!${ui.$('git-appeared')}`)
         // Le badge, et « Tout cocher » qui ne le prend pas (revue B, 4, 14) : seul fichier listé,
         // apparu depuis, rien à cocher d'un geste groupé.
