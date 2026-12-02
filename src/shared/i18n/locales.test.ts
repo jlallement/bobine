@@ -52,6 +52,20 @@ describe('ressources de traduction', () => {
       expect(keys(texts)).toEqual(keys(reference))
     })
 
+    it(`${language} : aucun prénom réel dans les exemples (chasse 1.4)`, () => {
+      // Les prénoms de l'équipe, pas un exemple : un prénom neutre (« Camille », « Alex »).
+      for (const [key, text] of texts)
+        expect([key, /J[ée]r[ôo]me/.test(text)]).toEqual([key, false])
+    })
+
+    it(`${language} : ni phrase qui se contredit, ni jargon relevés à la chasse 1.4`, () => {
+      // Tâches planifiées (n° 15) : « pas rejouées : au plus un rattrapage » ; pied du tour (n° 17) ;
+      // `/context` ne montre pas la consommation (c'est `/cost`).
+      const said =
+        /pas rejouées\s*:\s*au plus|not replayed: at most|sans totaux|Contexte utilisé et consommation|Context used and usage/
+      for (const [key, text] of texts) expect([key, said.test(text)]).toEqual([key, false])
+    })
+
     it(`${language} : chaque pluriel a toutes les formes de la langue, rien de plus`, () => {
       // Sans l'une d'elles, i18next affiche la clé (en français : « many » pour 1 000 000).
       const expected = [...new Intl.PluralRules(language).resolvedOptions().pluralCategories].sort()

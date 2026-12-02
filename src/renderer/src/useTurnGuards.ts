@@ -4,6 +4,7 @@ import type { AgentSnapshot } from '@shared/agent'
 import type { CapPreferences, ConversationCap } from '@shared/cost-cap'
 import type { Preferences } from '@shared/preferences'
 import type { TurnControls } from './turn-controls'
+import { modelControl } from '@shared/models'
 
 /** Ce que la puce de consommation propose de plus (fiche 157). */
 export interface UsageActions {
@@ -53,6 +54,7 @@ export function useTurnGuards({
   useEffect(() => {
     openSettingsRef.current = openSettings
   })
+  const model = modelControl(snapshot?.controls ?? [])
   const turnControls = useMemo<TurnControls>(
     () => ({
       busy,
@@ -72,6 +74,27 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
+            ...(model
+              ? {
+                  model: {
+                    control: model,
+                    pick: (value: string) => {
+                      window.api.agent
+                        .setControl(conversationId, model.id, value)
+                        .catch((error: unknown) =>
+                          warn(error instanceof Error ? error.message : String(error))
+                        )
+                    }
+                  }
+                }
+              : {}),
+            retryLast: (text: string) => {
+              window.api.agent
+                .prompt(conversationId, text, [])
+                .catch((error: unknown) =>
+                  warn(error instanceof Error ? error.message : String(error))
+                )
+            },
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)
@@ -96,7 +119,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, model]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

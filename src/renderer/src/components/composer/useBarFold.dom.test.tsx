@@ -22,7 +22,7 @@ afterEach(() => {
 
 function Bar() {
   const [bar, fold] = useBarFold()
-  return <div ref={bar} data-fold={fold} data-testid="bar" />
+  return <div ref={bar} data-steps={fold.steps.size} data-testid="bar" />
 }
 
 /** Barre de `box.width` px dont le contenu fait 300 px dépliée, 200 px dès le premier repli. */
@@ -30,7 +30,7 @@ function layout(el: HTMLElement, box: { width: number }) {
   Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => box.width })
   Object.defineProperty(el, 'scrollWidth', {
     configurable: true,
-    get: () => (el.dataset.fold === '0' ? 300 : 200)
+    get: () => (el.dataset.fold === '' ? 300 : 200)
   })
 }
 
@@ -41,13 +41,13 @@ describe('repli de la barre de saisie, à l’écran (fiche 250)', () => {
     const box = { width: 400 }
     layout(bar, box)
     notify()
-    expect(bar.dataset.fold).toBe('0')
+    expect(bar.dataset.fold).toBe('')
     // Fenêtre rétrécie : l'observateur passe avant la peinture, React rend plus tard.
     box.width = 250
     notify()
-    expect(bar.dataset.fold).toBe('1')
+    expect(bar.dataset.fold).toBe('capture')
     box.width = 400
     notify()
-    expect(bar.dataset.fold).toBe('0')
+    expect(bar.dataset.fold).toBe('')
   })
 })

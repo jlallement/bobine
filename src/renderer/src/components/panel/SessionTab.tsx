@@ -155,7 +155,8 @@ export function SessionTab({
   data: SessionTabData
 }) {
   const { t } = useTranslation()
-  const view = composerView(data.snapshot)
+  // Nom de l’agent connu par son profil pendant le démarrage (chasse 1.4, n° 16).
+  const view = composerView(data.snapshot, data.settings)
   const finished = finishedTools(data.transcript)
   const appTools = useAppToolsTokens(conversationId, data.snapshot?.status)
   const { line: mcp, measure: measureMcp } = useMcpTokens(

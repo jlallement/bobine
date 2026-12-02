@@ -208,6 +208,9 @@ export function HistoryItem({
                   aria-label={t('sidebar.branchOf', { title: branchOf })}
                 >
                   <GitFork size={13} />
+                  {/* Écrit, pas seulement l'icône : deux lignes au même nom se distinguent (revue UI,
+                      chasse 1.4, n° 10). */}
+                  <span className="history-fork-text">{t('conversations.branchSuffix')}</span>
                 </span>
               )}
               {scheduled && (

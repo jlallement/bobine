@@ -73,6 +73,31 @@ export async function branchSuite(scheme) {
         await ui.waitFor(`(${ui.$('title-menu')}?.innerText ?? '').length > 0`)
         await ui.shot('a2-branche')
 
+        // Origine de la branche dans l'en-tête, à la place mesurée (revue UI de la chasse 1.4, v3) :
+        // montrée si elle a sa largeur ou au moins le début (120 px) ; cachée seulement sinon, la
+        // marque « · branche » la disant dans son infobulle.
+        await ui.closePanel().catch(() => {})
+        for (const width of [820, 760, 640]) {
+          await ui.viewport(width)
+          await ui.waitFor(`(() => { const o = ${ui.$('title-branch-origin')}; return !!o })()`)
+          await new Promise((r) => setTimeout(r, 300))
+          const origin = await ui.ev(`(() => {
+            const o = ${ui.$('title-branch-origin')}
+            const hidden = o.hasAttribute('data-hidden')
+            o.removeAttribute('data-hidden')
+            const width = o.getBoundingClientRect().width
+            const natural = o.scrollWidth
+            if (hidden) o.setAttribute('data-hidden', '')
+            return { hidden, width: Math.round(width), natural, honest: hidden === width + 0.5 < Math.min(natural, 120) }
+          })()`)
+          check(
+            origin.honest,
+            `${width} px : origine ${origin.hidden ? 'cachée' : 'montrée'} selon la place (${origin.width} px sur ${origin.natural})`
+          )
+          if (width === 820) check(!origin.hidden, '820 px : l’origine de la branche est écrite')
+        }
+        await ui.viewport()
+
         // Retour à l'original : intact.
         await ui.ev(`${ui.$('branch-original')}.scrollIntoView({ block: 'center' })`)
         await ui.shot('a3-bandeau-branche')

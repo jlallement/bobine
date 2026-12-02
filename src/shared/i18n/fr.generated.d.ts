@@ -143,6 +143,7 @@ export type FrResources = {
       readonly skipped_one: '{{count}} fichier modifié depuis, non touché.'
       readonly skipped_other: '{{count}} fichiers modifiés depuis, non touchés.'
       readonly banner: 'Nouvelle branche de « {{title}} » : l’échange ci-dessus est repris, l’agent l’a reçu en contexte.'
+      readonly bannerFirst: 'Nouvelle branche de « {{title}} » : elle repart de son premier message.'
       readonly restored_many: '{{count}} fichiers remis dans leur état d’alors.'
       readonly skipped_many: '{{count}} fichiers modifiés depuis, non touchés.'
     }
@@ -169,7 +170,10 @@ export type FrResources = {
       readonly refusal: 'L’agent a refusé de répondre.'
       readonly maxTokens: 'Réponse tronquée : limite de tokens atteinte.'
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
-      readonly error: 'Erreur : {{message}}'
+      readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
+      readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Stop », Bobine l’a arrêté.'
+      readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
+      readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'
       readonly exitedDetail: 'L’agent s’est arrêté. {{detail}}'
       readonly failed: 'L’agent n’a pas pu démarrer.'
@@ -525,9 +529,11 @@ export type FrResources = {
       readonly deleted: 'Conversation supprimée'
       readonly byModel: 'Par modèle'
       readonly byProject: 'Par projet'
-      readonly topConversations: 'Conversations qui ont le plus consommé'
+      readonly topConversations: 'Conversations les plus actives'
       readonly columns: {
         readonly model: 'Modèle'
+        readonly project: 'Projet'
+        readonly conversation: 'Conversation'
         readonly turns: 'Échanges'
         readonly tokens: 'Jetons entrée · sortie'
         readonly cost: 'Coût'
@@ -943,6 +949,7 @@ export type FrResources = {
     readonly fromTitle: 'Afficher la conversation d’origine'
     readonly branchFrom: '↳ branche de « {{title}} »'
     readonly branchFromTitle: 'Afficher la conversation d’origine'
+    readonly branchMarkTitle: 'Branche de « {{title}} »'
   }
   readonly conversationMenu: {
     readonly unpin: 'Désépingler'
@@ -1160,7 +1167,7 @@ export type FrResources = {
       readonly mac: 'Mac'
       readonly firstName: {
         readonly label: 'Votre prénom'
-        readonly hint: 'Pour l’accueil : « Bonsoir Jérôme, on s’y met ? »'
+        readonly hint: 'Pour l’accueil : « Bonsoir Camille, on s’y met ? »'
         readonly placeholder: 'Facultatif'
       }
       readonly language: {
@@ -1308,7 +1315,8 @@ export type FrResources = {
     readonly agents: {
       readonly agents: { readonly label: 'Agents' }
       readonly none: 'Aucun agent installé.'
-      readonly ready: 'Prêt'
+      readonly ready: 'Installé'
+      readonly signInNeeded: 'Connexion requise'
       readonly missing: 'Non installés : {{list}}.'
       readonly missingDiagnostics: 'Voir le Diagnostic'
       readonly capabilities: {
@@ -1359,7 +1367,7 @@ export type FrResources = {
         readonly title: 'Commandes du projet'
         readonly none: 'Aucune commande dans ce dossier.'
         readonly badge: 'Projet'
-        readonly intro: 'Un fichier Markdown par commande dans <code>{{dir}}</code> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
+        readonly intro: 'Un fichier Markdown par commande dans <path>{{dir}}</path> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
       }
       readonly none: 'Aucune commande personnelle.'
       readonly editLabel: 'Modifier {{name}}'
@@ -2116,6 +2124,8 @@ export type FrResources = {
       readonly edit: 'Modifier'
       readonly copyLabel: 'Copier {{name}} vers {{agent}}'
       readonly copy: 'Copier vers {{agent}}'
+      readonly copyMenu: 'Copier vers un autre agent'
+      readonly copyMenuLabel: 'Copier {{name}} vers un autre agent'
       readonly copyExists: '{{agent}} a déjà un serveur « {{name}} ».'
       readonly removeLabel: 'Supprimer {{name}}'
       readonly remove: 'Supprimer'
@@ -2330,10 +2340,10 @@ export type FrResources = {
       readonly revealLabel: 'Afficher le worktree de « {{title}} » dans le Finder'
       readonly editorLabel: 'Ouvrir le worktree de « {{title}} » dans {{editor}}'
     }
-    readonly noTotals: 'sans totaux'
-    readonly someNoTotals_one: '{{count}} sans totaux'
-    readonly someNoTotals_many: '{{count}} sans totaux'
-    readonly someNoTotals_other: '{{count}} sans totaux'
+    readonly noTotals: 'sans compte de lignes'
+    readonly someNoTotals_one: '{{count}} sans compte de lignes'
+    readonly someNoTotals_many: '{{count}} sans compte de lignes'
+    readonly someNoTotals_other: '{{count}} sans compte de lignes'
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
@@ -2970,7 +2980,7 @@ export type FrResources = {
     readonly list: {
       readonly clear: 'Nouvelle conversation, même agent et même dossier'
       readonly compact: 'Résumer la conversation pour libérer du contexte'
-      readonly context: 'Contexte utilisé et consommation'
+      readonly context: 'Contexte utilisé'
       readonly cost: 'Coût de la conversation'
       readonly model: 'Voir ou changer le modèle'
       readonly mode: 'Voir ou changer le mode (agent, plan…)'
@@ -3356,6 +3366,7 @@ export type FrResources = {
     readonly step: 'étape {{elapsed}}'
     readonly stepStarted: 'Étape en cours depuis {{elapsed}}'
     readonly silent: 'Réponse en cours'
+    readonly nothingSince: 'Rien reçu de l’agent depuis {{elapsed}}'
   }
   readonly mentions: {
     readonly gitChanges: {
@@ -4730,6 +4741,11 @@ export type FrResources = {
       readonly held: 'Votre message attend votre accord :'
       readonly heldSent: 'Votre message est parti :'
       readonly heldDropped: 'Message non envoyé : arrêté au plafond.'
+      readonly heldWake: 'Bobine relance l’agent : tous les travaux ont répondu.'
+      readonly heldApp: 'En attente de votre accord :'
+      readonly heldAppSent: 'Envoyé à l’agent :'
+      readonly heldAppDropped: 'Non envoyé : arrêté au plafond.'
+      readonly heldQuote: '« {{text}} »'
     }
     readonly settings: {
       readonly title: 'Pendant la réponse'
@@ -4747,10 +4763,12 @@ export type FrResources = {
       readonly capAmount: {
         readonly label: 'Montant'
         readonly hint: 'Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres.'
+        readonly unit: '$'
       }
       readonly capTokens: {
         readonly label: 'Agent sans montant connu'
         readonly hint: 'Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange.'
+        readonly unit: 'jetons'
       }
     }
     readonly search: {
@@ -5239,7 +5257,7 @@ export type FrResources = {
   readonly scheduled: {
     readonly title: 'Tâches planifiées'
     readonly intro: 'À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne. Vous êtes prévenu à la fin ; l’exécution est rangée dans la barre latérale.'
-    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+    readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
     readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde le Mac éveillé.'
     readonly new: 'Nouvelle tâche'
     readonly empty: 'Aucune tâche planifiée'
@@ -5513,23 +5531,23 @@ export type FrResources = {
     readonly try: 'Essayer'
     readonly learn: 'Voir comment'
     readonly roundtable: {
-      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse.'
+      readonly text: 'Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse'
     }
     readonly review: {
-      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>).'
+      readonly text: 'Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)'
     }
     readonly restart: {
-      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche.'
+      readonly text: 'Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche'
     }
     readonly quick: {
-      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app.'
+      readonly text: 'Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app'
     }
-    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>.' }
+    readonly help: { readonly text: 'Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>' }
     readonly annotate: {
-      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture.'
+      readonly text: 'Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture'
     }
     readonly device: {
-      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème.'
+      readonly text: 'Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème'
     }
   }
   readonly homeAway: {
@@ -6428,7 +6446,7 @@ export type FrResources = {
         }
       }
       readonly scheduled: {
-        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.'
+        readonly openOnly: 'Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.'
         readonly keepAwake: 'Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde l’ordinateur éveillé.'
       }
       readonly onboarding: {

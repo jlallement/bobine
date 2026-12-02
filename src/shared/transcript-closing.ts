@@ -109,3 +109,22 @@ export function closeWork(item: ToolItem): ToolItem {
 
 const isUnfinished = (status: ToolItem['status']) =>
   status === 'pending' || status === 'in_progress'
+
+/**
+ * Tour arrêté (Stop) ou en erreur : plus personne ne travaille à l'étape « en cours » du plan du
+ * tour ; elle redevient à faire (chasse 1.4, n° 8). Les étapes faites restent faites.
+ */
+export function pauseTurnPlan(state: TranscriptState): TranscriptState {
+  const start = turnStart(state.items)
+  let changed = false
+  const items = state.items.map((item, i) => {
+    if (i <= start || item.kind !== 'plan') return item
+    if (!item.entries.some((e) => e.status === 'in_progress')) return item
+    changed = true
+    const entries = item.entries.map((e) =>
+      e.status === 'in_progress' ? { ...e, status: 'pending' as const } : e
+    )
+    return { ...item, entries }
+  })
+  return changed ? { ...state, items } : state
+}

@@ -272,7 +272,10 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     queued: []
   } as unknown as SessionTabData['snapshot']
 
-  function show(pr: PrTrack = { status: 'none', checkedAt: 0 }) {
+  function show(
+    pr: PrTrack = { status: 'none', checkedAt: 0 },
+    start?: Pick<SessionTabData, 'snapshot' | 'settings'>
+  ) {
     window.api = {
       ...originalApi,
       conversations: { appTools: async () => ({ tokens: 0 }) },
@@ -283,6 +286,7 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     const data: SessionTabData = {
       snapshot,
       settings: null,
+      ...start,
       transcript: emptyTranscript,
       workspace: '/Users/moi/demo',
       gitBranch: 'main',
@@ -299,6 +303,20 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     wrap(<SessionTab conversationId="c1" data={data} />)
     return { onOpenGit }
   }
+
+  it('pendant le démarrage : le nom de l’agent connu par son profil, pas « Agent » (chasse 1.4)', () => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    const settings = {
+      profileId: 'mock',
+      profiles: [{ id: 'mock', label: 'Agent factice' }]
+    } as unknown as SessionTabData['settings']
+    show(undefined, { snapshot: null, settings })
+    expect(screen.getByTestId('session-environment').textContent).toContain('Agent factice')
+  })
 
   it('environnement : agent, modèle, mode, dossier et branche', () => {
     globalThis.ResizeObserver ??= class {

@@ -385,7 +385,7 @@ function useModelAsk(toChoose: boolean): [number, () => boolean] {
 
 export function Composer(props: Props) {
   const { snapshot, settings, onSend, onCancel, draftKey } = props
-  const view = composerView(snapshot)
+  const view = composerView(snapshot, settings)
   const { status, busy, queued, locked, controls, modeControl, agentLabel, blocker } = view
   // Brouillon (fiches 026, 155) : texte et pièces jointes.
   const {

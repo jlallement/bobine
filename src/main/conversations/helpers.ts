@@ -172,6 +172,8 @@ export function setStartingHeld(
 function listedStatus(conversation: Summarizable): ConversationSummary['status'] {
   if (!conversation.host) return conversation.startingHeld ? 'starting' : 'stopped'
   const status = conversation.snapshot?.status ?? 'starting'
+  // Arrêté sur « Stop » (agent figé, chasse 1.4) : plus de processus, voulu ; pas une erreur.
+  if (status === 'exited' && conversation.snapshot?.stoppedByUser) return 'stopped'
   return conversation.startingHeld && status === 'ready' ? 'starting' : status
 }
 
@@ -234,7 +236,7 @@ export function summaryOf(
     ...(record.scheduled ? { scheduled: record.scheduled } : {}),
     ...(record.usage ? { usage: record.usage } : {}),
     ...(record.memoryPending ? { memoryPending: record.memoryPending } : {}),
-    ...(record.turnStopped ? { turnStopped: true } : {}),
+    ...(record.turnStopped || conversation.snapshot?.stoppedByUser ? { turnStopped: true } : {}),
     ...(record.space ? { space: record.space } : {}),
     ...(record.roundtable
       ? {

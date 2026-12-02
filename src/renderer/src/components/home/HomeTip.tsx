@@ -27,31 +27,37 @@ export function HomeTipLine({ tip, fill }: { tip: HomeTip; fill: (text: string) 
       data-testid="home-tip"
       data-tip={tip.id}
     >
-      <Lightbulb size={13} className="home-tip-icon" aria-hidden />
-      <span className="home-tip-label" aria-hidden>
-        {t('homeTip.label')}
-      </span>
-      <span className="home-tip-sep" aria-hidden>
-        ·
-      </span>
+      {/* Chaque « · » tient à son voisin (groupes insécables) : le texte passe à la ligne comme un
+          paragraphe, jamais un séparateur seul en bout de ligne (chasse 1.4, n° 20). */}
+      <span className="home-tip-head">
+        <Lightbulb size={13} className="home-tip-icon" aria-hidden />
+        <span className="home-tip-label" aria-hidden>
+          {t('homeTip.label')}
+        </span>
+        <span className="home-tip-sep" aria-hidden>
+          ·
+        </span>
+      </span>{' '}
       <span className="home-tip-text">
         <Trans
           i18nKey={`homeTip.${tip.id}.text`}
           values={{ keys: tip.keys ?? '' }}
           components={{ kbd: <kbd /> }}
         />
+      </span>{' '}
+      <span className="home-tip-tail">
+        <span className="home-tip-sep" aria-hidden>
+          ·
+        </span>
+        <button
+          type="button"
+          className="link-button home-tip-action"
+          onClick={run}
+          data-testid="home-tip-action"
+        >
+          {t(tip.label === 'try' ? 'homeTip.try' : 'homeTip.learn')}
+        </button>
       </span>
-      <span className="home-tip-sep" aria-hidden>
-        ·
-      </span>
-      <button
-        type="button"
-        className="link-button home-tip-action"
-        onClick={run}
-        data-testid="home-tip-action"
-      >
-        {t(tip.label === 'try' ? 'homeTip.try' : 'homeTip.learn')}
-      </button>
     </p>
   )
 }

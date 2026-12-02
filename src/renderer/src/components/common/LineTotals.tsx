@@ -3,7 +3,7 @@ import { countText } from '@shared/i18n/format'
 
 /**
  * Totaux « +12 −4 » d'un ensemble de fichiers (en-tête, Modifications, pied du tour, Session).
- * Jamais « +0 −0 » inventé (fiche 272) : un fichier écrit sans diff connu dit « sans totaux », un
+ * Jamais « +0 −0 » inventé (fiche 272) : un fichier écrit sans diff connu dit « sans compte de lignes », un
  * fichier binaire « binaire » ; seuls, à la place des totaux ; à côté d'autres, en plus d'eux.
  */
 export function LineTotals({
