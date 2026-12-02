@@ -4730,6 +4730,10 @@ export type FrResources = {
       readonly held: 'Votre message attend votre accord :'
       readonly heldSent: 'Votre message est parti :'
       readonly heldDropped: 'Message non envoyé : arrêté au plafond.'
+      readonly heldWake: 'Bobine relance l’agent : tous les travaux ont répondu.'
+      readonly heldApp: 'En attente de votre accord :'
+      readonly heldAppSent: 'Envoyé à l’agent :'
+      readonly heldAppDropped: 'Non envoyé : arrêté au plafond.'
     }
     readonly settings: {
       readonly title: 'Pendant la réponse'

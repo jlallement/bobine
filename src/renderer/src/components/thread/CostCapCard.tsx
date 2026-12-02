@@ -6,12 +6,27 @@ import type { TranscriptItem } from '@shared/transcript'
 import { TurnControlsContext } from '../../turn-controls'
 import '../../turn-guards.css'
 
+type Card = Extract<TranscriptItem, { kind: 'cost-cap' }>
+
+/** Avant le message retenu : le vôtre, ou une consigne de l'app (réveil, fusion, tour de table). */
+function heldLabel(item: Card) {
+  if (item.heldByApp)
+    return item.answer === 'continue' ? 'turnGuards.cap.heldAppSent' : 'turnGuards.cap.heldApp'
+  return item.answer === 'continue' ? 'turnGuards.cap.heldSent' : 'turnGuards.cap.held'
+}
+
+/** Après « Arrêter » : le message retenu n'est pas parti, ou le tour s'est arrêté. */
+function stoppedLabel(item: Card) {
+  if (item.held === undefined) return 'turnGuards.cap.stopped'
+  return item.heldByApp ? 'turnGuards.cap.heldAppDropped' : 'turnGuards.cap.heldDropped'
+}
+
 /**
  * Plafond de coût franchi (fiche 157) : ce que la conversation a coûté, et « Continuer (plafond
  * + X) » ou « Arrêter » ; une fois répondu, ce qui a été choisi. Sans `TurnControls` (fil d'un
  * sous-agent, essais), la carte se lit sans boutons.
  */
-export function CostCapCard({ item }: { item: Extract<TranscriptItem, { kind: 'cost-cap' }> }) {
+export function CostCapCard({ item }: { item: Card }) {
   const { t } = useTranslation()
   const controls = useContext(TurnControlsContext)
   const values = {
@@ -29,9 +44,7 @@ export function CostCapCard({ item }: { item: Extract<TranscriptItem, { kind: 'c
       </p>
       {item.held !== undefined && (
         <blockquote className="cost-cap-held" data-testid="cost-cap-held">
-          <span>
-            {t(item.answer === 'continue' ? 'turnGuards.cap.heldSent' : 'turnGuards.cap.held')}
-          </span>
+          <span>{t(heldLabel(item))}</span>
           {item.held && <q>{item.held}</q>}
         </blockquote>
       )}
@@ -41,7 +54,7 @@ export function CostCapCard({ item }: { item: Extract<TranscriptItem, { kind: 'c
             ? t('turnGuards.cap.continued', {
                 limit: formatCap(item.raisedTo ?? item.limit + item.step, item.unit)
               })
-            : t(item.held !== undefined ? 'turnGuards.cap.heldDropped' : 'turnGuards.cap.stopped')}
+            : t(stoppedLabel(item))}
         </p>
       ) : (
         controls &&

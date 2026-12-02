@@ -45,6 +45,8 @@ export interface CostCapReached {
   interrupted: boolean
   /** Message de l'utilisateur retenu au plafond : envoyé par « Continuer », pas par « Arrêter ». */
   held?: string
+  /** Le message retenu est une consigne de l'app (réveil, fusion, tour de table), pas le vôtre. */
+  heldByApp?: true
 }
 
 /** Carte du fil : le plafond atteint, puis la réponse (ou une carte plus récente la remplace). */

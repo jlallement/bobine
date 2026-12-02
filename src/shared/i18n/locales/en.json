@@ -4704,7 +4704,11 @@
       "export": "Cap reached: {{limit}}",
       "held": "Your message is waiting for your approval:",
       "heldSent": "Your message was sent:",
-      "heldDropped": "Message not sent: stopped at the cap."
+      "heldDropped": "Message not sent: stopped at the cap.",
+      "heldWake": "Bobine is waking the agent: all tasks have replied.",
+      "heldApp": "Waiting for your approval:",
+      "heldAppSent": "Sent to the agent:",
+      "heldAppDropped": "Not sent: stopped at the cap."
     },
     "settings": {
       "title": "While the agent works",

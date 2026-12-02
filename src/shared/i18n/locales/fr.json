@@ -4904,7 +4904,11 @@
       "export": "Plafond atteint : {{limit}}",
       "held": "Votre message attend votre accord :",
       "heldSent": "Votre message est parti :",
-      "heldDropped": "Message non envoyé : arrêté au plafond."
+      "heldDropped": "Message non envoyé : arrêté au plafond.",
+      "heldWake": "Bobine relance l’agent : tous les travaux ont répondu.",
+      "heldApp": "En attente de votre accord :",
+      "heldAppSent": "Envoyé à l’agent :",
+      "heldAppDropped": "Non envoyé : arrêté au plafond."
     },
     "settings": {
       "title": "Pendant la réponse",
