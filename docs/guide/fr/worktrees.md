@@ -12,7 +12,8 @@ Ici, vous pouvez :
 - [committer](#committer), [pousser hors worktree](#pousser), [ouvrir une PR](#pr),
   [fusionner dans `main`](#fusionner) ;
 - [nettoyer](#nettoyer) le worktree une fois fusionné ;
-- retrouver les [worktrees orphelins](#orphelins).
+- retrouver les [worktrees orphelins](#orphelins) ;
+- savoir [ce que Bobine fait avec git, et ce qu'elle ne fera jamais](#git-garanties).
 
 <a id="nouveau-worktree"></a>
 
@@ -183,7 +184,8 @@ vous n'avez pas, branche protégée, crochet `pre-push`) est dit en une phrase, 
 git en entier et **Ouvrir dans <éditeur>** (le terminal, sans éditeur) ; s'il manque des commits,
 récupérez-les (`git pull`, à copier), réglez les conflits, puis poussez à nouveau.
 
-Dans un worktree, la branche se pousse avec sa PR : voir [Ouvrir une pull request](#pr).
+Dans un worktree, la branche se pousse avec sa PR : voir [Ouvrir une pull request](#pr). Ce que
+Bobine s'interdit sur un dépôt distant : [Git dans Bobine](#git-garanties).
 
 <a id="pr"></a>
 
@@ -235,7 +237,8 @@ tour fini.
 
 Une fois la branche fusionnée (ou sa PR fusionnée sur GitHub), **Nettoyer** archive la
 conversation, lance la commande `archive` si vous l'avez autorisée, puis supprime le worktree et sa
-branche. Ressortie des archives, la conversation continue dans le dossier principal. S'il reste
+branche locale. La branche distante reste (GitHub peut la supprimer lui-même, selon le réglage du
+dépôt). Ressortie des archives, la conversation continue dans le dossier principal. S'il reste
 des fichiers non commités, la question le dit (« 1 fichier non commité serait perdu ») et
 **Garder** est le bouton par défaut. Nettoyer un travail délégué ouvert ramène à sa conversation
 d'origine.
@@ -251,6 +254,46 @@ Un worktree où rien n'a été fait disparaît tout seul à la fermeture de Bobi
 ## Worktrees orphelins
 
 Un worktree dont la conversation a été supprimée reste sur le disque. Pour les retrouver :
-Réglages › Données › **Worktrees orphelins**. **Nettoyer** supprime le worktree et sa branche,
+Réglages › Données › **Worktrees orphelins**. **Nettoyer** supprime le worktree et la branche
+que Bobine avait créée (jamais une branche à vous),
 après confirmation (Bobine dit s'il reste des fichiers non commités ou des commits non fusionnés).
 La commande `archive` n'est pas lancée dans ce cas.
+
+<a id="git-garanties"></a>
+
+## Git dans Bobine : ce qu'elle fait et ne fera jamais
+
+**Ce que Bobine fait**, seulement quand vous cliquez : committer les fichiers cochés, défaire le
+dernier commit, fusionner une branche de travail, et pousser **une** branche :
+
+- **Pousser** et **Publier** : votre branche, vers la branche distante du même nom ;
+- **Ouvrir une PR** : la branche que Bobine a créée pour le worktree.
+
+Chaque poussée nomme sa destination (`refs/heads/<branche>:refs/heads/<branche>`), sans `+` : un
+réglage du dépôt (`remote.<distant>.push`) ne peut ni la détourner ni la forcer.
+
+**Ce que Bobine ne fera jamais sur un dépôt distant** : supprimer une branche, forcer une poussée
+(`--force`, `--force-with-lease`, refspec en `+`), pousser en miroir ou élaguer (`--mirror`,
+`--prune`), fusionner une PR en supprimant sa branche. Avant de lancer une commande `git`, `gh` ou
+`glab`, Bobine la compare à la liste de ce qu'elle lance vraiment : le reste est refusé sans rien
+lancer, même écrit autrement (option abrégée ou groupée, alias). **Nettoyer** laisse la branche
+distante en place.
+
+**Sur votre disque**, rien n'est supprimé sans avoir été annoncé, puis recompté au moment de
+supprimer : modifications non commitées, commits gardés nulle part ailleurs (tête détachée,
+sous-modules, PR fusionnée), éléments ignorés par git. Si quelque chose a changé entre-temps, rien
+n'est supprimé et c'est dit.
+
+**Ce que cette barrière ne garde pas** :
+
+- les commandes que **l'agent** lance lui-même, dans son terminal : il peut écrire
+  `git push --force`. Avec IBM Bob, refusez-la [partout](conversations.md#regles-bob) ; avec
+  OpenCode, réglez `permission` pour qu'il demande ([Agents](agents.md#autorisations)) ;
+- les commandes de [préparation d'un worktree](#accord), que vous autorisez ;
+- ce que le serveur fait de lui-même : un dépôt GitHub réglé pour supprimer la branche à la fusion
+  la supprime quand Bobine fusionne la PR. La carte de la PR le dit avant.
+
+**Pousser vous-même.** Quand Bobine ne propose pas de bouton, ou que la poussée est refusée,
+poussez depuis votre terminal ou votre éditeur (**Ouvrir dans <éditeur>**) : la commande `git push`
+proposée à copier ; s'il manque des commits distants, `git pull`, puis `git push`. Bobine ne force
+jamais à votre place : forcer reste votre décision, dans votre terminal.

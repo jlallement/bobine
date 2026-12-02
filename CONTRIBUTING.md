@@ -73,6 +73,10 @@ request rather than claiming it is green.
   When the app ships a new or updated package, refresh the license notices:
   `pnpm build && pnpm third-party-notices` (`verify`, `pnpm e2e` and `pnpm package` check them).
 - Never disable a check (lint, test) to make `verify` pass; never commit a secret.
+- **Git commands run by the app** go through a guard, `src/main/git/command-guard.ts`
+  (ADR-0084): an allow-list of the exact `git`, `gh` and `glab` forms the app runs. A new form is
+  added there explicitly, with its test. Nothing the app runs may delete or force anything on a
+  remote (ADR-0083); `src/main/changes/no-remote-delete.test.ts` fails if one comes back.
 
 ## Testing with agents
 

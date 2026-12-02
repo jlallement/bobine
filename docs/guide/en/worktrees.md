@@ -12,7 +12,8 @@ Here, you can:
 - [commit](#committer), [push outside a worktree](#pousser), [open a PR](#pr),
   [merge into `main`](#fusionner);
 - [clean up](#nettoyer) the worktree once merged;
-- find [orphan worktrees](#orphelins).
+- find [orphan worktrees](#orphelins);
+- know [what Bobine does with git, and what it will never do](#git-garanties).
 
 <a id="nouveau-worktree"></a>
 
@@ -179,7 +180,8 @@ server (remote commits you don’t have, protected branch, `pre-push` hook) is s
 with git’s full output and **Open in <editor>** (the terminal, without an editor); if commits are
 missing, get them (`git pull`, to copy), resolve any conflicts, then push again.
 
-In a worktree, the branch is pushed with its PR: see [Open a pull request](#pr).
+In a worktree, the branch is pushed with its PR: see [Open a pull request](#pr). What Bobine never
+does on a remote repository: [Git in Bobine](#git-garanties).
 
 <a id="pr"></a>
 
@@ -230,7 +232,8 @@ again once the turn has ended.
 ## Clean up
 
 Once the branch is merged (or its PR merged on GitHub), **Clean up** archives the conversation,
-runs the `archive` command if you allowed it, then deletes the worktree and its branch. Brought
+runs the `archive` command if you allowed it, then deletes the worktree and its local branch. The
+remote branch stays (GitHub can delete it itself, depending on the repository’s setting). Brought
 back from the archive, the conversation continues in the main folder. If uncommitted files
 remain, the question says so (“1 uncommitted file would be lost”) and **Keep** is the default
 button. Cleaning up an open delegated task takes you back to its source conversation.
@@ -246,6 +249,44 @@ A worktree where nothing was done disappears on its own when Bobine quits.
 ## Orphan worktrees
 
 A worktree whose conversation was deleted stays on disk. To find them: Settings › Data
-› **Orphan worktrees**. **Clean up** deletes the worktree and its branch, after confirmation
+› **Orphan worktrees**. **Clean up** deletes the worktree and the branch Bobine
+created (never one of yours), after confirmation
 (Bobine says whether there are uncommitted files or unmerged commits left). The `archive` command
 isn’t run in this case.
+
+<a id="git-garanties"></a>
+
+## Git in Bobine: what it does and will never do
+
+**What Bobine does**, only when you click: commit the checked files, undo the latest commit, merge
+a working branch, and push **one** branch:
+
+- **Push** and **Publish**: your branch, to the remote branch of the same name;
+- **Open a PR**: the branch Bobine created for the worktree.
+
+Every push names its destination (`refs/heads/<branch>:refs/heads/<branch>`), without `+`: a
+repository setting (`remote.<remote>.push`) can neither redirect nor force it.
+
+**What Bobine will never do on a remote repository**: delete a branch, force a push (`--force`,
+`--force-with-lease`, a `+` refspec), mirror or prune (`--mirror`, `--prune`), merge a PR while
+deleting its branch. Before running a `git`, `gh` or `glab` command, Bobine checks it against the
+list of what it actually runs: anything else is refused without running anything, even written
+another way (abbreviated or grouped option, alias). **Clean up** leaves the remote branch in place.
+
+**On your disk**, nothing is deleted without being shown first, then counted again at the moment
+of deleting: uncommitted changes, commits kept nowhere else (detached HEAD, submodules, merged
+PR), items ignored by git. If anything changed in between, nothing is deleted and you are told.
+
+**What this barrier doesn’t guard**:
+
+- the commands the **agent** runs itself, in its terminal: it can write `git push --force`. With
+  IBM Bob, deny it [everywhere](conversations.md#regles-bob); with OpenCode, set `permission` so
+  that it asks ([Agents](agents.md#autorisations));
+- the [worktree setup](#accord) commands, which you approve;
+- what the server does on its own: a GitHub repository set to delete the branch on merge deletes
+  it when Bobine merges the PR. The PR card says so beforehand.
+
+**Push yourself.** When Bobine offers no button, or the push is refused, push from your terminal
+or your editor (**Open in <editor>**): the `git push` command offered to copy; if remote commits
+are missing, `git pull`, then `git push`. Bobine never forces for you: forcing stays your
+decision, in your terminal.

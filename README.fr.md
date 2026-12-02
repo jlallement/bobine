@@ -68,7 +68,8 @@
 L'agent explique ce qu'il a trouvé et demande avant de toucher un fichier. Ensuite, le panneau
 **Modifications** montre ce que la conversation a changé, ou seulement le dernier tour, fichier
 par fichier. La vue Git ne coche rien pour vous, propose le message de commit (Conventional
-Commits, gitmoji au choix) et pousse le cas simple d'un clic, sans jamais forcer.
+Commits, gitmoji au choix) et pousse le cas simple d'un clic. Bobine ne supprime ni ne force
+jamais rien sur un dépôt distant ([ce qu'elle fait avec git](docs/guide/fr/worktrees.md#git-garanties)).
 
 ![Le panneau Modifications montre la correction de panier.py](docs/images/readme/fr/changes.png)
 

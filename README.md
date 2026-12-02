@@ -68,7 +68,8 @@
 The agent explains what it found and asks before touching a file. Afterwards, the **Changes**
 panel shows what the conversation changed, or only the last turn, file by file. The Git view
 checks nothing for you, suggests the commit message (Conventional Commits, gitmoji if you like)
-and pushes the simple case in one click, never forcing.
+and pushes the simple case in one click. Bobine never deletes or forces anything on a remote
+repository ([what it does with git](docs/guide/en/worktrees.md#git-garanties)).
 
 ![The Changes panel shows the fix to cart.py](docs/images/readme/en/changes.png)
 
