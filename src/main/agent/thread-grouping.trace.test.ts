@@ -82,8 +82,8 @@ describe('fil regroupé sur les traces réelles (fiche 313)', () => {
       expect(flat(entries)).toEqual(items)
       for (const entry of entries) {
         if (entry.kind !== 'tools') continue
-        // Un groupe commence et finit par un outil, sans carte d'autorisation ni réponse de tour.
-        expect(entry.members[0]?.kind).toBe('tool')
+        // Un groupe finit par un outil (il peut s'ouvrir sur la phrase qui l'annonce, chasse UX,
+        // F22), sans carte d'autorisation ni réponse de tour.
         expect(entry.members.at(-1)?.kind).toBe('tool')
         expect(entry.items.every((tool) => !tool.permission)).toBe(true)
         for (const member of entry.members) {
@@ -117,8 +117,8 @@ describe('fil regroupé sur les traces réelles (fiche 313)', () => {
     expect(
       shapeOf('opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson')
     ).toBe('>TM>{1}[TT]M[TT]M')
-    // OpenCode 2.3 : réflexion entre deux outils, dans le groupe ; celle d'avant le premier, dehors.
-    expect(shapeOf('opencode-2.3.0/creation-autorisee-d-office.ndjson')).toBe('>R[TRTT]M')
+    // OpenCode 2.3 : réflexions entre deux outils et avant le premier, dans le groupe (F22).
+    expect(shapeOf('opencode-2.3.0/creation-autorisee-d-office.ndjson')).toBe('>[RTRTT]M')
     expect(shapeOf('opencode-2.3.0/modifications-rejouees.ndjson')).toBe('>[TTRT]M')
     // Autorisations demandées : chaque outil reste seul, visible avec sa réponse.
     expect(shapeOf('opencode-2.3.0/creation-autorisation-demandee.ndjson')).toBe('>RPPPM')
