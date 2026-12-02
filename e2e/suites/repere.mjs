@@ -131,6 +131,11 @@ async function run(ui, turnLock) {
   // Un fil long : de quoi remonter loin au-dessus des cartes.
   await ui.send('/scenario fil-long')
   await ui.ready()
+  // Ses 300 outils et leurs phrases courtes tiennent sur une ligne (fiche 313) : déplié, il donne
+  // la hauteur à remonter.
+  await ui.ev(
+    `(() => { for (const d of document.querySelectorAll('[data-testid=tool-group] > details')) d.open = true; return true })()`
+  )
 
   // Un rôle, qui répond pendant qu'on relit le haut du fil.
   await delegate(ui, turnLock, '@security-expert relis le module de connexion', 1)

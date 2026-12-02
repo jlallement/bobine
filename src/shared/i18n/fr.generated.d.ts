@@ -58,6 +58,7 @@ export type FrResources = {
     readonly scheduledTip: 'Exécution planifiée de « {{name}} »'
   }
   readonly toolGroup: {
+    readonly saidSeparator: ' · '
     readonly running: 'en cours'
     readonly completed: 'terminé'
     readonly failed_one: '{{count}} échec'

@@ -551,6 +551,38 @@ describe('synthèse', () => {
     expect(api.rebuttal).toHaveBeenCalledWith('mother', 'rt1')
   })
 
+  it('fiche 313 : la narration d’une synthèse reste dans son cadre, jamais dans un groupe', () => {
+    const tool = (n: number): TranscriptItem => ({
+      kind: 'tool',
+      id: 0,
+      toolCallId: `rt-tool-${n}`,
+      title: `rg pg-boss docs/${n}`,
+      toolKind: 'execute',
+      status: 'completed',
+      content: [],
+      locations: []
+    })
+    const items = thread(done(), OPINIONS, [
+      {
+        kind: 'user',
+        id: 0,
+        text: 'Synthesize the roundtable…',
+        from: { kind: 'roundtable', id: 'rt1', title: 'Quelle file', step: 'synthesis' }
+      },
+      tool(1),
+      { kind: 'agent', id: 0, text: 'Je compare les trois avis.' },
+      tool(2),
+      { kind: 'agent', id: 0, text: SYNTHESIS }
+    ])
+    show(items)
+    expect(screen.queryAllByTestId('tool-group-narration')).toHaveLength(0)
+    expect(
+      screen
+        .getAllByTestId('roundtable-answer')
+        .some((frame) => frame.textContent?.includes('Je compare les trois avis.'))
+    ).toBe(true)
+  })
+
   it('une réponse d’après la fin rendue de la synthèse n’est pas encadrée', () => {
     const items = synthesized(done(), SYNTHESIS, [
       // Compte rendu d'un travail ordinaire, puis l'agent qui en parle : un autre tour.

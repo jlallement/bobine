@@ -193,6 +193,11 @@ function readScreen(main) {
     grouped: groups.reduce((n, g) => n + Number(g.dataset.count || 0), 0),
     groupSummary: text(
       $('[data-testid=tool-group-summary]', groups.at(-1) ?? document.createElement('i'))
+    ),
+    // Phrases de l'agent repliées dans les groupes du tour (fiche 313) : absentes de `lastAgent`.
+    narrations: groups.reduce(
+      (n, g) => n + g.querySelectorAll('[data-testid=tool-group-narration]').length,
+      0
     )
   }
 

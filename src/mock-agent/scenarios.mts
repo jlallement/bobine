@@ -24,6 +24,7 @@ import { filesScenarios } from './scenarios-fichiers.mts'
 import { memoryScenarios } from './scenarios-memoire.mts'
 import { limitScenarios } from './scenarios-limites.mts'
 import { commandScenarios } from './scenarios-commandes.mts'
+import { filCommandesScenarios } from './scenarios-fil-commandes.mts'
 import { overflowScenarios } from './scenarios-debordements.mts'
 import { openCode23Scenarios } from './scenarios-opencode-2-3.mts'
 import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
@@ -3336,6 +3337,8 @@ export const scenarios: Record<string, Scenario> = {
   // Scénarios aux limites (fiche 139) : pannes du réseau, gros contenus, textes difficiles.
   ...limitScenarios,
   ...commandScenarios,
+  // Fil regroupé pendant un tour (fiche 313).
+  ...filCommandesScenarios,
   // Débordements horizontaux du fil (fiche 173).
   ...overflowScenarios,
   // Sous-agents d’OpenCode 2.3.0, toujours en arrière-plan.

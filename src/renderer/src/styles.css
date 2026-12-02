@@ -11782,3 +11782,27 @@ tr.diff-focus.diff-flash td {
     display: none;
   }
 }
+
+/* Narration dans un groupe d'outils (fiche 313) : la dernière phrase sur la ligne, les phrases et
+   réflexions à leur place au dépliage. */
+.tool-group-said {
+  color: var(--text-2);
+}
+
+.tool-group-narration {
+  padding: 3px 6px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.tool-group-narration .markdown > :first-child {
+  margin-top: 0;
+}
+
+.tool-group-narration .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.tool-group-thought {
+  padding: 3px 6px;
+}

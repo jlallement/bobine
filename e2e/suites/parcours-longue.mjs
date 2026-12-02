@@ -171,6 +171,27 @@ export async function parcoursLongueSuite(scheme) {
           )
         })
 
+        await journee.step('un tour de commandes narrées : une ligne (fiche 313)', async () => {
+          await ui.send('/scenario fil-f-court')
+          await ui.ready()
+          await settle(ui)
+          total++
+          const group = `[...document.querySelectorAll('[data-testid=tool-group]')].at(-1)`
+          check(
+            (await ui.ev(`${group}?.dataset.count`)) === '8' &&
+              (await ui.ev(
+                `${group}.querySelectorAll('[data-testid=tool-group-narration]').length`
+              )) === 7 &&
+              (await ui.ev(atBottom)),
+            '8 commandes narrées sur une ligne, le fil en bas'
+          )
+          check(
+            (await ui.ev(`document.querySelectorAll('[data-testid=outline-item]').length`)) ===
+              total,
+            'le sommaire compte toujours les messages de l’utilisateur'
+          )
+        })
+
         await journee.step('fenêtre étroite, puis large', async () => {
           await ui.viewport(640, 760)
           await settle(ui)

@@ -124,6 +124,7 @@ export function useThreadFind(options: {
   const revealed = useRef(0)
   /**
    * Page du fil changée pendant la recherche sans que le fil change (fiche 192) : carte dépliée,
+   * pli ouvert (fiche 313),
    * contenu masqué montré par paquets parce qu'il contient ce qu'on cherche. Les résultats sont
    * recalculés une fois la page posée (le surlignage, lui, ne touche pas au DOM).
    */
@@ -132,7 +133,14 @@ export function useThreadFind(options: {
     const root = container.current
     if (!searching || !root || typeof MutationObserver === 'undefined') return
     const observer = new MutationObserver(() => setPageChanges((n) => n + 1))
-    observer.observe(root, { childList: true, subtree: true, characterData: true })
+    // Un pli ouvert (`open`) montre ce qu'il cachait : groupe ouvert par la recherche (fiche 313).
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['open']
+    })
     return () => observer.disconnect()
   }, [searching, container])
 

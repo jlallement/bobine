@@ -90,7 +90,34 @@ const EN: Record<string, string> = {
   'Il faut passer de PanacheEntity à PanacheEntityBase : je commence par l’entité Commande, puis je mettrai à jour les dépôts.':
     'We need to move from PanacheEntity to PanacheEntityBase: I’ll start with the Commande entity, then update the repositories.',
   'Je reprends là où je m’étais arrêté. ': 'Picking up where I stopped. ',
-  'Les entités utilisent maintenant PanacheEntityBase.': 'The entities now use PanacheEntityBase.'
+  'Les entités utilisent maintenant PanacheEntityBase.': 'The entities now use PanacheEntityBase.',
+  // Fil regroupé pendant un tour (fiche 313) : scénarios `fil-*`.
+  'Je fais le tour des modules pour trouver les appels à `useThread`.':
+    'Going through the modules to find the calls to `useThread`.',
+  'Je regarde le module ': 'Looking at module ',
+  'Il faut vérifier le module ': 'Need to check module ',
+  'Je passe aux modules suivants': 'Moving on to the next modules',
+  '## Bilan\n\n40 modules parcourus ; `src/module-23` n’existe pas. Les appels sont concentrés dans trois modules.':
+    '## Summary\n\n40 modules checked; `src/module-23` does not exist. The calls are concentrated in three modules.',
+  'Les modules 1 à 4 appellent tous `useThread` depuis un effet, sans tableau de dépendances : chaque rendu relance l’abonnement, ce qui explique les rendus en rafale vus dans le profil. Je continue avec les suivants.':
+    'Modules 1 to 4 all call `useThread` from an effect with no dependency array: every render restarts the subscription, which explains the bursts of renders seen in the profile. Moving on to the next ones.',
+  'Le module 9 garde un cache périmé : je le supprime.':
+    'Module 9 keeps a stale cache: deleting it.',
+  'Faut-il aussi parcourir les modules de test ?': 'Should I also go through the test modules?',
+  'Huit modules parcourus : rien à signaler.\n\nLes appels sont tous dans des effets.':
+    'Eight modules checked: nothing to report.\n\nThe calls are all inside effects.',
+  'Autoriser une fois': 'Allow once',
+  'Le module 11 importe `useThread` depuis l’ancien chemin puis le réexporte sous un autre nom, ce qui explique les appels en double relevés dans le profil.':
+    'Module 11 imports `useThread` from the old path and re-exports it under another name, which explains the duplicate calls seen in the profile.',
+  'Je regarde le module 13, qui réexporte `useThread` sous un autre nom depuis le dossier partagé.':
+    'Looking at module 13, which re-exports `useThread` under another name from the shared folder.',
+  ', qui réexporte useThread sous un autre nom depuis le dossier partagé.':
+    ', which re-exports useThread under another name from the shared folder.',
+  'Dans le module ': 'In module ',
+  ', useThread est appelé dans une boucle sans clé stable, ce qui relance l’abonnement à chaque rendu.':
+    ', useThread is called in a loop without a stable key, which restarts the subscription on every render.',
+  'Tests verts. Je continue avec le module ': 'Tests green. Moving on to module ',
+  'Je lis les deux fichiers du module ': 'Reading both files of module '
 }
 
 const MIN_PHRASE = 12

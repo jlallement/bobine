@@ -1,53 +1,121 @@
 /**
  * Appels d'outils regroupés dans le fil (fiche 047) : des outils qui se suivent forment un bloc
- * repliable (« 3 lectures et 2 recherches »), comme dans Claude Desktop. Ce qui attend
+ * repliable (« 3 lectures et 2 recherches »), comme dans Claude Desktop ; la narration courte entre
+ * deux outils y entre aussi (fiche 313). Ce qui attend
  * l'utilisateur (autorisation, plan à valider) reste toujours visible. Les sous-agents consécutifs
  * ont leur propre carte, « Sous-agents » (fiche 117), même seuls.
  */
 import { t } from 'i18next'
 import type { AppToolGroup } from './app-tools'
 import { currentLocale } from './i18n/format'
+import { isBlankNarration, isBlankText, isNarration, type NarrationItem } from './narration'
 import type { TranscriptItem } from './transcript'
+import { endedBadly } from './turn-end'
 
 export type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
 
-/** Élément du fil à afficher : un élément seul, ou un groupe d'outils consécutifs. */
+/** Membre d'un groupe : un outil, ou la narration entre deux outils (fiche 313). */
+export type GroupMember = ToolItem | NarrationItem
+
+/**
+ * Élément du fil à afficher : un élément seul, ou un groupe d'outils. `items` : les outils du
+ * groupe ; `members` : ses outils et ses narrations, dans l'ordre du fil (fiche 313).
+ */
 export type ThreadEntry =
   | { kind: 'item'; item: TranscriptItem }
-  | { kind: 'tools'; key: number; items: ToolItem[] }
+  | { kind: 'tools'; key: number; items: ToolItem[]; members: GroupMember[] }
   | { kind: 'subagents'; key: number; items: ToolItem[] }
 
 /** L'outil lance-t-il un sous-agent (carte « Sous-agents », fiche 117) ? */
 export const isSubagent = (item: TranscriptItem): item is ToolItem =>
   item.kind === 'tool' && !!item.subagent
 
-/** Un outil peut-il entrer dans un groupe ? */
+/**
+ * Un outil peut-il entrer dans un groupe ? Pas un sous-agent, et pas un outil passé par une carte
+ * d'autorisation, en attente ou déjà répondue (fiche 313, règle 5) : il reste seul, avec sa
+ * réponse (« ✓ Autoriser une fois »). Une autorisation donnée d'office par l'app (fiche 042) ne
+ * pose pas de carte : son outil se regroupe.
+ */
 export function groupable(item: TranscriptItem): item is ToolItem {
-  return (
-    item.kind === 'tool' &&
-    !item.subagent &&
-    item.permission?.state !== 'pending' &&
-    !(item.toolKind === 'switch_mode' && item.permission)
-  )
+  return item.kind === 'tool' && !item.subagent && !item.permission
 }
 
 /**
- * Regroupe les outils consécutifs (au moins deux), et les sous-agents consécutifs (dès un seul,
- * fiche 117, y compris celui qui attend une autorisation). `standalone` : éléments à laisser seuls
- * en plus (ex. outil auquel une carte de plan est rattachée).
+ * Outil de suivi, qui ne fait pas avancer le travail : une réponse suivie de lui reste la réponse
+ * (mise à jour de la liste de tâches, réflexion outillée, changement de mode).
+ */
+const bookkeeping = (item: TranscriptItem) =>
+  item.kind === 'tool' &&
+  (item.toolKind === 'think' || item.toolKind === 'switch_mode' || item.todos !== undefined)
+
+/**
+ * Réponse de chaque tour, jamais dans un groupe (fiche 313, règle 3) : son dernier texte, s'il
+ * n'est suivi d'aucun outil regroupable du tour. Ne comptent pas : les outils de suivi, et ceux
+ * arrivés après la fin du tour (`late`, outils hors tour d'OpenCode 2.3, fiche 232 ; seconde revue,
+ * B). Un tour qui finit sur des commandes, sans texte final, n'a pas de réponse inventée : sa
+ * dernière phrase reste dans son groupe, et son bilan s'affiche après le groupe (décision du
+ * tech lead, troisième passe). Un tour mal fini (Arrêter, erreur, limite d'étapes, `endedBadly`)
+ * non plus. Le tour en cours (`live`) n'a pas de réponse tant que rien n'est daté.
+ */
+function turnReplies(items: readonly TranscriptItem[], live: boolean): Set<number> {
+  const replies = new Set<number>()
+  let turn: TranscriptItem[] = []
+  const close = (last: boolean) => {
+    const ended = !(last && live) || turn.some((item) => item.kind === 'agent' && item.at)
+    if (ended && !endedBadly(turn)) {
+      const index = turn.findLastIndex((item) => item.kind === 'agent' && !isBlankText(item.text))
+      const reply = turn[index]
+      const worked = turn
+        .slice(index + 1)
+        .some((item) => groupable(item) && !bookkeeping(item) && !item.late)
+      if (reply && !worked) replies.add(reply.id)
+    }
+    turn = []
+  }
+  for (const item of items) {
+    if (item.kind === 'user' || item.kind === 'branch') close(false)
+    else turn.push(item)
+  }
+  close(true)
+  return replies
+}
+
+/** Options de `groupTools`. */
+export interface GroupOptions {
+  /** Le dernier tour est en cours : sa dernière phrase n'est pas encore sa réponse. */
+  live?: boolean
+}
+
+/**
+ * Regroupe les outils (au moins deux), et les sous-agents consécutifs (dès un seul, fiche 117, y
+ * compris celui qui attend une autorisation). Entre deux outils d'un même groupe, la narration
+ * (réflexions, phrases courtes, `isNarration`) entre dans le groupe (fiche 313) ; ailleurs — avant
+ * le premier outil, après le dernier, avant une carte, réponse d'un tour — elle reste seule. Une
+ * phrase n'entre donc qu'une fois suivie d'un outil : tant qu'elle s'écrit, elle est seule.
+ * `standalone` : éléments à laisser seuls en plus (outil auquel une carte de plan est rattachée,
+ * réponse qui porte un pied).
  */
 export function groupTools(
   items: readonly TranscriptItem[],
-  standalone: (item: TranscriptItem) => boolean = () => false
+  standalone: (item: TranscriptItem) => boolean = () => false,
+  { live = false }: GroupOptions = {}
 ): ThreadEntry[] {
+  const replies = turnReplies(items, live)
   const entries: ThreadEntry[] = []
-  let run: ToolItem[] = []
+  /** Groupe en cours : commence et finit par un outil. */
+  let run: GroupMember[] = []
+  /** Narration après le dernier outil du groupe : y entre si un outil la suit. */
+  let held: NarrationItem[] = []
   let subagents: ToolItem[] = []
   const close = () => {
-    const [first] = run
-    if (run.length >= 2 && first) entries.push({ kind: 'tools', key: first.id, items: run })
-    else for (const item of run) entries.push({ kind: 'item', item })
+    const tools = run.filter((member): member is ToolItem => member.kind === 'tool')
+    const [first] = tools
+    if (tools.length >= 2 && first) {
+      entries.push({ kind: 'tools', key: first.id, items: tools, members: run })
+    } else for (const item of run) entries.push({ kind: 'item', item })
+    for (const item of held) entries.push({ kind: 'item', item })
     run = []
+    held = []
   }
   const closeSubagents = () => {
     const [first] = subagents
@@ -64,7 +132,15 @@ export function groupTools(
       subagents.push(item)
     } else if (groupable(item)) {
       closeSubagents()
-      run.push(item)
+      run.push(...held, item)
+      held = []
+    } else if (
+      run.length > 0 &&
+      !replies.has(item.id) &&
+      (isNarration(item) || isBlankNarration(item))
+    ) {
+      // Narration, ou texte vide qui ne coupe rien (revue de la 313, point 5).
+      held.push(item)
     } else {
       close()
       closeSubagents()

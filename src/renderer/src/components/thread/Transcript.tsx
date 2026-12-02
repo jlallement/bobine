@@ -36,7 +36,7 @@ import { PlanDocument, type PlanActions } from './PlanDocument'
 import { ElicitationCard, type RespondElicitation } from './ElicitationCard'
 import { ToolCall, WorkspaceContext, type RespondPermission } from './ToolCall'
 import { AgentCardContext, type AgentCardInfo } from './agent-card-context'
-import { ToolGroup } from './ToolGroup'
+import { ToolGroupEntry } from './ToolGroupEntry'
 import { ZoomableImage } from './ImageZoom'
 import { SubagentsCard } from './SubagentsCard'
 import { WorktreeStart } from './WorktreeStart'
@@ -267,8 +267,13 @@ export function Transcript({
   )
   // Message envoyé et début de réponse sous les yeux : ils se posent (fiche 311, 6).
   const arrivals = useArrivals(items, streaming)
-  // Outils consécutifs regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée.
-  const entries = groupTools(shown, (item) => planAt.has(item.id) || replaced.has(item.id))
+  // Outils regroupés (fiche 047), sauf ceux auxquels une carte de plan est rattachée ; la narration
+  // courte entre deux outils y entre (fiche 313), jamais une réponse encadrée d'un tour de table.
+  const standalone = (item: TranscriptItem) =>
+    planAt.has(item.id) || replaced.has(item.id) || roundtables.framed(item.id)
+  const entries = groupTools(shown, standalone, { live: streaming })
+  // Groupe en cours : le dernier du fil, pendant le tour (ligne du groupe, fiche 313).
+  const liveGroup = entries.findLast((entry) => entry.kind === 'tools')?.key
   // Long fil ouvert par la fin : les éléments précédents se rendent en remontant (fiche 193).
   const { start, end, sentinel, sentinelBelow } = useEntryWindow(entries, entryId, {
     complete: findQuery !== undefined,
@@ -293,11 +298,14 @@ export function Transcript({
   const renderEntry = (entry: (typeof entries)[number]) => {
     if (entry.kind === 'tools') {
       return (
-        <ToolGroup
+        <ToolGroupEntry
           key={entry.key}
-          items={entry.items}
+          entry={entry}
+          live={streaming && entry.key === liveGroup}
           terminals={terminals}
           onRespond={respondPermission}
+          feet={feet}
+          onOpenChanges={onOpenChanges ? openChanges : undefined}
         />
       )
     }
