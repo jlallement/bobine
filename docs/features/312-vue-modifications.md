@@ -527,6 +527,11 @@ ADR, CHANGELOG.
   ligne de l'agent. Sous la ligne collée d'un fichier déplié, le chemin tient sur une ligne, coupé
   au milieu.
 
+- 2026-12-02, revue du build v3 du 2b : la colonne des numéros prenait la moitié de la table quand
+  le diff commençait par une ligne repliée « ⋯ » (mise en page fixe réglée par la première
+  rangée) ; largeurs fixées par un `<colgroup>`, mesurées par l'e2e `git`. Les lignes peuvent passer
+  à la ligne après `. , ; ( [ {` et `/` (`<wbr>`), plus au milieu de `account.id`.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
