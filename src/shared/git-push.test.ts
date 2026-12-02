@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAIN_BRANCHES,
   publishCommand,
+  safePushRefspecs,
   pushAction,
   pushRefusal,
   shellWord,
@@ -51,7 +52,7 @@ describe('pushAction (fiche 312, D7, D8)', () => {
     expect(pushAction(state({ branch: 'x', remotes: ['origin', 'upstream'] }))).toEqual({
       kind: 'manual',
       reason: 'remotes',
-      commands: ['git push -u origin x', 'git push -u upstream x']
+      commands: ['git push -u origin x:x', 'git push -u upstream x:x']
     })
     expect(pushAction(state({ remotes: [] })).kind).toBe('none')
   })
@@ -63,26 +64,63 @@ describe('pushAction (fiche 312, D7, D8)', () => {
   })
 
   it('la commande montrée, citée pour le shell (revue B, 6)', () => {
-    expect(publishCommand('origin', 'recherche')).toBe('git push -u origin recherche')
-    expect(publishCommand('origin', 'feat/x-1.2')).toBe('git push -u origin feat/x-1.2')
+    expect(publishCommand('origin', 'recherche')).toBe('git push -u origin recherche:recherche')
+    expect(publishCommand('origin', 'feat/x-1.2')).toBe('git push -u origin feat/x-1.2:feat/x-1.2')
     expect(publishCommand('origin', 'feat;touch$(echo)x|sh')).toBe(
-      "git push -u origin 'feat;touch$(echo)x|sh'"
+      "git push -u origin 'feat;touch$(echo)x|sh:feat;touch$(echo)x|sh'"
     )
     expect(shellWord("a'b")).toBe("'a'\\''b'")
   })
 
-  it('poussée redirigée par la configuration : la commande `git push`, jamais de bouton', () => {
-    expect(pushAction(state({ upstream: 'origin/main', ahead: 1, redirected: true }))).toEqual({
-      kind: 'manual',
-      reason: 'config',
-      commands: ['git push']
-    })
-    // Sans branche suivie : `git push` seul, qui suit la configuration (seconde revue B, R1).
-    expect(pushAction(state({ branch: 'x', redirected: true }))).toEqual({
+  it('poussée redirigée par la configuration : la commande écrite par le main, jamais de bouton', () => {
+    const configPush = { command: 'git push origin HEAD:refs/for/main' }
+    expect(
+      pushAction(state({ upstream: 'origin/main', ahead: 1, redirected: true, configPush }))
+    ).toEqual({ kind: 'manual', reason: 'config', commands: [configPush.command] })
+    // Sans branche suivie (seconde revue B, R1).
+    expect(pushAction(state({ branch: 'x', redirected: true, configPush }))).toEqual({
       kind: 'manual',
       reason: 'configPublish',
-      commands: ['git push']
+      commands: [configPush.command]
     })
+    // Configuration qui forcerait : pas suivie (revue adversariale de la 316).
+    const unsafe = {
+      command: 'git push -u origin refs/heads/x:refs/heads/x',
+      unsafe: true as const
+    }
+    expect(pushAction(state({ branch: 'x', redirected: true, configPush: unsafe }))).toEqual({
+      kind: 'manual',
+      reason: 'configUnsafe',
+      commands: [unsafe.command]
+    })
+    // Rien de lu : jamais `git push` nu.
+    expect(pushAction(state({ branch: 'x', redirected: true }))).toEqual({
+      kind: 'manual',
+      reason: 'configUnsafe',
+      commands: []
+    })
+  })
+
+  it('`remote.<r>.push` repris seulement s’il est sûr (revue adversariale de la 316)', () => {
+    expect(safePushRefspecs(['HEAD:refs/for/main'], 'x')).toEqual(['HEAD:refs/for/main'])
+    expect(
+      safePushRefspecs(['refs/heads/x:refs/heads/x', 'HEAD:refs/for/main%topic=t'], 'x')
+    ).toEqual(['refs/heads/x:refs/heads/x', 'HEAD:refs/for/main%topic=t'])
+    for (const hostile of [
+      '+refs/heads/x:refs/heads/main',
+      '+HEAD:refs/for/main',
+      'refs/heads/x:refs/heads/main',
+      'refs/heads/autre:refs/for/main',
+      'refs/heads/*:refs/heads/*',
+      'HEAD',
+      'HEAD:refs/for/',
+      ':refs/heads/main',
+      'refs/heads/x:refs/heads/x:y'
+    ]) {
+      expect(safePushRefspecs([hostile], 'x'), hostile).toBeUndefined()
+      expect(safePushRefspecs(['HEAD:refs/for/main', hostile], 'x'), hostile).toBeUndefined()
+    }
+    expect(safePushRefspecs([], 'x')).toBeUndefined()
   })
 })
 

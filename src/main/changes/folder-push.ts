@@ -10,6 +10,8 @@ import {
   MAIN_BRANCHES,
   pushAction,
   pushRefusal,
+  safePushRefspecs,
+  shellWord,
   type PushOutcome,
   type PushState
 } from '@shared/git-push'
@@ -101,13 +103,19 @@ export class FolderPush {
         ahead: Number.isFinite(ahead) ? ahead : 0,
         behind: Number.isFinite(behind) ? behind : 0,
         remotes: list,
-        ...(redirected ? { redirected: true as const } : {})
+        ...(redirected
+          ? {
+              redirected: true as const,
+              configPush: await this.configPush(cwd, branch, upstreamRemote, list, false)
+            }
+          : {})
       }
     }
     const state: PushState = { branch, ahead: 0, behind: 0, remotes: list }
     const [only] = list
     if (only && list.length === 1 && (await this.pushConfigured(cwd, branch, only))) {
       state.redirected = true
+      state.configPush = await this.configPush(cwd, branch, only, list, true)
     }
     if (only && list.length === 1) {
       const ref = await this.exec(cwd, [
@@ -140,6 +148,42 @@ export class FolderPush {
         return true
     }
     return (await this.exec(cwd, ['config', '--get-all', `remote.${remote}.push`])).code !== 1
+  }
+
+  /**
+   * La commande à copier d'une poussée que la configuration règle (revue adversariale de la 316) :
+   * le distant qu'elle désigne (`pushRemote`, `remote.pushDefault`, sinon `home`), et ses
+   * `remote.<r>.push` repris s'ils sont sûrs (`safePushRefspecs` : Gerrit), sinon la branche sous
+   * son nom ; toujours écrite en entier, jamais `git push` nu, qui suivrait un `+` écrit par un
+   * agent. Configuration douteuse : `unsafe`, et la branche seule vers `home`.
+   */
+  private async configPush(
+    cwd: string,
+    branch: string,
+    home: string,
+    remotes: string[],
+    publish: boolean
+  ): Promise<NonNullable<PushState['configPush']>> {
+    const own = `refs/heads/${branch}`
+    const plain = (remote: string) =>
+      ['git push', ...(publish ? ['-u'] : []), shellWord(remote), shellWord(`${own}:${own}`)].join(
+        ' '
+      )
+    const first = async (key: string) => {
+      const found = await this.exec(cwd, ['config', '--get-all', key])
+      return found.code === 0 ? text(found.stdout).split('\n')[0] : undefined
+    }
+    const fallback = remotes.includes(home) ? home : undefined
+    const unsafe = () => ({ command: fallback ? plain(fallback) : '', unsafe: true as const })
+    const target =
+      (await first(`branch.${branch}.pushRemote`)) ?? (await first('remote.pushDefault')) ?? home
+    if (!remotes.includes(target)) return unsafe()
+    const found = await this.exec(cwd, ['config', '--get-all', `remote.${target}.push`])
+    if (found.code === 1) return { command: plain(target) }
+    if (found.code !== 0) return unsafe()
+    const refspecs = safePushRefspecs(text(found.stdout).split('\n').filter(Boolean), branch)
+    if (!refspecs) return unsafe()
+    return { command: ['git push', shellWord(target), ...refspecs.map(shellWord)].join(' ') }
   }
 
   /** Où `git push` pousserait (`@{push}`) ; rien s'il ne sait pas le dire. */
@@ -191,7 +235,7 @@ export class FolderPush {
 
   /**
    * « Pousser » : la branche extraite vers sa branche suivie, revérifiée au moment même (toujours
-   * suivie, des commits en avance). `refs/heads/<b>:<merge>` : exactement la branche suivie, quel
+   * suivie, des commits en avance). `refs/heads/<b>:refs/heads/<b>` : exactement la branche suivie, quel
    * que soit `push.default`.
    */
   push(cwd: string, id?: string, check?: () => void): Promise<PushOutcome> {
@@ -212,14 +256,10 @@ export class FolderPush {
           t(state?.redirected ? 'changes.push.error.redirected' : 'changes.push.error.nothing')
         )
       }
-      const merge = await this.exec(cwd, ['config', '--get', `branch.${state.branch}.merge`])
-      if (merge.code !== 0) return this.changed(t('changes.push.error.nothing'))
-      const args = [
-        'push',
-        ...ONLY_THE_BRANCH,
-        state.upstreamRemote,
-        `refs/heads/${state.branch}:${text(merge.stdout)}`
-      ]
+      // La destination vérifiée par `state` (branche suivie du même nom), écrite telle quelle et
+      // sans `+` : rien n'est relu de la configuration après la vérification (revue de la 316).
+      const ref = `refs/heads/${state.branch}`
+      const args = ['push', ...ONLY_THE_BRANCH, state.upstreamRemote, `${ref}:${ref}`]
       return this.outcome(await this.pushRun(cwd, args, id), action.upstream, false)
     })
   }
@@ -248,7 +288,10 @@ export class FolderPush {
       if (MAIN_BRANCHES.includes(action.branch) && request.confirmed !== true) {
         return this.changed(t('changes.push.error.confirm', { branch: action.branch }))
       }
-      const args = ['push', ...ONLY_THE_BRANCH, '-u', action.remote, `refs/heads/${action.branch}`]
+      // Source et destination écrites (revue adversariale de la 316) : sans `:`, git prendrait la
+      // destination et le `+` dans `remote.<r>.push`, qu'un agent peut écrire.
+      const ref = `refs/heads/${action.branch}`
+      const args = ['push', ...ONLY_THE_BRANCH, '-u', action.remote, `${ref}:${ref}`]
       return this.outcome(
         await this.pushRun(cwd, args, id),
         `${action.remote}/${action.branch}`,

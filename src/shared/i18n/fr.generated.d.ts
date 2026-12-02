@@ -2375,8 +2375,9 @@ export type FrResources = {
         readonly other: '<strong>{{what}} refusée</strong>. La réponse de git, en entier :'
         readonly local: '<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :'
       }
-      readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, git suivra votre configuration.'
-      readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, git suivra votre configuration.'
+      readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, avec la commande qui la reprend, écrite en entier.'
+      readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.'
+      readonly configUnsafe: 'Votre configuration de git forcerait cette poussée ou l’enverrait sur une autre branche (remote.<distant>.push, pushRemote ou pushDefault) : Bobine ne la suit pas. Pour envoyer cette branche seule, sous son nom :'
     }
     readonly git: {
       readonly mode: {

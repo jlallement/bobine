@@ -842,7 +842,7 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
       'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
     )
     expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Envoie recherche sur origin et la suit (git push -u origin recherche). Après la publication, « Défaire » n’est plus possible.'
+      'Envoie recherche sur origin et la suit (git push -u origin recherche:recherche). Après la publication, « Défaire » n’est plus possible.'
     )
     expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
     fireEvent.click(screen.getByTestId('changes-publish'))
@@ -894,14 +894,34 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(screen.getByTestId('changes-publish-confirm-button').textContent).toBe('Pousser main')
   })
 
-  it('sans branche suivie, une configuration qui dit où publier : `git push` seul (seconde revue B, R1)', async () => {
-    setup({ push: { ...untracked, redirected: true } })
+  it('sans branche suivie, une configuration qui dit où publier : sa commande, écrite en entier (seconde revue B, R1)', async () => {
+    setup({
+      push: {
+        ...untracked,
+        redirected: true,
+        configPush: { command: 'git push origin HEAD:refs/for/main' }
+      }
+    })
     await waitFor(() => screen.getByTestId('changes-push-manual'))
     expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('configPublish')
     expect(plain(screen.getByTestId('changes-push-manual').textContent)).toContain(
       'Votre configuration de git dit où publier cette branche'
     )
-    expect(screen.getByTestId('changes-push-copy').textContent).toBe(' Copier git push')
+    expect(screen.getByTestId('changes-push-copy').textContent).toBe(
+      ' Copier git push origin HEAD:refs/for/main'
+    )
+  })
+
+  it('une configuration qui forcerait la poussée : pas suivie, la branche seule à copier (316)', async () => {
+    const command = 'git push -u origin refs/heads/recherche:refs/heads/recherche'
+    setup({ push: { ...untracked, redirected: true, configPush: { command, unsafe: true } } })
+    await waitFor(() => screen.getByTestId('changes-push-manual'))
+    expect(screen.queryByTestId('changes-publish')).toBeNull()
+    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('configUnsafe')
+    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toContain(
+      'Bobine ne la suit pas'
+    )
+    expect(screen.getByTestId('changes-push-copy').textContent).toBe(` Copier ${command}`)
   })
 
   it('deux distants : pas de bouton, la commande à copier', async () => {
@@ -910,17 +930,18 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(screen.queryByTestId('changes-publish')).toBeNull()
     // Une commande par distant, Bobine ne choisit pas (revue B, 6).
     expect(screen.getAllByTestId('changes-push-copy').map((b) => b.textContent)).toEqual([
-      ' Copier git push -u origin recherche',
-      ' Copier git push -u upstream recherche'
+      ' Copier git push -u origin recherche:recherche',
+      ' Copier git push -u upstream recherche:recherche'
     ])
   })
 
-  it('poussée redirigée par la configuration : pas de bouton, `git push` à copier (revue B, 1)', async () => {
-    setup({ push: { ...tracked, redirected: true } })
+  it('poussée redirigée par la configuration : pas de bouton, sa commande à copier (revue B, 1)', async () => {
+    const command = 'git push fork refs/heads/main:refs/heads/main'
+    setup({ push: { ...tracked, redirected: true, configPush: { command } } })
     await waitFor(() => screen.getByTestId('changes-push-manual'))
     expect(screen.queryByTestId('changes-push-button')).toBeNull()
     expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('config')
-    expect(screen.getByTestId('changes-push-copy').textContent).toBe(' Copier git push')
+    expect(screen.getByTestId('changes-push-copy').textContent).toBe(` Copier ${command}`)
   })
 
   it('aucun distant : rien', async () => {

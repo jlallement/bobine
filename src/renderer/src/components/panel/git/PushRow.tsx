@@ -250,7 +250,8 @@ export function PushRow({
 
 /**
  * Pas de bouton (revue B, 1 et 6) : plusieurs distants (une commande par distant, Bobine ne
- * choisit pas), ou une poussée que la configuration de git redirige (`git push` à copier).
+ * choisit pas), ou une poussée que la configuration de git redirige : sa commande, écrite en
+ * entier ; une configuration qui forcerait ou viserait une autre branche n'est pas suivie.
  */
 function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual' }> }) {
   const { t } = useTranslation()
@@ -263,7 +264,9 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
             ? 'changes.push.manual'
             : action.reason === 'configPublish'
               ? 'changes.push.redirectedPublish'
-              : 'changes.push.redirected'
+              : action.reason === 'configUnsafe'
+                ? 'changes.push.configUnsafe'
+                : 'changes.push.redirected'
         )}
         {action.commands.map((command) => (
           <span key={command}>

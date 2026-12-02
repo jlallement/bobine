@@ -33,6 +33,13 @@ export interface PushState {
    * Pas de bouton : la commande `git push` à copier, que la configuration de l'utilisateur guide.
    */
   redirected?: true
+  /**
+   * Poussée redirigée : la commande à copier, écrite par le main d'après la configuration
+   * (`pushRemote`, `pushDefault`, `remote.<r>.push`), refspecs explicites, sans `+` (revue
+   * adversariale de la 316). `unsafe` : la configuration forcerait la poussée ou viserait une autre
+   * branche ; la commande envoie alors la branche seule, sous son nom.
+   */
+  configPush?: { command: string; unsafe?: true }
 }
 
 /** L'action que le pupitre propose. */
@@ -43,7 +50,11 @@ export type PushAction =
    * Pas de bouton, des commandes à copier : plusieurs distants (une par distant, Bobine ne choisit
    * pas), ou une poussée que la configuration redirige (`git push`).
    */
-  | { kind: 'manual'; reason: 'remotes' | 'config' | 'configPublish'; commands: string[] }
+  | {
+      kind: 'manual'
+      reason: 'remotes' | 'config' | 'configPublish' | 'configUnsafe'
+      commands: string[]
+    }
   | { kind: 'none' }
 
 /** Un mot cité pour le shell POSIX s'il sort des caractères sûrs (revue B, 6). */
@@ -51,9 +62,13 @@ export function shellWord(word: string): string {
   return /^[A-Za-z0-9._/@%+=:,-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`
 }
 
-/** La commande de publication, telle qu'elle est montrée, citée pour le shell. */
+/**
+ * La commande de publication, telle qu'elle est montrée, citée pour le shell. `<b>:<b>` : la
+ * destination écrite, sinon git la prendrait (avec un éventuel `+`) dans `remote.<r>.push`
+ * (revue adversariale de la 316).
+ */
 export const publishCommand = (remote: string, branch: string) =>
-  `git push -u ${shellWord(remote)} ${shellWord(branch)}`
+  `git push -u ${shellWord(remote)} ${shellWord(`${branch}:${branch}`)}`
 
 /**
  * L'action du moment : « Pousser » avec une branche suivie et des commits en avance ; « Publier »
@@ -64,7 +79,7 @@ export function pushAction(state: PushState | null | undefined): PushAction {
   const branch = state.branch
   if (state.upstream) {
     if (state.ahead <= 0) return { kind: 'none' }
-    if (state.redirected) return { kind: 'manual', reason: 'config', commands: ['git push'] }
+    if (state.redirected) return configured(state, 'config')
     return { kind: 'push', upstream: state.upstream, ahead: state.ahead, behind: state.behind }
   }
   const [only, ...others] = state.remotes
@@ -78,7 +93,7 @@ export function pushAction(state: PushState | null | undefined): PushAction {
   }
   // Sans branche suivie, une poussée que la configuration règle (Gerrit, `remote.<r>.push`) : un
   // refspec en ligne de commande l'ignorerait ; `git push` seul la suit (seconde revue B, R1).
-  if (state.redirected) return { kind: 'manual', reason: 'configPublish', commands: ['git push'] }
+  if (state.redirected) return configured(state, 'configPublish')
   return {
     kind: 'publish',
     remote: only,
@@ -86,6 +101,37 @@ export function pushAction(state: PushState | null | undefined): PushAction {
     existing: state.remoteBranch === true,
     confirm: MAIN_BRANCHES.includes(branch)
   }
+}
+
+/** La commande à copier d'une poussée que la configuration règle (main : `configPush`). */
+function configured(state: PushState, reason: 'config' | 'configPublish'): PushAction {
+  const push = state.configPush
+  if (!push) return { kind: 'manual', reason: 'configUnsafe', commands: [] }
+  return {
+    kind: 'manual',
+    reason: push.unsafe ? 'configUnsafe' : reason,
+    commands: push.command ? [push.command] : []
+  }
+}
+
+/**
+ * Les entrées de `remote.<r>.push` que Bobine reprend telles quelles (cas Gerrit, seconde revue B,
+ * R1 ; revue adversariale de la 316) : chacune sans `+`, sans motif, de `HEAD` ou de la branche
+ * extraite vers `refs/for/…` ou vers la branche du même nom. Une seule autre : `undefined`.
+ */
+export function safePushRefspecs(entries: readonly string[], branch: string): string[] | undefined {
+  if (entries.length === 0) return undefined
+  const own = `refs/heads/${branch}`
+  for (const entry of entries) {
+    const parts = entry.split(':')
+    if (entry.startsWith('+') || entry.includes('*') || parts.length !== 2) return undefined
+    const [src = '', dst = ''] = parts
+    if (src !== 'HEAD' && src !== own) return undefined
+    if (!(dst.startsWith('refs/for/') && dst.length > 'refs/for/'.length) && dst !== own) {
+      return undefined
+    }
+  }
+  return [...entries]
 }
 
 /** Genre d'un refus, pour la phrase qui l'accompagne ; la sortie de git est toujours montrée. */

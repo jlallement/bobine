@@ -325,6 +325,22 @@ ADR, CHANGELOG.
   - R8 : en-tête de « Committer d'abord » sur une ligne à 340 px : compte et « Tout afficher » en
     `nowrap`, sans l'espaceur (son écart renvoyait le lien à la ligne) ; à 280 px, « Tout
     afficher » passe entier à la ligne suivante.
+- 2026-12-02, bloquant de la revue adversariale de la 316, reporté ici : une poussée sans `:` (ou
+  `git push` nu) prend sa destination **et son `+`** dans `remote.<r>.push`, qu'un agent peut
+  écrire ; `+refs/heads/bobine/x:refs/heads/main` faisait reculer `main` du distant, code 0.
+  - « Pousser » et « Publier » écrivent toujours `refs/heads/<b>:refs/heads/<b>` sans `+` (la
+    destination vérifiée, plus relue de la configuration après la vérification).
+  - Commandes à copier : jamais `git push` nu. Le main écrit la commande d'une poussée que la
+    configuration règle (`configPush`) : le distant désigné (`pushRemote`, `pushDefault`, sinon
+    celui de la branche), ses `remote.<r>.push` repris seulement si chacun est sans `+` ni motif,
+    de `HEAD` ou de la branche vers `refs/for/…` ou la branche du même nom (Gerrit,
+    `safePushRefspecs`), sinon la branche sous son nom. Configuration douteuse (un `+`, une autre
+    branche, un distant inconnu) : `configUnsafe`, une phrase, et la branche seule à copier.
+    Plusieurs distants : `git push -u <r> <b>:<b>`.
+  - Essais : `folder-push-hostile.test.ts` (configuration posée au dernier moment ou déjà là :
+    `remote.<r>.push` avec `+`, `push.default=matching`, `remote.<r>.mirror`, `pushDefault`,
+    `pushRemote` ; les commandes proposées jouées contre le distant ; invariant : aucune référence
+    distante ne recule ni ne disparaît), `safePushRefspecs` ; rouge avant le correctif.
 
 ### Écarts au plan et aux maquettes
 
@@ -352,6 +368,9 @@ ADR, CHANGELOG.
 - **Ligne de l'agent quand les cases changent** (seconde revue C, B) : elle reste (« Les fichiers
   cochés ont changé depuis la rédaction » et « Rédiger à nouveau ») : c'est le seul moyen de
   relancer une rédaction ; elle disparaît quand la rédaction est coupée ou le format changé.
+- **Cas Gerrit** (seconde revue B, R1 ; revue de la 316) : la commande proposée n'est plus
+  `git push` seul mais la configuration réécrite en entier (`git push origin HEAD:refs/for/main`) ;
+  Bobine ne la lance pas, comme avant.
 - **Corps du message** (seconde revue B, R4) : seul le sujet de la réponse de l'agent entre dans
   le commit (D5, revue C) ; la fiche 246 gardait le corps.
 - **Raccourcis** : la légende ajoute ⌘↩ ; dans le guide, ils tombent dans le tableau des

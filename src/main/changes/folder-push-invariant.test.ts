@@ -226,7 +226,7 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
         '--recurse-submodules=check',
         '-u',
         'origin',
-        'refs/heads/x'
+        'refs/heads/x:refs/heads/x'
       ]
     ])
   })
@@ -267,7 +267,12 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
       const before = git(origin, 'rev-parse', 'main')
       const push = new FolderPush(runCommand, { env: ENV })
       const action = pushAction(await push.state(work))
-      expect(action, config[0]).toMatchObject({ kind: 'manual', commands: ['git push'] })
+      // Vers `fork`, la branche sous son nom, écrite en entier (revue adversariale de la 316).
+      expect(action, config[0]).toMatchObject({
+        kind: 'manual',
+        reason: 'config',
+        commands: ['git push fork refs/heads/main:refs/heads/main']
+      })
       expect(await push.push(work)).toMatchObject({ ok: false, refusal: 'changed' })
       expect(git(origin, 'rev-parse', 'main')).toBe(before)
     }
@@ -286,7 +291,12 @@ describe('« Pousser » ne va que là où `git push` irait (revue B, constat 1)'
     expect(git(origin, 'rev-parse', 'main')).toBe(before)
     git(work, 'switch', '-q', '-c', 'nouvelle')
     const action = pushAction(await push.state(work))
-    expect(action).toEqual({ kind: 'manual', reason: 'configPublish', commands: ['git push'] })
+    // La refspec de la configuration, sûre (sans `+`, de HEAD vers refs/for/…), écrite en entier.
+    expect(action).toEqual({
+      kind: 'manual',
+      reason: 'configPublish',
+      commands: ['git push origin HEAD:refs/for/main']
+    })
     expect(await push.publish(work, { remote: 'origin', branch: 'nouvelle' })).toMatchObject({
       ok: false,
       refusal: 'changed'
