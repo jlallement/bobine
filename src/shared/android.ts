@@ -1,6 +1,7 @@
 /**
  * Émulateur Android (fiche 032) : ce que l'UI affiche de l'appareil d'une conversation.
  */
+import type { DeviceBoot } from './device-boot'
 
 export interface AndroidDevice {
   /** Numéro de série d'`adb` (`emulator-5554`…). */
@@ -23,6 +24,10 @@ export interface AndroidState {
   rotation?: number
   /** Rayon des coins de l'écran déclaré par l'appareil, en dp (0 : rien de déclaré). */
   cornerRadius?: number
+  /** Démarrage en cours, trop long ou raté qui concerne la conversation (fiche 324). */
+  boot?: DeviceBoot
+  /** AVD voulu par la conversation (fiche 324), même arrêté. */
+  avd?: string
   /** SDK Android trouvé (`adb`, `emulator`). */
   sdk: boolean
 }

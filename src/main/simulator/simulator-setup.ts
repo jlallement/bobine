@@ -10,6 +10,9 @@ import { runCommand } from './run'
 import { SimulatorManager, type EncodeBgra, type ResizeJpeg } from './simulator-manager'
 import { simulatorToolsModule } from './simulator-tools'
 import { XcodeBuilds } from './xcode'
+import { homedir } from 'node:os'
+import type { DeviceBootController } from '../device-ipc'
+import { SimulatorBoot } from './simulator-boot'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -29,6 +32,7 @@ export interface SimulatorSetupOptions {
 
 export interface SimulatorSetup {
   manager: SimulatorManager
+  boot: SimulatorBoot
   tools: AppToolModule
   controller: SimulatorController
 }
@@ -43,16 +47,40 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('simulator:state', state)
   })
+  const boot = new SimulatorBoot({
+    manager,
+    run: runCommand,
+    xcrun: options.xcrun,
+    home: homedir()
+  })
   return {
     manager,
+    boot,
     tools: simulatorToolsModule({
+      boot,
       manager,
       builds: new XcodeBuilds(options.cacheDir),
       run: runCommand,
       always: options.always,
       imageCodec: options.imageCodec
     }),
-    controller: simulatorController(manager, options.send)
+    controller: {
+      ...simulatorController(manager, options.send),
+      // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
+      ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
+    }
+  }
+}
+
+/** Démarrage depuis le panneau (fiche 324). */
+export function simulatorBootController(boot: SimulatorBoot): DeviceBootController {
+  return {
+    catalog: (id) => boot.catalog(id),
+    boot: async (id, udid) => !!(await boot.start(id, udid, 'panel')),
+    stopBoot: (id, udid) => boot.stopBoot(id, udid),
+    waitMore: (udid) => boot.waitMore(udid),
+    select: (id, udid) => boot.select(id, udid),
+    shutdown: (id, udid) => boot.shutdown(id, udid)
   }
 }
 

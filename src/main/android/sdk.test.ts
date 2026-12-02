@@ -36,6 +36,15 @@ describe('SDK Android de la machine (fiche 032)', () => {
     })
   })
 
+  it('Linux : ~/Android/Sdk, le dossier d’Android Studio (fiche 324)', () => {
+    const sdk = findAndroidSdk(
+      {},
+      machine('linux', '/home/ada', ['/home/ada/Android/Sdk/platform-tools/adb'])
+    )
+    expect(sdk?.root).toBe('/home/ada/Android/Sdk')
+    expect(sdk?.emulator).toBe('/home/ada/Android/Sdk/emulator/emulator')
+  })
+
   it('Windows (fiche 229) : %LOCALAPPDATA%\\Android\\Sdk, `.exe`, Java d’Android Studio', () => {
     const root = 'C:\\Users\\ada\\AppData\\Local\\Android\\Sdk'
     const sdk = findAndroidSdk(

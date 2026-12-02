@@ -456,3 +456,22 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   `device-ipc.ts` ; asymétrie iOS / Android de C2 avec `device()` inchangé). Les deux relecteurs
   n'ont plus de remarque bloquante ; la fiche attend la validation de la maquette par Jérôme.
 - 2026-12-02 — Maquette validée par Jérôme : Q1 5 min partout, Q2 ligne pour l'agent, Q3 rien à la fermeture.
+- 2026-12-02 — **Incrément 1 (main)** : `device-boot-queue.ts` (un démarrage par appareil, demandeurs,
+  délai de 5 min, « Attendre encore », arrêt selon C11/C12, abandon après 30 min) ;
+  `simulator/xcode-presence.ts` (`xcode-select -p` d'abord, `/Applications`, `~/Applications`,
+  `mdfind` ; `BOBINE_XCODE_SELECT`, `BOBINE_XCODE_SEARCH`) ; `simulator/simulator-boot.ts`
+  (catalogue, démarrage, arrêt, choix ; aucun `xcrun` tant qu'Xcode n'est pas choisi, l'état ne relit
+  que `xcode-select -p`) ; `android/android-boot.ts` (AVD sous leur nom d'Android Studio, téléphones,
+  journal de l'émulateur, arrêt du groupe de processus, Android Studio par système) ; `Run` et
+  `simctl` avec signal, `simctl shutdown`, `simctl list runtimes` ; `ios_boot` / `android_boot` sur
+  la file ; IPC dans `shared/device-boot-ipc.ts` et `preload/device-boot-api.ts`, `device:open` à
+  cibles nommées ; `ANDROID_*` repris du shell ; `~/Android/Sdk` sous Linux. Essais : caractérisation
+  d'`ios_boot` / `android_boot` verts avant et après, avec et sans la file.
+  - **Relevé réel** (machine de développement) : runtime propre à un appareil
+    `iOS-27-2-iPhone19-4` (iPhone Duo), que `runtimeName` ne savait pas nommer — corrigé, essai rouge
+    puis vert ; format `<AVD>.ini` → `path=` → `config.ini` (`avd.ini.displayname`) conforme.
+  - **Écarts** : journal de l'émulateur dans `<tmp>/bobine-emulator-<pid>/` (le main n'a pas les
+    données de l'app sans toucher `index.ts`) ; `diagnostics.ts` garde sa détection d'Xcode (pas
+    encore partagée) ; table des raisons d'échec vide en attendant les relevés de C40 (rien n'est
+    reconnu sans relevé) ; `android_boot` dit désormais l'échec d'un émulateur sorti avant d'être prêt
+    (`"…" did not start: …`, erreur) au lieu d'attendre en vain — seul changement de ses réponses.

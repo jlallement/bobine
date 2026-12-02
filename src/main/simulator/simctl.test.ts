@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Run } from './run'
-import { parseDevices, runtimeName, Simctl, toMacRoman } from './simctl'
+import { parseDevices, parseRuntimes, runtimeName, Simctl, toMacRoman } from './simctl'
 
 const LIST = JSON.stringify({
   devices: {
@@ -22,6 +22,42 @@ describe('simctl', () => {
       { udid: 'B', name: 'iPhone 17', state: 'Shutdown', runtime: 'iOS 26.5' }
     ])
     expect(runtimeName('com.apple.CoreSimulator.SimRuntime.watchOS-11-2')).toBe('watchOS 11.2')
+    // Runtime propre à un appareil (iPhone Duo, relevé le 2026-12-02, fiche 324).
+    expect(runtimeName('com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4')).toBe('iOS 27.2')
+  })
+
+  it('runtimes : plateforme et nom (relevé `simctl list runtimes -j`, fiche 324)', () => {
+    const json = JSON.stringify({
+      runtimes: [
+        {
+          identifier: 'com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4',
+          platform: 'iOS',
+          name: 'iOS 27.2',
+          isAvailable: true
+        },
+        { identifier: 'com.apple.CoreSimulator.SimRuntime.watchOS-12-0', isAvailable: false }
+      ]
+    })
+    expect(parseRuntimes(json)).toEqual([
+      { platform: 'iOS', name: 'iOS 27.2', available: true },
+      { platform: 'watchOS', name: 'watchOS 12.0', available: false }
+    ])
+  })
+
+  it('arrêter : « déjà arrêté » n’est pas une erreur ; démarrer, arrêté par son signal', async () => {
+    const run: Run = async (_file, args) =>
+      args[1] === 'shutdown'
+        ? {
+            code: 149,
+            stdout: Buffer.alloc(0),
+            stderr: 'Unable to shutdown device in current state: Shutdown'
+          }
+        : { code: 0, stdout: Buffer.alloc(0), stderr: '' }
+    await expect(new Simctl(run).shutdown('U1')).resolves.toBeUndefined()
+    const controller = new AbortController()
+    controller.abort()
+    await expect(new Simctl(run).boot('U1', controller.signal)).rejects.toThrow('aborted')
+    expect(await new Simctl(run).waitBooted('U1', 1000, controller.signal)).toBe(false)
   })
 
   it('lancement : pid lu ; erreur de simctl rendue lisible', async () => {

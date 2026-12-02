@@ -12,9 +12,13 @@ import type { Run } from './simulator/run'
 import { SimulatorManager } from './simulator/simulator-manager'
 import { simulatorToolsModule, SIM_TOOL_BUDGET_MS } from './simulator/simulator-tools'
 import { XcodeBuilds } from './simulator/xcode'
+import { SimulatorBoot } from './simulator/simulator-boot'
 import { AndroidManager } from './android/android-manager'
 import { androidToolsModule, ANDROID_TOOL_BUDGET_MS } from './android/android-tools'
 import { GradleBuilds } from './android/gradle'
+import { AndroidBoot } from './android/android-boot'
+import { EventEmitter } from 'node:events'
+import type { ChildProcess } from 'node:child_process'
 import { ON_WINDOWS } from './test-platform'
 
 const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
@@ -45,11 +49,15 @@ function context(workspace: string, conversationId = 'c1'): ToolContext {
   }
 }
 
-/** Deux simulateurs ; `bootstatus` répond « prêt » seulement si `ready`. */
-function ios(options: { ready: boolean }) {
+/**
+ * Deux simulateurs ; `bootstatus` répond « prêt » seulement si `ready`. `queue` : `ios_boot` passe
+ * par la file du panneau (fiche 324), comme dans l'app ; sans elle, l'ancien chemin direct.
+ */
+function ios(options: { ready: boolean; queue?: boolean }) {
   const state: Record<string, string> = { U1: 'Shutdown', U2: 'Booted' }
   const calls: string[] = []
-  const run: Run = async (_file, args) => {
+  const run: Run = async (file, args) => {
+    if (file === 'xcode-select') return ok('/X/Xcode.app/Contents/Developer\n')
     calls.push(args.join(' '))
     const [, sub, udid] = args
     if (sub === 'list') {
@@ -71,12 +79,23 @@ function ios(options: { ready: boolean }) {
   const workspace = mkdtempSync(join(tmpdir(), 'ios-boot-'))
   mkdirSync(join(workspace, 'Demo.xcodeproj'))
   const manager = new SimulatorManager({ run, axeBinary: undefined, resize, emitState: () => {} })
+  const boot = options.queue
+    ? new SimulatorBoot({
+        manager,
+        run,
+        xcrun: 'xcrun',
+        home: '/Users/u',
+        env: { BOBINE_XCODE_SEARCH: '' },
+        exists: () => true
+      })
+    : undefined
   const module = simulatorToolsModule({
     manager,
     builds: new XcodeBuilds(mkdtempSync(join(tmpdir(), 'dd-'))),
     run,
     budgetMs: 50,
-    imageCodec: codec
+    imageCodec: codec,
+    ...(boot ? { boot } : {})
   })
   const tools = module.tools(context(workspace))
   const call = async (name: string, args: unknown = {}) => {
@@ -88,7 +107,7 @@ function ios(options: { ready: boolean }) {
 }
 
 /** Un émulateur prêt (`Pixel_Pret`), un AVD connu à l'arrêt (`Pixel_Arrete`). */
-function android() {
+function android(options: { queue?: boolean } = {}) {
   const calls: string[] = []
   const run: Run = async (file, args) => {
     calls.push([file.split('/').pop(), ...args].join(' '))
@@ -112,13 +131,29 @@ function android() {
     resize,
     emitState: () => {}
   })
+  const launched: string[] = []
+  const boot = options.queue
+    ? new AndroidBoot({
+        manager,
+        run,
+        env: { ANDROID_AVD_HOME: '/nulle-part' },
+        logDir: mkdtempSync(join(tmpdir(), 'emu-log-')),
+        exists: () => true,
+        launch: (avd) => {
+          launched.push(avd)
+          return new EventEmitter() as ChildProcess
+        },
+        pollMs: 5
+      })
+    : undefined
   const module = androidToolsModule({
     manager,
     builds: new GradleBuilds(sdk),
     sdk,
     run,
     budgetMs: 50,
-    imageCodec: codec
+    imageCodec: codec,
+    ...(boot ? { boot } : {})
   })
   const tools = module.tools(context(workspace))
   const call = async (name: string, args: unknown = {}) => {
@@ -126,14 +161,17 @@ function android() {
     const first = result?.content[0]
     return { text: first?.type === 'text' ? first.text : '', isError: result?.isError }
   }
-  return { call, calls, manager, tools }
+  return { call, calls, manager, tools, launched }
 }
 
-describe('ios_boot (caractérisation, fiche 324)', () => {
+describe.each([
+  ['sans la file', false],
+  ['par la file du panneau', true]
+])('ios_boot (caractérisation, fiche 324) — %s', (_label, queue) => {
   it('budget par défaut de 40 s, annoncé dans la description', () => {
     expect(SIM_TOOL_BUDGET_MS).toBe(40_000)
     const module = simulatorToolsModule({
-      manager: ios({ ready: true }).manager,
+      manager: ios({ ready: true, queue }).manager,
       builds: new XcodeBuilds(mkdtempSync(join(tmpdir(), 'dd-'))),
       run: async () => ok(),
       imageCodec: codec
@@ -143,7 +181,7 @@ describe('ios_boot (caractérisation, fiche 324)', () => {
   })
 
   it('prêt : texte rendu, appareil de la conversation', async () => {
-    const t = ios({ ready: true })
+    const t = ios({ ready: true, queue })
     const { text } = await t.call('ios_boot', { device: 'iPhone 17' })
     expect(text).toBe('"iPhone 17" (iOS 26.5) is booted and used for this conversation.')
     expect(t.calls).toContain('simctl boot U1')
@@ -151,7 +189,7 @@ describe('ios_boot (caractérisation, fiche 324)', () => {
   })
 
   it('pas prêt dans le budget : « still booting », mais déjà choisi pour la conversation', async () => {
-    const t = ios({ ready: false })
+    const t = ios({ ready: false, queue })
     const { text } = await t.call('ios_boot', { device: 'U1' })
     expect(text).toBe('"iPhone 17" is still booting. Call ios_boot again to keep waiting.')
     // Choisi à la demande, pas une fois prêt : les outils suivants visent cet appareil.
@@ -159,7 +197,7 @@ describe('ios_boot (caractérisation, fiche 324)', () => {
   })
 
   it('appareil inconnu : erreur, rien de démarré', async () => {
-    const t = ios({ ready: true })
+    const t = ios({ ready: true, queue })
     const { text, isError } = await t.call('ios_boot', { device: 'iPhone 99' })
     expect(text).toBe('Unknown simulator "iPhone 99" (see ios_devices).')
     expect(isError).toBe(true)
@@ -167,29 +205,43 @@ describe('ios_boot (caractérisation, fiche 324)', () => {
   })
 
   it('appareil déjà démarré : pas de `simctl boot`', async () => {
-    const t = ios({ ready: true })
+    const t = ios({ ready: true, queue })
     await t.call('ios_boot', { device: 'iPhone Air' })
     expect(t.calls).not.toContain('simctl boot U2')
     expect((await t.manager.device('c1'))?.udid).toBe('U2')
   })
 })
 
-describe('android_boot (caractérisation, fiche 324)', () => {
+describe.each([
+  ['sans la file', false],
+  ['par la file du panneau', true]
+])('android_boot (caractérisation, fiche 324) — %s', (_label, queue) => {
   it('budget par défaut de 40 s, annoncé dans la description', () => {
     expect(ANDROID_TOOL_BUDGET_MS).toBe(40_000)
   })
 
   it('AVD inconnu : erreur avec la liste des AVD', async () => {
-    const t = android()
+    const t = android({ queue })
     const { text, isError } = await t.call('android_boot', { avd: 'Pixel_99' })
     expect(text).toBe('Unknown AVD "Pixel_99". Available: Pixel_Pret, Pixel_Arrete')
     expect(isError).toBe(true)
   })
 
   it('émulateur déjà prêt, désigné par son AVD : choisi pour la conversation', async () => {
-    const t = android()
+    const t = android({ queue })
     const { text } = await t.call('android_boot', { avd: 'Pixel_Pret' })
     expect(text).toBe('"Pixel_Pret" (emulator-5554) is ready and used for this conversation.')
     expect((await t.manager.device('c1'))?.serial).toBe('emulator-5554')
   })
+
+  it.runIf(queue)(
+    'AVD à l’arrêt : lancé une fois par la file, « still booting » au-delà du budget',
+    async () => {
+      const t = android({ queue })
+      const { text } = await t.call('android_boot', { avd: 'Pixel_Arrete' })
+      expect(text).toBe('"Pixel_Arrete" is still booting. Call android_boot again to keep waiting.')
+      await t.call('android_boot', { avd: 'Pixel_Arrete' })
+      expect(t.launched).toEqual(['Pixel_Arrete'])
+    }
+  )
 })

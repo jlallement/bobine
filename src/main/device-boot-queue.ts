@@ -1,0 +1,294 @@
+/**
+ * File des démarrages d'appareils (fiche 324) : un démarrage par appareil pour toute l'app, partagé
+ * par le panneau et l'agent (`ios_boot`, `android_boot`), de toutes les conversations. Générique :
+ * une instance pour le simulateur iOS, une pour l'émulateur Android. Elle n'émet rien elle-même :
+ * elle dit quelles conversations sont concernées (`changed`), le gestionnaire relit leur état.
+ */
+import { BOOT_TIMEOUT_MS, type BootOrigin, type DeviceBoot } from '@shared/device-boot'
+
+/** Au-delà, la file abandonne un démarrage qui ne finit jamais (il n'est plus sondé). */
+const GIVE_UP_MS = 30 * 60_000
+
+export interface BootRequester {
+  conversationId: string
+  origin: BootOrigin
+}
+
+/** Échec expliqué : raison reconnue (clé i18n), ou dernière ligne et sortie de l'outil. */
+export class BootFailure extends Error {
+  readonly reason: DeviceBoot['reason'] | undefined
+  readonly said: string | undefined
+  readonly detail: string | undefined
+  constructor(
+    message: string,
+    info: { reason?: DeviceBoot['reason']; said?: string; detail?: string } = {}
+  ) {
+    super(message)
+    this.reason = info.reason
+    this.said = info.said
+    this.detail = info.detail
+  }
+}
+
+/** Comment arrêter un démarrage, et si c'est possible maintenant (fiche 324, C11, C12). */
+export interface BootStopper {
+  /** Arrêt réalisable (Android : émulateur lancé par ce Bobine, ou AVD confirmé). */
+  possible: () => boolean
+  stop: () => Promise<void>
+}
+
+export type BootOutcome = 'ready' | 'failed' | 'stopped'
+
+interface Job {
+  key: string
+  name: string
+  startedAt: number
+  status: 'booting' | 'timeout' | 'failed'
+  /** Demandeurs depuis le début, qu'ils attendent encore ou non (C9). */
+  requesters: Map<string, Set<BootOrigin>>
+  controller: AbortController
+  stopper: BootStopper
+  timer: ReturnType<typeof setTimeout> | undefined
+  giveUp: ReturnType<typeof setTimeout> | undefined
+  failure: BootFailure | undefined
+  done: Promise<BootOutcome>
+}
+
+export interface DeviceBootQueueOptions {
+  /** Conversations dont l'état d'appareil a changé (début, délai, fin, échec, arrêt). */
+  changed: (conversationIds: string[]) => void
+  timeoutMs?: number
+  giveUpMs?: number
+  now?: () => number
+}
+
+export class DeviceBootQueue {
+  private readonly jobs = new Map<string, Job>()
+  private readonly options: DeviceBootQueueOptions
+
+  constructor(options: DeviceBootQueueOptions) {
+    this.options = options
+  }
+
+  /**
+   * Démarre l'appareil `key`, ou rejoint son démarrage en cours. Un démarrage raté est remplacé.
+   * `run` démarre et attend « prêt » ; il s'arrête quand `signal` est levé.
+   */
+  start(
+    key: string,
+    name: string,
+    requester: BootRequester,
+    run: (signal: AbortSignal) => Promise<void>,
+    stopper: BootStopper
+  ): void {
+    const current = this.jobs.get(key)
+    if (current && current.status !== 'failed') {
+      this.addRequester(current, requester)
+      this.options.changed([requester.conversationId])
+      return
+    }
+    if (current) this.forget(current)
+    const controller = new AbortController()
+    let gaveUp = false
+    const job: Job = {
+      key,
+      name,
+      startedAt: this.now(),
+      status: 'booting',
+      requesters: new Map(),
+      controller,
+      stopper,
+      timer: undefined,
+      giveUp: undefined,
+      failure: undefined,
+      done: Promise.resolve('ready')
+    }
+    this.addRequester(job, requester)
+    this.jobs.set(key, job)
+    this.arm(job)
+    job.giveUp = setTimeout(() => {
+      gaveUp = true
+      controller.abort()
+    }, this.options.giveUpMs ?? GIVE_UP_MS)
+    job.giveUp.unref?.()
+    job.done = run(controller.signal).then(
+      () => this.finish(job, 'ready'),
+      (error: unknown) => {
+        if (gaveUp) {
+          return this.fail(
+            job,
+            new BootFailure('gave up', { reason: { key: 'deviceStart.reason.gaveUp' } })
+          )
+        }
+        if (controller.signal.aborted) return this.finish(job, 'stopped')
+        return this.fail(job, error instanceof BootFailure ? error : asFailure(error))
+      }
+    )
+    this.options.changed([requester.conversationId])
+  }
+
+  /** Attend la fin du démarrage au plus `budgetMs` (outils de l'agent) ; `pending` sinon. */
+  async wait(key: string, budgetMs: number): Promise<BootOutcome | 'pending' | 'none'> {
+    const job = this.jobs.get(key)
+    if (!job) return 'none'
+    if (job.status === 'failed') return 'failed'
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const pending = new Promise<'pending'>((resolve) => {
+      timer = setTimeout(() => resolve('pending'), budgetMs)
+    })
+    try {
+      return await Promise.race([job.done, pending])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /** Échec retenu pour `key` (texte d'erreur rendu à l'agent). */
+  failure(key: string): BootFailure | undefined {
+    return this.jobs.get(key)?.failure
+  }
+
+  /** « Attendre encore » : le délai repart (C12). */
+  waitMore(key: string): void {
+    const job = this.jobs.get(key)
+    if (!job || job.status !== 'timeout') return
+    job.status = 'booting'
+    this.arm(job)
+    this.options.changed(this.conversationsOf(job))
+  }
+
+  /**
+   * « Arrêter » permis pour cette conversation : avant le délai, seulement si son panneau est le seul
+   * demandeur depuis le début ; après, pour tous ; toujours s'il est réalisable (C11, C12).
+   */
+  canStop(key: string, conversationId: string): boolean {
+    const job = this.jobs.get(key)
+    if (!job || job.status === 'failed' || !job.stopper.possible()) return false
+    if (job.status === 'timeout') return true
+    const only = [...job.requesters.entries()]
+    return (
+      only.length === 1 &&
+      only[0]?.[0] === conversationId &&
+      only[0][1].size === 1 &&
+      only[0][1].has('panel')
+    )
+  }
+
+  /** Arrête le démarrage (refusé s'il n'est pas permis pour cette conversation). */
+  async stop(key: string, conversationId: string): Promise<boolean> {
+    const job = this.jobs.get(key)
+    if (!job || !this.canStop(key, conversationId)) return false
+    job.controller.abort()
+    await job.stopper.stop()
+    await job.done
+    return true
+  }
+
+  /** Oublie un échec (nouveau démarrage d'un autre appareil, bandeau masqué). */
+  clearFailed(key: string): void {
+    const job = this.jobs.get(key)
+    if (job?.status !== 'failed') return
+    this.forget(job)
+    this.options.changed(this.conversationsOf(job))
+  }
+
+  /** Démarrage de `key` vu par cette conversation. */
+  view(key: string, conversationId: string): DeviceBoot | undefined {
+    const job = this.jobs.get(key)
+    if (!job) return undefined
+    const mine = job.requesters.get(conversationId)
+    const origin = mine?.has('panel') ? 'panel' : mine?.has('agent') ? 'agent' : 'outside'
+    return {
+      id: job.key,
+      name: job.name,
+      origin,
+      startedAt: job.startedAt,
+      status: job.status,
+      canStop: this.canStop(key, conversationId),
+      ...(job.failure?.reason ? { reason: job.failure.reason } : {}),
+      ...(job.failure?.said ? { said: job.failure.said } : {}),
+      ...(job.failure?.detail ? { detail: job.failure.detail } : {})
+    }
+  }
+
+  /** Démarrages qui concernent cette conversation (demandés par elle), le plus récent d'abord. */
+  keysOf(conversationId: string): string[] {
+    return [...this.jobs.values()]
+      .filter((job) => job.requesters.has(conversationId))
+      .sort((a, b) => b.startedAt - a.startedAt)
+      .map((job) => job.key)
+  }
+
+  /** Conversations qui ont demandé ce démarrage. */
+  requestersOf(key: string): string[] {
+    const job = this.jobs.get(key)
+    return job ? this.conversationsOf(job) : []
+  }
+
+  /** Démarrage en cours (ou délai dépassé) de `key`, quelle que soit la conversation. */
+  active(key: string): boolean {
+    const status = this.jobs.get(key)?.status
+    return status === 'booting' || status === 'timeout'
+  }
+
+  private addRequester(job: Job, { conversationId, origin }: BootRequester): void {
+    const origins = job.requesters.get(conversationId) ?? new Set<BootOrigin>()
+    origins.add(origin)
+    job.requesters.set(conversationId, origins)
+  }
+
+  private arm(job: Job): void {
+    clearTimeout(job.timer)
+    job.timer = setTimeout(() => {
+      if (this.jobs.get(job.key) !== job || job.status !== 'booting') return
+      job.status = 'timeout'
+      this.options.changed(this.conversationsOf(job))
+    }, this.options.timeoutMs ?? BOOT_TIMEOUT_MS)
+    job.timer.unref?.()
+  }
+
+  private finish(job: Job, outcome: 'ready' | 'stopped'): BootOutcome {
+    this.forget(job)
+    this.options.changed(this.conversationsOf(job))
+    return outcome
+  }
+
+  private fail(job: Job, failure: BootFailure): BootOutcome {
+    clearTimeout(job.timer)
+    clearTimeout(job.giveUp)
+    if (this.jobs.get(job.key) !== job) return 'failed'
+    job.status = 'failed'
+    job.failure = failure
+    this.options.changed(this.conversationsOf(job))
+    return 'failed'
+  }
+
+  private forget(job: Job): void {
+    clearTimeout(job.timer)
+    clearTimeout(job.giveUp)
+    if (this.jobs.get(job.key) === job) this.jobs.delete(job.key)
+  }
+
+  private conversationsOf(job: Job): string[] {
+    return [...job.requesters.keys()]
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)()
+  }
+}
+
+/** Erreur quelconque → échec avec sa dernière ligne utile. */
+export function asFailure(error: unknown): BootFailure {
+  const text = error instanceof Error ? error.message : String(error)
+  return new BootFailure(text, { said: lastUsefulLine(text), detail: text })
+}
+
+/** Dernière ligne non vide d'une sortie (sans les lignes « INFO » de l'émulateur). */
+export function lastUsefulLine(output: string): string {
+  const lines = output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(INFO|DEBUG)\b/.test(line))
+  return lines.at(-1) ?? output.trim()
+}

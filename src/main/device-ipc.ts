@@ -4,6 +4,7 @@
  * d'`ipc.ts` pour tenir son plafond de lignes (fiche 089).
  */
 import type { AndroidState } from '@shared/android'
+import { DEVICE_OPEN_TARGETS, type DeviceCatalog, type DeviceOpenTarget } from '@shared/device-boot'
 import type { IpcHandlers } from '@shared/ipc'
 import type { SimulatorState } from '@shared/simulator'
 
@@ -11,8 +12,23 @@ import type { SimulatorState } from '@shared/simulator'
 const ANDROID_PANEL_KEYS = ['back', 'home', 'recents', 'power', 'volume_up', 'volume_down'] as const
 type AndroidPanelKey = (typeof ANDROID_PANEL_KEYS)[number]
 
+/**
+ * Démarrer un appareil depuis le panneau (fiche 324) : `id` est la conversation, `device` l'UDID,
+ * l'AVD ou la série, vérifié par le gestionnaire (appareil connu, démarré quand il le faut).
+ */
+export interface DeviceBootController {
+  catalog: (id: string) => Promise<DeviceCatalog>
+  boot: (id: string, device: string) => Promise<boolean>
+  stopBoot: (id: string, device: string) => Promise<boolean>
+  waitMore: (device: string) => void
+  select: (id: string, device: string) => Promise<boolean>
+  shutdown: (id: string, device: string) => Promise<boolean>
+}
+
 /** Ce que l'IPC demande à l'émulateur Android. */
 export interface AndroidController {
+  /** Démarrage depuis le panneau (fiche 324) ; absent : canaux refusés. */
+  boot?: DeviceBootController
   state: (conversationId: string) => Promise<AndroidState>
   screenshot: (
     conversationId: string
@@ -31,6 +47,8 @@ export interface AndroidController {
 
 /** Ce que l'IPC demande au simulateur iOS. */
 export interface SimulatorController {
+  /** Démarrage depuis le panneau (fiche 324) ; absent (hors macOS) : canaux refusés. */
+  boot?: DeviceBootController
   state: (conversationId: string) => Promise<SimulatorState>
   screenshot: (
     conversationId: string
@@ -47,18 +65,59 @@ export interface SimulatorController {
   stopStream: () => void
 }
 
-type DeviceChannel = Extract<keyof IpcHandlers, `simulator:${string}` | `android:${string}`>
+type DeviceChannel = Extract<
+  keyof IpcHandlers,
+  `simulator:${string}` | `android:${string}` | `device:${string}`
+>
 
 const str = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || !value) throw new Error(`Paramètre invalide : ${name}`)
   return value
 }
 
+/** Canaux du démarrage depuis le panneau (fiche 324), pour un système d'appareils. */
+function bootHandlers<P extends 'simulator' | 'android'>(
+  prefix: P,
+  controller: DeviceBootController | undefined
+) {
+  const boot = (): DeviceBootController => {
+    if (!controller) throw new Error(`Indisponible : ${prefix}`)
+    return controller
+  }
+  return {
+    [`${prefix}:catalog`]: async (id: unknown) => boot().catalog(str(id, 'id')),
+    [`${prefix}:boot`]: async (id: unknown, device: unknown) =>
+      boot().boot(str(id, 'id'), str(device, 'device')),
+    [`${prefix}:stopBoot`]: async (id: unknown, device: unknown) =>
+      boot().stopBoot(str(id, 'id'), str(device, 'device')),
+    [`${prefix}:waitMore`]: async (device: unknown) => {
+      boot().waitMore(str(device, 'device'))
+      return undefined
+    },
+    [`${prefix}:select`]: async (id: unknown, device: unknown) =>
+      boot().select(str(id, 'id'), str(device, 'device')),
+    [`${prefix}:shutdown`]: async (id: unknown, device: unknown) =>
+      boot().shutdown(str(id, 'id'), str(device, 'device'))
+  } as Pick<IpcHandlers, Extract<DeviceChannel, `${P}:${BootVerb}`>>
+}
+
+type BootVerb = 'catalog' | 'boot' | 'stopBoot' | 'waitMore' | 'select' | 'shutdown'
+
 export function deviceHandlers(
   simulator: SimulatorController,
-  android: AndroidController
+  android: AndroidController,
+  open: (target: DeviceOpenTarget) => Promise<void> = async () => {}
 ): Pick<IpcHandlers, DeviceChannel> {
   return {
+    // Absents dans certains essais d'`ipc.ts` : canaux refusés, comme sans démarrage.
+    ...bootHandlers('simulator', simulator?.boot),
+    ...bootHandlers('android', android?.boot),
+    'device:open': async (target) => {
+      const known = DEVICE_OPEN_TARGETS.find((t) => t === target)
+      if (!known) throw new Error('Paramètre invalide : target')
+      await open(known)
+      return undefined
+    },
     'simulator:getState': (id) => simulator.state(str(id, 'id')),
     'simulator:screenshot': (id) => simulator.screenshot(str(id, 'id')),
     'simulator:tap': async (id, x, y) => {

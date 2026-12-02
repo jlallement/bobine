@@ -10,6 +10,7 @@ import { approveCommand } from '../mcp/command-approval'
 import type { HardwareButton } from './axe'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
+import type { SimulatorBoot } from './simulator-boot'
 import { deviceFilmstripTool } from '../filmstrip/device-tool'
 import type { ImageCodec } from '../filmstrip/sheet'
 import {
@@ -41,6 +42,8 @@ export interface SimulatorToolsOptions {
   budgetMs?: number
   /** Images de la planche contact (fiche 075) ; sans lui, pas de `ios_filmstrip`. */
   imageCodec?: ImageCodec
+  /** File des démarrages partagée avec le panneau (fiche 324) ; sans elle, démarrage direct. */
+  boot?: SimulatorBoot
 }
 
 export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolModule {
@@ -60,6 +63,35 @@ export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolMod
     followsWorkspace: appleProjectAppears,
     tools: (context) => createTools(context, options, approved)
   }
+}
+
+/** `ios_boot` par la file du panneau (fiche 324) : mêmes réponses qu'avant. */
+async function bootThroughQueue(
+  boot: SimulatorBoot,
+  conversationId: string,
+  udid: string,
+  budget: number
+): Promise<boolean> {
+  await boot.start(conversationId, udid, 'agent')
+  const outcome = await boot.queue.wait(udid, budget)
+  if (outcome === 'failed') {
+    const failure = boot.queue.failure(udid)
+    boot.queue.clearFailed(udid)
+    throw new Error(failure?.message ?? 'simctl boot failed')
+  }
+  return outcome === 'ready' || outcome === 'none'
+}
+
+/** `ios_boot` sans file (essais du module seul). */
+async function bootDirectly(
+  manager: SimulatorManager,
+  conversationId: string,
+  device: { udid: string; state: string },
+  budget: number
+): Promise<boolean> {
+  manager.select(conversationId, device.udid)
+  if (device.state !== 'Booted') await manager.simctl.boot(device.udid)
+  return manager.simctl.waitBooted(device.udid, budget)
 }
 
 function createTools(
@@ -194,9 +226,9 @@ function createTools(
           devices.find((d) => d.name.toLowerCase() === wanted.toLowerCase()) ??
           (!wanted ? devices.find((d) => d.state === 'Booted') : undefined)
         if (!device) return textResult(`Unknown simulator "${wanted}" (see ios_devices).`, true)
-        manager.select(id, device.udid)
-        if (device.state !== 'Booted') await manager.simctl.boot(device.udid)
-        const ready = await manager.simctl.waitBooted(device.udid, budget)
+        const ready = options.boot
+          ? await bootThroughQueue(options.boot, id, device.udid, budget)
+          : await bootDirectly(manager, id, device, budget)
         manager.changed(id)
         return textResult(
           ready

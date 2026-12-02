@@ -4,6 +4,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { SimDevice, SimulatorState } from '@shared/simulator'
+import type { DeviceBoot } from '@shared/device-boot'
 import { FixedFrames, looksLikeOpaqueBgra, streamGeometry } from './bgra-frames'
 import { MjpegParser } from './mjpeg'
 import {
@@ -85,6 +86,12 @@ export class SimulatorManager {
   private stream: StreamHandle | undefined
   /** Références de la dernière lecture d'écran (`ref_N` → point), par conversation. */
   private readonly refs = new Map<string, Map<string, { x: number; y: number }>>()
+  private boots:
+    | {
+        view: (conversationId: string) => DeviceBoot | undefined
+        toolsReady: () => Promise<boolean>
+      }
+    | undefined
   /** Dernière vérification d'AXe (`axe --version`) : gardée si bonne, refaite sinon après un délai. */
   private axeStatus: { at: number; check: Promise<AxeCheck> } | undefined
 
@@ -127,6 +134,22 @@ export class SimulatorManager {
   select(conversationId: string, udid: string): void {
     this.selected.set(conversationId, udid)
     this.refs.delete(conversationId)
+  }
+
+  /** Appareil choisi pour la conversation (même arrêté), s'il y en a un. */
+  selectedOf(conversationId: string): string | undefined {
+    return this.selected.get(conversationId)
+  }
+
+  /**
+   * Démarrages depuis le panneau (fiche 324) : leur état entre dans `state()`, et sans Xcode choisi
+   * l'état ne lance jamais `xcrun` (il ouvrirait la fenêtre d'installation de macOS).
+   */
+  attachBoots(boots: {
+    view: (conversationId: string) => DeviceBoot | undefined
+    toolsReady: () => Promise<boolean>
+  }): void {
+    this.boots = boots
   }
 
   /** Capture en points × `scale` : les pixels de l'image sont les coordonnées des touchers. */
@@ -232,6 +255,10 @@ export class SimulatorManager {
   }
 
   async state(conversationId: string): Promise<SimulatorState> {
+    const boot = this.boots?.view(conversationId)
+    if (this.boots && !(await this.boots.toolsReady())) {
+      return { conversationId, device: null, screen: null, touch: false, ...(boot ? { boot } : {}) }
+    }
     const device = await this.device(conversationId).catch(() => null)
     const screen =
       device?.state === 'Booted' ? await this.screenOf(device.udid).catch(() => null) : null
@@ -242,6 +269,7 @@ export class SimulatorManager {
       conversationId,
       device,
       screen,
+      ...(boot ? { boot } : {}),
       touch: check.ok,
       axe: {
         ...(version ? { version } : {}),

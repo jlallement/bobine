@@ -51,7 +51,9 @@ export function findAndroidSdk(
   const candidates = [
     env['ANDROID_HOME'],
     env['ANDROID_SDK_ROOT'],
-    windows ? join(local, 'Android', 'Sdk') : join(machine.home, 'Library/Android/sdk')
+    windows ? join(local, 'Android', 'Sdk') : join(machine.home, 'Library/Android/sdk'),
+    // Linux : dossier d'Android Studio (fiche 324) ; `Library/Android/sdk` n'y existe pas.
+    ...(machine.platform === 'linux' ? [join(machine.home, 'Android', 'Sdk')] : [])
   ].filter((p): p is string => !!p)
   const root = candidates.find((p) => machine.exists(join(p, 'platform-tools', `adb${exe}`)))
   if (!root) return undefined

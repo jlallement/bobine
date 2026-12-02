@@ -1,0 +1,190 @@
+import { EventEmitter } from 'node:events'
+import type { ChildProcess } from 'node:child_process'
+import { describe, expect, it, vi } from 'vitest'
+import type { Run } from '../simulator/run'
+import { AndroidManager } from './android-manager'
+import { androidStudioPath, avdDisplayNames, AndroidBoot } from './android-boot'
+
+/**
+ * Relevé le 2026-12-02 sur la machine de développement (fiche 324) : `<AVD>.ini` pointe vers le
+ * dossier de l'AVD, dont le `config.ini` porte le nom affiché par Android Studio.
+ */
+const FILES: Record<string, string> = {
+  '/avd/Medium_Phone_API_37.0.ini':
+    'avd.ini.encoding=UTF-8\npath=/avd/Medium_Phone.avd\npath.rel=avd/Medium_Phone.avd\ntarget=android-37.0\n',
+  '/avd/Medium_Phone.avd/config.ini':
+    'AvdId=Medium_Phone_API_37.0\navd.ini.displayname=Medium Phone API 37.0\ntag.displaynames=Google Play\n'
+}
+const read = (path: string) => {
+  const text = FILES[path]
+  if (text === undefined) throw new Error(`ENOENT ${path}`)
+  return text
+}
+
+/** Faux `adb` / `emulator` : `running` dit ce qu'`adb devices` voit, `bootCompleted` si c'est fini. */
+function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
+  const machine = {
+    running: [] as { serial: string; state: string; avd?: string }[],
+    bootCompleted: false,
+    calls: [] as string[]
+  }
+  const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
+  const run: Run = async (file, args) => {
+    machine.calls.push([file.split('/').pop(), ...args].join(' '))
+    if (file.endsWith('emulator')) return ok((options.avds ?? ['Medium_Phone_API_37.0']).join('\n'))
+    const command = args.slice(2).join(' ')
+    if (args[0] === 'devices') {
+      // Un téléphone non autorisé ne donne pas son modèle (`adb devices -l`).
+      const lines = machine.running.map(
+        (d) => `${d.serial}\t${d.state}${d.state === 'device' ? ' model:sdk' : ''}`
+      )
+      return ok(`List of devices attached\n${lines.join('\n')}\n`)
+    }
+    if (command === 'emu avd name') {
+      const device = machine.running.find((d) => d.serial === args[1])
+      return ok(`${device?.avd ?? ''}\nOK\n`)
+    }
+    if (command === 'shell getprop sys.boot_completed')
+      return ok(machine.bootCompleted ? '1\n' : '\n')
+    return ok()
+  }
+  const changed = vi.fn()
+  const manager = new AndroidManager({
+    run,
+    adb: '/sdk/platform-tools/adb',
+    emulator: '/sdk/emulator/emulator',
+    resize: (_png, width, height) => ({ data: '', width, height, sourceWidth: 1, sourceHeight: 1 }),
+    emitState: changed
+  })
+  const children: (ChildProcess & EventEmitter)[] = []
+  const logs: Record<string, string> = {}
+  const killTree = vi.fn(async () => {})
+  const boot = new AndroidBoot({
+    manager,
+    run,
+    env: { ANDROID_AVD_HOME: '/avd' },
+    logDir: '/tmp/logs-essai',
+    exists: (path) => path !== '/sdk/emulator/emulator' || options.emulatorPresent !== false,
+    read: (path) => logs[path] ?? read(path),
+    launch: (avd) => {
+      machine.calls.push(`launch ${avd}`)
+      const child = new EventEmitter() as ChildProcess & EventEmitter
+      Object.defineProperty(child, 'pid', { value: 4242 })
+      children.push(child)
+      return child
+    },
+    killTree,
+    pollMs: 5,
+    timeoutMs: 60_000
+  })
+  return { boot, manager, machine, children, logs, killTree, changed }
+}
+
+describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
+  it('catalogue : AVD sous le nom d’Android Studio, proposé d’office', async () => {
+    const t = setup()
+    const catalog = await t.boot.catalog('c1')
+    expect(catalog).toMatchObject({
+      tools: 'ok',
+      preferred: 'Medium_Phone_API_37.0',
+      devices: [{ id: 'Medium_Phone_API_37.0', name: 'Medium Phone API 37.0', running: false }]
+    })
+  })
+
+  it('catalogue : émulateur absent du SDK, aucun AVD, téléphone qui attend l’accord', async () => {
+    expect((await setup({ emulatorPresent: false }).boot.catalog('c1')).tools).toBe('no-emulator')
+    const t = setup({ avds: [] })
+    t.machine.running.push({ serial: 'R5CT', state: 'unauthorized' })
+    expect(await t.boot.catalog('c1')).toMatchObject({ tools: 'no-avd', unauthorized: ['R5CT'] })
+  })
+
+  it('démarrer : lancé, AVD retenu à la demande, série choisie une fois prêt', async () => {
+    const t = setup()
+    expect(await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')).toBe(true)
+    expect(t.manager.wantedOf('c1')).toBe('Medium_Phone_API_37.0')
+    await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
+    expect(t.boot.view('c1')).toMatchObject({ origin: 'panel', status: 'booting', canStop: true })
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    t.machine.bootCompleted = true
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('ready')
+    expect((await t.manager.device('c1'))?.serial).toBe('emulator-5554')
+    expect(t.boot.view('c1')).toBeUndefined()
+  })
+
+  it('AVD inconnu : refusé, rien de lancé', async () => {
+    const t = setup()
+    expect(await t.boot.start('c1', 'Pixel_99', 'panel')).toBe(false)
+    expect(t.machine.calls.some((c) => c.startsWith('launch'))).toBe(false)
+  })
+
+  it('sorti avant d’être prêt : échec avec la fin de son journal', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.children.length).toBe(1))
+    t.logs['/tmp/logs-essai/Medium_Phone_API_37.0.log'] =
+      'INFO | Android emulator version 37.1.11.0\nERROR | Quelque chose de non relevé\n'
+    t.children[0]?.emit('exit', 1)
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
+    expect(t.boot.view('c1')).toMatchObject({
+      status: 'failed',
+      said: 'ERROR | Quelque chose de non relevé',
+      detail: expect.stringContaining('Android emulator version')
+    })
+  })
+
+  it('arrêter : l’arbre de l’émulateur lancé est arrêté', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.children.length).toBe(1))
+    expect(await t.boot.stopBoot('c1', 'Medium_Phone_API_37.0')).toBe(true)
+    expect(t.killTree).toHaveBeenCalledWith(t.children[0])
+    expect(t.boot.view('c1')).toBeUndefined()
+  })
+
+  it('AVD déjà en démarrage hors de Bobine : pas relancé, et pas d’« Arrêter »', async () => {
+    const t = setup()
+    t.machine.running.push({ serial: 'emulator-5554', state: 'offline' })
+    // Hors ligne : `adb` ne donne pas son nom ; ici il est déjà prêt sous son nom.
+    t.machine.running[0] = {
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    }
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
+    expect(t.machine.calls.some((c) => c.startsWith('launch'))).toBe(false)
+    expect(t.boot.view('c1')?.canStop).toBe(false)
+  })
+
+  it('arrêter un appareil prêt : seulement un émulateur, jamais un téléphone', async () => {
+    const t = setup()
+    t.machine.running.push(
+      { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' },
+      { serial: 'R5CT', state: 'device' }
+    )
+    expect(await t.boot.shutdown('c1', 'R5CT')).toBe(false)
+    expect(await t.boot.shutdown('c1', 'emulator-5554')).toBe(true)
+    expect(t.machine.calls).toContain('adb -s emulator-5554 emu kill')
+  })
+})
+
+describe('noms et chemins Android (fiche 324)', () => {
+  it('nom d’Android Studio lu dans config.ini, sinon rien', () => {
+    expect(avdDisplayNames(['Medium_Phone_API_37.0', 'Inconnu'], '/avd', read)).toEqual(
+      new Map([['Medium_Phone_API_37.0', 'Medium Phone API 37.0']])
+    )
+  })
+
+  it('Android Studio : imposé en essai, sinon cherché selon le système', () => {
+    expect(androidStudioPath({ BOBINE_ANDROID_STUDIO: '' })).toBeUndefined()
+    const linux = '/home/u/android-studio/bin/studio.sh'
+    expect(androidStudioPath({}, (p) => p === linux, '/home/u', 'linux')).toBe(linux)
+    expect(
+      androidStudioPath({}, (p) => p === '/Applications/Android Studio.app', '/Users/u', 'darwin')
+    ).toBe('/Applications/Android Studio.app')
+  })
+})

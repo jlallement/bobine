@@ -2,7 +2,8 @@
  * `adb` et `emulator` du SDK Android (fiche 032) : appareils, démarrage, apps, captures, touchers,
  * lecture de l'écran, journaux. Rien d'autre à installer.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { closeSync, openSync } from 'node:fs'
 import type { AndroidDevice } from '@shared/android'
 import type { Run } from '../simulator/run'
 import { t } from 'i18next'
@@ -120,9 +121,11 @@ export class Adb {
 
   /**
    * Démarre un appareil virtuel, détaché (il survit à l'app, comme le simulateur iOS), sans fenêtre :
-   * l'écran est montré dans le panneau.
+   * l'écran est montré dans le panneau. `log` : sa sortie va dans ce fichier (fiche 324, C15), jamais
+   * dans un tube (qui se fermerait avec Bobine et tuerait l'émulateur) ; sinon, elle est jetée.
+   * Rend le processus, hors du registre des processus de l'app (il doit survivre à la sortie).
    */
-  startEmulator(avd: string): void {
+  startEmulator(avd: string, options: { log?: string } = {}): ChildProcess {
     // Linux : sans les descripteurs hérités du main (il survit à l'app) ; ailleurs, tel quel.
     const [file, args] = relayed(this.emulator, [
       '-avd',
@@ -131,13 +134,21 @@ export class Adb {
       '-no-audio',
       '-no-boot-anim'
     ])
-    const child = spawn(file, args, {
-      detached: true,
-      stdio: 'ignore',
-      // Sous Windows, `detached` ouvrirait une console pour l'émulateur (fiche 229).
-      ...(process.platform === 'win32' ? { windowsHide: true } : {})
-    })
-    child.unref()
+    const out = options.log ? openSync(options.log, 'w') : 'ignore'
+    try {
+      const child = spawn(file, args, {
+        detached: true,
+        stdio: ['ignore', out, out],
+        // Sous Windows, `detached` ouvrirait une console pour l'émulateur (fiche 229).
+        ...(process.platform === 'win32' ? { windowsHide: true } : {})
+      })
+      // Lancement impossible (`emulator` effacé entre-temps) : rendu par `exit`, pas une exception.
+      child.on('error', () => {})
+      child.unref()
+      return child
+    } finally {
+      if (typeof out === 'number') closeSync(out)
+    }
   }
 
   /** Démarrage terminé (`sys.boot_completed`). */

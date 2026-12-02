@@ -29,22 +29,43 @@ export class Simctl {
   }
 
   /** Démarre l'appareil (sans attendre) ; sans effet s'il l'est déjà. */
-  async boot(udid: string): Promise<void> {
-    const result = await this.run(this.xcrun, ['simctl', 'boot', udid], { timeoutMs: 60_000 })
+  async boot(udid: string, signal?: AbortSignal): Promise<void> {
+    const result = await this.run(this.xcrun, ['simctl', 'boot', udid], {
+      timeoutMs: 60_000,
+      ...(signal ? { signal } : {})
+    })
+    if (signal?.aborted) throw new Error('aborted')
     if (result.code !== 0 && !/current state: Booted/i.test(result.stderr)) {
       throw new Error(`simctl boot : ${firstLine(result.stderr)}`)
     }
   }
 
   /** Attend que l'appareil ait fini de démarrer, au plus `budgetMs` ; `true` s'il est prêt. */
-  async waitBooted(udid: string, budgetMs: number): Promise<boolean> {
+  async waitBooted(udid: string, budgetMs: number, signal?: AbortSignal): Promise<boolean> {
     const until = Date.now() + budgetMs
-    while (Date.now() < until) {
-      const result = await this.run(this.xcrun, ['simctl', 'bootstatus', udid], { timeoutMs: 5000 })
-      if (result.code === 0) return true
+    while (Date.now() < until && !signal?.aborted) {
+      const result = await this.run(this.xcrun, ['simctl', 'bootstatus', udid], {
+        timeoutMs: 5000,
+        ...(signal ? { signal } : {})
+      })
+      if (result.code === 0 && !signal?.aborted) return true
       await delay(BOOT_POLL_MS)
     }
     return false
+  }
+
+  /** Arrête l'appareil (« Arrêter », fiche 324) ; sans effet s'il l'est déjà. */
+  async shutdown(udid: string): Promise<void> {
+    const result = await this.run(this.xcrun, ['simctl', 'shutdown', udid], { timeoutMs: 60_000 })
+    if (result.code !== 0 && !/current state: Shutdown/i.test(result.stderr)) {
+      throw new Error(`simctl shutdown : ${firstLine(result.stderr)}`)
+    }
+  }
+
+  /** Runtimes installés (`simctl list runtimes -j`) : plateforme et nom. */
+  async runtimes(): Promise<{ platform: string; name: string; available: boolean }[]> {
+    const out = await this.simctl(['list', 'runtimes', '-j'])
+    return parseRuntimes(out.toString('utf8'))
   }
 
   async install(udid: string, appPath: string): Promise<void> {
@@ -140,9 +161,28 @@ export function parseDevices(json: string): SimDevice[] {
   )
 }
 
+/** Liste JSON de `simctl list runtimes -j` → plateforme (« iOS »), nom (« iOS 26.5 »). */
+export function parseRuntimes(
+  json: string
+): { platform: string; name: string; available: boolean }[] {
+  const data = JSON.parse(json) as {
+    runtimes?: { platform?: string; name?: string; identifier?: string; isAvailable?: boolean }[]
+  }
+  return (data.runtimes ?? []).map((r) => {
+    const name = r.name ?? runtimeName(r.identifier ?? '')
+    return {
+      platform: r.platform ?? name.split(' ')[0] ?? '',
+      name,
+      available: r.isAvailable !== false
+    }
+  })
+}
+
 /** `com.apple.CoreSimulator.SimRuntime.iOS-26-5` → « iOS 26.5 ». */
 export function runtimeName(id: string): string {
-  const match = /SimRuntime\.([A-Za-z]+)-([\d-]+)$/.exec(id)
+  // Un runtime propre à un appareil porte un suffixe (`iOS-27-2-iPhone19-4`, iPhone Duo, relevé le
+  // 2026-12-02) : seuls les nombres qui suivent la plateforme font la version.
+  const match = /SimRuntime\.([A-Za-z]+)-(\d+(?:-\d+)*)(?:-[A-Za-z].*)?$/.exec(id)
   return match ? `${match[1]} ${match[2]?.replace(/-/g, '.')}` : id
 }
 

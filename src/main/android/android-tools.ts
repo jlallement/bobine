@@ -12,6 +12,7 @@ import { waitAtMost } from '../jobs/command-job'
 import type { Run } from '../simulator/run'
 import { KEYS } from './adb'
 import type { AndroidManager } from './android-manager'
+import type { AndroidBoot } from './android-boot'
 import {
   findAndroidProjects,
   gradleCommand,
@@ -50,6 +51,8 @@ export interface AndroidToolsOptions {
   budgetMs?: number
   /** Images de la planche contact (fiche 076) ; sans lui, pas de `android_filmstrip`. */
   imageCodec?: ImageCodec
+  /** File des démarrages partagée avec le panneau (fiche 324) ; sans elle, lancement direct. */
+  boot?: AndroidBoot
 }
 
 export function androidToolsModule(options: AndroidToolsOptions): AppToolModule {
@@ -170,6 +173,7 @@ function createTools(
       { avd: { type: 'string' } },
       async (args) => {
         const wanted = typeof args['avd'] === 'string' ? args['avd'] : ''
+        const until = Date.now() + budget
         const running = (await manager.adb.devices()).find(
           (d) => d.name === wanted || d.serial === wanted
         )
@@ -181,9 +185,20 @@ function createTools(
               true
             )
           }
-          manager.adb.startEmulator(wanted)
+          if (options.boot) {
+            // Par la file du panneau (fiche 324) : un seul lancement, l'échec est dit.
+            await options.boot.start(id, wanted, 'agent')
+            const outcome = await options.boot.queue.wait(wanted, budget)
+            if (outcome === 'failed') {
+              const failure = options.boot.queue.failure(wanted)
+              options.boot.queue.clearFailed(wanted)
+              return textResult(
+                `"${wanted}" did not start: ${failure?.message ?? 'emulator exited'}`,
+                true
+              )
+            }
+          } else manager.adb.startEmulator(wanted)
         }
-        const until = Date.now() + budget
         while (Date.now() < until) {
           const device = (await manager.adb.devices()).find(
             (d) => d.name === wanted || d.serial === wanted
