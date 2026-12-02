@@ -43,6 +43,10 @@ describe('repli de la barre de saisie (fiche 092)', () => {
     expect(fitFold((level) => foldFits(level, 91, 200))).toBe(MODE_FOLD)
     // Modèle déjà court (90 px) : rien à céder.
     expect(fitFold((level) => foldFits(level, 1, 90))).toBe(MODE_FOLD)
+    // Mais l'agent peut passer à son icône (nom de 82 px → 14 px) : 68 px de plus, le mode garde
+    // son nom (capture 640 px de la chasse, « Factice rapide » court).
+    expect(fitFold((level) => foldFits(level, 68, 90, 82))).toBe(OPTIONS_FOLD)
+    expect(fitFold((level) => foldFits(level, 69, 90, 82))).toBe(MODE_FOLD)
   })
 
   const agent = { width: 120, label: 82 }

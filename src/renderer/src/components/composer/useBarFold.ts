@@ -26,12 +26,15 @@ export function fitFold(fits: (level: number) => boolean): number {
 
 /**
  * La barre tient-elle à ce niveau ? `overflow` : ce qui dépasse, puces à leur largeur entière ;
- * `model` : largeur entière du modèle. À partir du niveau des réglages repliés, le modèle peut céder
- * jusqu'à 110 px (jamais plus que son nom) avant que le mode ne perde son nom.
+ * `model` : largeur entière du modèle ; `agentLabel` : celle du nom de l'agent. À partir du niveau
+ * des réglages repliés, le modèle peut céder jusqu'à 110 px (jamais plus que son nom) et l'agent
+ * passer à son icône avant que le mode ne perde son nom (chasse 1.4, n° 9).
  */
-export function foldFits(level: number, overflow: number, model: number): boolean {
-  const slack = level >= OPTIONS_FOLD ? model - Math.min(MODEL_MIN, model) : 0
-  return overflow <= slack
+export function foldFits(level: number, overflow: number, model: number, agentLabel = 0): boolean {
+  if (level < OPTIONS_FOLD) return overflow <= 0
+  // L'agent peut aussi passer à son icône (son nom reste en infobulle) : Plan ou Code d'abord.
+  const agent = agentLabel > 0 ? Math.max(0, agentLabel - AGENT_ICON) : 0
+  return overflow <= model - Math.min(MODEL_MIN, model) + agent
 }
 
 /** Largeur minimale du modèle, puis au plus serré. */
@@ -92,9 +95,10 @@ export function useBarFold() {
       el.dataset.measure = ''
       delete el.dataset.agentIcon
       const fullModel = width('.model-chip')
+      const agentName = width('.agent-chip .chip-label')
       const folded = fitFold((candidate) => {
         el.dataset.fold = String(candidate)
-        return foldFits(candidate, el.scrollWidth - el.clientWidth, fullModel)
+        return foldFits(candidate, el.scrollWidth - el.clientWidth, fullModel, agentName)
       })
       // Le dernier niveau n'a pas été essayé : ce qui dépasse s'y mesure.
       el.dataset.fold = String(folded)
