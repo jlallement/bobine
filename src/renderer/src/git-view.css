@@ -873,7 +873,7 @@
   flex-shrink: 1;
   overflow: hidden;
 }
-.git-file.open .git-num > [data-cut] {
+.git-file.open .git-num[data-cut] > * {
   visibility: hidden;
 }
 .git-file.open .git-bar {

@@ -68,6 +68,8 @@ describe('mise en page compacte (revue UX, 2, 5, 6, 9)', () => {
     const code = body('.diff-table.compact td.diff-code')
     expect(code).toContain('white-space: pre-wrap')
     expect(code).toContain('tab-size: 4')
+    // Coupé aux espaces, pas au milieu d'un jeton (`overflow-wrap: anywhere` coupait `account.id`).
+    expect(code).toContain('overflow-wrap: break-word')
     expect(code).toContain('text-indent: calc(-1 * var(--hang))')
   })
 

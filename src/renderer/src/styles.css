@@ -1831,7 +1831,9 @@ tr.diff-del {
 }
 .diff-table.compact td.diff-code {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* Aux espaces d'abord ; un mot n'est coupé que s'il dépasse la ligne (hash, minifié) — revue UX
+     du build, 4. */
+  overflow-wrap: break-word;
   tab-size: 4;
   --hang: calc(min(var(--ind, 0ch), 50%) + 2ch);
   padding-left: calc(var(--hang) + 6px);

@@ -217,7 +217,7 @@ function RowView({
           )}
         </button>
         {mode === 'state' ? (
-          <MiddleCut className="git-dir" text={dir} testid="changes-dir" />
+          <MiddleCut className="git-dir" text={dir} testid="changes-dir" drop />
         ) : (
           <span className="git-spacer" />
         )}
@@ -302,11 +302,15 @@ function RowView({
             {/* Le chemin entier ; nom et compteurs sont sur la ligne collée au-dessus (2b). */}
             {/* Une ligne, coupée au milieu (2b, « le minimum de texte ») ; entier en infobulle. */}
             {/* Renommé : l'ancien nom reste lisible devant le chemin coupé. */}
+            {/* Le dossier seul, le nom est sur la ligne collée (revue UX du build, 2) ; rien à la
+                racine ; un renommé garde « ancien nom → ». Le chemin entier en infobulle. */}
             <span className="git-diff-name" title={shown}>
               {file.from && <span className="git-diff-from">{nameOf(file.from)} → </span>}
-              <span className="git-diff-tail">
-                <bdi>{file.path}</bdi>
-              </span>
+              {dir && (
+                <span className="git-diff-tail">
+                  <bdi>{dir}</bdi>
+                </span>
+              )}
             </span>
             {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
             {openable && (
@@ -354,20 +358,20 @@ function RowView({
 }
 
 /**
- * Les compteurs d'une ligne dépliée rétrécissent devant le nom (revue UX, 1) : un compteur qui ne
- * tient pas est caché entier (`data-cut`), jamais coupé au milieu d'un chiffre (« +80 » pour 800).
+ * Les compteurs d'une ligne dépliée rétrécissent devant le nom (revue UX, 1) : s'ils ne tiennent
+ * pas tous les deux, ils sont cachés ensemble (`data-cut`), jamais coupés ni montrés à moitié.
  */
 function useWholeCounts(active: boolean) {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const box = ref.current
     if (!active || !box) return
+    // Les deux compteurs ou aucun (revue UX du build, 1) : « +800 » seul passerait pour un ajout pur.
     const fit = () => {
+      box.removeAttribute('data-cut')
       const right = box.getBoundingClientRect().right
-      for (const child of box.children) {
-        child.removeAttribute('data-cut')
-        if (child.getBoundingClientRect().right > right + 0.5) child.setAttribute('data-cut', '')
-      }
+      const over = [...box.children].some((c) => c.getBoundingClientRect().right > right + 0.5)
+      if (over) box.setAttribute('data-cut', '')
     }
     fit()
     if (typeof ResizeObserver === 'undefined') return // jsdom

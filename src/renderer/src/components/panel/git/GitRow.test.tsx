@@ -131,4 +131,17 @@ describe('nom d’un fichier (fiche 312, 2b)', () => {
     // Le lecteur d'écran entend le nom entier.
     expect(name(long).getAttribute('aria-label')).toBe('accountSynchronizer.ts')
   })
+
+  it('sous la ligne dépliée : le dossier seul, rien à la racine, le chemin en infobulle', () => {
+    const { again } = setup()
+    const nested = 'src/app.js'
+    again(['a.txt', nested], [], [f('a.txt'), f(nested)])
+    const head = (path: string) =>
+      within(
+        screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
+      ).getByTestId('git-diff-path')
+    expect(head('a.txt').querySelector('.git-diff-name')?.textContent).toBe('')
+    expect(head(nested).querySelector('.git-diff-name')?.textContent).toBe('src/')
+    expect(head(nested).querySelector('.git-diff-name')?.getAttribute('title')).toBe(nested)
+  })
 })

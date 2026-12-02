@@ -159,9 +159,12 @@ export async function gitSuite(scheme) {
         await ui.shot('312-git-tout-coche')
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => !r.querySelector('input').checked)`)
-        // Le chevron déplie le diff, chemin complet en tête.
+        // Le chevron déplie le diff ; en tête, le dossier seul (le nom est sur la ligne), le chemin
+        // complet en infobulle (fiche 312, 2b).
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-chevron]')`)
-        await ui.waitFor(`${ui.$('git-diff-path')}?.innerText.startsWith('src/app.js')`)
+        await ui.waitFor(
+          `${ui.$('git-diff-path')}?.innerText.trim() === 'src/' && ${ui.$('git-diff-path')}.querySelector('.git-diff-name').title === 'src/app.js'`
+        )
         await ui.shot('312-git-diff-deplie')
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-name]')`)
         await ui.waitFor(`!${ui.$('git-diff-path')}`)
