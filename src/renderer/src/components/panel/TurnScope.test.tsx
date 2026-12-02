@@ -216,6 +216,8 @@ describe('« Toute la conversation | Ce tour » (fiche 320)', () => {
     await waitFor(() =>
       expect(within(file('README.md')).getByTestId('changes-reverted')).toBeTruthy()
     )
+    // La confirmation fermée : le focus reste sur la ligne du fichier (liste avant relecture, I5).
+    expect(document.activeElement).toBe(file('README.md').querySelector('.changes-toggle'))
     // Le tour affiché part avec la demande, par son rang ; le main le compare au sien (revue B, 9 ;
     // revue A, 3a).
     expect(revert).toHaveBeenCalledWith(

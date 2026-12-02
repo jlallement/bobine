@@ -178,12 +178,23 @@ export function ChangesFileList({
                 </span>
                 <button
                   className="btn small primary"
-                  onClick={() => onRevert(row.key)}
+                  onClick={(e) => {
+                    // La confirmation se ferme : le focus reste sur la ligne, jamais dans la saisie.
+                    rowToggle(e.currentTarget)?.focus()
+                    onRevert(row.key)
+                  }}
                   data-testid="changes-revert-confirm"
                 >
                   {t('changes.revertConfirm')}
                 </button>
-                <button className="btn small ghost" onClick={() => setReverting(null)}>
+                <button
+                  className="btn small ghost"
+                  onClick={(e) => {
+                    rowToggle(e.currentTarget)?.focus()
+                    setReverting(null)
+                  }}
+                  data-testid="changes-revert-keep"
+                >
                   {t('changes.keep')}
                 </button>
               </div>
@@ -331,7 +342,11 @@ function TooLarge({ diff, onWhole }: { diff: GitFileDiff; onWhole?: (() => void)
           <button
             type="button"
             className="link-button"
-            onClick={onWhole}
+            onClick={(e) => {
+              // La phrase laisse la place au diff : le focus revient à la case du fichier (I5).
+              e.currentTarget.closest('li')?.querySelector<HTMLElement>('.changes-check')?.focus()
+              onWhole()
+            }}
             data-testid="changes-show-whole"
           >
             {t('changes.showWhole')}
@@ -341,3 +356,7 @@ function TooLarge({ diff, onWhole }: { diff: GitFileDiff; onWhole?: (() => void)
     </div>
   )
 }
+
+/** Le bouton de la ligne d'un fichier, où rendre le focus quand sa confirmation se ferme. */
+const rowToggle = (from: HTMLElement): HTMLElement | null =>
+  from.closest('li')?.querySelector<HTMLElement>('.changes-toggle') ?? null

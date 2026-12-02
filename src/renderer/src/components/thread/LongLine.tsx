@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { excerpt } from '@shared/long-line'
 import { countText } from '@shared/i18n/format'
@@ -10,7 +10,17 @@ import { countText } from '@shared/i18n/format'
 export function LongLine({ text, other }: { text: string; other?: string | undefined }) {
   const { t } = useTranslation()
   const [whole, setWhole] = useState(false)
-  if (whole) return <>{text}</>
+  // Le bouton disparaît : le focus passe à la ligne entière (I5), jamais dans la saisie.
+  const line = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (whole) line.current?.focus()
+  }, [whole])
+  if (whole)
+    return (
+      <span ref={line} tabIndex={-1} className="diff-long-whole" data-testid="diff-long-whole">
+        {text}
+      </span>
+    )
   const part = excerpt(text, other)
   return (
     <span className="diff-long" data-testid="diff-long-line">

@@ -18,6 +18,8 @@ describe('ligne minifiée (F13)', () => {
     ])
     expect(lines[1]?.textContent?.length).toBeLessThan(300)
     fireEvent.click(screen.getAllByTestId('diff-whole-line')[1] as HTMLElement)
+    // Le bouton parti, le focus est sur la ligne entière (liste avant relecture, I5).
+    expect(document.activeElement).toBe(screen.getByTestId('diff-long-whole'))
     expect(container.querySelector('tr.diff-add td.diff-code')?.textContent).toContain(
       min('Y').trim()
     )
