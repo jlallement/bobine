@@ -101,6 +101,15 @@ export const CommitDock = forwardRef<
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
   const confirmButton = useRef<HTMLButtonElement>(null)
+  // Renoncer aux marqueurs : le focus revient à « Committer » dès qu'il n'est plus grisé.
+  const focusConfirm = useRef(false)
+  useEffect(() => {
+    const button = confirmButton.current
+    if (focusConfirm.current && button && !button.disabled) {
+      focusConfirm.current = false
+      button.focus()
+    }
+  })
   const note = useRef<HTMLDivElement>(null)
   const more = useScrollsMore(box)
   // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
@@ -257,9 +266,9 @@ export const CommitDock = forwardRef<
             busy={busy || !!blocked}
             onConfirm={() => onCommit(draft.message, true)}
             onCancel={() => {
+              // « Committer » se dégrise au rendu suivant : le focus lui revient alors (effet).
+              focusConfirm.current = true
               onDismissMarkers?.()
-              // « Committer » se dégrise au rendu suivant : le focus lui revient alors.
-              requestAnimationFrame(() => confirmButton.current?.focus())
             }}
           />
         )}
