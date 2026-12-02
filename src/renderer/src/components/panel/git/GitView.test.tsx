@@ -940,14 +940,29 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
 
   it('une configuration qui forcerait la poussée : pas suivie, la branche seule à copier (316)', async () => {
     const command = 'git push -u origin refs/heads/recherche:refs/heads/recherche'
-    setup({ push: { ...untracked, redirected: true, configPush: { command, unsafe: true } } })
+    setup({
+      push: {
+        ...untracked,
+        redirected: true,
+        configPush: { command, unsafe: true, key: 'remote.origin.push' }
+      }
+    })
     await waitFor(() => screen.getByTestId('changes-push-manual'))
     expect(screen.queryByTestId('changes-publish')).toBeNull()
-    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('configUnsafe')
-    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toContain(
-      'Bobine ne la suit pas'
+    const manual = screen.getByTestId('changes-push-manual')
+    expect(manual.dataset.reason).toBe('configUnsafe')
+    // La clé réelle, en code (sixième revue, H2).
+    expect(plain(manual.querySelector('.grow')?.firstChild?.textContent ?? '')).toBe(
+      'Votre configuration de git ('
     )
-    expect(screen.getByTestId('changes-push-copy').textContent).toBe(` Copier ${command}`)
+    expect(manual.querySelector('.grow > code')?.textContent).toBe('remote.origin.push')
+    expect(plain(manual.textContent)).toContain(
+      'Bobine ne la suit pas. Pour envoyer cette branche seule :'
+    )
+    // En entier, coupable après `/` et `:` seulement (H1) ; le texte copié est la commande.
+    const copy = screen.getByTestId('changes-push-copy')
+    expect(copy.textContent).toBe(` Copier ${command}`)
+    expect(copy.querySelectorAll('code wbr')).toHaveLength(5)
   })
 
   it('deux distants : pas de bouton, la commande à copier', async () => {

@@ -174,15 +174,24 @@ export class FolderPush {
       return found.code === 0 ? text(found.stdout).split('\n')[0] : undefined
     }
     const fallback = remotes.includes(home) ? home : undefined
-    const unsafe = () => ({ command: fallback ? plain(fallback) : '', unsafe: true as const })
-    const target =
-      (await first(`branch.${branch}.pushRemote`)) ?? (await first('remote.pushDefault')) ?? home
-    if (!remotes.includes(target)) return unsafe()
-    const found = await this.exec(cwd, ['config', '--get-all', `remote.${target}.push`])
+    // `key` : la clé en cause, nommée à l'utilisateur (sixième revue, H2).
+    const unsafe = (key: string) => ({
+      command: fallback ? plain(fallback) : '',
+      unsafe: true as const,
+      key
+    })
+    const pushRemote = `branch.${branch}.pushRemote`
+    const named = (await first(pushRemote)) ?? (await first('remote.pushDefault'))
+    const target = named ?? home
+    if (!remotes.includes(target)) {
+      return unsafe((await first(pushRemote)) !== undefined ? pushRemote : 'remote.pushDefault')
+    }
+    const pushKey = `remote.${target}.push`
+    const found = await this.exec(cwd, ['config', '--get-all', pushKey])
     if (found.code === 1) return { command: plain(target) }
-    if (found.code !== 0) return unsafe()
+    if (found.code !== 0) return unsafe(pushKey)
     const refspecs = safePushRefspecs(text(found.stdout).split('\n').filter(Boolean), branch)
-    if (!refspecs) return unsafe()
+    if (!refspecs) return unsafe(pushKey)
     return { command: ['git push', shellWord(target), ...refspecs.map(shellWord)].join(' ') }
   }
 

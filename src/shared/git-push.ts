@@ -39,7 +39,7 @@ export interface PushState {
    * adversariale de la 316). `unsafe` : la configuration forcerait la poussée ou viserait une autre
    * branche ; la commande envoie alors la branche seule, sous son nom.
    */
-  configPush?: { command: string; unsafe?: true }
+  configPush?: { command: string; unsafe?: true; key?: string }
 }
 
 /** L'action que le pupitre propose. */
@@ -54,6 +54,8 @@ export type PushAction =
       kind: 'manual'
       reason: 'remotes' | 'config' | 'configPublish' | 'configUnsafe'
       commands: string[]
+      /** `configUnsafe` : la clé de configuration en cause (`remote.origin.push`). */
+      key?: string
     }
   | { kind: 'none' }
 
@@ -110,7 +112,8 @@ function configured(state: PushState, reason: 'config' | 'configPublish'): PushA
   return {
     kind: 'manual',
     reason: push.unsafe ? 'configUnsafe' : reason,
-    commands: push.command ? [push.command] : []
+    commands: push.command ? [push.command] : [],
+    ...(push.unsafe && push.key ? { key: push.key } : {})
   }
 }
 

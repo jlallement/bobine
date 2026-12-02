@@ -188,7 +188,8 @@ describe('la commande à copier ne suit jamais une configuration hostile', () =>
     expect(action).toEqual({
       kind: 'manual',
       reason: 'configUnsafe',
-      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x']
+      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x'],
+      key: 'remote.origin.push'
     })
     play(work, action.kind === 'manual' ? (action.commands[0] ?? '') : '')
     expectNothingBackward(origin, before)
@@ -227,7 +228,8 @@ describe('la commande à copier ne suit jamais une configuration hostile', () =>
     expect(pushAction(await push.state(work))).toEqual({
       kind: 'manual',
       reason: 'configUnsafe',
-      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x']
+      commands: ['git push -u origin refs/heads/bobine/x:refs/heads/bobine/x'],
+      key: 'remote.pushDefault'
     })
     expect(Object.keys(refs(origin))).toEqual(['refs/heads/main'])
   })

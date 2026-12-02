@@ -345,6 +345,16 @@ ADR, CHANGELOG.
   « apparu » quand un tour commence le reste, pendant le tour et à sa fin (`useSeen`, `held`),
   hors des gestes groupés ; il ne perd son repère qu'au commit, ou coché à la main (relu). Essai
   rouge avec l'ancien `useSeen`.
+- 2026-12-02, sixième revue (en direct, `4463c6d6`) : R9, R2, R7 validés ; refus de configuration
+  hostile juste. Deux finitions.
+  - H1 : toute commande à copier (plusieurs distants, configuration, `git pull` d'un refus) se lit
+    en entier : sous la phrase, alignée à gauche, « Copier » sur la même ligne, coupure permise
+    après `/` et `:` (`<wbr>`), jamais tronquée. Vu à 339 et 459 px, en français et en anglais.
+  - H2 : la phrase nomme la clé en cause, en code (`remote.origin.push`, `remote.pushDefault`,
+    `branch.<b>.pushRemote`, transmise par le main), et raccourcit.
+  - Vu en passant, non corrigé : « Actualiser » ne relit pas l'état de poussée quand la liste des
+    fichiers ne change pas (configuration du distant changée au terminal) ; il faut un geste ou un
+    rechargement.
 
 ### Écarts au plan et aux maquettes
 

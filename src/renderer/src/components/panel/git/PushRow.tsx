@@ -7,7 +7,7 @@ import {
   SquareArrowUpRightExit,
   SquareTerminal
 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { publishCommand, type PushAction, type PushOutcome } from '@shared/git-push'
 import type { EditorAction } from '../../../useEditor'
@@ -259,20 +259,27 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
     <div className="git-push manual" data-testid="changes-push-manual" data-reason={action.reason}>
       <CloudUpload size={14} aria-hidden />
       <span className="grow">
-        {t(
-          action.reason === 'remotes'
-            ? 'changes.push.manual'
-            : action.reason === 'configPublish'
-              ? 'changes.push.redirectedPublish'
-              : action.reason === 'configUnsafe'
-                ? 'changes.push.configUnsafe'
-                : 'changes.push.redirected'
+        {action.reason === 'configUnsafe' && action.key ? (
+          // La clé réelle en cause, en code, insécable (sixième revue, H2).
+          <Trans
+            t={t}
+            i18nKey="changes.push.configUnsafe"
+            values={{ key: action.key }}
+            components={{ code: <code /> }}
+          />
+        ) : (
+          t(
+            action.reason === 'remotes'
+              ? 'changes.push.manual'
+              : action.reason === 'configPublish'
+                ? 'changes.push.redirectedPublish'
+                : action.reason === 'configUnsafe'
+                  ? 'changes.push.configUnsafeAny'
+                  : 'changes.push.redirected'
+          )
         )}
         {action.commands.map((command) => (
-          <span key={command}>
-            {' '}
-            <CopyLink text={command} testid="changes-push-copy" />
-          </span>
+          <CopyLink key={command} text={command} testid="changes-push-copy" />
         ))}
       </span>
     </div>
@@ -280,6 +287,19 @@ function ManualPublish({ action }: { action: Extract<PushAction, { kind: 'manual
 }
 
 /** « Copier <commande> », en lien de la couleur du texte (S5). */
+/**
+ * Une commande montrée en entier, jamais tronquée (sixième revue, H1) : coupure permise après `/`
+ * et `:` (`<wbr>`), le texte copié restant celui de `text`.
+ */
+function breakable(text: string): ReactNode {
+  return text.split(/(?<=[/:])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
+
 function CopyLink({ text, testid }: { text: string; testid: string }) {
   const { t } = useTranslation()
   const { state, copy } = useCopyFeedback()
@@ -297,7 +317,7 @@ function CopyLink({ text, testid }: { text: string; testid: string }) {
           t('copy.done')
         ) : (
           <>
-            {t('changes.push.copy')} <code>{text}</code>
+            {t('changes.push.copy')} <code>{breakable(text)}</code>
           </>
         )}
       </span>
