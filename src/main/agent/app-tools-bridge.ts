@@ -25,6 +25,7 @@ import {
   type ToolContext,
   type ToolResult
 } from '../mcp/tools'
+import type { AgentHostOptions } from './agent-host-options'
 import type { PendingRequests } from './pending-requests'
 
 /**
@@ -66,6 +67,39 @@ export interface AppToolsBridgeOptions {
   askEveryCommand?: () => boolean
   /** Fille d'un rôle en lecture seule (fiche 223) : aucun accord « toujours » des outils de l'app. */
   readOnly?: boolean | undefined
+}
+
+/**
+ * Options du pont tirées de celles de l'hôte d'agent, plus ce que l'hôte seul fournit (demandes
+ * en attente, session ouverte, réponse tardive) ; sorti d'`agent-host.ts` (fiche 089).
+ */
+export function appToolsBridgeOptions(
+  options: Pick<
+    AgentHostOptions,
+    | 'workspace'
+    | 'conversationId'
+    | 'toolModules'
+    | 'confirmAppTools'
+    | 'askUserWaitMs'
+    | 'emit'
+    | 'commandRule'
+    | 'askEveryCommand'
+    | 'readOnly'
+  >,
+  host: Pick<AppToolsBridgeOptions, 'requests' | 'connected' | 'tellAgent'>
+): AppToolsBridgeOptions {
+  return {
+    workspace: options.workspace,
+    conversationId: options.conversationId,
+    toolModules: options.toolModules,
+    confirmAppTools: options.confirmAppTools,
+    askUserWaitMs: options.askUserWaitMs,
+    emit: options.emit,
+    ...host,
+    ...(options.commandRule ? { commandRule: options.commandRule } : {}),
+    ...(options.askEveryCommand ? { askEveryCommand: options.askEveryCommand } : {}),
+    readOnly: !!options.readOnly
+  }
 }
 
 export class AppToolsBridge {
