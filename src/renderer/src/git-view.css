@@ -792,6 +792,11 @@
 .git-caution .link-button {
   border-radius: var(--radius-xs);
 }
+/* L'anneau ne touche pas les lettres (revue 1b, 2). */
+.git-stop .link-button:focus-visible,
+.git-caution .link-button:focus-visible {
+  outline-offset: 2px;
+}
 .git-caution-cancel {
   margin-left: 4px;
 }

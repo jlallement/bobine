@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight, FolderOpen, SquareArrowUpRightExit, Undo2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import {
-  MAX_DIFF_LINES,
   splitPath,
   type conversationChanges,
   type GitFileChange,
@@ -331,8 +330,7 @@ function TooLarge({ diff, onWhole }: { diff: GitFileDiff; onWhole?: (() => void)
             ? t('changes.tooLargeDiff', {
                 size,
                 lines: countText(diff.diffLines),
-                count: diff.diffLines,
-                max: countText(MAX_DIFF_LINES)
+                count: diff.diffLines
               })
             : t('changes.tooLargeFile', { size })
           : t('changes.tooLargeHard', { size })}

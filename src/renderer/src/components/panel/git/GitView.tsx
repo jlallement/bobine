@@ -128,7 +128,8 @@ export function GitView({
     files.filter((f) => f.conflict).map((f) => f.path),
     chosenKey,
     conversationId,
-    chosen.map((f) => f.path)
+    chosen.map((f) => f.path),
+    files
   )
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)

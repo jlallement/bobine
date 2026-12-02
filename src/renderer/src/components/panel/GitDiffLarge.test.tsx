@@ -23,7 +23,7 @@ describe('gros fichier (F11)', () => {
       />
     )
     expect(plain(screen.getByTestId('changes-too-large').textContent)).toMatch(
-      /^Fichier de 600 ko, 24 000 lignes de diff : au-delà de 5 000 lignes/
+      /^Gros changement \(600 ko, 24 000 lignes\) : pas affiché d’office, pour garder la vue rapide\./
     )
     fireEvent.click(screen.getByTestId('changes-show-whole'))
     expect(onWhole).toHaveBeenCalled()

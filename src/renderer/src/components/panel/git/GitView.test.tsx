@@ -851,6 +851,17 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(commit).not.toHaveBeenCalled()
   })
 
+  it('« marqueurs ? » part quand le fichier est corrigé, à la lecture suivante (revue 1b, 1)', async () => {
+    const check: CommitCheck = { unmerged: [], markers: [{ path: 'src/app.js', lines: [3] }] }
+    const { rerenderWith } = setup({ check })
+    fireEvent.click(box('src/app.js'))
+    await waitFor(() => expect(within(row('src/app.js')).getByTestId('git-markers')).toBeTruthy())
+    // Corrigé sur le disque, puis la liste relue (« Actualiser ») : plus de marqueurs.
+    check.markers = []
+    rerenderWith(repo(FILES.map((x) => ({ ...x }))))
+    await waitFor(() => expect(within(row('src/app.js')).queryByTestId('git-markers')).toBeNull())
+  })
+
   it('des marqueurs dans un coché : dits, puis « Committer quand même » (F2)', async () => {
     const { commit } = setup({
       check: { unmerged: [], markers: [{ path: 'src/app.js', lines: [3, 9] }] }

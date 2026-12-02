@@ -2454,9 +2454,9 @@
       "seeAll": "See the whole conversation"
     },
     "allReverted": "Everything is put back: no change from the agent is left in the files.",
-    "tooLargeDiff_one": "{{size}} file, {{lines}} diff line: a file over 512 kB is not shown right away beyond {{max}} lines.",
-    "tooLargeDiff_other": "{{size}} file, {{lines}} diff lines: a file over 512 kB is not shown right away beyond {{max}} lines.",
-    "tooLargeFile": "{{size}} file: a new file over 512 kB is not shown right away.",
+    "tooLargeDiff_one": "Large change ({{size}}, {{lines}} line): not shown right away, to keep the view fast.",
+    "tooLargeDiff_other": "Large change ({{size}}, {{lines}} lines): not shown right away, to keep the view fast.",
+    "tooLargeFile": "Large file ({{size}}): not shown right away, to keep the view fast.",
     "tooLargeHard": "{{size}} file: too large to show here (16 MB at most). Open it in your editor.",
     "showWhole": "Show anyway",
     "dismissRefusal": "Close"

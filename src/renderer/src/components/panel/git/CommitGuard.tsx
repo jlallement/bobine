@@ -17,11 +17,14 @@ export function useCommitGuard(
   listedConflicts: readonly string[],
   chosenKey: string,
   conversationId: string,
-  chosen: readonly string[]
+  chosen: readonly string[],
+  /** Change à chaque lecture de la liste (« Actualiser », surveillance, fin de tour). */
+  listRead: unknown
 ) {
   const [found, setFound] = useState<{ key: string; check: CommitCheck } | null>(null)
   // Avant le commit (revue de l'incrément 1, 3) : les cochés sont relus pour leurs marqueurs, une
-  // fois les cases posées, et la ligne porte « marqueurs ? » comme « secret ? ».
+  // fois les cases posées et à chaque lecture de la liste ; la ligne porte « marqueurs ? » comme
+  // « secret ? ».
   const [preview, setPreview] = useState<ReadonlySet<string>>(new Set())
   const latest = useRef(chosen)
   useEffect(() => {
@@ -44,7 +47,8 @@ export function useCommitGuard(
       alive = false
       clearTimeout(timer)
     }
-  }, [chosenKey, conversationId])
+    // Relus aussi à chaque lecture de la liste : corrigé, le fichier perd sa pastille (revue 1b, 1).
+  }, [chosenKey, conversationId, listRead])
   const marked = new Set(chosen.filter((p) => preview.has(p)))
   const current = found?.key === chosenKey ? found.check : undefined
   const unmerged = listedConflicts.length > 0 ? listedConflicts : (current?.unmerged ?? [])
@@ -172,7 +176,7 @@ export function MarkersConfirm({
         </button>{' '}
         <button
           type="button"
-          className="btn small ghost git-caution-cancel"
+          className="btn small git-caution-cancel"
           onClick={onCancel}
           data-testid="changes-commit-markers-cancel"
         >
