@@ -639,10 +639,14 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
         // Les outils du tour interrompu n'aboutiront plus, ni les sous-agents en arrière-plan ; le
         // tour est compté, comme un tour en échec (fiche 139, comme le journal de la fiche 130).
         const closed = closeUnfinishedTools(closeBackground(withEndedTurn(kept)))
-        const message = haltMessage(status, detail)
+        // Arrêté sur « Stop » (agent figé) : voulu, un avis gris, pas une erreur (chasse 1.4).
+        const asked = status === 'exited' && event.snapshot.stoppedByUser
+        const message = asked
+          ? { key: 'transcript.notice.stoppedUnresponsive' as const }
+          : haltMessage(status, detail)
         return push(
           { ...closed, halted: { status, detail } },
-          { kind: 'notice', level: 'error', message }
+          { kind: 'notice', level: asked ? 'info' : 'error', message }
         )
       }
       return kept.halted ? { ...kept, halted: undefined } : kept

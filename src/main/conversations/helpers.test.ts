@@ -122,6 +122,18 @@ describe('summaryOf : le projet de la conversation (fiche 131)', () => {
     expect(blocked(auth, 'busy')).toBeUndefined()
   })
 
+  it('agent arrêté sur « Stop » (figé) : arrêté, pas en erreur dans la liste (chasse 1.4)', () => {
+    const listed = (snapshot: object) =>
+      summaryOf(
+        { record: record(), draft: false, host: {} as never, snapshot: snapshot as never },
+        [{ id: 'mock', label: 'Agent factice' }],
+        () => undefined
+      )
+    expect(listed({ status: 'exited', controls: [] })).toMatchObject({ status: 'exited' })
+    const stopped = listed({ status: 'exited', controls: [], stoppedByUser: true })
+    expect(stopped).toMatchObject({ status: 'stopped', turnStopped: true })
+  })
+
   it('hors worktree : son dossier de travail', () => {
     expect(summary(record()).project).toBe('/depots/carnet')
   })

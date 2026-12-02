@@ -171,6 +171,7 @@ export type FrResources = {
       readonly maxTokens: 'Réponse tronquée : limite de tokens atteinte.'
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
       readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
+      readonly stoppedUnresponsive: 'Arrêté à votre demande : l’agent ne répondait plus à « Stop ». Écrivez pour le relancer.'
       readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
       readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'

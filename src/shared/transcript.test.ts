@@ -378,6 +378,27 @@ describe('reduceTranscript', () => {
       })
   })
 
+  it('agent arrêté sur « Stop » : un avis gris qui le dit, pas une erreur (chasse 1.4)', () => {
+    const items = run({
+      type: 'status',
+      snapshot: {
+        status: 'exited',
+        stoppedByUser: true,
+        detail: 'L’agent ne répondait plus',
+        info: { profileId: 'mock', profileLabel: 'Agent factice', workspace: '/tmp' },
+        controls: [],
+        commands: [],
+        promptCapabilities: { image: false, embeddedContext: false },
+        queued: []
+      }
+    })
+    expect(items[0]).toMatchObject({
+      kind: 'notice',
+      level: 'info',
+      message: { key: 'transcript.notice.stoppedUnresponsive' }
+    })
+  })
+
   it('arrêt de l’agent : avis d’erreur avec le détail', () => {
     const items = run({
       type: 'status',

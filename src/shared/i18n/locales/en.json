@@ -144,6 +144,7 @@
       "maxTokens": "Response cut off: token limit reached.",
       "maxTurnRequests": "Stopped: maximum number of steps reached.",
       "error": "The agent returned an error: “{{message}}”. Try again; if it comes back, the log (Settings › Diagnostics) says more.",
+      "stoppedUnresponsive": "Stopped at your request: the agent no longer responded to “Stop”. Write to restart it.",
       "errorQuota": "Budget or quota used up at the model provider: “{{message}}”. Top it up, or pick another model, then send your message again.",
       "retry": "Try again",
       "exited": "The agent stopped.",
