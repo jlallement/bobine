@@ -135,7 +135,9 @@ describe('rien d’effacé ni de réécrit sur un distant (fiche 316)', () => {
   it('seule la barrière construit la liste d’arguments d’un `git push` (même dans une variable)', () => {
     const bad: string[] = []
     for (const file of files) {
-      if (relative(SRC, file) === GUARD) continue
+      // Le renderer ne lance aucun processus (règle d'architecture) : un tableau qui y nomme
+      // `'push'` n'est pas une commande git (`CommitDock.tsx`, fiche 312).
+      if (relative(SRC, file) === GUARD || relative(SRC, file).startsWith('renderer')) continue
       for (const array of pushArrays(readFileSync(file, 'utf8'))) {
         // `git stash push` n'est pas un push distant.
         if (/['"`]stash['"`]\s*,\s*['"`]push['"`]/.test(array)) continue

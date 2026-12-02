@@ -112,6 +112,8 @@ export async function removeDeletedWorktree(
     all: Iterable<Conversation>
     worktrees: Pick<Worktrees, 'remove'> | undefined
     options: DeleteOptions
+    /** Titre d'une conversation au travail dans ce dossier, s'il y en a une (relu au moment même). */
+    busy?: (path: string) => string | undefined
   }
 ): Promise<Message | undefined> {
   const { worktree } = conversation.record
@@ -130,7 +132,19 @@ export async function removeDeletedWorktree(
   try {
     await context.worktrees.remove(worktree, {
       ...(seen ? { seen } : {}),
-      by: conversation.record.id
+      by: conversation.record.id,
+      // Fiche 316 : relu dans la file du dépôt, juste avant de supprimer — une autre conversation
+      // qui le partage désormais, ou qui travaille dedans, le garde.
+      idle: () => {
+        const other = [...context.all].find(
+          (c) => c !== conversation && !c.draft && c.record.worktree?.path === worktree.path
+        )
+        if (other) {
+          throw new Error(t('worktreeCycle.cleanup.shared', { title: other.record.title }))
+        }
+        const title = context.busy?.(worktree.path)
+        if (title) throw new Error(t('worktreeCycle.error.turnRunning', { title }))
+      }
     })
     return undefined
   } catch (error) {

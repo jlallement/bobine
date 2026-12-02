@@ -1,7 +1,16 @@
-import { MessageSquare, RefreshCw, ScanSearch, Send, Trash2 } from 'lucide-react'
+import {
+  MessageSquare,
+  RefreshCw,
+  ScanSearch,
+  Send,
+  SquareArrowUpRightExit,
+  SquareTerminal,
+  Trash2
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { GitChanges } from '@shared/changes'
 import { Tip } from '../common/Menus'
+import type { EditorAction } from '../../useEditor'
 
 type View = 'conversation' | 'git' | 'children'
 
@@ -16,7 +25,9 @@ export function ChangesViews({
   childCount,
   onChoose,
   onRefresh,
-  onReview
+  onReview,
+  editor,
+  onShowTerminal
 }: {
   view: View
   conversationCount: number
@@ -26,6 +37,9 @@ export function ChangesViews({
   onRefresh: () => void
   /** « Faire relire… » (fiche 177) : seulement dans un dépôt git, hors de la vue des filles. */
   onReview?: (() => void) | undefined
+  /** Vue Git (fiche 312, D6) : l'éditeur réglé ouvre le dossier ; sans éditeur, le terminal. */
+  editor?: EditorAction | null
+  onShowTerminal?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
   const tab = (id: View, label: string, count: number) => (
@@ -45,7 +59,8 @@ export function ChangesViews({
         {tab('conversation', t('changes.view.conversation'), conversationCount)}
         {childCount > 0 && tab('children', t('changes.view.children'), childCount)}
         {/* Git en dernier : il n'apparaît qu'une fois le dépôt lu, sans décaler les autres. */}
-        {git && tab('git', t('changes.view.git'), git.files.length)}
+        {/* Le total réel, même au-delà des 500 listés (seconde revue C, P). */}
+        {git && tab('git', t('changes.view.git'), git.total ?? git.files.length)}
       </div>
       {/* Branche et actions ensemble, calées à droite ; trop étroit, elles passent à la ligne
           plutôt que de déborder du panneau (fiche 267 : « Actualiser » était hors du bord). */}
@@ -54,6 +69,30 @@ export function ChangesViews({
           <span className="changes-branch" title={git.root}>
             {git.branch}
           </span>
+        )}
+        {view === 'git' && git && editor && (
+          <Tip label={t('editor.open', { editor: editor.name })}>
+            <button
+              className="icon-button small"
+              aria-label={t('editor.open', { editor: editor.name })}
+              onClick={() => editor.open('.')}
+              data-testid="changes-editor"
+            >
+              <SquareArrowUpRightExit size={13} />
+            </button>
+          </Tip>
+        )}
+        {view === 'git' && git && !editor && onShowTerminal && (
+          <Tip label={t('changes.git.openTerminal')}>
+            <button
+              className="icon-button small"
+              aria-label={t('changes.git.openTerminal')}
+              onClick={onShowTerminal}
+              data-testid="changes-editor"
+            >
+              <SquareTerminal size={13} />
+            </button>
+          </Tip>
         )}
         {onReview && git && view !== 'children' && (
           // Libellé « Faire relire » quand la barre est assez large (fiche 265, revue UX) ; sinon

@@ -23,6 +23,9 @@ export const REPO_CHANGING_CHANNELS = [
   'worktree:cleanup',
   'changes:commit',
   'changes:undoCommit',
+  // Fiche 312 : la branche suivie a bougé ; les autres vues du dépôt relisent leur « Pousser ».
+  'changes:push',
+  'changes:publish',
   'changes:revert',
   // « Committer puis fusionner » (fiche 287) : le commit de la mère part avec la fusion.
   'children:merge',

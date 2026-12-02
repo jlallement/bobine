@@ -38,6 +38,8 @@ import { measureLoss } from './worktree-loss'
 import { findOrphans, removeOrphan } from './worktree-orphans'
 import { Worktrees, type HeldWorktree, type WorktreeInfo } from './worktrees'
 import { removeDeletedWorktree } from '../conversations/worktree-holding'
+import { FolderPush } from './folder-push'
+import { pushStep } from './worktree-invariants-push.harness'
 import type { Conversation } from '../conversations/conversation'
 
 /** Configuration git globale vide (jamais celle de l'utilisateur). */
@@ -139,7 +141,9 @@ export function notExercised(outcomes: readonly Outcome[]): string | undefined {
     (sum, kind) => sum + done(kind),
     0
   )
-  return removals === 0 ? 'aucune suppression réussie' : undefined
+  if (removals === 0) return 'aucune suppression réussie'
+  // Les 16 graines (la nuit, avant un tag) : au moins une poussée de la vue Git réussie (fiche 312).
+  return outcomes.length >= 4 && done('pousser') === 0 ? 'aucune poussée réussie' : undefined
 }
 
 /**
@@ -299,8 +303,11 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     view: () => ({ transcript: { items: [], nextId: 0 } }),
     post: () => false
   }
+  // Fiche 312 : « Pousser » et « Publier », par le lanceur gardé et la file du dépôt.
+  const push = new FolderPush(run, { queue: (cwd, action) => cycle.inRepoQueue(cwd, action) })
   const deps = {
     cycle,
+    push,
     prs: { mergedHead, forget: () => {}, pushed: async () => {} },
     conversations,
     worktrees,
@@ -481,6 +488,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     targetOf,
     gitAt,
     held,
+    push,
     n: 0
   }
   for (let i = 0; i < steps; i++) await step(ctx)
@@ -509,6 +517,8 @@ interface Ctx {
   targetOf: (c: Conv) => CycleTarget | null
   gitAt: (cwd: string, args: string[]) => ReturnType<Run>
   held: () => HeldWorktree[]
+  /** « Pousser » et « Publier » de la vue Git (fiche 312). */
+  push: FolderPush
   /** Compteur des noms de fichiers et de branches. */
   n: number
 }
@@ -649,6 +659,8 @@ async function step(ctx: Ctx): Promise<void> {
       tryGit(path, 'switch', '-q', pick() < 0.5 ? 'develop' : 'feature')
     })
   } else if (r < 0.52) {
+    await pushStep({ pick, root, push: ctx.push, tryGit, bobine }, path)
+  } else if (r < 0.54) {
     agent('push', () => {
       const branch = tryGit(path, 'symbolic-ref', '--quiet', '--short', 'HEAD')
       if (branch) tryGit(path, 'push', '-q', ...(pick() < 0.5 ? ['-u'] : []), 'origin', branch)

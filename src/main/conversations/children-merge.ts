@@ -44,6 +44,7 @@ import type { CycleTarget, StashHandle, WorktreeCycle } from '../changes/worktre
 import type { Worktrees } from '../changes/worktrees'
 import { assertOnlyChecked } from '../changes/commit-then-merge'
 import { turnInFolder } from '../changes/folder-turn'
+import { assertIdle } from '../changes/folder-push-ipc'
 import type { ConversationManager } from './manager'
 
 /** Ce que la fusion demande au gestionnaire de conversations. */
@@ -391,7 +392,15 @@ export class ChildrenMerger {
     const elsewhere = await this.deps.cycle.baseElsewhere(first)
     if (elsewhere) throw new Error(t('worktreeCycle.error.baseElsewhere', { path: elsewhere }))
     await assertOnlyChecked(this.deps.cycle, first, commit.files, stash)
-    await this.deps.cycle.commitMain(first, commit)
+    // E1 revérifié dans la file du dépôt, en chemins réels (seconde revue B, 3).
+    await this.deps.cycle.commitMain(first, commit, () =>
+      assertIdle(
+        this.deps.conversations.state().conversations,
+        first.worktree.root,
+        undefined,
+        this.deps.attention?.() ?? {}
+      )
+    )
   }
 
   /**
@@ -593,7 +602,16 @@ export class ChildrenMerger {
         // Revue A D4 : supprimé d'abord (garde-fou compris), la fille ne quitte son worktree qu'ensuite ;
         // revue B v3 D5 : seulement si elle pourra le quitter (archivage permis), vérifié avant.
         this.deps.conversations.canLeaveWorktree(row.childId)
-        await this.deps.worktrees.remove(target.worktree, { by: row.childId })
+        await this.deps.worktrees.remove(target.worktree, {
+          by: row.childId,
+          // Fiche 316 : relu dans la file du dépôt, juste avant de supprimer.
+          idle: () => {
+            const again = this.children(motherId).find((c) => c.id === row.childId)
+            if (!again || this.busy(again) || this.reviewing(row.childId)) {
+              throw new Error(t('childrenMerge.error.cleanupSkipped', { title: row.title }))
+            }
+          }
+        })
         this.deps.conversations.leaveWorktree(row.childId)
         row.cleaned = true
       } catch (error) {

@@ -838,7 +838,9 @@
       "unknown": "Unknown conversation: {{id}}",
       "busyFolders": "The agent is still responding: change the conversation’s folders after its reply",
       "startingFolders": "The agent is starting: try again when it is ready.",
-      "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation."
+      "folderGoneAtSend": "This conversation’s folder no longer exists: {{folder}}. Nothing was sent. Put it back, or continue in a new conversation.",
+      "turnChanged": "A new turn has started: nothing was reverted. Look at “This turn” again, then retry.",
+      "turnRunningRevert": "The agent is still working: “Revert” under “This turn” waits for the turn to end. Nothing was reverted."
     },
     "newTitle": "New conversation",
     "retired": {
@@ -872,6 +874,8 @@
       "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore.",
       "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore.",
       "leftNotArchived": "The worktree is cleaned up, but the conversation is not archived: {{reason}}",
+      "revertedTurn": "Change undone: {{file}} is back to how it was before this turn.",
+      "revertedCreatedTurn": "Change undone: {{file}}, created by the agent during this turn, was deleted.",
       "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
     },
     "branchSuffix": "branch",
@@ -1154,8 +1158,21 @@
         "reset": "Show all again"
       },
       "commitDraft": {
-        "label": "Commit message written by the agent",
-        "hint": "A small separate session, at each commit."
+        "label": "Written by the agent",
+        "hint": "A separate session at each commit; its reply replaces an unedited suggestion."
+      },
+      "commitMessage": {
+        "title": "Commit message",
+        "conventional": {
+          "label": "Conventional Commits",
+          "hint": "A type and a scope before the subject (feat(composer): …); otherwise a plain sentence."
+        },
+        "gitmoji": {
+          "label": "Gitmoji",
+          "hintAfterType": "An emoji matching the type, after the colon: accepted by commitlint.",
+          "hintFirst": "An emoji matching the type, at the start of the message."
+        },
+        "preview": "Preview, for a new file in composer/:"
       }
     },
     "fontSize": {
@@ -1841,7 +1858,8 @@
     "commitDraft": "commit message git agent writing drafting conventional commits memory",
     "updates": "update version new version github check",
     "discussion": "discussion chat space documents",
-    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic"
+    "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic",
+    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format"
   },
   "diagnostics": {
     "group": {
@@ -2272,7 +2290,153 @@
     "someNoTotals_one": "{{count}} without line counts",
     "someNoTotals_other": "{{count}} without line counts",
     "someBinary_one": "{{count}} binary",
-    "someBinary_other": "{{count}} binary"
+    "someBinary_other": "{{count}} binary",
+    "push": {
+      "error": {
+        "nothing": "Nothing left to push: the branch is no longer tracked, or it is already up to date.",
+        "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
+        "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
+        "worktree": "In a worktree, the cycle bar pushes the branch with its PR.",
+        "redirected": "This branch can’t be pushed from here: it tracks a branch other than its own, or a remote set up separately. Nothing was sent. Refresh the view for the command to copy."
+      },
+      "button": "Push",
+      "ahead_one": "{{count}} commit to push to <mono>{{upstream}}</mono>",
+      "ahead_other": "{{count}} commits to push to <mono>{{upstream}}</mono>",
+      "busy": "Pushing to <mono>{{upstream}}</mono>…",
+      "pushed": "Pushed to <mono>{{upstream}}</mono>",
+      "published": "Published: <mono>{{upstream}}</mono>, now tracked",
+      "noUndo": "After the push, “Undo” is no longer possible.",
+      "behind_one": "One commit behind {{upstream}} at the last fetch: the push will probably be refused.",
+      "behind_other": "{{count}} commits behind {{upstream}} at the last fetch: the push will probably be refused.",
+      "copy": "Copy",
+      "openTerminal": "Open the terminal",
+      "manual": "No tracked branch, and several remotes: publish from a terminal, to the one you choose.",
+      "publish": {
+        "untracked": "<mono>{{branch}}</mono> isn’t tracked on any remote",
+        "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
+        "button": "Publish to {{remote}}",
+        "follow": "Track {{remote}}/{{branch}} and push",
+        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code>{{command}}</code>). After publishing, “Undo” is no longer possible.",
+        "noteExisting": "<code>{{command}}</code>. After the push, “Undo” is no longer possible.",
+        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it. “Undo” will no longer be possible.",
+        "confirmButton": "Publish {{branch}}",
+        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits. “Undo” will no longer be possible.",
+        "confirmButtonExisting": "Push {{branch}}"
+      },
+      "what": {
+        "push": "Push",
+        "publish": "Publish"
+      },
+      "refusal": {
+        "behind": "<strong>{{what}} refused</strong>: <mono>{{upstream}}</mono> has commits this folder doesn’t have. Get them in your editor or a terminal, resolve any conflicts, then push again.",
+        "remote": "<strong>{{what}} refused</strong> by the server (protected branch, repository rule). Its full reply:",
+        "auth": "<strong>{{what}} refused</strong>: git couldn’t authenticate. Bobine never asks for credentials; push once from your editor or a signed-in terminal.",
+        "ssh": "<strong>{{what}} refused</strong>: the server rejected the SSH key. Push once from your editor or a terminal where the key is loaded.",
+        "hook": "<strong>{{what}} stopped</strong> by the repository’s <code>pre-push</code> hook. Its output, as is:",
+        "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
+        "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
+        "other": "<strong>{{what}} refused</strong>. Git’s full reply:",
+        "local": "<strong>{{what}} refused</strong> by git before sending anything. Its full reply:"
+      },
+      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
+      "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
+      "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
+      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it."
+    },
+    "git": {
+      "mode": {
+        "label": "Group by",
+        "state": "Status",
+        "folder": "Folder"
+      },
+      "picked_one": "<b>{{checked}}</b> of {{total}} checked",
+      "picked_other": "<b>{{checked}}</b> of {{total}} checked",
+      "nothingPicked": "nothing checked",
+      "since_one": "{{count}} change since the last commit",
+      "since_other": "{{count}} changes since the last commit",
+      "news_one": "{{count}} new",
+      "news_other": "{{count}} new",
+      "section": {
+        "modified": "Modified",
+        "new": "New",
+        "deleted": "Deleted"
+      },
+      "root": "(root)",
+      "checkAll": "check all {{count}}",
+      "uncheckAll": "uncheck all",
+      "unfoldToCheck": "Expand to check",
+      "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
+      "checkSection": "Check the whole {{name}} section",
+      "showDiff": "Show the diff of {{path}}",
+      "word": {
+        "new": "new",
+        "deleted": "deleted",
+        "renamed": "renamed"
+      },
+      "appeared": "appeared since",
+      "appearedHint": "Appeared while you were reviewing: never checked for you.",
+      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (“check all N”, “Check all”) leave it out. Check it by hand.",
+      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (“check all N”, “Check all”) leave them out. Check them by hand.",
+      "truncated": "First {{shown}} files of {{total}}: commit the rest from a terminal.",
+      "turn": "{{name}} is still writing in this folder: the list may change.",
+      "keys": {
+        "browse": "browse",
+        "space": "Space",
+        "check": "check",
+        "diff": "diff",
+        "close": "Don’t show the keyboard legend again"
+      },
+      "openTerminal": "Open the terminal",
+      "checkShown": "Check all",
+      "uncheckShown": "Uncheck all",
+      "rowLabel": "Commit {{path}}: {{state}}, {{stats}}, {{marks}}",
+      "diffShown": "diff expanded",
+      "diffHidden": "diff collapsed",
+      "diffShownOf": "Diff of {{name}} expanded",
+      "diffHiddenOf": "Diff of {{name}} collapsed",
+      "rawLabel": "git’s response",
+      "allAppearedHint": "Appeared while you were reviewing: check them one by one."
+    },
+    "dock": {
+      "empty": "Check the files to commit: Bobine will suggest the message.",
+      "commit_one": "Commit {{count}} file",
+      "commit_other": "Commit {{count}} files",
+      "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
+      "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
+      "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
+      "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
+      "format": {
+        "title": "Format: {{format}} — Settings › General",
+        "conventional": "Conventional Commits",
+        "gitmoji": "gitmoji",
+        "plain": "plain sentence"
+      },
+      "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
+      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked."
+    },
+    "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
+    "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",
+    "revertedNoteTurn": "Back to how it was before this turn: this change is no longer in the file.",
+    "turn": {
+      "scope": {
+        "label": "Changes shown",
+        "all": "Whole conversation",
+        "turn": "This turn"
+      },
+      "since": "since {{time}}",
+      "sinceLast": "since the last message",
+      "yesterday": "yesterday, {{time}}",
+      "fromYou": "Since your last message",
+      "fromBobine": "Since Bobine’s last instruction",
+      "fromOther": "Since the last message from “{{title}}”",
+      "running": "Turn in progress",
+      "commands_one": "What one command wrote isn’t shown here.",
+      "commands_other": "What {{count}} commands wrote isn’t shown here.",
+      "seeGit": "See the Git view",
+      "waiting": "The agent hasn’t changed any file in this turn yet.",
+      "none": "This turn changed no file with an editing tool.",
+      "seeAll": "See the whole conversation"
+    }
   },
   "install": {
     "title": "Install Bobine",
@@ -3130,6 +3294,22 @@
       },
       "recall": {
         "label": "In an empty box, bring back the last queued message"
+      },
+      "gitBrowse": {
+        "label": "Git view: browse the files"
+      },
+      "gitCheck": {
+        "keys": "Space",
+        "label": "Git view: check the file"
+      },
+      "gitDiff": {
+        "label": "Git view: expand or collapse the diff"
+      },
+      "gitCheckShown": {
+        "label": "Git view: check the files shown"
+      },
+      "gitCommit": {
+        "label": "Git view: commit the checked files"
       }
     }
   },
@@ -4089,7 +4269,9 @@
       "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
       "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
       "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again.",
-      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again."
+      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again.",
+      "rootCommit": "This is the repository’s very first commit: it can’t be undone here.",
+      "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
     },
     "pr": {
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
@@ -4166,7 +4348,6 @@
         "drafting": "{{agent}} is writing the message…",
         "seconds": "{{count}} s",
         "stop": "Stop",
-        "placeholder": "The agent writes the message from the checked files and the project memory.",
         "received_one": "Written by {{agent}} in {{seconds}} s, from {{count}} file and the project memory",
         "received_other": "Written by {{agent}} in {{seconds}} s, from {{count}} files and the project memory",
         "receivedNoMemory_one": "Written by {{agent}} in {{seconds}} s, from {{count}} file",
@@ -4184,7 +4365,9 @@
           "needsAction": "{{agent}} needs something from you (sign-in, license or trust): open the conversation, then try again. Message based on the files.",
           "empty": "{{agent}} gave no answer: message based on the files.",
           "tooLong": "{{agent}}’s answer isn’t a commit message: message based on the files."
-        }
+        },
+        "keptYours": "{{agent}} suggested a message; yours is kept.",
+        "useAgent": "Use its suggestion"
       }
     },
     "merge": {

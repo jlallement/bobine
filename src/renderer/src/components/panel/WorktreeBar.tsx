@@ -39,7 +39,7 @@ import {
 
 /** Ce que la barre a à dire après une action (note sous les boutons). */
 type Note =
-  | { kind: 'committed'; hash: string }
+  | { kind: 'committed'; hash: string; undoable?: false }
   | { kind: 'undone' }
   | { kind: 'merged'; base: string; fastForward: boolean; stash?: StashOutcome }
   | { kind: 'nothing'; base: string }
@@ -203,7 +203,8 @@ export function WorktreeBar({
       const done = await run('commit', () => api.commit(conversationId, { message, files }))
       if (!done) return
       setMode(null)
-      setNote({ kind: 'committed', hash: done.value.hash })
+      const { hash, undoable } = done.value
+      setNote({ kind: 'committed', hash, ...(undoable === false ? { undoable } : {}) })
       onChanged()
     },
     openPr: async (title, body) => {
@@ -758,7 +759,8 @@ function WorktreeNote({
         <CircleCheck size={13} />
       )}
       <span>{text()}</span>
-      {note.kind === 'committed' && (
+      {/* Un autre commit est venu derrière : « Défaire » viserait le sien (contre-revue v3, 4). */}
+      {note.kind === 'committed' && note.undoable !== false && (
         <button
           className="btn small ghost"
           disabled={busy !== null}

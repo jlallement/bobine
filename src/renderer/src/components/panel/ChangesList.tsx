@@ -46,8 +46,6 @@ export function ChangesFileList({
   rows,
   open,
   onToggle,
-  unchecked,
-  onCheck,
   reverted,
   reverting,
   setReverting,
@@ -56,14 +54,15 @@ export function ChangesFileList({
   conversation,
   gitDiffs,
   annotationsFor,
-  focus
+  focus,
+  turn = false
 }: {
   view: 'conversation' | 'git'
+  /** « Ce tour » (fiche 320) : l'annulation porte sur ce tour, et ses textes le disent. */
+  turn?: boolean
   rows: Row[]
   open: ReadonlySet<string>
   onToggle: (row: Row) => void
-  unchecked: ReadonlySet<string>
-  onCheck: (path: string, on: boolean) => void
   reverted: ReadonlySet<string>
   reverting: string | null
   setReverting: (key: string | null) => void
@@ -91,16 +90,6 @@ export function ChangesFileList({
             data-testid="changes-file"
           >
             <div className="changes-row">
-              {view === 'git' && (
-                <input
-                  type="checkbox"
-                  className="changes-check"
-                  checked={!unchecked.has(row.key)}
-                  onChange={(e) => onCheck(row.key, e.target.checked)}
-                  aria-label={t('worktreeCycle.commit.select', { path: row.path })}
-                  data-testid="changes-check"
-                />
-              )}
               <button
                 className="changes-toggle"
                 onClick={() => onToggle(row)}
@@ -175,12 +164,12 @@ export function ChangesFileList({
                 <span>
                   <Trans
                     t={t}
-                    i18nKey="changes.revertAsk"
+                    i18nKey={turn ? 'changes.revertAskTurn' : 'changes.revertAsk'}
                     values={{ name }}
                     components={{ strong: <strong /> }}
                   />
                   {conversation.find((f) => f.path === row.key)?.created
-                    ? ` ${t('changes.revertCreated')}`
+                    ? ` ${t(turn ? 'changes.revertCreatedTurn' : 'changes.revertCreated')}`
                     : ''}
                 </span>
                 <button
@@ -199,7 +188,7 @@ export function ChangesFileList({
               <div className="changes-diff" data-testid="changes-diff">
                 {putBack ? (
                   <p className="muted changes-unknown" data-testid="changes-reverted-note">
-                    {t('changes.revertedNote')}
+                    {t(turn ? 'changes.revertedNoteTurn' : 'changes.revertedNote')}
                   </p>
                 ) : view === 'conversation' && row.unknown ? (
                   <p className="muted changes-unknown" data-testid="changes-unknown">
@@ -275,7 +264,7 @@ function ConversationDiffs({
   )
 }
 
-function GitDiff({
+export function GitDiff({
   path,
   diff,
   annotations,

@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand } from '../git/git-queue'
-import { GitChangesReader, insideWorkspace, parseNumstat, parseStatus } from './git'
+import { GitChangesReader, insideWorkspace, MAX_FILES, parseNumstat, parseStatus } from './git'
 import { abs } from '../test-platform'
+import { MAX_LISTED } from '@shared/git-sections'
 
 describe('analyse des sorties de git', () => {
   it('status : modifié, nouveau, renommé, supprimé', () => {
@@ -92,6 +93,22 @@ describe('GitChangesReader (vrai dépôt)', () => {
     })
   })
 
+  it('E4 (fiche 312) : au-delà de 500 fichiers, la liste s’arrête et le vrai total est dit', async () => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'bob-git-')))
+    git('init', '-q', '-b', 'main')
+    writeFileSync(join(dir, 'a.txt'), 'a\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'init')
+    const reader = new GitChangesReader(gitCommand)
+    expect((await reader.changes(dir))?.total).toBeUndefined()
+    for (let i = 0; i < MAX_FILES + 34; i++) writeFileSync(join(dir, `n${i}.txt`), `${i}\n`)
+    const many = await reader.changes(dir)
+    expect(many?.files).toHaveLength(MAX_FILES)
+    expect(many?.total).toBe(MAX_FILES + 34)
+    // La vue compte sur la même limite (`git-sections.ts`).
+    expect(MAX_LISTED).toBe(MAX_FILES)
+  })
+
   it('dossier hors dépôt : null', async () => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'bob-git-')))
     expect(await new GitChangesReader(gitCommand).changes(dir)).toBeNull()
@@ -118,6 +135,8 @@ describe('GitChangesReader (vrai dépôt)', () => {
     const changes = await reader.changes(workspace)
     expect(changes?.root).toBe(realpathSync(dir))
     expect(changes?.branch).toBe('main')
+    // Le commit extrait rattache les gestes de la vue Git (fiche 312, troisième revue R1).
+    expect(changes?.head).toBe(git('rev-parse', 'HEAD').toString().trim())
     const files = Object.fromEntries((changes?.files ?? []).map((f) => [f.path, f]))
     expect(Object.keys(files).sort()).toEqual(['README.md', 'image.bin', 'nouveau.ts', 'old.txt'])
     expect(files['README.md']).toMatchObject({ status: 'modified', added: 2, removed: 1 })

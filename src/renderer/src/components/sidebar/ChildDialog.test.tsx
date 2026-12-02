@@ -113,6 +113,8 @@ describe('« Lancer en parallèle… » et dossier de la mère (fiches 240, 262)
     )
     fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
     await act(async () => void fireEvent.click(await screen.findByTestId('launch-line-commit')))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
     // Commit ouvert : « Lancer » attend.
     expect(launch.disabled).toBe(true)
     fireEvent.click(

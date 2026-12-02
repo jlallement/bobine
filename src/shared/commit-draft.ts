@@ -1,11 +1,12 @@
 /**
  * Message de commit rédigé par l'agent (fiche 246, ADR-0056) : la demande envoyée à une session
- * jetable du même agent, la lecture de sa réponse, et le repli déduit des fichiers seuls. Générique :
- * aucun agent n'est nommé ici. Ce qui va à l'agent est en anglais (ADR-0014).
+ * jetable du même agent, la lecture de sa réponse, et la raison du repli (le message proposé par
+ * Bobine : `commit-message.ts`, fiche 312). Générique : aucun agent n'est nommé ici. Ce qui va à l'agent est en anglais (ADR-0014).
  */
 import { APP_CONTEXT_OPENINGS } from './app-context'
 import type { MemoryEntry } from './memory'
-import { filesSubject, type CommitFile } from './worktree-cycle'
+import { styleInstruction, type CommitStyle } from './commit-message'
+import type { CommitFile } from './worktree-cycle'
 
 /** Délai maximal de la rédaction, lancement de l'agent compris ; au-delà, le repli. */
 export const DRAFT_TIMEOUT_MS = 45_000
@@ -22,9 +23,6 @@ export const DRAFT_LIMITS = {
   /** Réponse plus longue : ce n'est pas un message de commit, repli. */
   replyChars: 5_000
 } as const
-
-/** Fichiers listés dans le corps du repli, au plus. */
-const FALLBACK_BODY_FILES = 20
 
 /** Ce qu'un fichier envoie à l'agent : son diff, ou la raison de ne pas l'envoyer. */
 export interface CommitDraftFile extends CommitFile {
@@ -45,6 +43,8 @@ export interface CommitDraftInput {
   /** Souvenirs approuvés ; vide si la mémoire est désactivée. */
   memories: readonly Pick<MemoryEntry, 'name' | 'description' | 'body'>[]
   files: readonly CommitDraftFile[]
+  /** Format réglé (fiche 312) ; Conventional Commits seul si absent. */
+  style?: CommitStyle
 }
 
 /** Où se fait le commit : dossier de la conversation (ou son worktree), ou racine du dépôt. */
@@ -64,7 +64,10 @@ export type CommitDraftReason =
 export type CommitDraftResult =
   | {
       source: 'agent'
+      /** Le sujet seul, remis au format (fiche 312, D5). */
       message: string
+      /** La réponse de l'agent telle quelle, corps compris (journal, essais). */
+      reply?: string
       agentLabel: string
       ms: number
       /** Des souvenirs sont partis avec la demande. */
@@ -133,8 +136,8 @@ export function commitDraftPrompt(input: CommitDraftInput): string {
     'Write the git commit message for the change below. Reply with the commit message only: no',
     'preamble, no explanation, no code fence. Do not use any tool and do not change anything:',
     'everything you need is below, and this short-lived session is read only.',
-    'Unless the user’s notes below say otherwise, use Conventional Commits in English: a subject',
-    'line under 72 characters, then a blank line and a short body when it helps.'
+    `Unless the user’s notes below say otherwise, ${styleInstruction(input.style ?? { conventional: true, gitmoji: false })}:`,
+    'a subject line under 72 characters, then a blank line and a short body when it helps.'
   ]
   if (input.memories.length > 0) {
     lines.push(
@@ -180,35 +183,4 @@ export function draftFromReply(
   if (!message) return { reason: 'empty' }
   if (message.length > DRAFT_LIMITS.replyChars) return { reason: 'too-long' }
   return { message }
-}
-
-const DOC_FILE = /(^|\/)(docs?|doc)\/|\.(md|mdx|markdown|txt|rst|adoc)$/i
-const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rb)$/i
-
-/**
- * Repli (ADR-0056, § 5) : Conventional Commits en anglais, déduit des fichiers seuls. Type `docs` ou
- * `test` si tous les fichiers le sont, sinon `chore` (Bobine ne connaît pas l'intention) ; sujet
- * qui change de forme au lieu de couper un mot ; corps : la liste des fichiers.
- */
-export function fallbackCommitMessage(files: readonly CommitFile[]): string {
-  if (files.length === 0) return 'chore: update files'
-  const type = files.every((f) => DOC_FILE.test(f.path))
-    ? 'docs'
-    : files.every((f) => TEST_FILE.test(f.path))
-      ? 'test'
-      : 'chore'
-  const subject = `${type}: ${filesSubject(files)}`
-  const note = (f: CommitFile) =>
-    f.status === 'added' || f.status === 'untracked'
-      ? ' (new)'
-      : f.status === 'deleted'
-        ? ' (deleted)'
-        : f.status === 'renamed'
-          ? ' (renamed)'
-          : ''
-  const body = files.slice(0, FALLBACK_BODY_FILES).map((f) => `- ${f.path}${note(f)}`)
-  if (files.length > FALLBACK_BODY_FILES) {
-    body.push(`- … and ${files.length - FALLBACK_BODY_FILES} more`)
-  }
-  return `${subject}\n\n${body.join('\n')}`
 }

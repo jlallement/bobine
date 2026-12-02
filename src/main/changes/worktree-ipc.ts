@@ -30,6 +30,8 @@ import { commitThenMerge } from './commit-then-merge'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { ResolutionStarted } from './merge-guards'
+import { FolderPush } from './folder-push'
+import { assertIdle, folderPushHandlers, type FolderPushChannel } from './folder-push-ipc'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
@@ -58,6 +60,7 @@ export interface WorktreeCycleDeps {
     | 'shortHead'
     | 'commitIn'
     | 'undoCommitIn'
+    | 'inRepoQueue'
     | 'merge'
     | 'mergeContinue'
     | 'markAgentResolution'
@@ -93,6 +96,8 @@ export interface WorktreeCycleDeps {
   trashed?: () => WorktreeInfo[]
   /** Retour après coup sans conversation affichée où se poser (avis en haut de la fenêtre). */
   appNotice?: (message: Message) => void
+  /** « Pousser » et « Publier la branche » (fiche 312) ; absent : canaux indisponibles. */
+  push?: Pick<FolderPush, 'state' | 'push' | 'publish' | 'top'>
 }
 
 /** Branchement réel (`index.ts`) : `gh` cherché dans le PATH, commandes dans `agents.log`. */
@@ -175,9 +180,14 @@ export function worktreeCycleDeps(
   // Conversation mise à la corbeille, restaurée ou effacée : la liste des orphelins est à relire.
   const trash = profile?.trash
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
+  const push = new FolderPush(run, {
+    log,
+    queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
+  })
   return {
     cycle,
     prs,
+    push,
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
@@ -189,6 +199,7 @@ type WorktreeChannel =
   | Extract<keyof IpcHandlers, `worktree:${string}` | `pr:${string}`>
   | 'changes:commit'
   | 'changes:undoCommit'
+  | FolderPushChannel
 
 const str = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || !value) throw new Error(`Paramètre invalide : ${name}`)
@@ -229,32 +240,6 @@ export function worktreeHandlers(
     ]
     return cycle.orphans([...new Set(roots)], new Set(holding.map((w) => w.path)))
   }
-  /** Dossier d'une conversation ordinaire : où « Committer » hors worktree committe. */
-  const folder = (id: unknown) => {
-    const conversation = str(id, 'id')
-    const workspace = available().conversations.workspaceOf(conversation)
-    return { id: conversation, workspace, cwd: workspace }
-  }
-  /**
-   * « Committer puis fusionner » (fiche 287) : refusé avant tout commit tant qu'un tour tourne
-   * dans la conversation elle-même (son worktree bouge) ou dans le dossier principal du dépôt.
-   */
-  const assertNoTurn = (found: CycleTarget) => {
-    const { conversations } = available().conversations.state()
-    const own = conversations.find((c) => c.id === found.id)
-    const busy = own && inTurn(own) ? own : turnInFolder(conversations, found.worktree.root)
-    if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
-  }
-  /**
-   * Fiche 300 : la fusion fait avancer la base dans le dossier principal, et « Mettre de côté » y
-   * range les modifications (`git stash -u`) ; refusée tant qu'un tour y écrit (la mère, une fille
-   * en lecture seule…), avec ou sans commit d'abord.
-   */
-  const assertFolderIdle = (found: CycleTarget) => {
-    const { conversations } = available().conversations.state()
-    const busy = turnInFolder(conversations, found.worktree.root)
-    if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
-  }
   /**
    * La conversation du worktree est-elle au travail (tour en cours, accord attendu) ? Un agent qui
    * démarre (`starting`, au redémarrage de l'app) n'écrit rien : ce n'est pas un tour (rc.2 : sur un
@@ -291,6 +276,17 @@ export function worktreeHandlers(
   const assertOwnIdle = (found: CycleTarget) => {
     const busy = ownTurn(found)
     if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
+  }
+  /**
+   * Relu dans la file du dépôt, juste avant une commande qui supprime ou réécrit (fiche 316) :
+   * aucun tour de cette conversation, de qui partage son worktree, ni de qui travaille dedans.
+   */
+  const idleNow = (id: string) => () => {
+    const { conversations } = available()
+    const now = conversations.worktreeOf(id)
+    if (!now) return
+    assertOwnIdle(now)
+    assertIdle(conversations.state().conversations, now.worktree.path, id)
   }
   /**
    * Fusion d'une fille depuis son onglet Git (fiche 287) : réussie, elle est dite dans le fil de sa
@@ -354,7 +350,12 @@ export function worktreeHandlers(
     // Tête de la PR jamais vue ici : récupérée en lecture seule avant de compter (revue B, P3-5).
     if (found && head) await cycle.knowCommit(found, head)
     // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
-    const guard = { ...seenOf(options), ...(head ? { kept: [head] } : {}), by: conversation }
+    const guard = {
+      ...seenOf(options),
+      ...(head ? { kept: [head] } : {}),
+      by: conversation,
+      idle: idleNow(conversation)
+    }
     // Fiche 316 : partagé (« Repartir »), cette conversation le quitte, il reste à l'autre.
     const shared = found?.sharedWith !== undefined
     if (found) {
@@ -417,30 +418,44 @@ export function worktreeHandlers(
     },
     'worktree:commit': (id, request) => {
       const found = target(id)
-      // Fiche 316 : pas pendant un tour qui écrit dans ce worktree (lui, ou qui le partage).
-      assertOwnIdle(found)
-      return available().cycle.commit(found, parseCommit(request))
+      const commit = parseCommit(request)
+      const { cycle, conversations } = available()
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, après une poussée ou une fusion en cours ;
+      // E1 vérifié là, au moment même. Fiche 316 : aussi les tours de qui partage ce worktree.
+      return cycle.inRepoQueue(found.worktree.path, async () => {
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        assertOwnIdle(target(id))
+        return cycle.commit(found, commit)
+      })
     },
     'worktree:undoCommit': async (id, hash) => {
       const found = target(id)
-      assertOwnIdle(found)
-      await available().cycle.undoCommit(found, str(hash, 'hash'))
+      const commit = str(hash, 'hash')
+      const { cycle, conversations } = available()
+      await cycle.inRepoQueue(found.worktree.path, () => {
+        // E1 (revue A, D3) : pas de « Défaire » pendant un tour qui écrit dans ce worktree.
+        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
+        assertOwnIdle(target(id))
+        return cycle.undoCommit(found, commit)
+      })
       return undefined
     },
     'worktree:merge': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)
-      assertFolderIdle(found)
+      assertFolderIdle(available(), found)
       const stash = { stash: wantsStash(options) }
       const commit = commitOf(options)
       if (!commit) return recorded(found, () => available().cycle.merge(found, stash))
-      assertNoTurn(found)
-      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash))
+      assertNoTurn(available(), found)
+      const { conversations } = available()
+      const idle = () => assertIdle(conversations.state().conversations, found.worktree.root)
+      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash, idle))
     },
     'worktree:mergeContinue': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)
-      assertFolderIdle(found)
+      assertFolderIdle(available(), found)
       return recorded(found, () =>
         available().cycle.mergeContinue(found, { stash: wantsStash(options) })
       )
@@ -452,7 +467,7 @@ export function worktreeHandlers(
       // Fiche 316 : une résolution commencée ne se perd que sur confirmation ; sans elle, rien
       // n'est touché et l'interface la demande.
       const done = await available()
-        .cycle.mergeAbort(found, { confirmed: isConfirmed(options) })
+        .cycle.mergeAbort(found, { confirmed: isConfirmed(options) }, idleNow(found.id))
         .then(
           () => undefined,
           (error: unknown) => {
@@ -467,7 +482,7 @@ export function worktreeHandlers(
       // Comme « Abandonner » : réécrit un fichier du worktree, où l'agent écrirait encore.
       assertOwnIdle(found)
       if (side !== 'branch' && side !== 'base') throw new Error('Paramètre invalide : side')
-      await available().cycle.pickSide(found, str(file, 'file'), side)
+      await available().cycle.pickSide(found, str(file, 'file'), side, idleNow(found.id))
       return undefined
     },
     'worktree:resolveWithAgent': async (id, options): Promise<ResolveOutcome> => {
@@ -479,7 +494,7 @@ export function worktreeHandlers(
       const files = info.merging?.files ?? []
       // Sans conflit en cours (résolu à la main) : la fusion reprend sur ce clic, comme avant.
       if (files.length === 0) {
-        assertFolderIdle(found)
+        assertFolderIdle(available(), found)
         return recorded(found, () => cycle.mergeContinue(found, { stash: wantsStash(options) }))
       }
       // Fiche 289 : le fait est enregistré avant que la consigne parte. Le tour est attendu
@@ -532,20 +547,89 @@ export function worktreeHandlers(
         cleaning.delete(key)
       }
     },
-    'changes:commit': (id, request) => available().cycle.commitIn(folder(id), parseCommit(request)),
-    'changes:undoCommit': async (id, hash) => {
-      await available().cycle.undoCommitIn(folder(id), str(hash, 'hash'))
-      return undefined
-    },
+    ...folderHandlers(available),
     'worktree:orphans': orphans,
     'worktree:removeOrphan': async (orphan) => {
-      // Revérifié au moment de supprimer : la liste de l'interface a pu vieillir (restauration).
-      const holding = new Set(held().map((w) => w.path))
-      // Fiche 316 : ni le dossier d'où part un worktree tenu (fille de fille).
-      const starts = new Set(held().map((w) => w.root))
-      await available().cycle.removeOrphan(parseOrphan(orphan), holding, starts)
+      // Revérifié au moment de supprimer, dans la file du dépôt : la liste de l'interface a pu
+      // vieillir (restauration). Fiche 316 : ni le dossier d'où part un worktree tenu.
+      await available().cycle.removeOrphan(parseOrphan(orphan), () => ({
+        holding: new Set(held().map((w) => w.path)),
+        starts: new Set(held().map((w) => w.root))
+      }))
       return orphans()
     }
+  }
+}
+
+/**
+ * « Committer puis fusionner » (fiche 287) : refusé avant tout commit tant qu'un tour tourne
+ * dans la conversation elle-même (son worktree bouge) ou dans le dossier principal du dépôt.
+ */
+function assertNoTurn(deps: WorktreeCycleDeps, found: CycleTarget): void {
+  const { conversations } = deps.conversations.state()
+  const own = conversations.find((c) => c.id === found.id)
+  const busy = own && inTurn(own) ? own : turnInFolder(conversations, found.worktree.root)
+  if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
+}
+/**
+ * Fiche 300 : la fusion fait avancer la base dans le dossier principal, et « Mettre de côté » y
+ * range les modifications (`git stash -u`) ; refusée tant qu'un tour y écrit (la mère, une fille
+ * en lecture seule…), avec ou sans commit d'abord.
+ */
+function assertFolderIdle(deps: WorktreeCycleDeps, found: CycleTarget): void {
+  const { conversations } = deps.conversations.state()
+  const busy = turnInFolder(conversations, found.worktree.root)
+  if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
+}
+/**
+ * Conversation hors worktree (fiches 123, 312) : « Committer », « Défaire », « Pousser » et
+ * « Publier », dans la file du dépôt ; un tour dans le dossier, vérifié au moment même, les refuse.
+ */
+function folderHandlers(
+  available: () => WorktreeCycleDeps
+): Pick<IpcHandlers, 'changes:commit' | 'changes:undoCommit' | FolderPushChannel> {
+  /** Dossier d'une conversation ordinaire : où « Committer » hors worktree committe. */
+  const folder = (id: unknown) => {
+    const conversation = str(id, 'id')
+    const workspace = available().conversations.workspaceOf(conversation)
+    return { id: conversation, workspace, cwd: workspace }
+  }
+  return {
+    'changes:commit': async (id, request) => {
+      const place = folder(id)
+      const commit = parseCommit(request)
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
+      // Fiche 312 (revue B, 2) : dans la file du dépôt, jamais pendant une poussée ; E1 vérifié
+      // là, au moment même : pas de commit pendant un tour qui écrit dans ce dépôt.
+      return cycle.inRepoQueue(place.cwd, async () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.commitIn(place, commit)
+      })
+    },
+    'changes:undoCommit': async (id, hash) => {
+      const place = folder(id)
+      const commit = str(hash, 'hash')
+      const { cycle, conversations, push } = available()
+      const top = (await push?.top(place.cwd)) ?? place.cwd
+      // Dans la file : une poussée en cours finit d'abord, et la garde de « Défaire » (commit déjà
+      // dans la branche suivie) lit l'état d'après elle (revue B, 2) ; E1 vérifié là (revue A, D3).
+      await cycle.inRepoQueue(place.cwd, () => {
+        assertIdle(conversations.state().conversations, top, place.id)
+        return cycle.undoCommitIn(place, commit)
+      })
+      return undefined
+    },
+    ...folderPushHandlers(() => {
+      const { push, conversations } = available()
+      if (!push) throw new Error(t('ipc.unavailable.worktree'))
+      return {
+        push,
+        folderOf: (id) =>
+          conversations.worktreeOf(id) ? undefined : conversations.workspaceOf(id) || undefined,
+        conversations: () => conversations.state().conversations
+      }
+    })
   }
 }
 

@@ -21,6 +21,9 @@ import { ON_WINDOWS } from '../test-platform'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 
+/** Worktrees tenus, relus au moment de supprimer (fiche 316). */
+const heldNow = (holding: ReadonlySet<string>) => () => ({ holding, starts: new Set<string>() })
+
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -591,7 +594,7 @@ describe('worktrees orphelins (fiche 301)', () => {
     writeFileSync(join(grandchild.path, 'precieux.txt'), 'x\n')
     const cycle = new WorktreeCycle(run)
     const orphan = { root, path: mother.path, branch: mother.branch }
-    await expect(cycle.removeOrphan(orphan, new Set([grandchild.path]))).rejects.toThrow(
+    await expect(cycle.removeOrphan(orphan, heldNow(new Set([grandchild.path])))).rejects.toThrow(
       /travail lancé depuis ici/
     )
     expect(existsSync(join(grandchild.path, 'precieux.txt'))).toBe(true)
@@ -609,7 +612,7 @@ describe('worktrees orphelins (fiche 301)', () => {
       ahead: 0
     })
     if (!found) throw new Error('aucun orphelin')
-    await cycle.removeOrphan(found, new Set())
+    await cycle.removeOrphan(found, heldNow(new Set()))
     expect(existsSync(target.worktree.path)).toBe(false)
     expect(await cycle.orphans([root], new Set())).toEqual([])
   })

@@ -8,6 +8,7 @@ import { TipsRow } from './TipsRow'
 import { CommandLineRow } from './CommandLineRow'
 import { Row, SettingsCard, SettingsTitle } from './rows'
 import { EditorRow } from './EditorRow'
+import { CommitMessageSettings } from './CommitMessageSettings'
 
 /**
  * Langue de l'interface (fiche 074) : change tout de suite. Les menus et fenêtres de macOS suivent
@@ -149,23 +150,9 @@ export function GeneralSettings({
           preference={preferences.editor}
           onChange={(editor) => onPreferences({ editor })}
         />
-        <Row
-          label={t('settings.general.commitDraft.label')}
-          hint={t('settings.general.commitDraft.hint')}
-        >
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={preferences.commitDraftEnabled}
-              onChange={(e) => onPreferences({ commitDraftEnabled: e.target.checked })}
-              aria-label={t('settings.general.commitDraft.label')}
-              data-testid="settings-commit-draft"
-            />
-            <span />
-          </label>
-        </Row>
         <CommandLineRow />
       </SettingsCard>
+      <CommitMessageSettings preferences={preferences} onPreferences={onPreferences} />
     </section>
   )
 }

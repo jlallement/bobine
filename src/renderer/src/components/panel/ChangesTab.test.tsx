@@ -124,16 +124,17 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
         />
       </Tooltip.Provider>
     )
-    await waitFor(() =>
-      expect(screen.getByTestId('changes-commit').textContent).toBe('Committer (2)')
-    )
+    // Fiche 312 : rien de coché, le pupitre dit une seule phrase.
+    await waitFor(() => expect(screen.getAllByTestId('changes-file')).toHaveLength(2))
+    expect(screen.getByTestId('changes-commit-empty')).toBeTruthy()
     // Le commit et la fusion se font ailleurs (carte « Sous-tâches ») : le dépôt est propre.
     repo = { ...repo, files: [] }
     // Une autre conversation, d'un autre dépôt : rien n'est relu.
     act(() => changed?.({ conversationIds: ['autre'] }))
     expect(git).toHaveBeenCalledTimes(1)
     act(() => changed?.({ conversationIds: ['autre', 'c'] }))
-    await waitFor(() => expect(screen.queryByTestId('changes-commit')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('changes-file')).toBeNull())
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
     expect(git).toHaveBeenCalledTimes(2)
   })
 
@@ -766,7 +767,7 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
       two()
       await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
       await putBack('README.md')
-      expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md')
+      expect(revert).toHaveBeenCalledWith(expect.any(String), '/depot/README.md', 'all', undefined)
       const readme = file('README.md')
       expect(readme.dataset['reverted']).toBe('true')
       expect(readme.querySelector('[data-testid=changes-reverted]')?.textContent).toBe('remis')
@@ -854,7 +855,7 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     window.api = api
   })
 
-  it('barre du worktree en tête, une case cochée par fichier modifié', async () => {
+  it('barre du worktree en tête, une case par fichier modifié, rien de coché (fiche 312)', async () => {
     window.api = {
       ...api,
       changes: {
@@ -905,10 +906,67 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     expect(screen.getByTestId('worktree-dirty-at-start')).toBeTruthy()
     await waitFor(() => expect(screen.getAllByTestId('changes-check')).toHaveLength(2))
     expect(
-      screen.getAllByTestId('changes-check').every((box) => (box as HTMLInputElement).checked)
-    ).toBe(true)
+      screen.getAllByTestId('changes-check').some((box) => (box as HTMLInputElement).checked)
+    ).toBe(false)
+    // Dans un worktree, la barre du cycle committe et pousse : pas de pupitre.
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
     // Sans dépôt distant : ni « Ouvrir une PR » ni raison.
     expect(screen.queryByTestId('worktree-pr')).toBeNull()
     expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
+  })
+})
+
+/**
+ * Quatrième revue de la fiche 312, R7 : seule la liste lue pour la fin du tour devient « vue » ;
+ * un fichier écrit après, lu par « Actualiser », est « apparu depuis » (E3).
+ */
+describe('vue Git : la liste de la fin du tour, et elle seule (fiche 312, R7)', () => {
+  const api = window.api
+  const listed = (...paths: string[]): GitChanges => ({
+    ...REPO,
+    files: paths.map((path) => ({ path, status: 'untracked', added: 1, removed: 0 }))
+  })
+  let next: GitChanges = listed('a.txt')
+  beforeEach(() => {
+    window.api = {
+      ...api,
+      changes: { git: vi.fn(async () => next), gitFile: vi.fn() },
+      settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+  })
+  afterEach(() => {
+    cleanup()
+    window.api = api
+  })
+
+  it('le tour fini : ses fichiers vus ; écrit après puis « Actualiser » : « apparu depuis »', async () => {
+    const tab = (agentStatus?: 'busy') => (
+      <Tooltip.Provider>
+        <ChangesTab
+          conversationId="c"
+          workspace="/depot"
+          items={[]}
+          {...(agentStatus ? { agentStatus } : {})}
+        />
+      </Tooltip.Provider>
+    )
+    const { rerender } = render(tab())
+    await screen.findByTestId('git-view')
+    rerender(tab('busy'))
+    // Les écritures du tour, lues à sa fin.
+    next = listed('a.txt', 'tour.txt')
+    rerender(tab())
+    await waitFor(() =>
+      expect(screen.getAllByTestId('changes-file').map((r) => r.dataset.path)).toContain('tour.txt')
+    )
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
+    // Un fichier écrit après le tour, puis « Actualiser ».
+    next = listed('a.txt', 'tour.txt', 'brouillon.txt')
+    fireEvent.click(screen.getByRole('button', { name: t('changes.refresh') }))
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId('git-appeared').map((e) => e.closest('li')?.dataset.path)
+      ).toEqual(['brouillon.txt'])
+    )
   })
 })

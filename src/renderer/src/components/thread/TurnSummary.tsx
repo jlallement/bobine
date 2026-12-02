@@ -6,6 +6,7 @@ import { conversationChanges } from '@shared/changes'
 import { endedBadly } from '@shared/turn-end'
 import type { TranscriptItem } from '@shared/transcript'
 import { turnTimes, type TurnTime } from '@shared/turn-duration'
+import { eachTurn } from '@shared/turns'
 import { turnCost, type ConversationUsage } from '@shared/usage'
 import { turnDuration } from '../../time'
 import { CopyButton } from '../common/CopyButton'
@@ -33,22 +34,6 @@ export type ReplyFootState =
   | { kind: 'done'; facts: TurnFacts }
   /** `since` : envoi du message du tour, pour le temps écoulé. */
   | { kind: 'working'; since?: number }
-
-type TurnVisit = (
-  turn: readonly TranscriptItem[],
-  bounds: { sentAt: number; nextAt: number | undefined; last: boolean }
-) => void
-
-/** Chaque tour du fil : ses éléments après le message de l'utilisateur, jusqu'au suivant. */
-function eachTurn(items: readonly TranscriptItem[], visit: TurnVisit) {
-  const starts = items.flatMap((item, i) => (item.kind === 'user' ? [i] : []))
-  starts.forEach((start, k) => {
-    const next = starts[k + 1]
-    const sentAt = (items[start] as Extract<TranscriptItem, { kind: 'user' }>).at ?? 0
-    const nextAt = next === undefined ? undefined : (items[next] as { at?: number }).at
-    visit(items.slice(start + 1, next), { sentAt, nextAt, last: next === undefined })
-  })
-}
 
 /** Ce que fait l'agent maintenant (statut de l'hôte, travail après le tour de la fiche 255). */
 export interface AgentLive {

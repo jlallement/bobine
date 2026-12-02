@@ -3,11 +3,12 @@
  * que l'app lance `git`, `gh` ou `glab`, la commande est comparée à ce que l'app lance vraiment.
  * C'est une **liste blanche** : tout ce qui n'y est pas est refusé.
  * - git : options globales connues (`-C`, `--no-optional-locks`, `--literal-pathspecs`, `-c` pour
- *   quelques clés), sous-commandes que l'app lance ; `push` seulement
- *   `push -u <distant> refs/heads/<branche de Bobine>:refs/heads/<la même>` (`pushBranch`) : toute
- *   poussée permise nomme sa destination, sans `+` (revue A v4 : sans refspec, git prendrait
- *   destination et forçage dans `remote.<distant>.push`), `fetch` seulement d'un commit, `config` en lecture,
- *   `submodule status`, `remote` en lecture ; jamais un programme `git-<commande>` direct.
+ *   quelques clés), sous-commandes que l'app lance ; `push` seulement sous les formes de
+ *   `allowedPush` (« Ouvrir une PR », « Pousser », « Publier la branche ») : toute poussée permise
+ *   nomme sa destination, `refs/heads/<b>:refs/heads/<b>` sans `+` (revue A v4 : sans refspec, git
+ *   prendrait destination et forçage dans `remote.<distant>.push`), `fetch` seulement d'un commit,
+ *   `config` en lecture, `submodule status`, `remote` en lecture ; jamais un programme
+ *   `git-<commande>` direct.
  * - gh, glab : les formes exactes que l'app lance (comme `pushBranch`) ; une option courte
  *   groupée ou inconnue est refusée.
  * Une commande refusée lève `CommandRefused` sans rien lancer. Ce que la barrière ne garde pas
@@ -23,6 +24,67 @@ const OWN_BRANCH = /^(bobine|bob)\/[A-Za-z0-9._/-]+$/
 /** Nom d'un dépôt distant : jamais une option, une URL forcée ou un chemin `.`. */
 const REMOTE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 const SHA = /^[0-9a-f]{40,64}$/
+/**
+ * Nom d'un dépôt distant placé après `--` (fiche 312, revue R1) : git le lit alors comme un nom,
+ * même `--force` ; jamais une URL (`:`), un chemin `.` ni un blanc.
+ */
+const REMOTE_AFTER_DASHES = /^(?!\.{1,2}$)[^\s:]+$/
+/**
+ * Une branche de l'utilisateur, telle que « Pousser » et « Publier » (fiche 312) la nomment : rien
+ * qui change le sens d'une refspec (`+`, `:`, `*`), ni ce que `git check-ref-format` refuse.
+ */
+const USER_BRANCH =
+  /^(?![-/.])(?!.*(\.\.|@\{|\/\/|\/\.|\.lock$|[/.]$))[^\s~^:?*[\\+\x00-\x1f\x7f]+$/
+/**
+ * Ce que « Pousser » et « Publier » ajoutent (fiche 312, contre-revue v3, 3) : la branche, rien
+ * d'autre — ni les étiquettes de `push.followTags`, ni les sous-modules de `push.recurseSubmodules`
+ * (`check` refuse s'il leur manque des commits sur leur distant, sans rien pousser d'autre).
+ */
+const ONLY_THE_BRANCH = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
+
+/** `refs/heads/<b>:refs/heads/<b>`, sans `+` : la branche dont c'est la refspec, sinon rien. */
+function sameBranchRefspec(refspec: string): string | undefined {
+  const [source = '', target, ...extra] = refspec.split(':')
+  const branch = source.replace(/^refs\/heads\//, '')
+  return extra.length === 0 && source === `refs/heads/${branch}` && target === source
+    ? branch
+    : undefined
+}
+
+/**
+ * Les poussées que l'app lance, et elles seules (ADR-0083, ADR-0084) ; toutes nomment leur
+ * destination par une refspec explicite, sans `+` :
+ * - « Ouvrir une PR » (`pushBranch`) : `push -u <distant> refs/heads/<b>:refs/heads/<b>`, une
+ *   branche de Bobine ;
+ * - « Pousser » et « Publier la branche » (fiche 312) : `push --porcelain --no-follow-tags
+ *   --recurse-submodules=check [-u] -- <distant> refs/heads/<b>:refs/heads/<b>`, la branche
+ *   extraite de l'utilisateur.
+ */
+function allowedPush(rest: readonly string[]): boolean {
+  if (rest[0] === '-u' && rest.length === 3) {
+    const [, remote = '', refspec = ''] = rest
+    const branch = sameBranchRefspec(refspec)
+    return REMOTE.test(remote) && !!branch && OWN_BRANCH.test(branch) && !/\.\.|[:+*]/.test(branch)
+  }
+  if (!ONLY_THE_BRANCH.every((flag, i) => rest[i] === flag)) return false
+  const tail = rest.slice(ONLY_THE_BRANCH.length)
+  const [dashes, remote = '', refspec = '', ...more] = tail[0] === '-u' ? tail.slice(1) : tail
+  const branch = sameBranchRefspec(refspec)
+  return (
+    dashes === '--' &&
+    more.length === 0 &&
+    REMOTE_AFTER_DASHES.test(remote) &&
+    !!branch &&
+    USER_BRANCH.test(branch)
+  )
+}
+
+/** `remote get-url [--push] [--] <distant>` : lecture d'une adresse, rien d'autre. */
+function allowedGetUrl(rest: readonly string[]): boolean {
+  const args = rest[0] === '--push' ? rest.slice(1) : [...rest]
+  if (args.length === 1) return REMOTE.test(args[0] ?? '')
+  return args.length === 2 && args[0] === '--' && REMOTE_AFTER_DASHES.test(args[1] ?? '')
+}
 
 /**
  * La seule poussée que l'app lance : la branche de Bobine vers sa jumelle du distant, avec suivi,
@@ -31,6 +93,25 @@ const SHA = /^[0-9a-f]{40,64}$/
  */
 export function pushBranch(remote: string, branch: string): string[] {
   const args = ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]
+  assertGit(args)
+  return args
+}
+
+/**
+ * « Pousser » (fiche 312) : la branche extraite vers sa branche suivie du même nom, la branche
+ * seule (`--no-follow-tags --recurse-submodules=check`), le distant après `--`, refspec explicite
+ * sans `+`. `publish` : « Publier la branche », avec suivi (`-u`).
+ */
+export function pushCurrentBranch(remote: string, branch: string, publish = false): string[] {
+  const ref = `refs/heads/${branch}`
+  const args = [
+    'push',
+    ...ONLY_THE_BRANCH,
+    ...(publish ? ['-u'] : []),
+    '--',
+    remote,
+    `${ref}:${ref}`
+  ]
   assertGit(args)
   return args
 }
@@ -45,7 +126,9 @@ const CONFIG_KEYS: Record<string, RegExp> = {
   'user.name': /^[^\n]*$/,
   'user.email': /^[^\n]*$/,
   'core.fsmonitor': /^false$/i,
-  'help.autocorrect': /^(0|false|never)$/i
+  'help.autocorrect': /^(0|false|never)$/i,
+  // « Pousser » et « Publier » (fiche 312) : la liste des options de poussée vidée, jamais remplie.
+  'push.pushoption': /^$/
 }
 
 type Rule = true | ((rest: readonly string[]) => boolean)
@@ -79,21 +162,7 @@ const GIT_COMMANDS: Record<string, Rule> = {
   'update-ref': true,
   worktree: true,
   // Formes exactes : rien d'écrit au distant, aucune configuration écrite, rien d'exécuté.
-  push: (rest) => {
-    const [flag, remote = '', refspec = '', ...more] = rest
-    const [source = '', target, ...extra] = refspec.split(':')
-    const branch = source.replace(/^refs\/heads\//, '')
-    return (
-      flag === '-u' &&
-      more.length === 0 &&
-      extra.length === 0 &&
-      REMOTE.test(remote) &&
-      source === `refs/heads/${branch}` &&
-      target === source &&
-      OWN_BRANCH.test(branch) &&
-      !/\.\.|[:+*]/.test(branch)
-    )
-  },
+  push: allowedPush,
   fetch: (rest) => {
     const options = rest.filter((arg) => arg.startsWith('-'))
     const values = rest.filter((arg) => !arg.startsWith('-'))
@@ -109,7 +178,7 @@ const GIT_COMMANDS: Record<string, Rule> = {
   remote: (rest) =>
     rest.length === 0 ||
     (rest.length === 1 && rest[0] === '-v') ||
-    (rest[0] === 'get-url' && rest.length === 2 && REMOTE.test(rest[1] ?? ''))
+    (rest[0] === 'get-url' && allowedGetUrl(rest.slice(1)))
 }
 
 function assertGit(args: readonly string[]): void {

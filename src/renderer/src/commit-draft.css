@@ -17,6 +17,8 @@
 .commit-draft > span {
   flex: 1;
   min-width: 0;
+  /* Pas de mot seul en dernière ligne (« …from 1 / file », troisième revue de la fiche 312, R6). */
+  text-wrap: pretty;
 }
 .commit-draft .link-button {
   flex-shrink: 0;
@@ -32,13 +34,4 @@
 }
 .commit-draft.fallback > svg {
   color: var(--warn);
-}
-.worktree-form textarea[data-drafting] {
-  background: var(--surface-2);
-  color: var(--muted);
-  cursor: progress;
-}
-.worktree-form textarea[data-drafting]::placeholder {
-  color: var(--muted);
-  font-style: italic;
 }

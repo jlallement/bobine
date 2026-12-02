@@ -19,7 +19,6 @@ import {
   draftFromReply,
   DRAFT_LIMITS,
   DRAFT_TIMEOUT_MS,
-  fallbackCommitMessage,
   boundedText,
   type CommitDraftInput,
   type CommitDraftPlace,
@@ -27,6 +26,12 @@ import {
   type CommitDraftRequest,
   type CommitDraftResult
 } from '@shared/commit-draft'
+import {
+  conformCommitMessage,
+  DEFAULT_COMMIT_STYLE,
+  proposeCommitMessage,
+  type CommitStyle
+} from '@shared/commit-message'
 import { messageOf } from '@shared/errors'
 import { reduceTranscript, type TranscriptItem, type TranscriptState } from '@shared/transcript'
 import { AgentHost, type AgentHostOptions } from '../agent/agent-host'
@@ -56,6 +61,8 @@ export interface CommitDraftsOptions {
   memories: (cwd: string) => Promise<CommitDraftInput['memories']>
   /** Réglage « Message de commit rédigé par l'agent ». */
   enabled: () => boolean
+  /** Format du message (fiche 312) : la consigne, le repli et la remise au format. */
+  style?: () => CommitStyle
   run: Run
   createHost?: (options: AgentHostOptions) => AsideHost
   timeoutMs?: number
@@ -120,13 +127,14 @@ export class CommitDrafts {
 
   /** Rédige le message ; ne lève jamais : le repli porte la raison. */
   async draft(id: string, request: CommitDraftRequest): Promise<CommitDraftResult> {
+    const style = this.options.style?.() ?? DEFAULT_COMMIT_STYLE
     const fallback = (
       reason: CommitDraftReason,
       extra: { agentLabel?: string; detail?: string; timeoutMs?: number } = {}
     ) =>
       ({
         source: 'fallback',
-        message: fallbackCommitMessage(request.files),
+        message: proposeCommitMessage(request.files, style),
         reason,
         ...extra
       }) as const
@@ -147,7 +155,8 @@ export class CommitDrafts {
         title: this.options.conversations.title(id),
         ...(firstMessage ? { firstMessage } : {}),
         memories,
-        files
+        files,
+        style
       }
     } catch (error) {
       return fallback('failed', { detail: messageOf(error) })
@@ -156,7 +165,10 @@ export class CommitDrafts {
     if ('message' in outcome) {
       return {
         source: 'agent',
-        message: outcome.message,
+        message: conformCommitMessage(outcome.message, request.files, style),
+        // La réponse telle quelle (corps compris), pour le journal et les essais ; le champ ne
+        // montre que le sujet (D5).
+        reply: outcome.message,
         agentLabel: outcome.agentLabel ?? '',
         ms: this.now() - started,
         withMemory: input.memories.length > 0

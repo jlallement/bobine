@@ -439,6 +439,8 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
   const openCommit = async () => {
     fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
     await act(async () => void fireEvent.click(await screen.findByTestId('launch-line-commit')))
+    // Fiche 312 : rien n'est coché d'office.
+    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
   }
 
   it('une ligne discrète pour la carte, sans encadré ; « Lancer » part sans elles, dit', async () => {

@@ -7,7 +7,7 @@
  */
 import { spawn as spawnChild } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { methods, RequestError } from '../shared/acp-sdk.mts'
@@ -208,6 +208,8 @@ export type Step =
    * que fait l'outil d'un agent entre son autorisation et sa fin (fiche 203, scénarios Bob).
    */
   | { kind: 'write-file'; path: string; content: string }
+  /** Supprime un fichier du dossier de la session sans rien dire à l'app ; absent : rien (fiche 312). */
+  | { kind: 'remove-file'; path: string }
   /**
    * Étapes jouées `afterMs` plus tard, hors du tour : le tour finit sans les attendre, comme OpenCode
    * 2.3.0 qui répond de lui-même au rapport d'un sous-agent en arrière-plan, sans `session/prompt`
@@ -617,6 +619,8 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
       await mkdir(dirname(path), { recursive: true })
       return writeFile(path, step.content)
     }
+    case 'remove-file':
+      return rm(inSession(ctx, step.path), { force: true })
     case 'when-prompt': {
       const text = ctx.prompt
         .map((b) => (b.type === 'text' ? b.text : ''))

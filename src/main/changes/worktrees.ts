@@ -17,6 +17,7 @@ import { nativeGitPath } from '../git/git-platform'
 import { gitEnv } from '../git/git-queue'
 import { assertAllowed, HARDENED } from '../git/command-guard'
 import { delay } from '../delay'
+import { repoQueue } from './repo-queue'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
 import { startFolder, storageRepo, WORKTREES_DIR } from './worktree-folders'
@@ -122,6 +123,11 @@ export interface RemoveGuard {
   kept?: readonly string[]
   /** Conversation qui le supprime : son propre enregistrement ne compte pas comme « tenu ». */
   by?: string
+  /**
+   * Relu dans la file du dépôt, juste avant de supprimer (fiche 316) : lève si un tour travaille
+   * dans ce worktree. Les worktrees tenus (`held`) y sont relus aussi, par `assertRemovable`.
+   */
+  idle?: () => void
 }
 
 /** Un worktree tenu par une conversation (historique ou corbeille). */
@@ -459,20 +465,26 @@ export class Worktrees {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
     const loss = await this.assertRemovable(info, options)
-    if (await this.present(info.path)) {
-      await this.beforeRemove?.(info).catch(() => {})
-      // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
-      const again = await this.assertRemovable(info, options)
-      if (again.print !== loss.print) {
-        throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
+    if (await this.present(info.path)) await this.beforeRemove?.(info).catch(() => {})
+    // Fiche 316 (intégration de la 312) : la suppression dans la file du dépôt, après une fusion,
+    // un commit ou une poussée en cours ; tours et worktrees tenus relus là, au moment même.
+    const git = (args: string[]) => this.run(this.git, args, { cwd: repo })
+    await repoQueue.inRepo(git, repo, async () => {
+      options.idle?.()
+      if (await this.present(info.path)) {
+        // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
+        const again = await this.assertRemovable(info, options)
+        if (again.print !== loss.print) {
+          throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
+        }
+        // `--force` seulement pour ce qui a été vu : des modifications, ou des sous-modules (git
+        // refuse sans, revue A D4), leurs commits comptés à part.
+        await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
+      } else {
+        await this.exec(repo, ['worktree', 'prune']).catch(() => '')
       }
-      // `--force` seulement pour ce qui a été vu : des modifications, ou des sous-modules (git refuse
-      // sans, revue A D4), leurs commits comptés à part.
-      await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
-    } else {
-      await this.exec(repo, ['worktree', 'prune']).catch(() => '')
-    }
-    await this.exec(repo, ['branch', '-D', info.branch]).catch(() => '')
+      await this.exec(repo, ['branch', '-D', info.branch]).catch(() => '')
+    })
   }
 
   /**

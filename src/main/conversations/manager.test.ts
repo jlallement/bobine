@@ -31,6 +31,7 @@ import { ApiKeyStore, type Cipher } from '../agent-config/api-keys'
 import { noticeText, type TranscriptState } from '@shared/transcript'
 import { BOB_RULES } from '../agent-config/bob-rules'
 import { native, ON_WINDOWS, POSIX_MODES } from '../test-platform'
+import { lastTurn, turnMark } from '@shared/turns'
 
 /**
  * Le dossier d'une conversation disparaît. Sous Windows, le dossier courant d'un agent vivant ne se
@@ -1747,6 +1748,26 @@ describe('ConversationManager', () => {
     await waitFor(() => app.status(id) === 'ready')
     expect(kinds(app.manager.view(id)).filter((k) => k === 'user')).toHaveLength(2)
     app.manager.stopAll()
+  })
+
+  it('fiche 320 (revue A, R2) : « Annuler » sous « Ce tour » refusé pendant un tour, rien touché', async () => {
+    const env = environment(['--delay', '2'])
+    const app = env.launch()
+    const id = app.manager.state().activeId
+    const readme = join(env.workspaceA, 'README.md')
+    writeFileSync(readme, '# Projet\nVersion 1\n## Utilisation\n')
+    await app.manager.startActive()
+    await app.manager.prompt(id, '/scenario modifications')
+    const after = readFileSync(readme, 'utf8')
+    const long = app.manager.prompt(id, '/scenario lent')
+    await waitFor(() => app.status(id) === 'busy')
+    const shown = turnMark(lastTurn(app.manager.view(id).transcript.items))
+    await expect(app.manager.revertFile(id, readme, 'turn', shown)).rejects.toThrow(
+      'L’agent travaille encore'
+    )
+    expect(readFileSync(readme, 'utf8')).toBe(after)
+    app.manager.stopAll()
+    await long.catch(() => {})
   })
 
   it('annuler une modification (fiche 021, levée par la 043) : fichier remis, créé supprimé, conflit laissé', async () => {

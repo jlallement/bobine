@@ -1,0 +1,75 @@
+import { useMemo, useState } from 'react'
+import type { GitFileChange } from '@shared/changes'
+import { appeared as appearedSince } from '@shared/git-sections'
+import {
+  lastCommitOf,
+  rememberLastCommit,
+  settleLastCommit,
+  type LastCommit,
+  type RepoAt
+} from './last-commit'
+import type { PushStep } from './PushRow'
+import { IDLE } from './usePush'
+
+/**
+ * E3 (fiche 312) : les fichiers vus à l'ouverture, à chaque commit et à chaque « Défaire » (R3) ;
+ * les autres sont « apparus depuis ». Troisième revue, R2 : pendant un tour de ce dossier, E1 bloque
+ * le commit ; ce qui est listé pendant le tour et à sa fin est vu. Quatrième revue, R7 : après la
+ * fin, seule la liste lue *pour* la fin du tour de la conversation (`turnEndRead`, un jeton, pas
+ * une durée) est vue, avec les dernières écritures du tour ; toute autre lecture (« Actualiser »,
+ * plus tard) ne marque rien : un fichier écrit après le tour est « apparu depuis ». Cinquième
+ * revue, R9 : un fichier déjà « apparu » quand le tour commence le reste (`held`), pendant le tour
+ * et à sa fin, jusqu'au commit ou jusqu'à ce qu'on le coche à la main (`markSeen`).
+ */
+export function useSeen(files: readonly GitFileChange[], running: boolean, turnEndRead: number) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(files.map((f) => f.path)))
+  const [turn, setTurn] = useState<{
+    running: boolean
+    token: number
+    held: ReadonlySet<string>
+  }>({ running, token: turnEndRead, held: new Set() })
+  let absorb = running
+  let held = turn.held
+  if (turn.running !== running || turn.token !== turnEndRead) {
+    // Un tour commence : ce qui est « apparu » à cet instant le reste (R9).
+    if (running && !turn.running) held = appearedSince(files, seen)
+    setTurn({ running, token: turnEndRead, held })
+    absorb = true
+  }
+  const markSeen = (paths: readonly string[]) => setSeen((before) => new Set([...before, ...paths]))
+  // Ajusté pendant le rendu (pas dans un effet), seulement s'il manque quelque chose.
+  const owned = files.filter((f) => !seen.has(f.path) && !held.has(f.path))
+  if (absorb && owned.length > 0) markSeen(owned.map((f) => f.path))
+  const appeared = useMemo(() => appearedSince(files, seen), [files, seen])
+  return { appeared, markSeen }
+}
+
+/**
+ * Le dernier commit de la vue, gardé par conversation (seconde revue C, D) et rattaché à la branche
+ * et à `HEAD` (troisième revue, R1) : le dépôt ailleurs, il est oublié.
+ */
+export function useLastCommit(conversationId: string, repoAt: RepoAt) {
+  const [lastState, setLastState] = useState<LastCommit>(() => lastCommitOf(conversationId))
+  const last = settleLastCommit(lastState, repoAt)
+  if (last !== lastState) {
+    rememberLastCommit(conversationId, last)
+    setLastState(last)
+  }
+  const setLast = (update: (before: LastCommit) => LastCommit) =>
+    setLastState((before) => {
+      const next = update(before)
+      rememberLastCommit(conversationId, next)
+      return next
+    })
+  return [last, setLast] as const
+}
+
+/** L'issue d'une poussée vaut pour la branche et le `HEAD` d'alors (R1) : une autre, elle part. */
+export function useStepFollowsRepo(repoAt: RepoAt, step: PushStep, setStep: (s: PushStep) => void) {
+  const key = `${repoAt.branch ?? ''}\n${repoAt.head ?? ''}`
+  const [at, setAt] = useState(key)
+  if (at !== key) {
+    setAt(key)
+    if (step.status !== 'idle' && step.status !== 'busy') setStep(IDLE)
+  }
+}

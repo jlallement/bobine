@@ -7,6 +7,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { resetPlans } from './components/thread/merge-plan-store'
 import { resetFileChecks } from './components/thread/file-checks'
+import { forgetLastCommits } from './components/panel/git/last-commit'
 import { initI18n } from './i18n'
 
 Element.prototype.scrollIntoView = () => {}
@@ -36,11 +37,11 @@ window.api = {
   // test qui essaie la rédaction par l'agent remplace `draft`.
   commit: {
     draft: async (_id: string, request: { files: { path: string; status: string }[] }) => {
-      const { fallbackCommitMessage } = await import('@shared/commit-draft')
+      const { proposeCommitMessage, DEFAULT_COMMIT_STYLE } = await import('@shared/commit-message')
       return {
         source: 'fallback',
         reason: 'disabled',
-        message: fallbackCommitMessage(request.files as never)
+        message: proposeCommitMessage(request.files as never, DEFAULT_COMMIT_STYLE)
       }
     },
     stop: async () => undefined
@@ -73,4 +74,5 @@ afterEach(() => cleanup())
 afterEach(() => {
   resetPlans()
   resetFileChecks()
+  forgetLastCommits()
 })

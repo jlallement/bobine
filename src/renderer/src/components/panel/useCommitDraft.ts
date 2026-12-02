@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  fallbackCommitMessage,
-  type CommitDraftPlace,
-  type CommitDraftResult
-} from '@shared/commit-draft'
+import type { CommitDraftPlace, CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 
 /**
@@ -11,6 +7,9 @@ import type { CommitFile } from '@shared/worktree-cycle'
  * tenu par `useConversations` à chaque liste reçue du main. Lu au départ d'une rédaction seulement.
  */
 const agentLabels = new Map<string, string>()
+
+/** Nom de l'agent d'une conversation (« OpenCode »), ou rien. */
+export const agentLabelOf = (id: string): string | undefined => agentLabels.get(id)
 
 export function rememberAgentLabels(list: readonly { id: string; profileLabel: string }[]): void {
   agentLabels.clear()
@@ -75,7 +74,8 @@ export function useCommitDraft(
           status: 'done',
           result: {
             source: 'fallback',
-            message: fallbackCommitMessage(chosen),
+            // Le formulaire montre la proposition de Bobine, recalculée d'après les cases.
+            message: '',
             reason: 'failed',
             detail: error instanceof Error ? error.message : String(error)
           },
