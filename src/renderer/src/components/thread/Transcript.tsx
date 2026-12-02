@@ -74,7 +74,7 @@ import { FindQueryContext } from './CappedText'
 import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
 import { requestSettings } from '../../open-settings'
 import { MemoryProposalCard } from './MemoryProposalCard'
-import { NoticeRestart, NoticeRetry } from './NoticeRestart'
+import { NoticeModelRetry, NoticeRestart, NoticeRetry } from './NoticeRestart'
 import { threadMarks } from './transcript-retry'
 import { saveAsRoleAction } from '../../roles/save-as-role'
 
@@ -874,6 +874,7 @@ const Item = memo(function Item({
           )}
           {item.action === 'restart-agent' && <NoticeRestart />}
           {item.action === 'retry-last' && retry !== undefined && <NoticeRetry text={retry} />}
+          {item.action === 'model-retry' && <NoticeModelRetry text={retry} />}
         </div>
       )
     }

@@ -353,7 +353,7 @@ describe('reduceTranscript', () => {
     expect(statusesOf(before)).toEqual([['in_progress']])
   })
 
-  it('erreur de l’agent : expliquée, avec « Réessayer » ; budget épuisé : dit, sans réessai (chasse 1.4)', () => {
+  it('erreur de l’agent : expliquée, avec « Réessayer » ; budget épuisé : un autre modèle (chasse 1.4)', () => {
     const [error] = run({ type: 'turn-error', message: 'Internal error: boum' })
     expect(error).toMatchObject({
       kind: 'notice',
@@ -367,7 +367,8 @@ describe('reduceTranscript', () => {
     const budget = 'BudgetExceededError: {"title":"Budget Exceeded"}'
     const [quota] = run({ type: 'turn-error', message: budget })
     expect(quota).toMatchObject({ message: { key: 'transcript.notice.errorQuota' } })
-    expect(quota?.kind === 'notice' && quota.action).toBeUndefined()
+    // « Choisir un autre modèle » et « Réessayer », comme les cartes de modèle (revue UI).
+    expect(quota?.kind === 'notice' && quota.action).toBe('model-retry')
     for (const m of [
       'Quota exceeded for model',
       'Free usage limit reached',

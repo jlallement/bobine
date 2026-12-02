@@ -14,7 +14,7 @@ const error = (id: number): TranscriptItem => ({
   action: 'retry-last'
 })
 
-function show(items: TranscriptItem[], busy = false) {
+function show(items: TranscriptItem[], busy = false, model?: TurnControls['model']) {
   const retryLast = vi.fn()
   const controls: TurnControls = {
     busy,
@@ -22,7 +22,8 @@ function show(items: TranscriptItem[], busy = false) {
     stalledAfterMs: 1,
     answerCostCap: noop,
     answerTurnLimit: noop,
-    retryLast
+    retryLast,
+    ...(model ? { model } : {})
   }
   render(
     <TurnControlsContext.Provider value={controls}>
@@ -55,5 +56,35 @@ describe('erreur de l’agent dans le fil', () => {
     const attachments = [{ kind: 'file' as const, name: 'a.png', path: '/a.png' }]
     show([{ kind: 'user', id: 1, text: 'A', attachments } as TranscriptItem, error(2)])
     expect(screen.queryByTestId('notice-retry')).toBeNull()
+  })
+})
+
+describe('budget ou quota épuisé (chasse 1.4, revue UI)', () => {
+  it('« Choisir un autre modèle » et « Réessayer », comme les cartes de modèle', () => {
+    const quota: TranscriptItem = {
+      kind: 'notice',
+      id: 2,
+      level: 'error',
+      message: { key: 'transcript.notice.errorQuota', params: { message: 'Budget Exceeded' } },
+      action: 'model-retry'
+    }
+    const control = {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'a',
+      options: [
+        { value: 'a', name: 'A' },
+        { value: 'b', name: 'B' }
+      ]
+    } as unknown as NonNullable<TurnControls['model']>['control']
+    const retry = show([{ kind: 'user', id: 1, text: 'Résume' }, quota], false, {
+      control,
+      pick: vi.fn()
+    })
+    expect(screen.getByTestId('notice-choose-model')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('notice-retry'))
+    expect(retry).toHaveBeenCalledWith('Résume')
   })
 })

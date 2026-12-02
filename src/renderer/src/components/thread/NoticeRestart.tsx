@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RotateCcw } from 'lucide-react'
+import { Cpu, RotateCcw } from 'lucide-react'
+import { ModelPickButton } from '../common/ModelMenu'
 import { TurnControlsContext } from '../../turn-controls'
 
 /**
@@ -43,5 +44,32 @@ export function NoticeRetry({ text }: { text: string }) {
       <RotateCcw size={14} />
       {t('transcript.notice.retry')}
     </button>
+  )
+}
+
+/**
+ * Budget ou quota épuisé (chasse 1.4, revue UI) : « Choisir un autre modèle » (le sélecteur de la
+ * saisie), et « Réessayer » s'il y a un message à renvoyer, comme les cartes de modèle.
+ */
+export function NoticeModelRetry({ text }: { text: string | undefined }) {
+  const { t } = useTranslation()
+  const controls = useContext(TurnControlsContext)
+  const model = controls?.model
+  const others = model?.control.options.some((o) => o.value !== model.control.currentValue)
+  return (
+    <>
+      {model && others && !controls.busy && (
+        <ModelPickButton
+          control={model.control}
+          className="link-button notice-action notice-restart"
+          testId="notice-choose-model"
+          onPick={model.pick}
+        >
+          <Cpu size={14} />
+          {t('blocker.auth.chooseModel')}
+        </ModelPickButton>
+      )}
+      {text !== undefined && <NoticeRetry text={text} />}
+    </>
   )
 }

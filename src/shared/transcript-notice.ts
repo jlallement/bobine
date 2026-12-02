@@ -11,9 +11,10 @@ import type { TranscriptItem, TranscriptState } from './transcript'
 
 /**
  * Action proposée par un avis : redémarrer l'agent (comme dans le menu ⚙), ou renvoyer le dernier
- * message après une erreur de l'agent (chasse 1.4, n° 12).
+ * message après une erreur de l'agent (chasse 1.4, n° 12) ; budget ou quota épuisé : choisir un
+ * autre modèle, et renvoyer le message (`model-retry`).
  */
-export type NoticeAction = 'restart-agent' | 'retry-last'
+export type NoticeAction = 'restart-agent' | 'retry-last' | 'model-retry'
 
 export interface TranscriptNotice {
   kind: 'notice'
@@ -190,7 +191,7 @@ export function withoutCardedRefusal<T extends TranscriptItem>(
 
 /**
  * Erreur de l'agent qui dit un budget ou un quota épuisé chez le fournisseur (mots génériques, en
- * anglais comme les erreurs des agents) : réessayer tel quel n'y changerait rien.
+ * anglais comme les erreurs des agents) : un autre modèle d'abord, puis renvoyer le message.
  */
 const QUOTA =
   /\b(budget|quota|usage limit|rate limit exceeded for (?:your )?plan|insufficient[ _](?:credits?|funds|balance)|billing)\b/i
@@ -201,7 +202,8 @@ export function turnErrorNotice(message: string): Omit<TranscriptNotice, 'id'> {
     return {
       kind: 'notice',
       level: 'error',
-      message: { key: 'transcript.notice.errorQuota', params: { message } }
+      message: { key: 'transcript.notice.errorQuota', params: { message } },
+      action: 'model-retry'
     }
   }
   return {
