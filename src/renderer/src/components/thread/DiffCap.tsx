@@ -12,6 +12,7 @@ import { CopyAll, useSettledFindQuery } from './CappedText'
 import { findMatches } from '../../thread-find'
 import { countText } from '@shared/i18n/format'
 import { useReveal } from './useReveal'
+import { WINDOW_FROM, WindowedRows } from './DiffWindow'
 
 const MORE_KEY = {
   lines: 'cap.more',
@@ -35,7 +36,8 @@ export function CappedRows({
   columns,
   renderRow,
   whole,
-  openInEditor
+  openInEditor,
+  keep
 }: {
   segment: DiffSegment
   /** Rang de sa première rangée dans le diff (clés). */
@@ -46,6 +48,8 @@ export function CappedRows({
   whole: () => string
   /** « Ouvrir dans l'éditeur » d'un texte (nom de l'éditeur, action), si un éditeur est installé. */
   openInEditor?: { label: string; open: (text: string) => void } | undefined
+  /** Rangée à garder rendue quand la tranche est rendue par fenêtre (ligne demandée, remarque). */
+  keep?: ((row: DiffRow) => boolean) | undefined
 }) {
   const { t } = useTranslation()
   const { rows, limit, kind } = segment
@@ -65,6 +69,7 @@ export function CappedRows({
     return line
   }, [query, rows, total, limit])
   const hidden = total - shown
+  const visible = useMemo(() => rows.slice(0, rowsForLines(rows, shown)), [rows, shown])
   const tooBig =
     total > HARD_LINES ||
     rows.reduce((n, row) => n + (row.type === 'skip' ? 0 : row.text.length + 1), 0) > HARD_BYTES
@@ -79,7 +84,9 @@ export function CappedRows({
   useEffect(() => {
     const before = anchor.current
     if (!before) return
-    const first = before.nextElementSibling
+    let first = before.nextElementSibling
+    // Les repères du rendu par fenêtre ne prennent pas le focus.
+    while (first?.classList.contains('diff-window-mark')) first = first.nextElementSibling
     if (first instanceof HTMLElement && first !== capRow.current) {
       anchor.current = null
       first.tabIndex = -1
@@ -88,7 +95,16 @@ export function CappedRows({
   }, [shown])
   return (
     <>
-      {rows.slice(0, rowsForLines(rows, shown)).flatMap((row, i) => renderRow(row, offset + i))}
+      {/* Long diff affiché en entier (chasse 1.4, F14) : rendu par fenêtre, sauf pendant une
+          recherche dans le fil, qui ne lit que la page. */}
+      <WindowedRows
+        enabled={visible.length > WINDOW_FROM && !query?.trim()}
+        rows={visible}
+        offset={offset}
+        columns={columns}
+        renderRow={renderRow}
+        keep={keep}
+      />
       {hidden > 0 && (
         <tr ref={capRow} className="diff-skip diff-cap" data-testid="diff-cap" data-kind={kind}>
           <td colSpan={columns}>

@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, check, root, sleep, withApp } from '../lib.mjs'
-import { FILES } from '../pr-repo.mjs'
+import { FILES, checkAllForCommit } from '../pr-repo.mjs'
 
 const HOST = 'gitlab.e2e.test'
 const MR_URL = `https://${HOST}/demo/app/-/merge_requests/1`
@@ -113,7 +113,7 @@ export async function gitlabSuite(scheme) {
         // Connecté (`glab auth login`), puis « Actualiser » : le parcours de la MR.
         setState({ auth: 'ok' })
         await refresh(ui)
-        await ui.waitFor(`${FILES}.length === 2`)
+        await checkAllForCommit(ui, 2)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
         // Fiche 246 : le message est rédigé par l'agent (factice) ; le bouton attend sa réponse.

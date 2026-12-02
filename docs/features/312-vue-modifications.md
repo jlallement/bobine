@@ -369,6 +369,169 @@ ADR, CHANGELOG.
   C5 : « Actualiser » (compteur passé à la vue) et le retour sur la fenêtre relisent aussi l'état
   de poussée ; une configuration corrigée au terminal est vue sans geste. Essai rouge avant.
 
+- 2026-12-02, chasse UX 1.4, **F21 (bloquant)** : la vue Git est démontée par « Conversation »,
+  l'onglet Session ou le panneau masqué, et perdait cases, message retouché et marques « apparu
+  depuis ». Désormais gardés par conversation au niveau du module (`git/view-memory.ts`, comme le
+  dernier commit ; perdus au rechargement) : `useSelection` (cases, marques reprises par `useSeen`,
+  même pendant un tour), `useCommitMessage(…, remember)` (retouche, et réponse de l'agent pour ne
+  pas relancer une rédaction qui coûte). Ce qui est arrivé pendant l'absence est « vu », comme à
+  une première ouverture (un tour ne marque pas ses propres fichiers). Un coché parti sort des
+  cases et c'est dit (« app.js n'a plus de modification : décoché. »), la vue ouverte ou au
+  retour ; un geste efface la phrase. En passant : après un commit, la retouche est laissée (le
+  message suivant reprenait l'ancien texte). Essais : 4 dans `GitView.test.tsx` (rouges avant),
+  étape « Ce tour → panneau masqué → Git → committer » dans l'e2e `git`.
+- 2026-12-02, chasse UX 1.4, **F14 (performance)** : lignes mémoïsées (`GitRow.tsx`, gestes
+  stables qui lisent les dernières props, liste identique après « Actualiser » sans re-rendu) ;
+  au-delà de 1 000 rangées affichées, un diff est rendu par fenêtre (`DiffWindow.tsx`, blocs de
+  200 près de l'écran, vides de leur hauteur mesurée ailleurs ; tout rendu pendant une recherche
+  dans le fil, la ligne demandée et la remarque en cours toujours rendues ; colonnes de numéros à
+  largeur fixe). Vaut aussi pour les diffs du fil. Aucune dépendance ajoutée. Essais :
+  `GitRow.test.tsx`, `DiffWindow.test.tsx` (rouges avant).
+  Mesures (même dépôt que la chasse : `rewrite.csv` 10 000 lignes de diff, 200 petits fichiers ;
+  app buildée, agent factice, deux passages alternés avant/après, machine chargée) :
+
+  | | avant | après |
+  |---|---|---|
+  | Nœuds après « Afficher tout » | 61 145 | 10 617 |
+  | Plus longue tâche pendant « Afficher tout » | 170–208 ms | 0–55 ms |
+  | Déplier / replier un petit fichier ensuite | 114–162 ms (tâches de 65–111 ms) | 11–20 ms (aucune tâche longue) |
+  | Défilement, par saut de 1 000 px (médiane / pire) | 36–39 / 47–50 ms | 10 / 24–30 ms |
+  | Mémoire (Mo, toute l'app) après dépliages / après repli | 998–1 033 / 919–1 028 | 753–765 / 593–757 |
+
+  Les durées absolues diffèrent de celles de la chasse (1,1 à 1,3 s par dépliage, autre façon de
+  mesurer) ; l'écart, lui, est d'un ordre de grandeur.
+
+- 2026-12-02, chasse dev 1.4, **F2 (bloquant)** : un fichier non fusionné (`UU`, `AA`, `DU`…)
+  est rangé à part, section « En conflit » en tête, pastille rouge « en conflit » ; tant qu'il en
+  reste un, le pupitre refuse de committer, le dit, et propose « Ouvrir dans » l'éditeur. Au clic,
+  le main revérifie (`changes:commitCheck`, `commit-check.ts`) : les non fusionnés de tout le
+  dépôt, et les marqueurs (`<<<<<<< `, `=======`, `>>>>>>> `, le triplet seulement : un titre
+  Markdown souligné n'en est pas un) dans les fichiers cochés seuls, jamais un lien, 2 Mo au plus
+  chacun ; trouvés, le pupitre les nomme avec leurs lignes et attend « Committer quand même ».
+  Écart : `commit --only` refuse un commit partiel pendant une fusion ; l'e2e confirme donc les
+  marqueurs sur une note hors fusion. Fichiers git du 316 non touchés. Essais :
+  `commit-check.test.ts` (dépôt en conflit réel), 3 dans `GitView.test.tsx` (rouges avant), étape
+  `git` de l'e2e.
+- 2026-12-02, régressions de `origin/1.4` : `pr-ci`, `pr-ci-sans-ci` et `gitlab` cliquaient
+  « Committer » du worktree sans rien cocher ; depuis D1 (rien de coché à l'ouverture) le bouton
+  est grisé : parcours mis à jour (`checkAllForCommit` de `e2e/pr-repo.mjs` vérifie d'abord que
+  rien n'est coché et que le bouton est grisé, puis « Tout cocher »), rien d'affaibli.
+  `relecture-commits` : vrai défaut de l'app, la règle « une seule rangée » de la vue Git
+  (`flex-wrap: nowrap`) faisait sortir « Actualiser » du panneau dès l'onglet « Travaux » ; la
+  barre passe de nouveau à la ligne. `perf` : n'attend plus 20 000 lignes dans le DOM (rendu par
+  fenêtre) mais la dernière, rendue une fois atteinte.
+- 2026-12-02, chasse UX 1.4, **F8** : « Annuler » inscrit sur son avis le fichier entier avant et
+  après la remise (`restored`) ; `conversationChanges` et `fileChangesSince` le comptent comme une
+  modification. « Toute la conversation » part ainsi du disque après l'annulation d'un tour, et son
+  « Annuler » remet l'état d'avant la conversation ; la remise ne se défait que si le fichier est
+  exactement celui laissé par Bobine (`whole`), jamais par-dessus une retouche de l'utilisateur.
+  **F9** : tout remis, une phrase au lieu de « 0 fichier +0 −0 », et « Ce tour » vide le dit.
+  Essais : `branching.test.ts` (la garde de la fiche 320 gardée), `TurnScope.test.tsx`.
+- 2026-12-02, **F11** : au-delà de 512 Ko, un fichier est montré d'office si son diff fait au plus
+  5 000 lignes (`git diff --numstat`) ; sinon la vue dit sa taille, les lignes du diff et la limite,
+  et « Afficher quand même » le redemande en entier, jusqu'à 16 Mo. Essais : `git-large.test.ts`
+  (rouge avant), `GitDiffLarge.test.tsx`.
+- 2026-12-02, **F12** : cause dans l'algorithme de diff, pas dans le comptage : au-delà de la borne
+  de Myers (1 000 modifications), tout le milieu passait en « retiré puis ajouté ». Diff ancré sur
+  les lignes uniques des deux côtés (plus longue sous-suite croissante), Myers borné entre deux
+  ancres, le bloc seulement faute d'ancre. Le lockfile de la chasse compte juste dans le fil, la
+  pastille et Conversation, et se lit ligne à ligne. Essais : `diff.test.ts` (rouges avant).
+
+- 2026-12-02, chasse UX 1.4, **F13** : une ligne de plus de 1 000 caractères (code minifié) est
+  montrée par un extrait : 60 caractères de part et d'autre du passage qui diffère de la ligne
+  d'en face (début et fin communs), le passage surligné (200 caractères au plus), puis « Afficher
+  la ligne entière » ; l'extrait passe à la ligne. `shared/long-line.ts`, `LongLine.tsx`. Essais :
+  `long-line.test.ts`, `LongLine.test.tsx`. Pas de surlignage mot à mot ailleurs (F16, après la
+  bêta).
+- 2026-12-02, mineurs de la chasse : **F1** légende du clavier par blocs insécables ; **F2**
+  « cocher le fichier » pour une section d'un fichier ; **F3** la branche n'est plus masquée à la
+  largeur d'ouverture, mais la barre garde une rangée (affichée sur deux, l'en-tête collé recouvrait
+  ce qu'on y amenait, vu par `commit-choisi`) : sous 340 px, la branche passe en tête de la ligne du
+  compte de la vue Git (« feat · 2 changements… ») ; **F4** « and N more » seulement
+  pour des fichiers du même état, sinon le sujet compté (« update 6 files ») — l'essai qui figeait
+  l'ancien sujet est remplacé ; **F5** cases changées après la rédaction : « le message est celui
+  de Bobine pour cette sélection » quand le champ suit, l'ancienne phrase seulement s'il est
+  retouché ; **F6** case de section indéterminée tant qu'un « apparu » y reste décoché ; **F7**
+  commande de publication entière (coupée après `/` et `:`), la phrase « Défaire » seulement
+  quand le bouton est montré, pas de note vide ; **F10** refus d'annulation qui nomme le fichier
+  et dit que Bobine ne l'a pas remis ; **F20** le coût d'une rédaction à côté des tours (message
+  de commit, aparté) est gardé à part (`usage.aside`) et dit dans le détail, l'infobulle de la
+  puce l'explique quand aucun message n'est encore parti ; sortie de git d'un refus de poussée
+  repliée sous « Sortie de git (N lignes) ».
+- 2026-12-02, revue du 316 : à 760 px de fenêtre, « Tout cocher » sortait du panneau de 11 px :
+  la rangée « État | Dossier » passe à la ligne, le compte puis « Tout cocher » chacun d'un bloc.
+  Vérifié par l'e2e `git` à 760 et 820 px et au panneau minimal (280 px), clair et sombre.
+
+- 2026-12-02, chasse dev 1.4 (vrais modèles) : **F3** la rédaction de l'agent ne repartait qu'au
+  premier commit d'une conversation (la réponse gardée devenait « périmée » à chaque nouvelle
+  sélection) : elle est oubliée après un commit ou un « Défaire », la sélection suivante a la sienne
+  sans clic. **F6** HEAD détachée : le pupitre dit « HEAD détachée : ce commit ne sera sur aucune
+  branche » (avec `git switch -c <nom>`), « Committer » grisé, « Committer quand même » explicite ;
+  la puce de branche montre « HEAD détachée » (`GitStatus.detached`). Écart : pas de bouton
+  « Créer une branche ». Essais : `GitView.test.tsx` (rouges avant), `repo.test.ts`.
+- 2026-12-02, **F24** : le refus d'une annulation tient à son choix (« Toute la conversation » /
+  « Ce tour ») et à son tour, jamais dans la vue Git, et se ferme d'un clic. Essai :
+  `ChangesTab.test.tsx`.
+- 2026-12-02, après les e2e : un fichier entièrement remis reste listé « remis » (compté à zéro)
+  dans le panneau, sous les deux choix ; ailleurs (pastille, pied du tour) il ne compte plus.
+  `perf` (streaming d'un bloc de code > 400 ms) échoue aussi sur `f1d51651` sous la charge du
+  moment : préexistant, non lié. E2e des suites touchées (sous le verrou, clair et sombre) : `git`,
+  `changes`, `relecture-commits`, `pr-ci`, `pr-ci-sans-ci`, `gitlab`, `commit-choisi`,
+  `commit-redige`, `worktree-cycle`, `replay-changes` verts.
+
+- 2026-12-02, auto-relecture (liste avant relecture) du premier incrément, F21 et refus des
+  conflits : focus après un « Committer » refusé (marqueurs : « Committer quand même » ; conflit
+  trouvé au clic : sa raison), un seul anneau (le champ du message n'a plus l'anneau du pupitre
+  entier), un message retouché pour d'autres cochés le dit avec « Reprendre la proposition »,
+  « Committer » grisé porte sa raison (infobulle, `aria-description`), pastille « en conflit » à
+  4,76:1 en sombre (3,96 avant). Contrastes mesurés dans les quatre thèmes : tous ≥ 4,5:1.
+
+- 2026-12-02, auto-relecture de l'incrément 2 (F8, F11 à F14) : focus gardé sur la ligne du
+  fichier après « Remettre » et « Garder » (il partait dans la saisie), sur la case après
+  « Afficher quand même », sur la ligne entière après « Afficher la ligne entière », et sur la
+  ligne focalisée quand le rendu par fenêtre la défile hors de vue ; une ligne entièrement remise
+  dit « remis » sans « +0 −0 » ; lien « Afficher la ligne entière » à 5,69:1 (4,05 avant) ; unités
+  de taille identiques dans la phrase et la taille (« ko », « kB »).
+
+- 2026-12-02, revue de l'incrément 1 (`revue-312-inc1-ui.md`), incrément 1b : les cochés sont
+  relus pour leurs marqueurs dès qu'ils sont cochés (lecture seule, 250 ms après la dernière
+  case), et la ligne porte « marqueurs ? » comme « secret ? » ; l'avertissement des marqueurs
+  passe à l'ambre (icône `--warn`, texte `--text-2`), a « Annuler », Échap le ferme (hors
+  composition IME), et le focus revient à « Committer » dès qu'il se dégrise ; ses liens ont
+  l'anneau commun arrondi. G4 (barre du worktree, « Committer d'abord ») : repris par la fiche 316.
+
+- 2026-12-02, incrément 2b (revue UX de la maquette, `revue-312-2b-maquette.md`, changements 1 à 9) :
+  un gros diff se lit à la largeur d'ouverture du panneau (≈ 270 px). La ligne du fichier déplié
+  colle sous la barre de l'onglet le temps de son diff, et la suivante la pousse. Le nom y est coupé
+  au milieu, sa fin et son extension gardées ; le dossier cède le premier. Les compteurs restent
+  entiers (un compteur qui ne tient pas est caché, jamais coupé au milieu). « Agrandir » est une
+  icône avec infobulle (« Agrandir le panneau (⇧⌘J) ») au-delà de 200 lignes ou d'une ligne de plus
+  de 160 caractères, sous 400 px ; après, le focus revient au chevron. Le diff compact a un seul
+  défilement (celui du panneau), les lignes repliées avec un retrait suspendu, une colonne de
+  numéros (aucun sur une ligne retirée, l'ancien en infobulle ; 11 px, `--text-2` sur les lignes
+  colorées), un filet de couleur. Retirée et ajoutée de même rang alternent par paires dans un bloc
+  de même taille ; les jetons qui diffèrent sont en `<del>` barré et `<ins>` souligné, sur des
+  jetons `--diff-mark-old/new` dérivés à 25 % (un seul style avec F13). Le surligné est borné
+  (2 000 caractères par paire, 5 000 paires par fichier, 400 jetons par côté, 60 % de ligne changée,
+  coupé avant la sous-suite commune quand les deux lignes n'ont rien en commun) ; une empreinte
+  changée ne surligne que ses caractères. Seules les fins de ligne ou des blancs changés : une
+  phrase et « Afficher le détail ». La copie rend l'ordre de git avec les signes ; le lecteur
+  d'écran entend « Retirée, ligne 141 : ». Essai de coût en opérations (10 000 lignes) et essai de
+  cascade (`diff-compact-css.test.ts`).
+
+- 2026-12-02, revue de l'utilisateur sur l'avertissement des marqueurs (« des écrans simples, pas
+  des usines ») : une phrase sur une ligne (« NOTES.md (ligne 3) : marqueurs de conflit. »),
+  « Annuler » et « Committer quand même » en vrais boutons `btn small` de même hauteur, à droite,
+  aucun plein (contour ambré pour l'action risquée) ; HEAD détachée de même. Un seul avis à la fois
+  au-dessus de « Committer » : conflit, marqueurs, HEAD détachée, blocage, secret, message retouché,
+  ligne de l'agent. Sous la ligne collée d'un fichier déplié, le chemin tient sur une ligne, coupé
+  au milieu.
+
+- 2026-12-02, revue du build v3 du 2b : la colonne des numéros prenait la moitié de la table quand
+  le diff commençait par une ligne repliée « ⋯ » (mise en page fixe réglée par la première
+  rangée) ; largeurs fixées par un `<colgroup>`, mesurées par l'e2e `git`. Les lignes peuvent passer
+  à la ligne après `. , ; ( [ {` et `/` (`<wbr>`), plus au milieu de `account.id`.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
@@ -404,3 +567,12 @@ ADR, CHANGELOG.
   raccourcis de l'interface (« Vue Git : … »).
 - **Feuille de route** : elle disait « gitmoji toujours proposé » ; la décision D4 (gitmoji
   désactivé par défaut) l'emporte.
+- **2b, la vue Git seulement** : la mise en page compacte (paires alternées, une colonne de
+  numéros, lignes repliées) est celle de la vue Git ; les diffs du fil et de « Conversation »
+  gardent leur tableau. Le surligné dans la ligne et ses jetons sont communs.
+- **2b, seconde ligne du fichier** : sous la ligne collée reste une ligne avec le chemin entier et
+  « Ouvrir » / « Finder » (ses compteurs sont partis sur la ligne collée) ; pas de second chevron.
+- **2b, retrait suspendu** plafonné à 40 caractères d'indentation (la revue disait la moitié de la
+  largeur ; le CSS prend le plus petit des deux).
+- **2b, « Agrandir »** : « une ligne repliée sur plus de deux lignes à l'écran » est approché par
+  « une ligne de plus de 160 caractères » (calculé sans mise en page).

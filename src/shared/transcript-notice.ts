@@ -5,7 +5,7 @@
  * sous la dernière réponse), puis remplacé par une ligne discrète quand l'agent a les outils.
  */
 import type { ParseKeys } from 'i18next'
-import type { AgentEvent, AgentSnapshot, AppToolsState, NoticeLevel } from './agent'
+import type { AgentEvent, AgentSnapshot, AppToolsState, NoticeLevel, RestoredFile } from './agent'
 import { isMessage, translate, type Message } from './i18n/message'
 import type { TranscriptItem, TranscriptState } from './transcript'
 
@@ -53,6 +53,8 @@ export interface TranscriptNotice {
   local?: true
   /** Sujet de l'avis, pour le retirer quand il n'est plus vrai (fiche 314). */
   topic?: string
+  /** Fichier remis par « Annuler » : compté comme une modification (chasse 1.4, F8). */
+  restored?: RestoredFile
 }
 
 /** Le fil sans les avis de ce sujet (`notice-withdrawn`, fiche 314). */
@@ -126,6 +128,7 @@ export function reduceNotice(
     ...(event.refusal ? { refusal: true as const } : {}),
     ...(event.local ? { local: true as const } : {}),
     ...(event.topic ? { topic: event.topic } : {}),
+    ...(event.restored ? { restored: event.restored } : {}),
     ...(event.action ? { action: event.action } : {}),
     ...(event.action === 'choose-model' ? { modelPending: true as const } : {})
   }

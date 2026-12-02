@@ -7,6 +7,7 @@ import {
   SquareTerminal,
   Trash2
 } from 'lucide-react'
+import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitChanges } from '@shared/changes'
 import { Tip } from '../common/Menus'
@@ -42,6 +43,7 @@ export function ChangesViews({
   onShowTerminal?: (() => void) | undefined
 }) {
   const { t } = useTranslation()
+  const stickyTop = useStickyTop()
   const tab = (id: View, label: string, count: number) => (
     <button
       role="tab"
@@ -54,7 +56,7 @@ export function ChangesViews({
     </button>
   )
   return (
-    <div className="changes-bar">
+    <div className="changes-bar" ref={stickyTop}>
       <div className="segmented" role="tablist">
         {tab('conversation', t('changes.view.conversation'), conversationCount)}
         {childCount > 0 && tab('children', t('changes.view.children'), childCount)}
@@ -66,7 +68,7 @@ export function ChangesViews({
           plutôt que de déborder du panneau (fiche 267 : « Actualiser » était hors du bord). */}
       <div className="changes-bar-actions">
         {view === 'git' && git?.branch && (
-          <span className="changes-branch" title={git.root}>
+          <span className="changes-branch" title={`${git.branch} · ${git.root}`}>
             {git.branch}
           </span>
         )}
@@ -160,4 +162,23 @@ export function DiffNotesBar({
       </button>
     </div>
   )
+}
+
+/**
+ * La hauteur de la barre collée en haut de l'onglet, posée en `--sticky-top` sur l'onglet : la
+ * ligne d'un fichier déplié colle juste dessous (fiche 312, 2b ; une rangée ou deux selon la place).
+ */
+function useStickyTop() {
+  const observer = useRef<ResizeObserver | null>(null)
+  return useCallback((bar: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    const tab = bar?.parentElement
+    if (!bar || !tab) return
+    const set = () => tab.style.setProperty('--sticky-top', `${bar.offsetHeight}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return
+    observer.current = new ResizeObserver(set)
+    observer.current.observe(bar)
+  }, [])
 }

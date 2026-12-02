@@ -502,6 +502,9 @@ export function createApi(
             ? invoke('changes:gitFile', id, path, from ?? null, since, until)
             : invoke('changes:gitFile', id, path, from ?? null, since)
           : invoke('changes:gitFile', id, path, ...(from ? [from] : [])),
+      /** « Afficher quand même » un gros fichier de la vue Git (chasse 1.4, F11). */
+      gitFileWhole: (id: string, path: string, from?: string) =>
+        invoke('changes:gitFile', id, path, from ?? null, undefined, undefined, { force: true }),
       open: (id: string, path: string) => invoke('changes:open', id, path),
       reveal: (id: string, path: string) => invoke('changes:reveal', id, path),
       /** Annule une modification de l'agent sur ce fichier (fiche 043). */
@@ -512,6 +515,7 @@ export function createApi(
         invoke('changes:commit', id, request),
       undoCommit: (id: string, hash: string) => invoke('changes:undoCommit', id, hash),
       pushState: (id: string) => invoke('changes:pushState', id),
+      commitCheck: (id: string, paths: string[]) => invoke('changes:commitCheck', id, paths),
       push: (id: string) => invoke('changes:push', id),
       publish: (id: string, request: { remote: string; branch: string; confirmed?: boolean }) =>
         invoke('changes:publish', id, request),

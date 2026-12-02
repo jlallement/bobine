@@ -148,3 +148,38 @@ describe('firstChangedLine (fiche 156)', () => {
     expect(firstChangedLine(computeDiff('a\n', 'a\n').rows)).toBeUndefined()
   })
 })
+
+describe('diff ancré au-delà de la borne (chasse 1.4, F12)', () => {
+  /** Un lockfile de 3 000 entrées (9 000 lignes) dont une sur trois change de version. */
+  const lockfile = (changed: boolean) =>
+    Array.from(
+      { length: 3000 },
+      (_, i) =>
+        `/pkg-${i}@1.0.0:\n  resolution: {integrity: sha512-${i}${changed && i % 3 === 0 ? 'b' : 'a'}}\n  dev: false\n`
+    ).join('')
+
+  it('compte juste : une ligne sur trois entrées, pas tout le fichier', () => {
+    const t0 = Date.now()
+    const stats = diffStats(lockfile(false), lockfile(true))
+    expect(stats).toEqual({ added: 1000, removed: 1000, exact: true })
+    expect(Date.now() - t0).toBeLessThan(2000)
+  })
+
+  it('montré ligne à ligne, chaque paire à sa place (pas « l’ancien puis le nouveau »)', () => {
+    const diff = computeDiff(lockfile(false), lockfile(true))
+    expect(diff.simplified).toBe(false)
+    const lines = diff.rows.filter((r) => r.type !== 'skip')
+    const del = lines.findIndex((r) => r.type === 'del')
+    expect(lines[del]?.text).toBe('  resolution: {integrity: sha512-0a}')
+    expect(lines[del + 1]).toMatchObject({
+      type: 'add',
+      text: '  resolution: {integrity: sha512-0b}'
+    })
+  })
+
+  it('sans ligne commune unique : toujours en bloc, comme avant', () => {
+    const before = Array.from({ length: 6000 }, (_, i) => `a ${i}`).join('\n')
+    const after = Array.from({ length: 6000 }, (_, i) => `b ${i}`).join('\n')
+    expect(computeDiff(before, after).simplified).toBe(true)
+  })
+})

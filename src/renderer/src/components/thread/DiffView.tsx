@@ -5,11 +5,15 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode
 } from 'react'
 import { computeDiff, diffText, firstChangedLine, type DiffLine, type DiffRow } from '@shared/diff'
-import { diffSegments } from '@shared/display-cap'
+import { DIFF_ROWS, diffSegments, type DiffSegment } from '@shared/display-cap'
+import { CompactCells, LayoutOnly, useCompactLayout } from './CompactLine'
+import { LONG_LINE, partners } from '@shared/long-line'
+import { LongLine } from './LongLine'
 import type { DiffNote } from '@shared/diff-notes'
 import { useTranslation } from 'react-i18next'
 import { useDisplayPath } from '../../presentation'
@@ -47,6 +51,11 @@ interface Props {
    * reviewer cliquée, fiche 265). Absentes du diff : rien. `seq` : un nouveau clic recentre.
    */
   focus?: DiffFocus | undefined
+  /**
+   * `compact` (vue Git, fiche 312, 2b) : une colonne de numéros, lignes repliées avec un retrait
+   * suspendu, paires alternées et surlignées dans la ligne, un seul défilement (celui du panneau).
+   */
+  layout?: 'table' | 'compact' | undefined
 }
 
 /** Plage de lignes d'une remarque à montrer dans un diff (fiche 265). */
@@ -106,14 +115,19 @@ interface Draft {
 }
 
 /** Diff ligne à ligne : numéros ancien / nouveau, ajouts et suppressions colorés, contexte replié. */
-export function DiffView({ path, oldText, newText, bare, annotations, focus }: Props) {
+export function DiffView({ path, oldText, newText, bare, annotations, focus, layout }: Props) {
   const { t } = useTranslation()
   const diff = useMemo(() => computeDiff(oldText, newText), [oldText, newText])
+  const compact = layout === 'compact'
+  const { shape, compactOf, onCopy } = useCompactLayout(diff, compact)
+  const [layoutDetail, setLayoutDetail] = useState(false)
+  // Lignes très longues (code minifié, F13) : la ligne d'en face, pour centrer l'extrait.
+  const facing = useMemo(() => partners(diff.rows), [diff.rows])
   const editorAction = useContext(EditorContext)
   const isNew = oldText == null
   const [draft, setDraft] = useState<Draft | null>(null)
   const lines = diff.rows.filter((row): row is DiffLine => row.type !== 'skip')
-  const columns = annotations ? 4 : 3
+  const columns = compact ? 2 : annotations ? 4 : 3
   // La ligne demandée, à l'écran une fois rendue (fiche 265).
   const box = useRef<HTMLDivElement>(null)
   const focusSeq = focus?.seq
@@ -221,52 +235,22 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
     draft?.id === note.id ? (
       editor(`edit-${note.id}`)
     ) : (
-      <tr key={`note-${note.id}`} className="diff-note-row">
-        <td colSpan={columns}>
-          <div className="diff-note" data-testid="diff-note">
-            <div className="diff-note-where">
-              {note.review && (
-                <span
-                  className={`review-severity ${note.review.severity}`}
-                  data-testid="diff-note-severity"
-                >
-                  {t(`review.severity.${note.review.severity}`)}
-                </span>
-              )}{' '}
-              {range(note.from, note.to)}
-            </div>
-            <div className="diff-note-text">{note.comment}</div>
-            <div className="diff-note-tools">
-              <button
-                className="icon-button small"
-                aria-label={t('diffNotes.edit')}
-                title={t('diffNotes.edit')}
-                data-testid="diff-note-edit"
-                onClick={() =>
-                  setDraft({
-                    id: note.id,
-                    side: note.side,
-                    from: note.from,
-                    to: note.to,
-                    text: note.comment
-                  })
-                }
-              >
-                <Pencil size={13} />
-              </button>
-              <button
-                className="icon-button small"
-                aria-label={t('diffNotes.delete')}
-                title={t('diffNotes.delete')}
-                onClick={() => annotations?.onDelete(note.id)}
-                data-testid="diff-note-delete"
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          </div>
-        </td>
-      </tr>
+      <NoteLine
+        key={`note-${note.id}`}
+        note={note}
+        columns={columns}
+        where={range(note.from, note.to)}
+        onEdit={() =>
+          setDraft({
+            id: note.id,
+            side: note.side,
+            from: note.from,
+            to: note.to,
+            text: note.comment
+          })
+        }
+        onDelete={() => annotations?.onDelete(note.id)}
+      />
     )
 
   // Remarques dont la dernière ligne n'est plus dans le diff (fichier changé depuis) : à la fin.
@@ -286,36 +270,62 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
     const selected =
       draft && !draft.id && draft.side === at.side && at.line >= draft.from && at.line <= draft.to
     const label = t('diffNotes.comment', { line: at.line })
-    const out: ReactNode[] = [
-      <tr
-        key={i}
-        className={`diff-${row.type}${selected ? ' diff-selected' : ''}${focused(at.side, at.line) ? ' diff-focus' : ''}`}
-        data-side={at.side}
-        data-line={at.line}
-      >
-        {annotations && (
-          <td className="diff-gutter">
-            <button
-              className="diff-note-add"
-              aria-label={label}
-              title={label}
-              onClick={(e) => start(row, e.shiftKey)}
-              data-testid="diff-note-add"
-            >
-              <MessageSquarePlus size={12} />
-            </button>
-          </td>
-        )}
-        <td className="diff-no">{row.type === 'add' ? '' : row.oldNo}</td>
-        <td className="diff-no">{row.type === 'del' ? '' : row.newNo}</td>
-        <td className="diff-code">
-          <span className="diff-sign">
-            {row.type === 'add' ? '+' : row.type === 'del' ? '−' : ' '}
-          </span>
-          {row.text}
-        </td>
-      </tr>
-    ]
+    const shown = shape?.rows[i]
+    const out: ReactNode[] = shown
+      ? [
+          <tr
+            key={i}
+            className={`diff-${row.type}${selected ? ' diff-selected' : ''}${focused(at.side, at.line) ? ' diff-focus' : ''}`}
+            data-side={at.side}
+            data-line={at.line}
+            data-index={i}
+          >
+            <CompactCells
+              row={row}
+              {...compactOf(i)}
+              noteLabel={label}
+              onNote={annotations ? (shift) => start(row, shift) : undefined}
+            />
+          </tr>
+        ]
+      : [
+          <tr
+            key={i}
+            className={`diff-${row.type}${selected ? ' diff-selected' : ''}${focused(at.side, at.line) ? ' diff-focus' : ''}`}
+            data-side={at.side}
+            data-line={at.line}
+          >
+            {annotations && (
+              <td className="diff-gutter">
+                <button
+                  className="diff-note-add"
+                  aria-label={label}
+                  title={label}
+                  onClick={(e) => start(row, e.shiftKey)}
+                  data-testid="diff-note-add"
+                >
+                  <MessageSquarePlus size={12} />
+                </button>
+              </td>
+            )}
+            <td className="diff-no">{row.type === 'add' ? '' : row.oldNo}</td>
+            <td className="diff-no">{row.type === 'del' ? '' : row.newNo}</td>
+            <td className="diff-code">
+              <span className="diff-sign">
+                {row.type === 'add' ? '+' : row.type === 'del' ? '−' : ' '}
+              </span>
+              {row.text.length > LONG_LINE ? (
+                <LongLine
+                  text={row.text}
+                  other={facing.get(i)}
+                  side={row.type === 'ctx' ? undefined : row.type}
+                />
+              ) : (
+                row.text
+              )}
+            </td>
+          </tr>
+        ]
     for (const note of annotations?.notes ?? []) {
       if (note.side === at.side && note.to === at.line) out.push(noteRow(note))
     }
@@ -324,8 +334,29 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
     }
     return out
   }
+  const digits = String(
+    diff.rows.reduce(
+      (n, row) =>
+        row.type === 'skip'
+          ? n
+          : Math.max(n, 'oldNo' in row ? row.oldNo : 0, 'newNo' in row ? row.newNo : 0),
+      0
+    )
+  ).length
+  // Rendu par fenêtre d'un long diff (F14) : la ligne demandée et la remarque en cours restent.
+  const keep = (row: DiffRow) => {
+    if (row.type === 'skip') return false
+    const at = lineOf(row)
+    return (
+      focused(at.side, at.line) ||
+      (!!draft && draft.side === at.side && at.line >= draft.from && at.line <= draft.to)
+    )
+  }
   // Gros diff (fiche 192) : plafonné par tranche, « Afficher tout » ; ancien puis nouveau en bloc.
-  const segments = diffSegments(diff.rows, diff.simplified)
+  // Compacte : une seule tranche, dans l'ordre affiché (paires alternées), plafonnée comme le reste.
+  const segments: DiffSegment[] = shape
+    ? [{ rows: shape.rows.map((r) => r.row), limit: DIFF_ROWS, kind: 'lines' }]
+    : diffSegments(diff.rows, diff.simplified)
   const offsets = segments.map((_, k) =>
     segments.slice(0, k).reduce((n, s) => n + s.rows.length, 0)
   )
@@ -355,10 +386,26 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
           {t('diff.simplified')}
         </div>
       )}
-      {diff.rows.length === 0 ? (
+      {shape?.layoutOnly && !layoutDetail ? (
+        <LayoutOnly kind={shape.layoutOnly} onShow={() => setLayoutDetail(true)} />
+      ) : diff.rows.length === 0 ? (
         <p className="diff-empty">{t('diff.empty')}</p>
       ) : (
-        <table className={`diff-table${annotations ? ' annotated' : ''}`}>
+        <table
+          className={`diff-table${annotations ? ' annotated' : ''}${compact ? ' compact' : ''}`}
+          onCopy={compact ? onCopy : undefined}
+          // Colonnes de numéros à la largeur du plus grand : stables quand le rendu par fenêtre
+          // (F14) échange les blocs.
+          style={{ '--diff-no-digits': digits } as CSSProperties}
+        >
+          {compact && (
+            // Largeurs fixées ici, pas par la première rangée : une ligne repliée « ⋯ » en tête
+            // (colspan) partageait sinon la table en deux moitiés (revue du build v3, 2).
+            <colgroup>
+              <col className="diff-col-gutter" />
+              <col />
+            </colgroup>
+          )}
           <tbody>
             {segments.map((segment, k) => (
               <CappedRows
@@ -369,6 +416,7 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
                 renderRow={rowNodes}
                 whole={whole}
                 openInEditor={openWhole}
+                keep={keep}
               />
             ))}
             {leftover.map(noteRow)}
@@ -376,5 +424,62 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
         </table>
       )}
     </div>
+  )
+}
+
+/** Une remarque posée sous sa dernière ligne (fiche 085) : où, son texte, la modifier ou l'ôter. */
+function NoteLine({
+  note,
+  columns,
+  where,
+  onEdit,
+  onDelete
+}: {
+  note: DiffNote
+  columns: number
+  where: string
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <tr className="diff-note-row">
+      <td colSpan={columns}>
+        <div className="diff-note" data-testid="diff-note">
+          <div className="diff-note-where">
+            {note.review && (
+              <span
+                className={`review-severity ${note.review.severity}`}
+                data-testid="diff-note-severity"
+              >
+                {t(`review.severity.${note.review.severity}`)}
+              </span>
+            )}{' '}
+            {where}
+          </div>
+          <div className="diff-note-text">{note.comment}</div>
+          <div className="diff-note-tools">
+            <button
+              className="icon-button small"
+              aria-label={t('diffNotes.edit')}
+              title={t('diffNotes.edit')}
+              data-testid="diff-note-edit"
+              onClick={onEdit}
+            >
+              <Pencil size={13} />
+            </button>
+            <button
+              className="icon-button small"
+              aria-label={t('diffNotes.delete')}
+              title={t('diffNotes.delete')}
+              onClick={onDelete}
+              data-testid="diff-note-delete"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        </div>
+      </td>
+    </tr>
   )
 }

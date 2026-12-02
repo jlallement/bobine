@@ -42,6 +42,11 @@ export interface ConversationUsage {
    * d'avant ne comptent plus dans l'estimation des messages.
    */
   contextSince?: number
+  /**
+   * Part du coût venue d'à côté des tours (message de commit rédigé par l'agent, aparté), par
+   * devise, déjà comprise dans `earlier` : dite à part (chasse 1.4, F20).
+   */
+  aside?: Record<string, number>
 }
 
 /** Remplissage du contexte : chiffre de l'agent (`usage_update`), ou estimation de l'app. */
@@ -110,8 +115,12 @@ export function withAsideCost(
   cost: { amount: number; currency: string }
 ): ConversationUsage {
   const earlier = { ...(usage?.earlier ?? {}) }
-  if (cost.amount > 0) earlier[cost.currency] = round6((earlier[cost.currency] ?? 0) + cost.amount)
-  return { ...usage, earlier }
+  const aside = { ...(usage?.aside ?? {}) }
+  if (cost.amount > 0) {
+    earlier[cost.currency] = round6((earlier[cost.currency] ?? 0) + cost.amount)
+    aside[cost.currency] = round6((aside[cost.currency] ?? 0) + cost.amount)
+  }
+  return { ...usage, earlier, aside }
 }
 
 /** Sessions précédentes plus celle qui se termine (changement de session, fiche 164). */

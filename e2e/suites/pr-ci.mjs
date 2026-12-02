@@ -5,6 +5,7 @@ import { L, check, sleep, withApp } from '../lib.mjs'
 import {
   FILES,
   JOB_URL,
+  checkAllForCommit,
   checkRun as run,
   openPr,
   openWorktreeAndCommit,
@@ -107,7 +108,7 @@ export async function prCiSuite(scheme) {
         await ui.ready()
 
         // L'agent a modifié des fichiers : un commit, puis « Pousser vers la PR ».
-        await ui.waitFor(`${files}.length > 0`)
+        await checkAllForCommit(ui)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
         // Fiche 246 : le message est rédigé par l'agent (factice) ; le bouton attend sa réponse.

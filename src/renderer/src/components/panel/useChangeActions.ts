@@ -33,6 +33,10 @@ export function useChangeActions(
   // (revue B, 8).
   const key = scope === 'turn' ? `turn:${turn?.rank ?? -1}:${turn?.at ?? ''}` : 'all'
   const reverted = revertedBy[key] ?? new Set<string>()
+  // Le refus d'une annulation vaut pour ce choix et ce tour (chasse 1.4, F24) : un autre choix,
+  // un nouveau tour ou la vue Git ne le montrent plus ; il se ferme aussi d'un clic.
+  const refusalKey = `${scope}:${turn?.rank ?? -1}:${turn?.at ?? ''}`
+  const [refusal, setRefusal] = useState<{ key: string; text: string } | null>(null)
   const act = (action: 'open' | 'reveal', path: string) => {
     setError(null)
     setNote(null)
@@ -51,15 +55,36 @@ export function useChangeActions(
   const revert = (path: string) => {
     setReverting(null)
     setError(null)
+    setRefusal(null)
     window.api.changes
       .revert(conversationId, path, scope, scope === 'turn' ? turn : undefined)
       .then((outcome) => {
         if (outcome === 'restored' || outcome === 'unchanged') {
           setRevertedBy((all) => ({ ...all, [key]: new Set(all[key]).add(path) }))
-        } else setError(isRevertFailure(outcome) ? t(`changes.revertFailed.${outcome}`) : outcome)
+        } else
+          setRefusal({
+            key: refusalKey,
+            text: isRevertFailure(outcome)
+              ? // Le fichier nommé (F10) : ce qui a changé, et que Bobine ne l'a pas touché.
+                t(`changes.revertFailed.${outcome}`, {
+                  file: path.slice(path.lastIndexOf('/') + 1)
+                })
+              : outcome
+          })
         refresh()
       })
-      .catch((e: unknown) => setError(ipcErrorText(e)))
+      .catch((e: unknown) => setRefusal({ key: refusalKey, text: ipcErrorText(e) }))
   }
-  return { error, setError, note, reverting, setReverting, reverted, act, revert }
+  return {
+    error,
+    setError,
+    note,
+    reverting,
+    setReverting,
+    reverted,
+    act,
+    revert,
+    refusal: refusal?.key === refusalKey ? refusal.text : null,
+    dismissRefusal: () => setRefusal(null)
+  }
 }

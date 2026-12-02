@@ -5,16 +5,29 @@
 import { lstatSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
-import type { GitChanges, GitFileChange, GitFileDiff, GitFileStatus } from '@shared/changes'
+import {
+  MAX_DIFF_LINES,
+  type GitChanges,
+  type GitFileChange,
+  type GitFileDiff,
+  type GitFileStatus
+} from '@shared/changes'
 import type { Run } from '../simulator/run'
+import { isUnmerged, type CommitCheck } from '@shared/commit-check'
+import { commitCheck } from './commit-check'
 import { notARepoOrError } from '../git/repo'
 import { nativeGitPath } from '../git/git-platform'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
 import { log } from '../log'
 
-/** Au-delà, le fichier n'est pas montré (diff illisible, et lourd à transmettre). */
+/**
+ * Au-delà, un fichier n'est montré d'office que si son diff est court (chasse 1.4, F11) : la limite
+ * porte sur le diff (`MAX_DIFF_LINES`), pas sur la taille du fichier.
+ */
 export const MAX_DIFF_BYTES = 512 * 1024
+/** « Afficher quand même » : au-delà, le fichier ne passe plus (ouvrir dans l'éditeur). */
+export const FORCE_DIFF_BYTES = 16 * 1024 * 1024
 export const MAX_FILES = 500
 
 export interface StatusEntry {
@@ -115,6 +128,11 @@ export class GitChangesReader {
     this.system = system
   }
 
+  /** Conflits du dépôt et marqueurs des fichiers cochés, avant un commit (chasse dev 1.4, F2). */
+  commitCheck(workspace: string, paths: readonly string[]): Promise<CommitCheck> {
+    return commitCheck(this.run, this.git, workspace, paths)
+  }
+
   /** Modifications du dossier par rapport au dernier commit ; `null` hors d'un dépôt git. */
   async changes(workspace: string): Promise<GitChanges | null> {
     const top = await this.run(this.git, ['rev-parse', '--show-toplevel', '--show-prefix'], {
@@ -163,6 +181,8 @@ export class GitChangesReader {
       files.push({
         path: inWorkspace(entry.path),
         status: kind,
+        // Non fusionné (chasse dev 1.4, F2) : « En conflit », le commit refusé.
+        ...(isUnmerged(entry.x, entry.y) ? { conflict: true as const } : {}),
         ...(entry.from ? { from: inWorkspace(entry.from) } : {}),
         added: stats.added,
         removed: stats.removed
@@ -191,7 +211,9 @@ export class GitChangesReader {
     path: string,
     from?: string,
     since?: string,
-    until?: string
+    until?: string,
+    /** « Afficher quand même » (F11) : un gros fichier jusqu'à `FORCE_DIFF_BYTES`. */
+    options: { force?: boolean } = {}
   ): Promise<GitFileDiff> {
     if (since !== undefined && !COMMIT_ID.test(since)) throw new Error('Paramètre invalide : since')
     if (until !== undefined && (since === undefined || !COMMIT_ID.test(until)))
@@ -228,13 +250,62 @@ export class GitChangesReader {
       ...(changedSince ? { changedSince: true as const } : {}),
       ...(missing ? { rangeMissing: true as const } : {})
     }
-    if ((old && old.length > MAX_DIFF_BYTES) || (current && current.length > MAX_DIFF_BYTES)) {
-      return { oldText: null, newText: null, tooLarge: true, ...flags }
+    const size = Math.max(old?.length ?? 0, current?.length ?? 0)
+    if (size > MAX_DIFF_BYTES) {
+      const large = await this.tooLarge(size, options.force === true, () =>
+        reviewedAt === undefined
+          ? this.diffLines(workspace, point, inRepo, file)
+          : Promise.resolve(undefined)
+      )
+      if (large) return { ...large, ...flags }
     }
     if ((old && isBinary(old)) || (current && isBinary(current))) {
       return { oldText: null, newText: null, binary: true, ...flags }
     }
     return { oldText: old ? text(old) : null, newText: current ? text(current) : null, ...flags }
+  }
+
+  /**
+   * Gros fichier (chasse 1.4, F11) : montré si son diff est court ou si on l'a demandé, sous la
+   * limite dure ; sinon, ce que la vue en dit (taille, lignes du diff, recours possible).
+   */
+  private async tooLarge(
+    size: number,
+    force: boolean,
+    lines: () => Promise<number | undefined>
+  ): Promise<GitFileDiff | undefined> {
+    const forcible = size <= FORCE_DIFF_BYTES
+    if (force && forcible) return undefined
+    const diffLines = await lines()
+    if (forcible && diffLines !== undefined && diffLines <= MAX_DIFF_LINES) return undefined
+    return {
+      oldText: null,
+      newText: null,
+      tooLarge: true,
+      size,
+      ...(diffLines !== undefined ? { diffLines } : {}),
+      ...(forcible ? { forcible: true as const } : {})
+    }
+  }
+
+  /** Lignes ajoutées + retirées du fichier depuis `point` (`--numstat`) ; binaire ou échec : rien. */
+  private async diffLines(
+    workspace: string,
+    point: string,
+    before: string,
+    file: string
+  ): Promise<number | undefined> {
+    const now = relative(resolve(workspace), file).split(sep).join('/')
+    const paths = before === now ? [`./${now}`] : [`./${before}`, `./${now}`]
+    const result = await this.run(
+      this.git,
+      ['diff', '--numstat', '-M', '--end-of-options', point, '--', ...paths],
+      { cwd: workspace, timeoutMs: 30_000 }
+    )
+    if (result.code !== 0) return undefined
+    const [added, removed] = text(result.stdout).split('\t')
+    const total = Number(added) + Number(removed)
+    return Number.isFinite(total) ? total : undefined
   }
 
   /** Un objet (commit, arbre) du dépôt existe-t-il ? */

@@ -4,9 +4,10 @@
  * gestionnaire (fiche 089), qui garde l'orchestration (brouillon, agent, envoi, avis dans le fil).
  */
 import { realpathSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { t } from 'i18next'
-import type { BranchPreview } from '@shared/agent'
+import type { BranchPreview, RestoredFile } from '@shared/agent'
 import type { AttachmentView, PromptAttachment } from '@shared/attachments'
 import { lastTurn, sameTurn, type TurnMark } from '@shared/turns'
 import {
@@ -219,7 +220,7 @@ export async function openBranch<C extends { record: { title: string; workspace:
 export interface RevertResult {
   outcome: RevertOutcome
   /** Avis à mettre dans le fil, dans tous les cas. */
-  notice: { level: 'info' | 'warning' | 'error'; message: Message }
+  notice: { level: 'info' | 'warning' | 'error'; message: Message; restored?: RestoredFile }
 }
 
 /**
@@ -250,12 +251,18 @@ export async function revertChange(
   const [plan] = await planRestore(workspace, [change])
   const status = plan?.status ?? 'conflict'
   if (status === 'restore') {
+    // Le contenu juste avant, pour inscrire la remise dans le fil (chasse 1.4, F8).
+    const before = await readFile(resolve(workspace, change.path), 'utf8').catch(() => null)
     const { restored } = await applyRestore(workspace, [change])
     if (restored.length > 0) {
+      const target = plan?.target
       return {
         outcome: 'restored',
         notice: {
           level: 'info',
+          ...(before !== null && typeof target === 'string'
+            ? { restored: { path: change.path, oldText: before, newText: target } }
+            : {}),
           message: {
             key: plan?.created
               ? scope === 'turn'

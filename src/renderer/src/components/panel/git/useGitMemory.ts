@@ -19,15 +19,25 @@ import { IDLE } from './usePush'
  * une durée) est vue, avec les dernières écritures du tour ; toute autre lecture (« Actualiser »,
  * plus tard) ne marque rien : un fichier écrit après le tour est « apparu depuis ». Cinquième
  * revue, R9 : un fichier déjà « apparu » quand le tour commence le reste (`held`), pendant le tour
- * et à sa fin, jusqu'au commit ou jusqu'à ce qu'on le coche à la main (`markSeen`).
+ * et à sa fin, jusqu'au commit ou jusqu'à ce qu'on le coche à la main (`markSeen`). F21 : la vue
+ * démontée puis remontée reprend ses marques (`kept`) ; ce qui est arrivé pendant l'absence est vu,
+ * comme à une première ouverture.
  */
-export function useSeen(files: readonly GitFileChange[], running: boolean, turnEndRead: number) {
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(files.map((f) => f.path)))
+export function useSeen(
+  files: readonly GitFileChange[],
+  running: boolean,
+  turnEndRead: number,
+  /** Les « apparus » d'avant le démontage (F21) : ils le restent, même si un tour est en cours. */
+  kept: ReadonlySet<string> = new Set()
+) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(
+    () => new Set(files.map((f) => f.path).filter((p) => !kept.has(p)))
+  )
   const [turn, setTurn] = useState<{
     running: boolean
     token: number
     held: ReadonlySet<string>
-  }>({ running, token: turnEndRead, held: new Set() })
+  }>(() => ({ running, token: turnEndRead, held: running ? kept : new Set() }))
   let absorb = running
   let held = turn.held
   if (turn.running !== running || turn.token !== turnEndRead) {

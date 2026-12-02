@@ -645,7 +645,9 @@
     "costPartial": "{{cost}} + coût inconnu",
     "costPartialTip_one": "Sans le coût de {{count}} travail",
     "costPartialTip_other": "Sans le coût de {{count}} travaux",
-    "costPartialTip_many": "Sans le coût de {{count}} travaux"
+    "costPartialTip_many": "Sans le coût de {{count}} travaux",
+    "asideCost": "dont messages de commit et apartés",
+    "asideOnlyTip": "Coût d’une rédaction à côté de la conversation (message de commit, aparté) : aucun message encore."
   },
   "elicitation": {
     "decline": "Refuser",
@@ -841,7 +843,23 @@
     "unchanged_one": "{{n}} ligne inchangée",
     "unchanged_other": "{{n}} lignes inchangées",
     "unchanged_many": "{{n}} lignes inchangées",
-    "simplified": "Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle."
+    "simplified": "Fichier trop modifié pour une comparaison ligne à ligne : l’ancienne version est affichée, puis la nouvelle.",
+    "wholeLine": "Afficher la ligne entière ({{n}} caractères)",
+    "sr": {
+      "removed": "Retirée, ligne {{line}} :",
+      "added": "Ajoutée, ligne {{line}} :",
+      "unchanged": "Ligne {{line}} :"
+    },
+    "oldLine": "Ligne {{line}} de l’ancienne version",
+    "notHighlighted": {
+      "many": "Changement non surligné dans la ligne : plus de 5 000 paires dans ce fichier.",
+      "long": "Changement non surligné dans la ligne : ligne de plus de 2 000 caractères."
+    },
+    "layoutOnly": {
+      "crlf": "Seules les fins de ligne changent (CRLF → LF).",
+      "blanks": "Seuls des blancs changent (espaces, tabulations).",
+      "show": "Afficher le détail"
+    }
   },
   "terminalView": {
     "truncated": "… début de la sortie omis",
@@ -951,7 +969,7 @@
       "revertFailed": "Impossible de remettre {{file}} dans son état d’avant.",
       "untouched": "{{file}} n’a pas été touché : {{why}}.",
       "why": {
-        "conflict": "il a été modifié depuis (ou supprimé)",
+        "conflict": "il a changé depuis la modification de l’agent (ou a été supprimé)",
         "outside": "il est hors du dossier de la conversation",
         "unchanged": "il est déjà dans son état d’avant la conversation"
       },
@@ -1080,7 +1098,8 @@
     "behind_other": "{{count}} commits à récupérer",
     "dirty_many": "{{count}} fichiers modifiés",
     "ahead_many": "{{count}} commits à pousser",
-    "behind_many": "{{count}} commits à récupérer"
+    "behind_many": "{{count}} commits à récupérer",
+    "detached": "HEAD détachée"
   },
   "sessionSettings": {
     "on": "Activé",
@@ -2391,8 +2410,8 @@
     "binary": "Fichier binaire : pas de diff.",
     "tooLarge": "Fichier trop gros pour être affiché.",
     "revertFailed": {
-      "conflict": "Fichier modifié depuis (ou supprimé) : non touché.",
-      "outside": "Fichier hors du dossier de la conversation : non touché.",
+      "conflict": "{{file}} a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.",
+      "outside": "{{file}} est hors du dossier de la conversation : Bobine ne l’a pas remis.",
       "failed": "Impossible de remettre le fichier dans son état d’avant."
     },
     "files_one": "{{count}} fichier",
@@ -2442,12 +2461,14 @@
         "existing": "<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie",
         "button": "Publier sur {{remote}}",
         "follow": "Suivre {{remote}}/{{branch}} et pousser",
-        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code>{{command}}</code>). Après la publication, « Défaire » n’est plus possible.",
-        "noteExisting": "<code>{{command}}</code>. Après la poussée, « Défaire » n’est plus possible.",
-        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront. « Défaire » ne sera plus possible.",
+        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).",
+        "noteExisting": "<code/>.",
+        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.",
         "confirmButton": "Publier {{branch}}",
-        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits. « Défaire » ne sera plus possible.",
-        "confirmButtonExisting": "Pousser {{branch}}"
+        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.",
+        "confirmButtonExisting": "Pousser {{branch}}",
+        "noUndoPublish": "Après la publication, « Défaire » n’est plus possible.",
+        "noUndoLater": "« Défaire » ne sera plus possible."
       },
       "what": {
         "push": "Poussée",
@@ -2467,7 +2488,10 @@
       "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, avec la commande qui la reprend, écrite en entier.",
       "redirectedPublish": "Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.",
       "configUnsafe": "Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :",
-      "configUnsafeAny": "Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas."
+      "configUnsafeAny": "Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.",
+      "rawSummary_one": "Sortie de git ({{count}} ligne)",
+      "rawSummary_many": "Sortie de git ({{count}} lignes)",
+      "rawSummary_other": "Sortie de git ({{count}} lignes)"
     },
     "git": {
       "mode": {
@@ -2488,10 +2512,10 @@
       "section": {
         "modified": "Modifiés",
         "new": "Nouveaux",
-        "deleted": "Supprimés"
+        "deleted": "Supprimés",
+        "conflict": "En conflit"
       },
       "root": "(racine)",
-      "checkAll": "cocher les {{count}}",
       "uncheckAll": "tout décocher",
       "unfoldToCheck": "Dépliez pour cocher",
       "noAll": "Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.",
@@ -2525,7 +2549,18 @@
       "diffShownOf": "Diff de {{name}} déplié",
       "diffHiddenOf": "Diff de {{name}} replié",
       "rawLabel": "Réponse de git",
-      "allAppearedHint": "Apparus pendant votre relecture : à cocher un par un."
+      "allAppearedHint": "Apparus pendant votre relecture : à cocher un par un.",
+      "dropped_one": "{{names}} n’a plus de modification : décoché.",
+      "dropped_many": "{{names}} n’ont plus de modification : décochés.",
+      "dropped_other": "{{names}} n’ont plus de modification : décochés.",
+      "conflict": "en conflit",
+      "conflictHint": "Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».",
+      "checkAll_one": "cocher le fichier",
+      "checkAll_many": "cocher les {{count}}",
+      "checkAll_other": "cocher les {{count}}",
+      "markers": "marqueurs ?",
+      "markersHint": "Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.",
+      "expand": "Agrandir le panneau ({{keys}})"
     },
     "dock": {
       "empty": "Cochez les fichiers à committer : Bobine proposera le message.",
@@ -2545,7 +2580,24 @@
       },
       "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
       "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
-      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés."
+      "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
+      "conflict_one": "{{names}} est en conflit : rien ne peut être committé tant qu’il n’est pas résolu.",
+      "conflict_many": "{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.",
+      "conflict_other": "{{names}} sont en conflit : rien ne peut être committé tant qu’ils ne sont pas résolus.",
+      "markersAt": "{{name}} (ligne {{lines}})",
+      "markers_one": "{{where}} : marqueurs de conflit.",
+      "markers_many": "{{where}} : marqueurs de conflit.",
+      "markers_other": "{{where}} : marqueurs de conflit.",
+      "commitAnyway": "Committer quand même",
+      "detached": "HEAD détachée : ce commit ne sera sur aucune branche.",
+      "detachedAnyway": "Committer quand même",
+      "editedStale": "Les fichiers cochés ont changé depuis votre retouche : le message peut ne plus leur correspondre.",
+      "useProposal": "Reprendre la proposition",
+      "why": {
+        "conflict": "Un fichier est en conflit : résolvez-le d’abord.",
+        "markers": "Des marqueurs de conflit : confirmez par « Committer quand même ».",
+        "detached": "HEAD détachée : confirmez par « Committer quand même »."
+      }
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",
     "revertCreatedTurn": "Créé par l’agent pendant ce tour : il sera supprimé.",
@@ -2570,7 +2622,15 @@
       "waiting": "L’agent n’a encore modifié aucun fichier dans ce tour.",
       "none": "Ce tour n’a modifié aucun fichier par un outil d’édition.",
       "seeAll": "Voir toute la conversation"
-    }
+    },
+    "allReverted": "Tout est remis : plus aucune modification de l’agent dans les fichiers.",
+    "tooLargeDiff_one": "Gros changement ({{size}}, {{lines}} ligne) : pas affiché d’office, pour garder la vue rapide.",
+    "tooLargeDiff_many": "Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.",
+    "tooLargeDiff_other": "Gros changement ({{size}}, {{lines}} lignes) : pas affiché d’office, pour garder la vue rapide.",
+    "tooLargeFile": "Gros fichier ({{size}}) : pas affiché d’office, pour garder la vue rapide.",
+    "tooLargeHard": "Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.",
+    "showWhole": "Afficher quand même",
+    "dismissRefusal": "Fermer"
   },
   "install": {
     "title": "Installer Bobine",
@@ -4508,7 +4568,8 @@
           "tooLong": "La réponse de {{agent}} n’est pas un message de commit : message déduit des fichiers."
         },
         "keptYours": "{{agent}} a proposé un message ; le vôtre est gardé.",
-        "useAgent": "Utiliser sa proposition"
+        "useAgent": "Utiliser sa proposition",
+        "changedFollows": "Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection."
       }
     },
     "merge": {

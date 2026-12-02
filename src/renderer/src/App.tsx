@@ -305,10 +305,10 @@ export function App() {
       discussion={discussion}
       {...(c.activeId ? { draftKey: c.activeId } : {})}
       {...(c.activeSummary?.branch ? { branch: c.activeSummary.branch } : {})}
-      {...(git?.branch
+      {...(git?.branch || git?.detached
         ? {
             gitBranch: {
-              name: git.branch,
+              name: git.branch ?? t('branchChip.detached'),
               dirty: git.dirty,
               ahead: git.ahead,
               behind: git.behind,

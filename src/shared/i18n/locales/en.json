@@ -593,7 +593,9 @@
     "capTokensValue": "{{tokens}} tokens, cache included",
     "costPartial": "{{cost}} + cost unknown",
     "costPartialTip_one": "Without the cost of {{count}} task",
-    "costPartialTip_other": "Without the cost of {{count}} tasks"
+    "costPartialTip_other": "Without the cost of {{count}} tasks",
+    "asideCost": "of which commit messages and asides",
+    "asideOnlyTip": "Cost of drafting beside the conversation (commit message, aside): no message yet."
   },
   "elicitation": {
     "decline": "Decline",
@@ -786,7 +788,23 @@
     "empty": "No changes.",
     "unchanged_one": "{{n}} unchanged line",
     "unchanged_other": "{{n}} unchanged lines",
-    "simplified": "File changed too much for a line-by-line comparison: the old version is shown, then the new one."
+    "simplified": "File changed too much for a line-by-line comparison: the old version is shown, then the new one.",
+    "wholeLine": "Show the whole line ({{n}} characters)",
+    "sr": {
+      "removed": "Removed, line {{line}}:",
+      "added": "Added, line {{line}}:",
+      "unchanged": "Line {{line}}:"
+    },
+    "oldLine": "Line {{line}} of the old version",
+    "notHighlighted": {
+      "many": "Change not highlighted within the line: more than 5,000 pairs in this file.",
+      "long": "Change not highlighted within the line: line longer than 2,000 characters."
+    },
+    "layoutOnly": {
+      "crlf": "Only line endings change (CRLF → LF).",
+      "blanks": "Only whitespace changes (spaces, tabs).",
+      "show": "Show the details"
+    }
   },
   "terminalView": {
     "truncated": "… start of output omitted",
@@ -896,7 +914,7 @@
       "revertFailed": "Couldn’t restore {{file}} to its previous state.",
       "untouched": "{{file}} was left untouched: {{why}}.",
       "why": {
-        "conflict": "it changed since (or was deleted)",
+        "conflict": "it changed after the agent’s edit (or was deleted)",
         "outside": "it is outside the conversation’s folder",
         "unchanged": "it is already in its state before the conversation"
       },
@@ -1014,7 +1032,8 @@
     "ahead_one": "{{count}} commit to push",
     "ahead_other": "{{count}} commits to push",
     "behind_one": "{{count}} commit to pull",
-    "behind_other": "{{count}} commits to pull"
+    "behind_other": "{{count}} commits to pull",
+    "detached": "detached HEAD"
   },
   "sessionSettings": {
     "on": "On",
@@ -2292,8 +2311,8 @@
     "binary": "Binary file: no diff.",
     "tooLarge": "File too large to show.",
     "revertFailed": {
-      "conflict": "File changed since (or deleted): left untouched.",
-      "outside": "File outside the conversation’s folder: left untouched.",
+      "conflict": "{{file}} changed after the agent’s edit (or was deleted): Bobine didn’t put it back.",
+      "outside": "{{file}} is outside the conversation’s folder: Bobine didn’t put it back.",
       "failed": "Couldn’t restore the file to its previous state."
     },
     "files_one": "{{count}} file",
@@ -2338,12 +2357,14 @@
         "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
         "button": "Publish to {{remote}}",
         "follow": "Track {{remote}}/{{branch}} and push",
-        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code>{{command}}</code>). After publishing, “Undo” is no longer possible.",
-        "noteExisting": "<code>{{command}}</code>. After the push, “Undo” is no longer possible.",
-        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it. “Undo” will no longer be possible.",
+        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code/>).",
+        "noteExisting": "<code/>.",
+        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it.",
         "confirmButton": "Publish {{branch}}",
-        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits. “Undo” will no longer be possible.",
-        "confirmButtonExisting": "Push {{branch}}"
+        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits.",
+        "confirmButtonExisting": "Push {{branch}}",
+        "noUndoPublish": "After publishing, “Undo” is no longer possible.",
+        "noUndoLater": "“Undo” will no longer be possible."
       },
       "what": {
         "push": "Push",
@@ -2363,7 +2384,9 @@
       "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
       "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
       "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
-      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it."
+      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
+      "rawSummary_one": "git output ({{count}} line)",
+      "rawSummary_other": "git output ({{count}} lines)"
     },
     "git": {
       "mode": {
@@ -2381,10 +2404,10 @@
       "section": {
         "modified": "Modified",
         "new": "New",
-        "deleted": "Deleted"
+        "deleted": "Deleted",
+        "conflict": "Conflicts"
       },
       "root": "(root)",
-      "checkAll": "check all {{count}}",
       "uncheckAll": "uncheck all",
       "unfoldToCheck": "Expand to check",
       "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
@@ -2417,7 +2440,16 @@
       "diffShownOf": "Diff of {{name}} expanded",
       "diffHiddenOf": "Diff of {{name}} collapsed",
       "rawLabel": "git’s response",
-      "allAppearedHint": "Appeared while you were reviewing: check them one by one."
+      "allAppearedHint": "Appeared while you were reviewing: check them one by one.",
+      "dropped_one": "{{names}} no longer has changes: unchecked.",
+      "dropped_other": "{{names}} no longer have changes: unchecked.",
+      "conflict": "conflict",
+      "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
+      "checkAll_one": "check the file",
+      "checkAll_other": "check all {{count}}",
+      "markers": "markers?",
+      "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
+      "expand": "Expand panel ({{keys}})"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",
@@ -2434,7 +2466,22 @@
         "plain": "plain sentence"
       },
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
-      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked."
+      "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
+      "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
+      "conflict_other": "{{names}} have conflicts: nothing can be committed until they are resolved.",
+      "markersAt": "{{name}} (line {{lines}})",
+      "markers_one": "{{where}}: conflict markers.",
+      "markers_other": "{{where}}: conflict markers.",
+      "commitAnyway": "Commit anyway",
+      "detached": "Detached HEAD: this commit won’t be on any branch.",
+      "detachedAnyway": "Commit anyway",
+      "editedStale": "The checked files changed since you edited the message: it may no longer match them.",
+      "useProposal": "Use the suggestion",
+      "why": {
+        "conflict": "A file has a conflict: resolve it first.",
+        "markers": "Conflict markers: confirm with “Commit anyway”.",
+        "detached": "Detached HEAD: confirm with “Commit anyway”."
+      }
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",
     "revertCreatedTurn": "Created by the agent during this turn: it will be deleted.",
@@ -2458,7 +2505,14 @@
       "waiting": "The agent hasn’t changed any file in this turn yet.",
       "none": "This turn changed no file with an editing tool.",
       "seeAll": "See the whole conversation"
-    }
+    },
+    "allReverted": "Everything is put back: no change from the agent is left in the files.",
+    "tooLargeDiff_one": "Large change ({{size}}, {{lines}} line): not shown right away, to keep the view fast.",
+    "tooLargeDiff_other": "Large change ({{size}}, {{lines}} lines): not shown right away, to keep the view fast.",
+    "tooLargeFile": "Large file ({{size}}): not shown right away, to keep the view fast.",
+    "tooLargeHard": "{{size}} file: too large to show here (16 MB at most). Open it in your editor.",
+    "showWhole": "Show anyway",
+    "dismissRefusal": "Close"
   },
   "install": {
     "title": "Install Bobine",
@@ -4349,7 +4403,8 @@
           "tooLong": "{{agent}}’s answer isn’t a commit message: message based on the files."
         },
         "keptYours": "{{agent}} suggested a message; yours is kept.",
-        "useAgent": "Use its suggestion"
+        "useAgent": "Use its suggestion",
+        "changedFollows": "The checked files changed: the message is Bobine’s for this selection."
       }
     },
     "merge": {
