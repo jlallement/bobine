@@ -1,4 +1,7 @@
-import { check, withApp } from '../lib.mjs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { L, NEUTRAL_ENV, check, withApp } from '../lib.mjs'
 import {
   BOB_LONG_COMMAND,
   LONG_FILE_NAME,
@@ -14,6 +17,7 @@ import {
  */
 export async function autorisationCommandeSuite(scheme) {
   console.log(`\n— Autorisation d'une commande (${scheme})`)
+  await unsureCommandCard(scheme)
   await withApp(scheme, async (ui) => {
     await ui.ready()
     await ui.closePanel()
@@ -479,4 +483,158 @@ async function askAndCheck(ui, scenario, command, shot) {
   await ui.click(`[...${CARD}.querySelectorAll('.pc-actions button')][0]`)
   await ui.waitFor(`!document.querySelector('[data-testid=permission]')`)
   await ui.ready()
+}
+
+/**
+ * Fiche 318 : commande que les règles « refusé partout » ne savent pas lire (`sh -c "$CMD"`), face
+ * à une règle qui refuse `rm`, dans un dossier personnel jetable (`BOBINE_CONFIG_HOME`), jamais le
+ * vrai `~/.bob`. La carte d'accord vient, la raison est à part sous la question, sans « Toujours » ;
+ * refusée, rien ne part.
+ */
+export async function unsureCommandCard(scheme) {
+  const home = mkdtempSync(join(tmpdir(), 'bob-e2e-unsure-home-'))
+  const dir = join(home, '.bob', 'settings')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(
+    join(dir, 'settings.json'),
+    `${JSON.stringify(
+      {
+        approval: {
+          allowedExecutors: [
+            { toolId: 'execute_command', approvedCommands: ['ls'], deniedCommands: ['rm'] }
+          ]
+        }
+      },
+      null,
+      2
+    )}\n`
+  )
+  try {
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await ui.closePanel()
+        await unsureCard(ui, '')
+        await askEveryCommandChecks(ui)
+        await settingsShots(ui, '')
+        // Aurore (clair ou nuit selon le thème joué) : la carte et les deux pages de Réglages.
+        const palette = scheme === 'dark' ? 'auroraNight' : 'aurora'
+        await ui.ev(
+          `window.api.settings.setPreferences(${JSON.stringify(
+            scheme === 'dark' ? { darkTheme: palette } : { lightTheme: palette }
+          )})`
+        )
+        await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+        await unsureCard(ui, '-aurore')
+        await settingsShots(ui, '-aurore')
+      },
+      undefined,
+      'demo',
+      { ...NEUTRAL_ENV, BOBINE_CONFIG_HOME: home }
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Carte d'une commande que Bobine ne lit pas : la raison à part, sans répéter la commande, sans
+ * « Toujours » ; refusée, rien ne part. Le panneau (terminal et son invite) est fermé pour la capture.
+ */
+async function unsureCard(ui, suffix) {
+  await ui.send('/scenario terminal-douteuse')
+  await ui.waitFor(`!!document.querySelector('[data-testid=question-note]')`)
+  await ui.closePanel()
+  const note = await ui.ev(`document.querySelector('[data-testid=question-note]').innerText`)
+  const card = await ui.ev(`document.querySelector('[data-testid=questions]').innerText`)
+  check(
+    note.trim() === L('approvals.ruleUnsure') &&
+      card.includes(L('approvals.terminal.question', { command: 'sh -c "$CMD"' })) &&
+      !card.includes(L('approvals.alwaysInProject')),
+    'commande douteuse : la raison à part, la commande une seule fois, sans « Toujours »'
+  )
+  check(
+    (await ui.ev(
+      `document.querySelector('[data-testid=question-note]').parentElement.classList.contains('question-body')`
+    )) === true,
+    'commande douteuse : l’encadré dans le corps de la carte, aligné sur les choix'
+  )
+  await ui.shot(`318-a-carte-douteuse${suffix}`)
+  await ui.click(CHOICE(L('approvals.refuse')))
+  await ui.ready()
+  const thread = await ui.ev(`document.querySelector('[data-testid=thread]').innerText`)
+  check(
+    thread.includes('The user refused to run') &&
+      !(await ui.ev(`!!document.querySelector('[data-testid=question-note]')`)),
+    'commande douteuse refusée : rien ne part, la carte se ferme'
+  )
+}
+
+/** Réglages › Confidentialité (le réglage, sous son titre) et la page des approbations de l'agent. */
+async function settingsShots(ui, suffix) {
+  await ui.click(ui.$('open-settings'))
+  await ui.waitFor(`!!${ui.$('settings')}`)
+  await ui.click(ui.$('settings-privacy'))
+  await ui.waitFor(`!!${ui.$('settings-ask-every-command')}`)
+  await ui.ev(`${ui.$('settings-ask-every-command')}.scrollIntoView({ block: 'center' })`)
+  await ui.shot(`318-c-reglages-confidentialite${suffix}`)
+  await ui.click(ui.$('settings-agents'))
+  await ui.click(`document.querySelector('[data-testid="settings-agent"][data-agent="mock"]')`)
+  await ui.waitFor(`!!${ui.$('agent-open-approvals')}`)
+  await ui.click(ui.$('agent-open-approvals'))
+  await ui.waitFor(`!!${ui.$('denied-limit')}`)
+  await ui.ev(`${ui.$('denied-limit')}.scrollIntoView({ block: 'center' })`)
+  await ui.shot(`318-d-reglages-approbations${suffix}`)
+  await ui.click(`document.querySelector('.settings-close')`)
+  await ui.waitFor(`!${ui.$('settings')}`)
+}
+
+/** Choix de la carte de questions dont le texte contient `label`. */
+const CHOICE = (label) =>
+  `[...document.querySelectorAll('[data-testid=choice]')].find((b) => b.innerText.includes(${JSON.stringify(label)}))`
+
+/**
+ * Fiche 318 : « Toujours demander avant de lancer une commande » (Réglages › Confidentialité). La
+ * même commande lancée deux fois montre sa carte deux fois, sans « Toujours » ; coupé, la seconde
+ * passe sur l'accord de la conversation, comme avant.
+ */
+async function askEveryCommandChecks(ui) {
+  const QUESTIONS = `document.querySelector('[data-testid=questions]')`
+  const THREAD = `document.querySelector('[data-testid=thread]').innerText`
+  const answer = async (n) => {
+    const card = await ui.ev(`${QUESTIONS}.innerText`)
+    check(
+      card.includes('echo bobine-318') && !card.includes(L('approvals.alwaysInProject')),
+      `toujours demander : carte n° ${n}, la commande, sans « Toujours »`
+    )
+    if (n === 2) {
+      // La note de bas de carte dit d'où vient l'absence de « Toujours » ; panneau fermé.
+      check(
+        (await ui.ev(`document.querySelector('[data-testid=question-footnote]')?.innerText`)) ===
+          L('approvals.askEveryNote'),
+        'toujours demander : la note de bas de carte le dit'
+      )
+      await ui.closePanel()
+      await ui.shot('318-b-toujours-demander-seconde-carte')
+    }
+    // La carte suivante peut paraître aussitôt (second appel) : attendre que celle-ci soit
+    // répondue, pas qu'il n'y ait plus de carte (course vue sur GitHub, run 46747761660).
+    const answered = `document.querySelectorAll('[data-testid=elicitation-answer]').length`
+    const before = await ui.ev(answered)
+    await ui.click(CHOICE(L('approvals.terminal.allow')))
+    await ui.waitFor(`${answered} > ${before}`)
+  }
+  await ui.ev(`window.api.settings.setPreferences({ askEveryCommand: true })`)
+  await ui.send('/scenario terminal-deux-fois')
+  await ui.waitFor(`!!${QUESTIONS}`)
+  await answer(1)
+  // Second appel : déjà autorisé dans la conversation, il redemande quand même.
+  await ui.waitFor(`!!${QUESTIONS} || ${THREAD}.includes('Second appel')`)
+  const again = await ui.ev(`!!${QUESTIONS}`)
+  check(again, 'toujours demander : la même commande redemandée au second appel')
+  if (again) await answer(2)
+  await ui.waitFor(`${THREAD}.includes('Second appel')`)
+  await ui.ready()
+  await ui.ev(`window.api.settings.setPreferences({ askEveryCommand: false })`)
 }

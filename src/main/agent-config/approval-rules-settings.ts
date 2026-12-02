@@ -5,7 +5,8 @@
  */
 import type { IpcHandlers } from '@shared/ipc'
 import {
-  deniedPart,
+  commandRuleVerdict,
+  type CommandRuleVerdict,
   parseApprovalRulesChange,
   type ApprovalRulesChange,
   type ApprovalRulesRead,
@@ -56,21 +57,22 @@ export class ApprovalRulesSettings {
 }
 
 /**
- * Partie d'une commande refusée partout par les règles de l'agent de ce profil (fiche 215), relues
- * à chaque appel : les outils de l'app ne la lancent pas. `undefined` pour un profil sans règles ;
- * fichier illisible : rien de refusé ici (l'agent ne le lit pas non plus).
+ * Verdict des règles « refusé partout » de l'agent de ce profil sur une commande (fiche 215 ;
+ * enveloppes et doutes : fiche 318), relues à chaque appel : les outils de l'app ne lancent pas une
+ * commande refusée, et demandent à chaque fois une commande douteuse. `undefined` pour un profil
+ * sans règles ; fichier illisible : rien de refusé ici (l'agent ne le lit pas non plus).
  */
-export function deniedCommandOf(
+export function commandRuleOf(
   profile: Pick<AgentProfile, 'id' | 'approvalRules'>,
   home: string
-): ((command: string, workspace: string) => string | undefined) | undefined {
+): ((command: string, workspace: string) => CommandRuleVerdict | undefined) | undefined {
   const source = profile.approvalRules
   if (!source) return undefined
   const file = source.file({ home })
   const store = source.open(file, profile.id, display(file, home))
   return (command, workspace) => {
     const read = store.read()
-    return read.ok ? deniedPart(command, read.rules.commands, workspace) : undefined
+    return read.ok ? commandRuleVerdict(command, read.rules.commands, workspace) : undefined
   }
 }
 

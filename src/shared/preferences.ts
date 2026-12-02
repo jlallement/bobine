@@ -225,6 +225,12 @@ export interface Preferences {
    */
   updateCheck: boolean
   /**
+   * « Toujours demander avant que Bobine lance une commande » (fiche 318) : chaque commande lancée par un
+   * outil de l'app (terminal, serveur de dev, compilations iOS et Android) montre sa carte à chaque
+   * fois, sans « Toujours » ni accord retenu, même déjà autorisée. Coupée : rien ne change.
+   */
+  askEveryCommand: boolean
+  /**
    * Participants retenus du tour de table (fiche 285) : le dernier choix du menu à cases de la
    * saisie, 0 à 5 couples agent et modèle. Ni bouton « Enregistrer », ni entrée dans les Réglages.
    */
@@ -283,6 +289,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   gitKeysSeen: false,
   // Activée par défaut (décision de l'utilisateur, ADR-0066).
   updateCheck: true,
+  // Désactivée par défaut (décision de l'utilisateur, fiche 318).
+  askEveryCommand: false,
   // Rien de présélectionné au premier usage (fiche 285) : « Choisir les participants ».
   roundtableParticipants: [],
   // Désactivés par défaut : l'utilisateur les active (fiche 296).
@@ -365,6 +373,7 @@ const BOOLEAN_PREFERENCES = [
   'tipsEnabled',
   'codeLigatures',
   'updateCheck',
+  'askEveryCommand',
   'officeSkills',
   'officeTipSeen'
 ] as const

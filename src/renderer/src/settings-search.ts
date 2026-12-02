@@ -141,6 +141,8 @@ const INDEX: readonly IndexedSetting[] = [
   ['activity', 'usage.spend.week', 'settingsSearch.spend'],
   ['activity', 'usage.spend.month', 'settingsSearch.spend'],
   ['privacy', 'settings.privacy.allowed', 'settingsSearch.allowed'],
+  ['privacy', 'settings.privacy.commandsTitle', 'settingsSearch.askEveryCommand'],
+  ['privacy', 'settings.privacy.askEveryCommand.label', 'settingsSearch.askEveryCommand'],
   ['privacy', 'settings.privacy.browser', 'settingsSearch.browser'],
   ['privacy', 'settings.privacy.keepCookies.label', 'settingsSearch.keepCookies'],
   ['privacy', 'settings.privacy.browserData.label', 'settingsSearch.browserData'],

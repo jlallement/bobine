@@ -17,6 +17,19 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
 - Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
 
+### Sécurité
+
+- Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
+  enveloppe quand Bobine la lance avec ses outils : `sudo`, `env`, `xargs`, `sh -c`, `bash -c`,
+  `nice`, `time`, `nohup`, `command`, `exec`, `find -exec`, imbriqués ou non, ni écrite autrement
+  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). Une commande que Bobine ne sait pas lire (nom calculé comme
+  `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
+  commandes ordinaires passent comme avant. Une règle de refus évite les accidents, ce n’est pas
+  une barrière : Réglages le dit désormais, la carte d’accord reste la protection.
+- Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
+  désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
+  iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
+
 ## 1.3.0 — 1er décembre 2026
 
 Version finale de la 1.3 : le contenu de la 1.3.0-rc.3, sans changement.

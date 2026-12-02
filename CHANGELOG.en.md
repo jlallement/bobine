@@ -17,6 +17,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 - Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
 
+### Security
+
+- A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
+  when Bobine runs it with its own tools: `sudo`, `env`, `xargs`, `sh -c`, `bash -c`, `nice`,
+  `time`, `nohup`, `command`, `exec`, `find -exec`, nested or not, nor when written another way
+  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). A command Bobine can’t read (a computed name such as
+  `$CMD`, an unknown wrapper) is asked every time, with the reason on the card. Ordinary commands
+  run as before. A deny rule prevents accidents, it isn’t a barrier: Settings now says so, and the
+  approval card remains your protection.
+- New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
+  command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
+  starts, even if already approved.
+
 ## 1.3.0 — December 1, 2026
 
 Final release of 1.3: the content of 1.3.0-rc.3, unchanged.
