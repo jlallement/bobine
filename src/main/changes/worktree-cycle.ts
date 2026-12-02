@@ -48,7 +48,7 @@ import {
   type ConflictSide,
   type GitIn
 } from './conflict-sides'
-import { stashKeptText, stashPush, stashRestore, type StashHandle } from './main-stash'
+import { stashForMerge, stashKeptText, stashRestore, type StashHandle } from './main-stash'
 import { lineCounts } from './git-text'
 import { repoQueue, type QueueLabel } from './repo-queue'
 import { attached, checkout, detachedCount, detachedStart } from './branch-checkout'
@@ -558,11 +558,8 @@ export class WorktreeCycle {
     const { root } = target.worktree
     const base = await this.baseBranch(target)
     if (!(await this.baseInRoot(target, base))) return undefined
-    const status = await this.gitRun(
-      root,
-      ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '-uall'],
-      target.id
-    )
+    const args = ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '-uall']
+    const status = await this.gitRun(root, args, target.id)
     if (status.code !== 0) throw new Error(gitError(status.stderr) || t('git.statusFailed'))
     const all = parseStatus(status.stdout.toString('utf8')).map((entry) => ({
       path: entry.path,
@@ -587,23 +584,8 @@ export class WorktreeCycle {
     const dirty = await this.mainDirty(target)
     if (!dirty) return undefined
     const { root, branch } = target.worktree
-    const message = `bobine: before merging ${branch}`
-    const kept = dirty.untouched ?? []
-    const git = this.gitIn(root, target.id)
-    const count = dirty.files.length - kept.length
-    const handle = await stashPush(git, root, target.id, message, count, kept)
-    // G2 de la revue A : ce qui refuse encore la fusion (dépôt imbriqué, fichier écrit entre-temps)
-    // est relu ; la mise de côté est alors remise, et la fusion refusée en le nommant.
-    const still = await this.mainDirty(target)
-    if (!still) return handle
-    const left = still.files.filter((f) => !(still.untouched ?? []).includes(f.path))
-    const refusal = t('worktreeCycle.mainDirty.stillBlocking', {
-      count: left.length,
-      files: left.map((f) => f.path).join(', ')
-    })
-    const restored = handle ? await this.restoreMain(handle) : undefined
-    if (restored && !restored.restored) throw new Error(`${refusal}\n${stashKeptText(restored)}`)
-    throw new Error(refusal)
+    const again = () => this.mainDirty(target)
+    return stashForMerge(this.gitIn(root, target.id), dirty, branch, target.id, again)
   }
 
   /** Remet ce qui a été mis de côté, puis retire cette entrée (et elle seule) de la pile. */

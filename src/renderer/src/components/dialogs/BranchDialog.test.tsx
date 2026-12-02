@@ -110,6 +110,9 @@ describe('repartir d’un message (fiche 023)', () => {
     const { onConfirm } = setup({ sharedWith: 'Autre conversation' })
     expect((screen.getByTestId('branch-restore') as HTMLInputElement).checked).toBe(false)
     expect(screen.getByTestId('branch-overwrite').textContent).toContain('Autre conversation')
+    // Revue C (G5) : « Laissé décoché, rien n’est touché » est un état sûr : ambre, pas rouge.
+    expect(screen.getByTestId('branch-overwrite').className).toContain('confirm-caution')
+    expect(screen.getByTestId('branch-overwrite').className).not.toContain('confirm-warning')
     fireEvent.click(screen.getByTestId('branch-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({ restoreFiles: false })
   })

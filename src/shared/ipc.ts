@@ -49,8 +49,10 @@ import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
 import type {
+  AsideAction,
   CommitOutcome,
   CommitRequest,
+  MainDirty,
   MergeOutcome,
   ResolveOutcome,
   OrphanRef,
@@ -434,12 +436,8 @@ export interface IpcInvokeContract
     args: [id: string, text: string, attachments?: PromptAttachment[], options?: PromptRequest]
     result: undefined
   }
-  /** Retire un message de la file d'attente et le rend (pour le modifier ou le supprimer). */
-  /** `edit` : retiré pour être modifié, sa place dans la file est gardée (fiche 247). */
-  'agent:unqueue': {
-    args: [id: string, messageId: string, edit?: boolean]
-    result: QueuedMessage
-  }
+  /** Retire un message de la file et le rend ; `edit` : à modifier, sa place gardée (fiche 247). */
+  'agent:unqueue': { args: [id: string, messageId: string, edit?: boolean]; result: QueuedMessage }
   /** Interrompt la réponse en cours et envoie la file d'attente, ce message en premier. */
   'agent:sendNow': { args: [id: string, messageId: string]; result: undefined }
   'agent:cancel': { args: [id: string]; result: undefined }
@@ -589,6 +587,7 @@ export interface IpcInvokeContract
     args: [id: string, options?: { fresh?: boolean }]
     result: WorktreeCycleView | null
   }
+  'worktree:mainDirty': { args: [id: string]; result: MainDirty | null }
   /** Committe les fichiers cochés du worktree avec ce message. */
   'worktree:commit': {
     args: [id: string, request: { message: string; files: string[] }]
@@ -674,9 +673,8 @@ export interface IpcInvokeContract
   'worktree:orphans': { args: []; result: OrphanWorktree[] }
   /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
   'worktree:removeOrphan': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
-  /** Worktree verrouillé resté mis de côté : à sa place si libre, ou montré (fiche 316). */
-  'worktree:restoreAside': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
-  'worktree:revealAside': { args: [orphan: OrphanRef]; result: undefined }
+  /** Mis de côté (fiche 316) : « Remettre à sa place », ou « Ouvrir le dossier » ; la liste relue. */
+  'worktree:aside': { args: [orphan: OrphanRef, action: AsideAction]; result: OrphanWorktree[] }
   /**
    * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
    * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
@@ -1055,6 +1053,7 @@ export const IPC_CHANNELS = [
   'changes:git',
   'git:status',
   'worktree:info',
+  'worktree:mainDirty',
   'pr:status',
   'pr:refresh',
   'pr:options',
@@ -1076,8 +1075,7 @@ export const IPC_CHANNELS = [
   'worktree:cleanup',
   'worktree:orphans',
   'worktree:removeOrphan',
-  'worktree:restoreAside',
-  'worktree:revealAside',
+  'worktree:aside',
   'children:mergePlan',
   'children:merge',
   'children:mergeStop',

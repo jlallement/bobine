@@ -6,8 +6,9 @@
  * l'utilisateur, que Bobine ne doit ni appliquer ni supprimer.
  */
 import { t } from 'i18next'
-import { shortHash, type StashOutcome } from '@shared/worktree-cycle'
+import { shortHash, type MainDirty, type StashOutcome } from '@shared/worktree-cycle'
 import { unmergedFiles, type GitIn } from './conflict-sides'
+import { blocks, writtenByMerge } from './merge-guards'
 import { rollbackApply, snapshotBeforeApply, type StashSnapshot } from './stash-rollback'
 
 /** Modifications du dossier principal mises de côté (`git stash -u`), à remettre après la fusion. */
@@ -105,4 +106,37 @@ export function stashKeptText(restored: Extract<StashOutcome, { restored: false 
   return restored.conflicts.length > 0
     ? t('worktreeCycle.mainDirty.stashFailed', params)
     : t('worktreeCycle.mainDirty.stashKept', params)
+}
+
+/**
+ * « Mettre de côté » avant une fusion (fiche 123 ; G2 de la revue A) : seulement ce qui la refuse,
+ * les non suivis qu'elle n'écrit pas restant en place (`dirty.untouched`). Ensuite, ce qui est
+ * encore sur son chemin (`again`, relu : un dépôt imbriqué que `stash` ignore, un fichier écrit
+ * entre-temps) la refuse : la mise de côté est remise, et le refus nomme les fichiers. Une
+ * modification que `stash` ne prend pas et que la fusion n'écrit pas (sous-module) ne la retient pas.
+ */
+export async function stashForMerge(
+  git: GitIn,
+  dirty: MainDirty,
+  branch: string,
+  id: string | undefined,
+  again: () => Promise<MainDirty | undefined>
+): Promise<StashHandle | undefined> {
+  const kept = dirty.untouched ?? []
+  const message = `bobine: before merging ${branch}`
+  const count = dirty.files.length - kept.length
+  const handle = await stashPush(git, dirty.root, id, message, count, kept)
+  const still = await again()
+  const written = still ? await writtenByMerge(git, branch) : undefined
+  const left = (still?.files ?? [])
+    .map((f) => f.path)
+    .filter((path) => !written || blocks(path, written))
+  if (left.length === 0) return handle
+  const refusal = t('worktreeCycle.mainDirty.stillBlocking', {
+    count: left.length,
+    files: left.join(', ')
+  })
+  const restored = handle ? await stashRestore(git, handle) : undefined
+  if (restored && !restored.restored) throw new Error(`${refusal}\n${stashKeptText(restored)}`)
+  throw new Error(refusal)
 }

@@ -27,7 +27,7 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
-import type { CommitRequest, OrphanRef } from '@shared/worktree-cycle'
+import type { AsideAction, CommitRequest, OrphanRef } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
@@ -521,6 +521,7 @@ export function createApi(
     },
     /** Cycle complet d'un worktree (fiche 110) : commit, PR, fusion, nettoyage, orphelins. */
     worktree: {
+      mainDirty: (id: string) => invoke('worktree:mainDirty', id),
       info: (id: string, options?: { fresh?: boolean }) =>
         invoke('worktree:info', id, ...(options ? [options] : [])),
       commit: (id: string, request: { message: string; files: string[] }) =>
@@ -544,8 +545,7 @@ export function createApi(
         invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
-      restoreAside: (orphan: OrphanRef) => invoke('worktree:restoreAside', orphan),
-      revealAside: (orphan: OrphanRef) => invoke('worktree:revealAside', orphan),
+      aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
       /** La forge a répondu après coup (hôte lent) : l'état est à relire (fiche 189). */
       onForge: (listener: (change: IpcEventContract['worktree:forge']) => void) =>
         subscribe('worktree:forge', listener),

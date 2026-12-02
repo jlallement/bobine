@@ -394,4 +394,25 @@ se passe est dit.
     `worktree-aside-ipc.ts` (sorti de `worktree-ipc.ts`), canaux `worktree:restoreAside` et
     `worktree:revealAside`. Essais `worktree-purge-316` (J1, J2 en vrai git, I6), `worktree-aside-ipc`,
     `OrphanWorktrees` ; capture e2e `316-effacement-bloque` (4 thèmes, 640 px, anglais).
+  - **Incrément 4 (G2 de A ; K1 à K3, G3 et G5 de C)** : « Mettre de côté » ne prend plus que ce
+    qui refuse la fusion : `git stash push -u -- ':(top)' ':(exclude,top,literal)<fichier>'…`
+    laisse en place les non suivis que la fusion n'écrit pas (`MainDirty.untouched`) ; un renommage
+    indexé part entier avec son index (un `stash push -- <chemins>` le coupait en deux, essayé en
+    vrai git) ; après la mise de côté, ce qui est encore sur le chemin de la fusion est relu (dépôt
+    imbriqué, que `stash` ignore) : remise, puis refus nommé ; une modification que `stash` ne
+    prend pas et que la fusion n'écrit pas (sous-module, fiche 301) ne la retient pas. Un non suivi qui ne diffère que par la casse d'un fichier
+    de la fusion la refuse ; un dépôt imbriqué (`vendor/`) est comparé sans son « / » final.
+    « Committer d'abord » ne demande plus de cocher un non suivi hors du chemin. K2 : une seule
+    ligne par worktree mis de côté (l'enregistrement de git n'offre plus « Nettoyer », refusé aussi
+    côté main) ; K1 : raison en une ligne, la place en infobulle ; K3 : capture de la place prise.
+    G3 : « Annuler » après « Committer d'abord » relit le refus (`worktree:mainDirty`), dans la
+    barre comme dans les cartes. G5 : « Ouvrir une PR » grisé dit sa raison (infobulle et
+    `aria-description`) ; les branches des filles sont relues au retour sur la fenêtre ;
+    « Nettoyer » un gros orphelin le met de côté dans la file et l'efface après (« Effacement en
+    cours », liste relue jusqu'à la fin) ; « Laissé décoché, rien n'est touché » en ambre. Canaux
+    `worktree:restoreAside` et `worktree:revealAside` réunis en `worktree:aside` (plafond de
+    `ipc.ts`). Essais `main-stash-partial-316`, `worktree-purge-316` (K2, G5), `CommitBars` (G3),
+    `WorktreeBarOutcome`, `useChildrenMerge`, `BranchDialog`, `OrphanWorktrees`.
+    **Pas fait** : la règle de la 312 (conflit ou marqueurs) sur « Committer » de la barre et
+    « Committer d'abord » attend que la 312 (`commit-check.ts`) soit dans 1.4.
 

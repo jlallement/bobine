@@ -282,6 +282,7 @@ export function WorkMergeBox({
             <MainDirtyCard
               conversationId={motherId}
               dirty={{ ...state.plan.blocked, root: state.plan.blocked.path }}
+              onReread={state.refresh}
               busy={control.busy || state.plan.running}
               onCommit={(message, files, left) =>
                 // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion. Fiche 287 :

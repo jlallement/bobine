@@ -300,7 +300,8 @@ describe('cycle d’un worktree (fiche 110)', () => {
       files: [
         { path: 'README.md', status: 'modified' },
         { path: 'brouillon.txt', status: 'untracked' }
-      ]
+      ],
+      untouched: ['brouillon.txt']
     })
     expect(git(root, 'rev-parse', 'main')).toBe(main)
     expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
@@ -328,7 +329,8 @@ describe('cycle d’un worktree (fiche 110)', () => {
       status: 'merged',
       kind: 'fast-forward',
       base: 'main',
-      stash: { restored: true, count: 2 }
+      // G2 de la revue A : `brouillon.txt` (hors du chemin) n'est pas mis de côté.
+      stash: { restored: true, count: 1 }
     })
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('a\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')

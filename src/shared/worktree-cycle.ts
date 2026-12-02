@@ -309,6 +309,9 @@ export interface OrphanWorktree {
  * Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données), avec les comptes que
  * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
  */
+/** Geste sur un worktree mis de côté (Réglages › Données, fiche 316). */
+export type AsideAction = 'restore' | 'reveal'
+
 export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
   Partial<Pick<OrphanWorktree, 'print' | 'purge'>>
 

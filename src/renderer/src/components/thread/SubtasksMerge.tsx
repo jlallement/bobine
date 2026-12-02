@@ -543,6 +543,7 @@ export function SubtasksMergeFooter({
               <MainDirtyCard
                 conversationId={motherId}
                 dirty={{ ...plan.blocked, root: plan.blocked.path }}
+                onReread={state.refresh}
                 busy={busy || plan.running}
                 onCommit={(message, files, left) =>
                   // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion. Fiche 287 :

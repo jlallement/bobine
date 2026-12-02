@@ -74,12 +74,13 @@ describe('« Mettre de côté » : seulement ce qui refuse la fusion (G2 de A)',
     const dirty = await cycle.mainDirty(target)
     expect(dirty?.untouched?.sort()).toEqual(['carnet.json', 'src/voisin.js'])
     const handle = await cycle.stashMain(target)
-    expect(handle?.count).toBe(1)
+    if (!handle) throw new Error('rien de mis de côté')
+    expect(handle.count).toBe(1)
     // Pendant la fusion : le voisin et le carnet n'ont jamais quitté le disque.
     expect(status(root)).toEqual(['?? carnet.json', '?? src/voisin.js'])
-    const shown = git(root, 'stash', 'show', '--include-untracked', '--name-only', handle!.hash)
+    const shown = git(root, 'stash', 'show', '--include-untracked', '--name-only', handle.hash)
     expect(shown.split('\n')).toEqual(['src/a.js'])
-    expect(await cycle.restoreMain(handle!)).toEqual({ restored: true, count: 1 })
+    expect(await cycle.restoreMain(handle)).toEqual({ restored: true, count: 1 })
     expect(readFileSync(join(root, 'src', 'a.js'), 'utf8')).toBe('à moi\n')
   })
 
@@ -99,8 +100,9 @@ describe('« Mettre de côté » : seulement ce qui refuse la fusion (G2 de A)',
     git(root, 'mv', 'README.md', 'LISEZMOI.md')
     writeFileSync(join(root, 'carnet.json'), '{}\n')
     const handle = await cycle.stashMain(target)
+    if (!handle) throw new Error('rien de mis de côté')
     expect(status(root)).toEqual(['?? carnet.json'])
-    await cycle.restoreMain(handle!)
+    await cycle.restoreMain(handle)
     expect(status(root)).toEqual(['?? carnet.json', 'R  README.md -> LISEZMOI.md'])
   })
 

@@ -390,6 +390,12 @@ export function WorktreeBar({
           conversationId={conversationId}
           dirty={mainDirty}
           busy={busy !== null}
+          onReread={() =>
+            void api
+              .mainDirty(conversationId)
+              .then((again) => setMainDirty(again))
+              .catch(() => {})
+          }
           onCommit={async (message, files, left) => {
             // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion, puis remis.
             // Fiche 287 : un seul appel, le main ne committe que si rien ne refuse la fusion.

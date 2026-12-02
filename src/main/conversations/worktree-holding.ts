@@ -5,7 +5,7 @@
  * `Worktrees` relit avant toute suppression, et la suppression du worktree d'une conversation
  * supprimée — agent vraiment arrêté, ce que la boîte a montré (empreinte), jamais en silence.
  */
-import type { DeleteOptions, WorktreeStatusView } from '@shared/agent'
+import type { AgentEvent, DeleteOptions, WorktreeStatusView } from '@shared/agent'
 import type { Message } from '@shared/i18n/message'
 import { messageOf } from '@shared/errors'
 import { t } from 'i18next'
@@ -167,4 +167,10 @@ export function sharedTitle(
     if (c !== conversation && !c.draft && c.record.worktree?.path === path) return c.record.title
   }
   return undefined
+}
+
+/** Avis de la conversation sortie de son worktree sans être archivée (revue B v4 N4). */
+export function notArchived(reason: string): AgentEvent {
+  const message: Message = { key: 'conversations.notice.leftNotArchived', params: { reason } }
+  return { type: 'notice', level: 'warning', message }
 }

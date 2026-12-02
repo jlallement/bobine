@@ -122,6 +122,41 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     })
   })
 
+  it('revue C (G3) : « Committer d’abord » puis « Annuler » : le refus relu ne cite que ce qui reste', async () => {
+    const merge = vi.fn(async (): Promise<MergeOutcome> => ({
+      status: 'main-dirty',
+      root: '/repo',
+      base: 'main',
+      files: [
+        { path: 'notes.md', status: 'modified' },
+        { path: 'todo.md', status: 'modified' }
+      ]
+    }))
+    // Entre-temps, `notes.md` a été commité depuis un terminal.
+    const mainDirty = vi.fn(async () => ({
+      root: '/repo',
+      base: 'main',
+      files: [{ path: 'todo.md', status: 'modified' as const }]
+    }))
+    window.api.worktree = { ...window.api.worktree, merge, mainDirty }
+    render(<WorktreeBar conversationId="c1" info={info} selected={[]} onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('worktree-merge'))
+    await waitFor(() => screen.getByTestId('main-dirty'))
+    expect(screen.getAllByTestId('main-dirty-file').map((li) => li.textContent)).toEqual([
+      'notes.md',
+      'todo.md'
+    ])
+    fireEvent.click(screen.getByTestId('main-dirty-commit'))
+    fireEvent.click(screen.getByTestId('main-dirty-commit-cancel'))
+    await waitFor(() =>
+      expect(screen.getAllByTestId('main-dirty-file').map((li) => li.textContent)).toEqual([
+        'todo.md'
+      ])
+    )
+    expect(mainDirty).toHaveBeenCalledWith('c1')
+    expect(merge).toHaveBeenCalledTimes(1)
+  })
+
   it('erreur de git sur plusieurs lignes : montrée en entier', async () => {
     const merge = vi.fn(async () => {
       throw new Error(

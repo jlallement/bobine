@@ -1037,6 +1037,5 @@ async function start(): Promise<void> {
   })
 }
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+// Hors macOS, fermer la dernière fenêtre quitte l'app.
+app.on('window-all-closed', () => process.platform === 'darwin' || app.quit())

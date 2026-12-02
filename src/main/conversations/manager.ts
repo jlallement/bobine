@@ -60,15 +60,7 @@ import type { ContentHit } from '@shared/conversation-search'
 import type { RevertOutcome } from '@shared/changes'
 import type { TurnMark } from '@shared/turns'
 import type { HeldWorktree, WorktreeInfo } from '../changes/worktrees'
-import {
-  canLeaveWorktreeOf,
-  heldWorktrees,
-  leaveWorktreeOf,
-  removeDeletedWorktree,
-  sharedTitle,
-  worktreeStatusOf,
-  worktreeTarget
-} from './worktree-holding'
+import * as holding from './worktree-holding'
 import type { CycleTarget } from '../changes/worktree-cycle'
 import { busyIn } from '../changes/folder-push-ipc'
 import { log } from '../log'
@@ -556,7 +548,7 @@ export class ConversationManager {
    * worktree partagé (« Repartir ») garde son cycle (commit, fusion, PR), avec `sharedWith`.
    */
   worktreeOf(id: string): CycleTarget | null {
-    return worktreeTarget(this.get(id), this.conversations.values())
+    return holding.worktreeTarget(this.get(id), this.conversations.values())
   }
 
   /** Worktrees que des conversations tiennent encore, archivées comprises. */
@@ -573,35 +565,27 @@ export class ConversationManager {
    * changer : vérifié **avant** toute suppression (revue B v3 D5).
    */
   canLeaveWorktree(id: string): void {
-    canLeaveWorktreeOf(this.get(id), this.conversations.values())
+    holding.canLeaveWorktreeOf(this.get(id), this.conversations.values())
   }
 
   leaveWorktree(id: string): WorktreeInfo {
-    const all = this.conversations.values()
     const conversation = this.get(id)
-    const worktree = leaveWorktreeOf(
-      conversation,
-      all,
-      () => this.setArchived(id, true),
-      (reason) =>
-        this.onEvent(conversation, {
-          type: 'notice',
-          level: 'warning',
-          message: { key: 'conversations.notice.leftNotArchived', params: { reason } }
-        })
-    )
+    const notice = (reason: string) => this.onEvent(conversation, holding.notArchived(reason))
+    const archive = () => this.setArchived(id, true)
+    const all = this.conversations.values()
+    const worktree = holding.leaveWorktreeOf(conversation, all, archive, notice)
     this.indexChanged()
     return worktree
   }
 
   /** Worktrees tenus (historique et corbeille), relus par `Worktrees` avant toute suppression. */
   heldWorktrees(): HeldWorktree[] {
-    return heldWorktrees(this.conversations.values(), this.trash)
+    return holding.heldWorktrees(this.conversations.values(), this.trash)
   }
 
   /** Ce qui serait perdu en supprimant le worktree d'une conversation ; `null` sans worktree. */
   async worktreeStatus(id: string): Promise<WorktreeStatusView | null> {
-    return worktreeStatusOf(this.worktreeOf(id), this.options.worktrees)
+    return holding.worktreeStatusOf(this.worktreeOf(id), this.options.worktrees)
   }
 
   /**
@@ -763,7 +747,7 @@ export class ConversationManager {
     const { workspace } = conversation.record
     const { items } = this.transcriptOf(conversation)
     // Recette 1.4 de la 316 : le worktree partagé (« Repartir ») est dit, la remise décochée.
-    const shared = sharedTitle(conversation, this.conversations.values())
+    const shared = holding.sharedTitle(conversation, this.conversations.values())
     return previewBranch(items, itemId, workspace, this.options.committedSince, shared)
   }
 
@@ -1054,8 +1038,8 @@ export class ConversationManager {
     // exactement ce que la boîte a montré ; sinon gardé, et c'est dit (`worktree-holding.ts`).
     const all = { [Symbol.iterator]: () => this.conversations.values() }
     const busy = (path: string) => busyIn(this.state().conversations, path, id)?.title
-    const { worktrees } = this.options
-    const kept = await removeDeletedWorktree(conversation, { all, worktrees, options, busy })
+    const context = { all, worktrees: this.options.worktrees, options, busy }
+    const kept = await holding.removeDeletedWorktree(conversation, context)
     conversation.host?.stop()
     this.conversations.delete(id)
     this.beside.delete(id)
@@ -1143,10 +1127,9 @@ export class ConversationManager {
       // Plus de boucle d'évènements après : écriture synchrone.
       this.flush(conversation, { sync: true })
       // Conversation en worktree jamais commencée : son worktree ne doit pas survivre à l'app.
-      const { worktree } = conversation.record
-      if (conversation.draft && worktree) {
-        this.options.worktrees?.removeIfUntouchedSync(worktree, conversation.record.id)
-      }
+      const { worktree, id } = conversation.record
+      if (conversation.draft && worktree)
+        this.options.worktrees?.removeIfUntouchedSync(worktree, id)
     }
   }
 

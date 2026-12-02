@@ -596,6 +596,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     // worktrees tenus sont relus par le cycle, dans la file du dépôt.
     expect(cycle.removeOrphan).toHaveBeenCalledWith(
       { root: '/repo', path: '/repo/.worktrees/o', branch: 'b' },
+      expect.any(Function),
       expect.any(Function)
     )
     expect(heldAt(cycle.removeOrphan)).toEqual({
@@ -627,7 +628,11 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const orphan = { root: '/corbeille', path: '/corbeille/.worktrees/t', branch: 't' }
     const seen = orphan
     await handlers['worktree:removeOrphan'](orphan)
-    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(seen, expect.any(Function))
+    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(
+      seen,
+      expect.any(Function),
+      expect.any(Function)
+    )
     expect(heldAt(cycle.removeOrphan)).toEqual({
       holding: held,
       starts: new Set(['/repo', '/corbeille'])

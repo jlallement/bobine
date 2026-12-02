@@ -294,7 +294,7 @@ function AsideRow({
           className="btn small"
           disabled={busy}
           aria-label={t('settings.data.orphans.restoreLabel', { path: orphan.path, home })}
-          onClick={() => onAct(window.api.worktree.restoreAside(ref))}
+          onClick={() => onAct(window.api.worktree.aside(ref, 'restore'))}
           data-testid="orphans-restore"
         >
           {t('settings.data.orphans.restore')}
@@ -304,7 +304,7 @@ function AsideRow({
           className="btn small"
           disabled={busy}
           aria-label={t('settings.data.orphans.revealLabel', { path: orphan.path })}
-          onClick={() => void window.api.worktree.revealAside(ref).catch(onError)}
+          onClick={() => void window.api.worktree.aside(ref, 'reveal').catch(onError)}
           data-testid="orphans-reveal"
         >
           {t('settings.data.orphans.reveal')}

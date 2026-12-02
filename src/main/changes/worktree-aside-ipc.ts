@@ -132,3 +132,13 @@ export function oneRowPerWorktree(
   const homes = new Set(asides.flatMap((a) => (a.purgeHome ? [resolve(a.purgeHome)] : [])))
   return [...found.filter((o) => !homes.has(resolve(o.path))), ...asides]
 }
+
+/** « Remettre à sa place » ou « Ouvrir le dossier » (canal `worktree:aside`). */
+export async function asideNow(deps: AsideDeps, orphan: OrphanRef, action: unknown): Promise<void> {
+  if (action === 'restore') return restoreAsideNow(deps, orphan)
+  if (action === 'reveal') {
+    await revealAsideNow(deps, orphan)
+    return
+  }
+  throw new Error('Requête invalide')
+}

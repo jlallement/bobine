@@ -21,6 +21,7 @@ export function MainDirtyCard({
   busy,
   onCommit,
   onStash,
+  onReread,
   children
 }: {
   /** Conversation dont l'agent rédige le message de commit (fiche 246). */
@@ -33,6 +34,11 @@ export function MainDirtyCard({
    */
   onCommit: (message: string, files: string[], left: number) => void
   onStash: () => void
+  /**
+   * Revue C (G3) : après « Committer d'abord » puis « Annuler », le refus est relu (un fichier
+   * commité ou remis entre-temps n'y est plus cité).
+   */
+  onReread?: () => void
   /** Boutons de plus, après les deux actions (« Puis nettoyer »). */
   children?: ReactNode
 }) {
@@ -76,7 +82,10 @@ export function MainDirtyCard({
           confirmLabel={t('worktreeCycle.mainDirty.commitConfirm')}
           leftNote={(left) => t('worktreeCycle.mainDirty.left', { count: left })}
           onCommit={onCommit}
-          onCancel={() => setCommitting(false)}
+          onCancel={() => {
+            setCommitting(false)
+            onReread?.()
+          }}
         />
       ) : (
         <div className="main-dirty-actions">

@@ -18,7 +18,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { pushAction } from '@shared/git-push'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { FolderPush } from './folder-push'
@@ -278,6 +278,48 @@ describe('une ligne par worktree (revue C de 9017cfab, K2)', () => {
     expect(existsSync(join(left, 'travail.txt'))).toBe(true)
     expect(await worktrees.restoreAside(root, left)).toBe('restored')
     expect(git(path, 'status', '--porcelain')).toBe('A  travail.txt')
+  })
+})
+
+describe('« Nettoyer » un gros orphelin (revue C, G5)', () => {
+  it('mis de côté dans la file, effacé après : la file libre, l’effacement dit « en cours »', async () => {
+    const root = repo()
+    const path = join(root, '.worktrees', '20261001-1500-gros')
+    git(root, 'worktree', 'add', '-q', '-b', 'bobine/20261001-1500-gros', path)
+    mkdirSync(join(path, 'node_modules', 'x'), { recursive: true })
+    writeFileSync(join(path, 'node_modules', 'x', 'i.js'), 'x\n')
+    let release: () => void = () => {}
+    const held = new Promise<void>((done) => (release = done))
+    const slow = async (dir: string) => {
+      await held
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const run = queuedGit(gitCommand)
+    const worktrees = new Worktrees(run, 'git', { held: () => [], removeDir: slow })
+    const cycle = new WorktreeCycle(run)
+    const [orphan] = await cycle.orphans([root], new Set())
+    if (!orphan) throw new Error('orphelin attendu')
+    await cycle.removeOrphan(
+      orphan,
+      () => ({ holding: new Set(), starts: new Set() }),
+      (r, p) => worktrees.setAside(r, p)
+    )
+    // Rendu sans attendre l'effacement ; git a oublié le worktree, la branche de Bobine est partie.
+    expect(existsSync(path)).toBe(false)
+    expect(git(root, 'worktree', 'list', '--porcelain')).not.toContain('20261001-1500-gros')
+    expect(git(root, 'branch', '--list', 'bobine/20261001-1500-gros')).toBe('')
+    const [left] = await worktrees.leftoverPurges(root)
+    expect(left?.erasing).toBe(true)
+    // Retenue derrière l'effacement (avant G5), elle n'arriverait jamais : délai de l'essai.
+    expect(
+      await repoQueue.inRepo(
+        (args) => gitAt(root, args),
+        root,
+        async () => 'servie'
+      )
+    ).toBe('servie')
+    release()
+    await vi.waitFor(async () => expect(await leftovers(root)).toEqual([]))
   })
 })
 

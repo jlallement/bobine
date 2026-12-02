@@ -33,8 +33,7 @@ import {
   purgesIn,
   refuseSetAside,
   resumeAside,
-  restoreAsideNow,
-  revealAsideNow
+  asideNow
 } from './worktree-aside-ipc'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
@@ -485,6 +484,10 @@ export function worktreeHandlers(
       })
       return undefined
     },
+    'worktree:mainDirty': async (id) => {
+      const found = available().conversations.worktreeOf(str(id, 'id'))
+      return found ? ((await available().cycle.mainDirty(found)) ?? null) : null
+    },
     'worktree:merge': (id, options) => {
       const found = target(id)
       assertOwnIdle(found)
@@ -599,11 +602,10 @@ export function worktreeHandlers(
       return orphans()
     },
     // Revue C de 3 bis (J2) : un worktree verrouillé resté mis de côté.
-    'worktree:restoreAside': async (value) => {
-      await restoreAsideNow(available(), parseOrphan(value))
+    'worktree:aside': async (value, action) => {
+      await asideNow(available(), parseOrphan(value), action)
       return orphans()
-    },
-    'worktree:revealAside': async (value) => revealAsideNow(available(), parseOrphan(value))
+    }
   }
 }
 
