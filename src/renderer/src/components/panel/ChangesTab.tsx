@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { chosenView, rememberView } from '../../changes-view-memory'
 import { ipcErrorText } from '../../ipc-errors'
 import { useWorktreeCycle } from '../../useWorktreeCycle'
+import { GIT_REFRESH_EVENT } from '../../useGitStatus'
 import { GitView } from './git/GitView'
 import { useChangeActions } from './useChangeActions'
 import { TurnEmpty, TurnHead, useTurnScope } from './TurnScope'
@@ -344,7 +345,11 @@ export function ChangesTab({
     },
     [conversationId, discussion]
   )
-  const refresh = useCallback(() => read(false), [read])
+  // « Actualiser » relit aussi la puce de branche (HEAD détachée, branche changée au terminal).
+  const refresh = useCallback(() => {
+    read(false)
+    window.dispatchEvent(new Event(GIT_REFRESH_EVENT))
+  }, [read])
   useReadOnTurn(read, running, `${finished}:${agentStatus ?? 'idle'}`)
   const actions = useChangeActions(conversationId, scope, turnScope.mark, refresh)
   const { error, setError, note, reverting, setReverting, reverted, act, revert } = actions
