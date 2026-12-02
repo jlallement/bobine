@@ -80,14 +80,23 @@ async function folded(ui) {
   await ui.waitFor(`Number(${GROUPS}[0]?.dataset.count ?? 0) >= 20`)
   await ui.ev(`(() => { ${GROUPS}[0].querySelector('details').open = false; return true })()`)
   await ui.ready()
-  const blank = await ui.ev(`(() => {
-    const s = ${SCROLL}, column = s.firstElementChild, last = column.lastElementChild
-    const content = last.getBoundingClientRect().bottom - column.getBoundingClientRect().top
-    return Math.round(column.offsetHeight - content)
+  // Plancher du tour (fiche 313) : lâché, ou au plus deux lignes au-dessus du contenu.
+  const floor = await ui.ev(`(() => {
+    const column = ${SCROLL}.firstElementChild, last = column.lastElementChild
+    // Hauteur naturelle : le bas du dernier élément, sa marge, la marge basse de la colonne (place
+    // de la saisie qui flotte).
+    const content =
+      last.getBoundingClientRect().bottom -
+      column.getBoundingClientRect().top +
+      parseFloat(getComputedStyle(last).marginBottom) +
+      parseFloat(getComputedStyle(column).paddingBottom) +
+      parseFloat(getComputedStyle(column).borderBottomWidth)
+    const min = parseFloat(column.style.minHeight) || 0
+    return { min: Math.round(min), content: Math.round(content) }
   })()`)
   check(
-    blank < 200,
-    `déplié puis replié pendant le tour : pas d'écran vide (${blank} px sous le contenu)`
+    floor.min === 0 || floor.min <= floor.content + 90,
+    `déplié puis replié pendant le tour : pas d'écran vide (plancher ${floor.min} px, contenu ${floor.content} px)`
   )
   check(
     (await ui.ev(`${GROUPS}.length === 1 && ${GROUPS}[0].dataset.count === '50'`)) &&

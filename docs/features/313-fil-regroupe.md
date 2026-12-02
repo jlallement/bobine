@@ -279,3 +279,9 @@ importante.
      suite e2e `fil-regroupe-50` : bas suivi sur 50 commandes puis après une carte répondue dans le
      même fil, pas de blanc après un repli pendant le tour, groupe de 50 entier avec son bilan
      après lui, aucune phrase qui revient sur la ligne des appels parallèles.
+  Vérifié en local sous le verrou : `fil-regroupe` et `fil-regroupe-50`, clair et sombre, verts
+  sur la tête ; `fil-regroupe-50` rejouée sur le build de `630460d0` : ses 4 contrôles rouges (bas
+  perdu après la carte, 890 px de blanc après repli, groupe de 50 coupé, 7 retours de phrase sur
+  la ligne parallèle). Films avant/après, clair et sombre (`313-revue/films-v3/`, G puis E dans le
+  même fil avec la carte répondue par `pilote repondre`, H déplié puis replié, I parallèle) :
+  avant, 169 px sous le bas après la carte et un groupe de 49 ; après, 0 px et un groupe de 50.
