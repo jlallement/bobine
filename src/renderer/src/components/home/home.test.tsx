@@ -57,6 +57,12 @@ describe('astuce du jour : la ligne', () => {
     expect(line.querySelector('kbd')?.textContent).toBe('⌘?')
     expect(screen.getByTestId('home-tip-action').textContent).toBe(t('homeTip.try'))
     expect(document.activeElement).toBe(document.body)
+    // Chaque « · » est dans un groupe insécable avec l'étiquette ou l'action : jamais seul en bout
+    // de ligne quand le texte passe à la ligne (chasse 1.4, n° 20).
+    const seps = [...line.querySelectorAll('.home-tip-sep')]
+    expect(seps).toHaveLength(2)
+    for (const sep of seps) expect(sep.closest('.home-tip-head, .home-tip-tail')).not.toBeNull()
+    expect(line.querySelector('.home-tip-tail [data-testid=home-tip-action]')).not.toBeNull()
   })
 
   it('« Essayer » de l’aide : ouvre le guide à son accueil', () => {
