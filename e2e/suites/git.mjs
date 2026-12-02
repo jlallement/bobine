@@ -254,6 +254,58 @@ export async function gitSuite(scheme) {
         await ui.ev(`${ui.$('changes-push-refused')}.scrollIntoView({ block: 'end' }), true`)
         await ui.shot('312-refus-fetch-first')
 
+        // Chasse dev 1.4, F2 : un fichier en conflit (fusion arrêtée) est « En conflit », et le
+        // commit refusé ; résolu en gardant les marqueurs, « Committer quand même » les confirme.
+        git('switch', '-q', '-c', 'conflit-b')
+        writeFileSync(join(workspace, 'CONFLIT.md'), 'version B\n')
+        git('add', '.')
+        git('commit', '-qm', 'b')
+        git('switch', '-q', 'feat')
+        writeFileSync(join(workspace, 'CONFLIT.md'), 'version A\n')
+        git('add', '.')
+        git('commit', '-qm', 'a')
+        try {
+          git('merge', '-q', 'conflit-b')
+        } catch {
+          // Conflit attendu.
+        }
+        const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        await ui.click(refresh)
+        await ui.waitFor(`!!${row('CONFLIT.md')}?.querySelector('[data-testid=git-conflict]')`)
+        await ui.click(checkOf('CONFLIT.md'))
+        await ui.waitFor(`!!${ui.$('changes-commit-conflict')}`)
+        check(
+          (await ui.ev(`${ui.$('git-section')}.dataset.key`)) === 'state:conflict' &&
+            (await ui.ev(`${ui.$('changes-commit-confirm')}.disabled`)),
+          'F2 : « En conflit » en tête, « Committer » refusé avec la raison'
+        )
+        await ui.shot('312-conflit-refuse')
+        // Fusion abandonnée ; une note qui cite des marqueurs (un cas légitime) est cochée.
+        git('merge', '--abort')
+        writeFileSync(
+          join(workspace, 'NOTES.md'),
+          '# Exemple\n\n<<<<<<< HEAD\nnous\n=======\neux\n>>>>>>> autre\n'
+        )
+        await ui.click(refresh)
+        await ui.waitFor(`!${ui.$('changes-commit-conflict')} && !!${row('NOTES.md')}`)
+        await ui.click(checkOf('NOTES.md'))
+        await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
+        await ui.click(ui.$('changes-commit-confirm'))
+        await ui.waitFor(`!!${ui.$('changes-commit-markers')}`)
+        check(
+          (await ui.ev(`${ui.$('changes-commit-markers')}.innerText`)).includes('NOTES.md') &&
+            git('log', '-1', '--format=%s') === 'a',
+          'F2 : marqueurs dits, rien de committé sans confirmation'
+        )
+        await ui.shot('312-conflit-marqueurs')
+        await ui.click(ui.$('changes-commit-anyway'))
+        await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+        check(
+          git('show', 'HEAD:NOTES.md').includes('=======') &&
+            git('log', '-1', '--format=%s') !== 'a',
+          'F2 : « Committer quand même » committe la note'
+        )
+
         await ui.click(ui.$('changes-toggle'))
         await ui.waitFor(`!${ui.$('side-panel')}`)
         await ui.click(ui.$('changes-toggle'))
