@@ -244,17 +244,19 @@ export function GitView({
               </div>
               <span className="grow" />
               <span className="git-picked" data-testid="git-picked">
-                {chosen.length > 0 ? (
-                  <Trans
-                    t={t}
-                    i18nKey="changes.git.picked"
-                    count={chosen.length}
-                    values={{ checked: countText(chosen.length), total: countText(total) }}
-                    components={{ b: <b /> }}
-                  />
-                ) : (
-                  t('changes.git.nothingPicked')
-                )}
+                <span className="git-nowrap">
+                  {chosen.length > 0 ? (
+                    <Trans
+                      t={t}
+                      i18nKey="changes.git.picked"
+                      count={chosen.length}
+                      values={{ checked: countText(chosen.length), total: countText(total) }}
+                      components={{ b: <b /> }}
+                    />
+                  ) : (
+                    t('changes.git.nothingPicked')
+                  )}
+                </span>
                 {!truncated && (
                   <>
                     {' · '}

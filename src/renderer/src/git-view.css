@@ -21,8 +21,9 @@
 }
 .git-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 12.5px;
 }
 .git-toolbar .segmented button {
@@ -39,6 +40,13 @@
 .git-picked {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  /* Étroit (760 px de fenêtre, revue 316) : le compte puis « Tout cocher » passent à la ligne,
+     chacun d'un bloc, jamais hors du panneau. */
+  min-width: 0;
+  margin-left: auto;
+  text-align: right;
+}
+.git-picked .git-all {
   white-space: nowrap;
 }
 .git-picked b {
