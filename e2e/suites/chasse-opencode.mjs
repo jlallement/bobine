@@ -1,4 +1,4 @@
-import { L, check, withApp } from '../lib.mjs'
+import { L, MAIN_PORT, check, withApp } from '../lib.mjs'
 import { affirm, probes } from '../affirm.mjs'
 import {
   cardComposerChip,
@@ -33,9 +33,15 @@ export async function chasseOpenCodeSuite(scheme) {
   await withApp(scheme, run(cardComposerChip), undefined, 'quota-gratuit-apres-outils')
   await withApp(scheme, run(cardSessionChip), undefined, 'quota-gratuit-apres-outils')
   // Huit modèles : la liste ouverte depuis une carte en bas de fenêtre, puis l'état 7.
-  await withApp(scheme, run(cardEightModels), undefined, 'modele-indisponible-amont', {
-    MOCK_MODELS: EXTRA_MODELS
-  })
+  // `--inspect` : la vraie fenêtre est mise à sa plus petite taille par le main.
+  await withApp(
+    scheme,
+    run(cardEightModels),
+    undefined,
+    'modele-indisponible-amont',
+    { MOCK_MODELS: EXTRA_MODELS },
+    [`--inspect=${MAIN_PORT}`]
+  )
 }
 
 const row = `[...document.querySelectorAll('[data-testid=subagent]')].at(-1)`

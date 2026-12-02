@@ -738,7 +738,6 @@
       "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider.",
       "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once.",
       "modelChosen": "Model chosen: {{model}}",
-      "answerFirst": "Answer the question first.",
       "modelChosenSubtitle": "{{model}} didn’t answer. Try again to resend your message with this model.",
       "changeModel": "Change model"
     },

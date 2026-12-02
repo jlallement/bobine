@@ -3406,6 +3406,11 @@ a.btn {
 
 /* Liste des modèles (fiche 092) : en-tête et recherche fixes, la liste défile dessous. */
 .menu.model-menu {
+  /* Un seul réglage du fondu pour toute liste de modèles (revue v5 de la fiche 323) ; la liste
+     est coupée à mi-ligne (`useHalfRowCut`) pour qu'on devine la suite sous le dégradé. */
+  --model-list-fade: 24px;
+  /* Le dégradé ne couvre pas tout : la demi-ligne coupée reste lisible. */
+  --model-list-fade-end: color-mix(in srgb, var(--glass-menu) 70%, transparent);
   display: flex;
   flex-direction: column;
   width: 320px;
@@ -3414,10 +3419,8 @@ a.btn {
 }
 
 /* Ouverte depuis la carte d'un modèle refusé (spec v5 de la fiche 323), du côté choisi d'avance :
-   la place restante, moins 12 px de marge au bord de la fenêtre ; au-delà, la liste défile. */
-.menu.model-menu[data-placement='card'] {
-  max-height: min(440px, calc(var(--radix-popover-content-available-height, 452px) - 12px));
-}
+   la place restante, que Radix compte déjà sans les 12 px de marge au bord de la fenêtre
+   (`collisionPadding`, revue v5 : la marge était comptée deux fois) ; au-delà, la liste défile. */
 
 /* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
    gouttière (elle ne recouvre jamais une pastille). */
@@ -3434,7 +3437,7 @@ a.btn {
   position: absolute;
   left: 0;
   right: 12px;
-  height: 24px;
+  height: var(--model-list-fade);
   pointer-events: none;
   opacity: 0;
   transition: opacity 120ms;
@@ -3442,11 +3445,11 @@ a.btn {
 }
 .model-list-wrap::before {
   top: 0;
-  background: linear-gradient(to bottom, var(--surface), transparent);
+  background: linear-gradient(to bottom, var(--model-list-fade-end), transparent);
 }
 .model-list-wrap::after {
   bottom: 0;
-  background: linear-gradient(to top, var(--surface), transparent);
+  background: linear-gradient(to top, var(--model-list-fade-end), transparent);
 }
 .model-list-wrap[data-fade-top]::before,
 .model-list-wrap[data-fade-bottom]::after {

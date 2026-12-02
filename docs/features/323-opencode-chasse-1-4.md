@@ -219,25 +219,51 @@ Les 10 changements de la spec v5 (tableau plus bas), codés après validation.
   `Composer.test.tsx` (saisie des états 3/4), `notice-model-changed.test.tsx`,
   `card-list-placement.test.ts`, `scroll-fades.test.ts`.
 
+### 2026-12-02 (revue UI de la v5, a5e4a75f)
+
+1. **État 5** : « Réessayer » quitte le pied pendant la question (il avait l'air actif, sa raison
+   ne se voyait pas, même icône que « Relancer ») ; Échap ou « Annuler » le rendent, focalisé.
+   Clé `blocker.auth.answerFirst` retirée. Rouge avant, vert après : `BlockerPanel.test.tsx`
+   (« état 5 »).
+2. **Fondu commun à tout `ModelPopover`** (repris par la 314 après fusion) : un seul réglage,
+   `--model-list-fade` (24 px) et `--model-list-fade-end` sur `.menu.model-menu` ;
+   `useHalfRowCut` (`scroll-fades.ts`) coupe la liste qui ne tient pas pour qu'une demi-ligne
+   dépasse sous le dernier modèle entier (menu à recherche : coupé une fois à l'ouverture, le menu
+   suit) ; le dégradé s'arrête à 70 % du fond pour que la demi-ligne reste lisible ; barre et
+   gouttière de 8 px inchangées. Rouge avant, vert après : `scroll-fades.test.ts`
+   (« hauteur coupée à mi-ligne »).
+3. **Marge comptée deux fois** : la liste de la carte finissait à 23 px du bas ; Radix retire déjà
+   les 12 px de `collisionPadding` de la place donnée : la règle `- 12px` est retirée (12 px).
+4. **Preuve de l'écart** : e2e à la plus petite fenêtre prise en charge, 800 × 500 (`minWidth` /
+   `minHeight`), **vraie fenêtre** redimensionnée par le main (`setContentSize`, suite lancée avec
+   `--inspect`) : côté `bottom`, 4 lignes entières et une demie (part visible 0,4 à 0,6), 12 px du
+   bas ; capture `323-v5-liste-fenetre-min-*` et zoom `323-v5-liste-demi-ligne-*`.
+
 ## Auto-relecture
 
 ### Sur la v5, ligne par ligne contre le tableau
 
 Captures : `~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v5/` (`323-v5-*`, fr et `en-`,
-clair, sombre, Aurore, Aurore nuit ; zooms `-focus`). Mesures : `chasse-opencode` en `--verbose`,
-fr et `--lang en`, clair et sombre, sur le build final (verrou « 1.4-opencode-fix · pid 6223 · 12:52:02 · 59c278267353 », fr et en verts). `activeElement` relevé à chaque
+clair, sombre, Aurore, Aurore nuit ; zooms `-focus`) ; après la revue de la v5 :
+`~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v5-revue/` (164). Mesures :
+`chasse-opencode` en `--verbose`, fr et `--lang en`, clair et sombre, puis `modele-absent`,
+`travail-recette`, `session`, `base`, `cout-connexion`, `handover`, `aurore` (suites de
+`ModelMenu.tsx`), sur le build final, toutes vertes (verrou « 1.4-opencode-fix · pid 18105 ·
+13:19:51 · 312760ca9104 »). `activeElement` relevé à chaque
 état (`{id, ring}`, `ring` = `:focus-visible`).
 
 - [x] Placement, cas 1 (`323-v5-liste-8-dessous-*`) : 8 modèles, sous le bouton, 4 lignes de
-  modèle visibles, 13 px sous le bouton, 23 px du bas de la fenêtre ; fenêtre de 600 px : toujours
-  dessous (la place sous le bouton ne change pas, voir l'écart au journal).
+  modèle entières et une demie, 13 px sous le bouton, 12 px du bas de la fenêtre.
+- [x] Plus petite fenêtre (`323-v5-liste-fenetre-min-*`, vraie fenêtre 800 × 500) : côté
+  `bottom` affirmé, 4 lignes entières et une demie, 12 px du bas.
 - [x] Placement, cas 2 (`323-v5-liste-8-dessus-*`) : condition simulée (cadre de saisie
   masqué) : au-dessus de la carte, bord bas 8 px au-dessus du haut de la carte
   (`aboveCard` 7,9), les 8 lignes visibles, 171 px du haut. Cas 3 (aucun côté ne tient 4
   lignes) : essai unitaire seulement.
-- [x] Fondus (`323-v5-liste-8-dessous-*` et `-dessous-defilee-*`) : non défilée, 4 lignes sur 8
-  → fondu du bas seulement ; défilée au bout (6 lignes visibles) → fondu du haut seulement ; toutes visibles (dessus)
-  → aucun fondu ; gouttière 8 px, la barre ne touche pas la pastille.
+- [x] Fondus (`323-v5-liste-8-dessous-*`, `-dessous-defilee-*`, zoom `323-v5-liste-demi-ligne-*`) :
+  non défilée → une demi-ligne dépasse (part visible affirmée entre 0,4 et 0,6) sous un dégradé
+  de 24 px, fondu du bas seulement ; défilée au bout → fondu du haut seulement ; toutes visibles
+  (dessus) → aucun fondu ; gouttière 8 px, la barre ne touche pas la pastille.
 - [x] Refusé grisé « indisponible » / « quota épuisé », jamais surligné ; premier disponible
   surligné à l'ouverture (`323-v5-etat-2-focus-*`).
 - [x] État 1 (`323-v5-etat-1-*`) : titre, sous-titre, corps du tableau ; un seul plein
@@ -253,9 +279,10 @@ fr et `--lang en`, clair et sombre, sur le build final (verrou « 1.4-opencode-f
   `role=status` hors de la carte, affirmée).
 - [x] État 4 : même rendu que 3 (scène avec outils, `323-v5-etat-3-*` est déjà avec outils :
   « Lecture de README.md »).
-- [x] État 5 (`323-v5-etat-5-*`) : question dans le pied, « Réessayer » grisé avec « Répondez
-  d’abord à la question. », « Annuler », « Relancer » plein et focalisé (zoom
+- [x] État 5 (`323-v5-etat-5-*`) : question dans le pied, « Annuler » et « Relancer » seuls
+  (« Réessayer » retiré, affirmé absent), « Relancer » plein et focalisé (zoom
   `323-v5-etat-5-focus-*`) ; Échap rend le focus à « Réessayer » (`{"id":"retry","ring":true}`).
+  (Corrigé : la v5 le cochait « grisé avec sa raison », ce que la capture ne montrait pas.)
 - [x] État 6 (`323-v5-etat-6-*`) : carte partie, « Modèle changé : Factice précis. » sans
   « Message renvoyé », `role=status`, focus dans la saisie (juste après un vrai envoi).
 - [x] État 7 (`323-v5-etat-7-*`) : renvoi d'office, « Modèle changé : … Message renvoyé. »
@@ -360,7 +387,10 @@ rapide / Mock fast), « Y » = modèle choisi (Factice précis / Mock precise).
   même, avec défilement).
 - Toujours 12 px au moins de chaque bord de la fenêtre ; hauteur bornée à la place restante (au
   plus 440 px).
-- **Défilement visible** : fondu en haut **seulement une fois défilée**, fondu en bas **seulement
+- **Défilement visible** (révisé à la revue v5, réglage commun à tout `ModelPopover`, repris par
+  la 314) : la liste qui ne tient pas est coupée pour qu'une **demi-ligne** dépasse sous le
+  dernier modèle entier, sous un **dégradé de 24 px** vers le fond du menu (`--model-list-fade`) ;
+  fondu en haut **seulement une fois défilée**, fondu en bas **seulement
   s'il reste des lignes** ; barre de défilement toujours visible, dans sa propre gouttière, qui ne
   recouvre jamais une pastille.
 - À l'ouverture, le premier modèle disponible est surligné et visible ; le refusé est grisé avec
@@ -376,7 +406,7 @@ rapide / Mock fast), « Y » = modèle choisi (Factice précis / Mock precise).
 | 2. Liste ouverte | inchangé, visible | inchangé, visible | — | inchangés | inchangé | la liste, sur le premier modèle disponible ; Échap rend le focus à « Choisir un autre modèle » |
 | 3. Y choisi, sans outils (quota) | « Modèle choisi : Y » / “Model chosen: Y” | « X n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle. » / “X didn’t answer. Try again to resend your message with this model.” | aucun | **[Réessayer]** / **[Try again]**, [Changer de modèle] / [Change model], [Utiliser une clé d’API] / [Use an API key] | « Réessayez, ou écrivez un nouveau message » / “Try again, or write a new message” (saisie active : un nouveau message part avec Y et ferme la carte) | « Réessayer » (anneau visible après un geste au clavier) ; annonce polie « Modèle choisi : Y » / “Model chosen: Y” |
 | 4. Y choisi, avec outils | comme 3 | comme 3 | aucun | comme 3 | comme 3 | comme 3 |
-| 5. Après « Réessayer », avec outils | comme 3 | comme 3 | aucun | pied : « Des outils ont déjà tourné pour ce message ; les relancer ? » / “Tools already ran for this message; run them again?”, [Réessayer] grisé (« Répondez d’abord à la question. » / “Answer the question first.”), [Annuler] / [Cancel], **[Relancer]** / **[Run again]** | comme 3 | « Relancer » ; Échap ou « Annuler » rend le focus à « Réessayer » |
+| 5. Après « Réessayer », avec outils | comme 3 | comme 3 | aucun | pied : « Des outils ont déjà tourné pour ce message ; les relancer ? » / “Tools already ran for this message; run them again?”, [Annuler] / [Cancel], **[Relancer]** / **[Run again]** | comme 3 | « Relancer » ; Échap ou « Annuler » rend le focus à « Réessayer » |
 | 6. Après « Réessayer » (sans outils), « Relancer », ou un nouveau message | carte partie | — | — | — | texte normal | la saisie (après un vrai envoi) ; ligne neutre dans le fil « Modèle changé : Y. » / “Model changed: Y.” |
 | 7. Indisponible sans outils, Y choisi | carte partie aussitôt | — | — | — | texte normal | la saisie ; ligne du fil « Modèle changé : Y. Message renvoyé. » / “Model changed: Y. Message resent.”, annoncée poliment |
 
@@ -387,6 +417,9 @@ Règles transverses :
 - les états 3 à 7 valent aussi quand Y est choisi par **la puce de la saisie** ou **la puce de
   l'onglet Session** (un essai par origine) ;
 - choisir de nouveau X (le refusé) ramène à l'état 1.
+
+Révision de la revue v5 : à l'état 5, « Réessayer » **quitte le pied** le temps de la question
+(il revient, focalisé, après Échap ou « Annuler ») ; le grisé n'était ni visible ni expliqué.
 
 ### Focus
 

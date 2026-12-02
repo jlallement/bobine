@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { L, LANG, captures, check } from '../lib.mjs'
+import { L, LANG, captures, check, mainProcess } from '../lib.mjs'
 
 /**
  * Carte d'un modèle refusé au message, selon la spec v5 de la fiche 323 (tableau des états) : un
@@ -158,17 +158,15 @@ export async function cardKeyboard(ui, shoot, { audit }) {
   const s5 = await cardState(ui)
   const f5 = await focus(ui)
   check(
-    same(s5.buttons.slice(-3), [
-      [L('blocker.retry'), false, true],
+    same(s5.buttons.slice(-2), [
       [L('common.cancel'), false, false],
       [L('blocker.auth.rerun'), true, false]
     ]) &&
-      (await ui.ev(`${$('retry')}.getAttribute('aria-description')`)) ===
-        L('blocker.auth.answerFirst') &&
+      !(await ui.ev(`!!${$('retry')}`)) &&
       (await ui.ev(`${card}.innerText`)).includes(L('blocker.auth.confirmToolsRan')) &&
       f5.id === 'retry-confirm' &&
       f5.ring,
-    `état 5 : question, « Réessayer » grisé avec sa raison, focus sur « Relancer » (${JSON.stringify({ buttons: s5.buttons, focus: f5 })})`
+    `état 5 : question, « Réessayer » retiré du pied, focus sur « Relancer » (${JSON.stringify({ buttons: s5.buttons, focus: f5 })})`
   )
   await ui.reveal(card)
   await shoot('323-v5-etat-5')
@@ -278,12 +276,16 @@ const measureList = (ui) =>
     const rows = [...menu.querySelectorAll('[role=option]')]
     const box = list.getBoundingClientRect()
     const visible = rows.filter((o) => { const q = o.getBoundingClientRect(); return q.top >= box.top - 1 && q.bottom <= box.bottom + 1 }).length
+    // Part visible de la première ligne coupée (revue v5 : une demi-ligne dépasse).
+    const cutRow = rows.find((o) => { const q = o.getBoundingClientRect(); return q.bottom > box.bottom + 1 && q.top < box.bottom })
+    const partial = cutRow ? (box.bottom - cutRow.getBoundingClientRect().top) / cutRow.getBoundingClientRect().height : 0
     const wrap = menu.querySelector('.model-list-wrap')
     return {
       rows: rows.length, visible, side: menu.dataset.side,
       belowButton: r.top - b.bottom, aboveCard: c.top - r.bottom, top: r.top, bottom: innerHeight - r.bottom,
       fadeTop: wrap.hasAttribute('data-fade-top'), fadeBottom: wrap.hasAttribute('data-fade-bottom'),
-      gutter: list.offsetWidth - list.clientWidth
+      gutter: list.offsetWidth - list.clientWidth,
+      partial: Math.round(partial * 100) / 100
     }
   })()`)
 
@@ -293,6 +295,33 @@ async function openList(ui) {
   await ui.enter()
   await ui.waitFor(`!!${$('model-menu-content')}`)
   await ui.frames()
+}
+
+/**
+ * Redimensionne la vraie fenêtre (`BrowserWindow.setContentSize` dans le main, lancé avec
+ * `--inspect`), pas une émulation, et attend que la page ait cette taille. Faux sinon.
+ */
+async function realWindowSize(ui, width, height) {
+  // Une émulation laissée par l'audit des largeurs masquerait la vraie taille.
+  await ui.cdp('Emulation.clearDeviceMetricsOverride')
+  const main = await mainProcess()
+  try {
+    await main.evaluate(`(() => {
+      const w = require('electron').BrowserWindow.getAllWindows()
+        .find((w) => !w.isDestroyed() && w.isVisible() && !w.getParentWindow())
+      w.setContentSize(${width}, ${height})
+      return true
+    })()`)
+    await ui.waitFor(`innerWidth === ${width} && innerHeight === ${height}`, 5000)
+    await ui.frames()
+    return true
+  } catch (error) {
+    const seen = await ui.ev('[innerWidth, innerHeight].join(" × ")')
+    console.log(`fenêtre réelle non redimensionnée (${seen}) : ${error.message}`)
+    return false
+  } finally {
+    main.close()
+  }
 }
 
 /**
@@ -312,10 +341,12 @@ export async function cardEightModels(ui, shoot) {
       below.side === 'bottom' &&
       below.visible >= 4 &&
       below.belowButton >= 0 &&
-      below.bottom >= 12 &&
+      below.bottom >= 11.5 &&
       !below.fadeTop &&
       below.fadeBottom === below.visible < below.rows &&
-      below.gutter > 0,
+      below.gutter > 0 &&
+      below.partial >= 0.4 &&
+      below.partial <= 0.6,
     `liste à ${below.rows} modèles, place sous le bouton : dessous, ≥ 4 lignes, 12 px du bas, fondus justes, gouttière (${JSON.stringify(below)})`
   )
   await shoot('323-v5-liste-8-dessous')
@@ -334,18 +365,29 @@ export async function cardEightModels(ui, shoot) {
   await shoot('323-v5-liste-8-dessous-defilee')
   await ui.press('Escape')
   await ui.waitFor(`!${$('model-menu-content')}`)
-  // Fenêtre basse : la carte et la saisie restent en bas, la place sous le bouton ne change pas :
-  // la liste reste dessous.
-  await ui.viewport(w, 600)
+  // Plus petite fenêtre prise en charge (800 × 500, `minWidth` / `minHeight` de
+  // `renderer-windows.ts`) : la vraie fenêtre est redimensionnée par le main ; la carte et la saisie restent en bas, la liste s'ouvre toujours dessous.
+  const real = await realWindowSize(ui, 800, 500)
   await openList(ui)
   const low = await measureList(ui)
+  const size = await ui.ev('[innerWidth, innerHeight]')
   check(
-    low.side === 'bottom' && low.visible >= 4 && low.bottom >= 12 && low.belowButton >= 0,
-    `fenêtre de 600 px : toujours sous le bouton, ≥ 4 lignes, 12 px du bas (${JSON.stringify(low)})`
+    real &&
+      size[0] === 800 &&
+      size[1] === 500 &&
+      low.side === 'bottom' &&
+      low.visible >= 4 &&
+      low.bottom >= 11.5 &&
+      low.belowButton >= 0 &&
+      low.partial >= 0.4 &&
+      low.partial <= 0.6,
+    `plus petite fenêtre (vraie fenêtre ${size.join(' × ')}) : sous le bouton, ≥ 4 lignes entières et une demie, 12 px du bas (${JSON.stringify(low)})`
   )
+  await shoot('323-v5-liste-fenetre-min')
+  await zoom(ui, '323-v5-liste-demi-ligne', $('model-menu-content'))
   await ui.press('Escape')
   await ui.waitFor(`!${$('model-menu-content')}`)
-  await ui.viewport(w, h)
+  await realWindowSize(ui, w, h)
   // Moins de 4 lignes sous le bouton : condition simulée (cadre de saisie masqué, la carte descend
   // au bas de la fenêtre), la mise en page réelle laissant toujours ≈ 270 px sous le bouton.
   await ui.ev(

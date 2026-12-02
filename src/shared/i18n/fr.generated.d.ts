@@ -787,7 +787,6 @@ export type FrResources = {
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
       readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
       readonly modelChosen: 'Modèle choisi : {{model}}'
-      readonly answerFirst: 'Répondez d’abord à la question.'
       readonly modelChosenSubtitle: '{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.'
       readonly changeModel: 'Changer de modèle'
     }

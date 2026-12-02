@@ -595,17 +595,7 @@ function ExpiredAuthBody({
         {confirming ? (
           <>
             <span className="grow">{t('blocker.auth.confirmToolsRan')}</span>
-            {/* Spec v5, état 5 : « Réessayer » reste, grisé, avec sa raison. */}
-            <button
-              ref={retryButton}
-              className="btn"
-              disabled
-              title={t('blocker.auth.answerFirst')}
-              aria-description={t('blocker.auth.answerFirst')}
-              data-testid="retry"
-            >
-              <RotateCw size={14} /> {t('blocker.retry')}
-            </button>
+            {/* Revue v5, état 5 : « Réessayer » quitte le pied le temps de la question. */}
             <button className="btn" onClick={closeQuestion} data-testid="retry-cancel">
               {t('common.cancel')}
             </button>

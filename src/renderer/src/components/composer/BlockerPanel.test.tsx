@@ -772,15 +772,18 @@ describe('spec v5 de la fiche 323 : états de la carte d’un modèle refusé', 
     )
   })
 
-  it('état 5 : la question, « Réessayer » grisé avec sa raison ; Échap ou Annuler rend le focus à « Réessayer »', () => {
+  it('état 5 : la question, « Réessayer » retiré du pied ; Échap ou Annuler rend le focus à « Réessayer »', () => {
     const onRetry = vi.fn()
     const { rerender } = render(panelWith('rapide', true, onRetry))
     rerender(panelWith('precis', true, onRetry))
     fireEvent.click(screen.getByTestId('retry'))
     expect((card().textContent?.match(/les relancer/g) ?? []).length).toBe(1)
-    const retry = screen.getByTestId('retry') as HTMLButtonElement
-    expect(retry.disabled).toBe(true)
-    expect(retry.getAttribute('aria-description')).toBe('Répondez d’abord à la question.')
+    expect(screen.queryByTestId('retry')).toBeNull()
+    expect(
+      labels()
+        .map((b) => b.text)
+        .slice(-2)
+    ).toEqual(['Annuler', 'Relancer'])
     expect(document.activeElement).toBe(screen.getByTestId('retry-confirm'))
     fireEvent.keyDown(screen.getByTestId('retry-confirm'), { key: 'Escape' })
     expect(screen.queryByTestId('retry-confirm')).toBeNull()

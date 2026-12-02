@@ -23,7 +23,7 @@ import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
 import '../../model-chip.css'
 import { cardListPlacement, type CardListSide } from './card-list-placement'
-import { useScrollFades } from './scroll-fades'
+import { useHalfRowCut, useScrollFades } from './scroll-fades'
 
 export { modelProvider, shortModelName }
 
@@ -279,6 +279,7 @@ function ModelList({
   const [active, setActive] = useState(() => currentIn(visible))
   const list = useRef<HTMLDivElement>(null)
   const { fades, onScroll: onFadeScroll } = useScrollFades(list)
+  useHalfRowCut(list, searchable)
   const input = useRef<HTMLInputElement>(null)
   /** Ouverture : focus, et l'option en cours au milieu de la liste ; ensuite, gardée visible. */
   const opened = useRef(false)

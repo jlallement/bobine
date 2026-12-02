@@ -792,7 +792,6 @@
       "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.",
       "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.",
       "modelChosen": "Modèle choisi : {{model}}",
-      "answerFirst": "Répondez d’abord à la question.",
       "modelChosenSubtitle": "{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.",
       "changeModel": "Changer de modèle"
     },
