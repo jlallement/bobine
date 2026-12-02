@@ -294,29 +294,43 @@ export function ChangesTab({
    */
   const generation = useRef(0)
   const reads = useRef(0)
-  const refresh = useCallback(() => {
-    // Discussion : son dossier n'est pas un projet, son état git n'est jamais lu ni montré.
-    if (discussion) return
-    // Une réponse plus ancienne que la dernière demande est jetée (revue B, 11).
-    const mine = ++reads.current
-    window.api.changes
-      .git(conversationId)
-      .then((next) => {
-        if (reads.current !== mine) return
-        generation.current++
-        setGit(next)
-        setGitError(null)
-        setGitDiffs({})
-      })
-      .catch((e: unknown) => {
-        if (reads.current !== mine) return
-        setGit(null)
-        setGitError(ipcErrorText(e))
-      })
-  }, [conversationId, discussion])
+  // Jeton de fin de tour (quatrième revue de la fiche 312, R7) : la liste lue *pour* la fin d'un
+  // tour le porte ; la vue Git ne marque « vue » que celle-là (E3), aucune autre lecture.
+  const [turnEndRead, setTurnEndRead] = useState(0)
+  const read = useCallback(
+    (turnEnd: boolean) => {
+      // Discussion : son dossier n'est pas un projet, son état git n'est jamais lu ni montré.
+      if (discussion) return
+      // Une réponse plus ancienne que la dernière demande est jetée (revue B, 11).
+      const mine = ++reads.current
+      window.api.changes
+        .git(conversationId)
+        .then((next) => {
+          if (reads.current !== mine) return
+          generation.current++
+          setGit(next)
+          if (turnEnd) setTurnEndRead((n) => n + 1)
+          setGitError(null)
+          setGitDiffs({})
+        })
+        .catch((e: unknown) => {
+          if (reads.current !== mine) return
+          setGit(null)
+          setGitError(ipcErrorText(e))
+        })
+    },
+    [conversationId, discussion]
+  )
+  const refresh = useCallback(() => read(false), [read])
   // Fiche 312 : relue aussi quand le tour commence ou finit — un fichier écrit par une commande de
-  // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3).
-  useEffect(() => refresh(), [refresh, finished, agentStatus])
+  // l'agent, sans diff dans le fil, apparaît (« apparu depuis », E3). La lecture de la fin du tour
+  // porte le jeton (R7).
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    const ended = wasRunning.current && !running
+    wasRunning.current = running
+    read(ended)
+  }, [read, finished, agentStatus, running])
   const { error, setError, note, reverting, setReverting, reverted, act, revert } =
     useChangeActions(conversationId, scope, turnScope.mark, refresh)
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
@@ -478,6 +492,7 @@ export function ChangesTab({
               }
               dock={cycle.known && !cycle.info}
               agentBusy={agentStatus === 'busy' || agentStatus === 'request'}
+              turnEndRead={turnEndRead}
               handoff={{ editor, onShowTerminal }}
               onChanged={refresh}
               empty={

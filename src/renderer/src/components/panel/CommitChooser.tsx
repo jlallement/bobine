@@ -91,7 +91,8 @@ export function CommitChooser({
           <span data-testid={`${testid}-count`}>
             {t('worktreeCycle.choose.total', { count: files.length })} · <strong>{state}</strong>
           </span>
-          <span className="grow" />
+          {/* « Tout afficher » à droite par sa marge (`commit-chooser.css`), sans espaceur : son
+              écart suffisait à renvoyer le lien à la ligne (quatrième revue, R8). */}
           {long && (
             <button
               type="button"

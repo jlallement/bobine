@@ -313,6 +313,18 @@ ADR, CHANGELOG.
 - 2026-12-02, contre-revue code v4 : fusionnable ; une retouche. Si la tête d'avant le commit
   n'est pas retrouvée sur la lignée de `HEAD`, le commit est annoncé sans « Défaire »
   (`undoable: false`) au lieu de prendre `HEAD` pour lui. Essai rouge sans la retouche.
+- 2026-12-02, quatrième revue (en direct, `d6d22ba4`) : R1 à R6 validés ; deux points.
+  - R7 : après la fin du tour, seule la liste lue *pour* la fin du tour devient « vue ».
+    `ChangesTab` repère la fin (statut « au travail » → prêt) et marque d'un jeton la lecture
+    qu'elle déclenche (`turnEndRead`) ; `useSeen` n'absorbe que la liste qui apporte un jeton
+    nouveau, plus « la première liste relue après la fin ». Ce délai venait d'un état E1 du dépôt
+    relu après la fin du tour : la liste de fin arrivait « pendant le tour » et la lecture
+    suivante, même minutes plus tard, était absorbée. Vu en direct : fichier écrit 3 s après le
+    tour, « Actualiser » : « apparu depuis ». Essais : vue (rouge avec l'ancien `useSeen`) et
+    onglet (rouge sans le jeton).
+  - R8 : en-tête de « Committer d'abord » sur une ligne à 340 px : compte et « Tout afficher » en
+    `nowrap`, sans l'espaceur (son écart renvoyait le lien à la ligne) ; à 280 px, « Tout
+    afficher » passe entier à la ligne suivante.
 
 ### Écarts au plan et aux maquettes
 

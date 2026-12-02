@@ -110,7 +110,7 @@ function setup(
       : {})
   } as unknown as Window['api']
   const onChanged = vi.fn()
-  const view = (git: GitChanges, busy = !!options.agentBusy) => (
+  const view = (git: GitChanges, busy = !!options.agentBusy, turnEnd = 0) => (
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
@@ -123,6 +123,7 @@ function setup(
         {...(options.worktree ? { worktree: () => <div data-testid="wt-bar" /> } : {})}
         dock
         agentBusy={busy}
+        turnEndRead={turnEnd}
         handoff={{ editor: options.editor ?? null, onShowTerminal: vi.fn() }}
         onChanged={onChanged}
         empty={<p data-testid="empty">vide</p>}
@@ -140,7 +141,8 @@ function setup(
     onChanged,
     moveTo,
     setPrefs: (p: NonNullable<typeof options.prefs>) => act(() => prefsChanged?.(asSettings(p))),
-    rerenderWith: (git: GitChanges, busy?: boolean) => utils.rerender(view(git, busy))
+    rerenderWith: (git: GitChanges, busy?: boolean, turnEnd?: number) =>
+      utils.rerender(view(git, busy, turnEnd))
   }
 }
 
@@ -337,17 +339,39 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     // Le tour écrit : E1 bloque le commit ; rien n'est « apparu ».
     rerenderWith(repo([...before, f('tour-1.txt', 'untracked')]), true)
     expect(screen.queryByTestId('git-appeared')).toBeNull()
-    // Fin du tour, puis la liste relue avec ses dernières écritures : vues aussi.
+    // Fin du tour, puis la liste lue pour la fin du tour (jeton 1), avec ses dernières écritures.
     rerenderWith(repo([...before, f('tour-1.txt', 'untracked')]), false)
-    rerenderWith(repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked')]))
+    rerenderWith(
+      repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked')]),
+      false,
+      1
+    )
     expect(screen.queryByTestId('git-appeared')).toBeNull()
     expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(false)
     // Ce qui arrive ensuite, pendant la relecture, est « apparu depuis » (E3).
     rerenderWith(
-      repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked'), f('apres.txt')])
+      repo([...before, f('tour-1.txt', 'untracked'), f('tour-2.txt', 'untracked'), f('apres.txt')]),
+      false,
+      1
     )
     expect(within(row('apres.txt')).getByTestId('git-appeared')).toBeTruthy()
     expect(screen.getAllByTestId('git-appeared')).toHaveLength(1)
+  })
+
+  it('un fichier écrit après la fin du tour, lu par « Actualiser » : « apparu depuis » (quatrième revue, R7)', () => {
+    const before = [f('a.txt')]
+    const { rerenderWith } = setup({ git: repo(before) })
+    rerenderWith(repo([...before, f('tour.txt', 'untracked')]), true)
+    // La liste lue pour la fin du tour (jeton 1) arrive quand la vue tient encore le tour pour en
+    // cours (l'état E1 du dépôt n'est pas encore relu), puis le tour est dit fini.
+    rerenderWith(repo([...before, f('tour.txt', 'untracked')]), true, 1)
+    rerenderWith(repo([...before, f('tour.txt', 'untracked')]), false, 1)
+    // 2 s plus tard, un fichier écrit, puis « Actualiser » : une autre lecture, sans jeton nouveau.
+    rerenderWith(repo([...before, f('tour.txt', 'untracked'), f('tmp/brouillon.txt')]), false, 1)
+    expect(within(row('tmp/brouillon.txt')).getByTestId('git-appeared')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(box('tmp/brouillon.txt').checked).toBe(false)
+    expect(box('tour.txt').checked).toBe(true)
   })
 
   it('tout coché, même à la main : « Tout décocher » (troisième revue, R2)', () => {

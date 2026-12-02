@@ -915,3 +915,58 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
   })
 })
+
+/**
+ * Quatrième revue de la fiche 312, R7 : seule la liste lue pour la fin du tour devient « vue » ;
+ * un fichier écrit après, lu par « Actualiser », est « apparu depuis » (E3).
+ */
+describe('vue Git : la liste de la fin du tour, et elle seule (fiche 312, R7)', () => {
+  const api = window.api
+  const listed = (...paths: string[]): GitChanges => ({
+    ...REPO,
+    files: paths.map((path) => ({ path, status: 'untracked', added: 1, removed: 0 }))
+  })
+  let next: GitChanges = listed('a.txt')
+  beforeEach(() => {
+    window.api = {
+      ...api,
+      changes: { git: vi.fn(async () => next), gitFile: vi.fn() },
+      settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+  })
+  afterEach(() => {
+    cleanup()
+    window.api = api
+  })
+
+  it('le tour fini : ses fichiers vus ; écrit après puis « Actualiser » : « apparu depuis »', async () => {
+    const tab = (agentStatus?: 'busy') => (
+      <Tooltip.Provider>
+        <ChangesTab
+          conversationId="c"
+          workspace="/depot"
+          items={[]}
+          {...(agentStatus ? { agentStatus } : {})}
+        />
+      </Tooltip.Provider>
+    )
+    const { rerender } = render(tab())
+    await screen.findByTestId('git-view')
+    rerender(tab('busy'))
+    // Les écritures du tour, lues à sa fin.
+    next = listed('a.txt', 'tour.txt')
+    rerender(tab())
+    await waitFor(() =>
+      expect(screen.getAllByTestId('changes-file').map((r) => r.dataset.path)).toContain('tour.txt')
+    )
+    expect(screen.queryByTestId('git-appeared')).toBeNull()
+    // Un fichier écrit après le tour, puis « Actualiser ».
+    next = listed('a.txt', 'tour.txt', 'brouillon.txt')
+    fireEvent.click(screen.getByRole('button', { name: t('changes.refresh') }))
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId('git-appeared').map((e) => e.closest('li')?.dataset.path)
+      ).toEqual(['brouillon.txt'])
+    )
+  })
+})

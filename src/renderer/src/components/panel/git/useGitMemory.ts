@@ -14,18 +14,17 @@ import { IDLE } from './usePush'
 /**
  * E3 (fiche 312) : les fichiers vus à l'ouverture, à chaque commit et à chaque « Défaire » (R3) ;
  * les autres sont « apparus depuis ». Troisième revue, R2 : pendant un tour de ce dossier, E1 bloque
- * le commit ; à sa fin, ce qui est listé est vu, et la première liste relue après la fin aussi (les
- * dernières écritures du tour). « Apparu depuis » reste ce qui arrive pendant la relecture, tour fini.
+ * le commit ; ce qui est listé pendant le tour et à sa fin est vu. Quatrième revue, R7 : après la
+ * fin, seule la liste lue *pour* la fin du tour de la conversation (`turnEndRead`, un jeton, pas
+ * une durée) est vue, avec les dernières écritures du tour ; toute autre lecture (« Actualiser »,
+ * plus tard) ne marque rien : un fichier écrit après le tour est « apparu depuis ».
  */
-export function useSeen(files: readonly GitFileChange[], running: boolean) {
+export function useSeen(files: readonly GitFileChange[], running: boolean, turnEndRead: number) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(files.map((f) => f.path)))
-  const [turn, setTurn] = useState({ running, after: false, list: files })
+  const [turn, setTurn] = useState({ running, token: turnEndRead })
   let absorb = running
-  if (turn.running !== running) {
-    setTurn({ running, after: !running, list: files })
-    absorb = true
-  } else if (turn.after && turn.list !== files) {
-    setTurn({ running, after: false, list: files })
+  if (turn.running !== running || turn.token !== turnEndRead) {
+    setTurn({ running, token: turnEndRead })
     absorb = true
   }
   const markSeen = (paths: readonly string[]) => setSeen((before) => new Set([...before, ...paths]))

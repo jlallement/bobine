@@ -26,8 +26,18 @@
   font-weight: 500;
 }
 
-.commit-chooser-head .grow {
-  flex: 1;
+/* Le compte et « Tout afficher » d'un tenant (quatrième revue de la fiche 312, R8) ; vraiment trop
+   étroit, « Tout afficher » passe entier à la ligne suivante. */
+.commit-chooser-head {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.commit-chooser-head > span,
+.commit-chooser-head > .link-button {
+  white-space: nowrap;
+}
+.commit-chooser-head > .link-button {
+  margin-left: auto;
 }
 
 .commit-chooser-list {

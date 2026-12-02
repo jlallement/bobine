@@ -44,6 +44,7 @@ export function GitView({
   worktree,
   dock: withDock,
   agentBusy,
+  turnEndRead = 0,
   handoff,
   onChanged,
   onChecked,
@@ -63,6 +64,8 @@ export function GitView({
   dock: boolean
   /** Le tour de la conversation elle-même (E1). */
   agentBusy: boolean
+  /** Jeton de la liste lue pour la fin du tour de la conversation (R7) : elle seule devient « vue ». */
+  turnEndRead?: number
   handoff: Handoff
   /** Après un commit, « Défaire », une poussée : le dépôt est à relire. */
   onChanged: () => void
@@ -126,7 +129,7 @@ export function GitView({
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
-  const { appeared, markSeen } = useSeen(files, !!turnName)
+  const { appeared, markSeen } = useSeen(files, !!turnName, turnEndRead)
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
   useStepFollowsRepo(repoAt, step, setStep)
