@@ -78,9 +78,12 @@ async function followed(ui) {
   await ui.send('/scenario fil-e-autorisation')
   await ui.waitFor(`!!${card}?.querySelector('button[data-kind=allow_once]')`)
   await ui.ev(`${ui.$('composer-input')}.focus()`)
-  await ui.press('Tab', 8)
-  await ui.waitFor(`!!document.activeElement?.closest('[data-testid=permission]')`)
-  await ui.press('Enter')
+  // ⇧⇥ jusqu'au bouton « Autoriser une fois » de la carte (un pli « Détails » peut venir avant).
+  const allow = `document.activeElement?.dataset.kind === 'allow_once' && !!document.activeElement.closest('[data-testid=permission]')`
+  for (let i = 0; i < 8 && !(await ui.ev(allow)); i++) await ui.press('Tab', 8)
+  check(await ui.ev(allow), 'carte au clavier : ⇧⇥ amène le focus sur « Autoriser une fois »')
+  // Entrée avec son caractère (`ui.enter`) : c'est lui qui active le bouton.
+  await ui.enter()
   await ui.waitFor(
     `!document.querySelector('[data-testid=permission] button[data-kind=allow_once]')`
   )

@@ -297,3 +297,8 @@ importante.
      hors du fil) dans le même fil ; la ligne finale des appels parallèles doit porter sa phrase
      (« 16 lectures · Je lis les deux fichiers du module 8. ») ; les retours de phrase ne sont
      comptés que pendant le tour.
+  Après la fusion d'`origin/1.4` (`ed2708e7` : fiche 318, découpe d'`agent-host.ts`), sans
+  conflit : `verify` vert ; e2e `fil-regroupe` et `fil-regroupe-50` verts en clair et en sombre,
+  sous le verrou le temps des suites. La variante clavier de `fil-regroupe-50` (focus amené par
+  ⇧⇥ sur « Autoriser une fois », Entrée avec son caractère) est rouge sur le build de `630460d0`
+  (7 relevés loin du bas) et verte sur la tête.
