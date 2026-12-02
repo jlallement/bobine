@@ -318,3 +318,23 @@ importante.
   `transcript-closing.ts`, `settleTranscript` toujours exporté par `transcript.ts`. `verify` vert
   (859 fichiers, 9573 essais) ; e2e `fil-regroupe`, `fil-regroupe-50`, `sommaire` verts en clair et
   en sombre, sous le verrou le temps des suites.
+- 2026-12-02 — **Chasse UX 1.4** (`~/Dev/bobine-oss-wt/chasse-1-4-ux.md`), après la fusion
+  d'`origin/1.4` (`f1d51651`, avance rapide). Captures avant (`f1d51651`) / après (`79b3073d`) en
+  clair, sombre et Aurore : `313-revue/chasse-ux/`.
+  - **F22** : la phrase courte (et la réflexion) qui précède le premier outil d'une série entre
+    dans son groupe ; elle ne double plus la ligne du groupe. Restent dehors comme avant : la
+    réponse, les questions, les textes longs ou de plusieurs phrases, la phrase avant une carte
+    d'autorisation ; sans second outil, pas de groupe et la phrase reste à sa place. Remplace
+    l'écart « narration avant le premier outil : dehors ». Essai rouge puis vert
+    (`tool-groups-narration.test.ts`) ; formes relevées et e2e mis à jour (`fil-regroupe` : un seul
+    message hors du groupe, 41 phrases au dépliage).
+  - **F23** : la commande en cours du groupe en cours n'est plus nommée sur sa ligne (« 4 commandes
+    — rg … ») : l'indicateur sous le fil (`WorkingIndicator`) la dit déjà. Un groupe plus ancien
+    qui a encore une commande en cours la nomme, avec le même séparateur « · » que la phrase.
+    Remplace le point 4 de la revue (« une commande en cours plus récente prend la ligne »). Essai
+    rouge puis vert (`Transcript.narration.test.tsx`).
+  - **F24** : pas dans la 313. Le bandeau « Fichier modifié depuis (ou supprimé) : non touché. »
+    est l'erreur d'annulation de la vue Modifications (`changes.revertFailed.conflict`,
+    `panel/useChangeActions.ts`, `ChangesTab`, fiche 320) : signalé au tech lead, non touché.
+  - **⌘F dans un groupe replié** : `fil-regroupe` cherche aussi la phrase d'ouverture, repliée
+    dans le groupe : le groupe s'ouvre, la phrase est surlignée.

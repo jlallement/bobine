@@ -97,6 +97,31 @@ async function search(ui) {
   await ui.shot('fil-regroupe-recherche')
   await ui.press('Escape')
   await ui.waitFor(`!${ui.$('find-bar')}`)
+  // Chasse UX : ⌘F dans un groupe replié, sur la phrase qui ouvre la série (entrée par F22).
+  await ui.ev(`(() => { ${GROUP}.querySelector('details').open = false; return true })()`)
+  const main2 = await mainProcess()
+  try {
+    await main2.evaluate(
+      `require('electron').BrowserWindow.getAllWindows()[0].webContents.send('app:command', 'find'); true`
+    )
+  } finally {
+    main2.close()
+  }
+  await ui.waitFor(`document.activeElement === ${ui.$('find-input')}`)
+  // La barre peut garder la recherche précédente : sélectionnée, elle est remplacée.
+  await ui.ev(`${ui.$('find-input')}.select()`)
+  await ui.type(M('Je fais le tour des modules'))
+  await ui.waitFor(`${GROUP}.querySelector('details').open`)
+  await ui.waitFor(`(${ui.$('find-count')}?.innerText ?? '') === '1 / 1'`)
+  check(
+    await ui.ev(
+      `(() => { const r = CSS.highlights.get('thread-find-current'); const range = r && [...r][0]; return !!range && !!range.startContainer.parentElement.closest('[data-testid=tool-group-narration]') })()`
+    ),
+    'recherche dans un groupe replié : la phrase d’ouverture trouvée, dans le groupe, surlignée'
+  )
+  await ui.shot('fil-regroupe-recherche-ouverture')
+  await ui.press('Escape')
+  await ui.waitFor(`!${ui.$('find-bar')}`)
 }
 
 /** Carte d'autorisation, question, texte long : dehors ; la commande autorisée reste seule. */
