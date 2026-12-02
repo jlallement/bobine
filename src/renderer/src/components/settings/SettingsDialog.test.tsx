@@ -286,6 +286,9 @@ describe('SettingsDialog — pages d’agent (fiches 054, 136)', () => {
       'OpenCode (Commande «\u00a0opencode\u00a0» introuvable.)'
     )
     expect(bob?.textContent).toContain('Installé · 2.0.6')
+    // Point neutre : le vert dirait « prêt », rien n'est vérifié (revue UI, chasse 1.4).
+    expect(bob?.querySelector('.status-dot.installed')).toBeTruthy()
+    expect(bob?.querySelector('.status-dot.ready')).toBeNull()
     fireEvent.click(bob as HTMLElement)
     const page = screen.getByTestId('settings-agent-page')
     expect(page.textContent).toContain('bob acp')

@@ -47,7 +47,8 @@ export function AgentStatus({
   }
   return profile.available ? (
     <>
-      <span className="status-dot ready" aria-hidden />
+      {/* Installé, rien de vérifié : point neutre ; le vert dit « prêt » (revue UI, chasse 1.4). */}
+      <span className="status-dot installed" aria-hidden />
       <span>{agentState(profile, t('settings.agents.ready')) + suffix}</span>
     </>
   ) : (
