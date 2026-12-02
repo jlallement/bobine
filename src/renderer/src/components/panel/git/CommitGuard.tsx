@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CommitCheck } from '@shared/commit-check'
 import type { EditorAction } from '../../../useEditor'
+import { isComposing } from '../../../ime'
 
 const names = (paths: readonly string[]) =>
   paths.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ')
@@ -149,7 +150,7 @@ export function MarkersConfirm({
       role="alert"
       data-testid="changes-commit-markers"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !isComposing(e)) {
           e.preventDefault()
           e.stopPropagation()
           onCancel()
