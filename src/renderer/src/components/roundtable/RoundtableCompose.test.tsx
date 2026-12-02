@@ -787,17 +787,17 @@ describe('barre de saisie repliée (GitHub, Linux à 760 px)', () => {
       globalThis.ResizeObserver = original
     }
   })
-  it('sans menu 📎 (pas de capture d’écran : Linux, Windows), le CSS le cache aussi au niveau 4', () => {
+  it('sans menu 📎 (pas de capture d’écran : Linux, Windows), le CSS le cache aussi dès le niveau 3', () => {
     // La règle ne dépend pas de `data-no-capture` : sans menu où passer, le bouton quitte la
     // barre (`/roundtable` reste), sinon le modèle est tronqué à 760 px (GitHub, Linux).
     expect(styles).toMatch(
-      /(^|\n)\.composer-bar:is\(\[data-fold='4'\], \[data-fold='5'\]\) > \.roundtable-toggle-slot \{\s*display: none;/
+      /(^|\n)\.composer-bar:is\(\[data-fold='3'\], \[data-fold='4'\], \[data-fold='5'\]\) > \.roundtable-toggle-slot \{\s*display: none;/
     )
   })
 
-  it('le CSS cache le bouton à sa place aux niveaux 4 et 5, comme les réglages de la session', () => {
+  it('le CSS cache le bouton à sa place aux niveaux 3 à 5, comme les réglages de la session', () => {
     expect(styles).toMatch(
-      /:is\(\[data-fold='4'\], \[data-fold='5'\]\)\s*>\s*\.roundtable-toggle-slot\s*\{\s*display: none;/
+      /:is\(\[data-fold='3'\], \[data-fold='4'\], \[data-fold='5'\]\)\s*>\s*\.roundtable-toggle-slot\s*\{\s*display: none;/
     )
   })
 })

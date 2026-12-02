@@ -259,8 +259,8 @@ export async function composerSuite(scheme) {
       await ui.viewport(760)
       bar = await ui.ev(barState)
       check(
-        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold === 4 : true),
-        `760 px : rien de tronqué, sauf le modèle une fois tout replié (${Math.round(bar.model)} px)`
+        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold >= 3 : true),
+        `760 px : rien de tronqué, sauf le modèle une fois les réglages repliés (${Math.round(bar.model)} px)`
       )
       await ui.shot('composer-5-barre-760')
       // 📎 replié : un menu avec la capture d'écran, là où la plateforme la permet (capacité
@@ -278,12 +278,17 @@ export async function composerSuite(scheme) {
       await ui.click(ui.$('control-mode-plan'))
       await ui.waitFor(`${ui.$('mode-chip')}.dataset.plan === 'true'`)
 
-      // Plus étroit encore : le mode garde son icône, les réglages de la session passent sous 📎
-      // (fiche 276, T10), puis seulement le modèle se tronque, l'agent en dernier.
+      // Plus étroit encore : les réglages de la session passent sous 📎 (fiche 276, T10), le
+      // modèle cède jusqu'à 110 px, puis seulement le mode garde son icône (chasse 1.4, n° 9) ;
+      // l'agent en dernier.
       await ui.viewport(640)
       bar = await ui.ev(barState)
+      check(
+        bar.modeLabel || bar.fold === 4,
+        `640 px : le nom du mode reste tant que le modèle peut céder (niveau ${bar.fold})`
+      )
       // Sans capture d'écran, 📎 reste un bouton simple : les réglages gardent leur bouton.
-      if (bar.fold === 4 && FEATURES.screenCapture) {
+      if (bar.fold >= 3 && FEATURES.screenCapture) {
         await ui.click(ui.$('attach'))
         await ui.waitFor(`!!${ui.$('session-settings-item')}`)
         await ui.shot('composer-7b-reglages-sous-trombone')

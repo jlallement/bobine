@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_FOLD, OPTIONS_FOLD, WRAPPED, fitFold, squeeze } from './useBarFold'
+import { MAX_FOLD, MODE_FOLD, OPTIONS_FOLD, WRAPPED, fitFold, foldFits, squeeze } from './useBarFold'
 
 describe('repli de la barre de saisie (fiche 092)', () => {
   it('premier niveau auquel la barre tient', () => {
@@ -21,9 +21,20 @@ describe('repli de la barre de saisie (fiche 092)', () => {
   })
 
   it('les réglages de la session passent sous 📎 avant que le modèle ne cède (fiche 276, T10)', () => {
-    // Le modèle ne se tronque qu'au dernier niveau (`squeeze`), celui des réglages repliés.
-    expect(OPTIONS_FOLD).toBe(MAX_FOLD)
-    expect(fitFold((level) => level >= OPTIONS_FOLD)).toBe(OPTIONS_FOLD)
+    // Le modèle ne cède qu'à partir du niveau des réglages repliés.
+    expect(foldFits(OPTIONS_FOLD - 1, 30, 200)).toBe(false)
+    expect(foldFits(OPTIONS_FOLD, 30, 200)).toBe(true)
+    expect(fitFold((level) => foldFits(level, 30, 200))).toBe(OPTIONS_FOLD)
+  })
+
+  it('le mode garde son nom tant que le modèle peut céder jusqu’à 110 px (chasse 1.4, n° 9)', () => {
+    expect(MODE_FOLD).toBeGreaterThan(OPTIONS_FOLD)
+    expect(MODE_FOLD).toBe(MAX_FOLD)
+    // Modèle de 200 px : 90 px à céder ; au-delà seulement, le mode passe à son icône.
+    expect(fitFold((level) => foldFits(level, 90, 200))).toBe(OPTIONS_FOLD)
+    expect(fitFold((level) => foldFits(level, 91, 200))).toBe(MODE_FOLD)
+    // Modèle déjà court (90 px) : rien à céder.
+    expect(fitFold((level) => foldFits(level, 1, 90))).toBe(MODE_FOLD)
   })
 
   const agent = { width: 120, label: 82 }

@@ -100,14 +100,22 @@ describe('feuille de style de la zone de saisie', () => {
     b.remove()
   })
 
-  it('niveau 3 (≈ 640 px) : mode en icône, anneau seul, envoi visible (composer n° 24)', () => {
+  it('niveau 3 : réglages sous 📎, anneau seul, le mode garde son nom (chasse 1.4, n° 9)', () => {
     const b = bar(3)
+    expect(b.shown('.mode-chip .chip-label')).toBe(true)
+    expect(b.shown('.usage-percent')).toBe(false)
+    expect(b.shown('.session-settings-slot')).toBe(false)
+    expect(b.shown('.send-button')).toBe(true)
+    b.remove()
+  })
+
+  it('niveau 4 (≈ 640 px) : mode en icône, anneau seul, envoi visible (composer n° 24)', () => {
+    const b = bar(4)
     expect(b.shown('.mode-chip .chip-label')).toBe(false)
     expect(b.shown('.mode-chip svg')).toBe(true)
     expect(b.shown('.usage-percent')).toBe(false)
     expect(b.shown('.usage-chip svg')).toBe(true)
     expect(b.shown('.send-button')).toBe(true)
-    expect(b.shown('.session-settings-slot')).toBe(true)
     b.remove()
   })
 })
