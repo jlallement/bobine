@@ -92,7 +92,8 @@ export function ComposerBar(props: Props) {
       : t('composer.send.now')
   const [bar, fold] = useBarFold()
   // Agent qui démarre (ou pas encore d'état) : la place de ses puces est gardée (fiche 185, F11).
-  const reserved = useReservedWidths(props.profileId, props.pending || status === 'starting')
+  const starting = props.pending || status === 'starting'
+  const reserved = useReservedWidths(props.profileId, starting)
   useRememberChipWidths(
     bar,
     props.profileId,
@@ -104,7 +105,7 @@ export function ComposerBar(props: Props) {
   // Grisé pendant le démarrage, avec sa raison (relecture I6).
   const startingReason = t('composer.startingReason')
   const sessionSettings = (asSub: boolean) =>
-    status === 'starting' && !asSub ? (
+    starting && !asSub ? (
       <StartingSettingsButton label={t('sessionSettings.label')} reason={startingReason} />
     ) : (
       <SessionSettingsMenu
