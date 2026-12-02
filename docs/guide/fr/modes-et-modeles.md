@@ -88,4 +88,4 @@ l'échange précédent part en texte avec votre prochain message, pas avant. L'a
 plus rien ; sa session reste chez lui.
 
 Sous **Nouvelle conversation avec**, le même menu ouvre plutôt une nouvelle conversation. Depuis
-une conversation en worktree, elle s'ouvre dans le dossier principal du dépôt, pas dans le worktree.
+une conversation en worktree, elle s'ouvre dans le dossier principal du dépôt, pas dans le worktree (seul un brouillon y reste).

@@ -87,4 +87,4 @@ and the earlier exchange is sent as text with your next message, not before. The
 receives nothing more; its session stays on its side.
 
 Under **New conversation with**, the same menu opens a new conversation instead. From a
-conversation in a worktree, it opens in the repository’s main folder, not in the worktree.
+conversation in a worktree, it opens in the repository’s main folder, not in the worktree (only a draft stays there).
