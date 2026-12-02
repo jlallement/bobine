@@ -110,7 +110,7 @@ function setup(
       : {})
   } as unknown as Window['api']
   const onChanged = vi.fn()
-  const view = (git: GitChanges, busy = !!options.agentBusy, turnEnd = 0) => (
+  const view = (git: GitChanges, busy = !!options.agentBusy, turnEnd = 0, refreshSeq = 0) => (
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
@@ -124,6 +124,7 @@ function setup(
         dock
         agentBusy={busy}
         turnEndRead={turnEnd}
+        refreshSeq={refreshSeq}
         handoff={{ editor: options.editor ?? null, onShowTerminal: vi.fn() }}
         onChanged={onChanged}
         empty={<p data-testid="empty">vide</p>}
@@ -141,8 +142,8 @@ function setup(
     onChanged,
     moveTo,
     setPrefs: (p: NonNullable<typeof options.prefs>) => act(() => prefsChanged?.(asSettings(p))),
-    rerenderWith: (git: GitChanges, busy?: boolean, turnEnd?: number) =>
-      utils.rerender(view(git, busy, turnEnd))
+    rerenderWith: (git: GitChanges, busy?: boolean, turnEnd?: number, refreshSeq?: number) =>
+      utils.rerender(view(git, busy, turnEnd, refreshSeq))
   }
 }
 
@@ -983,6 +984,37 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(screen.queryByTestId('changes-push-button')).toBeNull()
     expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('config')
     expect(screen.getByTestId('changes-push-copy').textContent).toBe(` Copier ${command}`)
+  })
+
+  it('« Actualiser » et le retour sur la fenêtre relisent l’état de poussée (septième revue, C5)', async () => {
+    const git = repo([])
+    const { moveTo, rerenderWith, pushState } = setup({
+      git,
+      push: {
+        ...untracked,
+        redirected: true,
+        configPush: {
+          command: 'git push -u -- origin x:x',
+          unsafe: true,
+          key: 'remote.origin.push'
+        }
+      }
+    })
+    await waitFor(() => screen.getByTestId('changes-push-manual'))
+    // `git config --unset remote.origin.push` au terminal : la liste des fichiers ne change pas.
+    moveTo(untracked)
+    rerenderWith(git, false, 0, 0)
+    expect(screen.getByTestId('changes-push-manual')).toBeTruthy()
+    rerenderWith(git, false, 0, 1)
+    await waitFor(() => screen.getByTestId('changes-publish'))
+    // Le retour sur la fenêtre relit aussi.
+    const reads = pushState.mock.calls.length
+    moveTo({ ...untracked, remotes: [] })
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(screen.queryByTestId('changes-publish')).toBeNull())
+    expect(pushState.mock.calls.length).toBe(reads + 1)
   })
 
   it('aucun distant : rien', async () => {

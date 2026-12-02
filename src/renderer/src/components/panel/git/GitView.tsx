@@ -45,6 +45,7 @@ export function GitView({
   dock: withDock,
   agentBusy,
   turnEndRead = 0,
+  refreshSeq = 0,
   handoff,
   onChanged,
   onChecked,
@@ -66,6 +67,8 @@ export function GitView({
   agentBusy: boolean
   /** Jeton de la liste lue pour la fin du tour de la conversation (R7) : elle seule devient « vue ». */
   turnEndRead?: number
+  /** Compteur d'« Actualiser » : l'état de poussée est relu aussi (septième revue, C5). */
+  refreshSeq?: number
   handoff: Handoff
   /** Après un commit, « Défaire », une poussée : le dépôt est à relire. */
   onChanged: () => void
@@ -122,7 +125,7 @@ export function GitView({
   } = usePush(
     conversationId,
     !worktree && withDock,
-    `${git.branch}|${git.total}|${filesKey}|${agentBusy}`
+    `${git.branch}|${git.total}|${filesKey}|${agentBusy}|${refreshSeq}`
   )
 
   // E1 : un tour écrit dans ce dossier (la conversation, ou une autre du même dépôt).

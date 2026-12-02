@@ -352,9 +352,8 @@ ADR, CHANGELOG.
     après `/` et `:` (`<wbr>`), jamais tronquée. Vu à 339 et 459 px, en français et en anglais.
   - H2 : la phrase nomme la clé en cause, en code (`remote.origin.push`, `remote.pushDefault`,
     `branch.<b>.pushRemote`, transmise par le main), et raccourcit.
-  - Vu en passant, non corrigé : « Actualiser » ne relit pas l'état de poussée quand la liste des
-    fichiers ne change pas (configuration du distant changée au terminal) ; il faut un geste ou un
-    rechargement.
+  - Vu en passant : « Actualiser » ne relisait pas l'état de poussée quand la liste des fichiers ne
+    change pas (corrigé à la septième revue, C5).
 - 2026-12-02, attaque adversariale des poussées (revue v5, `4463c6d6`) : aucune perte ni action
   distante destructrice (43 cas hostiles, trois situations, invariant sur deux distants). Trois
   retouches faibles :
@@ -366,6 +365,9 @@ ADR, CHANGELOG.
     suppression automatiques côté serveur) ne partent pas.
   - Essais : R1 à R3 dans `folder-push-hostile.test.ts` (rouges avant) ; l'essai de l'attaque
     repris tel quel (`folder-push-attack.test.ts`, 43 cas).
+- 2026-12-02, septième revue (en direct, `3a89d9a0`) : H1, H2 et la poussée redirigée validés.
+  C5 : « Actualiser » (compteur passé à la vue) et le retour sur la fenêtre relisent aussi l'état
+  de poussée ; une configuration corrigée au terminal est vue sans geste. Essai rouge avant.
 
 ### Écarts au plan et aux maquettes
 

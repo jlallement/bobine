@@ -8,8 +8,8 @@ export const IDLE: PushStep = { status: 'idle' }
 /**
  * « Pousser » et « Publier » de la vue Git (fiche 312, ADR-0081) : l'état de la branche, relu avec
  * une génération (une réponse plus ancienne n'écrase jamais une plus récente, revue B, 11), et le
- * dernier geste. `key` : ce qui, en changeant, fait relire (liste, branche, début ou fin de tour),
- * pas chaque relecture de la liste pendant un tour.
+ * dernier geste. `key` : ce qui, en changeant, fait relire (liste, branche, début ou fin de tour,
+ * « Actualiser »), pas chaque relecture de la liste pendant un tour ; le retour sur la fenêtre aussi.
  */
 export function usePush(conversationId: string, enabled: boolean, key: string) {
   const [pushState, setPushState] = useState<PushState | null>(null)
@@ -30,6 +30,11 @@ export function usePush(conversationId: string, enabled: boolean, key: string) {
       .catch(() => keep(null))
   }, [conversationId, enabled])
   useEffect(() => readPush(), [readPush, key])
+  // Retour sur la fenêtre : la configuration a pu changer au terminal (septième revue, C5).
+  useEffect(() => {
+    window.addEventListener('focus', readPush)
+    return () => window.removeEventListener('focus', readPush)
+  }, [readPush])
 
   /** Pousse (ou publie) ; `onPushed` après un succès. Ne lève jamais. */
   const push = async (publish: boolean, confirmed: boolean, onPushed: () => void) => {
