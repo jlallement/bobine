@@ -257,18 +257,14 @@ export async function composerSuite(scheme) {
       check(!bar.modelCut && !bar.agentCut && !bar.othersCut, '… et aucun nom tronqué')
       await ui.shot('composer-4-barre-large')
 
-      // Demi-écran : repli, sans rien tronquer. La barre se mesure deux fois (largeur, puis rendu
-      // de React) : on attend qu'elle soit posée.
+      // Demi-écran : repli, sans rien tronquer.
       await ui.viewport(760)
-      await ui
-        .waitFor(
-          `(() => { const b = ${barState}; return !b.modelCut || b.fold.includes('mode') })()`,
-          3000
-        )
-        .catch(() => {})
       bar = await ui.ev(barState)
       check(
-        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold.includes('mode') : true),
+        // Agent en icône : son nom est caché exprès (lu par les lecteurs d'écran), pas coupé.
+        (!bar.agentCut || bar.agentIcon) &&
+          !bar.othersCut &&
+          (bar.modelCut ? bar.fold.includes('mode') : true),
         `760 px : rien de tronqué, sauf le modèle une fois tout replié (${Math.round(bar.model)} px)`
       )
       // Rien de replié s'il reste la place (revue UI de la chasse 1.4, n° 9) : moins de place libre
