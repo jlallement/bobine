@@ -519,6 +519,14 @@ ADR, CHANGELOG.
   d'écran entend « Retirée, ligne 141 : ». Essai de coût en opérations (10 000 lignes) et essai de
   cascade (`diff-compact-css.test.ts`).
 
+- 2026-12-02, revue de l'utilisateur sur l'avertissement des marqueurs (« des écrans simples, pas
+  des usines ») : une phrase sur une ligne (« NOTES.md (ligne 3) : marqueurs de conflit. »),
+  « Annuler » et « Committer quand même » en vrais boutons `btn small` de même hauteur, à droite,
+  aucun plein (contour ambré pour l'action risquée) ; HEAD détachée de même. Un seul avis à la fois
+  au-dessus de « Committer » : conflit, marqueurs, HEAD détachée, blocage, secret, message retouché,
+  ligne de l'agent. Sous la ligne collée d'un fichier déplié, le chemin tient sur une ligne, coupé
+  au milieu.
+
 ### Écarts au plan et aux maquettes
 
 - **Gestes groupés** (revue B, 4) : « Tout cocher », ⌘A, la case de section et « cocher les N »
