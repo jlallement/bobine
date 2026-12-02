@@ -57,7 +57,7 @@ export function NoticeModelRetry({ text }: { text: string | undefined }) {
   const model = controls?.model
   const others = model?.control.options.some((o) => o.value !== model.control.currentValue)
   return (
-    <>
+    <span className="notice-actions">
       {model && others && !controls.busy && (
         <ModelPickButton
           control={model.control}
@@ -70,6 +70,6 @@ export function NoticeModelRetry({ text }: { text: string | undefined }) {
         </ModelPickButton>
       )}
       {text !== undefined && <NoticeRetry text={text} />}
-    </>
+    </span>
   )
 }

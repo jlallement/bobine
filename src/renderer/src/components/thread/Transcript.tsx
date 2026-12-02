@@ -859,7 +859,7 @@ const Item = memo(function Item({
               <span>{text}</span>
             </div>
           ) : (
-            <span>
+            <span className="notice-text">
               {text}
               {item.link && <NoticeLink link={item.link} />}
             </span>
