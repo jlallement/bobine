@@ -612,6 +612,8 @@ export type FrResources = {
     readonly costPartialTip_one: 'Sans le coût de {{count}} travail'
     readonly costPartialTip_other: 'Sans le coût de {{count}} travaux'
     readonly costPartialTip_many: 'Sans le coût de {{count}} travaux'
+    readonly asideCost: 'dont messages de commit et apartés'
+    readonly asideOnlyTip: 'Coût d’une rédaction à côté de la conversation (message de commit, aparté) : aucun message encore.'
   }
   readonly elicitation: {
     readonly decline: 'Refuser'

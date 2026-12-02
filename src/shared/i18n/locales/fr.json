@@ -616,7 +616,9 @@
     "costPartial": "{{cost}} + coût inconnu",
     "costPartialTip_one": "Sans le coût de {{count}} travail",
     "costPartialTip_other": "Sans le coût de {{count}} travaux",
-    "costPartialTip_many": "Sans le coût de {{count}} travaux"
+    "costPartialTip_many": "Sans le coût de {{count}} travaux",
+    "asideCost": "dont messages de commit et apartés",
+    "asideOnlyTip": "Coût d’une rédaction à côté de la conversation (message de commit, aparté) : aucun message encore."
   },
   "elicitation": {
     "decline": "Refuser",

@@ -565,7 +565,9 @@
     "capTokensValue": "{{tokens}} tokens, cache included",
     "costPartial": "{{cost}} + cost unknown",
     "costPartialTip_one": "Without the cost of {{count}} task",
-    "costPartialTip_other": "Without the cost of {{count}} tasks"
+    "costPartialTip_other": "Without the cost of {{count}} tasks",
+    "asideCost": "of which commit messages and asides",
+    "asideOnlyTip": "Cost of drafting beside the conversation (commit message, aside): no message yet."
   },
   "elicitation": {
     "decline": "Decline",
