@@ -170,3 +170,17 @@ place. Aucun changement de comportement.
   (`TIMEOUTS.sessionDeleteMs`, `agent-host-options.ts`) : le journal est corrigé. Les 20 s qui
   restent sont la borne d'ensemble d'une suppression de conversation
   (`AGENT_DELETE_TIMEOUT_MS`), pas le délai de `session/delete`. Documentation seulement.
+
+- **2026-12-02** — Chasse technique de la 1.4 (majeur), plafond de coût : la consommation qui
+  franchit le plafond arrive souvent juste avant la fin du tour (`usage_update` puis `turn-end`,
+  agent factice et OpenCode). Le gardien demandait l'interruption trop tard, le tour finissait
+  normalement, et la carte disait pourtant « Bobine a interrompu la réponse » ; une tâche
+  planifiée était « Arrêtée au plafond ». `CostCapGuard` ne marque `interrupted` que pour un tour
+  vraiment arrêté (`stopReason` `cancelled`, erreur, agent arrêté) ; sinon la carte
+  `turnGuards.cap.ended`, et « Continuer » relève le plafond sans renvoyer « Continue ». Le
+  planificateur ne note « Arrêtée au plafond » que pour une carte `interrupted`. Essais rouges
+  puis verts : `cost-cap-turn-end.test.ts` (`streaming-texte`, `fil-long`, plafond de 0,01 $),
+  `scheduler.test.ts` (carte avant ou après la fin du tour) ; l'interruption en plein tour
+  (`cout-qui-monte`, `cost-cap.test.ts`, e2e `scheduled`) et les réponses tardives au plafond
+  (`cost-cap-late-answer.test.ts`) inchangées et vertes. E2e `pendant-tour` : étape « 3 bis »,
+  capture `chasse-plafond-depasse-fin-de-tour`.

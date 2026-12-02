@@ -209,3 +209,7 @@ Aucune nouvelle dépendance.
   (lecture ouverte pendant l'écriture du tour suivant : en mode journal, l'écriture attend 5 s
   puis échoue, `database is locked` ; en WAL, immédiate). Pas de ligne au CHANGELOG (rien de
   visible).
+
+- 2026-12-02 — Chasse technique de la 1.4 : un tour dont la dernière consommation franchit le
+  plafond mais qui finit normalement (l'annulation arrive trop tard) n'est plus dit
+  « interrompu » : carte `turnGuards.cap.ended`. Détail dans la fiche 317.

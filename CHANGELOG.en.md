@@ -29,6 +29,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
 - No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
 - Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
+- With a cost cap, a response that ran to completion is no longer called “interrupted” when its last usage pushes past the cap: the card only says the conversation went over its cap, and a scheduled task that ended this way is “Finished”, not “Stopped at the cap”.
 
 ### Security
 
