@@ -24,8 +24,8 @@ const noteText = (ui) => ui.ev(`${ui.$('worktree-note')}.innerText.replace(/\\s+
 
 /**
  * « Ouvrir une MR » sur un GitLab auto-hébergé (fiche 189) avec un faux `glab` (`BOBINE_GLAB`,
- * jamais GitLab) : le dépôt distant a une URL GitLab, et ses poussées vont dans un dépôt nu local
- * (`remote.origin.pushurl`). `glab` pas connecté (bouton désactivé, la commande à lancer dite),
+ * jamais GitLab) : le dépôt distant a une URL GitLab (SSH), et un faux `ssh` le sert depuis un dépôt nu
+ * local. `glab` pas connecté (bouton désactivé, la commande à lancer dite),
  * puis connecté : « Ouvrir une MR », lien de la MR, commit fait dans un terminal, « Pousser vers la
  * MR » (MR existante retrouvée), hôte injoignable (message clair), puis forge inconnue.
  */
@@ -46,8 +46,17 @@ export async function gitlabSuite(scheme) {
   git('config', 'user.name', 'e2e')
   git('config', 'user.email', 'e2e@example.invalid')
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: remote })
-  git('remote', 'add', 'origin', `https://${HOST}/demo/app.git`)
-  git('config', 'remote.origin.pushurl', remote)
+  // Fiche 316 : Bobine refuse une poussée détournée (`pushurl`, `insteadOf`) ; le dépôt distant
+  // garde donc une seule adresse, GitLab, en SSH, et un faux `ssh` (`core.sshCommand`, jamais le
+  // vrai) sert le dépôt nu local.
+  const ssh = join(fake, 'ssh')
+  writeFileSync(
+    ssh,
+    `#!/bin/sh\nfor last; do :; done\ncase "$last" in\n  git-receive-pack*) exec git-receive-pack "${remote}" ;;\n  git-upload-pack*) exec git-upload-pack "${remote}" ;;\nesac\nexit 1\n`
+  )
+  chmodSync(ssh, 0o755)
+  git('remote', 'add', 'origin', `ssh://git@${HOST}/demo/app.git`)
+  git('config', 'core.sshCommand', ssh)
   git('push', '-q', 'origin', 'main')
 
   const stateFile = join(fake, 'state.json')
