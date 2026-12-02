@@ -145,6 +145,27 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
   `agent-host-session-requests.ts` et `agent-host-incoming.ts`) : la découpe de 1.4 remplace la
   mienne (`session-requests.ts`, supprimé) ; les lignes de la fiche 314 dans `agent-host.ts`
   (relevés, `assertChosen`, file retenue, réponse tardive) sont reportées telles quelles.
+- 2026-12-02 : chasse technique de la 1.4, **M1** : le message refusé au tour faute de connexion
+  (D10), renvoyé à la réouverture de la session (`applySession` puis `resendBlocked`), partait sans
+  regarder le modèle, alors que `prompt`, `sendNow`, `flushQueue` et `flushLateAnswer` le
+  vérifient. Si la session rouverte annonce un modèle absent de ses options, le message est
+  désormais retenu (`turnAuth.expect`, `TurnAuth.waiting`) et l'hôte passe à « prêt » : la puce
+  « Modèle à choisir » s'ouvre, tout autre message est refusé, et dès qu'un modèle est choisi (par
+  l'utilisateur ou par l'agent, `modelChosen`) le message retenu part une fois, avant la file.
+  Scénario `modele-absent-apres-connexion` (option `models.afterLogin` de l'agent factice : le
+  modèle de la session rouverte après la connexion). Essai
+  `agent-host-model-missing-resend.test.ts`, rouge sur `f1d51651` (le message partait pendant la
+  réouverture, l'hôte était « occupé ») puis vert ; le cas sans modèle absent repart comme avant.
+- 2026-12-02 : contre-revue de la chasse 1.4, réserve de M1 : le message retenu ne vivait que
+  dans `turnAuth`. « Relancer » (`Manager.restart`) le passe désormais au nouvel hôte
+  (`takeHeldTurn`, `restoreHeldTurn`) : renvoyé à l'ouverture de la session, ou retenu encore si
+  le modèle reste à choisir. Le message garde ses blocs d'origine (contexte, pièces jointes) et
+  n'apparaît pas deux fois dans le fil, ce qu'une remise en file (`takeQueued`, texte seul)
+  n'aurait pas permis. `restartable` (relance automatique, fiche 296) refuse tant qu'il attend.
+  Le scénario `modele-absent-apres-connexion` propose après la connexion un seul modèle
+  (`afterLoginOptions`) : celui de la conversation n'y est plus, l'app ne peut pas le remettre.
+  Essai `agent-host-model-missing-resend.test.ts` (« Relancer »), rouge sur `204e8958` pour
+  `restartable` puis pour la perte du message, vert ensuite.
 - 2026-12-02 : chasse de la 1.4, deux défauts de l'avis de modèle, corrigés sur `1.4-314-fix` :
   - **texte faux** : l'avis d'un modèle retenu plus proposé (fiche 266) disait « Changez le modèle
     par défaut dans Réglages › Agents », réglage qui n'existe pas (le « défaut » est le dernier

@@ -106,6 +106,7 @@ import type {
   BranchPreview,
   NewConversationDefaults,
   ControlValue,
+  SetControlOptions,
   ConversationEvent,
   CostCapAnswer,
   ElicitationAnswer,
@@ -468,7 +469,7 @@ export interface IpcInvokeContract
   'workspace:openTerminal': { args: [id: string]; result: undefined }
   /** Change un réglage de session (mode, modèle…) ; mémorisé pour le profil. */
   'agent:setControl': {
-    args: [id: string, controlId: string, value: ControlValue]
+    args: [id: string, controlId: string, value: ControlValue, options?: SetControlOptions]
     result: undefined
   }
   /**

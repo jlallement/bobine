@@ -23,6 +23,7 @@ import {
   documentsFingerprint,
   eraseDiscussionFolder,
   folderPlan,
+  inheritedFolder,
   listDocuments,
   openDocument,
   sameDraft,
@@ -53,6 +54,19 @@ describe('espace Discussion (fiche 224)', () => {
       true
     )
     expect(sameDraft({ ...active, profileId: 'bob' }, 'bob', plan)).toBe(false)
+  })
+
+  it('« Nouvelle conversation » depuis une conversation en worktree (fille) : le dossier du projet', () => {
+    const projet = folder()
+    mkdirSync(join(projet, 'web'))
+    const path = '/projet/.worktrees/20261202-0757-eae9'
+    const worktree = { root: projet, path, branch: 'bobine/20261202-0757-eae9', base: 'daccc2c' }
+    const fille = { workspace: join(path, 'web'), worktree }
+    // Réglage « Dossier : Comme maintenant » : le dépôt principal, même sous-dossier.
+    expect(folderPlan({}, fille, {}, []).wanted).toBe(join(projet, 'web'))
+    expect(inheritedFolder(fille, {}, true)).toBe(join(projet, 'web'))
+    // Agent changé sur un brouillon en worktree : il y reste (pas une nouvelle conversation).
+    expect(folderPlan({ profileId: 'bob' }, fille, {}, []).wanted).toBe(fille.workspace)
   })
 
   it('identifiant de discussion sûr exigé', () => {

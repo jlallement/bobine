@@ -30,6 +30,13 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
 - A remembered model the agent no longer offers: the notice no longer points to a “default model” setting that doesn’t exist; its “Choose another model” button (“Choose a model” when none is in use) opens the message box’s model picker. Only one button at a time, on the latest notice; once a model is chosen, the notice stays, closed by “Model chosen: …”. A conversation that only holds notices keeps its welcome page (suggestions, drop zone): the notices show above the message box, without moving anything.
 - Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
+- “New conversation” opened from a delegated task starts in the project folder, no longer in the task’s worktree or on its branch. A Bobine instruction held at the cost cap is no longer shown as “your message”: “Bobine is waking the agent: all tasks have replied.”
+- Replies to read stay marked after Bobine restarts; Settings › Agents says “Installed”, or “Sign-in required” when the agent waits for its sign-in, instead of “Ready”.
+- An agent error is explained, with “Try again”; a used-up budget or quota says what to do. “Writing…” no longer stays on when nothing arrives, and an agent stopped with Stop is “Stopped”, not “crashed”, with no red notice or error mark. After Stop, the plan step is no longer “in progress”.
+- The input bar no longer folds anything while there is room, and cuts the model name last; while the agent starts, it shows the last mode and model, greyed. A silent agent says “Nothing from the agent for 1m”. While the agent starts, the greyed mode, model and settings say why. A used-up budget offers “Choose another model” and “Try again”. A branch stands out from its conversation in the sidebar and the header; when the header runs out of room it keeps only “branch”, with its origin in the tooltip.
+- Small details: the message editor takes the height of its text, agent forms have clear buttons and consistent error messages, a single “Copy to another agent” button for an MCP server, a new terminal opens at the right size (no repeated prompt), no lone “·” at the end of a line in the tip, no real first name as an example, no duplicate “New role” in the `@` menu; the unit shows in the cost cap fields; “Starting…” while a conversation opens; My activity, scheduled tasks and `/context` say what they show.
+- With a cost cap, a response that ran to completion is no longer called “interrupted” when its last usage pushes past the cap: the card only says the conversation went over its cap, and a scheduled task that ended this way is “Finished”, not “Stopped at the cap”.
+- OpenCode: a subagent working in its own worktree no longer stays “running” forever (nor the conversation “Still working…”); if Bobine really can’t follow it any more, its card says “failed” with “View its work”. A model OpenCode reports as unavailable (“Model is unavailable”) opens the “Choose another model” card instead of a raw error; on the free-quota card, the “run them again?” question is no longer asked twice, the model chips (composer and Session tab) stay usable, and Changes no longer says the agent is still writing. Choosing a model on that card no longer resends anything for you: the card says “Model chosen”, “Try again” resends your message with it, or you write a new message; only an unavailable model, before any tool ran, is resent right away, and the thread says so. A turn’s summary counts the work of its background subagents, and Session › Running says “failed” when following them failed.
 
 ### Security
 
@@ -43,6 +50,11 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
   command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
   starts, even if already approved.
+- Commands “denied everywhere” no longer get through after an escaped quote inside `$'…'` (for
+  example `git commit -m $'don\'t' && git push --force`) or inside `<<<"$(…)"`, nor behind
+  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
+  `nix-shell --run`, `dtrace -c`, `launchctl asuser` or `ssh-agent`. zsh constructs that run code
+  (`*(e:…:)`, `${(e)…}`) are asked every time.
 
 ## 1.3.0 — December 1, 2026
 

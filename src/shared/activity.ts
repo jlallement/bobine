@@ -15,6 +15,25 @@ export type Activity =
   | { kind: 'question' }
   /** Tour fini, l'agent travaille encore (fiche 255). */
   | { kind: 'background' }
+  /**
+   * Texte commencé, mais plus rien n'arrive depuis `quietMs` : il n'« écrit » plus (chasse 1.4).
+   */
+  | { kind: 'quiet'; quietMs: number }
+
+/** Sans nouveau texte depuis ce délai, « Écrit… » devient « Réponse en cours » (chasse 1.4, n° 13). */
+export const WRITING_QUIET_MS = 8_000
+/** Au-delà, l'indicateur dit ce qui est vrai : « Rien reçu de l'agent depuis 1 min ». */
+export const NOTHING_SINCE_MS = 60_000
+
+/**
+ * « Écrit… » seulement pendant que le texte arrive : `quietMs`, le temps depuis le dernier
+ * changement du fil ; au-delà de `WRITING_QUIET_MS`, l'agent ne dit pas ce qu'il fait.
+ */
+export function settledActivity(activity: Activity, quietMs: number): Activity {
+  return activity.kind === 'writing' && quietMs >= WRITING_QUIET_MS
+    ? { kind: 'quiet', quietMs }
+    : activity
+}
 
 /**
  * L'étape en cours du tour (fiche 128) : le dernier élément d'activité (texte, réflexion, outil),
@@ -98,7 +117,29 @@ export function activityLabel(activity: Activity): string {
       return t('activity.question')
     case 'background':
       return t('activity.background')
+    case 'quiet':
+      return quietLabel(activity.quietMs)
   }
+}
+
+/** Agent silencieux depuis `quietMs` : « Réponse en cours », puis ce qui est vrai (chasse 1.4). */
+export function quietLabel(quietMs: number): string {
+  return quietMs >= NOTHING_SINCE_MS
+    ? t('activity.nothingSince', { elapsed: silenceDuration(quietMs) })
+    : t('activity.silent')
+}
+
+/**
+ * Durée d'un silence, avec les unités du pied du tour (`transcript.duration`, relecture I12) mais à
+ * la minute près : le texte est dans une région annoncée, pas une seconde de plus à chaque fois.
+ */
+function silenceDuration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 60) return t('transcript.duration.minutesOnly', { minutes })
+  return t('transcript.duration.hours', {
+    hours: Math.floor(minutes / 60),
+    minutes: String(minutes % 60).padStart(2, '0')
+  })
 }
 
 /** Durée écoulée, courte : « 8 s », « 1 min 05 ». */

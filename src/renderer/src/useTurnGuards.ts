@@ -77,6 +77,27 @@ export function useTurnGuards({
       ...(conversationId
         ? {
             ...(toChoose !== undefined ? { modelChoice: { toChoose, ready, busy } } : {}),
+            ...(model
+              ? {
+                  model: {
+                    control: model,
+                    pick: (value: string) => {
+                      window.api.agent
+                        .setControl(conversationId, model.id, value)
+                        .catch((error: unknown) =>
+                          warn(error instanceof Error ? error.message : String(error))
+                        )
+                    }
+                  }
+                }
+              : {}),
+            retryLast: (text: string) => {
+              window.api.agent
+                .prompt(conversationId, text, [])
+                .catch((error: unknown) =>
+                  warn(error instanceof Error ? error.message : String(error))
+                )
+            },
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)
@@ -101,7 +122,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose, ready]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose, ready, model]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

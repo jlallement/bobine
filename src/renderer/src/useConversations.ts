@@ -9,6 +9,7 @@ import type {
   AgentSettingsView,
   AgentSnapshot,
   ControlValue,
+  SetControlOptions,
   ConversationEvent,
   ConversationsState,
   ConversationSummary,
@@ -423,8 +424,8 @@ export function useConversations() {
     runStep: (stepId: string) => withActive((id) => window.api.agent.runStep(id, stepId)),
     trustForSession: () => withActive((id) => window.api.agent.trustForSession(id)),
     openTerminal: () => withActive((id) => window.api.workspace.openTerminal(id)),
-    setControl: (controlId: string, value: ControlValue) =>
-      withActive((id) => window.api.agent.setControl(id, controlId, value)),
+    setControl: (controlId: string, value: ControlValue, options?: SetControlOptions) =>
+      withActive((id) => window.api.agent.setControl(id, controlId, value, options)),
     openNotificationSettings: () => {
       window.api.attention.openNotificationSettings().catch(fail)
     },

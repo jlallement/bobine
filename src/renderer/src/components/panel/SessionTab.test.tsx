@@ -272,7 +272,10 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     queued: []
   } as unknown as SessionTabData['snapshot']
 
-  function show(pr: PrTrack = { status: 'none', checkedAt: 0 }) {
+  function show(
+    pr: PrTrack = { status: 'none', checkedAt: 0 },
+    start?: Pick<SessionTabData, 'snapshot' | 'settings'>
+  ) {
     window.api = {
       ...originalApi,
       conversations: { appTools: async () => ({ tokens: 0 }) },
@@ -283,6 +286,7 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     const data: SessionTabData = {
       snapshot,
       settings: null,
+      ...start,
       transcript: emptyTranscript,
       workspace: '/Users/moi/demo',
       gitBranch: 'main',
@@ -299,6 +303,20 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     wrap(<SessionTab conversationId="c1" data={data} />)
     return { onOpenGit }
   }
+
+  it('pendant le démarrage : le nom de l’agent connu par son profil, pas « Agent » (chasse 1.4)', () => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    const settings = {
+      profileId: 'mock',
+      profiles: [{ id: 'mock', label: 'Agent factice' }]
+    } as unknown as SessionTabData['settings']
+    show(undefined, { snapshot: null, settings })
+    expect(screen.getByTestId('session-environment').textContent).toContain('Agent factice')
+  })
 
   it('environnement : agent, modèle, mode, dossier et branche', () => {
     globalThis.ResizeObserver ??= class {
@@ -353,5 +371,150 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     show()
     await waitFor(() => expect(screen.getByTestId('session-tab')).toBeTruthy())
     expect(screen.queryByTestId('session-pr')).toBeNull()
+  })
+})
+
+describe('puce de modèle de l’onglet Session, modèle refusé au message (chasse 1.4, F5 suite)', () => {
+  const originalApi = window.api
+  afterEach(() => {
+    cleanup()
+    window.api = originalApi
+  })
+  const refused = (toolsRan: boolean) =>
+    ({
+      status: 'needs-action',
+      info: { profileId: 'mock', profileLabel: 'Agent factice', agentName: 'Agent factice' },
+      controls: [
+        {
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'opencode/deepseek',
+          options: [
+            { value: 'opencode/deepseek', name: 'DeepSeek' },
+            { value: 'opencode/flint', name: 'Flint' }
+          ]
+        }
+      ],
+      blocker: {
+        kind: 'auth',
+        methods: [],
+        authenticating: false,
+        atTurn: true,
+        model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true },
+        ...(toolsRan ? { toolsRan: true } : {})
+      },
+      commands: [],
+      promptCapabilities: {},
+      queued: []
+    }) as unknown as SessionTabData['snapshot']
+
+  function show(snapshot: SessionTabData['snapshot']) {
+    window.api = {
+      ...originalApi,
+      conversations: { appTools: async () => ({ tokens: 0 }) },
+      changes: { git: async () => null },
+      pr: { status: async () => ({ status: 'none', checkedAt: 0 }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+    const onSetControl = vi.fn()
+    wrap(
+      <SessionTab
+        conversationId="c-refus"
+        data={{
+          snapshot,
+          settings: null,
+          transcript: emptyTranscript,
+          workspace: '/Users/moi/demo',
+          running: { running: [], finished: [] },
+          onSetControl,
+          onRevealWorkspace: () => {},
+          onRevealFolder: () => {},
+          onWarn: () => {},
+          onOpenGit: () => {},
+          onOpenConversationChanges: () => {},
+          onOpenConversation: () => {},
+          onLoadMcp: async () => undefined
+        }}
+      />
+    )
+    const chip = screen
+      .getByTestId('session-environment')
+      .querySelector('[data-testid=model-chip]') as HTMLButtonElement
+    return { onSetControl, chip }
+  }
+
+  it('utilisable : le choix seul, le main décide du renvoi (revue UI 323 v3)', () => {
+    const { onSetControl, chip } = show(refused(false))
+    expect(chip.disabled).toBe(false)
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/flint', { choiceOnly: true })
+  })
+})
+
+describe('En cours : suivi d’un sous-agent en échec (chasse 1.4, F1 suite)', () => {
+  afterEach(cleanup)
+  it('revue UI 323 (1) : « Suivi perdu : 1 », jamais « Finis » ni « En échec » ; la ligne dit « suivi perdu »', () => {
+    wrap(
+      <SessionRunning
+        running={{
+          running: [],
+          finished: [
+            {
+              key: 'subagent:a',
+              kind: 'subagent',
+              label: 'Worktree',
+              startedAt: 1_000,
+              endedAt: 33_000,
+              followLost: true
+            },
+            { key: 'subagent:b', kind: 'subagent', label: 'Lire', startedAt: 1_000, endedAt: 5_000 }
+          ]
+        }}
+        onStop={() => {}}
+        onOpenChild={() => {}}
+      />
+    )
+    const toggle = screen.getByTestId('session-finished-toggle')
+    expect(toggle.textContent).toBe(
+      `${i18next.t('sessionTab.finished', { count: 1 })} · ${i18next.t('sessionTab.lost', { count: 1 })}`
+    )
+    fireEvent.click(toggle)
+    const rows = screen.getAllByTestId('session-entry')
+    const failed = rows.find((r) => r.textContent?.includes('Worktree'))
+    expect(failed?.querySelector('[data-testid=session-entry-duration]')?.textContent).toBe(
+      i18next.t('sessionTab.followLost')
+    )
+  })
+})
+
+describe('revue UI 323 (7) : puce de l’onglet Session pendant la question « les relancer ? »', () => {
+  afterEach(cleanup)
+  it('active, comme celle de la saisie', () => {
+    wrap(
+      <SessionEnvironment
+        agentLabel="Agent factice"
+        modelControl={{
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'a',
+          options: [
+            { value: 'a', name: 'A' },
+            { value: 'b', name: 'B' }
+          ]
+        }}
+        modeControl={undefined}
+        canSet={false}
+        canSetModel
+        onSetControl={() => {}}
+        onRevealWorkspace={() => {}}
+        onOpenGit={() => {}}
+        finder
+      />
+    )
+    expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(false)
   })
 })

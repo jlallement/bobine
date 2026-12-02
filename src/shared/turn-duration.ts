@@ -6,7 +6,9 @@
  * C'est le temps de travail de l'agent (fiche 255) : le temps passé à attendre l'utilisateur
  * (autorisation, question, propositions — demandes datées, `askedAt` / `answeredAt`) en est retiré,
  * et compté à part. La réponse donnée hors tour au rapport d'un sous-agent en arrière-plan finit le
- * tour quand le fil l'a datée (fin du `background-work`).
+ * tour quand le fil l'a datée (fin du `background-work`). Un sous-agent en arrière-plan qui finit
+ * après la réponse du tour (chasse 1.4) le prolonge jusqu'à sa fin vue par le suivi, ou jusqu'à la
+ * perte de ce suivi : le temps connu.
  */
 import type { TranscriptItem } from './transcript'
 
@@ -26,8 +28,13 @@ export function turnTimes(items: readonly TranscriptItem[]): Map<number, TurnTim
   let sentAt: number | undefined
   let lastReply: Extract<TranscriptItem, { kind: 'agent' }> | undefined
   let waits: Wait[] = []
+  let subagentsEnd: number | undefined
   const close = () => {
-    const end = lastReply?.at
+    const replied = lastReply?.at
+    const end =
+      replied !== undefined && subagentsEnd !== undefined
+        ? Math.max(replied, subagentsEnd)
+        : replied
     if (sentAt === undefined || !lastReply || end === undefined || end < sentAt) return
     const start = sentAt
     // Demande sans réponse (annulée en fin de tour) : attendue jusqu'à la fin.
@@ -42,6 +49,7 @@ export function turnTimes(items: readonly TranscriptItem[]): Map<number, TurnTim
       sentAt = item.at
       lastReply = undefined
       waits = []
+      subagentsEnd = undefined
     } else if (item.kind === 'agent') {
       // Une réponse sans heure après la réponse datée du tour : l'agent a reparlé de lui-même, hors
       // tour (OpenCode 2.3.0, fiche 232) ; le tour, lui, a fini avec la réponse datée.
@@ -49,6 +57,8 @@ export function turnTimes(items: readonly TranscriptItem[]): Map<number, TurnTim
     } else {
       const asked = askedOf(item)
       if (asked) waits.push(asked)
+      const ended = backgroundEnd(item)
+      if (ended !== undefined) subagentsEnd = Math.max(subagentsEnd ?? ended, ended)
     }
   }
   close()
@@ -58,6 +68,16 @@ export function turnTimes(items: readonly TranscriptItem[]): Map<number, TurnTim
 /** Id de la dernière réponse de chaque tour → temps de travail du tour (ms). */
 export function turnDurations(items: readonly TranscriptItem[]): Map<number, number> {
   return new Map([...turnTimes(items)].map(([id, time]) => [id, time.ms]))
+}
+
+/**
+ * Fin d'un sous-agent en arrière-plan vue par le suivi, ou heure où son suivi a été perdu (temps
+ * connu jusque-là, revue UI 323) ; rien sans heure (agent arrêté, `lost`).
+ */
+function backgroundEnd(item: TranscriptItem): number | undefined {
+  const run = item.kind === 'tool' ? item.subagentRun : undefined
+  if (!run?.background || run.lost) return undefined
+  return run.endedAt
 }
 
 /** Demande faite à l'utilisateur par cet élément, et sa réponse, si elles sont datées. */

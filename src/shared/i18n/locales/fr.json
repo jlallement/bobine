@@ -141,6 +141,7 @@
       "skipped_one": "{{count}} fichier modifié depuis, non touché.",
       "skipped_other": "{{count}} fichiers modifiés depuis, non touchés.",
       "banner": "Nouvelle branche de « {{title}} » : l’échange ci-dessus est repris, l’agent l’a reçu en contexte.",
+      "bannerFirst": "Nouvelle branche de « {{title}} » : elle repart de son premier message.",
       "restored_many": "{{count}} fichiers remis dans leur état d’alors.",
       "skipped_many": "{{count}} fichiers modifiés depuis, non touchés."
     },
@@ -167,7 +168,10 @@
       "refusal": "L’agent a refusé de répondre.",
       "maxTokens": "Réponse tronquée : limite de tokens atteinte.",
       "maxTurnRequests": "Arrêt : nombre maximal d’étapes atteint.",
-      "error": "Erreur : {{message}}",
+      "error": "L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.",
+      "stoppedUnresponsive": "Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.",
+      "errorQuota": "Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.",
+      "retry": "Réessayer",
       "exited": "L’agent s’est arrêté.",
       "exitedDetail": "L’agent s’est arrêté. {{detail}}",
       "failed": "L’agent n’a pas pu démarrer.",
@@ -204,6 +208,7 @@
       "underSecond": "< 1 s",
       "seconds": "{{seconds}} s",
       "minutes": "{{minutes}} min {{seconds}} s",
+      "minutesOnly": "{{minutes}} min",
       "hours": "{{hours}} h {{minutes}} min",
       "title": "Durée du tour : {{duration}}"
     }
@@ -259,7 +264,8 @@
       "role": "Votre demande à {{role}}…",
       "roles_one": "Votre demande au rôle…",
       "roles_many": "Votre demande aux {{count}} rôles…",
-      "roles_other": "Votre demande aux {{count}} rôles…"
+      "roles_other": "Votre demande aux {{count}} rôles…",
+      "modelChosen": "Réessayez, ou écrivez un nouveau message"
     },
     "plan": {
       "placeholder": "Explorer et planifier avec {{agent}}…",
@@ -291,6 +297,7 @@
       "chooseModel": "Choisir d’abord un modèle (Entrée)"
     },
     "failedToStart": "L’agent n’a pas pu démarrer.",
+    "startingReason": "L’agent démarre : ce réglage se choisit dès qu’il est prêt.",
     "restart": "Relancer",
     "pasted": {
       "size_one": "{{count}} ligne, {{chars}} caractères",
@@ -313,7 +320,8 @@
       "completed": "terminé",
       "failed": "échec",
       "refused": "refusé",
-      "cancelled": "interrompu"
+      "cancelled": "interrompu",
+      "lost": "suivi perdu"
     },
     "image": {
       "alt": "Capture renvoyée par l’outil"
@@ -325,10 +333,12 @@
       "answer": "Réponse",
       "noWork": "L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.",
       "noAnswer": "Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.",
+      "followFailed": "Suivi impossible : l’agent refuse de rouvrir la session de ce sous-agent, on ne sait pas comment il a fini. « Voir son travail » réessaie.",
       "work": "Son travail",
       "nothingElse": "Rien d’autre que sa réponse.",
       "loading": "Relecture de sa session…",
-      "showWork": "Voir son travail"
+      "showWork": "Voir son travail",
+      "details": "Détails"
     },
     "subagents": {
       "title_one": "Sous-agent",
@@ -352,7 +362,10 @@
       "cancelled_one": "{{count}} interrompu",
       "cancelled_many": "{{count}} interrompus",
       "cancelled_other": "{{count}} interrompus",
-      "cost": "Coût des sous-agents de cette carte"
+      "cost": "Coût des sous-agents de cette carte",
+      "lost_one": "{{count}} suivi perdu",
+      "lost_many": "{{count}} suivis perdus",
+      "lost_other": "{{count}} suivis perdus"
     },
     "permission": {
       "cancelled": "Demande d’autorisation annulée",
@@ -539,9 +552,11 @@
       "deleted": "Conversation supprimée",
       "byModel": "Par modèle",
       "byProject": "Par projet",
-      "topConversations": "Conversations qui ont le plus consommé",
+      "topConversations": "Conversations les plus actives",
       "columns": {
         "model": "Modèle",
+        "project": "Projet",
+        "conversation": "Conversation",
         "turns": "Échanges",
         "tokens": "Jetons entrée · sortie",
         "cost": "Coût",
@@ -785,7 +800,6 @@
       "modelSubtitle": "L’agent n’est pas connecté au fournisseur de ce modèle.",
       "modelUnavailableSubtitle": "L’agent dit que ce modèle n’est pas disponible.",
       "chooseModel": "Choisir un autre modèle",
-      "toolsRan": "L’agent avait déjà lancé des outils pour ce message : « Réessayer » le reprend depuis le début.",
       "confirmToolsRan": "Des outils ont déjà tourné pour ce message ; les relancer ?",
       "rerun": "Relancer",
       "waitBrowser": "Terminez la connexion dans votre navigateur…",
@@ -797,7 +811,11 @@
       "keyHint": "Enregistrée chiffrée dans le trousseau macOS ; modifiable dans Réglages → Agents.",
       "subtitle": "{{agent}} demande une connexion avant de commencer.",
       "failed": "La connexion a échoué : {{error}}",
-      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur."
+      "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.",
+      "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.",
+      "modelChosen": "Modèle choisi : {{model}}",
+      "modelChosenSubtitle": "{{model}} n’a pas répondu. Réessayez pour renvoyer votre message avec ce modèle.",
+      "changeModel": "Changer de modèle"
     },
     "runInTerminal": "Lance « {{command}} » dans le terminal",
     "license": {
@@ -970,7 +988,8 @@
     "from": "↳ depuis « {{title}} »",
     "fromTitle": "Afficher la conversation d’origine",
     "branchFrom": "↳ branche de « {{title}} »",
-    "branchFromTitle": "Afficher la conversation d’origine"
+    "branchFromTitle": "Afficher la conversation d’origine",
+    "branchMarkTitle": "Branche de « {{title}} »"
   },
   "conversationMenu": {
     "unpin": "Désépingler",
@@ -1024,7 +1043,9 @@
     "authRequired": "connexion à faire",
     "authRequiredTip": "Refusé faute de connexion à son fournisseur : choisissable, mais connectez-vous d’abord.",
     "authLikely": "sans doute",
-    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé"
+    "authLikelyTip": "Connexion sans doute à faire : un modèle de ce fournisseur a été refusé",
+    "unavailable": "indisponible",
+    "quota": "quota épuisé"
   },
   "agentMenu": {
     "tip": "Agent : {{agent}}",
@@ -1193,7 +1214,7 @@
       "mac": "Mac",
       "firstName": {
         "label": "Votre prénom",
-        "hint": "Pour l’accueil : « Bonsoir Jérôme, on s’y met ? »",
+        "hint": "Pour l’accueil : « Bonsoir Camille, on s’y met ? »",
         "placeholder": "Facultatif"
       },
       "language": {
@@ -1352,7 +1373,8 @@
         "label": "Agents"
       },
       "none": "Aucun agent installé.",
-      "ready": "Prêt",
+      "ready": "Installé",
+      "signInNeeded": "Connexion requise",
       "missing": "Non installés : {{list}}.",
       "missingDiagnostics": "Voir le Diagnostic",
       "capabilities": {
@@ -1403,7 +1425,7 @@
         "title": "Commandes du projet",
         "none": "Aucune commande dans ce dossier.",
         "badge": "Projet",
-        "intro": "Un fichier Markdown par commande dans <code>{{dir}}</code> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git."
+        "intro": "Un fichier Markdown par commande dans <path>{{dir}}</path> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git."
       },
       "none": "Aucune commande personnelle.",
       "editLabel": "Modifier {{name}}",
@@ -2168,6 +2190,8 @@
       "edit": "Modifier",
       "copyLabel": "Copier {{name}} vers {{agent}}",
       "copy": "Copier vers {{agent}}",
+      "copyMenu": "Copier vers un autre agent",
+      "copyMenuLabel": "Copier {{name}} vers un autre agent",
       "copyExists": "{{agent}} a déjà un serveur « {{name}} ».",
       "removeLabel": "Supprimer {{name}}",
       "remove": "Supprimer",
@@ -2384,10 +2408,10 @@
       "revealLabel": "Afficher le worktree de « {{title}} » dans le Finder",
       "editorLabel": "Ouvrir le worktree de « {{title}} » dans {{editor}}"
     },
-    "noTotals": "sans totaux",
-    "someNoTotals_one": "{{count}} sans totaux",
-    "someNoTotals_many": "{{count}} sans totaux",
-    "someNoTotals_other": "{{count}} sans totaux",
+    "noTotals": "sans compte de lignes",
+    "someNoTotals_one": "{{count}} sans compte de lignes",
+    "someNoTotals_many": "{{count}} sans compte de lignes",
+    "someNoTotals_other": "{{count}} sans compte de lignes",
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
     "someBinary_other": "{{count}} binaires",
@@ -3038,7 +3062,7 @@
     "list": {
       "clear": "Nouvelle conversation, même agent et même dossier",
       "compact": "Résumer la conversation pour libérer du contexte",
-      "context": "Contexte utilisé et consommation",
+      "context": "Contexte utilisé",
       "cost": "Coût de la conversation",
       "model": "Voir ou changer le modèle",
       "mode": "Voir ou changer le mode (agent, plan…)",
@@ -3521,7 +3545,8 @@
     },
     "step": "étape {{elapsed}}",
     "stepStarted": "Étape en cours depuis {{elapsed}}",
-    "silent": "Réponse en cours"
+    "silent": "Réponse en cours",
+    "nothingSince": "Rien reçu de l’agent depuis {{elapsed}}"
   },
   "mentions": {
     "gitChanges": {
@@ -3730,7 +3755,7 @@
     "licenseAtPrompt": "{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.",
     "workspaceMissing": "Dossier de travail introuvable : {{folder}}",
     "exit": {
-      "unresponsive": "L’agent ne répondait plus à « Stop » : il a été arrêté.",
+      "unresponsive": "L’agent ne répondait plus à « Arrêter » : il a été arrêté.",
       "ended": "processus terminé ({{status}})",
       "code": "code {{code}}",
       "killed": "arrêt forcé par le système ou un autre programme (SIGKILL)",
@@ -3766,7 +3791,9 @@
     "turnLimit": {
       "noReload": "L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé."
     },
-    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé."
+    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.",
+    "modelChangedResent": "Modèle changé : {{model}}. Message renvoyé.",
+    "modelChanged": "Modèle changé : {{model}}."
   },
   "ipc": {
     "unavailable": {
@@ -4919,7 +4946,12 @@
       "export": "Plafond atteint : {{limit}}",
       "held": "Votre message attend votre accord :",
       "heldSent": "Votre message est parti :",
-      "heldDropped": "Message non envoyé : arrêté au plafond."
+      "heldDropped": "Message non envoyé : arrêté au plafond.",
+      "heldWake": "Bobine relance l’agent : tous les travaux ont répondu.",
+      "heldApp": "En attente de votre accord :",
+      "heldAppSent": "Envoyé à l’agent :",
+      "heldAppDropped": "Non envoyé : arrêté au plafond.",
+      "heldQuote": "« {{text}} »"
     },
     "settings": {
       "title": "Pendant la réponse",
@@ -4936,11 +4968,13 @@
       },
       "capAmount": {
         "label": "Montant",
-        "hint": "Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres."
+        "hint": "Un seul montant, compté dans l’unité de l’agent : Bobcoins pour Bob, dollars pour les autres.",
+        "unit": "$"
       },
       "capTokens": {
         "label": "Agent sans montant connu",
-        "hint": "Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange."
+        "hint": "Pour un agent qui ne donne pas son coût, le plafond porte sur tous les jetons qu’il compte, cache compris, relevés à la fin de chaque échange.",
+        "unit": "jetons"
       }
     },
     "search": {
@@ -5061,7 +5095,9 @@
     "documents": "Documents",
     "discussionDocuments": "Documents de la discussion",
     "thisDiscussion": "Cette discussion",
-    "blocked": "bloqué"
+    "blocked": "bloqué",
+    "lost": "Suivi perdu : {{count}}",
+    "followLost": "suivi perdu"
   },
   "prTrack": {
     "title": "#{{number}} {{title}}",
@@ -5435,7 +5471,7 @@
   "scheduled": {
     "title": "Tâches planifiées",
     "intro": "À l’heure dite, Bobine ouvre une nouvelle conversation et envoie la consigne. Vous êtes prévenu à la fin ; l’exécution est rangée dans la barre latérale.",
-    "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.",
+    "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (Mac en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.",
     "keepAwake": "Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde le Mac éveillé.",
     "new": "Nouvelle tâche",
     "empty": "Aucune tâche planifiée",
@@ -5712,25 +5748,25 @@
     "try": "Essayer",
     "learn": "Voir comment",
     "roundtable": {
-      "text": "Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse."
+      "text": "Une question délicate ? Posez-la à plusieurs modèles avec <kbd>/roundtable</kbd> : ils répondent sans se voir, puis la conversation en fait la synthèse"
     },
     "review": {
-      "text": "Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)."
+      "text": "Un gros changement ? Faites-le relire par un autre agent ou un autre modèle, depuis l’onglet Modifications (<kbd>{{keys}}</kbd>)"
     },
     "restart": {
-      "text": "Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche."
+      "text": "Une réponse ne vous va pas ? Au survol de votre message, Modifier ou Réessayer repart de là, dans une nouvelle branche"
     },
     "quick": {
-      "text": "Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app."
+      "text": "Une idée en passant ? <kbd>{{keys}}</kbd> ouvre la fenêtre rapide depuis n’importe quelle app"
     },
     "help": {
-      "text": "Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>."
+      "text": "Le guide de Bobine est à un raccourci : <kbd>{{keys}}</kbd>"
     },
     "annotate": {
-      "text": "Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture."
+      "text": "Dans le navigateur intégré, annotez la page là où ça cloche : l’agent reçoit vos remarques, avec une capture"
     },
     "device": {
-      "text": "Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème."
+      "text": "Voyez votre page comme sur un téléphone : le bouton Appareil du navigateur intégré change la taille de l’écran et le thème"
     }
   },
   "homeAway": {
@@ -6657,7 +6693,7 @@
         }
       },
       "scheduled": {
-        "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées : au plus un rattrapage.",
+        "openOnly": "Les tâches ne tournent que lorsque Bobine est ouverte. Les échéances manquées (ordinateur en veille, app fermée) ne sont pas rejouées une à une : une tâche réglée pour les rattraper s’exécute une seule fois, au retour.",
         "keepAwake": "Pendant une exécution, « Empêcher la mise en veille » (Réglages › Général) garde l’ordinateur éveillé."
       },
       "onboarding": {

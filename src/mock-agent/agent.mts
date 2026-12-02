@@ -275,6 +275,8 @@ interface SessionState extends StoredSession {
   mcpServers?: McpServer[]
   /** Autres dossiers reçus à l'ouverture (fiche 179), redonnés eux aussi à chaque ouverture. */
   additionalDirectories?: string[]
+  /** Modèles proposés à cette session, s'ils diffèrent de ceux du scénario (`afterLoginOptions`). */
+  models?: { value: string; name: string }[]
 }
 
 /**
@@ -413,7 +415,10 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
     configOptions:
       options.withConfigOptions === false
         ? undefined
-        : sayAll(configOptions(session, options.showcase, scenarioModels), language)
+        : sayAll(
+            configOptions(session, options.showcase, session.models ?? scenarioModels),
+            language
+          )
   })
   /**
    * Autres dossiers reçus à l'ouverture (fiche 179) : sans la capacité annoncée, un client qui en
@@ -438,7 +443,21 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
     if (!withHistory) throw RequestError.methodNotFound(methods.agent.session.load)
     const stored = store.load(sessionId)
     if (!stored) throw RequestError.resourceNotFound(sessionId)
+    // OpenCode : une session appartient à son dossier (chasse 1.4, F1 : message et `data` relevés).
+    if (scenario.session?.loadInOwnCwd && stored.cwd !== cwd) {
+      throw new RequestError(
+        -32602,
+        `Invalid params: session ${sessionId} does not belong to cwd: ${cwd}`,
+        { sessionId, cwd }
+      )
+    }
     const session: SessionState = { ...stored, cwd, turn: null }
+    const afterLogin = scenario.session?.models?.afterLogin
+    if (afterLogin !== undefined && loggedInAt(cwd)) {
+      session.model = afterLogin
+      const offered = scenario.session?.models?.afterLoginOptions
+      if (offered) session.models = offered
+    }
     if (options.forgetControls) {
       session.modeId = 'code'
       session.model = scenario.session?.models?.start ?? MODELS.rapide
@@ -585,7 +604,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               update: {
                 sessionUpdate: 'config_option_update',
                 configOptions: sayAll(
-                  configOptions(session, options.showcase, scenarioModels),
+                  configOptions(session, options.showcase, session.models ?? scenarioModels),
                   language
                 )
               }
@@ -674,7 +693,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               update: {
                 sessionUpdate: 'config_option_update',
                 configOptions: sayAll(
-                  configOptions(session, options.showcase, scenarioModels),
+                  configOptions(session, options.showcase, session.models ?? scenarioModels),
                   language
                 )
               }
@@ -682,11 +701,15 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
             .catch(() => {})
         }, 5)
         return {
-          configOptions: sayAll(configOptions(claimed, options.showcase, scenarioModels), language)
+          configOptions: sayAll(
+            configOptions(claimed, options.showcase, claimed.models ?? scenarioModels),
+            language
+          )
         }
       }
-      const known = scenarioModels
-        ? scenarioModels.some((m) => m.value === value)
+      const offered = session.models ?? scenarioModels
+      const known = offered
+        ? offered.some((m) => m.value === value)
         : Object.values(MODELS).includes(value as never)
       if (params.configId === 'model' && known) {
         session.model = value as string
@@ -697,7 +720,10 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       }
       persist(session)
       return {
-        configOptions: sayAll(configOptions(session, options.showcase, scenarioModels), language)
+        configOptions: sayAll(
+          configOptions(session, options.showcase, session.models ?? scenarioModels),
+          language
+        )
       }
     })
     .onRequest(methods.agent.session.setMode, async ({ params, client }) => {
@@ -778,11 +804,11 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               if (update.cost) session.cost = update.cost.amount
             } else session.history.push(update)
           },
-          saveChildSession: (sessionId, history) => {
+          saveChildSession: (sessionId, history, cwd) => {
             if (!withHistory) return
             store.save({
               sessionId,
-              cwd: session.cwd,
+              cwd: cwd ?? session.cwd,
               updatedAt: new Date().toISOString(),
               modeId: session.modeId,
               model: session.model,

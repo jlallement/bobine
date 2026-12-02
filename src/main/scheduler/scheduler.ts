@@ -243,12 +243,15 @@ export class Scheduler {
 
   private onEvent({ conversationId: id, event }: ConversationEvent): void {
     const taskId = this.running.get(id)
+    // Seul un tour arrêté par le plafond est « Arrêtée au plafond » (chasse 1.4) : un tour allé
+    // au bout qui l'a dépassé (consommation lue juste avant sa fin) est terminé.
+    const stoppedByCap = event.type === 'cost-cap-reached' && event.reached.interrupted
     if (!taskId) {
       // Plafond vu franchi après la fin du tour : l'issue de l'exécution le dit.
-      if (event.type === 'cost-cap-reached') this.markCapped(id)
+      if (stoppedByCap) this.markCapped(id)
       return
     }
-    if (event.type === 'cost-cap-reached') this.capHit.add(id)
+    if (stoppedByCap) this.capHit.add(id)
     if (event.type === 'worktree-setup' && event.setup.unattended) this.markSetupSkipped(id)
     if (usageEvent(event)) this.resolveCap(taskId, id)
     if (event.type === 'turn-end') this.finish(id, this.capHit.has(id) ? 'capped' : 'done')

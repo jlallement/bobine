@@ -128,6 +128,34 @@ async function notOfferedAfterRelaunch(scheme) {
     userData,
     'modele-courant-absent'
   )
+  // Liste avec recherche (plus de 10 modèles), en bas de fenêtre : même fondu, même demi-ligne.
+  const fourteen = Array.from({ length: 12 }, (_, i) => `p/m${i}=Fournisseur/Modèle ${i + 1}`).join(
+    ','
+  )
+  await withApp(scheme, (ui) => searchableList(ui, scheme), undefined, 'demo', {
+    MOCK_MODELS: fourteen
+  })
+}
+
+/** Liste de la puce avec recherche, fenêtre basse (fiche 323 reprise par la 314). */
+async function searchableList(ui, scheme) {
+  await ui.ready()
+  await ui.viewport(1100, 470)
+  await ui.click(ui.$('model-chip'))
+  await ui.waitFor(`!!${ui.$('model-search')}`)
+  await ui.frames()
+  const box = await ui.ev(
+    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); const list = m.querySelector('.model-list'); return { top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), faded: list.parentElement.hasAttribute('data-fade-bottom'), half: [...list.querySelectorAll('[role=option]')].some((o) => { const t = o.offsetTop - list.scrollTop; return t < list.clientHeight && t + o.offsetHeight > list.clientHeight + 1 }) } })()`
+  )
+  console.log(`  liste avec recherche : ${JSON.stringify(box)}`)
+  check(
+    box.top >= 12 && box.bottom >= 12 && box.faded && box.half,
+    `liste avec recherche : dans l’écran, fondu et demi-ligne (${JSON.stringify(box)})`
+  )
+  await ui.shot('314-23-liste-recherche')
+  await zoomShot(ui, scheme, '314-23-liste-recherche-zoom', ui.$('model-menu-content'), 4)
+  await ui.key('Escape')
+  await ui.viewport(0)
 }
 
 const welcomeNotices = `document.querySelectorAll('.welcome .notice').length`
@@ -345,7 +373,7 @@ async function oneNotice(ui, scheme, composerTop) {
   await menuOnChip(ui)
   await ui.shot('314-19-liste-bas-7-choix')
   const low = await ui.ev(
-    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); const c = ${ui.$('model-chip')}.getBoundingClientRect(); const list = m.querySelector('.model-list'); return { n: m.querySelectorAll('[data-testid^="control-model-"]').length, above: Math.round(c.top), belowRoom: Math.round(innerHeight - c.bottom), side: r.bottom <= c.top ? 'top' : r.top >= c.bottom ? 'bottom' : 'over', top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), scrolls: list.scrollHeight > list.clientHeight, faded: /more-(above|below)/.test(list.className) } })()`
+    `(() => { const m = ${ui.$('model-menu-content')}; const r = m.getBoundingClientRect(); const c = ${ui.$('model-chip')}.getBoundingClientRect(); const list = m.querySelector('.model-list'); return { n: m.querySelectorAll('[data-testid^="control-model-"]').length, above: Math.round(c.top), belowRoom: Math.round(innerHeight - c.bottom), side: r.bottom <= c.top ? 'top' : r.top >= c.bottom ? 'bottom' : 'over', top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), scrolls: list.scrollHeight > list.clientHeight, faded: list.parentElement.hasAttribute('data-fade-bottom') || list.parentElement.hasAttribute('data-fade-top'), half: [...list.querySelectorAll('[role=option]')].some((o) => { const t = o.offsetTop - list.scrollTop; return t < list.clientHeight && t + o.offsetHeight > list.clientHeight + 1 }) } })()`
   )
   console.log(`  liste longue : ${JSON.stringify(low)}`)
   const bigger = low.above >= low.belowRoom ? 'top' : 'bottom'
@@ -357,7 +385,8 @@ async function oneNotice(ui, scheme, composerTop) {
     low.top >= 12 && low.bottom >= 12 && low.left >= 12 && low.right >= 12,
     `liste longue : à 12 px au moins des bords (${JSON.stringify(low)})`
   )
-  // Fondu de la liste : celui de la v4 ; le fondu commun de la 323 le remplacera après la fusion.
+  // Fondu commun de la fiche 323 : fondu au bord, dernière ligne coupée à mi-hauteur.
+  check(low.half, `liste longue : une ligne coupée à mi-hauteur (${JSON.stringify(low)})`)
   check(
     !low.scrolls || low.faded,
     `liste longue qui défile : le bord à lire s’estompe (${JSON.stringify(low)})`

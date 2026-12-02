@@ -652,7 +652,9 @@ describe('catalogue', () => {
     // Refuse le message (modèle indisponible, fiche 259 ; quota épuisé, fiche 267) : essayé par
     // l'hôte d'agent.
     'modele-indisponible',
+    'modele-indisponible-amont',
     'quota-gratuit',
+    'quota-gratuit-apres-outils',
     // Ne répond jamais (au-delà du délai de Bobine) : essayé par la rédaction (fiche 246).
     'message-commit-lent',
     // Attend « Arrêter » pour échouer (fiche 303) : essayé par l'hôte d'agent.

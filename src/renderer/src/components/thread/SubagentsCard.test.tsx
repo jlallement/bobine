@@ -1,7 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import i18next from 'i18next'
+import { turnDuration } from '../../time'
 import { describe, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { Transcript } from './Transcript'
+import { SubagentWorkContext } from '../../subagent-work'
 
 type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
 const subagent = (id: number, extra: Partial<ToolItem> = {}): ToolItem => ({
@@ -174,5 +177,79 @@ describe('Carte « Sous-agents » (fiche 117)', () => {
     expect(note(rows[0])).toContain('Fini sans rapport lisible')
     expect(note(rows[1])).toBeUndefined()
     expect(note(rows[2])).toBeUndefined()
+  })
+})
+
+describe('suivi en échec (chasse 1.4, F1)', () => {
+  it('« suivi perdu », la raison dite, et « Voir son travail » pour réessayer', async () => {
+    const load = vi.fn(
+      async () => [{ kind: 'agent', id: 1, text: 'Mission accomplie.' }] as TranscriptItem[]
+    )
+    render(
+      <SubagentWorkContext.Provider value={load}>
+        <Transcript
+          items={[
+            { kind: 'user', id: 1, text: 'Lance un sous-agent dans un worktree' },
+            subagent(2, {
+              status: 'cancelled',
+              subagentRun: {
+                startedAt: 1000,
+                endedAt: 9000,
+                sessionId: 'ses_2',
+                background: true,
+                followFailed: true,
+                cwd: '/tmp/essai-a'
+              }
+            })
+          ]}
+          onRespondPermission={vi.fn()}
+          onRespondElicitation={vi.fn()}
+        />
+      </SubagentWorkContext.Provider>
+    )
+    // Revue UI 323 (1) : neutre, « suivi perdu », jamais « en échec » ni une croix rouge.
+    expect(screen.getByTestId('subagents-counts').textContent).toContain('1 suivi perdu')
+    expect(screen.getByTestId('subagents-counts').textContent).not.toContain('échec')
+    const row = screen.getByTestId('subagent')
+    expect(row.dataset['status']).toBe('lost')
+    expect(row.querySelector('.subagent-state')?.getAttribute('aria-label')).toBe('suivi perdu')
+    expect(row.querySelector('.subagent-state.failed')).toBeNull()
+    // Revue UI 323 (8) : pas de réponse, pas de « Réponse » : « Détails ».
+    expect(within(row).getByTestId('subagent-toggle').textContent).toBe('Détails')
+    fireEvent.click(within(row).getByTestId('subagent-toggle'))
+    expect(within(row).getByTestId('subagent-follow-failed').textContent).toContain(
+      'Suivi impossible'
+    )
+    expect(within(row).queryByTestId('subagent-no-answer')).toBeNull()
+    fireEvent.click(within(row).getByTestId('subagent-work-show'))
+    expect(load).toHaveBeenCalledWith('s2')
+    expect((await within(row).findByTestId('subagent-work')).textContent).toContain(
+      'Mission accomplie.'
+    )
+  })
+})
+
+describe('revue UI 323 v2 (3) : même formateur de durée que le pied du tour', () => {
+  it('31,6 s : « 32 s » comme le pied (arrondi), et « 32s » en anglais', async () => {
+    const run = { startedAt: 1_000, endedAt: 32_600, background: true, answer: 'Fait.' }
+    const show = () =>
+      render(
+        <Transcript
+          items={[{ kind: 'user', id: 1, text: 'x' }, subagent(2, { subagentRun: run })]}
+          onRespondPermission={vi.fn()}
+          onRespondElicitation={vi.fn()}
+        />
+      )
+    show()
+    expect(screen.getByTestId('subagent-meta').textContent).toBe(turnDuration(31_600))
+    expect(screen.getByTestId('subagent-meta').textContent).toBe('32 s')
+    cleanup()
+    await i18next.changeLanguage('en')
+    try {
+      show()
+      expect(screen.getByTestId('subagent-meta').textContent).toBe('32s')
+    } finally {
+      await i18next.changeLanguage('fr')
+    }
   })
 })

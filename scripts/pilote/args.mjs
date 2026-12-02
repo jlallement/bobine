@@ -17,6 +17,7 @@ export const COMMANDS = {
     'agents-neufs': false,
     'agents-reels': false,
     'vrai-trousseau': false,
+    'shell-reel': false,
     'verif-versions': false
   },
   arreter: {},

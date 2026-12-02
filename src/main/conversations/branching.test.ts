@@ -152,7 +152,11 @@ describe('branche et annulation (fiche 089, logique des fiches 023 et 021)', () 
     const source = { id: 'c1', title: 'Migration', workspace: root, transcript }
     const prepared = await prepareBranch(source, second, 'Encore')
     expect(prepared.transcript.items.at(-1)).toMatchObject({ restored: 0, skipped: 0 })
+    expect(prepared.transcript.items.at(-1)).not.toHaveProperty('first')
     expect(readFileSync(a, 'utf8')).toBe('après')
+    // Branche du premier message : rien au-dessus, la bannière le dit (chasse 1.4, n° 10).
+    const fromFirst = await prepareBranch(source, first, 'Autrement')
+    expect(fromFirst.transcript.items).toMatchObject([{ kind: 'branch', first: true }])
     await expect(prepareBranch(source, first, '   ')).rejects.toThrow()
     await expect(prepareBranch(source, 999, 'x')).rejects.toThrow()
   })

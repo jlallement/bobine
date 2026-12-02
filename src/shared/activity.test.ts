@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from './agent'
-import { activityLabel, currentActivity, currentStepId, elapsedLabel } from './activity'
+import {
+  activityLabel,
+  currentActivity,
+  currentStepId,
+  elapsedLabel,
+  quietLabel,
+  settledActivity,
+  WRITING_QUIET_MS
+} from './activity'
 import { emptyTranscript, reduceTranscript } from './transcript'
 import { SUBAGENT_META } from './subagent'
 
@@ -155,5 +163,43 @@ describe('outil en préparation et étape en cours (fiche 128)', () => {
     expect(currentStepId(tool)).not.toBe(currentStepId(items(user, chunk('agent_message_chunk'))))
     // Le tour précédent ne compte pas.
     expect(currentStepId(items(user, patch, user))).toBe(-1)
+  })
+})
+
+describe('« Écrit… » seulement pendant que le texte arrive (chasse 1.4, n° 13)', () => {
+  it('plus rien depuis 8 s : « Réponse en cours », pas « Écrit… »', () => {
+    const writing = { kind: 'writing' } as const
+    expect(settledActivity(writing, WRITING_QUIET_MS - 1)).toEqual(writing)
+    const quiet = settledActivity(writing, WRITING_QUIET_MS)
+    expect(quiet).toEqual({ kind: 'quiet', quietMs: WRITING_QUIET_MS })
+    expect(activityLabel(quiet)).toBe('Réponse en cours')
+    // Au-delà d'une minute : ce qui est vrai (revue UI).
+    expect(activityLabel(settledActivity(writing, 65_000))).toBe(
+      'Rien reçu de l’agent depuis 1 min'
+    )
+    // Réfléchit, outil en cours, attente : inchangés.
+    expect(settledActivity({ kind: 'thinking' }, 600_000)).toEqual({ kind: 'thinking' })
+    expect(settledActivity({ kind: 'permission' }, 600_000)).toEqual({ kind: 'permission' })
+  })
+})
+
+/**
+ * Silence au-delà d'une minute (relecture I12) : les unités du pied du tour (`turnDuration`,
+ * « 1 h 05 min », « 1h 05m »), à la minute près (le texte est dans une région annoncée).
+ */
+describe('« Rien reçu de l’agent depuis … »', () => {
+  it('2 min, puis 1 h 05 min, en français', async () => {
+    const { default: i18next } = await import('i18next')
+    await i18next.changeLanguage('fr')
+    expect(quietLabel(2 * 60_000 + 30_000)).toBe('Rien reçu de l’agent depuis 2 min')
+    expect(quietLabel(65 * 60_000 + 10_000)).toBe('Rien reçu de l’agent depuis 1 h 05 min')
+  })
+
+  it('2m, puis 1h 05m, en anglais, comme le pied du tour', async () => {
+    const { default: i18next } = await import('i18next')
+    await i18next.changeLanguage('en')
+    expect(quietLabel(2 * 60_000 + 30_000)).toBe('Nothing from the agent for 2m')
+    expect(quietLabel(65 * 60_000 + 10_000)).toBe('Nothing from the agent for 1h 05m')
+    await i18next.changeLanguage('fr')
   })
 })

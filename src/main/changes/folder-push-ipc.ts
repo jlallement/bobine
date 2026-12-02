@@ -17,7 +17,7 @@ export type FolderPushChannel = 'changes:pushState' | 'changes:push' | 'changes:
 
 type Listed = Pick<
   ConversationSummary,
-  'id' | 'title' | 'workspace' | 'status' | 'turnStopped' | 'branch' | 'archived'
+  'id' | 'title' | 'workspace' | 'status' | 'turnStopped' | 'branch' | 'archived' | 'modelRefused'
 >
 
 export interface FolderPushDeps {

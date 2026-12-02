@@ -132,7 +132,7 @@ tous les agents :
 |---|---|
 | `/clear` | Nouvelle conversation, même agent et même dossier |
 | `/compact` | Résumer la conversation pour libérer du contexte |
-| `/context` | Contexte utilisé et consommation |
+| `/context` | Contexte utilisé |
 | `/cost` | Coût de la conversation |
 | `/model [nom]` | Voir ou changer le modèle |
 | `/mode [nom]` | Voir ou changer le mode (agent, plan…) |

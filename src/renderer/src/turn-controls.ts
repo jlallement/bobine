@@ -29,6 +29,10 @@ export interface TurnControls {
    * cours, le bouton dit « Choisir un modèle » plutôt que « … un autre modèle ».
    */
   modelChoice?: { toChoose: boolean; ready: boolean; busy: boolean }
+  /** Renvoie ce texte, le dernier message, après une erreur de l'agent (chasse 1.4, n° 12). */
+  retryLast?: (text: string) => void
+  /** Réglage du modèle de la session, et le choix d'une autre valeur (budget épuisé, chasse 1.4). */
+  model?: { control: import('@shared/agent').SessionControl; pick: (value: string) => void }
 }
 
 export interface MemoryControls {

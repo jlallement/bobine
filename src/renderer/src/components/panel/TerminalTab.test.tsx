@@ -36,9 +36,16 @@ vi.mock('@xterm/xterm', () => ({
     clearSelection() {}
   }
 }))
+/** Taille que la place mesurée propose (`proposeDimensions`) ; absente : pas de mesure. */
+const proposed = vi.hoisted(() => ({
+  value: undefined as { cols: number; rows: number } | undefined
+}))
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
     fit() {}
+    proposeDimensions() {
+      return proposed.value
+    }
   }
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
@@ -126,6 +133,27 @@ describe('onglet « Terminal » (fiches 034, 134)', () => {
     })
     expect(terminal.create).toHaveBeenCalledWith('c1', 100, 30)
     await waitFor(() => expect(terms).toHaveLength(2))
+  })
+
+  it('nouveau shell ouvert à la taille de sa place, pas à 100 × 30 (chasse 1.4, n° 19)', async () => {
+    // Ouvert trop large puis ajusté, zsh redessinait son invite : répétée, « % » inversé en haut.
+    proposed.value = { cols: 42, rows: 17 }
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(380)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+    try {
+      const terminal = main([])
+      await waitFor(() => expect(terminal.create).toHaveBeenCalledWith('c1', 42, 17))
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('terminal-new'))
+      })
+      expect(terminal.create).toHaveBeenLastCalledWith('c1', 42, 17)
+      // L'instance d'essai ne reste pas dans la page.
+      expect(document.querySelectorAll('.terminal-instance[style*="hidden"]')).toHaveLength(0)
+    } finally {
+      proposed.value = undefined
+      width.mockRestore()
+      height.mockRestore()
+    }
   })
 
   it('aucun onglet : un shell s’ouvre de lui-même', async () => {

@@ -144,6 +144,26 @@ describe('ce que dit l’indicateur (base)', () => {
     expect(screen.getByTestId('spool-mark').getAttribute('data-motion')).toBe('loop')
   })
 
+  it('plus rien n’arrive depuis 8 s : « Réponse en cours », plus « Écrit… » (chasse 1.4, n° 13)', () => {
+    const view = render(<WorkingIndicator conversationId="c-muet" items={[user(1), agent(2)]} />)
+    wait(7_000)
+    expect(label()).toBe('Écrit…')
+    wait(1_000)
+    expect(label()).toBe('Réponse en cours')
+    expect(working().getAttribute('data-activity')).toBe('quiet')
+    // La roue, pas la bobine d'accent de « Attend votre réponse » (revue UI).
+    expect(working().querySelector('.working-icon.quiet')).toBeTruthy()
+    expect(screen.queryByTestId('spool-mark')).toBeNull()
+    wait(60_000)
+    expect(label()).toBe('Rien reçu de l’agent depuis 1 min')
+    // Une seule durée (revue UI v3) : pas « depuis 1 min · 1 min 08 ».
+    expect(elapsed()).toBeUndefined()
+    // Le texte reprend : « Écrit… » revient.
+    const more = { ...agent(2), text: 'Encore du texte' } as TranscriptItem
+    view.rerender(<WorkingIndicator conversationId="c-muet" items={[user(1), more]} />)
+    expect(label()).toBe('Écrit…')
+  })
+
   it('autorisation demandée : « Attend votre accord », bobine immobile (base n° 8, 9)', () => {
     const asking: TranscriptItem = {
       kind: 'tool',

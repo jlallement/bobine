@@ -44,10 +44,12 @@ import type {
   AgentSettingsView,
   AgentSnapshot,
   ControlValue,
+  SetControlOptions,
   QueuedMessage,
   SessionControl
 } from '@shared/agent'
 import { BlockerPanel } from './BlockerPanel'
+import { useRefusedModelPick } from './useRefusedModelPick'
 import { refusedTurnText } from '../../turn-auth-text'
 import type { ConversationUsage } from '@shared/usage'
 import type { UsageActions } from '../../useTurnGuards'
@@ -141,7 +143,7 @@ interface Props {
   /** Menu du dossier (fiche 158). */
   onRevealWorkspace?: () => void
   onOpenTerminalHere?: () => void
-  onSetControl: (id: string, value: ControlValue) => void
+  onSetControl: (id: string, value: ControlValue, options?: SetControlOptions) => void
   /** Règles actives (fiche 056) : lues à l'ouverture des réglages de session, ouvertes en aperçu. */
   onLoadRules?: () => Promise<RuleFileView[]>
   onOpenRule?: (rule: RuleFileView) => void
@@ -203,6 +205,8 @@ function placeholderOf(
   if (discussion && fresh && view.status === 'ready') return i18next.t('discussion.placeholder')
   const { status } = view
   if (view.blocker?.kind === 'workspace') return i18next.t('composer.placeholder.needsFolder')
+  // Modèle choisi sur la carte (spec v5, états 3 et 4) : réessayer, ou écrire.
+  if (view.chosenModel) return i18next.t('composer.placeholder.modelChosen')
   const refused = refusedTurnText(view.blocker, 'placeholder')
   if (refused) return refused
   // Une carte attend l'utilisateur (fiche 304) : y répondre, une suite reste possible. Quel que soit
@@ -390,7 +394,7 @@ function useModelAsk(toChoose: boolean): [number, () => boolean] {
 
 export function Composer(props: Props) {
   const { snapshot, settings, onSend, onCancel, draftKey } = props
-  const view = composerView(snapshot)
+  const view = composerView(snapshot, settings)
   const { status, busy, queued, locked, controls, modeControl, agentLabel, blocker } = view
   // Brouillon (fiches 026, 155) : texte et pièces jointes.
   const {
@@ -420,6 +424,7 @@ export function Composer(props: Props) {
   const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
   // Bouton d'un avis de modèle : il ouvre ce sélecteur-ci (revue UI de la fiche 314).
   const noticeAsk = useModelMenuRequests()
+  const refusedPick = useRefusedModelPick(blocker, view.modelControl, props.onSetControl)
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
   const listed = useCommands(snapshot, userCommands, agentLabel, commandFlags(props))
@@ -663,7 +668,7 @@ export function Composer(props: Props) {
             view.planMode ? planHintId : undefined
           )}
           rows={1}
-          disabled={!!blocker}
+          disabled={view.inputBlocked}
           autoFocus={props.autoFocus}
           data-testid="composer-input"
         />
@@ -675,11 +680,11 @@ export function Composer(props: Props) {
           profileId={snapshot?.info.profileId ?? settings?.profileId}
           pending={!snapshot}
           status={status}
-          blocked={!!blocker}
+          blocked={view.inputBlocked}
           locked={locked}
           canSend={roundtable.barSend(
             text,
-            sendEnabled(roleView, !!blocker, canSend || (later.free && hasContent))
+            sendEnabled(roleView, view.inputBlocked, canSend || (later.free && hasContent))
           )}
           {...roundtable.bar}
           hasContent={hasContent}
@@ -688,6 +693,8 @@ export function Composer(props: Props) {
           hideMode={props.discussion}
           modelControl={view.modelControl}
           modelAsk={modelAsk + noticeAsk}
+          modelRefused={refusedPick.refused}
+          onPickModel={refusedPick.pick}
           agentLabel={agentLabel}
           usage={props.usage}
           {...(props.usageActions ? { usageActions: props.usageActions } : {})}

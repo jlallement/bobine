@@ -54,7 +54,15 @@ export interface AttentionOptions {
   now?: () => number
   /** Nouvel état et ce qu'attend chaque conversation, pour la barre latérale et le compteur. */
   emit: (state: AttentionState, details: AttentionDetails) => void
+  /**
+   * Réponses (ou erreurs) pas encore vues, gardées dans le profil d'un lancement à l'autre (chasse
+   * 1.4, n° 5). Les demandes, elles, meurent avec l'agent : jamais gardées.
+   */
+  kept?: { load: () => unknown; save: (unseen: KeptUnseen) => void }
 }
+
+/** Ce que le profil garde : par conversation, la réponse ou l'erreur pas encore vue. */
+export type KeptUnseen = Record<string, { reason: 'done' | 'error'; since: number }>
 
 /** Longueur maximale de l'extrait de réponse dans une notification. */
 const EXCERPT = 160
@@ -86,6 +94,8 @@ export class AttentionTracker {
   private readonly options: AttentionOptions
   private readonly groups: NoticeGroups | undefined
   private readonly now: () => number
+  /** Dernières marques écrites dans le profil : rien n'est réécrit sans changement. */
+  private keptText = '{}'
 
   constructor(options: AttentionOptions) {
     this.options = options
@@ -97,6 +107,11 @@ export class AttentionTracker {
         schedule: options.groups.schedule,
         ...(options.groups.windowMs !== undefined ? { windowMs: options.groups.windowMs } : {})
       })
+    for (const [id, unseen] of Object.entries(keptUnseen(options.kept?.load()))) {
+      // Conversation supprimée entre deux lancements : rien.
+      if (options.describe(id)) this.entries.set(id, { requests: new Map(), reply: '', unseen })
+    }
+    this.keptText = JSON.stringify(this.unseen())
   }
 
   state(): AttentionState {
@@ -334,6 +349,20 @@ export class AttentionTracker {
 
   private changed(): void {
     this.options.emit(this.state(), this.details())
+    const kept = this.unseen()
+    const text = JSON.stringify(kept)
+    if (this.options.kept && text !== this.keptText) this.options.kept.save(kept)
+    this.keptText = text
+  }
+
+  /** Réponses et erreurs pas encore vues, pour le profil. */
+  private unseen(): KeptUnseen {
+    const kept: KeptUnseen = {}
+    for (const [id, { unseen }] of this.entries) {
+      if (unseen?.reason === 'done' || unseen?.reason === 'error')
+        kept[id] = { reason: unseen.reason, since: unseen.since }
+    }
+    return kept
   }
 
   private entry(conversationId: string): Entry {
@@ -344,6 +373,18 @@ export class AttentionTracker {
     }
     return entry
   }
+}
+
+/** Marques relues du profil : seulement des réponses ou erreurs bien formées. */
+function keptUnseen(raw: unknown): KeptUnseen {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  const kept: KeptUnseen = {}
+  for (const [id, value] of Object.entries(raw)) {
+    const { reason, since } = (value ?? {}) as { reason?: unknown; since?: unknown }
+    if ((reason === 'done' || reason === 'error') && typeof since === 'number')
+      kept[id] = { reason, since }
+  }
+  return kept
 }
 
 /** Ce qu'attend la conversation : la demande la plus ancienne, sinon la réponse à lire. */

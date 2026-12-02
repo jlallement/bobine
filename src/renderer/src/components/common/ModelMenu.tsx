@@ -8,6 +8,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown, Search, TriangleAlert } from 'lucide-react'
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,8 +23,9 @@ import { modelProvider, shortModelName } from '@shared/models'
 import { Tip, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
 import { modelMenuOrigin } from '../../model-menu-request'
-import { hiddenEdges } from '../../scroll-edges'
 import '../../model-chip.css'
+import { cardListPlacement, type CardListSide } from './card-list-placement'
+import { useHalfRowCut, useScrollFades } from './scroll-fades'
 
 export { modelProvider, shortModelName }
 
@@ -153,25 +155,65 @@ export function ModelPickButton({
   className,
   testId,
   onPick,
+  refused,
   children
 }: {
   control: SessionControl
   className: string
   testId: string
   onPick: (value: string) => void
+  /** Modèle refusé au message, marqué dans la liste (« indisponible », « quota épuisé »). */
+  refused?: { value: string; label: string }
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const returnFocus = useReturnFocus()
+  // Côté d'ouverture (spec v5 de la fiche 323) : décidé à l'ouverture, d'après la place restante.
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [side, setSide] = useState<CardListSide>('below')
+  const cardTop = useRef<{ getBoundingClientRect: () => DOMRect }>({
+    getBoundingClientRect: () => new DOMRect()
+  })
+  const openChange = (next: boolean) => {
+    const button = trigger.current
+    const card = button?.closest('.blocker-card')
+    if (next && button && card) {
+      const b = button.getBoundingClientRect()
+      const c = card.getBoundingClientRect()
+      setSide(cardListPlacement({ triggerBottom: b.bottom, cardTop: c.top, viewport: innerHeight }))
+      // Au-dessus : la liste se pose sur le haut de la carte, alignée sur le bouton.
+      cardTop.current = { getBoundingClientRect: () => new DOMRect(b.left, c.top, b.width, 0) }
+    }
+    setOpen(next)
+  }
+  // Choix fait depuis une carte (revue UI 323 v3) : le focus ne retourne ni au bouton ni à la
+  // saisie ; la carte le donne à sa suite (« Réessayer »), ou la saisie le reprend si elle part.
+  // Fermée sans choix (Échap, clic ailleurs) : retour au bouton, comme d'habitude.
+  const dismissed = useRef(false)
+  const keepFocus = {
+    onEscapeKeyDown: () => {
+      dismissed.current = true
+    },
+    onInteractOutside: () => {
+      dismissed.current = true
+    },
+    onCloseAutoFocus: (event: Event) => {
+      if (!dismissed.current) event.preventDefault()
+      dismissed.current = false
+    }
+  }
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className={className} data-testid={testId}>
+    <Popover.Root open={open} onOpenChange={openChange}>
+      <Popover.Trigger ref={trigger} className={className} data-testid={testId}>
         {children}
       </Popover.Trigger>
+      {side === 'above' && <Popover.Anchor virtualRef={cardTop} />}
       <ModelPopover
         control={control}
         align="start"
-        returnFocus={returnFocus}
+        side={side === 'above' ? 'top' : 'bottom'}
+        placement="card"
+        {...(refused ? { refused } : {})}
+        returnFocus={keepFocus}
         onPick={(value) => {
           setOpen(false)
           if (value !== control.currentValue) onPick(value)
@@ -225,20 +267,30 @@ function ModelPopover({
   control,
   align,
   anchor,
+  side = 'top',
+  placement,
+  refused,
   returnFocus,
   onPick
 }: {
   control: SessionControl
   align: 'start' | 'end'
-  /** Puce ou bouton qui ouvre la liste : la place autour décide du côté. */
+  /**
+   * Puce de la saisie qui ouvre la liste : la place autour décide du côté (revue UI v3 de la
+   * fiche 314). Sans elle, ou depuis une carte, `side`.
+   */
   anchor?: RefObject<HTMLElement | null>
-  returnFocus: ReturnType<typeof useReturnFocus>
+  side?: 'top' | 'bottom'
+  /** `card` : ouverte depuis une carte, côté choisi d'avance (`cardListPlacement`), jamais retourné. */
+  placement?: 'card'
+  refused?: { value: string; label: string }
+  returnFocus: Partial<ReturnType<typeof useReturnFocus>>
   onPick: (value: string) => void
 }) {
   const [room, setRoom] = useState<ReturnType<typeof menuRoom> | null>(null)
   // Mesurée à l'ouverture (référence de rappel : avant l'affichage, sans effet) ; inchangée, rien.
   const measure = (node: HTMLDivElement | null) => {
-    const from = anchor?.current
+    const from = placement === 'card' ? null : anchor?.current
     if (!node || !from) return
     const next = menuRoom(from.getBoundingClientRect(), window.innerHeight)
     setRoom((was) => (was?.side === next.side && was.max === next.max ? was : next))
@@ -250,67 +302,81 @@ function ModelPopover({
       <Popover.Content
         ref={measure}
         className="menu model-menu"
-        side={room?.side ?? 'top'}
+        // Depuis la puce de la saisie : le côté où il y a le plus de place, mesuré (fiche 314).
+        side={room?.side ?? side}
+        // Depuis une carte (spec v5 de la fiche 323) : le côté choisi d'avance, jamais retourné ; sa
+        // hauteur bornée à la place restante (Radix en retire `collisionPadding`), elle défile.
+        // Depuis la saisie : où il y a la place.
+        avoidCollisions={placement !== 'card'}
+        data-placement={placement}
         align={align}
         sideOffset={8}
         collisionPadding={12}
-        style={
-          height === undefined
-            ? undefined
-            : searchable
-              ? { height, maxHeight: height }
-              : { maxHeight: height }
-        }
+        // Bornée à la place du côté choisi ; la coupe à mi-ligne (fiche 323) règle le reste, y
+        // compris la hauteur du menu avec recherche.
+        style={height === undefined ? undefined : { maxHeight: height }}
         data-testid="model-menu-content"
         data-searchable={searchable ? '' : undefined}
         {...returnFocus}
         // Le focus va au champ de recherche (ou à la liste) : `ModelList` s'en charge.
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
-        <ModelList control={control} onPick={onPick} />
+        <ModelList control={control} onPick={onPick} {...(refused ? { refused } : {})} />
       </Popover.Content>
     </Popover.Portal>
   )
 }
 
+/** Prochaine place utilisable dans ce sens (`step` : 1 ou count − 1), ou la même. */
+function nextUsable(
+  from: number,
+  step: number,
+  count: number,
+  usable: (index: number) => boolean
+): number {
+  let at = from
+  for (let i = 0; i < count; i++) {
+    at = (at + step) % count
+    if (usable(at)) return at
+  }
+  return from
+}
+
 /** Liste des modèles : recherche, ↑ ↓ Entrée, ouverte sur le modèle en cours. */
 function ModelList({
   control,
-  onPick
+  onPick,
+  refused
 }: {
   control: SessionControl
   onPick: (value: string) => void
+  refused?: { value: string; label: string }
 }) {
   const { t } = useTranslation()
   const searchable = control.options.length > MODEL_SEARCH_THRESHOLD
   const [query, setQuery] = useState('')
   const visible = useMemo(() => modelOptions(control, query), [control, query])
   const current = String(control.currentValue)
-  /** Place du modèle en cours dans une liste (la première option s'il n'y est pas). */
-  const currentIn = (options: SessionControl['options']) =>
-    Math.max(
-      0,
-      options.findIndex((o) => o.value === current)
-    )
+  /** Modèle refusé au message (revue UI 323) : marqué, jamais surligné ni choisi. */
+  const usable = (o: SessionControl['options'][number] | undefined) =>
+    !!o && o.value !== refused?.value
+  /**
+   * Place du modèle en cours dans une liste (la première option s'il n'y est pas) ; s'il est le
+   * modèle refusé, le premier disponible.
+   */
+  const currentIn = (options: SessionControl['options']) => {
+    const at = options.findIndex((o) => o.value === current)
+    if (at >= 0 && usable(options[at])) return at
+    return Math.max(0, options.findIndex(usable))
+  }
   const [active, setActive] = useState(() => currentIn(visible))
   const list = useRef<HTMLDivElement>(null)
+  const { fades, onScroll: onFadeScroll } = useScrollFades(list)
+  useHalfRowCut(list, searchable)
   const input = useRef<HTMLInputElement>(null)
   /** Ouverture : focus, et l'option en cours au milieu de la liste ; ensuite, gardée visible. */
   const opened = useRef(false)
 
-  // Il reste des modèles à lire au-dessus ou au-dessous : ce bord s'estompe (revue UI v3).
-  const [edges, setEdges] = useState('')
-  useLayoutEffect(() => {
-    const box = list.current
-    if (!box) return
-    const measure = () => setEdges(hiddenEdges(box))
-    measure()
-    // Hauteur bornée une fois la liste placée (côté choisi) : les bords se relisent alors.
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [visible])
   useLayoutEffect(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>(`[data-index="${active}"]`)
@@ -328,6 +394,23 @@ function ModelList({
     }
   }, [active])
 
+  // La liste rétrécit une fois placée (hauteur bornée à la place restante, revue UI 323 v3) : le
+  // modèle surligné reste visible.
+  useEffect(() => {
+    const box = list.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const row = box.querySelector<HTMLElement>('[data-highlighted]')
+      if (!row) return
+      if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop
+      else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) {
+        box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight
+      }
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+
   const search = (value: string) => {
     setQuery(value)
     // Sans recherche, retour sur le modèle en cours ; sinon, la première option trouvée.
@@ -338,11 +421,13 @@ function ModelList({
     const count = visible.length
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      if (count) setActive((i) => (i + (event.key === 'ArrowDown' ? 1 : count - 1)) % count)
+      const step = event.key === 'ArrowDown' ? 1 : count - 1
+      // Le modèle refusé est sauté (revue UI 323).
+      if (count) setActive((i) => nextUsable(i, step, count, (n) => usable(visible[n])))
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const option = visible[active]
-      if (option) onPick(option.value)
+      if (usable(option) && option) onPick(option.value)
     }
   }
 
@@ -370,74 +455,93 @@ function ModelList({
           />
         </label>
       )}
+      {/* Défilement dit par des fondus (spec v5 de la fiche 323) : là où il reste à voir. */}
       <div
-        ref={list}
-        id={`model-list-${control.id}`}
-        className={`model-list${edges}`}
-        onScroll={(event) => setEdges(hiddenEdges(event.currentTarget))}
-        role="listbox"
-        aria-label={controlName(control)}
-        tabIndex={searchable ? -1 : 0}
-        onKeyDown={searchable ? undefined : onKeyDown}
-        aria-activedescendant={searchable ? undefined : activeId}
+        className="model-list-wrap"
+        data-fade-top={fades.top ? '' : undefined}
+        data-fade-bottom={fades.bottom ? '' : undefined}
       >
-        {visible.length === 0 && (
-          <div className="menu-item model-none" data-testid="model-none">
-            {t('modelMenu.none')}
-          </div>
-        )}
-        {visible.map((option, index) => {
-          const group = option.group !== visible[index - 1]?.group ? option.group : undefined
-          const provider = modelProvider(option.name)
-          // Même fournisseur qu'un modèle refusé (D31, fiche 266) : marqué par le main.
-          const sibling = option.authLikely === true
-          const selected = option.value === current
-          return (
-            <Fragment key={option.value}>
-              {group && (
-                <div className="menu-label" aria-hidden>
-                  {group}
+        <div
+          ref={list}
+          onScroll={onFadeScroll}
+          id={`model-list-${control.id}`}
+          className="model-list"
+          role="listbox"
+          aria-label={controlName(control)}
+          tabIndex={searchable ? -1 : 0}
+          onKeyDown={searchable ? undefined : onKeyDown}
+          aria-activedescendant={searchable ? undefined : activeId}
+        >
+          {visible.length === 0 && (
+            <div className="menu-item model-none" data-testid="model-none">
+              {t('modelMenu.none')}
+            </div>
+          )}
+          {visible.map((option, index) => {
+            const group = option.group !== visible[index - 1]?.group ? option.group : undefined
+            const provider = modelProvider(option.name)
+            // Même fournisseur qu'un modèle refusé (D31, fiche 266) : marqué par le main.
+            const sibling = option.authLikely === true
+            const selected = option.value === current
+            const isRefused = !usable(option)
+            return (
+              <Fragment key={option.value}>
+                {group && (
+                  <div className="menu-label" aria-hidden>
+                    {group}
+                  </div>
+                )}
+                <div
+                  id={id(index)}
+                  role="option"
+                  aria-selected={selected}
+                  aria-disabled={isRefused || undefined}
+                  // Grisé, avec sa raison (revue UI 323) : lue au lecteur d'écran et en infobulle.
+                  aria-description={isRefused ? refused?.label : undefined}
+                  className={`menu-item model-option${option.authRequired || isRefused ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
+                  data-index={index}
+                  data-highlighted={index === active ? '' : undefined}
+                  onMouseMove={() => !isRefused && index !== active && setActive(index)}
+                  onClick={() => !isRefused && onPick(option.value)}
+                  title={
+                    isRefused
+                      ? `${option.name} — ${refused?.label ?? ''}`
+                      : option.authRequired
+                        ? `${option.name} — ${t('modelMenu.authRequiredTip')}`
+                        : sibling
+                          ? `${option.name} — ${t('modelMenu.authLikelyTip')}`
+                          : option.name
+                  }
+                  data-testid={`control-${control.id}-${option.value}`}
+                >
+                  <span className="menu-text">
+                    <div className="menu-title">{shortModelName(option.name)}</div>
+                    {option.description && <div className="menu-desc">{option.description}</div>}
+                  </span>
+                  {/* Refusé faute de connexion (fiche 210) : toujours choisissable. */}
+                  {option.authRequired && (
+                    <span className="model-auth-tag" data-testid="model-auth-required">
+                      {t('modelMenu.authRequired')}
+                    </span>
+                  )}
+                  {/* Refusé au message (quota, indisponible) : dit, jamais seulement coché. */}
+                  {isRefused && (
+                    <span className="model-auth-tag" data-testid="model-unavailable">
+                      {refused?.label}
+                    </span>
+                  )}
+                  {sibling && (
+                    <span className="model-auth-tag likely" data-testid="model-auth-likely">
+                      {t('modelMenu.authLikely')}
+                    </span>
+                  )}
+                  {provider && <span className="model-provider">{provider}</span>}
+                  {selected && !isRefused && <Check size={16} className="menu-check" />}
                 </div>
-              )}
-              <div
-                id={id(index)}
-                role="option"
-                aria-selected={selected}
-                className={`menu-item model-option${option.authRequired ? ' model-auth-required' : ''}${sibling ? ' model-auth-likely' : ''}`}
-                data-index={index}
-                data-highlighted={index === active ? '' : undefined}
-                onMouseMove={() => index !== active && setActive(index)}
-                onClick={() => onPick(option.value)}
-                title={
-                  option.authRequired
-                    ? `${option.name} — ${t('modelMenu.authRequiredTip')}`
-                    : sibling
-                      ? `${option.name} — ${t('modelMenu.authLikelyTip')}`
-                      : option.name
-                }
-                data-testid={`control-${control.id}-${option.value}`}
-              >
-                <span className="menu-text">
-                  <div className="menu-title">{shortModelName(option.name)}</div>
-                  {option.description && <div className="menu-desc">{option.description}</div>}
-                </span>
-                {/* Refusé faute de connexion (fiche 210) : toujours choisissable. */}
-                {option.authRequired && (
-                  <span className="model-auth-tag" data-testid="model-auth-required">
-                    {t('modelMenu.authRequired')}
-                  </span>
-                )}
-                {sibling && (
-                  <span className="model-auth-tag likely" data-testid="model-auth-likely">
-                    {t('modelMenu.authLikely')}
-                  </span>
-                )}
-                {provider && <span className="model-provider">{provider}</span>}
-                {selected && <Check size={16} className="menu-check" />}
-              </div>
-            </Fragment>
-          )
-        })}
+              </Fragment>
+            )
+          })}
+        </div>
       </div>
     </>
   )

@@ -125,6 +125,13 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
       <SettingsTitle>{t('usage.board.byProject')}</SettingsTitle>
       <SettingsCard testId="usage-projects">
         <table className="usage-table">
+          {/* Rangées par nombre d'échanges : la colonne le dit (chasse 1.4, n° 14). */}
+          <thead>
+            <tr>
+              <th>{t('usage.board.columns.project')}</th>
+              <th>{t('usage.board.columns.turns')}</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.key} data-testid="usage-project-row">
@@ -148,7 +155,7 @@ export function ProjectTable({ rows }: { rows: readonly UsageProjectRow[] }) {
   )
 }
 
-/** Les conversations qui ont le plus consommé ; un clic ouvre la conversation. */
+/** Les conversations les plus actives (par échanges) ; un clic ouvre la conversation. */
 export function ConversationTable({
   rows,
   units,
@@ -164,6 +171,13 @@ export function ConversationTable({
       <SettingsTitle>{t('usage.board.topConversations')}</SettingsTitle>
       <SettingsCard testId="usage-conversations">
         <table className="usage-table">
+          {/* Rangées par nombre d'échanges : la colonne le dit (chasse 1.4, n° 14). */}
+          <thead>
+            <tr>
+              <th>{t('usage.board.columns.conversation')}</th>
+              <th>{t('usage.board.columns.turns')}</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((row) => {
               // Pas de modèle connu par conversation ici : un coût nul est « coût inconnu ».
@@ -189,6 +203,7 @@ export function ConversationTable({
                       <small title={tip}>{t('usage.board.deleted')}</small>
                     )}
                   </td>
+                  {/* Rangées par nombre d'échanges : l'unité le dit (chasse 1.4, n° 14). */}
                   <td>{row.turns}</td>
                 </tr>
               )

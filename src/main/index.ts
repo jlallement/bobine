@@ -652,6 +652,7 @@ async function start(): Promise<void> {
     notifier,
     isFocused: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused(),
     dockBadge: features.dockBadge,
+    keptFile: join(userData, 'unread.json'),
     emit: (state, details) => {
       send('attention:changed', state)
       send('attention:detailsChanged', details)

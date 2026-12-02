@@ -50,8 +50,8 @@ describe('narration dans le groupe (fiche 313)', () => {
       tool(),
       say('Fini.')
     ]
-    expect(shape(group(items))).toBe('UM[TMTRT]M')
-    const [, , entry] = group(items)
+    expect(shape(group(items))).toBe('U[MTMTRT]M')
+    const [, entry] = group(items)
     expect(entry?.kind === 'tools' && entry.items.length).toBe(3)
     expect(entry?.kind === 'tools' && entry.key).toBe(items[2]?.id)
   })
@@ -61,7 +61,24 @@ describe('narration dans le groupe (fiche 313)', () => {
     for (let i = 0; i < 40; i++) items.push(short(), tool())
     items.push(say('## Bilan\n\nTout est vu.'))
     // La phrase d'avant la première commande reste dehors : aucun groupe n'est encore ouvert.
-    expect(shape(group(items))).toBe(`UMM[T${'MT'.repeat(39)}]M`)
+    expect(shape(group(items))).toBe(`U[MMT${'MT'.repeat(39)}]M`)
+  })
+
+  it('chasse UX, F22 : la phrase courte qui ouvre une série entre dans son groupe', () => {
+    const long = say('Voici ce que j’ai trouvé jusqu’ici. '.repeat(8))
+    const items = [user(), short(), tool(), short(), tool(), long, short(), think(), tool(), tool()]
+    // La phrase (et la réflexion) qui précède le premier outil n’est plus seule au-dessus du groupe.
+    expect(shape(group(items))).toBe('U[MTMT]M[MRTT]')
+    // Pas de groupe d’un seul outil : la phrase reste à sa place, seule.
+    expect(shape(group([user(), short(), tool(), say('C’est fait, rien à signaler.')]))).toBe(
+      'UMTM'
+    )
+    // Avant une carte d’autorisation, elle reste dehors (règle 3).
+    const card = tool({ permission: { state: 'pending', options: [] } as never })
+    expect(shape(group([user(), short(), card, tool(), tool()]))).toBe('UMT[TT]')
+    // Une question ou un texte long ne sont jamais tirés dans le groupe qui suit.
+    const ask = say('Je continue avec le module 3 ?')
+    expect(shape(group([user(), ask, tool(), tool()]))).toBe('UM[TT]')
   })
 
   it('règle 1 : une phrase n’entre qu’une fois suivie d’un outil (pendant qu’elle s’écrit, seule)', () => {
@@ -200,7 +217,7 @@ describe('narration dans le groupe (fiche 313)', () => {
       short(),
       tool()
     ]
-    expect(shape(group(items, true))).toBe('U[TMT]MTM[TMT]')
+    expect(shape(group(items, true))).toBe('U[TMT]MT[MTMT]')
   })
 
   it('standalone : une réponse qui porte un pied ne rentre pas (fiche 261)', () => {

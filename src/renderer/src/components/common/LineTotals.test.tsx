@@ -12,7 +12,9 @@ describe('totaux des modifications (fiche 272)', () => {
     )
   })
 
-  it('sans diff connu : « sans totaux »', () => {
-    expect(text(<LineTotals files={1} added={0} removed={0} unknown={1} />)).toBe('sans totaux')
+  it('sans diff connu : « sans compte de lignes » (chasse 1.4 : plus « sans totaux »)', () => {
+    expect(text(<LineTotals files={1} added={0} removed={0} unknown={1} />)).toBe(
+      'sans compte de lignes'
+    )
   })
 })

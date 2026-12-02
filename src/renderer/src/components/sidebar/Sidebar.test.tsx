@@ -185,7 +185,8 @@ describe('liste des conversations (fiche 095)', () => {
     const row = document.querySelector('[data-id=br]')
     // Le titre sans sa marque, puis le repère, qui ne se coupe jamais.
     expect(row?.querySelector('.label')?.textContent).toBe('Conversation a')
-    expect(row?.querySelector('[data-testid=history-branch-tag]')?.textContent).toBe('')
+    // Écrit, pas seulement l'icône (revue UI de la chasse 1.4, n° 10).
+    expect(row?.querySelector('[data-testid=history-branch-tag]')?.textContent).toBe('branche')
     expect(row?.querySelector('[data-testid=history-branch-tag] svg')).toBeTruthy()
     const tip = await rowTip('br')
     expect(tip.split('\n')).toEqual([
@@ -770,6 +771,34 @@ describe('travail après le tour (fiche 255)', () => {
     view.rerender(sidebar([conversation('b', { status: 'ready' })], { snapshot, activeId: 'b' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Prêt')
     expect(document.querySelector('.status-dot.background')).toBeNull()
+  })
+
+  it('pied de la barre : agent arrêté sur « Stop » : « Arrêté », pas « planté » (chasse 1.4)', () => {
+    const snapshot = {
+      status: 'exited',
+      info: { profileId: 'mock', profileLabel: 'Agent factice', agentName: 'Agent factice' },
+      controls: [],
+      commands: [],
+      promptCapabilities: { image: false, embeddedContext: false },
+      queued: []
+    } as unknown as AgentSnapshot
+    const a = conversation('a', { status: 'exited' })
+    const view = render(sidebar([a], { snapshot, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Arrêté (planté)')
+    view.rerender(sidebar([a], { snapshot: { ...snapshot, stoppedByUser: true }, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Arrêté')
+    expect(document.querySelector('.sidebar-footer .status-dot.idle')).toBeTruthy()
+  })
+
+  it('pied de la barre : conversation qui s’ouvre, sans état : « Démarrage… » sous son nom (chasse 1.4)', () => {
+    const opening = conversation('a', { profileLabel: 'OpenCode', status: 'starting' })
+    const view = render(sidebar([opening], { activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Démarrage…')
+    expect(document.querySelector('.sidebar-footer .who .name')?.textContent).toBe('OpenCode')
+    expect(document.querySelector('.sidebar-footer .status-dot.starting')).toBeTruthy()
+    // Sans agent qui démarre (dossier à choisir…) : pas de « Démarrage… » inventé.
+    view.rerender(sidebar([{ ...opening, status: 'stopped' }], { activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).not.toBe('Démarrage…')
   })
 
   it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
