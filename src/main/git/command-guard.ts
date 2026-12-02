@@ -14,8 +14,8 @@
  * Une commande refusée lève `CommandRefused` sans rien lancer. Ce que la barrière ne garde pas
  * (ADR-0084) : les commandes de préparation d'un worktree (`sh -c`) et tout ce que lance l'agent.
  */
-import { basename } from 'node:path'
 import type { Run } from '../simulator/run'
+import { toolName } from './git-platform'
 
 export class CommandRefused extends Error {}
 
@@ -41,7 +41,14 @@ const USER_BRANCH =
  * d'autre — ni les étiquettes de `push.followTags`, ni les sous-modules de `push.recurseSubmodules`
  * (`check` refuse s'il leur manque des commits sur leur distant, sans rien pousser d'autre).
  */
-const ONLY_THE_BRANCH = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
+const ONLY_THE_BRANCH = [
+  '--porcelain',
+  '--no-follow-tags',
+  '--recurse-submodules=check',
+  // `remote.<r>.receivepack` du dépôt ne lance jamais rien (revue finale B 2, F1) : l'option en
+  // ligne de commande passe devant (un `-c` ne le ferait pas : git garde la première valeur).
+  '--receive-pack=git-receive-pack'
+]
 
 /** `refs/heads/<b>:refs/heads/<b>`, sans `+` : la branche dont c'est la refspec, sinon rien. */
 function sameBranchRefspec(refspec: string): string | undefined {
@@ -74,6 +81,46 @@ function allowedPush(rest: readonly string[], cleared: boolean): boolean {
   )
 }
 
+/**
+ * Le gel du distant d'une poussée (revue finale B 2, F1), dans cet ordre exact :
+ * `remote.<r>.url=` puis `remote.<r>.url=<U>`, `remote.<r>.pushurl=` puis `remote.<r>.pushurl=<U>`
+ * — la même adresse `<U>` lue juste avant, les listes
+ * remises à zéro (git 2.46 et plus) ; `<r>` est le distant nommé après `--`, à la casse près. Sans
+ * gel (git plus ancien), aucune de ces clés. `<U>` : ni transport `::` (`ext::`), ni option, ni blanc.
+ */
+function frozenFits(pairs: readonly string[], rest: readonly string[]): boolean {
+  if (pairs.length === 0) return true
+  const dashes = rest.indexOf('--')
+  const remote = rest[dashes + 1] ?? ''
+  const url = (pairs[1] ?? '').slice(`remote.${remote}.url=`.length)
+  const expected = [
+    `remote.${remote}.url=`,
+    `remote.${remote}.url=${url}`,
+    `remote.${remote}.pushurl=`,
+    `remote.${remote}.pushurl=${url}`
+  ]
+  return (
+    dashes >= 0 &&
+    FROZEN_URL.test(url) &&
+    !url.includes('::') &&
+    pairs.length === expected.length &&
+    pairs.every((pair, i) => pair === expected[i])
+  )
+}
+
+/** Une adresse de distant figée : non vide, ni option ni blanc. */
+const FROZEN_URL = /^(?!-)[^\s]+$/
+
+/** Les `-c` qui figent le distant d'une poussée sur l'adresse `url` lue juste avant (`frozenFits`). */
+function freezeRemote(remote: string, url: string): string[] {
+  return [
+    `remote.${remote}.url=`,
+    `remote.${remote}.url=${url}`,
+    `remote.${remote}.pushurl=`,
+    `remote.${remote}.pushurl=${url}`
+  ].flatMap((pair) => ['-c', pair])
+}
+
 /** `remote get-url [--push] [--] <distant>` : lecture d'une adresse, rien d'autre. */
 function allowedGetUrl(rest: readonly string[]): boolean {
   const args = rest[0] === '--push' ? rest.slice(1) : [...rest]
@@ -85,9 +132,9 @@ function allowedGetUrl(rest: readonly string[]): boolean {
  * « Ouvrir une PR » : la branche de Bobine (`bobine/…`) vers sa jumelle du distant, avec suivi, sous
  * la seule forme permise (`pushCurrentBranch`) ; une autre branche est refusée.
  */
-export function pushBranch(remote: string, branch: string): string[] {
+export function pushBranch(remote: string, branch: string, frozenUrl?: string): string[] {
   if (!OWN_BRANCH.test(branch) || /\.\.|[:+*]/.test(branch)) refuse(`git push ${branch}`)
-  return pushCurrentBranch(remote, branch, true)
+  return pushCurrentBranch(remote, branch, true, frozenUrl)
 }
 
 /**
@@ -95,9 +142,16 @@ export function pushBranch(remote: string, branch: string): string[] {
  * branche suivie du même nom ; `publish` (« Publier la branche », « Ouvrir une PR ») avec suivi
  * (`-u`). La forme est celle qu'exige `allowedPush`.
  */
-export function pushCurrentBranch(remote: string, branch: string, publish = false): string[] {
+export function pushCurrentBranch(
+  remote: string,
+  branch: string,
+  publish = false,
+  frozenUrl?: string
+): string[] {
   const ref = `refs/heads/${branch}`
   const args = [
+    // Revue finale B 2 (F1) : l'adresse vérifiée, figée pour la poussée elle-même (git 2.46 et plus).
+    ...(frozenUrl ? freezeRemote(remote, frozenUrl) : []),
     '-c',
     'push.pushOption=',
     'push',
@@ -193,6 +247,7 @@ const GIT_COMMANDS: Record<string, Rule> = {
 function assertGit(args: readonly string[]): void {
   let i = 0
   let cleared = false
+  const frozen: string[] = []
   for (; i < args.length; i++) {
     const arg = args[i] ?? ''
     if (!arg.startsWith('-')) break
@@ -204,7 +259,9 @@ function assertGit(args: readonly string[]): void {
     }
     if (arg === '-c') {
       const pair = args[++i] ?? ''
-      assertConfigPair(pair)
+      // Le gel du distant d'une poussée (revue finale B 2, F1) : vérifié avec la poussée.
+      if (/^remote\./i.test(pair)) frozen.push(pair)
+      else assertConfigPair(pair)
       if (/^push\.pushoption=$/i.test(pair)) cleared = true
       continue
     }
@@ -214,9 +271,12 @@ function assertGit(args: readonly string[]): void {
   const command = args[i] ?? ''
   const rest = args.slice(i + 1)
   if (command === 'push') {
-    if (!allowedPush(rest, cleared)) refuse(`git ${[command, ...rest].join(' ')}`)
+    if (!allowedPush(rest, cleared) || !frozenFits(frozen, rest)) {
+      refuse(`git ${[command, ...rest].join(' ')}`)
+    }
     return
   }
+  if (frozen.length > 0) refuse(`git -c ${frozen[0] ?? ''}`)
   const rule = Object.hasOwn(GIT_COMMANDS, command) ? GIT_COMMANDS[command] : undefined
   if (!rule || (rule !== true && !rule(rest))) refuse(`git ${[command, ...rest].join(' ')}`)
 }
@@ -290,7 +350,9 @@ function assertForge(tool: 'gh' | 'glab', args: readonly string[]): void {
   if (!forms.some((form) => fits(args, form))) refuse(`${tool} ${args.join(' ')}`)
 }
 
-function refuse(what: string): never {
+function refuse(raw: string): never {
+  // Jamais un mot de passe ou un jeton d'adresse à l'écran ni au journal (revue B du plan F1).
+  const what = raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/gi, '$1***@')
   throw new CommandRefused(
     `Commande refusée par Bobine (rien n'est jamais supprimé ni forcé sur un dépôt distant) : ${what}`
   )
@@ -298,9 +360,7 @@ function refuse(what: string): never {
 
 /** Vérifie une commande avant de la lancer : git, gh et glab ; les autres passent. */
 export function assertAllowed(file: string, args: readonly string[]): void {
-  const name = basename(file)
-    .toLowerCase()
-    .replace(/\.(exe|cmd)$/, '')
+  const name = toolName(file)
   // `git-push`, `git-receive-pack`… lancés directement : jamais.
   if (name.startsWith('git-')) refuse(name)
   if (name === 'git') assertGit(args)
@@ -331,12 +391,7 @@ function pushedRemote(
   file: string,
   args: readonly string[]
 ): { remote: string; globals: string[] } | undefined {
-  if (
-    basename(file)
-      .toLowerCase()
-      .replace(/\.exe$/, '') !== 'git'
-  )
-    return undefined
+  if (toolName(file) !== 'git') return undefined
   let at = 0
   // Les options globales que `assertGit` permet : `-C <dossier>` et `-c <clé=valeur>` prennent
   // une valeur, les autres non.
@@ -346,7 +401,16 @@ function pushedRemote(
   if (args[at] !== 'push') return undefined
   const dashes = args.indexOf('--', at)
   const remote = dashes < 0 ? undefined : args[dashes + 1]
-  return remote ? { remote, globals: args.slice(0, at) } : undefined
+  // La lecture de la configuration se fait sans le gel (`-c remote.…`) : sinon elle lirait l'adresse
+  // figée elle-même, pas celle du dépôt.
+  const globals: string[] = []
+  for (let i = 0; i < at; i++) {
+    const arg = args[i] ?? ''
+    const value = args[i + 1] ?? ''
+    if (arg === '-c' && /^remote\./i.test(value)) i++
+    else globals.push(arg)
+  }
+  return remote ? { remote, globals } : undefined
 }
 
 /**

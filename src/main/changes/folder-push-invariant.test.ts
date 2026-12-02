@@ -220,8 +220,18 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
     await push.publish(work, { remote: 'origin', branch: 'x' })
     const pushes = launched.filter((a) => a.includes('push'))
     // La branche seule : ni étiquettes suivies ni sous-modules (contre-revue v3, 3).
+    const origin = git(work, 'config', '--get', 'remote.origin.url')
     expect(pushes).toEqual([
       [
+        // L'adresse vérifiée, figée (revue finale B 2, F1 ; git 2.46 et plus).
+        '-c',
+        'remote.origin.url=',
+        '-c',
+        `remote.origin.url=${origin}`,
+        '-c',
+        'remote.origin.pushurl=',
+        '-c',
+        `remote.origin.pushurl=${origin}`,
         // Les `push.pushOption` de la configuration ne partent pas (revue v5, R3).
         '-c',
         'push.pushOption=',
@@ -229,6 +239,7 @@ describe('invariant : rien de perdu, rien d’effacé sur le distant (fiche 312)
         '--porcelain',
         '--no-follow-tags',
         '--recurse-submodules=check',
+        '--receive-pack=git-receive-pack',
         '-u',
         // Un distant nommé `--force` reste un nom (revue v5, R1).
         '--',

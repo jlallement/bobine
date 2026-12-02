@@ -20,7 +20,7 @@ import { redact as redactLog } from '../log-redact'
 import { redact as redactUrl } from './forge'
 import { nativeGitPath } from '../git/git-platform'
 import { pushCurrentBranch } from '../git/command-guard'
-import { pushRedirection } from './push-redirect'
+import { frozenUrl, pushRedirection } from './push-redirect'
 
 /** Délai d'une poussée (réseau, crochet `pre-push`). */
 export const PUSH_TIMEOUT_MS = 180_000
@@ -248,7 +248,8 @@ export class FolderPush {
       timeoutMs: PUSH_TIMEOUT_MS,
       env: this.pushEnv()
     })
-    this.options.log?.(id, `git ${args.join(' ')} (${cwd}) → ${result.code}`)
+    // L'adresse figée peut porter un jeton (`https://user:jeton@…`) : masqué au journal.
+    this.options.log?.(id, shown(`git ${args.join(' ')} (${cwd}) → ${result.code}`))
     return result
   }
 
@@ -288,7 +289,9 @@ export class FolderPush {
       // La destination vérifiée par `state` (branche suivie du même nom), écrite telle quelle et
       // sans `+` : rien n'est relu de la configuration après la vérification (revue de la 316).
       // Fiche 316 : la barrière construit la poussée, refspec explicite sans `+`.
-      const args = pushCurrentBranch(state.upstreamRemote, state.branch)
+      // Revue finale B 2 (F1) : l'adresse vérifiée, figée pour la poussée (git 2.46 et plus).
+      const url = await frozenUrl((a) => this.exec(cwd, a), state.upstreamRemote)
+      const args = pushCurrentBranch(state.upstreamRemote, state.branch, false, url)
       return this.outcome(await this.pushRun(cwd, args, id), action.upstream, false)
     })
   }
@@ -319,7 +322,8 @@ export class FolderPush {
       }
       // Source et destination écrites (revue adversariale de la 316) : sans `:`, git prendrait la
       // destination et le `+` dans `remote.<r>.push`, qu'un agent peut écrire.
-      const args = pushCurrentBranch(action.remote, action.branch, true)
+      const url = await frozenUrl((a) => this.exec(cwd, a), action.remote)
+      const args = pushCurrentBranch(action.remote, action.branch, true, url)
       return this.outcome(
         await this.pushRun(cwd, args, id),
         `${action.remote}/${action.branch}`,

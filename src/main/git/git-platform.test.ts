@@ -11,8 +11,10 @@ const fail = (stderr: string): RunResult => ({ code: 1, stdout: Buffer.alloc(0),
 describe('git sous Windows (fiche 229, lot 4)', () => {
   it('Unix : rien ne change (programme, chemins, environnement)', () => {
     expect(isGitProgram('/usr/bin/git', 'posix')).toBe(true)
-    expect(isGitProgram('git.exe', 'posix')).toBe(false)
-    expect(isGitProgram('Git', 'posix')).toBe(false)
+    // Revue finale B 2 (F3) : le même nom que la barrière, partout — jamais un git qu'elle ne
+    // verrait pas, quel que soit le système.
+    expect(isGitProgram('/usr/bin/gitk', 'posix')).toBe(false)
+    expect(isGitProgram('/usr/bin/digit', 'posix')).toBe(false)
     expect(nativeGitPath('/Users/x/dépôt', 'posix')).toBe('/Users/x/dépôt')
     expect(nativeGitPath('C:/x', 'posix')).toBe('C:/x')
     expect(samePath('/a/B', '/a/b', 'posix')).toBe(false)
@@ -25,7 +27,8 @@ describe('git sous Windows (fiche 229, lot 4)', () => {
     expect(isGitProgram('C:\\Program Files\\Git\\cmd\\GIT.EXE', 'windows')).toBe(true)
     expect(isGitProgram('C:/Program Files/Git/cmd/git.exe', 'windows')).toBe(true)
     expect(isGitProgram('gh.exe', 'windows')).toBe(false)
-    expect(isGitProgram('git.cmd', 'windows')).toBe(false)
+    expect(isGitProgram('git.cmd', 'windows')).toBe(true)
+    expect(isGitProgram('git-receive-pack.exe', 'windows')).toBe(false)
   })
 
   it('Windows : chemins de git en chemins du système, lecteur en majuscule', () => {

@@ -101,3 +101,21 @@ dans la branche locale.
   semblables doivent marcher, et `--no-verify` est exclu par l'ADR-0081. C'est un choix conscient :
   un crochet écrit par l'agent s'exécute pendant une poussée de Bobine, avec les accès de
   l'utilisateur ; la barrière ne le garde pas.
+
+### Ajout du 2026-12-02, après-midi (revue finale B 2 du 316 intégré)
+
+- **Poussée figée** (git 2.46 et plus) : l'adresse écrite dans `remote.<r>.url`, lue juste avant
+  dans la file du dépôt, est figée pour la poussée elle-même (`-c remote.<r>.url=` puis
+  `=<adresse>`, de même pour `pushurl` : les listes sont remises à zéro), et
+  `--receive-pack=git-receive-pack` passe devant tout `remote.<r>.receivepack` (un `-c` ne le
+  ferait pas : git garde la première valeur). La barrière exige ce gel exact, sur le distant nommé
+  après `--`, ou aucun gel. Une règle `url.<…>.insteadOf` ou `pushInsteadOf` qui réécrirait
+  l'adresse est refusée d'avance.
+- **Limites** : avant git 2.46 (Debian 12, Ubuntu 24.04, git d'Apple), rien n'est figé — la
+  poussée part par le nom, après les mêmes vérifications, et la course entre elles et la poussée
+  reste possible pour `url` et `pushurl`. Sur toute version, une règle `insteadOf` écrite
+  exactement entre la vérification et la poussée n'est pas rattrapée (elle ne se remet pas à zéro
+  en ligne de commande). Les deux supposent un agent qui écrit `.git/config` à cet instant.
+- **Environnement** : seules les `GIT_*` d'une liste blanche suivent les commandes de l'app
+  (configuration de l'utilisateur, identité, connexion) ; `GIT_DIR`, `GIT_NAMESPACE` et toute
+  autre variable qui change le dépôt ou les références sont retirées.

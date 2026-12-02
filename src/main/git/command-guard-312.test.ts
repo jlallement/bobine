@@ -6,7 +6,12 @@
 import { describe, expect, it } from 'vitest'
 import { assertAllowed, CommandRefused, pushBranch } from './command-guard'
 
-const ONLY = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
+const ONLY = [
+  '--porcelain',
+  '--no-follow-tags',
+  '--recurse-submodules=check',
+  '--receive-pack=git-receive-pack'
+]
 const ok = (args: string[]) => expect(() => assertAllowed('git', args)).not.toThrow()
 const refused = (args: string[]) => expect(() => assertAllowed('git', args)).toThrow(CommandRefused)
 

@@ -3,16 +3,24 @@
  * des processus (`launchSystem()`, ADR-0050), jamais `BOBINE_PLATFORM` : sur macOS et sous Linux,
  * chaque fonction rend exactement ce qu'elle reçoit. N'importe pas `electron`.
  */
-import { basename, resolve, win32 } from 'node:path'
+import { resolve, win32 } from 'node:path'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 
 /**
- * Le programme lancé est-il git ? Unix : `git` exactement, comme avant. Windows : `git` ou
- * `git.exe`, sans casse, quel que soit le séparateur du chemin.
+ * Le nom d'un outil, le même pour toutes les vérifications (revue finale B 2, F3) : sans dossier
+ * (`/` ou `\\`, sur tout système), en minuscules, sans `.exe`, `.cmd` ni `.bat`. La barrière
+ * (`command-guard.ts`), le lanceur durci et la file le lisent de la même façon.
  */
-export function isGitProgram(file: string, system: ProcessSystem = launchSystem()): boolean {
-  if (system === 'posix') return basename(file) === 'git'
-  return /^git(\.exe)?$/i.test(win32.basename(file))
+export function toolName(file: string): string {
+  return (file.split(/[\\/]/).at(-1) ?? file).toLowerCase().replace(/\.(exe|cmd|bat)$/, '')
+}
+
+/**
+ * Le programme lancé est-il git ? `git`, `git.exe`, `git.cmd`, `git.bat`, sans casse, quel que
+ * soit le séparateur du chemin (`toolName`) : jamais un git que la barrière ne verrait pas.
+ */
+export function isGitProgram(file: string, _system: ProcessSystem = launchSystem()): boolean {
+  return toolName(file) === 'git'
 }
 
 /**

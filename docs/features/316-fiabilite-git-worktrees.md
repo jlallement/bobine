@@ -353,3 +353,16 @@ se passe est dit.
   manquant pour un fichier écrit pendant la relecture ; carte PR « Ouverte » sans « Actualiser » ;
   « Ouvrir une PR » grisé sans raison ; HEAD détachée dite « depuis bobine/… ». Les crochets
   (`core.hooksPath`) restent permis pendant une poussée (ADR-0084).
+- 2026-12-02, incréments après les revues finales 2.
+  - **Incrément 1 (G1 de A, G4 de C)** : plus jamais `git worktree prune` (il oubliait tout autre
+    worktree absent, avec son index et sa tête détachée) ; seul l'enregistrement du worktree visé
+    part (`worktree remove --force <chemin>`), aussi pour un dossier déjà parti et un orphelin ; la
+    barrière refuse `prune`. Essai `worktree-absent-316`, monde des invariants avec un worktree
+    absent enregistré.
+  - **Incrément 2 (F1 à F3 de B)** : poussée figée sur l'adresse vérifiée (git 2.46 et plus :
+    `remote.<r>.url` et `pushurl` remis à zéro puis posés ; `--receive-pack=git-receive-pack`
+    toujours, car un `-c receivepack` ne passe pas devant celui du dépôt) ; une règle `insteadOf`
+    refusée d'avance ; avant 2.46, rien de figé (limite écrite dans l'ADR-0084). Jeton d'adresse
+    masqué au journal et à l'écran. `GIT_*` en liste blanche (`GIT_DIR`, `GIT_NAMESPACE`… retirées ;
+    `core.longpaths` de Windows ajouté après le filtre). Un seul `toolName` pour la barrière, le
+    lanceur durci et la file (`git.cmd`, `GIT.EXE`). Essais `push-freeze-316`, `git-env-316`.

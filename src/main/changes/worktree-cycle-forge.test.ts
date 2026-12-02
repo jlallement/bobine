@@ -70,7 +70,13 @@ async function setup(url: string) {
 function toLocal(args: string[]): string[] {
   const dashes = args.indexOf('--')
   if (!args.includes('push') || dashes < 0 || args[dashes + 1] !== 'origin') return args
-  return [...args.slice(0, dashes + 1), 'local', ...args.slice(dashes + 2)]
+  // Sans le gel de l'adresse d'`origin` (l'URL GitLab, jamais jointe) : la poussée part par le nom.
+  const kept: string[] = []
+  for (let i = 0; i < dashes; i++) {
+    if (args[i] === '-c' && args[i + 1]?.startsWith('remote.origin.')) i++
+    else kept.push(args[i] ?? '')
+  }
+  return [...kept, '--', 'local', ...args.slice(dashes + 2)]
 }
 
 /** `glab` simulé : connexion, création (une fois, puis « existe déjà »), liste des MR. */

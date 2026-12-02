@@ -78,6 +78,7 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       '--porcelain',
       '--no-follow-tags',
       '--recurse-submodules=check',
+      '--receive-pack=git-receive-pack',
       '-u',
       '--',
       'origin',

@@ -63,8 +63,7 @@ import {
   writtenByMerge
 } from './merge-guards'
 import { headOf, madeCommit, undoLastCommit, type UndoGuard } from './undo-commit'
-import { pushBranch } from '../git/command-guard'
-import { assertPushHere } from './push-redirect'
+import { pushForPr } from './push-redirect'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -182,7 +181,7 @@ export class WorktreeCycle {
     const result = await this.run(this.git, args, { cwd, timeoutMs })
     this.options.log?.(
       conversationId,
-      `git ${args.join(' ')} (${cwd}) → ${result.code}${
+      `${redact(`git ${args.join(' ')}`)} (${cwd}) → ${result.code}${
         result.code !== 0 && result.stderr.trim() ? ` : ${redact(gitErrorLine(result.stderr))}` : ''
       }`
     )
@@ -993,16 +992,13 @@ export class WorktreeCycle {
       throw new Error(t('worktreeCycle.error.emptyTitle', noun.noun ? { context: 'mr' } : {}))
     const cwd = target.worktree.path
     const branch = target.worktree.branch
-    // Le seul `push` de l'app (ADR-0084) : la branche de Bobine, avec suivi, sans force. Revue
-    // finale B, R3 : refusé si la configuration l'envoie ailleurs ou y lance un programme.
-    const pushArgs = pushBranch(forge.remote, branch)
-    await assertPushHere((args) => this.gitRun(cwd, args, target.id), forge.remote, branch)
-    if (adapter.kind === 'github') await this.exec(cwd, pushArgs, target.id, 180_000)
-    else {
-      const pushed = await this.gitRun(cwd, pushArgs, target.id, 180_000)
-      if (pushed.code !== 0)
-        throw new Error(forgeErrorText(forge.host, pushed.stderr, 'push', branch))
-    }
+    // Le seul `push` de l'app (ADR-0084), vérifié puis figé (`push-redirect.ts`).
+    const run = (args: string[], timeoutMs?: number) => this.gitRun(cwd, args, target.id, timeoutMs)
+    await pushForPr(run, forge.remote, branch, (stderr) =>
+      adapter.kind === 'github'
+        ? gitError(stderr) || t('worktrees.gitFailed', { command: 'push' })
+        : forgeErrorText(forge.host, stderr, 'push', branch)
+    )
     const repo = forge.repo ? { repo: forge.repo } : {}
     const created = await adapter.create(this.run, forge.path, {
       cwd,

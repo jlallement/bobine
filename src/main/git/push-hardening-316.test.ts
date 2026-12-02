@@ -95,7 +95,12 @@ describe('une seule forme de poussée, exigée par la barrière (revue finale B)
 
   it('R1 : sans `-c push.pushOption=` vide, la barrière refuse toute poussée', () => {
     const own = 'refs/heads/bobine/z:refs/heads/bobine/z'
-    const only = ['--porcelain', '--no-follow-tags', '--recurse-submodules=check']
+    const only = [
+      '--porcelain',
+      '--no-follow-tags',
+      '--recurse-submodules=check',
+      '--receive-pack=git-receive-pack'
+    ]
     expect(() => assertAllowed('git', ['push', ...only, '-u', '--', 'origin', own])).toThrow(
       CommandRefused
     )
@@ -127,6 +132,7 @@ describe('une seule forme de poussée, exigée par la barrière (revue finale B)
       '--porcelain',
       '--no-follow-tags',
       '--recurse-submodules=check',
+      '--receive-pack=git-receive-pack',
       '--',
       remote,
       own

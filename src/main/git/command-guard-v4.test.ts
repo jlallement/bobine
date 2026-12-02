@@ -82,6 +82,7 @@ describe('revue A v4 : la poussée de l’app nomme sa destination', () => {
       '--porcelain',
       '--no-follow-tags',
       '--recurse-submodules=check',
+      '--receive-pack=git-receive-pack',
       '-u',
       '--',
       'origin',
