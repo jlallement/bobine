@@ -727,6 +727,13 @@ html.native-frame .side-panel-head.with-lights {
   white-space: nowrap;
 }
 
+/* Marque d'une branche : ne se coupe pas, le titre se coupe avant elle. */
+.main-title-mark {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .main-title-chevron {
   flex-shrink: 0;
   color: var(--muted);
@@ -3593,8 +3600,14 @@ a.btn {
 /* Repère d'une branche (fiche 125) : jamais coupé, même quand le titre l'est. */
 .history-fork {
   display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex-shrink: 0;
   color: var(--muted);
+}
+
+.history-fork-text {
+  font-size: 12px;
 }
 
 /* Non lu (fiche 125) : un seul signal, le titre en gras et en couleur pleine. */

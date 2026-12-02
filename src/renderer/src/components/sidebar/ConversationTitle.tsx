@@ -5,6 +5,7 @@ import type { ConversationSummary } from '@shared/agent'
 import { ConversationMenuItems, type ConversationActions } from './ConversationMenu'
 import { useTranslation } from 'react-i18next'
 import { isComposing } from '../../ime'
+import { branchBase } from '@shared/branch'
 
 /**
  * Titre de la conversation dans la barre de titre (fiche 049), aligné à gauche : un clic ouvre le
@@ -51,7 +52,7 @@ export function ConversationTitle({
     // (`pointer-events: none` sur le body) une fois la boîte refermée.
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger className="main-title no-drag" data-testid="title-menu">
-        <span className="main-title-text">{conversation.title}</span>
+        <TitleText title={conversation.title} branch={!!conversation.branchedFrom} />
         <ChevronDown size={14} className="main-title-chevron" />
       </Dropdown.Trigger>
       <Dropdown.Portal>
@@ -133,5 +134,24 @@ export function BranchOrigin({
     >
       {label}
     </button>
+  )
+}
+
+/**
+ * Titre de la barre : celui d'une branche garde sa marque « · branche » entière, le reste se coupe
+ * avant elle (revue UI, chasse 1.4, n° 10 : deux titres presque identiques dans la barre).
+ */
+function TitleText({ title, branch }: { title: string; branch: boolean }) {
+  const { t } = useTranslation()
+  const suffix = t('conversations.branchSuffix')
+  const base = branch ? branchBase(title, suffix) : title
+  if (base === title) return <span className="main-title-text">{title}</span>
+  return (
+    <>
+      <span className="main-title-text">{base}</span>
+      <span className="main-title-mark" data-testid="title-branch-mark">
+        · {title.slice(base.length + 3)}
+      </span>
+    </>
   )
 }

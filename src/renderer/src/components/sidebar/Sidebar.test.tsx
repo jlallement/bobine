@@ -185,7 +185,8 @@ describe('liste des conversations (fiche 095)', () => {
     const row = document.querySelector('[data-id=br]')
     // Le titre sans sa marque, puis le repère, qui ne se coupe jamais.
     expect(row?.querySelector('.label')?.textContent).toBe('Conversation a')
-    expect(row?.querySelector('[data-testid=history-branch-tag]')?.textContent).toBe('')
+    // Écrit, pas seulement l'icône (revue UI de la chasse 1.4, n° 10).
+    expect(row?.querySelector('[data-testid=history-branch-tag]')?.textContent).toBe('branche')
     expect(row?.querySelector('[data-testid=history-branch-tag] svg')).toBeTruthy()
     const tip = await rowTip('br')
     expect(tip.split('\n')).toEqual([

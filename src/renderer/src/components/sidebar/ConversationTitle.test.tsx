@@ -149,3 +149,29 @@ describe('origine dans l’en-tête (fiches 117, 131)', () => {
     )
   })
 })
+
+describe('titre d’une branche dans l’en-tête (chasse 1.4, n° 10)', () => {
+  it('la marque « · branche » reste entière, le titre se coupe avant elle', async () => {
+    const branch = {
+      ...conversation,
+      title: 'Corriger le parseur · branche',
+      branchedFrom: { id: 'c0', title: 'Corriger le parseur' }
+    } as unknown as ConversationSummary
+    const actions = {
+      onRename: vi.fn(),
+      onPin: vi.fn(),
+      onExport: vi.fn(),
+      onArchive: vi.fn(),
+      onDelete: vi.fn()
+    }
+    render(
+      <Tooltip.Provider>
+        <ConversationTitle conversation={branch} {...actions} />
+      </Tooltip.Provider>
+    )
+    await act(async () => {})
+    const title = screen.getByTestId('title-menu')
+    expect(title.querySelector('.main-title-text')?.textContent).toBe('Corriger le parseur')
+    expect(screen.getByTestId('title-branch-mark').textContent).toBe('· branche')
+  })
+})
