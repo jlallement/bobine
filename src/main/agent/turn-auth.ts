@@ -95,6 +95,8 @@ function unavailableModel(
   const model = currentModel(controls)
   // Quota gratuit épuisé (fiche 267) : le modèle de la session, que le message ne nomme pas.
   if (rule.quota?.test(message.trim())) return model ? { ...model, quota: true } : undefined
+  // Indisponible sans être nommé (chasse 1.4, F4) : le modèle de la session, de même.
+  if (rule.unnamed?.test(message.trim())) return model
   const named = rule.pattern.exec(message)?.[1]
   if (named) return model?.id === named ? model : undefined
   // Nommé sans fournisseur (E6) : le nom entier, après le dernier « / » du modèle de la session.

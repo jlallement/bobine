@@ -82,6 +82,7 @@ import {
   titleFrom,
   AGENT_DELETE_TIMEOUT_MS,
   deleteAtAgent,
+  subagentFolder,
   subagentWorkOf,
   worktreeStartEvent,
   rulesOf,
@@ -708,8 +709,11 @@ export class ConversationManager {
       clientVersion: this.options.clientVersion,
       credentials: () => this.settings.credentials(profile)
     }
-    const load = (sessionId: string, fresh: boolean) =>
-      this.subagentWorks.load({ ...context, sessionId }, { fresh })
+    const load = (sessionId: string, fresh: boolean, cwd?: string) =>
+      this.subagentWorks.load(
+        { ...context, workspace: subagentFolder(cwd, context.workspace), sessionId },
+        { fresh }
+      )
     return subagentWorkOf(this.transcriptOf(conversation).items, toolCallId, profile, load)
   }
 

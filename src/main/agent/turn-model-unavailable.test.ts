@@ -129,6 +129,55 @@ describe('turnAuthBlocker : modèle indisponible (fiche 259)', () => {
     expect(MODEL_UNAVAILABLE.code).toBe(REAL.code)
   })
 
+  /**
+   * Chasse 1.4 (2026-12-02, F4) : Tidepool Alpha Free, OpenCode 2.3.0 ; erreur relevée par un essai
+   * isolé (HOME jetable), code et `data` compris. Le message ne nomme aucun modèle : c'est celui de
+   * la session.
+   */
+  const UPSTREAM = new RequestError(
+    -32603,
+    'Internal error: Upstream request failed: Model is unavailable.',
+    { service: 'session', errorName: 'provider.invalid-request' }
+  )
+  const tidepool: SessionControl = {
+    ...model('opencode/tidepool-alpha-free'),
+    options: [
+      ...model('x').options,
+      { value: 'opencode/tidepool-alpha-free', name: 'opencode/Tidepool Alpha Free' }
+    ]
+  }
+
+  it('chasse 1.4, F4 : « Upstream request failed: Model is unavailable. » : la carte du modèle refusé', () => {
+    expect(turnAuthBlocker(UPSTREAM, blockerOf, opencode, [tidepool])).toMatchObject({
+      atTurn: true,
+      model: {
+        id: 'opencode/tidepool-alpha-free',
+        name: 'opencode/Tidepool Alpha Free',
+        unavailable: true
+      }
+    })
+    expect(turnAuthBlocker(UPSTREAM, blockerOf, opencode, [tidepool])?.model).not.toHaveProperty(
+      'quota'
+    )
+  })
+
+  it('chasse 1.4, F4 : faux positifs (autre code, texte cité plus loin, pas de modèle)', () => {
+    const at = (error: unknown, controls: SessionControl[]) =>
+      turnAuthBlocker(error, blockerOf, opencode, controls)
+    expect(at(new RequestError(-32602, UPSTREAM.message), [tidepool])).toBeUndefined()
+    expect(
+      at(new RequestError(-32603, 'Internal error: Upstream request failed: socket hang up'), [
+        tidepool
+      ])
+    ).toBeUndefined()
+    expect(
+      at(new RequestError(-32603, 'Internal error: tool said "Model is unavailable." earlier'), [
+        tidepool
+      ])
+    ).toBeUndefined()
+    expect(at(UPSTREAM, [])).toBeUndefined()
+  })
+
   /** Sonde du 2026-11-25 (2.3.0, abonnement ChatGPT, E6) : le modèle sans son fournisseur. */
   const NOT_SUPPORTED = new RequestError(
     -32603,
@@ -278,6 +327,23 @@ describe('hôte d’agent : modèle indisponible au tour (agent factice)', () =>
     // L'avis « pas connecté » est remplacé : on vient de se connecter.
     expect(notices()).toEqual([{ key: 'agentHost.modelUnavailable', level: 'warning' }])
 
+    await host.setControl('model', 'factice-precis')
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(notices()).toEqual([])
+    host.stop()
+  })
+
+  it('chasse 1.4, F4 : la forme « Upstream request failed » d’OpenCode 2.3.0 : même carte, même renvoi', async () => {
+    const { host, events, notices, replies } = setup(mockProfile('modele-indisponible-amont'))
+    await host.start()
+    await host.prompt('Ajoute un test')
+    expect(host.snapshot().status).toBe('needs-action')
+    expect(host.snapshot().blocker).toMatchObject({
+      atTurn: true,
+      model: { id: 'factice-rapide', unavailable: true }
+    })
+    expect(events.some((e) => e.type === 'turn-error')).toBe(false)
+    expect(notices()).toEqual([{ key: 'agentHost.modelUnavailable', level: 'warning' }])
     await host.setControl('model', 'factice-precis')
     await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
     expect(notices()).toEqual([])

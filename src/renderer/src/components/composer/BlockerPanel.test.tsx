@@ -386,6 +386,34 @@ describe('modèle refusé faute de connexion (fiche 210)', () => {
     expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle')
   })
 
+  it('chasse 1.4, F5 : un modèle choisi puis « Réessayer » ne posent jamais deux fois la question', () => {
+    const { onSetControl } = modelPanel(refused({ toolsRan: true }), models())
+    const card = screen.getByTestId('blocker-auth')
+    const asked = () => (card.textContent?.match(/les relancer/g) ?? []).length
+    // Le parcours de la chasse : un autre modèle, puis « Réessayer » en pied de carte.
+    fireEvent.click(screen.getByTestId('auth-choose-model'))
+    fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
+    expect(asked()).toBe(1)
+    // La question tient le pied de carte : pas de « Réessayer » à côté, qui en poserait une autre.
+    expect(screen.queryByTestId('retry')).toBeNull()
+    fireEvent.click(screen.getByTestId('model-cancel'))
+    fireEvent.click(screen.getByTestId('retry'))
+    expect(asked()).toBe(1)
+    expect(screen.queryByTestId('model-confirm')).toBeNull()
+    // Et dans l'autre sens : « Réessayer », puis un modèle.
+    fireEvent.click(screen.getByTestId('auth-choose-model'))
+    fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
+    expect(asked()).toBe(1)
+    expect(screen.queryByTestId('retry-confirm')).toBeNull()
+    // Une seule paire de boutons, et un seul principal dans la carte.
+    expect(
+      card.querySelectorAll('[data-testid=model-rerun], [data-testid=retry-confirm]')
+    ).toHaveLength(1)
+    expect(buttons().filter((b) => b.primary)).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('model-rerun'))
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle')
+  })
+
   it('connexion lancée dans le terminal : « Réessayer » apparaît et devient le principal', () => {
     const { onRunStep } = modelPanel(refused(), models())
     expect(screen.queryByTestId('retry')).toBeNull()

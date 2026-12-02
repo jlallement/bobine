@@ -1217,6 +1217,28 @@ export const SUITES = [
     ]
   },
   {
+    // Chasse 1.4, OpenCode (fiche 323) : sous-agent déplacé dans un worktree, carte du quota.
+    name: 'chasse-opencode',
+    file: 'chasse-opencode.mjs',
+    run: 'chasseOpenCodeSuite',
+    themes: BOTH,
+    sources: [
+      `${C}composer/BlockerPanel.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/useRefusedModelPick.ts`,
+      `${C}common/ModelMenu.tsx`,
+      `${C}thread/SubagentsCard.tsx`,
+      `${C}thread/WorkingIndicator.tsx`,
+      'src/main/agent/subagent-*.ts',
+      'src/main/agent/session-replay.ts',
+      'src/main/agent/opencode-contract.ts',
+      'src/main/agent/turn-auth.ts',
+      'src/main/conversations/helpers.ts',
+      'src/main/conversations/host-options.ts',
+      'src/shared/subagent.ts'
+    ]
+  },
+  {
     // Modèle courant absent de la liste de l'agent (fiche 314) : conversation et essai de l'accueil.
     name: 'modele-absent',
     file: 'modele-absent.mjs',

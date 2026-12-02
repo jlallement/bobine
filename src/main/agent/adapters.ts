@@ -99,6 +99,11 @@ export interface SubagentStream {
    * `rawOutput.metadata.status: "running"`, fiche 122) : l'app le suit jusqu'à sa vraie fin.
    */
   background?(update: SessionUpdate): boolean
+  /**
+   * Le sous-agent a déplacé sa session dans ce dossier (OpenCode 2.3.0 : `session_move`, chasse
+   * 1.4, F1) : elle n'y est relue (`session/load`) qu'avec lui pour dossier.
+   */
+  movedTo?(update: SessionUpdate): string | undefined
 }
 
 /**

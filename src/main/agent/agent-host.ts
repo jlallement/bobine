@@ -10,7 +10,8 @@ import type {
   InitializeResponse,
   SessionConfigOption,
   SessionModeState,
-  SessionNotification
+  SessionNotification,
+  SessionUpdate
 } from '../../shared/acp-sdk.mts'
 import type {
   AgentBlocker,
@@ -810,8 +811,8 @@ export class AgentHost {
   }
 
   /** Carte du sous-agent sous laquelle va sa mise à jour ; jamais pendant un rejeu. */
-  private childCard(child: ChildSession): string | undefined {
-    return this.replaying ? undefined : this.subagents.cardFor(child)
+  private childCard(child: ChildSession, update: SessionUpdate): string | undefined {
+    return this.replaying ? undefined : this.subagents.cardFor(child, update)
   }
 
   /**
@@ -848,7 +849,12 @@ export class AgentHost {
         this.emitSnapshot()
         return
       case 'subagent':
-        return routeChildUpdate(this.options.emit, this.childCard(route.child), route, update)
+        return routeChildUpdate(
+          this.options.emit,
+          this.childCard(route.child, update),
+          route,
+          update
+        )
       case 'thread':
         if (route.mode !== undefined && this.modes) {
           this.modes = { ...this.modes, currentModeId: route.mode }

@@ -929,3 +929,60 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(t.onSend).toHaveBeenCalledWith('Bonjour', [])
   })
 })
+
+describe('modèle refusé au message (chasse 1.4, F5)', () => {
+  const controls: AgentSnapshot['controls'] = [
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'opencode/deepseek',
+      options: [
+        { value: 'opencode/deepseek', name: 'DeepSeek' },
+        { value: 'opencode/flint', name: 'Flint' }
+      ]
+    }
+  ]
+  const quota = (toolsRan: boolean): Partial<AgentSnapshot> => ({
+    status: 'needs-action',
+    controls,
+    blocker: {
+      kind: 'auth',
+      methods: [],
+      authenticating: false,
+      atTurn: true,
+      model: { id: 'opencode/deepseek', name: 'DeepSeek', quota: true },
+      ...(toolsRan ? { toolsRan: true as const } : {})
+    }
+  })
+
+  it('la puce de modèle reste utilisable : un autre modèle renvoie le message', () => {
+    const t = setup(quota(false))
+    const chip = screen.getByTestId('model-chip') as HTMLButtonElement
+    expect(chip.disabled).toBe(false)
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
+  })
+
+  it('des outils avaient tourné : la puce pose la question de la carte, une seule fois', () => {
+    const t = setup(quota(true))
+    fireEvent.click(screen.getByTestId('model-chip'))
+    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
+    expect(t.onSetControl).not.toHaveBeenCalled()
+    const card = screen.getByTestId('blocker-auth')
+    expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
+    fireEvent.click(screen.getByTestId('model-rerun'))
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
+  })
+
+  it('une autre carte (dossier non approuvé) : la puce reste grisée', () => {
+    setup({
+      status: 'needs-action',
+      controls,
+      blocker: { kind: 'trust', message: 'x', canTrustForSession: false, trustRemembered: false }
+    })
+    expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(true)
+  })
+})

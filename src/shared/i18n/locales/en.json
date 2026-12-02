@@ -282,6 +282,7 @@
       "answer": "Response",
       "noWork": "The agent doesn’t share the subagent’s work, only its response.",
       "noAnswer": "Finished without a readable report: its session no longer moves and doesn’t end with a response. Its work can still be viewed.",
+      "followFailed": "Can’t follow it: the agent won’t reopen this subagent’s session, so how it ended is unknown. “View its work” tries again.",
       "work": "Its work",
       "nothingElse": "Nothing besides its response.",
       "loading": "Replaying its session…",

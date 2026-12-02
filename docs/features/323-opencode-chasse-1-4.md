@@ -1,0 +1,87 @@
+# 323 — Chasse 1.4 : trois défauts liés à OpenCode (F1, F4, F5)
+
+- **Statut** : fait, en relecture
+- **Dépend de** : 122, 232, 255, 303 (sous-agents en arrière-plan), 210, 259, 267 (modèle refusé
+  au message), 287 (tour en cours dans un dossier)
+- **Agents** : OpenCode pour ce qui est lu de lui (`session_move`, « Upstream request failed:
+  Model is unavailable. ») ; le garde-fou des relectures, la carte et la puce sont génériques
+  (ADR-0011). Rien de supposé de Bob : il n'a ni sous-agent en arrière-plan ni `modelRefusedAtTurn`.
+
+## Pourquoi
+
+Chasse « journées types » de la 1.4 (2026-12-02, `chasse-1-4-dev.md`, vrais modèles gratuits) :
+
+- **F1 (majeur)** : un sous-agent d'OpenCode qui déplace sa session dans un worktree
+  (`session_move`) reste « en cours » pour toujours, la conversation « Travaille encore… », et
+  Bobine relance deux `opencode acp` toutes les 30 s, sans fin (111 lancements en 18 min) :
+  `session/load` avec le dossier de la conversation est refusé `-32602` « does not belong to cwd ».
+- **F4 (majeur)** : OpenCode 2.3.0 répond aussi « Upstream request failed: Model is unavailable. »
+  pour un modèle retiré ; Bobine montrait l'erreur brute, sans « Choisir un autre modèle ».
+- **F5 (mineur)** : carte « quota épuisé » : la question « les relancer ? » deux fois (deux paires
+  de boutons), puce de modèle grisée, Modifications › Git « OpenCode écrit encore » alors que rien
+  ne tourne.
+
+## Critères d'acceptation
+
+- [x] F1, cause : la session d'un sous-agent déplacé est relue dans le dossier annoncé par le
+      déplacement (suivi en arrière-plan et « Voir son travail »).
+- [x] F1, garde-fou générique : jamais plus de `FOLLOW_FAILURES` (5) relectures refusées de suite,
+      attente croissante (que la parole hors tour ne raccourcit plus), puis carte « en échec »
+      avec la raison et « Voir son travail » ; la conversation n'est plus « en cours ».
+- [x] F1 : un essai prouve qu'il n'y a jamais plus de N relances (tracker : 120 relances
+      provoquées en 20 min → ≤ 5 ; hôte contre l'agent factice : exactement 5).
+- [x] F4 : les deux formes reconnues (« Model unavailable: <id> », « Upstream request failed:
+      Model is unavailable. »), carte « Choisir un autre modèle », message renvoyé avec l'autre.
+- [x] F5 : une seule question « les relancer ? » à la fois ; puce de modèle utilisable sur la
+      carte d'un modèle refusé (même question si des outils avaient tourné) ; plus d'« écrit
+      encore » quand le tour a fini sur un refus de modèle.
+- [x] Testé contre l'agent factice (scénarios `sous-agent-deplace`,
+      `sous-agent-deplace-sans-annonce`, `modele-indisponible-amont`, `quota-gratuit`).
+
+## Plan
+
+1. Trace réelle d'abord (règle du projet) : l'extrait de la chasse ne montrait que le refus de
+   `session/load`, pas l'annonce du déplacement (profil temporaire effacé). Essai réel isolé
+   (ci-dessous) pour relever le contrat, puis scénarios factices fidèles, essais rouges, correctifs.
+2. F1 : `opencode-contract.ts` (`movedSessionDirectory`, profil `subagentStream.movedTo`),
+   `subagent-tracker.ts` (dossier par session, borne des refus), `host-options.ts`, `manager.ts`
+   et `helpers.ts` (`subagentFolder` : dossier existant, absolu, sinon celui de la conversation),
+   `shared/subagent.ts` (`cwd`, `followFailed`), `SubagentsCard.tsx` (raison). Agent factice :
+   `child-session.cwd`, `session.loadInOwnCwd`, `{cwd}` aussi dans le texte et `rawOutput`.
+3. F4 : `MODEL_UNAVAILABLE.unnamed`, `turn-auth.ts`, scénario `modele-indisponible-amont`.
+4. F5 : `BlockerPanel.tsx` (une question, au pied), `useRefusedModelPick.ts` + `Composer.tsx` /
+   `ComposerBar.tsx` (puce), `folder-turn.ts` (`inTurn` : un message refusé a fini son tour).
+
+Aucune dépendance nouvelle.
+
+## Journal
+
+### 2026-12-02
+
+- **Essai réel isolé** (un seul `opencode acp` à la fois, arrêté par son PID ; `HOME` et `XDG_*`
+  jetables, rien de l'utilisateur lu ; OpenCode 2.3.0). MiMo-V2.6-Flash : quota gratuit épuisé
+  (`-32603` « Free usage limit reached… », `data.errorName: provider.free-limit`) ; Flint 40B : le
+  parcours complet. Relevé : `session_move` passe par `execute`, l'appel relayé finit avec
+  `rawOutput.metadata.toolCalls[{ tool: "opencode.session_move", status: "completed", input:
+  { directory } }]` ; `session/list` liste la session du sous-agent au nouveau dossier ;
+  `session/load` avec le dossier du parent → `-32602` « does not belong to cwd » (`data:
+  { sessionId, cwd }`), avec le nouveau dossier → rejeu complet. Tidepool Alpha Free : `-32603`
+  « Internal error: Upstream request failed: Model is unavailable. » (`data: { service: "session",
+  errorName: "provider.invalid-request" }`) — le code, absent de l'extrait de la chasse, est donc
+  relevé, pas supposé. Écrit dans `docs/acp.md` (section OpenCode).
+- **Rouges avant correctif** : tracker 360 relectures en 20 min pour 120 relances provoquées
+  (borne attendue : 5) ; hôte contre l'agent factice : carte jamais finie (délai dépassé) dans les
+  deux scénarios ; F4 : carte absente, l'hôte en « error » ; F5 : deux questions dans la carte,
+  puce désactivée, `inTurn` vrai pour un refus de modèle. Tous verts après.
+- **Écart** : un refus de relecture n'attend plus 15 min (borne de la fiche 303) mais 5
+  tentatives : l'essai « relecture toujours en échec » de la fiche 303 dit maintenant « en échec »
+  au lieu de « fini sans rapport ». Une relecture réussie remet le compte à zéro (essai).
+- **Écart** : la question « les relancer ? » d'un autre modèle est passée de la ligne du bouton au
+  pied de la carte, à la place de « Réessayer » tant qu'elle est ouverte (une seule paire de
+  boutons, un seul bouton principal) ; testids `model-confirm`, `model-cancel`, `model-rerun`
+  gardés.
+- **Écart** : `inTurn` (fiche 287) ne compte plus une conversation dont le message a été refusé
+  (quota, modèle indisponible) : la fusion, « Pousser » et « Committer puis fusionner » ne
+  l'attendent plus non plus. Une demande d'accord pendant un tour compte toujours.
+- Non fait ici : un essai réel de bout en bout dans Bobine elle-même (pilote) ; le contrat a été
+  relevé hors de l'app, puis rejoué par l'agent factice.

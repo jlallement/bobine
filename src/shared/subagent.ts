@@ -28,6 +28,16 @@ export interface SubagentRun {
   answer?: string
   /** Suivi perdu avant sa fin (agent arrêté, nouvelle session) : on ne sait pas comment il a fini. */
   lost?: boolean
+  /**
+   * Dossier de sa session, quand il l'a déplacée (OpenCode 2.3.0 : `session_move`, chasse 1.4,
+   * F1) : sa session n'est relue qu'avec lui.
+   */
+  cwd?: string
+  /**
+   * Suivi en échec (chasse 1.4, F1) : l'agent a refusé de rouvrir sa session à chaque relecture,
+   * jusqu'à la borne ; on ne sait pas comment il a fini. « Voir son travail » réessaie.
+   */
+  followFailed?: true
 }
 
 export interface Subagent {
@@ -72,6 +82,8 @@ type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
  */
 function backgroundStatus(status: ToolItem['status'], run: SubagentRun): ToolItem['status'] {
   if (!run.background) return status
+  if (run.followFailed)
+    return status === 'in_progress' || status === 'completed' ? 'failed' : status
   if (run.endedAt !== undefined) return status === 'in_progress' ? 'completed' : status
   if (run.lost) return status === 'in_progress' ? 'cancelled' : status
   return status === 'completed' ? 'in_progress' : status

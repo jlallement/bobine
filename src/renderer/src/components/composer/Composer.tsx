@@ -48,6 +48,7 @@ import type {
   SessionControl
 } from '@shared/agent'
 import { BlockerPanel } from './BlockerPanel'
+import { useRefusedModelPick } from './useRefusedModelPick'
 import { refusedTurnText } from '../../turn-auth-text'
 import type { ConversationUsage } from '@shared/usage'
 import type { UsageActions } from '../../useTurnGuards'
@@ -413,6 +414,7 @@ export function Composer(props: Props) {
   const canSend = view.canSendNow && hasContent
   // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
   const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
+  const refusedPick = useRefusedModelPick(blocker, view.modelControl, props.onSetControl)
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
   const listed = useCommands(snapshot, userCommands, agentLabel, commandFlags(props))
@@ -586,6 +588,7 @@ export function Composer(props: Props) {
           agentLabel={agentLabel}
           workspace={snapshot.info.workspace}
           modelControl={view.modelControl}
+          refusedPick={refusedPick}
         />
       )}
       <ComposerMenus
@@ -681,6 +684,8 @@ export function Composer(props: Props) {
           hideMode={props.discussion}
           modelControl={view.modelControl}
           modelAsk={modelAsk}
+          modelRefused={refusedPick.refused}
+          onPickModel={refusedPick.pick}
           agentLabel={agentLabel}
           usage={props.usage}
           {...(props.usageActions ? { usageActions: props.usageActions } : {})}
@@ -877,13 +882,15 @@ function ComposerBlocker({
   blocker,
   agentLabel,
   workspace,
-  modelControl
+  modelControl,
+  refusedPick
 }: {
   props: Props
   blocker: AgentBlocker
   agentLabel: string
   workspace: string
   modelControl: SessionControl | undefined
+  refusedPick: Pick<ReturnType<typeof useRefusedModelPick>, 'pending' | 'setPending'>
 }) {
   return (
     <BlockerPanel
@@ -899,6 +906,8 @@ function ComposerBlocker({
       onChooseWorkspace={props.onChooseWorkspace}
       {...(modelControl ? { modelControl } : {})}
       onSetControl={props.onSetControl}
+      pendingModel={refusedPick.pending}
+      onPendingModel={refusedPick.setPending}
     />
   )
 }

@@ -34,6 +34,12 @@ interface Props {
    */
   modelControl?: SessionControl
   onSetControl?: (id: string, value: ControlValue) => void
+  /**
+   * Modèle choisi qui attend « Relancer » (des outils avaient tourné, chasse 1.4 F5) : tenu par la
+   * saisie, pour que la puce de modèle pose la même question, dans la carte ; sinon par la carte.
+   */
+  pendingModel?: string | undefined
+  onPendingModel?: (value: string | undefined) => void
 }
 
 /** Ce que l'utilisateur doit faire avant que l'agent puisse ouvrir la session (Bob : SSO, dossier). */
@@ -161,9 +167,8 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
   // Refusée à un message (connexion expirée, D10) : « Réessayer » toujours là ; un seul bouton
   // principal, la connexion d'abord, puis « Réessayer » une fois l'étape lancée.
   const atTurn = blocker.atTurn === true
-  // Confirmation des outils ouverte : son bouton est le seul principal de la carte.
-  const [confirming, setConfirming] = useState(false)
-  const retryFirst = atTurn && (stepLaunched || confirming)
+  const { pendingModel, askModel, confirming, setConfirming } = useOneQuestion(props)
+  const retryFirst = atTurn && (stepLaunched || confirming || pendingModel !== undefined)
   // Modèle refusé (fiche 210) : la carte le nomme ; un autre modèle, s'il y en a, en premier.
   const model = atTurn ? blocker.model : undefined
   const { onSetControl } = props
@@ -187,8 +192,9 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
             <ChooseModel
               control={otherModel}
               primary={!retryFirst}
-              toolsRan={blocker.toolsRan === true}
-              onPick={(value) => onSetControl(otherModel.id, value)}
+              onPick={(value) =>
+                blocker.toolsRan ? askModel(value) : onSetControl(otherModel.id, value)
+              }
             />
           )}
           {blocker.methods.map((method, i) => (
@@ -233,7 +239,8 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
           stepLaunched ||
           waiting ||
           blocker.toolsRan ||
-          (!otherModel && !blocker.methods.length && !apiKey)) && (
+          pendingModel !== undefined ||
+          onlyRetry(blocker, !!otherModel)) && (
           <ExpiredAuthBody
             blocker={blocker}
             retryFirst={retryFirst || !blocker.methods.length}
@@ -241,6 +248,7 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
             onConfirming={setConfirming}
             onRetry={props.onRetry}
             waiting={waiting}
+            {...modelQuestion(pendingModel, otherModel, onSetControl, askModel)}
           />
         )}
       {waiting && !atTurn && <StuckSignIn onRetry={props.onRetry} />}
@@ -327,49 +335,72 @@ function AuthPanel(props: Props & { blocker: Blocker<'auth'> }) {
 }
 
 /**
+ * Une seule question « les relancer ? » à la fois (chasse 1.4, F5) : pour « Réessayer », ou pour
+ * un autre modèle choisi (sur la carte ou par la puce, `pendingModel` tenu par la saisie) ; l'une
+ * remplace l'autre.
+ */
+function useOneQuestion(props: Pick<Props, 'pendingModel' | 'onPendingModel'>) {
+  const [retryAsked, setRetryAsked] = useState(false)
+  const [localPending, setLocalPending] = useState<string | undefined>(undefined)
+  const lifted = props.onPendingModel !== undefined
+  const pendingModel = lifted ? props.pendingModel : localPending
+  const askModel = (value: string | undefined) => {
+    setRetryAsked(false)
+    if (lifted) props.onPendingModel?.(value)
+    else setLocalPending(value)
+  }
+  const setConfirming = (on: boolean) => {
+    if (on && pendingModel !== undefined) askModel(undefined)
+    setRetryAsked(on)
+  }
+  return {
+    pendingModel,
+    askModel,
+    confirming: retryAsked && pendingModel === undefined,
+    setConfirming
+  }
+}
+
+/** La question « les relancer ? » d'un autre modèle choisi, pour le pied de la carte. */
+function modelQuestion(
+  pending: string | undefined,
+  control: SessionControl | undefined,
+  onSetControl: Props['onSetControl'],
+  ask: (value: string | undefined) => void
+): { model?: { onCancel: () => void; onRerun: () => void } } {
+  if (pending === undefined || !control || !onSetControl) return {}
+  const onCancel = () => ask(undefined)
+  const onRerun = () => {
+    ask(undefined)
+    onSetControl(control.id, pending)
+  }
+  return { model: { onCancel, onRerun } }
+}
+
+/** Rien d'autre à proposer que « Réessayer » : ni autre modèle, ni connexion, ni clé (fiche 259). */
+const onlyRetry = (blocker: Blocker<'auth'>, otherModel: boolean): boolean =>
+  !otherModel && !blocker.methods.length && !blocker.apiKey
+
+/**
  * « Choisir un autre modèle » (fiche 210) : le choix renvoie le message refusé. Des outils avaient
- * déjà tourné pour lui : la même confirmation que « Réessayer » avant de les relancer.
+ * déjà tourné pour lui : la carte pose la question « les relancer ? » en pied, une seule fois.
  */
 function ChooseModel({
   control,
   primary,
-  toolsRan,
   onPick
 }: {
   control: SessionControl
   primary: boolean
-  toolsRan: boolean
   onPick: (value: string) => void
 }) {
   const { t } = useTranslation()
-  const [pending, setPending] = useState<string | undefined>(undefined)
-  if (pending !== undefined) {
-    return (
-      <span className="blocker-model-confirm" data-testid="model-confirm">
-        <span className="grow">{t('blocker.auth.confirmToolsRan')}</span>
-        <button className="btn" onClick={() => setPending(undefined)} data-testid="model-cancel">
-          {t('common.cancel')}
-        </button>
-        <button
-          className="btn primary"
-          autoFocus
-          onClick={() => {
-            setPending(undefined)
-            onPick(pending)
-          }}
-          data-testid="model-rerun"
-        >
-          <RotateCw size={14} /> {t('blocker.auth.rerun')}
-        </button>
-      </span>
-    )
-  }
   return (
     <ModelPickButton
       control={control}
       className={`btn ${primary ? 'primary' : ''}`}
       testId="auth-choose-model"
-      onPick={(value) => (toolsRan ? setPending(value) : onPick(value))}
+      onPick={onPick}
     >
       <Cpu size={15} /> {t('blocker.auth.chooseModel')}
     </ModelPickButton>
@@ -471,7 +502,8 @@ function ExpiredAuthBody({
   confirming,
   onConfirming: setConfirming,
   onRetry,
-  waiting
+  waiting,
+  model
 }: {
   blocker: Blocker<'auth'>
   retryFirst: boolean
@@ -480,6 +512,8 @@ function ExpiredAuthBody({
   onRetry: Props['onRetry']
   /** Connexion dans le navigateur en cours : « Réessayer » relance l'agent (fiche 207). */
   waiting: boolean
+  /** Un autre modèle choisi attend sa confirmation : c'est elle, la question du pied. */
+  model?: { onCancel: () => void; onRerun: () => void }
 }) {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
@@ -508,7 +542,24 @@ function ExpiredAuthBody({
         {blocker.toolsRan && <p data-testid="auth-tools-ran">{t('blocker.auth.toolsRan')}</p>}
       </div>
       <div className="pc-actions">
-        {confirming ? (
+        {model ? (
+          <>
+            <span className="grow" data-testid="model-confirm">
+              {t('blocker.auth.confirmToolsRan')}
+            </span>
+            <button className="btn" onClick={model.onCancel} data-testid="model-cancel">
+              {t('common.cancel')}
+            </button>
+            <button
+              className="btn primary"
+              onClick={model.onRerun}
+              autoFocus
+              data-testid="model-rerun"
+            >
+              <RotateCw size={14} /> {t('blocker.auth.rerun')}
+            </button>
+          </>
+        ) : confirming ? (
           <>
             <span className="grow">{t('blocker.auth.confirmToolsRan')}</span>
             <button className="btn" onClick={() => setConfirming(false)} data-testid="retry-cancel">

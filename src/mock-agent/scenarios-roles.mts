@@ -149,6 +149,18 @@ export const roleScenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'quota-gratuit-apres-outils': {
+    description:
+      'Quota gratuit épuisé après des outils (chasse 1.4, F5 ; DeepSeek, Hy4, Big Pickle) : avec factice-rapide (modèle par défaut), une lecture, puis le message refusé par l’erreur exacte relevée (-32603 « Free usage limit reached… ») ; la carte demande « les relancer ? » ; factice-precis répond',
+    steps: [
+      {
+        kind: 'when-model',
+        model: 'factice-rapide',
+        then: [...read('quota_lecture', 'README.md'), FREE_USAGE_LIMIT],
+        else: [{ kind: 'text', text: 'Ce modèle a encore du quota, je peux répondre.' }]
+      }
+    ]
+  },
   'avis-long': {
     description:
       'Avis long d’un rôle (fiche 263) : deux lectures, puis une réponse en Markdown de plus de dix lignes, qui finit par `FIN-DE-L-AVIS` ; une suite « Et les contrastes ? » : une lecture et une réponse courte ; « Vérifie la base » : le tour échoue ; la mère qui reçoit la réponse (`<child_conversations>`) : « C’est appliqué… »',

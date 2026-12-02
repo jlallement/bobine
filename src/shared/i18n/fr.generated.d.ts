@@ -311,6 +311,7 @@ export type FrResources = {
       readonly answer: 'Réponse'
       readonly noWork: 'L’agent ne transmet pas le travail du sous-agent, seulement sa réponse.'
       readonly noAnswer: 'Fini sans rapport lisible : sa session n’avance plus et ne se termine pas par une réponse. Son travail reste consultable.'
+      readonly followFailed: 'Suivi impossible : l’agent refuse de rouvrir la session de ce sous-agent, on ne sait pas comment il a fini. « Voir son travail » réessaie.'
       readonly work: 'Son travail'
       readonly nothingElse: 'Rien d’autre que sa réponse.'
       readonly loading: 'Relecture de sa session…'
