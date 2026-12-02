@@ -2984,11 +2984,10 @@ a.btn {
 }
 
 /*
- * Repli de la barre quand la place manque (fiche 092), niveau décidé par `useBarFold` : la capture
- * passe dans le menu de 📎 (1), la consommation garde son anneau (2), les réglages de la session
- * passent sous 📎 (3), le mode garde son icône (4). Aucune puce ne rétrécit, sauf le modèle (jusqu'à
- * `--model-min`, dès le niveau 3), puis l'agent, qui peut ne garder que son chevron. Au niveau 5
- * (conversation très étroite), la barre passe sur deux lignes.
+ * Repli de la barre quand la place manque (fiche 092), étapes décidées par `useBarFold` à la place
+ * mesurée (`data-fold`) : la capture passe dans le menu de 📎, la consommation garde son anneau, les
+ * réglages de la session passent sous 📎, l'agent garde son icône, le mode la sienne ; le modèle ne
+ * rétrécit qu'en dernier (jusqu'à `--model-min`). Faute de mieux, deux lignes (`data-wrapped`).
  */
 .composer-bar > *,
 .composer-bar-end > * {
@@ -3041,22 +3040,21 @@ a.btn {
   min-width: 0;
 }
 
-.composer-bar:not([data-fold='0']) .capture-chip,
-.composer-bar:is([data-fold='2'], [data-fold='3'], [data-fold='4'], [data-fold='5']) .usage-percent,
-.composer-bar:is([data-fold='4'], [data-fold='5']) .mode-chip .chip-label,
-.composer-bar:not([data-no-capture]):is([data-fold='3'], [data-fold='4'], [data-fold='5'])
-  > .session-settings-slot,
-.composer-bar:is([data-fold='3'], [data-fold='4'], [data-fold='5']) > .roundtable-toggle-slot {
+.composer-bar[data-fold~='capture'] .capture-chip,
+.composer-bar[data-fold~='percent'] .usage-percent,
+.composer-bar[data-fold~='mode'] .mode-chip .chip-label,
+.composer-bar:not([data-no-capture])[data-fold~='options'] > .session-settings-slot,
+.composer-bar[data-fold~='options'] > .roundtable-toggle-slot {
   display: none;
 }
 
-/* Réglages de la session : leur bouton, à sa place (caché dès le niveau 3, dans le menu de 📎). */
+/* Réglages de la session : leur bouton, à sa place (étape `options` : dans le menu de 📎). */
 .session-settings-slot {
   display: inline-flex;
 }
 
 /*
- * Bouton du tour de table : à sa place, caché dès le niveau 3 sur toutes les plateformes. Avec la
+ * Bouton du tour de table : à sa place, caché à l'étape `options` sur toutes les plateformes. Avec la
  * capture d'écran, il passe dans le menu de 📎 ; sans elle (Linux, Windows : 📎 reste un bouton
  * simple), il disparaît de la barre et `/roundtable` reste le chemin (GitHub, Linux à 760 px).
  */
@@ -3065,16 +3063,16 @@ a.btn {
 }
 
 /* Deux lignes : les outils, puis consommation, modèle, agent et envoi (à droite). */
-.composer-bar[data-fold='5'] {
+.composer-bar[data-wrapped] {
   flex-wrap: wrap;
   row-gap: 4px;
 }
 
-.composer-bar[data-fold='5'] > .composer-bar-end {
+.composer-bar[data-wrapped] > .composer-bar-end {
   flex-basis: 100%;
 }
 
-.composer-bar[data-fold='5'] .send-button {
+.composer-bar[data-wrapped] .send-button {
   margin-left: auto;
 }
 

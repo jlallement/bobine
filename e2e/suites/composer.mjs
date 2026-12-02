@@ -20,7 +20,9 @@ const barState = `(() => {
   const composer = document.querySelector('.composer').getBoundingClientRect()
   const labels = [...bar.querySelectorAll('.chip-label')].filter((l) => l.offsetWidth > 0)
   return {
-    fold: Number(bar.dataset.fold),
+    fold: bar.dataset.fold ?? '',
+    // Place restée libre dans la barre (l'espace qui pousse la fin à droite).
+    spare: Math.round(bar.querySelector('.grow')?.getBoundingClientRect().width ?? 0),
     fits: bar.scrollWidth <= bar.clientWidth + 1,
     capture: shown('[data-testid="capture"]'),
     settings: shown('[data-testid="session-settings"]'),
@@ -249,7 +251,7 @@ export async function composerSuite(scheme) {
       // Panneau « Session » ouvert de lui-même (fiche 166) : fermé, la barre a toute la place.
       await ui.closePanel()
       // La barre se déplie une fois la place rendue (mesure au rendu suivant).
-      await ui.waitFor(`${barState}.fold === 0`, 3000).catch(() => {})
+      await ui.waitFor(`${barState}.fold === ''`, 3000).catch(() => {})
       // Fenêtre large : tout est là, rien de tronqué.
       let bar = await ui.ev(barState)
       check(!bar.modelCut && !bar.agentCut && !bar.othersCut, '… et aucun nom tronqué')
@@ -259,8 +261,14 @@ export async function composerSuite(scheme) {
       await ui.viewport(760)
       bar = await ui.ev(barState)
       check(
-        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold >= 3 : true),
-        `760 px : rien de tronqué, sauf le modèle une fois les réglages repliés (${Math.round(bar.model)} px)`
+        !bar.agentCut && !bar.othersCut && (bar.modelCut ? bar.fold.includes('mode') : true),
+        `760 px : rien de tronqué, sauf le modèle une fois tout replié (${Math.round(bar.model)} px)`
+      )
+      // Rien de replié s'il reste la place (revue UI de la chasse 1.4, n° 9) : moins de place libre
+      // que la plus petite chose repliée (la capture, 28 px).
+      check(
+        bar.fold === '' || bar.spare < 28,
+        `760 px : replié seulement faute de place (« ${bar.fold} », ${bar.spare} px libres)`
       )
       await ui.shot('composer-5-barre-760')
       // 📎 replié : un menu avec la capture d'écran, là où la plateforme la permet (capacité
@@ -284,11 +292,15 @@ export async function composerSuite(scheme) {
       await ui.viewport(640)
       bar = await ui.ev(barState)
       check(
-        bar.modeLabel || bar.fold === 4,
-        `640 px : le nom du mode reste tant que le modèle peut céder (niveau ${bar.fold})`
+        !bar.modelCut || !bar.modeLabel,
+        `640 px : le modèle n'est coupé qu'une fois le mode en icône (« ${bar.fold} »)`
+      )
+      check(
+        bar.fold === '' || bar.spare < 28,
+        `640 px : replié seulement faute de place (« ${bar.fold} », ${bar.spare} px libres)`
       )
       // Sans capture d'écran, 📎 reste un bouton simple : les réglages gardent leur bouton.
-      if (bar.fold >= 3 && FEATURES.screenCapture) {
+      if (bar.fold.includes('options') && FEATURES.screenCapture) {
         await ui.click(ui.$('attach'))
         await ui.waitFor(`!!${ui.$('session-settings-item')}`)
         await ui.shot('composer-7b-reglages-sous-trombone')

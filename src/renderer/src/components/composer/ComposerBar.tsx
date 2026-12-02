@@ -18,7 +18,7 @@ import { ModelChip } from '../common/ModelMenu'
 import { ChipPlaceholder, useRememberChipWidths, useReservedWidths } from './chip-slots'
 import { AttachButton } from './AttachButton'
 import { UsageMeter } from './UsageMeter'
-import { OPTIONS_FOLD, useBarFold } from './useBarFold'
+import { foldText, useBarFold } from './useBarFold'
 import { RoundtableIcon } from '../roundtable/RoundtableIcon'
 
 interface Props {
@@ -116,17 +116,18 @@ export function ComposerBar(props: Props) {
       <div
         className="composer-bar"
         ref={bar}
-        data-fold={fold}
+        data-fold={foldText(fold.steps)}
+        {...(fold.wrapped ? { 'data-wrapped': '' } : {})}
         // Sans capture d'écran, 📎 reste un bouton simple : les réglages gardent leur bouton.
         {...(props.onCaptureScreen ? {} : { 'data-no-capture': '' })}
         data-testid="composer-bar"
       >
         <AttachButton
-          folded={fold >= 1}
+          folded={fold.steps.has('capture')}
           disabled={props.blocked}
           onPickFiles={props.onPickFiles}
           onCaptureScreen={props.onCaptureScreen}
-          {...(fold >= OPTIONS_FOLD && props.onCaptureScreen
+          {...(fold.steps.has('options') && props.onCaptureScreen
             ? {
                 extra: (
                   <>
@@ -179,7 +180,7 @@ export function ComposerBar(props: Props) {
           <UsageMeter
             usage={props.usage}
             agentLabel={agentLabel}
-            compact={fold >= 2}
+            compact={fold.steps.has('percent')}
             {...(chosenModel(props.modelControl) ? { model: chosenModel(props.modelControl) } : {})}
             {...(props.usageActions ? { actions: props.usageActions } : {})}
             {...(props.onOpenUsage ? { onOpenUsage: props.onOpenUsage } : {})}

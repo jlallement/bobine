@@ -4,123 +4,108 @@ import { useLayoutEffect, useRef, useState } from 'react'
  * Repli de la barre de saisie quand la place manque (fiche 092) : une étape après l'autre, au lieu
  * de puces qui rétrécissent toutes ensemble jusqu'à « c… », « GP… ».
  *
- * 0 : tout est là ; 1 : la capture passe dans le menu de 📎 ; 2 : la consommation ne garde que son
- * anneau ; 3 : les réglages de la session passent dans le menu de 📎 (fiche 276, T10 : avant que le
- * modèle ne soit coupé ; sans capture d'écran, 📎 reste un bouton simple et ils gardent le leur),
- * puis le modèle cède jusqu'à 110 px ; 4 : alors seulement, le mode ne garde que son icône (chasse
- * 1.4, n° 9 : Plan ou Code se lit tant qu'on peut). Au-delà, le modèle se tronque encore, puis
- * l'agent. 5 (conversation très étroite, que même cela ne suffit pas à loger) : la barre passe sur
- * deux lignes (outils, puis consommation, modèle, agent et envoi) plutôt que de pousser le bouton
- * d'envoi hors de la fenêtre.
+ * Étapes, de la moins utile à la plus utile (chasse 1.4, n° 9, revue UI) : la capture passe dans le
+ * menu de 📎 (`capture`) ; la consommation ne garde que son anneau (`percent`) ; les réglages de la
+ * session et le tour de table passent dans le menu de 📎 (`options`, fiche 276, T10 ; sans capture
+ * d'écran, 📎 reste un bouton simple et les réglages gardent le leur) ; l'agent ne garde que son
+ * icône (`agent`, fiche 185, D26 : jamais un bout de nom) ; le mode ne garde que son icône
+ * (`mode`). Le modèle, le plus utile, ne se coupe qu'en dernier (jusqu'à 56 px) ; si même cela ne
+ * suffit pas, la barre passe sur deux lignes (`wrapped`).
+ *
+ * Tout se mesure à la place réelle, sans seuil : une étape n'est prise que si la barre ne tient
+ * pas sans elle, et une étape prise est rendue dès que la barre tient sans elle (une icône d'agent
+ * peut libérer la place de la capture, par exemple).
  */
-export const OPTIONS_FOLD = 3
-export const MODE_FOLD = 4
-export const MAX_FOLD = 4
-export const WRAPPED = 5
+export const FOLD_STEPS = ['capture', 'percent', 'options', 'agent', 'mode'] as const
+export type FoldStep = (typeof FOLD_STEPS)[number]
 
-/** Premier niveau auquel la barre tient (le dernier sinon). */
-export function fitFold(fits: (level: number) => boolean): number {
-  for (let level = 0; level < MAX_FOLD; level++) if (fits(level)) return level
-  return MAX_FOLD
+export interface Fold {
+  steps: ReadonlySet<FoldStep>
+  wrapped: boolean
 }
 
-/**
- * La barre tient-elle à ce niveau ? `overflow` : ce qui dépasse, puces à leur largeur entière ;
- * `model` : largeur entière du modèle ; `agentLabel` : celle du nom de l'agent. À partir du niveau
- * des réglages repliés, le modèle peut céder jusqu'à 110 px (jamais plus que son nom) et l'agent
- * passer à son icône avant que le mode ne perde son nom (chasse 1.4, n° 9).
- */
-export function foldFits(level: number, overflow: number, model: number, agentLabel = 0): boolean {
-  if (level < OPTIONS_FOLD) return overflow <= 0
-  // L'agent peut aussi passer à son icône (son nom reste en infobulle) : Plan ou Code d'abord.
-  const agent = agentLabel > 0 ? Math.max(0, agentLabel - AGENT_ICON) : 0
-  return overflow <= model - Math.min(MODEL_MIN, model) + agent
-}
+const NO_FOLD: Fold = { steps: new Set(), wrapped: false }
 
-/** Largeur minimale du modèle, puis au plus serré. */
-const MODEL_MIN = 110
+/** Largeur au plus serré du modèle. */
 const MODEL_TIGHT = 56
-/** Icône de l'agent, à la place de son nom quand la place manque (`.agent-chip-icon`). */
-const AGENT_ICON = 14
-
-export interface Squeeze {
-  /** Largeurs minimales du modèle et de l'agent. */
-  model: number
-  agent: number
-  /** L'agent n'a plus que son icône et son chevron (son nom est dans l'infobulle). */
-  agentIcon: boolean
-  fits: boolean
-}
 
 /**
- * Largeurs minimales du modèle et de l'agent, d'après leur largeur entière et ce qui dépasse au
- * dernier niveau de repli. Le modèle cède d'abord (jusqu'à 110 px, jamais plus que son nom). L'agent
- * ne se tronque jamais (fiche 185, D26) : son nom entier, ou son icône et son chevron, jamais un bout
- * de nom ni un chevron seul. Ensuite le modèle descend encore, jusqu'à 56 px.
+ * Étapes à prendre : dans l'ordre, tant que la barre ne tient pas (`fits`, avec ces étapes) ; puis
+ * chaque étape prise est rendue, de la plus utile à la moins utile, si la barre tient sans elle.
  */
-export function squeeze(
-  model: number,
-  agent: { width: number; label: number },
-  overflow: number
-): Squeeze {
-  const minModel = Math.min(MODEL_MIN, model)
-  const deficit = overflow - (model - minModel)
-  if (deficit <= 0) return { model: minModel, agent: agent.width, agentIcon: false, fits: true }
-  const icon = agent.label > 0 ? agent.width - agent.label + AGENT_ICON : agent.width
-  const left = deficit - (agent.width - icon)
-  const tight = Math.min(MODEL_TIGHT, minModel)
-  return {
-    model: Math.max(tight, minModel - Math.max(0, left)),
-    agent: icon,
-    agentIcon: icon < agent.width,
-    fits: left <= minModel - tight
+export function planFold(fits: (steps: ReadonlySet<FoldStep>) => boolean): Set<FoldStep> {
+  const steps = new Set<FoldStep>()
+  for (const step of FOLD_STEPS) {
+    if (fits(steps)) break
+    steps.add(step)
   }
+  for (const step of [...steps].reverse()) {
+    steps.delete(step)
+    if (!fits(steps)) steps.add(step)
+  }
+  return steps
 }
 
 /**
- * Niveau de repli de la barre (à poser sur elle avec la référence rendue). Mesuré quand sa largeur
- * change et quand son contenu change (nom du modèle, du mode, de l'agent, bouton Arrêter…). La
- * mesure se fait dans le DOM, sans rendu : `data-measure` empêche tout rétrécissement, et
- * `data-fold` prend chaque niveau jusqu'à ce que la barre tienne. Le CSS fait le reste, avec les
- * minimums du modèle et de l'agent (`--model-min`, `--agent-min`) et `data-agent-icon`.
+ * Largeur minimale du modèle pour que la barre tienne : `overflow`, ce qui dépasse encore, le
+ * modèle à sa largeur entière. `fits` faux : même au plus serré, rien ne tient (deux lignes).
+ */
+export function modelMin(model: number, overflow: number): { min: number; fits: boolean } {
+  const tight = Math.min(MODEL_TIGHT, model)
+  const min = model - Math.max(0, overflow)
+  return { min: Math.max(tight, min), fits: min >= tight }
+}
+
+/** Les étapes posées sur la barre (`data-fold`, mots séparés par des espaces) ; vide : aucune. */
+export const foldText = (steps: ReadonlySet<FoldStep>) =>
+  FOLD_STEPS.filter((s) => steps.has(s)).join(' ')
+
+/**
+ * Repli de la barre (à poser sur elle avec la référence rendue). Mesuré quand sa largeur change et
+ * quand son contenu change (nom du modèle, du mode, de l'agent, bouton Arrêter…). La mesure se fait
+ * dans le DOM, sans rendu : `data-measure` empêche tout rétrécissement, `data-fold` prend les
+ * étapes essayées. Le CSS fait le reste, avec la largeur minimale du modèle (`--model-min`).
  */
 export function useBarFold() {
   const bar = useRef<HTMLDivElement>(null)
-  const [fold, setFold] = useState(0)
+  const [fold, setFold] = useState<Fold>(NO_FOLD)
   useLayoutEffect(() => {
     const el = bar.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const width = (selector: string) => el.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0
+    const pose = (steps: ReadonlySet<FoldStep>) => {
+      el.dataset.fold = foldText(steps)
+      if (steps.has('agent')) el.dataset.agentIcon = ''
+      else delete el.dataset.agentIcon
+    }
     const measure = () => {
       el.dataset.measure = ''
-      delete el.dataset.agentIcon
-      const fullModel = width('.model-chip')
-      const agentName = width('.agent-chip .chip-label')
-      const folded = fitFold((candidate) => {
-        el.dataset.fold = String(candidate)
-        return foldFits(candidate, el.scrollWidth - el.clientWidth, fullModel, agentName)
+      delete el.dataset.wrapped
+      const steps = planFold((candidate) => {
+        pose(candidate)
+        return el.scrollWidth <= el.clientWidth
       })
-      // Le dernier niveau n'a pas été essayé : ce qui dépasse s'y mesure.
-      el.dataset.fold = String(folded)
-      const model = width('.model-chip')
-      const agent = { width: width('.agent-chip'), label: width('.agent-chip .chip-label') }
-      let level = folded
-      let result = squeeze(model, agent, el.scrollWidth - el.clientWidth)
-      if (!result.fits) {
-        // Sur deux lignes : la seconde (consommation, modèle, agent, envoi) se calcule seule.
-        level = WRAPPED
-        result = squeeze(model, agent, width('.composer-bar-end') - el.clientWidth)
+      pose(steps)
+      // Le modèle cède en dernier ; même au plus serré, rien ne tient : deux lignes, où la seconde
+      // (consommation, modèle, agent, envoi) se calcule seule.
+      let model = modelMin(width('.model-chip'), el.scrollWidth - el.clientWidth)
+      const wrapped = !model.fits
+      if (wrapped) {
+        model = modelMin(width('.model-chip'), width('.composer-bar-end') - el.clientWidth)
       }
-      el.style.setProperty('--model-min', `${result.model}px`)
-      el.style.setProperty('--agent-min', `${result.agent}px`)
-      if (result.agentIcon) el.dataset.agentIcon = ''
+      el.style.setProperty('--model-min', `${model.min}px`)
+      el.style.setProperty('--agent-min', `${width('.agent-chip')}px`)
       delete el.dataset.measure
-      // Le niveau mesuré reste posé : le CSS replie la barre dans l'image même où sa largeur change
+      // L'état mesuré reste posé : le CSS replie la barre dans l'image même où sa largeur change
       // (l'observateur passe avant la peinture). Laissé au rendu de React, qui vient après, une
       // machine chargée peignait plusieurs images où l'envoi sortait de la zone de saisie (fiche
       // 250, runner macOS). React pose ensuite la même valeur.
-      el.dataset.fold = String(level)
-      setFold(level)
+      if (wrapped) el.dataset.wrapped = ''
+      setFold((previous) =>
+        previous.wrapped === wrapped && foldText(previous.steps) === foldText(steps)
+          ? previous
+          : { steps, wrapped }
+      )
     }
     // Largeur de la barre (fenêtre, panneau), avec une première mesure à l'observation.
     const resize = new ResizeObserver(measure)
