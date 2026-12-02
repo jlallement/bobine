@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode
 } from 'react'
@@ -324,6 +325,24 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
     }
     return out
   }
+  const digits = String(
+    diff.rows.reduce(
+      (n, row) =>
+        row.type === 'skip'
+          ? n
+          : Math.max(n, 'oldNo' in row ? row.oldNo : 0, 'newNo' in row ? row.newNo : 0),
+      0
+    )
+  ).length
+  // Rendu par fenêtre d'un long diff (F14) : la ligne demandée et la remarque en cours restent.
+  const keep = (row: DiffRow) => {
+    if (row.type === 'skip') return false
+    const at = lineOf(row)
+    return (
+      focused(at.side, at.line) ||
+      (!!draft && draft.side === at.side && at.line >= draft.from && at.line <= draft.to)
+    )
+  }
   // Gros diff (fiche 192) : plafonné par tranche, « Afficher tout » ; ancien puis nouveau en bloc.
   const segments = diffSegments(diff.rows, diff.simplified)
   const offsets = segments.map((_, k) =>
@@ -358,7 +377,12 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
       {diff.rows.length === 0 ? (
         <p className="diff-empty">{t('diff.empty')}</p>
       ) : (
-        <table className={`diff-table${annotations ? ' annotated' : ''}`}>
+        <table
+          className={`diff-table${annotations ? ' annotated' : ''}`}
+          // Colonnes de numéros à la largeur du plus grand : stables quand le rendu par fenêtre
+          // (F14) échange les blocs.
+          style={{ '--diff-no-digits': digits } as CSSProperties}
+        >
           <tbody>
             {segments.map((segment, k) => (
               <CappedRows
@@ -369,6 +393,7 @@ export function DiffView({ path, oldText, newText, bare, annotations, focus }: P
                 renderRow={rowNodes}
                 whole={whole}
                 openInEditor={openWhole}
+                keep={keep}
               />
             ))}
             {leftover.map(noteRow)}

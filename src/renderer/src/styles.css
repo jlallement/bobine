@@ -1731,6 +1731,7 @@ pre.tool-output {
 
 .diff-no {
   width: 1%;
+  min-width: calc(var(--diff-no-digits, 1) * 1ch + 20px);
   text-align: right;
   color: var(--muted);
   user-select: none;
@@ -1754,6 +1755,16 @@ tr.diff-add {
 
 tr.diff-del {
   background: var(--diff-old);
+}
+
+/* Rendu par fenêtre d'un long diff (chasse 1.4, F14) : repères sans hauteur, vides à la place des blocs loin de l'écran. */
+.diff-table tr.diff-window-mark {
+  height: 0;
+}
+
+.diff-table tr.diff-window-gap td {
+  padding: 0;
+  border: 0;
 }
 
 tr.diff-skip td {

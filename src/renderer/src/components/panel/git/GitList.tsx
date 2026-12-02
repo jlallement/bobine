@@ -1,22 +1,12 @@
-import { ChevronDown, ChevronRight, FolderOpen, SquareArrowUpRightExit } from 'lucide-react'
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
-import {
-  bulkAllowed,
-  nameOf,
-  dirOf,
-  sectionCheck,
-  sizeBar,
-  stateOf,
-  type GitSection
-} from '@shared/git-sections'
-import { looksSecret } from '@shared/worktree-cycle'
+import { bulkAllowed, nameOf, sectionCheck, type GitSection } from '@shared/git-sections'
 import { countText } from '@shared/i18n/format'
-import { Tip } from '../../common/Menus'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
-import { GitDiff } from '../ChangesList'
 import { MiddleCut } from './MiddleCut'
+import { Row, type RowActions } from './GitRow'
 
 /** Ce que la liste montre et fait ; l'état vit dans `GitView`. */
 export interface GitListProps {
@@ -122,6 +112,22 @@ export function GitList(props: GitListProps) {
         break
     }
   }
+  // Gestes des lignes, stables d'un rendu à l'autre (chasse 1.4, F14) : une ligne ne se re-rend que
+  // si ce qu'elle montre change ; ils lisent les dernières props au moment du geste.
+  const latest = useRef(props)
+  useLayoutEffect(() => {
+    latest.current = props
+  })
+  const actions = useMemo<RowActions>(
+    () => ({
+      check: (path, on) => latest.current.onCheck([path], on),
+      toggle: (path) => latest.current.onToggle(path),
+      act: (action, path) => latest.current.onAct(action, path),
+      save: (path, note) => latest.current.annotationsFor(path)?.onSave(note),
+      remove: (path, id) => latest.current.annotationsFor(path)?.onDelete(id)
+    }),
+    []
+  )
   const first = sections.find((s) => !folded.has(s.key))?.files[0]?.path
   return (
     <div className="git-list" ref={list} onKeyDown={onKeyDown}>
@@ -129,7 +135,13 @@ export function GitList(props: GitListProps) {
         {said}
       </span>
       {sections.map((section) => (
-        <Section key={section.key} section={section} {...props} firstPath={first} />
+        <Section
+          key={section.key}
+          section={section}
+          {...props}
+          firstPath={first}
+          actions={actions}
+        />
       ))}
     </div>
   )
@@ -138,8 +150,13 @@ export function GitList(props: GitListProps) {
 function Section({
   section,
   firstPath,
+  actions,
   ...props
-}: GitListProps & { section: GitSection<GitFileChange>; firstPath: string | undefined }) {
+}: GitListProps & {
+  section: GitSection<GitFileChange>
+  firstPath: string | undefined
+  actions: RowActions
+}) {
   const { t } = useTranslation()
   const { checked, onCheck, folded, onFold, truncated } = props
   const isFolded = folded.has(section.key)
@@ -215,202 +232,26 @@ function Section({
       </div>
       {!isFolded && (
         <ul className="git-rows">
-          {section.files.map((file) => (
-            <Row key={file.path} file={file} {...props} tabbable={file.path === firstPath} />
-          ))}
+          {section.files.map((file) => {
+            const expanded = props.open.has(file.path)
+            return (
+              <Row
+                key={file.path}
+                file={file}
+                tabbable={file.path === firstPath}
+                mode={props.mode}
+                on={checked.has(file.path)}
+                expanded={expanded}
+                isNew={props.appeared.has(file.path)}
+                diff={expanded ? props.gitDiffs[file.path] : undefined}
+                annotations={expanded ? props.annotationsFor(file.path) : undefined}
+                focus={props.focus?.file === file.path ? props.focus : undefined}
+                actions={actions}
+              />
+            )
+          })}
         </ul>
       )}
     </section>
-  )
-}
-
-function Row({
-  file,
-  tabbable,
-  mode,
-  checked,
-  onCheck,
-  appeared,
-  open,
-  onToggle,
-  gitDiffs,
-  annotationsFor,
-  focus,
-  onAct
-}: GitListProps & { file: GitFileChange; tabbable: boolean }) {
-  const { t } = useTranslation()
-  const on = checked.has(file.path)
-  const expanded = open.has(file.path)
-  const name = nameOf(file.path)
-  const dir = dirOf(file.path)
-  const shown = file.from ? `${file.from} → ${file.path}` : file.path
-  const bar = sizeBar(file.added, file.removed)
-  const numbers =
-    file.added === null
-      ? t('changes.binaryBadge')
-      : `+${countText(file.added)} −${countText(file.removed ?? 0)}`
-  const word =
-    mode === 'folder'
-      ? file.status === 'renamed'
-        ? 'renamed'
-        : stateOf(file) === 'new'
-          ? 'new'
-          : stateOf(file) === 'deleted'
-            ? 'deleted'
-            : undefined
-      : undefined
-  const openable = file.status !== 'deleted'
-  const secret = looksSecret(file.path)
-  const isNew = appeared.has(file.path)
-  // Nom complet de la case, qui a le clavier (revue C, 3) : le fichier, son état, sa taille, ses
-  // repères, et si son diff est déplié.
-  const label = t('changes.git.rowLabel', {
-    path: shown,
-    state: t(`changes.badge.${file.status}`),
-    stats: numbers,
-    marks: [
-      secret ? t('worktreeCycle.choose.secret') : '',
-      isNew ? t('changes.git.appeared') : '',
-      t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
-    ]
-      .filter(Boolean)
-      .join(', ')
-  })
-  return (
-    <li
-      className={`git-file${on ? ' on' : ''}${file.status === 'deleted' ? ' gone' : ''}`}
-      data-testid="changes-file"
-      data-path={file.path}
-      data-checked={on || undefined}
-    >
-      <div className="git-row" data-path={file.path}>
-        <input
-          type="checkbox"
-          className="changes-check"
-          checked={on}
-          tabIndex={tabbable ? 0 : -1}
-          onFocus={(e) => {
-            // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
-            const boxes =
-              e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ??
-              []
-            boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
-          }}
-          onChange={(e) => onCheck([file.path], e.target.checked)}
-          aria-label={label}
-          aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
-          data-testid="changes-check"
-        />
-        <button
-          type="button"
-          className="git-chevron"
-          tabIndex={-1}
-          aria-expanded={expanded}
-          aria-label={t('changes.git.showDiff', { path: file.path })}
-          onClick={() => onToggle(file.path)}
-          data-testid="changes-chevron"
-        >
-          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        </button>
-        <button
-          type="button"
-          className="git-name"
-          tabIndex={-1}
-          title={shown}
-          onClick={() => onToggle(file.path)}
-          data-testid="changes-name"
-        >
-          {name}
-        </button>
-        {mode === 'state' ? (
-          <MiddleCut className="git-dir" text={dir} testid="changes-dir" />
-        ) : (
-          <span className="git-spacer" />
-        )}
-        {word && (
-          <span className={`git-word ${word}`} data-testid="git-word">
-            {t(`changes.git.word.${word}`)}
-          </span>
-        )}
-        {secret && (
-          <span
-            className="git-pill secret"
-            title={t('worktreeCycle.choose.secretHint')}
-            data-testid="git-secret"
-          >
-            {t('worktreeCycle.choose.secret')}
-          </span>
-        )}
-        {isNew && (
-          <span
-            className="git-pill since"
-            title={t('changes.git.appearedHint')}
-            data-testid="git-appeared"
-          >
-            {t('changes.git.appeared')}
-          </span>
-        )}
-        <span className="git-num" data-testid="git-num">
-          {file.added === null ? (
-            <span className="muted">{numbers}</span>
-          ) : (
-            <>
-              <span className="diff-added">+{countText(file.added)}</span>{' '}
-              <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
-            </>
-          )}
-        </span>
-        <span className="git-bar" title={numbers} aria-hidden>
-          {Array.from({ length: 5 }, (_, i) => (
-            <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
-          ))}
-        </span>
-      </div>
-      {expanded && (
-        <div className="changes-diff git-diff" data-testid="changes-diff">
-          <div className="git-diff-path" data-testid="git-diff-path">
-            <span className="git-diff-name">
-              {shown}{' '}
-              {file.added !== null && (
-                <span className="git-nowrap">
-                  <span className="diff-added">+{countText(file.added)}</span>{' '}
-                  <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
-                </span>
-              )}
-            </span>
-            {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
-            {openable && (
-              <span className="git-diff-actions">
-                <Tip label={t('changes.open')}>
-                  <button
-                    className="icon-button small"
-                    aria-label={t('changes.openLabel', { path: file.path })}
-                    onClick={() => onAct('open', file.path)}
-                    data-testid="changes-open"
-                  >
-                    <SquareArrowUpRightExit size={13} />
-                  </button>
-                </Tip>
-                <Tip label={t('changes.reveal')}>
-                  <button
-                    className="icon-button small"
-                    aria-label={t('changes.revealLabel', { path: file.path })}
-                    onClick={() => onAct('reveal', file.path)}
-                  >
-                    <FolderOpen size={13} />
-                  </button>
-                </Tip>
-              </span>
-            )}
-          </div>
-          <GitDiff
-            path={file.path}
-            diff={gitDiffs[file.path]}
-            annotations={annotationsFor(file.path)}
-            focus={focus?.file === file.path ? focus : undefined}
-          />
-        </div>
-      )}
-    </li>
   )
 }
