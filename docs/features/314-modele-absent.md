@@ -168,3 +168,24 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
     Captures avant / après (clair, sombre, Aurore ; fr, en ; un avis, deux avis, petite hauteur) :
     `314-10` à `314-14` de la suite `modele-absent`. L'avis du fil sort de `Transcript` dans
     `NoticeEntry`, pour servir aux deux.
+- 2026-12-02 : revue UI de `22d64386` (`revue-314-fix-ui.md`), huit points corrigés :
+  1. le bouton ouvre le sélecteur de modèle de la zone de saisie lui-même (`requestModelMenu`,
+     écouté par `Composer`), plus une liste à lui partie en haut à droite de la fenêtre ;
+  2. un seul bouton : un nouvel avis à bouton retire celui des avis d'avant (réducteur), qui
+     restent en texte seul ; l'avis « plus proposé » sans modèle nommable ne dit plus « utilise le
+     modèle par défaut de l'agent », qui contredisait l'avis du modèle absent ;
+  3. « Choisir un modèle » quand aucun modèle n'est en cours (`currentMissing`), « Choisir un autre
+     modèle » sinon ;
+  4. un modèle choisi par l'utilisateur (`setControl`) émet `model-chosen` avant le relevé : l'avis
+     à bouton reste comme trace, sans bouton ni sujet (plus jamais retiré), clos par une ligne
+     grise « Modèle choisi : … » ;
+  5. avis étroit : requête de conteneur sur l'avis, bouton sous le texte et aligné sur lui. Seuil
+     600 px plutôt que les « environ 520 px » de la revue : l'avis du fil avec le panneau ouvert,
+     cité par la revue, mesure environ 545 px ;
+  6. cartes d'avis de l'accueil aux bords du cadre de la saisie (`--composer-overhang`) ;
+  7. barre de défilement de la zone d'avis à part (6 px, `scrollbar-gutter: stable`) ;
+  8. textes raccourcis, le bouton porte l'action : « … Le modèle choisi sera repris par les
+     prochaines conversations. » ; avis du modèle absent : « … aucun message ne part avant le choix
+     d'un modèle ».
+  Essais : réducteur (2, 4), hôte (4), rendu de l'avis (1, 3, 4), saisie (1), e2e `modele-absent`
+  (1 à 7, dont 5 avec le panneau latéral ouvert). Captures : `314-fix-captures/apres-v2/`.

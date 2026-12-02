@@ -18,6 +18,7 @@ import type {
   AgentSnapshot,
   AgentStatus,
   ControlValue,
+  SessionControl,
   ElicitationAnswer,
   QueuedMessage,
   TerminalStep
@@ -289,7 +290,7 @@ export class AgentHost {
     if ((this.status !== 'ready' && !refused) || !connection || !sessionId) {
       throw new Error(t('agentHost.control.unavailable', { status: this.status }))
     }
-    await this.applyControl(connection, sessionId, id, value)
+    await this.applyControl(connection, sessionId, id, value, true)
     // Renvoi du message refusé avec ce modèle : même session, sans relancer l'agent. Seulement si
     // rien n'a bougé pendant l'appel (même agent, même carte) : sinon le message est déjà ailleurs
     // (« Réessayer », connexion) et n'est pas pris ici.
@@ -306,7 +307,9 @@ export class AgentHost {
     connection: ClientConnection,
     sessionId: string,
     id: string,
-    value: ControlValue
+    value: ControlValue,
+    /** Choix de l'utilisateur (puce, avis) : un modèle choisi clôt l'avis de modèle. */
+    chosen = false
   ): Promise<void> {
     const control = this.snapshot().controls.find((c) => c.id === id)
     if (!control) throw new Error(t('agentHost.control.unknown', { id }))
@@ -321,12 +324,21 @@ export class AgentHost {
       if (options) this.configOptions = options
       else if (this.modes) this.modes = { ...this.modes, currentModeId: String(value) }
       this.emitSnapshot()
+      // Avant le relevé, qui retirerait l'avis du modèle absent : il reste, clos par le choix.
+      if (chosen && control.category === 'model') this.modelChosen(control, value)
       // Modèle choisi (fiche 314) : la file retenue repart, avant tout nouveau message.
       if (options && this.status !== 'starting' && this.missing.check()) this.flushQueue()
     })
     // Délai dépassé : erreur dite ; réglage appliqué après le délai : l'avis le corrige.
     const sent = { control, value }
     await raceControl(call, this.failed ?? NEVER, this.timeout('controlMs'), this.options, sent)
+  }
+
+  /** « Modèle choisi : … » : l'avis de modèle à bouton est clos par ce choix (revue UI, 314). */
+  private modelChosen(control: SessionControl, value: ControlValue): void {
+    const name =
+      control.type === 'select' ? control.options.find((o) => o.value === value)?.name : undefined
+    this.options.emit({ type: 'model-chosen', name: name ?? String(value) })
   }
 
   /** Démarre l'agent si besoin. Idempotent : des appels concurrents partagent le même démarrage. */

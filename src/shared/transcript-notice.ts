@@ -28,6 +28,8 @@ export interface TranscriptNotice {
   appTools?: string
   /** Bouton de l'avis : redémarrer l'agent (fiche 241), choisir un autre modèle (fiche 314). */
   action?: NoticeAction
+  /** Avis clos par l'utilisateur : la ligne qui le dit (« Modèle choisi : … », fiche 314). */
+  resolved?: Message
   /**
    * Avis d'un message refusé (connexion, modèle — fiches 210, 259) : vrai jusqu'à la réponse
    * suivante de l'agent. Retiré par elle (`withoutRefusal`), ou remplacé par l'avis d'un nouveau
@@ -98,13 +100,15 @@ export function reduceNotice(
 ): TranscriptState {
   const { message } = event
   // Avis à sujet (fiche 314) : il remplace ceux du même sujet (agent relancé, fil rouvert).
-  const kept = event.topic
+  const shown = event.topic
     ? withoutTopic(state, event.topic)
     : event.refusal
       ? withoutRefusal(state)
       : event.local
         ? withoutLastSameLocal(state, event)
         : state
+  // Un seul bouton « Choisir un modèle » : celui de l'avis le plus récent (revue UI de la 314).
+  const kept = event.action === 'choose-model' ? withoutModelButton(shown) : shown
   const item: TranscriptItem = {
     kind: 'notice',
     id: kept.nextId,
@@ -184,4 +188,36 @@ export function withoutCardedRefusal<T extends TranscriptItem>(
     snapshot.blocker?.kind === 'auth' &&
     snapshot.blocker.atTurn === true
   return carded ? items.filter((item) => !isRefusal(item)) : items
+}
+
+/** Avis de modèle à bouton : le bouton part, l'avis reste en texte seul. */
+function withoutModelButton(state: TranscriptState): TranscriptState {
+  if (!state.items.some(hasModelButton)) return state
+  return { ...state, items: state.items.map((i) => (hasModelButton(i) ? dropAction(i) : i)) }
+}
+
+const hasModelButton = (item: TranscriptItem): boolean =>
+  item.kind === 'notice' && item.action === 'choose-model'
+
+function dropAction(item: TranscriptItem): TranscriptItem {
+  if (item.kind !== 'notice') return item
+  const { action: _action, ...rest } = item
+  return rest
+}
+
+/**
+ * Modèle choisi par l'utilisateur (revue UI de la fiche 314) : l'avis à bouton reste comme trace,
+ * sans bouton ni sujet (plus jamais retiré), clos par « Modèle choisi : … ». Sans avis à bouton,
+ * rien ne change.
+ */
+export function reduceModelChosen(state: TranscriptState, name: string): TranscriptState {
+  const index = state.items.findLastIndex(hasModelButton)
+  const item = state.items[index]
+  if (item?.kind !== 'notice') return state
+  const { topic: _topic, ...rest } = dropAction(item) as typeof item
+  const closed: TranscriptItem = {
+    ...rest,
+    resolved: { key: 'transcript.notice.modelChosen', params: { name } }
+  }
+  return { ...state, items: state.items.map((i, n) => (n === index ? closed : i)) }
 }

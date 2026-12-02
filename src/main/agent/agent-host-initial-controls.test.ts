@@ -125,21 +125,24 @@ describe('AgentHost : modèle retenu que l’agent ne propose plus (fiche 266, D
     const current = agent.snapshot().controls.find((c) => c.id === 'model')
     const name = current?.options.find((o) => o.value === current.currentValue)?.name ?? ''
     expect(notices).toEqual([
-      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0». Pour en changer, choisissez un autre modèle dans la liste des modèles\u00a0: les prochaines conversations le reprendront.`
+      `Le modèle «\u00a0GPT-6.2 Sol\u00a0» n’est plus proposé par Agent factice\u00a0: cette conversation utilise «\u00a0${name}\u00a0». Le modèle choisi sera repris par les prochaines conversations.`
     ])
-    // Ce que l'avis propose existe (chasse de la 1.4) : pas de « Réglages › Agents ».
+    // Ce que l'avis propose existe (chasse de la 1.4) : pas de « Réglages › Agents » ; le
+    // bouton porte l'action, le texte ne la répète pas (revue UI).
     expect(notices[0]).not.toContain('Réglages')
+    expect(notices[0]).not.toContain('choisissez')
     expect(actions).toEqual(['choose-model'])
     expect(notices[0]).not.toContain('openai/')
     expect(notices[0]).not.toContain('Valeur non proposée')
     agent.stop()
   })
 
-  it('en anglais aussi, un geste qui existe : la liste des modèles (chasse de la 1.4)', () => {
+  it('en anglais aussi : ni réglage introuvable, ni l’action du bouton répétée (revue UI)', () => {
     const notice = en.agentHost.notice
     for (const text of [notice.modelNotOffered, notice.modelNotOfferedNone]) {
       expect(text).not.toContain('Settings')
-      expect(text).toContain('choose another model from the model list')
+      expect(text).not.toMatch(/choose another|model list/i)
+      expect(text).toContain('carries over to your next conversations')
     }
   })
 

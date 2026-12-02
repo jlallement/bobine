@@ -86,6 +86,7 @@ import i18next from 'i18next'
 import { lastSegment } from '@shared/windows-paths'
 import { RoundtableComposerTag, RoundtableLine } from '../roundtable/RoundtableLine'
 import { useComposerRoundtable, type ComposerRoundtable } from '../roundtable/useRoundtableCompose'
+import { useModelMenuRequests } from '../../model-menu-request'
 
 interface Props {
   /** Fichiers déposés sur la conversation, à joindre au message (`useFileDrop`). */
@@ -413,6 +414,8 @@ export function Composer(props: Props) {
   const canSend = view.canSendNow && hasContent
   // Agent prêt seulement : pendant un tour, le message va dans la file, que l'hôte retient.
   const [modelAsk, holdForModel] = useModelAsk(view.modelToChoose && status === 'ready')
+  // Bouton d'un avis de modèle : il ouvre ce sélecteur-ci (revue UI de la fiche 314).
+  const noticeAsk = useModelMenuRequests()
 
   const userCommands = props.userCommands ?? NO_USER_COMMANDS
   const listed = useCommands(snapshot, userCommands, agentLabel, commandFlags(props))
@@ -680,7 +683,7 @@ export function Composer(props: Props) {
           modeControl={modeControl}
           hideMode={props.discussion}
           modelControl={view.modelControl}
-          modelAsk={modelAsk}
+          modelAsk={modelAsk + noticeAsk}
           agentLabel={agentLabel}
           usage={props.usage}
           {...(props.usageActions ? { usageActions: props.usageActions } : {})}

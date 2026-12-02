@@ -149,6 +149,8 @@
       "failedDetail": "The agent couldn’t start. {{detail}}",
       "diagnosticsLink": "Diagnostics",
       "chooseModel": "Choose another model",
+      "chooseModelNone": "Choose a model",
+      "modelChosen": "Model chosen: {{name}}",
       "appTools": {
         "iosPending": "Xcode project found in this folder. The agent only gets Bobine’s iOS tools (build, simulator) once it restarts.",
         "iosLive": "Xcode project found: Bobine’s iOS tools added to the conversation.",
@@ -3579,7 +3581,7 @@
     "authExpired": "{{agent}} didn’t answer: sign-in expired.",
     "modelAuthRefused": "The {{model}} model didn’t answer: {{agent}} isn’t signed in to its provider.",
     "modelUnavailable": "The {{model}} model didn’t answer: {{agent}} says it isn’t available.",
-    "modelMissing": "{{agent}} picked the {{model}} model, which isn’t in its list of models. Choose a model: no message is sent until then.",
+    "modelMissing": "{{agent}} picked the {{model}} model, which isn’t in its list of models: no message is sent until a model is chosen.",
     "modelToChoose": "Choose a model first: {{model}} isn’t in the agent’s list.",
     "licenseAtPrompt": "{{name}} asks you to accept its license: send your message again, then accept it in the form that appears.",
     "workspaceMissing": "Working folder not found: {{folder}}",
@@ -3608,8 +3610,8 @@
     "notice": {
       "controlFailed": "Setting “{{name}}” not applied ({{value}}): {{error}}",
       "controlFailedKept": "Setting “{{name}}” not applied (“{{value}}”): this conversation keeps “{{current}}”.",
-      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”. To change it, choose another model from the model list: your next conversations will use it too.",
-      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses the agent’s default model. To change it, choose another model from the model list: your next conversations will use it too.",
+      "modelNotOffered": "{{agent}} no longer offers the model “{{wanted}}”: this conversation uses “{{current}}”. The model you choose carries over to your next conversations.",
+      "modelNotOfferedNone": "{{agent}} no longer offers the model “{{wanted}}”. The model you choose carries over to your next conversations.",
       "controlNotOffered": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation uses “{{current}}”.",
       "controlNotOfferedNone": "“{{name}}”: {{agent}} no longer offers “{{wanted}}”; this conversation keeps the agent’s setting.",
       "modeFailed": "Starting mode not applied: {{error}}",

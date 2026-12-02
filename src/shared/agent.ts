@@ -619,6 +619,11 @@ export type AgentEvent =
   /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
   | { type: 'notice-withdrawn'; topic: string }
   /**
+   * L'utilisateur a choisi un modèle (`name`) : l'avis de modèle à bouton est clos, sans bouton,
+   * avec ce choix (revue UI de la fiche 314).
+   */
+  | { type: 'model-chosen'; name: string }
+  /**
    * Famille d'outils de l'app qui suit le dossier (projet Xcode, Android — fiche 241) : devenue
    * utile, l'agent ne l'a pas (`pending` : à redémarrer), l'a relue en cours de session (`live`),
    * ou l'a reçue à l'ouverture de sa session (`session`).

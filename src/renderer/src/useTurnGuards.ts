@@ -51,7 +51,7 @@ export function useTurnGuards({
   const memoryEnabled = preferences?.memoryEnabled ?? true
   // Bouton « Choisir un autre modèle » des avis de modèle (chasse de la 1.4).
   const model = modelControl(snapshot?.controls ?? [])
-  const pickable = model && model.options.length > 0 ? model : undefined
+  const toChoose = model && model.options.length > 0 ? model.currentMissing === true : undefined
   // Fonction des dialogues recréée à chaque rendu : lue au clic, sans refaire les contrôles.
   const openSettingsRef = useRef(openSettings)
   useEffect(() => {
@@ -76,20 +76,7 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
-            ...(pickable
-              ? {
-                  modelPick: {
-                    control: pickable,
-                    onPick: (value: string) => {
-                      window.api.agent
-                        .setControl(conversationId, pickable.id, value)
-                        .catch((error: unknown) =>
-                          warn(error instanceof Error ? error.message : String(error))
-                        )
-                    }
-                  }
-                }
-              : {}),
+            ...(toChoose !== undefined ? { modelChoice: { toChoose } } : {}),
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)
@@ -114,7 +101,7 @@ export function useTurnGuards({
           }
         : {})
     }),
-    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, pickable]
+    [busy, cancel, stalledMinutes, conversationId, warn, memoryEnabled, toChoose]
   )
   const usageActions: UsageActions = {
     ...(compactCommand && ready ? { onCompact: compact, compactCommand } : {}),

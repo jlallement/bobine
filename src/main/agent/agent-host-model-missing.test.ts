@@ -99,8 +99,13 @@ describe('modèle courant absent au session/new (fiche 314)', () => {
     expect(model()?.currentMissing).toBeUndefined()
     await host.prompt('Bonjour')
     expect(replies()).toEqual(['Réponse du modèle choisi.'])
-    // Ce que disait l'avis n'est plus vrai : retiré (revue de la fiche 314).
-    expect(missingNotices()).toHaveLength(0)
+    // Choisi par l'utilisateur : l'avis reste comme trace, sans bouton, clos par le choix (revue
+    // UI de la 314-fix) ; il n'est plus retiré.
+    expect(missingNotices()).toHaveLength(1)
+    expect(missingNotices()[0]).toMatchObject({
+      resolved: { key: 'transcript.notice.modelChosen', params: { name: 'Interne/Qwen3 32B' } }
+    })
+    expect(missingNotices()[0]).not.toHaveProperty('action')
   })
 })
 

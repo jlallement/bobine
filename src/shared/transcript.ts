@@ -57,6 +57,7 @@ import { userMessageFields } from './user-message'
 import { reduceRoleRequest, type RoleRequest } from './role-request'
 import {
   reduceAppTools,
+  reduceModelChosen,
   reduceNotice,
   withoutTopic,
   withoutRefusal,
@@ -416,6 +417,8 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return reduceNotice(state, event)
     case 'notice-withdrawn':
       return withoutTopic(state, event.topic)
+    case 'model-chosen':
+      return reduceModelChosen(state, event.name)
     case 'app-tools':
       return reduceAppTools(state, event)
     case 'usage-report':

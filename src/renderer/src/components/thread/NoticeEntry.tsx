@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
+import { translate } from '@shared/i18n/message'
 import { noticeText, type TranscriptItem } from '@shared/transcript'
 import { requestSettings } from '../../open-settings'
 import { NoticeChooseModel } from './NoticeChooseModel'
@@ -57,6 +58,11 @@ export function NoticeEntry({ item }: { item: Extract<TranscriptItem, { kind: 'n
       )}
       {item.action === 'restart-agent' && <NoticeRestart />}
       {item.action === 'choose-model' && <NoticeChooseModel />}
+      {item.resolved && (
+        <span className="notice-resolved" data-testid="notice-resolved">
+          {translate(item.resolved)}
+        </span>
+      )}
     </div>
   )
 }

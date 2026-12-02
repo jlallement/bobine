@@ -130,17 +130,36 @@ async function pickQwen(ui) {
   await ui.waitFor(`!(${chipToChoose(ui)})`)
 }
 
+/** Bords d'une carte d'avis et du cadre de la saisie (revue UI : mêmes bords). */
+const edges = (card) =>
+  `(() => { const c = ${card}.getBoundingClientRect(); const s = document.querySelector('.composer').getBoundingClientRect(); return { left: Math.round(c.left - s.left), right: Math.round(s.right - c.right) } })()`
+/** Le bouton d'un avis sous son texte, aligné sur lui (avis étroit, revue UI). */
+const buttonBelow = (card) =>
+  `(() => { const n = ${card}; const t = n.querySelector(':scope > span').getBoundingClientRect(); const b = n.querySelector('[data-testid="notice-choose-model"]').getBoundingClientRect(); return { width: Math.round(n.getBoundingClientRect().width), below: b.top >= t.bottom - 1, aligned: Math.abs(b.left - t.left) <= 1 } })()`
+const buttons = `document.querySelectorAll('[data-testid="notice-choose-model"]').length`
+/** La liste des modèles ouverte : celle de la puce de la saisie, dans la colonne du fil. */
+async function menuOnChip(ui) {
+  await ui.waitFor(`!!${ui.$('model-menu-content')}`)
+  const box = await ui.ev(
+    `(() => { const m = ${ui.$('model-menu-content')}.getBoundingClientRect(); const chip = ${ui.$('model-chip')}.getBoundingClientRect(); const col = document.querySelector('.composer').getBoundingClientRect(); return { inside: m.left >= col.left - 1 && m.right <= col.right + 1, nearChip: Math.abs(m.right - chip.right) <= 40 || Math.abs(m.left - chip.left) <= 40 } })()`
+  )
+  check(box.inside, `liste des modèles dans la colonne de la saisie (${JSON.stringify(box)})`)
+  check(box.nearChip, `liste des modèles ancrée sur la puce de la saisie (${JSON.stringify(box)})`)
+}
+
 /** Un avis : l'accueil reste, la saisie à la place qu'elle a sans avis. */
 async function oneNotice(ui, scheme, composerTop) {
   await ui.ready()
-  await ui.waitFor(`!!${noticeWith('Qwen3 32B')}`)
+  const card = noticeWith('Qwen3 32B')
+  await ui.waitFor(`!!${card}`)
   await ui.frames()
   await shots(ui, scheme, '314-10-un-avis-accueil')
-  const text = await ui.ev(`${noticeWith('Qwen3 32B')}.innerText`)
+  const text = await ui.ev(`${card}.innerText`)
   check(!text.includes(L('settings.title')), `avis : pas de réglage introuvable (${text})`)
   check(
-    text.includes(L('transcript.notice.chooseModel')),
-    'avis : bouton « Choisir un autre modèle »'
+    (await ui.ev(`${card}.querySelector('[data-testid="notice-choose-model"]')?.innerText`)) ===
+      L('transcript.notice.chooseModel'),
+    'un modèle en cours : « Choisir un autre modèle »'
   )
   check(
     await ui.ev(`!!${ui.$('welcome')} && !!${ui.$('suggestions')}`),
@@ -152,55 +171,122 @@ async function oneNotice(ui, scheme, composerTop) {
     top === composerTop,
     `un avis : la saisie à sa place (${top} px, sans avis ${composerTop} px)`
   )
+  const side = await ui.ev(edges(card))
+  check(
+    side.left === 0 && side.right === 0,
+    `avis aux bords de la saisie (${JSON.stringify(side)})`
+  )
+  // Panneau latéral ouvert : l'avis étroit, son bouton sous le texte.
+  const opened = !(await ui.ev(`!!${ui.$('side-panel')}`))
+  if (opened) await ui.click(ui.$('panel-toggle'))
+  await ui.waitFor(`!!${ui.$('side-panel')}`)
+  await ui.frames()
+  await shots(ui, scheme, '314-15-un-avis-panneau-ouvert')
+  const narrow = await ui.ev(buttonBelow(card))
+  check(
+    narrow.width > 600 || (narrow.below && narrow.aligned),
+    `avis étroit : le bouton sous le texte, aligné (${JSON.stringify(narrow)})`
+  )
+  if (opened) {
+    await ui.click(ui.$('panel-toggle'))
+    await ui.waitFor(`!${ui.$('side-panel')}`)
+  }
+  await ui.frames()
   await ui.click(ui.$('notice-choose-model'))
-  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
-  await ui.shot('314-11-avis-liste-ouverte')
+  await menuOnChip(ui)
+  await shots(ui, scheme, '314-11-avis-liste-ouverte')
   await ui.click(ui.$('control-model-factice-precis'))
   await ui.waitFor(
     `${ui.$('model-chip')}?.innerText.includes(${JSON.stringify(M('Factice précis'))})`
   )
+  // Modèle choisi : l'avis reste, sans bouton, clos par « Modèle choisi : … ».
+  await ui.waitFor(`!!${card}?.querySelector('[data-testid="notice-resolved"]')`)
+  check((await ui.ev(buttons)) === 0, 'modèle choisi : plus de bouton')
+  check(
+    (await ui.ev(`${card}.querySelector('[data-testid="notice-resolved"]').innerText`)) ===
+      L('transcript.notice.modelChosen', { name: M('Factice précis') }),
+    'avis clos : « Modèle choisi : Factice précis »'
+  )
+  await shots(ui, scheme, '314-16-avis-clos')
 }
 
-/** Deux avis : lisibles, la saisie en place et à l'écran, en petite hauteur aussi. */
+/** Deux avis : un seul bouton, lisibles, la saisie en place et à l'écran, en petite hauteur aussi. */
 async function twoNotices(ui, scheme, composerTop) {
   await ui.ready()
-  await ui.waitFor(`!!${noticeWith(M('Factice précis'))} && !!${noticeWith(ABSENT)}`)
+  const first = noticeWith(M('Factice précis'))
+  const last = noticeWith(ABSENT)
+  await ui.waitFor(`!!${first} && !!${last}`)
   await ui.frames()
   await shots(ui, scheme, '314-12-deux-avis-accueil')
-  await ui.viewport(1100, 560)
+  check((await ui.ev(buttons)) === 1, 'deux avis : un seul bouton')
+  check(
+    (await ui.ev(`${last}.querySelector('[data-testid="notice-choose-model"]')?.innerText`)) ===
+      L('transcript.notice.chooseModelNone'),
+    'le bouton sur l’avis le plus récent : « Choisir un modèle » (aucun modèle en cours)'
+  )
+  check(
+    !(await ui.ev(`!!${first}.querySelector('[data-testid="notice-choose-model"]')`)),
+    'avis remplacé : en texte seul'
+  )
+  // Les deux textes ne se contredisent plus : l'avis remplacé ne dit plus quel modèle est pris.
+  check(
+    (await ui.ev(`${first}.innerText`)).trim() ===
+      L('agentHost.notice.modelNotOfferedNone', { wanted: M('Factice précis'), agent: AGENT() }),
+    'avis remplacé : « plus proposé », sans « modèle par défaut »'
+  )
+  for (const card of [first, last]) {
+    const side = await ui.ev(edges(card))
+    check(
+      side.left === 0 && side.right === 0,
+      `avis aux bords de la saisie (${JSON.stringify(side)})`
+    )
+  }
+  await ui.viewport(1100, 470)
   await shots(ui, scheme, '314-13-deux-avis-petite-hauteur')
   const small = await ui.ev(composerBox)
   check(
     small.bottom <= (await ui.ev('innerHeight')),
     `petite hauteur : la saisie reste à l’écran (${small.bottom} px)`
   )
-  // Trop hauts pour la place : le dernier avis, entier, au-dessus de la saisie ; le haut estompé.
-  const last = await ui.ev(
-    `(() => { const z = ${ui.$('welcome-notices')}.getBoundingClientRect(); const n = ${noticeWith(ABSENT)}.getBoundingClientRect(); return { whole: n.top >= z.top - 1 && n.bottom <= z.bottom + 1, faded: ${ui.$('welcome-notices')}.classList.contains('more-above') } })()`
+  // Trop hauts pour la place : le dernier avis, entier, au-dessus de la saisie ; le haut estompé ;
+  // la barre de défilement à côté des cartes, jamais dessus.
+  const zone = ui.$('welcome-notices')
+  const fit = await ui.ev(
+    `(() => { const z = ${zone}; const r = z.getBoundingClientRect(); const n = ${last}.getBoundingClientRect(); return { whole: n.top >= r.top - 1 && n.bottom <= r.bottom + 1, faded: z.classList.contains('more-above'), clear: n.right <= r.left + z.clientWidth + 0.5 } })()`
   )
-  check(last.whole, 'petite hauteur : le dernier avis se lit en entier')
-  check(last.faded, 'petite hauteur : le haut de la zone s’estompe, il reste à lire')
+  check(fit.whole, 'petite hauteur : le dernier avis se lit en entier')
+  check(fit.faded, 'petite hauteur : le haut de la zone s’estompe, il reste à lire')
+  check(fit.clear, 'petite hauteur : la barre de défilement ne recouvre pas les cartes')
   await ui.viewport(0)
   check((await ui.ev(welcomeNotices)) === 2, 'deux avis dans l’accueil')
   check(
     (await ui.ev(composerBox)).top === composerTop,
     'deux avis : la saisie à la même place que sans avis'
   )
-  // Un modèle choisi depuis l'avis : l'avis du modèle absent part, rien ne bouge.
-  await ui.click(`${noticeWith(ABSENT)}.querySelector('[data-testid="notice-choose-model"]')`)
+  // Un modèle choisi depuis l'avis : il reste, clos ; rien ne bouge.
+  await ui.click(`${last}.querySelector('[data-testid="notice-choose-model"]')`)
+  await menuOnChip(ui)
   await ui.click(ui.$('control-model-interne/qwen3-32b'))
-  await ui.waitFor(`!${noticeWith(ABSENT)}`)
+  await ui.waitFor(`!!${last}?.querySelector('[data-testid="notice-resolved"]')`)
   await ui.frames()
-  check((await ui.ev(composerBox)).top === composerTop, 'un avis parti : la saisie ne bouge pas')
-  // Premier message : le fil, l'avis restant à sa place, avant le message.
+  check((await ui.ev(buttons)) === 0, 'modèle choisi : plus de bouton')
+  const closedTop = (await ui.ev(composerBox)).top
+  check(
+    closedTop === composerTop,
+    `avis clos : la saisie ne bouge pas (${closedTop} px, sans avis ${composerTop} px)`
+  )
+  // Premier message : le fil, les avis à leur place, avant le message.
   await ui.send('Bonjour')
   await ui.ready()
   await ui.waitFor(inThread(M('Réponse du modèle choisi.')))
   const order = await ui.ev(
     `[...document.querySelectorAll('.scroll .notice, .scroll .msg-user')].map((n) => n.classList.contains('notice') ? 'avis' : 'message')`
   )
-  check(order.join(',') === 'avis,message', `fil : l’avis avant le message (${order.join(',')})`)
-  await ui.shot('314-14-fil-avis-a-sa-place')
+  check(
+    order.join(',') === 'avis,avis,message',
+    `fil : les avis avant le message (${order.join(',')})`
+  )
+  await shots(ui, scheme, '314-14-fil-avis-a-leur-place')
 }
 
 async function missingAfterUpdate(ui) {
