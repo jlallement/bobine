@@ -1,4 +1,4 @@
-import { FileDiff, FileText } from 'lucide-react'
+import { FileDiff, FileText, X } from 'lucide-react'
 import { CommandText } from '../common/CommandText'
 import { diffFeedback, sameDiff, type DiffNote } from '@shared/diff-notes'
 import {
@@ -343,8 +343,8 @@ export function ChangesTab({
   )
   const refresh = useCallback(() => read(false), [read])
   useReadOnTurn(read, running, `${finished}:${agentStatus ?? 'idle'}`)
-  const { error, setError, note, reverting, setReverting, reverted, act, revert } =
-    useChangeActions(conversationId, scope, turnScope.mark, refresh)
+  const actions = useChangeActions(conversationId, scope, turnScope.mark, refresh)
+  const { error, setError, note, reverting, setReverting, reverted, act, revert } = actions
   // Fiche 246, D4 : un commit ou une fusion faits par Bobine hors de ce panneau (carte du fil,
   // barre d'une autre conversation du même dépôt) : l'état du dépôt est relu, sans « Actualiser ».
   const cycleRefresh = cycle.refresh
@@ -438,6 +438,11 @@ export function ChangesTab({
               <CommandText text={error} />
             </div>
           )}
+          <RevertRefusal
+            text={actions.refusal}
+            shown={view === 'conversation'}
+            onDismiss={actions.dismissRefusal}
+          />
           {note && (
             <div className="panel-note" data-testid="changes-note">
               {note}
@@ -654,4 +659,33 @@ function useGitDiffs(
     setWhole((all) => new Set(all).add(key))
     setGitDiffs(({ [key]: _gone, ...rest }) => rest)
   }
+}
+
+/** Refus d'une annulation (chasse 1.4, F24) : sous son choix et son tour seulement, à fermer. */
+function RevertRefusal({
+  text,
+  shown,
+  onDismiss
+}: {
+  text: string | null
+  /** Vue Conversation seulement : la vue Git n'a rien annulé. */
+  shown: boolean
+  onDismiss: () => void
+}) {
+  const { t } = useTranslation()
+  if (!text || !shown) return null
+  return (
+    <div role="alert" className="browser-error revert-refusal" data-testid="changes-revert-refusal">
+      <span className="grow">{text}</span>
+      <button
+        type="button"
+        className="icon-button small"
+        aria-label={t('changes.dismissRefusal')}
+        onClick={onDismiss}
+        data-testid="changes-revert-refusal-close"
+      >
+        <X size={12} />
+      </button>
+    </div>
+  )
 }

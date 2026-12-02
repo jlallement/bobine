@@ -11793,3 +11793,10 @@ tr.diff-focus.diff-flash td {
 .tool-group-thought {
   padding: 3px 6px;
 }
+
+/* Refus d'une annulation (chasse 1.4, F24) : la phrase, puis de quoi le fermer. */
+.revert-refusal {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}

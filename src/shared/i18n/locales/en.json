@@ -2450,7 +2450,8 @@
     "tooLargeDiff_other": "{{size}} file, {{lines}} diff lines: a file over 512 KB is not shown right away beyond {{max}} lines.",
     "tooLargeFile": "{{size}} file: a new file over 512 KB is not shown right away.",
     "tooLargeHard": "{{size}} file: too large to show here (16 MB at most). Open it in your editor.",
-    "showWhole": "Show anyway"
+    "showWhole": "Show anyway",
+    "dismissRefusal": "Close"
   },
   "install": {
     "title": "Install Bobine",

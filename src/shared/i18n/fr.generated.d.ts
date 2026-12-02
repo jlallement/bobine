@@ -2525,6 +2525,7 @@ export type FrResources = {
     readonly tooLargeFile: 'Fichier de {{size}} : au-delà de 512 Ko, un fichier nouveau n’est pas affiché d’office.'
     readonly tooLargeHard: 'Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.'
     readonly showWhole: 'Afficher quand même'
+    readonly dismissRefusal: 'Fermer'
   }
   readonly install: {
     readonly title: 'Installer Bobine'

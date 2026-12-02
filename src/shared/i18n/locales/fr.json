@@ -2567,7 +2567,8 @@
     "tooLargeDiff_other": "Fichier de {{size}}, {{lines}} lignes de diff : au-delà de {{max}} lignes, un fichier de plus de 512 Ko n’est pas affiché d’office.",
     "tooLargeFile": "Fichier de {{size}} : au-delà de 512 Ko, un fichier nouveau n’est pas affiché d’office.",
     "tooLargeHard": "Fichier de {{size}} : trop gros pour être affiché ici (16 Mo au plus). Ouvrez-le dans votre éditeur.",
-    "showWhole": "Afficher quand même"
+    "showWhole": "Afficher quand même",
+    "dismissRefusal": "Fermer"
   },
   "install": {
     "title": "Installer Bobine",

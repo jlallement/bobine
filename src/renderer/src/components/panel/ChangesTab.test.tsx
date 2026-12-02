@@ -823,6 +823,26 @@ describe('vue Conversation de l’onglet Modifications (fiches 021, 071, 272)', 
         'README.md a changé depuis la modification de l’agent (ou a été supprimé) : Bobine ne l’a pas remis.'
       )
     })
+
+    it('le refus se ferme, et ne suit pas dans une autre vue (chasse 1.4, F24)', async () => {
+      revert.mockResolvedValue('conflict')
+      two()
+      await waitFor(() => expect(names()).toEqual(['README.md', 'a.txt']))
+      const refuse = async () => {
+        fireEvent.click(
+          file('README.md').querySelector('[data-testid=changes-revert]') as HTMLElement
+        )
+        fireEvent.click(screen.getByTestId('changes-revert-confirm'))
+        await screen.findByTestId('changes-revert-refusal')
+      }
+      await refuse()
+      fireEvent.click(screen.getByTestId('changes-revert-refusal-close'))
+      expect(screen.queryByTestId('changes-revert-refusal')).toBeNull()
+      await refuse()
+      // Une autre vue n'a rien annulé : le refus n'y est pas.
+      fireEvent.click(screen.getByTestId('changes-view-git'))
+      expect(screen.queryByTestId('changes-revert-refusal')).toBeNull()
+    })
   })
 
   it('« Ouvrir » un exécutable : l’onglet dit pourquoi il a été montré plutôt qu’ouvert', async () => {
