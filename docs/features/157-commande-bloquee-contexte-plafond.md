@@ -214,3 +214,4 @@ Aucune nouvelle dépendance.
 - 2026-12-02 — Chasse technique de la 1.4 : un tour dont la dernière consommation franchit le
   plafond mais qui finit normalement (l'annulation arrive trop tard) n'est plus dit
   « interrompu » : carte `turnGuards.cap.ended`. Détail dans la fiche 317.
+- 2026-12-02 — Revue UI de la chasse 1.4 (`1.4-chasse-fix2`) : un message retenu juste après la carte d'un tour fini au-delà du plafond (le réveil de la mère) rejoint cette carte au lieu d'en empiler une seconde ; le message retenu est cité avec les guillemets de la langue (espaces insécables). Essais : `cost-cap.test.ts` (partagé), `TurnGuards.test.tsx`.

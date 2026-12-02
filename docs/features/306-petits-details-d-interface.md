@@ -153,3 +153,4 @@ Pas de nouvelle dépendance.
   défilement doux ; message à rendre par `onGo` seul). Le lien avec la bobine reste une
   hypothèse appuyée sur le calendrier (rien ne la mesure hors de l'e2e).
 - 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 20 : l'astuce du jour passait à la ligne élément par élément, « · » seuls en bout de ligne. Paragraphe centré, chaque « · » collé à l'étiquette ou à l'action. Essai : `home.test.tsx`.
+- 2026-12-02 — Revue UI de la chasse 1.4 (`1.4-chasse-fix2`) : les textes des astuces du jour ne finissent plus par un point : plus de « ⌘?. · Essayer ». Essai : `home.test.tsx`.
