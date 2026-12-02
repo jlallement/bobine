@@ -1160,7 +1160,7 @@ export type FrResources = {
       readonly mac: 'Mac'
       readonly firstName: {
         readonly label: 'Votre prénom'
-        readonly hint: 'Pour l’accueil : « Bonsoir Jérôme, on s’y met ? »'
+        readonly hint: 'Pour l’accueil : « Bonsoir Camille, on s’y met ? »'
         readonly placeholder: 'Facultatif'
       }
       readonly language: {

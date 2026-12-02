@@ -1179,7 +1179,7 @@
       "mac": "Mac",
       "firstName": {
         "label": "Votre prénom",
-        "hint": "Pour l’accueil : « Bonsoir Jérôme, on s’y met ? »",
+        "hint": "Pour l’accueil : « Bonsoir Camille, on s’y met ? »",
         "placeholder": "Facultatif"
       },
       "language": {
