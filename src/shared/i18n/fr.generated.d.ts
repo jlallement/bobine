@@ -2979,7 +2979,7 @@ export type FrResources = {
     readonly list: {
       readonly clear: 'Nouvelle conversation, même agent et même dossier'
       readonly compact: 'Résumer la conversation pour libérer du contexte'
-      readonly context: 'Contexte utilisé et consommation'
+      readonly context: 'Contexte utilisé'
       readonly cost: 'Coût de la conversation'
       readonly model: 'Voir ou changer le modèle'
       readonly mode: 'Voir ou changer le mode (agent, plan…)'

@@ -2912,7 +2912,7 @@
     "list": {
       "clear": "New conversation, same agent and same folder",
       "compact": "Summarize the conversation to free up context",
-      "context": "Context used and usage",
+      "context": "Context used",
       "cost": "Conversation cost",
       "model": "Show or change the model",
       "mode": "Show or change the mode (agent, plan…)",
