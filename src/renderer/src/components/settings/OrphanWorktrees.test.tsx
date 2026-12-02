@@ -122,13 +122,15 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
     expect(plain(row)).toContain('Effacement interrompu')
     expect(screen.queryByTestId('orphans-clean')).toBeNull()
     fireEvent.click(screen.getByTestId('orphans-resume'))
-    expect(removeOrphan).toHaveBeenCalledWith(PURGE)
+    expect(removeOrphan).toHaveBeenCalledWith(
+      expect.objectContaining({ root: PURGE.root, path: PURGE.path, purge: true })
+    )
     expect(await screen.findByTestId('orphans-none')).toBeTruthy()
     // I5 : le focus ne reste pas sur la ligne partie ; il va au bouton « Rechercher » du titre.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('orphans-refresh')))
   })
 
-  it('revues A et C de l’incrément 3 : refusé (worktree encore connu de git), la raison dite, « Reprendre » grisé', async () => {
+  it('revues A et C de l’incrément 3 : refusé (nom étranger), la raison dite, « Reprendre » grisé', async () => {
     orphans.mockResolvedValue([
       {
         root: '/projets/demo',
@@ -139,14 +141,101 @@ describe('Réglages › Données : worktrees orphelins (fiche 110)', () => {
         ignored: 0,
         print: '',
         purge: true,
-        purgeBlocked: 'registered'
+        purgeBlocked: 'name'
       }
     ])
     render(<OrphanWorktrees />)
     const row = await screen.findByTestId('orphans-purge')
-    expect(plain(row)).toContain('git connaît encore ce worktree')
+    expect(plain(row)).toContain('ne porte pas le nom')
     const resume = screen.getByTestId('orphans-resume') as HTMLButtonElement
     expect(resume.disabled).toBe(true)
-    expect(resume.getAttribute('aria-description')).toContain('git connaît encore ce worktree')
+    expect(resume.getAttribute('aria-description')).toContain('ne porte pas le nom')
+  })
+
+  it('I6 : illisible (sans `.git` ni nom sûr) : la raison dite, « Ouvrir le dossier », rien d’effacé', async () => {
+    const revealAside = vi.fn(async () => undefined)
+    Object.assign(window, {
+      api: { ...window.api, worktree: { ...window.api.worktree, revealAside } }
+    })
+    orphans.mockResolvedValue([
+      {
+        root: '/projets/demo',
+        path: '/projets/demo/.worktrees/.bobine-purge-sanstirage',
+        branch: '',
+        dirty: 0,
+        ahead: 0,
+        ignored: 0,
+        print: '',
+        purge: true,
+        purgeBlocked: 'unreadable'
+      }
+    ])
+    render(<OrphanWorktrees />)
+    const row = await screen.findByTestId('orphans-purge')
+    expect(plain(row)).toContain('rien n’est effacé')
+    expect(screen.queryByTestId('orphans-resume')).toBeNull()
+    fireEvent.click(screen.getByTestId('orphans-reveal'))
+    expect(revealAside).toHaveBeenCalledTimes(1)
+    expect(removeOrphan).not.toHaveBeenCalled()
+  })
+  it('revue C de 3 bis (J2) : verrouillé, place libre : « Remettre à sa place », sans le texte faux', async () => {
+    const ASIDE: OrphanWorktree = {
+      root: '/projets/demo',
+      path: '/projets/demo/.worktrees/.bobine-purge-w1-abcd',
+      branch: '',
+      dirty: 0,
+      ahead: 0,
+      ignored: 0,
+      print: '',
+      purge: true,
+      purgeBlocked: 'registered',
+      purgeHome: '/projets/demo/.worktrees/w1'
+    }
+    const restoreAside = vi.fn(async () => [])
+    Object.assign(window, {
+      api: { ...window.api, worktree: { ...window.api.worktree, restoreAside } }
+    })
+    orphans.mockResolvedValue([ASIDE])
+    render(<OrphanWorktrees />)
+    const row = await screen.findByTestId('orphans-purge')
+    expect(plain(row)).toContain('à .worktrees/w1.')
+    expect(plain(row)).not.toContain('Déverrouillez')
+    expect(screen.queryByTestId('orphans-resume')).toBeNull()
+    fireEvent.click(screen.getByTestId('orphans-restore'))
+    expect(restoreAside).toHaveBeenCalledWith(
+      expect.objectContaining({ root: ASIDE.root, path: ASIDE.path })
+    )
+    expect(await screen.findByTestId('orphans-none')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('orphans-refresh')))
+  })
+
+  it('J2 : place prise : la place nommée, « Ouvrir le dossier » seulement, rien d’effacé', async () => {
+    const revealAside = vi.fn(async () => undefined)
+    Object.assign(window, {
+      api: { ...window.api, worktree: { ...window.api.worktree, revealAside } }
+    })
+    orphans.mockResolvedValue([
+      {
+        root: '/projets/demo',
+        path: '/projets/demo/.worktrees/.bobine-purge-w1-abcd',
+        branch: '',
+        dirty: 0,
+        ahead: 0,
+        ignored: 0,
+        print: '',
+        purge: true,
+        purgeBlocked: 'registered',
+        purgeHome: '/projets/demo/.worktrees/w1',
+        purgeHomeTaken: true
+      }
+    ])
+    render(<OrphanWorktrees />)
+    const row = await screen.findByTestId('orphans-purge')
+    expect(plain(row)).toContain('cette place est prise')
+    expect(screen.queryByTestId('orphans-restore')).toBeNull()
+    expect(screen.queryByTestId('orphans-resume')).toBeNull()
+    fireEvent.click(screen.getByTestId('orphans-reveal'))
+    expect(revealAside).toHaveBeenCalledTimes(1)
+    expect(removeOrphan).not.toHaveBeenCalled()
   })
 })

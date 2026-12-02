@@ -136,6 +136,8 @@ export const READ_ONLY_SAFE = [
   'documents:preview',
   'worktree:info',
   'worktree:orphans',
+  // Montre un dossier dans le Finder : rien ne change.
+  'worktree:revealAside',
   'pr:status',
   'pr:refresh',
   'children:mergePlan',
@@ -327,6 +329,7 @@ export const PROFILE_CHANGING = [
   'worktree:pullRequest',
   'worktree:cleanup',
   'worktree:removeOrphan',
+  'worktree:restoreAside',
   'changes:commit',
   'changes:undoCommit',
   'changes:push',

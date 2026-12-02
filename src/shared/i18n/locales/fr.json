@@ -1728,9 +1728,17 @@
           "name": "Ce dossier ne porte pas le nom d’un worktree mis de côté par Bobine : il n’est pas effacé.",
           "link": "C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.",
           "outside": "Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.",
-          "registered": "git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé. Déverrouillez-le (git worktree unlock), puis « Rechercher ».",
-          "unreadable": "La liste des worktrees de git est illisible : dans le doute, rien n’est effacé."
-        }
+          "registered": "git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.",
+          "unreadable": "Bobine ne peut pas savoir si git garde ce worktree (liste de git illisible, ou dossier sans .git ni nom reconnu) : dans le doute, rien n’est effacé. Ouvrez le dossier pour décider."
+        },
+        "homeFree": "Worktree verrouillé, resté mis de côté : git l’attend encore à {{home}}. Rien n’est effacé ; « Remettre à sa place » l’y renomme, tel quel.",
+        "homeTaken": "Worktree verrouillé, resté mis de côté : git l’attend à {{home}}, mais cette place est prise. Rien n’est effacé ni déplacé ; ouvrez le dossier pour décider.",
+        "restore": "Remettre à sa place",
+        "restoreLabel": "Remettre {{path}} à sa place, {{home}}",
+        "reveal": "Ouvrir le dossier",
+        "revealLabel": "Ouvrir le dossier {{path}}",
+        "restoreTaken": "Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.",
+        "restoreFailed": "Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé."
       },
       "fresh": {
         "title": "Recommencer à neuf",

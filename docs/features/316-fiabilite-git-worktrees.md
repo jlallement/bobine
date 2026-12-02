@@ -381,4 +381,17 @@ se passe est dit.
     Après « Reprendre », le focus va au bouton « Rechercher ». Essais `worktree-purge-316` (I1, H1,
     renommage retour), `worktree-purge-attaque-a-316` (reproduction de A), `worktree-ipc` (H2),
     `OrphanWorktrees` ; captures e2e `316-effacement-*` en clair, sombre, Aurore, 640 px et anglais.
+  - **Incrément 3 ter (revue C de 3 bis : J1 à J3 ; revue A de 3 bis : I6)** : seules la
+    vérification et la réservation d'un effacement passent par la file du dépôt ; l'effacement
+    lui-même se fait hors de la file (un `node_modules` ne retient plus fusions ni poussées), et
+    deux reprises du même dossier n'effacent qu'une fois (J1). Un worktree verrouillé resté mis de
+    côté se remet à la place où git l'attend (« Remettre à sa place », dans la file, revérifié :
+    `<gitdir>/gitdir`, vrai `.worktrees`, nommé par `worktree list`) ; place prise, la ligne la
+    nomme et propose « Ouvrir le dossier », sans rien effacer ; le texte « Déverrouillez-le, puis
+    Rechercher » (faux : seul `prune` débloquait) est retiré (J2). Sans `.git`, le nom d'origine
+    (`.bobine-purge-<nom>-<tirage>`) est relu : refusé si git enregistre encore `.worktrees/<nom>`,
+    et illisible (« Ouvrir le dossier ») si le nom ne se relie à rien (I6). Module
+    `worktree-aside-ipc.ts` (sorti de `worktree-ipc.ts`), canaux `worktree:restoreAside` et
+    `worktree:revealAside`. Essais `worktree-purge-316` (J1, J2 en vrai git, I6), `worktree-aside-ipc`,
+    `OrphanWorktrees` ; capture e2e `316-effacement-bloque` (4 thèmes, 640 px, anglais).
 

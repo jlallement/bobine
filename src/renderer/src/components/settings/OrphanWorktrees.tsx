@@ -54,12 +54,13 @@ export function OrphanWorktrees() {
     return window.api.worktree.onOrphansChanged(() => void load(window.api.worktree.orphans()))
   }, [])
   /** « Nettoyer » refusé (worktree tenu entre-temps) : l'erreur reste dite, la liste est relue. */
-  const clean = (orphan: OrphanWorktree) =>
-    window.api.worktree.removeOrphan(orphan).catch(async (e: unknown) => {
+  const reread = (action: Promise<OrphanWorktree[]>) =>
+    action.catch(async (e: unknown) => {
       const found = await window.api.worktree.orphans().catch(() => orphans ?? [])
       setOrphans(found)
       throw e
     })
+  const clean = (orphan: OrphanWorktree) => reread(window.api.worktree.removeOrphan(orphan))
   /** Ce qui serait perdu, une entrée par perte ; illisible : dit, et le main refuse. */
   const losses = (orphan: OrphanWorktree, named: boolean): Loss[] =>
     (
@@ -127,38 +128,17 @@ export function OrphanWorktrees() {
             // Revue finale C 2 (G1) : un effacement interrompu, déjà nettoyé : rien à confirmer.
             if (orphan.purge) {
               return (
-                <li key={orphan.path} className="orphan-row" data-testid="orphans-purge">
-                  <span className="orphan-main" title={orphan.path}>
-                    <span className="mono orphan-name">{folderName(orphan.path)}</span>
-                    <span className="muted">
-                      {orphan.purgeBlocked
-                        ? t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`)
-                        : t('settings.data.orphans.purge')}
-                    </span>
-                  </span>
-                  <button
-                    className="btn small"
-                    // Revue A et C de l'incrément 3 : refusé, le bouton dit pourquoi (I6).
-                    disabled={busy !== null || !!orphan.purgeBlocked}
-                    {...(orphan.purgeBlocked
-                      ? {
-                          title: t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`),
-                          'aria-description': t(
-                            `settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`
-                          )
-                        }
-                      : {})}
-                    aria-label={t('settings.data.orphans.resumeLabel', { path: orphan.path })}
-                    onClick={() => {
-                      setBusy(orphan.path)
-                      refocus.current = true
-                      void load(clean(orphan))
-                    }}
-                    data-testid="orphans-resume"
-                  >
-                    {t('settings.data.orphans.resume')}
-                  </button>
-                </li>
+                <AsideRow
+                  key={orphan.path}
+                  orphan={orphan}
+                  busy={busy !== null}
+                  onAct={(action) => {
+                    setBusy(orphan.path)
+                    refocus.current = true
+                    void load(reread(action))
+                  }}
+                  onError={(e) => setError(ipcErrorText(e))}
+                />
               )
             }
             return (
@@ -258,5 +238,85 @@ function OrphanQuestion({
         )
       }
     />
+  )
+}
+
+/**
+ * Un dossier mis de côté (revue finale C 2, G1) : « Reprendre » l'effacement ; refusé, la raison
+ * (I6). Revue C de 3 bis (J2) : un worktree verrouillé resté mis de côté se remet à la place où
+ * git l'attend, si elle est libre ; prise, ou sans place sûre (I6), seul « Ouvrir le dossier » est
+ * proposé : rien n'est effacé.
+ */
+function AsideRow({
+  orphan,
+  busy,
+  onAct,
+  onError
+}: {
+  orphan: OrphanWorktree
+  busy: boolean
+  onAct: (action: Promise<OrphanWorktree[]>) => void
+  onError: (error: unknown) => void
+}) {
+  const { t } = useTranslation()
+  const home = orphan.purgeBlocked === 'registered' ? orphan.purgeHome : undefined
+  // Le chemin depuis le dépôt (« .worktrees/… ») : court, entier dans l'infobulle de la ligne.
+  const shortHome = home?.startsWith(`${orphan.root}/`)
+    ? home.slice(orphan.root.length + 1)
+    : (home ?? '')
+  const reason = home
+    ? t(
+        orphan.purgeHomeTaken
+          ? 'settings.data.orphans.homeTaken'
+          : 'settings.data.orphans.homeFree',
+        { home: shortHome }
+      )
+    : orphan.purgeBlocked
+      ? t(`settings.data.orphans.purgeBlocked.${orphan.purgeBlocked}`)
+      : t('settings.data.orphans.purge')
+  const ref = { root: orphan.root, path: orphan.path, branch: '', purge: true as const }
+  // Revue A de 3 bis (I6) : sans place sûre (illisible, ou git l'enregistre ailleurs), seul « Ouvrir
+  // le dossier » est proposé ; rien n'est effacé.
+  const stuck = orphan.purgeBlocked === 'unreadable' || orphan.purgeBlocked === 'registered'
+  return (
+    <li className="orphan-row" data-testid="orphans-purge">
+      <span className="orphan-main orphan-aside" title={home ?? orphan.path}>
+        <span className="mono orphan-name">{folderName(orphan.path)}</span>
+        <span className="muted orphan-why">{reason}</span>
+      </span>
+      {home && !orphan.purgeHomeTaken ? (
+        <button
+          className="btn small"
+          disabled={busy}
+          aria-label={t('settings.data.orphans.restoreLabel', { path: orphan.path, home })}
+          onClick={() => onAct(window.api.worktree.restoreAside(ref))}
+          data-testid="orphans-restore"
+        >
+          {t('settings.data.orphans.restore')}
+        </button>
+      ) : home || stuck ? (
+        <button
+          className="btn small"
+          disabled={busy}
+          aria-label={t('settings.data.orphans.revealLabel', { path: orphan.path })}
+          onClick={() => void window.api.worktree.revealAside(ref).catch(onError)}
+          data-testid="orphans-reveal"
+        >
+          {t('settings.data.orphans.reveal')}
+        </button>
+      ) : (
+        <button
+          className="btn small"
+          // Revue A et C de l'incrément 3 : refusé, le bouton dit pourquoi (I6).
+          disabled={busy || !!orphan.purgeBlocked}
+          {...(orphan.purgeBlocked ? { title: reason, 'aria-description': reason } : {})}
+          aria-label={t('settings.data.orphans.resumeLabel', { path: orphan.path })}
+          onClick={() => onAct(window.api.worktree.removeOrphan(ref))}
+          data-testid="orphans-resume"
+        >
+          {t('settings.data.orphans.resume')}
+        </button>
+      )}
+    </li>
   )
 }

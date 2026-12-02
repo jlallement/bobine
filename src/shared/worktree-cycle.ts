@@ -290,6 +290,12 @@ export interface OrphanWorktree {
    * un dossier hors de `.worktrees`, ou un worktree que git enregistre encore (verrouillé).
    */
   purgeBlocked?: 'name' | 'link' | 'outside' | 'registered' | 'unreadable'
+  /**
+   * Revue C de 3 bis (J2) : la place où git attend ce worktree verrouillé ; libre, « Remettre à sa
+   * place » l'y renomme ; prise (`purgeHomeTaken`), seul « Ouvrir le dossier » est proposé.
+   */
+  purgeHome?: string
+  purgeHomeTaken?: true
 }
 
 /**

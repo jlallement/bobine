@@ -55,7 +55,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - A merge is no longer refused for untracked files of the main folder it doesn’t touch. A conversation stopped on a blocker (quota, refused model) no longer greys out “Push” in the others.
 - “Branch from this message” no longer restores by default files another conversation of the worktree may have changed: the box is unchecked, and what would be overwritten is said.
 - Git view: “Undo” disappears when the agent committed after you; “Refresh” clears a stale refusal; during a stopped merge, “Merge” and “Open a PR” are greyed out with their reason; the input shows the real name of a renamed branch; an operation waiting for a push in progress says so.
-- “Clean up” on a big worktree: if the app is quit while erasing, erasing resumes at the next start, and what remains shows in Settings › Data, with “Resume”. A repository set to run a helper program (`remote.<remote>.vcs`) is no longer pushed.
+- “Clean up” on a big worktree: if the app is quit while erasing, erasing resumes at the next start, and what remains shows in Settings › Data, with “Resume”. A repository set to run a helper program (`remote.<remote>.vcs`) is no longer pushed. A locked worktree left set aside can be put back (“Put it back”); if its place is taken, “Open folder”, with nothing erased. Erasing no longer holds up merges or pushes in the repository.
 ### Security
 
 - A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper

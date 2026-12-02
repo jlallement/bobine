@@ -84,6 +84,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Mis de côté (fiche 316, J2) : la raison passe à la ligne ; étroit, le bouton passe dessous. */
+.orphan-aside {
+  min-width: 16em;
+}
+
+.orphan-why {
+  overflow-wrap: anywhere;
+}
+
 .orphan-row > .confirm-block {
   flex: 1 1 100%;
 }

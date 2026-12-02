@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -433,6 +434,31 @@ export async function worktreeCycleSuite(scheme) {
           !existsSync(interrupted) && focused,
           'effacement interrompu : repris depuis Réglages › Données, focus sur « Rechercher »'
         )
+
+        // Revue C de 3 bis (J2, J3) : un worktree verrouillé resté mis de côté (renommage retour
+        // raté) : la raison, et « Remettre à sa place » ; remis, git le retrouve tel quel.
+        const lockedHome = join(workspace, '.worktrees', '20261001-1400-lock')
+        git('worktree', 'add', '-q', '-b', 'bobine/20261001-1400-lock', lockedHome, 'HEAD')
+        writeFileSync(join(lockedHome, 'travail.txt'), 'non commité\n')
+        git('-C', lockedHome, 'add', 'travail.txt')
+        git('worktree', 'lock', lockedHome)
+        renameSync(
+          lockedHome,
+          join(workspace, '.worktrees', '.bobine-purge-20261001-1400-lock-0002')
+        )
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-restore')}`, 10000)
+        await purgeShots('316-effacement-bloque')
+        await ui.click(ui.$('orphans-restore'))
+        await ui.waitFor(`!${ui.$('orphans-purge')}`, 10000)
+        const back =
+          existsSync(join(lockedHome, 'travail.txt')) &&
+          git('-C', lockedHome, 'status', '--porcelain') === 'A  travail.txt' &&
+          git('worktree', 'list', '--porcelain').includes(`worktree ${realpathSync(lockedHome)}`)
+        check(back, 'worktree verrouillé mis de côté : remis à sa place, index intact')
+        git('worktree', 'unlock', lockedHome)
+        git('worktree', 'remove', '--force', lockedHome)
+        git('branch', '-D', 'bobine/20261001-1400-lock')
       },
       userData,
       'conflits',

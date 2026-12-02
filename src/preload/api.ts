@@ -539,6 +539,8 @@ export function createApi(
         invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
+      restoreAside: (orphan: OrphanRef) => invoke('worktree:restoreAside', orphan),
+      revealAside: (orphan: OrphanRef) => invoke('worktree:revealAside', orphan),
       /** La forge a répondu après coup (hôte lent) : l'état est à relire (fiche 189). */
       onForge: (listener: (change: IpcEventContract['worktree:forge']) => void) =>
         subscribe('worktree:forge', listener),

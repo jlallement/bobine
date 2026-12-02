@@ -24,6 +24,7 @@ import { gitCommand, queuedGit } from '../git/git-queue'
 import { FolderPush } from './folder-push'
 import { pushRedirection } from './push-redirect'
 import { leftovers, purge, purgeLeftovers, PURGE_PREFIX } from './worktree-purge'
+import { repoQueue } from './repo-queue'
 import { Worktrees } from './worktrees'
 import type { Run } from '../simulator/run'
 
@@ -137,6 +138,30 @@ describe('revues A et C de l’incrément 3 (I1, H1)', () => {
     expect(git(root, 'worktree', 'list', '--porcelain')).toContain('locked')
   })
 
+  it('I6 (revue A de 3 bis) : le `.git` du dossier mis de côté a disparu : git garde `w1`, rien d’effacé', async () => {
+    const root = repo()
+    const path = locked(root)
+    const aside = join(root, '.worktrees', `${PURGE_PREFIX}w1-abcd`)
+    renameSync(path, aside)
+    mkdirSync(path)
+    rmSync(join(aside, '.git'))
+    expect(await purge(gitAt, root, aside, erase)).toBe(false)
+    expect(existsSync(join(aside, 'travail.txt'))).toBe(true)
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    expect((await worktrees.leftoverPurges(root))[0]?.block).toBe('registered')
+  })
+
+  it('I6 : sans `.git` et sans nom qui se relie à rien : refusé (illisible)', async () => {
+    const root = repo()
+    const odd = join(root, '.worktrees', `${PURGE_PREFIX}sanstirage`)
+    mkdirSync(odd)
+    writeFileSync(join(odd, 'garde.txt'), 'garde\n')
+    expect(await purge(gitAt, root, odd, erase)).toBe(false)
+    expect(existsSync(join(odd, 'garde.txt'))).toBe(true)
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    expect((await worktrees.leftoverPurges(root))[0]?.block).toBe('unreadable')
+  })
+
   it('H1 : « Nettoyer » d’un worktree verrouillé et reprises simultanées : rien d’effacé', async () => {
     const root = repo()
     const path = locked(root)
@@ -171,6 +196,95 @@ describe('revues A et C de l’incrément 3 (I1, H1)', () => {
     const [left] = await worktrees.leftoverPurges(root)
     expect(left?.block).toBe('registered')
     expect(existsSync(join(left?.path ?? '', 'travail.txt'))).toBe(true)
+  })
+})
+
+describe('« Remettre à sa place » (revue C de 3 bis, J2)', () => {
+  function lockedAside(root: string) {
+    const path = join(root, '.worktrees', 'w1')
+    git(root, 'worktree', 'add', '-q', '-b', 'bobine/w1', path)
+    writeFileSync(join(path, 'travail.txt'), 'non commité, unique\n')
+    git(path, 'add', 'travail.txt')
+    git(root, 'worktree', 'lock', path)
+    const left = join(root, '.worktrees', `${PURGE_PREFIX}w1-abcd`)
+    renameSync(path, left)
+    return { path, left }
+  }
+
+  it('verrouillé, place libre : remis, git le retrouve, index intact', async () => {
+    const root = repo()
+    const { path, left } = lockedAside(root)
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    expect(await worktrees.leftoverPurges(root)).toEqual([
+      { path: left, block: 'registered', home: path, homeTaken: false }
+    ])
+    expect(await worktrees.restoreAside(root, left)).toBe('restored')
+    expect(existsSync(left)).toBe(false)
+    const list = git(root, 'worktree', 'list', '--porcelain')
+    expect(list).toContain(`worktree ${path}`)
+    expect(list).toContain('locked')
+    expect(list).not.toContain('prunable')
+    expect(git(path, 'status', '--porcelain')).toBe('A  travail.txt')
+    expect(git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('bobine/w1')
+    expect(await worktrees.leftoverPurges(root)).toEqual([])
+  })
+
+  it('place prise : rien de déplacé ni d’effacé, la place nommée', async () => {
+    const root = repo()
+    const { path, left } = lockedAside(root)
+    mkdirSync(path)
+    writeFileSync(join(path, 'autre.txt'), 'autre\n')
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    expect(await worktrees.leftoverPurges(root)).toEqual([
+      { path: left, block: 'registered', home: path, homeTaken: true }
+    ])
+    expect(await worktrees.restoreAside(root, left)).toBe('taken')
+    expect(existsSync(join(left, 'travail.txt'))).toBe(true)
+    expect(existsSync(join(path, 'autre.txt'))).toBe(true)
+  })
+
+  it('un dossier que git n’enregistre pas : refusé, jamais renommé', async () => {
+    const root = repo()
+    const left = aside(root, 'libre-ab12')
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    expect(await worktrees.restoreAside(root, left)).toBe('refused')
+    expect(existsSync(left)).toBe(true)
+  })
+})
+
+describe('effacement hors de la file (revue C de 3 bis, J1)', () => {
+  it('une action du même dépôt n’attend pas l’effacement ; deux reprises n’effacent qu’une fois', async () => {
+    const root = repo()
+    const left = aside(root, 'gros-ab12')
+    let release: () => void = () => {}
+    const held = new Promise<void>((done) => (release = done))
+    let calls = 0
+    const slow = async (path: string) => {
+      calls++
+      await held
+      rmSync(path, { recursive: true, force: true })
+    }
+    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', {
+      held: () => [],
+      removeDir: slow
+    })
+    const first = worktrees.resumePurge(root, left)
+    const second = worktrees.resumePurge(root, left)
+    const leftoversToo = worktrees.purgeLeftovers(root)
+    // Pendant l'effacement, la file du dépôt sert une autre action tout de suite.
+    const other = repoQueue.inRepo(
+      (args) => gitAt(root, args),
+      root,
+      async () => 'servie'
+    )
+    // Retenue derrière l'effacement (ancien code), elle n'arriverait jamais : délai de l'essai.
+    expect(await other).toBe('servie')
+    expect(existsSync(left)).toBe(true)
+    release()
+    expect(await Promise.all([first, second])).toEqual([true, true])
+    expect(await leftoversToo).toEqual([])
+    expect(calls).toBe(1)
+    expect(existsSync(left)).toBe(false)
   })
 })
 

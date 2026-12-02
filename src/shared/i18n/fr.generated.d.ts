@@ -1690,9 +1690,17 @@ export type FrResources = {
           readonly name: 'Ce dossier ne porte pas le nom d’un worktree mis de côté par Bobine : il n’est pas effacé.'
           readonly link: 'C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.'
           readonly outside: 'Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.'
-          readonly registered: 'git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé. Déverrouillez-le (git worktree unlock), puis « Rechercher ».'
-          readonly unreadable: 'La liste des worktrees de git est illisible : dans le doute, rien n’est effacé.'
+          readonly registered: 'git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.'
+          readonly unreadable: 'Bobine ne peut pas savoir si git garde ce worktree (liste de git illisible, ou dossier sans .git ni nom reconnu) : dans le doute, rien n’est effacé. Ouvrez le dossier pour décider.'
         }
+        readonly homeFree: 'Worktree verrouillé, resté mis de côté : git l’attend encore à {{home}}. Rien n’est effacé ; « Remettre à sa place » l’y renomme, tel quel.'
+        readonly homeTaken: 'Worktree verrouillé, resté mis de côté : git l’attend à {{home}}, mais cette place est prise. Rien n’est effacé ni déplacé ; ouvrez le dossier pour décider.'
+        readonly restore: 'Remettre à sa place'
+        readonly restoreLabel: 'Remettre {{path}} à sa place, {{home}}'
+        readonly reveal: 'Ouvrir le dossier'
+        readonly revealLabel: 'Ouvrir le dossier {{path}}'
+        readonly restoreTaken: 'Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.'
+        readonly restoreFailed: 'Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé.'
       }
       readonly fresh: {
         readonly title: 'Recommencer à neuf'

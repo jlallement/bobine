@@ -1646,9 +1646,17 @@
           "name": "This folder isn’t named like a worktree Bobine set aside: it is not erased.",
           "link": "This is a link, not a folder set aside: Bobine doesn’t follow it and erases nothing.",
           "outside": "This folder isn’t in the repository’s worktree folder: nothing is erased.",
-          "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased. Unlock it (git worktree unlock), then “Search”.",
-          "unreadable": "git’s worktree list can’t be read: when in doubt, nothing is erased."
-        }
+          "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased.",
+          "unreadable": "Bobine can’t tell whether git still keeps this worktree (git’s list unreadable, or a folder with no .git and no known name): when in doubt, nothing is erased. Open the folder to decide."
+        },
+        "homeFree": "Locked worktree, left set aside: git still expects it at {{home}}. Nothing is erased; “Put it back” renames it there, as is.",
+        "homeTaken": "Locked worktree, left set aside: git expects it at {{home}}, but that place is taken. Nothing is erased or moved; open the folder to decide.",
+        "restore": "Put it back",
+        "restoreLabel": "Put {{path}} back at {{home}}",
+        "reveal": "Open folder",
+        "revealLabel": "Open folder {{path}}",
+        "restoreTaken": "Its place is taken: the worktree stays set aside, nothing was erased or moved.",
+        "restoreFailed": "The worktree could not go back to its place: git no longer expects it there, or the folder changed. Nothing was erased."
       },
       "fresh": {
         "title": "Start fresh",

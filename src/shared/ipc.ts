@@ -672,10 +672,10 @@ export interface IpcInvokeContract
   /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
   'worktree:orphans': { args: []; result: OrphanWorktree[] }
   /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
-  'worktree:removeOrphan': {
-    args: [orphan: OrphanRef]
-    result: OrphanWorktree[]
-  }
+  'worktree:removeOrphan': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
+  /** Worktree verrouillé resté mis de côté : à sa place si libre, ou montré (fiche 316). */
+  'worktree:restoreAside': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
+  'worktree:revealAside': { args: [orphan: OrphanRef]; result: undefined }
   /**
    * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
    * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
@@ -1075,6 +1075,8 @@ export const IPC_CHANNELS = [
   'worktree:cleanup',
   'worktree:orphans',
   'worktree:removeOrphan',
+  'worktree:restoreAside',
+  'worktree:revealAside',
   'children:mergePlan',
   'children:merge',
   'children:mergeStop',
