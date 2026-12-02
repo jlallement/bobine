@@ -1980,9 +1980,11 @@ tr.diff-selected td {
 
 /*
  * Carte pas encore armée (400 ms après son apparition ou un défilement fait par l'utilisateur,
- * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris.
+ * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris. Seules les
+ * cartes qui s'arment (`armable`) : les autres (questions, plan à valider) n'avaient jamais
+ * `data-armed`, et leurs boutons paraissaient désactivés pour toujours (chasse 1.4, n° 11).
  */
-.permission-card:not([data-armed]) .pc-actions .btn {
+.permission-card.armable:not([data-armed]) .pc-actions .btn {
   opacity: 0.55;
   cursor: default;
 }
@@ -8798,6 +8800,15 @@ select.settings-input:disabled {
 }
 .mcp-settings code {
   font-size: 11.5px;
+  word-break: break-all;
+}
+/* Commandes du projet : les mots du format restent entiers, seul le chemin se coupe (chasse 1.4). */
+.commands-intro code {
+  word-break: normal;
+  white-space: nowrap;
+}
+.commands-intro code.commands-path {
+  white-space: normal;
   word-break: break-all;
 }
 /* Outils de Bobine (fiche 099) : une carte par famille, repliée ; dépliée, les noms des outils. */

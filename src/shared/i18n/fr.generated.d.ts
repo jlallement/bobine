@@ -1366,7 +1366,7 @@ export type FrResources = {
         readonly title: 'Commandes du projet'
         readonly none: 'Aucune commande dans ce dossier.'
         readonly badge: 'Projet'
-        readonly intro: 'Un fichier Markdown par commande dans <code>{{dir}}</code> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
+        readonly intro: 'Un fichier Markdown par commande dans <path>{{dir}}</path> (<code>revue.md</code> → <code>/revue</code>) : en-tête <code>description:</code> / <code>hint:</code> entre <code>---</code> facultatif, le reste est la consigne. Partagées avec l’équipe via git.'
       }
       readonly none: 'Aucune commande personnelle.'
       readonly editLabel: 'Modifier {{name}}'
@@ -2123,6 +2123,8 @@ export type FrResources = {
       readonly edit: 'Modifier'
       readonly copyLabel: 'Copier {{name}} vers {{agent}}'
       readonly copy: 'Copier vers {{agent}}'
+      readonly copyMenu: 'Copier vers un autre agent'
+      readonly copyMenuLabel: 'Copier {{name}} vers un autre agent'
       readonly copyExists: '{{agent}} a déjà un serveur « {{name}} ».'
       readonly removeLabel: 'Supprimer {{name}}'
       readonly remove: 'Supprimer'

@@ -1321,7 +1321,7 @@
         "title": "Project commands",
         "none": "No commands in this folder.",
         "badge": "Project",
-        "intro": "One Markdown file per command in <code>{{dir}}</code> (<code>review.md</code> → <code>/review</code>): an optional <code>description:</code> / <code>hint:</code> header between <code>---</code>, the rest is the instructions. Shared with the team through git."
+        "intro": "One Markdown file per command in <path>{{dir}}</path> (<code>review.md</code> → <code>/review</code>): an optional <code>description:</code> / <code>hint:</code> header between <code>---</code>, the rest is the instructions. Shared with the team through git."
       },
       "none": "No personal commands.",
       "editLabel": "Edit {{name}}",
@@ -2064,6 +2064,8 @@
       "edit": "Edit",
       "copyLabel": "Copy {{name}} to {{agent}}",
       "copy": "Copy to {{agent}}",
+      "copyMenu": "Copy to another agent",
+      "copyMenuLabel": "Copy {{name}} to another agent",
       "copyExists": "{{agent}} already has a “{{name}}” server.",
       "removeLabel": "Delete {{name}}",
       "remove": "Delete",

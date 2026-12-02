@@ -4,6 +4,7 @@ import type { ElicitationSchema } from '../../../../shared/acp-sdk.mts'
 import type { TranscriptItem } from '@shared/transcript'
 import { ElicitationCard } from './ElicitationCard'
 import { ARM_MS } from './useArmedCard'
+import styles from '../../styles.css?raw'
 
 type Item = Extract<TranscriptItem, { kind: 'elicitation' }>
 
@@ -158,6 +159,13 @@ describe('formulaire de l’agent cohérent (chasse 1.4, n° 11)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('seules les cartes qui s’arment se montrent inactives (questions, plan : jamais grisés)', () => {
+    expect(styles).toMatch(
+      /\n\.permission-card\.armable:not\(\[data-armed\]\) \.pc-actions \.btn \{/
+    )
+    expect(styles).not.toMatch(/\n\.permission-card:not\(\[data-armed\]\)/)
   })
 
   it('page à ouvrir : armée aussi', () => {

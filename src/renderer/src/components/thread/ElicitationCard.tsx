@@ -80,7 +80,7 @@ function ElicitationUrl({
     // Lien illisible : affiché tel quel, le main refusera de l'ouvrir.
   }
   return (
-    <div className="permission-card" data-testid="elicitation" ref={card} {...attrs}>
+    <div className="permission-card armable" data-testid="elicitation" ref={card} {...attrs}>
       <div className="pc-head">
         <ExternalLink size={18} className="pc-icon" />
         <div>
@@ -202,7 +202,7 @@ function ElicitationForm({
   return (
     // `noValidate` : nos messages, traduits, au lieu des bulles de Chromium (chasse 1.4, n° 11).
     <form
-      className="permission-card elicitation-form"
+      className="permission-card armable elicitation-form"
       onSubmit={submit}
       noValidate
       ref={card}
