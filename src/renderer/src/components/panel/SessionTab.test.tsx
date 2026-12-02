@@ -16,7 +16,6 @@ import i18next from 'i18next'
 import { SessionContext } from './SessionContext'
 import { SessionEnvironment } from './SessionEnvironment'
 import { SessionRunning } from './SessionRunning'
-import { pendingRefusedModel } from '../composer/useRefusedModelPick'
 import { SessionTab, useMcpTokens, type SessionTabData } from './SessionTab'
 
 const items: TranscriptItem[] = [{ kind: 'user', id: 1, text: 'x'.repeat(4000) }]
@@ -427,20 +426,12 @@ describe('puce de modèle de l’onglet Session, modèle refusé au message (cha
     return { onSetControl, chip }
   }
 
-  it('utilisable : un autre modèle renvoie le message', () => {
+  it('utilisable : le choix seul, le main décide du renvoi (revue UI 323 v3)', () => {
     const { onSetControl, chip } = show(refused(false))
     expect(chip.disabled).toBe(false)
     fireEvent.click(chip)
     fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
-    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
-  })
-
-  it('des outils avaient tourné : rien ne part, le choix attend la question de la carte', () => {
-    const { onSetControl, chip } = show(refused(true))
-    fireEvent.click(chip)
-    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
-    expect(onSetControl).not.toHaveBeenCalled()
-    expect(pendingRefusedModel('c-refus')).toBe('opencode/flint')
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/flint', { choiceOnly: true })
   })
 })
 

@@ -350,6 +350,51 @@ describe('hôte d’agent : modèle indisponible au tour (agent factice)', () =>
     host.stop()
   })
 
+  it('revue UI 323 v3 : choisir un modèle ne vaut pas accord — après des outils, la carte reste ; « Réessayer » renvoie', async () => {
+    const { host, events, replies } = setup(mockProfile('quota-gratuit-apres-outils'))
+    await host.start()
+    await host.prompt('Ajoute une section Installation')
+    expect(host.snapshot().blocker).toMatchObject({ atTurn: true, toolsRan: true })
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    // Le modèle change, rien n'est renvoyé : la carte attend « Réessayer » (et sa question).
+    expect(host.snapshot().status).toBe('needs-action')
+    expect(host.snapshot().blocker).toMatchObject({ atTurn: true, toolsRan: true })
+    expect(host.snapshot().controls.find((c) => c.id === 'model')?.currentValue).toBe(
+      'factice-precis'
+    )
+    expect(events.filter((e) => e.type === 'resent')).toHaveLength(0)
+    // « Réessayer » : le message repart dans la même session, avec le modèle choisi.
+    const sessionId = host.currentSessionId
+    await host.retrySession()
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    expect(replies()).toEqual(['Ce modèle a encore du quota, je peux répondre.'])
+    expect(host.currentSessionId).toBe(sessionId)
+    host.stop()
+  })
+
+  it('revue UI 323 v3 : modèle indisponible sans outil, le choix renvoie, et le fil le dit', async () => {
+    const { host, events, replies } = setup(mockProfile('modele-indisponible'))
+    await host.start()
+    await host.prompt('Ajoute un test')
+    expect(host.snapshot().blocker).not.toHaveProperty('toolsRan')
+    await host.setControl('model', 'factice-precis', { choiceOnly: true })
+    await waitFor(() => replies().length === 1 && host.snapshot().status === 'ready')
+    const changed = events.filter(
+      (e) =>
+        e.type === 'notice' &&
+        typeof e.message === 'object' &&
+        e.message.key === 'agentHost.modelChangedResent'
+    )
+    expect(changed).toEqual([
+      {
+        type: 'notice',
+        level: 'info',
+        message: { key: 'agentHost.modelChangedResent', params: { model: 'Factice précis' } }
+      }
+    ])
+    host.stop()
+  })
+
   it('profil sans la règle : l’erreur de tour d’avant, telle quelle', async () => {
     const { modelRefusedAtTurn: _rule, ...profile } = mockProfile('modele-indisponible')
     const { host, events } = setup(profile)

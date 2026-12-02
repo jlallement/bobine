@@ -786,6 +786,7 @@ export type FrResources = {
       readonly failed: 'La connexion a échoué : {{error}}'
       readonly modelQuotaSubtitle: 'Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.'
       readonly modelRetry: 'Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.'
+      readonly modelChosen: 'Modèle choisi : {{model}}'
     }
     readonly runInTerminal: 'Lance « {{command}} » dans le terminal'
     readonly license: {
@@ -3598,6 +3599,7 @@ export type FrResources = {
       readonly noReload: 'L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé.'
     }
     readonly modelQuota: 'Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.'
+    readonly modelChangedResent: 'Modèle changé : {{model}}. Message renvoyé.'
   }
   readonly ipc: {
     readonly unavailable: {

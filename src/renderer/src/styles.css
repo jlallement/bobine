@@ -3413,6 +3413,12 @@ a.btn {
   overflow: hidden;
 }
 
+/* Ouverte vers le bas sous la carte d'un modèle refusé (revue UI 323 v3), sans se retourner : la
+   place restante, moins 12 px de marge au bas de la fenêtre ; au-delà, la liste défile. */
+.menu.model-menu[data-side='bottom'] {
+  max-height: min(440px, calc(var(--radix-popover-content-available-height, 452px) - 12px));
+}
+
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de
    côté (au-dessus ou au-dessous de la puce) pendant la frappe. */
 .menu.model-menu[data-searchable] {

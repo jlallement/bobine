@@ -209,10 +209,6 @@ async function quotaAfterTools(ui, shoot) {
   await ui.waitFor(`!!${ui.$('auth-tools-ran')}`)
   const card = ui.$('blocker-auth')
   const asked = `(${card}.innerText.split(${JSON.stringify(L('blocker.auth.confirmToolsRan'))}).length - 1)`
-  check(
-    !(await ui.ev(`${ui.$('model-chip')}.disabled`)),
-    'F5 : la puce de modèle reste utilisable sur la carte du quota'
-  )
   // Revue UI 323 : un seul bouton plein, « Choisir un autre modèle ».
   check(
     (await ui.ev(
@@ -222,6 +218,10 @@ async function quotaAfterTools(ui, shoot) {
   )
   await ui.reveal(card)
   await shoot('323-quota-carte')
+  check(
+    !(await ui.ev(`${ui.$('model-chip')}.disabled`)),
+    'F5 : la puce de modèle reste utilisable sur la carte du quota'
+  )
   await audit(ui, '323-quota-carte', {
     inside: '[data-testid=blocker-auth]',
     texts: ['[data-testid=blocker-auth] .pc-sub', '[data-testid=blocker-auth] .blocker-body p'],
@@ -241,36 +241,44 @@ async function quotaAfterTools(ui, shoot) {
     'liste depuis la carte : modèle refusé marqué « quota épuisé », titre de la carte visible'
   )
   await shoot('323-quota-liste')
+  // Revue UI 323 v3 : choisir n'est pas consentir. La carte reste, avec le modèle choisi ;
+  // « Réessayer » devient le bouton plein et prend le focus ; rien n'est relancé.
   await ui.click(ui.$('control-model-factice-precis'))
-  await ui.waitFor(`!!${ui.$('model-confirm')}`)
+  await ui.waitFor(`!!${ui.$('auth-model-chosen')}`)
+  // Le focus arrive sur « Réessayer » une fois le modèle confirmé par l'agent.
+  await ui.waitFor(`document.activeElement?.dataset.testid === 'retry'`, 5000).catch(() => {})
+  const chosen = await ui.ev(`({
+    text: ${ui.$('auth-model-chosen')}.textContent,
+    primary: [...${card}.querySelectorAll('button.primary')].map((b) => b.dataset.testid).join(),
+    focus: document.activeElement?.dataset.testid ?? document.activeElement?.tagName,
+    working: !!document.querySelector('[data-testid=turn-working], [data-testid=working]')
+  })`)
   check(
-    (await ui.ev(asked)) === 1 && !(await ui.ev(`!!${ui.$('retry')}`)),
-    'F5 : une seule question « les relancer ? », sans « Réessayer » à côté'
+    chosen.text.startsWith(upToModel('blocker.auth.modelChosen')) &&
+      chosen.primary === 'retry' &&
+      chosen.focus === 'retry' &&
+      !chosen.working,
+    `modèle choisi : la carte reste, « Réessayer » plein et focalisé, rien relancé (${JSON.stringify(chosen)})`
+  )
+  await ui.reveal(card)
+  await shoot('323-quota-modele-choisi')
+  // La puce de l'onglet Session reste utilisable (I12 : même état que celle de la saisie).
+  const sessionChip = `document.querySelector('[data-testid=session-environment] [data-testid=model-chip]')`
+  check(
+    !(await ui.ev(`${sessionChip}.disabled`)) &&
+      !(await ui.ev(`document.querySelector('form.composer [data-testid=model-chip]').disabled`)),
+    'les puces de la saisie et de Session restent utilisables'
+  )
+  // « Réessayer » : des outils avaient tourné, la question est posée, une seule fois.
+  await ui.click(ui.$('retry'))
+  await ui.waitFor(`!!${ui.$('retry-confirm')}`)
+  check(
+    (await ui.ev(asked)) === 1 && (await focused(ui)) === 'retry-confirm',
+    'Réessayer : une seule question « les relancer ? », le focus sur « Relancer »'
   )
   await ui.reveal(card)
   await shoot('323-f5-une-question')
-  check(
-    (await focused(ui)) === 'model-rerun',
-    `focus après le choix d'un modèle : « Relancer » (${await focused(ui)})`
-  )
-  await ui.click(ui.$('model-cancel'))
-  // La puce pose la même question, au même endroit.
-  await ui.click(ui.$('model-chip'))
-  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
-  await ui.click(ui.$('control-model-factice-precis'))
-  await ui.waitFor(`!!${ui.$('model-confirm')}`)
-  check((await ui.ev(asked)) === 1, 'F5 : la puce pose la question de la carte, une fois')
-  await ui.click(ui.$('model-cancel'))
-  // La puce de l'onglet Session aussi : utilisable, même question.
-  const sessionChip = `document.querySelector('[data-testid=session-environment] [data-testid=model-chip]')`
-  check(!(await ui.ev(`${sessionChip}.disabled`)), 'Session : la puce de modèle reste utilisable')
-  await ui.click(sessionChip)
-  await ui.waitFor(`!!${ui.$('control-model-factice-precis')}`)
-  await ui.click(ui.$('control-model-factice-precis'))
-  await ui.waitFor(`!!${ui.$('model-confirm')}`)
-  check((await ui.ev(asked)) === 1, 'Session : la puce pose la question de la carte, une fois')
-  await shoot('323-session-puce')
-  await ui.click(ui.$('model-rerun'))
+  await ui.click(ui.$('retry-confirm'))
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
   await ui.ready()
   await ui.waitFor(
@@ -279,6 +287,9 @@ async function quotaAfterTools(ui, shoot) {
   // Après (I7) : ni carte, ni question, ni avis périmé ; la réponse du nouveau modèle.
   await shoot('323-quota-apres')
 }
+
+/** Début d'un texte traduit, jusqu'au nom du modèle (affiché tel que l'app le nomme). */
+const upToModel = (key) => L(key, { model: '§' }).split('§')[0]
 
 const EXTRA_MODELS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
   .map((n) => `opencode/${n.toLowerCase()}=opencode/${n}`)
@@ -306,22 +317,25 @@ async function unavailable(ui, shoot) {
     )) === L('modelMenu.unavailable'),
     'liste depuis la carte : modèle marqué « indisponible »'
   )
-  // Revue UI 323 v2 (1) : selon la place, entière, dans la fenêtre, à 12 px au moins du bord.
+  // Revue UI 323 v3 : sous son bouton, jamais sur le titre ni le sous-titre de la carte ; dans la
+  // fenêtre à 12 px au moins du bas ; bornée, elle défile, le modèle surligné visible.
   const placed = await ui.ev(`(() => {
     const menu = ${ui.$('model-menu-content')}
     const r = menu.getBoundingClientRect()
     const list = menu.querySelector('.model-list')
+    const head = ${card}.querySelector('.pc-head').getBoundingClientRect()
+    const active = menu.querySelector('[data-highlighted]').getBoundingClientRect()
+    const box = list.getBoundingClientRect()
     return {
       options: menu.querySelectorAll('[role=option]').length,
-      top: r.top,
+      belowHead: r.top - head.bottom,
       bottom: innerHeight - r.bottom,
-      whole: list.scrollHeight <= list.clientHeight + 1,
-      cardBottom: innerHeight - ${card}.getBoundingClientRect().bottom
+      activeVisible: active.top >= box.top - 1 && active.bottom <= box.bottom + 1
     }
   })()`)
   check(
-    placed.options >= 7 && placed.top >= 12 && placed.bottom >= 12 && placed.whole,
-    `liste de ${placed.options} modèles depuis la carte en bas (${Math.round(placed.cardBottom)} px du bas) : entière, à ${Math.round(placed.top)} et ${Math.round(placed.bottom)} px des bords`
+    placed.options >= 7 && placed.belowHead >= 0 && placed.bottom >= 12 && placed.activeVisible,
+    `liste de ${placed.options} modèles depuis la carte en bas : ${Math.round(placed.belowHead)} px sous le titre, ${Math.round(placed.bottom)} px du bas, modèle surligné visible`
   )
   // Revue UI 323 v2 (2) : le focus sur le premier modèle disponible ; Entrée le choisit.
   check(
@@ -349,7 +363,14 @@ async function unavailable(ui, shoot) {
   await ui.waitFor(`!${ui.$('blocker-auth')}`, 30000)
   await ui.ready()
   await shoot('323-modele-indisponible-apres')
-  // Relevé, pas affirmé : la carte partie, la saisie reprend le focus (fiche 321,
-  // `useFocusWhenFree`) ; le message est renvoyé, la suite se tape là. À trancher (I5).
-  console.log(`  · focus après le choix depuis la carte : ${await focused(ui)}`)
+  // Exception de la revue v3 : indisponible et sans outil, le choix renvoie d'office ; le fil le
+  // dit, et le focus va dans la saisie, comme après un envoi (I5).
+  const resent = await ui.ev(`({
+    line: document.querySelector('.scroll').innerText.includes(${JSON.stringify(upToModel('agentHost.modelChangedResent'))}),
+    focus: document.activeElement?.dataset.testid ?? document.activeElement?.tagName
+  })`)
+  check(
+    resent.line && resent.focus === 'composer-input',
+    `indisponible sans outil : renvoyé d’office, « Modèle changé » dans le fil, focus dans la saisie (${JSON.stringify(resent)})`
+  )
 }

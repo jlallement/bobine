@@ -8,6 +8,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown, Search, TriangleAlert } from 'lucide-react'
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -132,7 +133,22 @@ export function ModelPickButton({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const returnFocus = useReturnFocus()
+  // Choix fait depuis une carte (revue UI 323 v3) : le focus ne retourne ni au bouton ni à la
+  // saisie ; la carte le donne à sa suite (« Réessayer »), ou la saisie le reprend si elle part.
+  // Fermée sans choix (Échap, clic ailleurs) : retour au bouton, comme d'habitude.
+  const dismissed = useRef(false)
+  const keepFocus = {
+    onEscapeKeyDown: () => {
+      dismissed.current = true
+    },
+    onInteractOutside: () => {
+      dismissed.current = true
+    },
+    onCloseAutoFocus: (event: Event) => {
+      if (!dismissed.current) event.preventDefault()
+      dismissed.current = false
+    }
+  }
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className={className} data-testid={testId}>
@@ -144,7 +160,7 @@ export function ModelPickButton({
         align="start"
         side="bottom"
         {...(refused ? { refused } : {})}
-        returnFocus={returnFocus}
+        returnFocus={keepFocus}
         onPick={(value) => {
           setOpen(false)
           if (value !== control.currentValue) onPick(value)
@@ -174,9 +190,10 @@ function ModelPopover({
       <Popover.Content
         className="menu model-menu"
         side={side}
-        // Selon la place restante (revue UI 323) : vers le bas si elle y tient, sinon vers le haut,
-        // à 12 px au moins du bord de la fenêtre ; trop longue, elle défile (`.model-menu`).
-        avoidCollisions
+        // Depuis une carte (`bottom`, revue UI 323 v3) : toujours sous son bouton, jamais retournée
+        // par-dessus le titre de la carte ; à 12 px au moins du bord de la fenêtre, sa hauteur
+        // bornée à la place restante, elle défile (`.model-menu`). Depuis la saisie : où il y a la place.
+        avoidCollisions={side === 'top'}
         align={align}
         sideOffset={8}
         collisionPadding={12}
@@ -256,6 +273,23 @@ function ModelList({
       box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight
     }
   }, [active])
+
+  // La liste rétrécit une fois placée (hauteur bornée à la place restante, revue UI 323 v3) : le
+  // modèle surligné reste visible.
+  useEffect(() => {
+    const box = list.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const row = box.querySelector<HTMLElement>('[data-highlighted]')
+      if (!row) return
+      if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop
+      else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) {
+        box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight
+      }
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
 
   const search = (value: string) => {
     setQuery(value)

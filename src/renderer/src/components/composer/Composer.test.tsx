@@ -957,24 +957,13 @@ describe('modèle refusé au message (chasse 1.4, F5)', () => {
     }
   })
 
-  it('la puce de modèle reste utilisable : un autre modèle renvoie le message', () => {
-    const t = setup(quota(false))
+  it('la puce de modèle reste utilisable : le choix seul, sans renvoi d’office', () => {
+    const t = setup(quota(true))
     const chip = screen.getByTestId('model-chip') as HTMLButtonElement
     expect(chip.disabled).toBe(false)
     fireEvent.click(chip)
     fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
-    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
-  })
-
-  it('des outils avaient tourné : la puce pose la question de la carte, une seule fois', () => {
-    const t = setup(quota(true))
-    fireEvent.click(screen.getByTestId('model-chip'))
-    fireEvent.click(screen.getByTestId('control-model-opencode/flint'))
-    expect(t.onSetControl).not.toHaveBeenCalled()
-    const card = screen.getByTestId('blocker-auth')
-    expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
-    fireEvent.click(screen.getByTestId('model-rerun'))
-    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint')
+    expect(t.onSetControl).toHaveBeenCalledWith('model', 'opencode/flint', { choiceOnly: true })
   })
 
   it('une autre carte (dossier non approuvé) : la puce reste grisée', () => {

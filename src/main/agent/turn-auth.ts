@@ -105,6 +105,19 @@ function unavailableModel(
   return bare && tail === bare ? model : undefined
 }
 
+/** Ligne du fil : le modèle choisi sur la carte, et le message renvoyé avec lui (revue UI 323). */
+export function modelChangedNotice(controls: readonly SessionControl[], id: string): AgentEvent {
+  const control = controls.find((c) => c.id === id)
+  const name =
+    control?.options.find((o) => o.value === control.currentValue)?.name ??
+    String(control?.currentValue ?? '')
+  return {
+    type: 'notice',
+    level: 'info',
+    message: { key: 'agentHost.modelChangedResent', params: { model: name } }
+  }
+}
+
 /** Avis du fil à la place de l'erreur brute (traduit à l'affichage, ADR-0014). */
 export function authExpiredNotice(
   agent: string,
@@ -154,6 +167,28 @@ export class TurnAuth {
    * Le réglage changé pendant la carte d'un tour refusé est-il le modèle (fiche 210) ? Alors le
    * message refusé repart aussitôt avec le nouveau modèle, dans la même session.
    */
+  /**
+   * Un modèle choisi renvoie-t-il le message d'office (revue UI 323) ? Seulement s'il était
+   * indisponible et qu'aucun outil n'avait tourné : rien n'est relancé sans accord.
+   */
+  static resendsOnChoice(blocker: AgentBlocker | undefined): boolean {
+    return blocker?.kind === 'auth' && blocker.model?.unavailable === true && !blocker.toolsRan
+  }
+
+  /**
+   * Carte d'un modèle refusé au message (indisponible, quota) dont le modèle de la session a changé
+   * depuis : « Réessayer » le renvoie tel quel, sans relancer l'agent (revue UI 323).
+   */
+  static modelChanged(
+    blocker: AgentBlocker | undefined,
+    controls: readonly SessionControl[]
+  ): boolean {
+    if (blocker?.kind !== 'auth' || !blocker.atTurn || !blocker.model) return false
+    if (!blocker.model.unavailable && !blocker.model.quota) return false
+    const current = modelControl(controls)?.currentValue
+    return current !== undefined && current !== blocker.model.id
+  }
+
   static retriesWithModel(
     blocker: AgentBlocker | undefined,
     controls: readonly SessionControl[],

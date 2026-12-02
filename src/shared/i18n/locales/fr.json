@@ -790,7 +790,8 @@
       "subtitle": "{{agent}} demande une connexion avant de commencer.",
       "failed": "La connexion a échoué : {{error}}",
       "modelQuotaSubtitle": "Son quota gratuit est épuisé : choisissez un autre modèle, ou connectez un fournisseur.",
-      "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois."
+      "modelRetry": "Après avoir changé de modèle ou de connexion, « Réessayer » renvoie votre dernier message, une seule fois.",
+      "modelChosen": "Modèle choisi : {{model}}"
     },
     "runInTerminal": "Lance « {{command}} » dans le terminal",
     "license": {
@@ -3760,7 +3761,8 @@
     "turnLimit": {
       "noReload": "L’agent ne sait pas recharger sa session : ouvrez une nouvelle session avec le résumé."
     },
-    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé."
+    "modelQuota": "Le modèle {{model}} n’a pas répondu : son quota gratuit chez {{agent}} est épuisé.",
+    "modelChangedResent": "Modèle changé : {{model}}. Message renvoyé."
   },
   "ipc": {
     "unavailable": {

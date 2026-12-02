@@ -1,7 +1,12 @@
 import { GitPullRequest } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentSettingsView, AgentSnapshot, ControlValue } from '@shared/agent'
+import type {
+  AgentSettingsView,
+  AgentSnapshot,
+  ControlValue,
+  SetControlOptions
+} from '@shared/agent'
 import { changesSummary } from '@shared/changes'
 import { contextBreakdown, type McpMeasure } from '@shared/context-breakdown'
 import { ipcErrorText } from '../../ipc-errors'
@@ -36,7 +41,7 @@ export interface SessionTabData {
   /** Branche git du dossier (fiche 049). */
   gitBranch?: string | undefined
   running: RunningState
-  onSetControl: (id: string, value: ControlValue) => void
+  onSetControl: (id: string, value: ControlValue, options?: SetControlOptions) => void
   onRevealWorkspace: () => void
   /** Autres dossiers de la conversation (fiche 179). */
   additionalDirectories?: readonly string[] | undefined
@@ -171,12 +176,7 @@ export function SessionTab({
     [items, terminals, usage, appTools, mcp, memory]
   )
   // Modèle refusé au message : la puce reste utilisable, même question que la carte (chasse 1.4).
-  const refusedPick = useRefusedModelPick(
-    view.blocker,
-    view.modelControl,
-    data.onSetControl,
-    conversationId
-  )
+  const refusedPick = useRefusedModelPick(view.blocker, view.modelControl, data.onSetControl)
   const warn = (error: unknown) => data.onWarn(ipcErrorText(error))
   const foldersSupported = useFolderCapability(
     conversationId,

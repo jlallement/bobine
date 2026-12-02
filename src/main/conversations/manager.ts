@@ -935,11 +935,11 @@ export class ConversationManager {
     id: string,
     controlId: string,
     value: ControlValue,
-    { remember = true }: { remember?: boolean } = {}
+    { remember = true, choiceOnly }: { remember?: boolean; choiceOnly?: boolean } = {}
   ): Promise<void> {
     const conversation = this.get(id)
     if (!conversation.host) throw new Error(t('conversations.error.noLiveAgent'))
-    await conversation.host.setControl(controlId, value)
+    await conversation.host.setControl(controlId, value, choiceOnly ? { choiceOnly } : {})
     // Mode d'un rôle, modèle d'une fille (fiche 223) : pour cette conversation seulement.
     if (remember) this.settings.rememberControl(conversation.record.profileId, controlId, value)
   }

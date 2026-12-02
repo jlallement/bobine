@@ -169,3 +169,97 @@ prouvé par `chasse-opencode` (mesures dans la fenêtre réelle). Captures `323-
   760 et 820 px, les contrastes des textes nouveaux dans les quatre thèmes, l'alignement carte /
   saisie et le focus (liste, « Relancer »). Relevé, non tranché : après un choix depuis la carte,
   la saisie reprend le focus (`useFocusWhenFree`, fiche 321).
+
+### 2026-12-02 (troisième revue UI, 1ca8577e)
+
+1. **Choisir un modèle ne vaut pas accord** (priorité haute, consentement). Le choix part en
+   `choiceOnly` (carte, puce de la saisie, puce de Session ; `SetControlOptions`, IPC
+   `agent:setControl`). Le main (`TurnAuth.resendsOnChoice`) ne renvoie d'office que pour un modèle
+   **indisponible sans aucun outil** : le fil dit « Modèle changé : … Message renvoyé. », le focus
+   va dans la saisie. Sinon la carte reste : « Modèle choisi : … », « Réessayer » plein et
+   focalisé ; avec des outils, « Réessayer » pose « les relancer ? ». « Réessayer » renvoie alors
+   dans la même session, sans relancer l'agent (`TurnAuth.modelChanged`). La question « les
+   relancer ? » au choix d'un modèle est retirée (plus de `model-confirm`). Cartes de travaux et
+   essai de l'accueil inchangés (sans `choiceOnly`).
+2. **La liste ouverte depuis la carte ne couvre plus son titre** : toujours sous son bouton, jamais
+   retournée ; hauteur bornée à la place restante moins 12 px, défilante ; le modèle surligné
+   reste visible quand elle rétrécit. Le focus ne retourne plus au bouton ni à la saisie après un
+   choix : la carte le donne à « Réessayer ».
+- Rouges avant, verts après : `turn-model-unavailable.test.ts` (« busy » au lieu de
+  « needs-action » ; pas d'avis « Modèle changé »), `ipc.test.ts` (option filtrée),
+  `BlockerPanel.test.tsx` (choix seul, « Modèle choisi », « Réessayer » focalisé), `Composer` et
+  `SessionTab` (`choiceOnly`). Le placement, le défilement et le retour du focus après fermeture
+  ne se rendent pas dans jsdom : prouvés par `chasse-opencode` (mesures dans la vraie fenêtre).
+
+## Auto-relecture
+
+Liste `~/Dev/bobine-oss-wt/outils-tl/liste-avant-relecture.md`, sur la v4. Captures :
+`~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v4/` (168, fr et `en-`, panneau à 340 px).
+Mesures : `chasse-opencode` en `--verbose`, sur le build final (fr : `--jobs 3`, clair et sombre ;
+en : clair et sombre), toutes vertes.
+
+Interface
+- [x] I1 Thèmes : chaque scène en `-light`, `-dark`, `-aurora-light`, `-auroraNight-dark`.
+  Contrastes affirmés (≥ 4,5:1) : « suivi perdu » 5,24 / 5,33 / 6,03 / 6,6 ; « Détails » 7,51 /
+  7,7 / 8,77 / 9,96 ; raison du suivi impossible 5,24 / 5,33 / 6,03 / 6,6 ; « Voir son travail »
+  4,58 / 4,81 / 5,06 / 6,79 ; « indisponible » 5,24 / 5,33 / 6 / 6,57 ; sous-titre de la carte
+  5,24 / 5,33 / 6,03 / 6,6 ; texte de la carte 8,66 / 8,72 / 9,92 / 11 ; Session › En cours 7,51
+  à 11,97 (clair / sombre / Aurore / Aurore nuit). « Modèle choisi » est un paragraphe du même
+  corps de carte (`.blocker-body p`, 8,66 à 11) : pas mesuré à part. Pas de vert ni de rouge sur
+  un état sûr (suivi perdu : gris, « ? »).
+- [ ] I2 Largeurs : `-640`, `-760`, `-820` pour le sous-agent fini, le suivi perdu et la carte du
+  quota : rien ne défile de côté, rien n'est coupé sans infobulle (affirmé). **Non coché** : à
+  640 px, la puce de modèle de la saisie se coupe (« Factice rapi… ») avant l'agent ; défaut de la
+  barre de saisie de la base, corrigé dans chasse-fix2 (n° 9), hors de cette branche.
+- [x] I3 Listes : `323-modele-indisponible-liste-*` et `323-quota-liste-*`, 8 modèles, carte en
+  bas de fenêtre : la liste part sous son bouton, à 45 px sous le titre de la carte (titre et
+  sous-titre visibles), à 21–22 px du bas de la fenêtre, hauteur bornée et défilante, le modèle
+  surligné visible (affirmé).
+- [x] I4 Anglais : `en-323-*` ; « 32s » dans la ligne et dans le pied ; « Model chosen: … »,
+  « Model changed: … Message resent. ».
+- [x] I5 Focus : à l'ouverture de la liste, la liste (`listbox`), surlignage sur le premier modèle
+  disponible ; après un choix sur la carte du quota : « Réessayer » (`retry`) ; après
+  « Réessayer » avec des outils : « Relancer » (`retry-confirm`) ; après le renvoi d'office
+  (indisponible sans outil) : la saisie, juste après un vrai envoi (exception de la règle I5).
+  Pas de zoom de l'anneau de focus.
+- [x] I6 Grisé : modèle refusé dans la liste → `aria-disabled`, `aria-description` et infobulle
+  « indisponible » / « quota épuisé » (essai et sonde). La puce de mode grisée pendant la carte
+  ne dit pas pourquoi : comportement de la base, inchangé ici.
+- [x] I7 État après : `323-f1-pendant` → `323-f1-suivi-perdu` ; `323-quota-carte` →
+  `-quota-liste` → `-quota-modele-choisi` → `-f5-une-question` → `-quota-apres` ;
+  `323-modele-indisponible` → `-liste` → `-apres` (carte partie, « Modèle changé » dans le fil).
+  « Actualiser » et l'aller-retour Git : sans objet (ces scènes ne passent pas par Modifications).
+- [x] I8 Texte vrai : « suivi perdu » → `followFailed` (fin inconnue) ; « Modèle choisi : X » →
+  le modèle de la session diffère du modèle refusé ; « Modèle changé : X. Message renvoyé. » →
+  émis seulement au renvoi d'office ; « Après avoir changé de modèle ou de connexion » → carte d'un
+  modèle refusé ; « Une fois connecté » → connexion expirée seulement.
+- [x] I9 Pas de redite : `323-f5-une-question-*` : une seule question, sans phrase sur
+  « Réessayer ».
+- [x] I10 Un seul bouton plein : `323-quota-carte-*` (« Choisir un autre modèle ») et
+  `323-quota-modele-choisi-*` (« Réessayer »), affirmés.
+- [x] I11 Alignement : carte et saisie au même x (323 / 323), affirmé.
+- [x] I12 Mêmes noms : durée « 32 s » / « 32s » identique ligne et pied (affirmé) ; puces de la
+  saisie et de Session au même état (actives, affirmé) ; icône du modèle pour quota et
+  indisponible, la clé pour la connexion.
+- [x] I13 Typographie : diff de `fr.json` / `en.json` relu ; espaces insécables posées par
+  `typography.ts` (règle du projet).
+
+Git
+- [x] G1 : `git diff origin/1.4 -- src/main | grep prune|gc|expire|clear` : une ligne,
+  `this.moved.clear()` (une Map du suivi, pas git).
+- G2, G3, G5, G6, G7 : sans objet, aucune écriture git dans cette branche.
+- [ ] G4 : pas de tableau par chemin. `inTurn` (fiche 287) ne compte plus un message refusé :
+  poussée, publication, « Committer puis fusionner », fusion des filles, « Ce tour » ; un seul
+  essai (`folder-turn.test.ts`, cas F5).
+
+Essais
+- [x] E1 Rouge puis vert : `turn-model-unavailable.test.ts` (« busy » au lieu de
+  « needs-action » ; pas d'avis « Modèle changé »), `ipc.test.ts`, `BlockerPanel.test.tsx`,
+  `Composer.test.tsx`, `SessionTab.test.tsx`. Le placement de la liste et le retour du focus à la
+  fermeture ne se rendent pas dans jsdom : prouvés en e2e seulement.
+- [x] E2 Sans la charge : `chasse-opencode` vert en fr avec `--jobs 3` et en en ; attentes par
+  `ui.waitFor`.
+- [x] E3 Suites liées : `pnpm vitest related …` pendant le travail ; `pnpm e2e chasse-opencode
+  modele-absent travail-recette --themes both --jobs 3` et `chasse-opencode --lang en` verts sur
+  le build final ; `verify` sur la tête finale.
+- [x] E4 Verrou : jeton « 1.4-opencode-fix · pid 42682 · 11:50:10 · 46c9b95e9956 » ; pas de pilote.

@@ -736,7 +736,8 @@
       "subtitle": "{{agent}} needs you to sign in before you start.",
       "failed": "Sign-in failed: {{error}}",
       "modelQuotaSubtitle": "Its free quota is used up: choose another model, or connect a provider.",
-      "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once."
+      "modelRetry": "After changing the model or the connection, “Try again” resends your last message, once.",
+      "modelChosen": "Model chosen: {{model}}"
     },
     "runInTerminal": "Runs “{{command}}” in the terminal",
     "license": {
@@ -3627,7 +3628,8 @@
     "turnLimit": {
       "noReload": "The agent cannot reload its session: open a new session with the summary instead."
     },
-    "modelQuota": "The {{model}} model didn’t answer: its free quota with {{agent}} is used up."
+    "modelQuota": "The {{model}} model didn’t answer: its free quota with {{agent}} is used up.",
+    "modelChangedResent": "Model changed: {{model}}. Message resent."
   },
   "ipc": {
     "unavailable": {

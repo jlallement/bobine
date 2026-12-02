@@ -344,7 +344,9 @@ describe('modèle refusé faute de connexion (fiche 210)', () => {
     expect(onSetControl).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('auth-choose-model'))
     fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
-    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle')
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle', {
+      choiceOnly: true
+    })
   })
 
   it('même fournisseur qu’un modèle refusé : « sans doute », jamais d’autres (fiche 266, D31)', () => {
@@ -368,50 +370,15 @@ describe('modèle refusé faute de connexion (fiche 210)', () => {
     }
   })
 
-  it('outils déjà lancés : le choix d’un modèle demande la même confirmation que « Réessayer »', () => {
+  it('revue UI 323 v3 : choisir un modèle ne vaut pas accord, rien ne part sans « Réessayer »', () => {
     const { onSetControl } = modelPanel(refused({ toolsRan: true }), models())
-    const pick = () => {
-      fireEvent.click(screen.getByTestId('auth-choose-model'))
-      fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
-    }
-    pick()
-    expect(onSetControl).not.toHaveBeenCalled()
-    expect(screen.getByTestId('model-confirm').textContent).toContain('les relancer')
-    fireEvent.click(screen.getByTestId('model-cancel'))
-    expect(onSetControl).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('model-confirm')).toBeNull()
-    pick()
-    fireEvent.click(screen.getByTestId('model-rerun'))
-    expect(onSetControl).toHaveBeenCalledTimes(1)
-    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle')
-  })
-
-  it('chasse 1.4, F5 : un modèle choisi puis « Réessayer » ne posent jamais deux fois la question', () => {
-    const { onSetControl } = modelPanel(refused({ toolsRan: true }), models())
-    const card = screen.getByTestId('blocker-auth')
-    const asked = () => (card.textContent?.match(/les relancer/g) ?? []).length
-    // Le parcours de la chasse : un autre modèle, puis « Réessayer » en pied de carte.
     fireEvent.click(screen.getByTestId('auth-choose-model'))
     fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
-    expect(asked()).toBe(1)
-    // La question tient le pied de carte : pas de « Réessayer » à côté, qui en poserait une autre.
-    expect(screen.queryByTestId('retry')).toBeNull()
-    fireEvent.click(screen.getByTestId('model-cancel'))
-    fireEvent.click(screen.getByTestId('retry'))
-    expect(asked()).toBe(1)
-    expect(screen.queryByTestId('model-confirm')).toBeNull()
-    // Et dans l'autre sens : « Réessayer », puis un modèle.
-    fireEvent.click(screen.getByTestId('auth-choose-model'))
-    fireEvent.click(screen.getByTestId('control-model-opencode/big-pickle'))
-    expect(asked()).toBe(1)
-    expect(screen.queryByTestId('retry-confirm')).toBeNull()
-    // Une seule paire de boutons, et un seul principal dans la carte.
-    expect(
-      card.querySelectorAll('[data-testid=model-rerun], [data-testid=retry-confirm]')
-    ).toHaveLength(1)
-    expect(buttons().filter((b) => b.primary)).toHaveLength(1)
-    fireEvent.click(screen.getByTestId('model-rerun'))
-    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle')
+    // Le choix seul : le main garde la carte (`choiceOnly`), aucune question ici.
+    expect(onSetControl).toHaveBeenCalledWith('model', 'opencode/big-pickle', { choiceOnly: true })
+    expect(screen.queryByText(/les relancer/)).toBeNull()
+    // Le focus ne revient pas sur « Choisir un autre modèle » : la carte le donnera à sa suite.
+    expect(document.activeElement).not.toBe(screen.getByTestId('auth-choose-model'))
   })
 
   it('connexion lancée dans le terminal : « Réessayer » apparaît et devient le principal', () => {
@@ -706,6 +673,63 @@ describe('revue UI 323 v2 (2) : focus de la liste ouverte depuis la carte', () =
     fireEvent.keyDown(list, { key: 'ArrowDown' })
     expect(screen.getByTestId('control-model-precis').hasAttribute('data-highlighted')).toBe(true)
     fireEvent.keyDown(list, { key: 'Enter' })
-    expect(onSetControl).toHaveBeenCalledWith('model', 'precis')
+    expect(onSetControl).toHaveBeenCalledWith('model', 'precis', { choiceOnly: true })
+  })
+})
+
+describe('revue UI 323 v3 : modèle choisi sur la carte', () => {
+  const blocker: AgentBlocker = {
+    kind: 'auth',
+    methods: [],
+    authenticating: false,
+    atTurn: true,
+    toolsRan: true,
+    model: { id: 'rapide', name: 'Factice rapide', quota: true }
+  }
+  const control = (current: string): SessionControl => ({
+    id: 'model',
+    name: 'Modèle',
+    category: 'model',
+    type: 'select',
+    currentValue: current,
+    options: [
+      { value: 'rapide', name: 'Factice rapide' },
+      { value: 'precis', name: 'Factice précis' }
+    ]
+  })
+  const panelWith = (current: string) => {
+    const noop = () => {}
+    return (
+      <BlockerPanel
+        blocker={blocker}
+        agentLabel="Agent factice"
+        workspace="/tmp/projet"
+        onAuthenticate={noop}
+        onRetry={noop}
+        onUseApiKey={async () => {}}
+        onRunStep={noop}
+        onTrustForSession={noop}
+        onOpenTerminal={noop}
+        onChooseWorkspace={noop}
+        modelControl={control(current)}
+        onSetControl={vi.fn()}
+      />
+    )
+  }
+
+  it('la carte reste : « Modèle choisi », « Réessayer » plein et focalisé, sa question ensuite', () => {
+    const { rerender } = render(panelWith('rapide'))
+    expect(screen.queryByTestId('auth-model-chosen')).toBeNull()
+    rerender(panelWith('precis'))
+    expect(screen.getByTestId('auth-model-chosen').textContent).toBe(
+      'Modèle choisi : Factice précis'.replace(' :', '\u00a0:')
+    )
+    const retry = screen.getByTestId('retry')
+    const card = screen.getByTestId('blocker-auth')
+    expect([...card.querySelectorAll('button.primary')]).toEqual([retry])
+    expect(document.activeElement).toBe(retry)
+    fireEvent.click(retry)
+    expect(screen.getByTestId('retry-confirm')).toBeTruthy()
+    expect((card.textContent?.match(/les relancer/g) ?? []).length).toBe(1)
   })
 })
