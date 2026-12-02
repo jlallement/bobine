@@ -214,8 +214,14 @@ describe('chasse 1.4 : lectures ajoutées sans gel', () => {
     ['uv run ', 2000]
   ] as const)('%s répété : moins de 50 ms', (chunk, times) => {
     const command = chunk.repeat(times).slice(0, 16 * 1024)
-    const started = performance.now()
-    commandRuleVerdict(command, lists, '/w')
-    expect(performance.now() - started).toBeLessThan(50)
+    // Le meilleur de dix, comme les essais de durée de la fiche 318 : la machine des essais peut
+    // être très chargée ; coût réel mesuré : 4 à 16 ms.
+    let best = Infinity
+    for (let n = 0; n < 10; n++) {
+      const started = performance.now()
+      commandRuleVerdict(command, lists, '/w')
+      best = Math.min(best, performance.now() - started)
+    }
+    expect(best).toBeLessThan(50)
   })
 })
