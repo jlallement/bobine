@@ -78,12 +78,15 @@ export function TitleOrigin({
   list,
   onSelect
 }: {
-  conversation: Pick<ConversationSummary, 'startedFrom' | 'branchedFrom'>
+  conversation: Pick<ConversationSummary, 'startedFrom' | 'branchedFrom'> & { title?: string }
   list: readonly Pick<ConversationSummary, 'id' | 'title'>[]
   onSelect: (id: string) => void
 }) {
   const { t } = useTranslation()
   const mother = conversation.startedFrom
+  // Le titre porte déjà « · branche » : l'origine ne le redit pas (revue UI, chasse 1.4).
+  const title = conversation.title
+  const marked = title !== undefined && branchBase(title, t('conversations.branchSuffix')) !== title
   if (mother) {
     return (
       <button
@@ -97,7 +100,12 @@ export function TitleOrigin({
     )
   }
   return conversation.branchedFrom ? (
-    <BranchOrigin origin={conversation.branchedFrom} list={list} onSelect={onSelect} />
+    <BranchOrigin
+      origin={conversation.branchedFrom}
+      list={list}
+      onSelect={onSelect}
+      short={marked}
+    />
   ) : null
 }
 
@@ -109,15 +117,21 @@ export function TitleOrigin({
 export function BranchOrigin({
   origin,
   list,
-  onSelect
+  onSelect,
+  short = false
 }: {
   origin: { id: string; title: string }
   list: readonly Pick<ConversationSummary, 'id' | 'title'>[]
   onSelect: (id: string) => void
+  /** Le titre dit déjà « branche » : « ↳ depuis « … » ». */
+  short?: boolean
 }) {
   const { t } = useTranslation()
   const current = list.find((c) => c.id === origin.id)
-  const label = t('conversationTitle.branchFrom', { title: current?.title ?? origin.title })
+  const values = { title: current?.title ?? origin.title }
+  const label = short
+    ? t('conversationTitle.from', values)
+    : t('conversationTitle.branchFrom', values)
   if (!current) {
     return (
       <span className="main-title-origin" data-testid="title-branch-origin">

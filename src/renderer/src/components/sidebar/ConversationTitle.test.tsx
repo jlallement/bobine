@@ -174,4 +174,20 @@ describe('titre d’une branche dans l’en-tête (chasse 1.4, n° 10)', () => {
     expect(title.querySelector('.main-title-text')?.textContent).toBe('Corriger le parseur')
     expect(screen.getByTestId('title-branch-mark').textContent).toBe('· branche')
   })
+
+  it('l’origine ne redit pas « branche » quand le titre le dit déjà', () => {
+    render(
+      <TitleOrigin
+        conversation={{
+          title: 'Corriger le parseur · branche',
+          branchedFrom: { id: 'c0', title: 'Corriger le parseur' }
+        }}
+        list={[{ id: 'c0', title: 'Corriger le parseur' }]}
+        onSelect={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('title-branch-origin').textContent).toBe(
+      '↳ depuis «\u00a0Corriger le parseur\u00a0»'
+    )
+  })
 })
