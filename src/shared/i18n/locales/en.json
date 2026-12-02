@@ -1542,6 +1542,11 @@
       "none": "Nothing yet.",
       "revoke": "Revoke",
       "browser": "Built-in browser",
+      "commandsTitle": "Bobine’s commands",
+      "askEveryCommand": {
+        "label": "Always ask before Bobine runs a command",
+        "hint": "Terminal, server, builds, even if approved; the agent’s own commands follow its settings."
+      },
       "keepCookies": {
         "label": "Keep sign-ins",
         "hint": "Built-in browser cookies and sign-ins, from one launch to the next."
@@ -1735,6 +1740,7 @@
     "theme": "appearance theme mode light dark system aurora black night oled fjord colors",
     "accent": "color orange blue violet pink green graphite buttons",
     "keepAwake": "sleep awake display screen battery",
+    "askEveryCommand": "command ask always approval permission terminal server build security",
     "keepCookies": "built-in browser cookies sign-in session keep",
     "browserData": "built-in browser clear cookies cache sign-ins wipe",
     "quickEntry": "global shortcut option command b space screenshot floating bar",
@@ -3644,6 +3650,10 @@
   "approvals": {
     "alwaysInProject": "Always this command here",
     "alwaysInProjectDescription": "Without asking again for this exact command in this folder; can be revoked in Settings › Privacy.",
+    "ruleUnsure": "Bobine can’t read this command in full, so it can’t compare it with your denied commands. It shows it to you every time, without “Always”.",
+    "ruleTooLong": "This command is too long for Bobine to compare with your denied commands. It shows it to you every time, without “Always”.",
+    "ruleUnsurePart": "Bobine can’t read <code>{{part}}</code> in full, so it can’t compare the command with your denied commands. It shows it to you every time, without “Always”.",
+    "askEveryNote": "“Always” isn’t offered: the “Always ask” setting is on (Settings › Privacy).",
     "refuse": "Deny",
     "site": {
       "allow": "Allow",
@@ -5610,6 +5620,7 @@
       "defaultNote": "Your file has no list yet, so Bob uses this one. Adding, editing or removing a command writes it to the file along with these commands, as Bob IDE does.",
       "securityNote": "Bob IDE also has a model check each command before running it. That check doesn’t happen when Bob works in Bobine: a command on this list runs there without it.",
       "deniedHint": "Bob denies these commands without showing them to you, in all your projects.",
+      "deniedLimit": "It guards against accidents, it isn’t a barrier: Bob can write a command another way. What protects you is reading the approval card before accepting.",
       "unreadableHint": "Bobine can’t show its rules and won’t write to it. Fix it (or open Bob IDE), then reload it.",
       "reload": "Reload",
       "cardsHidden": "On command requests, “For all projects” is hidden while the file can’t be read.",

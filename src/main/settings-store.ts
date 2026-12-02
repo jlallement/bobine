@@ -134,6 +134,7 @@ export class SettingsStore {
       memoryEnabled: s.memoryEnabled ?? DEFAULT_PREFERENCES.memoryEnabled,
       commitDraftEnabled: s.commitDraftEnabled ?? DEFAULT_PREFERENCES.commitDraftEnabled,
       updateCheck: s.updateCheck ?? DEFAULT_PREFERENCES.updateCheck,
+      askEveryCommand: s.askEveryCommand ?? DEFAULT_PREFERENCES.askEveryCommand,
       roundtableParticipants:
         s.roundtableParticipants ?? DEFAULT_PREFERENCES.roundtableParticipants,
       officeSkills: s.officeSkills ?? DEFAULT_PREFERENCES.officeSkills,

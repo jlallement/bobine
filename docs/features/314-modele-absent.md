@@ -141,3 +141,7 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
     `modele-absent-question`, essai dans `agent-host-late-answers.test.ts`) ;
   - texte anglais de l'essai : « The test runs in an empty folder… » ;
   - « Envoyer maintenant » grisé pendant un tour : son nom accessible reprend l'infobulle.
+- 2026-12-02 : fusion de `origin/1.4` (fiche 318, découpe d'`agent-host.ts` en
+  `agent-host-session-requests.ts` et `agent-host-incoming.ts`) : la découpe de 1.4 remplace la
+  mienne (`session-requests.ts`, supprimé) ; les lignes de la fiche 314 dans `agent-host.ts`
+  (relevés, `assertChosen`, file retenue, réponse tardive) sont reportées telles quelles.

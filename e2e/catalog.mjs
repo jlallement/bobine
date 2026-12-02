@@ -1758,6 +1758,8 @@ export const SUITES = [
       'src/main/storage.ts',
       'src/main/read-only-guard.ts',
       'src/shared/approval-rules*.ts',
+      'src/shared/shell-parts.ts',
+      'src/shared/command-wrappers.ts',
       'src/shared/command-view.ts',
       'src/main/agent/profiles.ts',
       `${C}thread/ToolCall.tsx`,

@@ -202,3 +202,21 @@ describe('données du navigateur intégré (fiches 072, 136)', () => {
     )
   })
 })
+
+describe('« Toujours demander avant que Bobine lance une commande » (fiche 318)', () => {
+  it('désactivée par défaut ; la cocher l’envoie au main', () => {
+    const onPreferences = vi.fn()
+    renderPrivacy(view(), { onPreferences })
+    const box = screen.getByTestId('settings-ask-every-command') as HTMLInputElement
+    expect(box.checked).toBe(false)
+    fireEvent.click(box)
+    expect(onPreferences).toHaveBeenCalledWith({ askEveryCommand: true })
+  })
+
+  it('activée : cochée', () => {
+    renderPrivacy(view({}, { askEveryCommand: true }))
+    expect((screen.getByTestId('settings-ask-every-command') as HTMLInputElement).checked).toBe(
+      true
+    )
+  })
+})

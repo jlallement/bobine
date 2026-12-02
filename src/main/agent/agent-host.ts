@@ -3,19 +3,14 @@
  * N'importe pas `electron` : testable sous Vitest contre l'agent factice.
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { homedir } from 'node:os'
-import { client, methods, ndJsonStream } from '../../shared/acp-sdk.mts'
+import { methods } from '../../shared/acp-sdk.mts'
 import type {
   ClientConnection,
   ContentBlock,
   InitializeResponse,
-  McpServer,
-  RequestPermissionRequest,
-  RequestPermissionResponse,
   SessionConfigOption,
   SessionModeState,
-  SessionNotification,
-  SessionUpdate
+  SessionNotification
 } from '../../shared/acp-sdk.mts'
 import type {
   AgentBlocker,
@@ -34,10 +29,10 @@ import { appToolsServers } from '../mcp/tools'
 import { log, type LogScope } from '../log'
 import { formatDuration, hostScope, scopeText } from './acp-log'
 import { TurnQuiet, watchSilence } from './silence-watch'
-import type { ChildSession, SubagentStream } from './adapters'
+import type { ChildSession } from './adapters'
 import { launchAgent, launchInputs, turnErrorMessage, type AgentProcess } from './agent-process'
 import { agentInfo } from './agent-info'
-import { AppToolsBridge } from './app-tools-bridge'
+import { AppToolsBridge, appToolsBridgeOptions } from './app-tools-bridge'
 import { AppToolsEndpoint } from './app-tools-endpoint'
 import { announcementOf } from './capabilities'
 import { AgentIncompatible, refuseIncompatible } from './version-check'
@@ -50,16 +45,13 @@ import {
 } from './initial-controls'
 import { MessageQueue } from './message-queue'
 import { PendingRequests } from './pending-requests'
-import { askReadOnly, automaticAnswer, hostRules, withKnownLocations } from './permission-answers'
-import { permissionRisks } from './permission-risk'
-import { errorMessage, isDirectory, killTree, race, settleNotifications } from './process-utils'
+import { errorMessage, isDirectory, killTree, settleNotifications } from './process-utils'
 import { StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
 import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
 import { ModelMissingWatch } from './model-missing'
-import { newSessionRequest, type SessionParams } from './session-requests'
 import { routeUpdate, speaks } from './session-updates'
 import { SessionCost } from './session-cost'
 import { ReplayBuffer } from './replay-buffer'
@@ -71,15 +63,24 @@ import { TurnLimitWatch } from './turn-limit'
 import { InFlight } from './in-flight'
 import {
   NO_SESSION_SUPPORT,
-  initializeParams,
   authMethodsOf,
   promptCapabilitiesOf,
   sessionSupportOf,
   type SessionSupport
 } from './announced'
-import { sessionBlocker } from './session-blocker'
+import { authBlockerFor, sessionBlocker } from './session-blocker'
 import { TurnAuth, authExpiredNotice, turnAuthBlocker, type BlockedTurn } from './turn-auth'
 import { t } from 'i18next'
+import {
+  authenticateRequest,
+  endSessionRequest,
+  initializeRequest,
+  newSessionRequest,
+  reopenSessionRequest,
+  type OpenedSession,
+  type Reopen
+} from './agent-host-session-requests'
+import { answerPermission, connectAgent, routeChildUpdate } from './agent-host-incoming'
 
 /** Aucun agent lancé : rien ne peut le faire tomber. */
 const NEVER = new Promise<never>(() => {})
@@ -89,16 +90,6 @@ let hostCount = 0
 
 import { TIMEOUTS, type AgentHostOptions, type PromptOptions } from './agent-host-options'
 export { TIMEOUTS, type AgentHostOptions, type PromptOptions }
-
-/** Session à rouvrir (option `reopen`). */
-type Reopen = NonNullable<AgentHostOptions['reopen']>
-
-/** Session ouverte, avec l'état que l'agent annonce (`session/new`, `load`, `resume`). */
-interface OpenedSession {
-  sessionId: string
-  modes?: SessionModeState | null
-  configOptions?: SessionConfigOption[] | null
-}
 
 export class AgentHost {
   private status: AgentStatus = 'idle'
@@ -210,22 +201,16 @@ export class AgentHost {
     this.subagents = new SubagentTracker(
       subagentTrackerOptions(options, this.cost.subagentOptions(), () => this.is('busy'))
     )
-    this.appTools = new AppToolsBridge({
-      workspace: options.workspace,
-      conversationId: options.conversationId,
-      toolModules: options.toolModules,
-      confirmAppTools: options.confirmAppTools,
-      askUserWaitMs: options.askUserWaitMs,
-      emit: options.emit,
-      requests: this.requests,
-      connected: () => this.connection !== undefined,
-      tellAgent: (text) => {
-        this.lateAnswers.push(text)
-        this.flushLateAnswer()
-      },
-      ...(options.deniedCommand ? { deniedCommand: options.deniedCommand } : {}),
-      readOnly: !!options.readOnly
-    })
+    this.appTools = new AppToolsBridge(
+      appToolsBridgeOptions(options, {
+        requests: this.requests,
+        connected: () => this.connection !== undefined,
+        tellAgent: (text) => {
+          this.lateAnswers.push(text)
+          this.flushLateAnswer()
+        }
+      })
+    )
     this.appEndpoint = new AppToolsEndpoint({
       bridge: this.appTools,
       server: options.toolServer,
@@ -277,8 +262,8 @@ export class AgentHost {
   async closeSession(): Promise<void> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.close) return
-    const call = connection.agent.request(methods.agent.session.close, { sessionId })
-    await race(this.failed ?? NEVER, this.timeout('sessionCloseMs'), 'session/close', call)
+    const ctx = this.requestContext(connection, this.failed ?? NEVER)
+    await endSessionRequest(ctx, sessionId, 'close')
   }
 
   /**
@@ -288,8 +273,8 @@ export class AgentHost {
   async deleteSession(): Promise<boolean> {
     const { connection, sessionId } = this
     if (!connection || !sessionId || !this.support.delete) return false
-    const call = connection.agent.request(methods.agent.session.delete, { sessionId })
-    await race(this.failed ?? NEVER, this.timeout('sessionDeleteMs'), 'session/delete', call)
+    const ctx = this.requestContext(connection, this.failed ?? NEVER)
+    await endSessionRequest(ctx, sessionId, 'delete')
     return true
   }
 
@@ -824,57 +809,9 @@ export class AgentHost {
     if (this.status !== 'idle') this.setStatus('idle')
   }
 
-  /**
-   * Mise à jour d'un sous-agent : sous sa carte quand on la connaît ; sinon ses outils restent
-   * visibles dans le fil (titrés « <tâche> : <outil> » par l'agent), et son texte, qui n'est pas
-   * celui de la conversation, est écarté.
-   */
-  private routeChildUpdate(
-    stream: SubagentStream,
-    child: ChildSession,
-    update: SessionUpdate
-  ): void {
-    const toolCallId = this.replaying ? undefined : this.subagents.cardFor(child)
-    if (toolCallId) {
-      this.options.emit({
-        type: 'subagent-update',
-        toolCallId,
-        update: stream.forCard(update, child)
-      })
-      return
-    }
-    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
-      this.options.emit({ type: 'update', update })
-    }
-  }
-
-  /**
-   * Demande d'autorisation de l'agent : accordée d'office pour les outils de l'app qui n'agissent
-   * que dans l'app et pour les outils « toujours autorisés » ; sinon posée à l'utilisateur.
-   */
-  private onPermissionRequest(
-    params: RequestPermissionRequest,
-    signal?: AbortSignal
-  ): RequestPermissionResponse | Promise<RequestPermissionResponse> {
-    // Écriture hors du dossier, droits d'administrateur… : dits sur la carte (fiche 211).
-    const place = { workspace: this.options.workspace, home: homedir() }
-    // Genre retenu des mises à jour de l'outil : une demande peut venir sans `kind` (relecture 223).
-    const toolCall = this.updates.permission(params.toolCall)
-    const known = this.updates.knownLocations(toolCall.toolCallId)
-    const automatic = automaticAnswer(
-      { ...params, toolCall },
-      {
-        ...hostRules(this.options, known),
-        autoAllowed: (call) => this.appTools.autoAllowed(call),
-        place
-      }
-    )
-    if (automatic) return automatic
-    // Emplacements du `tool_call` aussi (Bob 2.1.0 n'en met pas dans la demande) : une écriture
-    // d'une discussion reposée pour un lien physique dit pourquoi (fiche 230).
-    const risks = permissionRisks(withKnownLocations(toolCall, known), place)
-    const ask = (asked: RequestPermissionRequest) => this.requests.permission(asked, risks, signal)
-    return askReadOnly({ ...params, toolCall }, !!this.options.readOnly, ask)
+  /** Carte du sous-agent sous laquelle va sa mise à jour ; jamais pendant un rejeu. */
+  private childCard(child: ChildSession): string | undefined {
+    return this.replaying ? undefined : this.subagents.cardFor(child)
   }
 
   /**
@@ -911,8 +848,7 @@ export class AgentHost {
         this.emitSnapshot()
         return
       case 'subagent':
-        this.routeChildUpdate(route.stream, route.child, update)
-        return
+        return routeChildUpdate(this.options.emit, this.childCard(route.child), route, update)
       case 'thread':
         if (route.mode !== undefined && this.modes) {
           this.modes = { ...this.modes, currentModeId: route.mode }
@@ -980,7 +916,7 @@ export class AgentHost {
 
     this.failed = failed
     try {
-      const init = await this.initializeRequest(connection, failed)
+      const init = await initializeRequest(this.requestContext(connection, failed))
       this.readAnnouncement(init)
       if (!this.options.reopen && !opensSession(this.options.newSession, this.support.delete)) {
         this.setStatus('ready')
@@ -1016,44 +952,27 @@ export class AgentHost {
     this.setStatus('exited', this.stopWatch.exitReason(code, signal, this.stderrHint()))
   }
 
-  /** Connexion ACP sur les flux de l'agent, avec les gestionnaires de ses demandes. */
+  /** Connexion ACP sur les flux de l'agent, branchée sur les gestionnaires de l'hôte. */
   private connect(launched: AgentProcess): ClientConnection {
-    return (
-      client({ name: 'bobine' })
-        // `signal` : l'agent peut retirer sa demande (`$/cancel_request`, fiche 214). Les demandes
-        // et les `session/update` ont des files distinctes : le `tool_call` reçu avant passe
-        // d'abord (genre de l'outil retenu pour la lecture seule d'un rôle, fiche 223).
-        .onRequest(methods.client.session.requestPermission, ({ params, signal }) =>
-          settleNotifications().then(() =>
-            this.turnCancelled && this.is('busy')
-              ? { outcome: { outcome: 'cancelled' as const } }
-              : this.onPermissionRequest(params, signal)
-          )
-        )
-        .onRequest(methods.client.elicitation.create, ({ params }) =>
-          this.requests.fromAgent(params)
-        )
-        // Fin d'une élicitation par URL : rien à faire de plus côté app.
-        .onNotification(methods.client.elicitation.complete, () => {})
-        .onNotification(methods.client.session.update, ({ params }) => this.onSessionUpdate(params))
-        .connect(ndJsonStream(launched.toAgent, launched.fromAgent))
-    )
+    const { options, updates, appTools, requests } = this
+    const answering = { options, updates, appTools, requests }
+    return connectAgent(launched, {
+      cancelled: () => this.turnCancelled && this.is('busy'),
+      permission: (params, signal) => answerPermission(answering, params, signal),
+      elicitation: (params) => this.requests.fromAgent(params),
+      update: (params) => this.onSessionUpdate(params)
+    })
   }
 
-  /** `initialize`, avec ce que l'app sait faire ; rend la réponse attendue, sans l'attendre. */
-  private initializeRequest(
-    connection: ClientConnection,
-    failed: Promise<never>
-  ): Promise<InitializeResponse> {
-    return race(
-      failed,
-      this.timeout('initializeMs'),
-      t('agentHost.timeout.initialize'),
-      connection.agent.request(
-        methods.agent.initialize,
-        initializeParams(this.options.clientVersion)
-      )
-    )
+  /**
+   * Ce que les demandes de session lisent de l'hôte, au moment de l'envoi ; serveurs MCP fournis à
+   * l'agent : les outils de l'app, si l'agent accepte le HTTP.
+   */
+  private requestContext(connection: ClientConnection, failed: Promise<never>) {
+    const { options, support } = this
+    const timeout = (name: keyof typeof TIMEOUTS) => this.timeout(name)
+    const mcpServers = appToolsServers(this.appEndpoint.url)
+    return { connection, failed, options, support, mcpServers, timeout }
   }
 
   /** Ce que l'agent annonce à `initialize` : nom, capacités, outils de l'app, connexions. */
@@ -1095,7 +1014,7 @@ export class AgentHost {
         // La réponse peut être vide (le SDK la type `void` possible).
         session = { sessionId: reopening.sessionId, ...(reopened ?? {}) }
       } else {
-        session = await this.newSession(connection, failed, true)
+        session = await newSessionRequest(this.requestContext(connection, failed), true)
       }
     } catch (error) {
       if (this.child !== child) return
@@ -1120,36 +1039,12 @@ export class AgentHost {
   }
 
   /**
-   * `session/new` dans le dossier de travail, avec les outils de l'app ; `withMode` : mode de
-   * départ dans `_meta` si le profil le permet (fiche 163).
-   */
-  private newSession(connection: ClientConnection, failed: Promise<never>, withMode = false) {
-    const { profile, initialMode } = this.options
-    const modes = { modeMeta: profile.initialModeMeta, wanted: withMode ? initialMode : undefined }
-    const timeoutMs = this.timeout('sessionMs')
-    return newSessionRequest({
-      connection,
-      failed,
-      timeoutMs,
-      params: this.sessionParams(),
-      ...modes
-    })
-  }
-
-  /** Dossier, dossiers en plus et outils de l'app d'une session ouverte ou rouverte. */
-  private sessionParams(): SessionParams {
-    const directories = this.options.directories?.param(this.support.additionalDirectories)
-    return { cwd: this.options.workspace, ...directories, mcpServers: this.mcpServers() }
-  }
-
-  /**
    * Rouvre une session de l'agent : `session/load`, dont le rejeu refait le fil (ou est ignoré si
    * le fil de l'app est gardé), sinon `session/resume`. Rend la réponse attendue (parfois vide), sans l'attendre.
    */
   private reopenRequest(connection: ClientConnection, failed: Promise<never>, reopen: Reopen) {
     // L'identifiant doit être connu avant le rejeu, qui arrive en notifications.
     this.sessionId = reopen.sessionId
-    const request = { sessionId: reopen.sessionId, ...this.sessionParams() }
     // Fil de l'app gardé (fiche 103) : `session/load` quand même si l'agent sait rejouer, son
     // rejeu (sans appel au modèle) sert à retrouver ce qui a pu se passer ailleurs ; sinon
     // `session/resume`. Sans fil gardé, le rejeu refait le fil.
@@ -1160,10 +1055,7 @@ export class AgentHost {
       } else this.options.emit({ type: 'reset' })
       this.replaying = true
     }
-    const call = this.support.load
-      ? connection.agent.request(methods.agent.session.load, request)
-      : connection.agent.request(methods.agent.session.resume, request)
-    return race(failed, this.timeout('sessionMs'), t('agentHost.timeout.resume'), call)
+    return reopenSessionRequest(this.requestContext(connection, failed), reopen)
   }
 
   /**
@@ -1180,7 +1072,7 @@ export class AgentHost {
     error: unknown
   ): Promise<OpenedSession | undefined> {
     const fresh = reopen.keepTranscript
-      ? await this.newSession(connection, failed).catch(() => undefined)
+      ? await newSessionRequest(this.requestContext(connection, failed)).catch(() => undefined)
       : undefined
     if (this.child !== child) return undefined
     if (!fresh) {
@@ -1284,29 +1176,17 @@ export class AgentHost {
 
   /** Lance la connexion proposée par l'agent (ex. SSO de Bob), puis réessaie d'ouvrir la session. */
   async authenticate(methodId: string): Promise<void> {
-    const { connection, child, failed, blocker } = this
-    if (
-      this.status !== 'needs-action' ||
-      blocker?.kind !== 'auth' ||
-      !connection ||
-      !child ||
-      !failed
-    ) {
+    const { connection, child, failed } = this
+    if (this.status !== 'needs-action' || !connection || !child || !failed) {
       throw new Error(t('agentHost.auth.none'))
     }
-    const method = blocker.methods.find((m) => m.id === methodId)
-    if (!method) throw new Error(t('agentHost.auth.unknownMethod', { method: methodId }))
-    // Connexion dans un terminal : jamais par `authenticate` (elle n'y ferait rien).
-    if (method.step) throw new Error(t('agentHost.auth.inTerminal'))
+    const blocker = authBlockerFor(this.blocker, methodId)
     if (blocker.authenticating) return
     this.blocker = { ...blocker, authenticating: true, error: undefined }
     this.emitSnapshot()
     try {
       // Pas de délai : l'utilisateur peut prendre son temps dans le navigateur.
-      await Promise.race([
-        connection.agent.request(methods.agent.authenticate, { methodId }),
-        failed
-      ])
+      await authenticateRequest(this.requestContext(connection, failed), methodId)
     } catch (error) {
       if (this.connection !== connection) return
       this.blocker = { ...blocker, authenticating: false, error: errorMessage(error) }
@@ -1406,11 +1286,6 @@ export class AgentHost {
   /** Fin de la sortie d'erreur de l'agent ; rien après un refus déjà expliqué (fiche 198). */
   private stderrHint(error?: unknown): string {
     return error instanceof AgentIncompatible ? '' : (this.launched?.stderrHint() ?? '')
-  }
-
-  /** Serveurs MCP fournis à l'agent : les outils de l'app, si l'agent accepte le HTTP. */
-  private mcpServers(): McpServer[] {
-    return appToolsServers(this.appEndpoint.url)
   }
 
   /**
