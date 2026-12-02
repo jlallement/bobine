@@ -11,6 +11,8 @@ interface Props {
   entries: Entry[]
   complete: boolean
   reveal?: number
+  /** Numéro de la demande ; par défaut, l'identifiant (une nouvelle demande par élément). */
+  seq?: number
   around?: number
   toEnd?: number
 }
@@ -26,7 +28,10 @@ function hook(
     (props: Props) =>
       useEntryWindow(props.entries, idOf, {
         complete: props.complete,
-        reveal: props.reveal,
+        reveal:
+          props.reveal === undefined
+            ? undefined
+            : { id: props.reveal, seq: props.seq ?? props.reveal },
         around: props.around,
         toEnd: props.toEnd
       }),
@@ -66,11 +71,14 @@ describe('useEntryWindow (fiche 193)', () => {
     entries[50] = [501, 502, 503]
     const { result, rerender } = hook(entries)
     expect(result.current.start).toBe(400 - INITIAL_ENTRIES)
+    // Une tranche autour de l'entrée qui le contient (fiche 319 : plus tout le fil jusqu'à la fin).
     rerender({ entries, complete: false, reveal: 502 })
-    expect(result.current.start).toBe(50)
-    // Un identifiant entre deux entrées : celle qui le précède.
+    expect(result.current.start).toBe(50 - AROUND_BEFORE)
+    expect(result.current.end).toBe(50 + 1 + PAGE_ENTRIES)
+    // Un identifiant entre deux entrées : celle qui le précède (12), plus haut que la tranche.
     rerender({ entries, complete: false, reveal: 125 })
-    expect(result.current.start).toBe(12)
+    expect(result.current.start).toBeLessThanOrEqual(12)
+    expect(result.current.end).toBeGreaterThan(12)
   })
 
   it('fil raccourci sous le début rendu : repart de la fin', () => {
@@ -154,6 +162,20 @@ describe('useEntryWindow (fiche 193)', () => {
     expect([result.current.start, result.current.end]).toEqual([5000 - INITIAL_ENTRIES, 5001])
     // Une nouvelle demande du sommaire vaut de nouveau.
     rerender({ entries: thread(5001), complete: false, reveal: 3001, toEnd: 1 })
-    expect(result.current.start).toBe(3000)
+    expect(result.current.start).toBe(3000 - AROUND_BEFORE)
+  })
+
+  it('le même message demandé de nouveau après le bas : une nouvelle demande (contre-revue)', () => {
+    const { result, rerender } = hook(thread(5000), { around: 101 })
+    rerender({ entries: thread(5000), complete: false, reveal: 4001, seq: 1 })
+    expect(result.current.start).toBe(4000 - AROUND_BEFORE)
+    rerender({ entries: thread(5000), complete: false, reveal: 4001, seq: 1, toEnd: 1 })
+    expect(result.current.start).toBe(5000 - INITIAL_ENTRIES)
+    // Même message, nouvelle demande : la tranche revient autour de lui.
+    rerender({ entries: thread(5000), complete: false, reveal: 4001, seq: 2, toEnd: 1 })
+    expect(result.current.start).toBe(4000 - AROUND_BEFORE)
+    // Même demande rejouée (rendu suivant) : rien ne change.
+    rerender({ entries: thread(5000), complete: false, reveal: 4001, seq: 2, toEnd: 2 })
+    expect(result.current.start).toBe(5000 - INITIAL_ENTRIES)
   })
 })

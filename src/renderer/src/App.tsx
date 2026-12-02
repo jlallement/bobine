@@ -683,7 +683,7 @@ export function App() {
                               usage={transcript.usage}
                               streaming={snapshot?.status === 'busy'}
                               findQuery={find.open ? find.query : undefined}
-                              reveal={reveal.id}
+                              reveal={reveal.request}
                               {...reveal.slice}
                               {...(c.activeId
                                 ? { worktreeSetup: worktreeSetupActions(c.activeId, c.warn) }

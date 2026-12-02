@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject
+} from 'react'
 import { useThreadScroll } from './useThreadScroll'
 import { launchRestore, loadReading, readingOf, saveReading } from './reading-position'
 
@@ -63,16 +71,21 @@ export function useReadingPosition(options: {
   // Visite de la conversation : une demande « aller à » d'une visite passée ne vaut plus.
   const [visit, setVisit] = useState({ conversation, count: 0 })
   if (visit.conversation !== conversation) setVisit({ conversation, count: visit.count + 1 })
-  const [askedIn, setAskedIn] = useState<number | null>(null)
+  // Chaque demande a son numéro (`seq`) : le même message demandé de nouveau (sommaire, après
+  // « Aller en bas ») est une nouvelle demande (fiche 319, contre-revue).
+  const [asked, setAsked] = useState<{ visit: number; seq: number } | null>(null)
   const goNow = reveal.go
   const go = useCallback(
     (id: number) => {
-      setAskedIn(visit.count)
+      setAsked((last) => ({ visit: visit.count, seq: (last?.seq ?? 0) + 1 }))
       goNow(id)
     },
     [goNow, visit.count]
   )
-  const revealId = askedIn === visit.count ? reveal.id : undefined
+  const request =
+    asked?.visit === visit.count && reveal.id !== undefined
+      ? { id: reveal.id, seq: asked.seq }
+      : undefined
 
   // Ce qu'on retient du fil affiché, lu au moment d'écrire.
   const lastId = items.at(-1)?.id
@@ -188,7 +201,7 @@ export function useReadingPosition(options: {
     return () => window.removeEventListener('pagehide', write)
   }, [write])
 
-  return { id: revealId, go, around: targetId, news }
+  return { request, go, around: targetId, news }
 }
 
 /**
@@ -251,10 +264,6 @@ function useBottomRequests(
   const [toEnd, setToEnd] = useState(0)
   const ask = useCallback(() => setToEnd((n) => n + 1), [])
   const [bounded, setBounded] = useState(false)
-  const boundedRef = useRef(false)
-  useEffect(() => {
-    boundedRef.current = bounded
-  }, [bounded])
   // Élément arrivé pendant qu'on suit le bas d'une tranche bornée : la dernière page.
   const [seen, setSeen] = useState(count)
   if (seen !== count) {
@@ -271,48 +280,39 @@ function useBottomRequests(
   }
   // Au bas de la tranche : le suivi du bas lâché aussitôt armé, au défilement comme à sa fin
   // (`scrollend`, où `useThreadScroll` le réarme d'après la place du fil).
-  const holdOff = () => {
+  const atSliceBottom = () => {
     const el = scroller.current
-    if (!boundedRef.current || !el) return
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) leaveRef.current()
+    return bounded && !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 60
   }
-  const leaveRef = useRef(thread.leave)
-  useEffect(() => {
-    leaveRef.current = thread.leave
-  })
   const onScroll = () => {
     thread.onScroll()
-    holdOff()
+    if (atSliceBottom()) thread.leave()
   }
-  const holdOffRef = useRef(holdOff)
-  useEffect(() => {
-    holdOffRef.current = holdOff
+  const onScrollEnd = useEffectEvent(() => {
+    if (atSliceBottom()) thread.leave()
   })
   useEffect(() => {
     const el = scroller.current
     if (!el || empty) return
     // Après l'écouteur de `useThreadScroll`, posé avant (ordre des crochets).
-    const ended = () => holdOffRef.current()
+    const ended = () => onScrollEnd()
     el.addEventListener('scrollend', ended)
     return () => el.removeEventListener('scrollend', ended)
   }, [scroller, empty])
   // Fin et ⌘↓ (Ctrl+Fin) quand le fil a le clavier : comme « Aller en bas ».
-  const toBottom = useRef(scrollToBottom)
-  useEffect(() => {
-    toBottom.current = scrollToBottom
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!bounded || !isBottomKey(event)) return
+    const target = event.target instanceof Element ? event.target : null
+    const inThread = !target || target === document.body || !!scroller.current?.contains(target)
+    if (!inThread || target?.closest('input, textarea, [contenteditable]')) return
+    event.preventDefault()
+    scrollToBottom()
   })
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!boundedRef.current || !isBottomKey(event)) return
-      const target = event.target instanceof Element ? event.target : null
-      const inThread = !target || target === document.body || !!scroller.current?.contains(target)
-      if (!inThread || target?.closest('input, textarea, [contenteditable]')) return
-      event.preventDefault()
-      toBottom.current()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [scroller])
+    const listener = (event: KeyboardEvent) => onKey(event)
+    window.addEventListener('keydown', listener, true)
+    return () => window.removeEventListener('keydown', listener, true)
+  }, [])
   return { toEnd, bounded, setBounded, scrollToBottom, followSent, onScroll }
 }
 

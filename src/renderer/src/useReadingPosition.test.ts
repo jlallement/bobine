@@ -212,15 +212,24 @@ describe('reprendre où on en était au lancement (fiche 319)', () => {
     act(() => result.current.go(4))
     // `useThreadScroll` garde la demande (4) pour la conversation `a`.
     rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 4 })
-    expect(result.current.id).toBe(4)
+    expect(result.current.request?.id).toBe(4)
     rerender({ conversation: 'b', ids: [7], atBottom: true })
-    expect(result.current.id).toBeUndefined()
+    expect(result.current.request?.id).toBeUndefined()
     rerender({ conversation: 'a', ids: ALL, atBottom: true, id: 4 })
-    expect(result.current.id).toBeUndefined()
+    expect(result.current.request?.id).toBeUndefined()
+    // Le même message demandé de nouveau, deux fois : deux demandes (numéros différents).
+    act(() => result.current.go(4))
+    rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 4 })
+    const once = result.current.request
+    act(() => result.current.go(4))
+    rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 4 })
+    expect(once?.id).toBe(4)
+    expect(result.current.request?.id).toBe(4)
+    expect(result.current.request?.seq).toBe((once?.seq ?? 0) + 1)
     // Une nouvelle demande vaut de nouveau.
     act(() => result.current.go(2))
     rerender({ conversation: 'a', ids: ALL, atBottom: false, id: 2 })
-    expect(result.current.id).toBe(2)
+    expect(result.current.request?.id).toBe(2)
   })
 
   it('la page s’en va : la position du moment, sans attendre le délai', () => {

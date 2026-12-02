@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 /** Éléments rendus à l'ouverture d'une conversation, en partant de la fin du fil. */
 export const INITIAL_ENTRIES = 120
@@ -11,6 +11,12 @@ export const PAGE_ENTRIES = 120
 export const AROUND_BEFORE = 40
 /** Distance au bord de ce qui est rendu à partir de laquelle on rend la suite (px). */
 const AHEAD_PX = 2000
+
+/** Demande « aller à cet élément » (sommaire) : `seq` change à chaque demande, même élément compris. */
+export interface RevealRequest {
+  id: number
+  seq: number
+}
 
 /** Tranche rendue : premier élément rendu, premier élément plus rendu (`null` : jusqu'à la fin). */
 interface Range {
@@ -43,8 +49,8 @@ export function useEntryWindow<E>(
   firstIdOf: (entry: E) => number,
   options: {
     complete: boolean
-    /** Élément à montrer (sommaire) : appliqué une fois, quand il change. */
-    reveal?: number | undefined
+    /** Élément à montrer (sommaire) : une demande, appliquée une fois (nouveau `seq`). */
+    reveal?: RevealRequest | undefined
     around?: number | undefined
     /**
      * Demandes du bas (envoi, « Aller en bas », élément arrivé pendant qu'on suit le bas ; un
@@ -88,17 +94,19 @@ export function useEntryWindow<E>(
 
   // Ajustements pendant le rendu : tout le fil pour la recherche, ou jusqu'à l'élément à montrer.
   if (options.complete && (start > 0 || toId !== null)) setRange({ from: idAt(0), to: null })
-  // L'élément à montrer est une demande ponctuelle (comme `toEnd`), appliquée quand elle change :
-  // restée posée, elle reprenait la main après un « Aller en bas » et faisait rendre tout le fil
-  // depuis lui (fiche 319, troisième relecture).
+  // L'élément à montrer est une demande ponctuelle (comme `toEnd`), appliquée une fois, à chaque
+  // nouvelle demande (`seq`) : restée posée, elle reprenait la main après un « Aller en bas » et
+  // faisait rendre tout le fil depuis lui (fiche 319, troisième relecture) ; comparée par son seul
+  // identifiant, le même message demandé de nouveau ne faisait plus rien (contre-revue).
   const [revealSeen, setRevealSeen] = useState<number | undefined>(undefined)
-  const reveal = options.reveal !== revealSeen ? options.reveal : undefined
-  if (options.reveal !== revealSeen) setRevealSeen(options.reveal)
-  if (reveal !== undefined && start > 0 && reveal < idAt(start)) {
-    setRange({ from: idAt(containing(reveal)), to: toId })
-  }
-  // Élément à montrer sous ce qui est rendu : une tranche autour de lui, pas toute la suite.
-  if (reveal !== undefined && toId !== null && reveal >= toId) setRange(around(reveal))
+  const asked = options.reveal
+  const reveal = asked && asked.seq !== revealSeen ? asked.id : undefined
+  if (asked && asked.seq !== revealSeen) setRevealSeen(asked.seq)
+  // Élément hors de ce qui est rendu, au-dessus ou en dessous : une tranche autour de lui, pas tout
+  // le fil depuis lui jusqu'à la fin (fiche 319 ; la suite se rend en défilant, fiche 193).
+  const outside =
+    reveal !== undefined && (reveal < idAt(start) || (toId !== null && reveal >= toId))
+  if (reveal !== undefined && outside) setRange(around(reveal))
   // Le bas demandé : la dernière page seulement.
   const [endAsked, setEndAsked] = useState(options.toEnd)
   if (options.toEnd !== endAsked) {
@@ -157,4 +165,27 @@ export function useEntryWindow<E>(
     if (grown > 0 && was.scroller.scrollTop === was.top) was.scroller.scrollTop = was.top + grown
   }, [start])
   return { start, end, sentinel, sentinelBelow }
+}
+
+/**
+ * Ce que la tranche rendue dit et fait (fiches 193, 319) : l'élément demandé amené à l'écran, une
+ * fois par demande (`seq`, même élément compris) ; la tranche bornée en bas dite à l'app (son bas
+ * n'est pas celui du fil), et plus rien au démontage (page Activité).
+ */
+export function useSliceSignals(
+  thread: RefObject<HTMLDivElement | null>,
+  reveal: RevealRequest | undefined,
+  bounded: boolean,
+  onBounded: ((bounded: boolean) => void) | undefined
+) {
+  const revealId = reveal?.id
+  const revealSeq = reveal?.seq
+  useEffect(() => {
+    if (revealId === undefined) return
+    thread.current
+      ?.querySelector(`[data-item-id="${revealId}"]`)
+      ?.scrollIntoView({ block: 'start' })
+  }, [thread, revealId, revealSeq])
+  useEffect(() => onBounded?.(bounded), [bounded, onBounded])
+  useEffect(() => () => onBounded?.(false), [onBounded])
 }

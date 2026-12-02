@@ -17,7 +17,7 @@ import {
   FileText,
   Split
 } from 'lucide-react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { planVersions } from '@shared/plan-doc'
 import { groupTools, type ThreadEntry } from '@shared/tool-groups'
 import { noticeText, type TranscriptItem } from '@shared/transcript'
@@ -69,7 +69,7 @@ import { isComposing } from '../../ime'
 
 /** Avis de l'app qui renvoient au journal (fiche 194) : un lien « Afficher le journal ». */
 const SHOW_LOG_NOTICES: ReadonlySet<string> = new Set(['appTools.serverDown'])
-import { useEntryWindow } from './useEntryWindow'
+import { useEntryWindow, useSliceSignals, type RevealRequest } from './useEntryWindow'
 import { FindQueryContext } from './CappedText'
 import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
 import { requestSettings } from '../../open-settings'
@@ -168,7 +168,7 @@ export function Transcript({
    */
   findQuery?: string | undefined
   /** Élément pas encore rendu à rendre et à montrer (sommaire, fiche 193). */
-  reveal?: number | undefined
+  reveal?: RevealRequest | undefined
   /**
    * Élément sur lequel le fil s'ouvre, au lieu de sa fin (position de lecture reprise au lancement,
    * fiche 319) : seulement à l'ouverture ; le fil est remis à sa place par la reprise.
@@ -277,14 +277,7 @@ export function Transcript({
     toEnd
   })
   const thread = useRef<HTMLDivElement>(null)
-  // Tranche bornée en bas : son bas n'est pas celui du fil ; plus rien au démontage (page Activité).
-  const bounded = end < entries.length
-  useEffect(() => onBounded?.(bounded), [bounded, onBounded])
-  useEffect(() => () => onBounded?.(false), [onBounded])
-  useEffect(() => {
-    if (reveal === undefined) return
-    thread.current?.querySelector(`[data-item-id="${reveal}"]`)?.scrollIntoView({ block: 'start' })
-  }, [reveal])
+  useSliceSignals(thread, reveal, end < entries.length, onBounded)
   // Carte « Sous-tâches » au dernier lancement d'une fille (fiche 097) ; filles lancées par l'agent,
   // dont les comptes rendus partiront à son réveil.
   const lastLaunch = items.findLast(
