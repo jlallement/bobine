@@ -72,7 +72,10 @@ export function useBarFold() {
   useLayoutEffect(() => {
     const el = bar.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const width = (selector: string) => el.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0
+    // Largeur arrondie au pixel supérieur : `offsetWidth` arrondit au plus proche, et un modèle
+    // de 137,4 px bloqué à 137 se coupait d'une fraction (« … » sans raison, e2e `composer`).
+    const width = (selector: string) =>
+      Math.ceil(el.querySelector<HTMLElement>(selector)?.getBoundingClientRect().width ?? 0)
     const pose = (steps: ReadonlySet<FoldStep>) => {
       el.dataset.fold = foldText(steps)
       if (steps.has('agent')) el.dataset.agentIcon = ''
