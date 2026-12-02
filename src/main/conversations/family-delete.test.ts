@@ -451,8 +451,16 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     expect(await channels.listed()).toEqual([])
     env.trash.erase(work)
     expect(await channels.listed()).toEqual([worktree.path])
-    expect(await channels.clean(orphan)).toEqual([])
+    // Fiche 316 (J1, G5) : le dossier part de côté dans la file, l'effacement se fait après ; la
+    // liste rendue peut encore le montrer « en cours ». Rien d'autre n'y est.
+    const after = await channels.clean(orphan)
+    expect(after.every((o) => o.purge && o.purgeErasing)).toBe(true)
     expect(existsSync(worktree.path)).toBe(false)
+    // Une fois l'effacement fini (attendu, jamais un délai fixe) : plus aucun orphelin.
+    await vi.waitFor(async () => expect(await channels.listed()).toEqual([]), {
+      timeout: 60_000,
+      interval: 100
+    })
     await env.manager.settled()
     env.manager.stopAll()
   })
