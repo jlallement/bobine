@@ -238,7 +238,7 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     await waitFor(() => screen.getByTestId('worktree-note'))
     expect(merge).toHaveBeenLastCalledWith('c1', expect.objectContaining({ stash: true }))
     expect(text('worktree-note')).toBe(
-      'Fusionné dans main (commit de fusion). Vos modifications mises de côté n’ont pas pu revenir sans conflit (.env)\u00a0: le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash (abc1234). Pour les reprendre et résoudre le conflit vous-même\u00a0: git stash apply abc1234'
+      'Fusionné dans main (commit de fusion). Mise de côté pas revenue (.env)\u00a0: intacte dans git stash. Pour la reprendre\u00a0: git stash apply abc1234'
     )
   })
 })

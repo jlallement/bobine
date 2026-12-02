@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
+import { busyIn } from './folder-push-ipc'
 import { inTurn, turnInFolder } from './folder-turn'
 
 const conversation = (patch: Partial<ConversationSummary>): ConversationSummary => ({
@@ -18,10 +19,10 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
   it('au travail, au démarrage ou en attente d’un accord ; pas finie, arrêtée ni en erreur (inTurn)', () => {
     expect(inTurn(conversation({ status: 'busy' }))).toBe(true)
     expect(inTurn(conversation({ status: 'starting' }))).toBe(true)
-    // Recette 1.4 de la 316 : `needs-action` est un blocage posé après le tour (modèle refusé,
-    // quota, connexion) : l'agent ne tourne plus. Une demande d'accord, elle, compte.
+    // Recettes 1.4 (316, finale) : `needs-action` est un blocage (modèle refusé, quota, connexion
+    // à faire) : aucun tour ne tourne, même si l'attention le dit « demande ».
     expect(inTurn(conversation({ status: 'needs-action' }))).toBe(false)
-    expect(inTurn(conversation({ status: 'needs-action' }), { c: 'request' })).toBe(true)
+    expect(inTurn(conversation({ status: 'needs-action' }), { c: 'request' })).toBe(false)
     expect(inTurn(conversation({ status: 'ready' }), { c: 'request' })).toBe(true)
     expect(inTurn(conversation({ status: 'ready' }))).toBe(false)
     expect(inTurn(conversation({ status: 'stopped' }))).toBe(false)
@@ -38,6 +39,20 @@ describe('tour en cours dans un dossier (fiche 287)', () => {
     expect(turnInFolder([refused], '/repo')).toBeUndefined()
     // Un accord demandé pendant un tour, lui, compte toujours.
     expect(inTurn(conversation({ status: 'busy' }), { c: 'request' })).toBe(true)
+  })
+
+  it('recette 1.4 finale : IBM Bob en attente de connexion n’écrit pas ; « Pousser » reste permis', () => {
+    const waiting = conversation({
+      id: 'bob',
+      title: 'IBM Bob',
+      status: 'needs-action',
+      blocker: { kind: 'auth', message: 'Connexion requise' }
+    } as Partial<ConversationSummary>)
+    expect(turnInFolder([waiting], '/repo', { bob: 'request' })).toBeUndefined()
+    expect(busyIn([waiting], '/repo', 'bob', { bob: 'request' })).toBeUndefined()
+    // Un tour réellement en cours, lui, compte toujours.
+    const working = conversation({ id: 'w', title: 'W', status: 'busy' })
+    expect(busyIn([waiting, working], '/repo', 'bob', { bob: 'request' })?.id).toBe('w')
   })
 
   it('dans le dossier principal ou un sous-dossier ; ni worktree, ni archivée, ni ailleurs', () => {

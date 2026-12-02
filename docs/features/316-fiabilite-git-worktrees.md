@@ -440,4 +440,18 @@ se passe est dit.
     avant un lancement en worktree (`LaunchLine`, « Lancer en parallèle… », propositions, rôles)
     suit aussi la règle de la 312, dans le dossier de la mère (`changes:commitCheck`). Essais
     `stash-rollback-316` (mise de côté concurrente), `ChildDialog` (marqueurs, non fusionné).
+  - **Recette finale, correctifs de la beta.1** : une mise de côté qui ne revient pas nomme le
+    fichier en cause (non suivi de l'entrée qu'un fichier écrit par la fusion bloque) et donne
+    `git stash apply <hash>`, en une ligne (f1) ; « Nettoyer » un worktree verrouillé est refusé
+    d'avance en une ligne traduite, rien ne bouge, et la question se ferme (w1) ; plus de « . »
+    caché qui se voyait seul sous une perte (pause du lecteur d'écran par une liste) ;
+    « Committer » grisé de la barre dit pourquoi ; une conversation bloquée (`needs-action` :
+    connexion à faire, quota) n'est plus « en train d'écrire » (ni côté main, ni dans la vue Git).
+    Essais `stash-rollback-316` (f1), `worktree-purge-316` (w1), `WorktreeBar316`, `folder-turn`,
+    `SidePanelBlocked` ; captures e2e `316-mise-de-cote-pas-revenue`, `316-nettoyer-verrouille`.
+  - **Reste à faire (beta.2)** : le message rédigé par l'agent qui arrive pendant la frappe se colle
+    au texte tapé, sans séparateur ; le compteur du bandeau (« 2 modifications non commitées ») pas
+    relu après le refus ; l'ancien nom d'un renommage indexé absent du formulaire « Committer
+    d'abord » ; « apparu depuis » manquant pour un fichier écrit pendant la relecture ; une mise de
+    côté qui bute sur un fichier garde tout (le renommage qui ne bloquait pas reste avec lui).
 

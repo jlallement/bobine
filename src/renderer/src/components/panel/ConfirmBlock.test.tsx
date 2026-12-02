@@ -34,7 +34,8 @@ describe('ConfirmBlock (revue C v3, D1)', () => {
     const group = screen.getByRole('group', { name: 'Supprimer le worktree ?' })
     const described = document.getElementById(group.getAttribute('aria-describedby') ?? '')
     // Revue C v4 V5 : chaque perte finit par une pause pour le lecteur d'écran.
-    expect(described?.textContent).toBe('2 fichiers non commités seraient perdus.')
+    // Recette 1.4 finale : plus de « . » caché ; la pause vient de la liste.
+    expect(described?.textContent).toBe('2 fichiers non commités seraient perdus')
     expect(document.activeElement).toBe(screen.getByTestId('q-keep'))
   })
 

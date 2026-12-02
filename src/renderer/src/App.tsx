@@ -734,6 +734,7 @@ export function App() {
                 maximized={panel.maximized}
                 onMaximize={panel.setMaximized}
                 {...(agentStatus ? { agentStatus } : {})}
+                agentBlocked={snapshot?.status === 'needs-action'}
                 onShowTerminal={panel.showTerminal}
                 onShowConversation={() => {
                   panel.setMaximized(false)

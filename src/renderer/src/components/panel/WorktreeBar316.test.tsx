@@ -133,6 +133,37 @@ describe('« Nettoyer » : ce qui sera effacé part avec la confirmation (fiche 
     await waitFor(() => expect(cleanup).toHaveBeenCalledWith('c1', { seen: 'abcdef12' }))
   })
 
+  it('recette 1.4 finale : pas de « . » orphelin sous une perte ; refusé (verrouillé), la question se ferme', async () => {
+    cleanup.mockRejectedValueOnce(
+      new Error('Worktree verrouillé (git worktree lock) : rien n’est effacé.')
+    )
+    bar(
+      view({
+        merged: true,
+        ahead: 0,
+        lossDetail: { abandoned: 1, prOnly: 0, submodules: [], regenerable: [] }
+      } as never)
+    )
+    fireEvent.click(screen.getByTestId('worktree-cleanup'))
+    const loss = screen.getByTestId('worktree-cleanup-abandoned')
+    expect(flat(loss.textContent)).toBe(
+      '1 commit abandonné, retenu seulement par le journal du worktree'
+    )
+    expect(screen.getByTestId('worktree-cleanup-ask').textContent).not.toMatch(/worktree\.$/)
+    fireEvent.click(screen.getByTestId('worktree-cleanup-confirm'))
+    await screen.findByText(/Worktree verrouillé/)
+    expect(screen.queryByTestId('worktree-cleanup-ask')).toBeNull()
+    expect(screen.queryByTestId('worktree-cleanup-confirm')).toBeNull()
+  })
+
+  it('recette 1.4 finale : « Committer » grisé faute de fichier coché dit pourquoi', () => {
+    bar(view({ dirty: 1 }))
+    const commit = screen.getByTestId('worktree-commit') as HTMLButtonElement
+    expect(commit.disabled).toBe(true)
+    expect(commit.title).toBe('Cochez au moins un fichier à committer.')
+    expect(commit.getAttribute('aria-description')).toBe(commit.title)
+  })
+
   it('après une PR fusionnée, la question dit que la branche distante reste', () => {
     bar(view({ merged: true, ahead: 0 }))
     fireEvent.click(screen.getByTestId('worktree-cleanup'))

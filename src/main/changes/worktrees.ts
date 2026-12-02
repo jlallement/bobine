@@ -213,6 +213,10 @@ export class Worktrees {
     // Revue finale C (F1) : un gros `node_modules` (100 000 fichiers et plus) dépassait le délai de
     // `worktree remove`, qui laissait un worktree à moitié effacé. Le dossier vérifié part d'un coup
     // (renommé à côté, dans `.worktrees`), git oublie le worktree, et l'effacement se fait ensuite.
+    // Recette 1.4 finale (w1) : verrouillé, git refuse ; dit en une ligne traduite, rien ne bouge.
+    if (await this.locked(repo, info.path)) {
+      throw new Error(t('worktrees.locked', { name: basename(info.path) }))
+    }
     if (await this.moveAside(info, repo)) return
     if (this.system === 'posix') {
       await this.exec(repo, args, REMOVE_TIMEOUT_MS).catch((error: unknown) => {
@@ -234,6 +238,22 @@ export class Worktrees {
       })
       await this.forget(repo, info.path)
     }
+  }
+
+  /** Le worktree `path` est-il verrouillé (`git worktree lock`) ? Illisible : non (git le dira). */
+  private async locked(repo: string, path: string): Promise<boolean> {
+    const list = await this.run(this.git, ['worktree', 'list', '--porcelain'], { cwd: repo })
+    if (list.code !== 0) return false
+    const blocks = list.stdout.toString('utf8').split('\n\n')
+    return blocks.some((block) => {
+      const lines = block.split('\n')
+      const head = lines[0] ?? ''
+      return (
+        head.startsWith('worktree ') &&
+        samePath(head.slice(9), path) &&
+        lines.some((line) => line === 'locked' || line.startsWith('locked '))
+      )
+    })
   }
 
   /**

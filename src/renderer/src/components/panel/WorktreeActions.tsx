@@ -40,9 +40,16 @@ export function WorktreeActions({
   const noun = pr.noun ? { context: pr.noun } : {}
   return (
     <div className="worktree-actions" data-testid="worktree-actions">
+      {/* Recette 1.4 finale : grisé faute de fichier coché, il dit pourquoi, comme partout. */}
       <button
         className="btn small"
         disabled={selectedCount === 0 || busy !== null || merging}
+        {...(selectedCount === 0
+          ? {
+              title: t('worktreeCycle.choose.none'),
+              'aria-description': t('worktreeCycle.choose.none')
+            }
+          : {})}
         onClick={onCommit}
         data-testid="worktree-commit"
       >

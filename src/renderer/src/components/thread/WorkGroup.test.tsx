@@ -755,8 +755,9 @@ describe('travail qui écrit : fusion dans sa carte (fiche 264, écran C)', () =
     )
     const line = await screen.findByTestId('work-merge-stash')
     expect(line.dataset['restored']).toBe('false')
-    expect(plain(line.textContent)).toContain('n’ont pas pu revenir sans conflit (todo.js)')
-    expect(line.textContent).toContain('git stash apply ae5530a1234')
+    expect(plain(line.textContent)).toContain('Mise de côté pas revenue (todo.js)')
+    // Recette 1.4 finale (f1) : la commande courte, avec le hash court de l'entrée.
+    expect(line.textContent).toContain('git stash apply ae5530a')
   })
 
   it('mise de côté revenue : dite aussi, sans alarme', async () => {

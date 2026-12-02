@@ -70,7 +70,10 @@ export async function stashRestore(git: GitIn, handle: StashHandle): Promise<Sta
     applied = await git.run(['stash', 'apply', hash], 60_000)
   }
   if (applied.code !== 0) {
-    const conflicts = await unmergedFiles(git)
+    // Recette 1.4 finale (f1) : sans conflit, c'est un fichier déjà là (non suivi, écrit par la
+    // fusion) qui bloque la remise ; il est nommé.
+    const unmerged = await unmergedFiles(git)
+    const conflicts = unmerged.length > 0 ? unmerged : await inTheWay(git, hash, snapshot)
     // Jamais de fichier non fusionné ni de marqueurs laissés sur le disque : le dossier revient à
     // son état d'après la fusion ; tout reste dans l'entrée, intacte, à reprendre à la main.
     const clean = snapshot ? await rollbackApply(git, snapshot) : await unchanged(git, snapshot)
@@ -107,6 +110,20 @@ async function dropEntry(git: GitIn, hash: string): Promise<void> {
   log.warn(`Mise de côté remise, entrée ${shortHash(hash)} laissée dans git stash (pile changée)`)
 }
 
+/**
+ * Fichiers non suivis de l'entrée qu'un fichier déjà là (écrit par la fusion) empêche de remettre :
+ * `git stash apply` refuse alors sans conflit (« already exists, no checkout »).
+ */
+async function inTheWay(git: GitIn, hash: string, snapshot: StashSnapshot | undefined) {
+  if (!snapshot) return []
+  const listed = await git.run(['ls-tree', '-r', '-z', '--name-only', `${hash}^3`])
+  if (listed.code !== 0) return []
+  return listed.stdout
+    .toString('utf8')
+    .split('\0')
+    .filter((path) => path && snapshot.saved.get(path)?.kind !== 'absent')
+}
+
 /** Le dossier n'a pas bougé depuis le relevé (sans relevé : aucune modification du tout). */
 async function unchanged(git: GitIn, snapshot: StashSnapshot | undefined): Promise<boolean> {
   const status = await git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all'])
@@ -119,7 +136,7 @@ export function stashKeptText(restored: Extract<StashOutcome, { restored: false 
   const params = {
     files: restored.conflicts.join(', '),
     ref: restored.ref,
-    command: restored.command ?? `git stash apply ${restored.ref}`
+    command: `git stash apply ${restored.ref}`
   }
   if (restored.dirty) return t('worktreeCycle.mainDirty.stashDirty', params)
   return restored.conflicts.length > 0

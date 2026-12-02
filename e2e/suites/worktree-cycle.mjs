@@ -283,6 +283,43 @@ export async function worktreeCycleSuite(scheme) {
         )
         await ui.shot('114-worktree-fusionne')
 
+        // Recette 1.4 finale (f1) : la remise bute sur un fichier que la fusion vient d'écrire ;
+        // la ligne nomme le fichier et donne la commande qui reprend la mise de côté.
+        const sh = (cwd, ...args) =>
+          execFileSync(
+            'git',
+            ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', ...args],
+            { cwd, encoding: 'utf8' }
+          ).trim()
+        const tree = git('worktree', 'list', '--porcelain')
+          .split('\n')
+          .filter((line) => line.startsWith('worktree ') && line.includes('.worktrees'))
+          .map((line) => line.slice('worktree '.length))[0]
+        mkdirSync(join(tree, 'docs'), { recursive: true })
+        writeFileSync(join(tree, 'docs', 'aide.md'), 'de la fille\n')
+        sh(tree, 'add', 'docs/aide.md')
+        sh(tree, 'commit', '-qm', 'docs: aide')
+        mkdirSync(join(workspace, 'docs'), { recursive: true })
+        writeFileSync(join(workspace, 'docs', 'aide.md'), 'le mien\n')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!${ui.$('worktree-merge')}?.hasAttribute('aria-disabled')`, 15000)
+        await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty')}`, 15000)
+        await ui.click(ui.$('main-dirty-stash'))
+        await ui.waitFor(
+          `(${ui.$('worktree-note')}?.innerText ?? '').includes('git stash apply')`,
+          60000
+        )
+        const f1 = await ui.ev(`${ui.$('worktree-note')}?.innerText ?? ''`)
+        await ui.shot('316-mise-de-cote-pas-revenue')
+        check(
+          f1.includes('docs/aide.md') && !f1.includes('\n') && git('stash', 'list') !== '',
+          `mise de côté pas revenue : fichier nommé, commande donnée, une ligne (${JSON.stringify(f1)})`
+        )
+        git('stash', 'drop', '-q')
+
         // « Nettoyer » qui perdrait un fichier non commité (recette du 2026-11-25, N1) : la question
         // le dit et « Garder » est le bouton par défaut ; rien n'est supprimé.
         const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
@@ -375,6 +412,28 @@ export async function worktreeCycleSuite(scheme) {
         )
         rmSync(join(worktreePath, 'brouillon.txt'))
         rmSync(join(worktreePath, 'brouillon-2.txt'))
+        await ui.click(refresh)
+
+        // Recette 1.4 finale (w1) : verrouillé, « Nettoyer » est refusé en une ligne traduite, et
+        // la question se ferme.
+        git('worktree', 'lock', '--reason', 'e2e', worktreePath)
+        await ui.click(ui.$('worktree-cleanup'))
+        await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
+        await ui.click(ui.$('worktree-cleanup-confirm'))
+        await ui.waitFor(`!!${ui.$('worktree-error')}`, 15000)
+        const w1 = await ui.ev(`${ui.$('worktree-error')}?.innerText ?? ''`)
+        await ui.shot('316-nettoyer-verrouille')
+        check(
+          w1.includes('git worktree lock') && !w1.includes('fatal') && !w1.includes('\n'),
+          `verrouillé : refus traduit, en une ligne (${JSON.stringify(w1)})`
+        )
+        check(
+          !(await ui.ev(`!!${ui.$('worktree-cleanup-ask')}`)) &&
+            existsSync(worktreePath) &&
+            !w1.includes('fatal'),
+          'verrouillé : la question se ferme, rien n’est effacé'
+        )
+        git('worktree', 'unlock', worktreePath)
         await ui.click(refresh)
 
         // Nettoyage : conversation archivée, worktree et branche supprimés.

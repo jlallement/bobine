@@ -4124,7 +4124,8 @@
     "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
     "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
     "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}",
-    "leftAside": "The worktree “{{name}}” is locked and could not go back to its place: it stayed set aside, nothing was erased. Settings › Data shows it."
+    "leftAside": "The worktree “{{name}}” is locked and could not go back to its place: it stayed set aside, nothing was erased. Settings › Data shows it.",
+    "locked": "Locked worktree (git worktree lock): nothing is erased."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4574,9 +4575,9 @@
       "stashHint": "git stash for the duration of the merge, then put back",
       "stashRestored_one": "Your set-aside change is back.",
       "stashRestored_other": "Your {{count}} set-aside changes are back.",
-      "stashFailed": "Your set-aside changes could not come back without a conflict ({{files}}): the folder was left as the merge made it, and they are intact in git stash ({{ref}}). To take them back and resolve the conflict yourself: {{command}}",
-      "stashDirty": "Your set-aside changes could not come back without a conflict ({{files}}), and the folder could not be put back exactly as after the merge: check it before committing. They are intact in git stash: {{command}}",
-      "stashKept": "Your set-aside changes could not come back: they stay in git stash ({{ref}}).",
+      "stashFailed": "Set-aside changes not restored ({{files}}): intact in git stash. To get them back: {{command}}",
+      "stashDirty": "Set-aside changes not restored ({{files}}), check the folder before committing: intact in git stash. To get them back: {{command}}",
+      "stashKept": "Set-aside changes not restored: intact in git stash. To get them back: {{command}}",
       "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
       "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
       "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",

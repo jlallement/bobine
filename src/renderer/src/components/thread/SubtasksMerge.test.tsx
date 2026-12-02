@@ -395,7 +395,7 @@ describe('Fusion refusée : dossier principal non commité (fiche 123)', () => {
     )
     await waitFor(() => screen.getByTestId('subtasks-merge-result'))
     expect(text('subtasks-merge-result')).toBe(
-      '1 travail fusionné dans main en 12 s. Vos modifications mises de côté n’ont pas pu revenir sans conflit (README.md)\u00a0: le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash (a1b2c3d). Pour les reprendre et résoudre le conflit vous-même\u00a0: git stash apply a1b2c3d'
+      '1 travail fusionné dans main en 12 s. Mise de côté pas revenue (README.md)\u00a0: intacte dans git stash. Pour la reprendre\u00a0: git stash apply a1b2c3d'
     )
   })
 
