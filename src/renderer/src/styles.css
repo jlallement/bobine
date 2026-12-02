@@ -11643,12 +11643,19 @@ html.about-page body {
 }
 
 /* Place gardée d'une puce qui arrive (fiche 185, F11) : même hauteur, sans contenu. */
+/* Place d'une puce qui arrive (démarrage) : son dernier texte grisé, jamais une pastille vide. */
 .chip-placeholder {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 22px;
   margin: 4px 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 /* Raccourci dans l'infobulle (fiche 185, P9) : après le nom, plus discret. */

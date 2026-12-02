@@ -171,7 +171,7 @@ export function ComposerBar(props: Props) {
             onSetControl={props.onSetControl}
           />
         ) : (
-          <ChipPlaceholder width={reserved.mode} />
+          <ChipPlaceholder width={reserved.mode} text={reserved.modeText} />
         )}
         <span className="session-settings-slot">{sessionSettings(false)}</span>
         <span className="grow" />
@@ -193,7 +193,11 @@ export function ComposerBar(props: Props) {
               {...(props.modelAsk ? { openRequest: props.modelAsk } : {})}
             />
           ) : (
-            <ChipPlaceholder width={reserved.model} />
+            <ChipPlaceholder
+              width={reserved.model}
+              text={reserved.modelText}
+              fallback={t('sidebar.status.starting')}
+            />
           )}
           {settings && (
             <AgentMenu
