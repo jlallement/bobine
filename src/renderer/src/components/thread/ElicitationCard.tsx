@@ -1,11 +1,12 @@
 import { Ban, Check, ClipboardList, ExternalLink, X } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import type { ElicitationSchema } from '../../../../shared/acp-sdk.mts'
 import type { ElicitationAnswer } from '@shared/agent'
 import { choicesOf, validateElicitationContent } from '@shared/elicitation'
 import { describeAnswer, questionsOf } from '@shared/questions'
 import type { TranscriptItem } from '@shared/transcript'
 import { QuestionCard } from './QuestionCard'
+import { useArmedCard } from './useArmedCard'
 import { Trans, useTranslation } from 'react-i18next'
 
 type ElicitationItem = Extract<TranscriptItem, { kind: 'elicitation' }>
@@ -24,44 +25,8 @@ export function ElicitationCard({
   const respond = (answer: ElicitationAnswer) => onRespond(item.requestId, answer)
   const { prompt } = item
 
-  if (prompt.mode === 'url') {
-    let host = prompt.url
-    try {
-      host = new URL(prompt.url).host
-    } catch {
-      // Lien illisible : affiché tel quel, le main refusera de l'ouvrir.
-    }
-    return (
-      <div className="permission-card" data-testid="elicitation">
-        <div className="pc-head">
-          <ExternalLink size={18} className="pc-icon" />
-          <div>
-            <div className="pc-title elicitation-message">{prompt.message}</div>
-            <div className="pc-sub">
-              <Trans
-                t={t}
-                i18nKey="elicitation.url.ask"
-                values={{ host }}
-                components={{ strong: <strong /> }}
-              />
-            </div>
-          </div>
-        </div>
-        <div className="pc-actions">
-          <button className="btn ghost" onClick={() => respond({ action: 'decline' })}>
-            {t('elicitation.decline')}
-          </button>
-          <button
-            className="btn primary"
-            onClick={() => respond({ action: 'accept' })}
-            data-testid="elicitation-open"
-          >
-            {t('elicitation.url.open')}
-          </button>
-        </div>
-      </div>
-    )
-  }
+  if (prompt.mode === 'url')
+    return <ElicitationUrl url={prompt.url} message={prompt.message} onRespond={respond} />
   const questions = questionsOf(prompt.schema, prompt.message)
   if (questions) {
     return (
@@ -76,6 +41,74 @@ export function ElicitationCard({
     )
   }
   return <ElicitationForm message={prompt.message} schema={prompt.schema} onRespond={respond} />
+}
+
+/**
+ * Carte armée comme celles d'autorisation (0.11, M1) : boutons nets une fois armée, un clic de souris
+ * trop tôt ignoré. Sans elle, la carte restait « inactive » d'aspect pour toujours (chasse 1.4, n° 11).
+ */
+function useArmed<T extends HTMLElement>() {
+  const card = useRef<T>(null)
+  const { armed, accepts } = useArmedCard(card)
+  const guard = (event: MouseEvent) => {
+    if (accepts(event.nativeEvent)) return true
+    event.preventDefault()
+    return false
+  }
+  return { card, attrs: armed ? { 'data-armed': '' } : {}, guard }
+}
+
+/** Page à ouvrir (élicitation `url`). */
+function ElicitationUrl({
+  url,
+  message,
+  onRespond
+}: {
+  url: string
+  message: string
+  onRespond: (answer: ElicitationAnswer) => void
+}) {
+  const { t } = useTranslation()
+  const { card, attrs, guard } = useArmed<HTMLDivElement>()
+  const respond = (event: MouseEvent, answer: ElicitationAnswer) => {
+    if (guard(event)) onRespond(answer)
+  }
+  let host = url
+  try {
+    host = new URL(url).host
+  } catch {
+    // Lien illisible : affiché tel quel, le main refusera de l'ouvrir.
+  }
+  return (
+    <div className="permission-card" data-testid="elicitation" ref={card} {...attrs}>
+      <div className="pc-head">
+        <ExternalLink size={18} className="pc-icon" />
+        <div>
+          <div className="pc-title elicitation-message">{message}</div>
+          <div className="pc-sub">
+            <Trans
+              t={t}
+              i18nKey="elicitation.url.ask"
+              values={{ host }}
+              components={{ strong: <strong /> }}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="pc-actions">
+        <button className="btn ghost" onClick={(e) => respond(e, { action: 'decline' })}>
+          {t('elicitation.decline')}
+        </button>
+        <button
+          className="btn primary"
+          onClick={(e) => respond(e, { action: 'accept' })}
+          data-testid="elicitation-open"
+        >
+          {t('elicitation.url.open')}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function Answered({ item }: { item: ElicitationItem }) {
@@ -150,6 +183,7 @@ function ElicitationForm({
   const [values, setValues] = useState<Values>(() => initialValues(schema))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const errorBase = useId()
+  const { card, attrs, guard } = useArmed<HTMLFormElement>()
   const required = new Set(schema.required ?? [])
   const set = (key: string, value: unknown) => {
     setValues((v) => ({ ...v, [key]: value }))
@@ -166,7 +200,15 @@ function ElicitationForm({
   }
 
   return (
-    <form className="permission-card elicitation-form" onSubmit={submit} data-testid="elicitation">
+    // `noValidate` : nos messages, traduits, au lieu des bulles de Chromium (chasse 1.4, n° 11).
+    <form
+      className="permission-card elicitation-form"
+      onSubmit={submit}
+      noValidate
+      ref={card}
+      {...attrs}
+      data-testid="elicitation"
+    >
       <div className="pc-head">
         <ClipboardList size={18} className="pc-icon" />
         <div>
@@ -189,6 +231,7 @@ function ElicitationForm({
               <Field
                 id={`f-${key}`}
                 label={label}
+                required={required.has(key)}
                 property={p}
                 {...(errors[key] ? { errorId: `${errorBase}-${key}-error` } : {})}
                 value={values[key]}
@@ -210,11 +253,16 @@ function ElicitationForm({
         <button
           type="button"
           className="btn ghost"
-          onClick={() => onRespond({ action: 'decline' })}
+          onClick={(e) => guard(e) && onRespond({ action: 'decline' })}
         >
           {t('elicitation.decline')}
         </button>
-        <button type="submit" className="btn primary" data-testid="elicitation-submit">
+        <button
+          type="submit"
+          className="btn primary"
+          onClick={guard}
+          data-testid="elicitation-submit"
+        >
           {t('elicitation.form.send')}
         </button>
       </div>
@@ -225,6 +273,7 @@ function ElicitationForm({
 function Field({
   id,
   label,
+  required,
   property,
   errorId,
   value,
@@ -232,6 +281,8 @@ function Field({
 }: {
   id: string
   label: string
+  /** Champ requis : une case à cocher porte l'astérisque dans son libellé, comme les autres. */
+  required: boolean
   property: Record<string, unknown>
   /** Message d'erreur du champ (fiche 321) : `aria-invalid`, et le message lié. */
   errorId?: string
@@ -252,6 +303,7 @@ function Field({
             onChange={(e) => onChange(e.target.checked)}
           />
           {label}
+          {required && <span className="required">*</span>}
         </label>
       )
     case 'array':

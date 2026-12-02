@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ElicitationSchema } from '../../../../shared/acp-sdk.mts'
 import type { TranscriptItem } from '@shared/transcript'
 import { ElicitationCard } from './ElicitationCard'
+import { ARM_MS } from './useArmedCard'
 
 type Item = Extract<TranscriptItem, { kind: 'elicitation' }>
 
@@ -110,5 +111,69 @@ describe('ElicitationCard', () => {
     }
     render(<ElicitationCard item={answered} onRespond={vi.fn()} />)
     expect(screen.getByTestId('elicitation-answer').textContent).toContain('Informations envoyées')
+  })
+})
+
+describe('formulaire de l’agent cohérent (chasse 1.4, n° 11)', () => {
+  const confirm: ElicitationSchema = {
+    type: 'object',
+    properties: {
+      email: { type: 'string', title: 'E-mail', format: 'email' },
+      ok: { type: 'boolean', title: 'Je confirme' }
+    },
+    required: ['ok']
+  }
+
+  it('case requise marquée d’un astérisque ; nos messages, pas les bulles de Chromium', () => {
+    render(
+      <ElicitationCard
+        item={pending({ mode: 'form', message: 'M', schema: confirm })}
+        onRespond={vi.fn()}
+      />
+    )
+    const card = screen.getByTestId('elicitation') as HTMLFormElement
+    expect(card.noValidate).toBe(true)
+    const check = screen.getByText('Je confirme').closest('label')
+    expect(check?.querySelector('.required')?.textContent).toBe('*')
+    fireEvent.change(card.querySelector('input[type=email]') as HTMLInputElement, {
+      target: { value: 'pas-un-mail' }
+    })
+    fireEvent.click(screen.getByTestId('elicitation-submit'))
+    expect(card.querySelectorAll('.field-error')).toHaveLength(2)
+  })
+
+  it('boutons armés après l’apparition, comme les cartes d’autorisation (plus d’aspect inactif)', () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <ElicitationCard
+          item={pending({ mode: 'form', message: 'M', schema: confirm })}
+          onRespond={vi.fn()}
+        />
+      )
+      const card = screen.getByTestId('elicitation')
+      expect(card.hasAttribute('data-armed')).toBe(false)
+      act(() => vi.advanceTimersByTime(ARM_MS))
+      expect(card.hasAttribute('data-armed')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('page à ouvrir : armée aussi', () => {
+    vi.useFakeTimers()
+    try {
+      const item = pending({
+        mode: 'url',
+        message: 'Ouvrez',
+        url: 'https://example.com',
+        elicitationId: 'e'
+      } as Item['prompt'])
+      render(<ElicitationCard item={item} onRespond={vi.fn()} />)
+      act(() => vi.advanceTimersByTime(ARM_MS))
+      expect(screen.getByTestId('elicitation').hasAttribute('data-armed')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
