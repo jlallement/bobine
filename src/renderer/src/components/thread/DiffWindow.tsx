@@ -80,10 +80,20 @@ export function WindowedRows({
         )
       const view = viewOf(end.current)
       const next = new Set<number>()
+      const focused = document.activeElement
       for (let i = 0; i < blocks; i++) {
-        const top = marks.current[i]?.getBoundingClientRect().top ?? 0
-        const bottom = (marks.current[i + 1] ?? end.current)?.getBoundingClientRect().top ?? top
-        if (bottom >= view.top - MARGIN && top <= view.bottom + MARGIN) next.add(i)
+        const mark = marks.current[i]
+        const after = marks.current[i + 1] ?? end.current
+        const top = mark?.getBoundingClientRect().top ?? 0
+        const bottom = after?.getBoundingClientRect().top ?? top
+        // Le bloc qui a le focus reste rendu : défilé hors de vue, il ne le perd pas (I5).
+        const holdsFocus =
+          !!focused &&
+          !!mark &&
+          !!after &&
+          !!(mark.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+          !!(after.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_PRECEDING)
+        if (holdsFocus || (bottom >= view.top - MARGIN && top <= view.bottom + MARGIN)) next.add(i)
       }
       setLive((before) =>
         before.size === next.size && [...next].every((i) => before.has(i)) ? before : next

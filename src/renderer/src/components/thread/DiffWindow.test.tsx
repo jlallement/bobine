@@ -83,6 +83,21 @@ describe('rendu par fenêtre d’un long diff (F14)', () => {
     expect(shown(container)).toHaveLength(2 * WINDOW_BLOCK)
   })
 
+  it('le bloc qui a le focus reste rendu, même défilé hors de vue (liste avant relecture, I5)', async () => {
+    layout()
+    const { container } = table()
+    const first = container.querySelector('td') as HTMLElement
+    first.tabIndex = -1
+    first.focus()
+    scrolled = 5 * BLOCK_PX
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+    expect(shown(container)).toContain('l0')
+    expect(document.activeElement).toBe(first)
+  })
+
   it('sans fenêtre : tout est rendu, sans repère', () => {
     const { container } = table(undefined, false)
     expect(shown(container)).toHaveLength(ROWS.length)
