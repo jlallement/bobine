@@ -45,7 +45,8 @@ Security problems: see [SECURITY.md](SECURITY.md), not a public issue.
    discuss the idea before writing it.
 2. **Plan**: written in the sheet before coding when the change touches more than a few files.
 3. **Implement** in small increments, running `./scripts/verify` (lint, typecheck, unit tests)
-   between each.
+   between each. Its steps run in parallel, with caches in `node_modules/.cache/`; each step's
+   full output, exit code and duration are printed at the end.
 4. **End-to-end**: if the interface changes, the affected suites pass in both themes
    (`pnpm build && pnpm e2e --changed` picks them from the files changed since `main`, or name
    them: `pnpm e2e <suite>`, `pnpm e2e --list`) and you have looked at their captures in

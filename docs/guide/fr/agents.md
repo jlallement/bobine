@@ -35,13 +35,22 @@ Ici, vous pouvez :
 
 <a id="autorisations"></a>
 
-**OpenCode et les autorisations.** Par défaut, OpenCode ne demande rien, même pour écrire hors du
-dossier. Pour qu'il demande avant de toucher un autre dossier, ajoutez cette règle à
-`permissions` dans `opencode.json` :
+**OpenCode et les autorisations.** Par défaut, OpenCode ne demande rien : les commandes de son
+terminal et ses écritures partent sans carte, même hors du dossier. C'est le réglage d'OpenCode,
+pas celui de Bobine, qui n'y touche pas. Pour qu'il demande, ajoutez vous-même `permission` à
+`opencode.json`, à la racine du projet (ou dans `~/.config/opencode/opencode.json` pour tous vos
+projets) :
 
 ```json
-{ "action": "external_directory", "resource": "*", "effect": "ask" }
+{ "permission": { "bash": "ask", "edit": "ask", "external_directory": "ask" } }
 ```
+
+`bash` concerne les commandes, `edit` les écritures, `external_directory` ce qui touche un autre
+dossier. Bobine montre alors une carte pour chaque demande d'OpenCode.
+
+**Les règles « refusé partout » sont celles d'IBM Bob** (voir
+[Conversations](conversations.md#regles-bob)). OpenCode n'en a pas : avec lui, rien n'est refusé
+d'office, ni dans son terminal ni dans les outils de Bobine.
 
 **Le quota d'IBM Bob** s'affiche sous son nom, en bas de la barre latérale : part consommée du
 mois (orange à 80 %, rouge à 95 %). Un clic donne le détail et **Actualiser**. Les chiffres viennent

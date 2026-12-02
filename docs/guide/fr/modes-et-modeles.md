@@ -50,6 +50,11 @@ suivi du nom.
 
 Avec certains modèles, OpenCode propose aussi un réglage **Effort**.
 
+**Modèle à choisir.** Si l'agent a pris un modèle qui n'est pas dans sa propre liste (OpenCode
+avec un seul fournisseur, par exemple), un avis le dit et la puce affiche **Modèle à choisir**.
+Rien ne part tant que vous n'en avez pas choisi un : ↩ ouvre la liste des modèles, et votre texte
+reste dans la zone de saisie. Bobine ne choisit jamais à votre place.
+
 <a id="reglages-de-session"></a>
 
 ## Voir tous les réglages de la session

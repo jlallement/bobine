@@ -9,7 +9,8 @@ Here, you can:
 
 - [open a conversation in a worktree](#nouveau-worktree);
 - [set up each new worktree](#preparation): copy `.env`, run `pnpm install`;
-- [commit](#committer), [open a PR](#pr), [merge into `main`](#fusionner);
+- [commit](#committer), [push outside a worktree](#pousser), [open a PR](#pr),
+  [merge into `main`](#fusionner);
 - [clean up](#nettoyer) the worktree once merged;
 - find [orphan worktrees](#orphelins).
 
@@ -130,21 +131,55 @@ without the setup, and says so. A command that is already allowed runs as usual.
 
 Open the **Changes** tab of the side panel (⇧⌘D), then the **Git** view. At the top: the branch,
 its starting point, and its state (“2 commits on the branch”, “3 files to commit”, “Merged into
-main.”…). Below: the changed files, checked, and the actions.
+main.”…). Below: the changed files (nothing is checked for you) and the actions.
 
 <a id="committer"></a>
 
 ## Commit
 
-1. Uncheck the files to leave out.
-2. Click **Commit (N)**.
-3. Review the suggested **Commit message** (based on the conversation title and the files), edit it
-   if needed, then **Commit**.
+The Git view checks nothing for you. Files are grouped by status (**Modified**, **New**,
+**Deleted**) or by **Folder**; clicking the name or the chevron expands the diff.
 
-**Undo** cancels the commit as long as it’s the latest one and isn’t in the base branch; its
-changes are back to be committed.
+1. Check the files to commit. **Check all**, “check all N” and ⌘A only check what is shown. A file
+   that appeared while you were reviewing is marked “appeared since” and is never checked for you.
+2. At the bottom, the desk suggests the message: a subject in English based on the checked files,
+   in the format set in Settings › General › **Commit message** (Conventional Commits on, gitmoji
+   off, with a preview). With **Written by the agent**, the agent’s suggestion replaces it as long
+   as you haven’t touched it.
+3. **Commit N files** (or ⌘↩).
+
+“secret?” flags a file that looks like a secret (`.env.local`…): once checked, a warning shows
+above the button, without blocking. While an agent is working in the folder, **Commit** is greyed
+out, with the reason. Beyond 500 files, the view shows the first 500: commit the rest from a
+terminal.
+
+**Undo** cancels the latest commit; its changes are back to be committed. It refuses a commit
+already on a remote branch, and a merge commit.
 
 “Commit” is also available outside worktrees, in the Git view of an ordinary conversation.
+
+<a id="pousser"></a>
+
+## Push and publish, outside a worktree
+
+In the Git view of an ordinary conversation, when nothing is checked, the desk offers:
+
+- **Push**, when the branch tracks its remote branch and has commits to push;
+- **Publish to <remote>**, when the branch isn’t tracked anywhere and the repository has a single
+  remote (**Track <remote>/<branch> and push** if that branch already exists there). For `main`,
+  `master` or `develop`, you’re asked to confirm.
+
+Bobine only sends the branch: never a force push, never a fetch or pull, never a skipped hook.
+After pushing, **Undo** is no longer possible. While an agent is working in the folder, **Push** is
+greyed out.
+
+In other cases (several remotes, a branch that tracks another branch or a separately configured
+repository), there’s no button: the `git push` command is offered to copy. A refusal from the
+server (remote commits you don’t have, protected branch, `pre-push` hook) is said in one sentence,
+with git’s full output and **Open in <editor>** (the terminal, without an editor); if commits are
+missing, get them (`git pull`, to copy), resolve any conflicts, then push again.
+
+In a worktree, the branch is pushed with its PR: see [Open a pull request](#pr).
 
 <a id="pr"></a>
 

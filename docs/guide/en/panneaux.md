@@ -51,9 +51,13 @@ The conversation at a glance:
 
 The **Changes** tab (⇧⌘D) has two or three views:
 
-- **Conversation**: what the agent changed in this conversation, file by file, with their diff.
-  Each change can be reverted file by file.
-- **Git**: the repository status, to [commit](worktrees.md#committer) and, in a worktree,
+- **Conversation**: what the agent changed with its editing tools, file by file, with their diff.
+  At the top, **Whole conversation | This turn**: “This turn” only shows what the last turn changed
+  (the same count as the turn footer in the conversation), and says when commands may have written
+  something else, with **See the Git view**. Each change can be reverted file by file; under “This
+  turn”, the file goes back to how it was before this turn, and earlier turns’ work stays.
+- **Git**: the repository status, to [commit](worktrees.md#committer),
+  [push](worktrees.md#pousser) and, in a worktree,
   [open a PR or merge](worktrees.md#vue-git);
 - **Tasks**, in the source conversation of tasks: see
   [Delegated tasks](conversations-filles.md#suivre).

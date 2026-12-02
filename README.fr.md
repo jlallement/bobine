@@ -47,7 +47,9 @@
   gèrent dans l'app. [OpenCode](https://opencode.ai) marche aussi, avec ses modèles gratuits ou
   vos propres fournisseurs.
 - **Vous gardez la main.** Chaque modification ou commande que l'agent demande arrive en carte,
-  avec le diff ou la commande exacte, et rien ne part avant votre réponse.
+  avec le diff ou la commande exacte, et rien ne part avant votre réponse. Ce que l'agent demande
+  dépend de ses propres réglages : IBM Bob demande avant d'écrire et de lancer une commande ;
+  OpenCode, par défaut, ne demande rien ([le régler](docs/guide/fr/agents.md#autorisations)).
 - **Travailler en parallèle.** Appeler des spécialistes (`@security-expert`, `@code-reviewer`…)
   ou laisser l'agent partager le travail : chaque travail avance de son côté, dans le dossier ou
   dans un worktree git, et vous fusionnez le résultat.
@@ -64,8 +66,9 @@
 ### Approuver chaque modification, avec le diff
 
 L'agent explique ce qu'il a trouvé et demande avant de toucher un fichier. Ensuite, le panneau
-**Modifications** montre tout ce que la conversation a changé, fichier par fichier, à côté de la
-vue git.
+**Modifications** montre ce que la conversation a changé, ou seulement le dernier tour, fichier
+par fichier. La vue Git ne coche rien pour vous, propose le message de commit (Conventional
+Commits, gitmoji au choix) et pousse le cas simple d'un clic, sans jamais forcer.
 
 ![Le panneau Modifications montre la correction de panier.py](docs/images/readme/fr/changes.png)
 
@@ -247,6 +250,10 @@ et elle est écrite de zéro avec Electron, React et le
   skills Office dans une Discussion (macOS), pour que l'agent lise et produise des Word, Excel,
   PowerPoint et PDF propres ; l'astuce du jour et ce qui attend dans vos autres conversations sur
   l'accueil ; fichiers, fusions et commandes plus sûrs ; des détails visuels soignés partout.
+- **En préparation, la 1.4 :** la vue Git refaite (rien de coché d'office, message de commit
+  proposé, « Pousser » et « Publier » d'un clic), « Ce tour » dans Modifications, un fil regroupé
+  quand l'agent enchaîne les commandes, la reprise au lancement là où vous lisiez, et des règles
+  « refusé partout » qui ne passent plus par une enveloppe (`sudo`, `sh -c`…).
 - **Idée, pas encore prévue :** donner la même tâche à deux agents et garder le meilleur résultat.
 
 La feuille de route détaillée : [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).

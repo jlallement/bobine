@@ -9,7 +9,8 @@ Ici, vous pouvez :
 
 - [ouvrir une conversation dans un worktree](#nouveau-worktree) ;
 - [préparer chaque nouveau worktree](#preparation) : copier `.env`, lancer `pnpm install` ;
-- [committer](#committer), [ouvrir une PR](#pr), [fusionner dans `main`](#fusionner) ;
+- [committer](#committer), [pousser hors worktree](#pousser), [ouvrir une PR](#pr),
+  [fusionner dans `main`](#fusionner) ;
 - [nettoyer](#nettoyer) le worktree une fois fusionné ;
 - retrouver les [worktrees orphelins](#orphelins).
 
@@ -132,21 +133,57 @@ sans la préparation, et le dit. Une commande déjà autorisée est lancée norm
 
 Ouvrez l'onglet **Modifications** du panneau de droite (⇧⌘D), puis la vue **Git**. En haut : la
 branche, son point de départ, et son état (« 2 commits sur la branche », « 3 fichiers à
-committer », « Fusionné dans main »…). En dessous, les fichiers modifiés, cochés, et les actions.
+committer », « Fusionné dans main »…). En dessous, les fichiers modifiés (rien n'est coché d'office)
+et les actions.
 
 <a id="committer"></a>
 
 ## Committer
 
-1. Décochez les fichiers à laisser de côté.
-2. Cliquez sur **Committer (N)**.
-3. Relisez le **Message du commit** proposé (tiré du titre de la conversation et des fichiers),
-   modifiez-le si besoin, puis **Committer**.
+La vue Git ne coche rien d'office. Les fichiers sont rangés par état (**Modifiés**, **Nouveaux**,
+**Supprimés**) ou par **Dossier** ; un clic sur le nom ou le chevron déplie le diff.
 
-**Défaire** annule le commit tant qu'il est le dernier et qu'il n'est pas dans la branche de base ;
-ses modifications redeviennent à committer.
+1. Cochez les fichiers à committer. **Tout cocher**, « cocher les N » et ⌘A ne cochent que ce qui
+   est affiché. Un fichier apparu pendant votre relecture porte « apparu depuis » et n'est jamais
+   coché pour vous.
+2. En bas, le pupitre propose le message : un sujet en anglais tiré des fichiers cochés, au format
+   de Réglages › Général › **Message de commit** (Conventional Commits activé, gitmoji désactivé,
+   avec un aperçu). Avec **Rédigé par l'agent**, la proposition de l'agent la remplace tant que
+   vous n'y avez pas touché.
+3. **Committer N fichiers** (ou ⌘↩).
+
+« secret ? » signale un fichier qui ressemble à un secret (`.env.local`…) : coché, un
+avertissement s'affiche au-dessus du bouton, sans bloquer. Pendant qu'un agent travaille dans le
+dossier, **Committer** est grisé, avec la raison. Au-delà de 500 fichiers, la vue montre les 500
+premiers : committez le reste depuis un terminal.
+
+**Défaire** annule le dernier commit, ses modifications redeviennent à committer. Il refuse un
+commit déjà présent sur une branche distante, et un commit de fusion.
 
 « Committer » existe aussi hors worktree, dans la vue Git d'une conversation ordinaire.
+
+<a id="pousser"></a>
+
+## Pousser et publier, hors worktree
+
+Dans la vue Git d'une conversation ordinaire, quand rien n'est coché, le pupitre propose :
+
+- **Pousser**, si la branche suit sa branche distante et a des commits à pousser ;
+- **Publier sur <distant>**, si la branche n'est suivie nulle part et que le dépôt n'a qu'un
+  distant (**Suivre <distant>/<branche> et pousser** si cette branche existe déjà là-bas). Pour
+  `main`, `master` ou `develop`, une confirmation est demandée.
+
+Bobine n'envoie que la branche : jamais de forçage, ni de récupération (`fetch`, `pull`), ni de
+crochet sauté. Après la poussée, **Défaire** n'est plus possible. Pendant qu'un agent travaille
+dans le dossier, **Pousser** est grisé.
+
+Ailleurs (plusieurs distants, branche qui suit une autre branche ou un dépôt réglé à part), pas de
+bouton : la commande `git push` est proposée à copier. Un refus du serveur (commits distants que
+vous n'avez pas, branche protégée, crochet `pre-push`) est dit en une phrase, avec la réponse de
+git en entier et **Ouvrir dans <éditeur>** (le terminal, sans éditeur) ; s'il manque des commits,
+récupérez-les (`git pull`, à copier), réglez les conflits, puis poussez à nouveau.
+
+Dans un worktree, la branche se pousse avec sa PR : voir [Ouvrir une pull request](#pr).
 
 <a id="pr"></a>
 
