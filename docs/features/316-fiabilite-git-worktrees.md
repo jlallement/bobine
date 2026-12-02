@@ -457,6 +457,13 @@ se passe est dit.
     chemin du système (`nativeGitPath`). Côté essais, l'invariant « worktree absent gardé » et un
     essai lisaient `worktree list` en texte brut : comparés entrée par entrée, sans rien relâcher.
     Essais `worktree-purge-316` (enregistrement écrit à la Windows), `git-platform` (`insidePath`).
+  - **CI Windows (fin)** : la détection du verrou (w1) compare déjà par `samePath` (vu en CI : le
+    refus est bien dit) ; seuls des essais lisaient `worktree list` en texte brut, dont deux
+    `not.toContain` qui passaient toujours sous Windows : comparés par `samePath`. N4 : le dossier
+    principal est un chemin du système (`\\repo` sous Windows), l'essai le joint par `node:path`.
+    D4 : temps processeur du fil au lieu de l'horloge, le compte de commandes git (≤ 30) gardé.
+    `children-merge` « conflit sur la deuxième » : lenteur de git sous Windows (voisines 9 à 9,5
+    fois plus lentes qu'un Mac), délai porté à 90 s, mesure à l'appui.
   - **Reste à faire (beta.2)** : le message rédigé par l'agent qui arrive pendant la frappe se colle
     au texte tapé, sans séparateur ; le compteur du bandeau (« 2 modifications non commitées ») pas
     relu après le refus ; l'ancien nom d'un renommage indexé absent du formulaire « Committer
