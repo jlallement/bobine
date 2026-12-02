@@ -23,6 +23,8 @@ export interface TurnControls {
   memory?: MemoryControls
   /** Redémarre l'agent de la conversation, comme le menu ⚙ (avis d'outils apparus, fiche 241). */
   restartAgent?: () => void
+  /** Renvoie ce texte, le dernier message, après une erreur de l'agent (chasse 1.4, n° 12). */
+  retryLast?: (text: string) => void
 }
 
 export interface MemoryControls {

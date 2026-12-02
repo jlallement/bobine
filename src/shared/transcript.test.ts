@@ -353,6 +353,27 @@ describe('reduceTranscript', () => {
     expect(statusesOf(before)).toEqual([['in_progress']])
   })
 
+  it('erreur de l’agent : expliquée, avec « Réessayer » ; budget épuisé : dit, sans réessai (chasse 1.4)', () => {
+    const [error] = run({ type: 'turn-error', message: 'Internal error: boum' })
+    expect(error).toMatchObject({
+      kind: 'notice',
+      level: 'error',
+      action: 'retry-last',
+      message: { key: 'transcript.notice.error', params: { message: 'Internal error: boum' } }
+    })
+    expect(error?.kind === 'notice' && noticeText(error)).toBe(
+      'L’agent a renvoyé une erreur\u00a0: «\u00a0Internal error: boum\u00a0». Réessayez\u00a0; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
+    )
+    const budget = 'BudgetExceededError: {"title":"Budget Exceeded"}'
+    const [quota] = run({ type: 'turn-error', message: budget })
+    expect(quota).toMatchObject({ message: { key: 'transcript.notice.errorQuota' } })
+    expect(quota?.kind === 'notice' && quota.action).toBeUndefined()
+    for (const m of ['Quota exceeded for model', 'Free usage limit reached', 'insufficient credits'])
+      expect(run({ type: 'turn-error', message: m })[0]).toMatchObject({
+        message: { key: 'transcript.notice.errorQuota' }
+      })
+  })
+
   it('arrêt de l’agent : avis d’erreur avec le détail', () => {
     const items = run({
       type: 'status',

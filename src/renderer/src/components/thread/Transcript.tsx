@@ -74,7 +74,7 @@ import { FindQueryContext } from './CappedText'
 import type { NoticeLink as NoticeLinkTarget } from '@shared/agent'
 import { requestSettings } from '../../open-settings'
 import { MemoryProposalCard } from './MemoryProposalCard'
-import { NoticeRestart } from './NoticeRestart'
+import { NoticeRestart, NoticeRetry } from './NoticeRestart'
 import { saveAsRoleAction } from '../../roles/save-as-role'
 
 const NOTICE_ICONS = {
@@ -224,6 +224,7 @@ export function Transcript({
   const replaced = new Set(plans.flatMap((p) => p.replyIds))
   // L'appel d'outil qui pose une question (ex. AskUserQuestion) est remplacé par la carte de questions.
   const lastUser = items.findLast((i) => i.kind === 'user')?.id
+  const retryText = lastRetryable(items)
   // Réponse en cours d'écriture : son bloc de code ouvert attend sa clôture pour être coloré.
   const writing = streaming && items.at(-1)?.kind === 'agent' ? items.at(-1)?.id : undefined
   const asking = new Set(
@@ -433,6 +434,9 @@ export function Transcript({
         onRespondPermission={respondPermission}
         onRespondElicitation={respondElicitation}
         letters={roundtables.letters(item.id)}
+        {...(retryText && item.kind === 'notice' && lastUser !== undefined && item.id > lastUser
+          ? { retry: retryText }
+          : {})}
       />
     )
     return roundtables.frame(item.id, card ? [rendered, card] : rendered)
@@ -458,6 +462,16 @@ export function Transcript({
       </AgentCardContext.Provider>
     </WorkspaceContext.Provider>
   )
+}
+
+/**
+ * Dernier message de l'utilisateur, à renvoyer tel quel après une erreur : le sien (pas celui d'une
+ * autre conversation ni une compaction), sans pièce jointe (elles ne se renvoient pas d'ici).
+ */
+function lastRetryable(items: readonly TranscriptItem[]): string | undefined {
+  const last = items.findLast((i) => i.kind === 'user')
+  if (last?.kind !== 'user' || last.from || last.compaction || last.attachments?.length) return
+  return last.text
 }
 
 /**
@@ -757,9 +771,12 @@ const Item = memo(function Item({
   arrive = false,
   onRespondPermission,
   onRespondElicitation,
-  letters
+  letters,
+  retry
 }: {
   item: TranscriptItem
+  /** Erreur de l'agent après le dernier message : ce message, que « Réessayer » renvoie. */
+  retry?: string
   /** Premier bloc d'une réponse qui commence sous les yeux : il arrive en fondu (fiche 311, 6). */
   arrive?: boolean
   terminal?: TerminalState
@@ -872,6 +889,7 @@ const Item = memo(function Item({
             </button>
           )}
           {item.action === 'restart-agent' && <NoticeRestart />}
+          {item.action === 'retry-last' && retry !== undefined && <NoticeRetry text={retry} />}
         </div>
       )
     }

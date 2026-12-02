@@ -72,6 +72,13 @@ export function useTurnGuards({
       },
       ...(conversationId
         ? {
+            retryLast: (text: string) => {
+              window.api.agent
+                .prompt(conversationId, text, [])
+                .catch((error: unknown) =>
+                  warn(error instanceof Error ? error.message : String(error))
+                )
+            },
             restartAgent: () => {
               window.api.agent
                 .restart(conversationId)

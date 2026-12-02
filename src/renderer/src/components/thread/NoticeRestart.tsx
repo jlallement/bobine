@@ -23,3 +23,25 @@ export function NoticeRestart() {
     </button>
   )
 }
+
+/**
+ * « Réessayer » sous l'erreur de l'agent qui finit le fil (chasse 1.4, n° 12) : renvoie le dernier
+ * message tel quel, dans cette conversation ; rien pendant une réponse.
+ */
+export function NoticeRetry({ text }: { text: string }) {
+  const { t } = useTranslation()
+  const controls = useContext(TurnControlsContext)
+  if (!controls?.retryLast || controls.busy) return null
+  const retry = controls.retryLast
+  return (
+    <button
+      type="button"
+      className="link-button notice-action notice-restart"
+      data-testid="notice-retry"
+      onClick={() => retry(text)}
+    >
+      <RotateCcw size={14} />
+      {t('transcript.notice.retry')}
+    </button>
+  )
+}

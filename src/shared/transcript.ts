@@ -58,6 +58,7 @@ import { reduceRoleRequest, type RoleRequest } from './role-request'
 import {
   reduceAppTools,
   reduceNotice,
+  turnErrorNotice,
   withoutTopic,
   withoutRefusal,
   type TranscriptNotice
@@ -410,11 +411,7 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
           withEndedTurn(withoutCancelling(withoutRefusal(pauseTurnPlan(state)))),
           true
         ),
-        {
-          kind: 'notice',
-          level: 'error',
-          message: { key: 'transcript.notice.error', params: { message: event.message } }
-        }
+        turnErrorNotice(event.message)
       )
     case 'notice':
       return reduceNotice(state, event)

@@ -1,0 +1,59 @@
+import * as Tooltip from '@radix-ui/react-tooltip'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { TranscriptItem } from '@shared/transcript'
+import { TurnControlsContext, type TurnControls } from '../../turn-controls'
+import { Transcript } from './Transcript'
+
+const noop = () => {}
+const error = (id: number): TranscriptItem => ({
+  kind: 'notice',
+  id,
+  level: 'error',
+  message: { key: 'transcript.notice.error', params: { message: 'Internal error: boum' } },
+  action: 'retry-last'
+})
+
+function show(items: TranscriptItem[], busy = false) {
+  const retryLast = vi.fn()
+  const controls: TurnControls = {
+    busy,
+    cancel: noop,
+    stalledAfterMs: 1,
+    answerCostCap: noop,
+    answerTurnLimit: noop,
+    retryLast
+  }
+  render(
+    <TurnControlsContext.Provider value={controls}>
+      <Transcript items={items} onRespondPermission={noop} onRespondElicitation={noop} />
+    </TurnControlsContext.Provider>,
+    { wrapper: Tooltip.Provider }
+  )
+  return retryLast
+}
+
+/** Erreur de l'agent (chasse 1.4, n° 12) : expliquée, avec « Réessayer ». */
+describe('erreur de l’agent dans le fil', () => {
+  it('« Réessayer » renvoie le dernier message tel quel', () => {
+    const retryLast = show([{ kind: 'user', id: 1, text: 'Lis le README' }, error(2)])
+    fireEvent.click(screen.getByTestId('notice-retry'))
+    expect(retryLast).toHaveBeenCalledWith('Lis le README')
+  })
+
+  it('une erreur d’un tour d’avant : pas de bouton', () => {
+    show([{ kind: 'user', id: 1, text: 'A' }, error(2), { kind: 'user', id: 3, text: 'B' }])
+    expect(screen.queryByTestId('notice-retry')).toBeNull()
+  })
+
+  it('pendant une réponse : pas de bouton', () => {
+    show([{ kind: 'user', id: 1, text: 'A' }, error(2)], true)
+    expect(screen.queryByTestId('notice-retry')).toBeNull()
+  })
+
+  it('message avec pièce jointe : pas de bouton (elle ne se renvoie pas d’ici)', () => {
+    const attachments = [{ kind: 'file' as const, name: 'a.png', path: '/a.png' }]
+    show([{ kind: 'user', id: 1, text: 'A', attachments } as TranscriptItem, error(2)])
+    expect(screen.queryByTestId('notice-retry')).toBeNull()
+  })
+})
