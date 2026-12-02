@@ -4,85 +4,62 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
-### Amélioré
-
-- La fin d’une réponse ne fige plus l’app un instant dans une longue conversation : la zone de saisie suit son texte sans faire recalculer tout le fil (jusqu’à une demi-seconde gagnée à chaque fin de tour sur 5 000 messages).
-- Vue Git : un gros diff se lit dans le panneau étroit. La ligne du fichier reste en haut pendant qu’on lit son diff, avec son nom, ses compteurs et une icône pour agrandir le panneau ; les lignes passent à la ligne ; retirées et ajoutées alternent deux à deux, et ce qui change dans la ligne est barré d’un côté, souligné de l’autre ; seules les fins de ligne changées sont dites en une phrase. Copier rend toujours l’ordre de git.
-- Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes (une phrase d’au plus 100 caractères) et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
-- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
-  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
-  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
-  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
-  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
-
 ### Nouveautés
 
+- **Vue Git refaite** : rien n’est coché d’office, les fichiers sont rangés par état ou par
+  dossier ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous
+  prévient. Un fichier en conflit bloque le commit, des marqueurs de conflit demandent « Committer
+  quand même ». En bas, le pupitre propose le message et « Committer ».
+- **Message de commit** (Réglages › Général) : Conventional Commits (activé) et gitmoji
+  (désactivé). Bobine propose le sujet, en anglais, d’après les fichiers cochés ; le message de
+  l’agent le remplace tant que vous n’y avez pas touché.
+- **« Pousser » et « Publier sur <distant> »** depuis Modifications : le cas simple d’un clic, sans
+  jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec
+  « Ouvrir dans » votre éditeur.
+- **« Toute la conversation | Ce tour »** dans Modifications › Conversation : ce que le dernier
+  tour a modifié, et « Annuler » qui remet le fichier dans son état d’avant ce tour.
 - **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
-  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
-  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
-- Modifications › Git : rien n’est plus coché d’office. Les fichiers sont rangés par état (Modifiés, Nouveaux, Supprimés) ou par dossier ; un clic sur le nom ou le chevron déplie le diff ; « Tout cocher », « cocher les N » et ⌘A ne cochent que ce qui est affiché ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous prévient au moment de committer. En bas, le pupitre propose le message et « Committer ». Les cases cochées et le message retouché restent quand vous passez sur « Conversation », sur un autre onglet du panneau ou le masquez ; un long diff affiché en entier ne ralentit plus la vue. Un fichier en conflit est rangé à part, « En conflit », et rien n’est committé tant qu’il reste ; des marqueurs de conflit dans un fichier coché sont signalés avant le commit. Un gros fichier au diff court s’affiche ; sinon sa taille est dite, avec « Afficher quand même ». Une ligne de code minifié montre un extrait autour du passage changé, surligné. Un lockfile modifié en partie est compté juste et se lit ligne à ligne. Après « Annuler » sous « Ce tour », « Toute la conversation » montre ce qui est sur le disque, et son « Annuler » remet l’état d’avant la conversation. Chaque commit a sa rédaction par l’agent, pas seulement le premier. Sur une HEAD détachée, le pupitre prévient que le commit ne sera sur aucune branche et demande de confirmer.
-- « Pousser » et « Publier sur <distant> » depuis Modifications : le cas simple d’un clic (branche suivie, ou un seul dépôt distant), sans jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec « Ouvrir dans » votre éditeur.
-- Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
-- Réglages › Général › Message de commit : Conventional Commits (activé) et gitmoji (désactivé), avec un aperçu. Bobine propose tout de suite le sujet, en anglais, d’après les fichiers cochés ; le message de l’agent le remplace tant que vous n’y avez pas touché.
+  lisiez, avec le panneau de droite tel que vous l’aviez laissé.
+
+### Amélioré
+
+- **Gros diffs** : lisibles à la largeur du panneau ; la ligne du fichier reste en haut, lignes
+  retirées et ajoutées alternent, et ce qui change dans la ligne est barré d’un côté, souligné de
+  l’autre.
+- **Fil regroupé** : les commandes commentées d’une petite phrase tiennent sur une ligne,
+  « 22 commandes · Je regarde le module 22. » ; les échecs, la réponse, les questions et les
+  autorisations restent dans le fil.
+- **Fin d’une réponse plus fluide** : la zone de saisie ne fige plus l’app dans une longue
+  conversation.
+- **Accessibilité** : « Augmenter le contraste » suivi dans tous les thèmes, anneau de focus plus
+  net ; le lecteur d’écran annonce la fin d’une réponse et les erreurs.
 
 ### Corrections
 
-- Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
-- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
-- « Nettoyer » ne supprime plus la branche distante : elle reste sur GitHub après une PR fusionnée (GitHub peut la supprimer lui-même selon le réglage du dépôt). Bobine ne supprime ni ne force plus jamais rien sur un dépôt distant.
-- Supprimer ou nettoyer un worktree ne perd plus rien sans vous l’avoir dit : les modifications non commitées, les commits (y compris ceux faits sur une HEAD détachée, ceux des sous-modules et ceux qui ne sont plus que dans une PR fusionnée) et les éléments ignorés par git, nommés (`.env.local`, base locale…), sont annoncés, puis vérifiés au moment de supprimer : si quoi que ce soit a changé depuis, rien n’est supprimé et c’est dit. Une conversation supprimée garde alors son worktree, avec un avis et un lien vers la corbeille.
-- Tâches filles et worktrees : le worktree d’une fille lancée depuis une autre fille est rangé sous le dépôt principal, plus dans celui de sa mère ; la mère n’est pas supprimée tant qu’une fille part d’elle.
-- Une fille ou un worktree parti d’une HEAD détachée n’est plus fusionné dans `main` par défaut : « Fusionner » et « Ouvrir une PR » sont grisés, et la vue Git dit quoi faire.
-- L’agent a changé ou renommé la branche de son worktree : la vue Git le dit, « Fusionner » et la carte des travaux portent sur la branche vraiment là ; la PR reste celle de la branche de Bobine (jamais celle d’un collègue). Une tête détachée dans le worktree est dite.
-- « Repartir de ce message » dans une conversation en worktree : les deux conversations gardent leur vue Git ; « Nettoyer » archive l’une et laisse le worktree à l’autre. Pendant que l’une travaille, l’autre ne fusionne ni ne committe dans le dossier partagé.
-- « Abandonner » une fusion dont la résolution a commencé demande une confirmation, à la place des autres boutons ; « Continuer la résolution » ne touche à rien. Les confirmations de « Nettoyer », « Abandonner » et des worktrees orphelins se ressemblent désormais, et ce qui serait perdu y est toujours en ambre.
-- La fusion n’écrase plus un fichier ignoré (`config.local`…), ni dans le dossier principal ni dans le worktree, même quand la fusion crée un dossier du même nom : elle est refusée, avec la raison.
-- « Nettoyer » et la suppression d’une conversation annoncent aussi les fichiers d’un sous-module et les dépôts git créés dans le worktree, et refusent si un fichier montré a été réécrit depuis ; la question se redemande si ce qui serait effacé change pendant qu’elle est ouverte.
-- Questions de confirmation (« Nettoyer », « Abandonner », orphelins) : lues par le lecteur d’écran, fermées par Échap, à la place des boutons ; un avis en haut de la fenêtre dit quand un worktree est gardé à la suppression ou laissé à une autre conversation.
-- « Ouvrir une PR » pousse la branche de Bobine en nommant sa destination : un réglage `remote.<distant>.push` posé dans le dépôt ne peut plus la détourner ni la forcer.
-- Carte de la PR : si le dépôt est réglé pour que GitHub supprime la branche à la fusion, c’est dit avant que Bobine fusionne. Bobine elle-même ne supprime ni ne force jamais rien sur un dépôt distant, quelle que soit la commande.
-- Worktree partagé par « Repartir » : le bouton dit « Archiver » (rien n’est effacé), et une note le confirme ensuite. « Nettoyer » est grisé d’avance quand une fille part de ce worktree, en la nommant.
-- Réglages › Données › Worktrees orphelins : seule la branche créée par Bobine est supprimée avec un orphelin, jamais une branche à vous ; un orphelin illisible n’est pas nettoyé, et c’est dit.
-- « Défaire » refuse un commit déjà poussé, même sans branche suivie, aussi dans un worktree.
-- « Nouveau worktree » depuis un sous-dossier pas encore commité est refusé, avec la raison, au lieu de laisser l’agent travailler dans le dossier d’origine.
-- « Nouvelle conversation » depuis une fille ou un worktree part du dossier principal du dépôt, plus du worktree.
-- Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
-- Un modèle retenu que l’agent ne propose plus : l’avis ne renvoie plus à un réglage « modèle par défaut » qui n’existe pas ; son bouton « Choisir un autre modèle » (« Choisir un modèle » quand aucun n’est en cours) ouvre le sélecteur de modèle de la zone de saisie. Un seul bouton à la fois, sur l’avis le plus récent ; une fois le modèle choisi, l’avis reste, clos par « Modèle choisi : … ». Une conversation qui n’a encore que des avis garde son accueil (suggestions, zone de dépôt) : les avis s’affichent au-dessus de la zone de saisie, sans rien déplacer.
-- Avec un plafond de coût, une réponse allée au bout n’est plus dite « interrompue » quand sa dernière consommation fait dépasser le plafond : la carte dit seulement que la conversation a dépassé son plafond, et une tâche planifiée finie ainsi est « Terminée », pas « Arrêtée au plafond ».
-- Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
-- « Nouvelle conversation » ouverte depuis un travail délégué part dans le dossier du projet, plus dans le worktree ni sur la branche du travail. Une consigne interne de Bobine retenue au plafond n’est plus montrée comme « votre message » : « Bobine relance l’agent : tous les travaux ont répondu. »
-- Les réponses à lire restent marquées après une relance de Bobine ; Réglages › Agents dit « Installé », ou « Connexion requise » quand l’agent attend sa connexion, au lieu de « Prêt ».
-- Une erreur de l’agent est expliquée, avec « Réessayer » ; un budget ou un quota épuisé dit quoi faire. « Écrit… » ne reste plus affiché quand plus rien n’arrive, et un agent arrêté par Stop est « Arrêté », pas « planté », sans avis rouge ni marque d’erreur. Après Stop, l’étape du plan n’est plus « en cours ».
-- La barre de saisie ne replie plus rien tant qu’il reste de la place, et coupe le nom du modèle en dernier ; pendant le démarrage, elle montre le dernier mode et le dernier modèle, grisés. Un agent qui se tait dit « Rien reçu de l’agent depuis 1 min ». Pendant le démarrage, le mode, le modèle et les réglages grisés disent pourquoi. Un budget épuisé propose « Choisir un autre modèle » et « Réessayer ». Une branche se distingue de sa conversation dans la barre latérale et l’en-tête ; quand la place manque dans l’en-tête, elle ne garde que « branche », son origine en infobulle.
-- Petits détails : la zone d’édition d’un message prend la hauteur du texte, les formulaires de l’agent ont des boutons nets et des messages d’erreur cohérents, un seul bouton « Copier vers un autre agent » pour un serveur MCP, un nouveau terminal s’ouvre à la bonne taille (plus d’invite répétée), plus de « · » seul en bout de ligne dans l’astuce, de « sans totaux », de prénom réel en exemple, de « Nouveau rôle » en double dans le menu `@` ; l’unité est dans les champs du plafond ; « Démarrage… » pendant l’ouverture d’une conversation ; Mon activité, les tâches planifiées et `/context` disent ce qu’ils montrent.
-- OpenCode : un sous-agent qui travaille dans son propre worktree ne reste plus « en cours » pour toujours (ni la conversation « Travaille encore… ») ; si Bobine ne peut vraiment plus le suivre, sa carte le dit « en échec » avec « Voir son travail ». Un modèle qu’OpenCode dit indisponible (« Model is unavailable ») ouvre la carte « Choisir un autre modèle » au lieu d’une erreur brute ; sur la carte d’un quota épuisé, la question « les relancer ? » n’est plus posée deux fois, les puces de modèle (saisie et onglet Session) restent utilisables et Modifications ne dit plus que l’agent écrit encore. Choisir un modèle sur cette carte ne renvoie rien à votre place : la carte dit « Modèle choisi », « Réessayer » renvoie votre message avec lui, ou vous écrivez un nouveau message ; seul un modèle indisponible avant tout outil est renvoyé d’office, et le fil le dit. Le bilan d’un tour compte le travail de ses sous-agents en arrière-plan, et Session › En cours dit « en échec » quand leur suivi a échoué.
+- **Git sans perte** : « Nettoyer » ne supprime plus la branche distante, et Bobine ne supprime ni
+  ne force jamais rien sur un dépôt distant. Supprimer ou nettoyer un worktree annonce ce qui
+  serait perdu, puis le revérifie au moment de supprimer.
+- **Worktrees et travaux délégués** : HEAD détachée, branche renommée par l’agent, « Repartir »
+  dans un worktree : chaque cas est dit, et rien n’est fusionné sans vous. « Mettre de côté » ne
+  range que ce qui gêne la fusion ; si vos modifications ne peuvent pas revenir sans conflit, elles
+  restent dans git stash, et la carte donne la commande qui les reprend.
+- **Modèles** : aucun message ne part vers un modèle absent de la liste de l’agent (« Modèle à
+  choisir »). Avec OpenCode, un modèle indisponible ou un quota épuisé propose « Choisir un autre
+  modèle » ; sur la carte du quota, choisir ne renvoie rien à votre place, « Réessayer » le fait.
+- **Réponses de l’agent** : une réponse donnée en retard ne part plus au-delà du plafond de coût
+  ni après une limite d’étapes ; un agent qui ne répond pas à la fermeture est arrêté ; une erreur
+  de l’agent est expliquée, avec « Réessayer ».
 
-- « Mettre de côté » pendant une fusion : si vos modifications ne peuvent pas revenir sans conflit, le dossier principal reste tel que la fusion l’a laissé (plus de fichier en conflit ni de marqueurs), elles restent intactes dans git stash, et la carte le dit avec la commande qui les reprend — pour une fille seule comme pour « Tout fusionner ».
-- « Abandonner » une fusion ne fait plus disparaître un fichier que l’agent a ajouté à l’index pendant le conflit (même ignoré ou ancien) : il reste sur le disque. « Garder un côté » n’écrase plus un fichier refait à la main depuis l’affichage du conflit.
-- La fusion d’un travail ne laisse plus de commit intermédiaire jetable : un seul commit de fusion, la base en premier parent.
-- « Nettoyer » un worktree avec un gros `node_modules` ne s’arrête plus en route : le dossier part d’un coup et s’efface ensuite.
-- Une fusion n’est plus refusée pour des fichiers non suivis du dossier principal qu’elle ne touche pas. Une conversation arrêtée sur un blocage (quota, modèle refusé) ne grise plus « Pousser » dans les autres.
-- « Repartir de ce message » ne remet plus d’office des fichiers qu’une autre conversation du worktree a pu changer : la case est décochée, et ce qui serait écrasé est dit.
-- Vue Git : « Défaire » disparaît quand l’agent a committé après vous ; « Actualiser » efface un refus périmé ; pendant une fusion arrêtée, « Fusionner » et « Ouvrir une PR » sont grisés avec leur raison ; la saisie montre le vrai nom d’une branche renommée ; une opération qui attend une poussée en cours le dit.
-- « Nettoyer » un gros worktree : si l’app est quittée pendant l’effacement, il reprend au démarrage suivant, et ce qui reste se voit dans Réglages › Données, avec « Reprendre ». Un dépôt réglé pour lancer un programme d’aide (`remote.<distant>.vcs`) n’est plus poussé. Un worktree verrouillé resté mis de côté se remet à sa place (« Remettre à sa place ») ; si elle est prise, « Ouvrir le dossier », sans rien effacer. L’effacement ne retient plus les fusions ni les poussées du dépôt. « Mettre de côté » laisse en place les fichiers non suivis que la fusion n’écrit pas, et garde un renommage entier ; « Committer d’abord » ne demande plus de les cocher. « Ouvrir une PR » grisé dit pourquoi, et « Nettoyer » un gros worktree orphelin ne fait plus attendre les autres actions. « Committer » dans la barre d’un worktree et « Committer d’abord » refusent un fichier en conflit et demandent « Committer quand même » devant des marqueurs de conflit, comme la vue Git.
 ### Sécurité
 
-- Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
-  enveloppe quand Bobine la lance avec ses outils : `sudo`, `env`, `xargs`, `sh -c`, `bash -c`,
-  `nice`, `time`, `nohup`, `command`, `exec`, `find -exec`, imbriqués ou non, ni écrite autrement
-  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). Une commande que Bobine ne sait pas lire (nom calculé comme
-  `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
-  commandes ordinaires passent comme avant. Une règle de refus évite les accidents, ce n’est pas
-  une barrière : Réglages le dit désormais, la carte d’accord reste la protection.
-- Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
-  désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
-  iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
-- « Ouvrir une PR », « Pousser » et « Publier » poussent tous de la même façon : ni les options de poussée du dépôt (sur GitLab : fusion d’office, suppression de la branche), ni les étiquettes ne partent ; un réglage qui enverrait la poussée ailleurs (`pushurl`, `pushInsteadOf`) ou y lancerait un programme (`receivepack`) est refusé et nommé.
-- Les commandes « refusées partout » ne passent plus après une apostrophe échappée dans `$'…'`
-  (par exemple `git commit -m $'don\'t' && git push --force`) ni dans un `<<<"$(…)"`, ni derrière
-  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
-  `nix-shell --run`, `dtrace -c`, `launchctl asuser` ou `ssh-agent`. Les tournures de zsh qui
-  lancent du code (`*(e:…:)`, `${(e)…}`) vous sont demandées à chaque fois.
+- **Règles « refusé partout »** (IBM Bob) : une commande refusée ne passe plus cachée dans une
+  enveloppe (`sudo`, `env`, `sh -c`, `find -exec`…) quand Bobine la lance avec ses outils ; ce
+  qu’elle ne sait pas lire est demandé à chaque fois. C’est un garde-fou, pas une barrière. Elles ne
+  valent pas pour OpenCode, qui suit son propre réglage `permission`. Nouveau réglage « Toujours
+  demander avant que Bobine lance une commande » (Réglages › Confidentialité, désactivé par défaut).
+- **Poussées et Electron** : « Ouvrir une PR », « Pousser » et « Publier » n’envoient que la
+  branche, sans étiquettes ni options de poussée du dépôt ; un réglage qui détournerait la poussée
+  est refusé et nommé. Electron 45.5.0 : correctifs de sécurité de Chromium.
 
 ## 1.3.0 — 1er décembre 2026
 
