@@ -113,8 +113,16 @@ export function useBarFold() {
     // Largeur de la barre (fenêtre, panneau), avec une première mesure à l'observation.
     const resize = new ResizeObserver(measure)
     resize.observe(el)
-    // Contenu : les attributs ne comptent pas (ceux de la mesure, entre autres).
-    const content = new MutationObserver(measure)
+    // Contenu : les attributs ne comptent pas (ceux de la mesure, entre autres). Mesuré à la
+    // prochaine livraison de l'observateur de taille (observation reprise : il rend la taille
+    // courante), après la mise en page de l'image et avant sa peinture : mesurer dans le rappel de
+    // mutation, au milieu du rendu de React, forçait une mise en page de tout le document, long
+    // fil en cours d'écriture compris (≈ 100 ms par fin de tour sur 5 000 éléments, e2e `perf`,
+    // chasse 1.4). Plusieurs mutations dans la même image : une seule mesure.
+    const content = new MutationObserver(() => {
+      resize.unobserve(el)
+      resize.observe(el)
+    })
     content.observe(el, { childList: true, characterData: true, subtree: true })
     // Polices chargées après coup : les noms changent de largeur sans que la barre change.
     void document.fonts?.ready.then(measure)
