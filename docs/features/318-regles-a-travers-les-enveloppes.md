@@ -390,10 +390,13 @@ Verdict « fusionnable » sur `b9e00030`, deux points mineurs corrigés, chacun 
 L'essai « `${(` répété : moins de 50 ms » est tombé à 62,9 ms dans un `verify` d'intégration, sur
 une machine très chargée (tests en 385 s au lieu d'environ 100). Tous les essais de durée de cette
 fiche et de la chasse mesurent désormais la **croissance** du temps de 4 à 16 Ko
-(`linear-time.testing.ts`) : linéaire, × 4 environ (mesuré : 3 à 7 sous forte charge) ;
-quadratique, × 16. Seuil × 10, plus un plafond absolu de 500 ms pour un gel franc. Chaque mesure
-enchaîne assez de lectures pour durer une dizaine de millisecondes (la charge ralentit alors les
-deux tailles pareil), meilleur de cinq, jusqu'à trois tentatives. Un essai de la méthode montre
+(`linear-time.testing.ts`) : linéaire, × 4 environ ;
+quadratique, × 15 à 18. Seuil × 10, plus un plafond absolu de 500 ms pour un gel franc. Les
+mesures des deux tailles durent autant (une vingtaine de millisecondes : la courte entrée lue
+quatre fois plus souvent), alternées, meilleur de sept, jusqu'à trois tentatives : sur une machine
+chargée, une fenêtre courte échappe plus souvent aux interruptions qu'une longue, ce qui gonflait
+la croissance jusqu'à × 14 pour une lecture linéaire. À durée égale : × 4 environ, même sous
+charge. Un essai de la méthode montre
 qu'elle sépare une lecture linéaire d'une quadratique (`linear-time.test.ts`). Les essais au-delà
 de 16 Ko (douteux sans analyse) mesurent la croissance de 20 à 80 Ko. Pour gagner de la marge,
 l'analyse des enveloppes lit les commandes et les tournures de zsh d'un seul passage

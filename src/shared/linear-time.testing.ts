@@ -23,27 +23,28 @@ export interface Growth {
   largeMs: number
 }
 
-/** Durée visée d'une mesure de la courte entrée : assez longue pour lisser l'ordonnanceur. */
-const SAMPLE_MS = 10
+/** Durée visée d'une mesure (pour chaque taille) : assez longue pour lisser l'ordonnanceur. */
+const SAMPLE_MS = 20
 
-/** Meilleur temps, sur `samples` mesures, de `reps` lectures enchaînées. */
-function best(run: () => unknown, reps: number, samples: number): number {
-  let fastest = Infinity
-  for (let n = 0; n < samples; n++) {
-    const started = performance.now()
-    for (let r = 0; r < reps; r++) run()
-    fastest = Math.min(fastest, performance.now() - started)
-  }
-  return fastest
+/** Mesures de chaque taille par tentative, alternées. */
+const SAMPLES = 7
+
+/** Durée de `reps` lectures enchaînées. */
+function sample(run: () => unknown, reps: number): number {
+  const started = performance.now()
+  for (let r = 0; r < reps; r++) run()
+  return performance.now() - started
 }
 
 /**
  * Croissance du temps de `run` entre `build(small)` et `build(large)` (4 et 16 Ko par défaut).
- * Chaque mesure enchaîne assez de lectures pour durer une dizaine de millisecondes sur la courte
- * entrée (le même nombre sur la longue) : une machine chargée ralentit alors les deux pareil.
- * Meilleur de cinq mesures chacune, jusqu'à trois tentatives. Une longue entrée lue en moins de
- * 2 ms ne peut rien cacher de quadratique (16 Ko au carré, des centaines de millions
- * d'opérations) : croissance 1.
+ * Mesures de même durée pour les deux tailles (une vingtaine de millisecondes) : la longue entrée
+ * lue `reps` fois, la courte `reps × large / small` fois. Sur une machine chargée, une fenêtre
+ * courte a plus de chances d'échapper aux interruptions qu'une longue : à durée égale, la charge
+ * pèse pareil sur les deux. Mesures alternées, le meilleur de sept pour chacune, jusqu'à trois
+ * tentatives. Si la lecture était quadratique, la courte fenêtre serait plus courte : le biais ne
+ * peut que grossir la croissance, jamais cacher un gel. Une longue entrée lue en moins de 2 ms
+ * ne peut rien cacher de quadratique (16 Ko au carré, des centaines de millions d'opérations).
  */
 export function growth(
   build: (size: number) => string,
@@ -52,17 +53,26 @@ export function growth(
 ): Growth {
   const short = build(small)
   const long = build(large)
-  // Première lecture (compilation à la volée) hors mesure ; elle donne aussi le rythme.
+  // Première lecture (compilation à la volée) hors mesure ; puis le rythme de la longue.
+  run(short)
   run(long)
-  const once = best(() => run(short), 1, 3)
-  const reps = Math.min(1000, Math.max(1, Math.ceil(SAMPLE_MS / Math.max(once, 0.01))))
+  const once = Math.min(
+    sample(() => run(long), 1),
+    sample(() => run(long), 1)
+  )
+  const reps = Math.min(200, Math.max(1, Math.ceil(SAMPLE_MS / Math.max(once, 0.01))))
+  const shortReps = reps * Math.max(1, Math.round(large / small))
   let ratio = Infinity
   let largeMs = Infinity
   for (let attempt = 0; attempt < 3 && ratio >= MAX_GROWTH; attempt++) {
-    const shortMs = best(() => run(short), reps, 5) / reps
-    const longMs = best(() => run(long), reps, 5) / reps
+    let shortMs = Infinity
+    let longMs = Infinity
+    for (let n = 0; n < SAMPLES; n++) {
+      shortMs = Math.min(shortMs, sample(() => run(short), shortReps) / shortReps)
+      longMs = Math.min(longMs, sample(() => run(long), reps) / reps)
+    }
     largeMs = Math.min(largeMs, longMs)
-    ratio = Math.min(ratio, longMs < 2 ? 1 : longMs / Math.max(shortMs, 0.01))
+    ratio = Math.min(ratio, longMs < 2 ? 1 : longMs / Math.max(shortMs, 0.001))
   }
   return { ratio, largeMs }
 }
