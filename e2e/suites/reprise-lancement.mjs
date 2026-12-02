@@ -423,6 +423,17 @@ async function hugeThread(scheme) {
         () => ui.click(ui.$('scroll-to-bottom')),
         'pointerdown'
       )
+      // Le même message de nouveau dans le sommaire : il revient à l'écran (contre-revue).
+      const shown = `(() => { const t = ${itemAt(OUTLINE_TARGET)}; const s = ${SCROLLER}; if (!t || !s) return false; const r = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return r.top >= b.top - 2 && r.top < b.bottom })()`
+      await startClock(ui, { shown }, 'click')
+      await ui.ev(
+        `([...document.querySelectorAll('[data-testid=outline-item]')][${(OUTLINE_TARGET - 1) / 4}].click(), true)`
+      )
+      const took = await readClock(ui, ['shown'])
+      check(
+        took.shown < 1000 && (await ui.ev(rendered)) <= HUGE_MAX_RENDERED,
+        `le même message de nouveau dans le sommaire : à l’écran en ${took.shown} ms, ${await ui.ev(rendered)} entrées`
+      )
     })
   } finally {
     rmSync(userData, { recursive: true, force: true })
