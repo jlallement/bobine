@@ -310,6 +310,9 @@ ADR, CHANGELOG.
     `undoable: false` et « Défaire » n'est pas proposé (pupitre et barre du worktree).
   - Essais : `repo-spelling.test.ts` (lien, casse, mère par un lien contre fille, `extra`,
     étiquettes, crochet post-commit), rouges avant les correctifs ; vue : note sans « Défaire ».
+- 2026-12-02, contre-revue code v4 : fusionnable ; une retouche. Si la tête d'avant le commit
+  n'est pas retrouvée sur la lignée de `HEAD`, le commit est annoncé sans « Défaire »
+  (`undoable: false`) au lieu de prendre `HEAD` pour lui. Essai rouge sans la retouche.
 
 ### Écarts au plan et aux maquettes
 

@@ -138,12 +138,15 @@ export async function madeCommit(
   paths: string[],
   head: string
 ): Promise<CommitOutcome> {
-  const hash = (await commitMadeAfter(git, before)) ?? head
+  const made = await commitMadeAfter(git, before)
+  const hash = made ?? head
   const extra = await extraFiles(git, paths, hash)
   return {
     hash,
     short: shortHash(hash),
     ...(extra.length > 0 ? { extra } : {}),
-    ...(hash !== head ? { undoable: false as const } : {})
+    // Commit introuvable (la tête a bougé avant lui) ou venu derrière : pas de « Défaire »
+    // (contre-revue v4).
+    ...(made !== head ? { undoable: false as const } : {})
   }
 }

@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runCommand, type Run } from '../simulator/run'
 import { ignoresCase } from './folder-push-ipc'
+import { madeCommit } from './undo-commit'
 import { FolderPush } from './folder-push'
 import { WorktreeCycle } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
@@ -221,5 +222,21 @@ describe('« Défaire » ne vise que le commit de la vue (contre-revue v3, 4)', 
     const done = await handlers['changes:commit']('c1', { message: 'feat: b', files: ['b.txt'] })
     expect(done.hash).toBe(git(work, 'rev-parse', 'HEAD'))
     expect(done.undoable).toBeUndefined()
+  })
+
+  it('la tête d’avant introuvable sur la lignée de HEAD : « Défaire » n’est pas proposé (contre-revue v4)', async () => {
+    const { work } = setup(() => undefined)
+    const head = git(work, 'rev-parse', 'HEAD')
+    const gitIn = (args: string[]) => run('git', args, { cwd: work })
+    // Une tête d'avant qui n'est le parent d'aucun commit de la lignée : la tête a bougé avant le
+    // commit (un autre a committé entre la lecture et le nôtre).
+    const done = await madeCommit(gitIn, '0'.repeat(40), [], head)
+    expect(done).toMatchObject({ hash: head, undoable: false })
+    // La tête d'avant retrouvée, et le commit est HEAD : défaisable.
+    writeFileSync(join(work, 'b.txt'), 'b\n')
+    git(work, 'add', '.')
+    git(work, 'commit', '-qm', 'b')
+    const next = git(work, 'rev-parse', 'HEAD')
+    expect(await madeCommit(gitIn, head, [], next)).not.toHaveProperty('undoable')
   })
 })
