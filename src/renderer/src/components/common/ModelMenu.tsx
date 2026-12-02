@@ -215,8 +215,8 @@ function ModelPopover({
         className="menu model-menu"
         side={side}
         // Depuis une carte (spec v5 de la fiche 323) : le côté choisi d'avance, jamais retourné ; sa
-        // hauteur bornée à la place restante moins 12 px, elle défile. Depuis la saisie : où il y a
-        // la place.
+        // hauteur bornée à la place restante (Radix en retire `collisionPadding`), elle défile.
+        // Depuis la saisie : où il y a la place.
         avoidCollisions={placement !== 'card'}
         data-placement={placement}
         align={align}

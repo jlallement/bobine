@@ -3,6 +3,8 @@ import { affirm, probes } from '../affirm.mjs'
 import {
   cardComposerChip,
   cardEightModels,
+  chipLists,
+  chipScroll,
   cardKeyboard,
   cardSessionChip
 } from './chasse-opencode-carte.mjs'
@@ -42,6 +44,14 @@ export async function chasseOpenCodeSuite(scheme) {
     { MOCK_MODELS: EXTRA_MODELS },
     [`--inspect=${MAIN_PORT}`]
   )
+  // Dix modèles : la liste de la puce, sans recherche, défile.
+  await withApp(scheme, run(chipScroll), undefined, 'modele-indisponible-amont', {
+    MOCK_MODELS: SCROLL_MODELS
+  })
+  // Plus de dix modèles : la liste de la puce a sa recherche (menu à hauteur fixe).
+  await withApp(scheme, run(chipLists), undefined, 'modele-indisponible-amont', {
+    MOCK_MODELS: SEARCH_MODELS
+  })
 }
 
 const row = `[...document.querySelectorAll('[data-testid=subagent]')].at(-1)`
@@ -214,6 +224,32 @@ async function notAnnounced(ui, shoot) {
   await auroraContrast(ui, '323-session-suivi-perdu', sessionTexts)
 }
 
-const EXTRA_MODELS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
-  .map((n) => `opencode/${n.toLowerCase()}=opencode/${n}`)
-  .join(',')
+const providerModels = (names) =>
+  names.map((n) => `opencode/${n.toLowerCase()}=opencode/${n}`).join(',')
+const EXTRA_MODELS = providerModels(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'])
+/** Dix modèles en tout (le seuil de la recherche) : la liste défile, sans recherche. */
+const SCROLL_MODELS = providerModels([
+  'Alpha',
+  'Bravo',
+  'Charlie',
+  'Delta',
+  'Echo',
+  'Foxtrot',
+  'Golf',
+  'Hotel'
+])
+/** Plus de dix modèles en tout : la liste a sa recherche. */
+const SEARCH_MODELS = providerModels([
+  'Alpha',
+  'Bravo',
+  'Charlie',
+  'Delta',
+  'Echo',
+  'Foxtrot',
+  'Golf',
+  'Hotel',
+  'India',
+  'Juliett',
+  'Kilo',
+  'Lima'
+])

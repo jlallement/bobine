@@ -239,6 +239,28 @@ Les 10 changements de la spec v5 (tableau plus bas), codés après validation.
    `--inspect`) : côté `bottom`, 4 lignes entières et une demie (part visible 0,4 à 0,6), 12 px du
    bas ; capture `323-v5-liste-fenetre-min-*` et zoom `323-v5-liste-demi-ligne-*`.
 
+### 2026-12-02 (preuves demandées avant fusion, revue v5-revue)
+
+1. État 5 après Échap : capture `323-v5-etat-5-echap-*` et zoom `323-v5-etat-5-echap-focus-*`
+   (focus sur « Réessayer », clair et sombre).
+2. Fondu hors de la carte, puce de la saisie (e2e en valeurs de mise en page, animation
+   d'ouverture finie) :
+   - liste sans recherche qui défile (dix modèles) : `323-v5-puce-saisie-liste-defile-*`, zoom
+     `323-v5-puce-saisie-demi-ligne-*` ; part visible de la ligne coupée 0,52 ;
+   - liste avec recherche (quatorze modèles, `fixedMenu`) : `323-v5-puce-recherche-*` et
+     `-recherche-frappe-*` ; hauteur du menu relevée à chaque lettre : 394 → 394 → 394 → 394 px.
+   - **Défaut trouvé par cette preuve** : dans le menu avec recherche, la coupe à mi-ligne ne
+     tenait pas (part visible 0,36) : calculée au premier rendu, avant que Radix place le menu,
+     puis jamais refaite. Corrigé dans `useHalfRowCut` : la coupe d'un menu fixe se calcule sur les
+     lignes de la liste entière (relevées à l'ouverture) et la place du menu, refaite à l'image
+     suivante et à chaque changement de place ; la frappe n'y change rien (part visible 0,48).
+     Rouge avant, vert après : l'e2e ci-dessus.
+   Captures : `~/Dev/bobine-oss-wt/chasse-1-4-dev-captures/323-apres-v5-preuves/` (204) ; verify
+   vert, `chasse-opencode` fr et en, `modele-absent`, clair et sombre, verts (verrou
+   « 1.4-opencode-fix · pid 10757 · 14:03:09 · ab83765e4462 »).
+3. Commentaire orphelin de `styles.css` (règle `- 12px` retirée) supprimé, et le commentaire
+   correspondant de `ModelMenu.tsx` remis juste.
+
 ## Auto-relecture
 
 ### Sur la v5, ligne par ligne contre le tableau
