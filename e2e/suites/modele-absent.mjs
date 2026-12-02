@@ -46,6 +46,7 @@ export async function modeleAbsentSuite(scheme) {
 const ABSENT = 'openai/gpt-5.6'
 const AGENT = () => L('profiles.mock.label')
 const noticeText = () => L('agentHost.modelMissing', { agent: AGENT(), model: ABSENT })
+const midTurnText = () => L('agentHost.modelMissingMidTurn', { agent: AGENT(), model: ABSENT })
 const inThread = (text) =>
   `document.querySelector('.scroll')?.innerText.includes(${JSON.stringify(text)})`
 const chipToChoose = (ui) => `${ui.$('model-chip')}?.dataset.toChoose === 'true'`
@@ -546,6 +547,13 @@ async function missingAfterUpdate(ui, scheme) {
     await zoomShot(ui, scheme, '314-21-bouton-grise-zoom-aurore', `${grey}.closest('.notice')`)
   })
   await shots(ui, scheme, '314-21-bouton-grise-pendant-le-tour')
+  // L'invite de la saisie ne promet pas un envoi à la fin de la réponse (revue UI v5, I8).
+  const invite = await ui.ev(`${ui.$('composer-input')}.getAttribute('placeholder')`)
+  check(
+    invite === L('composer.placeholder.busyModelToChoose'),
+    `pendant le tour, modèle à choisir : invite « ${invite} »`
+  )
+  await zoomShot(ui, scheme, '314-22-saisie-suite-modele-a-choisir', ui.$('composer-input'), 24)
   const state = await ui.ev(
     `(() => { const b = ${grey}; const line = b.closest('.notice').querySelector('[data-testid="notice-choose-model-wait"]'); return { disabled: b.disabled, why: b.getAttribute('aria-description'), tip: b.title, line: line?.innerText ?? null, lineShown: !!line?.getClientRects().length, color: getComputedStyle(b).color } })()`
   )
@@ -559,7 +567,8 @@ async function missingAfterUpdate(ui, scheme) {
   )
   await ui.ready()
   await ui.waitFor(chipToChoose(ui))
-  await ui.waitFor(inThread(noticeText().slice(0, 40)))
+  // En plein tour, l'avis dit vrai : le prochain message attendra un choix (revue UI v5, I8).
+  await ui.waitFor(inThread(midTurnText().slice(0, 40)))
   check(!(await ui.ev(`${grey}.disabled`)), 'tour fini : le bouton redevient actif')
   const active = await ui.ev(`getComputedStyle(${grey}).color`)
   check(active !== state.color, `grisé, il se voit inactif (${state.color} contre ${active} actif)`)

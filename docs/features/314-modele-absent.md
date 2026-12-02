@@ -230,3 +230,8 @@ et `modele-indisponible` dans une conversation ; captures clair et sombre.
      son bouton) ; le choix est annoncé aux lecteurs d'écran (`aria-live` polite, « Modèle
      choisi : … »), seulement quand la liste a été ouverte depuis un avis ;
   4. capture du panneau agrandi (`314-18-un-avis-panneau-agrandi`).
+- 2026-12-02 : revue UI v5 validée ; deux textes rendus exacts (I8) : le modèle devenu absent en
+  plein tour, l'avis dit « le prochain message attendra le choix d'un modèle »
+  (`agentHost.modelMissingMidTurn`), puisque le tour en cours finit ; pendant ce tour, l'invite de
+  la saisie dit « Ajouter une suite (envoyée une fois le modèle choisi) »
+  (`composer.placeholder.busyModelToChoose`), plus « envoyée à la fin de la réponse ».

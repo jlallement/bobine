@@ -66,7 +66,9 @@ function setup(
   hosts.push(host)
   const items = () => events.reduce(reduceTranscript, emptyTranscript).items
   const missingNotices = () =>
-    items().filter((i) => i.kind === 'notice' && i.message?.key === 'agentHost.modelMissing')
+    items().flatMap((i) =>
+      i.kind === 'notice' && i.message?.key.startsWith('agentHost.modelMissing') === true ? [i] : []
+    )
   const replies = () => items().flatMap((i) => (i.kind === 'agent' ? [i.text] : []))
   const model = () => host.snapshot().controls.find((c) => c.category === 'model')
   return { host, events, missingNotices, replies, model, workspace }
@@ -122,8 +124,16 @@ describe('modèle courant absent après un config_option_update (fiche 314)', ()
     expect(replies()).toEqual(['Réponse du premier tour.'])
     expect(model()).toMatchObject({ currentValue: ABSENT, currentMissing: true })
     expect(missingNotices()).toHaveLength(1)
+    // En plein tour, ce qui est vrai : le prochain message attendra un choix (revue UI v5, I8).
+    expect(missingNotices()[0]?.message?.key).toBe('agentHost.modelMissingMidTurn')
     await expect(host.prompt('Deuxième message')).rejects.toThrow(ABSENT)
     expect(replies()).toHaveLength(1)
+  })
+
+  it('au session/new, hors tour : « aucun message ne part… » (inchangé)', async () => {
+    const { host, missingNotices } = setup('modele-courant-absent')
+    await host.start()
+    expect(missingNotices()[0]?.message?.key).toBe('agentHost.modelMissing')
   })
 })
 

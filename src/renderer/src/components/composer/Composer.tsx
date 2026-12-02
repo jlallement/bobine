@@ -210,6 +210,10 @@ function placeholderOf(
   if (where.waiting === 'permission' || where.waiting === 'question') {
     return i18next.t('composer.placeholder.waiting')
   }
+  // Modèle à choisir pendant un tour : la suite attend aussi ce choix (revue UI v5, I8).
+  if (status === 'busy' && view.modelToChoose) {
+    return i18next.t('composer.placeholder.busyModelToChoose')
+  }
   if (hasPlaceholder(status)) return i18next.t(`composer.placeholder.${status}`)
   const [role] = roles
   if (role && roles.length === 1)

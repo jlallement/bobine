@@ -242,6 +242,7 @@ function closing(message: Message | undefined, name: string | undefined): Messag
         ? { key: 'transcript.notice.closed.notOfferedOnly', params: { wanted } }
         : { key: 'transcript.notice.closed.notOffered', params: { wanted, name } }
     case 'agentHost.modelMissing':
+    case 'agentHost.modelMissingMidTurn':
       return name === undefined
         ? {
             key: 'transcript.notice.closed.missingOnly',

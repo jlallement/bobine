@@ -875,6 +875,13 @@ describe('modèle à choisir (fiche 314)', () => {
     expect(t.onSetControl).toHaveBeenCalledWith('model', 'interne/b')
   })
 
+  it('pendant un tour, modèle à choisir : l’invite ne promet pas un envoi à la fin de la réponse', () => {
+    setup({ controls: missing, status: 'busy' })
+    expect(screen.getByTestId('composer-input').getAttribute('placeholder')).toBe(
+      i18next.t('composer.placeholder.busyModelToChoose')
+    )
+  })
+
   it('commandes de l’app (`/model`, `/clear`) : jamais retenues', () => {
     const t = setup({ controls: missing })
     t.type('/model interne')
