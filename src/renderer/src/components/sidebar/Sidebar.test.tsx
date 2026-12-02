@@ -772,6 +772,23 @@ describe('travail après le tour (fiche 255)', () => {
     expect(document.querySelector('.status-dot.background')).toBeNull()
   })
 
+  it('pied de la barre : agent arrêté sur « Stop » : « Arrêté », pas « planté » (chasse 1.4)', () => {
+    const snapshot = {
+      status: 'exited',
+      info: { profileId: 'mock', profileLabel: 'Agent factice', agentName: 'Agent factice' },
+      controls: [],
+      commands: [],
+      promptCapabilities: { image: false, embeddedContext: false },
+      queued: []
+    } as unknown as AgentSnapshot
+    const a = conversation('a', { status: 'exited' })
+    const view = render(sidebar([a], { snapshot, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Arrêté (planté)')
+    view.rerender(sidebar([a], { snapshot: { ...snapshot, stoppedByUser: true }, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Arrêté')
+    expect(document.querySelector('.sidebar-footer .status-dot.idle')).toBeTruthy()
+  })
+
   it('fiche 304 : repliée, la barre est `inert` (rien de focalisable hors écran) ; ouverte, non', () => {
     const { container, rerender } = render(sidebar([conversation('a')], { open: false }))
     const aside = container.querySelector('aside.sidebar') as HTMLElement

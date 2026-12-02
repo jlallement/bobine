@@ -255,6 +255,11 @@ export interface AgentCommand {
 
 export interface AgentSnapshot {
   status: AgentStatus
+  /**
+   * Arrêté (`exited`) parce qu'il ignorait « Stop » : voulu par l'utilisateur, « Arrêté », pas
+   * « planté » (chasse 1.4, n° 13).
+   */
+  stoppedByUser?: true
   info: AgentInfo
   /** Réglages de la session en cours (vide sans session). */
   controls: SessionControl[]

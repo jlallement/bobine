@@ -1580,6 +1580,7 @@ describe('AgentHost', () => {
       expect(notices[0]).toMatchObject({ level: 'error' })
       expect(noticeOf(notices[0])).toContain('code 3')
       expect(noticeOf(notices[0])).toContain('plantage simulé')
+      expect(host.snapshot().stoppedByUser).toBeUndefined()
       await host.restart()
       expect(host.snapshot().status).toBe('ready')
       host.stop()
@@ -1594,6 +1595,8 @@ describe('AgentHost', () => {
       await turn
       await waitFor(() => host.snapshot().status === 'exited')
       expect(host.snapshot().detail).toContain('ne répondait plus')
+      // Arrêté sur « Stop » : voulu, pas un plantage (chasse 1.4, n° 13).
+      expect(host.snapshot().stoppedByUser).toBe(true)
       host.stop()
     })
 

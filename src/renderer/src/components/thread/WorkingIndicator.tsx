@@ -5,7 +5,8 @@ import {
   backgroundActivity,
   currentActivity,
   currentStepId,
-  elapsedLabel
+  elapsedLabel,
+  settledActivity
 } from '@shared/activity'
 import type { TranscriptItem } from '@shared/transcript'
 import { SpoolMark } from '../common/SpoolMark'
@@ -84,9 +85,10 @@ export function WorkingIndicator({
   }, [])
   // Discussion (fiche 224) : son dossier se dit « Documents ».
   const documents = useContext(DiscussionContext) ? t('discussion.documents.tab') : undefined
+  const changedAt = useLastChange(items)
   const activity = background
     ? backgroundActivity(items)
-    : currentActivity(items, workspace, documents)
+    : settledActivity(currentActivity(items, workspace, documents), now - changedAt)
   const waiting = activity.kind === 'permission' || activity.kind === 'question'
   // L'étape en plus petit, seulement si elle n'est pas le tour entier ; après le tour, le temps
   // depuis l'envoi seul : celui de l'étape ne dirait rien (fiche 255).
@@ -126,3 +128,17 @@ export function WorkingIndicator({
     </div>
   )
 }
+
+/**
+ * Heure du dernier changement du fil (nouvel élément, texte qui s'allonge) : « Écrit… » ne dure
+ * pas quand plus rien n'arrive (chasse 1.4, n° 13).
+ */
+function useLastChange(items: readonly TranscriptItem[]): number {
+  const last = items.at(-1)
+  const length = last && 'text' in last ? (last.text?.length ?? 0) : 0
+  const mark = `${items.length}:${last?.id ?? ''}:${length}`
+  return useMemo(() => clock(mark), [mark])
+}
+
+/** Heure d'un changement (le repère sert de clé au calcul). */
+const clock = (_mark: string) => Date.now()

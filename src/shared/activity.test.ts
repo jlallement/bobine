@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from './agent'
-import { activityLabel, currentActivity, currentStepId, elapsedLabel } from './activity'
+import {
+  activityLabel,
+  currentActivity,
+  currentStepId,
+  elapsedLabel,
+  settledActivity,
+  WRITING_QUIET_MS
+} from './activity'
 import { emptyTranscript, reduceTranscript } from './transcript'
 import { SUBAGENT_META } from './subagent'
 
@@ -155,5 +162,18 @@ describe('outil en préparation et étape en cours (fiche 128)', () => {
     expect(currentStepId(tool)).not.toBe(currentStepId(items(user, chunk('agent_message_chunk'))))
     // Le tour précédent ne compte pas.
     expect(currentStepId(items(user, patch, user))).toBe(-1)
+  })
+})
+
+describe('« Écrit… » seulement pendant que le texte arrive (chasse 1.4, n° 13)', () => {
+  it('plus rien depuis 8 s : « Réponse en cours », pas « Écrit… »', () => {
+    const writing = { kind: 'writing' } as const
+    expect(settledActivity(writing, WRITING_QUIET_MS - 1)).toEqual(writing)
+    const quiet = settledActivity(writing, WRITING_QUIET_MS)
+    expect(quiet).toEqual({ kind: 'quiet' })
+    expect(activityLabel(quiet)).toBe('Réponse en cours')
+    // Réfléchit, outil en cours, attente : inchangés.
+    expect(settledActivity({ kind: 'thinking' }, 600_000)).toEqual({ kind: 'thinking' })
+    expect(settledActivity({ kind: 'permission' }, 600_000)).toEqual({ kind: 'permission' })
   })
 })

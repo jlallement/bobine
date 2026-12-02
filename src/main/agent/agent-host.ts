@@ -237,6 +237,7 @@ export class AgentHost {
       queued: this.queue.views(),
       blocker: this.status === 'needs-action' ? this.blocker : undefined,
       retry: this.retry.view(),
+      ...(this.status === 'exited' && this.stopWatch.stoppedByUser ? { stoppedByUser: true } : {}),
       ...this.quiet.view()
     }
   }

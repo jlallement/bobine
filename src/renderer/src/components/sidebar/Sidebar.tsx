@@ -161,7 +161,8 @@ export function Sidebar(props: Props) {
     writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
   }
   const { snapshot } = props
-  const status = snapshot?.status ?? 'idle'
+  // Arrêté sur « Stop » (agent figé) : arrêté, pas planté (chasse 1.4, n° 13).
+  const status = snapshot?.stoppedByUser ? 'idle' : (snapshot?.status ?? 'idle')
   const { afterTurn, statusText } = footerStatus(props)
   const agentLabel = snapshot?.info.agentName ?? snapshot?.info.profileLabel ?? t('sidebar.agent')
   const launches = props.childLaunches ?? NO_LAUNCHES
@@ -470,6 +471,7 @@ function agentStatusText(snapshot: AgentSnapshot | null, waiting?: AttentionDeta
   if (snapshot?.unreachable || snapshot?.retry?.at !== undefined) {
     return i18next.t('sidebar.status.retrying')
   }
+  if (snapshot?.stoppedByUser) return i18next.t('sidebar.status.idle')
   return i18next.t(`sidebar.status.${snapshot?.status ?? 'idle'}`)
 }
 
