@@ -267,6 +267,16 @@ describe('SettingsDialog — recherche (fiche 051)', () => {
 })
 
 describe('SettingsDialog — pages d’agent (fiches 054, 136)', () => {
+  it('connexion demandée par une conversation de l’agent : « Connexion requise », pas « Installé »', () => {
+    const profiles = settings.profiles.map((p) =>
+      p.id === 'bob' ? { ...p, signInNeeded: true as const } : p
+    )
+    render(<SettingsDialog {...dialogProps('agents')} settings={{ ...settings, profiles }} />)
+    const [bob] = screen.getAllByTestId('settings-agent')
+    expect(bob?.textContent).toContain('Connexion requise · 2.0.6')
+    expect(bob?.querySelector('.status-dot.needs-action')).toBeTruthy()
+  })
+
   it('une ligne par agent installé ; sa page dit ce qu’il annonce et ce qui lui est propre', () => {
     render(<Harness initial="agents" />)
     const [bob, ...others] = screen.getAllByTestId('settings-agent')
@@ -275,7 +285,7 @@ describe('SettingsDialog — pages d’agent (fiches 054, 136)', () => {
     expect(screen.getByTestId('settings-agents-missing').textContent).toContain(
       'OpenCode (Commande «\u00a0opencode\u00a0» introuvable.)'
     )
-    expect(bob?.textContent).toContain('Prêt · 2.0.6')
+    expect(bob?.textContent).toContain('Installé · 2.0.6')
     fireEvent.click(bob as HTMLElement)
     const page = screen.getByTestId('settings-agent-page')
     expect(page.textContent).toContain('bob acp')

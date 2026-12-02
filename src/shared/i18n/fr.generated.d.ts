@@ -1308,7 +1308,8 @@ export type FrResources = {
     readonly agents: {
       readonly agents: { readonly label: 'Agents' }
       readonly none: 'Aucun agent installé.'
-      readonly ready: 'Prêt'
+      readonly ready: 'Installé'
+      readonly signInNeeded: 'Connexion requise'
       readonly missing: 'Non installés : {{list}}.'
       readonly missingDiagnostics: 'Voir le Diagnostic'
       readonly capabilities: {

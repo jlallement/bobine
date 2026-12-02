@@ -1264,7 +1264,8 @@
         "label": "Agents"
       },
       "none": "No agent installed.",
-      "ready": "Ready",
+      "ready": "Installed",
+      "signInNeeded": "Sign-in required",
       "missing": "Not installed: {{list}}.",
       "missingDiagnostics": "See Diagnostics",
       "capabilities": {

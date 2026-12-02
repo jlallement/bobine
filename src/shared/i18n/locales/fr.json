@@ -1338,7 +1338,8 @@
         "label": "Agents"
       },
       "none": "Aucun agent installé.",
-      "ready": "Prêt",
+      "ready": "Installé",
+      "signInNeeded": "Connexion requise",
       "missing": "Non installés : {{list}}.",
       "missingDiagnostics": "Voir le Diagnostic",
       "capabilities": {

@@ -13,7 +13,10 @@ export function AgentAvatar({ label }: { label: string }) {
   )
 }
 
-/** État d'un agent installé : prêt, avec sa version s'il l'a déjà annoncée. */
+/**
+ * État d'un agent installé, avec sa version s'il l'a déjà annoncée : « Installé » (la commande est
+ * là ; la connexion se vérifie dans le Diagnostic), jamais « Prêt » sans le savoir (chasse 1.4).
+ */
 export function agentState(profile: ProfileSummary, ready: string): string {
   const version = profile.capabilities.announced?.version
   return version ? `${ready} · ${version}` : ready
@@ -25,7 +28,7 @@ export function agentState(profile: ProfileSummary, ready: string): string {
  */
 export const listedAgent = (profile: ProfileSummary) => profile.available || !!profile.custom
 
-/** Point et texte d'état d'un agent de la liste ou de sa page ; `suffix` suit l'état « Prêt ». */
+/** Point et texte d'état d'un agent de la liste ou de sa page ; `suffix` suit l'état. */
 export function AgentStatus({
   profile,
   suffix = ''
@@ -34,6 +37,14 @@ export function AgentStatus({
   suffix?: string
 }) {
   const { t } = useTranslation()
+  if (profile.available && profile.signInNeeded) {
+    return (
+      <>
+        <span className="status-dot needs-action" aria-hidden />
+        <span>{agentState(profile, t('settings.agents.signInNeeded')) + suffix}</span>
+      </>
+    )
+  }
   return profile.available ? (
     <>
       <span className="status-dot ready" aria-hidden />

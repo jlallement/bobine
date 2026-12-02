@@ -257,7 +257,18 @@ export class ConversationManager {
 
   /** Réglages globaux pour les menus, rapportés à la conversation active. */
   settingsView(): AgentSettingsView {
-    return settingsViewOf(this.get(this.activeId).record, this.settings, this.options)
+    const view = settingsViewOf(this.get(this.activeId).record, this.settings, this.options)
+    // L'état réel de la connexion : une conversation de l'agent qui la demande (chasse 1.4, n° 6).
+    const waiting = new Set(
+      [...this.conversations.values()]
+        .filter((c) => c.snapshot?.blocker?.kind === 'auth')
+        .map((c) => c.record.profileId)
+    )
+    if (!waiting.size) return view
+    const profiles = view.profiles.map((p) =>
+      waiting.has(p.id) ? { ...p, signInNeeded: true as const } : p
+    )
+    return { ...view, profiles }
   }
 
   /** Où partirait une « Nouvelle conversation » : agent et dossier (fenêtre rapide, fiche 062). */
