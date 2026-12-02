@@ -461,31 +461,32 @@ describe('revue 318 : pas de gel du main (déni de service)', () => {
     expect(largeMs).toBeLessThan(MAX_MS)
   }
 
-  it('au-delà de 16 Ko : douteuse sans être analysée, citée bornée, en temps linéaire', () => {
-    const builders = [
-      repeated('a ', 'ssh h '),
-      repeated('-exec ', 'find . '),
-      repeated('{', 'echo '),
-      repeated('$((')
-    ]
-    for (const build of builders) {
+  // Une mesure de croissance par essai (chasse 1.4) : plusieurs à la suite dans un même essai
+  // additionnaient leur temps écoulé, qui s'étire sous la charge (7,5 s sur 15 à une charge de
+  // 61), alors que la vérification elle-même se fait en temps processeur. Mêmes vérifications.
+  it.each([
+    ['ssh et mots', repeated('a ', 'ssh h ')],
+    ['find -exec', repeated('-exec ', 'find . ')],
+    ['accolades', repeated('{', 'echo ')],
+    ['$((', repeated('$((')]
+  ])(
+    'au-delà de 16 Ko (%s) : douteuse sans être analysée, citée bornée, en temps linéaire',
+    (_name, build) => {
       const verdict = commandRuleVerdict(build(40_000), lists, '/w')
       expect(verdict?.kind).toBe('unsure')
       expect(verdict?.part.length).toBeLessThanOrEqual(160)
       expectLinear(build, [20_000, 80_000])
     }
-  })
+  )
 
-  it('juste sous la borne, les cas qui étaient lents restent linéaires', () => {
-    for (const build of [
-      repeated('a ', 'ssh h '),
-      repeated('a ', 'pnpm exec '),
-      repeated('-exec ', 'find . '),
-      repeated('{', 'echo ')
-    ]) {
-      expect(build(MAX_COMMAND_LENGTH).length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
-      expectLinear(build)
-    }
+  it.each([
+    ['ssh et mots', repeated('a ', 'ssh h ')],
+    ['pnpm exec', repeated('a ', 'pnpm exec ')],
+    ['find -exec', repeated('-exec ', 'find . ')],
+    ['accolades', repeated('{', 'echo ')]
+  ])('juste sous la borne (%s), un cas qui était lent reste linéaire', (_name, build) => {
+    expect(build(MAX_COMMAND_LENGTH).length).toBeLessThanOrEqual(MAX_COMMAND_LENGTH)
+    expectLinear(build)
   })
 
   it('`find -exec` imbriqué au-delà de MAX_DEPTH : douteux, sans débordement de pile', () => {
