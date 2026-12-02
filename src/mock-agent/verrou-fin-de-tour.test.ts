@@ -6,7 +6,7 @@ import { methods } from '../shared/acp-sdk.mts'
 import { agentText, initialize, playTurn, withMockAgent } from './testing.mts'
 import { scenarios } from './scenarios.mts'
 import { TurnCancelled } from './scenario.mts'
-import { heldTurnsFile, waitWhileLocked } from './verrou-fin-de-tour.mts'
+import { heldTurnsFile, waitWhileLocked, whenUnlocked } from './verrou-fin-de-tour.mts'
 
 const CWD = '/tmp/projet'
 const dirs: string[] = []
@@ -127,5 +127,25 @@ describe('verrou de fin de tour (fiche 223)', () => {
     )
     expect(turn.stopReason).toBe('cancelled')
     expect(existsSync(lock)).toBe(true)
+  })
+})
+
+describe('verrou des coûts tardifs (`--cout-bob-verrou`, fiche 322)', () => {
+  it('sans verrou : écrit tout de suite', () => {
+    const write = vi.fn()
+    whenUnlocked(lockPath(false), write)
+    expect(write).toHaveBeenCalledTimes(1)
+  })
+
+  it('verrou posé : rien avant son retrait, puis tout, dans l’ordre d’arrivée', async () => {
+    const lock = lockPath(true)
+    const written: number[] = []
+    whenUnlocked(lock, () => written.push(1), 5)
+    whenUnlocked(lock, () => written.push(2), 5)
+    // Une dizaine de relectures du verrou (toutes les 5 ms) : toujours rien d'écrit.
+    await sleep(50)
+    expect(written).toEqual([])
+    rmSync(lock)
+    await vi.waitFor(() => expect(written).toEqual([1, 2]))
   })
 })

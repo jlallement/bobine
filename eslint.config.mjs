@@ -143,6 +143,25 @@ export default tseslint.config(
           ]
         }
       ],
+      // Code de navigateur : pas de `process`. Ses essais tournent en `vmThreads` (fiche 322), où
+      // `process` (variables d'environnement, écouteurs) est partagé entre les fichiers d'un même
+      // worker : un essai qui y toucherait fuirait dans le suivant.
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'process',
+          message:
+            'Pas de process dans le renderer : code de navigateur, et process est partagé entre fichiers d’essai en vmThreads (fiche 322).'
+        }
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['globalThis', 'window', 'self'].map((object) => ({
+          object,
+          property: 'process',
+          message: 'Pas de process dans le renderer (fiche 322, voir no-restricted-globals).'
+        }))
+      ],
       // Types du SDK seulement : aucun code du SDK dans le renderer (il ne parle pas ACP).
       '@typescript-eslint/no-restricted-imports': [
         'error',
