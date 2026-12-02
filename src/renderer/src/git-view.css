@@ -187,8 +187,8 @@
   background: var(--surface-2);
 }
 .git-row:has(.changes-check:focus-visible) {
+  /* L'anneau `--focus-ring` est sur la case (fiche 321) ; la ligne se signale par son fond. */
   background: var(--surface-2);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 .git-chevron {
   width: 16px;
@@ -584,7 +584,9 @@
 
 /* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
 .git-compose:focus-within .git-subject {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
+  /* Un seul anneau (revue C, M), celui de tous les contrôles (`--focus-ring`, fiche 321). */
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
   border-radius: var(--radius-xs);
 }
 /* « Ouvrir » et « Finder » en tête du diff déplié (revue C, 5). */
@@ -666,10 +668,6 @@
 .git-reason code,
 .git-push code {
   font-size: 0.95em;
-}
-/* M : un seul anneau de focus dans le champ du message (l'ombre). */
-.git-subject:focus-visible {
-  outline: none;
 }
 /* N : souligné sous le texte seulement ; l'icône du nuage sur la première ligne. */
 .git-copy {

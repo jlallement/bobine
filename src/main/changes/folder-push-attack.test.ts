@@ -14,9 +14,10 @@ import { runCommand } from '../simulator/run'
 import { FolderPush } from './folder-push'
 
 const made: string[] = []
+// Une centaine de dépôts jetables : sous charge (`verify` complet), plus de 10 s à effacer.
 afterAll(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
+}, 60_000)
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'v5-home-')))
 made.push(home)
 const ENV = {
