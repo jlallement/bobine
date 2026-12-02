@@ -249,6 +249,16 @@ function pendingSetup(first: AgentSnapshot | null, draftKey: string | null = 'no
 const withStatus = (status: AgentSnapshot['status']): AgentSnapshot => ({ ...snapshot, status })
 
 describe('Composer : envoi pendant le démarrage d’un nouveau fil (fiche 272)', () => {
+  it('réglages de la session grisés au démarrage : ils disent pourquoi (relecture I6)', () => {
+    const t = pendingSetup(null)
+    const reason = () => screen.getByTestId('session-settings').getAttribute('aria-description')
+    expect(reason()).toBe(i18next.t('composer.startingReason'))
+    t.become(withStatus('starting'))
+    expect(reason()).toBe(i18next.t('composer.startingReason'))
+    t.become(withStatus('ready'))
+    expect(reason()).toBeNull()
+  })
+
   it('Entrée pendant le démarrage : le texte reste, puis part une seule fois quand l’agent est prêt', () => {
     const t = pendingSetup(null)
     t.type('Premier message')

@@ -400,7 +400,7 @@ describe('reduceTranscript', () => {
     })
     // Une seule phrase vraie (revue UI) : c'est vous qui avez arrêté.
     expect(items[0]?.kind === 'notice' && noticeText(items[0])).toBe(
-      'Vous avez arrêté la réponse\u00a0; l’agent ne répondait plus à «\u00a0Stop\u00a0», Bobine l’a arrêté.'
+      'Vous avez arrêté la réponse\u00a0; l’agent ne répondait plus à «\u00a0Arrêter\u00a0», Bobine l’a arrêté.'
     )
   })
 

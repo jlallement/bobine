@@ -15,7 +15,12 @@ import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { ComposerFocus, ItemText, ModeChip, SessionSettingsMenu, Tip } from '../common/Menus'
 import { AgentMenu } from './AgentMenu'
 import { ModelChip } from '../common/ModelMenu'
-import { ChipPlaceholder, useRememberChipWidths, useReservedWidths } from './chip-slots'
+import {
+  ChipPlaceholder,
+  StartingSettingsButton,
+  useRememberChipWidths,
+  useReservedWidths
+} from './chip-slots'
 import { AttachButton } from './AttachButton'
 import { UsageMeter } from './UsageMeter'
 import { foldText, useBarFold } from './useBarFold'
@@ -93,7 +98,8 @@ export function ComposerBar(props: Props) {
       : t('composer.send.now')
   const [bar, fold] = useBarFold()
   // Agent qui démarre (ou pas encore d'état) : la place de ses puces est gardée (fiche 185, F11).
-  const reserved = useReservedWidths(props.profileId, props.pending || status === 'starting')
+  const starting = props.pending || status === 'starting'
+  const reserved = useReservedWidths(props.profileId, starting)
   useRememberChipWidths(
     bar,
     props.profileId,
@@ -102,21 +108,26 @@ export function ComposerBar(props: Props) {
   )
   // Réglages de la session : leur bouton, ou (saisie étroite, fiche 276) un sous-menu de 📎. Le
   // bouton reste dans la page, caché par le CSS, pour que la mesure du repli le voie.
-  const sessionSettings = (asSub: boolean) => (
-    <SessionSettingsMenu
-      controls={props.controls}
-      agentLabel={agentLabel}
-      disabled={status !== 'ready'}
-      onSetControl={props.onSetControl}
-      {...(props.onLoadRules ? { onLoadRules: props.onLoadRules } : {})}
-      {...(props.onOpenRule ? { onOpenRule: props.onOpenRule } : {})}
-      {...(props.onLoadMcp ? { onLoadMcp: props.onLoadMcp } : {})}
-      {...(props.onLoadAppTools ? { onLoadAppTools: props.onLoadAppTools } : {})}
-      {...(props.onOpenMcpSettings ? { onOpenMcpSettings: props.onOpenMcpSettings } : {})}
-      onRestartAgent={props.onRestart}
-      asSub={asSub}
-    />
-  )
+  // Grisé pendant le démarrage, avec sa raison (relecture I6).
+  const startingReason = t('composer.startingReason')
+  const sessionSettings = (asSub: boolean) =>
+    starting && !asSub ? (
+      <StartingSettingsButton label={t('sessionSettings.label')} reason={startingReason} />
+    ) : (
+      <SessionSettingsMenu
+        controls={props.controls}
+        agentLabel={agentLabel}
+        disabled={status !== 'ready'}
+        onSetControl={props.onSetControl}
+        {...(props.onLoadRules ? { onLoadRules: props.onLoadRules } : {})}
+        {...(props.onOpenRule ? { onOpenRule: props.onOpenRule } : {})}
+        {...(props.onLoadMcp ? { onLoadMcp: props.onLoadMcp } : {})}
+        {...(props.onLoadAppTools ? { onLoadAppTools: props.onLoadAppTools } : {})}
+        {...(props.onOpenMcpSettings ? { onOpenMcpSettings: props.onOpenMcpSettings } : {})}
+        onRestartAgent={props.onRestart}
+        asSub={asSub}
+      />
+    )
   return (
     <ComposerFocus.Provider value={props.onFocusInput}>
       <div
@@ -177,7 +188,7 @@ export function ComposerBar(props: Props) {
             onSetControl={props.onSetControl}
           />
         ) : (
-          <ChipPlaceholder width={reserved.mode} text={reserved.modeText} />
+          <ChipPlaceholder width={reserved.mode} text={reserved.modeText} reason={startingReason} />
         )}
         <span className="session-settings-slot">{sessionSettings(false)}</span>
         <span className="grow" />
@@ -203,6 +214,7 @@ export function ComposerBar(props: Props) {
               width={reserved.model}
               text={reserved.modelText}
               fallback={t('sidebar.status.starting')}
+              reason={startingReason}
             />
           )}
           {settings && (

@@ -83,11 +83,13 @@ export async function branchSuite(scheme) {
           await new Promise((r) => setTimeout(r, 300))
           const origin = await ui.ev(`(() => {
             const o = ${ui.$('title-branch-origin')}
-            const hidden = o.hasAttribute('data-hidden')
-            o.removeAttribute('data-hidden')
+            // Ce qui se voit, quelle que soit la règle qui cache (attribut, CSS).
+            const hidden = getComputedStyle(o).display === 'none'
+            // Remise de force à sa place, pour la mesurer.
+            o.style.setProperty('display', 'inline-block', 'important')
             const width = o.getBoundingClientRect().width
             const natural = o.scrollWidth
-            if (hidden) o.setAttribute('data-hidden', '')
+            o.style.removeProperty('display')
             return { hidden, width: Math.round(width), natural, honest: hidden === width + 0.5 < Math.min(natural, 120) }
           })()`)
           check(

@@ -1,4 +1,6 @@
+import { SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useMemo, type RefObject } from 'react'
+import { Tip } from '../common/Menus'
 
 /**
  * Place des puces de mode et de modèle (fiche 185, F11 / idée P6). Elles n'arrivent qu'une fois
@@ -68,22 +70,65 @@ export function useRememberChipWidths(
 export function ChipPlaceholder({
   width,
   text,
-  fallback
+  fallback,
+  reason
 }: {
   width: number | undefined
   text?: string | undefined
   fallback?: string
+  /** Pourquoi elle est grisée (relecture I6) : infobulle et description, atteinte au clavier. */
+  reason?: string
 }) {
   if (!width) return null
   const shown = text ?? fallback
+  const className = `chip-placeholder${shown ? ' with-text' : ''}`
+  if (!reason) {
+    return (
+      <span
+        className={className}
+        style={{ width }}
+        aria-hidden="true"
+        data-testid="chip-placeholder"
+      >
+        {shown}
+      </span>
+    )
+  }
   return (
-    <span
-      className={`chip-placeholder${shown ? ' with-text' : ''}`}
-      style={{ width }}
-      aria-hidden="true"
-      data-testid="chip-placeholder"
-    >
-      {shown}
-    </span>
+    <Tip label={reason}>
+      <button
+        type="button"
+        className={className}
+        style={{ width }}
+        aria-disabled
+        aria-description={reason}
+        data-reason={reason}
+        data-testid="chip-placeholder"
+      >
+        {shown}
+      </button>
+    </Tip>
+  )
+}
+
+/**
+ * Bouton des réglages de la session pendant le démarrage (relecture I6) : grisé, il dit pourquoi
+ * (infobulle, description) au lieu d'un bouton `disabled` muet ; aucun menu ne s'ouvre.
+ */
+export function StartingSettingsButton({ label, reason }: { label: string; reason: string }) {
+  return (
+    <Tip label={reason}>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={label}
+        aria-disabled
+        aria-description={reason}
+        data-reason={reason}
+        data-testid="session-settings"
+      >
+        <SlidersHorizontal size={17} />
+      </button>
+    </Tip>
   )
 }

@@ -169,7 +169,7 @@
       "maxTokens": "Réponse tronquée : limite de tokens atteinte.",
       "maxTurnRequests": "Arrêt : nombre maximal d’étapes atteint.",
       "error": "L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.",
-      "stoppedUnresponsive": "Vous avez arrêté la réponse ; l’agent ne répondait plus à « Stop », Bobine l’a arrêté.",
+      "stoppedUnresponsive": "Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.",
       "errorQuota": "Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.",
       "retry": "Réessayer",
       "exited": "L’agent s’est arrêté.",
@@ -195,6 +195,7 @@
       "underSecond": "< 1 s",
       "seconds": "{{seconds}} s",
       "minutes": "{{minutes}} min {{seconds}} s",
+      "minutesOnly": "{{minutes}} min",
       "hours": "{{hours}} h {{minutes}} min",
       "title": "Durée du tour : {{duration}}"
     }
@@ -282,6 +283,7 @@
       "chooseModel": "Choisir d’abord un modèle (Entrée)"
     },
     "failedToStart": "L’agent n’a pas pu démarrer.",
+    "startingReason": "L’agent démarre : ce réglage se choisit dès qu’il est prêt.",
     "restart": "Relancer",
     "pasted": {
       "size_one": "{{count}} ligne, {{chars}} caractères",
@@ -3738,7 +3740,7 @@
     "licenseAtPrompt": "{{name}} demande d’accepter sa licence : renvoyez votre message, puis acceptez-la dans le formulaire qui s’affiche.",
     "workspaceMissing": "Dossier de travail introuvable : {{folder}}",
     "exit": {
-      "unresponsive": "L’agent ne répondait plus à « Stop » : il a été arrêté.",
+      "unresponsive": "L’agent ne répondait plus à « Arrêter » : il a été arrêté.",
       "ended": "processus terminé ({{status}})",
       "code": "code {{code}}",
       "killed": "arrêt forcé par le système ou un autre programme (SIGKILL)",

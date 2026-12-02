@@ -145,7 +145,7 @@
       "maxTurnRequests": "Stopped: maximum number of steps reached.",
       "error": "The agent returned an error: “{{message}}”. Try again; if it comes back, the log (Settings › Diagnostics) says more.",
       "stoppedUnresponsive": "You stopped the response; the agent no longer responded to “Stop”, so Bobine stopped it.",
-      "errorQuota": "Budget or quota used up at the model provider: “{{message}}”. Top it up, or pick another model, then send your message again.",
+      "errorQuota": "Budget or quota used up at the model provider: “{{message}}”. Top it up, or choose another model, then send your message again.",
       "retry": "Try again",
       "exited": "The agent stopped.",
       "exitedDetail": "The agent stopped. {{detail}}",
@@ -170,6 +170,7 @@
       "underSecond": "< 1s",
       "seconds": "{{seconds}}s",
       "minutes": "{{minutes}}m {{seconds}}s",
+      "minutesOnly": "{{minutes}}m",
       "hours": "{{hours}}h {{minutes}}m",
       "title": "Turn duration: {{duration}}"
     }
@@ -254,6 +255,7 @@
       "chooseModel": "Choose a model first (Return)"
     },
     "failedToStart": "The agent couldn’t start.",
+    "startingReason": "The agent is starting: you can change this once it is ready.",
     "restart": "Restart",
     "pasted": {
       "size_one": "{{count}} line, {{chars}} characters",
