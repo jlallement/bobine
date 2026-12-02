@@ -414,12 +414,13 @@ async function planModeVisible(scheme) {
         )
         await ui.shot('composer-11-plan-conversation')
 
-        // Fenêtre étroite : la puce repliée en icône garde la couleur.
+        // Fenêtre étroite : la puce garde la couleur du Plan, avec son nom tant que le modèle et
+        // l'agent peuvent céder (chasse 1.4, n° 9), sinon en icône.
         await ui.viewport(640)
         state = await look()
         check(
-          state.chip && !state.chipLabel && state.chipFilled && state.chipText,
-          'fenêtre étroite : la puce repliée en icône garde la couleur du Plan'
+          state.chip && state.chipFilled && state.chipText,
+          `fenêtre étroite : la puce garde la couleur du Plan (${state.chipLabel ? 'avec son nom' : 'en icône'})`
         )
         await ui.shot('composer-12-plan-640')
         await ui.viewport()
