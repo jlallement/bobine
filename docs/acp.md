@@ -104,6 +104,20 @@ par un outil qui rend son résultat à sa fin (`spawn_subagent`, « Running suba
 profil (`subagentStream` absent), et Bob n'a pas été vu parler hors de tout tour. Sans ces signaux, rien ne change pour lui ; s'il parlait un jour hors tour, la
 conversation serait « en cours » le temps qu'il écrive, puis 5 s, comme pour tout agent.
 
+**Modèle courant absent des options** (fiche 314, 2026-12-01) : un réglage `select` de catégorie
+`model` dont la `currentValue` (au `session/new`, `session/load`, après `config_option_update` ou
+dans la réponse à `session/set_config_option`) n'est pas dans ses `options` est marqué « à choisir »
+(`currentMissing`) : avis une fois par valeur, retiré dès qu'un modèle proposé est en place (choix,
+ou `config_option_update` de l'agent), aucun `session/prompt` avant un choix (la file attend, puis
+repart d'elle-même), aucun choix automatique. Seul le premier réglage `model` compte, et une liste
+vide ne bloque rien. Cas vu au travail avec OpenCode configuré sans ses modèles gratuits et un seul
+fournisseur interne (`gpt-5.6` pris au `session/new`), sans trace ; scénarios factices
+`modele-courant-absent` et `modele-courant-absent-apres-maj`. Bob n'annonce pas de réglage de
+modèle : rien ne change pour lui. L'essai de l'accueil suit la même règle, et y reconnaît le refus
+de modèle au tour déclaré par le profil (`modelRefusedAtTurn`). Journal Détaillé : modèle courant
+et nombre d'options sur ces réponses et notifications ; l'agent de courte durée (essai, liste des
+sessions) écrit aussi dans `agents.log`.
+
 **SDK ACP 2.4** (fiche 181, 2026-11-06) : Bobine importe `@agentclientprotocol/sdk/unstable`
 (protocole v1 complet, instable compris) par un seul module, `src/shared/acp-sdk.mts`
 (ADR-0038). Sur le fil, rien ne change pour Bob : `pnpm bob-probe` (0 bobcoin) rend des réponses

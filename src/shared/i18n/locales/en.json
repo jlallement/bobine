@@ -245,7 +245,8 @@
     "stop": "Stop (Esc)",
     "send": {
       "queued": "Send when the response ends (Return)",
-      "now": "Send (Return)"
+      "now": "Send (Return)",
+      "chooseModel": "Choose a model first (Return)"
     },
     "failedToStart": "The agent couldn’t start.",
     "restart": "Restart",
@@ -637,6 +638,8 @@
   },
   "queued": {
     "interrupted": "Response interrupted: messages queued",
+    "waitingForModel": "Waiting for a model: choose one, and these messages will be sent.",
+    "chooseModelFirst": "Choose a model first: nothing would be sent, the current reply goes on",
     "sendNowTip": "Interrupt and send now",
     "send": "Send",
     "sendNow": "Send now",
@@ -980,6 +983,8 @@
     "off": "Off",
     "modeTip": "{{name}}: {{value}} (Shift+Tab: next mode)",
     "modelTip": "{{name}}: {{value}}",
+    "modelToChoose": "Choose a model",
+    "modelToChooseTip": "{{value}} isn’t in the agent’s list: choose a model",
     "label": "Session settings",
     "none": "This agent exposes no settings.",
     "mcp": {
@@ -3393,6 +3398,8 @@
     "authExpired": "{{agent}} didn’t answer: sign-in expired.",
     "modelAuthRefused": "The {{model}} model didn’t answer: {{agent}} isn’t signed in to its provider.",
     "modelUnavailable": "The {{model}} model didn’t answer: {{agent}} says it isn’t available.",
+    "modelMissing": "{{agent}} picked the {{model}} model, which isn’t in its list of models. Choose a model: no message is sent until then.",
+    "modelToChoose": "Choose a model first: {{model}} isn’t in the agent’s list.",
     "licenseAtPrompt": "{{name}} asks you to accept its license: send your message again, then accept it in the form that appears.",
     "workspaceMissing": "Working folder not found: {{folder}}",
     "exit": {
@@ -5350,6 +5357,12 @@
       "title": "Does {{agent}} reply?",
       "subtitle": "A very short test message, to check that everything works end to end.",
       "toSend": "Message to send:",
+      "outside": "The test runs in an empty folder, outside your project: the agent sees none of your files.",
+      "modelMissingTitle": "{{agent}} picked a model that isn’t in its list",
+      "modelMissingText": "The {{model}} model isn’t among those {{agent}} offers: the trial sent nothing. Choose a model and the trial runs again with it.",
+      "modelMissingRequested": "The one from your conversations, {{requested}}, couldn’t be used for the trial either.",
+      "chooseModel": "Choose a model",
+      "modelMissingLater": "Skip the trial, then choose a model in the conversation: nothing is sent until then.",
       "model": "Model: {{model}}",
       "send": "Send the test message",
       "waiting": "Waiting for the reply…",

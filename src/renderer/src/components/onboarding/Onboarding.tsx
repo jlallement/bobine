@@ -1,13 +1,19 @@
-import { ArrowRight, Folder, FolderOpen, Sparkles } from 'lucide-react'
+import { ArrowRight, Cpu, Folder, FolderOpen, Sparkles, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentConfigureRequest, ProfileSummary } from '@shared/agent'
+import type {
+  AgentConfigureRequest,
+  ControlValue,
+  ProfileSummary,
+  SessionControl
+} from '@shared/agent'
 import { PROBE_PROMPT, REPLY_TIMEOUT_SECONDS, type AgentReadiness } from '@shared/onboarding'
 import { numberFormat } from '@shared/i18n/format'
 import { ipcErrorText } from '../../ipc-errors'
 import { CodeText } from '../common/CodeText'
 import { SpoolMark } from '../common/SpoolMark'
 import { BlockerPanel } from '../composer/BlockerPanel'
+import { ModelPickButton } from '../common/ModelMenu'
 import { ActionLine, Alert, ReadinessError, Stepper, Waiting } from './OnboardingParts'
 import type { OnboardingController, OnboardingStep } from './useOnboarding'
 
@@ -19,6 +25,12 @@ interface Props {
   workspace: string
   /** Panneau de droite sur le terminal de la conversation. */
   onShowTerminal: () => void
+  /**
+   * Modèle de la conversation de l'accueil (fiche 314) : choisi depuis l'essai quand celui de
+   * l'agent est absent de sa liste ou refusé ; l'essai repart avec lui.
+   */
+  modelControl?: SessionControl | undefined
+  onSetControl?: (id: string, value: ControlValue) => Promise<unknown> | undefined
 }
 
 /**
@@ -288,9 +300,25 @@ function AgentStep(props: {
 
 type StepProps = Props & { label: string; profileId: string; onOtherAgent: () => void }
 
+/**
+ * Modèle choisi depuis l'essai (fiche 314) : posé sur la conversation de l'accueil, puis l'essai
+ * repart (il prend le modèle de la conversation, fiche 245).
+ */
+function pickModel(props: StepProps, level: 'connect' | 'reply') {
+  const { onSetControl } = props
+  if (!onSetControl) return undefined
+  // Choix refusé (conversation pas prête, délai) : l'erreur est dite, l'essai ne repart pas.
+  return (id: string, value: ControlValue) =>
+    void Promise.resolve(onSetControl(id, value)).then(
+      () => props.onboarding.start(props.profileId, level),
+      (failure: unknown) => props.onboarding.setError(ipcErrorText(failure))
+    )
+}
+
 /** Carte de connexion (fiche 022), ses actions passant par l'essai plutôt que par une conversation. */
 function Blocker(props: StepProps & { result: AgentReadiness; level: 'connect' | 'reply' }) {
   const { onboarding, profileId, level } = props
+  const onPickModel = pickModel(props, level)
   if (
     props.result.state !== 'auth' &&
     props.result.state !== 'license' &&
@@ -322,7 +350,56 @@ function Blocker(props: StepProps & { result: AgentReadiness; level: 'connect' |
       onTrustForSession={() => {}}
       onOpenTerminal={props.onShowTerminal}
       onChooseWorkspace={() => {}}
+      // Modèle refusé au tour (fiche 259, 314) : « Choisir un autre modèle », puis l'essai repart.
+      {...(props.modelControl && onPickModel
+        ? { modelControl: props.modelControl, onSetControl: onPickModel }
+        : {})}
     />
+  )
+}
+
+/**
+ * Modèle de la session d'essai absent de la liste de l'agent (fiche 314) : rien n'a été envoyé. Un
+ * modèle de la conversation de l'accueil à choisir, s'il y en a, puis l'essai repart.
+ */
+function ModelMissing(
+  props: StepProps & { result: Extract<AgentReadiness, { state: 'model-missing' }> }
+) {
+  const { t } = useTranslation()
+  const { result, label } = props
+  const onPick = pickModel(props, 'reply')
+  const control = props.modelControl
+  const choices = control?.options.filter((o) => o.value !== result.model)
+  return (
+    <Alert
+      tone="warn"
+      icon={<TriangleAlert size={16} />}
+      title={t('onboarding.trial.modelMissingTitle', { agent: label })}
+      testId="onboarding-model-missing"
+    >
+      <p className="onboarding-text">
+        {t('onboarding.trial.modelMissingText', { model: result.model, agent: label })}
+      </p>
+      {result.requested && (
+        <p className="onboarding-text small">
+          {t('onboarding.trial.modelMissingRequested', { requested: result.requested })}
+        </p>
+      )}
+      {control && onPick && choices && choices.length > 0 ? (
+        <div className="onboarding-actions">
+          <ModelPickButton
+            control={{ ...control, options: choices }}
+            className="btn primary"
+            testId="onboarding-choose-model"
+            onPick={(value) => onPick(control.id, value)}
+          >
+            <Cpu size={15} /> {t('onboarding.trial.chooseModel')}
+          </ModelPickButton>
+        </div>
+      ) : (
+        <p className="onboarding-text small muted">{t('onboarding.trial.modelMissingLater')}</p>
+      )}
+    </Alert>
   )
 }
 
@@ -549,6 +626,13 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
                 </>
               }
             />
+            {/* Hors du projet (fiche 314) : la session d'essai a son dossier vide, jetable. */}
+            <p
+              className="onboarding-trial-outside small muted"
+              data-testid="onboarding-trial-outside"
+            >
+              {t('onboarding.trial.outside')}
+            </p>
           </div>
           <div className="onboarding-actions">
             <span className="grow" />
@@ -617,6 +701,8 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
       <>
         {blocker ? (
           <Blocker {...props} result={result} level="reply" />
+        ) : result.state === 'model-missing' ? (
+          <ModelMissing {...props} result={result} />
         ) : result.state === 'cancelled' ? (
           <Alert
             tone="neutral"
@@ -629,7 +715,7 @@ function TrialStep(props: StepProps & { model: string | undefined }) {
         <Actions
           onOtherAgent={props.onOtherAgent}
           onSkip={skip}
-          {...(blocker ? {} : { onRetry: send })}
+          {...(blocker || result.state === 'model-missing' ? {} : { onRetry: send })}
         />
       </>
     )

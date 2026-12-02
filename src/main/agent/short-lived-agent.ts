@@ -2,9 +2,10 @@
  * Agent lancé pour l'occasion (fiches 055, 091, 188) : démarré, initialisé, utilisé, puis arrêté
  * quoi qu'il arrive — réponse, erreur, délai dépassé, annulation ou mort du processus. Sert à lire
  * ou supprimer des sessions sans en ouvrir (`session-list.ts`) et aux essais du premier lancement
- * (`onboarding/agent-readiness.ts`). Rien de propre à un agent : tout vient du profil.
+ * (`onboarding/agent-readiness.ts`). Rien de propre à un agent : tout vient du profil. Ses échanges
+ * ACP et sa sortie d'erreur vont dans `agents.log` comme ceux d'une conversation (fiche 314), au
+ * niveau Détaillé, sous la portée « profil · usage ».
  */
-import { Readable, Writable } from 'node:stream'
 import {
   client,
   methods,
@@ -13,7 +14,9 @@ import {
   type InitializeResponse
 } from '../../shared/acp-sdk.mts'
 import type { EnvChanges } from '../agent-config/api-keys'
-import { spawnAgent } from './agent-process'
+import { agentLog, type LogScope } from '../log'
+import { formatDuration } from './acp-log'
+import { recordAgent, spawnAgent } from './agent-process'
 import { killTree, race, spawnError } from './process-utils'
 import type { AgentProfile } from './profiles'
 import { t } from 'i18next'
@@ -37,6 +40,8 @@ export interface ShortLivedOptions {
   signal?: AbortSignal
   /** Reçoit l'arrêt immédiat de l'agent (fermeture de l'app : pas le temps d'attendre `use`). */
   onStop?: (stop: () => void) => void
+  /** À quoi sert ce lancement, dans `agents.log` (« essai », « sessions »…). */
+  purpose?: string
 }
 
 export interface Connected {
@@ -80,6 +85,23 @@ export async function withAgent<T>(
     ...(options.credentials ? { credentials: options.credentials } : {})
   })
   options.onStop?.(() => killTree(child))
+  const scope: LogScope = {
+    agent: options.purpose ? `${profile.id} · ${options.purpose}` : profile.id
+  }
+  const startedAt = Date.now()
+  agentLog.line(
+    scope,
+    `lancé : ${[profile.command, ...profile.args].join(' ')} dans ${options.cwd} (pid ${child.pid ?? '?'})`
+  )
+  // Échanges ACP et sortie d'erreur dans agents.log, comme une conversation (fiche 314).
+  const { toAgent, fromAgent } = recordAgent(child, {
+    scope,
+    ...(options.credentials ? { credentials: options.credentials } : {})
+  })
+  child.once('exit', (code, exitSignal) => {
+    const status = exitSignal ?? `code ${String(code)}`
+    agentLog.line(scope, `arrêté : ${status} après ${formatDuration(Date.now() - startedAt)}`)
+  })
   let stderr = ''
   child.stderr.on('data', (chunk: Buffer) => {
     stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_TAIL)
@@ -94,10 +116,7 @@ export async function withAgent<T>(
   failed.catch(() => {})
   const builder = client({ name: 'bobine' })
   const connection = (options.setup ? options.setup(builder) : builder).connect(
-    ndJsonStream(
-      Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
-      Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
-    )
+    ndJsonStream(toAgent, fromAgent)
   )
   try {
     const init = await race(

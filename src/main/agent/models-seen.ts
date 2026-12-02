@@ -5,6 +5,7 @@
  * de modèle (Bob) n'a rien de retenu.
  */
 import type { SessionControl } from '@shared/agent'
+import { modelControl } from '@shared/models'
 
 export interface ModelOption {
   value: string
@@ -24,10 +25,7 @@ export const MAX_RECENT_MODELS = 3
 /** Modèles retenus par agent, au plus (OpenCode en propose une quarantaine, fiche 092). */
 const MAX_MODELS = 200
 
-/** Réglage du modèle de la session : le premier `select` de catégorie `model`. */
-export function modelControl(controls: readonly SessionControl[]): SessionControl | undefined {
-  return controls.find((c) => c.category === 'model' && c.type === 'select')
-}
+export { modelControl }
 
 /**
  * Ce qu'il faut retenir après un instantané de l'agent : sa liste de modèles, les récents tels

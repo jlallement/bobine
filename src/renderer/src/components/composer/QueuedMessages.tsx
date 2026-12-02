@@ -8,20 +8,31 @@ interface Props {
   items: QueuedMessageView[]
   /** L'agent répond : « Envoyer maintenant » interrompt sa réponse. */
   busy: boolean
+  /**
+   * Modèle à choisir (fiche 314) : la file attend ce choix. « Envoyer » ouvre la liste des modèles
+   * quand elle le retient (`true`, agent prêt).
+   */
+  holdForModel?: () => boolean
   onSendNow: (id: string) => void
   onEdit: (id: string) => void
   onRemove: (id: string) => void
 }
 
 /** Messages écrits pendant une réponse, en attente de la fin du tour (fiche 020). */
-export function QueuedMessages({ items, busy, onSendNow, onEdit, onRemove }: Props) {
+export function QueuedMessages(props: Props) {
+  const { items, busy, onSendNow, onEdit, onRemove } = props
+  const waiting = props.holdForModel !== undefined
   const { t } = useTranslation()
   if (items.length === 0) return null
   return (
     <div className="queued" data-testid="queued">
       <div className="queued-head">
         <Clock size={12} />
-        {busy ? t('queued.willSend', { count: items.length }) : t('queued.interrupted')}
+        {props.holdForModel
+          ? t('queued.waitingForModel')
+          : busy
+            ? t('queued.willSend', { count: items.length })
+            : t('queued.interrupted')}
       </div>
       {items.map((item) => (
         <div key={item.id} className="queued-item" data-testid="queued-item">
@@ -45,12 +56,28 @@ export function QueuedMessages({ items, busy, onSendNow, onEdit, onRemove }: Pro
               {item.attachments.length}
             </span>
           )}
-          <Tip label={busy ? t('queued.sendNowTip') : t('queued.send')}>
+          <Tip
+            label={
+              waiting && busy
+                ? t('queued.chooseModelFirst')
+                : busy
+                  ? t('queued.sendNowTip')
+                  : t('queued.send')
+            }
+          >
             <button
               type="button"
               className="icon-button small"
-              aria-label={busy ? t('queued.sendNow') : t('queued.send')}
-              onClick={() => onSendNow(item.id)}
+              aria-label={
+                waiting && busy
+                  ? t('queued.chooseModelFirst')
+                  : busy
+                    ? t('queued.sendNow')
+                    : t('queued.send')
+              }
+              // Modèle à choisir pendant un tour (fiche 314) : rien ne partirait, le tour continue.
+              disabled={waiting && busy}
+              onClick={() => props.holdForModel?.() || onSendNow(item.id)}
               data-testid="queued-send-now"
             >
               <CornerDownLeft size={13} />

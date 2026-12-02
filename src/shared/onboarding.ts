@@ -86,6 +86,11 @@ export type AgentReadiness =
   | { state: 'timeout'; message: string }
   /** Le processus s'est arrêté seul : code ou signal, fin de sa sortie d'erreur. */
   | { state: 'crashed'; message: string; stderr?: string }
+  /**
+   * Modèle de la session d'essai absent des options que l'agent annonce (fiche 314) : aucun
+   * message envoyé. `requested` : modèle de la conversation qu'elle n'a pas pu prendre non plus.
+   */
+  | { state: 'model-missing'; model: string; requested?: string }
   /** Autre erreur de l'agent, telle quelle. */
   | { state: 'failed'; message: string }
   | { state: 'cancelled' }

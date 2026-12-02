@@ -1,0 +1,13 @@
+/* Modèle à choisir (fiche 314) : le modèle de l'agent n'est pas dans sa liste. */
+.chip.model-chip.to-choose {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+/* Envoi qui ouvrirait seulement la liste des modèles (fiche 314) : la teinte de la puce, jamais
+   celle d'un envoi, même texte tapé ou au survol (règles de `.send-button` dans styles.css). */
+.composer-bar .send-button.to-choose,
+.composer-bar .send-button.to-choose:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+}

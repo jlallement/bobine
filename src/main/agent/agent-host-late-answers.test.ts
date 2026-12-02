@@ -147,6 +147,28 @@ describe('réponse tardive pendant que le plafond retient la file (fiche 317, F7
   })
 })
 
+describe('réponse tardive quand le modèle est à choisir (fiche 314, revue finale)', () => {
+  it('attend dans la file, jamais perdue, puis part au choix du modèle', async () => {
+    const t = await withQuestion('modele-absent-question')
+    await t.host.prompt('Fais un script')
+    // Le tour a annoncé un modèle absent de la liste : rien ne part avant un choix.
+    t.answer('zsh')
+    await quiet()
+    expect(t.ends()).toHaveLength(1)
+    expect(t.host.snapshot().queued.map((m) => m.text)).toEqual([
+      'Réponse à ta question « Quel shell ? » : zsh'
+    ])
+    await t.host.setControl('model', 'interne/qwen3-32b')
+    await t.until(() => t.ends().length === 2 && t.host.snapshot().status === 'ready')
+    expect(users(t.items())).toEqual([
+      'Fais un script',
+      'Réponse à ta question « Quel shell ? » : zsh'
+    ])
+    expect(t.host.snapshot().queued).toEqual([])
+    t.stop()
+  })
+})
+
 const SHELL = 'Réponse à ta question « Quel shell veux-tu utiliser pour ton script hello ? » : zsh'
 
 describe('réponse tardive rendue à l’hôte suivant à « Relancer » (fiche 317, revue)', () => {

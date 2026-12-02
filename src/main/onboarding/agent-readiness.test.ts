@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { AUTH_REQUIRED_MESSAGE } from '../agent/opencode-contract'
+import { AUTH_REQUIRED_MESSAGE, MODEL_UNAVAILABLE } from '../agent/opencode-contract'
 import { EXPIRED_LOGIN_MESSAGE, INTERNAL_ERROR, UNTRUSTED_WORKSPACE } from '../agent/bob-contract'
 import {
   checkAgent,
@@ -20,6 +20,7 @@ import {
 import { bobDbCosts, readBobTaskCost } from '../agent/bob-costs'
 import { AgentExited } from '../agent/short-lived-agent'
 import { deleteEachSession } from '../agent/session-list'
+import { initLog, setVerbosity } from '../log'
 
 /** Chaque agent lancé par l'essai, pour vérifier qu'aucun ne reste derrière. */
 const spawned: ChildProcess[] = []
@@ -548,5 +549,88 @@ describe('issue d’une erreur', () => {
 
   it('erreur ordinaire : telle quelle', () => {
     expect(outcomeOf(new Error('boom'), '')).toEqual({ state: 'failed', message: 'boom' })
+  })
+})
+
+describe('modèle de la session absent ou refusé pendant l’essai (fiche 314)', () => {
+  const QWEN = { controlId: 'model', value: 'interne/qwen3-32b', name: 'Interne/Qwen3 32B' }
+
+  it('modèle de la session absent de ses options : aucun message, le modèle est nommé', async () => {
+    const turns: TrialTurn[] = []
+    const dir = store()
+    const result = await check(mock('modele-courant-absent', '--store', dir), {
+      onTrialTurn: (turn) => turns.push(turn)
+    })
+    expect(result).toEqual({ state: 'model-missing', model: 'openai/gpt-5.6' })
+    expect(turns).toEqual([])
+    expectSessionsRemoved(dir)
+    await expectStopped()
+  })
+
+  it('le modèle de la conversation est proposé : appliqué, le message part avec lui', async () => {
+    const result = await check(mock('modele-courant-absent'), { model: QWEN })
+    expect(result).toMatchObject({
+      state: 'ready',
+      reply: 'Réponse du modèle choisi.',
+      model: 'Interne/Qwen3 32B'
+    })
+  })
+
+  it('les deux modèles absents (conversation et session) : aucun message, les deux nommés', async () => {
+    const turns: TrialTurn[] = []
+    const result = await check(mock('modele-courant-absent'), {
+      model: { controlId: 'model', value: 'openai/gpt-5.5', name: 'OpenAI/GPT-5.5' },
+      onTrialTurn: (turn) => turns.push(turn)
+    })
+    expect(result).toEqual({
+      state: 'model-missing',
+      model: 'openai/gpt-5.6',
+      requested: 'OpenAI/GPT-5.5'
+    })
+    expect(turns).toEqual([])
+  })
+
+  it('« connecté ? » : rien n’est envoyé de toute façon, l’essai est prêt', async () => {
+    const result = await check(mock('modele-courant-absent'), { level: 'connect' })
+    expect(result).toMatchObject({ state: 'ready' })
+  })
+
+  it('modèle par défaut refusé au tour (`modelRefusedAtTurn`) : carte « Modèle refusé »', async () => {
+    const profile = { ...mock('modele-indisponible'), modelRefusedAtTurn: MODEL_UNAVAILABLE }
+    const result = await check(profile)
+    expect(result).toMatchObject({
+      state: 'auth',
+      blocker: {
+        kind: 'auth',
+        atTurn: true,
+        model: { id: 'factice-rapide', unavailable: true }
+      }
+    })
+  })
+
+  it('sans la règle du profil : échec ordinaire, comme avant', async () => {
+    const result = await check(mock('modele-indisponible'))
+    expect(result).toMatchObject({ state: 'failed' })
+  })
+})
+
+describe('journal de l’agent de courte durée (fiche 314)', () => {
+  afterEach(() => setVerbosity('normal'))
+
+  it('Détaillé : lancement, échanges ACP avec le modèle de la session, arrêt dans agents.log', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'journal-essai-'))
+    initLog(dir)
+    setVerbosity('detailed')
+    await check(mock('modele-courant-absent'))
+    await expectStopped()
+    await vi.waitFor(() =>
+      expect(readFileSync(join(dir, 'agents.log'), 'utf8')).toMatch(/arrêté : /)
+    )
+    const text = readFileSync(join(dir, 'agents.log'), 'utf8')
+    expect(text).toMatch(/\[— · mock · essai\] lancé : /)
+    expect(text).toMatch(
+      /← réponse #\d+ session\/new .* modèle openai\/gpt-5\.6 \(2 option\(s\), absent\)/
+    )
+    expect(text).not.toMatch(/session\/prompt/)
   })
 })
