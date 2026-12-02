@@ -55,6 +55,11 @@ interface Props {
   tab: PanelTab
   /** Onglets affichés, dans l'ordre (fiche 082) ; les autres sont dans le menu « + ». */
   tabs: PanelTab[]
+  /**
+   * Fil de la conversation pas encore arrivé (lancement, fiche 319) : la barre d'onglets attend,
+   * sans basculer d'« Session » en toutes lettres aux icônes quand les onglets arrivent avec le fil.
+   */
+  loading?: boolean
   /** Compte affiché après le nom d'un onglet (« 2 » modifications, « 3/5 » tâches). */
   counts?: Partial<Record<PanelTab, string>>
   width: number
@@ -128,6 +133,10 @@ function changesOpening(request: { view: ChangesView; seq: number; file?: DiffTa
   }
 }
 
+/** Barre d'onglets en attente du fil (fiche 319) : cachée, sans basculer. */
+const waiting = (loading: boolean | undefined) =>
+  loading ? { 'data-loading': true, 'aria-busy': true } : {}
+
 /**
  * Panneau latéral à onglets (fiche 029) : ce que l'agent fait avec les outils de l'app, à côté de
  * la conversation. Premier onglet : la session en un coup d'œil (fiche 166), puis la liste de
@@ -141,6 +150,7 @@ export function SidePanel({
   workspace,
   tab: wantedTab,
   tabs,
+  loading,
   counts,
   width,
   maxWidth,
@@ -275,6 +285,7 @@ export function SidePanel({
           role="tablist"
           ref={tabList}
           onKeyDown={moveTabFocus}
+          {...waiting(loading)}
         >
           {tabs.map((id) => {
             const Icon = (id === 'files' && filesTab.icon) || PANEL_ICONS[id]

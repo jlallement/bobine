@@ -12,6 +12,12 @@ What changes for you, version by version. Shown in Settings › What’s new.
   “/” and “@” menus. On macOS, with auto-play of animated images turned off, a GIF in the
   conversation stays still until you open it larger.
 
+### New
+
+- **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
+  even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
+  folder is gone, Bobine opens on the home screen and says so.
+
 ### Fixes
 
 - Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
@@ -766,6 +772,7 @@ The essentials:
 - Conversation opened side by side: the file search after `@` completes even while that
   conversation is writing its answer.
 - Quitting Bobine is faster: only the conversations that changed are written to disk again.
+
 ### New
 
 - macOS 15 Sequoia or later is now required: it is the oldest macOS each release is tried on
@@ -801,6 +808,7 @@ The essentials:
 - “All my activity…”, at the bottom of the usage details, finally looks like a link.
 - A stopped tool group shows all its states: “✕ 1 failed · ⊘ 1 interrupted” instead of the
   failure alone.
+
 ### New
 
 - The commit message proposed by “Commit” (Git view, “Commit first”) is written by the

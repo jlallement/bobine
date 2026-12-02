@@ -31,6 +31,11 @@ function setup(props: Partial<Props> = {}) {
 }
 
 const saved = () => JSON.parse(localStorage.getItem('bobine.panel') ?? 'null') as unknown
+/** État enregistré, sans l'ordre des onglets (fiche 319, essayé à part). */
+const savedState = () => {
+  const { order: _order, ...rest } = saved() as Record<string, unknown>
+  return rest
+}
 const savedClosed = () =>
   JSON.parse(localStorage.getItem('bobine.panel.closedTabs') ?? '{}') as unknown
 
@@ -44,7 +49,7 @@ describe('panneau de droite : état mémorisé (fiche 029)', () => {
     expect(result.current).toMatchObject({ open: false, tab: 'session', width: 320 })
     run(() => result.current.update({ open: true, tab: 'browser' }))
     // Fiche 226 : la largeur n'est pas enregistrée tant qu'on n'a pas tiré le bord.
-    expect(saved()).toEqual({ open: true, tab: 'browser' })
+    expect(savedState()).toEqual({ open: true, tab: 'browser', conversation: 'c1' })
   })
 
   it('relu au lancement, sans l’aperçu d’un document et pas plus étroit que le minimum', () => {
@@ -62,10 +67,20 @@ describe('largeur du panneau (fiche 226)', () => {
     const { result, run, unmount } = setup()
     run(() => result.current.resize(412))
     expect(result.current.width).toBe(412)
-    expect(saved()).toEqual({ open: false, tab: 'session', customWidth: 412 })
+    expect(savedState()).toEqual({
+      open: false,
+      tab: 'session',
+      customWidth: 412,
+      conversation: 'c1'
+    })
     // Un autre changement du panneau garde la largeur tirée.
     run(() => result.current.update({ open: true, tab: 'terminal' }))
-    expect(saved()).toEqual({ open: true, tab: 'terminal', customWidth: 412 })
+    expect(savedState()).toEqual({
+      open: true,
+      tab: 'terminal',
+      customWidth: 412,
+      conversation: 'c1'
+    })
     unmount()
     expect(setup().result.current.width).toBe(412)
   })
@@ -82,7 +97,7 @@ describe('largeur du panneau (fiche 226)', () => {
     expect(result.current.width).toBe(450)
     run(() => result.current.resetWidth())
     expect(result.current.width).toBe(320)
-    expect(saved()).toEqual({ open: true, tab: 'session' })
+    expect(savedState()).toEqual({ open: true, tab: 'session', conversation: 'c1' })
   })
 
   it('reprise : l’ancien défaut enregistré d’office (380) vaut « jamais réglée »', () => {
@@ -91,7 +106,7 @@ describe('largeur du panneau (fiche 226)', () => {
     expect(result.current.width).toBe(320)
     // Le prochain enregistrement oublie l'ancienne largeur.
     run(() => result.current.update({ tab: 'terminal' }))
-    expect(saved()).toEqual({ open: true, tab: 'terminal' })
+    expect(savedState()).toEqual({ open: true, tab: 'terminal', conversation: 'c1' })
   })
 
   it('reprise : une autre ancienne largeur est gardée, enregistrée comme réglée', () => {
@@ -99,7 +114,12 @@ describe('largeur du panneau (fiche 226)', () => {
     const { result, run } = setup()
     expect(result.current.width).toBe(420)
     run(() => result.current.update({ tab: 'terminal' }))
-    expect(saved()).toEqual({ open: true, tab: 'terminal', customWidth: 420 })
+    expect(savedState()).toEqual({
+      open: true,
+      tab: 'terminal',
+      customWidth: 420,
+      conversation: 'c1'
+    })
   })
 })
 
@@ -277,6 +297,71 @@ describe('ouverture d’office sur « Session » (fiche 166)', () => {
     // Une conversation jamais refusée l'ouvre toujours.
     rerender({ ...initialProps, conversationId: 'c3', autoOpen: eligible })
     expect(result.current.open).toBe(true)
+  })
+
+  it('conversation rouverte au lancement (fiche 319) : le panneau tel qu’on l’a laissé, fermé compris', () => {
+    withRoom(1280)
+    // Panneau fermé dans c1 en quittant.
+    localStorage.setItem(
+      'bobine.panel',
+      JSON.stringify({ open: false, tab: 'browser', conversation: 'c1' })
+    )
+    // Au lancement, la conversation arrive avant son fil.
+    const { result, rerender } = setup({ conversationId: null })
+    rerender({ ...initialProps, autoOpen: { eligible: false, sidebarOpen: true } })
+    rerender({ ...initialProps, autoOpen: eligible })
+    expect(result.current).toMatchObject({ open: false, tab: 'browser' })
+    // Une autre conversation ensuite : l'ouverture d'office de la fiche 166, comme avant.
+    rerender({ ...initialProps, conversationId: 'c2', autoOpen: eligible })
+    expect(result.current).toMatchObject({ open: true, tab: 'session' })
+  })
+
+  it('rouverte pas éligible au lancement, puis revenue : ouverture d’office (fiche 319)', () => {
+    withRoom(1280)
+    localStorage.setItem(
+      'bobine.panel',
+      JSON.stringify({ open: false, tab: 'session', conversation: 'c1' })
+    )
+    const { result, rerender } = setup({ autoOpen: { eligible: false, sidebarOpen: true } })
+    expect(result.current.open).toBe(false)
+    rerender({
+      ...initialProps,
+      conversationId: 'c2',
+      autoOpen: { eligible: false, sidebarOpen: true }
+    })
+    rerender({ ...initialProps, conversationId: 'c1', autoOpen: eligible })
+    expect(result.current).toMatchObject({ open: true, tab: 'session' })
+  })
+
+  it('ordre des onglets retenu pour la conversation rouverte (fiche 319)', () => {
+    withRoom(1280)
+    // « Modifications » d'abord (l'agent a modifié des fichiers), puis « Tâches » ouvert : à droite
+    // (fiche 154), alors que l'ordre par défaut met « Tâches » avant.
+    const first = setup({ hasChanges: true })
+    first.run(() => first.result.current.update({ open: true, tab: 'session' }))
+    first.run(() => first.result.current.update({ tab: 'tasks' }))
+    const order = first.result.current.tabs
+    expect(order).toEqual(['session', 'changes', 'tasks'])
+    expect(saved()).toMatchObject({ conversation: 'c1', order })
+    first.unmount()
+    // Relance : le même ordre, pas celui par défaut.
+    expect(setup({ hasChanges: true }).result.current.tabs).toEqual(order)
+    // Ordre abîmé : ignoré, l'ordre par défaut.
+    localStorage.setItem(
+      'bobine.panel',
+      JSON.stringify({ open: true, tab: 'tasks', conversation: 'c1', order: ['?', 3] })
+    )
+    expect(setup({ hasChanges: true }).result.current.tabs).toEqual(['session', 'tasks', 'changes'])
+  })
+
+  it('autre conversation au lancement (nouvelle, supprimée) : ouverture d’office, comme avant', () => {
+    withRoom(1280)
+    localStorage.setItem(
+      'bobine.panel',
+      JSON.stringify({ open: false, tab: 'session', conversation: 'c9' })
+    )
+    const { result } = setup({ autoOpen: eligible })
+    expect(result.current).toMatchObject({ open: true, tab: 'session' })
   })
 
   it('panneau déjà ouvert : il garde son onglet', () => {

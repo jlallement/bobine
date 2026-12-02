@@ -906,6 +906,7 @@ export type FrResources = {
       readonly transcriptDamaged: 'Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.'
       readonly historyDamaged_many: 'Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).'
       readonly folderFallback: 'Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».'
+      readonly reopenFolderGone: '« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique.'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -2246,6 +2247,7 @@ export type FrResources = {
     readonly scrollDownNew_many: '{{count}} nouveaux'
     readonly scrollDownNew_other: '{{count}} nouveaux'
     readonly scrollDownMany: '99+ nouveaux'
+    readonly scrollDownSinceLast: 'Aller en bas : du nouveau depuis votre dernière lecture'
   }
   readonly presentation: {
     readonly pill: 'Présentation'

@@ -758,8 +758,15 @@ export async function withApp(
         writeFileSync(captureFile(name, scheme, 'png'), Buffer.from(png, 'base64'))
       },
       send: async (text) => {
+        // La bulle envoyée elle-même : un message de l'utilisateur plus récent que tous ceux rendus
+        // avant l'envoi (fiche 319 : le nombre de bulles rendues peut baisser quand un long fil
+        // ouvert au milieu passe à sa dernière page). À défaut d'identifiant (file d'attente), une
+        // bulle de plus.
         const users = `document.querySelectorAll('.msg-user').length`
+        const lastUser = `Math.max(0, ...[...document.querySelectorAll('[data-testid=user-message][data-item-id]')].map((u) => Number(u.dataset.itemId)))`
         const before = await ev(users)
+        const lastBefore = await ev(lastUser)
+        const sent = `(${lastUser} > ${lastBefore} || ${users} > ${before})`
         const input = `${$('composer-input')}.value`
         // Le texte attendu après la frappe : ce qui est là, la sélection remplacée par le texte.
         const expected = await ev(
@@ -792,10 +799,10 @@ export async function withApp(
         // ultérieur attendra donc bien la fin de la réponse. Entrée perdue sur une machine
         // chargée : le texte attend encore dans la zone de saisie, on l'envoie une seconde fois.
         try {
-          await waitFor(`${users} > ${before}`, 5000)
+          await waitFor(sent, 5000)
         } catch {
           if (await ev(`${$('composer-input')}.value.trim() !== ''`)) await enter()
-          await waitFor(`${users} > ${before}`)
+          await waitFor(sent)
         }
       },
       // Vrai clic souris (les menus Radix réagissent au pointeur, pas à element.click()).

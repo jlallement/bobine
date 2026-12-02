@@ -239,6 +239,29 @@ export const SUITES = [
     ]
   },
   {
+    // Reprendre où on en était au lancement (fiche 319) : position de lecture, panneau, replis.
+    name: 'reprise-lancement',
+    file: 'reprise-lancement.mjs',
+    run: 'repriseLancementSuite',
+    themes: BOTH,
+    sources: [
+      ...REPLAY,
+      ...PANEL,
+      `${R}reading-position.ts`,
+      `${R}useReadingPosition.ts`,
+      `${R}useThreadScroll.ts`,
+      `${C}thread/useEntryWindow.ts`,
+      `${C}thread/Transcript.tsx`,
+      `${C}thread/ThreadDock.tsx`,
+      `${C}thread/ScrollDownButton.tsx`,
+      `${C}thread/ConversationOutline.tsx`,
+      `${C}Welcome.tsx`,
+      'src/main/conversations/shown-at-launch.ts',
+      'src/main/launch-request.ts',
+      'src/main/launch-app.ts'
+    ]
+  },
+  {
     name: 'startup',
     file: 'startup.mjs',
     run: 'startupSuite',

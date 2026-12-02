@@ -864,7 +864,8 @@
         "unchanged": "it is already in its state before the conversation"
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
-      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”."
+      "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
+      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -2187,7 +2188,8 @@
     "scrollDown": "Scroll to bottom",
     "scrollDownNew_one": "{{count}} new",
     "scrollDownNew_other": "{{count}} new",
-    "scrollDownMany": "99+ new"
+    "scrollDownMany": "99+ new",
+    "scrollDownSinceLast": "Scroll to bottom: new since you last read"
   },
   "presentation": {
     "pill": "Presenting",
