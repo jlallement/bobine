@@ -15,6 +15,7 @@ import { isDirectory } from '../is-directory'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 import { runCommand, type Run, type RunResult } from '../simulator/run'
 import { isGitProgram, windowsGitConfig } from './git-platform'
+import { guarded, hardenedGit } from './command-guard'
 
 export type GitKind = 'read' | 'write'
 
@@ -166,8 +167,59 @@ export function gitEnv(
 ): NodeJS.ProcessEnv {
   // `GIT_TERMINAL_PROMPT=0` (fiche 195) : sans terminal, git échoue vite au lieu d'attendre un nom
   // d'utilisateur ou un mot de passe que personne ne tapera.
-  const base = { ...env, LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' }
+  const base = { ...withoutInjectedConfig(env), LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' }
   return system === 'posix' ? base : windowsGitEnv(base)
+}
+
+/**
+ * Les variables `GIT_*` de l'environnement que l'app garde (fiche 316 ; revue A v3, B1 ; revue
+ * finale B 2, F2) : une **liste blanche**. Toute autre `GIT_*` est retirée — elle pourrait changer
+ * le dépôt ou les références visés (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`,
+ * `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+ * `GIT_NAMESPACE`…), ou passer une configuration (`GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS`,
+ * `GIT_CONFIG_SYSTEM`…). Restent la configuration de l'utilisateur (`GIT_CONFIG_GLOBAL`,
+ * `GIT_CONFIG_NOSYSTEM`), son identité, et ses choix de connexion (SSH, mot de passe, proxy,
+ * certificats), qui ne visent ni un autre dépôt ni d'autres références.
+ */
+const KEPT_GIT_ENV = new Set([
+  'GIT_CONFIG_GLOBAL',
+  'GIT_CONFIG_NOSYSTEM',
+  'GIT_AUTHOR_NAME',
+  'GIT_AUTHOR_EMAIL',
+  'GIT_AUTHOR_DATE',
+  'GIT_COMMITTER_NAME',
+  'GIT_COMMITTER_EMAIL',
+  'GIT_COMMITTER_DATE',
+  'GIT_SSH',
+  'GIT_SSH_COMMAND',
+  'GIT_SSH_VARIANT',
+  'GIT_ASKPASS',
+  'GIT_PROXY_COMMAND',
+  'GIT_PROXY_SSL_CAINFO',
+  'GIT_SSL_CAINFO',
+  'GIT_SSL_CAPATH',
+  'GIT_SSL_CERT',
+  'GIT_SSL_KEY',
+  'GIT_SSL_NO_VERIFY',
+  'GIT_TERMINAL_PROMPT',
+  'GIT_PAGER',
+  'GIT_EDITOR',
+  'GIT_TRACE',
+  'GIT_TRACE_REDACT',
+  'GIT_TRACE2',
+  'GIT_TRACE2_EVENT',
+  'GIT_TRACE2_PERF',
+  'GIT_CURL_VERBOSE'
+])
+
+function withoutInjectedConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(([key]) => {
+      const name = key.toUpperCase()
+      // `GIT_HTTP_*` : réglages de connexion HTTP de l'utilisateur (revue B du plan F2).
+      return !name.startsWith('GIT_') || KEPT_GIT_ENV.has(name) || name.startsWith('GIT_HTTP_')
+    })
+  )
 }
 
 /**
@@ -266,7 +318,8 @@ export function queuedGit(run: Run, options: QueuedGitOptions = {}): Run {
 }
 
 /** git sans file d'attente, messages en anglais : ce que les essais sur un vrai dépôt lancent. */
-export const gitCommand: Run = withGitLanguage(runCommand)
+/** Fiche 316 (ADR-0084) : toute commande git, gh ou glab de l'app passe par la barrière. */
+export const gitCommand: Run = guarded(hardenedGit(withGitLanguage(runCommand), isGitProgram))
 
 /** Les commandes git du main, toutes par la même file (`index.ts`), messages en anglais. */
 export const gitRun: Run = queuedGit(gitCommand)

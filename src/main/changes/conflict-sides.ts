@@ -110,6 +110,14 @@ export async function pickSide(git: GitIn, file: string, side: ConflictSide): Pr
   if (!stage) throw new Error(t('worktreeCycle.error.notInConflict', { file }))
   const kept = side === 'branch' ? stage[2] : stage[3]
   const literal = ['--literal-pathspecs']
+  // Revue finale A (F3) : le disque vaut encore l'un des deux côtés montrés (ou le fichier est
+  // absent) ; refait à la main depuis, rien n'est écrasé.
+  const disk = await git.run([...literal, 'hash-object', '--', file])
+  const absent = disk.code !== 0 && /does not exist|No such file|could not open/i.test(disk.stderr)
+  const now = disk.code === 0 ? disk.stdout.toString('utf8').trim() : undefined
+  if (!absent && (!now || (now !== stage[2] && now !== stage[3]))) {
+    throw new Error(t('worktreeCycle.error.sideChanged', { file }))
+  }
   if (!kept) {
     await git.exec([...literal, 'rm', '-q', '--force', '--', file])
     return

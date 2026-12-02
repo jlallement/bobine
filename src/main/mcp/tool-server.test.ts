@@ -42,6 +42,15 @@ async function setup() {
       throw new Error('Panne simulée')
     }
   }
+  // Fiche 316 : un refus attendu de l'app (sous-dossier pas encore commité, lancé par l'outil des
+  // filles) porte un marqueur pour l'interface, jamais montré à l'agent.
+  const notCommitted = {
+    definition: { name: 'fille', description: 'Fille', inputSchema: { type: 'object' } },
+    autoAllow: false,
+    call: async () => {
+      throw new Error('BOBINE_REFUSAL: Le dossier « app » n’est pas encore dans un commit.')
+    }
+  }
   const refusing = {
     definition: { name: 'refused', description: 'Refusé', inputSchema: { type: 'object' } },
     autoAllow: false,
@@ -51,7 +60,7 @@ async function setup() {
       refused: true as const
     })
   }
-  const endpoint = server.register([askUserTool(handler), capture, failing, refusing])
+  const endpoint = server.register([askUserTool(handler), capture, failing, notCommitted, refusing])
   if (!endpoint) throw new Error('point d’accès attendu')
   const post = (body: unknown, url = endpoint.url, headers: Record<string, string> = {}) =>
     fetch(url, {
@@ -83,6 +92,7 @@ describe('serveur MCP des outils de l’app', () => {
       'ask_user',
       'screenshot',
       'boom',
+      'fille',
       'refused'
     ])
     const call = await json(
@@ -117,6 +127,11 @@ describe('serveur MCP des outils de l’app', () => {
       await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'inconnu' } })
     ).json()) as { error?: { code: number } }
     expect(unknown.error?.code).toBe(-32602)
+    // Fiche 316 : le marqueur de refus attendu n'atteint jamais l'agent.
+    expect((await call('fille', 5)).result).toEqual({
+      content: [{ type: 'text', text: 'Le dossier « app » n’est pas encore dans un commit.' }],
+      isError: true
+    })
     // Refus (fiche 122) : une erreur pour l'agent ; la marque de l'app ne part pas.
     expect((await call('refused', 4)).result).toEqual({
       content: [{ type: 'text', text: 'The user refused.' }],

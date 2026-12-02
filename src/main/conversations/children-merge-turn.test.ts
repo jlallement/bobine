@@ -73,7 +73,9 @@ describe('fusion des filles pendant un tour dans le dossier principal (fiche 300
     env.commit(a, 'a.txt', 'a\n')
     env.others.push(inRoot(env.root, 'ready'))
     env.others.push(
-      inRoot(join(env.root, 'docs'), 'needs-action', {
+      // Une demande d'accord : le tour tourne encore (`busy`). `needs-action` est un blocage, hors
+      // des tours (recette 1.4 de la 316).
+      inRoot(join(env.root, 'docs'), 'busy', {
         id: 'lecture',
         title: 'Relecture',
         startedFrom: { id: 'mere', title: 'Mère' }
@@ -91,7 +93,7 @@ describe('fusion des filles pendant un tour dans le dossier principal (fiche 300
     env.commit(a, 'a.txt', 'a\n')
     const mother = inRoot(env.root, 'busy')
     env.others.push(mother)
-    writeFileSync(join(env.root, 'niveaux.ts'), 'export {}\n')
+    writeFileSync(join(env.root, 'README.md'), 'à moi\n')
     await expect(env.merger.start('mere', ['f1'], false, { stash: true })).rejects.toThrow(
       why('Mère')
     )
@@ -100,7 +102,7 @@ describe('fusion des filles pendant un tour dans le dossier principal (fiche 300
     await env.merger.settled('mere')
     expect(last(env.merges)).toMatchObject({ status: 'done', stash: { state: 'restored' } })
     expect(existsSync(join(env.root, 'a.txt'))).toBe(true)
-    expect(readFileSync(join(env.root, 'niveaux.ts'), 'utf8')).toBe('export {}\n')
+    expect(readFileSync(join(env.root, 'README.md'), 'utf8')).toBe('à moi\n')
     expect(git(env.root, 'stash', 'list')).toBe('')
   })
 
@@ -111,7 +113,7 @@ describe('fusion des filles pendant un tour dans le dossier principal (fiche 300
     const [a] = env.children as [Child]
     env.commit(a, 'a.txt', 'a\n')
     env.others.push(inRoot(env.root, 'starting'))
-    writeFileSync(join(env.root, 'niveaux.ts'), 'export {}\n')
+    writeFileSync(join(env.root, 'README.md'), 'à moi\n')
     await env.merger.start('mere', ['f1'], false, { stash: true })
     await env.merger.settled('mere')
     expect(last(env.merges)).toMatchObject({ status: 'done', stash: { state: 'restored' } })

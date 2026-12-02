@@ -20,6 +20,7 @@ import type { PermissionRisk } from './permissions'
 import type { Preferences } from './preferences'
 import type { QuickEntryStatus } from './quick-entry'
 import type { SubagentRun } from './subagent'
+import type { LossDetail, WorktreeStart } from './worktree-cycle'
 import type { RoleExportFormat } from './role-export'
 import type { TranscriptItem } from './transcript'
 import type {
@@ -34,7 +35,6 @@ import type { ChildrenMerge } from './children-merge'
 import type { ConversationCap, CostCapReached } from './cost-cap'
 import type { CustomAgent } from './custom-agents'
 import type { Handover } from './handover'
-import type { WorktreeStart } from './worktree-cycle'
 import type { WorktreeSetup } from './worktree-setup'
 
 import type { UserCommand } from './user-commands'
@@ -64,6 +64,9 @@ export interface TerminalStep {
  * « Réessayer » en gardant la valeur saisie.
  */
 export const KEYCHAIN_TIMEOUT_ERROR = 'BOBINE_KEYCHAIN_TIMEOUT'
+
+/** Refus attendu (fiche 316) : voir `@shared/errors`. */
+export { REFUSAL_NOTICE } from './errors'
 
 /** Clé d'API qu'un agent accepte (variable d'environnement), sans jamais sa valeur. */
 export interface ApiKeyInfo {
@@ -395,7 +398,8 @@ export type NoticeLevel = 'info' | 'warning' | 'error' | 'success'
 /** Où en est une famille d'outils de l'app apparue en cours de conversation (fiche 241). */
 export type AppToolsState = 'pending' | 'live' | 'session'
 /** Lien à la suite d'un avis (fiche 198) : ouvre une section des Réglages. */
-export type NoticeLink = 'diagnostics'
+/** Section des Réglages qu'un avis ouvre : Diagnostic (fiche 198), Données › Corbeille (316). */
+export type NoticeLink = 'diagnostics' | 'data'
 
 /** Profil d'agent tel que l'UI le voit (sans commande ni environnement). */
 export interface ProfileSummary {
@@ -505,6 +509,18 @@ export interface WorktreeStatusView {
   path: string
   dirty: number
   ahead: number
+  /** Commits perdus qui ne sont sur aucune branche (tête détachée, fiche 316, revue C v3 D4). */
+  offBranch?: number
+  /** La branche n'existe plus (renommée par l'agent) : aucune branche n'est supprimée. */
+  branchGone?: true
+  /** Fichiers ou dossiers ignorés effacés avec le worktree (fiche 316). */
+  ignored?: number
+  /** Leurs noms, cités tels quels (fiche 316, revue C M1). */
+  ignoredNames?: string[]
+  /** Empreinte de ce qui est montré, renvoyée avec la confirmation (`worktreeSeen`). */
+  print?: string
+  /** Le reste de ce qui serait perdu (commits abandonnés, de la PR, des sous-modules). */
+  detail?: LossDetail
   missing?: boolean
 }
 
@@ -522,7 +538,14 @@ export interface BranchPreview {
     created: boolean
     /** À remettre, mais commité depuis le message (fiche 286) : la remise défairait ce commit. */
     committedSince?: true
+    /**
+     * Écrit après la dernière réponse de cette conversation (recette 1.4 de la 316) : quelqu'un
+     * d'autre (l'autre conversation du worktree) y a peut-être travaillé ; la remise l'écraserait.
+     */
+    changedSince?: true
   }[]
+  /** Le worktree sert aussi à cette conversation (« Repartir », fiche 316) : son titre. */
+  sharedWith?: string
   /** Commandes lancées depuis ce point (elles ne s'annulent pas). */
   commands: number
 }
@@ -915,10 +938,10 @@ export interface DeleteOptions {
   /** Le worktree de la conversation supprimée. */
   removeWorktree?: boolean
   /**
-   * Commits de sa branche annoncés perdus dans la boîte de suppression, et acceptés (fiche 301) :
-   * s'il y en a davantage au moment de supprimer, le worktree et la branche sont gardés.
+   * Empreinte de ce que la boîte a montré (fiche 316, revue B, P1-1) : remesurée au moment de
+   * supprimer ; différente, le worktree est gardé et c'est dit.
    */
-  worktreeLost?: number
+  worktreeSeen?: string
   /**
    * Ses filles : supprimées avec elle (`delete`), ou gardées en conversations ordinaires (`keep`,
    * par défaut : un appel sans avis ne supprime rien de plus que demandé).

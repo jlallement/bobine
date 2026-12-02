@@ -23,6 +23,10 @@ type Listed = Pick<
  */
 export function inTurn(conversation: Listed, attention: AttentionState = {}): boolean {
   if (refusedModel(conversation)) return false
+  // Recette 1.4 de la 316 : `needs-action`, c'est un blocage (modèle refusé, quota, connexion) ;
+  // sans demande d'accord en attente, l'agent ne tourne plus et n'écrit rien dans le dossier.
+  const request = attention[conversation.id] === 'request'
+  if (conversation.status === 'needs-action' && !request) return false
   const state = childState(conversation, attention[conversation.id])
   return state === 'running' || state === 'waiting'
 }

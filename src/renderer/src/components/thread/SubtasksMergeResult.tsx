@@ -140,10 +140,17 @@ export function MergeResult({
 }
 
 /** Issue de la mise de côté d'une fusion finie (fiche 123), telle que la barre du worktree la dit. */
-function stashOutcome(merge: ChildrenMerge): StashOutcome | undefined {
+export function stashOutcome(merge: ChildrenMerge): StashOutcome | undefined {
   const { stash } = merge
   if (stash?.state === 'failed') {
-    return { restored: false, count: stash.count, ref: stash.ref, conflicts: stash.conflicts }
+    return {
+      restored: false,
+      count: stash.count,
+      ref: stash.ref,
+      conflicts: stash.conflicts,
+      ...(stash.command ? { command: stash.command } : {}),
+      ...(stash.dirty ? { dirty: stash.dirty } : {})
+    }
   }
   return stash?.state === 'restored' ? { restored: true, count: stash.count } : undefined
 }

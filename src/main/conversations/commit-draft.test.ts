@@ -10,7 +10,8 @@ import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { bobDbCosts, readBobSpend } from '../agent/bob-costs'
 import type { AgentProfile } from '../agent/profiles'
 import { eventLog } from '../agent/test-events'
-import { runCommand } from '../simulator/run'
+// Fiche 316 : les commandes de l'essai passent par le lanceur gardé (barrière, réglages imposés).
+import { gitCommand as runCommand } from '../git/git-queue'
 import { CommitDrafts, type CommitDraftConversations } from './commit-draft'
 
 const ITEMS: TranscriptItem[] = [

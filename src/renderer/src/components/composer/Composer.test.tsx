@@ -482,6 +482,21 @@ describe('Composer — remplaçants des e2e', () => {
     expect(branch.getAttribute('data-dirty')).toBe('true')
   })
 
+  it('worktree dont l’agent a renommé la branche : la puce montre la vraie (revue finale C de la 316, F5)', () => {
+    setup(
+      {},
+      {
+        settings,
+        fresh: true,
+        branch: 'bobine/20261202-0800-abcd',
+        gitBranch: { name: 'fix/doc-renommee', dirty: 0, ahead: 0, behind: 0, onOpen: vi.fn() }
+      }
+    )
+    const context = screen.getByTestId('composer-context')
+    expect(context.textContent).toContain('fix/doc-renommee')
+    expect(context.textContent).not.toContain('bobine/20261202-0800-abcd')
+  })
+
   it('mode choisi dans le menu : focus rendu à la saisie, sans infobulle ouverte (composer n° 2, 3)', async () => {
     const t = setup({ controls: modes('code') })
     screen.getByTestId('mode-chip').focus()

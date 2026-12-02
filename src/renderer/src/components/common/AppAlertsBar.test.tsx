@@ -51,4 +51,32 @@ describe('avis de l’app en haut de la fenêtre (fiche 194)', () => {
     act(() => push([]))
     expect(screen.queryByTestId('app-alerts')).toBeNull()
   })
+
+  it('fiche 316 (revue C v3 D5) : un retour après coup, avec « Ouvrir la corbeille »', async () => {
+    const opened = vi.fn()
+    const listener = (event: Event) => opened((event as CustomEvent<string>).detail)
+    window.addEventListener('bobine:open-settings', listener)
+    render(<AppAlertsBar />)
+    await screen.findByTestId('app-alert-crashed')
+    act(() =>
+      push([
+        {
+          kind: 'notice',
+          message: {
+            key: 'conversations.notice.worktreeKept',
+            params: { title: 'Prépare la doc' }
+          },
+          link: 'data'
+        }
+      ])
+    )
+    const card = screen.getByTestId('app-alert-notice')
+    expect(card.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain(
+      '« Prépare la doc » est à la corbeille'
+    )
+    fireEvent.click(screen.getByTestId('app-alert-notice-link'))
+    window.removeEventListener('bobine:open-settings', listener)
+    expect(opened).toHaveBeenCalledWith('data')
+    expect(calls.dismiss).toHaveBeenCalledWith('notice')
+  })
 })

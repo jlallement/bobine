@@ -28,7 +28,7 @@ import type { CustomAgentDraft } from '@shared/custom-agents'
 import type { ExportFormat } from '@shared/export'
 import { reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { t } from 'i18next'
-import { ipcErrorText } from './ipc-errors'
+import { ipcErrorText, isRefusalNotice } from './ipc-errors'
 import { forgetView } from './changes-view-memory'
 import { forgetFilesState } from './files-state'
 import { useBesideActions } from './beside-actions'
@@ -76,7 +76,7 @@ type Action =
   | { type: 'attentionDetails'; details: AttentionDetails }
   | { type: 'childLaunches'; launches: ChildLaunchState }
   | { type: 'notificationStatus'; status: NotificationStatus }
-  | { type: 'notice'; message: string; level?: 'info' | 'error'; title?: string }
+  | { type: 'notice'; message: string; level?: 'info' | 'warning' | 'error'; title?: string }
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -527,7 +527,16 @@ export function useConversations() {
       withActive((id) => window.api.conversations.branch(id, itemId, text, options).then(showView)),
     /** Nouvelle conversation dans un worktree git, depuis le dossier de la conversation active. */
     createWorktree: () =>
-      withActive((id) => window.api.conversations.createWorktree(id).then(showView)),
+      withActive((id) =>
+        window.api.conversations
+          .createWorktree(id)
+          .then(showView)
+          .catch((error: unknown) => {
+            // Refus attendu (sous-dossier pas encore commité) : un avertissement, pas une erreur.
+            if (!isRefusalNotice(error)) throw error
+            dispatch({ type: 'notice', message: ipcErrorText(error), level: 'warning' })
+          })
+      ),
     worktreeStatus,
     /** Descendance d'une conversation, pour la confirmation de suppression (fiche 228). */
     family,

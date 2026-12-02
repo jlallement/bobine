@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import type { ConversationSummary, DeleteOptions, WorktreeStatusView } from '@shared/agent'
 import type { FamilyMember } from '@shared/children'
 import { focusComposer } from '../../useAside'
+import { detailLoses, lossDetailLines } from '../../worktree-loss-lines'
 import { agentsOf, familyRows } from './delete-family'
 
 /**
@@ -59,12 +60,34 @@ export function DeleteDialog({
       alive = false
     }
   }, [conversation.id, onFamily])
-  const safe = !!worktree && (worktree.missing || (worktree.dirty === 0 && worktree.ahead === 0))
+  // Fiche 316 (revue A D6) : « sûr », donc coché d'office, seulement sans rien à perdre — ni
+  // commit (même quand le dossier a disparu), ni modification, ni élément ignoré, ni le reste.
+  const detail = worktree?.detail
+  const safe =
+    !!worktree &&
+    worktree.ahead === 0 &&
+    !worktree.offBranch &&
+    (worktree.missing || worktree.dirty === 0) &&
+    (worktree.ignored ?? 0) === 0 &&
+    !detailLoses(detail)
   const remove = removeWorktree ?? safe
   const losses = worktree
     ? [
         worktree.dirty > 0 && t('deleteDialog.loss.dirty', { count: worktree.dirty }),
-        worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead })
+        // Revue C v3 D4 : gardés nulle part ailleurs, et à part ceux hors de toute branche.
+        worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead }),
+        !!worktree.offBranch && t('deleteDialog.loss.offBranch', { count: worktree.offBranch }),
+        (worktree.ignored ?? 0) > 0 &&
+          t('deleteDialog.loss.ignored', {
+            count: worktree.ignored ?? 0,
+            files: shortNames(worktree.ignoredNames ?? [])
+          }),
+        // Dans la phrase de la boîte : sans majuscule ni point (revue C v3, captures).
+        ...lossDetailLines(detail, t).map((line) =>
+          line.id === 'regenerable'
+            ? t('deleteDialog.loss.regenerable', { names: shortNames(detail?.regenerable ?? []) })
+            : line.text
+        )
       ].filter(Boolean)
     : []
   // Chaque conversation supprimée l'est chez son propre agent (fiche 228).
@@ -142,14 +165,19 @@ export function DeleteDialog({
                 data-testid="delete-worktree"
               />
               <span>
-                <Trans
-                  t={t}
-                  i18nKey="deleteDialog.worktree"
-                  values={{ branch: conversation.branch }}
-                  components={{ code: <code /> }}
-                />
+                {worktree?.branchGone ? (
+                  // Revue C v3 D4 : renommée par l'agent, la branche de Bobine n'existe plus.
+                  t('deleteDialog.worktreeNoBranch')
+                ) : (
+                  <Trans
+                    t={t}
+                    i18nKey="deleteDialog.worktree"
+                    values={{ branch: conversation.branch }}
+                    components={{ code: <code /> }}
+                  />
+                )}
                 {losses.length > 0 && (
-                  <span className="confirm-warning" data-testid="delete-worktree-losses">
+                  <span className="worktree-loss-inline" data-testid="delete-worktree-losses">
                     {' '}
                     {t('deleteDialog.losses', { losses: losses.join(', ') })}
                   </span>
@@ -167,9 +195,10 @@ export function DeleteDialog({
                 onConfirm({
                   fromAgent: fromAgent && agents.deleting.length > 0,
                   removeWorktree: !!conversation.branch && remove,
-                  // Fiche 301 : les commits annoncés perdus, acceptés en cochant ; au-delà, gardés.
-                  ...(conversation.branch && remove && worktree?.ahead
-                    ? { worktreeLost: worktree.ahead }
+                  // Fiches 301, 316 : l'empreinte de ce que la boîte a montré ; le main remesure au
+                  // clic (l'agent a pu écrire depuis) et garde le worktree si elle diffère.
+                  ...(conversation.branch && remove && worktree?.print
+                    ? { worktreeSeen: worktree.print }
                     : {}),
                   ...(family.length > 0 ? { children: withChildren ? 'delete' : 'keep' } : {})
                 })
@@ -246,4 +275,9 @@ function FamilyOption({
       </span>
     </label>
   )
+}
+
+/** Les premiers noms, tels quels (revue C, M1). */
+function shortNames(names: readonly string[]): string {
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')}…` : names.join(', ')
 }

@@ -25,9 +25,11 @@ export function ComposerContext(props: {
   /** Rend le focus à la zone de saisie, après un choix dans le menu du dossier. */
   onFocusInput: () => void
 }) {
-  const { settings, branch, gitBranch } = props
-  // Conversation en worktree : sa branche est déjà la puce du dossier.
-  const ownBranch = gitBranch && gitBranch.name !== branch ? gitBranch : undefined
+  const { settings, gitBranch } = props
+  // Conversation en worktree : sa branche est la puce du dossier — celle vraiment extraite, si
+  // l'agent l'a changée ou renommée (revue finale C de la 316, F5), plus celle de Bobine.
+  const branch = props.branch && gitBranch?.name ? gitBranch.name : props.branch
+  const ownBranch = !props.branch && gitBranch ? gitBranch : undefined
   if (props.hidden || (!settings && !ownBranch)) return null
   return (
     <ComposerFocus.Provider value={props.onFocusInput}>

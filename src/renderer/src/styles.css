@@ -2627,6 +2627,20 @@ a.btn {
   filter: brightness(0.92);
 }
 
+/*
+ * Fiche 316 (revue C v3 D6, v4 V4) : en sombre, le rouge du thème est trop proche de l'accent
+ * terracotta ; tout bouton qui efface prend un rouge franc, texte blanc (contraste 4,6:1), partout
+ * dans l'app.
+ */
+@media (prefers-color-scheme: dark) {
+  .btn.danger,
+  .btn.danger:hover:not(:disabled) {
+    background: #d73a49;
+    border-color: #d73a49;
+    color: #ffffff;
+  }
+}
+
 .permission-answer {
   display: inline-flex;
   align-items: center;
@@ -8181,6 +8195,14 @@ select.settings-input:disabled {
   color: var(--err);
 }
 
+/*
+ * Revue C (G5) : une phrase qui dit un état sûr (« Laissé décoché, rien n’est touché ») est en
+ * ambre, jamais en rouge (le rouge dit « danger »).
+ */
+.confirm-caution {
+  color: var(--warn);
+}
+
 /* Descendance d'une mère dans la confirmation de suppression (fiche 228). */
 .family-list {
   list-style: none;
@@ -10663,6 +10685,17 @@ html.about-page body {
   flex-wrap: wrap;
 }
 
+/* Revue C v3 D2 : « HEAD détachée (depuis <branche>) » reste à côté de l'icône, le nom passe à la
+   ligne au lieu d'être coupé. */
+.worktree-start-label {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.worktree-start-label code {
+  overflow-wrap: anywhere;
+}
+
 .worktree-start .mono,
 .worktree-conflicts .mono {
   font-family: var(--font-mono);
@@ -10674,11 +10707,28 @@ html.about-page body {
   color: var(--muted);
 }
 
+/* Fiche 316 (revue C, H1, F1) : l'icône sur la première ligne, qui ne rétrécit pas ; la phrase de
+   tête en ambre, le détail en gris ; un nom de branche long passe à la ligne au lieu d'être coupé. */
 .worktree-warning {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  line-height: 1.4;
   color: var(--warn);
+}
+
+.worktree-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.worktree-warning-detail {
+  color: var(--muted);
+}
+
+.worktree-warning code,
+.confirm-block code {
+  overflow-wrap: anywhere;
 }
 
 .worktree-actions {
@@ -10725,6 +10775,7 @@ html.about-page body {
 
 .worktree-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -10762,6 +10813,8 @@ html.about-page body {
 .git-error,
 .subtasks-merge-result span {
   white-space: pre-line;
+  /* Revue finale C de la 316 (F1) : un chemin long ne déborde pas de la boîte. */
+  overflow-wrap: anywhere;
 }
 
 .main-dirty {

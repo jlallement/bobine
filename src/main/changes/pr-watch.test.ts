@@ -677,3 +677,24 @@ describe('suivi de la PR (fiche 176)', () => {
     expect(gh.views()).toBe(1)
   })
 })
+
+describe('branche supprimée par GitHub à la fusion (fiche 316, revue A D8, ADR-0084)', () => {
+  it('réglage du dépôt lu en GET avant « Fusionner maintenant », et dit par la carte', async () => {
+    const { gh, watcher } = setup({ ci: false })
+    Object.assign(gh.state.repo, { deleteBranchOnMerge: true })
+    gh.pr([])
+    expect(await watcher.status('c1')).toMatchObject({ ci: 'none', deletesBranch: true })
+    // Une lecture, en lecture seule : `repo view`, jamais un `api` qui écrit.
+    const repoViews = gh.state.calls.filter((c) => c[0] === 'repo')
+    expect(repoViews).toHaveLength(1)
+    expect(repoViews[0]?.join(' ')).toContain('deleteBranchOnMerge')
+  })
+
+  it('caractérisation : réglage absent, rien de dit', async () => {
+    const { gh, watcher } = setup({ ci: false })
+    gh.pr([])
+    const track = await watcher.status('c1')
+    expect(track).toMatchObject({ ci: 'none' })
+    expect('deletesBranch' in track).toBe(false)
+  })
+})

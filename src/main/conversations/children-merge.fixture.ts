@@ -11,7 +11,7 @@ import type { AgentEvent, ConversationSummary } from '@shared/agent'
 import type { ChildrenMerge } from '@shared/children-merge'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { WorktreeCycle, type CycleTarget } from '../changes/worktree-cycle'
-import { Worktrees, type WorktreeInfo } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree, type WorktreeInfo } from '../changes/worktrees'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { ChildrenMerger, type ChildrenMergeHost } from './children-merge'
 
@@ -51,7 +51,9 @@ export async function setup(titles: string[], launchOrder?: number[]) {
   git(root, 'config', 'user.email', 't@example.invalid')
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'init')
-  const worktrees = new Worktrees(queuedGit(gitCommand))
+  // Les worktrees tenus par d'autres conversations (un essai en ajoute : une petite-fille).
+  const held: HeldWorktree[] = []
+  const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => held })
   const children: Child[] = []
   for (const [i, title] of titles.entries()) {
     const { workspace, ...worktree } = await worktrees.create(root)
@@ -124,6 +126,7 @@ export async function setup(titles: string[], launchOrder?: number[]) {
       const files = [...text.matchAll(/^- (.+)$/gm)].map((m) => m[1] as string)
       await options.resolve(child, files)
     },
+    canLeaveWorktree: () => {},
     leaveWorktree: (id: string) => {
       const child = children.find((c) => c.id === id) as Child
       left.push(id)
@@ -164,7 +167,8 @@ export async function setup(titles: string[], launchOrder?: number[]) {
     others,
     apply,
     host,
-    worktrees
+    worktrees,
+    held
   }
 }
 

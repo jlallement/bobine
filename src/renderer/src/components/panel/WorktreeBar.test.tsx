@@ -134,7 +134,8 @@ describe('barre du worktree et PR suivie (fiche 176)', () => {
       '1 fichier non commité serait perdu'
     )
     const keep = screen.getByTestId('worktree-cleanup-keep')
-    expect(keep.className).toContain('primary')
+    // Revue C (M3) : le refus est en texte seul, à gauche ; il prend le focus.
+    expect(keep.className).toContain('ghost')
     expect(document.activeElement).toBe(keep)
     fireEvent.click(keep)
     expect(window.api.worktree.cleanup).not.toHaveBeenCalled()
@@ -208,7 +209,9 @@ describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
     }))
     const merging = vi.fn(async () => ({ status: 'nothing' as const, base: 'main' }))
     window.api.worktree = { ...window.api.worktree, resolveWithAgent: resolve, merge: merging }
-    bar(view({ merging: { files: ['README.md'] } }))
+    const { rerender } = bar(view({ merging: { files: ['README.md'] } }))
+    // Revue finale C (F5) : pendant la fusion arrêtée, « Fusionner » est grisé, sa raison dite.
+    expect(screen.getByTestId('worktree-merge').getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(screen.getByTestId('worktree-merge-resolve'))
     const note = await screen.findByTestId('worktree-note')
     expect(note.dataset['kind']).toBe('resolved')
@@ -218,6 +221,8 @@ describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
     )
     expect(screen.queryByTestId('worktree-conflicts')).toBeNull()
     expect(merging).not.toHaveBeenCalled()
+    // La vue relue après la résolution : plus de fusion en cours.
+    rerender(<WorktreeBar conversationId="c1" info={view({})} selected={[]} onChanged={() => {}} />)
     fireEvent.click(screen.getByTestId('worktree-merge'))
     await waitFor(() => expect(merging).toHaveBeenCalledWith('c1'))
   })

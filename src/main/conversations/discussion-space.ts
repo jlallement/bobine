@@ -23,7 +23,7 @@ import {
   type BigIntStats,
   type Stats
 } from 'node:fs'
-import { basename, dirname, extname, join, relative } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { t } from 'i18next'
 import { APP_CONTEXT_OPENINGS } from '@shared/app-context'
 import type { AgentConfigureRequest, ConversationSpace } from '@shared/agent'
@@ -34,6 +34,7 @@ import { log } from '../log'
 import { sharesContent } from '../agent/hard-links'
 import { isDirectory } from '../agent/process-utils'
 import { hasFolder, NO_FOLDER } from './agentless'
+import { mainFolder } from '../changes/worktree-folders'
 import { usableFolder } from './folder-fallback'
 import { draftRecord } from './helpers'
 import { SAFE_ID, type ConversationRecord } from './store'
@@ -366,12 +367,18 @@ export function spaceOf(
 export function inheritedFolder(
   active: Pick<ConversationRecord, 'space' | 'workspace' | 'worktree'>,
   settings: { workspace?: string | undefined },
-  fresh = false
+  /**
+   * Revue A de l'incrément 4 (M1) : rester dans le worktree seulement pour un brouillon dont on
+   * change l'agent ; une conversation commencée ne le tient pas, « Nettoyer » effacerait son travail.
+   */
+  stay = false
 ): string {
   if (active.space === 'discussion') return settings.workspace ?? NO_FOLDER
   const { workspace, worktree } = active
-  if (!fresh || !worktree) return workspace
-  return join(worktree.root, relative(worktree.path, workspace))
+  if (stay || !worktree) return workspace
+  // Fiche 316 : le même sous-dossier dans le dépôt principal s'il existe, sinon le dépôt principal.
+  const main = mainFolder(worktree, workspace)
+  return isDirectory(main) ? main : mainFolder(worktree, worktree.path)
 }
 
 /** Dossier d'une nouvelle conversation : espace, dossier voulu, dossier retenu. */
@@ -393,13 +400,15 @@ export function folderPlan(
     workspace?: string | undefined
     newConversation?: { workspace?: string } | undefined
   },
-  fallbacks: (string | undefined)[]
+  fallbacks: (string | undefined)[],
+  /** L'active est un brouillon (jamais commencée). */
+  draft = false
 ): FolderPlan {
   const fresh = request.profileId === undefined && request.workspace === undefined
   const defaults = fresh ? settings.newConversation : undefined
   const discussion = spaceOf(request, active) === 'discussion'
   const wanted =
-    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, fresh)
+    request.workspace ?? defaults?.workspace ?? inheritedFolder(active, settings, !fresh && draft)
   if (!discussion && request.workspace !== undefined && hasFolder(wanted) && !isDirectory(wanted))
     throw new Error(t('conversations.error.folderMissing', { folder: wanted }))
   return { discussion, wanted, workspace: usableFolder(wanted, fallbacks).workspace }
@@ -456,7 +465,8 @@ export function nextFolder(
 ): string {
   const { workspace, worktree } = record
   if (!gone) return workspace
-  const next = worktree ? join(worktree.root, relative(worktree.path, workspace)) : workspace
+  // Fiche 316 : le dépôt principal, même pour une fille de fille (jamais le worktree de sa mère).
+  const next = worktree ? mainFolder(worktree, workspace) : workspace
   return isDirectory(next) ? next : (defaultWorkspace ?? NO_FOLDER)
 }
 

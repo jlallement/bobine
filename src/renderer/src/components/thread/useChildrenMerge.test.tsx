@@ -108,3 +108,18 @@ describe('lectures asynchrones du plan de fusion (151)', () => {
     expect(result.current.merge?.status).toBe('running')
   })
 })
+
+describe('fille commitée depuis un terminal (revue C, G5)', () => {
+  it('au retour sur la fenêtre, les branches sont relues', async () => {
+    const api = actions()
+    const committed: ChildrenMergePlan = { ...idle, base: 'main-relue' }
+    api.plan.mockResolvedValueOnce(idle).mockResolvedValue(committed)
+    const { result } = renderHook(() => useChildrenMerge('mother-focus', api, [], []))
+    await waitFor(() => expect(result.current.plan).toBe(idle))
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(result.current.plan).toBe(committed))
+    expect(api.plan).toHaveBeenCalledTimes(2)
+  })
+})

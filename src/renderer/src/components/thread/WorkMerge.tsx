@@ -1,4 +1,5 @@
 import { Check, CircleExclamationPoint, GitMerge, LoaderCircle } from 'lucide-react'
+import { AbortableActions } from '../panel/MergeAbort'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationSummary } from '@shared/agent'
@@ -17,7 +18,8 @@ import type { WorkCardData } from '@shared/role-request'
 import type { TranscriptItem } from '@shared/transcript'
 import { useWorkFacts } from './work-layout-context'
 import { ipcErrorText } from '../../ipc-errors'
-import { MainDirtyCard } from '../panel/MainDirtyCard'
+import { MainDirtyCard, stashSentence } from '../panel/MainDirtyCard'
+import { stashOutcome } from './SubtasksMergeResult'
 import { ReasonButton } from '../common/ReasonButton'
 import { FileStats, type SubtasksInfo } from './Subtasks'
 import {
@@ -215,34 +217,39 @@ export function WorkMergeBox({
           <CircleExclamationPoint size={13} aria-hidden />
           <span>{t('workMerge.conflict', { files: fileList(row.files) })}</span>
         </div>
-        <div className="work-merge-actions">
-          <button
-            type="button"
-            className="btn small primary"
-            disabled={control.busy || !!state.plan?.running}
-            onClick={() => control.start()}
-            data-testid="work-merge-retry"
-          >
-            {t('childrenMerge.retry')}
-          </button>
-          <button
-            type="button"
-            className="btn small ghost"
-            disabled={control.busy}
-            onClick={() => control.run(() => actions.abort(card.childId))}
-            data-testid="work-merge-abort"
-          >
-            {t('childrenMerge.abort')}
-          </button>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => actions.openGit(card.childId)}
-            data-testid="work-merge-show"
-          >
-            {t('childrenMerge.showConflict')}
-          </button>
-        </div>
+        <AbortableActions
+          className="work-merge-actions"
+          label={t('childrenMerge.abort')}
+          testId="work-merge-abort"
+          busy={control.busy}
+          abort={(confirmed) =>
+            confirmed
+              ? actions.abort(card.childId, { confirmed: true })
+              : actions.abort(card.childId)
+          }
+          run={control.run}
+          before={
+            <button
+              type="button"
+              className="btn small primary"
+              disabled={control.busy || !!state.plan?.running}
+              onClick={() => control.start()}
+              data-testid="work-merge-retry"
+            >
+              {t('childrenMerge.retry')}
+            </button>
+          }
+          after={
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => actions.openGit(card.childId)}
+              data-testid="work-merge-show"
+            >
+              {t('childrenMerge.showConflict')}
+            </button>
+          }
+        />
         {errorLine}
       </div>
     )
@@ -275,6 +282,7 @@ export function WorkMergeBox({
             <MainDirtyCard
               conversationId={motherId}
               dirty={{ ...state.plan.blocked, root: state.plan.blocked.path }}
+              onReread={state.refresh}
               busy={control.busy || state.plan.running}
               onCommit={(message, files, left) =>
                 // Fiche 244 : les décochés restent ; mis de côté le temps de la fusion. Fiche 287 :
@@ -379,6 +387,8 @@ function MergeOutcome({
   if (lines.length === 0) return null
   const [first, ...rest] = lines
   const review = row.state === 'resolved'
+  // La mise de côté vaut pour toute la fusion : dite sur la dernière ligne qui a fusionné.
+  const stash = ok ? stashOutcome(merge) : undefined
   return (
     <div
       className={`work-merge-box${ok ? ' ok' : review ? ' review' : ' err'}`}
@@ -412,6 +422,17 @@ function MergeOutcome({
           {line}
         </div>
       ))}
+      {stash && (
+        // Chasse 1.4 dev (F2) : ce que « Mettre de côté » est devenu, toujours dit — revenu, ou
+        // resté dans git stash avec la commande qui le reprend.
+        <div
+          className={`work-merge-row${stash.restored ? ' muted' : ' warn'}`}
+          data-testid="work-merge-stash"
+          data-restored={stash.restored ? 'true' : 'false'}
+        >
+          {stashSentence(stash)}
+        </div>
+      )}
       {review && (
         <div className="work-merge-actions">
           <button

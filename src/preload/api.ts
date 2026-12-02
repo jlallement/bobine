@@ -27,7 +27,7 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
-import type { CommitRequest } from '@shared/worktree-cycle'
+import type { AsideAction, CommitRequest, OrphanRef } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
@@ -525,6 +525,9 @@ export function createApi(
     },
     /** Cycle complet d'un worktree (fiche 110) : commit, PR, fusion, nettoyage, orphelins. */
     worktree: {
+      mainDirty: (id: string) => invoke('worktree:mainDirty', id),
+      commitCheckMain: (id: string, root: string, paths: string[]) =>
+        invoke('worktree:commitCheckMain', id, root, paths),
       info: (id: string, options?: { fresh?: boolean }) =>
         invoke('worktree:info', id, ...(options ? [options] : [])),
       commit: (id: string, request: { message: string; files: string[] }) =>
@@ -535,19 +538,20 @@ export function createApi(
         invoke('worktree:merge', id, ...(options ? [options] : [])),
       mergeContinue: (id: string, options?: { stash?: boolean }) =>
         invoke('worktree:mergeContinue', id, ...(options ? [options] : [])),
-      mergeAbort: (id: string) => invoke('worktree:mergeAbort', id),
+      mergeAbort: (id: string, options?: { confirmed?: boolean }) =>
+        invoke('worktree:mergeAbort', id, ...(options ? [options] : [])),
       resolveWithAgent: (id: string, options?: { stash?: boolean }) =>
         invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
       pullRequest: (id: string, request: { title: string; body: string }) =>
         invoke('worktree:pullRequest', id, request),
-      cleanup: (id: string, options?: { lost?: number }) =>
+      cleanup: (id: string, options?: { seen?: string }) =>
         invoke('worktree:cleanup', id, ...(options ? [options] : [])),
       /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
       pickSide: (id: string, file: string, side: 'branch' | 'base') =>
         invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
-      removeOrphan: (orphan: { root: string; path: string; branch: string }) =>
-        invoke('worktree:removeOrphan', orphan),
+      removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
+      aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
       /** La forge a répondu après coup (hôte lent) : l'état est à relire (fiche 189). */
       onForge: (listener: (change: IpcEventContract['worktree:forge']) => void) =>
         subscribe('worktree:forge', listener),

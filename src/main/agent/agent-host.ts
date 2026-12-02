@@ -49,7 +49,7 @@ import {
 import { MessageQueue } from './message-queue'
 import { PendingRequests } from './pending-requests'
 import { errorMessage, isDirectory, killTree, settleNotifications } from './process-utils'
-import { StopWatch } from './stop-watch'
+import { exitedWithin, StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
 import { markRefused, noteAnswered } from './refused-models'
@@ -837,6 +837,17 @@ export class AgentHost {
   /** Réponse de l'utilisateur à un formulaire ou une page demandés par l'agent. */
   respondElicitation(requestId: string, answer: ElicitationAnswer): void {
     this.requests.respondElicitation(requestId, answer)
+  }
+
+  /**
+   * Arrête l'agent et attend que son processus soit vraiment parti (au plus `timeoutMs`) : un agent
+   * qui écrit encore ne doit pas écrire après qu'on a compté ce qu'une suppression emporterait
+   * (fiche 316, revue B, P3-1). Rend `false` si le délai est passé : rien n'est alors supprimé.
+   */
+  stopAndWait(timeoutMs = 5000): Promise<boolean> {
+    const child = this.child
+    this.stop()
+    return exitedWithin(child, timeoutMs)
   }
 
   /**

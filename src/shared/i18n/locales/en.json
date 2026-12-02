@@ -126,7 +126,7 @@
       "send": "Send",
       "action": "Edit"
     },
-    "retryBranch": "Try again in a new branch",
+    "retryBranch": "Try again in a separate conversation",
     "copyReply": "Copy response",
     "thought": "Thinking",
     "plan": "Plan",
@@ -176,7 +176,8 @@
         "otherLive": "New Bobine tools added to the conversation.",
         "otherSession": "Agent restarted: new Bobine tools added to the conversation.",
         "restartAgent": "Restart the agent"
-      }
+      },
+      "trashLink": "Open the trash"
     },
     "copyMessage": "Copy message",
     "duration": {
@@ -920,6 +921,9 @@
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
       "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
+      "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore.",
+      "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore.",
+      "leftNotArchived": "The worktree is cleaned up, but the conversation is not archived: {{reason}}",
       "revertedTurn": "Change undone: {{file}} is back to how it was before this turn.",
       "revertedCreatedTurn": "Change undone: {{file}}, created by the agent during this turn, was deleted.",
       "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
@@ -969,10 +973,15 @@
     "description": "The conversation goes to the trash: you can restore it for 30 days from Settings › Data.",
     "confirm": "Move to Trash",
     "loss": {
-      "dirty_one": "{{count}} uncommitted changed file",
-      "dirty_other": "{{count}} uncommitted changed files",
-      "ahead_one": "{{count}} commit on the branch",
-      "ahead_other": "{{count}} commits on the branch"
+      "dirty_one": "{{count}} uncommitted changed file",
+      "dirty_other": "{{count}} uncommitted changed files",
+      "ahead_one": "{{count}} commit kept nowhere else",
+      "ahead_other": "{{count}} commits kept nowhere else",
+      "ignored_one": "{{count}} ignored item ({{files}})",
+      "ignored_other": "{{count}} ignored items ({{files}})",
+      "offBranch_one": "{{count}} commit on no branch",
+      "offBranch_other": "{{count}} commits on no branch",
+      "regenerable": "regenerable folders erased too ({{names}})"
     },
     "title": "Delete “{{title}}”?",
     "fromAgent": "Also delete in {{agent}} <muted>(permanent: the conversation can’t be resumed anymore)</muted>",
@@ -990,7 +999,8 @@
     "childrenKeep_other": "They will become ordinary conversations; their thread will say so.",
     "fromAgents": "Also delete in {{agent}} <muted>(permanent: these conversations can’t be resumed anymore)</muted>",
     "fromAgentKeeping_one": "{{agents}} can’t delete a session: its conversations’ sessions stay there.",
-    "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there."
+    "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there.",
+    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)"
   },
   "modelMenu": {
     "search": "Search models…",
@@ -1133,7 +1143,11 @@
     "commands_other": "{{count}} commands run since this message: their effects remain.",
     "committedFile": "— committed since",
     "committedSince_one": "{{count}} of these files was committed since this message: restoring it would undo that commit in the folder, as uncommitted changes.",
-    "committedSince_other": "{{count}} of these files were committed since this message: restoring them would undo those commits in the folder, as uncommitted changes."
+    "committedSince_other": "{{count}} of these files were committed since this message: restoring them would undo those commits in the folder, as uncommitted changes.",
+    "changedFile": "— changed since: these changes would be overwritten",
+    "shared": "This worktree is also used by “{{title}}”: restoring these files would overwrite its uncommitted work on them. Left unchecked, nothing is touched.",
+    "changedSince_one": "{{count}} of these files changed since the last answer: restoring it would overwrite those changes. Left unchecked, nothing is touched.",
+    "changedSince_other": "{{count}} of these files changed since the last answer: restoring them would overwrite those changes. Left unchecked, nothing is touched."
   },
   "beside": {
     "makeMain": "Make it the main conversation",
@@ -1665,13 +1679,40 @@
         "none": "None.",
         "clean": "Clean up",
         "cleanLabel": "Clean up {{path}}",
-        "detail_dirty_one": "{{count}} uncommitted file",
-        "detail_dirty_other": "{{count}} uncommitted files",
-        "detail_ahead_one": "{{count}} unmerged commit",
-        "detail_ahead_other": "{{count}} unmerged commits",
+        "detail_dirty_one": "{{count}} uncommitted file",
+        "detail_dirty_other": "{{count}} uncommitted files",
+        "detail_ahead_one": "{{count}} unmerged commit",
+        "detail_ahead_other": "{{count}} unmerged commits",
         "refresh": "Search",
         "cleanAsk": "Delete the {{branch}} worktree and its branch?",
-        "cleanAskLosing": "Delete the {{branch}} worktree and its branch? Lost with them: {{detail}}."
+        "detail_ignored_one": "{{count}} ignored item",
+        "detail_ignored_other": "{{count}} ignored items",
+        "detail_unreadable": "contents unreadable: Bobine refuses to clean it up",
+        "keep": "Keep",
+        "ignoredNamed_one": "{{count}} item ignored by git: {{files}}",
+        "ignoredNamed_other": "{{count}} items ignored by git: {{files}}",
+        "cleanAskNoBranch": "Delete the {{path}} worktree? No branch is deleted.",
+        "purge": "Erasing interrupted: a worktree already cleaned up, not yet fully erased (the app was quit while erasing).",
+        "resume": "Resume",
+        "resumeLabel": "Resume erasing {{path}}",
+        "purgeFailed": "Erasing could not resume: the folder no longer looks like a worktree Bobine set aside (a link, or a worktree git still knows). Nothing was erased.",
+        "purgeBlocked": {
+          "name": "This folder isn’t named like a worktree Bobine set aside: it is not erased.",
+          "link": "This is a link, not a folder set aside: Bobine doesn’t follow it and erases nothing.",
+          "outside": "This folder isn’t in the repository’s worktree folder: nothing is erased.",
+          "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased.",
+          "unreadable": "Unreadable for git: nothing is erased."
+        },
+        "homeFree": "Locked, set aside: nothing is erased.",
+        "homeTaken": "Locked, set aside, its place is taken: nothing is erased.",
+        "restore": "Put it back",
+        "restoreLabel": "Put {{path}} back at {{home}}",
+        "reveal": "Open folder",
+        "revealLabel": "Open folder {{path}}",
+        "restoreTaken": "Its place is taken: the worktree stays set aside, nothing was erased or moved.",
+        "restoreFailed": "The worktree could not go back to its place: git no longer expects it there, or the folder changed. Nothing was erased.",
+        "setAside": "This worktree is set aside: put it back first. Nothing was erased.",
+        "erasing": "Erasing (a big folder can take a few minutes): nothing else waits for it."
       },
       "fresh": {
         "title": "Start fresh",
@@ -2385,6 +2426,8 @@
       "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
       "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
       "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
+      "configProgram": "Your git configuration (<code>{{key}}</code>) runs a program on every push: Bobine doesn’t push this way. If you trust it, push from a terminal:",
+      "configElsewhere": "Your git configuration (<code>{{key}}</code>) sends this push to another address than the remote’s: Bobine doesn’t push this way. Any `git push` command would follow it too: check this setting before pushing.",
       "rawSummary_one": "git output ({{count}} line)",
       "rawSummary_other": "git output ({{count}} lines)"
     },
@@ -4025,6 +4068,7 @@
   },
   "worktrees": {
     "gitFailed": "git {{command}} failed",
+    "removeTimedOut": "Removing the worktree “{{name}}” took too long and stopped partway: it may be half deleted. Nothing else was touched; run “Clean up” again to finish.",
     "notRepo": "This folder isn’t in a git repository.",
     "noCommit": "The repository has no commit yet: a worktree starts from a commit.",
     "lockedWindows": "A program is keeping files of the worktree open (dev server, editor, antivirus): close it, then try again.\n{{error}}",
@@ -4049,7 +4093,38 @@
     "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",
     "lostCommits_other": "{{count}} commits on branch {{branch}} would be lost: no other branch keeps them. Nothing was deleted.",
     "nested_one": "This worktree holds the worktree of a task started from here: clean it up or delete it first. Nothing was deleted.",
-    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted."
+    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted.",
+    "notCommitted": "The folder “{{folder}}” is not in a commit yet: the worktree would start without it. Commit it first, or work without a worktree. Nothing was created.",
+    "stillHeld": "This worktree is still used by another conversation: it was not deleted. {{path}}",
+    "baseOfOthers_one": "The branch {{branch}} is the starting point of a task still here (started from here): merge it or clean it up first. Nothing was deleted.",
+    "baseOfOthers_other": "The branch {{branch}} is the starting point of {{count}} tasks still here (started from here): merge them or clean them up first. Nothing was deleted.",
+    "lostCommitsHere_one": "{{count}} commit of this worktree would be lost: no branch keeps it. Nothing was deleted.",
+    "lostCommitsHere_other": "{{count}} commits of this worktree would be lost: no branch keeps them. Nothing was deleted.",
+    "dirtyUnseen_one": "{{count}} uncommitted change would be lost, more than what was shown (the agent may have written since). Nothing was deleted: review, then try again.",
+    "dirtyUnseen_other": "{{count}} uncommitted changes would be lost, more than what was shown (the agent may have written since). Nothing was deleted: review, then try again.",
+    "ignoredUnseen_one": "{{count}} file ignored by git would be erased ({{files}}), more than what was shown. Nothing was deleted: review, then try again.",
+    "ignoredUnseen_other": "{{count}} files ignored by git would be erased ({{files}}), more than what was shown. Nothing was deleted: review, then try again.",
+    "changedSinceSeen": "The worktree changed since what you were shown, or something you haven’t seen would be lost: nothing was deleted. Review, then try again.",
+    "lossCommits_one": "{{count}} commit kept nowhere else",
+    "lossCommits_other": "{{count}} commits kept nowhere else",
+    "lossDirty_one": "{{count}} uncommitted change",
+    "lossDirty_other": "{{count}} uncommitted changes",
+    "lossIgnored_one": "{{count}} ignored item: {{files}}",
+    "lossIgnored_other": "{{count}} ignored items: {{files}}",
+    "lossAbandoned_one": "{{count}} abandoned commit, kept only by the worktree’s log",
+    "lossAbandoned_other": "{{count}} abandoned commits, kept only by the worktree’s log",
+    "lossPrOnly_one": "{{count}} commit of the merged PR, kept only by the PR",
+    "lossPrOnly_other": "{{count}} commits of the merged PR, kept only by the PR",
+    "lossSubmodule_one": "{{count}} commit in the submodule {{path}}",
+    "lossSubmodule_other": "{{count}} commits in the submodule {{path}}",
+    "lossSubmoduleFiles_one": "{{count}} changed or ignored file in the submodule {{path}}, erased with it",
+    "lossSubmoduleFiles_other": "{{count}} changed or ignored files in the submodule {{path}}, erased with it",
+    "lossRepo_one": "The git repository {{path}} (not declared) and its commit, erased with it",
+    "lossRepo_other": "The git repository {{path}} (not declared) and its {{count}} commits, erased with it",
+    "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
+    "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
+    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}",
+    "leftAside": "The worktree “{{name}}” is locked and could not go back to its place: it stayed set aside, nothing was erased. Settings › Data shows it."
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4312,12 +4387,22 @@
       "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
       "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
       "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
+      "sideChanged": "“{{file}}” changed on disk since the conflict was shown: nothing was overwritten. Review it, then choose again.",
       "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
       "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
+      "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
+      "headDetached": "This worktree’s HEAD is no longer on a branch: nothing was merged or pushed. Ask the agent to bring these commits back onto {{branch}} (and to go back to it).",
+      "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
+      "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
+      "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again.",
+      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again.",
       "rootCommit": "This is the repository’s very first commit: it can’t be undone here.",
       "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
     },
     "pr": {
+      "merging": "A merge stopped on conflicts: finish or abort it before opening a PR.",
+      "elsewhere": "Your git configuration ({{key}}) would send this push to another address than the remote’s: Bobine pushed nothing. Any `git push` command would follow it too: check this setting before pushing.",
+      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}",
       "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
       "notLogged": "“gh” is not logged in to GitHub: run “gh auth login” in a terminal.",
       "noRemote": "The repository has no remote: nowhere to push the branch.",
@@ -4349,14 +4434,20 @@
       "checking": "Checking the remote’s forge…",
       "unknownForge_nohost": "No PR from the app: this remote is neither GitHub nor GitLab. If it is a GitLab, log “glab” in to its host, then Refresh.",
       "notFound": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh."
+      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
+      "detachedStart": "Started from a detached HEAD: no base branch for a PR.",
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before opening a PR.",
+      "moved": "The agent is working on another branch than Bobine’s: the PR only starts from Bobine’s branch.",
+      "renamed": "Bobine’s branch no longer exists (renamed by the agent): no PR from the app."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
       "fromDetached": "Started from commit {{hash}} · {{date}}",
       "subject": "“{{subject}}”",
       "dirty_one": "{{count}} uncommitted change in the original folder is not here.",
-      "dirty_other": "{{count}} uncommitted changes in the original folder are not here."
+      "dirty_other": "{{count}} uncommitted changes in the original folder are not here.",
+      "detachedHead": "Detached HEAD (from <code>{{branch}}</code>)",
+      "noBranch": "No branch: no merge or PR from the app."
     },
     "state": {
       "ahead_one": "{{count}} commit on the branch",
@@ -4368,7 +4459,9 @@
       "merged": "Merged into {{base}}.",
       "merging_one": "Merge stopped: {{count}} conflicting file.",
       "merging_other": "Merge stopped: {{count}} conflicting files.",
-      "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)"
+      "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)",
+      "headDetachedCommits_one": "{{count}} commit on no branch",
+      "headDetachedCommits_other": "{{count}} commits on no branch"
     },
     "commit": {
       "action": "Commit",
@@ -4408,6 +4501,7 @@
       }
     },
     "merge": {
+      "stopped": "A merge stopped on conflicts: finish it (“Retry”) or abort it, below.",
       "action": "Merge into {{base}}",
       "working": "Merging…",
       "dirty_one": "Commit first: {{count}} uncommitted change.",
@@ -4429,7 +4523,15 @@
       "keepBranch": "Keep the branch’s",
       "keepBase": "Keep {{base}}’s",
       "keepBranchFile": "Keep the branch’s version of {{file}}",
-      "keepBaseFile": "Keep {{base}}’s version of {{file}}"
+      "keepBaseFile": "Keep {{base}}’s version of {{file}}",
+      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before merging.",
+      "actionDetached": "Merge",
+      "abortAsk": "Abort the merge?",
+      "abortConfirm": "Abort the merge",
+      "abortKeep": "Continue resolving",
+      "turnOther": "The agent of “{{title}}” is working in this worktree: the merge waits for the end of its turn.",
+      "abortLoss": "The conflicting files go back to their state before the merge: what was resolved (by hand or by the agent) is lost."
     },
     "cleanup": {
       "action": "Clean up",
@@ -4438,14 +4540,25 @@
       "loss_one": "{{count}} uncommitted file would be lost: commit it first to keep it.",
       "loss_other": "{{count}} uncommitted files would be lost: commit them first to keep them.",
       "keep": "Keep",
-      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>, here and on GitHub (the PR is merged)? If brought back, the conversation continues in the main folder.",
+      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code> here? The branch stays on GitHub (GitHub can delete it itself, depending on the repository’s setting). If brought back, the conversation continues in the main folder.",
       "done": "Worktree cleaned up.",
-      "doneRemote": "Worktree cleaned up; branch <code>{{branch}}</code> deleted on GitHub too.",
-      "remoteKept": "Worktree cleaned up. Branch <code>{{branch}}</code> is kept on GitHub: it got commits after the merge.",
-      "remoteFailed": "Branch <code>{{branch}}</code> couldn’t be deleted on GitHub: {{message}} Delete it from the PR page.",
-      "dismiss": "Dismiss",
       "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
-      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them."
+      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them.",
+      "shared": "Archives this conversation; the worktree stays with “{{title}}”.",
+      "askShared": "<b>Archive the conversation?</b> The worktree and the branch <code>{{branch}}</code> stay with “{{title}}”, which also works there.",
+      "ignored_one": "{{count}} item ignored by git would be erased: {{files}}",
+      "ignored_other": "{{count}} items ignored by git would be erased: {{files}}",
+      "lostDetached_one": "{{count}} commit is kept by no other branch: it would be lost. Ask the agent to merge it into the branch you want, or push it first.",
+      "lostDetached_other": "{{count}} commits are kept by no other branch: they would be lost. Ask the agent to merge them into the branch you want, or push them first.",
+      "archive": "Archive",
+      "sharedDone": "“{{title}}” is archived; its shared worktree stays here.",
+      "keepShared": "Cancel",
+      "dependents": "The branch is the starting point of {{titles}}: merge it or clean it up first.",
+      "regenerable": "Also erased, regenerable: {{names}}.",
+      "changed": "What would be erased has changed since this question opened: review it before confirming.",
+      "reread": "Review",
+      "quoted": "“{{title}}”",
+      "already": "This worktree is already being cleaned up."
     },
     "mainDirty": {
       "title_one": "Merge refused: the main folder has an uncommitted change.",
@@ -4461,10 +4574,13 @@
       "stashHint": "git stash for the duration of the merge, then put back",
       "stashRestored_one": "Your set-aside change is back.",
       "stashRestored_other": "Your {{count}} set-aside changes are back.",
-      "stashFailed": "Your set-aside changes could not come back without a conflict ({{files}}): they stay in git stash ({{ref}}).",
+      "stashFailed": "Your set-aside changes could not come back without a conflict ({{files}}): the folder was left as the merge made it, and they are intact in git stash ({{ref}}). To take them back and resolve the conflict yourself: {{command}}",
+      "stashDirty": "Your set-aside changes could not come back without a conflict ({{files}}), and the folder could not be put back exactly as after the merge: check it before committing. They are intact in git stash: {{command}}",
       "stashKept": "Your set-aside changes could not come back: they stay in git stash ({{ref}}).",
       "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
-      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back."
+      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
+      "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",
+      "stillBlocking_other": "Set-aside changes put back: {{files}} still block the merge (a nested repository, or files written meanwhile). Nothing was merged."
     },
     "mr": {
       "error": {
@@ -4491,6 +4607,17 @@
       "none": "Check at least one file to commit.",
       "secret": "secret?",
       "secretHint": "This name looks like a secrets file (key, password): make sure it belongs in the commit."
+    },
+    "warn": {
+      "movedLead": "The agent is working on <code>{{branch}}</code>, not on Bobine’s branch.",
+      "movedDetail": "“Merge” uses it; the PR only starts from <code>{{from}}</code>, Bobine’s branch, and “Clean up” only deletes that one, here.",
+      "renamedLead": "The agent renamed the branch to <code>{{branch}}</code>.",
+      "renamedDetail": "“Merge” uses it; no PR from the app (Bobine’s branch no longer exists); “Clean up” deletes no branch.",
+      "detachedLead": "The worktree’s HEAD is on no branch.",
+      "detachedDetail": "Ask the agent to bring these commits back onto <code>{{branch}}</code> (and to go back to it) before merging.",
+      "startLead": "Started from commit <code>{{hash}}</code>, with no branch: Bobine doesn’t know where to merge.",
+      "startDetail": "Ask the agent to merge these commits into the branch you want; “Clean up” then puts the conversation away (anything that would be lost is shown first).",
+      "sharedLead": "This worktree is also used by “{{title}}” (same folder, same branch): what one does shows in the other."
     }
   },
   "childrenMerge": {
@@ -5028,7 +5155,8 @@
     "mergeNow": "Merge now",
     "mergingNow": "Merging…",
     "rulesUnreadable": "Branch rules unreadable on GitHub: a CI is assumed.",
-    "mergeabilityUnreported": "Merge on hold: GitHub doesn’t report whether the PR can be merged (nothing for 10 min). Nothing will be merged automatically; merge it on GitHub."
+    "mergeabilityUnreported": "Merge on hold: GitHub doesn’t report whether the PR can be merged (nothing for 10 min). Nothing will be merged automatically; merge it on GitHub.",
+    "deletesBranch": "This repository is set for GitHub to delete the PR’s branch when it is merged. Bobine never deletes it; your commits stay in the base and in the PR."
   },
   "worktreeSetup": {
     "title": "Worktree setup",
@@ -7091,5 +7219,9 @@
     "mentionMenu": "Roles, context and files",
     "mentionCount_one": "{{count}} suggestion",
     "mentionCount_other": "{{count}} suggestions"
+  },
+  "repoQueue": {
+    "waitingPush": "Waiting: a push is in progress on this repository; the requested operation runs right after it.",
+    "waitingOther": "Waiting: another git operation is in progress on this repository; the requested operation runs right after it."
   }
 }

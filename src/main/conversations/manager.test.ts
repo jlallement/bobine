@@ -18,7 +18,7 @@ import type { AgentProfile } from '../agent/profiles'
 import { OPENCODE_SUBAGENT_FORMAT } from '../agent/opencode-subagents'
 import { execFileSync } from 'node:child_process'
 import { gitCommand, queuedGit } from '../git/git-queue'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { WorktreePreparation } from '../changes/worktree-setup'
 import { connectWorktreePreparation } from '../changes/worktree-setup-wiring'
 import { AgentHost } from '../agent/agent-host'
@@ -129,7 +129,7 @@ function environment(extraArgs: string[] = []) {
   ) {
     const events: ConversationEvent[] = []
     const lists: ConversationsState[] = []
-    const manager = new ConversationManager({
+    const manager: ConversationManager = new ConversationManager({
       profiles: [
         ...(options.before ?? []),
         ...(options.only ? profiles.filter((p) => options.only?.includes(p.id)) : profiles)
@@ -147,7 +147,10 @@ function environment(extraArgs: string[] = []) {
       ...(options.maxIdleTranscripts !== undefined
         ? { maxIdleTranscripts: options.maxIdleTranscripts }
         : {}),
-      worktrees: new Worktrees(queuedGit(gitCommand)),
+      worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+        // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+        held: (): HeldWorktree[] => manager.heldWorktrees()
+      }),
       ...(options.onReleased ? { onReleased: options.onReleased } : {}),
       ...(options.keepLive ? { keepLive: options.keepLive } : {}),
       ...(options.onSettingsChanged ? { onSettingsChanged: options.onSettingsChanged } : {}),
@@ -1234,7 +1237,12 @@ describe('ConversationManager', () => {
     writeFileSync(join(view.summary.workspace, 'nouveau.txt'), 'x\n')
     expect(await app.manager.worktreeStatus(id)).toMatchObject({ dirty: 1, ahead: 0 })
 
-    const after = await app.manager.delete(id, { removeWorktree: true })
+    // Fiche 316 : la modification annoncée par la boîte de suppression part avec la confirmation.
+    const seen = (await app.manager.worktreeStatus(id))?.print
+    const after = await app.manager.delete(id, {
+      removeWorktree: true,
+      ...(seen ? { worktreeSeen: seen } : {})
+    })
     expect(existsSync(view.summary.workspace)).toBe(false)
     expect(git('branch', '--list', 'bobine/*')).toBe('')
     // La conversation qui la remplace repart dans le dépôt principal.
@@ -1267,7 +1275,7 @@ describe('ConversationManager', () => {
     await app.manager.prompt(id, 'Dans le worktree')
     // « Nettoyer » : la conversation ressort du worktree (archivée), puis il est supprimé.
     const worktree = app.manager.leaveWorktree(id)
-    await new Worktrees(gitCommand).remove(worktree, { force: true })
+    await new Worktrees(gitCommand, 'git', { held: () => [] }).remove(worktree)
     expect(existsSync(view.summary.workspace)).toBe(false)
     // La conversation affichée à sa place part du dépôt principal, pas du worktree supprimé.
     const shown = app.manager.state().activeId
@@ -1297,7 +1305,7 @@ describe('ConversationManager', () => {
     const child = await app.manager.createChild(mother, 'La tâche')
     app.manager.select(child.id)
     const worktree = app.manager.leaveWorktree(child.id)
-    await new Worktrees(gitCommand).remove(worktree, { force: true })
+    await new Worktrees(gitCommand, 'git', { held: () => [] }).remove(worktree)
     expect(app.manager.state().activeId).toBe(mother)
     // Aucune conversation vide créée à la place de la fille.
     expect(app.manager.state().conversations.filter((c) => c.draft)).toEqual([])
@@ -1328,7 +1336,9 @@ describe('ConversationManager', () => {
     await expect(app.manager.create({ workspace: gone })).rejects.toThrow(gone)
     // « Nouveau worktree » depuis un dossier disparu : refusé tout de suite, avec le dossier.
     const started = Date.now()
-    await expect(new Worktrees(gitCommand).create(gone)).rejects.toThrow(gone)
+    await expect(new Worktrees(gitCommand, 'git', { held: () => [] }).create(gone)).rejects.toThrow(
+      gone
+    )
     expect(Date.now() - started).toBeLessThan(1000)
     app.manager.stopAll()
   })

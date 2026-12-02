@@ -69,3 +69,19 @@ export class StopWatch {
     })
   }
 }
+
+/** Le processus est-il sorti avant le délai ? Déjà sorti ou absent : oui (fiche 316, revue B, P3-1). */
+export function exitedWithin(
+  child: ChildProcessWithoutNullStreams | undefined,
+  timeoutMs: number
+): Promise<boolean> {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs)
+    timer.unref?.()
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve(true)
+    })
+  })
+}

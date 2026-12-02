@@ -481,6 +481,22 @@ export function sharesWorktree(
   )
 }
 
+/**
+ * Titre d'une autre conversation qui travaille dans le même worktree (« Repartir », fiche 316) ;
+ * `undefined` s'il n'est pas partagé.
+ */
+export function sharingWith(
+  conversation: { record: ConversationRecord; draft: boolean },
+  all: Iterable<{ record: ConversationRecord; draft: boolean }>
+): { id: string; title: string } | undefined {
+  const path = conversation.record.worktree?.path
+  if (!path) return undefined
+  const other = [...all].find(
+    (c) => c !== conversation && !c.draft && c.record.worktree?.path === path
+  )
+  return other ? { id: other.record.id, title: other.record.title } : undefined
+}
+
 /** Délai laissé à un agent pour démarrer puis supprimer une session (fiche 196). */
 export const AGENT_DELETE_TIMEOUT_MS = 20_000
 

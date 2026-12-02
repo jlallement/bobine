@@ -1086,7 +1086,6 @@ export const SUITES = [
     sources: [
       ...PR_SOURCES,
       `${C}panel/SessionTab.tsx`,
-      `${C}panel/WorktreeCleaned.tsx`,
       `${C}panel/ChangesTab.tsx`,
       `${R}useWorktreeCycle.ts`
     ]

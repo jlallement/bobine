@@ -103,7 +103,9 @@ function NoticeLink({ link }: { link: NoticeLinkTarget }) {
         data-testid="notice-link"
         onClick={() => requestSettings(link)}
       >
-        {t('transcript.notice.diagnosticsLink')}
+        {link === 'data'
+          ? t('transcript.notice.trashLink')
+          : t('transcript.notice.diagnosticsLink')}
       </button>
     </>
   )

@@ -30,7 +30,6 @@ import { useChangeActions } from './useChangeActions'
 import { TurnEmpty, TurnHead, useTurnScope } from './TurnScope'
 import { useEditorAction } from '../../useEditor'
 import { WorktreeBar } from './WorktreeBar'
-import { WorktreeCleaned, rememberCleaned, useCleanedNote } from './WorktreeCleaned'
 import { ChangesFileList, type Row } from './ChangesList'
 import { ChangesViews, DiffNotesBar } from './ChangesBars'
 import type { FileTarget } from '@shared/files'
@@ -284,8 +283,6 @@ export function ChangesTab({
     () => new Set(fileAsked && !fileAsked.since ? [fileAsked.path] : [])
   )
   const [gitDiffs, setGitDiffs] = useState<Record<string, GitFileDiff | { error: string }>>({})
-  // Worktree nettoyé après une PR fusionnée : la branche distante (0.9.1, D19).
-  const cleaned = useCleanedNote(conversationId)
   // Remarques sur les lignes des diffs (fiche 085), gardées par conversation jusqu'à l'envoi.
   const diffNotes = useDiffNotes(conversationId)
   const annotationsFor = (anchor: DiffAnnotations['anchor']): DiffAnnotations | undefined =>
@@ -467,7 +464,6 @@ export function ChangesTab({
               {cycle.error}
             </div>
           )}
-          {cleaned.cleaned && <WorktreeCleaned {...cleaned.cleaned} onDismiss={cleaned.dismiss} />}
           {view === 'git' && git ? (
             <GitView
               conversationId={conversationId}
@@ -557,10 +553,8 @@ export function ChangesTab({
  * La barre du cycle d'un worktree (fiche 110), en tête de la vue Git, avec les fichiers cochés ;
  * hors worktree, le pupitre de la vue Git committe (fiche 312).
  */
-function WorktreeHead(bar: Omit<Parameters<typeof WorktreeBar>[0], 'onCleaned'>) {
-  return (
-    <WorktreeBar {...bar} onCleaned={(branch, remote) => rememberCleaned({ branch, remote })} />
-  )
+function WorktreeHead(bar: Parameters<typeof WorktreeBar>[0]) {
+  return <WorktreeBar {...bar} />
 }
 
 /**

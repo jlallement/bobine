@@ -19,7 +19,7 @@ import {
  * commentaires et conflit, et la raison de l'attente de la fusion), « Corriger les contrôles en
  * échec » (consigne et extrait du journal dans le fil), un commit fait dans un terminal vu par
  * « Actualiser », ligne de l'onglet Session, puis « Fusionner quand tout est vert » et « Nettoyer »
- * (branche supprimée aussi sur le dépôt distant). Dépôt sans CI : `pr-ci-sans-ci.mjs`.
+ * (la branche distante reste : ADR-0083, fiche 316). Dépôt sans CI : `pr-ci-sans-ci.mjs`.
  */
 export async function prCiSuite(scheme) {
   console.log(`\n— Suivi de la PR et de la CI (${scheme})`)
@@ -190,16 +190,21 @@ export async function prCiSuite(scheme) {
         await ui.shot('176-pr-fusionnee')
         await sleep(2000)
 
-        // 0.9.1, D19 : « Nettoyer » supprime aussi la branche distante, qui porte la PR fusionnée.
+        // ADR-0083 (fiche 316) : « Nettoyer » ne supprime jamais rien sur le distant ; la question
+        // le dit (GitHub peut supprimer la branche selon le réglage du dépôt).
+        const pushed = repo.remoteHead(branch)
         await ui.click(ui.$('worktree-cleanup'))
         await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
-        await ui.click(ui.$('worktree-cleanup-confirm'))
-        await ui.waitFor(`!!${ui.$('worktree-cleaned')}`, 30000)
         check(
-          (await ui.ev(`${ui.$('worktree-cleaned')}.dataset.remote`)) === 'deleted' &&
-            repo.remoteHead(branch) === '' &&
-            !(await ui.ev(`!!${ui.$('worktree-bar')}`)),
-          'nettoyée : worktree supprimé, branche supprimée aussi sur le dépôt distant, et c’est dit'
+          // La question après une PR fusionnée (`askRemote`) est la seule qui parle de GitHub.
+          (await ui.ev(`${ui.$('worktree-cleanup-ask')}.innerText`)).includes('GitHub'),
+          'question : la branche reste sur GitHub, c’est dit avant'
+        )
+        await ui.click(ui.$('worktree-cleanup-confirm'))
+        await ui.waitFor(`!${ui.$('worktree-bar')}`, 30000)
+        check(
+          pushed !== '' && repo.remoteHead(branch) === pushed,
+          'nettoyée : worktree supprimé ici, branche distante intacte (jamais supprimée par Bobine)'
         )
         await ui.shot('176-pr-nettoyee')
 

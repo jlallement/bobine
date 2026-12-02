@@ -6,7 +6,9 @@
  * augmentent son compte ; fermé, il ne revient pas avant le prochain lancement (tout va au journal).
  */
 import type { AppAlert, AppAlertKind } from '@shared/app-alerts'
+import type { NoticeLink } from '@shared/agent'
 import { messageOf } from '@shared/errors'
+import type { Message } from '@shared/i18n/message'
 
 /** Détail technique gardé pour l'avis (le journal a tout). */
 const DETAIL_MAX = 4000
@@ -15,6 +17,7 @@ export class AppAlerts {
   private internal: { count: number; detail: string } | undefined
   private internalDismissed = false
   private crashReport: string | undefined
+  private noticeAlert: Extract<AppAlert, { kind: 'notice' }> | undefined
   private readonly send: (alerts: AppAlert[]) => void
 
   constructor(send: (alerts: AppAlert[]) => void) {
@@ -24,7 +27,8 @@ export class AppAlerts {
   list(): AppAlert[] {
     return [
       ...(this.internal ? [{ kind: 'internal-error' as const, ...this.internal }] : []),
-      ...(this.crashReport ? [{ kind: 'crashed' as const, report: this.crashReport }] : [])
+      ...(this.crashReport ? [{ kind: 'crashed' as const, report: this.crashReport }] : []),
+      ...(this.noticeAlert ? [this.noticeAlert] : [])
     ]
   }
 
@@ -45,12 +49,19 @@ export class AppAlerts {
     this.changed()
   }
 
+  /** Un retour après coup sans conversation où se poser (fiche 316) ; remplace le précédent. */
+  notice(message: Message, link?: NoticeLink): void {
+    this.noticeAlert = { kind: 'notice', message, ...(link ? { link } : {}) }
+    this.changed()
+  }
+
   /** Avis fermé par ✕ : ne revient pas (erreur interne : pas avant le prochain lancement). */
   dismiss(kind: AppAlertKind): void {
     if (kind === 'internal-error') {
       this.internal = undefined
       this.internalDismissed = true
-    } else this.crashReport = undefined
+    } else if (kind === 'notice') this.noticeAlert = undefined
+    else this.crashReport = undefined
     this.changed()
   }
 

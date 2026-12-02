@@ -6,7 +6,7 @@
  * session, fil gardé).
  */
 import { accessSync, constants, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { t } from 'i18next'
 import type { AddFolderResult } from '@shared/extra-folders'
 import {
@@ -18,6 +18,7 @@ import {
   rememberKeys,
   type FolderSystem
 } from './extra-folder-check'
+import { mainFolder } from '../changes/worktree-folders'
 import type { ConversationManager } from './manager'
 import type { AgentStatus } from '@shared/agent'
 
@@ -139,7 +140,7 @@ export interface FolderPlace {
   project?: string
   branch?: string
   /** Son worktree, s'il est à elle seule : son dossier se retrouve dans le dépôt principal. */
-  worktree?: { root: string; path: string }
+  worktree?: { root: string; home?: string; path: string }
 }
 
 /**
@@ -155,7 +156,7 @@ export function extraFolderStart(
   if (place.space || !place.workspace || !isAbsolute(place.workspace)) return undefined
   const { worktree } = place
   const folder = worktree
-    ? join(worktree.root, relative(worktree.path, place.workspace))
+    ? mainFolder(worktree, place.workspace)
     : place.branch && place.project
       ? place.project
       : place.workspace

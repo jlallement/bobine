@@ -5,6 +5,21 @@
 import type { ConversationsState } from './agent'
 
 /** État d'un worktree pour la barre de la vue « Git » de l'onglet Modifications. */
+/**
+ * Le reste de ce qu'une suppression emporterait (fiche 316) : commits abandonnés que seul le journal
+ * du worktree retient, commits d'une PR fusionnée que plus rien ne garde ici, commits des
+ * sous-modules, dossiers régénérables (`node_modules/`…) effacés aussi.
+ */
+export interface LossDetail {
+  abandoned: number
+  prOnly: number
+  /** Par sous-module : commits, et fichiers modifiés ou ignorés (revue A v3 P2). */
+  submodules: { path: string; count: number; files: number }[]
+  /** Dépôts git imbriqués non déclarés et leurs commits (revue A v3 P3). */
+  repos: { path: string; commits: number }[]
+  regenerable: string[]
+}
+
 export interface WorktreeCycleView {
   /** Titre de la conversation (message de commit et PR proposés). */
   title: string
@@ -22,6 +37,8 @@ export interface WorktreeCycleView {
   /** Fichiers modifiés ou nouveaux, pas encore commités. */
   dirty: number
   /** Commits de la branche que la base n'a pas, et l'inverse. */
+  /** Tête du worktree relue (revue finale C de la 316, F2 : « Défaire » seulement sur elle). */
+  head?: string
   ahead: number
   behind: number
   /** Sujets des commits de la branche que la base n'a pas (les plus récents d'abord). */
@@ -43,6 +60,39 @@ export interface WorktreeCycleView {
    * fusion possible.
    */
   baseMissing?: true
+  /**
+   * Fiche 316 : parti d'une HEAD détachée (`baseBranch` vide) ; ni fusion ni PR, compté depuis le
+   * commit de départ.
+   */
+  detachedStart?: true
+  /**
+   * Fiche 316 : l'agent a changé (ou renommé) la branche extraite dans le worktree ; `branch` est
+   * celle vraiment extraite, `from` celle que Bobine a créée (et que « Nettoyer » supprime).
+   */
+  moved?: { from: string; gone?: true }
+  /** Fiche 316 : la tête du worktree n'est sur aucune branche ; ni fusion ni PR. */
+  headDetached?: true
+  /** Commits faits sur cette tête détachée, sur aucune branche (revue C, H3). */
+  detachedCommits?: number
+  /** Revue C, F4 : le tour en cours est celui d'une autre conversation du worktree : son titre. */
+  turnBy?: string
+  /** Revue C, M6 : les conversations qui partent de ce worktree ; « Nettoyer » attend. */
+  dependents?: string[]
+  /** Fiche 316 : une autre conversation travaille dans ce worktree (« Repartir ») : son titre. */
+  sharedWith?: string
+  /** Fichiers ou dossiers ignorés que « Nettoyer » effacerait (`.env.local`…, fiche 316). */
+  ignored?: number
+  /** Leurs noms, cités tels quels (revue C, M1). */
+  ignoredNames?: string[]
+  /**
+   * Empreinte de ce que « Nettoyer » emporterait (revue B, P1-1) : renvoyée avec la confirmation,
+   * exigée identique au moment de supprimer.
+   */
+  lossPrint?: string
+  /** L'empreinte par partie (`lossParts`) : une relecture qui ne fait que retirer se confirme. */
+  lossParts?: Record<string, string>
+  /** Le reste de ce qui serait perdu (fiche 316). */
+  lossDetail?: LossDetail
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
   lost?: number
   /**
@@ -185,6 +235,11 @@ export interface MainDirty {
   base: string
   /** Fichiers modifiés ou nouveaux, relatifs au dossier principal. */
   files: CommitFile[]
+  /**
+   * Fiche 316 (G2 de la revue A) : fichiers non suivis que la fusion n'écrit pas ; « Mettre de
+   * côté » les laisse en place, et « Committer d'abord » ne demande pas de les cocher.
+   */
+  untouched?: string[]
   /** Titre d'où proposer le message de « Committer d'abord » (la mère) ; neutre sans. */
   title?: string
 }
@@ -195,7 +250,16 @@ export interface MainDirty {
  */
 export type StashOutcome =
   | { restored: true; count: number }
-  | { restored: false; count: number; ref: string; conflicts: string[] }
+  | {
+      restored: false
+      count: number
+      ref: string
+      conflicts: string[]
+      /** La commande qui les reprend (`git stash apply <hash>`), à copier (chasse 1.4 dev, F2). */
+      command?: string
+      /** Le dossier n'a pas pu revenir exactement à son état d'après la fusion : à vérifier. */
+      dirty?: true
+    }
 
 export interface PrOutcome {
   url: string
@@ -211,12 +275,45 @@ export interface OrphanWorktree {
   path: string
   branch: string
   dirty: number
-  /** Commits que seule cette branche garde, perdus avec elle (fiche 280). */
+  /** Commits que seule cette branche (ou la tête du worktree, fiche 316) garde, perdus avec elle. */
   ahead: number
+  /** Fichiers ou dossiers ignorés effacés avec lui (fiche 316). */
+  ignored: number
+  /** Leurs noms, cités tels quels (revue C, M1). */
+  ignoredNames?: string[]
+  /** Empreinte de ce qui est montré : renvoyée avec « Nettoyer », exigée identique (revue B). */
+  print: string
+  /** Compte illisible : montré, mais la suppression est refusée (revue B, P3-3). */
+  unreadable?: true
+  /**
+   * Effacement interrompu (revue finale C 2, G1) : un worktree déjà nettoyé, mis de côté
+   * (`.worktrees/.bobine-purge-*`), dont l'effacement n'a pas fini ; « Reprendre » le finit.
+   */
+  purge?: true
+  /**
+   * Effacement interrompu que Bobine refuse de reprendre (revues A et C de l'incrément 3) : un lien,
+   * un dossier hors de `.worktrees`, ou un worktree que git enregistre encore (verrouillé).
+   */
+  purgeBlocked?: 'name' | 'link' | 'outside' | 'registered' | 'unreadable'
+  /**
+   * Revue C de 3 bis (J2) : la place où git attend ce worktree verrouillé ; libre, « Remettre à sa
+   * place » l'y renomme ; prise (`purgeHomeTaken`), seul « Ouvrir le dossier » est proposé.
+   */
+  purgeHome?: string
+  purgeHomeTaken?: true
+  /** Revue C (G5) : l'effacement tourne (gros dossier, après la file) ; montré « en cours ». */
+  purgeErasing?: true
 }
 
-/** Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données). */
-export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'>
+/**
+ * Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données), avec les comptes que
+ * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
+ */
+/** Geste sur un worktree mis de côté (Réglages › Données, fiche 316). */
+export type AsideAction = 'restore' | 'reveal'
+
+export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
+  Partial<Pick<OrphanWorktree, 'print' | 'purge'>>
 
 /** Un fichier à committer, tel que la vue « Git » le liste. */
 export interface CommitFile {
@@ -446,36 +543,63 @@ export interface WorktreeStart {
 
 /** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
 export function prBlocker(
-  info: Pick<WorktreeCycleView, 'pr' | 'ahead'>
-): PrBlockerKey | 'nothing' | undefined {
+  info: Pick<
+    WorktreeCycleView,
+    'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved' | 'merging'
+  >
+):
+  | PrBlockerKey
+  | 'nothing'
+  | 'detachedStart'
+  | 'headDetached'
+  | 'moved'
+  | 'renamed'
+  | 'merging'
+  | undefined {
+  // Revue finale C (F5) : une fusion arrêtée sur des conflits se termine ou s'abandonne d'abord.
+  if (info.merging) return 'merging'
   if (!info.pr.ok) return prBlockerKey(info.pr.reason)
+  // Fiche 316 : sans branche de base, tête détachée, ou branche prise par l'agent (peut-être celle
+  // d'un collègue : revue P2), pas de PR (refusée aussi côté main).
+  if (info.detachedStart) return 'detachedStart'
+  if (info.headDetached) return 'headDetached'
+  if (info.moved) return info.moved.gone ? 'renamed' : 'moved'
   return info.ahead === 0 ? 'nothing' : undefined
 }
 
 /** Pourquoi « Fusionner » n'est pas possible : à committer d'abord, ou rien à fusionner. */
 export function mergeBlocker(
-  info: Pick<WorktreeCycleView, 'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing'>
-): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | undefined {
+  info: Pick<
+    WorktreeCycleView,
+    'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached'
+  >
+):
+  | 'turn'
+  | 'dirty'
+  | 'nothing'
+  | 'baseMissing'
+  | 'detachedStart'
+  | 'headDetached'
+  | 'merging'
+  | undefined {
   if (info.turn) return 'turn'
+  // Fiche 316 : pas de branche où fusionner (départ détaché), ou tête du worktree détachée.
+  if (info.detachedStart) return 'detachedStart'
+  if (info.headDetached) return 'headDetached'
   if (info.baseMissing) return 'baseMissing'
-  if (info.merging) return undefined
+  // Revue finale C (F5) : la fusion arrêtée se reprend par « Réessayer », sous la barre.
+  if (info.merging) return 'merging'
   if (info.dirty > 0) return 'dirty'
   return info.ahead === 0 ? 'nothing' : undefined
 }
 
 /**
- * Branche distante après « Nettoyer » une PR fusionnée (0.9.1, D19) : supprimée (ou déjà partie),
- * gardée parce qu'elle a reçu des commits après la fusion, ou l'erreur de git.
- */
-export type RemoteBranchOutcome = { deleted: true } | { kept: 'moved' } | { error: string }
-
-/**
- * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations, et la branche distante.
- * L'option `lost` (fiche 301) : commits que l'utilisateur a vus annoncés perdus, et acceptés.
+ * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations. ADR-0083 : rien n'est
+ * jamais supprimé sur le distant. Les options (fiches 301, 316) : ce que l'utilisateur a vu et
+ * confirmé (`lost`, `dirty`, `ignored`).
  */
 export interface WorktreeCleanup {
   state: ConversationsState
-  remote?: RemoteBranchOutcome
 }
 
 /** Côté gardé d'un conflit sans marqueurs : la branche (le travail) ou la base (fiche 301). */
@@ -491,4 +615,17 @@ export function requestRef(url: string): string {
   const github = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/(\d+)\/?(?:[?#].*)?$/.exec(url)
   if (github) return `${github[1]}#${github[2]}`
   return url
+}
+
+/** Préfixe d'un worktree mis de côté pour être effacé (fiche 316, revue finale C, F1). */
+export const PURGE_PREFIX = '.bobine-purge-'
+
+/**
+ * Le nom d'origine d'un worktree mis de côté (`.bobine-purge-<nom>-<tirage>` → `<nom>`) ;
+ * `undefined` si le nom ne se relie à rien (revue A de 3 bis, I6).
+ */
+export function asideOrigin(name: string): string | undefined {
+  if (!name.startsWith(PURGE_PREFIX)) return undefined
+  const found = /^(.+)-[^-]+$/.exec(name.slice(PURGE_PREFIX.length))
+  return found?.[1] && !found[1].startsWith('.') ? found[1] : undefined
 }

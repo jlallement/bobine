@@ -150,7 +150,7 @@
       "send": "Envoyer",
       "action": "Modifier"
     },
-    "retryBranch": "Réessayer dans une nouvelle branche",
+    "retryBranch": "Réessayer dans une conversation à part",
     "copyReply": "Copier la réponse",
     "thought": "Réflexion",
     "plan": "Plan",
@@ -201,7 +201,8 @@
         "otherLive": "Nouveaux outils de Bobine ajoutés à la conversation.",
         "otherSession": "Agent redémarré : nouveaux outils de Bobine ajoutés à la conversation.",
         "restartAgent": "Redémarrer l’agent"
-      }
+      },
+      "trashLink": "Ouvrir la corbeille"
     },
     "copyMessage": "Copier le message",
     "duration": {
@@ -976,6 +977,9 @@
       "transcriptDamaged": "Le fil de cette conversation était illisible : il a été mis de côté ({{files}}) et la conversation repart vide.",
       "historyDamaged_many": "Une partie de l’historique était illisible : les fichiers ont été mis de côté ({{files}}).",
       "folderFallback": "Le dossier « {{folder}} » n’existe plus : la conversation part de « {{fallback}} ».",
+      "worktreeKept": "« {{title}} » est à la corbeille, mais son worktree est gardé : il a changé depuis votre choix, ou il sert encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
+      "worktreeKeptRunning": "« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
+      "leftNotArchived": "Le worktree est nettoyé, mais la conversation n’est pas archivée : {{reason}}",
       "revertedTurn": "Modification annulée : {{file}} est revenu à son état d’avant ce tour.",
       "revertedCreatedTurn": "Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.",
       "reopenFolderGone": "« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique."
@@ -1025,12 +1029,19 @@
     "description": "La conversation va dans la corbeille : vous pouvez la restaurer pendant 30 jours depuis Réglages › Données.",
     "confirm": "Mettre à la corbeille",
     "loss": {
-      "dirty_one": "{{count}} fichier modifié non commité",
-      "dirty_other": "{{count}} fichiers modifiés non commités",
-      "ahead_one": "{{count}} commit dans la branche",
-      "ahead_other": "{{count}} commits dans la branche",
-      "dirty_many": "{{count}} fichiers modifiés non commités",
-      "ahead_many": "{{count}} commits dans la branche"
+      "dirty_one": "{{count}} fichier modifié non commité",
+      "dirty_other": "{{count}} fichiers modifiés non commités",
+      "ahead_one": "{{count}} commit gardé nulle part ailleurs",
+      "ahead_other": "{{count}} commits gardés nulle part ailleurs",
+      "dirty_many": "{{count}} fichiers modifiés non commités",
+      "ahead_many": "{{count}} commits gardés nulle part ailleurs",
+      "ignored_one": "{{count}} élément ignoré ({{files}})",
+      "ignored_many": "{{count}} éléments ignorés ({{files}})",
+      "ignored_other": "{{count}} éléments ignorés ({{files}})",
+      "offBranch_one": "{{count}} commit hors de toute branche",
+      "offBranch_other": "{{count}} commits hors de toute branche",
+      "offBranch_many": "{{count}} commits hors de toute branche",
+      "regenerable": "régénérables effacés aussi ({{names}})"
     },
     "title": "Supprimer « {{title}} » ?",
     "fromAgent": "Supprimer aussi chez {{agent}} <muted>(définitif : la conversation ne pourra plus être reprise)</muted>",
@@ -1053,7 +1064,8 @@
     "fromAgents": "Supprimer aussi chez {{agent}} <muted>(définitif : ces conversations ne pourront plus être reprises)</muted>",
     "fromAgentKeeping_one": "{{agents}} ne sait pas supprimer une session : celles de ses conversations y restent.",
     "fromAgentKeeping_other": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
-    "fromAgentKeeping_many": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent."
+    "fromAgentKeeping_many": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
+    "worktreeNoBranch": "Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)"
   },
   "modelMenu": {
     "search": "Rechercher un modèle…",
@@ -1207,7 +1219,12 @@
     "committedFile": "— commité depuis",
     "committedSince_one": "{{count}} de ces fichiers a été commité depuis ce message : le remettre déferait ce commit dans le dossier, en modifications non commitées.",
     "committedSince_many": "{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.",
-    "committedSince_other": "{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées."
+    "committedSince_other": "{{count}} de ces fichiers ont été commités depuis ce message : les remettre déferait ces commits dans le dossier, en modifications non commitées.",
+    "changedFile": "— modifié depuis : ces changements seraient écrasés",
+    "shared": "Ce worktree sert aussi à « {{title}} » : remettre ces fichiers écraserait son travail non commité sur eux. Laissé décoché, rien n’est touché.",
+    "changedSince_one": "{{count}} de ces fichiers a changé depuis la dernière réponse : le remettre écraserait ces changements. Laissé décoché, rien n’est touché.",
+    "changedSince_many": "{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché.",
+    "changedSince_other": "{{count}} de ces fichiers ont changé depuis la dernière réponse : les remettre écraserait ces changements. Laissé décoché, rien n’est touché."
   },
   "beside": {
     "makeMain": "En faire la conversation principale",
@@ -1741,15 +1758,44 @@
         "none": "Aucun.",
         "clean": "Nettoyer",
         "cleanLabel": "Nettoyer {{path}}",
-        "detail_dirty_one": "{{count}} fichier non commité",
-        "detail_dirty_other": "{{count}} fichiers non commités",
-        "detail_dirty_many": "{{count}} fichiers non commités",
-        "detail_ahead_one": "{{count}} commit non fusionné",
-        "detail_ahead_other": "{{count}} commits non fusionnés",
-        "detail_ahead_many": "{{count}} commits non fusionnés",
+        "detail_dirty_one": "{{count}} fichier non commité",
+        "detail_dirty_other": "{{count}} fichiers non commités",
+        "detail_dirty_many": "{{count}} fichiers non commités",
+        "detail_ahead_one": "{{count}} commit non fusionné",
+        "detail_ahead_other": "{{count}} commits non fusionnés",
+        "detail_ahead_many": "{{count}} commits non fusionnés",
         "refresh": "Rechercher",
         "cleanAsk": "Supprimer le worktree {{branch}} et sa branche ?",
-        "cleanAskLosing": "Supprimer le worktree {{branch}} et sa branche ? Perdu avec eux : {{detail}}."
+        "detail_ignored_one": "{{count}} élément ignoré",
+        "detail_ignored_many": "{{count}} éléments ignorés",
+        "detail_ignored_other": "{{count}} éléments ignorés",
+        "detail_unreadable": "contenu illisible : Bobine refuse de le nettoyer",
+        "keep": "Garder",
+        "ignoredNamed_one": "{{count}} élément ignoré par git : {{files}}",
+        "ignoredNamed_other": "{{count}} éléments ignorés par git : {{files}}",
+        "ignoredNamed_many": "{{count}} éléments ignorés par git : {{files}}",
+        "cleanAskNoBranch": "Supprimer le worktree {{path}} ? Aucune branche n’est supprimée.",
+        "purge": "Effacement interrompu : un worktree déjà nettoyé, pas encore entièrement effacé (l’app a été quittée pendant l’effacement).",
+        "resume": "Reprendre",
+        "resumeLabel": "Reprendre l’effacement de {{path}}",
+        "purgeFailed": "L’effacement n’a pas pu reprendre : le dossier ne ressemble plus à un worktree mis de côté par Bobine (lien, ou worktree encore connu de git). Rien n’a été effacé.",
+        "purgeBlocked": {
+          "name": "Ce dossier ne porte pas le nom d’un worktree mis de côté par Bobine : il n’est pas effacé.",
+          "link": "C’est un lien, pas un dossier mis de côté : Bobine ne le suit pas et n’efface rien.",
+          "outside": "Ce dossier n’est pas dans le dossier des worktrees du dépôt : rien n’est effacé.",
+          "registered": "git connaît encore ce worktree (verrouillé, ou pas encore oublié) : rien n’est effacé.",
+          "unreadable": "Illisible pour git : rien n’est effacé."
+        },
+        "homeFree": "Verrouillé, mis de côté : rien n’est effacé.",
+        "homeTaken": "Verrouillé, mis de côté, sa place est prise : rien n’est effacé.",
+        "restore": "Remettre à sa place",
+        "restoreLabel": "Remettre {{path}} à sa place, {{home}}",
+        "reveal": "Ouvrir le dossier",
+        "revealLabel": "Ouvrir le dossier {{path}}",
+        "restoreTaken": "Sa place est prise : le worktree reste mis de côté, rien n’a été effacé ni déplacé.",
+        "restoreFailed": "Le worktree n’a pas pu revenir à sa place : git ne l’attend plus là, ou le dossier a changé. Rien n’a été effacé.",
+        "setAside": "Ce worktree est mis de côté : remettez-le à sa place d’abord. Rien n’a été effacé.",
+        "erasing": "Effacement en cours (un gros dossier peut prendre quelques minutes) : rien d’autre n’attend."
       },
       "fresh": {
         "title": "Recommencer à neuf",
@@ -2489,6 +2535,8 @@
       "redirectedPublish": "Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.",
       "configUnsafe": "Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :",
       "configUnsafeAny": "Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.",
+      "configProgram": "Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :",
+      "configElsewhere": "Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.",
       "rawSummary_one": "Sortie de git ({{count}} ligne)",
       "rawSummary_many": "Sortie de git ({{count}} lignes)",
       "rawSummary_other": "Sortie de git ({{count}} lignes)"
@@ -4164,6 +4212,7 @@
   },
   "worktrees": {
     "gitFailed": "git {{command}} a échoué",
+    "removeTimedOut": "La suppression du worktree « {{name}} » a pris trop de temps et s’est arrêtée en route : il est peut-être à moitié effacé. Rien d’autre n’a été touché ; relancez « Nettoyer » pour finir.",
     "notRepo": "Ce dossier n’est pas dans un dépôt git.",
     "noCommit": "Le dépôt n’a pas encore de commit : un worktree part d’un commit.",
     "outside": "Worktree hors de {{root}} : {{path}}",
@@ -4192,7 +4241,51 @@
     "lostCommits_other": "{{count}} commits de la branche {{branch}} seraient perdus : ils ne sont gardés par aucune autre branche. Rien n’a été supprimé.",
     "nested_one": "Ce worktree contient celui d’un travail lancé depuis ici : nettoyez-le ou supprimez-le d’abord. Rien n’a été supprimé.",
     "nested_many": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.",
-    "nested_other": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé."
+    "nested_other": "Ce worktree contient ceux de {{count}} travaux lancés depuis ici : nettoyez-les ou supprimez-les d’abord. Rien n’a été supprimé.",
+    "notCommitted": "Le dossier « {{folder}} » n’est pas encore dans un commit : le worktree partirait sans lui. Committez-le d’abord, ou travaillez sans worktree. Rien n’a été créé.",
+    "stillHeld": "Ce worktree sert encore à une autre conversation : il n’est pas supprimé. {{path}}",
+    "baseOfOthers_one": "La branche {{branch}} sert de départ à un travail encore là (lancé depuis ici) : fusionnez-le ou nettoyez-le d’abord. Rien n’a été supprimé.",
+    "baseOfOthers_many": "La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.",
+    "baseOfOthers_other": "La branche {{branch}} sert de départ à {{count}} travaux encore là (lancés depuis ici) : fusionnez-les ou nettoyez-les d’abord. Rien n’a été supprimé.",
+    "lostCommitsHere_one": "{{count}} commit de ce worktree serait perdu : il n’est gardé par aucune branche. Rien n’a été supprimé.",
+    "lostCommitsHere_many": "{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.",
+    "lostCommitsHere_other": "{{count}} commits de ce worktree seraient perdus : ils ne sont gardés par aucune branche. Rien n’a été supprimé.",
+    "dirtyUnseen_one": "{{count}} modification non commitée serait perdue, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "dirtyUnseen_many": "{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "dirtyUnseen_other": "{{count}} modifications non commitées seraient perdues, plus que ce qui était affiché (l’agent a peut-être écrit depuis). Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_one": "{{count}} fichier ignoré par git serait effacé ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_many": "{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.",
+    "ignoredUnseen_other": "{{count}} fichiers ignorés par git seraient effacés ({{files}}), plus que ce qui était affiché. Rien n’a été supprimé : relisez, puis recommencez.",
+    "changedSinceSeen": "Le worktree a changé depuis ce qui vous a été montré, ou il reste quelque chose à perdre que vous n’avez pas vu : rien n’a été supprimé. Relisez, puis recommencez.",
+    "lossCommits_one": "{{count}} commit gardé nulle part ailleurs",
+    "lossCommits_other": "{{count}} commits gardés nulle part ailleurs",
+    "lossCommits_many": "{{count}} commits gardés nulle part ailleurs",
+    "lossDirty_one": "{{count}} modification non commitée",
+    "lossDirty_other": "{{count}} modifications non commitées",
+    "lossDirty_many": "{{count}} modifications non commitées",
+    "lossIgnored_one": "{{count}} élément ignoré : {{files}}",
+    "lossIgnored_other": "{{count}} éléments ignorés : {{files}}",
+    "lossIgnored_many": "{{count}} éléments ignorés : {{files}}",
+    "lossAbandoned_one": "{{count}} commit abandonné, retenu seulement par le journal du worktree",
+    "lossAbandoned_other": "{{count}} commits abandonnés, retenus seulement par le journal du worktree",
+    "lossAbandoned_many": "{{count}} commits abandonnés, retenus seulement par le journal du worktree",
+    "lossPrOnly_one": "{{count}} commit de la PR fusionnée, gardé seulement par la PR",
+    "lossPrOnly_other": "{{count}} commits de la PR fusionnée, gardés seulement par la PR",
+    "lossPrOnly_many": "{{count}} commits de la PR fusionnée, gardés seulement par la PR",
+    "lossSubmodule_one": "{{count}} commit dans le sous-module {{path}}",
+    "lossSubmodule_other": "{{count}} commits dans le sous-module {{path}}",
+    "lossSubmodule_many": "{{count}} commits dans le sous-module {{path}}",
+    "lossSubmoduleFiles_one": "{{count}} fichier modifié ou ignoré dans le sous-module {{path}}, effacé avec lui",
+    "lossSubmoduleFiles_other": "{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui",
+    "lossSubmoduleFiles_many": "{{count}} fichiers modifiés ou ignorés dans le sous-module {{path}}, effacés avec lui",
+    "lossRepo_one": "Le dépôt git {{path}} (non déclaré) et son commit, effacés avec lui",
+    "lossRepo_other": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
+    "lossRepo_many": "Le dépôt git {{path}} (non déclaré) et ses {{count}} commits, effacés avec lui",
+    "lossUnseen": "Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.",
+    "stillWriting_one": "Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "stillWriting_other": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "stillWriting_many": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "leftAside": "Le worktree « {{name}} » est verrouillé et n’a pas pu revenir à sa place : il est resté mis de côté, rien n’a été effacé. Réglages › Données le montre."
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -4470,12 +4563,22 @@
       "mainChanged_other": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "mainChanged_many": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "notInConflict": "« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.",
+      "sideChanged": "« {{file}} » a changé sur le disque depuis l’affichage du conflit : rien n’a été écrasé. Relisez-le, puis choisissez à nouveau.",
       "baseMissing": "La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.",
       "baseMoved": "La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.",
+      "detachedStart": "Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.",
+      "headDetached": "La tête de ce worktree n’est plus sur une branche : rien n’a été fusionné ni poussé. Demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir).",
+      "prMoved": "L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.",
+      "abortResolution": "La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.",
+      "ignoredInTheWay": "La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.",
+      "ignoredInWorktree": "La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez.",
       "rootCommit": "C’est le tout premier commit du dépôt : il ne peut pas être défait ici.",
       "mergeCommit": "C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait."
     },
     "pr": {
+      "merging": "Une fusion est arrêtée sur des conflits : terminez-la ou abandonnez-la avant d’ouvrir une PR.",
+      "elsewhere": "Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.",
+      "redirected": "Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}",
       "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
       "notLogged": "« gh » n’est pas connecté à GitHub : lancez « gh auth login » dans un terminal.",
       "noRemote": "Le dépôt n’a pas de dépôt distant : rien où pousser la branche.",
@@ -4507,7 +4610,11 @@
       "checking": "Vérification de la forge du dépôt distant…",
       "unknownForge_nohost": "Pas de PR depuis l’app : ce dépôt distant n’est ni GitHub ni GitLab. Si c’est un GitLab, connectez « glab » à son hôte, puis Actualiser.",
       "notFound": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
-      "notFound_mr": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser."
+      "notFound_mr": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
+      "detachedStart": "Parti d’une HEAD détachée : pas de branche de base pour une PR.",
+      "headDetached": "Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant d’ouvrir une PR.",
+      "moved": "L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine.",
+      "renamed": "La branche de Bobine n’existe plus (renommée par l’agent) : pas de PR depuis l’app."
     },
     "start": {
       "from": "Départ : {{branch}} à {{hash}} · {{date}}",
@@ -4515,7 +4622,9 @@
       "subject": "« {{subject}} »",
       "dirty_one": "{{count}} modification non commitée du dossier d’origine n’est pas ici.",
       "dirty_other": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
-      "dirty_many": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici."
+      "dirty_many": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
+      "detachedHead": "HEAD détachée (depuis <code>{{branch}}</code>)",
+      "noBranch": "Sans branche : pas de fusion ni de PR depuis l’app."
     },
     "state": {
       "ahead_one": "{{count}} commit sur la branche",
@@ -4531,7 +4640,10 @@
       "merging_one": "Fusion arrêtée : {{count}} fichier en conflit.",
       "merging_other": "Fusion arrêtée : {{count}} fichiers en conflit.",
       "merging_many": "Fusion arrêtée : {{count}} fichiers en conflit.",
-      "baseMissing": "Branche de base « {{base}} » introuvable (renommée ou supprimée)"
+      "baseMissing": "Branche de base « {{base}} » introuvable (renommée ou supprimée)",
+      "headDetachedCommits_one": "{{count}} commit hors de toute branche",
+      "headDetachedCommits_other": "{{count}} commits hors de toute branche",
+      "headDetachedCommits_many": "{{count}} commits hors de toute branche"
     },
     "commit": {
       "action": "Committer",
@@ -4573,6 +4685,7 @@
       }
     },
     "merge": {
+      "stopped": "Une fusion est arrêtée sur des conflits : terminez-la (« Réessayer ») ou abandonnez-la, ci-dessous.",
       "action": "Fusionner dans {{base}}",
       "working": "Fusion en cours…",
       "dirty_one": "Committez d’abord : {{count}} modification non commitée.",
@@ -4596,25 +4709,46 @@
       "keepBranch": "Garder celle de la branche",
       "keepBase": "Garder celle de {{base}}",
       "keepBranchFile": "Garder la version de la branche pour {{file}}",
-      "keepBaseFile": "Garder la version de {{base}} pour {{file}}"
+      "keepBaseFile": "Garder la version de {{base}} pour {{file}}",
+      "detachedStart": "Parti d’une HEAD détachée : pas de branche où fusionner.",
+      "headDetached": "Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant de fusionner.",
+      "actionDetached": "Fusionner",
+      "abortAsk": "Abandonner la fusion ?",
+      "abortConfirm": "Abandonner la fusion",
+      "abortKeep": "Continuer la résolution",
+      "turnOther": "L’agent de « {{title}} » travaille dans ce worktree : la fusion attend la fin de son tour.",
+      "abortLoss": "Les fichiers en conflit reviennent à leur état d’avant la fusion : ce qui a été résolu (à la main ou par l’agent) est perdu."
     },
     "cleanup": {
       "action": "Nettoyer",
-      "ask": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Ressortie, la conversation continue dans le dossier principal.",
+      "ask": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Si vous la ressortez des archives, elle reprend dans le dossier principal.",
       "confirm": "Nettoyer",
       "loss_one": "{{count}} fichier non commité serait perdu : committez-le d’abord pour le garder.",
       "loss_other": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "loss_many": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "keep": "Garder",
-      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code>, ici et sur GitHub (la PR est fusionnée) ? Ressortie, la conversation continue dans le dossier principal.",
+      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.",
       "done": "Worktree nettoyé.",
-      "doneRemote": "Worktree nettoyé ; branche <code>{{branch}}</code> supprimée aussi sur GitHub.",
-      "remoteKept": "Worktree nettoyé. La branche <code>{{branch}}</code> est gardée sur GitHub : elle a reçu des commits après la fusion.",
-      "remoteFailed": "La branche <code>{{branch}}</code> n’a pas pu être supprimée sur GitHub : {{message}} Supprimez-la depuis la page de la PR.",
-      "dismiss": "Masquer",
       "lost_one": "{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.",
       "lost_many": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
-      "lost_other": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder."
+      "lost_other": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
+      "shared": "Archive cette conversation ; le worktree reste à « {{title}} ».",
+      "askShared": "<b>Archiver la conversation ?</b> Le worktree et la branche <code>{{branch}}</code> restent à « {{title}} », qui y travaille aussi.",
+      "ignored_one": "{{count}} élément ignoré par git serait effacé : {{files}}",
+      "ignored_many": "{{count}} éléments ignorés par git seraient effacés : {{files}}",
+      "ignored_other": "{{count}} éléments ignorés par git seraient effacés : {{files}}",
+      "lostDetached_one": "{{count}} commit n’est gardé par aucune autre branche : il serait perdu. Demandez à l’agent de le fusionner dans la branche voulue, ou poussez-le d’abord.",
+      "lostDetached_other": "{{count}} commits ne sont gardés par aucune autre branche : ils seraient perdus. Demandez à l’agent de les fusionner dans la branche voulue, ou poussez-les d’abord.",
+      "lostDetached_many": "{{count}} commits ne sont gardés par aucune autre branche : ils seraient perdus. Demandez à l’agent de les fusionner dans la branche voulue, ou poussez-les d’abord.",
+      "archive": "Archiver",
+      "sharedDone": "« {{title}} » est archivée ; son worktree, partagé, reste ici.",
+      "keepShared": "Annuler",
+      "dependents": "La branche sert de départ à {{titles}} : fusionnez-la ou nettoyez-la d’abord.",
+      "regenerable": "Effacés aussi, régénérables : {{names}}.",
+      "changed": "Ce qui serait effacé a changé depuis l’ouverture de cette question : relisez avant de confirmer.",
+      "reread": "Relire",
+      "quoted": "« {{title}} »",
+      "already": "Le nettoyage de ce worktree est déjà en cours."
     },
     "mainDirty": {
       "title_one": "Fusion refusée : le dossier principal a une modification non commitée.",
@@ -4634,11 +4768,15 @@
       "stashRestored_one": "Votre modification mise de côté est revenue.",
       "stashRestored_other": "Vos {{count}} modifications mises de côté sont revenues.",
       "stashRestored_many": "Vos {{count}} modifications mises de côté sont revenues.",
-      "stashFailed": "Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : elles restent dans git stash ({{ref}}).",
+      "stashFailed": "Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}) : le dossier est resté tel que la fusion l’a laissé, et elles sont intactes dans git stash ({{ref}}). Pour les reprendre et résoudre le conflit vous-même : {{command}}",
+      "stashDirty": "Vos modifications mises de côté n’ont pas pu revenir sans conflit ({{files}}), et le dossier n’a pas pu être remis exactement comme après la fusion : vérifiez-le avant de committer. Elles sont intactes dans git stash : {{command}}",
       "stashKept": "Vos modifications mises de côté n’ont pas pu revenir : elles restent dans git stash ({{ref}}).",
       "left_one": "{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.",
       "left_many": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",
-      "left_other": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis."
+      "left_other": "{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.",
+      "stillBlocking_one": "Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.",
+      "stillBlocking_other": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.",
+      "stillBlocking_many": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné."
     },
     "mr": {
       "error": {
@@ -4667,6 +4805,17 @@
       "none": "Cochez au moins un fichier à committer.",
       "secret": "secret ?",
       "secretHint": "Ce nom ressemble à un fichier de secrets (clé, mot de passe) : vérifiez qu’il doit partir dans le commit."
+    },
+    "warn": {
+      "movedLead": "L’agent travaille sur <code>{{branch}}</code>, pas sur la branche de Bobine.",
+      "movedDetail": "« Fusionner » porte sur elle ; la PR ne part que de <code>{{from}}</code>, la branche de Bobine, et « Nettoyer » ne supprime qu’elle, ici.",
+      "renamedLead": "L’agent a renommé la branche en <code>{{branch}}</code>.",
+      "renamedDetail": "« Fusionner » porte sur elle ; pas de PR depuis l’app (la branche de Bobine n’existe plus) ; « Nettoyer » ne supprime aucune branche.",
+      "detachedLead": "Tête du worktree hors de toute branche.",
+      "detachedDetail": "Demandez à l’agent de ramener ces commits sur <code>{{branch}}</code> (et d’y revenir) avant de fusionner.",
+      "startLead": "Parti du commit <code>{{hash}}</code>, sans branche : Bobine ne sait pas où fusionner.",
+      "startDetail": "Demandez à l’agent de fusionner ces commits dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est dit avant).",
+      "sharedLead": "Ce worktree sert aussi à « {{title}} » (même dossier, même branche) : ce que fait l’une se voit dans l’autre."
     }
   },
   "childrenMerge": {
@@ -5245,7 +5394,8 @@
     "mergeNow": "Fusionner maintenant",
     "mergingNow": "Fusion…",
     "rulesUnreadable": "Règles de la branche illisibles sur GitHub : une CI est supposée.",
-    "mergeabilityUnreported": "Fusion en attente : GitHub ne dit pas si la PR est fusionnable (rien depuis 10 min). Rien ne sera fusionné d’office ; fusionnez depuis GitHub."
+    "mergeabilityUnreported": "Fusion en attente : GitHub ne dit pas si la PR est fusionnable (rien depuis 10 min). Rien ne sera fusionné d’office ; fusionnez depuis GitHub.",
+    "deletesBranch": "Ce dépôt est réglé pour que GitHub supprime la branche de la PR à sa fusion. Bobine ne la supprime jamais ; vos commits restent dans la base et dans la PR."
   },
   "worktreeSetup": {
     "title": "Préparation du worktree",
@@ -7415,5 +7565,9 @@
     "mentionCount_one": "{{count}} proposition",
     "mentionCount_many": "{{count}} propositions",
     "mentionCount_other": "{{count}} propositions"
+  },
+  "repoQueue": {
+    "waitingPush": "En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.",
+    "waitingOther": "En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après."
   }
 }

@@ -10,7 +10,7 @@ import { splitRoleBrief } from '@shared/roles'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { REVIEW_BRIEF_LEAD as MOCK_LEAD } from '../../mock-agent/agent.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { queuedGit, withGitLanguage } from '../git/git-queue'
 import { runCommand } from '../simulator/run'
 import { childrenToolsModule } from '../mcp/children-tools'
@@ -84,7 +84,7 @@ async function environment() {
   let children: ChildConversations | undefined = undefined
   // Le git de Bobine sous la même config que celui de l'essai.
   const run = queuedGit(withGitLanguage(runCommand, () => gitEnv))
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [
       mock('modifs', 'modifications'),
       mock('echo', 'echo'),
@@ -98,7 +98,10 @@ async function environment() {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(run),
+    worktrees: new Worktrees(run, 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   current = manager
