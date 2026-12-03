@@ -379,7 +379,7 @@ jobs:
     # Windows expérimental : jamais publié avec un tag sans BOBINE_WINDOWS_RELEASE (voir en tête).
     if: github.ref_type != 'tag' || vars.BOBINE_WINDOWS_RELEASE == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 70
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -409,15 +409,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Identité git pour les tests
-        run: |
-          git config --global user.name "Bobine CI"
-          git config --global user.email "ci@users.noreply.github.com"
-
-      # Obligatoire pour un tag (Windows activé) ; au lancement à la main, un échec n'empêche pas
-      # de construire l'installeur à essayer, tant que `verify` n'est pas vert sous Windows.
-      - run: ./scripts/verify
-        continue-on-error: ${{ github.ref_type != 'tag' }}
+      # Pas de `verify` ici : la garde (job `guard`) exige déjà `ci.yml` vert sous Windows x64 pour
+      # ce commit, et rejouer toute la suite sur ces runners dépassait leurs délais (ARM64 surtout),
+      # 2026-12-03, décision de Jérôme. Ce job construit et contrôle l'installeur seulement.
 
       # En node (pnpm lance les scripts par `cmd` sous Windows) ; contrôle le dossier de l'app.
       - name: Construire l'installeur
