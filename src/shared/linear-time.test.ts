@@ -36,10 +36,14 @@ describe('croissance du temps (essais de durée, chasse 1.4)', () => {
 /**
  * Horloge processeur à tops, comme sous Linux (runner de la CI, chasse 1.4) : le temps du fil ne
  * bouge que de 4 ms en 4 ms. Une lecture seule y valait souvent 0 ; le nombre de lectures en était
- * déduit trop grand (neuf mille lectures, 47 s sur le runner pour l'essai quadratique). Le même
- * travail borné, et la même distinction entre linéaire et quadratique.
+ * déduit trop grand (neuf mille lectures, 47 s sur le runner pour l'essai quadratique).
+ *
+ * Horloge entièrement simulée, temps de calcul compris : chaque lecture de l'horloge avance d'une
+ * microseconde, chaque lecture du texte d'un coût fixé (linéaire ou quadratique en sa longueur).
+ * L'horloge réelle de la machine n'y entre pas (pas de 15,6 ms sous Windows, charge du runner) :
+ * le nombre de lectures est le même partout, et la borne peut être exacte.
  */
-describe('croissance du temps sous une horloge à tops de 4 ms (CI Linux)', () => {
+describe('croissance du temps sous une horloge simulée à tops de 4 ms (CI Linux)', () => {
   const TICK_US = 4000
   // `process` de Node, lu sans ses types : `src/shared` est aussi vérifié pour le renderer.
   const node = (
@@ -47,57 +51,50 @@ describe('croissance du temps sous une horloge à tops de 4 ms (CI Linux)', () =
       process: { threadCpuUsage: () => { user: number; system: number } }
     }
   ).process
-  const real = node.threadCpuUsage.bind(node)
+  /** Temps du fil simulé, en microsecondes. */
+  let now = 0
   beforeEach(() => {
+    now = 0
     vi.spyOn(node, 'threadCpuUsage').mockImplementation(() => {
-      const usage = real()
-      return { user: Math.floor((usage.user + usage.system) / TICK_US) * TICK_US, system: 0 }
+      now += 1
+      return { user: Math.floor(now / TICK_US) * TICK_US, system: 0 }
     })
   })
   afterEach(() => vi.restoreAllMocks())
 
   /**
-   * Lectures au plus. L'ancienne calibration en faisait toujours 9 004 (500 par mesure, d'une
-   * lecture lue 0) ; la nouvelle s'adapte au pas réel de l'horloge, qui l'emporte sur celui simulé
-   * quand il est plus grand : environ 2 500 pour 4 ms (macOS, Linux), 5 121 pour les 15,6 ms de
-   * Windows (CI Windows, chasse 1.4).
+   * Lectures au plus. Sous cette horloge simulée, identique sur toute machine : 641 avec la
+   * calibration par doublement, 9 004 avec l'ancienne (500 par mesure, d'une lecture lue 0).
    */
-  const MAX_READS = 8000
+  const MAX_READS = 2000
 
-  const counted = (run: (text: string) => unknown) => {
+  /** Lecture simulée : `cost(longueur)` microsecondes, comptée. */
+  const simulated = (cost: (length: number) => number) => {
     const calls = { n: 0 }
     return {
       calls,
       run: (text: string) => {
         calls.n++
-        return run(text)
+        now += cost(text.length)
       }
     }
   }
 
   it('linéaire : sous le seuil, en peu de lectures', () => {
-    const { calls, run } = counted((text) => {
-      let sum = 0
-      for (let pass = 0; pass < 50; pass++) {
-        for (let i = 0; i < text.length; i++) sum += text.charCodeAt(i)
-      }
-      return sum
-    })
-    expect(growth(repeated('ab'), run).ratio).toBeLessThan(MAX_GROWTH)
+    // 4 Ko : 1 ms ; 16 Ko : 4 ms.
+    const { calls, run } = simulated((length) => length / 4)
+    const { ratio, largeMs } = growth(repeated('ab'), run)
+    expect(largeMs).toBeGreaterThan(2)
+    expect(ratio).toBeLessThan(MAX_GROWTH)
     expect(calls.n).toBeLessThan(MAX_READS)
-  }, 60_000)
+  })
 
   it('quadratique : au-dessus du seuil, en peu de lectures', () => {
-    const { calls, run } = counted((text) => {
-      let sum = 0
-      for (let i = 0; i < text.length; i++) {
-        for (let j = i; j < text.length; j += 32) sum += text.charCodeAt(j)
-      }
-      return sum
-    })
+    // 4 Ko : 1 ms ; 16 Ko : 16 ms.
+    const { calls, run } = simulated((length) => (length * length) / 16_777)
     const { ratio, largeMs } = growth(repeated('ab'), run)
     expect(largeMs).toBeGreaterThan(2)
     expect(ratio).toBeGreaterThan(MAX_GROWTH)
     expect(calls.n).toBeLessThan(MAX_READS)
-  }, 60_000)
+  })
 })
