@@ -134,6 +134,7 @@ export class AndroidBoot {
     if (origin === 'panel') {
       manager.want(conversationId, avd)
       this.lastStarted = avd
+      this.queue.clearFailedOf(conversationId, avd)
     }
     const names = avdDisplayNames([avd], this.avdHome(), this.read)
     let child: ChildProcess | undefined

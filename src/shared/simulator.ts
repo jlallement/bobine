@@ -20,6 +20,11 @@ export interface SimulatorState {
   device: SimDevice | null
   /** Démarrage en cours, trop long ou raté qui concerne la conversation (fiche 324). */
   boot?: DeviceBoot
+  /**
+   * Xcode pas choisi (ou absent) : rien n'a été demandé à `xcrun`. L'onglet relit son catalogue quand
+   * cela change (fiche 324, C22 : la relecture toutes les 3 s ne lance que `xcode-select -p`).
+   */
+  toolsMissing?: true
   /** Taille de l'écran en points (coordonnées des touchers), si connue. */
   screen: { width: number; height: number } | null
   /** AXe utilisable (présent, version suffisante) : touchers, glisser, saisie, lecture, vidéo. */

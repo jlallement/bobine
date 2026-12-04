@@ -182,6 +182,18 @@ export class DeviceBootQueue {
     return true
   }
 
+  /**
+   * Le panneau de cette conversation démarre `key` : les échecs d'autres appareils qu'elle avait
+   * demandés sont oubliés (C13, C26 : l'échec disparaît au démarrage suivant).
+   */
+  clearFailedOf(conversationId: string, key: string): void {
+    for (const job of [...this.jobs.values()]) {
+      if (job.key !== key && job.status === 'failed' && job.requesters.has(conversationId)) {
+        this.clearFailed(job.key)
+      }
+    }
+  }
+
   /** Oublie un échec (nouveau démarrage d'un autre appareil, bandeau masqué). */
   clearFailed(key: string): void {
     const job = this.jobs.get(key)
@@ -299,6 +311,15 @@ export function closedBeforeReady(name: string, message: string): BootFailure {
   return new BootFailure(message, {
     reason: { key: 'deviceStart.reason.closed', values: { name } }
   })
+}
+
+/**
+ * Délai de « toujours pas prêt » imposé par les essais de bout en bout (`BOBINE_BOOT_TIMEOUT_MS`),
+ * comme `BOBINE_XCRUN` : sans lui, 5 min (Q1).
+ */
+export function bootTimeoutFromEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const value = Number(env['BOBINE_BOOT_TIMEOUT_MS'])
+  return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
 /** Erreur quelconque → échec avec sa dernière ligne utile. */

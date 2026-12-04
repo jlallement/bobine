@@ -132,7 +132,10 @@ export class SimulatorBoot {
     const device = (await manager.simctl.devices()).find((d) => d.udid === udid)
     if (!device) return undefined
     manager.select(conversationId, udid)
-    if (origin === 'panel') this.lastStarted = udid
+    if (origin === 'panel') {
+      this.lastStarted = udid
+      this.queue.clearFailedOf(conversationId, udid)
+    }
     const done = this.queue.start(
       udid,
       device.name,

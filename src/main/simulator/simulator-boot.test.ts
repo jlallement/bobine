@@ -28,6 +28,8 @@ function setup(
     neverReady?: boolean
     /** Nombre de prochains `simctl list devices` en erreur (CoreSimulatorService passager). */
     listErrors?: number
+    /** UDID dont `simctl boot` échoue. */
+    bootFails?: string[]
   } = {}
 ) {
   const calls: string[] = []
@@ -42,6 +44,9 @@ function setup(
       options.listErrors--
       const stderr = 'CoreSimulatorService connection became invalid.'
       return { code: 1, stdout: Buffer.alloc(0), stderr }
+    }
+    if (args[1] === 'boot' && options.bootFails?.includes(args[2] ?? '')) {
+      return { code: 1, stdout: Buffer.alloc(0), stderr: 'Unable to boot device in current state.' }
     }
     if (options.neverReady && args[1] === 'boot') {
       for (const list of Object.values(options.devices ?? {}))
@@ -165,6 +170,24 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     const state = await manager.state('c1')
     expect(state.device).toBeNull()
     expect(calls.filter((c) => c.startsWith('xcrun'))).toEqual([])
+  })
+
+  it('Xcode pas choisi : l’état le dit (`toolsMissing`), pour que l’onglet relise le catalogue quand Xcode arrive (fiche 324, C22)', async () => {
+    const missing = setup({ developer: '/Library/Developer/CommandLineTools' })
+    expect((await missing.manager.state('c1')).toolsMissing).toBe(true)
+    const ready = setup({ devices: DEVICES })
+    expect((await ready.manager.state('c1')).toolsMissing).toBeUndefined()
+  })
+
+  it('le panneau démarre un autre appareil : l’échec du précédent est oublié pour la conversation (C13, C26)', async () => {
+    const { boot } = setup({ devices: DEVICES, bootFails: ['P17'] })
+    await boot.start('c1', 'P17', 'panel')
+    expect(await boot.queue.wait('P17', 2000)).toBe('failed')
+    expect(boot.view('c1')?.status).toBe('failed')
+    await boot.start('c1', 'PRO', 'panel')
+    expect(await boot.queue.wait('PRO', 2000)).toBe('ready')
+    // Prêt : plus rien à montrer, et surtout pas l'ancien échec.
+    expect(boot.view('c1')).toBeUndefined()
   })
 
   it('Xcode choisi puis supprimé : comme absent', async () => {

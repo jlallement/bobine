@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BootFailure, DeviceBootQueue, lastUsefulLine } from './device-boot-queue'
+import {
+  BootFailure,
+  bootTimeoutFromEnv,
+  DeviceBootQueue,
+  lastUsefulLine
+} from './device-boot-queue'
 
 /** Un démarrage piloté par l'essai : `ready()`, `fail()`, ou arrêté par son signal. */
 function controllable() {
@@ -248,5 +253,14 @@ describe('file des démarrages : courses (revue 324-1)', () => {
     await vi.waitFor(() => expect(runFresh).toHaveBeenCalledOnce())
     fresh.ready()
     expect((await again).outcome).toBe('ready')
+  })
+})
+
+describe('délai de « toujours pas prêt » imposé en essai (fiche 324, e2e)', () => {
+  it('`BOBINE_BOOT_TIMEOUT_MS` : un entier positif, sinon le délai normal', () => {
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: '3000' })).toBe(3000)
+    expect(bootTimeoutFromEnv({})).toBeUndefined()
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: '0' })).toBeUndefined()
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: 'vite' })).toBeUndefined()
   })
 })

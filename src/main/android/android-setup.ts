@@ -18,6 +18,7 @@ import { GradleBuilds } from './gradle'
 import type { AndroidSdk } from './sdk'
 import type { DeviceBootController } from '../device-ipc'
 import { AndroidBoot, androidStudioPath } from './android-boot'
+import { bootTimeoutFromEnv } from '../device-boot-queue'
 
 export interface AndroidSetupOptions {
   /** SDK de la machine ; absent : pas d'émulateur, l'onglet le dit. */
@@ -56,7 +57,14 @@ export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
   // Journal de l'émulateur sous les données de l'app (propres au compte ; jamais `/tmp`, partagé
   // sous Linux, revue 324-1).
   const logDir = join(app.getPath('userData'), 'emulator')
-  const boot = new AndroidBoot({ manager, run: runCommand, logDir, ...(studio ? { studio } : {}) })
+  const timeoutMs = bootTimeoutFromEnv()
+  const boot = new AndroidBoot({
+    manager,
+    run: runCommand,
+    logDir,
+    ...(studio ? { studio } : {}),
+    ...(timeoutMs ? { timeoutMs } : {})
+  })
   return {
     manager,
     boot,

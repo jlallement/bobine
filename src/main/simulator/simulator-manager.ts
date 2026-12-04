@@ -257,7 +257,14 @@ export class SimulatorManager {
   async state(conversationId: string): Promise<SimulatorState> {
     const boot = this.boots?.view(conversationId)
     if (this.boots && !(await this.boots.toolsReady())) {
-      return { conversationId, device: null, screen: null, touch: false, ...(boot ? { boot } : {}) }
+      return {
+        conversationId,
+        device: null,
+        screen: null,
+        touch: false,
+        toolsMissing: true,
+        ...(boot ? { boot } : {})
+      }
     }
     const device = await this.device(conversationId).catch(() => null)
     const screen =

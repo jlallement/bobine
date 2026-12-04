@@ -13,6 +13,7 @@ import { XcodeBuilds } from './xcode'
 import { homedir } from 'node:os'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
+import { bootTimeoutFromEnv } from '../device-boot-queue'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -47,11 +48,13 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('simulator:state', state)
   })
+  const bootTimeout = bootTimeoutFromEnv()
   const boot = new SimulatorBoot({
     manager,
     run: runCommand,
     xcrun: options.xcrun,
-    home: homedir()
+    home: homedir(),
+    ...(bootTimeout ? { timeoutMs: bootTimeout } : {})
   })
   return {
     manager,
