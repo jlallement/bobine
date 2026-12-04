@@ -79,3 +79,28 @@ ni parcours nouveau : pas de maquette, captures avant/après.
   « Committer » actif pendant la rédaction (voulu par la fiche 312), « écrit encore » pour un agent
   qui attend une connexion.
 
+- 2026-12-04 — Après les revues A (zéro perte) et B (interface et code) :
+  - 3, décision de Jérôme : le texte de la machine arrive sélectionné, et ⌘Z (Annuler) le rend.
+    C'est la pile d'annulation native qui le fait : la frappe qui remplace la sélection est une
+    entrée de cette pile, et l'annuler remet la valeur d'avant. Pas de lien de plus à l'écran.
+    Essai e2e : ⌘Z rend la proposition ; → et Fin (⌘→ sur macOS, où Fin fait défiler) la gardent.
+    Sélectionné aussi quand le champ prend le focus, au Tab ou au clic (A, m1).
+  - B1 : « Rédigé par… » ne s'affiche que si le champ contient le message de l'agent.
+  - B2 : un renommage tient sur une ligne. Seul l'ancien chemin est coupé, au milieu ; le nouveau
+    reste entier. Dans « Committer d'abord », l'ancien nom suit le nouveau, avant le dossier (m1).
+  - B-M1 : les non suivis hors de la fusion sont nommés dans la phrase du refus (« Restent en place,
+    hors de la fusion : … »). Pas de seconde liste : la carte garde ses quatre blocs.
+  - B-M2 : la carte du fil ne donne plus de compte. Le seul nombre visible est celui du bandeau.
+  - A-M1 : `blocked-trigger.test.tsx` essaie chaque voie à part (pointeur, clic, Entrée, Espace,
+    flèche), avec un contrôle sans raison. Les quatre mutants de `blockedTrigger` sont rouges. Un
+    vrai clic est aussi joué dans l'e2e. Une seule raison, courte, pour les trois puces (« Modifiable
+    à la fin de la réponse. ») ; seul le contenu de la puce est atténué, l'anneau de focus reste
+    entier.
+  - B-M4 : un coché revenu en conflit n'est plus dit « sans modification » ; « Abandonner » est un
+    bouton comme « Réessayer » (I10).
+  - A m2 : un fichier déjà « apparu » qui passe en conflit garde sa marque. A m5 : la lecture du
+    worktree dans `info()` passe aussi par `--no-optional-locks`, avec un essai sur l'index.
+  - Laissé : A m3 (le bandeau compte le dossier d'origine même quand la base n'y est pas extraite :
+    la phrase parle du dossier, pas de la fusion, donc elle reste vraie) ; A m4 (une `git status` de
+    plus par lecture, en lecture seule) ; B m3 (l'infobulle remplace le nom du réglage, qui reste
+    affiché sur la puce).
