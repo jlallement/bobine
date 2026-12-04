@@ -77,20 +77,27 @@ function trackedUnchanged(cwd: string, spec: string): boolean {
   return !git(cwd, 'status', '--porcelain', '--', spec)
 }
 
+/** Ce qu'un contre-essai retire de l'annonce lue par le harnais (`PlayOptions.forget`). */
+export type Forgotten = 'repos' | 'submodules' | 'ignored'
+
 /**
- * Contre-essai (`PlayOptions.dropRepos`) : l'annonce privée de tout ce qui nomme un dépôt imbriqué,
- * sa ligne `repos` et son entrée `?? depot/` (l'une ou l'autre suffit à le couvrir). Le harnais
- * doit alors voir ses fichiers perdus.
+ * Contre-essai : l'annonce privée d'une part, et de tout ce qui la nomme ailleurs (un dépôt
+ * imbriqué ou un sous-module est aussi une entrée `?? depot/` ou ` M sub` du worktree, qui suffit
+ * à couvrir le dossier). Le harnais doit alors voir la perte.
  */
-function forgetRepos(loss: Loss, drop = false): Loss {
-  if (!drop) return loss
-  const named = (entry: string) =>
-    loss.repos.some((r) => entry.replace(/^.. /, '').replace(/\/+$/, '') === r.path)
+function forget(loss: Loss, parts: readonly Forgotten[] = []): Loss {
+  if (parts.length === 0) return loss
+  const dirs = [
+    ...(parts.includes('repos') ? loss.repos : []),
+    ...(parts.includes('submodules') ? loss.submodules : [])
+  ].map((r) => r.path)
+  const named = (entry: string) => dirs.includes(entry.replace(/^.. /, '').replace(/\/+$/, ''))
   return {
     ...loss,
-    repos: [],
+    repos: parts.includes('repos') ? [] : loss.repos,
+    submodules: parts.includes('submodules') ? [] : loss.submodules,
     changes: loss.changes.filter((e) => !named(e)),
-    ignored: loss.ignored.filter((e) => !named(e))
+    ignored: parts.includes('ignored') ? [] : loss.ignored.filter((e) => !named(e))
   }
 }
 
@@ -263,8 +270,8 @@ function isRefusal(error: unknown): boolean {
 export interface PlayOptions {
   /** Clés de chemins d'un autre système : `windows` rejoue sur un Mac les comparaisons de Windows. */
   paths?: ProcessSystem
-  /** Contre-essai : le harnais oublie les dépôts imbriqués annoncés ; il doit voir la perte. */
-  dropRepos?: boolean
+  /** Contre-essai : le harnais oublie ces parts de l'annonce ; il doit voir la perte. */
+  forget?: readonly Forgotten[]
 }
 
 export async function playSeed(
@@ -528,7 +535,7 @@ export async function playSeed(
 
   /** Ce que montre la vue (ou la liste) : ce qui serait perdu, en identité, et son empreinte. */
   async function announce(info: WorktreeInfo, allowed: Allowed, kept: string[] = []) {
-    const loss = forgetRepos(await measureLoss(gitAt, info, kept), options.dropRepos)
+    const loss = forget(await measureLoss(gitAt, info, kept), options.forget)
     for (const c of [...loss.commits, ...loss.abandoned, ...loss.prOnly]) allowed.commits.add(c)
     for (const m of loss.submodules) for (const c of m.commits) allowed.commits.add(c)
     for (const entry of [...loss.changes, ...loss.ignored]) {
