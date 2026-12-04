@@ -2,6 +2,15 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Nouveautés
+
+- **Démarrer un simulateur iOS ou un émulateur Android depuis le panneau** : quand aucun appareil
+  ne tourne, l’onglet iOS ou Android propose la liste de vos appareils et « Démarrer », sans passer
+  par l’agent. Le démarrage s’affiche avec son temps écoulé et « Arrêter » ; l’écran arrive tout
+  seul quand l’appareil est prêt, et il reste démarré quand vous fermez Bobine.
+
 ## 1.4.0-beta.1 — 2 décembre 2026
 
 ### Nouveautés

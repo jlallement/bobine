@@ -6,7 +6,7 @@ import { FEATURES, L, root, check, withApp } from '../lib.mjs'
 /**
  * Démarrer un appareil depuis le panneau (fiche 324), sans vrai simulateur ni émulateur : un faux
  * `xcrun` dont `simctl boot` fait passer un fichier d'état à « Booted » après une seconde et demie
- * (`bootstatus` l'attend), un faux `xcode-select`, et un faux SDK Android dont `emulator -avd`
+ * (`bootstatus` l'attend ; jamais tant que le fichier `lent` existe), un faux `xcode-select`, et un faux SDK Android dont `emulator -avd`
  * écrit un marqueur que le faux `adb` lit, puis s'arrête seul (rien ne survit à la suite).
  * L'onglet est ouvert par le menu « + » du panneau : l'agent ne fait rien.
  */
@@ -37,7 +37,9 @@ case "$2" in
     else
       echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')}]}}'
     fi ;;
-  boot) echo Booting > '${bin}'/etat-"$3"; (sleep 1.5; echo Booted > '${bin}'/etat-"$3") >/dev/null 2>&1 & ;;
+  boot)
+    echo Booting > '${bin}'/etat-"$3"
+    [ -f '${bin}/lent' ] || (sleep 1.5; echo Booted > '${bin}'/etat-"$3") >/dev/null 2>&1 & ;;
   bootstatus) [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booted ] || { sleep 0.3; exit 1; } ;;
   shutdown) echo Shutdown > '${bin}'/etat-"$3" ;;
   io) for last; do :; done; cp '${jpeg}' "$last" ;;
@@ -184,8 +186,41 @@ exit 0
               (await ui.ev(`${picker}.innerText`)).includes('iPhone 17 Pro'),
             `Entrée choisit « iPhone 17 Pro » ; focus rendu au sélecteur (focus : ${focused})`
           )
-          // « Démarrer » au clavier : le démarrage s'affiche, focus sur « Arrêter ».
+          // « Démarrer » au clavier, démarrage qui n'aboutit pas (`lent`) : « Arrêter » le rend au
+          // choix, l'appareil reste celui de la conversation (« est arrêté », C2), focus sur
+          // « Démarrer », « arrêté » annoncé (C11, C30, C31).
+          writeFileSync(join(bin, 'lent'), '')
           await ui.ev(`${ui.$('device-start-button')}.focus()`)
+          await ui.enter()
+          await ui.waitFor(`!!${ui.$('device-start-stop')}`)
+          await ui.shot('324-demarrage-lent')
+          await ui.enter()
+          await ui.waitFor(`!!${ui.$('device-start-button')}`)
+          await ui
+            .waitFor(`document.activeElement === ${ui.$('device-start-button')}`, 2000)
+            .catch(() => {})
+          const afterStop = {
+            title: await ui.ev(flat(`${zone}.querySelector('.side-panel-empty-title').innerText`)),
+            focus: await ui.ev(
+              `document.activeElement?.dataset?.testid ?? document.activeElement?.tagName`
+            ),
+            announce: await ui.ev(flat(`${ui.$('device-start-announce')}.textContent`)),
+            picker: await ui.ev(`${picker}.innerText`)
+          }
+          check(
+            afterStop.title ===
+              L('deviceStart.stopped', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ') &&
+              afterStop.focus === 'device-start-button' &&
+              afterStop.announce.includes(
+                L('deviceStart.announce.stopped', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
+              ) &&
+              afterStop.picker.includes('iPhone 17 Pro') &&
+              calls().includes('xcrun simctl shutdown U2'),
+            `« Arrêter » : « est arrêté », sélecteur sur lui, focus sur « Démarrer », annonce (${JSON.stringify(afterStop)})`
+          )
+          await ui.shot('324-arrete')
+          rmSync(join(bin, 'lent'), { force: true })
+          // Puis « Démarrer » de nouveau : cette fois il aboutit.
           await ui.enter()
           await ui.waitFor(`!!${ui.$('device-start-stop')}`)
           check(
@@ -193,6 +228,11 @@ exit 0
               L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
             ) && (await ui.ev(`document.activeElement === ${ui.$('device-start-stop')}`)),
             'démarrage : titre, temps écoulé, focus sur « Arrêter »'
+          )
+          check(
+            (await ui.ev(`${zone}.querySelectorAll('.btn.primary').length`)) === 0 &&
+              (await ui.ev(`${zone}.querySelectorAll('button').length`)) === 1,
+            'démarrage : un seul bouton, « Arrêter », en contour'
           )
           await ui.shot('324-demarrage')
           check(calls().includes('xcrun simctl boot U2'), '`simctl boot` demandé pour U2')
@@ -291,6 +331,19 @@ exit 0
           'onglet Android vide : titre, AVD sous son nom d’Android Studio'
         )
         await ui.shot('324-android-choix')
+        // Le menu liste l'AVD (revue 324-1b, b1 : il était masqué comme un téléphone branché).
+        await ui.click(ui.$('device-start-picker'))
+        await ui.waitFor(`!!${ui.$('device-start-menu')}`)
+        check(
+          (await ui.ev(
+            `${ui.$('device-start-menu')}.querySelectorAll('[role=menuitemradio]').length`
+          )) === 1 &&
+            (await ui.ev(`${ui.$('device-start-menu')}.innerText`)).includes('Pixel E2E API 37'),
+          'menu Android : l’AVD, sous son nom d’Android Studio'
+        )
+        await ui.shot('324-android-menu')
+        await ui.key('Escape')
+        await ui.waitFor(`!${ui.$('device-start-menu')}`)
         await ui.click(ui.$('device-start-button'))
         await ui.waitFor(`!!${ui.$('device-start-stop')}`)
         await ui.shot('324-android-demarrage')

@@ -510,3 +510,29 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     10 px du bas d'une fenêtre basse (`box-sizing`). Corrigés.
   - **Reste aux incréments suivants** : délai, échec, outils absents (3) ; bouton du nom, bandeau
     d'échec d'un autre appareil, ligne pour l'agent (4). D'ici là, ces états tombent sur le choix.
+- 2026-12-04 — **Incrément 2, reprise après la beta.1** : `origin/1.4` (`1b9896f5`) fusionnée
+  (un conflit, l'index des fiches : 323 et 324 gardées). Les deux défauts laissés ouverts par la
+  contre-revue de l'incrément 1 (`revue-324-inc1-tech.md`, section 1b), corrigés avec leurs essais
+  rouges puis verts :
+  - **b1** — `plugged` était posé sur tous les AVD, et pas sur les téléphones : le sélecteur
+    Android, qui écarte les téléphones branchés, était vide (le bouton fermé montrait encore le
+    premier AVD). Posé sur les séries hors `emulator-*` seulement ; le renderer passe par
+    `pickableDevices` pour le menu **et** pour l'appareil proposé d'office (un téléphone n'est
+    jamais proposé). Essais : catalogue (un AVD, un téléphone, un émulateur d'AVD inconnu),
+    `chosenDevice`, e2e « menu Android : l'AVD ».
+  - **b2** — un démarrage dont l'appareil est fermé ailleurs était sondé pour toujours, sans
+    « Arrêter » possible pour un émulateur lancé hors de Bobine : la file restait prise jusqu'au
+    redémarrage de Bobine. Android : la série d'un émulateur lancé ailleurs, absente d'`adb devices`
+    pendant 10 s, fait échouer le démarrage ; iOS : l'état est relu entre deux `bootstatus` (5 s),
+    « Shutdown » après le `boot` = échec. Raison `deviceStart.reason.closed` (« « … » a été fermé
+    avant d'être prêt. ») ; à l'agent : `"…" was closed before it finished booting.` (iOS),
+    `"…" did not start: it was closed before it finished booting.` (Android). L'échec libère la
+    file : la demande suivante relance. Essais : un par système, plus « série absente un court
+    instant : le démarrage continue ».
+  - **E2e** : « Arrêter » pendant un démarrage qui n'aboutit pas (faux `xcrun` lent) : retour au
+    choix, « « iPhone 17 Pro » est arrêté », focus sur « Démarrer », « arrêté » annoncé,
+    `simctl shutdown` lancé ; puis « Démarrer » de nouveau, jusqu'à l'écran.
+  - **Écarts** : la phrase de C1 lit les outils de la conversation à l'ouverture de l'onglet
+    (`conversation:appTools`), pas à chaque évènement `app-tools` : un changement d'outils en
+    cours de session se voit au retour sur l'onglet. L'échec (b2 compris) tombe encore sur le
+    choix, sans sa raison : l'état « n'a pas démarré » vient à l'incrément 3.
