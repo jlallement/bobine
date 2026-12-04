@@ -268,3 +268,23 @@ describe('délai de « toujours pas prêt » imposé en essai (fiche 324, e2e)',
     expect(bootTimeoutFromEnv(env)).toBeUndefined()
   })
 })
+
+describe('échec oublié pour une conversation seulement (revue 324-inc3, m2)', () => {
+  it('c1 démarre un autre appareil : c2, qui avait demandé le même, voit encore l’échec', async () => {
+    const changed = vi.fn()
+    const queue = new DeviceBootQueue({ changed })
+    const fail = async () => {
+      throw new BootFailure('boom')
+    }
+    const stop = { possible: () => true, stop: async () => {} }
+    const first = queue.start('A', 'A', { conversationId: 'c1', origin: 'panel' }, fail, stop)
+    void queue.start('A', 'A', { conversationId: 'c2', origin: 'agent' }, fail, stop)
+    await first
+    queue.clearFailedOf('c1', 'B')
+    expect(queue.view('A', 'c2')?.status).toBe('failed')
+    expect(queue.keysOf('c1')).toEqual([])
+    // Plus aucun demandeur : l'échec est oublié.
+    queue.clearFailedOf('c2', 'B')
+    expect(queue.view('A', 'c2')).toBeUndefined()
+  })
+})

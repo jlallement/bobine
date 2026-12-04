@@ -8,6 +8,7 @@ import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@sha
 import type { SimDevice } from '@shared/simulator'
 import {
   BootFailure,
+  boundedOutput,
   closedBeforeReady,
   DeviceBootQueue,
   lastUsefulLine,
@@ -170,6 +171,13 @@ export class SimulatorBoot {
   async stopBoot(conversationId: string, udid: string): Promise<boolean> {
     if (this.queue.active(udid)) return this.queue.stop(udid, conversationId)
     if (!this.elsewhere.timedOut(udid)) return false
+    // Relu juste avant : un simulateur prêt entre-temps n'est jamais éteint (C11, revue 324-inc3, M3).
+    const now = (await this.options.manager.simctl.devices()).find((d) => d.udid === udid)
+    if (now?.state !== 'Booting') {
+      this.elsewhere.forget(udid)
+      this.options.manager.changed(conversationId)
+      return false
+    }
     await this.options.manager.simctl.shutdown(udid)
     this.elsewhere.forget(udid)
     this.options.manager.changed(conversationId)
@@ -237,17 +245,19 @@ export class SimulatorBoot {
     const { simctl } = this.options.manager
     const state = (await simctl.devices()).find((d) => d.udid === udid)?.state
     if (signal.aborted) throw new Error('aborted')
-    if (state !== 'Booted') {
+    // Déjà en démarrage (Xcode, terminal) : on le rejoint, `simctl boot` le refuserait (revue
+    // 324-inc3, B2) ; s'il passe à `Booting` entre la lecture et l'appel, même réponse tolérée.
+    if (state !== 'Booted' && state !== 'Booting') {
       const result = await this.options.run(this.options.xcrun, ['simctl', 'boot', udid], {
         timeoutMs: 60_000,
         signal
       })
       if (signal.aborted) throw new Error('aborted')
-      if (result.code !== 0 && !/current state: Booted/i.test(result.stderr)) {
+      if (result.code !== 0 && !/current state: Boot(ed|ing)/i.test(result.stderr)) {
         const first = result.stderr.trim().split('\n')[0] ?? ''
         throw new BootFailure(`simctl boot : ${first}`, {
           said: lastUsefulLine(result.stderr),
-          detail: result.stderr.trim()
+          detail: boundedOutput(result.stderr.trim())
         })
       }
     }

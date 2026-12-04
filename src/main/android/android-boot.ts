@@ -13,6 +13,7 @@ import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@sha
 import {
   asFailure,
   BootFailure,
+  boundedOutput,
   closedBeforeReady,
   DeviceBootQueue,
   lastUsefulLine,
@@ -68,6 +69,8 @@ export class AndroidBoot {
   private lastStarted: string | undefined
   /** Émulateurs vus démarrer ailleurs (C10). */
   private readonly elsewhere: SeenElsewhere
+  /** Séries vues prêtes pendant ce lancement : `offline` ensuite, elles ne « démarrent » pas (M1). */
+  private readonly seenReady = new Set<string>()
 
   constructor(options: AndroidBootOptions) {
     this.options = options
@@ -91,16 +94,21 @@ export class AndroidBoot {
    * connue. Pas d'« Arrêter » : son AVD n'est pas confirmé (C11, C12).
    */
   private seenElsewhere(conversationId: string, devices: AndroidDevice[]): DeviceBoot | undefined {
+    for (const d of devices) if (d.state === 'device') this.seenReady.add(d.serial)
     const offline = devices.filter((d) => d.serial.startsWith('emulator-') && d.state === 'offline')
     this.elsewhere.keep(offline.map((d) => d.serial))
     const mine = this.options.manager.deviceIn(conversationId, devices)
     if (mine?.state === 'device') return undefined
     const device = offline.find((d) => d.serial === mine?.serial) ?? offline[0]
     if (!device) return undefined
-    return this.elsewhere.view(device.serial, device.name, {
+    const view = this.elsewhere.view(device.serial, device.name, {
       stoppable: false,
       unresponsive: !this.queue.anyActive()
     })
+    // Déjà vu prêt : il ne démarre pas, il ne répond plus. Rien d'annoncé avant 60 s (un `offline`
+    // passager : veille, `adb` relancé), puis « ne répond pas » (revue 324-inc3, M1).
+    if (this.seenReady.has(device.serial) && !view?.unresponsive) return undefined
+    return view
   }
 
   /** Ce que le sélecteur propose, et l'état des outils (C3, C4, C20). */
@@ -283,7 +291,7 @@ export class AndroidBoot {
   }
 
   private failureFrom(log: string): BootFailure {
-    const text = this.readSafe(log).trim()
+    const text = boundedOutput(this.readSafe(log).trim())
     const reason = emulatorFailure(text)
     const said = lastUsefulLine(text)
     return new BootFailure(said || 'emulator exited', {

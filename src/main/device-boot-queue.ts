@@ -188,9 +188,13 @@ export class DeviceBootQueue {
    */
   clearFailedOf(conversationId: string, key: string): void {
     for (const job of [...this.jobs.values()]) {
-      if (job.key !== key && job.status === 'failed' && job.requesters.has(conversationId)) {
-        this.clearFailed(job.key)
+      if (job.key === key || job.status !== 'failed' || !job.requesters.has(conversationId)) {
+        continue
       }
+      // Seulement pour cette conversation : une autre qui l'avait demandé le voit encore (m2).
+      job.requesters.delete(conversationId)
+      if (!job.requesters.size) this.forget(job)
+      this.options.changed([conversationId])
     }
   }
 
@@ -335,7 +339,18 @@ export function bootTimeoutFromEnv(
 /** Erreur quelconque → échec avec sa dernière ligne utile. */
 export function asFailure(error: unknown): BootFailure {
   const text = error instanceof Error ? error.message : String(error)
-  return new BootFailure(text, { said: lastUsefulLine(text), detail: text })
+  return new BootFailure(text, { said: lastUsefulLine(text), detail: boundedOutput(text) })
+}
+
+/** Plus grande sortie gardée pour « Détails » (revue 324-inc3, m1). */
+const OUTPUT_MAX = 64 * 1024
+
+/** Sortie d'outil bornée : au-delà de 64 Kio, la fin, depuis un début de ligne, après « … ». */
+export function boundedOutput(text: string, max = OUTPUT_MAX): string {
+  if (text.length <= max) return text
+  const tail = text.slice(-max)
+  const start = tail.indexOf('\n')
+  return `…\n${start >= 0 && start < tail.length - 1 ? tail.slice(start + 1) : tail}`
 }
 
 /** Dernière ligne non vide d'une sortie (sans les lignes « INFO » de l'émulateur). */

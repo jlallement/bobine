@@ -9,6 +9,7 @@ import type { SimDevice } from '@shared/simulator'
 import type { Run } from './run'
 import { t } from 'i18next'
 import { delay } from '../delay.ts'
+import { boundedOutput } from '../device-boot-queue'
 
 const BOOT_POLL_MS = 1000
 
@@ -137,7 +138,8 @@ export class SimctlError extends Error {
   readonly stderr: string
   constructor(message: string, stderr: string) {
     super(message)
-    this.stderr = stderr
+    // Bornée (64 Kio, la fin gardée) : elle passe par l'IPC et s'affiche dans « Détails ».
+    this.stderr = boundedOutput(stderr)
   }
 }
 

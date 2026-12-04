@@ -264,6 +264,14 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
   })
 
+  /** Le temps passe comme dans l'onglet ouvert : l'état est relu toutes les 3 s (C22). */
+  async function readUntil(t: ReturnType<typeof setup>, to: number) {
+    while (t.machine.clock < to) {
+      t.machine.clock = Math.min(to, t.machine.clock + 3000)
+      await t.manager.state('c1')
+    }
+  }
+
   it('émulateur `offline` lancé ailleurs : « en train de démarrer », puis « ne répond pas » après 60 s (C10)', async () => {
     const t = setup()
     t.machine.running.push({ serial: 'emulator-5556', state: 'offline' })
@@ -276,7 +284,7 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
       status: 'booting',
       canStop: false
     })
-    t.machine.clock = 61_000
+    await readUntil(t, 61_000)
     expect((await t.manager.state('c1')).boot).toMatchObject({ unresponsive: true, seenAt: 1000 })
     // Prêt : plus rien d'« ailleurs », l'appareil est celui de la conversation.
     t.machine.running[0] = {
@@ -289,16 +297,55 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     expect(state.device?.serial).toBe('emulator-5556')
   })
 
-  it('`offline` pendant un démarrage de la file (série encore inconnue) : jamais « ne répond pas » (C10)', async () => {
+  it('`offline` pendant un démarrage de la file (série encore inconnue) : jamais « ne répond pas » (C10, revue 324-inc3, M4)', async () => {
     const t = setup()
     await t.boot.start('c2', 'Medium_Phone_API_37.0', 'panel')
     await vi.waitFor(() => expect(t.children.length).toBe(1))
     t.machine.running.push({ serial: 'emulator-5554', state: 'offline' })
-    t.machine.clock = 120_000
+    t.machine.clock = 1000
+    expect((await t.manager.state('c1')).boot?.seenAt).toBe(1000)
+    // Deux minutes de relectures : le temps a vraiment passé depuis qu'on le voit.
+    await readUntil(t, 121_000)
     const boot = (await t.manager.state('c1')).boot
-    expect(boot).toMatchObject({ origin: 'outside', status: 'booting' })
+    expect(boot).toMatchObject({ origin: 'outside', status: 'booting', seenAt: 1000 })
     expect(boot?.unresponsive).toBeUndefined()
     await t.boot.stopBoot('c2', 'Medium_Phone_API_37.0')
+  })
+
+  it('un émulateur prêt pour la conversation l’emporte sur un autre `offline` (revue 324-inc3, M4)', async () => {
+    const t = setup()
+    t.machine.running.push(
+      { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' },
+      { serial: 'emulator-5556', state: 'offline' }
+    )
+    expect((await t.manager.state('c1')).boot).toBeUndefined()
+  })
+
+  it('émulateur prêt qui passe `offline` un instant : jamais « en train de démarrer » (revue 324-inc3, M1)', async () => {
+    const t = setup()
+    const ready = { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' }
+    t.machine.running.push(ready)
+    t.manager.select('c1', 'emulator-5554')
+    t.machine.clock = 1000
+    expect((await t.manager.state('c1')).boot).toBeUndefined()
+    // Veille du Mac, `adb kill-server` : `offline` quelques secondes.
+    t.machine.running[0] = { serial: 'emulator-5554', state: 'offline' }
+    await readUntil(t, 10_000)
+    expect((await t.manager.state('c1')).boot).toBeUndefined()
+    // Toujours `offline` au-delà de 60 s : « ne répond pas », sans jamais « démarrer ».
+    await readUntil(t, 71_000)
+    expect((await t.manager.state('c1')).boot).toMatchObject({ unresponsive: true })
+  })
+
+  it('le panneau démarre un autre AVD : l’échec du précédent est oublié pour la conversation (C13, revue 324-inc3, M4)', async () => {
+    const t = setup({ avds: ['Medium_Phone_API_37.0', 'Pixel_9'] })
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.children.length).toBe(1))
+    t.children[0]?.emit('exit', 1)
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
+    await t.boot.start('c1', 'Pixel_9', 'panel')
+    expect(t.boot.queue.view('Medium_Phone_API_37.0', 'c1')).toBeUndefined()
+    await t.boot.stopBoot('c1', 'Pixel_9')
   })
 
   it('arrêter un appareil prêt : seulement un émulateur, jamais un téléphone', async () => {

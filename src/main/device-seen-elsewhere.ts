@@ -8,8 +8,13 @@ import { BOOT_TIMEOUT_MS, type DeviceBoot } from '@shared/device-boot'
 /** Émulateur `offline` hors de la file depuis ce temps : « … ne répond pas » (C10). */
 export const UNRESPONSIVE_MS = 60_000
 
+/** Pas revu depuis ce temps : ce n'est plus le même démarrage (revue 324-inc3, m11). */
+const FORGET_AFTER_MS = 10_000
+
 interface Seen {
   seenAt: number
+  /** Dernière lecture qui l'a vu démarrer. */
+  lastSeen: number
   /** Départ du délai de C12 (« Attendre encore » le relance). */
   armedAt: number
 }
@@ -29,8 +34,11 @@ export class SeenElsewhere {
   /** Ne garde que les appareils vus en démarrage maintenant ; un autre état efface ce qu'on savait. */
   keep(keys: string[]): void {
     for (const key of [...this.seen.keys()]) if (!keys.includes(key)) this.seen.delete(key)
+    const now = this.now()
     for (const key of keys) {
-      if (!this.seen.has(key)) this.seen.set(key, { seenAt: this.now(), armedAt: this.now() })
+      const seen = this.seen.get(key)
+      if (seen && now - seen.lastSeen <= FORGET_AFTER_MS) seen.lastSeen = now
+      else this.seen.set(key, { seenAt: now, armedAt: now, lastSeen: now })
     }
   }
 
