@@ -77,10 +77,18 @@ export function DeviceStarter({
   // Catalogue à l'ouverture et au retour de la fenêtre ; état relu toutes les 3 s, fenêtre visible.
   useEffect(() => {
     loadCatalog()
-    void window.api.conversations
-      .appTools(conversationId)
-      .then((tools) => setAgentCan(tools.names.includes(AGENT_BOOT_TOOL[kind])))
-      .catch(() => setAgentCan(false))
+    const readTools = () =>
+      void window.api.conversations
+        .appTools(conversationId)
+        .then((tools) => setAgentCan(tools.names.includes(AGENT_BOOT_TOOL[kind])))
+        .catch(() => setAgentCan(false))
+    readTools()
+    // Outils de l'agent changés en cours de session (fiche 241) : la phrase de C1 suit (revue C1).
+    const offTools = window.api.agent.onEvent((payload) => {
+      if (payload.conversationId === conversationId && payload.event.type === 'app-tools') {
+        readTools()
+      }
+    })
     const onVisible = () => {
       if (document.visibilityState === 'visible') loadCatalog()
     }
@@ -94,6 +102,7 @@ export function DeviceStarter({
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', loadCatalog)
+      offTools()
       window.clearInterval(timer)
     }
   }, [kind, conversationId, loadCatalog, refresh])
@@ -338,7 +347,11 @@ export function useStarterHandoff(
     if (focusInsideRef.current) firstControl.current?.querySelector<HTMLElement>('button')?.focus()
     focusInsideRef.current = false
   }, [boot, starterShown, firstControl, t])
-  return { announce, setAnnounce, focusInsideRef }
+  /** Le geste vient de la zone (menu du nom, « Arrêter ») : le focus suivra (C27, C30). */
+  const focusInside = useCallback(() => {
+    focusInsideRef.current = true
+  }, [])
+  return { announce, setAnnounce, focusInsideRef, focusInside }
 }
 
 /** Ce qui identifie l'état d'un démarrage vu ailleurs, pour son renvoi (C10). */

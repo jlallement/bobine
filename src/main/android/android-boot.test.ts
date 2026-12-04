@@ -124,6 +124,19 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     })
   })
 
+  it('catalogue : un appareil en marche porte sa série, pour le choisir ou l’arrêter (C25)', async () => {
+    const t = setup()
+    t.machine.running.push(
+      { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' },
+      { serial: 'R5CT', state: 'device' }
+    )
+    const devices = (await t.boot.catalog('c1')).devices
+    expect(devices.map((d) => [d.id, d.running, d.serial])).toEqual([
+      ['Medium_Phone_API_37.0', true, 'emulator-5554'],
+      ['R5CT', true, 'R5CT']
+    ])
+  })
+
   it('catalogue : émulateur absent du SDK, aucun AVD, téléphone qui attend l’accord', async () => {
     expect((await setup({ emulatorPresent: false }).boot.catalog('c1')).tools).toBe('no-emulator')
     const t = setup({ avds: [] })

@@ -135,13 +135,18 @@ export class AndroidBoot {
     const names = avdDisplayNames(avds, this.avdHome(), this.read)
     const list: BootableDevice[] = [
       ...avds
-        .map((avd) => ({
-          id: avd,
-          name: names.get(avd) ?? avd,
-          group: '',
-          running: running.some((d) => d.name === avd && d.state === 'device'),
-          kind: 'phone' as const
-        }))
+        .map((avd) => {
+          const live = running.find((d) => d.name === avd && d.state === 'device')
+          return {
+            id: avd,
+            name: names.get(avd) ?? avd,
+            group: '',
+            running: !!live,
+            kind: 'phone' as const,
+            // En marche : sa série, pour le choisir ou l'arrêter depuis le menu du nom (C25).
+            ...(live ? { serial: live.serial } : {})
+          }
+        })
         .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })),
       // Téléphones branchés (et émulateurs d'un AVD inconnu) : seulement dans « Démarrés ».
       ...running
@@ -152,6 +157,7 @@ export class AndroidBoot {
           group: '',
           running: true,
           kind: 'phone' as const,
+          serial: d.serial,
           // Une série hors `emulator-*` est un téléphone branché : ni démarré ni arrêté par Bobine.
           ...(d.serial.startsWith('emulator-') ? {} : { plugged: true })
         }))
