@@ -26,6 +26,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - A file in conflict after a merge is no longer marked “appeared since”, nor said to have “no
   changes”; “Abort” is a button like “Retry”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
+- **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
 
 ## 1.4.0-beta.1 — December 2, 2026
 

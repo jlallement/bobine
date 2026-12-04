@@ -739,11 +739,16 @@ export class BrowserManager {
     for (const tab of browser.tabs) {
       // Sous un avertissement de certificat (fiche 269), la page laisse voir l'interface.
       const shown = !!browser.bounds && tab.id === browser.active && !tab.certificate
+      // Montrée avant d'être posée : Chromium sous Linux ne redimensionne pas le rendu d'une vue
+      // cachée ; l'aller-retour d'un pixel de `poseView` (dimensions prises pendant que le menu
+      // d'appareils cachait la vue) y était perdu, et la page restait dessinée à l'ancienne
+      // échelle (bande blanche, e2e browser-device-bar sous Linux, chasse 1.4). Un onglet de fond
+      // reçoit ses bornes sans aller-retour : il le recevra montré (`shown`, revue M3).
+      tab.view.setVisible(shown)
       if (browser.bounds) {
         const bounds = this.frameOf(tab, browser.bounds)
-        poseView(tab.view, bounds, tab.cdp.metricsTaken, tab.pose)
+        poseView(tab.view, bounds, tab.cdp.metricsTaken, tab.pose, shown)
       }
-      tab.view.setVisible(shown)
     }
   }
 

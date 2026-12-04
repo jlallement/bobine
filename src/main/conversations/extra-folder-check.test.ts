@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, posix, win32 } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MAX_FOLDER_INPUT } from '@shared/extra-folders'
 import {
   checkExtraFolder,
@@ -282,13 +282,17 @@ describe('vérification d’un chemin sur le disque (fiche 290)', () => {
   it('partage figé : `timeout` dans le délai ; tant qu’il n’a pas répondu, pas de nouvel appel (R1)', async () => {
     const calls: string[] = []
     const watched = fakeSystem({ dirs: DIRS, frozen: '/Volumes/nfs', calls })
-    const started = Date.now()
-    expect(await checkExtraFolder('/Volumes/nfs/projet', watched)).toEqual({
-      ok: false,
-      reason: 'timeout',
-      folder: '/Volumes/nfs/projet'
-    })
-    expect(Date.now() - started).toBeLessThan(1000)
+    // Horloge simulée (chasse 1.4) : `timeout` au bout du délai du système (50 ms simulées),
+    // quelle que soit la charge ; un délai ignoré ou plus long laisserait la promesse pendante.
+    vi.useFakeTimers()
+    try {
+      let checked: Awaited<ReturnType<typeof checkExtraFolder>> | undefined
+      void checkExtraFolder('/Volumes/nfs/projet', watched).then((c) => (checked = c))
+      await vi.advanceTimersByTimeAsync(50)
+      expect(checked).toEqual({ ok: false, reason: 'timeout', folder: '/Volumes/nfs/projet' })
+    } finally {
+      vi.useRealTimers()
+    }
     const before = calls.length
     expect(await checkExtraFolder('/Volumes/nfs/projet/', watched)).toMatchObject({
       reason: 'timeout'

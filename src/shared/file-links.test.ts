@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isPathNotScheme, parseFileLink, webLinkTarget } from './file-links'
+import { cpuTime } from './linear-time.testing'
 
 describe('parseFileLink (fiche 052)', () => {
   it('chemins relatifs, absolus, file://, lignes citées', () => {
@@ -106,9 +107,10 @@ describe('isPathNotScheme (fiche 272, relecture)', () => {
 
   it('temps linéaire : une entrée géante pleine de points se lit vite (rendu en streaming)', () => {
     const giant = ['.'.repeat(100_000), 'a.'.repeat(50_000) + ':x', 'a' + '.b'.repeat(50_000)]
-    const start = performance.now()
-    for (const href of giant) expect(isPathNotScheme(href)).toBe(false)
+    // Temps processeur, pas temps écoulé : la charge de la machine ne compte pas (chasse 1.4).
     // Seuil large : la règle quadratique d'avant y passait plusieurs secondes.
-    expect(performance.now() - start).toBeLessThan(250)
+    const { ms, value } = cpuTime(() => giant.map((href) => isPathNotScheme(href)))
+    expect(value).toEqual([false, false, false])
+    expect(ms).toBeLessThan(250)
   })
 })

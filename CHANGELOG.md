@@ -27,6 +27,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   modification » ; « Abandonner » est un bouton comme « Réessayer ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.
+- **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.
 
 ## 1.4.0-beta.1 — 2 décembre 2026
 
