@@ -10,6 +10,7 @@ import {
   effectiveThemes,
   failedControls,
   indicativeWarnings,
+  failureReport,
   fingerprint,
   firstMatch,
   formatDuration,
@@ -508,5 +509,41 @@ describe('captures d’échec périmées (fiche 267, revue UX)', () => {
     expect(
       staleFailureFiles(files, [{ name: 'relecture-commits', scheme: 'light' }], 'en')
     ).toEqual(['en-echec-relecture-commits-01-x-light.png'])
+  })
+})
+
+describe('failureReport (chasse 1.4 : rouges d’un job non bloquant visibles)', () => {
+  it('une annotation par tâche : premier contrôle et nombre des autres ; résumé en tableau', () => {
+    const r = failureReport(
+      [
+        {
+          label: 'browser-device-bar dark',
+          controls: ['retour à iPhone 14 : remplit', 'thème | sombre']
+        },
+        { label: 'filles light', controls: [] }
+      ],
+      { platform: 'linux', lang: 'fr' }
+    )
+    expect(r.annotations).toEqual([
+      '::error title=e2e browser-device-bar dark (linux%2C fr) en échec::retour à iPhone 14 : remplit (+ 1 autre(s))',
+      '::error title=e2e filles light (linux%2C fr) en échec::échec sans contrôle nommé (voir le journal)'
+    ])
+    expect(r.summary.split('\n')).toEqual([
+      '### e2e en échec (linux, fr) : 2 tâche(s)',
+      '',
+      '| Tâche | Contrôles en échec |',
+      '|---|---|',
+      '| browser-device-bar dark | retour à iPhone 14 : remplit<br>thème \\| sombre |',
+      '| filles light | échec sans contrôle nommé (voir le journal) |',
+      ''
+    ])
+  })
+
+  it('échappe les données d’une commande de workflow', () => {
+    const [line] = failureReport([{ label: 'a', controls: ['50 % fait\nsuite'] }], {
+      platform: 'linux',
+      lang: 'en'
+    }).annotations
+    expect(line).toMatch(/::50 %25 fait%0Asuite$/)
   })
 })

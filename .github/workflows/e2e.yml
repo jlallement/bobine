@@ -161,6 +161,8 @@ jobs:
   # Lancé aussi à chaque poussée sur `main` (fiche 229), sombre ciblé, et chaque nuit, les deux
   # thèmes partout (ADR-0071). Non bloquant (`continue-on-error`) tant
   # qu'il n'a pas été vert plusieurs fois de suite après la quarantaine de `terminal` (fiche 250).
+  # Non bloquant ne veut pas dire muet : le lanceur annote chaque tâche rouge (`::error::`) et en
+  # écrit le tableau dans le résumé du run (chasse 1.4), le workflow restant vert.
   e2e-linux:
     name: pnpm e2e (Linux x64)
     if: github.event_name == 'push' || github.event_name == 'schedule' || inputs.systeme == 'linux' || inputs.systeme == 'les-deux'
