@@ -110,9 +110,10 @@ en fin de fiche.
       60 s) → « « … » est en train de démarrer » (au lieu du temps : « En démarrage depuis au
       moins {{durée}}. », compté depuis que Bobine le voit), avec « Choisir un autre appareil » (contour)
       qui revient au choix sans rien arrêter (le renderer retient ce renvoi pour cet appareil tant
-      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12. Un appareil
+      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12 avec « Attendre encore » (plein) et « Choisir un autre appareil » (contour), sur une ligne, **jamais « Arrêter »** : Bobine n'éteint pas un démarrage qu'elle n'a pas lancé (Q5). Un émulateur
       Android `offline` hors de la file depuis 60 s ou plus : « « … » ne répond pas » — « adb le voit
-      sans pouvoir lui parler. Redémarrez-le, ou débranchez-le et rebranchez-le. »
+      sans pouvoir lui parler. Fermez-le, puis relancez-le. » (seuls les émulateurs y arrivent :
+      on ne débranche pas un appareil virtuel, revue 324-inc3, M2)
 - [ ] **C11.** Pendant le démarrage, « Arrêter » n'est montré que si le seul demandeur est le panneau
       de cette conversation (sinon : pas de bouton, rien de grisé). Une fois le délai dépassé (C12),
       il est montré à toute conversation qui voit cet appareil, quel que soit le demandeur : c'est la
@@ -131,8 +132,9 @@ en fin de fiche.
       starting for {{n}} min and may still finish. » (minutes entières, pluriel i18n) ; « Attendre
       encore » (plein, relance le délai) et « Arrêter » (contour, C11) **s'il est réalisable** :
       toujours sous iOS (`simctl shutdown`) ; sous Android, seulement pour un émulateur lancé par ce
-      Bobine ou dont l'AVD est confirmé (sinon pas de bouton, C32). Cet état reste
-      relu (C21) : un appareil qui finit par démarrer remplace l'écran.
+      Bobine ou dont l'AVD est confirmé (sinon pas de bouton, C32). Démarrage vu ailleurs, jamais
+      lancé par Bobine (C10) : « Choisir un autre appareil » (contour) au lieu d'« Arrêter » (Q5).
+      Cet état reste relu (C21) : un appareil qui finit par démarrer remplace l'écran.
 
 ### Échecs
 
@@ -401,6 +403,10 @@ Aucun code propre à un agent. **Aucune ligne dans `main/index.ts`** (849/850).
 - **Q4.** (2026-12-04) Appareil proposé d'office : le premier iPhone du runtime le plus récent, dans
   l'ordre d'Xcode (`simctl`, l'ordre d'Apple), soit « iPhone 17 » aujourd'hui ; aucun nom de modèle
   en dur. Le menu suit le même ordre, et non plus l'ordre alphabétique (C3, C4).
+- **Q5.** (2026-12-04) Démarrage vu ailleurs, au-delà du délai : « Attendre encore » (plein) et
+  « Choisir un autre appareil » (contour), sur une ligne et de même hauteur ; **pas d'« Arrêter »** :
+  Bobine n'éteint jamais un démarrage qu'elle n'a pas lancé (C10, C12). Un démarrage d'une autre
+  conversation, lancé par Bobine, garde « Arrêter » après le délai (C11).
 
 Découpage de l'implémentation : 1. main (outils, liste, file partagée avec `ios_boot` /
 `android_boot`, IPC à part) ; 2. panneau vide, choix, « Démarrer » ; 3. démarrage, échec, outils
@@ -571,3 +577,71 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   iPhone de cette liste. Essais : catalogue dans l'ordre d'Xcode avec « iPhone 17 » proposé (rouge :
   « iPhone 16e » et l'ordre alphabétique), premier iPhone même derrière un iPad ; e2e : ordre du menu
   vérifié, faux `simctl` dans l'ordre d'Xcode.
+- 2026-12-04 — **Incrément 3 (délai, échec, outils absents)**, après la fusion de l'incrément 2
+  dans `1.4` (`05ebda7d`, avance rapide) :
+  - **Main** : `SimulatorState.toolsMissing` (Xcode pas choisi) : l'onglet relit son catalogue quand
+    cela change, la relecture de 3 s ne lance toujours que `xcode-select -p` (C22) ; démarrer un autre
+    appareil depuis le panneau oublie l'échec précédent de la conversation (C13, C26) ;
+    `BOBINE_BOOT_TIMEOUT_MS` raccourcit le délai pour les e2e seulement ; `simctl` en erreur garde
+    toute sa sortie (`SimctlError`) : « Xcode a répondu : » cite la vraie dernière ligne (défaut
+    trouvé par l'e2e ; l'ancien essai passait par hasard, « unable to find » contient « fin »).
+  - **Renderer** : `StarterBooting.tsx` (démarrage et « toujours pas prêt »), `StarterFailed.tsx`,
+    `StarterDetails.tsx`, `StarterTools.tsx` ; `DeviceStarter.tsx` aiguille. « Toujours pas prêt »
+    (C12) : minutes entières, « Attendre encore » seul bouton plein, « Arrêter » s'il est permis ;
+    échec (C13) : la raison traduite (`closed` compris) ou ce que l'outil a répondu, « Réessayer »
+    qui devient « Démarrer » pour un autre appareil, « Détails » (sortie, Copier, marge haute
+    réduite) ; outils absents (C16-C20) : une action au plus, aucune sans Android Studio ;
+    téléphone non autorisé : avis au-dessus du choix ; catalogue relu au retour sur la fenêtre
+    (`focus`), pour que « cet onglet le verra seul » soit vrai.
+  - **E2e** : `demarrer-appareil-etats.mjs`, joué par la suite `demarrer-appareil` (faux outils à
+    drapeaux : `lent`, `echec`, `simctl-ko`, `developer`).
+  - **Écarts** : sous une minute (délai raccourci des essais), la phrase de C12 n'est pas affichée
+    plutôt que de dire « 1 min » ; « Xcode doit finir de s'installer » (C19) n'existe pas encore :
+    aucune sortie de licence ou de premier lancement n'est relevée (C40), ces cas tombent sur « Les
+    simulateurs ne répondent pas » ; le nom d'un téléphone non autorisé est sa série (`adb` ne
+    donne pas son modèle avant l'accord) ; la phrase « en démarrage depuis au moins » et
+    « Choisir un autre appareil » (C10, démarrage vu ailleurs) ne sont pas faites : hors du périmètre
+    donné pour cet incrément.
+- 2026-12-04 — **Incrément 3, complété (décision du tech lead : la fiche entière)** :
+  - **C10, démarrage vu ailleurs** : `main/device-seen-elsewhere.ts` (`SeenElsewhere`) retient le
+    moment où Bobine voit un appareil démarrer sans l'avoir lancé ; l'état de l'onglet le reçoit
+    d'après la liste déjà lue (aucune commande de plus). iOS : simulateur `Booting` hors de la file
+    (l'appareil choisi, ou, sans appareil choisi ni démarré, le premier qui démarre — C22), ou
+    appareil choisi démarré par une autre conversation (la file donne son vrai début). Au-delà du
+    délai : état C12 compté depuis le même moment, « Arrêter » par `simctl shutdown`, « Attendre
+    encore » relance le délai. Android : émulateur `offline` hors de la file, « … ne répond pas »
+    après 60 s, jamais pendant un démarrage de la file (sa série n'est pas encore connue) ; pas
+    d'« Arrêter » (AVD non confirmé, C11). Panneau : « « … » est en train de démarrer », « En
+    démarrage depuis au moins {{durée}}. » (sans compteur), « Choisir un autre appareil »
+    (contour), retenu par le renderer tant que l'état du démarrage ne change pas.
+    `BOBINE_UNRESPONSIVE_MS` raccourcit les 60 s pour les e2e.
+  - **Captures** ajoutées : Aurore / Aurore nuit, 280 px et panneau agrandi pour l'échec avec
+    Détails et « Xcode pas choisi » ; C10 en clair, sombre et anglais ; téléphone non autorisé à
+    280 px (série entière, rien de coupé).
+  - **Écarts** : « « … » ne répond pas » montre aussi « Choisir un autre appareil » (la fiche ne
+    nomme pas de bouton ; sans lui, l'onglet restait sans sortie) ; un émulateur prêt mais pas fini
+    de démarrer (`sys.boot_completed` à 0) garde l'avis existant `android.notReady` ; la détection
+    s'appuie sur l'état `Booting` de `simctl` et `offline` d'`adb` (valeurs documentées), pas encore
+    vue sur une vraie machine (C40).
+- 2026-12-04 — **Revue indépendante de l'incrément 3** (`revue-324-inc3.md`, « à reprendre »),
+  corrigée : « depuis au moins » caché sous 1 s (B1) ; un simulateur déjà `Booting` est rejoint, jamais
+  envoyé à `simctl boot` (« current state: Booting » toléré, B2) ; un émulateur vu prêt qui passe
+  `offline` n'est jamais « en train de démarrer » (rien pendant 60 s, puis « ne répond pas », M1) ;
+  texte de « ne répond pas » propre à l'émulateur (M2) ; état relu avant `simctl shutdown` d'un
+  démarrage vu ailleurs (M3) ; essais Android rouges sur leurs variantes cassées (M4) ; sortie bornée
+  à 64 Kio (m1) ; échec oublié pour une seule conversation (m2) ; relectures du catalogue qui se
+  croisent (m3) ; « Xcode pas choisi » allégé (m4) ; raison « fermé » sans le nom (m5) ; retour visible
+  des deux copies (m7) ; capture « toujours pas prêt » avec sa phrase (délai d'essai de 61 s, m8) ;
+  avis du téléphone équilibré, phrase du SDK (m9) ; un appareil plus revu depuis 10 s repart de zéro
+  (m11).
+  - **Écarts** : le titre d'un émulateur vu ailleurs est sa série (« emulator-5556 ») et non le nom
+    de son appareil virtuel comme sur la maquette 09 : `adb` ne donne le nom de l'AVD qu'à un émulateur
+    prêt, et aucune autre lecture n'a été relevée (C40). Vu ailleurs au-delà du délai, l'écran C12
+    garde « Attendre encore » et « Arrêter », sans « Choisir un autre appareil » (m10, laissé : trois
+    boutons alourdiraient l'écran ; à trancher par le tech lead).
+- 2026-12-04 — **Décision Q5 appliquée** (m10 de la revue) : plus d'arrêt d'un démarrage vu ailleurs
+  (`SeenElsewhere` ne dit jamais `canStop`, `stopBoot` ne passe que par la file, plus de
+  `simctl shutdown` ni de relecture M3 pour ce cas) ; au-delà du délai, « Attendre encore » et
+  « Choisir un autre appareil » sur une ligne. Essais rouges puis verts (main et panneau), e2e avec un
+  délai d'essai de 3 s ; un démarrage d'une autre conversation garde « Arrêter » (essai C11).
+

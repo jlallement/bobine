@@ -55,7 +55,9 @@ export class AndroidManager {
   private readonly options: AndroidManagerOptions
   private readonly selected = new Map<string, string>()
   private readonly wanted = new Map<string, string>()
-  private bootView: ((conversationId: string) => DeviceBoot | undefined) | undefined
+  private bootView:
+    | ((conversationId: string, devices: AndroidDevice[] | null) => DeviceBoot | undefined)
+    | undefined
   private readonly displays = new Map<string, Display>()
   /** Dernière orientation vue par appareil, pour signaler un changement à l'onglet. */
   private readonly orientations = new Map<string, string>()
@@ -70,7 +72,11 @@ export class AndroidManager {
 
   /** Appareil de la conversation : celui choisi, sinon le premier prêt. */
   async device(conversationId: string): Promise<AndroidDevice | null> {
-    const devices = await this.adb.devices()
+    return this.deviceIn(conversationId, await this.adb.devices())
+  }
+
+  /** Appareil de la conversation dans une liste déjà lue : la série choisie, sinon le premier prêt. */
+  deviceIn(conversationId: string, devices: AndroidDevice[]): AndroidDevice | null {
     const chosen = this.selected.get(conversationId)
     return (
       devices.find((d) => d.serial === chosen) ?? devices.find((d) => d.state === 'device') ?? null
@@ -104,7 +110,9 @@ export class AndroidManager {
   }
 
   /** Démarrages depuis le panneau (fiche 324) : leur état entre dans `state()`. */
-  attachBoots(view: (conversationId: string) => DeviceBoot | undefined): void {
+  attachBoots(
+    view: (conversationId: string, devices: AndroidDevice[] | null) => DeviceBoot | undefined
+  ): void {
     this.bootView = view
   }
 
@@ -197,10 +205,11 @@ export class AndroidManager {
   }
 
   async state(conversationId: string): Promise<AndroidState> {
-    const device = await this.device(conversationId).catch(() => null)
+    const devices = await this.adb.devices().catch(() => null)
+    const device = devices ? this.deviceIn(conversationId, devices) : null
     const current =
       device?.state === 'device' ? await this.current(device.serial).catch(() => null) : null
-    const boot = this.bootView?.(conversationId)
+    const boot = this.bootView?.(conversationId, devices)
     const avd = this.wanted.get(conversationId)
     const extra = { ...(boot ? { boot } : {}), ...(avd ? { avd } : {}) }
     if (!current) return { conversationId, device, screen: null, sdk: true, ...extra }

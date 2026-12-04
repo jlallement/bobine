@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FEATURES, L, root, check, withApp } from '../lib.mjs'
+import { demarrerAppareilEtats } from './demarrer-appareil-etats.mjs'
 
 /**
  * Démarrer un appareil depuis le panneau (fiche 324), sans vrai simulateur ni émulateur : un faux
@@ -26,11 +27,24 @@ export async function demarrerAppareilSuite(scheme) {
     writeFileSync(join(bin, name), script)
     chmodSync(join(bin, name), 0o755)
   }
-  program('xcode-select', `#!/bin/sh\necho '${developer}'\n`)
+  // Le fichier `developer`, s'il existe, remplace le chemin choisi (incrément 3 : Xcode pas choisi).
+  program('xcode-select', `#!/bin/sh\ncat '${bin}/developer' 2>/dev/null || echo '${developer}'\n`)
   program(
     'xcrun',
     `#!/bin/sh
 echo "xcrun $*" >> '${log}'
+# Incrément 3 : \`simctl-ko\` fait répondre une erreur à toute liste, \`echec\` fait échouer \`boot\`.
+if [ -f '${bin}/simctl-ko' ] && [ "$2" = list ]; then
+  echo 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=2):' >&2
+  echo 'Unable to locate device set.' >&2
+  exit 1
+fi
+if [ -f '${bin}/echec' ] && [ "$2" = boot ]; then
+  echo 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):' >&2
+  echo 'Unable to boot the Simulator.' >&2
+  echo 'launchd failed to respond.' >&2
+  exit 1
+fi
 case "$2" in
   list)
     if [ "$3" = runtimes ]; then
@@ -39,6 +53,11 @@ case "$2" in
       echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')}]}}'
     fi ;;
   boot)
+    # Comme \`simctl\` : un appareil déjà en démarrage refuse \`boot\` (revue 324-inc3, B2).
+    if [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booting ]; then
+      echo 'Unable to boot device in current state: Booting' >&2
+      exit 149
+    fi
     echo Booting > '${bin}'/etat-"$3"
     [ -f '${bin}/lent' ] || (sleep 1.5; echo Booted > '${bin}'/etat-"$3") >/dev/null 2>&1 & ;;
   bootstatus) [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booted ] || { sleep 0.3; exit 1; } ;;
@@ -55,14 +74,15 @@ exit 0
       return ''
     }
   }
-  const startTab = async (ui, tab) => {
+  /** Ouvre l'onglet par le menu « + » ; `ready` : ce qu'on attend (par défaut « Démarrer »). */
+  const startTab = async (ui, tab, ready) => {
     await ui.send('/scenario echo Bonjour')
     await ui.ready()
     if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
     await ui.click(ui.$('panel-more'))
     await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
     await ui.click(`${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=${tab}]')`)
-    await ui.waitFor(`!!${ui.$('device-start-button')}`, 10_000)
+    await ui.waitFor(ready ?? `!!${ui.$('device-start-button')}`, 10_000)
     // Ni infobulle ni anneau du « + » sur les captures : souris sur la conversation, focus rendu.
     await ui.hover({ x: 700, y: 600 })
     await ui.ev(`document.activeElement?.blur(), true`)
@@ -148,6 +168,14 @@ exit 0
     await ui.viewport(1280, 420)
     await ui.click(ui.$('device-start-picker'))
     await ui.waitFor(`!!${ui.$('device-start-menu')}`)
+    // Le fondu suit une ligne de temps de défilement, posée une image après l'ouverture : attendu,
+    // pas lu tout de suite (relevé : « 0px » une fois sous charge).
+    await ui
+      .waitFor(
+        `getComputedStyle(document.querySelector('[data-testid=device-start-menu-list]')).getPropertyValue('--ds-more').trim() === '28px'`,
+        3000
+      )
+      .catch(() => {})
     const menu = await ui.ev(`(() => {
       const m = document.querySelector('[data-testid=device-start-menu]').getBoundingClientRect()
       const list = document.querySelector('[data-testid=device-start-menu-list]')
@@ -410,6 +438,8 @@ exit 0
         ANDROID_AVD_HOME: avdHome
       }
     )
+    // Incrément 3 : délai, échecs, outils absents.
+    await demarrerAppareilEtats(scheme, { bin, workspace, startTab, flat, program })
   } finally {
     rmSync(workspace, { recursive: true, force: true })
     rmSync(bin, { recursive: true, force: true })

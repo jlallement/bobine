@@ -1,9 +1,8 @@
-import { LoaderCircle } from 'lucide-react'
+import { Smartphone } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DeviceBoot, DeviceCatalog } from '@shared/device-boot'
 import { ipcErrorText } from '../../ipc-errors'
-import { turnDuration } from '../../time'
 import {
   AGENT_BOOT_TOOL,
   chosenDevice,
@@ -13,12 +12,13 @@ import {
 } from '../../device-starter'
 import { DevicePicker } from './DevicePicker'
 import { AndroidIcon, AppleIcon } from './PanelIcons'
+import { StarterBooting, StarterTimeout } from './StarterBooting'
+import { StarterFailed } from './StarterFailed'
+import { StarterTools } from './StarterTools'
 import '../../device-starter.css'
 
 /** Relecture de l'état tant que l'onglet montre le choix ou un démarrage (C22). */
 const REFRESH_MS = 3000
-/** Après ce temps de démarrage, une phrase dit qu'un premier démarrage peut être long (C8). */
-const SLOW_MS = 30_000
 
 const api = (kind: DeviceKind) => (kind === 'ios' ? window.api.simulator : window.api.android)
 
@@ -31,6 +31,7 @@ export function DeviceStarter({
   conversationId,
   boot,
   stopped,
+  toolsMissing,
   refresh,
   onAnnounce,
   focusInsideRef
@@ -41,6 +42,8 @@ export function DeviceStarter({
   boot: DeviceBoot | undefined
   /** Appareil de la conversation arrêté (C2) : son identifiant. */
   stopped: string | undefined
+  /** iOS : Xcode pas choisi (`state.toolsMissing`) ; quand cela change, le catalogue est relu (C22). */
+  toolsMissing?: boolean
   /** Relit l'état de l'onglet (`getState`). */
   refresh: () => void
   /** Annonce au lecteur d'écran (région de l'onglet, gardée quand l'appareil arrive, C31). */
@@ -53,12 +56,21 @@ export function DeviceStarter({
   const [picked, setPicked] = useState<string | undefined>(undefined)
   const [agentCan, setAgentCan] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // « Choisir un autre appareil » : ce démarrage vu ailleurs n'est plus montré tant que son état ne
+  // change pas (sinon la relecture de 3 s le ramènerait, C10).
+  const [dismissed, setDismissed] = useState<string | undefined>(undefined)
   const zone = useRef<HTMLDivElement>(null)
 
+  // Relectures qui se croisent (retour sur la fenêtre, Xcode choisi, onglet rouvert) : seule la
+  // plus récente est montrée, une réponse plus ancienne arrivée après est ignorée (revue, m3).
+  const catalogRequest = useRef(0)
   const loadCatalog = useCallback(() => {
+    const request = ++catalogRequest.current
     void api(kind)
       .catalog(conversationId)
-      .then(setCatalog)
+      .then((next) => {
+        if (request === catalogRequest.current) setCatalog(next)
+      })
       .catch(() => {})
   }, [kind, conversationId])
 
@@ -73,16 +85,28 @@ export function DeviceStarter({
       if (document.visibilityState === 'visible') loadCatalog()
     }
     document.addEventListener('visibilitychange', onVisible)
+    // Retour sur la fenêtre (depuis Xcode ou Android Studio) : ce qui y a été installé ou créé
+    // apparaît sans autre geste (C17, C22).
+    window.addEventListener('focus', loadCatalog)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refresh()
     }, REFRESH_MS)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', loadCatalog)
       window.clearInterval(timer)
     }
   }, [kind, conversationId, loadCatalog, refresh])
 
-  const view = starterView(catalog, boot)
+  // Xcode vient d'être choisi (ou ne l'est plus) : la relecture légère l'a vu, le catalogue suit.
+  const toolsSeen = useRef(toolsMissing)
+  useEffect(() => {
+    if (toolsSeen.current !== toolsMissing) loadCatalog()
+    toolsSeen.current = toolsMissing
+  }, [toolsMissing, loadCatalog])
+
+  const shownBoot = boot && dismissed === dismissKey(boot) ? undefined : boot
+  const view = starterView(catalog, shownBoot)
   // Annonce du début du démarrage (C31) ; jamais le temps qui passe. Sa fin : catalogue relu.
   const bootKey = boot ? `${boot.id}:${boot.status}` : ''
   const previous = useRef<DeviceBoot | undefined>(undefined)
@@ -103,12 +127,19 @@ export function DeviceStarter({
     target?.focus()
   }, [view.kind, focusInsideRef])
 
-  const device = chosenDevice(catalog, picked ?? stopped)
+  // Échec : le sélecteur reste sur l'appareil qui n'a pas démarré, tant qu'on n'en choisit pas un autre.
+  const device = chosenDevice(catalog, picked ?? (view.kind === 'failed' ? boot?.id : stopped))
   const start = () => {
     if (!device) return
     setError(null)
     void api(kind)
       .boot(conversationId, device.id)
+      .then(() => refresh())
+      .catch((e: unknown) => setError(ipcErrorText(e)))
+  }
+  const waitMore = (id: string) => {
+    void api(kind)
+      .waitMore(id)
       .then(() => refresh())
       .catch((e: unknown) => setError(ipcErrorText(e)))
   }
@@ -135,19 +166,22 @@ export function DeviceStarter({
       }}
       data-testid="device-start"
     >
-      {renderView(view, {
-        kind,
-        icon,
-        catalog,
-        device,
-        stopped,
-        agentCan,
-        error,
-        onPick: setPicked,
-        onOpen: loadCatalog,
-        onStart: start,
-        onStop: stop
-      })}
+      <StarterSwitch
+        view={view}
+        kind={kind}
+        icon={icon}
+        catalog={catalog}
+        device={device}
+        stopped={stopped}
+        agentCan={agentCan}
+        error={error}
+        onPick={setPicked}
+        onOpen={loadCatalog}
+        onStart={start}
+        onStop={stop}
+        onWaitMore={waitMore}
+        onOther={() => boot && setDismissed(dismissKey(boot))}
+      />
     </div>
   )
 }
@@ -164,14 +198,54 @@ interface ViewProps {
   onOpen: () => void
   onStart: () => void
   onStop: (id: string) => void
+  onWaitMore: (id: string) => void
+  onOther: () => void
+}
+
+/** L'état à montrer, en composant : ses gestes (relecture du catalogue) ne sont lus qu'au clic. */
+function StarterSwitch({ view, ...props }: ViewProps & { view: StarterView }) {
+  return <>{renderView(view, props)}</>
 }
 
 function renderView(view: StarterView, props: ViewProps): ReactNode {
-  if (view.kind === 'loading') return null
-  if (view.kind === 'booting' || view.kind === 'timeout') {
-    return <StarterBooting boot={view.boot} {...props} />
+  switch (view.kind) {
+    case 'loading':
+      return null
+    case 'booting':
+      return (
+        <StarterBooting
+          boot={view.boot}
+          icon={props.icon}
+          onStop={props.onStop}
+          onOther={props.onOther}
+        />
+      )
+    case 'timeout':
+      return (
+        <StarterTimeout
+          boot={view.boot}
+          onWaitMore={props.onWaitMore}
+          onStop={props.onStop}
+          onOther={props.onOther}
+        />
+      )
+    case 'tools':
+      return <StarterTools catalog={view.catalog} icon={props.icon} />
+    case 'failed':
+      return props.catalog ? (
+        <StarterFailed
+          kind={props.kind}
+          boot={view.boot}
+          catalog={props.catalog}
+          device={props.device}
+          onPick={props.onPick}
+          onOpen={props.onOpen}
+          onStart={props.onStart}
+        />
+      ) : null
+    default:
+      return <StarterChoice {...props} />
   }
-  return <StarterChoice {...props} />
 }
 
 /** Choix de l'appareil (C1-C5). */
@@ -200,6 +274,15 @@ function StarterChoice({
       {icon}
       <b className="side-panel-empty-title">{title}</b>
       {sentence && <p>{sentence}</p>}
+      {catalog?.unauthorized?.map((name) => (
+        <div className="ds-inline-notice" key={name} data-testid="device-start-unauthorized">
+          <Smartphone size={15} className="ds-inline-notice-icon" aria-hidden="true" />
+          <span>
+            <b>{t('deviceStart.unauthorized', { name })}</b>
+            {t('deviceStart.unauthorizedText')}
+          </span>
+        </div>
+      ))}
       {device && catalog && (
         <div className="ds-form">
           <DevicePicker
@@ -229,63 +312,6 @@ function StarterChoice({
   )
 }
 
-/** Démarrage en cours (C8-C11) : roue, temps écoulé, « Arrêter » quand il est permis. */
-function StarterBooting({ boot, icon, onStop }: ViewProps & { boot: DeviceBoot }) {
-  const { t } = useTranslation()
-  const elapsed = useElapsed(boot.startedAt)
-  const title =
-    boot.origin === 'panel'
-      ? t('deviceStart.booting', { name: boot.name })
-      : boot.origin === 'agent'
-        ? t('deviceStart.agentBooting', { name: boot.name })
-        : t('deviceStart.elsewhere', { name: boot.name })
-  return (
-    <div className="side-panel-empty device-start" data-view="booting">
-      {icon}
-      <b
-        className="side-panel-empty-title"
-        tabIndex={-1}
-        data-autofocus={boot.canStop ? undefined : true}
-      >
-        {title}
-      </b>
-      {elapsed !== null && elapsed >= SLOW_MS && <p>{t('deviceStart.slow')}</p>}
-      <div className="ds-progress">
-        <LoaderCircle size={15} className="spin" aria-hidden="true" />
-        {elapsed !== null && (
-          <span className="ds-elapsed" aria-hidden="true" data-testid="device-start-elapsed">
-            {turnDuration(elapsed)}
-          </span>
-        )}
-      </div>
-      {boot.canStop && (
-        <div className="ds-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onStop(boot.id)}
-            data-autofocus
-            data-testid="device-start-stop"
-          >
-            {t('deviceStart.stop')}
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Temps écoulé depuis `startedAt`, mis à jour chaque seconde. */
-function useElapsed(startedAt: number | undefined): number | null {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (startedAt === undefined) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [startedAt])
-  return startedAt === undefined ? null : Math.max(0, now - startedAt)
-}
-
 /**
  * Ce que l'onglet garde quand l'appareil démarré remplace l'état vide (C30, C31) : la région
  * annoncée (montée dans les deux vues, elle survit au changement) et le focus, rendu à la première
@@ -313,4 +339,9 @@ export function useStarterHandoff(
     focusInsideRef.current = false
   }, [boot, starterShown, firstControl, t])
   return { announce, setAnnounce, focusInsideRef }
+}
+
+/** Ce qui identifie l'état d'un démarrage vu ailleurs, pour son renvoi (C10). */
+function dismissKey(boot: DeviceBoot): string {
+  return `${boot.origin}:${boot.id}:${boot.status}:${boot.unresponsive ? 1 : 0}`
 }

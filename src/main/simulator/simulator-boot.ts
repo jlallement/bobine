@@ -8,12 +8,15 @@ import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@sha
 import type { SimDevice } from '@shared/simulator'
 import {
   BootFailure,
+  boundedOutput,
   closedBeforeReady,
   DeviceBootQueue,
   lastUsefulLine,
   type BootResult
 } from '../device-boot-queue'
 import type { Run } from './run'
+import { SimctlError } from './simctl'
+import { SeenElsewhere } from '../device-seen-elsewhere'
 import type { SimulatorManager } from './simulator-manager'
 import { selectXcodeCommand, xcodePresence, xcodeState, type XcodeSearch } from './xcode-presence'
 
@@ -37,6 +40,8 @@ export interface SimulatorBootOptions {
   platform?: NodeJS.Platform
   /** Durée d'une attente de `bootstatus` entre deux relectures de l'état (essais : courte). */
   roundMs?: number
+  /** Horloge des démarrages vus ailleurs (essais). */
+  now?: () => number
 }
 
 export class SimulatorBoot {
@@ -45,6 +50,8 @@ export class SimulatorBoot {
   /** Dernier appareil démarré depuis le panneau, pendant ce lancement (C4). */
   private lastStarted: string | undefined
   private toolsCache: { at: number; ready: Promise<boolean> } | undefined
+  /** Démarrages vus ailleurs (C10). */
+  private readonly elsewhere: SeenElsewhere
 
   constructor(options: SimulatorBootOptions) {
     this.options = options
@@ -52,9 +59,14 @@ export class SimulatorBoot {
       changed: (ids) => ids.forEach((id) => options.manager.changed(id)),
       ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
     })
+    this.elsewhere = new SeenElsewhere({
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
+    })
     options.manager.attachBoots({
       view: (id) => this.view(id),
-      toolsReady: () => this.toolsReady()
+      toolsReady: () => this.toolsReady(),
+      elsewhere: (id, devices) => this.seenElsewhere(id, devices)
     })
   }
 
@@ -90,7 +102,13 @@ export class SimulatorBoot {
         this.options.manager.simctl.runtimes()
       ])
     } catch (error) {
-      const text = error instanceof Error ? error.message : String(error)
+      // Toute la sortie de `simctl` : sa dernière ligne utile dit souvent la vraie raison (C19).
+      const text =
+        error instanceof SimctlError && error.stderr.trim()
+          ? error.stderr.trim()
+          : error instanceof Error
+            ? error.message
+            : String(error)
       return {
         tools: 'error',
         devices: [],
@@ -132,7 +150,10 @@ export class SimulatorBoot {
     const device = (await manager.simctl.devices()).find((d) => d.udid === udid)
     if (!device) return undefined
     manager.select(conversationId, udid)
-    if (origin === 'panel') this.lastStarted = udid
+    if (origin === 'panel') {
+      this.lastStarted = udid
+      this.queue.clearFailedOf(conversationId, udid)
+    }
     const done = this.queue.start(
       udid,
       device.name,
@@ -143,14 +164,36 @@ export class SimulatorBoot {
     return { device, done }
   }
 
-  /** « Arrêter » pendant le démarrage (C11, C12). */
+  /**
+   * « Arrêter » pendant le démarrage (C11, C12) : seulement un démarrage de la file. Un démarrage vu
+   * ailleurs n'est jamais éteint par Bobine (décision du 2026-12-04).
+   */
   stopBoot(conversationId: string, udid: string): Promise<boolean> {
     return this.queue.stop(udid, conversationId)
   }
 
-  /** « Attendre encore » (C12). */
+  /** « Attendre encore » (C12), d'un démarrage de la file ou vu ailleurs. */
   waitMore(udid: string): void {
-    this.queue.waitMore(udid)
+    if (this.queue.active(udid)) this.queue.waitMore(udid)
+    else this.elsewhere.waitMore(udid)
+  }
+
+  /**
+   * Démarrage vu ailleurs pour cette conversation (C10) : son appareil choisi démarré par une autre
+   * conversation (la file le dit, avec son vrai début), ou `Booting` sans que Bobine l'ait lancé
+   * (Xcode, terminal) ; sans appareil choisi ni démarré, le premier qui démarre (C22).
+   */
+  private seenElsewhere(conversationId: string, devices: SimDevice[]): DeviceBoot | undefined {
+    const booting = devices.filter((d) => d.state === 'Booting' && !this.queue.active(d.udid))
+    this.elsewhere.keep(booting.map((d) => d.udid))
+    const chosen = this.options.manager.selectedOf(conversationId)
+    if (chosen && this.queue.active(chosen)) return this.queue.view(chosen, conversationId)
+    const device = chosen
+      ? booting.find((d) => d.udid === chosen)
+      : devices.some((d) => d.state === 'Booted')
+        ? undefined
+        : booting[0]
+    return device ? this.elsewhere.view(device.udid, device.name, { timesOut: true }) : undefined
   }
 
   /** Choisir un appareil déjà démarré (C23, C25). `false` s'il ne tourne pas. */
@@ -190,17 +233,19 @@ export class SimulatorBoot {
     const { simctl } = this.options.manager
     const state = (await simctl.devices()).find((d) => d.udid === udid)?.state
     if (signal.aborted) throw new Error('aborted')
-    if (state !== 'Booted') {
+    // Déjà en démarrage (Xcode, terminal) : on le rejoint, `simctl boot` le refuserait (revue
+    // 324-inc3, B2) ; s'il passe à `Booting` entre la lecture et l'appel, même réponse tolérée.
+    if (state !== 'Booted' && state !== 'Booting') {
       const result = await this.options.run(this.options.xcrun, ['simctl', 'boot', udid], {
         timeoutMs: 60_000,
         signal
       })
       if (signal.aborted) throw new Error('aborted')
-      if (result.code !== 0 && !/current state: Booted/i.test(result.stderr)) {
+      if (result.code !== 0 && !/current state: Boot(ed|ing)/i.test(result.stderr)) {
         const first = result.stderr.trim().split('\n')[0] ?? ''
         throw new BootFailure(`simctl boot : ${first}`, {
           said: lastUsefulLine(result.stderr),
-          detail: result.stderr.trim()
+          detail: boundedOutput(result.stderr.trim())
         })
       }
     }

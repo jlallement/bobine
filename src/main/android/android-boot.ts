@@ -13,6 +13,7 @@ import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@sha
 import {
   asFailure,
   BootFailure,
+  boundedOutput,
   closedBeforeReady,
   DeviceBootQueue,
   lastUsefulLine,
@@ -22,6 +23,7 @@ import type { Run } from '../simulator/run'
 import { delay } from '../delay'
 import type { AndroidManager } from './android-manager'
 import { emulatorFailure } from './emulator-failure'
+import { SeenElsewhere } from '../device-seen-elsewhere'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
@@ -57,12 +59,18 @@ export interface AndroidBootOptions {
   vanishMs?: number
   /** Horloge (essais : pilotée par les sondes). */
   now?: () => number
+  /** `offline` hors de la file depuis ce temps : « ne répond pas » (C10 ; essais : court). */
+  unresponsiveMs?: number
 }
 
 export class AndroidBoot {
   readonly queue: DeviceBootQueue
   private readonly options: AndroidBootOptions
   private lastStarted: string | undefined
+  /** Émulateurs vus démarrer ailleurs (C10). */
+  private readonly elsewhere: SeenElsewhere
+  /** Séries vues prêtes pendant ce lancement : `offline` ensuite, elles ne « démarrent » pas (M1). */
+  private readonly seenReady = new Set<string>()
 
   constructor(options: AndroidBootOptions) {
     this.options = options
@@ -70,7 +78,37 @@ export class AndroidBoot {
       changed: (ids) => ids.forEach((id) => options.manager.changed(id)),
       ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
     })
-    options.manager.attachBoots((id) => this.view(id))
+    this.elsewhere = new SeenElsewhere({
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.unresponsiveMs ? { unresponsiveMs: options.unresponsiveMs } : {})
+    })
+    options.manager.attachBoots(
+      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined)
+    )
+  }
+
+  /**
+   * Émulateur `offline` que la conversation n'a pas demandé (C10) : lancé ailleurs (Android Studio,
+   * autre conversation). Son nom n'est lu que prêt : la série. Hors de la file depuis 60 s :
+   * « ne répond pas » ; jamais pendant un démarrage de la file, dont la série n'est pas encore
+   * connue. Pas d'« Arrêter » : son AVD n'est pas confirmé (C11, C12).
+   */
+  private seenElsewhere(conversationId: string, devices: AndroidDevice[]): DeviceBoot | undefined {
+    for (const d of devices) if (d.state === 'device') this.seenReady.add(d.serial)
+    const offline = devices.filter((d) => d.serial.startsWith('emulator-') && d.state === 'offline')
+    this.elsewhere.keep(offline.map((d) => d.serial))
+    const mine = this.options.manager.deviceIn(conversationId, devices)
+    if (mine?.state === 'device') return undefined
+    const device = offline.find((d) => d.serial === mine?.serial) ?? offline[0]
+    if (!device) return undefined
+    const view = this.elsewhere.view(device.serial, device.name, {
+      timesOut: false,
+      unresponsive: !this.queue.anyActive()
+    })
+    // Déjà vu prêt : il ne démarre pas, il ne répond plus. Rien d'annoncé avant 60 s (un `offline`
+    // passager : veille, `adb` relancé), puis « ne répond pas » (revue 324-inc3, M1).
+    if (this.seenReady.has(device.serial) && !view?.unresponsive) return undefined
+    return view
   }
 
   /** Ce que le sélecteur propose, et l'état des outils (C3, C4, C20). */
@@ -134,6 +172,7 @@ export class AndroidBoot {
     if (origin === 'panel') {
       manager.want(conversationId, avd)
       this.lastStarted = avd
+      this.queue.clearFailedOf(conversationId, avd)
     }
     const names = avdDisplayNames([avd], this.avdHome(), this.read)
     let child: ChildProcess | undefined
@@ -252,7 +291,7 @@ export class AndroidBoot {
   }
 
   private failureFrom(log: string): BootFailure {
-    const text = this.readSafe(log).trim()
+    const text = boundedOutput(this.readSafe(log).trim())
     const reason = emulatorFailure(text)
     const said = lastUsefulLine(text)
     return new BootFailure(said || 'emulator exited', {

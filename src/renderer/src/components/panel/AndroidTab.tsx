@@ -223,20 +223,14 @@ export function AndroidTab({
   const press = (key: 'back' | 'home' | 'recents' | SideKey) =>
     report(window.api.android.key(conversationId, key))
 
-  if (!state?.sdk) {
-    return (
-      <div className="side-panel-empty" data-testid="android-empty">
-        <Smartphone size={22} />
-        <p>{t('android.noSdk')}</p>
-      </div>
-    )
-  }
+  if (!state) return null
   const announce = (
     <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
       {handoff.announce}
     </span>
   )
-  if (!state.device || booting) {
+  // Sans SDK, le catalogue le dit (`no-sdk`, C20) : même état vide que les autres outils absents.
+  if (!state.sdk || !state.device || booting) {
     return (
       <>
         {announce}

@@ -90,6 +90,8 @@ export class SimulatorManager {
     | {
         view: (conversationId: string) => DeviceBoot | undefined
         toolsReady: () => Promise<boolean>
+        /** Démarrage vu ailleurs (C10), d'après la liste déjà lue. */
+        elsewhere?: (conversationId: string, devices: SimDevice[]) => DeviceBoot | undefined
       }
     | undefined
   /** Dernière vérification d'AXe (`axe --version`) : gardée si bonne, refaite sinon après un délai. */
@@ -114,7 +116,10 @@ export class SimulatorManager {
 
   /** Appareil de la conversation : celui choisi, sinon le premier démarré. */
   async device(conversationId: string): Promise<SimDevice | null> {
-    const devices = await this.simctl.devices()
+    return this.deviceIn(conversationId, await this.simctl.devices())
+  }
+
+  private deviceIn(conversationId: string, devices: SimDevice[]): SimDevice | null {
     const chosen = this.selected.get(conversationId)
     return (
       devices.find((d) => d.udid === chosen) ?? devices.find((d) => d.state === 'Booted') ?? null
@@ -148,6 +153,7 @@ export class SimulatorManager {
   attachBoots(boots: {
     view: (conversationId: string) => DeviceBoot | undefined
     toolsReady: () => Promise<boolean>
+    elsewhere?: (conversationId: string, devices: SimDevice[]) => DeviceBoot | undefined
   }): void {
     this.boots = boots
   }
@@ -257,9 +263,19 @@ export class SimulatorManager {
   async state(conversationId: string): Promise<SimulatorState> {
     const boot = this.boots?.view(conversationId)
     if (this.boots && !(await this.boots.toolsReady())) {
-      return { conversationId, device: null, screen: null, touch: false, ...(boot ? { boot } : {}) }
+      return {
+        conversationId,
+        device: null,
+        screen: null,
+        touch: false,
+        toolsMissing: true,
+        ...(boot ? { boot } : {})
+      }
     }
-    const device = await this.device(conversationId).catch(() => null)
+    const devices = await this.simctl.devices().catch(() => null)
+    const device = devices ? this.deviceIn(conversationId, devices) : null
+    // Rien de demandé par cette conversation : un démarrage vu ailleurs, s'il y en a un (C10).
+    const shown = boot ?? (devices ? this.boots?.elsewhere?.(conversationId, devices) : undefined)
     const screen =
       device?.state === 'Booted' ? await this.screenOf(device.udid).catch(() => null) : null
     const check = await this.axeCheck()
@@ -269,7 +285,7 @@ export class SimulatorManager {
       conversationId,
       device,
       screen,
-      ...(boot ? { boot } : {}),
+      ...(shown ? { boot: shown } : {}),
       touch: check.ok,
       axe: {
         ...(version ? { version } : {}),

@@ -9,7 +9,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Start an iOS simulator or an Android emulator from the panel**: when no device is running, the
   iOS or Android tab lists your devices with “Start”, without going through the agent. The boot
   shows its elapsed time and “Stop”; the screen comes up on its own once the device is ready, and
-  it stays running when you quit Bobine.
+  it stays running when you quit Bobine. If it didn’t start, the tab says why (with “Details”) and
+  offers “Try again”; if it takes too long, “Keep waiting”. If Xcode, the Android SDK or a virtual
+  device is missing, the tab says what to do.
 
 ## 1.4.0-beta.1 — December 2, 2026
 

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BootFailure, DeviceBootQueue, lastUsefulLine } from './device-boot-queue'
+import {
+  BootFailure,
+  bootTimeoutFromEnv,
+  DeviceBootQueue,
+  lastUsefulLine
+} from './device-boot-queue'
 
 /** Un démarrage piloté par l'essai : `ready()`, `fail()`, ou arrêté par son signal. */
 function controllable() {
@@ -248,5 +253,38 @@ describe('file des démarrages : courses (revue 324-1)', () => {
     await vi.waitFor(() => expect(runFresh).toHaveBeenCalledOnce())
     fresh.ready()
     expect((await again).outcome).toBe('ready')
+  })
+})
+
+describe('délai de « toujours pas prêt » imposé en essai (fiche 324, e2e)', () => {
+  it('`BOBINE_BOOT_TIMEOUT_MS` : un entier positif, sinon le délai normal', () => {
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: '3000' })).toBe(3000)
+    expect(bootTimeoutFromEnv({})).toBeUndefined()
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: '0' })).toBeUndefined()
+    expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: 'vite' })).toBeUndefined()
+    // « ne répond pas » (C10) : `BOBINE_UNRESPONSIVE_MS`, même règle.
+    const env = { BOBINE_UNRESPONSIVE_MS: '1500' }
+    expect(bootTimeoutFromEnv(env, 'BOBINE_UNRESPONSIVE_MS')).toBe(1500)
+    expect(bootTimeoutFromEnv(env)).toBeUndefined()
+  })
+})
+
+describe('échec oublié pour une conversation seulement (revue 324-inc3, m2)', () => {
+  it('c1 démarre un autre appareil : c2, qui avait demandé le même, voit encore l’échec', async () => {
+    const changed = vi.fn()
+    const queue = new DeviceBootQueue({ changed })
+    const fail = async () => {
+      throw new BootFailure('boom')
+    }
+    const stop = { possible: () => true, stop: async () => {} }
+    const first = queue.start('A', 'A', { conversationId: 'c1', origin: 'panel' }, fail, stop)
+    void queue.start('A', 'A', { conversationId: 'c2', origin: 'agent' }, fail, stop)
+    await first
+    queue.clearFailedOf('c1', 'B')
+    expect(queue.view('A', 'c2')?.status).toBe('failed')
+    expect(queue.keysOf('c1')).toEqual([])
+    // Plus aucun demandeur : l'échec est oublié.
+    queue.clearFailedOf('c2', 'B')
+    expect(queue.view('A', 'c2')).toBeUndefined()
   })
 })

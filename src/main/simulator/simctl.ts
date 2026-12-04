@@ -9,6 +9,7 @@ import type { SimDevice } from '@shared/simulator'
 import type { Run } from './run'
 import { t } from 'i18next'
 import { delay } from '../delay.ts'
+import { boundedOutput } from '../bounded-output.ts'
 
 const BOOT_POLL_MS = 1000
 
@@ -123,11 +124,22 @@ export class Simctl {
   private async simctl(args: string[], timeoutMs = 30_000): Promise<Buffer> {
     const result = await this.run(this.xcrun, ['simctl', ...args], { timeoutMs })
     if (result.code !== 0) {
-      throw new Error(
-        `simctl ${args[0] ?? ''} : ${firstLine(result.stderr) || `code ${result.code}`}`
+      throw new SimctlError(
+        `simctl ${args[0] ?? ''} : ${firstLine(result.stderr) || `code ${result.code}`}`,
+        result.stderr
       )
     }
     return result.stdout
+  }
+}
+
+/** `simctl` en erreur : le message garde la première ligne, `stderr` toute la sortie (fiche 324, C19). */
+export class SimctlError extends Error {
+  readonly stderr: string
+  constructor(message: string, stderr: string) {
+    super(message)
+    // Bornée (64 Kio, la fin gardée) : elle passe par l'IPC et s'affiche dans « Détails ».
+    this.stderr = boundedOutput(stderr)
   }
 }
 

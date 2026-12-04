@@ -5,6 +5,7 @@
  * elle dit quelles conversations sont concernées (`changed`), le gestionnaire relit leur état.
  */
 import { BOOT_TIMEOUT_MS, type BootOrigin, type DeviceBoot } from '@shared/device-boot'
+import { boundedOutput } from './bounded-output.ts'
 
 export interface BootRequester {
   conversationId: string
@@ -182,6 +183,22 @@ export class DeviceBootQueue {
     return true
   }
 
+  /**
+   * Le panneau de cette conversation démarre `key` : les échecs d'autres appareils qu'elle avait
+   * demandés sont oubliés (C13, C26 : l'échec disparaît au démarrage suivant).
+   */
+  clearFailedOf(conversationId: string, key: string): void {
+    for (const job of [...this.jobs.values()]) {
+      if (job.key === key || job.status !== 'failed' || !job.requesters.has(conversationId)) {
+        continue
+      }
+      // Seulement pour cette conversation : une autre qui l'avait demandé le voit encore (m2).
+      job.requesters.delete(conversationId)
+      if (!job.requesters.size) this.forget(job)
+      this.options.changed([conversationId])
+    }
+  }
+
   /** Oublie un échec (nouveau démarrage d'un autre appareil, bandeau masqué). */
   clearFailed(key: string): void {
     const job = this.jobs.get(key)
@@ -221,6 +238,13 @@ export class DeviceBootQueue {
   requestersOf(key: string): string[] {
     const job = this.jobs.get(key)
     return job ? this.conversationsOf(job) : []
+  }
+
+  /** Un démarrage de la file est en cours, quel que soit l'appareil. */
+  anyActive(): boolean {
+    return [...this.jobs.values()].some(
+      (job) => job.status === 'booting' || job.status === 'timeout'
+    )
   }
 
   /** Démarrage en cours (ou délai dépassé) de `key`, quelle que soit la conversation. */
@@ -301,11 +325,25 @@ export function closedBeforeReady(name: string, message: string): BootFailure {
   })
 }
 
+/**
+ * Délai de « toujours pas prêt » imposé par les essais de bout en bout (`BOBINE_BOOT_TIMEOUT_MS`),
+ * comme `BOBINE_XCRUN` : sans lui, 5 min (Q1).
+ */
+export function bootTimeoutFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  name: 'BOBINE_BOOT_TIMEOUT_MS' | 'BOBINE_UNRESPONSIVE_MS' = 'BOBINE_BOOT_TIMEOUT_MS'
+): number | undefined {
+  const value = Number(env[name])
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
 /** Erreur quelconque → échec avec sa dernière ligne utile. */
 export function asFailure(error: unknown): BootFailure {
   const text = error instanceof Error ? error.message : String(error)
-  return new BootFailure(text, { said: lastUsefulLine(text), detail: text })
+  return new BootFailure(text, { said: lastUsefulLine(text), detail: boundedOutput(text) })
 }
+
+export { boundedOutput } from './bounded-output.ts'
 
 /** Dernière ligne non vide d'une sortie (sans les lignes « INFO » de l'émulateur). */
 export function lastUsefulLine(output: string): string {
