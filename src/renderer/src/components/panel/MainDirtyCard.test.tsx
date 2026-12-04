@@ -43,13 +43,11 @@ describe('refus de fusion : les fichiers qui bloquent, et ceux qui restent en pl
       'docs/feuille-de-route.md → docs/roadmap.md',
       'docs/aide.md'
     ])
+    // Revue B (M1) : une seule phrase, sans liste en double.
     expect(texts('main-dirty-why')).toEqual([
-      'La fusion dans main pourrait les écraser. Committez-les d’abord, ou mettez-les de côté : elles reviendront après la fusion.'
+      'La fusion dans main pourrait les écraser. Committez-les d’abord, ou mettez-les de côté : elles reviendront après la fusion. Restent en place, hors de la fusion : carnet.json et docs/brouillon.md.'
     ])
-    expect(texts('main-dirty-untouched-file')).toEqual(['carnet.json', 'docs/brouillon.md'])
-    expect(texts('main-dirty-untouched')).toEqual([
-      'Non suivis, hors de la fusion : ils restent en place.'
-    ])
+    expect(screen.getAllByRole('list')).toHaveLength(1)
   })
 
   it('un seul fichier bloque : la phrase est au singulier, le non suivi à part aussi', () => {
@@ -64,7 +62,7 @@ describe('refus de fusion : les fichiers qui bloquent, et ceux qui restent en pl
     })
     expect(texts('main-dirty-why')[0]).toMatch(/^La fusion dans main pourrait l’écraser\./)
     expect(texts('main-dirty-untouched')).toEqual([
-      'Non suivi, hors de la fusion : il reste en place.'
+      ' Reste en place, hors de la fusion : carnet.json.'
     ])
   })
 
@@ -79,5 +77,23 @@ describe('refus de fusion : les fichiers qui bloquent, et ceux qui restent en pl
     })
     expect(texts('main-dirty-file')).toEqual(['a.txt', 'b.txt'])
     expect(texts('main-dirty-untouched')).toEqual([])
+  })
+
+  it('plus de trois non suivis hors de la fusion : trois noms, puis « et N autres »', () => {
+    const { texts } = setup({
+      root: '/r',
+      base: 'main',
+      files: [
+        { path: 'a.txt', status: 'modified' },
+        ...['b', 'c', 'd', 'e', 'f'].map((n) => ({
+          path: `${n}.txt`,
+          status: 'untracked' as const
+        }))
+      ],
+      untouched: ['b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt']
+    })
+    expect(texts('main-dirty-untouched')).toEqual([
+      ' Restent en place, hors de la fusion : b.txt, c.txt, d.txt et 2 autres.'
+    ])
   })
 })

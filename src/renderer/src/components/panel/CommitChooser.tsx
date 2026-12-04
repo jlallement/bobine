@@ -145,17 +145,22 @@ export function CommitChooser({
                   />
                   <span className="changes-name">{name}</span>
                   {/* Coupé au milieu, comme la vue Git (troisième revue de la fiche 312, R4). */}
-                  <MiddleCut className="changes-dir" text={dir} testid={`${testid}-dir`} />
                   {file.from && (
-                    // Renommage : l'ancien nom, entier au survol (fiche 325).
+                    // Renommage : l'ancien nom juste après le nouveau, coupé au milieu s'il ne
+                    // tient pas, entier au survol (fiche 325, revue B m1).
                     <span
                       className="commit-chooser-from"
                       title={t('worktreeCycle.choose.fromHint', { path: file.from })}
                       data-testid={`${testid}-from`}
                     >
-                      {t('worktreeCycle.choose.from', { name: renamedFromLabel(file.from, dir) })}
+                      <MiddleCut
+                        text={t('worktreeCycle.choose.from', {
+                          name: renamedFromLabel(file.from, dir)
+                        })}
+                      />
                     </span>
                   )}
+                  <MiddleCut className="changes-dir" text={dir} testid={`${testid}-dir`} drop />
                   {looksSecret(file.path) && (
                     <span
                       className="commit-chooser-tag"

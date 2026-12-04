@@ -1,9 +1,11 @@
 import { TriangleExclamationPoint } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18next from 'i18next'
 import { translate } from '@shared/i18n/message'
 import type { MainDirty, StashOutcome } from '@shared/worktree-cycle'
 import { CommitChooser } from './CommitChooser'
+import { MiddleCut } from './git/MiddleCut'
 
 /** Fichiers montrés, au plus ; les autres sont comptés. */
 const MAX_SHOWN = 6
@@ -55,7 +57,6 @@ export function MainDirtyCard({
   const blocking = dirty.files.filter((file) => !untouched.has(file.path))
   const kept = dirty.files.filter((file) => untouched.has(file.path))
   const more = blocking.length - MAX_SHOWN
-  const keptMore = kept.length - MAX_SHOWN
   return (
     <div className="main-dirty" data-testid="main-dirty">
       <div className="main-dirty-title" data-testid="main-dirty-title">
@@ -69,9 +70,22 @@ export function MainDirtyCard({
           title={dirty.root}
         >
           {blocking.slice(0, MAX_SHOWN).map((file) => (
-            <li key={file.path} data-testid="main-dirty-file">
-              {/* Un renommage garde son ancien nom (fiche 325), comme la vue Git. */}
-              {file.from ? `${file.from} → ${file.path}` : file.path}
+            <li
+              key={file.path}
+              className={file.from ? 'rename' : undefined}
+              data-testid="main-dirty-file"
+            >
+              {/* Un renommage garde son ancien nom (fiche 325) ; d'un tenant, l'ancien chemin coupé
+                  au milieu s'il ne tient pas (revue B, B2). */}
+              {file.from ? (
+                <>
+                  <MiddleCut className="main-dirty-from" text={file.from} />
+                  <span className="main-dirty-arrow">{'\u00a0→\u00a0'}</span>
+                  <MiddleCut className="main-dirty-to" text={file.path} />
+                </>
+              ) : (
+                file.path
+              )}
             </li>
           ))}
           {more > 0 && (
@@ -83,28 +97,20 @@ export function MainDirtyCard({
       )}
       <div className="main-dirty-why" data-testid="main-dirty-why">
         {t('worktreeCycle.mainDirty.why', { count: blocking.length, base: dirty.base })}
+        {/* Revue B (M1) : les non suivis hors de la fusion, dans la même phrase, pas un bloc de plus. */}
+        {kept.length > 0 && (
+          <span data-testid="main-dirty-untouched">
+            {' '}
+            {t('worktreeCycle.mainDirty.untouched', {
+              count: kept.length,
+              files: namesList(
+                kept.map((file) => file.path),
+                (n) => t('worktreeCycle.mainDirty.others', { count: n })
+              )
+            })}
+          </span>
+        )}
       </div>
-      {!committing && kept.length > 0 && (
-        <>
-          <ul
-            className="main-dirty-files"
-            aria-label={t('worktreeCycle.mainDirty.untouchedFiles')}
-            title={dirty.root}
-          >
-            {kept.slice(0, MAX_SHOWN).map((file) => (
-              <li key={file.path} data-testid="main-dirty-untouched-file">
-                {file.path}
-              </li>
-            ))}
-            {keptMore > 0 && (
-              <li className="muted">{t('worktreeCycle.mainDirty.more', { count: keptMore })}</li>
-            )}
-          </ul>
-          <div className="main-dirty-why" data-testid="main-dirty-untouched">
-            {t('worktreeCycle.mainDirty.untouched', { count: kept.length })}
-          </div>
-        </>
-      )}
       {committing ? (
         <CommitChooser
           conversationId={conversationId}
@@ -172,4 +178,10 @@ export function stashSentence(outcome: StashOutcome): string {
         params: { files: outcome.conflicts.join(', '), ref: outcome.ref, command }
       })
     : translate({ key: 'worktreeCycle.mainDirty.stashKept', params: { command } })
+}
+
+/** Au plus trois noms, puis « et N autres » : la liste dite dans la langue de l'interface. */
+function namesList(names: readonly string[], others: (count: number) => string): string {
+  const shown = names.length > 3 ? [...names.slice(0, 3), others(names.length - 3)] : [...names]
+  return new Intl.ListFormat(i18next.language || 'fr', { type: 'conjunction' }).format(shown)
 }
