@@ -168,6 +168,14 @@ exit 0
     await ui.viewport(1280, 420)
     await ui.click(ui.$('device-start-picker'))
     await ui.waitFor(`!!${ui.$('device-start-menu')}`)
+    // Le fondu suit une ligne de temps de défilement, posée une image après l'ouverture : attendu,
+    // pas lu tout de suite (relevé : « 0px » une fois sous charge).
+    await ui
+      .waitFor(
+        `getComputedStyle(document.querySelector('[data-testid=device-start-menu-list]')).getPropertyValue('--ds-more').trim() === '28px'`,
+        3000
+      )
+      .catch(() => {})
     const menu = await ui.ev(`(() => {
       const m = document.querySelector('[data-testid=device-start-menu]').getBoundingClientRect()
       const list = document.querySelector('[data-testid=device-start-menu-list]')
