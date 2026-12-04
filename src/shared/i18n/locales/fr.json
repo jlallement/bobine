@@ -4294,10 +4294,7 @@
       "fromDetached": "Parti du commit <code>{{hash}}</code>",
       "subject": "« {{subject}} »",
       "gitView": "Vue Git",
-      "gitViewTitle": "Ouvrir l’onglet Modifications en vue Git",
-      "dirty_one": "Au départ, {{count}} modification non commitée du dossier d’origine n’a pas été emportée ici.",
-      "dirty_many": "Au départ, {{count}} modifications non commitées du dossier d’origine n’ont pas été emportées ici.",
-      "dirty_other": "Au départ, {{count}} modifications non commitées du dossier d’origine n’ont pas été emportées ici."
+      "gitViewTitle": "Ouvrir l’onglet Modifications en vue Git"
     },
     "folderGone": "Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.",
     "lostCommits_one": "{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.",
