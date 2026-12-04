@@ -42,7 +42,8 @@ export function StarterBooting({
       >
         {title}
       </b>
-      {outside && elapsed !== null && (
+      {/* Moins d'une seconde : pas de « depuis au moins < 1 s » (revue 324-inc3, B1). */}
+      {outside && elapsed !== null && elapsed >= 1000 && (
         <p>{t('deviceStart.seenFor', { duration: turnDuration(elapsed) })}</p>
       )}
       {!outside && elapsed !== null && elapsed >= SLOW_MS && <p>{t('deviceStart.slow')}</p>}

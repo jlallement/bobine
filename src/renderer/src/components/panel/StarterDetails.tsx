@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight, Copy } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useCopyFeedback } from '../common/useCopyFeedback'
 
 /**
  * « Détails » d'un échec ou d'un outil qui ne répond pas (C13, C19) : la sortie complète, en chasse
@@ -16,7 +17,7 @@ export function StarterDetails({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const copied = useCopyFeedback()
   const log = useRef<HTMLDivElement>(null)
   const id = useId()
   useEffect(() => {
@@ -26,13 +27,13 @@ export function StarterDetails({
     setOpen(!open)
     onToggle?.(!open)
   }
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false))
-  }
-  const copyLabel = copied ? t('copy.done') : t('deviceStart.copyOutput')
+  const copy = () => void copied.copy(text)
+  const copyLabel =
+    copied.state === 'done'
+      ? t('copy.done')
+      : copied.state === 'failed'
+        ? t('copy.failed')
+        : t('deviceStart.copyOutput')
   const Chevron = open ? ChevronDown : ChevronRight
   return (
     <div className="ds-details">
@@ -56,9 +57,14 @@ export function StarterDetails({
             aria-label={copyLabel}
             title={copyLabel}
             onClick={copy}
+            data-copied={copied.state === 'done' ? 'true' : undefined}
             data-testid="device-start-copy-log"
           >
-            <Copy size={14} aria-hidden="true" />
+            {copied.state === 'done' ? (
+              <Check size={14} aria-hidden="true" />
+            ) : (
+              <Copy size={14} aria-hidden="true" />
+            )}
           </button>
         </div>
       )}

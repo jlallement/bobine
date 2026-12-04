@@ -2928,7 +2928,7 @@
       "stopped": "« {{name}} » arrêté"
     },
     "reason": {
-      "closed": "« {{name}} » a été fermé avant d’être prêt."
+      "closed": "Il a été fermé avant d’être prêt."
     },
     "notReady": "« {{name}} » n’est toujours pas prêt",
     "notReadyText_one": "Démarrage en cours depuis {{count}} min. Il peut encore aboutir.",
@@ -2938,7 +2938,7 @@
     "seenFor": "En démarrage depuis au moins {{duration}}.",
     "other": "Choisir un autre appareil",
     "unresponsive": "« {{name}} » ne répond pas",
-    "unresponsiveText": "adb le voit sans pouvoir lui parler. Redémarrez-le, ou débranchez-le et rebranchez-le.",
+    "unresponsiveText": "adb le voit sans pouvoir lui parler. Fermez-le, puis relancez-le.",
     "failed": "« {{name}} » n’a pas démarré",
     "xcodeSaid": "Xcode a répondu :",
     "emulatorSaid": "L’émulateur a répondu :",
@@ -2952,7 +2952,7 @@
       "noXcodeText": "Le simulateur iOS est fourni avec Xcode. Une fois Xcode installé et ouvert, cet onglet le verra seul.",
       "getXcode": "Obtenir Xcode (App Store)",
       "notSelected": "Xcode n’est pas sélectionné",
-      "notSelectedText": "macOS utilise les outils en ligne de commande au lieu d’Xcode. Choisissez Xcode dans Xcode › Settings › Locations, ou collez cette commande dans le Terminal (mot de passe demandé) :",
+      "notSelectedText": "Choisissez-le dans Xcode › Settings › Locations, ou collez cette commande dans le Terminal (mot de passe demandé) :",
       "openXcode": "Ouvrir Xcode",
       "copyCommand": "Copier la commande",
       "unresponsive": "Les simulateurs ne répondent pas",
@@ -2961,8 +2961,8 @@
       "noSimulators": "Aucun simulateur iOS",
       "noSimulatorsText": "Créez-en un dans Xcode › Window › Devices and Simulators.",
       "noSdk": "SDK Android introuvable",
-      "noSdkText": "Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code>, dans le fichier de votre shell, puis relancez Bobine.",
-      "noSdkTextWindows": "Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code>, dans les variables d’environnement de Windows, puis relancez Bobine.",
+      "noSdkText": "Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code> (fichier de votre shell), puis relancez Bobine.",
+      "noSdkTextWindows": "Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code> (variables d’environnement de Windows), puis relancez Bobine.",
       "getStudio": "Obtenir Android Studio",
       "noEmulator": "Émulateur Android absent",
       "noEmulatorText": "Ajoutez « Android Emulator » dans Android Studio › SDK Manager › SDK Tools.",

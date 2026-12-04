@@ -2805,7 +2805,7 @@
       "stopped": "“{{name}}” stopped"
     },
     "reason": {
-      "closed": "“{{name}}” was closed before it was ready."
+      "closed": "It was closed before it was ready."
     },
     "notReady": "“{{name}}” still isn’t ready",
     "notReadyText_one": "It’s been starting for {{count}} min and may still finish.",
@@ -2814,7 +2814,7 @@
     "seenFor": "Starting for at least {{duration}}.",
     "other": "Choose another device",
     "unresponsive": "“{{name}}” isn’t responding",
-    "unresponsiveText": "adb can see it but can’t talk to it. Restart it, or unplug it and plug it back in.",
+    "unresponsiveText": "adb can see it but can’t talk to it. Close it, then start it again.",
     "failed": "“{{name}}” didn’t start",
     "xcodeSaid": "Xcode said:",
     "emulatorSaid": "The emulator said:",
@@ -2828,7 +2828,7 @@
       "noXcodeText": "iOS Simulator comes with Xcode. Once Xcode is installed and opened, this tab will pick it up.",
       "getXcode": "Get Xcode (App Store)",
       "notSelected": "Xcode isn’t selected",
-      "notSelectedText": "macOS is using the command line tools instead of Xcode. Choose Xcode in Xcode › Settings › Locations, or paste this command in Terminal (asks for your password):",
+      "notSelectedText": "Choose it in Xcode › Settings › Locations, or paste this command in Terminal (asks for your password):",
       "openXcode": "Open Xcode",
       "copyCommand": "Copy command",
       "unresponsive": "The simulators aren’t responding",
@@ -2837,8 +2837,8 @@
       "noSimulators": "No iOS simulator",
       "noSimulatorsText": "Create one in Xcode › Window › Devices and Simulators.",
       "noSdk": "Android SDK not found",
-      "noSdkText": "It comes with Android Studio. Installed somewhere else? Set its folder in <code>ANDROID_HOME</code> in your shell’s profile, then restart Bobine.",
-      "noSdkTextWindows": "It comes with Android Studio. Installed somewhere else? Set its folder in <code>ANDROID_HOME</code> in Windows’ environment variables, then restart Bobine.",
+      "noSdkText": "It comes with Android Studio. Installed somewhere else? Set its folder in <code>ANDROID_HOME</code> (your shell’s profile), then restart Bobine.",
+      "noSdkTextWindows": "It comes with Android Studio. Installed somewhere else? Set its folder in <code>ANDROID_HOME</code> (Windows environment variables), then restart Bobine.",
       "getStudio": "Get Android Studio",
       "noEmulator": "Android Emulator missing",
       "noEmulatorText": "Add “Android Emulator” in Android Studio › SDK Manager › SDK Tools.",

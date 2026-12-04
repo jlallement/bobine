@@ -294,8 +294,11 @@
 }
 
 .ds-inline-notice b {
+  display: block;
   color: var(--text);
   font-weight: 600;
+  /* Lignes équilibrées : jamais un mot seul sur la dernière (« accord », revue 324-inc3, m9). */
+  text-wrap: balance;
 }
 
 .ds-inline-notice-icon {

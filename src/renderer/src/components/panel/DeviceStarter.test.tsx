@@ -355,7 +355,8 @@ describe('délai, échec, outils absents (fiche 324, incrément 3)', () => {
     const t = main({ state: { ...EMPTY, boot } })
     show()
     await waitFor(() => expect(text()).toContain('« iPhone 17 Pro » n’a pas démarré'))
-    expect(text()).toContain('« iPhone 17 Pro » a été fermé avant d’être prêt.')
+    // Le nom est dans le titre : la raison ne le répète pas (revue 324-inc3, m5).
+    expect(text()).toContain('n’a pas démarréIl a été fermé avant d’être prêt.')
     expect(screen.getByTestId('device-start-picker').textContent).toContain('iPhone 17 Pro')
     expect(primaries()).toHaveLength(1)
     fireEvent.click(screen.getByTestId('device-start-button'))
@@ -565,5 +566,67 @@ describe('démarrage vu ailleurs (fiche 324, C10)', () => {
     show()
     await waitFor(() => expect(text()).toContain('Démarrage en cours depuis 7 min.'))
     expect(screen.getByTestId('device-start-stop')).toBeTruthy()
+  })
+})
+
+describe('revue de l’incrément 3 (fiche 324)', () => {
+  it('vu ailleurs depuis moins d’une seconde : pas de « depuis au moins < 1 s » (B1)', async () => {
+    const boot: DeviceBoot = {
+      id: 'U2',
+      name: 'iPhone 17 Pro',
+      origin: 'outside',
+      seenAt: Date.now(),
+      status: 'booting',
+      canStop: false
+    }
+    main({ state: { ...EMPTY, boot } })
+    show()
+    await screen.findByTestId('device-start-other')
+    expect(text()).not.toContain('au moins')
+    expect(text()).not.toContain('< 1')
+  })
+
+  it('« Copier la sortie » : une coche visible, puis l’étiquette revient (m7)', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    const boot = booting({ status: 'failed', canStop: false, said: 'x', detail: 'sortie' })
+    main({ state: { ...EMPTY, boot } })
+    show()
+    fireEvent.click(await screen.findByTestId('device-start-details'))
+    const button = screen.getByTestId('device-start-copy-log')
+    fireEvent.click(button)
+    await waitFor(() => expect(button.getAttribute('data-copied')).toBe('true'))
+    expect(button.getAttribute('aria-label')).toBe('Copié')
+    await waitFor(() => expect(button.getAttribute('aria-label')).toBe('Copier la sortie'), {
+      timeout: 3000
+    })
+  })
+
+  it('« Copier la commande » : « Copié », puis l’étiquette revient (m7)', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    main({
+      catalog: { tools: 'xcode-not-selected', devices: [], canOpenIde: true, selectCommand: 'x' }
+    })
+    show()
+    const button = await screen.findByTestId('device-start-copy-command')
+    fireEvent.click(button)
+    await waitFor(() => expect(button.textContent).toBe('Copié'))
+    await waitFor(() => expect(button.textContent).toBe('Copier la commande'), { timeout: 3000 })
+  })
+
+  it('deux relectures du catalogue qui se croisent : la plus récente l’emporte (m3)', async () => {
+    const t = main({ catalog: { tools: 'no-xcode', devices: [], canOpenIde: false } })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas installé'))
+    // La première relecture répond après la seconde.
+    let slow: (c: DeviceCatalog) => void = () => {}
+    t.simulator.catalog.mockImplementationOnce(() => new Promise((r) => (slow = r)))
+    t.simulator.catalog.mockImplementationOnce(async () => CATALOG)
+    act(() => void window.dispatchEvent(new Event('focus')))
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await screen.findByTestId('device-start-picker')
+    await act(async () => slow({ tools: 'no-xcode', devices: [], canOpenIde: false }))
+    expect(screen.getByTestId('device-start-picker')).toBeTruthy()
   })
 })

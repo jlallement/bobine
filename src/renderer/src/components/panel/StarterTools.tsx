@@ -1,9 +1,10 @@
-import { Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { DeviceCatalog, DeviceOpenTarget } from '@shared/device-boot'
 import { platformFeatures } from '../../platform-features'
 import { StarterDetails } from './StarterDetails'
+import { useCopyFeedback } from '../common/useCopyFeedback'
 
 /**
  * Outils absents ou incomplets (C16-C20) : ce qui manque, où le trouver, et une seule action quand
@@ -131,17 +132,21 @@ function Main({ label, onClick }: { label: string; onClick: () => void }) {
 /** « Copier la commande » (contour), puis « Copié » (C18). Bobine ne lance jamais `sudo`. */
 function CopyCommand({ command }: { command: string }) {
   const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(command)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false))
-  }
+  const copied = useCopyFeedback()
+  const Icon = copied.state === 'done' ? Check : Copy
   return (
-    <button type="button" className="btn" onClick={copy} data-testid="device-start-copy-command">
-      <Copy size={14} aria-hidden="true" />
-      {copied ? t('copy.done') : t('deviceStart.tools.copyCommand')}
+    <button
+      type="button"
+      className="btn"
+      onClick={() => void copied.copy(command)}
+      data-testid="device-start-copy-command"
+    >
+      <Icon size={14} aria-hidden="true" />
+      {copied.state === 'done'
+        ? t('copy.done')
+        : copied.state === 'failed'
+          ? t('copy.failed')
+          : t('deviceStart.tools.copyCommand')}
     </button>
   )
 }

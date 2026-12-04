@@ -61,10 +61,16 @@ export function DeviceStarter({
   const [dismissed, setDismissed] = useState<string | undefined>(undefined)
   const zone = useRef<HTMLDivElement>(null)
 
+  // Relectures qui se croisent (retour sur la fenêtre, Xcode choisi, onglet rouvert) : seule la
+  // plus récente est montrée, une réponse plus ancienne arrivée après est ignorée (revue, m3).
+  const catalogRequest = useRef(0)
   const loadCatalog = useCallback(() => {
+    const request = ++catalogRequest.current
     void api(kind)
       .catalog(conversationId)
-      .then(setCatalog)
+      .then((next) => {
+        if (request === catalogRequest.current) setCatalog(next)
+      })
       .catch(() => {})
   }, [kind, conversationId])
 
@@ -160,21 +166,22 @@ export function DeviceStarter({
       }}
       data-testid="device-start"
     >
-      {renderView(view, {
-        kind,
-        icon,
-        catalog,
-        device,
-        stopped,
-        agentCan,
-        error,
-        onPick: setPicked,
-        onOpen: loadCatalog,
-        onStart: start,
-        onStop: stop,
-        onWaitMore: waitMore,
-        onOther: () => boot && setDismissed(dismissKey(boot))
-      })}
+      <StarterSwitch
+        view={view}
+        kind={kind}
+        icon={icon}
+        catalog={catalog}
+        device={device}
+        stopped={stopped}
+        agentCan={agentCan}
+        error={error}
+        onPick={setPicked}
+        onOpen={loadCatalog}
+        onStart={start}
+        onStop={stop}
+        onWaitMore={waitMore}
+        onOther={() => boot && setDismissed(dismissKey(boot))}
+      />
     </div>
   )
 }
@@ -193,6 +200,11 @@ interface ViewProps {
   onStop: (id: string) => void
   onWaitMore: (id: string) => void
   onOther: () => void
+}
+
+/** L'état à montrer, en composant : ses gestes (relecture du catalogue) ne sont lus qu'au clic. */
+function StarterSwitch({ view, ...props }: ViewProps & { view: StarterView }) {
+  return <>{renderView(view, props)}</>
 }
 
 function renderView(view: StarterView, props: ViewProps): ReactNode {
@@ -260,7 +272,6 @@ function StarterChoice({
           <Smartphone size={15} className="ds-inline-notice-icon" aria-hidden="true" />
           <span>
             <b>{t('deviceStart.unauthorized', { name })}</b>
-            <br />
             {t('deviceStart.unauthorizedText')}
           </span>
         </div>

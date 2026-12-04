@@ -2881,7 +2881,7 @@ export type FrResources = {
       readonly ready: '« {{name}} » est prêt'
       readonly stopped: '« {{name}} » arrêté'
     }
-    readonly reason: { readonly closed: '« {{name}} » a été fermé avant d’être prêt.' }
+    readonly reason: { readonly closed: 'Il a été fermé avant d’être prêt.' }
     readonly notReady: '« {{name}} » n’est toujours pas prêt'
     readonly notReadyText_one: 'Démarrage en cours depuis {{count}} min. Il peut encore aboutir.'
     readonly notReadyText_other: 'Démarrage en cours depuis {{count}} min. Il peut encore aboutir.'
@@ -2890,7 +2890,7 @@ export type FrResources = {
     readonly seenFor: 'En démarrage depuis au moins {{duration}}.'
     readonly other: 'Choisir un autre appareil'
     readonly unresponsive: '« {{name}} » ne répond pas'
-    readonly unresponsiveText: 'adb le voit sans pouvoir lui parler. Redémarrez-le, ou débranchez-le et rebranchez-le.'
+    readonly unresponsiveText: 'adb le voit sans pouvoir lui parler. Fermez-le, puis relancez-le.'
     readonly failed: '« {{name}} » n’a pas démarré'
     readonly xcodeSaid: 'Xcode a répondu :'
     readonly emulatorSaid: 'L’émulateur a répondu :'
@@ -2904,7 +2904,7 @@ export type FrResources = {
       readonly noXcodeText: 'Le simulateur iOS est fourni avec Xcode. Une fois Xcode installé et ouvert, cet onglet le verra seul.'
       readonly getXcode: 'Obtenir Xcode (App Store)'
       readonly notSelected: 'Xcode n’est pas sélectionné'
-      readonly notSelectedText: 'macOS utilise les outils en ligne de commande au lieu d’Xcode. Choisissez Xcode dans Xcode › Settings › Locations, ou collez cette commande dans le Terminal (mot de passe demandé) :'
+      readonly notSelectedText: 'Choisissez-le dans Xcode › Settings › Locations, ou collez cette commande dans le Terminal (mot de passe demandé) :'
       readonly openXcode: 'Ouvrir Xcode'
       readonly copyCommand: 'Copier la commande'
       readonly unresponsive: 'Les simulateurs ne répondent pas'
@@ -2913,8 +2913,8 @@ export type FrResources = {
       readonly noSimulators: 'Aucun simulateur iOS'
       readonly noSimulatorsText: 'Créez-en un dans Xcode › Window › Devices and Simulators.'
       readonly noSdk: 'SDK Android introuvable'
-      readonly noSdkText: 'Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code>, dans le fichier de votre shell, puis relancez Bobine.'
-      readonly noSdkTextWindows: 'Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code>, dans les variables d’environnement de Windows, puis relancez Bobine.'
+      readonly noSdkText: 'Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code> (fichier de votre shell), puis relancez Bobine.'
+      readonly noSdkTextWindows: 'Il est installé avec Android Studio. Installé ailleurs ? Indiquez son dossier dans <code>ANDROID_HOME</code> (variables d’environnement de Windows), puis relancez Bobine.'
       readonly getStudio: 'Obtenir Android Studio'
       readonly noEmulator: 'Émulateur Android absent'
       readonly noEmulatorText: 'Ajoutez « Android Emulator » dans Android Studio › SDK Manager › SDK Tools.'
