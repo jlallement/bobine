@@ -103,7 +103,9 @@ describe('cycle d’un worktree (fiche 110)', () => {
       pr: { ok: false, reason: 'no-gh' }
     })
     expect(info.baseShort).toHaveLength(7)
-    expect(logged.some((l) => l.startsWith('git status --porcelain'))).toBe(true)
+    expect(logged.some((l) => l.startsWith('git --no-optional-locks status --porcelain'))).toBe(
+      true
+    )
 
     await expect(cycle.commit(target, { message: ' ', files: ['README.md'] })).rejects.toThrow()
     await expect(cycle.commit(target, { message: 'feat: x', files: [] })).rejects.toThrow()
