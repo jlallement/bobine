@@ -44,17 +44,14 @@ taille réelle (un point de l'appareil pour un point de l'écran), zoomer, et le
 l'appareil défile et la molette déplace la vue ; on fait défiler l'app en glissant.
 
 Démarrer un appareil depuis le panneau (fiche 324) : sans appareil démarré, l'onglet iOS ou Android
-propose la liste des simulateurs (ordre d'Xcode) ou des appareils virtuels (noms d'Android Studio)
-et « Démarrer », sans passer par l'agent. Le démarrage montre son temps écoulé et « Arrêter » ;
-au-delà de 5 min, « Attendre encore ». Un échec dit pourquoi, avec « Détails » (la sortie de
-l'outil) et « Réessayer » ; s'il manque Xcode, le SDK Android ou un appareil virtuel, l'onglet dit
-quoi faire (Bobine n'installe rien). Un appareil démarré ailleurs (Xcode, Android Studio) est
-montré « en train de démarrer », avec « Choisir un autre appareil » ; Bobine n'arrête jamais ce
-qu'elle n'a pas lancé. En marche, le nom de l'appareil, dans la barre, ouvre un menu : les appareils
-démarrés (en choisir un en fait celui de la conversation), « Démarrer un autre appareil » et
-« Arrêter ». **Un appareil démarré reste démarré quand on ferme l'onglet, la conversation ou
-Bobine** : pour l'éteindre, « Arrêter » dans ce menu (ou Xcode, Android Studio). Quand l'utilisateur
-change ou arrête l'appareil pendant un tour, le prochain résultat d'outil de l'agent le lui dit.
+propose vos simulateurs ou appareils virtuels et « Démarrer », sans passer par l'agent. Le
+démarrage montre son temps écoulé et « Arrêter ». Un échec dit pourquoi, avec « Détails » et
+« Réessayer » ; s'il manque Xcode, le SDK Android ou un appareil virtuel, l'onglet dit quoi faire
+(Bobine n'installe rien). Un appareil démarré ailleurs est montré pendant son démarrage ; Bobine
+n'arrête jamais ce qu'elle n'a pas lancé. En marche, le nom de l'appareil ouvre un menu : les
+appareils démarrés, « Démarrer un autre appareil » et « Arrêter ». **Un appareil démarré reste
+démarré quand on ferme l'onglet ou Bobine** : pour l'éteindre, « Arrêter » dans ce menu. Quand
+l'utilisateur change ou arrête l'appareil, l'agent l'apprend au prochain appel d'un de ses outils.
 
 ```bash
 pnpm install       # le binaire Electron se télécharge au premier lancement

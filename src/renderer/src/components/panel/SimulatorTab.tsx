@@ -72,7 +72,8 @@ export function SimulatorTab({
           ? 'ready'
           : 'stopped',
     refresh,
-    handoff.setAnnounce
+    handoff.setAnnounce,
+    handoff.focusBar
   )
   const notice = switchBack.notice
   // L'échec d'un autre appareil (bandeau, C26) ne remplace jamais l'état de celui de la
@@ -276,9 +277,22 @@ export function SimulatorTab({
               name: state.device.name,
               detail: state.device.runtime
             }}
-            onChanged={refresh}
-            onStartOther={(device) => switchBack.remember(state.device?.udid ?? '', device)}
+            onChanged={() => {
+              setError(null)
+              refresh()
+            }}
+            onStartOther={(device) => {
+              // Le focus suit le démarrage, puis revient au nom en cas d'échec (B1, C30).
+              handoff.focusInside()
+              switchBack.remember(state.device?.udid ?? '', device)
+            }}
             onStop={handoff.focusInside}
+            onStopped={(name) => handoff.setAnnounce(t('deviceStart.announce.stopped', { name }))}
+            onFailed={(text) => {
+              handoff.cancel()
+              switchBack.forget()
+              setError(text)
+            }}
           />
           {streaming && <LiveBadge testId="simulator-live" />}
           {streaming && fps !== null ? (

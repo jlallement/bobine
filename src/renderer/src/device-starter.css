@@ -392,15 +392,26 @@
   }
 }
 
-/* Un autre appareil n'a pas démarré : bandeau au-dessus de l'écran (C26), rouge pâle. */
+/* Le nom se coupe en dernier (C25, revue 324-4 M5) : au plus étroit (panneau de 280 px), le niveau
+   de zoom et « 1:1 » partent d'abord ; dézoomer, ajuster et zoomer restent. À la largeur par
+   défaut (320 px, barre d'environ 296 px), tout reste. */
+@container (max-width: 270px) {
+  .simulator-bar .device-zoom-level,
+  .simulator-bar .device-zoom button:has(.device-zoom-actual) {
+    display: none;
+  }
+}
+
+/* Un autre appareil n'a pas démarré : bandeau au-dessus de l'écran (C26), rouge pâle : le jeton
+   `--err-soft` de chaque thème, lisible aussi en sombre (revue 324-4, mineur 2). */
 .ds-notice {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px 4px 12px;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
   font-size: 12.5px;
   color: var(--text);
-  background: color-mix(in srgb, var(--err) 12%, var(--surface));
+  background: var(--err-soft);
   border-bottom: 1px solid var(--border);
 }
 
@@ -409,9 +420,16 @@
   color: var(--err);
 }
 
+/* Deux lignes seulement s'il le faut, et équilibrées (mineur 1). */
 .ds-notice-text {
   flex: 1;
   min-width: 0;
+  text-wrap: balance;
+}
+
+.ds-notice .ds-details-toggle {
+  flex-shrink: 0;
+  padding: 4px 6px;
 }
 
 .ds-notice-details {

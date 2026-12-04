@@ -679,3 +679,31 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     essais), vérifié par sa règle de conteneur et son nom accessible ; essai réel (C40) à faire,
     check-list prête.
 
+- 2026-12-04 — **Revue indépendante de l'incrément 4 (à reprendre) : corrections**
+  - **B1** : démarrer un autre appareil depuis le menu fait suivre le focus (`focusInside`) ; s'il
+    échoue ou est arrêté, le panneau revient à l'ancien et le focus va à son nom (`focusBar` du
+    passage de relais), jamais dans la saisie. L'e2e relève `activeElement` à chaque geste du menu.
+  - **B2** : la ligne pour l'agent suit l'appareil qu'il connaît (`AgentNotes.switched` garde
+    l'appareil d'avant la ligne en attente) : revenir à l'ancien retire la ligne au lieu d'en écrire
+    une fausse. Sous Android, elle n'est posée qu'au succès du démarrage (la série ne change qu'alors).
+  - **M1 (b5)** : `BOBINE_OPEN_LOG` est ignorée dans l'app installée (même garde que `pageOpener`) ;
+    Android Studio est lancé sans `ELECTRON_RUN_AS_NODE` (les autres variables de Bobine suivent,
+    sans gravité pour une JVM).
+  - **M2** : un geste du menu qui échoue le dit (« ne répond plus », « ne s'est pas arrêté »,
+    « n'a pas démarré », ou l'erreur d'IPC), laisse le focus en place et n'attend plus rien.
+  - **M3** : « Arrêter » depuis le menu est annoncé (« « … » arrêté »).
+  - **M4 (I12)** : sous Android, un seul nom, celui d'Android Studio (`AndroidState.displayName`) :
+    barre, menu, et lignes pour l'agent (« "Pixel E2E API 37" (AVD Pixel_E2E) » : le nom vu et
+    l'AVD que l'agent passe à `android_boot`).
+  - **M5** : sous 270 px de barre (panneau de 280 px), le niveau de zoom et « 1:1 » partent avant le nom ; capture du
+    menu ouvert à 280 px.
+  - **M6** : un essai par mutant qui survivait (liste dans le rapport de l'incrément).
+  - **Défaut trouvé par l’e2e** : Échap depuis la sous-liste perdait le focus ; il va à l’élément de retour, puis à « Démarrer un autre appareil ».
+  - **Mineurs** : bandeau sur le jeton `--err-soft` de chaque thème (lisible en sombre), texte
+    équilibré ; « Démarrés » montre l'appareil de la conversation avant le catalogue ; un démarrage
+    refusé n'est plus attendu.
+  - **Écarts assumés** : arrêter un appareil que montre aussi une autre conversation ne prévient que
+    l'agent de la conversation qui l'arrête (l'autre lit « is Shutdown. Call ios_boot first. ») ; deux
+    gestes avant un appel d'outil ne laissent que la dernière ligne (« switched » puis « stopped » :
+    « stopped ») ; un appareil arrêté puis redémarré par le panneau est annoncé « switched » (son état
+    est perdu).

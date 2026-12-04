@@ -121,8 +121,13 @@ describe('le nom de l’appareil en bouton-menu (fiche 324, C25)', () => {
     expect(menu.textContent).toContain('iPhone 16')
     expect(menu.textContent).not.toContain('iPad Air')
     expect(back.textContent).toBe('Démarrer un autre appareil')
+    await waitFor(() => expect(document.activeElement).toBe(back))
     fireEvent.keyDown(menu, { key: 'Escape' })
     await screen.findByTestId('device-name-start-other')
+    // Retour au menu : le focus sur « Démarrer un autre appareil », pas perdu (e2e, revue 324-4).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTestId('device-name-start-other'))
+    )
     fireEvent.click(screen.getByTestId('device-name-start-other'))
     fireEvent.click(await screen.findByTestId('device-name-other-U1'))
     await waitFor(() => expect(t.simulator.boot).toHaveBeenCalledWith('c1', 'U1'))
@@ -234,5 +239,112 @@ describe('phrase de C1 et outils de l’agent en cours de session (revue de l’
     await waitFor(() =>
       expect(screen.getByTestId('device-start').textContent).toContain('L’agent peut aussi')
     )
+  })
+})
+
+describe('gestes du menu : focus, annonce, échecs (revue 324-4)', () => {
+  const failedU1 = (status: DeviceBoot['status']): DeviceBoot => ({
+    id: 'U1',
+    name: 'iPhone 17',
+    origin: 'panel',
+    startedAt: Date.now() - 3000,
+    status,
+    canStop: true,
+    said: 'launchd failed to respond.'
+  })
+
+  it('B1 : démarrer un autre appareil, échec : le focus revient au nom, jamais à la saisie', async () => {
+    const t = main()
+    const trigger = await screen.findByTestId('device-name')
+    trigger.focus()
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('device-name-start-other'))
+    fireEvent.click(await screen.findByTestId('device-name-other-U1'))
+    t.push({ ...RUNNING, device: device('U1', 'iPhone 17', 'Booting'), boot: failedU1('booting') })
+    await screen.findByTestId('device-start')
+    await waitFor(() =>
+      expect(screen.getByTestId('device-start').contains(document.activeElement)).toBe(true)
+    )
+    t.push({ ...RUNNING, device: device('U1', 'iPhone 17', 'Shutdown'), boot: failedU1('failed') })
+    await waitFor(() => expect(t.simulator.select).toHaveBeenCalledWith('c1', 'U2'))
+    t.push({ ...RUNNING, boot: failedU1('failed') })
+    await screen.findByTestId('device-other-failed')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('device-name')))
+  })
+
+  it('M3 : « Arrêter » depuis le menu est annoncé', async () => {
+    main()
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('device-name-stop'))
+    await waitFor(() =>
+      expect(flat(screen.getByTestId('device-start-announce').textContent)).toBe(
+        '« iPhone 17 Pro » arrêté'
+      )
+    )
+  })
+
+  it('M2 : arrêt refusé : texte vrai, et le focus n’est plus pris plus tard', async () => {
+    const t = main()
+    t.simulator.shutdown.mockResolvedValueOnce(false)
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('device-name-stop'))
+    expect(flat((await screen.findByTestId('simulator-error')).textContent)).toBe(
+      '« iPhone 17 Pro » ne s’est pas arrêté. Réessayez depuis ce menu.'
+    )
+    // L'utilisateur écrit ailleurs ; l'appareil s'arrête ensuite par Xcode.
+    const input = document.body.appendChild(document.createElement('textarea'))
+    input.focus()
+    t.push({ ...RUNNING, device: device('U2', 'iPhone 17 Pro', 'Shutdown') })
+    await screen.findByTestId('device-start-button')
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it('M2 : choix refusé (l’appareil ne tourne plus) : texte vrai', async () => {
+    const t = main()
+    t.simulator.select.mockResolvedValueOnce(false)
+    const menu = await openMenu()
+    await waitFor(() => expect(menu.querySelectorAll('[role=menuitemradio]').length).toBe(2))
+    fireEvent.click(screen.getByTestId('device-name-running-U3'))
+    expect(flat((await screen.findByTestId('simulator-error')).textContent)).toBe(
+      '« iPad Air » ne répond plus. Choisissez un autre appareil.'
+    )
+  })
+
+  it('mineur 4 : démarrage refusé : rien n’est attendu, un échec plus tard ne ramène rien', async () => {
+    const t = main()
+    t.simulator.boot.mockResolvedValueOnce(false)
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('device-name-start-other'))
+    fireEvent.click(await screen.findByTestId('device-name-other-U1'))
+    expect(flat((await screen.findByTestId('simulator-error')).textContent)).toBe(
+      '« iPhone 17 » n’a pas démarré'
+    )
+    // Plus tard, l'agent démarre U1, qui échoue : l'onglet ne revient pas « à l'ancien ».
+    t.push({ ...RUNNING, device: device('U1', 'iPhone 17', 'Booting'), boot: failedU1('booting') })
+    t.push({ ...RUNNING, device: device('U1', 'iPhone 17', 'Shutdown'), boot: failedU1('failed') })
+    await screen.findByTestId('device-start')
+    expect(t.simulator.select).not.toHaveBeenCalled()
+  })
+
+  it('pas de retour prématuré : l’état d’avant la demande ne compte pas comme « arrêté »', async () => {
+    const t = main()
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('device-name-start-other'))
+    fireEvent.click(await screen.findByTestId('device-name-other-U1'))
+    // État encore celui d'avant (le démarrage n'est pas encore vu).
+    t.push({ ...RUNNING })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(t.simulator.select).not.toHaveBeenCalled()
+  })
+
+  it('mineur 3 : avant le catalogue, « Démarrés » montre déjà l’appareil de la conversation', async () => {
+    const t = main()
+    t.simulator.catalog.mockImplementation(() => new Promise(() => {}))
+    const menu = await openMenu()
+    const items = [...menu.querySelectorAll('[role=menuitemradio]')]
+    expect(items.map((i) => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
+      ['iPhone 17 ProiOS 26.5', 'true']
+    ])
   })
 })

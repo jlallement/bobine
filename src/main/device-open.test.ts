@@ -6,7 +6,8 @@ afterEach(() => vi.unstubAllEnvs())
 describe('ouvrir Android Studio (revue 324-1b, b5)', () => {
   it('un script se lance par l’ouvreur injecté, jamais selon une variable d’essai', async () => {
     vi.stubEnv('BOBINE_ANDROID_STUDIO', '/opt/android-studio/bin/studio.sh')
-    vi.stubEnv('BOBINE_OPEN_LOG', '')
+    // Valeur non vide : l'ouvreur injecté décide, jamais la variable (revue 324-4, M1).
+    vi.stubEnv('BOBINE_OPEN_LOG', '/tmp/bobine-open.log')
     const openers = { openPath: vi.fn(async () => ''), openExternal: vi.fn(), launch: vi.fn() }
     await openDeviceTarget('androidStudio', openers)
     expect(openers.launch).toHaveBeenCalledWith('/opt/android-studio/bin/studio.sh')

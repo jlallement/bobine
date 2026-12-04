@@ -28,6 +28,8 @@ export interface AndroidState {
   boot?: DeviceBoot
   /** AVD voulu par la conversation (fiche 324), même arrêté. */
   avd?: string
+  /** Nom d'Android Studio de l'appareil, s'il diffère de `device.name` (I12). */
+  displayName?: string
   /** SDK Android trouvé (`adb`, `emulator`). */
   sdk: boolean
 }

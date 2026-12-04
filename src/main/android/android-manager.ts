@@ -58,6 +58,7 @@ export class AndroidManager {
   private bootView:
     | ((conversationId: string, devices: AndroidDevice[] | null) => DeviceBoot | undefined)
     | undefined
+  private nameOf: ((name: string) => string) | undefined
   private readonly displays = new Map<string, Display>()
   /** Dernière orientation vue par appareil, pour signaler un changement à l'onglet. */
   private readonly orientations = new Map<string, string>()
@@ -116,9 +117,12 @@ export class AndroidManager {
 
   /** Démarrages depuis le panneau (fiche 324) : leur état entre dans `state()`. */
   attachBoots(
-    view: (conversationId: string, devices: AndroidDevice[] | null) => DeviceBoot | undefined
+    view: (conversationId: string, devices: AndroidDevice[] | null) => DeviceBoot | undefined,
+    /** Nom d'Android Studio d'un AVD (I12) : le même dans la barre, le menu et pour l'agent. */
+    nameOf?: (name: string) => string
   ): void {
     this.bootView = view
+    this.nameOf = nameOf
   }
 
   /** Taille de l'écran en dp, orientation comprise (coordonnées de l'agent). */
@@ -216,7 +220,12 @@ export class AndroidManager {
       device?.state === 'device' ? await this.current(device.serial).catch(() => null) : null
     const boot = this.bootView?.(conversationId, devices)
     const avd = this.wanted.get(conversationId)
-    const extra = { ...(boot ? { boot } : {}), ...(avd ? { avd } : {}) }
+    const shown = device && this.nameOf?.(device.name)
+    const extra = {
+      ...(boot ? { boot } : {}),
+      ...(avd ? { avd } : {}),
+      ...(shown && shown !== device?.name ? { displayName: shown } : {})
+    }
     if (!current) return { conversationId, device, screen: null, sdk: true, ...extra }
     return {
       conversationId,

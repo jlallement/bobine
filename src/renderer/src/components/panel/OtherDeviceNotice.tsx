@@ -20,7 +20,9 @@ export function useSwitchBack(
   conversationId: string,
   progress: (startedId: string) => SwitchProgress,
   refresh: () => void,
-  announce: (text: string) => void
+  announce: (text: string) => void,
+  /** Retour à l'ancien appareil : le focus revient à son nom (B1). */
+  onBack: () => void
 ) {
   const { t } = useTranslation()
   const switching = useRef<{ from: string; started: BootableDevice; seen: boolean }>(undefined)
@@ -38,6 +40,7 @@ export function useSwitchBack(
     void api(kind)
       .select(conversationId, from)
       .then(() => {
+        onBack()
         if (now === 'failed') {
           setNotice({ bootId: started.id, deviceId: from })
           announce(t('deviceStart.failed', { name: started.name }))
@@ -51,6 +54,10 @@ export function useSwitchBack(
     remember: (from: string, started: BootableDevice) => {
       switching.current = { from, started, seen: false }
       setNotice(undefined)
+    },
+    /** Le démarrage n'a pas été accepté : rien à attendre (revue 324-4, mineur 4). */
+    forget: () => {
+      switching.current = undefined
     },
     notice,
     dismiss: () => setNotice(undefined)

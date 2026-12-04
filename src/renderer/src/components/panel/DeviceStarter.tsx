@@ -334,6 +334,8 @@ export function useStarterHandoff(
   const { t } = useTranslation()
   const [announce, setAnnounce] = useState('')
   const focusInsideRef = useRef(false)
+  /** Retour à l'appareil précédent (C26) : le focus va au nom dès que la barre est là (B1). */
+  const wantBar = useRef(false)
   const last = useRef<DeviceBoot | undefined>(undefined)
   useEffect(() => {
     if (boot) {
@@ -347,11 +349,29 @@ export function useStarterHandoff(
     if (focusInsideRef.current) firstControl.current?.querySelector<HTMLElement>('button')?.focus()
     focusInsideRef.current = false
   }, [boot, starterShown, firstControl, t])
+  // Sans dépendances : la barre peut n'apparaître qu'au rendu suivant le retour.
+  useLayoutEffect(() => {
+    if (!wantBar.current || starterShown) return
+    const name = firstControl.current?.querySelector<HTMLElement>('button')
+    if (!name) return
+    wantBar.current = false
+    focusInsideRef.current = false
+    name.focus()
+  })
   /** Le geste vient de la zone (menu du nom, « Arrêter ») : le focus suivra (C27, C30). */
   const focusInside = useCallback(() => {
     focusInsideRef.current = true
   }, [])
-  return { announce, setAnnounce, focusInsideRef, focusInside }
+  /** Retour à l'ancien appareil : le focus va à son nom, s'il était dans la zone. */
+  const focusBar = useCallback(() => {
+    if (focusInsideRef.current) wantBar.current = true
+  }, [])
+  /** Le geste a échoué : le focus reste où il est, rien ne le prendra plus tard (M2). */
+  const cancel = useCallback(() => {
+    focusInsideRef.current = false
+    wantBar.current = false
+  }, [])
+  return { announce, setAnnounce, focusInsideRef, focusInside, focusBar, cancel }
 }
 
 /** Ce qui identifie l'état d'un démarrage vu ailleurs, pour son renvoi (C10). */

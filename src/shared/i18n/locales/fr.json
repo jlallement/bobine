@@ -2939,6 +2939,8 @@
     "startOther": "Démarrer un autre appareil",
     "stopDevice": "Arrêter « {{name}} »",
     "dismiss": "Masquer",
+    "selectFailed": "« {{name}} » ne répond plus. Choisissez un autre appareil.",
+    "stopFailed": "« {{name}} » ne s’est pas arrêté. Réessayez depuis ce menu.",
     "seenFor": "En démarrage depuis au moins {{duration}}.",
     "other": "Choisir un autre appareil",
     "unresponsive": "« {{name}} » ne répond pas",

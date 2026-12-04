@@ -90,7 +90,8 @@ export class AndroidBoot {
       ...(options.unresponsiveMs ? { unresponsiveMs: options.unresponsiveMs } : {})
     })
     options.manager.attachBoots(
-      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined)
+      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined),
+      (name) => this.displayName(name)
     )
   }
 
@@ -183,9 +184,9 @@ export class AndroidBoot {
     const avds = known ?? (await manager.adb.avds().catch(() => [] as string[]))
     if (!avds.includes(avd)) return undefined
     const names = avdDisplayNames([avd], this.avdHome(), this.read)
+    // Ligne pour l'agent posée au succès seulement : la série ne change qu'à ce moment (B2).
+    const before = origin === 'panel' ? manager.selectedOf(conversationId) : undefined
     if (origin === 'panel') {
-      const previous = manager.wantedOf(conversationId)
-      if (previous && previous !== avd) this.switched(conversationId, names.get(avd) ?? avd)
       manager.want(conversationId, avd)
       this.lastStarted = avd
       this.queue.clearFailedOf(conversationId, avd)
@@ -199,6 +200,7 @@ export class AndroidBoot {
       async (signal) => {
         const ready = await this.boot(avd, names.get(avd) ?? avd, avds, signal, (l) => (child = l))
         for (const id of this.requestersOf(avd, conversationId)) manager.select(id, ready)
+        if (before) this.switched(conversationId, before, ready, avd)
       },
       {
         // Arrêt réalisable seulement pour un émulateur lancé par ce Bobine (C11) : le nom de l'AVD
@@ -228,7 +230,7 @@ export class AndroidBoot {
     const previous = manager.selectedOf(conversationId)
     manager.select(conversationId, serial)
     if (device.serial.startsWith('emulator-')) manager.want(conversationId, device.name)
-    if (previous !== serial) this.switched(conversationId, device.name)
+    this.switched(conversationId, previous, serial, device.name)
     manager.changed(conversationId)
     return true
   }
@@ -244,17 +246,39 @@ export class AndroidBoot {
     const result = await this.options.run(manager.adb.adb, ['-s', serial, 'emu', 'kill'], {
       timeoutMs: 15_000
     })
-    if (result.code === 0) this.notes.set(conversationId, `The user stopped "${device.name}".`)
+    if (result.code === 0)
+      this.notes.stopped(conversationId, `The user stopped ${this.label(device.name)}.`)
     manager.changed(conversationId)
     return result.code === 0
   }
 
   /** Ligne pour l'agent (C28) : l'appareil de la conversation a changé par le panneau. */
-  private switched(conversationId: string, name: string): void {
-    this.notes.set(
+  private switched(
+    conversationId: string,
+    previous: string | undefined,
+    serial: string,
+    name: string
+  ): void {
+    this.notes.switched(
       conversationId,
-      `The user switched this conversation's Android device to "${name}".`
+      previous,
+      serial,
+      `The user switched this conversation's Android device to ${this.label(name)}.`
     )
+  }
+
+  /**
+   * Nom d'un appareil pour l'agent (I12) : celui d'Android Studio, que l'utilisateur voit, suivi de
+   * l'AVD que l'agent passe à `android_boot` quand ils diffèrent.
+   */
+  private label(name: string): string {
+    const shown = this.displayName(name)
+    return shown === name ? `"${name}"` : `"${shown}" (AVD ${name})`
+  }
+
+  /** Nom d'Android Studio d'un AVD, sinon le nom tel quel (téléphone branché : son modèle). */
+  displayName(name: string): string {
+    return avdDisplayNames([name], this.avdHome(), this.read).get(name) ?? name
   }
 
   /** Démarrage à montrer à la conversation : le dernier qu'elle a demandé (C10). */

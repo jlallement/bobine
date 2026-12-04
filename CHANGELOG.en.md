@@ -12,8 +12,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
   it stays running when you quit Bobine. If it didn’t start, the tab says why (with “Details”) and
   offers “Try again”; if it takes too long, “Keep waiting”. If Xcode, the Android SDK or a virtual
   device is missing, the tab says what to do. A device started from Xcode or Android Studio shows
-  as “starting”, and Bobine never stops it. While a device runs, click its name: pick another
-  running device, start another one or stop it. The agent is told when you switch devices.
+  while it starts, and Bobine never stops it. While a device runs, click its name: pick another
+  running device, start another one or stop it. The agent is told when you switch or stop devices.
 
 ## 1.4.0-beta.1 — December 2, 2026
 

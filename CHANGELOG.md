@@ -12,9 +12,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   seul quand l’appareil est prêt, et il reste démarré quand vous fermez Bobine. S’il n’a pas
   démarré, l’onglet dit pourquoi (avec « Détails ») et propose « Réessayer » ; s’il tarde, « Attendre
   encore ». S’il manque Xcode, le SDK Android ou un appareil virtuel, l’onglet dit quoi faire.
-  Un appareil lancé depuis Xcode ou Android Studio est montré « en train de démarrer », et Bobine ne
+  Un appareil lancé depuis Xcode ou Android Studio est montré pendant son démarrage, et Bobine ne
   l’arrête jamais. En marche, cliquez sur le nom de l’appareil : choisissez un autre appareil
-  démarré, démarrez-en un autre ou arrêtez-le. L’agent est prévenu si vous changez d’appareil.
+  démarré, démarrez-en un autre ou arrêtez-le. L’agent est prévenu si vous changez d’appareil ou
+  l’arrêtez.
 
 ## 1.4.0-beta.1 — 2 décembre 2026
 

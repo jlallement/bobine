@@ -1,8 +1,9 @@
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Power } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BootableDevice, DeviceCatalog } from '@shared/device-boot'
+import { ipcErrorText } from '../../ipc-errors'
 import { deviceGroups, pickableDevices, type DeviceKind } from '../../device-starter'
 import { DeviceIcon } from './DevicePicker'
 
@@ -28,7 +29,9 @@ export function DeviceNameMenu({
   current,
   onChanged,
   onStartOther,
-  onStop
+  onStop,
+  onStopped,
+  onFailed
 }: {
   kind: DeviceKind
   conversationId: string
@@ -39,10 +42,23 @@ export function DeviceNameMenu({
   onStartOther: (device: BootableDevice) => void
   /** Avant l'arrêt : l'onglet prépare le focus sur « Démarrer » (C27, C30). */
   onStop: () => void
+  /** Arrêt fait : l'onglet l'annonce (C31). */
+  onStopped: (name: string) => void
+  /** Un geste du menu a échoué : texte à montrer, focus laissé où il est (M2). */
+  onFailed: (text: string) => void
 }) {
   const { t } = useTranslation()
   const [catalog, setCatalog] = useState<DeviceCatalog | null>(null)
   const [page, setPage] = useState<'main' | 'start'>('main')
+  // Le focus suit la page : l'élément choisi disparaît quand la liste remplace le menu, ou l'inverse.
+  const startOtherItem = useRef<HTMLDivElement>(null)
+  const backItem = useRef<HTMLDivElement>(null)
+  const seenPage = useRef(page)
+  useEffect(() => {
+    if (seenPage.current === page) return
+    seenPage.current = page
+    ;(page === 'start' ? backItem : startOtherItem).current?.focus()
+  }, [page])
   const load = () => {
     void api(kind)
       .catalog(conversationId)
@@ -50,34 +66,53 @@ export function DeviceNameMenu({
       .catch(() => {})
   }
   const devices = catalog?.devices ?? []
-  // En marche : téléphones branchés compris (Android) ; l'identifiant d'action est la série.
-  const running = devices.filter((d) => d.running)
+  // En marche : téléphones branchés compris (Android) ; l'identifiant d'action est la série. Avant
+  // le catalogue (ou s'il ne vient pas), l'appareil de la conversation, coché (mineur 3).
+  const running: BootableDevice[] = catalog
+    ? devices.filter((d) => d.running)
+    : [
+        {
+          id: current.id,
+          name: current.name,
+          group: kind === 'ios' ? (current.detail ?? '') : '',
+          running: true,
+          kind: 'phone',
+          ...(kind === 'android' ? { serial: current.id } : {})
+        }
+      ]
   const actionId = (d: BootableDevice) => (kind === 'android' ? (d.serial ?? d.id) : d.id)
   const others = deviceGroups(pickableDevices(devices).filter((d) => !d.running))
   // Même nom que dans « Démarrés » (Android : celui d'Android Studio, pas l'AVD brut, I12).
   const shownName = running.find((d) => actionId(d) === current.id)?.name ?? current.name
   // Seuls les émulateurs s'arrêtent, jamais un téléphone branché (C27).
   const stoppable = kind === 'ios' || current.id.startsWith('emulator-')
+  const failed = (e: unknown) => onFailed(ipcErrorText(e))
   const choose = (id: string) => {
     if (id === current.id) return
+    const name = running.find((d) => actionId(d) === id)?.name ?? id
     void api(kind)
       .select(conversationId, id)
-      .then(onChanged)
-      .catch(() => {})
+      .then((ok) => (ok ? onChanged() : onFailed(t('deviceStart.selectFailed', { name }))))
+      .catch(failed)
   }
   const start = (device: BootableDevice) => {
     onStartOther(device)
     void api(kind)
       .boot(conversationId, device.id)
-      .then(onChanged)
-      .catch(() => {})
+      .then((ok) => (ok ? onChanged() : onFailed(t('deviceStart.failed', { name: device.name }))))
+      .catch(failed)
   }
   const stop = () => {
     onStop()
+    const name = shownName
     void api(kind)
       .shutdown(conversationId, current.id)
-      .then(onChanged)
-      .catch(() => {})
+      .then((ok) => {
+        if (!ok) return onFailed(t('deviceStart.stopFailed', { name }))
+        onStopped(name)
+        onChanged()
+      })
+      .catch(failed)
   }
   const title = current.detail ? `${current.name} · ${current.detail}` : current.name
   return (
@@ -149,6 +184,7 @@ export function DeviceNameMenu({
                       event.preventDefault()
                       setPage('start')
                     }}
+                    ref={startOtherItem}
                     data-testid="device-name-start-other"
                   >
                     <Plus size={15} className="menu-icon" aria-hidden="true" />
@@ -181,6 +217,7 @@ export function DeviceNameMenu({
                     event.preventDefault()
                     setPage('main')
                   }}
+                  ref={backItem}
                   data-testid="device-name-back"
                 >
                   <ChevronLeft size={15} className="menu-icon" aria-hidden="true" />

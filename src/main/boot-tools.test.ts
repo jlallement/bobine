@@ -128,7 +128,16 @@ function ios(options: {
 
 /** Un émulateur prêt (`Pixel_Pret`), un AVD connu à l'arrêt (`Pixel_Arrete`). */
 function android(
-  options: { queue?: boolean; exits?: boolean; timeoutMs?: number; budgetMs?: number } = {}
+  options: {
+    queue?: boolean
+    exits?: boolean
+    timeoutMs?: number
+    budgetMs?: number
+    /** `emu kill` en échec (code 1). */
+    killFails?: boolean
+    /** Noms d'Android Studio (`avd.ini.displayname`) par AVD. */
+    displayNames?: Record<string, string>
+  } = {}
 ) {
   const calls: string[] = []
   const run: Run = async (file, args) => {
@@ -140,7 +149,15 @@ function android(
     }
     if (command === 'emu avd name') return ok('Pixel_Pret\nOK\n')
     if (command === 'shell getprop sys.boot_completed') return ok('1\n')
+    if (command === 'emu kill' && options.killFails) return fail('error: could not connect')
     return ok()
+  }
+  /** `<AVD>.ini` puis `config.ini` (C3), lus depuis `displayNames`. */
+  const read = (path: string) => {
+    const avd = /([^/\\]+)\.(?:ini|avd)/.exec(path)?.[1] ?? ''
+    const name = options.displayNames?.[avd]
+    if (!name) throw new Error('ENOENT')
+    return path.endsWith('config.ini') ? `avd.ini.displayname=${name}\n` : ''
   }
   const workspace = mkdtempSync(join(tmpdir(), 'android-boot-'))
   writeFileSync(join(workspace, 'settings.gradle'), '')
@@ -169,6 +186,7 @@ function android(
         },
         pollMs: 5,
         killTree: async () => {},
+        read,
         ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
       })
     : undefined
@@ -376,5 +394,65 @@ describe('ligne pour l’agent quand l’utilisateur change ou arrête l’appar
     )
     expect(await t.boot?.shutdown('c1', 'emulator-5554')).toBe(true)
     expect((await t.call('android_devices')).text).toMatch(/^The user stopped "Pixel_Pret"\.\n/)
+  })
+
+  it('Android : arrêt refusé par l’émulateur (`emu kill` en échec) : pas de ligne', async () => {
+    const t = android({ queue: true, killFails: true })
+    t.manager.select('c1', 'emulator-5554')
+    expect(await t.boot?.shutdown('c1', 'emulator-5554')).toBe(false)
+    expect((await t.call('android_devices')).text).not.toContain('The user')
+  })
+
+  it('Android : choisir l’appareil déjà celui de la conversation : pas de ligne', async () => {
+    const t = android({ queue: true })
+    t.manager.select('c1', 'emulator-5554')
+    expect(await t.boot?.select('c1', 'emulator-5554')).toBe(true)
+    expect((await t.call('android_devices')).text).not.toContain('The user')
+  })
+
+  it('Android : le nom d’Android Studio, avec l’AVD, partout (I12)', async () => {
+    const t = android({ queue: true, displayNames: { Pixel_Pret: 'Pixel Prêt API 37' } })
+    t.manager.select('c1', 'emulator-9999')
+    expect(await t.boot?.select('c1', 'emulator-5554')).toBe(true)
+    expect((await t.manager.state('c1')).displayName).toBe('Pixel Prêt API 37')
+    expect((await t.call('android_devices')).text).toMatch(
+      /^The user switched this conversation's Android device to "Pixel Prêt API 37" \(AVD Pixel_Pret\)\.\n/
+    )
+    expect(await t.boot?.shutdown('c1', 'emulator-5554')).toBe(true)
+    expect((await t.call('android_devices')).text).toMatch(
+      /^The user stopped "Pixel Prêt API 37" \(AVD Pixel_Pret\)\.\n/
+    )
+  })
+})
+
+describe('un autre appareil n’a pas démarré : l’agent n’apprend aucun changement (revue 324-4, B2)', () => {
+  it('Android : échec puis retour à l’ancien, pas de « switched » vers l’AVD en échec', async () => {
+    const t = android({ queue: true, exits: true })
+    t.manager.select('c1', 'emulator-5554')
+    t.manager.want('c1', 'Pixel_Pret')
+    const started = await t.boot?.start('c1', 'Pixel_Arrete', 'panel')
+    expect((await started?.done)?.outcome).toBe('failed')
+    expect(await t.boot?.select('c1', 'emulator-5554')).toBe(true)
+    expect((await t.call('android_devices')).text).not.toContain('The user')
+  })
+
+  it('iOS : échec puis retour à l’ancien, aucune ligne (rien n’a changé pour l’agent)', async () => {
+    const t = ios({ ready: true, queue: true, bootFails: true })
+    t.manager.select('c1', 'U2')
+    const started = await t.boot?.start('c1', 'U1', 'panel')
+    expect((await started?.done)?.outcome).toBe('failed')
+    expect(await t.boot?.select('c1', 'U2')).toBe(true)
+    expect((await t.call('ios_devices')).text).not.toContain('The user')
+  })
+
+  it('iOS : changement réussi puis retour à l’ancien avant tout appel : aucune ligne', async () => {
+    const t = ios({ ready: true, queue: true })
+    t.manager.select('c1', 'U2')
+    expect(await t.boot?.select('c1', 'U2')).toBe(true)
+    await (
+      await t.boot?.start('c1', 'U1', 'panel')
+    )?.done
+    expect(await t.boot?.select('c1', 'U2')).toBe(true)
+    expect((await t.call('ios_devices')).text).not.toContain('The user')
   })
 })

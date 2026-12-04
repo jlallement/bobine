@@ -2891,6 +2891,8 @@ export type FrResources = {
     readonly startOther: 'Démarrer un autre appareil'
     readonly stopDevice: 'Arrêter « {{name}} »'
     readonly dismiss: 'Masquer'
+    readonly selectFailed: '« {{name}} » ne répond plus. Choisissez un autre appareil.'
+    readonly stopFailed: '« {{name}} » ne s’est pas arrêté. Réessayez depuis ce menu.'
     readonly seenFor: 'En démarrage depuis au moins {{duration}}.'
     readonly other: 'Choisir un autre appareil'
     readonly unresponsive: '« {{name}} » ne répond pas'

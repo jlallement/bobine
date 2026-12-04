@@ -415,6 +415,16 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
         await ui.ready()
         await startTab(ui, 'simulator', `!!${ui.$('device-name')}`)
         const name = ui.$('device-name')
+        /** Focus après un geste du menu : où il doit être, jamais dans la saisie (I5, C30). */
+        const focusAt = (selector) =>
+          ui.ev(
+            `(() => { const a = document.activeElement; return { ok: a === ${selector}, where: (a?.dataset?.testid || a?.tagName || '').toString() } })()`
+          )
+        const focusCheck = async (selector, label) => {
+          await ui.waitFor(`document.activeElement === ${selector}`, 3000).catch(() => {})
+          const f = await focusAt(selector)
+          check(f.ok, `${label} (focus : ${f.where})`)
+        }
         // Aucun appareil choisi : le premier démarré (règle de `device()`, par nom) : « iPhone 16e ».
         check(
           (await ui.ev(`${name}.innerText.trim()`)) === 'iPhone 16e' &&
@@ -443,8 +453,39 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
           !calls().slice(beforeChoice).includes('simctl boot U2'),
           'choisi dans « Démarrés » : il devient celui de la conversation, sans redémarrer'
         )
+        await focusCheck(name, 'choisi dans « Démarrés » : le focus revient au nom')
+        check(
+          await ui.ev(
+            `!!document.querySelector('[data-testid=simulator-zoom-level]')?.getBoundingClientRect().width`
+          ),
+          'largeur par défaut : le niveau de zoom reste affiché'
+        )
         await ui.shot('324-en-marche')
         await proofs(ui, '324-en-marche', { root: '.simulator-bar' })
+        // 280 px : le nom entier, le niveau de zoom et « 1:1 » partent d'abord (C25, revue M5) ;
+        // le menu ouvert tient dans la fenêtre.
+        await resizePanel(ui, 280)
+        const bar280 = await ui.ev(`(() => {
+          const n = ${name}.querySelector('.simulator-name')
+          const shown = (s) => { const e = document.querySelector(s); return !!e && e.getBoundingClientRect().width > 0 }
+          return { whole: n.scrollWidth <= n.clientWidth, level: shown('[data-testid=simulator-zoom-level]'), actual: shown('[data-testid=simulator-zoom-actual]'), fit: shown('[data-testid=simulator-zoom-fit]') }
+        })()`)
+        check(
+          bar280.whole && !bar280.level && !bar280.actual && bar280.fit,
+          `280 px : le nom entier, niveau et « 1:1 » masqués, « ajuster » gardé (${JSON.stringify(bar280)})`
+        )
+        await ui.click(name)
+        await ui.waitFor(`!!${ui.$('device-name-running-U2')}`)
+        check(
+          await ui.ev(
+            `(() => { const r = ${ui.$('device-name-menu')}.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight })()`
+          ),
+          '280 px : le menu du nom tient dans la fenêtre'
+        )
+        await ui.shot('324-en-marche-menu-p280')
+        await ui.key('Escape')
+        await ui.waitFor(`!${ui.$('device-name-menu')}`)
+        await resizePanel(ui, 320)
         await ui.click(name)
         await ui.waitFor(`!!${ui.$('device-name-running-U2')}`)
         await ui.click(ui.$('device-name-start-other'))
@@ -457,7 +498,10 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
         await ui.shot('324-en-marche-sous-menu')
         await ui.key('Escape')
         await ui.waitFor(`!!${ui.$('device-name-start-other')}`)
-        check(true, 'Échap revient au menu')
+        check(
+          await ui.ev(`${ui.$('device-name-menu')}.contains(document.activeElement)`),
+          'Échap revient au menu, le focus dans le menu'
+        )
         // Un autre appareil qui n'a pas démarré : retour à l'ancien, bandeau (C26).
         flag('echec', true)
         await ui.click(ui.$('device-name-start-other'))
@@ -472,6 +516,8 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
             (await ui.ev(`${ui.$('device-other-failed')}.getAttribute('role')`)) === null,
           'autre appareil en échec : retour à l’ancien, bandeau « n’a pas démarré » (sans rôle alert)'
         )
+        // B1 (revue 324-4) : le focus revient au nom de l'ancien appareil, jamais dans la saisie.
+        await focusCheck(name, 'autre appareil en échec : le focus revient au nom')
         await ui.shot('324-autre-echec')
         await proofs(ui, '324-autre-echec', { widths: false })
         await ui.click(ui.$('device-other-dismiss'))
@@ -490,6 +536,11 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
             calls().includes('simctl shutdown U2') &&
             (await ui.ev(`document.activeElement === ${ui.$('device-start-button')}`)),
           'arrêté depuis le menu : « est arrêté », focus sur « Démarrer »'
+        )
+        check(
+          (await ui.ev(flat(`${ui.$('device-start-announce')}.textContent`))) ===
+            T('deviceStart.announce.stopped', { name: 'iPhone 17 Pro' }),
+          'arrêté depuis le menu : annoncé (C31)'
         )
         await ui.shot('324-apres-arreter-menu')
       },

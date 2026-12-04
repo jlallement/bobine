@@ -2815,6 +2815,8 @@
     "startOther": "Start another device",
     "stopDevice": "Stop “{{name}}”",
     "dismiss": "Dismiss",
+    "selectFailed": "“{{name}}” isn’t responding. Choose another device.",
+    "stopFailed": "“{{name}}” didn’t stop. Try again from this menu.",
     "seenFor": "Starting for at least {{duration}}.",
     "other": "Choose another device",
     "unresponsive": "“{{name}}” isn’t responding",
