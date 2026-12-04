@@ -255,7 +255,9 @@ jobs:
         shell: bash
     env:
       # Scripts de package.json (`pree2e` : ./scripts/check-electron) par bash, pas par `cmd`.
-      npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
+      # Préfixe `pnpm_config_` : pnpm 12 ne lit plus `npm_config_script_shell` (`pnpm config get
+      # script-shell` le voit `undefined`), et `pree2e` partait par `cmd` (« '.' is not recognized »).
+      pnpm_config_script_shell: C:\Program Files\Git\bin\bash.exe
     steps:
       - name: Suites demandées
         run: |
