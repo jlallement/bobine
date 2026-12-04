@@ -9,7 +9,7 @@ import type { SimDevice } from '@shared/simulator'
 import type { Run } from './run'
 import { t } from 'i18next'
 import { delay } from '../delay.ts'
-import { boundedOutput } from '../device-boot-queue'
+import { boundedOutput } from '../bounded-output.ts'
 
 const BOOT_POLL_MS = 1000
 

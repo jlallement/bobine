@@ -5,6 +5,7 @@
  * elle dit quelles conversations sont concernées (`changed`), le gestionnaire relit leur état.
  */
 import { BOOT_TIMEOUT_MS, type BootOrigin, type DeviceBoot } from '@shared/device-boot'
+import { boundedOutput } from './bounded-output.ts'
 
 export interface BootRequester {
   conversationId: string
@@ -342,16 +343,7 @@ export function asFailure(error: unknown): BootFailure {
   return new BootFailure(text, { said: lastUsefulLine(text), detail: boundedOutput(text) })
 }
 
-/** Plus grande sortie gardée pour « Détails » (revue 324-inc3, m1). */
-const OUTPUT_MAX = 64 * 1024
-
-/** Sortie d'outil bornée : au-delà de 64 Kio, la fin, depuis un début de ligne, après « … ». */
-export function boundedOutput(text: string, max = OUTPUT_MAX): string {
-  if (text.length <= max) return text
-  const tail = text.slice(-max)
-  const start = tail.indexOf('\n')
-  return `…\n${start >= 0 && start < tail.length - 1 ? tail.slice(start + 1) : tail}`
-}
+export { boundedOutput } from './bounded-output.ts'
 
 /** Dernière ligne non vide d'une sortie (sans les lignes « INFO » de l'émulateur). */
 export function lastUsefulLine(output: string): string {
