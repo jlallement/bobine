@@ -4681,6 +4681,8 @@ export type FrResources = {
     }
     readonly choose: {
       readonly files: 'Fichiers à committer'
+      readonly from: '← {{name}}'
+      readonly fromHint: 'Renommé, ancien nom : {{path}}'
       readonly total_one: '{{count}} fichier'
       readonly total_many: '{{count}} fichiers'
       readonly total_other: '{{count}} fichiers'

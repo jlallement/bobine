@@ -131,7 +131,7 @@ export function CommitChooser({
                 <li
                   key={file.path}
                   className={on ? 'on' : undefined}
-                  title={file.path}
+                  title={file.from ? `${file.from} → ${file.path}` : file.path}
                   data-testid={`${testid}-file`}
                   data-path={file.path}
                 >
@@ -146,6 +146,16 @@ export function CommitChooser({
                   <span className="changes-name">{name}</span>
                   {/* Coupé au milieu, comme la vue Git (troisième revue de la fiche 312, R4). */}
                   <MiddleCut className="changes-dir" text={dir} testid={`${testid}-dir`} />
+                  {file.from && (
+                    // Renommage : l'ancien nom, entier au survol (fiche 325).
+                    <span
+                      className="commit-chooser-from"
+                      title={t('worktreeCycle.choose.fromHint', { path: file.from })}
+                      data-testid={`${testid}-from`}
+                    >
+                      {t('worktreeCycle.choose.from', { name: renamedFromLabel(file.from, dir) })}
+                    </span>
+                  )}
                   {looksSecret(file.path) && (
                     <span
                       className="commit-chooser-tag"
@@ -185,4 +195,10 @@ export function CommitChooser({
       {guard.stop(busy)}
     </>
   )
+}
+
+/** L'ancien nom d'un renommage : son nom seul s'il était dans le même dossier, son chemin sinon. */
+function renamedFromLabel(from: string, dir: string): string {
+  const old = splitPath(from)
+  return old.dir === dir ? old.name : from
 }

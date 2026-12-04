@@ -309,6 +309,24 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(await cycle.mainDirty(target)).toMatchObject({ root, base: 'main' })
   })
 
+  it('renommage indexé du dossier principal : refusé, listé avec son ancien nom, rien ne bouge (fiche 325)', async () => {
+    const { root, target, cycle } = await setup()
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    git(root, 'mv', 'README.md', 'LISEZMOI.md')
+    const status = git(root, 'status', '--porcelain=v1', '-uall')
+    const main = git(root, 'rev-parse', 'main')
+    expect(await cycle.merge(target)).toEqual({
+      status: 'main-dirty',
+      root,
+      base: 'main',
+      files: [{ path: 'LISEZMOI.md', status: 'renamed', from: 'README.md' }]
+    })
+    // Aussi protecteur qu'avant : rien de fusionné, le renommage toujours indexé.
+    expect(git(root, 'rev-parse', 'main')).toBe(main)
+    expect(git(root, 'status', '--porcelain=v1', '-uall')).toBe(status)
+  })
+
   it('base pas extraite dans le dépôt principal : son arbre ne compte pas (fiche 123)', async () => {
     const { root, target, cycle } = await setup()
     git(root, 'switch', '-q', '-c', 'autre')

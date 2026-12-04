@@ -319,6 +319,11 @@ export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
 export interface CommitFile {
   path: string
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
+  /**
+   * Ancien chemin d'un renommage (fiche 325), pour l'affichage seulement : le commit le reprend de
+   * git (`renamedFrom`), jamais de ce champ.
+   */
+  from?: string
 }
 
 const DOC_FILE = /(^|\/)(docs?|doc)\/|\.(md|mdx|markdown|txt|rst|adoc)$/i

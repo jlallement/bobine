@@ -75,6 +75,17 @@
   font-weight: 500;
 }
 
+/* Ancien nom d'un renommage (fiche 325) : discret, coupé avant le nom et le dossier. */
+.commit-chooser-from {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .commit-chooser-tag {
   flex-shrink: 0;
   margin-left: auto;

@@ -563,7 +563,9 @@ export class WorktreeCycle {
     if (status.code !== 0) throw new Error(gitError(status.stderr) || t('git.statusFailed'))
     const all = parseStatus(status.stdout.toString('utf8')).map((entry) => ({
       path: entry.path,
-      status: statusOf(entry)
+      status: statusOf(entry),
+      // Fiche 325 : l'ancien nom d'un renommage, montré dans le refus et dans « Committer d'abord ».
+      ...(entry.from ? { from: entry.from } : {})
     }))
     // Recette 1.4 de la 316 : des fichiers non suivis que la fusion n'écrit pas ne la refusent
     // pas ; refusée pour autre chose, elle les liste tous (« Committer d'abord » peut les prendre).

@@ -4659,6 +4659,8 @@
     },
     "choose": {
       "files": "Files to commit",
+      "from": "← {{name}}",
+      "fromHint": "Renamed, old name: {{path}}",
       "total_one": "{{count}} file",
       "total_other": "{{count}} files",
       "allChecked_one": "checked",

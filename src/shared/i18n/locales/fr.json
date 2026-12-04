@@ -4856,6 +4856,8 @@
     },
     "choose": {
       "files": "Fichiers à committer",
+      "from": "← {{name}}",
+      "fromHint": "Renommé, ancien nom : {{path}}",
       "total_one": "{{count}} fichier",
       "total_many": "{{count}} fichiers",
       "total_other": "{{count}} fichiers",

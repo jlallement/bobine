@@ -63,7 +63,8 @@ export function MainDirtyCard({
         >
           {dirty.files.slice(0, MAX_SHOWN).map((file) => (
             <li key={file.path} data-testid="main-dirty-file">
-              {file.path}
+              {/* Un renommage garde son ancien nom (fiche 325), comme la vue Git. */}
+              {file.from ? `${file.from} → ${file.path}` : file.path}
             </li>
           ))}
           {more > 0 && (
