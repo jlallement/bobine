@@ -309,6 +309,22 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(await cycle.mainDirty(target)).toMatchObject({ root, base: 'main' })
   })
 
+  it('bandeau du dossier d’origine relu, même compte que le refus, sans écrire l’index (fiche 325)', async () => {
+    const { root, target, cycle } = await setup()
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    expect(await cycle.info(target)).toMatchObject({ dirtyAtStart: 0, originDirty: 0 })
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nbrouillon\n')
+    writeFileSync(join(root, 'carnet.json'), '[]\n')
+    writeFileSync(join(root, 'a.txt'), 'le mien\n')
+    const index = readFileSync(join(root, '.git', 'index'))
+    const info = await cycle.info(target)
+    // L'instantané de la création reste (le fil) ; le bandeau dit ce qui est là maintenant.
+    expect(info).toMatchObject({ dirtyAtStart: 0, originDirty: 3 })
+    expect((await cycle.mainDirty(target))?.files).toHaveLength(3)
+    expect(readFileSync(join(root, '.git', 'index')).equals(index)).toBe(true)
+  })
+
   it('renommage indexé du dossier principal : refusé, listé avec son ancien nom, rien ne bouge (fiche 325)', async () => {
     const { root, target, cycle } = await setup()
     write(target, 'a.txt', 'a\n')

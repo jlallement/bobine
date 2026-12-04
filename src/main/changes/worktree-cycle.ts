@@ -34,7 +34,7 @@ import {
   type RemoteInfo,
   type ResolvedForge
 } from './forge-resolver'
-import { concludeMerge, insideWorkspace, onDisk, parseStatus, statusOf } from './git'
+import { concludeMerge, insideWorkspace, onDisk, parseStatus } from './git'
 import { isDirectory } from '../agent/process-utils'
 import { gitError, gitErrorLine } from './git-errors'
 import type { WorktreeInfo } from './worktrees'
@@ -49,6 +49,7 @@ import {
   type GitIn
 } from './conflict-sides'
 import { stashForMerge, stashKeptText, stashRestore, type StashHandle } from './main-stash'
+import { countOriginDirty, originFiles } from './origin-status'
 import { lineCounts } from './git-text'
 import { repoQueue, type QueueLabel } from './repo-queue'
 import { attached, checkout, detachedCount, detachedStart } from './branch-checkout'
@@ -327,6 +328,8 @@ export class WorktreeCycle {
     const unpushed = pushed.code === 0 ? Number(text(pushed.stdout)) : NaN
     // Une seule lecture du dépôt distant par relève (seconde relecture, point 6).
     const remote = await this.remoteInfo(target, base)
+    // Le bandeau « du dossier d'origine » relu à chaque vue, pas l'instantané de la création (325).
+    const originDirty = await countOriginDirty(this.gitIn(worktree.root, target.id))
     const merging = (await this.isMerging(worktree.path))
       ? await this.mergingView(target)
       : undefined
@@ -348,6 +351,7 @@ export class WorktreeCycle {
       ...(worktree.baseDate ? { baseDate: worktree.baseDate } : {}),
       ...(worktree.baseSubject ? { baseSubject: worktree.baseSubject } : {}),
       ...(worktree.dirtyAtStart !== undefined ? { dirtyAtStart: worktree.dirtyAtStart } : {}),
+      ...(originDirty !== undefined ? { originDirty } : {}),
       dirty,
       ahead,
       behind,
@@ -558,15 +562,8 @@ export class WorktreeCycle {
     const { root } = target.worktree
     const base = await this.baseBranch(target)
     if (!(await this.baseInRoot(target, base))) return undefined
-    const args = ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '-uall']
-    const status = await this.gitRun(root, args, target.id)
-    if (status.code !== 0) throw new Error(gitError(status.stderr) || t('git.statusFailed'))
-    const all = parseStatus(status.stdout.toString('utf8')).map((entry) => ({
-      path: entry.path,
-      status: statusOf(entry),
-      // Fiche 325 : l'ancien nom d'un renommage, montré dans le refus et dans « Committer d'abord ».
-      ...(entry.from ? { from: entry.from } : {})
-    }))
+    // Fiche 325 : lu comme le bandeau, renommages avec leur ancien nom (`origin-status.ts`).
+    const all = await originFiles(this.gitIn(root, target.id))
     // Recette 1.4 de la 316 : des fichiers non suivis que la fusion n'écrit pas ne la refusent
     // pas ; refusée pour autre chose, elle les liste tous (« Committer d'abord » peut les prendre).
     const written = await writtenByMerge(this.gitIn(root, target.id), target.worktree.branch)
