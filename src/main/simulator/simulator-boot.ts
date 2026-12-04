@@ -14,6 +14,7 @@ import {
   type BootResult
 } from '../device-boot-queue'
 import type { Run } from './run'
+import { SimctlError } from './simctl'
 import type { SimulatorManager } from './simulator-manager'
 import { selectXcodeCommand, xcodePresence, xcodeState, type XcodeSearch } from './xcode-presence'
 
@@ -90,7 +91,13 @@ export class SimulatorBoot {
         this.options.manager.simctl.runtimes()
       ])
     } catch (error) {
-      const text = error instanceof Error ? error.message : String(error)
+      // Toute la sortie de `simctl` : sa dernière ligne utile dit souvent la vraie raison (C19).
+      const text =
+        error instanceof SimctlError && error.stderr.trim()
+          ? error.stderr.trim()
+          : error instanceof Error
+            ? error.message
+            : String(error)
       return {
         tools: 'error',
         devices: [],

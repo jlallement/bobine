@@ -155,11 +155,14 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     ).toBe('no-simulator')
   })
 
-  it('`simctl list` en erreur : état « error » avec la dernière ligne et la sortie', async () => {
-    const { boot } = setup({ listFails: 'xcrun: error: unable to find utility "simctl"\nfin' })
+  it('`simctl list` en erreur : état « error » avec la dernière ligne utile et toute la sortie', async () => {
+    const stderr =
+      'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=2):\nUnable to locate device set.'
+    const { boot } = setup({ listFails: stderr })
     expect(await boot.catalog('c1')).toMatchObject({
       tools: 'error',
-      said: expect.stringContaining('fin')
+      said: 'Unable to locate device set.',
+      detail: expect.stringContaining('code=2):\nUnable to locate device set.')
     })
   })
 

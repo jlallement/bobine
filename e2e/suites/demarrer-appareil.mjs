@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FEATURES, L, root, check, withApp } from '../lib.mjs'
+import { demarrerAppareilEtats } from './demarrer-appareil-etats.mjs'
 
 /**
  * Démarrer un appareil depuis le panneau (fiche 324), sans vrai simulateur ni émulateur : un faux
@@ -26,11 +27,24 @@ export async function demarrerAppareilSuite(scheme) {
     writeFileSync(join(bin, name), script)
     chmodSync(join(bin, name), 0o755)
   }
-  program('xcode-select', `#!/bin/sh\necho '${developer}'\n`)
+  // Le fichier `developer`, s'il existe, remplace le chemin choisi (incrément 3 : Xcode pas choisi).
+  program('xcode-select', `#!/bin/sh\ncat '${bin}/developer' 2>/dev/null || echo '${developer}'\n`)
   program(
     'xcrun',
     `#!/bin/sh
 echo "xcrun $*" >> '${log}'
+# Incrément 3 : \`simctl-ko\` fait répondre une erreur à toute liste, \`echec\` fait échouer \`boot\`.
+if [ -f '${bin}/simctl-ko' ] && [ "$2" = list ]; then
+  echo 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=2):' >&2
+  echo 'Unable to locate device set.' >&2
+  exit 1
+fi
+if [ -f '${bin}/echec' ] && [ "$2" = boot ]; then
+  echo 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):' >&2
+  echo 'Unable to boot the Simulator.' >&2
+  echo 'launchd failed to respond.' >&2
+  exit 1
+fi
 case "$2" in
   list)
     if [ "$3" = runtimes ]; then
@@ -55,14 +69,15 @@ exit 0
       return ''
     }
   }
-  const startTab = async (ui, tab) => {
+  /** Ouvre l'onglet par le menu « + » ; `ready` : ce qu'on attend (par défaut « Démarrer »). */
+  const startTab = async (ui, tab, ready) => {
     await ui.send('/scenario echo Bonjour')
     await ui.ready()
     if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
     await ui.click(ui.$('panel-more'))
     await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
     await ui.click(`${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=${tab}]')`)
-    await ui.waitFor(`!!${ui.$('device-start-button')}`, 10_000)
+    await ui.waitFor(ready ?? `!!${ui.$('device-start-button')}`, 10_000)
     // Ni infobulle ni anneau du « + » sur les captures : souris sur la conversation, focus rendu.
     await ui.hover({ x: 700, y: 600 })
     await ui.ev(`document.activeElement?.blur(), true`)
@@ -410,6 +425,8 @@ exit 0
         ANDROID_AVD_HOME: avdHome
       }
     )
+    // Incrément 3 : délai, échecs, outils absents.
+    await demarrerAppareilEtats(scheme, { bin, workspace, startTab, flat, program })
   } finally {
     rmSync(workspace, { recursive: true, force: true })
     rmSync(bin, { recursive: true, force: true })
