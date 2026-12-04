@@ -453,7 +453,15 @@ export function failureReport(
     const more = controls.length > 1 ? ` (+ ${controls.length - 1} autre(s))` : ''
     return `::error title=${title}::${escapeData(first + more)}`
   })
-  const cell = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ')
+  // Une cellule sur une ligne, sans HTML : `|` échappé, fins de ligne (`\r` compris, une fin de
+  // ligne pour CommonMark) en espaces, `&`, `<` et `>` en entités.
+  const cell = (text: string) =>
+    text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('|', '\\|')
+      .replace(/\r\n|\r|\n/g, ' ')
   const summary = [
     `### e2e en échec (${context}) : ${failed.length} tâche(s)`,
     '',

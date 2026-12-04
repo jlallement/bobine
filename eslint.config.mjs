@@ -56,20 +56,57 @@ const NO_FIXED_TEST_PAUSE = {
 }
 
 /**
- * Pas de borne en temps écoulé dans un test (chasse 1.4, fiabilité des essais) :
+ * Pas de borne en temps écoulé dans un test (chasse 1.4, fiabilité des essais, fiche 326) :
  * `expect(Date.now() - début).toBeLessThan(n)` s'étire avec la charge de la machine (verify en
  * parallèle, coureurs de 2 à 4 cœurs, Windows) et rougit sans défaut. Prouver autrement : temps
  * processeur (`cpuTime` de `src/shared/linear-time.testing.ts`, même seuil), horloges simulées
  * (`vi.useFakeTimers`, réglé au délai exact), ou le mécanisme lui-même (message du délai,
- * `reason: 'timeout'`, nombre d'appels, processus mort, ordre des évènements). Ne vise que la forme
- * directe ; une durée rangée dans une variable n'est pas vue.
+ * `reason: 'timeout'`, nombre d'appels, processus mort, ordre des évènements). Formes vues
+ * (`expect` ou `expect.soft`, `Date.now()` ou `performance.now()`) : borne haute directe,
+ * `.not.toBeGreaterThan`, forme inversée (`expect(n).toBeGreaterThan(Date.now() - t0)`), booléen
+ * (`expect(Date.now() - t0 < n).toBe(true)`), arrondi (`Math.round(…)`). Les bornes basses restent
+ * permises. Une durée rangée dans une variable n'est pas vue.
  */
-const ELAPSED = (fn) =>
-  `CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.type='BinaryExpression'][callee.object.arguments.0.operator='-'][callee.object.arguments.0.left.callee.object.name='${fn}'][callee.object.arguments.0.left.callee.property.name='now']`
+const elapsedAt = (path) =>
+  `[${path}.type='BinaryExpression'][${path}.operator='-'][${path}.left.callee.object.name=/^(Date|performance)$/][${path}.left.callee.property.name='now']`
+/** Une durée écoulée à `path`, telle quelle ou arrondie (`Math.round`, `Math.floor`…). */
+const durationsAt = (path) => [
+  elapsedAt(path),
+  `[${path}.callee.object.name='Math']${elapsedAt(`${path}.arguments.0`)}`
+]
+/** `expect(…)` ou `expect.soft(…)` à `path`. */
+const expectAt = (path) => [
+  `[${path}.callee.name='expect']`,
+  `[${path}.callee.object.name='expect'][${path}.callee.property.name='soft']`
+]
+const UPPER = '/^toBeLessThan(OrEqual)?$/'
+const LOWER = '/^toBeGreaterThan(OrEqual)?$/'
+const WALL_CLOCK_SELECTORS = expectAt('callee.object').flatMap((exp) => [
+  // expect(durée).toBeLessThan(n)
+  ...durationsAt('callee.object.arguments.0').map(
+    (d) => `CallExpression[callee.property.name=${UPPER}]${exp}${d}`
+  ),
+  // expect(n).toBeGreaterThan(durée)
+  ...durationsAt('arguments.0').map(
+    (d) => `CallExpression[callee.property.name=${LOWER}]${exp}${d}`
+  ),
+  // expect(durée < n).toBe(true) / .toBeTruthy()
+  ...durationsAt('callee.object.arguments.0.left').map(
+    (d) =>
+      `CallExpression[callee.property.name=/^(toBe|toBeTruthy|toEqual)$/]${exp}[callee.object.arguments.0.operator=/^<=?$/]${d}`
+  ),
+  // expect(durée).not.toBeGreaterThan(n)
+  ...expectAt('callee.object.object').flatMap((negated) =>
+    durationsAt('callee.object.object.arguments.0').map(
+      (d) =>
+        `CallExpression[callee.property.name=${LOWER}][callee.object.property.name='not']${negated}${d}`
+    )
+  )
+])
 const NO_WALL_CLOCK_BOUND = {
-  selector: `${ELAPSED('Date')}, ${ELAPSED('performance')}`,
+  selector: [...new Set(WALL_CLOCK_SELECTORS)].join(', '),
   message:
-    'Borne en temps écoulé dans un test : elle s’étire sous la charge. Prouver par le temps processeur (cpuTime de src/shared/linear-time.testing.ts, même seuil), des horloges simulées (vi.useFakeTimers) ou le mécanisme lui-même (message du délai, nombre d’appels, processus mort, ordre des évènements) — chasse 1.4, fiabilité des essais.'
+    'Borne en temps écoulé dans un test : elle s’étire sous la charge. Prouver par le temps processeur (cpuTime de src/shared/linear-time.testing.ts, même seuil), des horloges simulées (vi.useFakeTimers) ou le mécanisme lui-même (message du délai, nombre d’appels, processus mort, ordre des évènements) — chasse 1.4, fiabilité des essais, fiche 326.'
 }
 
 export default tseslint.config(

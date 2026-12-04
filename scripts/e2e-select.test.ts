@@ -539,6 +539,14 @@ describe('failureReport (chasse 1.4 : rouges d’un job non bloquant visibles)',
     ])
   })
 
+  it('résumé : une ligne par tâche, même avec \\r, \\n ou du HTML dans un contrôle', () => {
+    const { summary } = failureReport(
+      [{ label: 'a', controls: ['un\r\ndeux\rtrois <b>gras</b> & co'] }],
+      { platform: 'linux', lang: 'fr' }
+    )
+    expect(summary.split('\n')[4]).toBe('| a | un deux trois &lt;b&gt;gras&lt;/b&gt; &amp; co |')
+  })
+
   it('échappe les données d’une commande de workflow', () => {
     const [line] = failureReport([{ label: 'a', controls: ['50 % fait\nsuite'] }], {
       platform: 'linux',

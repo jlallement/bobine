@@ -443,22 +443,18 @@ async function dialogAndZoom(ui, main, id, state, until, label) {
 }
 
 /**
- * Boîte de la page ouverte, puis page plantée et rechargée (revue du second passage, point 2) :
- * Chromium n'envoie jamais `javascriptDialogClosed` ; la boîte est oubliée, et un réglage suivant
- * est pris par la page. Sans la correction, la page ne prenait plus aucun réglage (ni outil de
- * l'agent, défaut déjà présent en 1.2).
- */
-/**
  * Sonde (chasse 1.4, fiche 326) : un rendu planté est-il signalé sur cette machine ? Une fenêtre
  * jetable, cachée, sans boîte, est plantée ; le plantage doit arriver (`render-process-gone`) en
  * 5 s au plus. Sur le runner Linux de GitHub, il ne l'est pas : le rendu écrit « Crashing because
  * hung » et reste vivant, `isCrashed()` faux (vert dans `pnpm e2e:linux`, sur 1.4 comme sur `main`,
- * même limité à 2 processeurs). Rendu : durée en ms, ou `null`.
+ * même limité à 2 processeurs). Rendu : durée en ms, ou `null`. Sa propre partition lui donne un
+ * processus de rendu à elle : la planter ne touche aucune autre page.
  */
 async function crashReported(main) {
   return main.evaluate(`(async () => {
     const { BrowserWindow } = require('electron')
-    const probe = new BrowserWindow({ show: false })
+    // Partition à elle : un processus de rendu à elle seule, jamais partagé avec une autre page.
+    const probe = new BrowserWindow({ show: false, webPreferences: { partition: 'sonde-plantage-' + Date.now() } })
     try {
       await probe.loadURL('data:text/html,sonde')
       const started = Date.now()
@@ -471,6 +467,12 @@ async function crashReported(main) {
   })()`)
 }
 
+/**
+ * Boîte de la page ouverte, puis page plantée et rechargée (revue du second passage, point 2) :
+ * Chromium n'envoie jamais `javascriptDialogClosed` ; la boîte est oubliée, et un réglage suivant
+ * est pris par la page. Sans la correction, la page ne prenait plus aucun réglage (ni outil de
+ * l'agent, défaut déjà présent en 1.2).
+ */
 async function crashWithDialog(ui, main, id, state, measure, until) {
   // Plantage non signalé sur cette machine : les contrôles du plantage ne disent rien de l'app.
   // Un échec nommé, jamais un vert ; la page de l'onglet n'est pas touchée, la suite repart d'elle.
