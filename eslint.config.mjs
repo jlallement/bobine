@@ -55,6 +55,23 @@ const NO_FIXED_TEST_PAUSE = {
     'Pause fixe ≥ 100 ms dans un test : attendre l’évènement (eventLog().until, promesse résolue par emit), vi.waitFor ou horloges simulées ; sinon justifier par « // eslint-disable-next-line no-restricted-syntax -- raison » (fiche 250).'
 }
 
+/**
+ * Pas de borne en temps écoulé dans un test (chasse 1.4, fiabilité des essais) :
+ * `expect(Date.now() - début).toBeLessThan(n)` s'étire avec la charge de la machine (verify en
+ * parallèle, coureurs de 2 à 4 cœurs, Windows) et rougit sans défaut. Prouver autrement : temps
+ * processeur (`cpuTime` de `src/shared/linear-time.testing.ts`, même seuil), horloges simulées
+ * (`vi.useFakeTimers`, réglé au délai exact), ou le mécanisme lui-même (message du délai,
+ * `reason: 'timeout'`, nombre d'appels, processus mort, ordre des évènements). Ne vise que la forme
+ * directe ; une durée rangée dans une variable n'est pas vue.
+ */
+const ELAPSED = (fn) =>
+  `CallExpression[callee.property.name=/^toBeLessThan(OrEqual)?$/][callee.object.callee.name='expect'][callee.object.arguments.0.type='BinaryExpression'][callee.object.arguments.0.operator='-'][callee.object.arguments.0.left.callee.object.name='${fn}'][callee.object.arguments.0.left.callee.property.name='now']`
+const NO_WALL_CLOCK_BOUND = {
+  selector: `${ELAPSED('Date')}, ${ELAPSED('performance')}`,
+  message:
+    'Borne en temps écoulé dans un test : elle s’étire sous la charge. Prouver par le temps processeur (cpuTime de src/shared/linear-time.testing.ts, même seuil), des horloges simulées (vi.useFakeTimers) ou le mécanisme lui-même (message du délai, nombre d’appels, processus mort, ordre des évènements) — chasse 1.4, fiabilité des essais.'
+}
+
 export default tseslint.config(
   // `.claude/worktrees/` : worktrees des sessions parallèles, chacun vérifié chez lui ;
   // `.worktrees/` : worktrees de conversations créés ici (essai réel, fuite d'un test).
@@ -183,10 +200,11 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', NO_PROFILE_ID_TEST, NO_AGENT_LITERAL] }
   },
   {
-    // Tests : pas de pause fixe sans raison (fiche 250). Aucun autre bloc ne pose
+    // Tests : pas de pause fixe sans raison (fiche 250), pas de borne en temps écoulé (chasse 1.4).
+    // Aucun autre bloc ne pose
     // `no-restricted-syntax` sur les tests (ils en sont tous exclus), rien n'est donc écrasé.
     files: ['**/*.test.{ts,tsx,mts,mjs}'],
-    rules: { 'no-restricted-syntax': ['error', NO_FIXED_TEST_PAUSE] }
+    rules: { 'no-restricted-syntax': ['error', NO_FIXED_TEST_PAUSE, NO_WALL_CLOCK_BOUND] }
   },
   {
     // Garde-fous contre les objets-dieux (fiche 089) : seuils posés sur la mesure de fin du
