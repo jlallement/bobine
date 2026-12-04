@@ -76,11 +76,15 @@ export function DeviceStarter({
       if (document.visibilityState === 'visible') loadCatalog()
     }
     document.addEventListener('visibilitychange', onVisible)
+    // Retour sur la fenêtre (depuis Xcode ou Android Studio) : ce qui y a été installé ou créé
+    // apparaît sans autre geste (C17, C22).
+    window.addEventListener('focus', loadCatalog)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refresh()
     }, REFRESH_MS)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', loadCatalog)
       window.clearInterval(timer)
     }
   }, [kind, conversationId, loadCatalog, refresh])

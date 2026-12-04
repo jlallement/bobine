@@ -319,6 +319,26 @@ describe('délai, échec, outils absents (fiche 324, incrément 3)', () => {
     expect(t.simulator.waitMore).toHaveBeenCalledWith('U2')
   })
 
+  it('toujours pas prêt depuis moins d’une minute (délai d’essai) : pas de phrase fausse (I8)', async () => {
+    main({
+      state: { ...EMPTY, boot: booting({ status: 'timeout', startedAt: Date.now() - 2500 }) }
+    })
+    show()
+    await screen.findByTestId('device-start-wait-more')
+    expect(text()).not.toContain('Démarrage en cours depuis')
+  })
+
+  it('retour sur la fenêtre (depuis Xcode) : le catalogue est relu (C17, C22)', async () => {
+    const t = main({ catalog: tools({ tools: 'no-xcode', canOpenIde: false }) })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas installé'))
+    const before = t.simulator.catalog.mock.calls.length
+    t.setCatalog(tools({ tools: 'xcode-not-selected', selectCommand: 'x' }))
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas sélectionné'))
+    expect(t.simulator.catalog.mock.calls.length).toBe(before + 1)
+  })
+
   it('toujours pas prêt, arrêt impossible ou interdit : pas de bouton « Arrêter » (C12, C32)', async () => {
     main({ state: { ...EMPTY, boot: booting({ status: 'timeout', canStop: false }) } })
     show()

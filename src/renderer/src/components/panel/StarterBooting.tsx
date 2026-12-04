@@ -76,14 +76,15 @@ export function StarterTimeout({
 }) {
   const { t } = useTranslation()
   const elapsed = useElapsed(boot.startedAt)
-  const minutes = Math.max(1, Math.floor((elapsed ?? 0) / 60_000))
+  // Minutes entières écoulées ; moins d'une (délai raccourci des essais) : pas de phrase (I8).
+  const minutes = Math.floor((elapsed ?? 0) / 60_000)
   return (
     <div className="side-panel-empty device-start ds-neutral" data-view="timeout">
       <Hourglass size={18} />
       <b className="side-panel-empty-title" tabIndex={-1}>
         {t('deviceStart.notReady', { name: boot.name })}
       </b>
-      {boot.startedAt !== undefined && <p>{t('deviceStart.notReadyText', { count: minutes })}</p>}
+      {minutes >= 1 && <p>{t('deviceStart.notReadyText', { count: minutes })}</p>}
       <div className="ds-actions">
         <button
           type="button"
