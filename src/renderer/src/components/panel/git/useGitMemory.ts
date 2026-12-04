@@ -47,11 +47,19 @@ export function useSeen(
     absorb = true
   }
   const markSeen = (paths: readonly string[]) => setSeen((before) => new Set([...before, ...paths]))
+  // Les chemins de la liste précédente : un conflit qui y était déjà (« apparu ») le reste (revue
+  // A m2, revue B m5) ; ajusté pendant le rendu, comme le reste.
+  const paths = files.map((f) => f.path).join('\n')
+  const [shown, setShown] = useState(paths)
+  // Jusqu'à la mise à jour ci-dessous, `shown` est encore la liste du rendu d'avant.
+  const before = new Set(shown.split('\n'))
+  if (shown !== paths) setShown(paths)
   // Ajusté pendant le rendu (pas dans un effet), seulement s'il manque quelque chose.
-  // Fiche 325 (recette 1.4, r3) : un fichier en conflit vient d'une fusion, geste de l'app et pas un
-  // ajout pendant la relecture ; il est vu dès qu'il est listé, et le reste une fois résolu.
+  // Fiche 325 (recette 1.4, r3) : un fichier en conflit **arrivé avec la fusion** (geste de l'app,
+  // pas un ajout pendant la relecture) est vu dès qu'il est listé, et le reste une fois résolu.
+  const fromMerge = (f: GitFileChange) => !!f.conflict && !held.has(f.path) && !before.has(f.path)
   const owned = files.filter(
-    (f) => !seen.has(f.path) && ((absorb && !held.has(f.path)) || f.conflict)
+    (f) => !seen.has(f.path) && ((absorb && !held.has(f.path)) || fromMerge(f))
   )
   if (owned.length > 0) markSeen(owned.map((f) => f.path))
   const appeared = useMemo(() => appearedSince(files, seen), [files, seen])

@@ -649,7 +649,8 @@ function WorktreeForm({
           ) : (
             <div className="worktree-form-actions">
               <button
-                className="btn small ghost"
+                // Revue B (M4, I10) : un bouton comme « Réessayer », pas un lien à côté d'un bouton.
+                className="btn small"
                 disabled={busy !== null}
                 onClick={abort.start}
                 data-testid="worktree-merge-abort"
