@@ -16,13 +16,15 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Corrections
 
 - **Fusion refusée** : « pourrait les écraser » ne vise plus que les fichiers qui bloquent la
-  fusion ; les non suivis qu’elle ne touche pas sont listés à part, « ils restent en place ». Un
-  fichier renommé montre son ancien nom, là et dans « Committer d’abord ».
+  fusion ; les non suivis qu’elle ne touche pas sont dits à part (« Restent en place, hors de la
+  fusion : … »). Un fichier renommé montre son ancien nom, là et dans « Committer d’abord ».
 - Dans un worktree, « N modifications non commitées du dossier d’origine » suit ce dossier tel qu’il
   est, avec le même nombre que le refus de fusion.
 - **Message de commit** : la proposition de Bobine ou de l’agent arrive sélectionnée ; ce que vous
-  tapez la remplace au lieu de s’y coller.
-- Un fichier en conflit après une fusion n’est plus marqué « apparu depuis ».
+  tapez la remplace au lieu de s’y coller, et ⌘Z la rend. « Rédigé par… » ne s’affiche plus sous un
+  message que vous avez remplacé.
+- Un fichier en conflit après une fusion n’est plus marqué « apparu depuis », ni dit « sans
+  modification » ; « Abandonner » est un bouton comme « Réessayer ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.
 

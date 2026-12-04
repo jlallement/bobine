@@ -16,13 +16,15 @@ What changes for you, version by version. Shown in Settings › What’s new.
 ### Fixes
 
 - **Merge refused**: “could overwrite them” now covers only the files that block the merge;
-  untracked files it doesn’t touch are listed apart, “they stay in place”. A renamed file shows its
-  old name, there and in “Commit first”.
-- In a worktree, “N uncommitted changes of the origin folder” follows that folder as it is, with
+  untracked files it doesn’t touch are named apart (“Stay in place, outside the merge: …”). A
+  renamed file shows its old name, there and in “Commit first”.
+- In a worktree, “N uncommitted changes in the original folder” follows that folder as it is, with
   the same number as the merge refusal.
 - **Commit message**: Bobine’s or the agent’s proposal arrives selected; what you type replaces it
-  instead of sticking to it.
-- A file in conflict after a merge is no longer marked “appeared since”.
+  instead of sticking to it, and ⌘Z brings it back. “Written by…” no longer shows under a message
+  you replaced.
+- A file in conflict after a merge is no longer marked “appeared since”, nor said to have “no
+  changes”; “Abort” is a button like “Retry”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
 
 ## 1.4.0-beta.1 — December 2, 2026
