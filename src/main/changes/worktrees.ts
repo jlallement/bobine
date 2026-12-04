@@ -169,6 +169,7 @@ export class Worktrees {
    */
   private readonly held: (() => readonly HeldWorktree[]) | undefined
   private readonly draw: () => string
+  private readonly now: () => Date
 
   private readonly system: ProcessSystem
   /** Attente avant de réessayer une suppression gênée par un fichier ouvert (Windows). */
@@ -187,6 +188,11 @@ export class Worktrees {
       draw?: () => string
       /** Worktrees tenus par des conversations (voir `held`) ; l'app les lit au gestionnaire. */
       held?: () => readonly HeldWorktree[]
+      /**
+       * Horloge des noms (essais) : sans elle, un essai qui compte sur « la même minute » rougit
+       * quand la minute tourne entre deux créations (verify macOS du 2026-12-04).
+       */
+      now?: () => Date
     } = {}
   ) {
     this.run = run
@@ -195,6 +201,7 @@ export class Worktrees {
     this.system = options.system ?? launchSystem()
     this.lockedRetryMs = options.lockedRetryMs ?? 2000
     this.draw = options.draw ?? (() => randomBytes(2).toString('hex'))
+    this.now = options.now ?? (() => new Date())
     this.removeDir =
       options.removeDir ??
       ((path) => rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 }))
@@ -472,7 +479,7 @@ export class Worktrees {
    */
   private async addFresh(root: string, base: string): Promise<{ branch: string; path: string }> {
     for (let attempt = 1; ; attempt++) {
-      const name = worktreeName(new Date(), this.draw())
+      const name = worktreeName(this.now(), this.draw())
       // Préfixe au nom de l'app (ADR-0013), quel que soit l'agent. Les branches `bob/…` des
       // worktrees créés avant restent gérées : la suppression part de la branche de la conversation.
       const branch = `${BRANCH_PREFIX}${name}`
