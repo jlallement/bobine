@@ -596,4 +596,25 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     donne pas son modèle avant l'accord) ; la phrase « en démarrage depuis au moins » et
     « Choisir un autre appareil » (C10, démarrage vu ailleurs) ne sont pas faites : hors du périmètre
     donné pour cet incrément.
+- 2026-12-04 — **Incrément 3, complété (décision du tech lead : la fiche entière)** :
+  - **C10, démarrage vu ailleurs** : `main/device-seen-elsewhere.ts` (`SeenElsewhere`) retient le
+    moment où Bobine voit un appareil démarrer sans l'avoir lancé ; l'état de l'onglet le reçoit
+    d'après la liste déjà lue (aucune commande de plus). iOS : simulateur `Booting` hors de la file
+    (l'appareil choisi, ou, sans appareil choisi ni démarré, le premier qui démarre — C22), ou
+    appareil choisi démarré par une autre conversation (la file donne son vrai début). Au-delà du
+    délai : état C12 compté depuis le même moment, « Arrêter » par `simctl shutdown`, « Attendre
+    encore » relance le délai. Android : émulateur `offline` hors de la file, « … ne répond pas »
+    après 60 s, jamais pendant un démarrage de la file (sa série n'est pas encore connue) ; pas
+    d'« Arrêter » (AVD non confirmé, C11). Panneau : « « … » est en train de démarrer », « En
+    démarrage depuis au moins {{durée}}. » (sans compteur), « Choisir un autre appareil »
+    (contour), retenu par le renderer tant que l'état du démarrage ne change pas.
+    `BOBINE_UNRESPONSIVE_MS` raccourcit les 60 s pour les e2e.
+  - **Captures** ajoutées : Aurore / Aurore nuit, 280 px et panneau agrandi pour l'échec avec
+    Détails et « Xcode pas choisi » ; C10 en clair, sombre et anglais ; téléphone non autorisé à
+    280 px (série entière, rien de coupé).
+  - **Écarts** : « « … » ne répond pas » montre aussi « Choisir un autre appareil » (la fiche ne
+    nomme pas de bouton ; sans lui, l'onglet restait sans sortie) ; un émulateur prêt mais pas fini
+    de démarrer (`sys.boot_completed` à 0) garde l'avis existant `android.notReady` ; la détection
+    s'appuie sur l'état `Booting` de `simctl` et `offline` d'`adb` (valeurs documentées), pas encore
+    vue sur une vraie machine (C40).
 
