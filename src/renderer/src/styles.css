@@ -10871,22 +10871,21 @@ html.about-page body {
 /* Renommage (fiche 325, revue B) : d'un tenant, l'ancien chemin coupé au milieu en premier. */
 .main-dirty-files li.rename {
   display: flex;
+  flex: 1 1 100%;
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
 }
 
 .main-dirty-from {
-  flex: 1 1 0;
-  max-width: max-content;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
 }
 
 .main-dirty-to {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .main-dirty-arrow {

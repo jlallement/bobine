@@ -277,10 +277,11 @@ export async function gitIrritantsSuite(scheme) {
         await ui.shot('325-fusion-refusee')
         const card = await ui.ev(`({
           title: ${ui.$('main-dirty-title')}.innerText,
-          files: [...document.querySelectorAll('[data-testid=main-dirty-file]')].map((f) => f.innerText.replace(/\u00a0/g, ' ')),
+          files: [...document.querySelectorAll('[data-testid=main-dirty-file]')].map((f) => f.innerText.replace(/\\s+/g, ' ')),
           why: ${ui.$('main-dirty-why')}.innerText,
           lists: ${ui.$('main-dirty')}.querySelectorAll('ul').length,
-          renameLines: (() => { const li = document.querySelector('[data-testid=main-dirty-file].rename'); return li ? Math.round(li.getBoundingClientRect().height / parseFloat(getComputedStyle(li).lineHeight)) : 0 })()
+          renameFull: (() => { const li = document.querySelector('[data-testid=main-dirty-file].rename'); return li ? li.querySelector('.main-dirty-from').dataset.full + ' → ' + li.querySelector('.main-dirty-to').innerText : '' })(),
+          renameLines: (() => { const items = [...document.querySelectorAll('[data-testid=main-dirty-file]')]; const li = items.find((x) => x.classList.contains('rename')); const other = items.find((x) => !x.classList.contains('rename')); return li && other ? Math.round(li.getBoundingClientRect().height / other.getBoundingClientRect().height) : 0 })()
         })`)
         const kept = maybeL('worktreeCycle.mainDirty.untouched', { count: 1, files: 'carnet.json' })
         check(
@@ -293,7 +294,7 @@ export async function gitIrritantsSuite(scheme) {
           `refus : « pourrait les écraser » pour les 3 qui bloquent, carnet.json dans la phrase, une seule liste (${JSON.stringify(card)})`
         )
         check(
-          card.files.includes('docs/feuille-de-route.md → docs/plan.md') && card.renameLines === 1,
+          card.renameFull === 'docs/feuille-de-route.md → docs/plan.md' && card.renameLines === 1,
           `refus : le renommage avec son ancien nom, sur une ligne (${JSON.stringify(card)})`
         )
         // Revue B (m8, I7) : aller-retour Conversation → Git, le même compte au bandeau et au refus.
@@ -306,11 +307,13 @@ export async function gitIrritantsSuite(scheme) {
         await ui.click(ui.$('worktree-merge'))
         await ui.waitFor(`!!${ui.$('main-dirty')}`)
         await widths('325-fusion-refusee', ui.$('main-dirty'))
+        // Le refus est relu au changement de taille du panneau : rouvert pour la suite.
+        if (!(await ui.ev(`!!${ui.$('main-dirty')}`))) await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty-commit')}`)
         await ui.click(ui.$('main-dirty-commit'))
         await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`)
         await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
         await ui.shot('325-committer-d-abord-renommage')
-        await widths('325-committer-d-abord-renommage', ui.$('main-dirty'))
         const renamed = await ui.ev(
           `document.querySelector('[data-testid=main-dirty-commit-file][data-path="docs/plan.md"]')?.innerText ?? ''`
         )
@@ -318,13 +321,18 @@ export async function gitIrritantsSuite(scheme) {
           renamed.includes('feuille-de-route.md'),
           `« Committer d’abord » : docs/plan.md montre son ancien nom (« ${renamed} »)`
         )
-        await ui.click(ui.$('main-dirty-commit-cancel'))
-        await ui.waitFor(`!${ui.$('main-dirty-commit-message')}`)
+        await widths('325-committer-d-abord-renommage', ui.$('main-dirty'))
+        if (await ui.ev(`!!${ui.$('main-dirty-commit-cancel')}`)) {
+          await ui.click(ui.$('main-dirty-commit-cancel'))
+          await ui.waitFor(`!${ui.$('main-dirty-commit-message')}`)
+        }
         check(
           git('status', '--porcelain=v1', '-uall') === before,
           'refus et « Committer d’abord » annulé : le dossier principal n’a pas bougé'
         )
 
+        if (!(await ui.ev(`!!${ui.$('main-dirty-stash')}`))) await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty-stash')}`)
         // 5. « Mettre de côté » : la fusion s'arrête sur README.md et LISEZMOI.md dans le worktree ; le fichier en
         // conflit n'est pas « apparu depuis ».
         await ui.click(ui.$('main-dirty-stash'))

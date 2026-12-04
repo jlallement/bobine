@@ -81,7 +81,7 @@ export function MainDirtyCard({
                 <>
                   <MiddleCut className="main-dirty-from" text={file.from} />
                   <span className="main-dirty-arrow">{'\u00a0→\u00a0'}</span>
-                  <MiddleCut className="main-dirty-to" text={file.path} />
+                  <span className="main-dirty-to">{file.path}</span>
                 </>
               ) : (
                 file.path
