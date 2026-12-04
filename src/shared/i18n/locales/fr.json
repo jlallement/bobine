@@ -2933,6 +2933,7 @@
     "notReady": "« {{name}} » n’est toujours pas prêt",
     "notReadyText_one": "Démarrage en cours depuis {{count}} min. Il peut encore aboutir.",
     "notReadyText_other": "Démarrage en cours depuis {{count}} min. Il peut encore aboutir.",
+    "notReadyText_many": "Démarrage en cours depuis {{count}} min. Il peut encore aboutir.",
     "waitMore": "Attendre encore",
     "failed": "« {{name}} » n’a pas démarré",
     "xcodeSaid": "Xcode a répondu :",

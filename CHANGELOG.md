@@ -9,7 +9,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Démarrer un simulateur iOS ou un émulateur Android depuis le panneau** : quand aucun appareil
   ne tourne, l’onglet iOS ou Android propose la liste de vos appareils et « Démarrer », sans passer
   par l’agent. Le démarrage s’affiche avec son temps écoulé et « Arrêter » ; l’écran arrive tout
-  seul quand l’appareil est prêt, et il reste démarré quand vous fermez Bobine.
+  seul quand l’appareil est prêt, et il reste démarré quand vous fermez Bobine. S’il n’a pas
+  démarré, l’onglet dit pourquoi (avec « Détails ») et propose « Réessayer » ; s’il tarde, « Attendre
+  encore ». S’il manque Xcode, le SDK Android ou un appareil virtuel, l’onglet dit quoi faire.
 
 ## 1.4.0-beta.1 — 2 décembre 2026
 

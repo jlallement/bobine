@@ -571,3 +571,29 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   iPhone de cette liste. Essais : catalogue dans l'ordre d'Xcode avec « iPhone 17 » proposé (rouge :
   « iPhone 16e » et l'ordre alphabétique), premier iPhone même derrière un iPad ; e2e : ordre du menu
   vérifié, faux `simctl` dans l'ordre d'Xcode.
+- 2026-12-04 — **Incrément 3 (délai, échec, outils absents)**, après la fusion de l'incrément 2
+  dans `1.4` (`05ebda7d`, avance rapide) :
+  - **Main** : `SimulatorState.toolsMissing` (Xcode pas choisi) : l'onglet relit son catalogue quand
+    cela change, la relecture de 3 s ne lance toujours que `xcode-select -p` (C22) ; démarrer un autre
+    appareil depuis le panneau oublie l'échec précédent de la conversation (C13, C26) ;
+    `BOBINE_BOOT_TIMEOUT_MS` raccourcit le délai pour les e2e seulement ; `simctl` en erreur garde
+    toute sa sortie (`SimctlError`) : « Xcode a répondu : » cite la vraie dernière ligne (défaut
+    trouvé par l'e2e ; l'ancien essai passait par hasard, « unable to find » contient « fin »).
+  - **Renderer** : `StarterBooting.tsx` (démarrage et « toujours pas prêt »), `StarterFailed.tsx`,
+    `StarterDetails.tsx`, `StarterTools.tsx` ; `DeviceStarter.tsx` aiguille. « Toujours pas prêt »
+    (C12) : minutes entières, « Attendre encore » seul bouton plein, « Arrêter » s'il est permis ;
+    échec (C13) : la raison traduite (`closed` compris) ou ce que l'outil a répondu, « Réessayer »
+    qui devient « Démarrer » pour un autre appareil, « Détails » (sortie, Copier, marge haute
+    réduite) ; outils absents (C16-C20) : une action au plus, aucune sans Android Studio ;
+    téléphone non autorisé : avis au-dessus du choix ; catalogue relu au retour sur la fenêtre
+    (`focus`), pour que « cet onglet le verra seul » soit vrai.
+  - **E2e** : `demarrer-appareil-etats.mjs`, joué par la suite `demarrer-appareil` (faux outils à
+    drapeaux : `lent`, `echec`, `simctl-ko`, `developer`).
+  - **Écarts** : sous une minute (délai raccourci des essais), la phrase de C12 n'est pas affichée
+    plutôt que de dire « 1 min » ; « Xcode doit finir de s'installer » (C19) n'existe pas encore :
+    aucune sortie de licence ou de premier lancement n'est relevée (C40), ces cas tombent sur « Les
+    simulateurs ne répondent pas » ; le nom d'un téléphone non autorisé est sa série (`adb` ne
+    donne pas son modèle avant l'accord) ; la phrase « en démarrage depuis au moins » et
+    « Choisir un autre appareil » (C10, démarrage vu ailleurs) ne sont pas faites : hors du périmètre
+    donné pour cet incrément.
+

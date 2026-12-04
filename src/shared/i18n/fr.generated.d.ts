@@ -2885,6 +2885,7 @@ export type FrResources = {
     readonly notReady: '« {{name}} » n’est toujours pas prêt'
     readonly notReadyText_one: 'Démarrage en cours depuis {{count}} min. Il peut encore aboutir.'
     readonly notReadyText_other: 'Démarrage en cours depuis {{count}} min. Il peut encore aboutir.'
+    readonly notReadyText_many: 'Démarrage en cours depuis {{count}} min. Il peut encore aboutir.'
     readonly waitMore: 'Attendre encore'
     readonly failed: '« {{name}} » n’a pas démarré'
     readonly xcodeSaid: 'Xcode a répondu :'
