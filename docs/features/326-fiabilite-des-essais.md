@@ -93,3 +93,22 @@ Aucune nouvelle dépendance.
   après un envoi, flèche « N nouveaux ») ; une hypothèse (défilement borné par le navigateur pris
   pour un défilement vers le haut) a été essayée en essai unitaire et ne se vérifie pas. Rien
   changé sans preuve : les annotations les diront dès leur prochain rouge.
+
+### 2026-12-04, après revue indépendante
+
+- **B1** : onze bornes retirées par la chasse ne tenaient plus que par le délai de l'essai (une
+  attente parasite de moins de 15 s passait). Chacune est maintenant prouvée par le délai qui a
+  joué : horloge simulée réglée au délai exact, horloge qui n'avance pas pour un chemin qui ne doit
+  pas attendre, délai remis à `execFile`, délais de l'agent factice notés par un préchargement.
+  Chaque mutant de la revue (ou équivalent) est rouge. Liste dans le rapport hors dépôt
+  (`rapport-fiabilite-essais.md`).
+- **M1** : horloge figée pendant les diffs bornés. **M2** : course du pid du shell reproduite, puis
+  corrigée. **M4** : faux glab de 120 s sous Windows.
+- **M3** : un onglet de fond reçoit son aller-retour d'un pixel une fois montré (`poseView`
+  reçoit `visible`, `reshape` diffère sur une vue cachée) ; deux essais sonde rouges puis verts.
+- Mineurs : règle ESLint élargie (`expect.soft`, `.not.toBeGreaterThan`, formes inversée, booléenne
+  et arrondie), partition propre à la sonde de plantage, résumé GitHub échappé, espion restauré,
+  plus de `sleep` orphelin.
+- `./scripts/verify` vert ; e2e par défaut verte (154 tâches) ; suites navigateur vertes dans
+  Docker, et sur Mac après un échec isolé de clic de menu (8/8 ensuite). Reste : passes sur les
+  runners GitHub (Linux pour la sonde, Windows pour M3).
