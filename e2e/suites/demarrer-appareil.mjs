@@ -293,11 +293,15 @@ exit 0
       'avd.ini.displayname=Pixel E2E API 37\n'
     )
     const marker = join(bin, 'emulateur-lance')
+    // L'émulateur n'est « prêt » qu'une fois ce fichier posé par l'essai : le démarrage reste
+    // visible le temps de le vérifier, quelle que soit la charge (sinon il pouvait finir avant).
+    const go = join(bin, 'emulateur-go')
     program(
       'sdk/emulator/emulator',
       `#!/bin/sh
 if [ "$1" = -list-avds ]; then echo Pixel_E2E; exit 0; fi
 echo "emulator $*" >> '${log}'
+i=0; while [ ! -f '${go}' ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
 echo lance > '${marker}'
 # S'arrête seul, après « prêt » : rien ne survit à la suite.
 sleep 4
@@ -347,6 +351,7 @@ exit 0
         await ui.click(ui.$('device-start-button'))
         await ui.waitFor(`!!${ui.$('device-start-stop')}`)
         await ui.shot('324-android-demarrage')
+        writeFileSync(go, '')
         await ui.waitFor(`!${ui.$('device-start')}`, 15_000)
         check(
           calls().includes('emulator -avd Pixel_E2E -no-window -no-audio -no-boot-anim'),

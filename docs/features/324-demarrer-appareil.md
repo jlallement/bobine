@@ -536,3 +536,7 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     (`conversation:appTools`), pas à chaque évènement `app-tools` : un changement d'outils en
     cours de session se voit au retour sur l'onglet. L'échec (b2 compris) tombe encore sur le
     choix, sans sa raison : l'état « n'a pas démarré » vient à l'incrément 3.
+  - **E2e instable trouvé par la passe complète** (`demarrer-appareil` clair, 3 tâches) : le faux
+    émulateur était prêt presque tout de suite, et l'état de démarrage Android pouvait passer avant
+    que l'essai voie « Arrêter ». Le faux émulateur attend désormais un fichier posé par l'essai
+    après la vérification ; rejoué deux fois à `--jobs 3` et en anglais : vert.
