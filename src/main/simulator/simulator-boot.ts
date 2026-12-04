@@ -86,7 +86,7 @@ export class SimulatorBoot {
     let runtimes: { platform: string; name: string; available: boolean }[]
     try {
       ;[devices, runtimes] = await Promise.all([
-        this.options.manager.simctl.devices(),
+        this.options.manager.simctl.devicesInXcodeOrder(),
         this.options.manager.simctl.runtimes()
       ])
     } catch (error) {
@@ -235,7 +235,10 @@ export class SimulatorBoot {
   private readonly exists = (path: string): boolean => (this.options.exists ?? existsSync)(path)
 }
 
-/** Runtime le plus récent d'abord, iPhone puis iPad, par nom (C3). */
+/**
+ * Runtime le plus récent d'abord ; dans un runtime, l'ordre de `simctl`, celui d'Xcode (C3, décision
+ * du 2026-12-04) : aucun tri par nom, aucun nom de modèle connu d'avance. Le tri est stable.
+ */
 export function sortDevices(devices: SimDevice[]): SimDevice[] {
   const version = (runtime: string) =>
     (runtime.split(' ')[1] ?? '').split('.').map((n) => Number(n) || 0)
@@ -247,12 +250,7 @@ export function sortDevices(devices: SimDevice[]): SimDevice[] {
     }
     return 0
   }
-  return [...devices].sort(
-    (a, b) =>
-      newer(a.runtime, b.runtime) ||
-      Number(isTablet(a)) - Number(isTablet(b)) ||
-      a.name.localeCompare(b.name, 'en', { numeric: true })
-  )
+  return [...devices].sort((a, b) => newer(a.runtime, b.runtime))
 }
 
 const isTablet = (d: SimDevice) => /ipad/i.test(d.deviceType ?? d.name)

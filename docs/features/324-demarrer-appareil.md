@@ -75,14 +75,16 @@ en fin de fiche.
       first. »). Choisir dans le sélecteur un appareil qui tourne déjà en fait celui de la
       conversation sans le redémarrer (C23).
 - [ ] **C3.** Sélecteur iOS : simulateurs des runtimes **iOS** seulement, groupés par runtime (le
-      plus récent d'abord), iPhone puis iPad, par nom. Le bouton fermé montre le nom, puis le runtime
+      plus récent d'abord), dans chacun l'ordre d'Xcode (celui de `simctl`), sans tri par nom
+      (décision Q4). Le bouton fermé montre le nom, puis le runtime
       en gris (le runtime passe à la ligne avant que le nom soit coupé). Sélecteur Android : les AVD,
       sous leur nom d'Android Studio (`avd.ini.displayname` de `config.ini`, sinon le nom de l'AVD),
       le nom exact de l'AVD en infobulle.
 - [ ] **C4.** Choix proposé d'office : l'appareil de la conversation (même arrêté ; Android :
       l'AVD retenu avec la série), sinon le dernier démarré depuis le panneau (retenu dans le main
       pour ce lancement de Bobine, valable pour toutes les conversations), sinon le premier iPhone du
-      runtime le plus récent, ou le premier AVD. Aucun réglage enregistré.
+      runtime le plus récent dans l'ordre d'Xcode (« iPhone 17 » avec Xcode 26 ; aucun nom de
+      modèle écrit dans le code, Q4), ou le premier AVD. Aucun réglage enregistré.
 - [ ] **C5.** Nom accessible du sélecteur : libellé caché suivi de la valeur (`aria-labelledby`) —
       lu « Simulateur à démarrer : iPhone 17 Pro, iOS 26.5 ».
 - [ ] **C6.** « Démarrer » démarre l'appareil **sans fenêtre**, comme l'agent, et en fait l'appareil
@@ -396,6 +398,9 @@ Aucun code propre à un agent. **Aucune ligne dans `main/index.ts`** (849/850).
   pendant un tour (C28).
 - **Q3.** Non : les appareils démarrés depuis le panneau restent ouverts à la fermeture de Bobine,
   sans question (C7).
+- **Q4.** (2026-12-04) Appareil proposé d'office : le premier iPhone du runtime le plus récent, dans
+  l'ordre d'Xcode (`simctl`, l'ordre d'Apple), soit « iPhone 17 » aujourd'hui ; aucun nom de modèle
+  en dur. Le menu suit le même ordre, et non plus l'ordre alphabétique (C3, C4).
 
 Découpage de l'implémentation : 1. main (outils, liste, file partagée avec `ios_boot` /
 `android_boot`, IPC à part) ; 2. panneau vide, choix, « Démarrer » ; 3. démarrage, échec, outils
@@ -560,3 +565,9 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     proposé) : laissé tel quel, à trancher par le tech lead.
   - Captures refaites : sans infobulle, panneau rouvert à 640 px, vrai temps écoulé au démarrage
     (« sans fin », remplace « lent ») et après l'aller-retour (le temps a avancé, vérifié).
+- 2026-12-04 — **Décision Q4 appliquée** : le catalogue iOS lit `simctl` dans son ordre
+  (`Simctl.devicesInXcodeOrder`, sans le tri par nom de `parseDevices`, gardé pour les outils de
+  l'agent) ; runtimes du plus récent au plus ancien, tri stable ; proposé d'office : le premier
+  iPhone de cette liste. Essais : catalogue dans l'ordre d'Xcode avec « iPhone 17 » proposé (rouge :
+  « iPhone 16e » et l'ordre alphabétique), premier iPhone même derrière un iPad ; e2e : ordre du menu
+  vérifié, faux `simctl` dans l'ordre d'Xcode.

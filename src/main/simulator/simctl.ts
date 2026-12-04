@@ -28,6 +28,12 @@ export class Simctl {
     return parseDevices(out.toString('utf8'))
   }
 
+  /** Appareils disponibles dans l'ordre de `simctl`, celui d'Xcode (sélecteur du panneau, fiche 324). */
+  async devicesInXcodeOrder(): Promise<SimDevice[]> {
+    const out = await this.simctl(['list', 'devices', 'available', '-j'])
+    return listDevices(out.toString('utf8'))
+  }
+
   /** Démarre l'appareil (sans attendre) ; sans effet s'il l'est déjà. */
   async boot(udid: string, signal?: AbortSignal): Promise<void> {
     const result = await this.run(this.xcrun, ['simctl', 'boot', udid], {
@@ -127,6 +133,16 @@ export class Simctl {
 
 /** Liste JSON de `simctl list devices -j` → appareils (démarrés d'abord, puis par nom). */
 export function parseDevices(json: string): SimDevice[] {
+  return listDevices(json).sort(
+    (a, b) =>
+      Number(b.state === 'Booted') - Number(a.state === 'Booted') ||
+      a.name.localeCompare(b.name) ||
+      b.runtime.localeCompare(a.runtime)
+  )
+}
+
+/** Liste JSON de `simctl list devices -j`, dans son ordre (celui d'Xcode), sans tri. */
+export function listDevices(json: string): SimDevice[] {
   const data = JSON.parse(json) as {
     devices?: Record<
       string,
@@ -153,12 +169,7 @@ export function parseDevices(json: string): SimDevice[] {
       })
     }
   }
-  return devices.sort(
-    (a, b) =>
-      Number(b.state === 'Booted') - Number(a.state === 'Booted') ||
-      a.name.localeCompare(b.name) ||
-      b.runtime.localeCompare(a.runtime)
-  )
+  return devices
 }
 
 /** Liste JSON de `simctl list runtimes -j` → plateforme (« iOS »), nom (« iOS 26.5 »). */

@@ -83,32 +83,54 @@ function setup(
   return { boot, manager, calls }
 }
 
+/** Dans l'ordre de `simctl` (celui d'Xcode, d'Apple), qui n'est pas l'ordre alphabétique. */
 const DEVICES = {
   'iOS-18-6': [{ udid: 'OLD', name: 'iPhone 16' }],
   'iOS-26-5': [
+    { udid: 'P17', name: 'iPhone 17' },
+    { udid: 'PRO', name: 'iPhone 17 Pro' },
+    { udid: 'MAX', name: 'iPhone 17 Pro Max' },
+    { udid: 'AIR', name: 'iPhone Air' },
+    { udid: 'E16', name: 'iPhone 16e' },
     {
       udid: 'PAD',
       name: 'iPad Pro 13-inch (M5)',
       type: 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro'
-    },
-    { udid: 'PRO', name: 'iPhone 17 Pro' },
-    { udid: 'P17', name: 'iPhone 17' }
+    }
   ],
   'watchOS-12-0': [{ udid: 'WATCH', name: 'Apple Watch' }]
 }
 
 describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fiche 324)', () => {
-  it('catalogue : iOS seulement, plus récent d’abord, iPhone puis iPad, premier iPhone proposé', async () => {
+  it('catalogue : iOS seulement, plus récent d’abord, dans l’ordre d’Xcode ; premier iPhone proposé (décision du 2026-12-04)', async () => {
     const { boot } = setup({ devices: DEVICES })
     const catalog = await boot.catalog('c1')
     expect(catalog.tools).toBe('ok')
     expect(catalog.devices.map((d) => [d.name, d.group, d.kind])).toEqual([
       ['iPhone 17', 'iOS 26.5', 'phone'],
       ['iPhone 17 Pro', 'iOS 26.5', 'phone'],
+      ['iPhone 17 Pro Max', 'iOS 26.5', 'phone'],
+      ['iPhone Air', 'iOS 26.5', 'phone'],
+      ['iPhone 16e', 'iOS 26.5', 'phone'],
       ['iPad Pro 13-inch (M5)', 'iOS 26.5', 'tablet'],
       ['iPhone 16', 'iOS 18.6', 'phone']
     ])
     expect(catalog.preferred).toBe('P17')
+  })
+
+  it('premier iPhone d’Xcode proposé, même quand un iPad le précède ou qu’un autre est démarré', async () => {
+    const { boot } = setup({
+      devices: {
+        'iOS-26-5': [
+          { udid: 'PAD', name: 'iPad Air', type: 'com.apple.CoreSimulator.SimDeviceType.iPad-Air' },
+          { udid: 'PRO', name: 'iPhone 17 Pro' },
+          { udid: 'E16', name: 'iPhone 16e', state: 'Booted' }
+        ]
+      }
+    })
+    const catalog = await boot.catalog('c1')
+    expect(catalog.devices.map((d) => d.id)).toEqual(['PAD', 'PRO', 'E16'])
+    expect(catalog.preferred).toBe('PRO')
   })
 
   it('proposé d’office : l’appareil de la conversation, sinon le dernier démarré depuis le panneau', async () => {

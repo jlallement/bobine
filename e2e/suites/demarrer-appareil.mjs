@@ -36,7 +36,7 @@ case "$2" in
     if [ "$3" = runtimes ]; then
       echo '{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-5","platform":"iOS","name":"iOS 26.5","isAvailable":true}]}'
     else
-      echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')}]}}'
+      echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')}]}}'
     fi ;;
   boot)
     echo Booting > '${bin}'/etat-"$3"
@@ -187,8 +187,8 @@ exit 0
           const picker = ui.$('device-start-picker')
           check(
             (await ui.ev(flat(`${zone}.innerText`))).includes(L('deviceStart.noSimulator')) &&
-              // Proposé d'office : le premier iPhone du runtime le plus récent, par nom (C4).
-              (await ui.ev(`${picker}.innerText`)).includes('iPhone 16e') &&
+              // Proposé d'office : le premier iPhone dans l'ordre d'Xcode (décision du 2026-12-04).
+              (await ui.ev(`${picker}.innerText`)).startsWith('iPhone 17\n') &&
               (await ui.ev(`${zone}.querySelectorAll('.btn.primary').length`)) === 1,
             'onglet iOS vide : titre, sélecteur, un seul bouton plein « Démarrer »'
           )
@@ -199,14 +199,17 @@ exit 0
           await ui.press('Enter')
           await ui.waitFor(`!!${ui.$('device-start-menu')}`)
           await ui.shot('324-choix-menu')
-          check(
-            await ui.ev(
-              `${ui.$('device-start-menu')}.innerText.includes('iOS 26.5') && ${ui.$('device-start-menu')}.querySelectorAll('[role=menuitemradio]').length === 6`
-            ),
-            'menu : groupe du runtime, six simulateurs, iPhone puis iPad'
+          const order = await ui.ev(
+            `[...${ui.$('device-start-menu')}.querySelectorAll('[role=menuitemradio]')].map((e) => e.innerText.trim()).join(' | ')`
           )
-          // Le menu s'ouvre sur le choix coché (iPhone 16e) : ↓ ↓ va à « iPhone 17 Pro ».
-          await ui.arrow('ArrowDown')
+          check(
+            (await ui.ev(`${ui.$('device-start-menu')}.innerText.includes('iOS 26.5')`)) &&
+              // L'ordre du faux `simctl` (celui d'Xcode), pas l'ordre alphabétique.
+              order ===
+                'iPhone 17 | iPhone 17 Pro | iPhone 17 Pro Max | iPhone Air | iPhone 16e | iPad Pro 13-inch (M5)',
+            `menu : groupe du runtime, six simulateurs, dans l’ordre d’Xcode (${order})`
+          )
+          // Le menu s'ouvre sur le choix coché (iPhone 17) : ↓ va à « iPhone 17 Pro ».
           await ui.arrow('ArrowDown')
           await ui.waitFor(`document.activeElement === ${ui.$('device-start-choice-U2')}`)
           await ui.enter()
