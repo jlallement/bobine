@@ -1093,8 +1093,12 @@ describe('pastilles grisées pendant un tour (fiche 325, recette 1.4)', () => {
       fireEvent.keyDown(chip, { key: 'ArrowDown' })
       await act(async () => fireEvent.click(chip))
     }
+    // Revue A (M-1) : le menu lui-même, et `aria-expanded` (le `data-state` est celui de l'infobulle).
     expect(screen.queryByTestId('mode-menu-content')).toBeNull()
-    expect(document.querySelector('[data-testid=model-chip][data-state=open]')).toBeNull()
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+    for (const id of ['mode-chip', 'model-chip']) {
+      expect(screen.getByTestId(id).getAttribute('aria-expanded')).not.toBe('true')
+    }
     expect(t.onSetControl).not.toHaveBeenCalled()
   })
 

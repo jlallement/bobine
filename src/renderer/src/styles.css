@@ -3205,9 +3205,10 @@ a.btn {
   color: var(--text);
 }
 
-/* Grisée avec sa raison (`aria-disabled`, fiche 325) : même aspect que `disabled`, au survol aussi. */
+/* Grisée avec sa raison (`aria-disabled`, fiche 325) : même aspect que `disabled`, au survol aussi.
+   Le contenu seul est atténué : la puce est atteignable au clavier, son anneau reste entier. */
 .chip:disabled,
-.chip[aria-disabled='true'] {
+.chip[aria-disabled='true'] > * {
   opacity: 0.5;
 }
 

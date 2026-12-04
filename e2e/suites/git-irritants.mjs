@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, check, withApp } from '../lib.mjs'
 
+/** Modificateur des raccourcis : ⌘ sur macOS, Ctrl ailleurs (CDP : 4 = Meta, 2 = Ctrl). */
+const MOD = process.platform === 'darwin' ? 4 : 2
+
 /** Texte de l'app, ou `undefined` si la clé n'existe pas (captures « avant », fiche 325). */
 const maybeL = (key, params) => {
   try {
@@ -47,6 +50,37 @@ export async function gitIrritantsSuite(scheme) {
       scheme,
       async (ui) => {
         await ui.ready()
+        /** Une touche, avec la commande d'édition que macOS lui associe (CDP ne la déduit pas). */
+        const key = async (k, code, vk, modifiers, commands = []) => {
+          for (const type of ['keyDown', 'keyUp']) {
+            await ui.cdp('Input.dispatchKeyEvent', {
+              type,
+              key: k,
+              code,
+              modifiers,
+              windowsVirtualKeyCode: vk,
+              ...(type === 'keyDown' && process.platform === 'darwin' ? { commands } : {})
+            })
+          }
+        }
+        /** Largeurs (I2) : fenêtre à 640, 760 et 820 px, puis panneau à 340 px. */
+        const widths = async (name, target) => {
+          for (const width of [640, 760, 820]) {
+            await ui.viewport(width)
+            await ui.ev(`${target}?.scrollIntoView({ block: 'center' }), true`)
+            await ui.shot(`${name}-${width}`)
+          }
+          await ui.viewport()
+          await ui.click(ui.$('sidebar-hide'))
+          const handle = await ui.ev(
+            `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+          )
+          await ui.drag(handle, { x: (await ui.ev('innerWidth')) - 340, y: handle.y })
+          await ui.ev(`${target}?.scrollIntoView({ block: 'center' }), true`)
+          await ui.shot(`${name}-p340`)
+          await ui.click(`document.querySelector('[aria-label="${L('app.showSidebar')}"]')`)
+          await ui.waitFor(`!!${ui.$('sidebar-hide')}`)
+        }
         await ui.ev(
           `window.api.settings.setPreferences({ childProposals: 'never', memoryEnabled: false }).then(() => true)`
         )
@@ -55,14 +89,9 @@ export async function gitIrritantsSuite(scheme) {
         writeFileSync(turnLock, '')
         await ui.send('/scenario lent')
         await ui.waitFor(`!!document.querySelector('.working')`, 20000)
-        // Mode et modèle : « ce réglage se choisit à la fin de sa réponse » ; l'agent : sa propre
-        // raison, qui dit aussi « ou arrêtez-la » (`handover.error.busy`).
+        // Mode, modèle et agent : la même raison, courte (revue B, m2).
         const reason = maybeL('composer.busyReason')
-        const want = {
-          'mode-chip': reason,
-          'model-chip': reason,
-          'agent-menu': L('handover.error.busy')
-        }
+        const want = { 'mode-chip': reason, 'model-chip': reason, 'agent-menu': reason }
         const chips = await ui.ev(`['mode-chip', 'model-chip', 'agent-menu'].flatMap((id) =>
           // Saisie et onglet Session (mêmes puces) : toutes disent pourquoi.
           [...document.querySelectorAll('[data-testid="' + id + '"]')].map((el) => ({ id, disabled: el.disabled, aria: el.getAttribute('aria-disabled'), why: el.getAttribute('aria-description'), data: el.dataset.reason }))
@@ -91,6 +120,16 @@ export async function gitIrritantsSuite(scheme) {
           )
         await ui.shot('325-pastilles-pendant-le-tour')
         check(tip, 'pendant un tour, l’infobulle de la puce du modèle dit la raison')
+        // Revue A (M-1) : un vrai clic n'ouvre pas la liste des modèles.
+        await ui.click(ui.$('model-chip'))
+        await ui.frames()
+        const menu = await ui.ev(
+          `({ content: !!document.querySelector('[data-testid=model-menu-content]'), expanded: ${ui.$('model-chip')}.getAttribute('aria-expanded') })`
+        )
+        check(
+          !menu.content && menu.expanded !== 'true',
+          `pendant un tour, un clic sur la puce du modèle n’ouvre rien (${JSON.stringify(menu)})`
+        )
         await ui.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
         rmSync(turnLock, { force: true })
         await ui.ready()
@@ -130,12 +169,44 @@ export async function gitIrritantsSuite(scheme) {
           selection.focused && selection.start === 0 && selection.end === selection.length,
           `brouillon de l’agent arrivé : tout sélectionné dans le champ (${JSON.stringify(selection)})`
         )
+        const draft = await ui.ev(`${field}.value`)
         await ui.cdp('Input.insertText', { text: 'feat: mon message' })
         const typed = await ui.ev(`${field}.value`)
         await ui.shot('325-brouillon-remplace')
         check(
           typed === 'feat: mon message',
           `ce que l’utilisateur tape remplace le brouillon, sans s’y coller (« ${typed} »)`
+        )
+        // Décision de Jérôme : ⌘Z (Annuler) rend la proposition, par la pile d'annulation native.
+        await key('z', 'KeyZ', 90, MOD, ['undo'])
+        const undone = await ui.ev(`${field}.value`)
+        await ui.shot('325-brouillon-annule')
+        check(undone === draft, `⌘Z rend la proposition de l’agent (« ${undone} »)`)
+        // → garde le texte : la frappe le complète.
+        await ui.ev(`${field}.blur(), ${field}.focus(), true`)
+        await key('ArrowRight', 'ArrowRight', 39, 0, ['moveRight'])
+        await ui.cdp('Input.insertText', { text: ' x' })
+        const completed = await ui.ev(`${field}.value`)
+        check(
+          completed === `${draft} x`,
+          `→ garde la proposition, la frappe la complète (« ${completed} »)`
+        )
+        // Fin (macOS : ⌘→, Fin y fait défiler) garde aussi le texte : formulaire rouvert, neuf.
+        await ui.click(ui.$('worktree-commit-cancel'))
+        await ui.click(ui.$('worktree-commit'))
+        await ui.waitFor(`${ui.$('worktree-commit-draft')}?.dataset.state === 'agent'`, 15000)
+        await ui.ev(`${field}.blur(), ${field}.focus(), true`)
+        if (process.platform === 'darwin') {
+          await key('ArrowRight', 'ArrowRight', 39, MOD, ['moveToEndOfLine'])
+        } else await key('End', 'End', 35, 0)
+        await ui.cdp('Input.insertText', { text: ' y' })
+        const ended = await ui.ev(`${field}.value`)
+        check(
+          ended.endsWith(' y') && ended.length > 2,
+          `Fin (⌘→ sur macOS) garde le texte, la frappe le complète (« ${ended} »)`
+        )
+        await ui.ev(
+          `(() => { const f = ${field}; const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(f, 'feat: mon message'); f.dispatchEvent(new Event('input', { bubbles: true })); return true })()`
         )
         await ui.click(ui.$('worktree-commit-confirm'))
         await ui.waitFor(`${files}.length === 0`, 20000)
@@ -192,6 +263,11 @@ export async function gitIrritantsSuite(scheme) {
           shown,
           `bandeau de la fille : 4 modifications du dossier d’origine (« ${await ui.ev(`${ui.$('worktree-dirty-at-start')}?.innerText`)} »)`
         )
+        // Revue B (M2) : un seul nombre à l'écran, celui du bandeau ; la carte du fil n'en dit plus.
+        check(
+          !(await ui.ev(`!!${ui.$('worktree-origin-dirty')}`)),
+          'la carte de départ du fil ne donne plus de compte du dossier d’origine'
+        )
 
         // 1 et 4. Le refus : trois fichiers bloquent, carnet.json reste en place ; le renommage
         // garde son ancien nom.
@@ -201,28 +277,40 @@ export async function gitIrritantsSuite(scheme) {
         await ui.shot('325-fusion-refusee')
         const card = await ui.ev(`({
           title: ${ui.$('main-dirty-title')}.innerText,
-          files: [...document.querySelectorAll('[data-testid=main-dirty-file]')].map((f) => f.innerText),
+          files: [...document.querySelectorAll('[data-testid=main-dirty-file]')].map((f) => f.innerText.replace(/\u00a0/g, ' ')),
           why: ${ui.$('main-dirty-why')}.innerText,
-          untouched: [...document.querySelectorAll('[data-testid=main-dirty-untouched-file]')].map((f) => f.innerText),
-          kept: ${ui.$('main-dirty-untouched')}?.innerText
+          lists: ${ui.$('main-dirty')}.querySelectorAll('ul').length,
+          renameLines: (() => { const li = document.querySelector('[data-testid=main-dirty-file].rename'); return li ? Math.round(li.getBoundingClientRect().height / parseFloat(getComputedStyle(li).lineHeight)) : 0 })()
         })`)
+        const kept = maybeL('worktreeCycle.mainDirty.untouched', { count: 1, files: 'carnet.json' })
         check(
           card.title === L('worktreeCycle.mainDirty.title', { count: 4 }) &&
-            card.why === L('worktreeCycle.mainDirty.why', { count: 3, base: 'main' }) &&
+            card.why ===
+              `${L('worktreeCycle.mainDirty.why', { count: 3, base: 'main' })} ${kept}` &&
             card.files.length === 3 &&
             !card.files.includes('carnet.json') &&
-            card.untouched.join() === 'carnet.json' &&
-            card.kept === maybeL('worktreeCycle.mainDirty.untouched', { count: 1 }),
-          `refus : « pourrait les écraser » pour les 3 qui bloquent, carnet.json à part (${JSON.stringify(card)})`
+            card.lists === 1,
+          `refus : « pourrait les écraser » pour les 3 qui bloquent, carnet.json dans la phrase, une seule liste (${JSON.stringify(card)})`
         )
         check(
-          card.files.includes('docs/feuille-de-route.md → docs/plan.md'),
-          `refus : le renommage avec son ancien nom (${card.files.join(', ')})`
+          card.files.includes('docs/feuille-de-route.md → docs/plan.md') && card.renameLines === 1,
+          `refus : le renommage avec son ancien nom, sur une ligne (${JSON.stringify(card)})`
         )
+        // Revue B (m8, I7) : aller-retour Conversation → Git, le même compte au bandeau et au refus.
+        await ui.click(ui.$('changes-view-conversation'))
+        await ui.click(ui.$('changes-view-git'))
+        await ui.waitFor(`!!${ui.$('worktree-dirty-at-start')}`, 10000)
+        const back = await ui.ev(`${ui.$('worktree-dirty-at-start')}.innerText`)
+        await ui.shot('325-aller-retour')
+        check(back === banner, `aller-retour : le bandeau dit toujours 4 (« ${back} »)`)
+        await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty')}`)
+        await widths('325-fusion-refusee', ui.$('main-dirty'))
         await ui.click(ui.$('main-dirty-commit'))
         await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`)
         await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
         await ui.shot('325-committer-d-abord-renommage')
+        await widths('325-committer-d-abord-renommage', ui.$('main-dirty'))
         const renamed = await ui.ev(
           `document.querySelector('[data-testid=main-dirty-commit-file][data-path="docs/plan.md"]')?.innerText ?? ''`
         )

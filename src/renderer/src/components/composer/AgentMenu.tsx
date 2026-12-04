@@ -12,7 +12,8 @@ import i18next from 'i18next'
 import type { AgentConfigureRequest, AgentSettingsView } from '@shared/agent'
 import type { DataDestination, HandoverModel, HandoverTarget } from '@shared/handover'
 import { shortModelName } from '@shared/models'
-import { ItemText, MenuContent, Tip, blockedTrigger } from '../common/Menus'
+import { blockedTrigger } from '../common/blocked-trigger'
+import { ItemText, MenuContent, Tip } from '../common/Menus'
 import { HandoverDialog, type HandoverChoice } from './HandoverDialog'
 
 export function AgentMenu({

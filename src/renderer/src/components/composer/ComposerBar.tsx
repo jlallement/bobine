@@ -112,11 +112,8 @@ export function ComposerBar(props: Props) {
   const startingReason = t('composer.startingReason')
   // Pendant un tour, mode, modèle et agent sont grisés : ils disent pourquoi (fiche 325).
   const busyReason = busy ? t('composer.busyReason') : undefined
-  const agentReason = busy
-    ? t('handover.error.busy')
-    : status === 'starting'
-      ? startingReason
-      : undefined
+  // Revue B (m2, I12) : la même raison, courte, pour les trois puces.
+  const agentReason = busy ? busyReason : status === 'starting' ? startingReason : undefined
   const sessionSettings = (asSub: boolean) =>
     starting && !asSub ? (
       <StartingSettingsButton label={t('sessionSettings.label')} reason={startingReason} />

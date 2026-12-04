@@ -271,7 +271,7 @@
     },
     "failedToStart": "The agent couldn’t start.",
     "startingReason": "The agent is starting: you can change this once it is ready.",
-    "busyReason": "The agent is replying: you can change this when its reply ends.",
+    "busyReason": "You can change this once the reply ends.",
     "restart": "Restart",
     "pasted": {
       "size_one": "{{count}} line, {{chars}} characters",
