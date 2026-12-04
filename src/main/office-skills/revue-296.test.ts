@@ -291,11 +291,27 @@ describe('Python dédié qui ignore SIGTERM', () => {
   it('la vérification rend la main peu après le délai (sinon le lancement de l’agent attend sans fin)', async () => {
     const dir = temp('revue-term-')
     const py = join(dir, 'python')
-    // Il dormirait 30 s, plus que le délai de l'essai (10 s) : attendre sa sortie au lieu de rendre
-    // la main au délai ferait échouer l'essai. Pas de borne en temps écoulé (chasse 1.4).
-    writeFileSync(py, '#!/bin/sh\ntrap "" TERM\nsleep 30\n')
+    const sleeper = join(dir, 'sleep.pid')
+    // Il ignore SIGTERM et dormirait 30 s ; son `sleep` note son pid, pour être arrêté à la fin
+    // (sinon il survit au shell tué).
+    writeFileSync(py, `#!/bin/sh\ntrap "" TERM\nsleep 30 &\necho $! > '${sleeper}'\nwait\n`)
     chmodSync(py, 0o755)
-    const out = await runPython(dir, 300)(py)
-    expect(out).toBeUndefined()
+    // La main est rendue au délai de 300 ms, exactement : horloge simulée (le minuteur naît dans
+    // l'appel), pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let out: string | undefined | null = null
+      const checking = runPython(dir, 300)(py).then((value) => (out = value))
+      // Le faux Python dort (son `sleep` est lancé) avant que le temps simulé avance.
+      while (!existsSync(sleeper)) await new Promise((resolve) => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(299)
+      expect(out).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      await checking
+      expect(out).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+      process.kill(Number(readFileSync(sleeper, 'utf8')), 'SIGKILL')
+    }
   }, 10_000)
 })

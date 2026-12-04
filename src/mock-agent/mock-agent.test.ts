@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { methods, RequestError } from '../shared/acp-sdk.mts'
 import type {
@@ -298,26 +299,60 @@ describe('agent factice', () => {
   })
 
   it('--pas-morceaux : seul le texte diffusé va plus vite, les pauses des scénarios gardent leur durée (fiche 279)', async () => {
-    const timed = async (scenario: string, delayMs: number) => {
-      const started = Date.now()
+    // Délais demandés par l'agent, notés par un préchargement de son node : chaque `setTimeout`
+    // écrit son délai dans un fichier. Le temps d'attente de l'agent est ainsi lu, pas mesuré à
+    // l'horloge, que la charge de la machine étire (chasse 1.4, fiche 326).
+    const dir = mkdtempSync(join(tmpdir(), 'minuteurs-'))
+    const preload = join(dir, 'note-minuteurs.mjs')
+    writeFileSync(
+      preload,
+      [
+        "import { appendFileSync } from 'node:fs'",
+        'const file = process.env.MOCK_TIMER_LOG',
+        'const original = globalThis.setTimeout',
+        'globalThis.setTimeout = (callback, ms, ...rest) => {',
+        '  if (file) appendFileSync(file, `${Number(ms ?? 0)}\\n`)',
+        '  return original(callback, ms, ...rest)',
+        '}',
+        ''
+      ].join('\n')
+    )
+    const saved = { options: process.env['NODE_OPTIONS'], log: process.env['MOCK_TIMER_LOG'] }
+    const timed = async (scenario: string) => {
+      const log = join(dir, `${scenario}.txt`)
+      writeFileSync(log, '')
+      process.env['MOCK_TIMER_LOG'] = log
       const turn = await withMockAgent(
-        { scenario, delayMs, args: ['--pas-morceaux', '0'] },
+        { scenario, delayMs: 100, args: ['--pas-morceaux', '0'] },
         async (ctx) => {
           await initialize(ctx)
           return ctx.buildSession(CWD).withSession((session) => playTurn(session, 'Vas-y'))
         }
       )
-      return { turn, ms: Date.now() - started }
+      const delays = readFileSync(log, 'utf8').split('\n').filter(Boolean).map(Number)
+      return { turn, delays }
     }
-    // 200 morceaux : 200 s au délai de base (1 s), quelques instants au pas des morceaux. Le pas
-    // ignoré, l'essai dépasserait son délai et échouerait : pas de borne en temps écoulé, qui
-    // s'étire sous la charge (chasse 1.4).
-    const fast = await timed('lent', 1000)
-    expect(ofType(fast.turn.updates, 'agent_message_chunk').length).toBe(200)
-    // `plan` : trois pauses de 3 pas, au délai de base (100 ms) quel que soit le pas des morceaux.
-    const paused = await timed('plan', 100)
-    expect(paused.turn.stopReason).toBe('end_turn')
-    expect(paused.ms).toBeGreaterThanOrEqual(900)
+    try {
+      process.env['NODE_OPTIONS'] = [saved.options, `--import=${pathToFileURL(preload).href}`]
+        .filter(Boolean)
+        .join(' ')
+      // 200 morceaux : au pas des morceaux (0 ms), aucun minuteur de 100 ms (le délai de base) ni
+      // plus : 20 s d'attente sinon.
+      const fast = await timed('lent')
+      expect(ofType(fast.turn.updates, 'agent_message_chunk').length).toBe(200)
+      expect(fast.delays.filter((ms) => ms > 0)).toEqual([])
+      // `plan` : trois pauses de 3 pas, au délai de base (100 ms) quel que soit le pas des morceaux.
+      // Elles prouvent aussi que le préchargement note bien les délais (la liste vide ci-dessus).
+      const paused = await timed('plan')
+      expect(paused.turn.stopReason).toBe('end_turn')
+      expect(paused.delays.filter((ms) => ms >= 100)).toEqual([300, 300, 300])
+    } finally {
+      if (saved.options === undefined) delete process.env['NODE_OPTIONS']
+      else process.env['NODE_OPTIONS'] = saved.options
+      if (saved.log === undefined) delete process.env['MOCK_TIMER_LOG']
+      else process.env['MOCK_TIMER_LOG'] = saved.log
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('outil-en-preparation : pending {} le temps du patch, puis les emplacements, puis terminé (fiche 128)', async () => {

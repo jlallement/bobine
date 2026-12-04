@@ -223,11 +223,14 @@ describe('quota : un seul dossier, pas d’attente au lancement (D6, D11)', () =
     // par défaut, elle dirait 20000 ms). Pas de borne en temps écoulé, qui s'étire sous la charge
     // (chasse 1.4).
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
-    await first.refresh('bob')
-    expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
-      expect.stringMatching(/ après 300 ms$/)
-    )
-    warn.mockRestore()
+    try {
+      await first.refresh('bob')
+      expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
+        expect.stringMatching(/ après 300 ms$/)
+      )
+    } finally {
+      warn.mockRestore()
+    }
     expect(first.list()).toEqual([])
     expect(fake.runs).toHaveLength(1)
     // Plus de pause de 12 h (D11) : aucune lecture ne se fait d'office au lancement.
@@ -381,12 +384,26 @@ describe('quota : l’app quitte pendant une lecture (fiche 208)', () => {
     })
     const listener = vi.fn()
     quota.subscribe(listener)
-    const reading = quota.refresh()
-    await vi.waitFor(() => expect(spawned).toBe(1))
-    // Sans l'arrêt, la lecture irait jusqu'à son délai (60 s), bien au-delà de celui de l'essai :
-    // rendre la main suffit à le prouver. Pas de borne en temps écoulé (chasse 1.4).
-    quota.stop()
-    await reading
+    // Horloge figée dès le départ (la lecture ne fait aucune entrée-sortie réelle ici) : après
+    // l'arrêt, la lecture est rendue sans qu'aucun minuteur ne tourne, ni son délai (60 s) ni une
+    // attente ajoutée — ce que la charge de la machine ne peut pas étirer (chasse 1.4, fiche 326).
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+    })
+    try {
+      let settled = false
+      const reading = quota.refresh().then(() => (settled = true))
+      // Attente du lancement sans `vi.waitFor`, qui avancerait l'horloge factice.
+      while (spawned === 0) await new Promise((resolve) => setImmediate(resolve))
+      expect(settled).toBe(false)
+      quota.stop()
+      // Les seules microtâches : `setImmediate` (réel) passe après elles toutes.
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(settled).toBe(true)
+      await reading
+    } finally {
+      vi.useRealTimers()
+    }
     expect(killed).toBe(1)
     expect(deleteSessions).not.toHaveBeenCalled()
     expect(listener).not.toHaveBeenCalled()

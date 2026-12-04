@@ -1936,11 +1936,25 @@ describe('ConversationManager — session des conversations vides', () => {
     const { manager } = environment(['--demarrage-bloque']).launch({ only: ['texte'] })
     void manager.startActive()
     await waitFor(() => manager.hasDraftSessions())
-    // Le démarrage ne finit jamais : sans le délai de 300 ms, l'attente dépasserait celui de
-    // l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
-    await manager.dropDraftSessions(300)
-    expect(manager.hasDraftSessions()).toBe(false)
-    manager.stopAll()
+    // Le démarrage ne finit jamais : l'attente s'arrête au délai de 300 ms, exactement. Horloge
+    // simulée une fois le démarrage en cours (les minuteurs de l'attente naissent après), pas de
+    // borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      let done = false
+      const dropping = manager.dropDraftSessions(300).then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(299)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await dropping
+      expect(done).toBe(true)
+      expect(manager.hasDraftSessions()).toBe(false)
+      manager.stopAll()
+      // Minuteurs de l'arrêt (délai de grâce) : joués avant de rendre l'horloge réelle.
+      await vi.advanceTimersByTimeAsync(10_000)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

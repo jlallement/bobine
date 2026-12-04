@@ -128,10 +128,42 @@ describe.skipIf(!POSIX_MODES)('lancement du Python dédié (fiche 296)', () => {
   })
 
   it('trop lent : abandonné au délai, rien rendu', async () => {
-    // Il dormirait 30 s, plus que le délai de l'essai : ne pas l'abandonner au délai ferait échouer
-    // l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
-    const python = executable(join(temp('python-'), 'python'), 'sleep 30')
-    expect(await runPython(temp('courant-'), 200)(python)).toBeUndefined()
+    // Horloge factice dès le départ (le lancement ne dépend d'aucun minuteur) : pas rendu à 199 ms,
+    // rendu à 200 ms tout juste — preuve que c'est ce délai qui l'arrête, et que la charge de la
+    // machine ne peut pas étirer (chasse 1.4, fiche 326). `exec` : le pid noté est celui du
+    // `sleep`, qu'on vérifie mort à la fin (pas d'orphelin qui dort 120 s).
+    const dir = temp('python-')
+    const pidFile = join(dir, 'pid')
+    const python = executable(join(dir, 'python'), `echo $$ > "${pidFile}"; exec sleep 120`)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let pid: number | undefined
+    try {
+      let out: string | undefined | 'en attente' = 'en attente'
+      const checking = runPython(temp('courant-'), 200)(python).then((value) => (out = value))
+      // Attente du lancement sans `vi.waitFor`, qui avancerait l'horloge factice.
+      while (!(existsSync(pidFile) && readFileSync(pidFile, 'utf8').endsWith('\n'))) {
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+      pid = Number(readFileSync(pidFile, 'utf8'))
+      await vi.advanceTimersByTimeAsync(199)
+      expect(out).toBe('en attente')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(out).toBeUndefined()
+      await checking
+      // `SIGKILL` au délai : le `sleep` lui-même est mort.
+      vi.useRealTimers()
+      const target = pid
+      await vi.waitFor(() => expect(() => process.kill(target, 0)).toThrow())
+    } finally {
+      vi.useRealTimers()
+      if (pid !== undefined) {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {
+          // Déjà mort.
+        }
+      }
+    }
   })
 
   it('bavard au-delà de la borne, ou en échec : rien rendu', async () => {
