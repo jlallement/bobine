@@ -727,6 +727,13 @@ html.native-frame .side-panel-head.with-lights {
   white-space: nowrap;
 }
 
+/* Marque d'une branche : ne se coupe pas, le titre se coupe avant elle. */
+.main-title-mark {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .main-title-chevron {
   flex-shrink: 0;
   color: var(--muted);
@@ -753,6 +760,12 @@ html.native-frame .side-panel-head.with-lights {
 
 span.main-title-origin {
   cursor: default;
+}
+
+/* Origine d'une branche sans la place d'en dire le début (`useOriginFit`, mesurée) : cachée, la
+   marque « · branche » la dit dans son infobulle ; la barre latérale y ramène. */
+.main-title-origin[data-hidden] {
+  display: none;
 }
 
 button.main-title-origin:hover {
@@ -787,13 +800,15 @@ button.main-title-origin:hover {
   color: var(--text);
 }
 
-.icon-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled, [aria-disabled='true']),
 .icon-button[data-state='open'] {
   background: var(--surface-3);
   color: var(--text);
 }
 
-.icon-button:disabled {
+/* Grisé avec sa raison (`aria-disabled`, relecture I6) : même aspect que `disabled`, au survol aussi. */
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
   opacity: 0.4;
 }
 
@@ -844,11 +859,64 @@ button.main-title-origin:hover {
 /* ===== Accueil ===== */
 
 .welcome {
+  /* Repère des avis posés par-dessus (chasse de la 1.4) ; rien d'autre n'est placé. */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding-bottom: 12vh;
+}
+
+/* Avis d'une conversation qui n'a que des avis (chasse de la 1.4) : à la place de la salutation,
+   au-dessus de la saisie, sans rien déplacer. Empilés vers le haut ; trop nombreux, ils défilent
+   dans leur zone. La salutation garde sa place, invisible : la saisie ne bouge pas. */
+.welcome-notices {
+  position: absolute;
+  /* Mêmes bords que le cadre de la saisie, qui déborde de la colonne de --composer-overhang ; à
+     droite, la place de la barre de défilement (6 px, toujours réservée) en plus : les cartes ne
+     passent jamais dessous (revue UI de la 314). */
+  left: calc(var(--column-gutter) - var(--composer-overhang));
+  right: calc(var(--column-gutter) - var(--composer-overhang) - 6px);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.welcome-notices::-webkit-scrollbar {
+  width: 6px;
+}
+.welcome-notices::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.welcome-notices::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Avis au-dessus ou au-dessous, à lire en faisant défiler : ce bord de la zone s'estompe. */
+.welcome-notices.more-above {
+  mask-image: linear-gradient(to bottom, transparent, #000 32px);
+}
+.welcome-notices.more-below {
+  mask-image: linear-gradient(to top, transparent, #000 32px);
+}
+.welcome-notices.more-above.more-below {
+  mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+.welcome-notices-stack {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome.has-notices .greeting {
+  visibility: hidden;
 }
 
 /* Fil d'une conversation enregistrée pas encore arrivé (lancement, fiche 319) : une zone neutre
@@ -1731,6 +1799,7 @@ pre.tool-output {
 
 .diff-no {
   width: 1%;
+  min-width: calc(var(--diff-no-digits, 1) * 1ch + 20px);
   text-align: right;
   color: var(--muted);
   user-select: none;
@@ -1754,6 +1823,138 @@ tr.diff-add {
 
 tr.diff-del {
   background: var(--diff-old);
+}
+
+/* Ligne très longue (code minifié, chasse 1.4, F13) : un extrait, le passage changé surligné. */
+/*
+ * Changement dans la ligne (F13 et fiche 312, 2b) : un seul style, des jetons dérivés pour toutes
+ * les palettes (revue UX, 4 : 25 %, jamais au-delà de 30 %). Pas la couleur seule (revue UX, 3) :
+ * barré côté retiré, souligné côté ajouté, qui restent en couleurs forcées.
+ */
+.diff-table {
+  --diff-mark-old: color-mix(in srgb, var(--err) 25%, var(--diff-old));
+  --diff-mark-new: color-mix(in srgb, var(--ok) 25%, var(--diff-new));
+}
+.diff-table .diff-changed {
+  color: inherit;
+  border-radius: var(--radius-xs);
+}
+.diff-table del.diff-changed {
+  background: var(--diff-mark-old);
+  text-decoration: line-through 1px var(--err);
+}
+.diff-table ins.diff-changed {
+  background: var(--diff-mark-new);
+  text-decoration: underline 2px var(--ok);
+  text-underline-offset: 2px;
+}
+/* Ajout ou retrait pur en face : l'emplacement, un trait. */
+.diff-table .diff-changed.gap {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  text-decoration: none;
+}
+.diff-table del.diff-changed.gap {
+  background: var(--err);
+}
+.diff-table ins.diff-changed.gap {
+  background: var(--ok);
+}
+
+/*
+ * Mise en page compacte (vue Git, fiche 312, 2b) : un seul défilement, celui du panneau (revue UX,
+ * 2) ; une colonne de numéros lisible (5) ; lignes repliées avec un retrait suspendu (6).
+ */
+.diff-table.compact {
+  display: table;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  table-layout: fixed;
+}
+.diff-table.compact td {
+  line-height: 19px;
+}
+.diff-table.compact col.diff-col-gutter {
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+}
+.diff-table.compact td.diff-gutter-c {
+  position: relative;
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  padding: 0 6px 0 0;
+  vertical-align: top;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  border-right: 3px solid transparent;
+  user-select: none;
+  white-space: nowrap;
+}
+.diff-table.compact tr.diff-del td.diff-gutter-c {
+  color: var(--text-2);
+  border-right-color: var(--err);
+}
+.diff-table.compact tr.diff-add td.diff-gutter-c {
+  color: var(--text-2);
+  border-right-color: var(--ok);
+}
+.diff-table.compact td.diff-code {
+  white-space: pre-wrap;
+  /* Aux espaces d'abord ; un mot n'est coupé que s'il dépasse la ligne (hash, minifié) — revue UX
+     du build, 4. */
+  overflow-wrap: break-word;
+  tab-size: 4;
+  --hang: calc(min(var(--ind, 0ch), 50%) + 2ch);
+  padding-left: calc(var(--hang) + 6px);
+  text-indent: calc(-1 * var(--hang));
+}
+/* Le « + » des remarques par-dessus le numéro, au survol et au focus de la ligne (revue UX, B). */
+.diff-table.compact .diff-note-add {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+.diff-table.compact tr:hover .diff-note-add,
+.diff-table.compact tr:focus-within .diff-note-add,
+.diff-table.compact tr.diff-selected .diff-note-add {
+  opacity: 1;
+}
+/* Une ligne amenée par programme n'arrive jamais sous l'en-tête collé (revue UX, 9). */
+.diff-table.compact tr {
+  scroll-margin-top: calc(var(--sticky-top, 52px) + 40px);
+}
+.diff-layout-only {
+  margin: 8px 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-family: var(--font-ui);
+}
+.diff-table .diff-long {
+  /* L'extrait passe à la ligne : il ne fait pas, à lui seul, la largeur du tableau. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-table .diff-cut {
+  color: var(--muted);
+}
+.diff-table .diff-whole-line {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  /* Au-dessus de 4,5:1 sur les fonds des lignes ajoutées et retirées (4,05 avec l'accent seul). */
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
+}
+
+/* Rendu par fenêtre d'un long diff (chasse 1.4, F14) : repères sans hauteur, vides à la place des blocs loin de l'écran. */
+.diff-table tr.diff-window-mark {
+  height: 0;
+}
+
+.diff-table tr.diff-window-gap td {
+  padding: 0;
+  border: 0;
 }
 
 tr.diff-skip td {
@@ -1980,9 +2181,11 @@ tr.diff-selected td {
 
 /*
  * Carte pas encore armée (400 ms après son apparition ou un défilement fait par l'utilisateur,
- * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris.
+ * 0.11 M1) : ses boutons se montrent inactifs, un clic de souris n'y est pas pris. Seules les
+ * cartes qui s'arment (`armable`) : les autres (questions, plan à valider) n'avaient jamais
+ * `data-armed`, et leurs boutons paraissaient désactivés pour toujours (chasse 1.4, n° 11).
  */
-.permission-card:not([data-armed]) .pc-actions .btn {
+.permission-card.armable:not([data-armed]) .pc-actions .btn {
   opacity: 0.55;
   cursor: default;
 }
@@ -2424,6 +2627,20 @@ a.btn {
   filter: brightness(0.92);
 }
 
+/*
+ * Fiche 316 (revue C v3 D6, v4 V4) : en sombre, le rouge du thème est trop proche de l'accent
+ * terracotta ; tout bouton qui efface prend un rouge franc, texte blanc (contraste 4,6:1), partout
+ * dans l'app.
+ */
+@media (prefers-color-scheme: dark) {
+  .btn.danger,
+  .btn.danger:hover:not(:disabled) {
+    background: #d73a49;
+    border-color: #d73a49;
+    color: #ffffff;
+  }
+}
+
 .permission-answer {
   display: inline-flex;
   align-items: center;
@@ -2818,6 +3035,28 @@ a.btn {
   white-space: pre-wrap;
 }
 
+/*
+ * Avis à actions (chasse 1.4, revue UI) : le texte garde une largeur de lecture ; faute de place,
+ * les actions passent dessous, à droite, au lieu de réduire le texte à une colonne de mots.
+ */
+.notice:has(.notice-action) {
+  flex-wrap: wrap;
+}
+.notice:has(.notice-action) > .notice-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.notice-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  margin-left: auto;
+}
+.notice-actions .notice-action {
+  margin-left: 0;
+}
+
 .notice svg {
   flex-shrink: 0;
   margin-top: 2px;
@@ -2923,6 +3162,10 @@ a.btn {
      de la conversation et le mode présentation ; l'invite aussi. */
   font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
+  /* Hauteur du contenu (texte, ou invite quand la zone est vide), calculée par le navigateur avec
+     la mise en page de l'image, jusqu'au maximum : aucun calcul en JavaScript, qui forçait la mise
+     en page de tout le fil à chaque fin de tour (chasse 1.4, e2e `perf`). */
+  field-sizing: content;
   max-height: 240px;
   padding: 2px 6px 8px 0;
 }
@@ -2982,10 +3225,10 @@ a.btn {
 }
 
 /*
- * Repli de la barre quand la place manque (fiche 092), niveau décidé par `useBarFold` : la capture
- * passe dans le menu de 📎 (1), la consommation garde son anneau (2), le mode son icône (3). Aucune
- * puce ne rétrécit, sauf en dernier le modèle (jusqu'à `--model-min`), puis l'agent, qui peut ne
- * garder que son chevron. Au niveau 4 (conversation très étroite), la barre passe sur deux lignes.
+ * Repli de la barre quand la place manque (fiche 092), étapes décidées par `useBarFold` à la place
+ * mesurée (`data-fold`) : la capture passe dans le menu de 📎, la consommation garde son anneau, les
+ * réglages de la session passent sous 📎, l'agent garde son icône, le mode la sienne ; le modèle ne
+ * rétrécit qu'en dernier (jusqu'à `--model-min`). Faute de mieux, deux lignes (`data-wrapped`).
  */
 .composer-bar > *,
 .composer-bar-end > * {
@@ -3038,21 +3281,21 @@ a.btn {
   min-width: 0;
 }
 
-.composer-bar:not([data-fold='0']) .capture-chip,
-.composer-bar:is([data-fold='2'], [data-fold='3'], [data-fold='4'], [data-fold='5']) .usage-percent,
-.composer-bar:is([data-fold='3'], [data-fold='4'], [data-fold='5']) .mode-chip .chip-label,
-.composer-bar:not([data-no-capture]):is([data-fold='4'], [data-fold='5']) > .session-settings-slot,
-.composer-bar:is([data-fold='4'], [data-fold='5']) > .roundtable-toggle-slot {
+.composer-bar[data-fold~='capture'] .capture-chip,
+.composer-bar[data-fold~='percent'] .usage-percent,
+.composer-bar[data-fold~='mode'] .mode-chip .chip-label,
+.composer-bar:not([data-no-capture])[data-fold~='options'] > .session-settings-slot,
+.composer-bar[data-fold~='options'] > .roundtable-toggle-slot {
   display: none;
 }
 
-/* Réglages de la session : leur bouton, à sa place (caché au niveau 4, dans le menu de 📎). */
+/* Réglages de la session : leur bouton, à sa place (étape `options` : dans le menu de 📎). */
 .session-settings-slot {
   display: inline-flex;
 }
 
 /*
- * Bouton du tour de table : à sa place, caché au niveau 4 sur toutes les plateformes. Avec la
+ * Bouton du tour de table : à sa place, caché à l'étape `options` sur toutes les plateformes. Avec la
  * capture d'écran, il passe dans le menu de 📎 ; sans elle (Linux, Windows : 📎 reste un bouton
  * simple), il disparaît de la barre et `/roundtable` reste le chemin (GitHub, Linux à 760 px).
  */
@@ -3061,16 +3304,16 @@ a.btn {
 }
 
 /* Deux lignes : les outils, puis consommation, modèle, agent et envoi (à droite). */
-.composer-bar[data-fold='5'] {
+.composer-bar[data-wrapped] {
   flex-wrap: wrap;
   row-gap: 4px;
 }
 
-.composer-bar[data-fold='5'] > .composer-bar-end {
+.composer-bar[data-wrapped] > .composer-bar-end {
   flex-basis: 100%;
 }
 
-.composer-bar[data-fold='5'] .send-button {
+.composer-bar[data-wrapped] .send-button {
   margin-left: auto;
 }
 
@@ -3227,6 +3470,8 @@ a.btn {
 .link-button {
   color: var(--accent);
   font-weight: 500;
+  /* Anneau de focus aux coins arrondis, comme les autres boutons (revue UI de la chasse 1.4). */
+  border-radius: var(--radius-sm);
 }
 
 .link-button:hover {
@@ -3258,6 +3503,11 @@ a.btn {
   font-size: 13.5px;
   color: var(--text);
   animation: menu-in 0.12s ease-out;
+}
+
+/* Menu ouvert depuis une fenêtre (Réglages) : au-dessus d'elle (`.dialog`, z-index 61). */
+.menu.menu-over-dialog {
+  z-index: 62;
 }
 
 @keyframes menu-in {
@@ -3406,11 +3656,69 @@ a.btn {
 
 /* Liste des modèles (fiche 092) : en-tête et recherche fixes, la liste défile dessous. */
 .menu.model-menu {
+  /* Un seul réglage du fondu pour toute liste de modèles (revue v5 de la fiche 323) ; la liste
+     est coupée à mi-ligne (`useHalfRowCut`) pour qu'on devine la suite sous le dégradé. */
+  --model-list-fade: 24px;
+  /* Le dégradé ne couvre pas tout : la demi-ligne coupée reste lisible. */
+  --model-list-fade-end: color-mix(in srgb, var(--glass-menu) 70%, transparent);
   display: flex;
   flex-direction: column;
   width: 320px;
   max-height: min(440px, var(--radix-popover-content-available-height, 440px));
   overflow: hidden;
+}
+
+/* Défilement visible (spec v5) : fondus là où il reste à voir, barre toujours là, dans sa propre
+   gouttière (elle ne recouvre jamais une pastille). */
+.model-list-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.model-list-wrap::before,
+.model-list-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 12px;
+  height: var(--model-list-fade);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms;
+  z-index: 1;
+}
+.model-list-wrap::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--model-list-fade-end), transparent);
+}
+.model-list-wrap[data-fade-top]::before,
+.model-list-wrap[data-fade-bottom]::after {
+  opacity: 1;
+}
+.model-list {
+  scrollbar-gutter: stable;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-list-wrap::before,
+  .model-list-wrap::after {
+    transition: none;
+  }
 }
 
 /* Avec recherche, une hauteur fixe : une liste filtrée plus courte ne fait pas changer le menu de
@@ -3586,8 +3894,14 @@ a.btn {
 /* Repère d'une branche (fiche 125) : jamais coupé, même quand le titre l'est. */
 .history-fork {
   display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex-shrink: 0;
   color: var(--muted);
+}
+
+.history-fork-text {
+  font-size: 12px;
 }
 
 /* Non lu (fiche 125) : un seul signal, le titre en gras et en couleur pleine. */
@@ -6353,7 +6667,9 @@ select.field-input:not([multiple]) {
   }
 
   .changes-row:hover .changes-actions,
-  .changes-row:focus-within .changes-actions,
+  /* Quand une action a le clavier, pas tout le bouton de la ligne : sinon « remis » était caché
+     dès que le focus revenait à la ligne (revue de l'incrément 2). */
+  .changes-actions:focus-within,
   .changes-row:has(.icon-button.active) .changes-actions {
     opacity: 1;
     pointer-events: auto;
@@ -7883,6 +8199,14 @@ select.settings-input:disabled {
   color: var(--err);
 }
 
+/*
+ * Revue C (G5) : une phrase qui dit un état sûr (« Laissé décoché, rien n’est touché ») est en
+ * ambre, jamais en rouge (le rouge dit « danger »).
+ */
+.confirm-caution {
+  color: var(--warn);
+}
+
 /* Descendance d'une mère dans la confirmation de suppression (fiche 228). */
 .family-list {
   list-style: none;
@@ -8309,6 +8633,10 @@ select.settings-input:disabled {
   font-size: calc(var(--conv-size) - 1px);
   line-height: 1.5;
   resize: vertical;
+  /* Haute comme son texte, lignes repliées comprises : jamais une ligne coupée (chasse 1.4). */
+  field-sizing: content;
+  min-height: calc(3lh + 20px);
+  max-height: calc(16lh + 20px);
 }
 .msg-user-edit:focus {
   outline: none;
@@ -8794,6 +9122,15 @@ select.settings-input:disabled {
   font-size: 11.5px;
   word-break: break-all;
 }
+/* Commandes du projet : les mots du format restent entiers, seul le chemin se coupe (chasse 1.4). */
+.commands-intro code {
+  word-break: normal;
+  white-space: nowrap;
+}
+.commands-intro code.commands-path {
+  white-space: normal;
+  word-break: break-all;
+}
 /* Outils de Bobine (fiche 099) : une carte par famille, repliée ; dépliée, les noms des outils. */
 .app-tool-families {
   list-style: none;
@@ -9174,6 +9511,10 @@ select.settings-input:disabled {
 /* L'agent attend l'utilisateur : bobine immobile, estompée. */
 .working.waiting .working-icon {
   opacity: 0.7;
+}
+/* L'agent se tait : la roue de l'app, neutre (pas l'accent de l'attente de l'utilisateur). */
+.working-icon.quiet {
+  color: var(--muted);
 }
 .working-label {
   min-width: 0;
@@ -10348,6 +10689,17 @@ html.about-page body {
   flex-wrap: wrap;
 }
 
+/* Revue C v3 D2 : « HEAD détachée (depuis <branche>) » reste à côté de l'icône, le nom passe à la
+   ligne au lieu d'être coupé. */
+.worktree-start-label {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.worktree-start-label code {
+  overflow-wrap: anywhere;
+}
+
 .worktree-start .mono,
 .worktree-conflicts .mono {
   font-family: var(--font-mono);
@@ -10359,11 +10711,28 @@ html.about-page body {
   color: var(--muted);
 }
 
+/* Fiche 316 (revue C, H1, F1) : l'icône sur la première ligne, qui ne rétrécit pas ; la phrase de
+   tête en ambre, le détail en gris ; un nom de branche long passe à la ligne au lieu d'être coupé. */
 .worktree-warning {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  line-height: 1.4;
   color: var(--warn);
+}
+
+.worktree-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.worktree-warning-detail {
+  color: var(--muted);
+}
+
+.worktree-warning code,
+.confirm-block code {
+  overflow-wrap: anywhere;
 }
 
 .worktree-actions {
@@ -10410,6 +10779,7 @@ html.about-page body {
 
 .worktree-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -10447,6 +10817,8 @@ html.about-page body {
 .git-error,
 .subtasks-merge-result span {
   white-space: pre-line;
+  /* Revue finale C de la 316 (F1) : un chemin long ne déborde pas de la boîte. */
+  overflow-wrap: anywhere;
 }
 
 .main-dirty {
@@ -11623,12 +11995,19 @@ html.about-page body {
 }
 
 /* Place gardée d'une puce qui arrive (fiche 185, F11) : même hauteur, sans contenu. */
+/* Place d'une puce qui arrive (démarrage) : son dernier texte grisé, jamais une pastille vide. */
 .chip-placeholder {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 22px;
   margin: 4px 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 /* Raccourci dans l'infobulle (fiche 185, P9) : après le nom, plus discret. */
@@ -11762,4 +12141,11 @@ tr.diff-focus.diff-flash td {
 
 .tool-group-thought {
   padding: 3px 6px;
+}
+
+/* Refus d'une annulation (chasse 1.4, F24) : la phrase, puis de quoi le fermer. */
+.revert-refusal {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }

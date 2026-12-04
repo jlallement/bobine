@@ -2,52 +2,64 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
-## Prochaine version
-
-### Amélioré
-
-- Un agent qui enchaîne des dizaines de commandes en les commentant d’une petite phrase ne fait plus défiler le fil à chaque commande : les commandes, ces phrases courtes (une phrase d’au plus 100 caractères) et les réflexions tiennent sur une ligne, « 22 commandes · Je regarde le module 22. », et se relisent en dépliant. Un échec reste dit sur la ligne ; la réponse, les questions, les textes longs, les autorisations et la commande que vous avez autorisée restent dans le fil ; ⌘F ouvre la ligne qui contient la phrase cherchée.
-- **Accessibilité** : avec « Augmenter le contraste » du système, textes, bordures et anneau de
-  focus sont renforcés dans tous les thèmes ; l’anneau de focus est plus net partout. Le lecteur
-  d’écran annonce la fin d’une réponse, les champs en erreur et les erreurs du navigateur et des
-  appareils, et suit les menus « / » et « @ » de la saisie. Sur macOS, si la lecture automatique
-  des images animées est coupée, un GIF du fil reste immobile jusqu’à ce que vous l’ouvriez en grand.
+## 1.4.0-beta.1 — 2 décembre 2026
 
 ### Nouveautés
 
+- **Vue Git refaite** : rien n’est coché d’office, les fichiers sont rangés par état ou par
+  dossier ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous
+  prévient. Un fichier en conflit bloque le commit, des marqueurs de conflit demandent « Committer
+  quand même ». En bas, le pupitre propose le message et « Committer ».
+- **Message de commit** (Réglages › Général) : Conventional Commits (activé) et gitmoji
+  (désactivé). Bobine propose le sujet, en anglais, d’après les fichiers cochés ; le message de
+  l’agent le remplace tant que vous n’y avez pas touché.
+- **« Pousser » et « Publier sur <distant> »** depuis Modifications : le cas simple d’un clic, sans
+  jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec
+  « Ouvrir dans » votre éditeur.
+- **« Toute la conversation | Ce tour »** dans Modifications › Conversation : ce que le dernier
+  tour a modifié, et « Annuler » qui remet le fichier dans son état d’avant ce tour.
 - **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
-  lisiez, même loin dans un long fil, avec le panneau de droite tel que vous l’aviez laissé (onglet,
-  largeur, ou fermé). Si son dossier a disparu, Bobine s’ouvre sur l’accueil et le dit.
-- Modifications › Git : rien n’est plus coché d’office. Les fichiers sont rangés par état (Modifiés, Nouveaux, Supprimés) ou par dossier ; un clic sur le nom ou le chevron déplie le diff ; « Tout cocher », « cocher les N » et ⌘A ne cochent que ce qui est affiché ; un fichier apparu pendant votre relecture n’est jamais coché, et « secret ? » vous prévient au moment de committer. En bas, le pupitre propose le message et « Committer ».
-- « Pousser » et « Publier la branche » depuis Modifications : le cas simple d’un clic (branche suivie, ou un seul dépôt distant), sans jamais forcer ni récupérer quoi que ce soit ; un refus est montré tel que git l’écrit, avec « Ouvrir dans » votre éditeur.
-- Modifications › Conversation : « Toute la conversation | Ce tour ». « Ce tour » ne montre que ce que le dernier tour de l’agent a modifié par ses outils d’édition (le même compte que le pied du tour), dit quand des commandes ont pu écrire autre chose, et « Annuler » y remet le fichier dans son état d’avant ce tour, sans toucher au travail des tours précédents.
-- Réglages › Général › Message de commit : Conventional Commits (activé) et gitmoji (désactivé), avec un aperçu. Bobine propose tout de suite le sujet, en anglais, d’après les fichiers cochés ; le message de l’agent le remplace tant que vous n’y avez pas touché.
+  lisiez, avec le panneau de droite tel que vous l’aviez laissé.
+
+### Amélioré
+
+- **Gros diffs** : lisibles à la largeur du panneau ; la ligne du fichier reste en haut, lignes
+  retirées et ajoutées alternent, et ce qui change dans la ligne est barré d’un côté, souligné de
+  l’autre.
+- **Fil regroupé** : les commandes commentées d’une petite phrase tiennent sur une ligne,
+  « 22 commandes · Je regarde le module 22. » ; les échecs, la réponse, les questions et les
+  autorisations restent dans le fil.
+- **Fin d’une réponse plus fluide** : la zone de saisie ne fige plus l’app dans une longue
+  conversation.
+- **Accessibilité** : « Augmenter le contraste » suivi dans tous les thèmes, anneau de focus plus
+  net ; le lecteur d’écran annonce la fin d’une réponse et les erreurs.
 
 ### Corrections
 
-- Electron 45.5.0 (Chromium 156.0.8078.109) : correctifs de sécurité de Chromium.
-- Une réponse donnée en retard à une question de l’agent ne part plus au-delà du plafond de coût, ni dans une session arrêtée par sa limite d’étapes (où elle prenait la place du message à renvoyer) : elle attend dans la file, visible, et part avec elle. Avec un plafond et un agent qui compte son coût après coup (Bob), un message en file attend que le coût du tour soit lu (quelques secondes au plus). « Relancer » ne perd plus une réponse donnée en retard. Un agent qui ne répond pas à la fermeture d’une conversation est arrêté quand même.
-- Aucun message ne part plus vers un modèle absent de la liste de l’agent : si l’agent choisit un modèle qu’il ne propose pas lui-même (OpenCode avec un seul fournisseur, par exemple), un avis le dit, la puce affiche « Modèle à choisir » et l’envoi ouvre la liste des modèles, sans rien choisir à votre place. L’essai de l’accueil n’envoie rien vers un tel modèle, reconnaît un modèle refusé et propose d’en choisir un autre, et dit qu’il tourne hors de votre projet. Au journal Détaillé, le modèle de la session et le nombre de modèles proposés sont notés, et les échanges de l’essai de l’accueil y figurent aussi.
-- Avec un plafond de coût, une réponse allée au bout n’est plus dite « interrompue » quand sa dernière consommation fait dépasser le plafond : la carte dit seulement que la conversation a dépassé son plafond, et une tâche planifiée finie ainsi est « Terminée », pas « Arrêtée au plafond ».
-- Committer ou pousser pendant qu’un agent écrit dans le dossier est refusé, avec la raison, au lieu de partir à moitié.
+- **Git sans perte** : « Nettoyer » ne supprime plus la branche distante, et Bobine ne supprime ni
+  ne force jamais rien sur un dépôt distant. Supprimer ou nettoyer un worktree annonce ce qui
+  serait perdu, puis le revérifie au moment de supprimer.
+- **Worktrees et travaux délégués** : HEAD détachée, branche renommée par l’agent, « Repartir »
+  dans un worktree : chaque cas est dit, et rien n’est fusionné sans vous. « Mettre de côté » ne
+  range que ce qui gêne la fusion ; si vos modifications ne peuvent pas revenir sans conflit, elles
+  restent dans git stash, et la carte donne la commande qui les reprend.
+- **Modèles** : aucun message ne part vers un modèle absent de la liste de l’agent (« Modèle à
+  choisir »). Avec OpenCode, un modèle indisponible ou un quota épuisé propose « Choisir un autre
+  modèle » ; sur la carte du quota, choisir ne renvoie rien à votre place, « Réessayer » le fait.
+- **Réponses de l’agent** : une réponse donnée en retard ne part plus au-delà du plafond de coût
+  ni après une limite d’étapes ; un agent qui ne répond pas à la fermeture est arrêté ; une erreur
+  de l’agent est expliquée, avec « Réessayer ».
 
 ### Sécurité
 
-- Une commande « refusée partout » par les règles de l’agent ne passe plus cachée dans une
-  enveloppe quand Bobine la lance avec ses outils : `sudo`, `env`, `xargs`, `sh -c`, `bash -c`,
-  `nice`, `time`, `nohup`, `command`, `exec`, `find -exec`, imbriqués ou non, ni écrite autrement
-  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). Une commande que Bobine ne sait pas lire (nom calculé comme
-  `$CMD`, enveloppe inconnue) vous est demandée à chaque fois, avec la raison sur la carte. Les
-  commandes ordinaires passent comme avant. Une règle de refus évite les accidents, ce n’est pas
-  une barrière : Réglages le dit désormais, la carte d’accord reste la protection.
-- Nouveau réglage « Toujours demander avant que Bobine lance une commande » (Réglages › Confidentialité,
-  désactivé par défaut) : chaque commande lancée par l’app (terminal, serveur de dev, compilation
-  iOS ou Android) vous est montrée avant de partir, même déjà autorisée.
-- Les commandes « refusées partout » ne passent plus après une apostrophe échappée dans `$'…'`
-  (par exemple `git commit -m $'don\'t' && git push --force`) ni dans un `<<<"$(…)"`, ni derrière
-  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
-  `nix-shell --run`, `dtrace -c`, `launchctl asuser` ou `ssh-agent`. Les tournures de zsh qui
-  lancent du code (`*(e:…:)`, `${(e)…}`) vous sont demandées à chaque fois.
+- **Règles « refusé partout »** (IBM Bob) : une commande refusée ne passe plus cachée dans une
+  enveloppe (`sudo`, `env`, `sh -c`, `find -exec`…) quand Bobine la lance avec ses outils ; ce
+  qu’elle ne sait pas lire est demandé à chaque fois. C’est un garde-fou, pas une barrière. Elles ne
+  valent pas pour OpenCode, qui suit son propre réglage `permission`. Nouveau réglage « Toujours
+  demander avant que Bobine lance une commande » (Réglages › Confidentialité, désactivé par défaut).
+- **Poussées et Electron** : « Ouvrir une PR », « Pousser » et « Publier » n’envoient que la
+  branche, sans étiquettes ni options de poussée du dépôt ; un réglage qui détournerait la poussée
+  est refusé et nommé. Electron 45.5.0 : correctifs de sécurité de Chromium.
 
 ## 1.3.0 — 1er décembre 2026
 

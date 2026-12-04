@@ -52,9 +52,14 @@ La conversation d'un coup d'œil :
 
 L'onglet **Modifications** (⇧⌘D) a deux ou trois vues :
 
-- **Conversation** : ce que l'agent a modifié dans cette conversation, fichier par fichier, avec
-  leur diff. Chaque modification s'annule fichier par fichier.
-- **Git** : l'état du dépôt, pour [committer](worktrees.md#committer) et, dans un worktree,
+- **Conversation** : ce que l'agent a modifié par ses outils d'édition, fichier par fichier, avec
+  leur diff. En haut, **Toute la conversation | Ce tour** : « Ce tour » ne montre que ce que le
+  dernier tour a modifié (le même compte que le pied du tour dans le fil), et dit quand des
+  commandes ont pu écrire autre chose, avec **Voir la vue Git**. Chaque modification s'annule
+  fichier par fichier ; sous « Ce tour », le fichier revient à son état d'avant ce tour, et le
+  travail des tours précédents reste.
+- **Git** : l'état du dépôt, pour [committer](worktrees.md#committer),
+  [pousser](worktrees.md#pousser) et, dans un worktree,
   [ouvrir une PR ou fusionner](worktrees.md#vue-git) ;
 - **Travaux**, dans la conversation d'origine de travaux : voir
   [Travaux délégués](conversations-filles.md#suivre).

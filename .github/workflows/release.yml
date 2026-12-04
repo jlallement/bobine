@@ -157,7 +157,7 @@ jobs:
     name: .dmg (macOS arm64)
     needs: guard
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,6 +180,11 @@ jobs:
           git config --global user.email "ci@users.noreply.github.com"
 
       - run: ./scripts/verify
+
+      # Fiche 316 (revue B, P5 ; v3 D9) : avant toute publication (le job `publish`, qui crée la
+      # Release, dépend de celui-ci), l'essai d'invariants des worktrees avec ses 16 graines
+      # (`verify` n'en joue que 5). En local, avant de poser le tag : `pnpm invariants`.
+      - run: pnpm invariants
 
       # Après les tests : la clé n'existe que le temps de la signature.
       - name: Clé d'API App Store Connect
@@ -404,15 +409,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Identité git pour les tests
-        run: |
-          git config --global user.name "Bobine CI"
-          git config --global user.email "ci@users.noreply.github.com"
-
-      # Obligatoire pour un tag (Windows activé) ; au lancement à la main, un échec n'empêche pas
-      # de construire l'installeur à essayer, tant que `verify` n'est pas vert sous Windows.
-      - run: ./scripts/verify
-        continue-on-error: ${{ github.ref_type != 'tag' }}
+      # Pas de `verify` ici : la garde (job `guard`) exige déjà `ci.yml` vert sous Windows x64 pour
+      # ce commit, et rejouer toute la suite sur ces runners dépassait leurs délais (ARM64 surtout),
+      # 2026-12-03, décision de Jérôme. Ce job construit et contrôle l'installeur seulement.
 
       # En node (pnpm lance les scripts par `cmd` sous Windows) ; contrôle le dossier de l'app.
       - name: Construire l'installeur

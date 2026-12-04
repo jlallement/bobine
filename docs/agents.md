@@ -49,7 +49,7 @@ Annoncé mais pas encore utilisé par l'app : `session/fork` (OpenCode).
 | `subagent-calls` | ✓ outil `spawn_subagent`, titre « Running subagent: … », type dans `rawInput.name` (`bob-subagents.ts`) | ✓ outil `subagent` (`rawInput.agent` + `prompt`), 1.19 : `task` (`subagent_type`) ; session nommée dans la réponse ou `rawOutput.metadata.sessionID` (`opencode-subagents.ts`) | Aucun agent ne dit par ACP qu'un appel d'outil lance un sous-agent : le format du profil le reconnaît, l'hôte pose la marque générique `_meta["bobine/subagent"]` que lit le reste de l'app (fiches 010, 140) |
 | `subagent-replay` | — : Bob ne garde pas les messages de ses sous-agents | ✓ « Voir son travail » rejoue la session `ses_…` du sous-agent, à part | Session du sous-agent nommée dans sa réponse, rechargeable (fiche 053) |
 | `subagent-live` | — : Bob ne transmet que le résultat | ✓ travail du sous-agent (outils, réponse) rangé en direct sous sa carte, pas dans le fil | OpenCode 2 relaie ce travail dans le flux de la conversation, marqué `_meta["opencode/child-session"]` (fiche 078) |
-| `subagent-background` | — : pas de sous-agent en arrière-plan relevé chez Bob | ✓ sous-agent dont l'outil rend la main avec `metadata.status: "running"` gardé « en cours » après le tour ; sa session `ses_…` relue (comme « Voir son travail ») jusqu'à ce qu'elle finisse par une réponse, montrée dans la carte | OpenCode 2 lance des sous-agents en arrière-plan et n'envoie plus rien après la fin du tour (fiche 122) ; **2.3.0 : toujours**, son travail relayé seulement pendant le tour du parent, qui répond ensuite de lui-même hors tour. Générique (fiche 232) : à sa fin, son travail relu remplace celui reçu en direct ; un agent qui parle hors tour fait relire ces sessions sans attendre, et sa réponse est un message à part |
+| `subagent-background` | — : pas de sous-agent en arrière-plan relevé chez Bob | ✓ sous-agent dont l'outil rend la main avec `metadata.status: "running"` gardé « en cours » après le tour ; sa session `ses_…` relue (comme « Voir son travail ») jusqu'à ce qu'elle finisse par une réponse, montrée dans la carte | OpenCode 2 lance des sous-agents en arrière-plan et n'envoie plus rien après la fin du tour (fiche 122) ; **2.3.0 : toujours**, son travail relayé seulement pendant le tour du parent, qui répond ensuite de lui-même hors tour. Générique (fiche 232) : à sa fin, son travail relu remplace celui reçu en direct ; un agent qui parle hors tour fait relire ces sessions sans attendre, et sa réponse est un message à part. Session déplacée par le sous-agent (`session_move`, `subagentStream.movedTo`, fiche 323) : relue dans son nouveau dossier ; relectures refusées bornées (5), puis « en échec » |
 | `replay-diffs` | — : pas de diff perdu relevé chez Bob | ✓ diff d'une modification refait depuis `rawOutput.metadata.files[].patch` quand OpenCode ne le joint plus ; diff d'un fichier **créé** par `write` refait depuis son entrée (`rawInput.content`) quand la fin dit « Created file successfully » (fiche 202) | Au rejeu, OpenCode recalcule ses diffs sur le fichier actuel et les perd s'il a changé depuis (fiche 096) ; son `write` (2.2.5) ne joint jamais de diff, sauf dans la demande d'autorisation (fiche 202). Le texte de Réglages › Agents ne cite encore que le rejeu (texte à valider) |
 | `model-retry` | — : rien de relevé chez Bob (sans contenu, il garde le bandeau de silence, avec la piste du proxy) | ✓ reprises de `session_info_update` (`_meta["opencode/retry"]` : tentative, heure de la suivante, message) → bandeau « n'arrive pas à joindre son modèle », piste proxy ou Wi-Fi/VPN | OpenCode 2.3.0 qui ne joint pas son modèle (proxy injoignable) réessaie sans fin sans erreur ni contenu (fiche 275) |
 | `model-refused` | — : rien de relevé chez Bob | ✓ `modelRefusedAtTurn` (`opencode-contract.ts`) : `-32603` « Model unavailable: <id> » (2.3.0, fiche 259), « Free usage limit reached… » (fiche 267), « The '<modèle>' model is not supported when using Codex with a ChatGPT account. » (2.3.0, sonde du 2026-11-25, E6 : modèle nommé sans fournisseur, comparé entier à ce qui suit le dernier « / » de celui de la session) → carte « Le modèle … n'a pas répondu », « Choisir un autre modèle » ; aucune marque dans le menu (« indisponible » reportée après la 1.2.0-beta.2) | OpenCode refuse le message, pas le réglage, quand le compte connecté ne sert pas le modèle choisi |
@@ -87,7 +87,7 @@ Rien de propre à un agent dans l'app : chaque différence vient de ce que l'age
 | Modes | `agent`, `plan`, `ask`, et modes personnels | réglage « Session Mode » : `build`, `plan`, et agents personnels ; en `plan`, refuse d'écrire de lui-même |
 | Choix du modèle | ✗ (pas par ACP) | réglages « Model » et « Effort » (modèle à variantes) |
 | Continuer avec un autre agent (fiche 108) | vers Bob : sans choix de modèle ; destination affichée : son service en ligne (profil) | vers OpenCode : modèles récents et ceux des fournisseurs déclarés mis en avant ; destination : fournisseur déclaré (nom, adresse) ou préfixe du modèle |
-| Autorisations | demande pour écrire et lancer une commande | **ne demande rien** par défaut, hors du dossier compris (1.19 : demandait hors du dossier) ; pour retrouver la demande : `{ "action": "external_directory", "resource": "*", "effect": "ask" }` dans `permissions` de `opencode.json` |
+| Autorisations | demande pour écrire et lancer une commande (selon ses règles d'approbation, ligne `approval-rules`) | **ne demande rien** par défaut : écritures et commandes de son terminal partent sans carte, hors du dossier compris (1.19 : demandait hors du dossier). C'est le réglage d'OpenCode, pas celui de Bobine : une carte n'arrive que si `opencode.json` règle `permission` sur `"ask"` (voir « Autorisations d'OpenCode » plus bas) |
 | Diffs et remise en état | fichier entier : remise en état exacte | fichier entier pour `edit` : remise en état exacte ; rien pour un fichier créé par `write` (1.19 : extraits, remise en état approchée) |
 | Sous-agents | `spawn_subagent`, autorisation demandée | outil `subagent` (1.19 : `task`), sans autorisation ; travail transmis en direct ; 2.3.0 : toujours en arrière-plan, réponse du parent hors tour (fiche 232) |
 | `session/list` sans dossier | toutes les sessions | toutes (1.19 : seulement celles hors dépôt git ; l'app demande aussi chaque dossier connu, fiche 055) |
@@ -98,6 +98,37 @@ Rien de propre à un agent dans l'app : chaque différence vient de ce que l'age
 | Commandes « / » et skills | `.bob/commands`, `.bob/skills`… | `.opencode/commands`, `.opencode/skills`, `.agents/skills`, `.claude/skills`… |
 
 Détails et relevés : [acp.md](acp.md).
+
+### Autorisations d'OpenCode, et ce que valent les règles de Bobine
+
+**Avec OpenCode, les commandes de son terminal partent sans demander**, par défaut : c'est le
+réglage d'OpenCode (`permission`), Bobine ne le change pas et ne l'impose pas (décision du
+2026-10-16, [acp.md](acp.md), ligne « Autorisations » d'OpenCode). Bobine ne montre une carte que
+pour ce qu'OpenCode lui demande. Pour qu'il demande, réglez-le vous-même dans `opencode.json`, à la
+racine du projet (ou dans `~/.config/opencode/opencode.json` pour tous vos projets) :
+
+```json
+{ "permission": { "bash": "ask", "edit": "ask", "external_directory": "ask" } }
+```
+
+`bash` : les commandes ; `edit` : les écritures ; `external_directory` : ce qui touche un autre
+dossier. Forme relevée sur OpenCode 2.2.5 et utilisée par `pnpm opencode-probe` (relevé du
+2026-11-09 dans [acp.md](acp.md) : écriture, commande et écriture hors du dossier demandées,
+options `once` / `always` / `reject`). Bobine ne lit ni n'écrit ce fichier.
+
+**Les règles « refusé partout »** sont celles d'IBM Bob (ligne `approval-rules`, fiche 215) :
+
+- Bob les applique à ses propres commandes (refus sans carte) ;
+- Bobine les applique aussi aux commandes qu'elle lance avec **ses outils** (terminal, serveur de
+  dev, compilations) dans une conversation avec Bob, même passées par une enveloppe (`sudo`,
+  `env`, `sh -c`…, fiche 318). C'est un garde-fou contre les accidents, pas une barrière : la carte
+  d'accord reste la protection ;
+- **OpenCode n'en a pas** : rien n'est refusé d'office, ni dans son terminal ni dans les outils de
+  Bobine. Seuls valent ses propres réglages `permission`.
+
+Réglages › Confidentialité › « Toujours demander avant que Bobine lance une commande » (désactivé
+par défaut, fiche 318) vaut pour les deux agents, mais seulement pour les outils de Bobine : le
+terminal de l'agent suit les réglages de l'agent.
 
 ### Coût nul : gratuit ou non communiqué (fiche 266)
 

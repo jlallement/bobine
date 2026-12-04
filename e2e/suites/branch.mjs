@@ -17,7 +17,7 @@ export async function branchSuite(scheme) {
   const readme = join(workspace, 'README.md')
   const initial = '# Démo\n\nVersion 1\n\n## Utilisation\n'
   writeFileSync(readme, initial)
-  const git = (...args) =>
+  const git = (args, env = {}) =>
     execFileSync(
       'git',
       [
@@ -29,11 +29,15 @@ export async function branchSuite(scheme) {
         'commit.gpgsign=false',
         ...args
       ],
-      { cwd: workspace, stdio: 'pipe' }
+      { cwd: workspace, stdio: 'pipe', env: { ...process.env, ...env } }
     )
-  git('init', '-q', '-b', 'main')
-  git('add', '.')
-  git('commit', '-q', '-m', 'init')
+  git(['init', '-q', '-b', 'main'])
+  git(['add', '.'])
+  // Commit initial antidaté d'une minute : un commit de la même seconde que le message compte comme
+  // « commité depuis » (règle prudente de la fiche 286, « même seconde comprise »). Sans cela, le
+  // premier message envoyé dans la même seconde verrait README.md commité depuis lui.
+  const before = `@${Math.floor(Date.now() / 1000) - 60} +0000`
+  git(['commit', '-q', '-m', 'init'], { GIT_AUTHOR_DATE: before, GIT_COMMITTER_DATE: before })
   try {
     await withApp(
       scheme,
@@ -73,6 +77,33 @@ export async function branchSuite(scheme) {
         await ui.waitFor(`(${ui.$('title-menu')}?.innerText ?? '').length > 0`)
         await ui.shot('a2-branche')
 
+        // Origine de la branche dans l'en-tête, à la place mesurée (revue UI de la chasse 1.4, v3) :
+        // montrée si elle a sa largeur ou au moins le début (120 px) ; cachée seulement sinon, la
+        // marque « · branche » la disant dans son infobulle.
+        await ui.closePanel().catch(() => {})
+        for (const width of [820, 760, 640]) {
+          await ui.viewport(width)
+          await ui.waitFor(`(() => { const o = ${ui.$('title-branch-origin')}; return !!o })()`)
+          await new Promise((r) => setTimeout(r, 300))
+          const origin = await ui.ev(`(() => {
+            const o = ${ui.$('title-branch-origin')}
+            // Ce qui se voit, quelle que soit la règle qui cache (attribut, CSS).
+            const hidden = getComputedStyle(o).display === 'none'
+            // Remise de force à sa place, pour la mesurer.
+            o.style.setProperty('display', 'inline-block', 'important')
+            const width = o.getBoundingClientRect().width
+            const natural = o.scrollWidth
+            o.style.removeProperty('display')
+            return { hidden, width: Math.round(width), natural, honest: hidden === width + 0.5 < Math.min(natural, 120) }
+          })()`)
+          check(
+            origin.honest,
+            `${width} px : origine ${origin.hidden ? 'cachée' : 'montrée'} selon la place (${origin.width} px sur ${origin.natural})`
+          )
+          if (width === 820) check(!origin.hidden, '820 px : l’origine de la branche est écrite')
+        }
+        await ui.viewport()
+
         // Retour à l'original : intact.
         await ui.ev(`${ui.$('branch-original')}.scrollIntoView({ block: 'center' })`)
         await ui.shot('a3-bandeau-branche')
@@ -109,7 +140,7 @@ export async function branchSuite(scheme) {
 
         // Le cas réel de l'évaluation (fiche 286) : le fichier modifié par l'agent est commité
         // depuis ; « Repartir » de ce message ne le remet plus en état d'office.
-        git('commit', '-q', '-am', 'docs: version 2')
+        git(['commit', '-q', '-am', 'docs: version 2'])
         await ui.ev(`${users}.at(-1).scrollIntoView({ block: 'center' })`)
         await ui.click(`${users}.at(-1).querySelector('[data-testid=message-edit]')`)
         await ui.waitFor(`!!${ui.$('message-edit-input')}`)
@@ -129,7 +160,7 @@ export async function branchSuite(scheme) {
         await ui.waitFor(`!${ui.$('branch-dialog')}`)
         check(
           readFileSync(readme, 'utf8').includes('Version 2') &&
-            git('status', '--porcelain', '--', 'README.md').toString() === '',
+            git(['status', '--porcelain', '--', 'README.md']).toString() === '',
           'annulé : le fichier commité n’est pas touché (rien à committer)'
         )
       },

@@ -156,6 +156,7 @@ export function DraftLine({
       result={state.result}
       count={state.count}
       stale={draft.stale}
+      edited={draft.edited}
       testid={testid}
       onAgain={draft.restart}
     />
@@ -203,12 +204,15 @@ function DraftOutcome({
   result,
   count,
   stale,
+  edited,
   testid,
   onAgain
 }: {
   result: CommitDraftResult
   count: number
   stale: boolean
+  /** Le message est celui de l'utilisateur : il peut ne plus correspondre aux cases. */
+  edited: boolean
   testid: string
   onAgain: () => void
 }) {
@@ -218,8 +222,14 @@ function DraftOutcome({
   const fallback = result.source === 'fallback'
   let text: string
   if (result.source === 'agent') {
+    // Cases changées (chasse 1.4, F5) : le champ non retouché suit déjà la nouvelle sélection,
+    // c'est dit ; retouché, il peut ne plus correspondre.
     text = stale
-      ? t('worktreeCycle.commit.draft.changed')
+      ? t(
+          edited
+            ? 'worktreeCycle.commit.draft.changed'
+            : 'worktreeCycle.commit.draft.changedFollows'
+        )
       : t(
           result.withMemory
             ? 'worktreeCycle.commit.draft.received'

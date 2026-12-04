@@ -819,7 +819,7 @@ export async function withApp(
         // Bouton d'une carte d'autorisation : un clic réel n'y compte qu'une fois armé (400 ms
         // sans défilement, anti-clic accidentel, 0.11 M1). On attend, comme un humain.
         await waitFor(
-          `!(${selector})?.closest?.('[data-testid=permission]:not([data-armed])')`,
+          `!(${selector})?.closest?.('.permission-card.armable:not([data-armed])')`,
           5000
         )
         let box = await center(selector)
@@ -1275,7 +1275,7 @@ export async function attachPage(part, scheme) {
     $: (testId) => `document.querySelector('[data-testid="${testId}"]')`,
     click: async (selector) => {
       // Carte d'autorisation : armée avant un clic réel (0.11 M1, voir plus haut).
-      await waitFor(`!(${selector})?.closest?.('[data-testid=permission]:not([data-armed])')`, 5000)
+      await waitFor(`!(${selector})?.closest?.('.permission-card.armable:not([data-armed])')`, 5000)
       const box = await ev(
         `(() => { const b = ${selector}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()`
       )

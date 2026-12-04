@@ -13,6 +13,11 @@ export interface SessionEnvironmentProps {
   modeControl: SessionControl | undefined
   /** Réglages modifiables (agent prêt), comme dans la barre de la zone de saisie. */
   canSet: boolean
+  /**
+   * Modèle refusé au message (chasse 1.4) : la puce du modèle reste utilisable malgré la carte,
+   * celle du mode non.
+   */
+  canSetModel?: boolean
   onSetControl: (id: string, value: ControlValue) => void
   workspace?: string | undefined
   /**
@@ -66,7 +71,7 @@ export function SessionEnvironment(props: SessionEnvironmentProps) {
         <Row label={t('sessionTab.model')}>
           <ModelChip
             control={props.modelControl}
-            disabled={!props.canSet}
+            disabled={!props.canSet && !props.canSetModel}
             onSetControl={props.onSetControl}
             className="session-chip"
             icon={<Cpu size={16} />}

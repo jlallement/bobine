@@ -586,7 +586,10 @@ async function start(): Promise<void> {
     profiles,
     locations: agentFiles
   })
-  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups)
+  // Fiche 316 : le gestionnaire, créé juste après, dit quels worktrees servent encore ; appelé
+  // avant qu'il existe, l'accès lève (jamais une liste vide qui laisserait tout supprimer).
+  const held = () => conversations.heldWorktrees()
+  const { worktrees, preparation } = preparedWorktrees(gitRun, approvals.worktreeSetups, held)
   // Skills Office de la Discussion (fiche 296) : même dossier personnel que les agents.
   const officeSkills = appOfficeSkills(configHome, features, settings, profiles)
   const conversations = new ConversationManager({
@@ -652,6 +655,7 @@ async function start(): Promise<void> {
     notifier,
     isFocused: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused(),
     dockBadge: features.dockBadge,
+    keptFile: join(userData, 'unread.json'),
     emit: (state, details) => {
       send('attention:changed', state)
       send('attention:detailsChanged', details)
@@ -1033,6 +1037,5 @@ async function start(): Promise<void> {
   })
 }
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+// Hors macOS, fermer la dernière fenêtre quitte l'app.
+app.on('window-all-closed', () => process.platform === 'darwin' || app.quit())

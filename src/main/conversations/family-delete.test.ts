@@ -13,7 +13,7 @@ import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
 import { WorktreeCycle } from '../changes/worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from '../changes/worktree-ipc'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { ChildConversations } from './children'
 import { deleteConversation, familyOf } from './family-delete'
@@ -45,7 +45,7 @@ function environment(dirs?: { root: string; repo: string }) {
   const holder: { children?: ChildConversations } = {}
   // La même corbeille que l'app donne au gestionnaire et aux canaux (index.ts).
   const trash = new ConversationTrash(join(root, 'conversations'))
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     trash,
     profiles: [
       mock('echo', 'echo'),
@@ -59,7 +59,10 @@ function environment(dirs?: { root: string; repo: string }) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const module = new ChildConversations(manager)
@@ -387,15 +390,21 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     const deps = {
       cycle: new WorktreeCycle(gitCommand),
       conversations: env.manager,
-      worktrees: new Worktrees(gitCommand),
+      worktrees: new Worktrees(gitCommand, 'git', { held: () => env.manager.heldWorktrees() }),
       recentWorkspaces: () => [env.repo],
       trashed: () => env.trash.worktrees()
     } as unknown as WorktreeCycleDeps
     const handlers = worktreeHandlers(deps)
     return {
       listed: async () => (await handlers['worktree:orphans']()).map((o) => o.path),
-      clean: (orphan: { root: string; path: string; branch: string }) =>
-        handlers['worktree:removeOrphan'](orphan)
+      // Avec l'empreinte que la liste montre (fiche 316 : remesurée, refusé si elle diffère).
+      clean: async (orphan: { root: string; path: string; branch: string }) => {
+        const shown = (await handlers['worktree:orphans']()).find((o) => o.path === orphan.path)
+        return handlers['worktree:removeOrphan']({
+          ...orphan,
+          ...(shown ? { print: shown.print } : {})
+        })
+      }
     }
   }
 
@@ -442,8 +451,16 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
     expect(await channels.listed()).toEqual([])
     env.trash.erase(work)
     expect(await channels.listed()).toEqual([worktree.path])
-    expect(await channels.clean(orphan)).toEqual([])
+    // Fiche 316 (J1, G5) : le dossier part de côté dans la file, l'effacement se fait après ; la
+    // liste rendue peut encore le montrer « en cours ». Rien d'autre n'y est.
+    const after = await channels.clean(orphan)
+    expect(after.every((o) => o.purge && o.purgeErasing)).toBe(true)
     expect(existsSync(worktree.path)).toBe(false)
+    // Une fois l'effacement fini (attendu, jamais un délai fixe) : plus aucun orphelin.
+    await vi.waitFor(async () => expect(await channels.listed()).toEqual([]), {
+      timeout: 60_000,
+      interval: 100
+    })
     await env.manager.settled()
     env.manager.stopAll()
   })

@@ -68,6 +68,15 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase'
  * rebaseMergeAllowed`) : commit de fusion d'abord (ADR-0022), puis squash, puis rebase ;
  * `undefined` si le JSON est illisible ou si rien n'est permis.
  */
+/** Fiche 316 (D8) : le réglage « Automatically delete head branches » du dépôt, lu en GET. */
+export function deletesBranchOnMerge(json: string): boolean {
+  try {
+    return (JSON.parse(json) as Record<string, unknown>)['deleteBranchOnMerge'] === true
+  } catch {
+    return false
+  }
+}
+
 export function pickMergeMethod(json: string): MergeMethod | undefined {
   let raw: Record<string, unknown>
   try {
@@ -118,6 +127,11 @@ export type PrTrack =
       event?: PrEvent
       /** Méthode de fusion permise par le dépôt, lue quand « Fusionner quand tout est vert » est coché. */
       mergeMethod?: MergeMethod
+      /**
+       * Fiche 316 (revue A, D8, ADR-0084) : le dépôt est réglé pour que GitHub supprime la branche
+       * de la PR à sa fusion. Bobine ne la supprime jamais ; la carte le dit avant de fusionner.
+       */
+      deletesBranch?: true
       /** Aucun contrôle sur la PR : pourquoi (pas de CI, pas encore signalés, toujours rien). */
       ci?: CiState
       /** Règles de la base illisibles (`gh api` raté) : une CI est supposée, et c'est dit. */

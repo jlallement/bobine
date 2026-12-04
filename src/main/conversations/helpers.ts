@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto'
  * tiré d'un message, suppression de la session d'une conversation vide. Sorties de `manager.ts`
  * pour lui faire de la place (fiche 097).
  */
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { t } from 'i18next'
 import { borrowsAppWords, stripAppContext } from '@shared/app-context'
 import type {
@@ -172,6 +172,8 @@ export function setStartingHeld(
 function listedStatus(conversation: Summarizable): ConversationSummary['status'] {
   if (!conversation.host) return conversation.startingHeld ? 'starting' : 'stopped'
   const status = conversation.snapshot?.status ?? 'starting'
+  // Arrêté sur « Stop » (agent figé, chasse 1.4) : plus de processus, voulu ; pas une erreur.
+  if (status === 'exited' && conversation.snapshot?.stoppedByUser) return 'stopped'
   return conversation.startingHeld && status === 'ready' ? 'starting' : status
 }
 
@@ -234,7 +236,7 @@ export function summaryOf(
     ...(record.scheduled ? { scheduled: record.scheduled } : {}),
     ...(record.usage ? { usage: record.usage } : {}),
     ...(record.memoryPending ? { memoryPending: record.memoryPending } : {}),
-    ...(record.turnStopped ? { turnStopped: true } : {}),
+    ...(record.turnStopped || conversation.snapshot?.stoppedByUser ? { turnStopped: true } : {}),
     ...(record.space ? { space: record.space } : {}),
     ...(record.roundtable
       ? {
@@ -479,6 +481,22 @@ export function sharesWorktree(
   )
 }
 
+/**
+ * Titre d'une autre conversation qui travaille dans le même worktree (« Repartir », fiche 316) ;
+ * `undefined` s'il n'est pas partagé.
+ */
+export function sharingWith(
+  conversation: { record: ConversationRecord; draft: boolean },
+  all: Iterable<{ record: ConversationRecord; draft: boolean }>
+): { id: string; title: string } | undefined {
+  const path = conversation.record.worktree?.path
+  if (!path) return undefined
+  const other = [...all].find(
+    (c) => c !== conversation && !c.draft && c.record.worktree?.path === path
+  )
+  return other ? { id: other.record.id, title: other.record.title } : undefined
+}
+
 /** Délai laissé à un agent pour démarrer puis supprimer une session (fiche 196). */
 export const AGENT_DELETE_TIMEOUT_MS = 20_000
 
@@ -506,14 +524,31 @@ export function subagentWorkOf(
   items: readonly TranscriptItem[],
   toolCallId: string,
   profile: AgentProfile | undefined,
-  load: (sessionId: string, fresh: boolean) => Promise<TranscriptItem[]>
+  load: (sessionId: string, fresh: boolean, cwd?: string) => Promise<TranscriptItem[]>
 ): Promise<TranscriptItem[]> {
   const tool = items.find((item) => item.kind === 'tool' && item.toolCallId === toolCallId)
   const run = tool?.kind === 'tool' ? tool.subagentRun : undefined
   if (!run?.sessionId || !profile?.subagentReplay) {
     return Promise.reject(new Error(t('conversations.error.noSubagentWork')))
   }
-  return load(run.sessionId, !!run.background && run.endedAt === undefined)
+  const fresh = !!run.background && run.endedAt === undefined
+  // Session déplacée (chasse 1.4, F1) : relue dans son dossier ; en échec de suivi, jamais gardée.
+  return run.cwd
+    ? load(run.sessionId, fresh || !!run.followFailed, run.cwd)
+    : load(run.sessionId, fresh || !!run.followFailed)
+}
+
+/**
+ * Dossier où relire la session d'un sous-agent : celui où l'agent dit l'avoir déplacée (chasse
+ * 1.4, F1), s'il est un dossier existant, donné en chemin absolu ; sinon celui de la conversation.
+ */
+export function subagentFolder(cwd: string | undefined, workspace: string): string {
+  if (!cwd || !isAbsolute(cwd)) return workspace
+  try {
+    return statSync(cwd).isDirectory() ? cwd : workspace
+  } catch {
+    return workspace
+  }
 }
 
 /**

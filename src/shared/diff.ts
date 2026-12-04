@@ -93,8 +93,17 @@ export function lineRuns(
         })
       }
     } else {
-      simplified = true
-      runs.push({ kind: 'del', lines: midA }, { kind: 'add', lines: midB })
+      // Trop de modifications pour Myers d'un seul tenant (un lockfile dont une entrée sur trois
+      // change, chasse 1.4, F12) : ancré sur les lignes uniques des deux côtés, puis Myers borné
+      // entre deux ancres. En bloc seulement faute d'ancre.
+      const anchored = timedOut ? undefined : anchoredRuns(midA, midB, started + DIFF_TIMEOUT_MS)
+      if (anchored) {
+        runs.push(...anchored.runs)
+        timedOut = anchored.timedOut
+      } else {
+        simplified = true
+        runs.push({ kind: 'del', lines: midA }, { kind: 'add', lines: midB })
+      }
     }
   } else {
     if (midA.length > 0) runs.push({ kind: 'del', lines: midA })
@@ -102,6 +111,95 @@ export function lineRuns(
   }
   if (endA < a.length) runs.push({ kind: 'ctx', lines: a.slice(endA) })
   return { runs, simplified, timedOut }
+}
+
+/**
+ * Diff ancré (« patience ») : les lignes présentes une seule fois de chaque côté, gardées dans
+ * l'ordre (plus longue sous-suite croissante), sont des points fixes ; entre deux, Myers borné, et
+ * en bloc ce qui le dépasse encore. Déterministe, en O(n log n) plus des Myers courts. `undefined` :
+ * aucune ancre, rien de mieux que le bloc.
+ */
+function anchoredRuns(
+  a: readonly string[],
+  b: readonly string[],
+  deadline: number
+): { runs: Run[]; timedOut: boolean } | undefined {
+  const count = (lines: readonly string[]) => {
+    const seen = new Map<string, number>()
+    for (const line of lines) seen.set(line, (seen.get(line) ?? 0) + 1)
+    return seen
+  }
+  const inA = count(a)
+  const inB = count(b)
+  const whereB = new Map<string, number>()
+  b.forEach((line, j) => {
+    if (inB.get(line) === 1) whereB.set(line, j)
+  })
+  const pairs: [number, number][] = []
+  a.forEach((line, i) => {
+    const j = whereB.get(line)
+    if (j !== undefined && inA.get(line) === 1) pairs.push([i, j])
+  })
+  const anchors = longestIncreasing(pairs)
+  if (anchors.length === 0) return undefined
+  const runs: Run[] = []
+  const push = (kind: Run['kind'], lines: readonly string[]) => {
+    if (lines.length === 0) return
+    const last = runs.at(-1)
+    if (last?.kind === kind) last.lines.push(...lines)
+    else runs.push({ kind, lines: [...lines] })
+  }
+  let timedOut = false
+  let i0 = 0
+  let j0 = 0
+  for (const [i, j] of [...anchors, [a.length, b.length] as [number, number]]) {
+    const ga = a.slice(i0, i)
+    const gb = b.slice(j0, j)
+    const left = deadline - Date.now()
+    const changes =
+      ga.length > 0 && gb.length > 0 && left > 0
+        ? diffArrays(ga, gb, {
+            maxEditLength: maxEditLengthFor(ga.length + gb.length),
+            timeout: left
+          })
+        : undefined
+    if (ga.length > 0 && gb.length > 0 && left <= 0) timedOut = true
+    if (changes) {
+      for (const change of changes)
+        push(change.added ? 'add' : change.removed ? 'del' : 'ctx', change.value)
+    } else {
+      push('del', ga)
+      push('add', gb)
+    }
+    if (i < a.length) push('ctx', [a[i] ?? ''])
+    i0 = i + 1
+    j0 = j + 1
+  }
+  return { runs, timedOut }
+}
+
+/** Plus longue sous-suite de `pairs` (triés par leur premier rang) croissante en second rang. */
+function longestIncreasing(pairs: readonly [number, number][]): [number, number][] {
+  const tails: number[] = []
+  const previous: number[] = new Array<number>(pairs.length).fill(-1)
+  for (let k = 0; k < pairs.length; k++) {
+    const j = pairs[k]?.[1] ?? 0
+    let lo = 0
+    let hi = tails.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((pairs[tails[mid] ?? 0]?.[1] ?? 0) < j) lo = mid + 1
+      else hi = mid
+    }
+    if (lo > 0) previous[k] = tails[lo - 1] ?? -1
+    tails[lo] = k
+  }
+  const out: [number, number][] = []
+  for (let k = tails.at(-1) ?? -1; k >= 0; k = previous[k] ?? -1) {
+    const pair = pairs[k]
+    if (pair) out.push(pair)
+  }
+  return out.reverse()
 }
 
 /**

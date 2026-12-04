@@ -3,6 +3,7 @@
  * Toute nouvelle capacité exposée au renderer s'ajoute ici, et nulle part ailleurs.
  * Les actions sur un agent désignent toujours leur conversation (`id`).
  */
+import type { CommitCheck } from './commit-check'
 import { APP_MENU_CHANNELS, type AppMenuIpcContract } from './app-menu'
 import type { AppAlert, AppAlertKind } from './app-alerts'
 import type { UpdateView } from './update-check'
@@ -36,6 +37,7 @@ import type { HandoverTarget } from './handover'
 import { MEMORY_CHANNELS, type MemoryIpcContract } from './memory-ipc'
 import { ROLES_CHANNELS, type RolesIpcContract } from './roles-ipc'
 import { ROUNDTABLE_CHANNELS, type RoundtableIpcContract } from './roundtable-ipc'
+import { WORKTREE_ORPHANS_CHANNELS, type WorktreeOrphansIpcContract } from './worktree-orphans-ipc'
 import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
 import { OFFICE_SKILLS_CHANNELS, type OfficeSkillsIpcContract } from './office-skills-ipc'
 import { QUICK_CHANNELS, type QuickIpcContract } from './quick-ipc'
@@ -54,7 +56,6 @@ import type {
   CommitRequest,
   MergeOutcome,
   ResolveOutcome,
-  OrphanWorktree,
   PrOutcome,
   ConflictSide,
   WorktreeCleanup,
@@ -107,6 +108,7 @@ import type {
   BranchPreview,
   NewConversationDefaults,
   ControlValue,
+  SetControlOptions,
   ConversationEvent,
   CostCapAnswer,
   ElicitationAnswer,
@@ -129,6 +131,7 @@ export interface IpcInvokeContract
     ApprovalRulesIpcContract,
     RolesIpcContract,
     RoundtableIpcContract,
+    WorktreeOrphansIpcContract,
     AppMenuIpcContract,
     UsageIpcContract,
     DocumentsIpcContract,
@@ -434,12 +437,8 @@ export interface IpcInvokeContract
     args: [id: string, text: string, attachments?: PromptAttachment[], options?: PromptRequest]
     result: undefined
   }
-  /** Retire un message de la file d'attente et le rend (pour le modifier ou le supprimer). */
-  /** `edit` : retiré pour être modifié, sa place dans la file est gardée (fiche 247). */
-  'agent:unqueue': {
-    args: [id: string, messageId: string, edit?: boolean]
-    result: QueuedMessage
-  }
+  /** Retire un message de la file et le rend ; `edit` : à modifier, sa place gardée (fiche 247). */
+  'agent:unqueue': { args: [id: string, messageId: string, edit?: boolean]; result: QueuedMessage }
   /** Interrompt la réponse en cours et envoie la file d'attente, ce message en premier. */
   'agent:sendNow': { args: [id: string, messageId: string]; result: undefined }
   'agent:cancel': { args: [id: string]; result: undefined }
@@ -470,7 +469,7 @@ export interface IpcInvokeContract
   'workspace:openTerminal': { args: [id: string]; result: undefined }
   /** Change un réglage de session (mode, modèle…) ; mémorisé pour le profil. */
   'agent:setControl': {
-    args: [id: string, controlId: string, value: ControlValue]
+    args: [id: string, controlId: string, value: ControlValue, options?: SetControlOptions]
     result: undefined
   }
   /**
@@ -542,6 +541,8 @@ export interface IpcInvokeContract
   'changes:git': { args: [id: string]; result: GitChanges | null }
   /** Contenu au dernier commit et sur le disque d'un fichier du dossier (`from` : renommage). */
   'changes:gitFile': { args: GitFileArgs; result: GitFileDiff }
+  /** Avant un commit de la vue Git : conflits du dépôt, marqueurs des cochés (chasse dev 1.4, F2). */
+  'changes:commitCheck': { args: [id: string, paths: string[]]; result: CommitCheck }
   /** Ouvre un fichier du dossier dans son application par défaut. */
   'changes:open': { args: [id: string, path: string]; result: FileOpenOutcome }
   /** Montre un fichier du dossier dans le Finder. */
@@ -631,7 +632,11 @@ export interface IpcInvokeContract
     result: PushOutcome
   }
   /** Abandonne une fusion arrêtée sur des conflits. */
-  'worktree:mergeAbort': { args: [id: string]; result: undefined }
+  'worktree:mergeAbort': {
+    args: [id: string, options?: { confirmed?: boolean }]
+    /** Fiche 316 : `needsConfirm`, la résolution a commencé ; rien n'a été touché. */
+    result: { needsConfirm: true } | undefined
+  }
   /**
    * Conflit sans marqueurs (binaire, modifié d'un côté et supprimé de l'autre) : garde la version
    * de la branche ou celle de la base, indexée (fiche 301).
@@ -662,17 +667,10 @@ export interface IpcInvokeContract
   /** « Fusionner maintenant » : dépôt sans CI seulement (0.9.1, D20). */
   'pr:mergeNow': { args: [id: string]; result: PrTrack }
   /**
-   * Après la fusion : archive la conversation, supprime le worktree et la branche ; PR fusionnée,
-   * aussi la branche distante (`remote`, 0.9.1, D19 ; son échec n'empêche pas le reste).
+   * Après la fusion : archive la conversation, supprime le worktree et la branche locale ; jamais
+   * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
    */
-  'worktree:cleanup': { args: [id: string, options?: { lost?: number }]; result: WorktreeCleanup }
-  /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
-  'worktree:orphans': { args: []; result: OrphanWorktree[] }
-  /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
-  'worktree:removeOrphan': {
-    args: [orphan: { root: string; path: string; branch: string }]
-    result: OrphanWorktree[]
-  }
+  'worktree:cleanup': { args: [id: string, options?: { seen?: string }]; result: WorktreeCleanup }
   /**
    * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
    * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
@@ -1070,8 +1068,6 @@ export const IPC_CHANNELS = [
   'worktree:resolveWithAgent',
   'worktree:pullRequest',
   'worktree:cleanup',
-  'worktree:orphans',
-  'worktree:removeOrphan',
   'children:mergePlan',
   'children:merge',
   'children:mergeStop',
@@ -1088,6 +1084,7 @@ export const IPC_CHANNELS = [
   'onboarding:trialFolder',
   'onboarding:hints',
   'changes:gitFile',
+  'changes:commitCheck',
   'changes:open',
   'changes:reveal',
   'editors:list',
@@ -1130,6 +1127,7 @@ export const IPC_CHANNELS = [
   ...APPROVAL_RULES_CHANNELS,
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
+  ...WORKTREE_ORPHANS_CHANNELS,
   ...DOCUMENTS_CHANNELS,
   ...OFFICE_SKILLS_CHANNELS,
   ...QUICK_CHANNELS,

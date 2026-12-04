@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionUpdate } from './acp-sdk.mts'
 import type { AgentEvent, AgentSnapshot } from './agent'
+import type { TranscriptItem } from './transcript'
 import {
   emptyTranscript,
   noticeText,
@@ -324,6 +325,83 @@ describe('reduceTranscript', () => {
     )
     const statuses = items.flatMap((i) => (i.kind === 'tool' ? [`${i.title}:${i.status}`] : []))
     expect(statuses).toEqual(['ancien:pending', 'a:cancelled', 'b:cancelled', 'c:completed'])
+  })
+
+  it('tour arrêté (Stop) ou en erreur : l’étape du plan n’est plus « en cours » (chasse 1.4)', () => {
+    const plan = (...statuses: ('pending' | 'in_progress' | 'completed')[]): AgentEvent =>
+      update({
+        sessionUpdate: 'plan',
+        entries: statuses.map((status, i) => ({ content: `É${i}`, priority: 'low', status }))
+      })
+    const statusesOf = (items: TranscriptItem[]) =>
+      items.flatMap((i) => (i.kind === 'plan' ? [i.entries.map((e) => e.status)] : []))
+    const go = { type: 'user-message', text: 'Go' } as const
+    const stopped = run(go, plan('completed', 'in_progress', 'pending'), {
+      type: 'turn-end',
+      stopReason: 'cancelled'
+    })
+    expect(statusesOf(stopped)).toEqual([['completed', 'pending', 'pending']])
+    const failed = run(go, plan('in_progress'), { type: 'turn-error', message: 'Panne' })
+    expect(statusesOf(failed)).toEqual([['pending']])
+    // Tour fini normalement : le plan tel que l'agent l'a laissé ; un plan d'un tour d'avant non plus.
+    const ended = run(go, plan('in_progress'), { type: 'turn-end', stopReason: 'end_turn' })
+    expect(statusesOf(ended)).toEqual([['in_progress']])
+    const before = run(go, plan('in_progress'), { type: 'turn-end', stopReason: 'end_turn' }, go, {
+      type: 'turn-end',
+      stopReason: 'cancelled'
+    })
+    expect(statusesOf(before)).toEqual([['in_progress']])
+  })
+
+  it('erreur de l’agent : expliquée, avec « Réessayer » ; budget épuisé : un autre modèle (chasse 1.4)', () => {
+    const [error] = run({ type: 'turn-error', message: 'Internal error: boum' })
+    expect(error).toMatchObject({
+      kind: 'notice',
+      level: 'error',
+      action: 'retry-last',
+      message: { key: 'transcript.notice.error', params: { message: 'Internal error: boum' } }
+    })
+    expect(error?.kind === 'notice' && noticeText(error)).toBe(
+      'L’agent a renvoyé une erreur\u00a0: «\u00a0Internal error: boum\u00a0». Réessayez\u00a0; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
+    )
+    const budget = 'BudgetExceededError: {"title":"Budget Exceeded"}'
+    const [quota] = run({ type: 'turn-error', message: budget })
+    expect(quota).toMatchObject({ message: { key: 'transcript.notice.errorQuota' } })
+    // « Choisir un autre modèle » et « Réessayer », comme les cartes de modèle (revue UI).
+    expect(quota?.kind === 'notice' && quota.action).toBe('model-retry')
+    for (const m of [
+      'Quota exceeded for model',
+      'Free usage limit reached',
+      'insufficient credits'
+    ])
+      expect(run({ type: 'turn-error', message: m })[0]).toMatchObject({
+        message: { key: 'transcript.notice.errorQuota' }
+      })
+  })
+
+  it('agent arrêté sur « Stop » : un avis gris qui le dit, pas une erreur (chasse 1.4)', () => {
+    const items = run({
+      type: 'status',
+      snapshot: {
+        status: 'exited',
+        stoppedByUser: true,
+        detail: 'L’agent ne répondait plus',
+        info: { profileId: 'mock', profileLabel: 'Agent factice', workspace: '/tmp' },
+        controls: [],
+        commands: [],
+        promptCapabilities: { image: false, embeddedContext: false },
+        queued: []
+      }
+    })
+    expect(items[0]).toMatchObject({
+      kind: 'notice',
+      level: 'info',
+      message: { key: 'transcript.notice.stoppedUnresponsive' }
+    })
+    // Une seule phrase vraie (revue UI) : c'est vous qui avez arrêté.
+    expect(items[0]?.kind === 'notice' && noticeText(items[0])).toBe(
+      'Vous avez arrêté la réponse\u00a0; l’agent ne répondait plus à «\u00a0Arrêter\u00a0», Bobine l’a arrêté.'
+    )
   })
 
   it('arrêt de l’agent : avis d’erreur avec le détail', () => {

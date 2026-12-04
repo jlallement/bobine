@@ -23,8 +23,9 @@ describe('parseStatusV2', () => {
     })
   })
 
-  it('leaves a detached HEAD without a branch', () => {
+  it('leaves a detached HEAD without a branch, and says it is detached (chasse dev 1.4, F6)', () => {
     expect(parseStatusV2('# branch.oid 1\n# branch.head (detached)\n')).toEqual({
+      detached: true,
       ahead: 0,
       behind: 0,
       dirty: 0

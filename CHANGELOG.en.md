@@ -2,52 +2,62 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
-## Next version
-
-### Improved
-
-- An agent that runs dozens of commands with a short sentence before each one no longer scrolls the thread at every command: the commands, those short sentences (a single sentence of at most 100 characters) and the thinking fit on one line, “22 commands · Looking at module 22.”, and can be read again by expanding it. A failure is still shown on the line; the reply, questions, long texts, permission requests and the command you allowed stay in the thread; ⌘F opens the line that holds the sentence you’re looking for.
-- **Accessibility**: with the system’s “Increase contrast”, text, borders and the focus ring are
-  stronger in every theme; the focus ring is crisper everywhere. Screen readers now announce when a
-  response finishes, fields with an error, and browser and device errors, and follow the composer’s
-  “/” and “@” menus. On macOS, with auto-play of animated images turned off, a GIF in the
-  conversation stays still until you open it larger.
+## 1.4.0-beta.1 — December 2, 2026
 
 ### New
 
+- **A redone Git view**: nothing is checked for you, files are grouped by status or by folder; a
+  file that appears while you review is never checked, and “secret?” warns you. A file in conflict
+  blocks the commit, conflict markers ask for “Commit anyway”. At the bottom, the desk suggests the
+  message and “Commit”.
+- **Commit message** (Settings › General): Conventional Commits (on) and gitmoji (off). Bobine
+  suggests the subject, in English, from the checked files; the agent’s message replaces it as
+  long as you haven’t touched it.
+- **“Push” and “Publish to <remote>”** from Changes: the simple case in one click, never forcing or
+  fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
+- **“Whole conversation | This turn”** in Changes › Conversation: what the last turn changed, and
+  “Revert” puts the file back to how it was before this turn.
 - **Pick up where you left off**: at launch, the last conversation reopens where you were reading,
-  even far up a long thread, with the right panel as you left it (tab, width, or closed). If its
-  folder is gone, Bobine opens on the home screen and says so.
-- Changes › Git: nothing is checked for you any more. Files are grouped by status (Modified, New, Deleted) or by folder; clicking the name or the chevron expands the diff; “Check all”, “check all N” and ⌘A only check what is shown; a file that appears while you review is never checked, and “secret?” warns you when you commit. At the bottom, the desk suggests the message and “Commit”.
-- “Push” and “Publish branch” from Changes: the simple case in one click (tracked branch, or a single remote), never forcing or fetching anything; a refusal is shown as git wrote it, with “Open in” your editor.
-- Changes › Conversation: “Whole conversation | This turn”. “This turn” only shows what the agent’s last turn changed with its editing tools (the same count as the turn footer), says when commands may have written something else, and “Revert” there puts the file back to how it was before this turn, leaving earlier turns’ work alone.
-- Settings › General › Commit message: Conventional Commits (on) and gitmoji (off), with a preview. Bobine suggests the subject right away, in English, from the checked files; the agent’s message replaces it as long as you haven’t touched it.
+  with the right panel as you left it.
+
+### Improved
+
+- **Large diffs**: readable at the panel’s width; the file’s line stays at the top, removed and
+  added lines alternate, and what changes in a line is struck through on one side, underlined on
+  the other.
+- **A grouped thread**: commands with a short comment fit on one line, “22 commands · Looking at
+  module 22.”; failures, the reply, questions and permission requests stay in the thread.
+- **A smoother end of response**: the message box no longer freezes the app in a long
+  conversation.
+- **Accessibility**: “Increase contrast” is followed in every theme, a crisper focus ring; screen
+  readers announce the end of a response and errors.
 
 ### Fixes
 
-- Electron 45.5.0 (Chromium 156.0.8078.109): Chromium security fixes.
-- An answer given late to an agent’s question no longer goes out past the cost cap, nor into a session stopped by its step limit (where it took the place of the message to resend): it waits in the queue, visible, and goes with it. With a cap and an agent that counts its cost afterwards (Bob), a queued message waits until the turn’s cost is read (a few seconds at most). “Restart” no longer loses an answer given late. An agent that does not answer when a conversation is closed is stopped anyway.
-- No message goes to a model missing from the agent’s list any more: when the agent picks a model it doesn’t offer itself (OpenCode with a single provider, for instance), a notice says so, the chip reads “Choose a model” and sending opens the model list, without choosing for you. The onboarding trial sends nothing to such a model, recognizes a refused model and offers to choose another one, and says it runs outside your project. At the Detailed log level, the session’s model and the number of models offered are written down, and the onboarding trial’s exchanges are logged too.
-- Committing or pushing while an agent is writing in the folder is refused, with the reason, instead of going through halfway.
-- With a cost cap, a response that ran to completion is no longer called “interrupted” when its last usage pushes past the cap: the card only says the conversation went over its cap, and a scheduled task that ended this way is “Finished”, not “Stopped at the cap”.
+- **Git without loss**: “Clean up” no longer deletes the remote branch, and Bobine never deletes or
+  forces anything on a remote repository. Deleting or cleaning up a worktree shows what would be
+  lost, then checks it again at the moment of deleting.
+- **Worktrees and delegated tasks**: a detached HEAD, a branch renamed by the agent, “Branch from
+  this message” in a worktree: each case is said, and nothing is merged without you. “Set aside”
+  only puts away what blocks the merge; if your changes can’t come back without a conflict, they
+  stay in git stash, and the card gives the command that takes them back.
+- **Models**: no message goes to a model missing from the agent’s list (“Choose a model”). With
+  OpenCode, an unavailable model or a used-up quota offers “Choose another model”; on the quota
+  card, choosing doesn’t resend anything for you, “Try again” does.
+- **Agent responses**: an answer given late no longer goes past the cost cap or after a step
+  limit; an agent that doesn’t answer when closed is stopped; an agent error is explained, with
+  “Try again”.
 
 ### Security
 
-- A command “denied everywhere” by the agent’s rules no longer slips through inside a wrapper
-  when Bobine runs it with its own tools: `sudo`, `env`, `xargs`, `sh -c`, `bash -c`, `nice`,
-  `time`, `nohup`, `command`, `exec`, `find -exec`, nested or not, nor when written another way
-  (`/bin/rm`, `\rm`, `'rm'`, `SUDO`). A command Bobine can’t read (a computed name such as
-  `$CMD`, an unknown wrapper) is asked every time, with the reason on the card. Ordinary commands
-  run as before. A deny rule prevents accidents, it isn’t a barrier: Settings now says so, and the
-  approval card remains your protection.
-- New setting “Always ask before Bobine runs a command” (Settings › Privacy, off by default): every
-  command the app runs (terminal, dev server, iOS or Android build) is shown to you before it
-  starts, even if already approved.
-- Commands “denied everywhere” no longer get through after an escaped quote inside `$'…'` (for
-  example `git commit -m $'don\'t' && git push --force`) or inside `<<<"$(…)"`, nor behind
-  `arch -arm64`, `xcrun -r`, `uv run`, `poetry run`, `bundle exec`, `direnv exec`,
-  `nix-shell --run`, `dtrace -c`, `launchctl asuser` or `ssh-agent`. zsh constructs that run code
-  (`*(e:…:)`, `${(e)…}`) are asked every time.
+- **“Deny everywhere” rules** (IBM Bob): a denied command no longer slips through a wrapper
+  (`sudo`, `env`, `sh -c`, `find -exec`…) when Bobine runs it with its own tools; what it can’t read
+  is asked every time. It guards against accidents, it isn’t a barrier. They don’t apply to
+  OpenCode, which follows its own `permission` setting. New setting “Always ask before Bobine runs
+  a command” (Settings › Privacy, off by default).
+- **Pushes and Electron**: “Open a PR”, “Push” and “Publish” only send the branch, without tags or
+  the repository’s push options; a setting that would redirect the push is refused and named.
+  Electron 45.5.0: Chromium security fixes.
 
 ## 1.3.0 — December 1, 2026
 

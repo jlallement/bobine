@@ -7,6 +7,8 @@ Ici, vous pouvez :
 
 - [répondre à une demande d'autorisation](#autorisations) ;
 - [retrouver et retirer un accord « toujours »](#accords-retenus) ;
+- [refuser une commande dans tous vos projets](#regles-bob) (IBM Bob) ;
+- [suivre ce que fait l'agent](#fil) ;
 - [répondre aux questions de l'agent](#questions) ;
 - [arrêter l'agent](#arreter) ou [lui écrire pendant qu'il travaille](#file-d-attente) ;
 - [joindre des fichiers et des images](#pieces-jointes), [mentionner un fichier](#mentions),
@@ -29,7 +31,9 @@ Les boutons sont ceux de l'agent : avec IBM Bob, « Allow once », « Always all
 Le premier est mis en avant.
 
 **Ce qui est demandé dépend de l'agent.** IBM Bob demande avant d'écrire et avant de lancer une
-commande. OpenCode, par défaut, ne demande rien. Voir [Agents](agents.md#autorisations).
+commande, selon ses règles. OpenCode, par défaut, ne demande rien : les commandes de son terminal
+partent sans carte. C'est son réglage, pas celui de Bobine ; pour qu'il demande, voir
+[Agents](agents.md#autorisations).
 
 **Les outils de Bobine.** Quand l'agent se sert des outils de Bobine (ouvrir un site dans le
 navigateur intégré, lancer une commande dans le terminal, compiler, lancer l'app), c'est Bobine
@@ -47,6 +51,10 @@ qui demande, et vous voyez toujours la commande exacte :
 
 Un outil refusé est marqué « refusé » dans le fil.
 
+Pour tout voir passer : Réglages › Confidentialité › **Toujours demander avant que Bobine lance une
+commande** (désactivé par défaut). Chaque commande des outils de Bobine vous est alors montrée,
+même déjà autorisée. Le terminal de l'agent, lui, suit les réglages de l'agent.
+
 ![Une demande d’autorisation pour modifier un fichier, avec son diff](../images/fr/conversations-autorisation.png)
 
 <a id="accords-retenus"></a>
@@ -60,6 +68,29 @@ retire ; l'agent redemandera.
 Bobine ne retient jamais d'une conversation à l'autre un « toujours » donné à une modification, une
 suppression, un déplacement ou une commande de l'agent.
 
+<a id="regles-bob"></a>
+
+## Refuser une commande dans tous vos projets (IBM Bob)
+
+**Agents :** IBM Bob. OpenCode n'a pas ces règles.
+
+Sur une carte de commande de Bob, **Pour tous les projets** propose **Autoriser partout** ou
+**Refuser partout**, pour la commande ou pour son début. La liste entière : Réglages › Agents ›
+IBM Bob › **Approbations pour tous les projets**. Bob IDE et Bob Shell lisent le même fichier : ce
+que vous y changez vaut aussi chez eux.
+
+Une commande refusée partout :
+
+- Bob la refuse lui-même, sans carte ;
+- Bobine ne la lance pas non plus avec ses outils (terminal, serveur de dev, compilation), même
+  cachée dans une enveloppe (`sudo`, `env`, `xargs`, `sh -c`, `find -exec`…) ou écrite autrement
+  (`/bin/rm`, `\rm`) ; un avis le dit dans le fil. Ce que Bobine ne sait pas lire (un nom calculé
+  comme `$CMD`) vous est demandé à chaque fois, avec la raison.
+
+C'est un garde-fou contre les accidents, pas une barrière : un interprète (`python -c`,
+`perl -e`), un script ou des options dans un autre ordre (`rm -fr` face à une règle `rm -rf`)
+passent à côté. Préférez une règle courte (`rm`), et lisez la carte avant d'accepter.
+
 <a id="questions"></a>
 
 ## Répondre aux questions de l'agent
@@ -70,6 +101,19 @@ L'agent peut vous poser une question à choix : cliquez sur une réponse, ou tap
 
 Il peut aussi demander de remplir un formulaire (**Envoyer** ou **Refuser**), ou d'ouvrir une page
 dans votre navigateur.
+
+<a id="fil"></a>
+
+## Suivre ce que fait l'agent
+
+Quand l'agent enchaîne des commandes en les commentant d'une phrase courte, le fil les regroupe sur
+une ligne, avec la dernière phrase : « 22 commandes · Je regarde le module 22. ». Cliquez la ligne
+pour tout relire dans l'ordre : commandes, phrases courtes (une phrase d'au plus 100 caractères) et
+réflexions. Un échec reste dit sur la ligne.
+
+Restent toujours dans le fil : la réponse, les questions, les plans, les textes plus longs, les
+demandes d'autorisation, et une commande passée par une carte, avec votre réponse. ⌘F ouvre la
+ligne qui contient la phrase cherchée.
 
 <a id="arreter"></a>
 
@@ -132,7 +176,7 @@ tous les agents :
 |---|---|
 | `/clear` | Nouvelle conversation, même agent et même dossier |
 | `/compact` | Résumer la conversation pour libérer du contexte |
-| `/context` | Contexte utilisé et consommation |
+| `/context` | Contexte utilisé |
 | `/cost` | Coût de la conversation |
 | `/model [nom]` | Voir ou changer le modèle |
 | `/mode [nom]` | Voir ou changer le mode (agent, plan…) |
@@ -198,6 +242,12 @@ En rouvrant une conversation laissée depuis plus d'un jour, une carte **Où en 
 rappelle la dernière demande, ce qui est fait et en cours, et les fichiers non commités. Bobine la
 construit seule : rien n'est envoyé à l'agent.
 
+**Au lancement**, Bobine rouvre la dernière conversation là où vous la lisiez, même loin dans un
+long fil, avec le panneau de droite tel que vous l'aviez laissé (onglet, largeur, ou fermé). Si
+vous étiez en bas, elle suit la suite. Si son dossier a disparu (supprimé, déplacé, disque pas
+monté), Bobine s'ouvre sur une nouvelle conversation et le dit ; l'ancienne reste dans
+l'historique.
+
 <a id="rechercher"></a>
 
 ## Chercher une conversation, chercher dans une conversation
@@ -225,4 +275,6 @@ conversation pour libérer de la place.
 **Plafond de coût.** Réglages › Conversations › Pendant la réponse › **Plafond par conversation**
 (désactivé par défaut) borne le coût des nouvelles conversations. Une fois dépassé, Bobine arrête
 la réponse à la fin de l'outil en cours et demande **Continuer** ou **Arrêter**. Le plafond d'une
-conversation se change dans le détail de sa consommation.
+conversation se change dans le détail de sa consommation. Une réponse donnée en retard à une
+question de l'agent ne part pas au-delà du plafond : elle attend dans la file, visible, et part
+avec elle.

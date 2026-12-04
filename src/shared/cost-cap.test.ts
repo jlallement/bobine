@@ -163,6 +163,27 @@ describe('plafond de coût (fiche 157)', () => {
       true,
       false
     ])
+    // Carte d'un tour fini au-delà du plafond, puis un message retenu (le réveil de la mère) :
+    // une seule carte, qui le cite (chasse 1.4) ; après un message envoyé, une nouvelle carte.
+    const ended = reduceTranscript(emptyTranscript, {
+      type: 'cost-cap-reached',
+      reached: { limit: 2, unit: 'USD', spent: 2.1, step: 1, interrupted: false }
+    })
+    const woken = reduceTranscript(ended, {
+      type: 'cost-cap-reached',
+      reached: { limit: 2, unit: 'USD', spent: 2.2, step: 1, interrupted: false, held: 'Réveil' }
+    })
+    expect(woken.items.filter((i) => i.kind === 'cost-cap')).toMatchObject([
+      { held: 'Réveil', spent: 2.2 }
+    ])
+    const afterUser = reduceTranscript(
+      reduceTranscript(ended, { type: 'user-message', text: 'Bonjour' } as AgentEvent),
+      {
+        type: 'cost-cap-reached',
+        reached: { limit: 2, unit: 'USD', spent: 2.2, step: 1, interrupted: false, held: 'Encore' }
+      }
+    )
+    expect(afterUser.items.filter((i) => i.kind === 'cost-cap')).toHaveLength(2)
     expect(reduceTranscript(state, { type: 'reset' }).costCap).toEqual({ limit: 2, unit: 'USD' })
     expect(reduceTranscript(state, { type: 'cost-cap-set', cap: null }).costCap).toBeUndefined()
   })

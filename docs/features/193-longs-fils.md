@@ -112,3 +112,17 @@ dessous de ce qui est rendu ; seule la recherche rend encore tout le fil.
   remonter jusqu'au début du fil 12,8 s → 3,7 s, tâches longues de 117 à 293 ms (croissantes) → 52 à
   60 ms (stables) ; suite `perf` 65 s → 23 s. Nouveau budget e2e : sommaire vers le premier
   message < 5 s.
+- **2026-12-02 — fin de tour figée sur un long fil (chasse 1.4, e2e `perf` rouge).** Streaming au
+  bout d'un fil de 5 000 éléments : une tâche de 470 à 500 ms à chaque fin de tour en 1.4 (181 à
+  302 ms en 1.3.0, passages alternés à charge égale). Profils CPU : plusieurs mises en page forcées
+  de tout le fil à la suite, chacune de 100 à 140 ms : la zone de saisie (`height: auto` puis
+  `scrollHeight`, à chaque changement d'invite) changeait de taille en plein rendu, donc celle du
+  fil ; la mesure du repli de la barre (rappel de mutation) et la relecture des largeurs des puces
+  (à chaque passage par « prêt ») relisaient ensuite la mise en page et la refaisaient payer.
+  Corrigé à la cause : hauteur de la zone par le CSS seul (`field-sizing: content`, maximum
+  240 px), plus aucune hauteur posée ni lue en JavaScript (essai de la règle) ; la barre mesurée à
+  la livraison de son observateur de taille (après la mise en page, avant la peinture) ; les puces
+  relues seulement quand leurs valeurs changent. Mesures : tâche de fin de tour 229 à 237 ms, plus
+  longue 252 ms, trois passages verts sur trois (seuil inchangé, 400 ms). Hauteurs de la zone
+  identiques à la 1.3.0 au pixel (vide 31, trois lignes 73, long texte 240 avec défilement, 31
+  après l'envoi), en clair et en sombre.

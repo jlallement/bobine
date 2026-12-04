@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
 import { ConversationTitle, TitleOrigin } from './ConversationTitle'
+import styles from '../../styles.css?raw'
 
 /**
  * Titre de la conversation dans l'en-tête (fiches 049, 117, 131) : remplace les vérifications de
@@ -146,6 +147,54 @@ describe('origine dans l’en-tête (fiches 117, 131)', () => {
     expect(origin.tagName).toBe('SPAN')
     expect(origin.textContent).toBe(
       i18next.t('conversationTitle.branchFrom', { title: 'Ancien titre' })
+    )
+  })
+})
+
+describe('titre d’une branche dans l’en-tête (chasse 1.4, n° 10)', () => {
+  it('la marque « · branche » reste entière, le titre se coupe avant elle', async () => {
+    const branch = {
+      ...conversation,
+      title: 'Corriger le parseur · branche',
+      branchedFrom: { id: 'c0', title: 'Corriger le parseur' }
+    } as unknown as ConversationSummary
+    const actions = {
+      onRename: vi.fn(),
+      onPin: vi.fn(),
+      onExport: vi.fn(),
+      onArchive: vi.fn(),
+      onDelete: vi.fn()
+    }
+    render(
+      <Tooltip.Provider>
+        <ConversationTitle conversation={branch} {...actions} />
+      </Tooltip.Provider>
+    )
+    await act(async () => {})
+    const title = screen.getByTestId('title-menu')
+    expect(title.querySelector('.main-title-text')?.textContent).toBe('Corriger le parseur')
+    expect(screen.getByTestId('title-branch-mark').textContent).toBe('· branche')
+    // En-tête sans place : l'origine n'est plus écrite, la marque la dit dans son infobulle.
+    fireEvent.pointerMove(screen.getByTestId('title-branch-mark'), { pointerType: 'mouse' })
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe(
+      i18next.t('conversationTitle.branchMarkTitle', { title: 'Corriger le parseur' })
+    )
+    expect(styles).toMatch(/\.main-title-origin\[data-hidden\] \{\s*display: none;/)
+  })
+
+  it('l’origine ne redit pas « branche » quand le titre le dit déjà', () => {
+    render(
+      <TitleOrigin
+        conversation={{
+          title: 'Corriger le parseur · branche',
+          branchedFrom: { id: 'c0', title: 'Corriger le parseur' }
+        }}
+        list={[{ id: 'c0', title: 'Corriger le parseur' }]}
+        onSelect={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('title-branch-origin').textContent).toBe(
+      '↳ depuis «\u00a0Corriger le parseur\u00a0»'
     )
   })
 })

@@ -5,6 +5,7 @@
  *
  * Sans alias (`@shared`) ni import de valeur : la sonde le charge sous Node, sans bundler.
  */
+import { isAbsolute } from 'node:path'
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
 import type { CalledTool } from '../../shared/called-tools.ts'
 import type { CalledToolsSource, ChildSession, SubagentStream, ToolStatusSource } from './adapters'
@@ -39,7 +40,15 @@ export const MODEL_UNAVAILABLE = {
    * with a ChatGPT account. » (`data.errorName: provider.invalid-request`). Groupe 1 : le modèle
    * **sans** son fournisseur, comparé entier à ce qui suit le fournisseur dans celui de la session.
    */
-  unqualified: /^(?:internal error: )?the '([^'\s]+)' model is not supported\b/i
+  unqualified: /^(?:internal error: )?the '([^'\s]+)' model is not supported\b/i,
+  /**
+   * Modèle de la session indisponible chez son fournisseur, sans le nommer (2.3.0, chasse 1.4 du
+   * 2026-12-02, F4 ; Tidepool Alpha Free, relevé par un essai isolé) : `-32603` « Internal error:
+   * Upstream request failed: Model is unavailable. » (`data: { service: "session", errorName:
+   * "provider.invalid-request" }`). Message entier, ancré : une autre panne « Upstream request
+   * failed: … » reste une erreur de tour ordinaire.
+   */
+  unnamed: /^(?:internal error: )?upstream request failed: model is unavailable\.?$/i
 }
 
 /** Titre des sessions jamais écrites (1.19 et 2.0.31) : « New session - <date ISO> ». */
@@ -105,11 +114,41 @@ export function runsInBackground(update: SessionUpdate): boolean {
   return record(record(update.rawOutput)?.['metadata'])?.['status'] === 'running'
 }
 
+/**
+ * Session d'un sous-agent déplacée dans un autre dossier (2.3.0, chasse 1.4 du 2026-12-02, F1 ;
+ * essai réel isolé) : le sous-agent appelle `tools.opencode.session_move({ directory })` par
+ * `execute` ; l'appel relayé finit `completed` avec `rawOutput.metadata.toolCalls: [{ tool:
+ * "opencode.session_move", status: "completed", input: { directory } }]`. Sa session appartient
+ * dès lors à ce dossier : `session/load` d'ailleurs est refusé (`-32602` « does not belong to
+ * cwd »). Seulement un chemin absolu, sur une ligne : il est renvoyé à l'agent comme dossier.
+ * Absolu au sens du système (`absolute`, `path.isAbsolute` par défaut) : sous Windows, `C:\…` ; un
+ * test sur `/` seul ignorait tout dossier annoncé (CI Windows, chasse 1.4 : sous-agent non suivi,
+ * carte « annulée »).
+ */
+export function movedSessionDirectory(
+  update: SessionUpdate,
+  absolute: (path: string) => boolean = isAbsolute
+): string | undefined {
+  if (update.sessionUpdate !== 'tool_call_update' || update.status !== 'completed') return undefined
+  const calls = record(record(update.rawOutput)?.['metadata'])?.['toolCalls']
+  if (!Array.isArray(calls)) return undefined
+  let found: string | undefined
+  for (const call of calls) {
+    const c = record(call)
+    if (c?.['tool'] !== 'opencode.session_move' || c['status'] !== 'completed') continue
+    const directory = record(c['input'])?.['directory']
+    if (typeof directory === 'string' && absolute(directory) && !/[\n\r\0]/.test(directory))
+      found = directory
+  }
+  return found
+}
+
 /** Flux des sous-agents d'OpenCode 2, tel que le profil le déclare (`subagentStream`, ADR-0015). */
 export const OPENCODE_SUBAGENT_STREAM: SubagentStream = {
   childOf: childSessionOf,
   forCard: childUpdateForCard,
-  background: runsInBackground
+  background: runsInBackground,
+  movedTo: movedSessionDirectory
 }
 
 /**

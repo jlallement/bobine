@@ -46,11 +46,15 @@ describe('Départ d’un worktree (fiche 117)', () => {
     expect(open).toHaveBeenCalledOnce()
   })
 
-  it('HEAD détachée, sans modification ni sujet : « Parti du commit … », rien de plus', () => {
+  it('HEAD détachée, sans modification ni sujet : « Parti du commit … » et la conséquence', () => {
     view([start({ branch: undefined, subject: undefined })])
     expect(screen.getByTestId('worktree-origin-from').textContent).toMatch(
       /^Parti du commit e6ee04c/
     )
+    // Fiche 316 (revue C, M7) : la conséquence dite dès la carte de départ.
+    expect(
+      screen.getByTestId('worktree-origin-no-branch').textContent?.replace(/\u00a0/g, ' ')
+    ).toBe('Sans branche : pas de fusion ni de PR depuis l’app.')
     expect(screen.queryByTestId('worktree-origin-subject')).toBeNull()
     expect(screen.queryByTestId('worktree-origin-dirty')).toBeNull()
     expect(screen.queryByTestId('worktree-origin-git')).toBeNull()
@@ -65,5 +69,6 @@ describe('Départ d’un worktree (fiche 117)', () => {
     expect(origin.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(thread.querySelectorAll('[data-testid=worktree-origin]')).toHaveLength(1)
     expect(thread.querySelector('.notice')).toBeNull()
+    expect(screen.queryByTestId('worktree-origin-no-branch')).toBeNull()
   })
 })

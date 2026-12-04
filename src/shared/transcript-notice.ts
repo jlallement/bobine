@@ -5,12 +5,17 @@
  * sous la dernière réponse), puis remplacé par une ligne discrète quand l'agent a les outils.
  */
 import type { ParseKeys } from 'i18next'
-import type { AgentEvent, AgentSnapshot, AppToolsState, NoticeLevel } from './agent'
+import type { AgentEvent, AgentSnapshot, AppToolsState, NoticeLevel, RestoredFile } from './agent'
 import { isMessage, translate, type Message } from './i18n/message'
 import type { TranscriptItem, TranscriptState } from './transcript'
 
-/** Action proposée par un avis : redémarrer l'agent (comme dans le menu ⚙). */
-export type NoticeAction = 'restart-agent'
+/**
+ * Action proposée par un avis : redémarrer l'agent (comme dans le menu ⚙), ou renvoyer le dernier
+ * message après une erreur de l'agent (chasse 1.4, n° 12) ; budget ou quota épuisé : choisir un
+ * autre modèle, et renvoyer le message (`model-retry`) ; modèle plus proposé ou absent : ouvrir la
+ * liste des modèles (`choose-model`, fiche 314).
+ */
+export type NoticeAction = 'restart-agent' | 'retry-last' | 'model-retry' | 'choose-model'
 
 export interface TranscriptNotice {
   kind: 'notice'
@@ -26,8 +31,12 @@ export interface TranscriptNotice {
   link?: Extract<AgentEvent, { type: 'notice' }>['link']
   /** Famille d'outils de l'app apparue en cours de conversation (fiche 241). */
   appTools?: string
-  /** Bouton de l'avis : redémarrer l'agent (fiche 241). */
+  /** Bouton de l'avis : redémarrer l'agent (fiche 241), choisir un autre modèle (fiche 314). */
   action?: NoticeAction
+  /** Avis clos par l'utilisateur : la ligne qui le dit (« Modèle choisi : … », fiche 314). */
+  resolved?: Message
+  /** Avis de modèle encore à régler, avec ou sans son bouton : le choix d'un modèle le clôt. */
+  modelPending?: true
   /**
    * Avis d'un message refusé (connexion, modèle — fiches 210, 259) : vrai jusqu'à la réponse
    * suivante de l'agent. Retiré par elle (`withoutRefusal`), ou remplacé par l'avis d'un nouveau
@@ -44,6 +53,8 @@ export interface TranscriptNotice {
   local?: true
   /** Sujet de l'avis, pour le retirer quand il n'est plus vrai (fiche 314). */
   topic?: string
+  /** Fichier remis par « Annuler » : compté comme une modification (chasse 1.4, F8). */
+  restored?: RestoredFile
 }
 
 /** Le fil sans les avis de ce sujet (`notice-withdrawn`, fiche 314). */
@@ -98,13 +109,15 @@ export function reduceNotice(
 ): TranscriptState {
   const { message } = event
   // Avis à sujet (fiche 314) : il remplace ceux du même sujet (agent relancé, fil rouvert).
-  const kept = event.topic
+  const shown = event.topic
     ? withoutTopic(state, event.topic)
     : event.refusal
       ? withoutRefusal(state)
       : event.local
         ? withoutLastSameLocal(state, event)
         : state
+  // Un seul bouton « Choisir un modèle » : celui de l'avis le plus récent (revue UI de la 314).
+  const kept = event.action === 'choose-model' ? withoutModelButton(shown) : shown
   const item: TranscriptItem = {
     kind: 'notice',
     id: kept.nextId,
@@ -114,7 +127,10 @@ export function reduceNotice(
     ...(event.link ? { link: event.link } : {}),
     ...(event.refusal ? { refusal: true as const } : {}),
     ...(event.local ? { local: true as const } : {}),
-    ...(event.topic ? { topic: event.topic } : {})
+    ...(event.topic ? { topic: event.topic } : {}),
+    ...(event.restored ? { restored: event.restored } : {}),
+    ...(event.action ? { action: event.action } : {}),
+    ...(event.action === 'choose-model' ? { modelPending: true as const } : {})
   }
   return { ...kept, items: [...kept.items, item], nextId: kept.nextId + 1 }
 }
@@ -183,4 +199,95 @@ export function withoutCardedRefusal<T extends TranscriptItem>(
     snapshot.blocker?.kind === 'auth' &&
     snapshot.blocker.atTurn === true
   return carded ? items.filter((item) => !isRefusal(item)) : items
+}
+
+/** Avis de modèle à bouton : le bouton part, l'avis reste en texte seul. */
+function withoutModelButton(state: TranscriptState): TranscriptState {
+  if (!state.items.some(hasModelButton)) return state
+  return { ...state, items: state.items.map((i) => (hasModelButton(i) ? dropAction(i) : i)) }
+}
+
+const hasModelButton = (item: TranscriptItem): boolean =>
+  item.kind === 'notice' && item.action === 'choose-model'
+
+function dropAction(item: TranscriptItem): TranscriptItem {
+  if (item.kind !== 'notice') return item
+  const { action: _action, ...rest } = item
+  return rest
+}
+
+/**
+ * Modèle choisi par l'utilisateur (revue UI de la fiche 314) : les avis de modèle encore à régler
+ * restent comme trace, sans bouton ni sujet (plus jamais retirés), clos au passé ; celui qui
+ * portait le bouton dit aussi « Modèle choisi : … ». Sans avis à régler, rien ne change.
+ */
+export function reduceModelChosen(state: TranscriptState, name: string): TranscriptState {
+  if (!state.items.some(hasPendingModel)) return state
+  const items = state.items.map((item) => {
+    if (item.kind !== 'notice' || !item.modelPending) return item
+    const chosen = item.action === 'choose-model' ? name : undefined
+    const { action: _action, topic: _topic, modelPending: _pending, ...rest } = item
+    return { ...rest, resolved: closing(item.message, chosen) }
+  })
+  return { ...state, items }
+}
+
+const hasPendingModel = (item: TranscriptItem): boolean =>
+  item.kind === 'notice' && !!item.modelPending
+
+/**
+ * Phrase d'un avis de modèle clos, au passé (revue UI v2 de la fiche 314) : ce qui était vrai,
+ * puis le modèle choisi ; l'avis n'affiche plus que celle-ci.
+ */
+function closing(message: Message | undefined, name: string | undefined): Message {
+  const params = message?.params ?? {}
+  const wanted = String(params['wanted'] ?? '')
+  switch (message?.key) {
+    case 'agentHost.notice.modelNotOffered':
+    case 'agentHost.notice.modelNotOfferedNone':
+      // Avis remplacé : sa phrase au passé, le choix est dit par l'avis qui portait le bouton.
+      return name === undefined
+        ? { key: 'transcript.notice.closed.notOfferedOnly', params: { wanted } }
+        : { key: 'transcript.notice.closed.notOffered', params: { wanted, name } }
+    case 'agentHost.modelMissing':
+    case 'agentHost.modelMissingMidTurn':
+      return name === undefined
+        ? {
+            key: 'transcript.notice.closed.missingOnly',
+            params: { model: String(params['model'] ?? '') }
+          }
+        : {
+            key: 'transcript.notice.closed.missing',
+            params: { model: String(params['model'] ?? ''), name }
+          }
+    default:
+      return name === undefined
+        ? { key: 'transcript.notice.closed.settled' }
+        : { key: 'transcript.notice.modelChosen', params: { name } }
+  }
+}
+
+/**
+ * Erreur de l'agent qui dit un budget ou un quota épuisé chez le fournisseur (mots génériques, en
+ * anglais comme les erreurs des agents) : un autre modèle d'abord, puis renvoyer le message.
+ */
+const QUOTA =
+  /\b(budget|quota|usage limit|rate limit exceeded for (?:your )?plan|insufficient[ _](?:credits?|funds|balance)|billing)\b/i
+
+/** Avis d'une erreur de tour (chasse 1.4, n° 12) : expliquée, et « Réessayer » s'il a un sens. */
+export function turnErrorNotice(message: string): Omit<TranscriptNotice, 'id'> {
+  if (QUOTA.test(message)) {
+    return {
+      kind: 'notice',
+      level: 'error',
+      message: { key: 'transcript.notice.errorQuota', params: { message } },
+      action: 'model-retry'
+    }
+  }
+  return {
+    kind: 'notice',
+    level: 'error',
+    message: { key: 'transcript.notice.error', params: { message } },
+    action: 'retry-last'
+  }
 }

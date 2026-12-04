@@ -263,6 +263,7 @@ function TurnGuardsCard({
             disabled={!preferences.costCapEnabled}
             label={t('turnGuards.settings.capAmount.label')}
             onChange={(amount) => onPreferences({ costCapAmount: amount })}
+            unit={t('turnGuards.settings.capAmount.unit')}
             testId="settings-cost-cap-amount"
           />
         </Row>
@@ -278,6 +279,7 @@ function TurnGuardsCard({
             disabled={!preferences.costCapEnabled}
             label={t('turnGuards.settings.capTokens.label')}
             onChange={(tokens) => onPreferences({ costCapTokens: Math.round(tokens) })}
+            unit={t('turnGuards.settings.capTokens.unit')}
             testId="settings-cost-cap-tokens"
           />
         </Row>
@@ -294,6 +296,7 @@ function NumberField({
   disabled,
   label,
   onChange,
+  unit,
   testId
 }: {
   value: number
@@ -302,6 +305,8 @@ function NumberField({
   disabled: boolean
   label: string
   onChange: (value: number) => void
+  /** Unité affichée dans le champ, à droite du nombre (chasse 1.4). */
+  unit: string
   testId: string
 }) {
   const [draft, setDraft] = useState<string | undefined>(undefined)
@@ -313,21 +318,26 @@ function NumberField({
     setDraft(undefined)
   }
   return (
-    <input
-      type="number"
-      className="settings-input settings-number"
-      min={limits.min}
-      max={limits.max}
-      step={step}
-      disabled={disabled}
-      aria-label={label}
-      value={draft ?? String(value)}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') commit()
-      }}
-      data-testid={testId}
-    />
+    <span className={`settings-number-field${disabled ? ' disabled' : ''}`}>
+      <input
+        type="number"
+        className="settings-input settings-number"
+        min={limits.min}
+        max={limits.max}
+        step={step}
+        disabled={disabled}
+        aria-label={label}
+        value={draft ?? String(value)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit()
+        }}
+        data-testid={testId}
+      />
+      <span className="settings-number-unit" aria-hidden data-testid={`${testId}-unit`}>
+        {unit}
+      </span>
+    </span>
   )
 }

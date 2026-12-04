@@ -15,7 +15,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { root } from './lib.mjs'
+import { check, root } from './lib.mjs'
+
+/** Tête de la PR du faux `gh`. */
+export const HEAD_OID = 'c0ffee'.padEnd(40, '0')
 
 export const PR_URL = 'https://github.com/demo/app/pull/7'
 export const JOB_URL = 'https://github.com/demo/app/actions/runs/11/job/42'
@@ -27,7 +30,9 @@ export const prJson = (checks, over = {}) => ({
   title: 'Fais les modifications',
   state: 'OPEN',
   isDraft: false,
-  headRefOid: 'h1',
+  // Un hash complet : la barrière n'accepte `--match-head-commit` que suivi d'un hash entier
+  // (fiche 316), ce que rend le vrai `gh`.
+  headRefOid: HEAD_OID,
   mergeable: 'MERGEABLE',
   reviewDecision: '',
   mergeStateStatus: 'CLEAN',
@@ -110,6 +115,25 @@ export function prRepo({ workflows, fakeState }) {
 /** Liste des fichiers de la vue Git. */
 export const FILES = `[...document.querySelectorAll('[data-testid=changes-file]')]`
 
+/**
+ * Fiche 312 (D1) : rien n'est coché à l'ouverture de la vue Git, et « Committer » de la barre du
+ * worktree reste grisé tant que rien ne l'est. Vérifié, puis « Tout cocher » prend les `count`
+ * fichiers listés (tous ceux de la liste sans `expected`).
+ */
+export async function checkAllForCommit(ui, expected) {
+  await ui.waitFor(
+    expected === undefined ? `${FILES}.length > 0` : `${FILES}.length === ${expected}`
+  )
+  const count = expected ?? (await ui.ev(`${FILES}.length`))
+  check(
+    (await ui.ev(`${FILES}.every((r) => !r.querySelector('input').checked)`)) &&
+      (await ui.ev(`${ui.$('worktree-commit')}.disabled`)),
+    'vue Git : rien de coché à l’ouverture, « Committer » grisé (fiche 312, D1)'
+  )
+  await ui.click(ui.$('git-check-shown'))
+  await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(${count})')`)
+}
+
 /** Worktree, un tour de l'agent factice (deux fichiers), vue Git, commit par la barre. */
 export async function openWorktreeAndCommit(ui) {
   await ui.ready()
@@ -126,7 +150,7 @@ export async function openWorktreeAndCommit(ui) {
   await ui.waitFor(`!!${ui.$('changes-view-git')}`)
   await ui.click(ui.$('changes-view-git'))
   await ui.waitFor(`!!${ui.$('worktree-bar')}`)
-  await ui.waitFor(`${FILES}.length === 2`)
+  await checkAllForCommit(ui, 2)
   await ui.click(ui.$('worktree-commit'))
   await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
   // Fiche 246 : le message est rédigé par l'agent (factice) ; le bouton attend sa réponse.

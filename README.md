@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/en/demo.mp4">▶ Watch the 20-second demo</a></p>
 
-> **Version 1.3.0.** Bobine is used every day by its author, but by few people so far: expect rough
+> **Beta (1.4.0-beta.1).** Bobine is used every day by its author, but by few people so far: expect rough
 > edges and please [report them](https://github.com/jlallement/bobine/issues/new/choose). The app
 > is **not notarized by Apple**, so macOS asks for one extra step the first time you open it
 > ([see Install](#install)).
@@ -46,7 +46,9 @@
 - **IBM Bob first.** SSO or API key, folder trust, license and Bobcoins spent are handled in the
   app. [OpenCode](https://opencode.ai) works too, with its free models or your own providers.
 - **You stay in control.** Every edit and command the agent asks for shows up as a card with the
-  diff or the exact command, and nothing runs until you answer.
+  diff or the exact command, and nothing runs until you answer. What the agent asks for depends on
+  its own settings: IBM Bob asks before writing and running a command; OpenCode, by default, asks
+  for nothing ([change that](docs/guide/en/agents.md#autorisations)).
 - **Work in parallel.** Call specialists (`@security-expert`, `@code-reviewer`…) or let the agent
   split the work: each task runs on its own, in the folder or in a git worktree, and you merge
   the result.
@@ -64,7 +66,10 @@
 ### Approve each change, with the diff
 
 The agent explains what it found and asks before touching a file. Afterwards, the **Changes**
-panel shows everything the conversation changed, file by file, next to the git view.
+panel shows what the conversation changed, or only the last turn, file by file. The Git view
+checks nothing for you, suggests the commit message (Conventional Commits, gitmoji if you like)
+and pushes the simple case in one click. Bobine never deletes or forces anything on a remote
+repository ([what it does with git](docs/guide/en/worktrees.md#git-garanties)).
 
 ![The Changes panel shows the fix to cart.py](docs/images/readme/en/changes.png)
 
@@ -238,6 +243,10 @@ from scratch on Electron, React and the
   reads and writes clean Word, Excel, PowerPoint and PDF files; a tip of the day and what is
   waiting in your other conversations on the home screen; safer files, merges and commands;
   visual polish throughout.
+- **In the works, 1.4:** a redone Git view (nothing checked for you, a suggested commit message,
+  “Push” and “Publish” in one click), “This turn” in Changes, a grouped thread when the agent runs
+  a string of commands, picking up where you were reading at launch, and “deny everywhere” rules
+  that no longer slip through a wrapper (`sudo`, `sh -c`…).
 - **Idea, not scheduled:** give the same task to two agents and keep the best result.
 
 The detailed roadmap (French) is in [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).

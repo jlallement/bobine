@@ -42,6 +42,11 @@ fois pour toutes :
 
 ✕ (**Révoquer**), puis confirmez : la prochaine fois, l'agent (ou Bobine) redemandera.
 
+Plus bas, **Toujours demander avant que Bobine lance une commande** (désactivé par défaut) : chaque
+commande lancée par les outils de Bobine (terminal, serveur de dev, compilation iOS ou Android) vous
+est montrée avant de partir, même déjà autorisée. Les commandes que l'agent lance dans son propre
+terminal suivent ses réglages à lui (voir [Agents](agents.md#autorisations)).
+
 <a id="navigateur"></a>
 
 ## Les données du navigateur intégré

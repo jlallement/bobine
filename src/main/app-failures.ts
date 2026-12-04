@@ -14,6 +14,7 @@ import {
   type CrashChoice
 } from './app-alerts'
 import { broadcast } from './app-windows'
+import { setAppNoticeSink } from './app-notices'
 import type { AppAlertKind } from '@shared/app-alerts'
 import { endRunMark, startRunMark } from './crash-marker'
 import { disableConsole, isBrokenPipe, log, logFile } from './log'
@@ -28,6 +29,8 @@ export function useQuitFlow(flow: Pick<QuitFlow, 'confirm' | 'relaunchAfterQuit'
 
 /** Avis de l'app de ce lancement (erreur interne, plantage précédent). */
 export const appAlerts = new AppAlerts((alerts) => broadcast('app:alerts', alerts))
+// Fiche 316 : les retours après coup (gestionnaire, canaux des worktrees) arrivent ici.
+setAppNoticeSink((message, link) => appAlerts.notice(message, link))
 
 /** Ce que l'IPC en expose : la liste, ✕, et « Afficher le rapport » (sélectionné dans le Finder). */
 export const alertsIpc = {

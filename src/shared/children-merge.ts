@@ -81,7 +81,15 @@ export interface ChildrenMerge {
 
 export type ChildrenMergeStash =
   | { state: 'kept' | 'restored'; count: number }
-  | { state: 'failed'; count: number; ref: string; conflicts: string[] }
+  | {
+      state: 'failed'
+      count: number
+      ref: string
+      conflicts: string[]
+      /** `git stash apply <hash>`, à copier ; `dirty` : dossier pas remis exactement (316). */
+      command?: string
+      dirty?: true
+    }
 
 /** Ce que le pied de carte doit savoir d'une fille (lu par le main, `ChildrenMerger.plan`). */
 export type MergeCandidateState =

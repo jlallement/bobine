@@ -1,5 +1,15 @@
+import { withPalette } from '../palette.mjs'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, Lpart, check, sleep, withApp } from '../lib.mjs'
@@ -21,6 +31,8 @@ export async function worktreeCycleSuite(scheme) {
     }).trim()
   const README_1 = '# Démo\n\nVersion 1\n\n## Utilisation\n'
   writeFileSync(join(workspace, 'README.md'), README_1)
+  // Suivi (recette 1.4 de la 316 : un fichier non suivi hors du chemin ne refuse plus la fusion).
+  writeFileSync(join(workspace, 'notes.txt'), 'rien\n')
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'premier commit')
@@ -123,7 +135,8 @@ export async function worktreeCycleSuite(scheme) {
 
         // Conflit : main a changé le README entre-temps.
         writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 3\n\n## Utilisation\n')
-        git('commit', '-q', '-am', 'v3')
+        // README.md seul : `notes.txt` (suivi, modifié) reste dans le dossier principal.
+        git('commit', '-q', '-m', 'v3', '--', 'README.md')
         await ui.click(
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
@@ -245,9 +258,8 @@ export async function worktreeCycleSuite(scheme) {
           60000
         )
         const resolved = '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
-        await ui.waitFor(
-          `${ui.$('worktree-state')}.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`
-        )
+        // Fiche 316 (revue UI v4) : la note dit déjà « Fusionné dans main » ; l'état ne le répète pas.
+        await ui.waitFor(`${ui.$('worktree-state')}?.innerText === ''`)
         const merged = {
           // Fiche 301 : la consigne de Bobine est repliée sous sa provenance (plus une bulle dépliée).
           asked: await ui.ev(
@@ -262,13 +274,51 @@ export async function worktreeCycleSuite(scheme) {
         check(
           merged.asked &&
             merged.readme === resolved &&
-            merged.status === '' &&
+            // `notes.txt` (suivi, modifié dans le dossier principal) est revenu tel quel.
+            merged.status === 'M notes.txt' &&
             merged.notes === 'à faire\n' &&
             merged.stashes === '' &&
             merged.subject.startsWith('Merge branch'),
           `l’agent a résolu le conflit, la fusion est partie au clic : main a le README fusionné (${JSON.stringify(merged)})`
         )
         await ui.shot('114-worktree-fusionne')
+
+        // Recette 1.4 finale (f1) : la remise bute sur un fichier que la fusion vient d'écrire ;
+        // la ligne nomme le fichier et donne la commande qui reprend la mise de côté.
+        const sh = (cwd, ...args) =>
+          execFileSync(
+            'git',
+            ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', ...args],
+            { cwd, encoding: 'utf8' }
+          ).trim()
+        const tree = git('worktree', 'list', '--porcelain')
+          .split('\n')
+          .filter((line) => line.startsWith('worktree ') && line.includes('.worktrees'))
+          .map((line) => line.slice('worktree '.length))[0]
+        mkdirSync(join(tree, 'docs'), { recursive: true })
+        writeFileSync(join(tree, 'docs', 'aide.md'), 'de la fille\n')
+        sh(tree, 'add', 'docs/aide.md')
+        sh(tree, 'commit', '-qm', 'docs: aide')
+        mkdirSync(join(workspace, 'docs'), { recursive: true })
+        writeFileSync(join(workspace, 'docs', 'aide.md'), 'le mien\n')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`!${ui.$('worktree-merge')}?.hasAttribute('aria-disabled')`, 15000)
+        await ui.click(ui.$('worktree-merge'))
+        await ui.waitFor(`!!${ui.$('main-dirty')}`, 15000)
+        await ui.click(ui.$('main-dirty-stash'))
+        await ui.waitFor(
+          `(${ui.$('worktree-note')}?.innerText ?? '').includes('git stash apply')`,
+          60000
+        )
+        const f1 = await ui.ev(`${ui.$('worktree-note')}?.innerText ?? ''`)
+        await ui.shot('316-mise-de-cote-pas-revenue')
+        check(
+          f1.includes('docs/aide.md') && !f1.includes('\n') && git('stash', 'list') !== '',
+          `mise de côté pas revenue : fichier nommé, commande donnée, une ligne (${JSON.stringify(f1)})`
+        )
+        git('stash', 'drop', '-q')
 
         // « Nettoyer » qui perdrait un fichier non commité (recette du 2026-11-25, N1) : la question
         // le dit et « Garder » est le bouton par défaut ; rien n'est supprimé.
@@ -277,23 +327,113 @@ export async function worktreeCycleSuite(scheme) {
           .split('\n')
           .filter((line) => line.startsWith('worktree ') && line.includes('.worktrees'))
           .map((line) => line.slice('worktree '.length))[0]
+        // Fiche 316 : l'agent change de branche dans son worktree — la vue Git le dit, sans
+        // consigne de terminal, et la PR reste à la branche de Bobine ; il revient ensuite.
+        const created = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], {
+          cwd: worktreePath,
+          encoding: 'utf8'
+        }).trim()
+        execFileSync('git', ['switch', '-q', '-c', 'agent/essai-316'], { cwd: worktreePath })
+        await ui.click(refresh)
+        const moved = await ui.waitFor(`!!${ui.$('worktree-moved')}`, 10000).then(
+          () => true,
+          () => false
+        )
+        await ui.ev(`${ui.$('worktree-moved')}?.scrollIntoView({ block: 'center' })`)
+        await ui.shot('316-branche-changee')
+        const movedText = moved ? await ui.ev(`${ui.$('worktree-moved')}.innerText`) : ''
+        check(
+          moved &&
+            movedText.includes('agent/essai-316') &&
+            movedText.includes(created) &&
+            !/git switch|terminal/i.test(movedText),
+          'branche changée par l’agent : dite dans la vue Git, avec celle de Bobine, sans consigne de terminal'
+        )
+        execFileSync('git', ['switch', '-q', created], { cwd: worktreePath })
+        execFileSync('git', ['branch', '-q', '-D', 'agent/essai-316'], { cwd: worktreePath })
+        await ui.click(refresh)
+        await ui.waitFor(`!${ui.$('worktree-moved')}`, 10000)
+
         writeFileSync(join(worktreePath, 'brouillon.txt'), 'à garder\n')
         await ui.click(refresh)
         await ui.click(ui.$('worktree-cleanup'))
         await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
+        // Fiche 316 : la barre peut dater de juste avant « Actualiser » ; la relecture faite à
+        // l'ouverture, arrivée avant tout geste, s'affiche directement : la perte, sans « a changé ».
         const lossSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-loss')}`, 10000).then(
           () => true,
           () => false
         )
+        const saidChanged = await ui.ev(
+          `!!${ui.$('worktree-cleanup-changed')} || !!${ui.$('worktree-cleanup-reread')}`
+        )
         await ui.shot('115b-worktree-nettoyer-non-commite')
-        check(lossSaid, '« Nettoyer » avec un fichier non commité : la perte est dite')
+        check(
+          lossSaid && !saidChanged,
+          '« Nettoyer » avec un fichier non commité : la perte est dite, directement, sans « a changé »'
+        )
         check(
           await ui.ev(`document.activeElement === ${ui.$('worktree-cleanup-keep')}`),
           '« Nettoyer » avec un fichier non commité : « Garder » par défaut'
         )
+        // La vue change APRÈS l'ouverture : la question le dit, sans action qui efface, et « Relire »
+        // montre la nouvelle perte.
+        writeFileSync(join(worktreePath, 'brouillon-2.txt'), 'à garder aussi\n')
+        await ui.click(refresh)
+        const changedSaid = await ui.waitFor(`!!${ui.$('worktree-cleanup-reread')}`, 10000).then(
+          () => true,
+          () => false
+        )
+        const changedSafe =
+          changedSaid &&
+          (await ui.ev(
+            `!!${ui.$('worktree-cleanup-changed')} && !${ui.$('worktree-cleanup-confirm')} && !${ui.$('worktree-cleanup-loss')}`
+          ))
+        await ui.shot('316-nettoyer-a-change')
+        if (changedSaid) await ui.click(ui.$('worktree-cleanup-reread'))
+        const reread = await ui
+          .waitFor(
+            `${ui.$('worktree-cleanup-loss')}?.innerText.includes('2') && !!${ui.$('worktree-cleanup-confirm')}`,
+            10000
+          )
+          .then(
+            () => true,
+            () => false
+          )
+        check(
+          changedSafe && reread,
+          '« Nettoyer » : la vue change après l’ouverture — « a changé », rien à effacer avant « Relire », puis la nouvelle perte'
+        )
         await ui.click(ui.$('worktree-cleanup-keep'))
-        check(existsSync(join(worktreePath, 'brouillon.txt')), 'Garder : le fichier est là')
+        check(
+          existsSync(join(worktreePath, 'brouillon.txt')) &&
+            existsSync(join(worktreePath, 'brouillon-2.txt')),
+          'Garder : les fichiers sont là'
+        )
         rmSync(join(worktreePath, 'brouillon.txt'))
+        rmSync(join(worktreePath, 'brouillon-2.txt'))
+        await ui.click(refresh)
+
+        // Recette 1.4 finale (w1) : verrouillé, « Nettoyer » est refusé en une ligne traduite, et
+        // la question se ferme.
+        git('worktree', 'lock', '--reason', 'e2e', worktreePath)
+        await ui.click(ui.$('worktree-cleanup'))
+        await ui.waitFor(`!!${ui.$('worktree-cleanup-ask')}`)
+        await ui.click(ui.$('worktree-cleanup-confirm'))
+        await ui.waitFor(`!!${ui.$('worktree-error')}`, 15000)
+        const w1 = await ui.ev(`${ui.$('worktree-error')}?.innerText ?? ''`)
+        await ui.shot('316-nettoyer-verrouille')
+        check(
+          w1.includes('git worktree lock') && !w1.includes('fatal') && !w1.includes('\n'),
+          `verrouillé : refus traduit, en une ligne (${JSON.stringify(w1)})`
+        )
+        check(
+          !(await ui.ev(`!!${ui.$('worktree-cleanup-ask')}`)) &&
+            existsSync(worktreePath) &&
+            !w1.includes('fatal'),
+          'verrouillé : la question se ferme, rien n’est effacé'
+        )
+        git('worktree', 'unlock', worktreePath)
         await ui.click(refresh)
 
         // Nettoyage : conversation archivée, worktree et branche supprimés.
@@ -314,10 +454,86 @@ export async function worktreeCycleSuite(scheme) {
         await ui.ev(`${ui.$('orphans')}.scrollIntoView({ block: 'center' })`)
         await ui.shot('116-worktrees-orphelins')
         await ui.click(ui.$('orphans-clean'))
-        await ui.waitFor(`!!${ui.$('confirm-row')}`)
+        await ui.waitFor(`!!${ui.$('orphans-confirm')}`)
         await ui.shot('117-orphelin-confirmer')
-        await ui.click(ui.$('confirm-row-confirm'))
+        await ui.click(ui.$('orphans-confirm-confirm'))
         await ui.waitFor(`!!${ui.$('orphans-none')}`)
+
+        // Revue finale C 2 (G1) : un effacement interrompu (app quittée pendant l'effacement d'un
+        // worktree nettoyé) se voit ici, et « Reprendre » le finit.
+        const interrupted = join(workspace, '.worktrees', '.bobine-purge-20261001-1300-beef-0001')
+        mkdirSync(join(interrupted, 'node_modules', 'x'), { recursive: true })
+        writeFileSync(join(interrupted, 'node_modules', 'x', 'index.js'), 'x\n')
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-purge')}`, 10000)
+        /** La ligne, ou la liste vide après : thème, Aurore (ou Aurore nuit), puis à 640 px. */
+        const purgeShots = async (name) => {
+          await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+          await ui.shot(name)
+          await withPalette(ui, scheme === 'dark' ? 'auroraNight' : 'aurora', () =>
+            ui.shot(`${name}-aurore`)
+          )
+          await ui.viewport(640, 820)
+          await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+          await ui.shot(`${name}-640`)
+          await ui.viewport(0)
+        }
+        await purgeShots('316-effacement-interrompu')
+        await ui.click(ui.$('orphans-resume'))
+        await ui.waitFor(`!!${ui.$('orphans-none')}`, 10000)
+        // I5 : le focus va au bouton « Rechercher » du titre, jamais sur la ligne partie.
+        const focused = await ui
+          .waitFor(`document.activeElement === ${ui.$('orphans-refresh')}`, 5000)
+          .then(
+            () => true,
+            () => false
+          )
+        await purgeShots('316-effacement-repris')
+        check(
+          !existsSync(interrupted) && focused,
+          'effacement interrompu : repris depuis Réglages › Données, focus sur « Rechercher »'
+        )
+
+        // Revue C de 3 bis (J2, J3) : un worktree verrouillé resté mis de côté (renommage retour
+        // raté) : la raison, et « Remettre à sa place » ; remis, git le retrouve tel quel.
+        const lockedHome = join(workspace, '.worktrees', '20261001-1400-lock')
+        git('worktree', 'add', '-q', '-b', 'bobine/20261001-1400-lock', lockedHome, 'HEAD')
+        writeFileSync(join(lockedHome, 'travail.txt'), 'non commité\n')
+        git('-C', lockedHome, 'add', 'travail.txt')
+        git('worktree', 'lock', lockedHome)
+        renameSync(
+          lockedHome,
+          join(workspace, '.worktrees', '.bobine-purge-20261001-1400-lock-0002')
+        )
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-restore')}`, 10000)
+        await purgeShots('316-effacement-bloque')
+        // K2 : une seule ligne pour ce worktree (pas de « Nettoyer » sur son enregistrement).
+        const oneRow = !(await ui.ev(`!!${ui.$('orphans-clean')}`))
+        // K3 : sa place prise, seul « Ouvrir le dossier » est proposé.
+        mkdirSync(lockedHome)
+        writeFileSync(join(lockedHome, 'autre.txt'), 'autre\n')
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-reveal')}`, 10000)
+        await ui.ev(`${ui.$('orphans')}?.scrollIntoView({ block: 'center' }), true`)
+        await ui.shot('316-effacement-place-prise')
+        rmSync(lockedHome, { recursive: true, force: true })
+        await ui.click(ui.$('orphans-refresh'))
+        await ui.waitFor(`!!${ui.$('orphans-restore')}`, 10000)
+        check(
+          oneRow,
+          'worktree mis de côté : une seule ligne, sans « Nettoyer » sur son enregistrement'
+        )
+        await ui.click(ui.$('orphans-restore'))
+        await ui.waitFor(`!${ui.$('orphans-purge')}`, 10000)
+        const back =
+          existsSync(join(lockedHome, 'travail.txt')) &&
+          git('-C', lockedHome, 'status', '--porcelain') === 'A  travail.txt' &&
+          git('worktree', 'list', '--porcelain').includes(`worktree ${realpathSync(lockedHome)}`)
+        check(back, 'worktree verrouillé mis de côté : remis à sa place, index intact')
+        git('worktree', 'unlock', lockedHome)
+        git('worktree', 'remove', '--force', lockedHome)
+        git('branch', '-D', 'bobine/20261001-1400-lock')
       },
       userData,
       'conflits',

@@ -153,7 +153,7 @@ export interface Preferences {
    * les vrais caractères. Ni le terminal ni l'interface.
    */
   codeLigatures: boolean
-  /** Prénom pour l'accueil (« Bonsoir Jérôme ») ; vide : pas de prénom. */
+  /** Prénom pour l'accueil (« Bonsoir Camille ») ; vide : pas de prénom. */
   userName: string
   /** Raccourci global de la fenêtre rapide (fiche 062). */
   quickEntryShortcut: QuickShortcut

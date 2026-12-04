@@ -135,6 +135,8 @@ export interface FileEdit {
   oldText: string | null
   /** Texte qui l'a remplacé : fichier entier ou extrait. */
   newText: string
+  /** Fichier entier, jamais un extrait : remise par « Annuler » (chasse 1.4, F8). */
+  whole?: true
 }
 
 /** Fichier modifié par l'agent depuis le point de départ, avec ses modifications dans l'ordre. */
@@ -147,6 +149,14 @@ export interface FileChange {
 export function fileChangesSince(items: readonly TranscriptItem[], index: number): FileChange[] {
   const changes = new Map<string, FileChange>()
   for (const item of withSubagentWork(items.slice(index))) {
+    // Un fichier remis par « Annuler » (chasse 1.4, F8) : une modification de plus, fichier entier.
+    if (item.kind === 'notice' && item.restored) {
+      const { path, oldText, newText } = item.restored
+      const change = changes.get(path) ?? { path, edits: [] }
+      change.edits.push({ oldText, newText, whole: true })
+      changes.set(path, change)
+      continue
+    }
     if (item.kind !== 'tool' || item.status !== 'completed') continue
     for (const content of item.content) {
       if (content.type !== 'diff') continue
@@ -185,6 +195,8 @@ export function undoEdits(
       content = edit.oldText ?? ''
       continue
     }
+    // Une remise de Bobine ne se défait que sur le fichier entier qu'elle a laissé.
+    if (edit.whole) return undefined
     // Un ancien texte vide n'est pas un extrait : seul le fichier entier se défait (sinon, doute).
     if (created || !edit.oldText || !edit.newText || occurrences(content, edit.newText) !== 1) {
       return undefined

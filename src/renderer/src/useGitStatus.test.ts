@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitStatus } from '@shared/git'
-import { useGitStatus } from './useGitStatus'
+import { GIT_REFRESH_EVENT, useGitStatus } from './useGitStatus'
 
 describe('puce de branche relue après un commit de Bobine (fiche 246, D4)', () => {
   const api = window.api
@@ -33,5 +33,18 @@ describe('puce de branche relue après un commit de Bobine (fiche 246, D4)', () 
     expect(read).toHaveBeenCalledTimes(1)
     act(() => changed?.({ conversationIds: ['c'] }))
     await waitFor(() => expect(result.current).toEqual({ branch: 'main', dirty: false }))
+  })
+
+  it('« Actualiser » de Modifications relit la puce : HEAD détachée au terminal (chasse dev 1.4, F6)', async () => {
+    let status = { branch: 'main', ahead: 0, behind: 0, dirty: 0 } as unknown as GitStatus
+    const read = vi.fn(async () => status)
+    window.api = { ...api, git: { status: read }, changes: {} } as unknown as Window['api']
+    const { result } = renderHook(() => useGitStatus('c', false))
+    await waitFor(() => expect(result.current).toEqual(status))
+    status = { detached: true, ahead: 0, behind: 0, dirty: 1 } as unknown as GitStatus
+    act(() => {
+      window.dispatchEvent(new Event(GIT_REFRESH_EVENT))
+    })
+    await waitFor(() => expect(result.current).toMatchObject({ detached: true }))
   })
 })

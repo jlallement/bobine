@@ -20,6 +20,7 @@ import type { PermissionRisk } from './permissions'
 import type { Preferences } from './preferences'
 import type { QuickEntryStatus } from './quick-entry'
 import type { SubagentRun } from './subagent'
+import type { LossDetail, WorktreeStart } from './worktree-cycle'
 import type { RoleExportFormat } from './role-export'
 import type { TranscriptItem } from './transcript'
 import type {
@@ -34,7 +35,6 @@ import type { ChildrenMerge } from './children-merge'
 import type { ConversationCap, CostCapReached } from './cost-cap'
 import type { CustomAgent } from './custom-agents'
 import type { Handover } from './handover'
-import type { WorktreeStart } from './worktree-cycle'
 import type { WorktreeSetup } from './worktree-setup'
 
 import type { UserCommand } from './user-commands'
@@ -64,6 +64,9 @@ export interface TerminalStep {
  * « Réessayer » en gardant la valeur saisie.
  */
 export const KEYCHAIN_TIMEOUT_ERROR = 'BOBINE_KEYCHAIN_TIMEOUT'
+
+/** Refus attendu (fiche 316) : voir `@shared/errors`. */
+export { REFUSAL_NOTICE } from './errors'
 
 /** Clé d'API qu'un agent accepte (variable d'environnement), sans jamais sa valeur. */
 export interface ApiKeyInfo {
@@ -202,6 +205,16 @@ export interface AgentInfo {
 export type ControlValue = string | boolean
 
 /**
+ * Comment un réglage est changé (revue UI 323). `choiceOnly` : l'utilisateur a seulement choisi un
+ * autre modèle sur la carte d'un message refusé (ou par une puce) : ce n'est pas un accord pour
+ * renvoyer le message. Il repart d'office seulement si le modèle était indisponible et qu'aucun
+ * outil n'avait tourné ; sinon la carte reste, et « Réessayer » le renvoie.
+ */
+export interface SetControlOptions {
+  choiceOnly?: boolean
+}
+
+/**
  * Réglage de session exposé par l'agent : option de configuration ACP, ou modes ACP (contrôle `mode`).
  */
 export interface SessionControl {
@@ -255,6 +268,11 @@ export interface AgentCommand {
 
 export interface AgentSnapshot {
   status: AgentStatus
+  /**
+   * Arrêté (`exited`) parce qu'il ignorait « Stop » : voulu par l'utilisateur, « Arrêté », pas
+   * « planté » (chasse 1.4, n° 13).
+   */
+  stoppedByUser?: true
   info: AgentInfo
   /** Réglages de la session en cours (vide sans session). */
   controls: SessionControl[]
@@ -364,12 +382,24 @@ export interface QueuedMessage {
 }
 
 /** `success` : action réussie (fiche 194, variante `.notice-success` du composant partagé). */
+/**
+ * Fichier remis en état par Bobine (« Annuler », fiches 043 et 320) : son contenu juste avant et
+ * celui remis, entiers. Inscrit sur l'avis, il compte dans les modifications de la conversation,
+ * pour que « Toute la conversation » parte du disque après l'annulation d'un tour (chasse 1.4, F8).
+ */
+export interface RestoredFile {
+  path: string
+  oldText: string
+  newText: string
+}
+
 export type NoticeLevel = 'info' | 'warning' | 'error' | 'success'
 
 /** Où en est une famille d'outils de l'app apparue en cours de conversation (fiche 241). */
 export type AppToolsState = 'pending' | 'live' | 'session'
 /** Lien à la suite d'un avis (fiche 198) : ouvre une section des Réglages. */
-export type NoticeLink = 'diagnostics'
+/** Section des Réglages qu'un avis ouvre : Diagnostic (fiche 198), Données › Corbeille (316). */
+export type NoticeLink = 'diagnostics' | 'data'
 
 /** Profil d'agent tel que l'UI le voit (sans commande ni environnement). */
 export interface ProfileSummary {
@@ -408,6 +438,11 @@ export interface ProfileSummary {
   roleExport?: RoleExportFormat
   /** Agent déclaré par l'utilisateur (fiche 141) : sa déclaration, pour la modifier. */
   custom?: CustomAgent
+  /**
+   * Une conversation de cet agent attend sa connexion (chasse 1.4) : Réglages › Agents le dit au
+   * lieu de « Installé ».
+   */
+  signInNeeded?: true
 }
 
 /** Session gardée par un agent, qu'on peut reprendre dans l'app (fiche 055). */
@@ -474,6 +509,18 @@ export interface WorktreeStatusView {
   path: string
   dirty: number
   ahead: number
+  /** Commits perdus qui ne sont sur aucune branche (tête détachée, fiche 316, revue C v3 D4). */
+  offBranch?: number
+  /** La branche n'existe plus (renommée par l'agent) : aucune branche n'est supprimée. */
+  branchGone?: true
+  /** Fichiers ou dossiers ignorés effacés avec le worktree (fiche 316). */
+  ignored?: number
+  /** Leurs noms, cités tels quels (fiche 316, revue C M1). */
+  ignoredNames?: string[]
+  /** Empreinte de ce qui est montré, renvoyée avec la confirmation (`worktreeSeen`). */
+  print?: string
+  /** Le reste de ce qui serait perdu (commits abandonnés, de la PR, des sous-modules). */
+  detail?: LossDetail
   missing?: boolean
 }
 
@@ -491,7 +538,14 @@ export interface BranchPreview {
     created: boolean
     /** À remettre, mais commité depuis le message (fiche 286) : la remise défairait ce commit. */
     committedSince?: true
+    /**
+     * Écrit après la dernière réponse de cette conversation (recette 1.4 de la 316) : quelqu'un
+     * d'autre (l'autre conversation du worktree) y a peut-être travaillé ; la remise l'écraserait.
+     */
+    changedSince?: true
   }[]
+  /** Le worktree sert aussi à cette conversation (« Repartir », fiche 316) : son titre. */
+  sharedWith?: string
   /** Commandes lancées depuis ce point (elles ne s'annulent pas). */
   commands: number
 }
@@ -613,9 +667,18 @@ export type AgentEvent =
       refusal?: true
       local?: true
       topic?: string
+      /** Fichier remis par « Annuler » (chasse 1.4, F8) : compté comme une modification. */
+      restored?: RestoredFile
+      /** Bouton de l'avis : ouvrir la liste des modèles (chasse de la 1.4, fiche 314). */
+      action?: 'choose-model'
     }
   /** Les avis de ce sujet sont retirés du fil : ce qu'ils disaient n'est plus vrai (fiche 314). */
   | { type: 'notice-withdrawn'; topic: string }
+  /**
+   * L'utilisateur a choisi un modèle (`name`) : l'avis de modèle à bouton est clos, sans bouton,
+   * avec ce choix (revue UI de la fiche 314).
+   */
+  | { type: 'model-chosen'; name: string }
   /**
    * Famille d'outils de l'app qui suit le dossier (projet Xcode, Android — fiche 241) : devenue
    * utile, l'agent ne l'a pas (`pending` : à redémarrer), l'a relue en cours de session (`live`),
@@ -875,10 +938,10 @@ export interface DeleteOptions {
   /** Le worktree de la conversation supprimée. */
   removeWorktree?: boolean
   /**
-   * Commits de sa branche annoncés perdus dans la boîte de suppression, et acceptés (fiche 301) :
-   * s'il y en a davantage au moment de supprimer, le worktree et la branche sont gardés.
+   * Empreinte de ce que la boîte a montré (fiche 316, revue B, P1-1) : remesurée au moment de
+   * supprimer ; différente, le worktree est gardé et c'est dit.
    */
-  worktreeLost?: number
+  worktreeSeen?: string
   /**
    * Ses filles : supprimées avec elle (`delete`), ou gardées en conversations ordinaires (`keep`,
    * par défaut : un appel sans avis ne supprime rien de plus que demandé).

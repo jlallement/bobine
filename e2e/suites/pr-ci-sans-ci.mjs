@@ -1,5 +1,5 @@
 import { L, check, withApp } from '../lib.mjs'
-import { openPr, openWorktreeAndCommit, prJson, prRepo } from '../pr-repo.mjs'
+import { HEAD_OID, openPr, openWorktreeAndCommit, prJson, prRepo } from '../pr-repo.mjs'
 
 /**
  * Dépôt sans CI (fiche 176, 0.9.1, D20) avec un faux `gh` (jamais GitHub) : ni workflow, ni
@@ -38,7 +38,9 @@ export async function prCiNoCiSuite(scheme) {
           30000
         )
         check(
-          state().calls.some((c) => c.join(' ') === 'pr merge 7 --merge --match-head-commit h1') &&
+          state().calls.some(
+            (c) => c.join(' ') === `pr merge 7 --merge --match-head-commit ${HEAD_OID}`
+          ) &&
             (await ui.ev(`${ui.$('pr-event')}.innerText`)) ===
               L('prTrack.event.mergedNoCi', { method: L('prTrack.method.merge') }) &&
             (await ui.ev(`!!${ui.$('worktree-cleanup')}`)),

@@ -17,7 +17,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runCommand, type Run } from '../simulator/run'
+// Fiche 316 : les commandes de l'essai passent par le lanceur gardé (barrière, réglages imposés).
+import { gitCommand as runCommand } from '../git/git-queue'
+import type { Run } from '../simulator/run'
 import { ignoresCase } from './folder-push-ipc'
 import { madeCommit } from './undo-commit'
 import { FolderPush } from './folder-push'

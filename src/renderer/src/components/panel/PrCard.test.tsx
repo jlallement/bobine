@@ -191,3 +191,33 @@ describe('carte « Pull request » sans CI (fiche 176, 0.9.1, D20)', () => {
     expect(screen.queryByTestId('pr-merge-now')).toBeNull()
   })
 })
+
+describe('branche supprimée par GitHub à la fusion (fiche 316, revue A D8)', () => {
+  it('réglage du dépôt : dit avant « Fusionner maintenant » et la fusion d’office', () => {
+    const { unmount } = render(
+      <PrCard conversationId="c1" track={found(view([]), { ci: 'none', deletesBranch: true })} />
+    )
+    expect(text('pr-deletes-branch')).toBe(t('prTrack.deletesBranch'))
+    unmount()
+    render(
+      <PrCard
+        conversationId="c1"
+        track={found(view([]), {
+          deletesBranch: true,
+          options: { autoFix: false, autoMerge: true }
+        })}
+      />
+    )
+    expect(screen.getByTestId('pr-deletes-branch')).toBeTruthy()
+  })
+
+  it('caractérisation : sans fusion proposée par Bobine, ou sans le réglage, rien de dit', () => {
+    const { unmount } = render(
+      <PrCard conversationId="c1" track={found(view([]), { deletesBranch: true })} />
+    )
+    expect(screen.queryByTestId('pr-deletes-branch')).toBeNull()
+    unmount()
+    render(<PrCard conversationId="c1" track={found(view([]), { ci: 'none' })} />)
+    expect(screen.queryByTestId('pr-deletes-branch')).toBeNull()
+  })
+})

@@ -280,8 +280,26 @@ async function showAll(ui) {
   await ui.ev(
     `${thread}.querySelector('[data-testid=diff-cap] [data-testid=cap-show-all]').click()`
   )
-  await ui.waitFor(`${thread}.querySelectorAll('tr.diff-del').length === 20000`, 60_000)
+  // Tout est montré (plus de « ⋯ N lignes retirées de plus ») ; au-delà de 1 000 lignes, le diff
+  // est rendu par fenêtre (chasse 1.4, F14) : le DOM ne garde que les blocs près de l'écran.
+  await ui.waitFor(
+    `!${thread}.querySelector('[data-testid=diff-cap][data-kind=removed]') && !!${thread}.querySelector('[data-testid=diff-window-gap]')`,
+    60_000
+  )
   const diffGap = await stopGapProbe(ui)
+  const table = `${thread}.querySelector('details.tool[open] .diff-table')`
+  const rendered = await ui.ev(`${thread}.querySelectorAll('tr.diff-del').length`)
+  check(rendered < 5000, `diff entier : ${rendered} lignes rendues sur 20 000 (rendu par fenêtre)`)
+  // Chaque ligne reste atteignable : à la fin des lignes retirées (juste avant les ajoutées), la
+  // dernière est rendue.
+  await ui.ev(
+    `(() => { const t = ${table}; t.scrollTop = t.querySelector('tr.diff-add').offsetTop - t.clientHeight / 2; return true })()`
+  )
+  await ui.waitFor(
+    `[...${thread}.querySelectorAll('tr.diff-del')].some((r) => r.innerText.includes('ancienne ligne 19999 '))`,
+    10_000
+  )
+  check(true, 'diff entier : la dernière ligne retirée rendue une fois atteinte')
   console.log(
     `    « Afficher tout » 19 800 lignes retirées : ${Date.now() - t0} ms, plus long arrêt ${diffGap} ms`
   )

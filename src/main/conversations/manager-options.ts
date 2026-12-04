@@ -2,7 +2,8 @@
  * Options du gestionnaire de conversations (`ConversationManager`) : sorties de `manager.ts` pour
  * lui faire de la place (fiche 303). Types seulement.
  */
-import type { AgentEvent, ConversationEvent, ConversationsState } from '@shared/agent'
+import type { AgentEvent, ConversationEvent, ConversationsState, NoticeLink } from '@shared/agent'
+import type { Message } from '@shared/i18n/message'
 import type { ApprovalsView } from '@shared/approvals'
 import type { ContextSource } from '@shared/context-mentions'
 import type { QuickEntryStatus } from '@shared/quick-entry'
@@ -98,6 +99,11 @@ export interface ConversationManagerOptions {
   officeSkills?: Pick<import('../office-skills/service').OfficeSkills, 'prepare'>
   /** Conversation supprimée (pour libérer ce qui lui est attaché : page du navigateur…). */
   onDeleted?: (id: string) => void
+  /**
+   * Un retour après coup sans conversation où se poser (fiche 316) : avis en haut de la fenêtre
+   * (`AppAlerts.notice`), avec la section des Réglages à ouvrir.
+   */
+  appNotice?: (message: Message, link?: NoticeLink) => void
   /**
    * Conversation qui n'a plus d'agent (archivée, ou évincée pour faire de la place, fiche 043) :
    * pour libérer ce qui lui est attaché (pages du navigateur, terminaux…).

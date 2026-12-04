@@ -463,6 +463,34 @@ describe('avis avec lien (fiche 198)', () => {
     expect(opened).toHaveBeenCalledWith('diagnostics')
     expect(screen.getByTestId('notice-link').textContent).toBe('Diagnostic')
   })
+
+  it('fiche 316 (revue C, H4) : worktree gardé à la suppression — le texte propre et « Ouvrir la corbeille »', () => {
+    const opened = vi.fn()
+    const listener = (event: Event) => opened((event as CustomEvent<string>).detail)
+    window.addEventListener('bobine:open-settings', listener)
+    render(
+      view([
+        {
+          kind: 'notice',
+          id: 1,
+          level: 'warning',
+          message: {
+            key: 'conversations.notice.worktreeKept',
+            params: { title: 'Prépare la doc' }
+          },
+          link: 'data'
+        }
+      ])
+    )
+    const text = (document.body.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
+    expect(text).toContain('« Prépare la doc » est à la corbeille')
+    expect(text).toContain('Réglages › Données › Corbeille › Restaurer')
+    expect(text).not.toContain('Rien n’a été supprimé')
+    expect(screen.getByTestId('notice-link').textContent).toBe('Ouvrir la corbeille')
+    fireEvent.click(screen.getByTestId('notice-link'))
+    window.removeEventListener('bobine:open-settings', listener)
+    expect(opened).toHaveBeenCalledWith('data')
+  })
 })
 
 describe('« Réessayer » un message en branche (fiches 023, 210)', () => {
@@ -481,11 +509,11 @@ describe('« Réessayer » un message en branche (fiches 023, 210)', () => {
       />
     )
 
-  it('prêt : l’icône sous le dernier message, nommée « Réessayer dans une nouvelle branche »', () => {
+  it('prêt : l’icône sous le dernier message, nommée « Réessayer dans une conversation à part » (revue C v3 D9)', () => {
     show(false)
     const retry = screen.getAllByTestId('message-retry')
     expect(retry).toHaveLength(1)
-    expect(retry[0]?.getAttribute('aria-label')).toBe('Réessayer dans une nouvelle branche')
+    expect(retry[0]?.getAttribute('aria-label')).toBe('Réessayer dans une conversation à part')
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 

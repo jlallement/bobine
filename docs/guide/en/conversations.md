@@ -7,6 +7,8 @@ Here you can:
 
 - [answer a permission request](#autorisations);
 - [find and revoke an “always” approval](#accords-retenus);
+- [deny a command in all your projects](#regles-bob) (IBM Bob);
+- [follow what the agent does](#fil);
 - [answer the agent’s questions](#questions);
 - [stop the agent](#arreter) or [write to it while it works](#file-d-attente);
 - [attach files and images](#pieces-jointes), [mention a file](#mentions),
@@ -28,7 +30,9 @@ The buttons are the agent’s own: with IBM Bob, “Allow once”, “Always all
 first one is highlighted.
 
 **What gets asked depends on the agent.** IBM Bob asks before writing and before running a
-command. OpenCode, by default, asks nothing. See [Agents](agents.md#autorisations).
+command, according to its rules. OpenCode, by default, asks nothing: the commands in its terminal
+run without a card. That is its setting, not Bobine’s; to make it ask, see
+[Agents](agents.md#autorisations).
 
 **Bobine’s tools.** When the agent uses Bobine’s tools (opening a site in the built-in browser,
 running a command in the terminal, building, launching the app), Bobine asks, and you always see
@@ -46,6 +50,10 @@ the exact command:
 
 A denied tool is marked “refused” in the conversation.
 
+To see everything go by: Settings › Privacy › **Always ask before Bobine runs a command** (off by
+default). Every command from Bobine’s tools is then shown to you, even if already approved. The
+agent’s own terminal follows the agent’s settings.
+
 ![A permission request to change a file, with its diff](../images/en/conversations-autorisation.png)
 
 <a id="accords-retenus"></a>
@@ -58,6 +66,29 @@ sites, commands per folder, worktree setup. **Revoke** removes it; the agent wil
 Bobine never remembers, from one conversation to the next, an “always” given to an edit, a
 deletion, a move or a command of the agent.
 
+<a id="regles-bob"></a>
+
+## Deny a command in all your projects (IBM Bob)
+
+**Agents:** IBM Bob. OpenCode has no such rules.
+
+On one of Bob’s command cards, **For all projects** offers **Allow everywhere** or **Deny
+everywhere**, for the command or for its beginning. The whole list: Settings › Agents › IBM Bob ›
+**Approvals for all projects**. Bob IDE and Bob Shell read the same file: what you change there
+applies to them too.
+
+A command denied everywhere:
+
+- Bob denies it itself, without a card;
+- Bobine doesn’t run it with its own tools either (terminal, dev server, build), even hidden in a
+  wrapper (`sudo`, `env`, `xargs`, `sh -c`, `find -exec`…) or written another way (`/bin/rm`,
+  `\rm`); a notice says so in the conversation. What Bobine can’t read (a computed name such as
+  `$CMD`) is asked every time, with the reason.
+
+It guards against accidents, it isn’t a barrier: an interpreter (`python -c`, `perl -e`), a
+script or options in another order (`rm -fr` against an `rm -rf` rule) get past it. Prefer a short
+rule (`rm`), and read the card before accepting.
+
 <a id="questions"></a>
 
 ## Answer the agent’s questions
@@ -68,6 +99,19 @@ then **Send**.
 
 It may also ask you to fill in a form (**Send** or **Decline**), or to open a page in your
 browser.
+
+<a id="fil"></a>
+
+## Follow what the agent does
+
+When the agent runs a string of commands with a short sentence before each one, the conversation
+groups them on one line, with the last sentence: “22 commands · Looking at module 22.”. Click the
+line to read everything again in order: commands, short sentences (a single sentence of at most 100
+characters) and thinking. A failure is still shown on the line.
+
+These always stay in the conversation: the reply, questions, plans, longer texts, permission
+requests, and a command that went through a card, with your answer. ⌘F opens the line that holds
+the sentence you’re looking for.
 
 <a id="arreter"></a>
 
@@ -129,7 +173,7 @@ every agent:
 |---|---|
 | `/clear` | New conversation, same agent and same folder |
 | `/compact` | Summarize the conversation to free up context |
-| `/context` | Context used and consumption |
+| `/context` | Context used |
 | `/cost` | Cost of the conversation |
 | `/model [name]` | Show or change the model |
 | `/mode [name]` | Show or change the mode (agent, plan…) |
@@ -194,6 +238,11 @@ When you reopen a conversation left for more than a day, a **Where were we?** ca
 last request, what is done and in progress, and the uncommitted files. Bobine builds it on its
 own: nothing is sent to the agent.
 
+**At launch**, Bobine reopens the last conversation where you were reading, even far up a long
+thread, with the right panel as you left it (tab, width, or closed). If you were at the bottom, it
+follows what comes next. If its folder is gone (deleted, moved, disk not mounted), Bobine opens on
+a new conversation and says so; the old one stays in the history.
+
 <a id="rechercher"></a>
 
 ## Search conversations, search in a conversation
@@ -220,4 +269,5 @@ conversation to free up space.
 **Cost cap.** Settings › Conversations › While the agent works › **Cap per conversation** (off by
 default) limits the cost of new conversations. Once it is exceeded, Bobine stops the response at
 the end of the running tool and asks **Continue** or **Stop**. A conversation’s cap can be
-changed in its usage details.
+changed in its usage details. An answer given late to one of the agent’s questions doesn’t go out
+past the cap: it waits in the queue, visible, and goes with it.

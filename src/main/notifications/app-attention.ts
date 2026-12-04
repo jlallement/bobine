@@ -9,7 +9,8 @@ import { inboxCount } from '@shared/inbox'
 import type { ConversationManager } from '../conversations/manager'
 import type { Presentation } from '../presentation'
 import type { SettingsStore } from '../settings-store'
-import { AttentionTracker } from './attention'
+import { readJson, writeFileAtomic } from '../storage'
+import { AttentionTracker, type KeptUnseen } from './attention'
 import { systemAlerts } from './system-alerts'
 import type { SystemNotifier } from './system-notifier'
 
@@ -24,6 +25,19 @@ export interface AppAttentionDeps {
   dockBadge: boolean
   /** Nouvel état, vers les fenêtres. */
   emit: (state: AttentionState, details: AttentionDetails) => void
+  /** Fichier du profil où gardent les réponses à lire (chasse 1.4, n° 5) ; absent : en mémoire. */
+  keptFile?: string
+}
+
+/** Réponses à lire lues et écrites dans le profil ; un fichier absent ou abîmé : aucune. */
+function keptIn(file: string) {
+  return {
+    load: () => {
+      const read = readJson(file)
+      return read.ok ? read.value : undefined
+    },
+    save: (unseen: KeptUnseen) => void writeFileAtomic(file, `${JSON.stringify(unseen)}\n`)
+  }
 }
 
 export function appAttention(deps: AppAttentionDeps) {
@@ -64,7 +78,8 @@ export function appAttention(deps: AppAttentionDeps) {
     emit: (state, details) => {
       deps.emit(state, details)
       updateBadge()
-    }
+    },
+    ...(deps.keptFile ? { kept: keptIn(deps.keptFile) } : {})
   })
   return { attention, alerts, updateBadge }
 }

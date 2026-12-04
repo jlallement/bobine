@@ -31,6 +31,9 @@ export async function fillesRetouchesSuite(scheme) {
       encoding: 'utf8'
     }).trim()
   writeFileSync(join(workspace, 'README.md'), '# Carnet de courses\n')
+  // Suivi : sa modification refuse la fusion (recette 1.4 de la 316 : un fichier non suivi hors du
+  // chemin de la fusion ne la refuse plus).
+  writeFileSync(join(workspace, 'TODO.md'), '- [ ] rien\n')
   git(workspace, 'init', '-q', '-b', 'main')
   git(workspace, 'add', '.')
   git(workspace, 'commit', '-q', '-m', 'init')
@@ -179,6 +182,8 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   await ui.waitFor(`!!${ui.$('main-dirty')}`, 30000)
   await ui.reveal(ui.$('main-dirty-commit'))
   await ui.click(ui.$('main-dirty-commit'))
+  // Fiche 312 (ADR-0081) : rien n'est coché d'office ; l'utilisateur coche tout.
+  await ui.click(ui.$('main-dirty-commit-check-all'))
   await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
   const heads = () => ({
     main: git(workspace, 'rev-parse', 'main'),
@@ -210,7 +215,7 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   check(said, `refusé avant tout commit, la raison dite (« ${refusal} »)`)
   check(
     JSON.stringify(after) === JSON.stringify(before) &&
-      git(workspace, 'status', '--porcelain', '--', 'TODO.md') === '?? TODO.md',
+      /^ ?M TODO\.md$/.test(git(workspace, 'status', '--porcelain', '--', 'TODO.md')),
     `aucun commit : ni dans le dossier principal, ni dans les worktrees des travaux (${JSON.stringify({ before, after })})`
   )
   rmSync(turnLock)
@@ -238,8 +243,9 @@ async function run(ui, { workspace, git, commitAll, turnLock }) {
   const merge = ui.$('worktree-merge')
   await ui.waitFor(`!${merge}.disabled && !${merge}.hasAttribute('aria-disabled')`, 15000)
   await ui.click(merge)
+  // Fiche 316 (revue UI v4) : la note dit la fusion ; l'état ne la répète pas.
   await ui.waitFor(
-    `${ui.$('worktree-state')}?.innerText === ${JSON.stringify(L('worktreeCycle.state.merged', { base: 'main' }))}`,
+    `${ui.$('worktree-note')}?.innerText === ${JSON.stringify(L('worktreeCycle.merge.merge', { base: 'main' }))} && ${ui.$('worktree-state')}?.innerText === ''`,
     30000
   )
   // L'onglet Git : « Fusionner » grisé dit aussi pourquoi (rien à fusionner), au clavier.

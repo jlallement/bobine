@@ -12,7 +12,7 @@ import { childState, type ChildState } from '@shared/children'
 import type { TranscriptItem } from '@shared/transcript'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import type { AgentProfile } from '../agent/profiles'
-import { Worktrees } from '../changes/worktrees'
+import { Worktrees, type HeldWorktree } from '../changes/worktrees'
 import type { ChildConversations, ChildOptions } from '../conversations/children'
 import { setupChildren } from '../conversations/children-setup'
 import { ConversationManager } from '../conversations/manager'
@@ -73,7 +73,7 @@ async function environment(extra: Pick<ChildOptions, 'nativeRoleMode'> = {}) {
     off: () => new Set(),
     setEnabled: () => {}
   })
-  const manager = new ConversationManager({
+  const manager: ConversationManager = new ConversationManager({
     profiles: [mock('mock'), mock('sans-demande', { writesWithoutAsking: true })],
     toolServer,
     toolModules: [childrenToolsModule(() => late.children)],
@@ -84,7 +84,10 @@ async function environment(extra: Pick<ChildOptions, 'nativeRoleMode'> = {}) {
     defaultWorkspace: repo,
     neutralFolder: repo,
     pathEnv: () => process.env['PATH'],
-    worktrees: new Worktrees(queuedGit(gitCommand)),
+    worktrees: new Worktrees(queuedGit(gitCommand), 'git', {
+      // Comme l'app : la vraie liste des worktrees tenus (revue B v3 D6).
+      held: (): HeldWorktree[] => manager.heldWorktrees()
+    }),
     agentHome: mkdtempSync(join(tmpdir(), 'maison-vide-'))
   })
   const children = setupChildren(manager, { roles: library, ...extra })

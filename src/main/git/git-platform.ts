@@ -3,16 +3,24 @@
  * des processus (`launchSystem()`, ADR-0050), jamais `BOBINE_PLATFORM` : sur macOS et sous Linux,
  * chaque fonction rend exactement ce qu'elle reçoit. N'importe pas `electron`.
  */
-import { basename, resolve, win32 } from 'node:path'
+import { resolve, win32 } from 'node:path'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 
 /**
- * Le programme lancé est-il git ? Unix : `git` exactement, comme avant. Windows : `git` ou
- * `git.exe`, sans casse, quel que soit le séparateur du chemin.
+ * Le nom d'un outil, le même pour toutes les vérifications (revue finale B 2, F3) : sans dossier
+ * (`/` ou `\\`, sur tout système), en minuscules, sans `.exe`, `.cmd` ni `.bat`. La barrière
+ * (`command-guard.ts`), le lanceur durci et la file le lisent de la même façon.
  */
-export function isGitProgram(file: string, system: ProcessSystem = launchSystem()): boolean {
-  if (system === 'posix') return basename(file) === 'git'
-  return /^git(\.exe)?$/i.test(win32.basename(file))
+export function toolName(file: string): string {
+  return (file.split(/[\\/]/).at(-1) ?? file).toLowerCase().replace(/\.(exe|cmd|bat)$/, '')
+}
+
+/**
+ * Le programme lancé est-il git ? `git`, `git.exe`, `git.cmd`, `git.bat`, sans casse, quel que
+ * soit le séparateur du chemin (`toolName`) : jamais un git que la barrière ne verrait pas.
+ */
+export function isGitProgram(file: string, _system: ProcessSystem = launchSystem()): boolean {
+  return toolName(file) === 'git'
 }
 
 /**
@@ -29,12 +37,25 @@ export function nativeGitPath(path: string, system: ProcessSystem = launchSystem
   return normalized.replace(/^[a-z]:/, (drive) => drive.toUpperCase())
 }
 
+/** Clé de comparaison d'un chemin : Windows, sans casse ni `/` contre `\` ni `\` final. */
+function pathKey(p: string, system: ProcessSystem): string {
+  if (system === 'posix') return p
+  return win32.normalize(nativeGitPath(p, system)).replace(/\\+$/, '').toLowerCase()
+}
+
 /** Deux chemins du système désignent-ils le même dossier ? Windows : sans casse ni `/` contre `\`. */
 export function samePath(a: string, b: string, system: ProcessSystem = launchSystem()): boolean {
-  if (system === 'posix') return a === b
-  const key = (p: string) =>
-    win32.normalize(nativeGitPath(p, system)).replace(/\\+$/, '').toLowerCase()
-  return key(a) === key(b)
+  return pathKey(a, system) === pathKey(b, system)
+}
+
+/** `child` est-il sous `parent` (pas égal) ? Même comparaison que `samePath`. */
+export function insidePath(
+  child: string,
+  parent: string,
+  system: ProcessSystem = launchSystem()
+): boolean {
+  const sep = system === 'posix' ? '/' : '\\'
+  return pathKey(child, system).startsWith(`${pathKey(parent, system)}${sep}`)
 }
 
 /** L'un de ces chemins (résolus) désigne-t-il `path` ? Ex. : un worktree tenu par une conversation. */
@@ -46,7 +67,8 @@ export function samePathIn(paths: Iterable<string>, path: string): boolean {
  * Réglages ajoutés aux commandes git de l'app sous Windows, par l'environnement
  * (`GIT_CONFIG_COUNT`, git 2.31+), sans toucher à la configuration de l'utilisateur :
  * `core.longpaths`, car les worktrees (`<dépôt>\.worktrees\<nom>\…`) dépassent vite 260
- * caractères. Un `GIT_CONFIG_COUNT` déjà posé (par l'utilisateur) est prolongé, pas remplacé.
+ * caractères. Un `GIT_CONFIG_COUNT` déjà posé est prolongé ; dans l'app, `gitEnv` retire avant
+ * toute configuration venue de l'environnement (fiche 316, revue A v3), si bien qu'il n'en reste pas.
  */
 const WINDOWS_GIT_CONFIG: ReadonlyArray<readonly [string, string]> = [['core.longpaths', 'true']]
 

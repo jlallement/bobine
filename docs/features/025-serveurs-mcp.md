@@ -70,3 +70,4 @@ demande l'autorisation à chaque appel d'outil MCP (« Toujours autoriser » vau
   et révocations des Réglages.
 - 2026-10-23 (écart, fiche 126) : retirer la dernière entrée retire aussi son conteneur vide, et
   supprime le fichier s'il ne contient plus rien d'autre.
+- 2026-12-02 — Chasse « toutes les fonctionnalités » 1.4 (branche `1.4-chasse-fix2`), n° 21 : deux icônes « copier » identiques (vers IBM Bob, vers l'agent factice) : un seul bouton, et un menu « Copier vers un autre agent » quand il y a plusieurs agents (`McpCopyMenu`). Essai : `McpCopyMenu.test.tsx` ; e2e `mcp` adaptée.

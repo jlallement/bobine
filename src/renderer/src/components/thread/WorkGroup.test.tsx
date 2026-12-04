@@ -735,6 +735,46 @@ describe('travail qui écrit : fusion dans sa carte (fiche 264, écran C)', () =
     expect(screen.queryByTestId('work-merge-start')).toBeNull()
   })
 
+  it('chasse 1.4 dev (F2) : mise de côté restée dans git stash, dite avec la commande à copier', async () => {
+    const actions = mergeActions([])
+    view(
+      writer([
+        mergeItem(4, 'done', [{ childId: 'a', state: 'merged', cleaned: true }], {
+          cleanup: true,
+          endedAt: T0 + 5000,
+          stash: {
+            state: 'failed',
+            count: 1,
+            ref: 'ae5530a',
+            conflicts: ['todo.js'],
+            command: 'git stash apply ae5530a1234'
+          }
+        })
+      ]),
+      info([withoutBranch(child('a', { role: front, archived: true }))], { merge: actions })
+    )
+    const line = await screen.findByTestId('work-merge-stash')
+    expect(line.dataset['restored']).toBe('false')
+    expect(plain(line.textContent)).toContain('Mise de côté pas revenue (todo.js)')
+    // Recette 1.4 finale (f1) : la commande courte, avec le hash court de l'entrée.
+    expect(line.textContent).toContain('git stash apply ae5530a')
+  })
+
+  it('mise de côté revenue : dite aussi, sans alarme', async () => {
+    const actions = mergeActions([])
+    view(
+      writer([
+        mergeItem(4, 'done', [{ childId: 'a', state: 'merged' }], {
+          endedAt: T0 + 5000,
+          stash: { state: 'restored', count: 2 }
+        })
+      ]),
+      info([child('a', { role: front })], { merge: actions })
+    )
+    const line = await screen.findByTestId('work-merge-stash')
+    expect(line.dataset['restored']).toBe('true')
+  })
+
   it('conflit qui reste : Réessayer, Abandonner, Voir le conflit', async () => {
     const actions = mergeActions([candidate('a', 'conflict')])
     view(

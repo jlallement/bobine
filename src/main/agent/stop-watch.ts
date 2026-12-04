@@ -47,6 +47,14 @@ export class StopWatch {
     killIfConnectionLost(signal, child, current, () => (this.cause = 'connection'))
   }
 
+  /**
+   * Le processus a été arrêté parce qu'il ignorait « Stop » : c'est l'utilisateur qui l'a voulu, pas
+   * un plantage (chasse 1.4, n° 13).
+   */
+  get stoppedByUser(): boolean {
+    return this.cause === 'unresponsive'
+  }
+
   /** Ce que la conversation dit de la sortie du processus. */
   exitReason(code: number | null, signal: NodeJS.Signals | null, hint: string): string {
     if (this.cause === 'unresponsive') return t('agentHost.exit.unresponsive')
@@ -60,4 +68,20 @@ export class StopWatch {
       hint
     })
   }
+}
+
+/** Le processus est-il sorti avant le délai ? Déjà sorti ou absent : oui (fiche 316, revue B, P3-1). */
+export function exitedWithin(
+  child: ChildProcessWithoutNullStreams | undefined,
+  timeoutMs: number
+): Promise<boolean> {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs)
+    timer.unref?.()
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve(true)
+    })
+  })
 }

@@ -21,6 +21,9 @@ import { ON_WINDOWS } from '../test-platform'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 
+/** Worktrees tenus, relus au moment de supprimer (fiche 316). */
+const heldNow = (holding: ReadonlySet<string>) => () => ({ holding, starts: new Set<string>() })
+
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -46,7 +49,9 @@ function repo(files: Record<string, string | Buffer> = {}): string {
 const run = queuedGit(gitCommand)
 
 async function child(root: string, id = 'A'): Promise<CycleTarget> {
-  const { workspace, ...worktree } = await new Worktrees(run).create(root)
+  const { workspace, ...worktree } = await new Worktrees(run, 'git', { held: () => [] }).create(
+    root
+  )
   return { id, title: id, workspace, worktree }
 }
 
@@ -151,10 +156,11 @@ describe('ce qui marchait (caractérisation)', () => {
     commitIn(target.worktree.path, 'a.txt', 'a\n')
     writeFileSync(join(root, 'en-cours.txt'), 'x\n')
     const cycle = new WorktreeCycle(run)
-    expect(await cycle.merge(target, { stash: true })).toMatchObject({
-      status: 'merged',
-      stash: { restored: true, count: 1 }
-    })
+    // Recette 1.4 de la 316 : `en-cours.txt`, non suivi, hors du chemin de la fusion : rien à
+    // mettre de côté ; surtout pas le vieux stash de l'utilisateur.
+    const outcome = await cycle.merge(target, { stash: true })
+    expect(outcome).toMatchObject({ status: 'merged' })
+    expect('stash' in outcome).toBe(false)
     expect(git(root, 'stash', 'list')).toMatch(/^stash@\{0\}: On main: mon vieux brouillon$/)
     expect(readFileSync(join(root, 'en-cours.txt'), 'utf8')).toBe('x\n')
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('un\n')
@@ -245,19 +251,20 @@ describe('base introuvable (fiche 301)', () => {
     await expect(cycle.branchState(target)).rejects.toThrow('feature-x')
   })
 
-  it('départ en HEAD détachée dans un dépôt sur master (pas de main) : base introuvable, dite', async () => {
+  it('départ en HEAD détachée dans un dépôt sur master (pas de main) : pas de base, dit', async () => {
     const root = repo()
     git(root, 'branch', '-m', 'main', 'master')
     git(root, 'switch', '-q', '--detach', 'HEAD')
     const target = await child(root)
     commitIn(target.worktree.path, 'a.txt', 'a\n')
     const cycle = new WorktreeCycle(run)
+    // Fiche 316 : plus de `main` par défaut ; parti d'une HEAD détachée, c'est dit tel quel.
     expect(await cycle.info(target)).toMatchObject({
       merged: false,
-      baseMissing: true,
-      baseBranch: 'main'
+      detachedStart: true,
+      baseBranch: ''
     })
-    await expect(cycle.merge(target)).rejects.toThrow('main')
+    await expect(cycle.merge(target)).rejects.toThrow(/détachée/)
     expect(git(root, 'branch', '--list', 'main')).toBe('')
   })
 
@@ -493,6 +500,9 @@ describe('« Mettre de côté » quand git n’a rien mis de côté (fiche 301)'
   it('deux mises de côté de suite, remises dans l’ordre inverse : chacune retrouve la sienne', async () => {
     const root = repo()
     const target = await child(root)
+    // Sur le chemin de la fusion (recette 1.4 de la 316) : la branche les écrit aussi.
+    commitIn(target.worktree.path, 'un.txt', 'branche\n')
+    commitIn(target.worktree.path, 'deux.txt', 'branche\n')
     const cycle = new WorktreeCycle(run)
     writeFileSync(join(root, 'un.txt'), '1\n')
     const first = await cycle.stashMain(target)
@@ -580,13 +590,15 @@ describe('« Committer puis fusionner » sur un conflit sans marqueurs (fiche 30
 describe('worktrees orphelins (fiche 301)', () => {
   it('orphelin qui contient le worktree d’une fille encore tenue : refusé, rien de touché', async () => {
     const root = repo()
-    const worktrees = new Worktrees(run)
-    const { workspace: motherWs, ...mother } = await worktrees.create(root)
-    const { workspace: _c, ...grandchild } = await worktrees.create(motherWs)
+    const worktrees = new Worktrees(run, 'git', { held: () => [] })
+    const { workspace: _m, ...mother } = await worktrees.create(root)
+    // Rangé dans le worktree de sa mère, comme avant la fiche 316 (enregistrements déjà là).
+    const grandchild = { path: join(mother.path, '.worktrees', 'avant-316') }
+    git(mother.path, 'worktree', 'add', '-q', '-b', 'bobine/avant-316', grandchild.path, 'HEAD')
     writeFileSync(join(grandchild.path, 'precieux.txt'), 'x\n')
     const cycle = new WorktreeCycle(run)
     const orphan = { root, path: mother.path, branch: mother.branch }
-    await expect(cycle.removeOrphan(orphan, new Set([grandchild.path]))).rejects.toThrow(
+    await expect(cycle.removeOrphan(orphan, heldNow(new Set([grandchild.path])))).rejects.toThrow(
       /travail lancé depuis ici/
     )
     expect(existsSync(join(grandchild.path, 'precieux.txt'))).toBe(true)
@@ -604,7 +616,7 @@ describe('worktrees orphelins (fiche 301)', () => {
       ahead: 0
     })
     if (!found) throw new Error('aucun orphelin')
-    await cycle.removeOrphan(found, new Set())
+    await cycle.removeOrphan(found, heldNow(new Set()))
     expect(existsSync(target.worktree.path)).toBe(false)
     expect(await cycle.orphans([root], new Set())).toEqual([])
   })

@@ -80,6 +80,14 @@ export class ConversationTrash {
     return records.flatMap((record) => record.worktree ?? [])
   }
 
+  /** Les mêmes, avec la conversation qui les tient (garde-fou des suppressions, fiche 316). */
+  heldWorktrees(): { id: string; worktree: WorktreeInfo }[] {
+    const records = [...this.metas().map((meta) => meta.record), ...this.pending.values()]
+    return records.flatMap((record) =>
+      record.worktree ? [{ id: record.id, worktree: record.worktree }] : []
+    )
+  }
+
   /**
    * Met une conversation à la corbeille : son fil en mémoire s'il est chargé (le plus récent, écrit
    * là), sinon le fichier du disque tel quel (déplacé, même illisible ou d'une version plus récente).

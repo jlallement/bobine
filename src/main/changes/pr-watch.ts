@@ -22,6 +22,7 @@ import {
   fixChecksPrompt,
   logExcerpt,
   nextDelay,
+  deletesBranchOnMerge,
   pickMergeMethod,
   parsePrView,
   prFingerprint,
@@ -46,8 +47,11 @@ export interface PrWatchTarget {
 
 export interface PrWatcherOptions {
   run: Run
-  /** Conversation en worktree, ou `undefined` (supprimée, nettoyée, hors worktree). */
-  targetOf: (id: string) => PrWatchTarget | undefined
+  /**
+   * Conversation en worktree, ou `undefined` (supprimée, nettoyée, hors worktree). Fiche 316 : la
+   * branche est celle vraiment extraite (l'agent a pu en changer), d'où la promesse.
+   */
+  targetOf: (id: string) => PrWatchTarget | undefined | Promise<PrWatchTarget | undefined>
   /** Chemin de `gh` s'il est installé, connecté, et qu'il y a un dépôt distant ; sinon rien. */
   ghFor: (id: string) => Promise<string | undefined>
   emit: (id: string, track: PrTrack) => void
@@ -100,6 +104,8 @@ interface Watch {
   disposed?: boolean
   /** Méthode de fusion permise par le dépôt ; `null` : aucune ; absente : pas encore lue. */
   mergeMethod?: MergeMethod | null
+  /** Fiche 316 (D8) : GitHub supprime la branche de la PR à sa fusion (réglage du dépôt). */
+  deletesBranch?: boolean
   /**
    * Commit en tête et depuis quand il est là : les contrôles sont attendus à partir de là. Vu
    * pour la première fois sans push de l'app (redémarrage), `at` vient de la date du commit.
@@ -265,7 +271,7 @@ export class PrWatcher {
   }
 
   private async fetch(id: string, watch: Watch): Promise<PrTrack> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) {
       // Pas de worktree, pas de `gh` ou pas de dépôt distant : rien à suivre, aucun appel.
@@ -329,6 +335,10 @@ export class PrWatcher {
       pr.checks.length === 0 ? await this.ciState(id, watch, pr, gh, target, checkedAt) : undefined
     if (watch.disposed) return { status: 'unavailable' }
     const ci = noChecks?.ci
+    // Fiche 316 (D8) : « Fusionner maintenant » est proposé (aucune CI) — le réglage du dépôt est
+    // lu avant, pour que la carte dise si GitHub supprimera la branche.
+    if (pr.state === 'open' && ci === 'none') await this.mergeMethod(id, watch)
+    if (watch.disposed) return { status: 'unavailable' }
     // GitHub qui ne dit jamais si la PR est fusionnable (vieux GHES, calcul sans fin) : la fusion
     // d'office reste refusée, mais la carte finit par le dire.
     if (pr.state === 'open' && pr.mergeState === 'unknown') watch.unknownSince ??= checkedAt
@@ -506,7 +516,7 @@ export class PrWatcher {
   }
 
   private async sendFix(id: string, watch: Watch, pr: PrView, auto: boolean): Promise<void> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return
     const failed = pr.checks.filter((c) => c.state === 'failed')
@@ -535,34 +545,44 @@ export class PrWatcher {
   }
 
   /** Méthode de fusion pour la carte, si elle est connue. */
-  private methodOf(watch: Watch): { mergeMethod?: MergeMethod } {
-    return watch.mergeMethod ? { mergeMethod: watch.mergeMethod } : {}
+  private methodOf(watch: Watch): { mergeMethod?: MergeMethod; deletesBranch?: true } {
+    return {
+      ...(watch.mergeMethod ? { mergeMethod: watch.mergeMethod } : {}),
+      ...(watch.deletesBranch ? { deletesBranch: true as const } : {})
+    }
   }
 
   /**
    * Méthode de fusion permise par le dépôt (`gh repo view`), lue une fois par conversation :
-   * commit de fusion, sinon squash, sinon rebase (un dépôt peut n'en permettre qu'une).
+   * commit de fusion, sinon squash, sinon rebase (un dépôt peut n'en permettre qu'une). Fiche 316
+   * (D8) : dans la même lecture (GET), si GitHub supprime la branche de la PR à sa fusion.
    */
   private async mergeMethod(id: string, watch: Watch): Promise<MergeMethod | undefined> {
     if (watch.mergeMethod !== undefined) return watch.mergeMethod ?? undefined
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return undefined
     const result = await this.deps.run(
       gh,
-      ['repo', 'view', '--json', 'mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed'],
+      [
+        'repo',
+        'view',
+        '--json',
+        'mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed,deleteBranchOnMerge'
+      ],
       { cwd: target.cwd, timeoutMs: 30_000 }
     )
     this.deps.log?.(id, `gh repo view (merge methods) → ${result.code}`)
     // Lecture ratée (réseau) : relue la prochaine fois.
     if (result.code !== 0) return undefined
     watch.mergeMethod = pickMergeMethod(result.stdout.toString('utf8')) ?? null
+    watch.deletesBranch = deletesBranchOnMerge(result.stdout.toString('utf8'))
     return watch.mergeMethod ?? undefined
   }
 
   /** `noCi` : « Fusionner maintenant », sans CI détectée ; la note ne dit pas « tout était vert ». */
   private async merge(id: string, watch: Watch, pr: PrView, noCi = false): Promise<void> {
-    const target = this.deps.targetOf(id)
+    const target = await this.deps.targetOf(id)
     const gh = target ? await this.deps.ghFor(id) : undefined
     if (!target || !gh) return
     const method = await this.mergeMethod(id, watch)

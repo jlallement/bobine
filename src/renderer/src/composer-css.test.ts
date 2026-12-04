@@ -61,8 +61,8 @@ describe('feuille de style de la zone de saisie', () => {
     expect(ruleFor('.composer-plan-hint')?.style.animation).toBe('none')
   })
 
-  /** Barre au niveau de repli `fold` : ce qui reste affiché. */
-  function bar(fold: number) {
+  /** Barre repliée de ces étapes (`data-fold`) : ce qui reste affiché. */
+  function bar(fold: string) {
     const root = document.createElement('div')
     root.innerHTML = `
       <div class="composer-bar" data-fold="${fold}">
@@ -83,8 +83,8 @@ describe('feuille de style de la zone de saisie', () => {
     return { shown, remove: () => root.remove() }
   }
 
-  it('fenêtre large (niveau 0) : capture, pourcentage et nom du mode affichés (composer n° 17)', () => {
-    const b = bar(0)
+  it('fenêtre large (rien de replié) : capture, pourcentage et nom du mode affichés (composer n° 17)', () => {
+    const b = bar('')
     expect(b.shown('.capture-chip')).toBe(true)
     expect(b.shown('.usage-percent')).toBe(true)
     expect(b.shown('.mode-chip .chip-label')).toBe(true)
@@ -92,7 +92,7 @@ describe('feuille de style de la zone de saisie', () => {
   })
 
   it('premier repli (≈ 760 px) : la capture passe sous 📎, le reste tient (composer n° 19)', () => {
-    const b = bar(1)
+    const b = bar('capture')
     expect(b.shown('.capture-chip')).toBe(false)
     expect(b.shown('.usage-percent')).toBe(true)
     expect(b.shown('.mode-chip .chip-label')).toBe(true)
@@ -100,14 +100,22 @@ describe('feuille de style de la zone de saisie', () => {
     b.remove()
   })
 
-  it('niveau 3 (≈ 640 px) : mode en icône, anneau seul, envoi visible (composer n° 24)', () => {
-    const b = bar(3)
+  it('réglages sous 📎, anneau seul : le mode garde son nom (chasse 1.4, n° 9)', () => {
+    const b = bar('capture percent options')
+    expect(b.shown('.mode-chip .chip-label')).toBe(true)
+    expect(b.shown('.usage-percent')).toBe(false)
+    expect(b.shown('.session-settings-slot')).toBe(false)
+    expect(b.shown('.send-button')).toBe(true)
+    b.remove()
+  })
+
+  it('tout replié : mode en icône, anneau seul, envoi visible (composer n° 24)', () => {
+    const b = bar('capture percent options agent mode')
     expect(b.shown('.mode-chip .chip-label')).toBe(false)
     expect(b.shown('.mode-chip svg')).toBe(true)
     expect(b.shown('.usage-percent')).toBe(false)
     expect(b.shown('.usage-chip svg')).toBe(true)
     expect(b.shown('.send-button')).toBe(true)
-    expect(b.shown('.session-settings-slot')).toBe(true)
     b.remove()
   })
 })

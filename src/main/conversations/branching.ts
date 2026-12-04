@@ -3,10 +3,11 @@
  * la 043) : ce qui se calcule sur le fil et le dossier, sans toucher aux conversations. Sorti du
  * gestionnaire (fiche 089), qui garde l'orchestration (brouillon, agent, envoi, avis dans le fil).
  */
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { t } from 'i18next'
-import type { BranchPreview } from '@shared/agent'
+import type { BranchPreview, RestoredFile } from '@shared/agent'
 import type { AttachmentView, PromptAttachment } from '@shared/attachments'
 import { lastTurn, sameTurn, type TurnMark } from '@shared/turns'
 import {
@@ -44,7 +45,8 @@ export async function previewBranch(
   items: readonly TranscriptItem[],
   itemId: number,
   workspace: string,
-  committed?: CommittedSince
+  committed?: CommittedSince,
+  sharedWith?: string
 ): Promise<BranchPreview> {
   const point = branchPoint(items, itemId)
   if (!point) throw new Error(t('conversations.error.messageMissing'))
@@ -55,14 +57,23 @@ export async function previewBranch(
     committed && restorable.length > 0
       ? await committed(workspace, restorable, point.message.at).catch(() => new Set(restorable))
       : new Set<string>()
+  // Recette 1.4 de la 316 : un fichier écrit après la dernière réponse de cette conversation a pu
+  // l'être par quelqu'un d'autre ; jamais écrasé d'office.
+  const last = lastAnswerAt(items)
+  const changed = (path: string) => {
+    const at = last === undefined ? undefined : mtimeOf(path)
+    return at !== undefined && last !== undefined && at > last + CLOCK_SLACK_MS
+  }
   return {
     files: plan.map(({ path, status, created }) => ({
       path,
       status,
       created,
-      ...(status === 'restore' && since.has(path) ? { committedSince: true as const } : {})
+      ...(status === 'restore' && since.has(path) ? { committedSince: true as const } : {}),
+      ...(status === 'restore' && changed(path) ? { changedSince: true as const } : {})
     })),
-    commands: commandsSince(items, point.index)
+    commands: commandsSince(items, point.index),
+    ...(sharedWith ? { sharedWith } : {})
   }
 }
 
@@ -158,7 +169,9 @@ export async function prepareBranch(
           fromId: source.id,
           fromTitle: sourceTitle,
           restored: restored.length,
-          skipped: skipped.length
+          skipped: skipped.length,
+          // Rien de repris au-dessus : la bannière ne parle pas d'un « échange ci-dessus ».
+          ...(inherited.items.some((i) => i.kind === 'user') ? {} : { first: true as const })
         }
       ],
       nextId: inherited.nextId + 1
@@ -217,7 +230,7 @@ export async function openBranch<C extends { record: { title: string; workspace:
 export interface RevertResult {
   outcome: RevertOutcome
   /** Avis à mettre dans le fil, dans tous les cas. */
-  notice: { level: 'info' | 'warning' | 'error'; message: Message }
+  notice: { level: 'info' | 'warning' | 'error'; message: Message; restored?: RestoredFile }
 }
 
 /**
@@ -248,12 +261,18 @@ export async function revertChange(
   const [plan] = await planRestore(workspace, [change])
   const status = plan?.status ?? 'conflict'
   if (status === 'restore') {
+    // Le contenu juste avant, pour inscrire la remise dans le fil (chasse 1.4, F8).
+    const before = await readFile(resolve(workspace, change.path), 'utf8').catch(() => null)
     const { restored } = await applyRestore(workspace, [change])
     if (restored.length > 0) {
+      const target = plan?.target
       return {
         outcome: 'restored',
         notice: {
           level: 'info',
+          ...(before !== null && typeof target === 'string'
+            ? { restored: { path: change.path, oldText: before, newText: target } }
+            : {}),
           message: {
             key: plan?.created
               ? scope === 'turn'
@@ -311,4 +330,29 @@ function toPromptAttachment(view: AttachmentView): PromptAttachment[] {
   if (view.kind === 'context') return [{ kind: 'context', source: view.source }]
   if (view.kind === 'text') return [{ kind: 'text', name: view.name, text: view.text }]
   return view.path ? [{ kind: 'file', path: view.path }] : []
+}
+
+/** Marge entre l'heure d'une réponse et celle des fichiers qu'elle a écrits. */
+const CLOCK_SLACK_MS = 2_000
+
+/**
+ * Heure de fin de la dernière réponse de l'agent ; `undefined` si inconnue (rien n'est alors
+ * marqué : l'heure d'un message de l'utilisateur précède les écritures de son tour).
+ */
+function lastAnswerAt(items: readonly TranscriptItem[]): number | undefined {
+  let last: number | undefined
+  for (const item of items) {
+    if (item.kind === 'agent' && item.at !== undefined) {
+      last = Math.max(last ?? 0, item.at)
+    }
+  }
+  return last
+}
+
+function mtimeOf(path: string): number | undefined {
+  try {
+    return statSync(path).mtimeMs
+  } catch {
+    return undefined
+  }
 }

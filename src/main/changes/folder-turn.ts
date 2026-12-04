@@ -6,17 +6,26 @@
 import type { AttentionState } from '@shared/attention'
 import type { ConversationSummary } from '@shared/agent'
 import { childState } from '@shared/children'
+import { refusedModel } from '@shared/model-refused'
 import { join } from 'node:path'
 import { isInside } from '../agent/write-area'
 import { WORKTREES_DIR } from './worktrees'
 
 type Listed = Pick<
   ConversationSummary,
-  'id' | 'title' | 'workspace' | 'status' | 'turnStopped' | 'branch' | 'archived'
+  'id' | 'title' | 'workspace' | 'status' | 'turnStopped' | 'branch' | 'archived' | 'modelRefused'
 >
 
-/** Son agent travaille (tour en cours) ou attend un accord : son dossier peut encore bouger. */
+/**
+ * Son agent travaille (tour en cours) ou attend un accord : son dossier peut encore bouger. Un
+ * message refusé (quota épuisé, modèle indisponible) a fini son tour : la carte attend un autre
+ * modèle, rien n'écrit (chasse 1.4, F5 : « … écrit encore » à tort).
+ */
 export function inTurn(conversation: Listed, attention: AttentionState = {}): boolean {
+  if (refusedModel(conversation)) return false
+  // Recettes 1.4 (316, finale) : `needs-action`, c'est un blocage (modèle refusé, quota, connexion
+  // à faire) ; l'attention le dit « demande », mais aucun tour ne tourne : rien n'écrit.
+  if (conversation.status === 'needs-action') return false
   const state = childState(conversation, attention[conversation.id])
   return state === 'running' || state === 'waiting'
 }
