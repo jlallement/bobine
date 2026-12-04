@@ -30,3 +30,11 @@ export function inWorktrees(file: string, system: ProcessSystem): boolean {
 export function gitPath(relativePath: string, system: ProcessSystem): string {
   return relativePath.split(separators(system)).join('/')
 }
+
+/**
+ * Les dossiers parcourus qui peuvent contenir des fichiers de `path` : lui-même, ses parents et ce
+ * qu'il contient. Les autres worktrees n'y changent rien ; les lire coûte des processus git.
+ */
+export function related(dirs: readonly string[], path: string, system: ProcessSystem): string[] {
+  return dirs.filter((d) => within(d, path, system) || within(path, d, system))
+}

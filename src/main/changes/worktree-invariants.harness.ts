@@ -35,7 +35,7 @@ import type { Run } from '../simulator/run'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { nativeGitPath, samePath } from '../git/git-platform'
 import { launchSystem, type ProcessSystem } from '../process-launch'
-import { gitPath, inWorktrees, within } from './worktree-invariants-paths'
+import { gitPath, inWorktrees, related, within } from './worktree-invariants-paths'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 import { measureLoss, type Loss } from './worktree-loss'
@@ -204,12 +204,18 @@ function inStash(root: string, file: string, content: string, system: ProcessSys
  * des sous-modules peuplés, où qu'ils soient.
  */
 function reachableIn(root: string): Set<string> {
-  const worktreePaths = (tryGit(root, 'worktree', 'list', '--porcelain') ?? '')
-    .split('\n')
-    .filter((line) => line.startsWith('worktree '))
-    .map((line) => line.slice('worktree '.length))
-    .filter((p) => existsSync(p))
-  const heads = worktreePaths.flatMap((p) => tryGit(p, 'rev-parse', 'HEAD') ?? [])
+  // Têtes lues dans `worktree list` (une ligne `HEAD` par worktree), pas un `rev-parse` chacun :
+  // sous Windows, chaque processus git compte (fiche 316, délais de la part 3).
+  const entries = (tryGit(root, 'worktree', 'list', '--porcelain') ?? '')
+    .split('\n\n')
+    .map((block) => ({
+      path: /^worktree (.+)$/m.exec(block)?.[1],
+      head: /^HEAD ([0-9a-f]+)$/m.exec(block)?.[1]
+    }))
+    .filter((e): e is { path: string; head: string | undefined } => !!e.path && existsSync(e.path))
+  const worktreePaths = entries.map((e) => e.path)
+  // Branche sans commit : `HEAD 000…` (là où `rev-parse HEAD` échouait).
+  const heads = entries.flatMap((e) => (e.head && !/^0+$/.test(e.head) ? [e.head] : []))
   const stash = tryGit(root, 'rev-parse', '--verify', '--quiet', 'refs/stash')
   const listed = git(
     root,
@@ -407,8 +413,9 @@ export async function playSeed(
         .filter(Boolean)
         .map((line) => line.split(' ') as [string, string])
     )
-  /** Tous les fichiers des worktrees tenus et du dossier principal, avec leur contenu. */
-  const files = (): Map<string, string> => {
+  /** Fichiers des worktrees tenus et du dossier principal (ou de `dirs` seuls), avec contenu. */
+  const scanned = () => [root, ...held().map((h) => h.worktree.path)]
+  const files = (dirs = scanned()): Map<string, string> => {
     const found = new Map<string, string>()
     const walk = (dir: string, depth: number) => {
       if (depth > 6 || !existsSync(dir)) return
@@ -421,7 +428,7 @@ export async function playSeed(
         else found.set(path, readFileSync(path, 'utf8'))
       }
     }
-    for (const dir of new Set([root, ...held().map((h) => h.worktree.path)])) {
+    for (const dir of new Set(dirs)) {
       walk(dir, 0)
       // Suivi et inchangé : dans un commit, son contenu n'est pas perdu avec le dossier.
       if (dir !== root) for (const safe of committed(dir)) found.delete(safe)
@@ -513,7 +520,7 @@ export async function playSeed(
     // Jamais de fichier non fusionné ni de marqueurs laissés dans le dossier principal (F2).
     const unmerged = tryGit(root, 'diff', '--name-only', '--diff-filter=U') ?? ''
     if (unmerged) out.errors.push(`${name} : fichiers non fusionnés laissés : ${unmerged}`)
-    for (const [file, content] of files()) {
+    for (const [file, content] of files([root])) {
       if (within(file, root, paths) && !inWorktrees(file, paths) && /^<<<<<<< /m.test(content))
         out.errors.push(`${name} : marqueurs de conflit laissés dans ${file}`)
     }
@@ -545,7 +552,7 @@ export async function playSeed(
   }
   /** Tout ce qui, sous le worktree, était identique au départ (copies) : rien de perdu. */
   function copiesOf(info: WorktreeInfo, allowed: Allowed) {
-    for (const [file, content] of files()) {
+    for (const [file, content] of files(related(scanned(), info.path, paths))) {
       if (!within(file, info.path, paths)) continue
       const there = join(root, relative(info.path, file))
       // Au même chemin, le départ peut avoir un dossier (revue A v3 P1) : jamais lu comme un fichier.

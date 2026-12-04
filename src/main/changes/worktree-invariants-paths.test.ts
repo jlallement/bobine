@@ -5,7 +5,7 @@
  */
 import { posix, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { dirKey, gitPath, inWorktrees, within } from './worktree-invariants-paths'
+import { dirKey, gitPath, inWorktrees, related, within } from './worktree-invariants-paths'
 
 const systems = [
   {
@@ -43,6 +43,12 @@ describe('clés de chemins du harnais des invariants (fiche 316)', () => {
       expect(within(path.join(root, 'README.md'), root, system)).toBe(true)
       expect(inWorktrees(file, system)).toBe(true)
       expect(inWorktrees(path.join(root, 'src', 'a.ts'), system)).toBe(false)
+    })
+
+    it(`${system} : \`copiesOf\` ne parcourt que le worktree, ses parents et ce qu'il contient`, () => {
+      const other = path.join(root, '.worktrees', 'autre')
+      const inner = path.join(wt, 'sous')
+      expect(related([root, wt, other, inner], wt, system)).toEqual([root, wt, inner])
     })
 
     it(`${system} : chemin de git en \`/\` (\`git show HASH:chemin\`, \`ls-files\`)`, () => {
