@@ -26,6 +26,7 @@ import {
 } from './xcode'
 import { t } from 'i18next'
 import { delay } from '../delay'
+import { withAgentNote } from '../device-agent-notes'
 
 /** Attente maximale dans un appel d'outil (Bob abandonne au bout d'environ 60 s). */
 export const SIM_TOOL_BUDGET_MS = 40_000
@@ -62,7 +63,11 @@ export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolMod
     enabled: (context) => hasAppleProject(context.workspace),
     // Projet créé pendant la conversation : outils ajoutés en cours de session (fiche 241).
     followsWorkspace: appleProjectAppears,
-    tools: (context) => createTools(context, options, approved)
+    // Ligne pour l'agent quand l'utilisateur a changé ou arrêté l'appareil (fiche 324, C28).
+    tools: (context) =>
+      withAgentNote(createTools(context, options, approved), () =>
+        options.boot?.notes.take(context.conversationId)
+      )
   }
 }
 

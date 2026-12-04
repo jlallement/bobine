@@ -95,6 +95,11 @@ export class AndroidManager {
     return device
   }
 
+  /** Série choisie pour la conversation, s'il y en a une. */
+  selectedOf(conversationId: string): string | undefined {
+    return this.selected.get(conversationId)
+  }
+
   select(conversationId: string, serial: string): void {
     this.selected.set(conversationId, serial)
     this.refs.delete(conversationId)

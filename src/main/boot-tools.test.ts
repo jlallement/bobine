@@ -59,6 +59,9 @@ function ios(options: {
   bootFails?: boolean
   /** `simctl shutdown` lent (arrêt réel en cours, revue 324-1). */
   shutdownMs?: number
+  /** Délai de C12 de la file, et budget des outils (fiche 324, b4). */
+  timeoutMs?: number
+  budgetMs?: number
 }) {
   const state: Record<string, string> = { U1: 'Shutdown', U2: 'Booted' }
   const calls: string[] = []
@@ -100,14 +103,15 @@ function ios(options: {
         home: '/Users/u',
         env: { BOBINE_XCODE_SEARCH: '' },
         exists: () => true,
-        platform: 'darwin'
+        platform: 'darwin',
+        ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
       })
     : undefined
   const module = simulatorToolsModule({
     manager,
     builds: new XcodeBuilds(mkdtempSync(join(tmpdir(), 'dd-'))),
     run,
-    budgetMs: 50,
+    budgetMs: options.budgetMs ?? 50,
     imageCodec: codec,
     ...(boot ? { boot } : {})
   })
@@ -123,7 +127,9 @@ function ios(options: {
 }
 
 /** Un émulateur prêt (`Pixel_Pret`), un AVD connu à l'arrêt (`Pixel_Arrete`). */
-function android(options: { queue?: boolean; exits?: boolean } = {}) {
+function android(
+  options: { queue?: boolean; exits?: boolean; timeoutMs?: number; budgetMs?: number } = {}
+) {
   const calls: string[] = []
   const run: Run = async (file, args) => {
     calls.push([file.split('/').pop(), ...args].join(' '))
@@ -161,7 +167,9 @@ function android(options: { queue?: boolean; exits?: boolean } = {}) {
           if (options.exits) setTimeout(() => child.emit('exit', 1), 5)
           return child
         },
-        pollMs: 5
+        pollMs: 5,
+        killTree: async () => {},
+        ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
       })
     : undefined
   const module = androidToolsModule({
@@ -169,7 +177,7 @@ function android(options: { queue?: boolean; exits?: boolean } = {}) {
     builds: new GradleBuilds(sdk),
     sdk,
     run,
-    budgetMs: 50,
+    budgetMs: options.budgetMs ?? 50,
     imageCodec: codec,
     ...(boot ? { boot } : {})
   })
@@ -179,7 +187,7 @@ function android(options: { queue?: boolean; exits?: boolean } = {}) {
     const first = result?.content[0]
     return { text: first?.type === 'text' ? first.text : '', isError: result?.isError }
   }
-  return { call, calls, manager, tools, launched }
+  return { call, calls, manager, tools, launched, boot }
 }
 
 describe.each([
@@ -322,5 +330,51 @@ describe('ios_boot et le panneau sur le même démarrage (revue 324-1)', () => {
         'simctl boot U1'
       ])
     )
+  })
+})
+
+describe('« arrêté avant d’avoir fini de démarrer », la réponse des outils (revue 324-1b, b4)', () => {
+  it('ios_boot : le démarrage qu’il attendait est arrêté au-delà du délai', async () => {
+    const t = ios({ ready: false, queue: true, timeoutMs: 20, budgetMs: 3000 })
+    const agent = t.call('ios_boot', { device: 'U1' })
+    await vi.waitFor(() => expect(t.boot?.view('c1')?.status).toBe('timeout'))
+    expect(await t.boot?.stopBoot('c1', 'U1')).toBe(true)
+    expect((await agent).text).toBe('"iPhone 17" was stopped before it finished booting.')
+  })
+
+  it('android_boot : le démarrage qu’il attendait est arrêté au-delà du délai', async () => {
+    const t = android({ queue: true, timeoutMs: 20, budgetMs: 3000 })
+    const agent = t.call('android_boot', { avd: 'Pixel_Arrete' })
+    await vi.waitFor(() => expect(t.boot?.view('c1')?.status).toBe('timeout'))
+    expect(await t.boot?.stopBoot('c1', 'Pixel_Arrete')).toBe(true)
+    expect((await agent).text).toBe('"Pixel_Arrete" was stopped before it finished booting.')
+  })
+})
+
+describe('ligne pour l’agent quand l’utilisateur change ou arrête l’appareil (fiche 324, C28, Q2)', () => {
+  it('iOS : le prochain résultat de la famille commence par la ligne, une seule fois', async () => {
+    const t = ios({ ready: true, queue: true })
+    t.manager.select('c1', 'U2')
+    expect(await t.boot?.select('c1', 'U2')).toBe(true)
+    // Même appareil : rien à dire.
+    expect((await t.call('ios_devices')).text).not.toContain('The user')
+    await t.boot?.start('c1', 'U1', 'panel')
+    expect((await t.call('ios_devices')).text).toMatch(
+      /^The user switched this conversation's simulator to "iPhone 17"\.\n/
+    )
+    expect((await t.call('ios_devices')).text).not.toContain('The user')
+    expect(await t.boot?.shutdown('c1', 'U2')).toBe(true)
+    expect((await t.call('ios_devices')).text).toMatch(/^The user stopped "iPhone Air"\.\n/)
+  })
+
+  it('Android : choisir un autre appareil prêt, puis l’arrêter', async () => {
+    const t = android({ queue: true })
+    t.manager.select('c1', 'emulator-9999')
+    expect(await t.boot?.select('c1', 'emulator-5554')).toBe(true)
+    expect((await t.call('android_devices')).text).toMatch(
+      /^The user switched this conversation's Android device to "Pixel_Pret"\.\n/
+    )
+    expect(await t.boot?.shutdown('c1', 'emulator-5554')).toBe(true)
+    expect((await t.call('android_devices')).text).toMatch(/^The user stopped "Pixel_Pret"\.\n/)
   })
 })

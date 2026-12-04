@@ -24,6 +24,7 @@ import { delay } from '../delay'
 import type { AndroidManager } from './android-manager'
 import { emulatorFailure } from './emulator-failure'
 import { SeenElsewhere } from '../device-seen-elsewhere'
+import { AgentNotes } from '../device-agent-notes'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
@@ -61,6 +62,10 @@ export interface AndroidBootOptions {
   now?: () => number
   /** `offline` hors de la file depuis ce temps : « ne répond pas » (C10 ; essais : court). */
   unresponsiveMs?: number
+  /** Envoi d'un signal au groupe (essais : noté, jamais envoyé), délai avant SIGKILL, système. */
+  signal?: (pid: number, name: NodeJS.Signals) => void
+  killAfterMs?: number
+  platform?: NodeJS.Platform
 }
 
 export class AndroidBoot {
@@ -69,6 +74,8 @@ export class AndroidBoot {
   private lastStarted: string | undefined
   /** Émulateurs vus démarrer ailleurs (C10). */
   private readonly elsewhere: SeenElsewhere
+  /** Lignes pour l'agent (C28), lues par les outils `android_*`. */
+  readonly notes = new AgentNotes()
   /** Séries vues prêtes pendant ce lancement : `offline` ensuite, elles ne « démarrent » pas (M1). */
   private readonly seenReady = new Set<string>()
 
@@ -169,12 +176,14 @@ export class AndroidBoot {
     const { manager } = this.options
     const avds = known ?? (await manager.adb.avds().catch(() => [] as string[]))
     if (!avds.includes(avd)) return undefined
+    const names = avdDisplayNames([avd], this.avdHome(), this.read)
     if (origin === 'panel') {
+      const previous = manager.wantedOf(conversationId)
+      if (previous && previous !== avd) this.switched(conversationId, names.get(avd) ?? avd)
       manager.want(conversationId, avd)
       this.lastStarted = avd
       this.queue.clearFailedOf(conversationId, avd)
     }
-    const names = avdDisplayNames([avd], this.avdHome(), this.read)
     let child: ChildProcess | undefined
     // Dans un objet : une promesse rendue par une fonction `async` serait attendue jusqu'au bout.
     const done = this.queue.start(
@@ -210,8 +219,10 @@ export class AndroidBoot {
     const { manager } = this.options
     const device = (await manager.adb.devices()).find((d) => d.serial === serial)
     if (device?.state !== 'device') return false
+    const previous = manager.selectedOf(conversationId)
     manager.select(conversationId, serial)
     if (device.serial.startsWith('emulator-')) manager.want(conversationId, device.name)
+    if (previous !== serial) this.switched(conversationId, device.name)
     manager.changed(conversationId)
     return true
   }
@@ -227,8 +238,17 @@ export class AndroidBoot {
     const result = await this.options.run(manager.adb.adb, ['-s', serial, 'emu', 'kill'], {
       timeoutMs: 15_000
     })
+    if (result.code === 0) this.notes.set(conversationId, `The user stopped "${device.name}".`)
     manager.changed(conversationId)
     return result.code === 0
+  }
+
+  /** Ligne pour l'agent (C28) : l'appareil de la conversation a changé par le panneau. */
+  private switched(conversationId: string, name: string): void {
+    this.notes.set(
+      conversationId,
+      `The user switched this conversation's Android device to "${name}".`
+    )
   }
 
   /** Démarrage à montrer à la conversation : le dernier qu'elle a demandé (C10). */
@@ -324,23 +344,24 @@ export class AndroidBoot {
     if (this.options.killTree) return this.options.killTree(child)
     const pid = child.pid
     if (!pid) return
-    if (process.platform === 'win32') {
+    if ((this.options.platform ?? process.platform) === 'win32') {
       await this.options.run('taskkill', ['/PID', String(pid), '/T', '/F'], { timeoutMs: 15_000 })
       return
     }
     // `detached` : l'émulateur a son propre groupe ; tout le groupe s'arrête (qemu compris). S'il
     // ignore SIGTERM, SIGKILL après 5 s ; jamais un groupe dont le chef est déjà sorti (PGID réutilisé).
     const alive = () => child.exitCode === null && child.signalCode === null
+    const send = this.options.signal ?? ((group, name) => process.kill(group, name))
     const signal = (name: NodeJS.Signals) => {
       try {
-        if (alive()) process.kill(-pid, name)
+        if (alive()) send(-pid, name)
       } catch {
         // Déjà sorti.
       }
     }
     signal('SIGTERM')
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
-    await Promise.race([exited, delay(KILL_AFTER_MS, { unref: true })])
+    await Promise.race([exited, delay(this.options.killAfterMs ?? KILL_AFTER_MS, { unref: true })])
     signal('SIGKILL')
   }
 

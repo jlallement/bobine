@@ -6,6 +6,7 @@
  */
 import { BOOT_TIMEOUT_MS, type BootOrigin, type DeviceBoot } from '@shared/device-boot'
 import { boundedOutput } from './bounded-output.ts'
+import { delay } from './delay'
 
 export interface BootRequester {
   conversationId: string
@@ -64,7 +65,15 @@ export interface DeviceBootQueueOptions {
   changed: (conversationIds: string[]) => void
   timeoutMs?: number
   now?: () => number
+  /** Plus longue attente d'un arrêt réel avant de libérer la file (revue 324-1b, b3). */
+  stopMaxMs?: number
 }
+
+/**
+ * Un arrêt qui ne répond pas (`simctl shutdown` bloqué) ne garde pas la file prise : au-delà, elle
+ * est libérée. Les arrêts réels sont bornés eux-mêmes (60 s, 15 s, 5 s puis SIGKILL).
+ */
+const STOP_MAX_MS = 70_000
 
 export class DeviceBootQueue {
   private readonly jobs = new Map<string, Job>()
@@ -170,7 +179,10 @@ export class DeviceBootQueue {
     job.stopping = (async () => {
       job.controller.abort()
       try {
-        await job.stopper.stop()
+        await Promise.race([
+          job.stopper.stop(),
+          delay(this.options.stopMaxMs ?? STOP_MAX_MS, { unref: true })
+        ])
       } catch {
         // L'appareil est peut-être déjà éteint ; la fin de `run` suffit.
       }
