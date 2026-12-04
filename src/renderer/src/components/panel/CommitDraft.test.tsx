@@ -194,6 +194,31 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     expect(screen.queryByTestId('t-draft')).toBeNull()
   })
 
+  it('texte de la machine sélectionné dans le champ qui a le focus : la frappe le remplace sans s’y coller (fiche 325)', async () => {
+    const { answers, field } = setup()
+    const selected = () => [field().selectionStart, field().selectionEnd, field().value.length]
+    // La proposition de Bobine, à l'ouverture (focus d'office).
+    expect(document.activeElement).toBe(field())
+    expect(selected()).toEqual([0, field().value.length, field().value.length])
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: add marques module',
+        agentLabel: 'OpenCode',
+        ms: 2000,
+        withMemory: false
+      })
+    )
+    // La réponse de l'agent, arrivée pendant que le champ a le focus.
+    expect(field().value).toBe('feat: add marques module')
+    expect(selected()).toEqual([0, 24, 24])
+    // Retouché : plus rien ne bouge (curseur laissé où l'utilisateur l'a mis).
+    fireEvent.change(field(), { target: { value: 'feat: add marques module, x' } })
+    field().setSelectionRange(3, 3)
+    fireEvent.change(field(), { target: { value: 'feat: add marques module, xy' } })
+    expect(field().selectionEnd - field().selectionStart).toBe(0)
+  })
+
   it('retouché pendant la rédaction : la réponse de l’agent attend, « Utiliser sa proposition » la reprend', async () => {
     const { answers, field } = setup()
     fireEvent.change(field(), { target: { value: 'feat: mine' } })

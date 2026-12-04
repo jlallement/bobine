@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import {
   DEFAULT_COMMIT_STYLE,
   proposeCommitMessage,
@@ -161,4 +161,21 @@ export function useCommitMessage(
     },
     restart
   }
+}
+
+/**
+ * Fiche 325 (recette 1.4, f2) : le texte écrit par la machine (proposition de Bobine, réponse de
+ * l'agent) qui arrive dans le champ qui a le focus y est **sélectionné**. La frappe le remplace au
+ * lieu de s'y coller (« …modulechore: wip ») ; Fin ou → le garde, pour le compléter. Rien ne bouge
+ * une fois le message retouché : une retouche n'est jamais remplacée sans clic (fiche 246).
+ */
+export function useSelectMachineText(
+  field: RefObject<HTMLTextAreaElement | null>,
+  message: string,
+  edited: boolean
+) {
+  useEffect(() => {
+    const el = field.current
+    if (el && !edited && document.activeElement === el) el.setSelectionRange(0, el.value.length)
+  }, [field, message, edited])
 }

@@ -62,7 +62,9 @@ export async function gitIrritantsSuite(scheme) {
         }).filter(Boolean)`)
         check(
           chips.length >= 2 &&
-            chips.every((c) => !c.disabled && c.aria === 'true' && c.why === reason && c.data === reason),
+            chips.every(
+              (c) => !c.disabled && c.aria === 'true' && c.why === reason && c.data === reason
+            ),
           `pendant un tour, mode, modèle et agent disent pourquoi ils sont grisés (${JSON.stringify(chips)})`
         )
         // L'infobulle de la puce du modèle, au survol comme une vraie souris.
@@ -71,7 +73,10 @@ export async function gitIrritantsSuite(scheme) {
         )
         await ui.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
         const tip = await ui
-          .waitFor(`[...document.querySelectorAll('[role=tooltip]')].some((t) => t.innerText.trim() === ${JSON.stringify(reason ?? '')})`, 3000)
+          .waitFor(
+            `[...document.querySelectorAll('[role=tooltip]')].some((t) => t.innerText.trim() === ${JSON.stringify(reason ?? '')})`,
+            3000
+          )
           .then(
             () => true,
             () => false
@@ -127,8 +132,12 @@ export async function gitIrritantsSuite(scheme) {
         await ui.click(ui.$('worktree-commit-confirm'))
         await ui.waitFor(`${files}.length === 0`, 20000)
         check(
-          git('log', '-1', '--format=%s', git('branch', '--list', 'bobine/*', '--format=%(refname:short)')) ===
-            'feat: mon message',
+          git(
+            'log',
+            '-1',
+            '--format=%s',
+            git('branch', '--list', 'bobine/*', '--format=%(refname:short)')
+          ) === 'feat: mon message',
           'le commit porte le message tapé, et lui seul'
         )
 
@@ -162,7 +171,10 @@ export async function gitIrritantsSuite(scheme) {
         await ui.waitFor(`!${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`)
         const banner = L('worktreeCycle.start.dirty', { count: 4 })
         const shown = await ui
-          .waitFor(`${ui.$('worktree-dirty-at-start')}?.innerText === ${JSON.stringify(banner)}`, 5000)
+          .waitFor(
+            `${ui.$('worktree-dirty-at-start')}?.innerText === ${JSON.stringify(banner)}`,
+            5000
+          )
           .then(
             () => true,
             () => false
