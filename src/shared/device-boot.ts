@@ -30,6 +30,8 @@ export interface DeviceBoot {
   said?: string
   /** Sortie complète de l'outil (« Détails »). */
   detail?: string
+  /** Android, vu ailleurs : `offline` depuis 60 s ou plus hors de la file (« ne répond pas », C10). */
+  unresponsive?: true
 }
 
 /** État des outils d'un système d'appareils, du plus manquant au plus complet. */

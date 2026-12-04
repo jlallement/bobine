@@ -30,6 +30,9 @@ function setup(
     listErrors?: number
     /** UDID dont `simctl boot` échoue. */
     bootFails?: string[]
+    /** Horloge (démarrages vus ailleurs) et délai de C12. */
+    clock?: { t: number }
+    timeoutMs?: number
   } = {}
 ) {
   const calls: string[] = []
@@ -83,7 +86,9 @@ function setup(
     env: { BOBINE_XCODE_SEARCH: '/apps' },
     exists: (path) => path !== '/supprime/Contents/Developer',
     platform: options.platform ?? 'darwin',
-    roundMs: 10
+    roundMs: 10,
+    ...(options.clock ? { now: () => options.clock!.t } : {}),
+    ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
   })
   return { boot, manager, calls }
 }
@@ -235,6 +240,81 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(boot.view('c1')?.status).toBe('booting')
     options.neverReady = false
     expect(await boot.queue.wait('PRO', 5000)).toBe('ready')
+  })
+
+  it('démarrage vu ailleurs (Xcode, terminal) : « en train de démarrer », temps compté depuis que Bobine le voit (C10)', async () => {
+    const clock = { t: 1000 }
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro',
+      state: 'Booting'
+    }
+    const { manager } = setup({ devices: { 'iOS-26-5': [pro] }, clock })
+    // Aucun appareil choisi, aucun démarré : celui qui démarre ailleurs est montré.
+    expect((await manager.state('c1')).boot).toEqual({
+      id: 'PRO',
+      name: 'iPhone 17 Pro',
+      origin: 'outside',
+      seenAt: 1000,
+      status: 'booting',
+      canStop: false
+    })
+    clock.t = 9000
+    expect((await manager.state('c1')).boot?.seenAt).toBe(1000)
+    // Démarré : plus rien d'« ailleurs » ; un nouveau démarrage repart de zéro.
+    pro.state = 'Booted'
+    expect((await manager.state('c1')).boot).toBeUndefined()
+    pro.state = 'Booting'
+    expect((await manager.state('c1')).boot?.seenAt).toBe(9000)
+  })
+
+  it('vu ailleurs au-delà du délai : « Arrêter » par `simctl shutdown`, « Attendre encore » relance le délai (C10, C12)', async () => {
+    const clock = { t: 0 }
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro',
+      state: 'Booting'
+    }
+    const { manager, boot, calls } = setup({
+      devices: { 'iOS-26-5': [pro] },
+      clock,
+      timeoutMs: 60_000
+    })
+    manager.select('c1', 'PRO')
+    expect(await boot.stopBoot('c1', 'PRO')).toBe(false)
+    expect((await manager.state('c1')).boot?.canStop).toBe(false)
+    clock.t = 61_000
+    expect((await manager.state('c1')).boot).toMatchObject({ status: 'timeout', canStop: true })
+    boot.waitMore('PRO')
+    expect((await manager.state('c1')).boot).toMatchObject({ status: 'booting', seenAt: 0 })
+    clock.t = 200_000
+    expect(await boot.stopBoot('c1', 'PRO')).toBe(true)
+    expect(calls).toContain('xcrun simctl shutdown PRO')
+  })
+
+  it('vu ailleurs : un appareil déjà démarré pour la conversation l’emporte ; celui d’une autre conversation est « ailleurs » avec son vrai début (C10, C22)', async () => {
+    const clock = { t: 5 }
+    const devices = {
+      'iOS-26-5': [
+        { udid: 'P17', name: 'iPhone 17', state: 'Booted' },
+        { udid: 'PRO', name: 'iPhone 17 Pro', state: 'Booting' }
+      ]
+    }
+    const { manager, boot } = setup({ devices, clock, neverReady: true })
+    expect((await manager.state('c1')).boot).toBeUndefined()
+    // c2 démarre PRO depuis son panneau ; c1 l'a choisi : il le voit démarrer « ailleurs ».
+    devices['iOS-26-5'][1]!.state = 'Shutdown'
+    await boot.start('c2', 'PRO', 'panel')
+    manager.select('c1', 'PRO')
+    await vi.waitFor(async () =>
+      expect((await manager.state('c1')).boot).toMatchObject({
+        id: 'PRO',
+        origin: 'outside',
+        status: 'booting',
+        canStop: false
+      })
+    )
+    await boot.stopBoot('c2', 'PRO')
   })
 
   it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {

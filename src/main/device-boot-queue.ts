@@ -235,6 +235,13 @@ export class DeviceBootQueue {
     return job ? this.conversationsOf(job) : []
   }
 
+  /** Un démarrage de la file est en cours, quel que soit l'appareil. */
+  anyActive(): boolean {
+    return [...this.jobs.values()].some(
+      (job) => job.status === 'booting' || job.status === 'timeout'
+    )
+  }
+
   /** Démarrage en cours (ou délai dépassé) de `key`, quelle que soit la conversation. */
   active(key: string): boolean {
     const status = this.jobs.get(key)?.status
@@ -317,8 +324,11 @@ export function closedBeforeReady(name: string, message: string): BootFailure {
  * Délai de « toujours pas prêt » imposé par les essais de bout en bout (`BOBINE_BOOT_TIMEOUT_MS`),
  * comme `BOBINE_XCRUN` : sans lui, 5 min (Q1).
  */
-export function bootTimeoutFromEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
-  const value = Number(env['BOBINE_BOOT_TIMEOUT_MS'])
+export function bootTimeoutFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  name: 'BOBINE_BOOT_TIMEOUT_MS' | 'BOBINE_UNRESPONSIVE_MS' = 'BOBINE_BOOT_TIMEOUT_MS'
+): number | undefined {
+  const value = Number(env[name])
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 

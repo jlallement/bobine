@@ -58,12 +58,14 @@ export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
   // sous Linux, revue 324-1).
   const logDir = join(app.getPath('userData'), 'emulator')
   const timeoutMs = bootTimeoutFromEnv()
+  const unresponsiveMs = bootTimeoutFromEnv(process.env, 'BOBINE_UNRESPONSIVE_MS')
   const boot = new AndroidBoot({
     manager,
     run: runCommand,
     logDir,
     ...(studio ? { studio } : {}),
-    ...(timeoutMs ? { timeoutMs } : {})
+    ...(timeoutMs ? { timeoutMs } : {}),
+    ...(unresponsiveMs ? { unresponsiveMs } : {})
   })
   return {
     manager,

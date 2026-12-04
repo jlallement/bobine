@@ -262,5 +262,9 @@ describe('délai de « toujours pas prêt » imposé en essai (fiche 324, e2e)',
     expect(bootTimeoutFromEnv({})).toBeUndefined()
     expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: '0' })).toBeUndefined()
     expect(bootTimeoutFromEnv({ BOBINE_BOOT_TIMEOUT_MS: 'vite' })).toBeUndefined()
+    // « ne répond pas » (C10) : `BOBINE_UNRESPONSIVE_MS`, même règle.
+    const env = { BOBINE_UNRESPONSIVE_MS: '1500' }
+    expect(bootTimeoutFromEnv(env, 'BOBINE_UNRESPONSIVE_MS')).toBe(1500)
+    expect(bootTimeoutFromEnv(env)).toBeUndefined()
   })
 })

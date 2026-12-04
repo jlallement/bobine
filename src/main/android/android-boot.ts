@@ -22,6 +22,7 @@ import type { Run } from '../simulator/run'
 import { delay } from '../delay'
 import type { AndroidManager } from './android-manager'
 import { emulatorFailure } from './emulator-failure'
+import { SeenElsewhere } from '../device-seen-elsewhere'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
@@ -57,12 +58,16 @@ export interface AndroidBootOptions {
   vanishMs?: number
   /** Horloge (essais : pilotée par les sondes). */
   now?: () => number
+  /** `offline` hors de la file depuis ce temps : « ne répond pas » (C10 ; essais : court). */
+  unresponsiveMs?: number
 }
 
 export class AndroidBoot {
   readonly queue: DeviceBootQueue
   private readonly options: AndroidBootOptions
   private lastStarted: string | undefined
+  /** Émulateurs vus démarrer ailleurs (C10). */
+  private readonly elsewhere: SeenElsewhere
 
   constructor(options: AndroidBootOptions) {
     this.options = options
@@ -70,7 +75,32 @@ export class AndroidBoot {
       changed: (ids) => ids.forEach((id) => options.manager.changed(id)),
       ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
     })
-    options.manager.attachBoots((id) => this.view(id))
+    this.elsewhere = new SeenElsewhere({
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.unresponsiveMs ? { unresponsiveMs: options.unresponsiveMs } : {})
+    })
+    options.manager.attachBoots(
+      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined)
+    )
+  }
+
+  /**
+   * Émulateur `offline` que la conversation n'a pas demandé (C10) : lancé ailleurs (Android Studio,
+   * autre conversation). Son nom n'est lu que prêt : la série. Hors de la file depuis 60 s :
+   * « ne répond pas » ; jamais pendant un démarrage de la file, dont la série n'est pas encore
+   * connue. Pas d'« Arrêter » : son AVD n'est pas confirmé (C11, C12).
+   */
+  private seenElsewhere(conversationId: string, devices: AndroidDevice[]): DeviceBoot | undefined {
+    const offline = devices.filter((d) => d.serial.startsWith('emulator-') && d.state === 'offline')
+    this.elsewhere.keep(offline.map((d) => d.serial))
+    const mine = this.options.manager.deviceIn(conversationId, devices)
+    if (mine?.state === 'device') return undefined
+    const device = offline.find((d) => d.serial === mine?.serial) ?? offline[0]
+    if (!device) return undefined
+    return this.elsewhere.view(device.serial, device.name, {
+      stoppable: false,
+      unresponsive: !this.queue.anyActive()
+    })
   }
 
   /** Ce que le sélecteur propose, et l'état des outils (C3, C4, C20). */
