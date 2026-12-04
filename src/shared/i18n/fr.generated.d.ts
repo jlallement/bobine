@@ -4122,9 +4122,9 @@ export type FrResources = {
       readonly subject: '« {{subject}} »'
       readonly gitView: 'Vue Git'
       readonly gitViewTitle: 'Ouvrir l’onglet Modifications en vue Git'
-      readonly dirty_one: '{{count}} modification non commitée du dossier d’origine n’est pas ici.'
-      readonly dirty_many: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
-      readonly dirty_other: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
+      readonly dirty_one: 'Au départ, {{count}} modification non commitée du dossier d’origine n’a pas été emportée ici.'
+      readonly dirty_many: 'Au départ, {{count}} modifications non commitées du dossier d’origine n’ont pas été emportées ici.'
+      readonly dirty_other: 'Au départ, {{count}} modifications non commitées du dossier d’origine n’ont pas été emportées ici.'
     }
     readonly folderGone: 'Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.'
     readonly lostCommits_one: '{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.'

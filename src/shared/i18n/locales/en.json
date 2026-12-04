@@ -4149,8 +4149,8 @@
       "subject": "“{{subject}}”",
       "gitView": "Git view",
       "gitViewTitle": "Open the Changes tab in Git view",
-      "dirty_one": "{{count}} uncommitted change in the original folder is not here.",
-      "dirty_other": "{{count}} uncommitted changes in the original folder are not here."
+      "dirty_one": "At the start, {{count}} uncommitted change in the original folder was not brought here.",
+      "dirty_other": "At the start, {{count}} uncommitted changes in the original folder were not brought here."
     },
     "folderGone": "The folder “{{folder}}” no longer exists: no worktree can be created there. Choose another folder.",
     "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",

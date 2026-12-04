@@ -40,7 +40,7 @@ describe('Départ d’un worktree (fiche 117)', () => {
       '«\u00a0Merge fiche 114\u00a0»'
     )
     expect(screen.getByTestId('worktree-origin-dirty').textContent).toBe(
-      '4 modifications non commitées du dossier d’origine ne sont pas ici.'
+      'Au départ, 4 modifications non commitées du dossier d’origine n’ont pas été emportées ici.'
     )
     fireEvent.click(screen.getByTestId('worktree-origin-git'))
     expect(open).toHaveBeenCalledOnce()
