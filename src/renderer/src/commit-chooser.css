@@ -77,7 +77,9 @@
 
 /* Ancien nom d'un renommage (fiche 325) : discret, coupé avant le nom et le dossier. */
 .commit-chooser-from {
-  flex-shrink: 1;
+  /* Comme le dossier (`.changes-dir`) : les deux se partagent la place, aucun n'écrase l'autre. */
+  flex: 1 1 0;
+  max-width: max-content;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
