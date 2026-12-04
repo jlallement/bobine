@@ -470,3 +470,24 @@ se passe est dit.
     d'abord » ; « apparu depuis » manquant pour un fichier écrit pendant la relecture ; une mise de
     côté qui bute sur un fichier garde tout (le renommage qui ne bloquait pas reste avec lui).
 
+- 2026-12-04, **harnais des invariants sous Windows** (« fichier disparu sans annonce », graines
+  16986 part 3 et 5609 part 4, CI Windows seulement) : défaut de l'essai, pas une perte produit
+  (le dépôt imbriqué était annoncé et confirmé). Le harnais collait `/` après des `join` qui rendent
+  des `\` sous Windows : annonce des dépôts imbriqués et des entrées `?? dossier/` jamais reconnue,
+  marqueurs de conflit jamais cherchés, réécriture après l'affichage (revue B v3 D1, D2) jamais
+  jouée, `git show HASH:chemin` en `\`. Corrigé par `worktree-invariants-paths.ts` (`within`,
+  `inWorktrees`, `gitPath`, sur `samePath` / `insidePath` de `git-platform.ts`). Deuxième défaut,
+  sur tout système : `copiesOf` prenait un fichier d'un dépôt imbriqué pour « suivi et inchangé »
+  (`status --porcelain -- fichier` y est vide) ; il faut maintenant `ls-files --error-unmatch`.
+  Essais : `worktree-invariants-paths.test.ts` (clés `path.win32` et posix, et l'ancien défaut) ;
+  `worktree-invariants-contre.test.ts` (graine 16986, 8 tirages : verte avec l'annonce, rouge sans
+  elle, aux clés du système et à celles de Windows ; rouge aussi grâce au nouveau `copiesOf`,
+  vérifié par mutation). Sous Windows, la graine 5609 jouera désormais la réécriture après
+  l'affichage, comme sur Mac, où le worktree est alors gardé (empreinte changée).
+- 2026-12-04, **délais de la part 3 sous Windows** (graines 31530 et 33540, 600 s) : lenteur, pas
+  blocage (sur Mac, 45 tirages finis en 100 s, au plus 7 s par tirage, environ 3 700 processus git
+  dont 80 % lancés par le harnais ; Windows est environ 5 fois plus lent). Le harnais lance 40 % de
+  processus git en moins, sans vérification retirée : marqueurs de conflit lus dans le seul dossier
+  principal, `copiesOf` dans le seul worktree visé (`related`), têtes des worktrees lues dans
+  `worktree list --porcelain`. Mêmes appels du produit, même partie : 100 s → 64 s sur Mac.
+  Aucun délai relevé ; à confirmer sur la CI Windows.

@@ -15,6 +15,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
   while it starts, and Bobine never stops it. While a device runs, click its name: pick another
   running device, start another one or stop it. The agent is told when you switch or stop devices.
 
+### Fixes
+
+- **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
+
 ## 1.4.0-beta.1 — December 2, 2026
 
 ### New

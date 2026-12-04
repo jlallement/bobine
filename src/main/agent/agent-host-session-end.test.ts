@@ -7,12 +7,22 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { t } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { releaseAgent } from '../conversations/live-agents'
 import { AgentHost } from './agent-host'
+import { AgentTimeout, timeoutText } from './process-utils'
 import { eventLog } from './test-events'
+
+/**
+ * L'échec vient du délai de cet hôte (150 ms, « < 1 s »), pas d'un autre (10 s par défaut) ni d'une
+ * autre erreur : prouvé par le message du délai, sans mesurer le temps écoulé, qui s'étire sous la
+ * charge (chasse 1.4). Sans délai, l'appel ne finirait jamais (délai de l'essai).
+ */
+const timedOut = (what: string) =>
+  new AgentTimeout(t('process.timeout', { what, duration: timeoutText(150) }))
 
 function createHost(...extra: string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'host-end-'))
@@ -56,18 +66,14 @@ describe('AgentHost : fin de session bornée (fiche 317, F5)', () => {
     const { host } = createHost('--panne', 'bloque-fermeture')
     await host.start()
     expect(host.sessionSupport.close).toBe(true)
-    const started = Date.now()
-    await expect(host.closeSession()).rejects.toThrow()
-    expect(Date.now() - started).toBeLessThan(3_000)
+    await expect(host.closeSession()).rejects.toThrow(timedOut('session/close'))
     host.stop()
   })
 
   it('session/delete sans réponse : la suppression échoue au bout du délai', async () => {
     const { host } = createHost('--panne', 'bloque-fermeture')
     await host.start()
-    const started = Date.now()
-    await expect(host.deleteSession()).rejects.toThrow()
-    expect(Date.now() - started).toBeLessThan(3_000)
+    await expect(host.deleteSession()).rejects.toThrow(timedOut('session/delete'))
     host.stop()
   })
 

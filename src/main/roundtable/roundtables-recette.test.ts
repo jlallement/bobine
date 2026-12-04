@@ -947,8 +947,8 @@ describe('coût tardif de l’échange d’avant : jamais compté dans le tour (
     const env = await roundtableEnv({
       leadArgs: ['--bob-db', bobDb, '--cout-bob', '--cout-bob-gratuit', '2'],
       leadProfile: { costSource: bobDbCosts(bobDb) },
-      // Borne large : partir à la borne ferait échouer l'essai (délai de 20 s).
-      previousCostWaitMs: 60_000,
+      // Borne bien au-delà du délai de l'essai (60 s) : partir à la borne le ferait échouer.
+      previousCostWaitMs: 600_000,
       profiles: bobSeat(seatDb)
     })
     envs.push(env)
@@ -957,11 +957,11 @@ describe('coût tardif de l’échange d’avant : jamais compté dans le tour (
     const seen = timeline(env, mother)
     // Deuxième échange sans dépense : le coût de la conversation ne change pas.
     await env.manager.prompt(mother, 'Et pour la médiane ?')
-    const asked = Date.now()
     await env.roundtables.start(mother, { question: QUESTION, participants: [FAST, choice('bob')] })
+    // Partie après la relecture de la mère (≈ 5 s), bien avant la borne (10 min) : rendue dans
+    // l'attente de 20 s, et l'ordre ci-dessous le dit. Plus de borne en temps écoulé à part, qui
+    // s'étire sous la charge (chasse 1.4).
     await env.waitFor(() => env.rt(mother).phase === 'synthesized', 'synthèse rendue', 20_000)
-    // Partie après la relecture de la mère (≈ 5 s), bien avant la borne.
-    expect(Date.now() - asked).toBeLessThan(20_000)
     const sent = seen.indexOf('synthesis partie (mère)')
     expect(seen.slice(0, sent)).toContain('relecture finie (mère)')
     // Tenue par conversation : la relecture du participant, finie avant, n'a pas levé l'attente.

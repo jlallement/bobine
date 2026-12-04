@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, type MockInstance } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
 import type { Run } from '../simulator/run'
 import { AndroidManager } from './android-manager'
@@ -38,7 +38,12 @@ function fakeEnvironment() {
   return { run, calls, displays }
 }
 
-function setup(answer: string[] | null = ['Compiler'], adb = '/sdk/adb') {
+/** `onFrame` : chaque image du film encodée (l'essai du film attend la seconde). */
+function setup(
+  answer: string[] | null = ['Compiler'],
+  adb = '/sdk/adb',
+  onFrame: () => void = () => {}
+) {
   const env = fakeEnvironment()
   const workspace = mkdtempSync(join(tmpdir(), 'android-'))
   writeFileSync(join(workspace, 'settings.gradle'), '')
@@ -57,7 +62,10 @@ function setup(answer: string[] | null = ['Compiler'], adb = '/sdk/adb') {
       sourceHeight: 2400
     }),
     // Faux JPEG : un octet, le bleu du premier pixel.
-    encodeBgra: (bgra, width, height) => Buffer.from([bgra[0] ?? 0, width, height]),
+    encodeBgra: (bgra, width, height) => {
+      onFrame()
+      return Buffer.from([bgra[0] ?? 0, width, height])
+    },
     emitState: () => {}
   })
   const module = androidToolsModule({
@@ -260,19 +268,70 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
   })
 
   it('filme avec un second screenrecord en images brutes, à la taille en dp', async () => {
+    let pidFile = ''
     const fake = fakeAdb((dir) => {
       writeFileSync(join(dir, 'a'), rawFrame(4, 8, 10))
       writeFileSync(join(dir, 'b'), rawFrame(4, 8, 200))
+      pidFile = join(dir, 'pid')
+      // Puis le faux adb reste ouvert 120 s, bien plus que le plus long délai d'essai (30 s sous
+      // Windows en CI) : un film qui attendrait sa fin au lieu de l'arrêter ne finirait pas.
+      // `exec` : le pid noté est celui du `sleep`, vérifié mort à la fin.
       return {
-        sh: `cat '${dir}/a'; sleep 0.1; cat '${dir}/b'; sleep 5`,
-        js: `${catJs(join(dir, 'a'))}\nsetTimeout(() => ${catJs(join(dir, 'b'))}, 100)\nsetTimeout(() => {}, 5000)\n`
+        sh: `echo $$ > '${pidFile}'; cat '${dir}/a'; sleep 0.1; cat '${dir}/b'; exec sleep 120`,
+        js: `${catJs(join(dir, 'a'))}\nsetTimeout(() => ${catJs(join(dir, 'b'))}, 100)\nsetTimeout(() => {}, 120000)\n`
       }
     })
-    const t = setup(undefined, fake.adb)
-    const run = vi.fn(async () => {})
-    const started = Date.now()
-    const frames = await t.manager.film('c1', run, 400)
-    expect(Date.now() - started).toBeLessThan(3000)
+    let encoded = 0
+    const t = setup(undefined, fake.adb, () => encoded++)
+    // `run` (les actions filmées) dure jusqu'à la seconde image ; puis l'horloge des minuteurs de
+    // l'app devient factice : le seul minuteur armé ensuite est la fin du film (au plus
+    // `durationMs`), et le film est rendu à son échéance tout juste, pas avant, ce que la charge de
+    // la machine ne peut pas étirer (chasse 1.4, fiche 326). 10 s de film ne coûtent rien ainsi.
+    let armed: MockInstance<typeof setTimeout> | undefined
+    let ran = () => {}
+    const runDone = new Promise<void>((resolve) => (ran = resolve))
+    const run = vi.fn(async () => {
+      await vi.waitFor(() => expect(encoded).toBe(2))
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      armed = vi.spyOn(globalThis, 'setTimeout')
+      ran()
+    })
+    let settled = false
+    const filming = t.manager.film('c1', run, 10_000).finally(() => (settled = true))
+    let frames: Awaited<typeof filming> = []
+    try {
+      await runDone
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(armed?.mock.calls).toHaveLength(1)
+      const ms = Number(armed?.mock.calls[0]?.[1])
+      expect(ms).toBeGreaterThan(0)
+      expect(ms).toBeLessThanOrEqual(10_000)
+      await vi.advanceTimersByTimeAsync(ms - 1)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(settled).toBe(true)
+      frames = await filming
+      // Le SIGKILL différé de l'arrêt du groupe, tout de suite plutôt que perdu avec l'horloge.
+      armed?.mockRestore()
+      vi.runOnlyPendingTimers()
+      vi.useRealTimers()
+      if (!ON_WINDOWS) {
+        // Arrêté avec tout son groupe : le faux adb lui-même est mort, pas d'orphelin qui dort.
+        const pid = Number(readFileSync(pidFile, 'utf8'))
+        await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+      }
+    } finally {
+      armed?.mockRestore()
+      vi.useRealTimers()
+      // En échec, le faux adb ne survit pas à l'essai (sous Windows, un pid est vite réattribué).
+      if (!ON_WINDOWS && existsSync(pidFile)) {
+        try {
+          process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL')
+        } catch {
+          // Déjà mort.
+        }
+      }
+    }
     expect(run).toHaveBeenCalledOnce()
     expect(readFileSync(fake.args, 'utf8').trim()).toBe(
       '-s emulator-5554 exec-out screenrecord --output-format=frames --size 411x914 -'

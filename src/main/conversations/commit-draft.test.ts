@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
 import type { CommitDraftResult } from '@shared/commit-draft'
 import type { TranscriptItem } from '@shared/transcript'
@@ -179,12 +179,28 @@ describe('CommitDrafts (fiche 246)', () => {
   })
 
   it('réponse lente au-delà du délai : repli `timeout` en anglais, agent arrêté', async () => {
-    const { drafts, pids } = setup('message-commit-lent', { timeoutMs: 2_500 })
-    const started = Date.now()
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const { drafts, pids, host } = setup('message-commit-lent', { timeoutMs: 2_500 })
+    // L'agent ne répond jamais : le repli part au délai de 2,5 s, exactement. Horloge simulée dès
+    // le début (le minuteur naît avec la demande ; l'agent factice, lui, tourne en vrai), avancée
+    // une fois la demande partie. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse
+    // 1.4, fiche 326).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let result: Awaited<ReturnType<typeof drafts.draft>> | undefined
+    try {
+      const drafting = drafts.draft('c1', { files: FILES, place: 'conversation' })
+      void drafting.then((r) => (result = r))
+      await waitStarted(host)
+      await vi.advanceTimersByTimeAsync(2_499)
+      expect(result).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1)
+      await drafting
+      // Minuteurs de l'arrêt de l'agent (délai de grâce) : joués avant de rendre l'horloge réelle.
+      await vi.advanceTimersByTimeAsync(10_000)
+    } finally {
+      vi.useRealTimers()
+    }
     expect(result).toMatchObject({ source: 'fallback', reason: 'timeout', timeoutMs: 2_500 })
-    expect(Date.now() - started).toBeLessThan(6_000)
-    expect(result.message).toBe('feat: add filters.js and .env, update app.js')
+    expect(result?.message).toBe('feat: add filters.js and .env, update app.js')
     expect(await noAgentLeft(pids, drafts)).toBe(1)
   })
 

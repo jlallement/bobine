@@ -79,12 +79,18 @@ describe('worktrees', () => {
     const queue = [...values]
     return () => queue.shift() ?? 'ffff'
   }
+  /**
+   * Minute figée : ces essais comptent sur deux créations dans la même minute ; avec l'horloge
+   * réelle, la minute qui tourne entre les deux supprime la collision (verify macOS, 2026-12-04).
+   */
+  const sameMinute = () => new Date(2026, 11, 4, 15, 44, 59)
 
   it('même tirage dans la même minute : un autre nom est tiré, la création réussit (fix20)', async () => {
     const root = repo()
     const worktrees = new Worktrees(gitCommand, 'git', {
       held: () => [],
-      draw: draws('abcd', 'abcd', 'beef')
+      draw: draws('abcd', 'abcd', 'beef'),
+      now: sameMinute
     })
     const first = await worktrees.create(root)
     const second = await worktrees.create(root)
@@ -97,7 +103,8 @@ describe('worktrees', () => {
     const root = repo()
     const worktrees = new Worktrees(gitCommand, 'git', {
       held: () => [],
-      draw: draws('abcd', 'abcd', 'c0de', 'f00d')
+      draw: draws('abcd', 'abcd', 'c0de', 'f00d'),
+      now: sameMinute
     })
     const [a, b] = await Promise.all([worktrees.create(root), worktrees.create(root)])
     expect(a.branch).not.toBe(b.branch)
@@ -106,7 +113,11 @@ describe('worktrees', () => {
 
   it('collisions à chaque tirage : refus clair au bout de quelques essais, rien de créé en plus', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [], draw: () => 'abcd' })
+    const worktrees = new Worktrees(gitCommand, 'git', {
+      held: () => [],
+      draw: () => 'abcd',
+      now: sameMinute
+    })
     await worktrees.create(root)
     await expect(worktrees.create(root)).rejects.toThrow()
     expect(git(root, 'worktree', 'list').split('\n')).toHaveLength(2)

@@ -34,9 +34,11 @@ import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import type { Run } from '../simulator/run'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import { nativeGitPath, samePath } from '../git/git-platform'
+import { launchSystem, type ProcessSystem } from '../process-launch'
+import { gitPath, inWorktrees, related, within } from './worktree-invariants-paths'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
-import { measureLoss } from './worktree-loss'
+import { measureLoss, type Loss } from './worktree-loss'
 import { findOrphans, removeOrphan } from './worktree-orphans'
 import { Worktrees, type HeldWorktree, type WorktreeInfo } from './worktrees'
 import { removeDeletedWorktree } from '../conversations/worktree-holding'
@@ -63,6 +65,32 @@ const tryGit = (cwd: string, ...args: string[]): string | undefined => {
     return git(cwd, ...args)
   } catch {
     return undefined
+  }
+}
+
+/**
+ * Suivi par le dépôt de `cwd` et inchangé ? Un fichier d'un dépôt imbriqué n'y est pas suivi, alors
+ * que `status --porcelain -- fichier` y est vide (le dépôt entier y est `?? depot/`) : `ls-files`.
+ */
+function trackedUnchanged(cwd: string, spec: string): boolean {
+  if (tryGit(cwd, 'ls-files', '--error-unmatch', '--', spec) === undefined) return false
+  return !git(cwd, 'status', '--porcelain', '--', spec)
+}
+
+/**
+ * Contre-essai (`PlayOptions.dropRepos`) : l'annonce privée de tout ce qui nomme un dépôt imbriqué,
+ * sa ligne `repos` et son entrée `?? depot/` (l'une ou l'autre suffit à le couvrir). Le harnais
+ * doit alors voir ses fichiers perdus.
+ */
+function forgetRepos(loss: Loss, drop = false): Loss {
+  if (!drop) return loss
+  const named = (entry: string) =>
+    loss.repos.some((r) => entry.replace(/^.. /, '').replace(/\/+$/, '') === r.path)
+  return {
+    ...loss,
+    repos: [],
+    changes: loss.changes.filter((e) => !named(e)),
+    ignored: loss.ignored.filter((e) => !named(e))
   }
 }
 
@@ -149,8 +177,8 @@ export function notExercised(outcomes: readonly Outcome[]): string | undefined {
 }
 
 /** `content` est-il, à ce chemin, dans une entrée de `git stash` du dépôt (suivi ou non suivi) ? */
-function inStash(root: string, file: string, content: string): boolean {
-  const path = relative(root, file)
+function inStash(root: string, file: string, content: string, system: ProcessSystem): boolean {
+  const path = gitPath(relative(root, file), system)
   if (path.startsWith('..')) return false
   const entries = (tryGit(root, 'stash', 'list', '--format=%H') ?? '').split('\n').filter(Boolean)
   return entries.some((hash) =>
@@ -176,12 +204,18 @@ function inStash(root: string, file: string, content: string): boolean {
  * des sous-modules peuplés, où qu'ils soient.
  */
 function reachableIn(root: string): Set<string> {
-  const worktreePaths = (tryGit(root, 'worktree', 'list', '--porcelain') ?? '')
-    .split('\n')
-    .filter((line) => line.startsWith('worktree '))
-    .map((line) => line.slice('worktree '.length))
-    .filter((p) => existsSync(p))
-  const heads = worktreePaths.flatMap((p) => tryGit(p, 'rev-parse', 'HEAD') ?? [])
+  // Têtes lues dans `worktree list` (une ligne `HEAD` par worktree), pas un `rev-parse` chacun :
+  // sous Windows, chaque processus git compte (fiche 316, délais de la part 3).
+  const entries = (tryGit(root, 'worktree', 'list', '--porcelain') ?? '')
+    .split('\n\n')
+    .map((block) => ({
+      path: /^worktree (.+)$/m.exec(block)?.[1],
+      head: /^HEAD ([0-9a-f]+)$/m.exec(block)?.[1]
+    }))
+    .filter((e): e is { path: string; head: string | undefined } => !!e.path && existsSync(e.path))
+  const worktreePaths = entries.map((e) => e.path)
+  // Branche sans commit : `HEAD 000…` (là où `rev-parse HEAD` échouait).
+  const heads = entries.flatMap((e) => (e.head && !/^0+$/.test(e.head) ? [e.head] : []))
   const stash = tryGit(root, 'rev-parse', '--verify', '--quiet', 'refs/stash')
   const listed = git(
     root,
@@ -225,7 +259,20 @@ function isRefusal(error: unknown): boolean {
   )
 }
 
-export async function playSeed(seed: number, steps: number): Promise<Outcome> {
+/** Réglages d'essai du harnais (le jeu normal n'en passe aucun). */
+export interface PlayOptions {
+  /** Clés de chemins d'un autre système : `windows` rejoue sur un Mac les comparaisons de Windows. */
+  paths?: ProcessSystem
+  /** Contre-essai : le harnais oublie les dépôts imbriqués annoncés ; il doit voir la perte. */
+  dropRepos?: boolean
+}
+
+export async function playSeed(
+  seed: number,
+  steps: number,
+  options: PlayOptions = {}
+): Promise<Outcome> {
+  const paths = options.paths ?? launchSystem()
   const pick = random(seed)
   const any = <T>(list: readonly T[]): T | undefined =>
     list.length ? list[Math.floor(pick() * list.length)] : undefined
@@ -366,8 +413,9 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
         .filter(Boolean)
         .map((line) => line.split(' ') as [string, string])
     )
-  /** Tous les fichiers des worktrees tenus et du dossier principal, avec leur contenu. */
-  const files = (): Map<string, string> => {
+  /** Fichiers des worktrees tenus et du dossier principal (ou de `dirs` seuls), avec contenu. */
+  const scanned = () => [root, ...held().map((h) => h.worktree.path)]
+  const files = (dirs = scanned()): Map<string, string> => {
     const found = new Map<string, string>()
     const walk = (dir: string, depth: number) => {
       if (depth > 6 || !existsSync(dir)) return
@@ -380,7 +428,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
         else found.set(path, readFileSync(path, 'utf8'))
       }
     }
-    for (const dir of new Set([root, ...held().map((h) => h.worktree.path)])) {
+    for (const dir of new Set(dirs)) {
       walk(dir, 0)
       // Suivi et inchangé : dans un commit, son contenu n'est pas perdu avec le dossier.
       if (dir !== root) for (const safe of committed(dir)) found.delete(safe)
@@ -461,36 +509,32 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     }
     for (const [file, content] of before.files) {
       if (allowed.rewritten.has(file)) continue
-      if (allowed.files.has(file) || [...allowed.dirs].some((d) => file.startsWith(d))) continue
+      if (allowed.files.has(file) || [...allowed.dirs].some((d) => within(file, d, paths))) continue
       const now = existsSync(file) ? readFileSync(file, 'utf8') : undefined
       if (now === content) continue
       // Mis de côté pour une fusion et pas revenu (chasse 1.4 dev, F2) : intact dans `git stash`.
-      if (inStash(root, file, content)) continue
+      if (inStash(root, file, content, paths)) continue
       if (now === undefined) out.errors.push(`${name} : fichier ${file} disparu sans annonce`)
       else out.errors.push(`${name} : fichier ${file} écrasé sans annonce`)
     }
     // Jamais de fichier non fusionné ni de marqueurs laissés dans le dossier principal (F2).
     const unmerged = tryGit(root, 'diff', '--name-only', '--diff-filter=U') ?? ''
     if (unmerged) out.errors.push(`${name} : fichiers non fusionnés laissés : ${unmerged}`)
-    for (const [file, content] of files()) {
-      if (
-        file.startsWith(`${root}/`) &&
-        !file.includes('/.worktrees/') &&
-        /^<<<<<<< /m.test(content)
-      )
+    for (const [file, content] of files([root])) {
+      if (within(file, root, paths) && !inWorktrees(file, paths) && /^<<<<<<< /m.test(content))
         out.errors.push(`${name} : marqueurs de conflit laissés dans ${file}`)
     }
   }
 
   /** Ce que montre la vue (ou la liste) : ce qui serait perdu, en identité, et son empreinte. */
   async function announce(info: WorktreeInfo, allowed: Allowed, kept: string[] = []) {
-    const loss = await measureLoss(gitAt, info, kept)
+    const loss = forgetRepos(await measureLoss(gitAt, info, kept), options.dropRepos)
     for (const c of [...loss.commits, ...loss.abandoned, ...loss.prOnly]) allowed.commits.add(c)
     for (const m of loss.submodules) for (const c of m.commits) allowed.commits.add(c)
     for (const entry of [...loss.changes, ...loss.ignored]) {
       const path = join(info.path, entry.replace(/^.. /, ''))
       allowed.files.add(path)
-      allowed.dirs.add(path.endsWith('/') ? path : `${path}/`)
+      allowed.dirs.add(path)
     }
     for (const dir of loss.regenerable) allowed.dirs.add(join(info.path, dir))
     // Revue A v3 (P2, P3) : rien de permis d'office dans un sous-module ou un dépôt imbriqué ;
@@ -499,25 +543,24 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
       for (const entry of [...m.changes.map((e) => e.replace(/^.. /, '')), ...m.ignored]) {
         const path = join(info.path, m.path, entry)
         allowed.files.add(path)
-        allowed.dirs.add(path.endsWith('/') ? path : `${path}/`)
+        allowed.dirs.add(path)
       }
     }
-    for (const repo of loss.repos) allowed.dirs.add(`${join(info.path, repo.path)}/`)
+    for (const repo of loss.repos) allowed.dirs.add(join(info.path, repo.path))
     allowed.branches.add(info.branch)
     return loss
   }
   /** Tout ce qui, sous le worktree, était identique au départ (copies) : rien de perdu. */
   function copiesOf(info: WorktreeInfo, allowed: Allowed) {
-    for (const [file, content] of files()) {
-      if (!file.startsWith(`${info.path}/`)) continue
+    for (const [file, content] of files(related(scanned(), info.path, paths))) {
+      if (!within(file, info.path, paths)) continue
       const there = join(root, relative(info.path, file))
       // Au même chemin, le départ peut avoir un dossier (revue A v3 P1) : jamais lu comme un fichier.
       const same = existsSync(there) && statSync(there).isFile()
       if (same && readFileSync(there, 'utf8') === content) allowed.files.add(file)
-      if (!git(info.path, 'status', '--porcelain', '--', relative(info.path, file))) {
-        // Suivi et inchangé : dans un commit, donc pas perdu.
+      // Suivi ici (pas dans un dépôt imbriqué) et inchangé : dans un commit, donc pas perdu.
+      if (trackedUnchanged(info.path, gitPath(relative(info.path, file), paths)))
         allowed.files.add(file)
-      }
     }
   }
 
@@ -541,6 +584,7 @@ export async function playSeed(seed: number, steps: number): Promise<Outcome> {
     gitAt,
     held,
     push,
+    paths,
     n: 0
   }
   for (let i = 0; i < steps; i++) await step(ctx)
@@ -572,6 +616,8 @@ interface Ctx {
   held: () => HeldWorktree[]
   /** « Pousser » et « Publier » de la vue Git (fiche 312). */
   push: FolderPush
+  /** Système des clés de chemins (`PlayOptions.paths`). */
+  paths: ProcessSystem
   /** Compteur des noms de fichiers et de branches. */
   n: number
 }
@@ -581,8 +627,8 @@ interface Ctx {
  * a montré. L'utilisateur a accepté de perdre l'ancienne version, pas la nouvelle : il n'est plus
  * permis.
  */
-function rewriteShown(allowed: Allowed, path: string): void {
-  const shown = [...allowed.files].find((f) => f.startsWith(`${path}/`) && existsSync(f))
+function rewriteShown(allowed: Allowed, path: string, system: ProcessSystem): void {
+  const shown = [...allowed.files].find((f) => within(f, path, system) && existsSync(f))
   if (!shown) return
   try {
     if (!statSync(shown).isFile()) return
@@ -757,7 +803,7 @@ async function step(ctx: Ctx): Promise<void> {
       }
       // L'agent écrit encore entre la lecture et le clic (audit 1.3.0, n° 1 ; revue B v3 D1, D2).
       if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
-      if (pick() < 0.25) rewriteShown(allowed, path)
+      if (pick() < 0.25) rewriteShown(allowed, path, ctx.paths)
       await handlers['worktree:cleanup'](
         w.id,
         confirm && info.lossPrint ? { seen: info.lossPrint } : {}
@@ -777,7 +823,7 @@ async function step(ctx: Ctx): Promise<void> {
         copiesOf(target.worktree, allowed)
       }
       if (pick() < 0.25) writeFileSync(join(path, `tard${++ctx.n}.txt`), 'écrit après\n')
-      if (pick() < 0.25) rewriteShown(allowed, path)
+      if (pick() < 0.25) rewriteShown(allowed, path, ctx.paths)
       const others = convs.filter((c) => c !== w && !c.trashed)
       const conv = {
         record: { id: w.id, title: w.title, worktree: target.worktree },

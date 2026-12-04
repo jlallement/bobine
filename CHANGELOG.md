@@ -17,6 +17,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   démarré, démarrez-en un autre ou arrêtez-le. L’agent est prévenu si vous changez d’appareil ou
   l’arrêtez.
 
+### Corrections
+
+- **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.
+
 ## 1.4.0-beta.1 — 2 décembre 2026
 
 ### Nouveautés

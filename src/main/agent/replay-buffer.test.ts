@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
 import type { TranscriptItem } from '@shared/transcript'
 import { ReplayBuffer } from './replay-buffer'
@@ -97,5 +97,39 @@ describe('ReplayBuffer (fil gardé, fiche 103)', () => {
       buffer.clear()
       await expect(waiting).resolves.toBe(true)
     })
+  })
+})
+
+describe('ReplayBuffer.waitCalm : rien d’attendu, rien à attendre (chasse 1.4, fiche 326)', () => {
+  const resolvesWithoutTime = async (buffer: ReplayBuffer, maxMs: number) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      let done = false
+      void buffer.waitCalm(maxMs, '(essai)').then(() => (done = true))
+      // Seulement les promesses en cours : l'horloge simulée n'avance pas.
+      await vi.advanceTimersByTimeAsync(0)
+      return done
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('aucun rejeu attendu (⌘Q puis réouverture : déjà calme) : réglé sans que le temps passe', async () => {
+    expect(await resolvesWithoutTime(new ReplayBuffer(() => {}, 20), 60_000)).toBe(true)
+  })
+
+  it('rejeu attendu, entendu puis calme : réglé sans que le temps passe', async () => {
+    const buffer = new ReplayBuffer(() => {}, 20)
+    buffer.expect()
+    buffer.note(user('Un'))
+    buffer.settle()
+    expect(await resolvesWithoutTime(buffer, 60_000)).toBe(true)
+  })
+
+  it('rejeu attendu, pas encore venu : il attend (sinon les deux essais ci-dessus ne diraient rien)', async () => {
+    const buffer = new ReplayBuffer(() => {}, 20)
+    buffer.expect()
+    expect(await resolvesWithoutTime(buffer, 60_000)).toBe(false)
+    buffer.clear()
   })
 })

@@ -437,6 +437,46 @@ export function indicativeWarnings(
 }
 
 /**
+ * Échecs d'un lot sur GitHub (chasse 1.4, fiabilité des essais) : un job non bloquant
+ * (`continue-on-error`, e2e Linux) laisse le workflow vert, et ses rouges passaient inaperçus des
+ * nuits durant. Une annotation `::error::` par tâche en échec (son premier contrôle, et combien
+ * d'autres), plus un résumé Markdown pour la page du run. Rien ne change au code de sortie.
+ */
+export function failureReport(
+  failed: readonly { label: string; controls: readonly string[] }[],
+  where: { platform: string; lang: string }
+): { annotations: string[]; summary: string } {
+  const context = `${where.platform}, ${where.lang}`
+  const annotations = failed.map(({ label, controls }) => {
+    const title = escapeProperty(`e2e ${label} (${context}) en échec`)
+    const first = controls[0] ?? 'échec sans contrôle nommé (voir le journal)'
+    const more = controls.length > 1 ? ` (+ ${controls.length - 1} autre(s))` : ''
+    return `::error title=${title}::${escapeData(first + more)}`
+  })
+  // Une cellule sur une ligne, sans HTML : `|` échappé, fins de ligne (`\r` compris, une fin de
+  // ligne pour CommonMark) en espaces, `&`, `<` et `>` en entités.
+  const cell = (text: string) =>
+    text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('|', '\\|')
+      .replace(/\r\n|\r|\n/g, ' ')
+  const summary = [
+    `### e2e en échec (${context}) : ${failed.length} tâche(s)`,
+    '',
+    '| Tâche | Contrôles en échec |',
+    '|---|---|',
+    ...failed.map(
+      ({ label, controls }) =>
+        `| ${cell(label)} | ${controls.length ? controls.map(cell).join('<br>') : 'échec sans contrôle nommé (voir le journal)'} |`
+    ),
+    ''
+  ].join('\n')
+  return { annotations, summary }
+}
+
+/**
  * Captures d'échec d'une suite repassée au vert (fiche 267, revue UX : des `echec-*` périmés
  * faisaient croire à un échec) : `echec-<suite>-NN-…-<thème>.png|txt`, préfixées de la langue hors
  * du français. Une suite sans thème : tous ses thèmes. Rien d'une autre suite au nom voisin

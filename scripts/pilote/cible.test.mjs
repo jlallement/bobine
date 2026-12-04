@@ -207,10 +207,29 @@ describe('cible DevTools : la fenêtre principale de Bobine, toujours (fiche 248
   it('cible fermée pendant une connexion : la commande échoue tout de suite, sans 30 s d’attente', async () => {
     const main = mainWindow()
     const p = await connect(PORT)
-    closeTarget(main)
-    const started = Date.now()
-    await expect(p.ev('1 + 1')).rejects.toThrow('page fermée')
-    expect(Date.now() - started).toBeLessThan(1000)
+    // Horloge figée une fois connecté : la réponse de la page (un minuteur du faux WebSocket) ne
+    // vient jamais, ni le délai de 30 s. La commande en cours, puis la suivante, échouent sans
+    // qu'aucun minuteur ne tourne : `setImmediate` (réel) passe après toutes les microtâches. Pas
+    // de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
+    const outcome = (promise) =>
+      Promise.race([
+        promise.then(
+          () => 'rendue',
+          (error) => error.message
+        ),
+        new Promise((resolve) => setImmediate(() => resolve('en attente')))
+      ])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const inFlight = p.ev('1 + 1')
+      const before = outcome(inFlight)
+      expect(await before).toBe('en attente')
+      closeTarget(main)
+      expect(await outcome(inFlight)).toBe('page fermée')
+      expect(await outcome(p.ev('1 + 1'))).toBe('page fermée')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fenêtre absente ou ambiguë : erreur qui le dit, avec les pages vues', async () => {

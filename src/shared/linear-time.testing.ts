@@ -46,6 +46,16 @@ function cpuMs(): number {
   return (usage.user + usage.system) / 1000
 }
 
+/**
+ * Temps processeur (ms) d'un seul appel de `run`, et sa valeur. Pour borner un calcul sans que la
+ * charge de la machine compte : le temps passé à attendre le processeur n'y entre pas.
+ */
+export function cpuTime<T>(run: () => T): { ms: number; value: T } {
+  const started = cpuMs()
+  const value = run()
+  return { ms: cpuMs() - started, value }
+}
+
 /** Temps processeur de `reps` lectures enchaînées. */
 function sample(run: () => unknown, reps: number): number {
   const started = cpuMs()
