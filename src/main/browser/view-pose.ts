@@ -20,6 +20,10 @@
  * sous une mise à l'échelle fractionnaire, Windows 125 %, Linux). Jamais au repos, jamais pour un
  * thème seul, jamais pendant qu'on tire le panneau (les bornes changent déjà) ; il ne prévient
  * personne et ne relance rien.
+ *
+ * Toujours sur une vue **montrée** (relevé sous Linux, Electron 45.5.0, chasse 1.4) : sur une vue
+ * cachée, l'aller-retour ne redimensionne pas le rendu, et la page garde l'ancienne échelle une fois
+ * montrée. `BrowserManager.layout` montre donc la vue avant de la poser.
  */
 import type { BrowserBounds } from '@shared/browser'
 

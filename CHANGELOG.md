@@ -13,6 +13,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   démarré, l’onglet dit pourquoi (avec « Détails ») et propose « Réessayer » ; s’il tarde, « Attendre
   encore ». S’il manque Xcode, le SDK Android ou un appareil virtuel, l’onglet dit quoi faire.
 
+### Corrections
+
+- **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.
+
 ## 1.4.0-beta.1 — 2 décembre 2026
 
 ### Nouveautés

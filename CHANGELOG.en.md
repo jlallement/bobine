@@ -13,6 +13,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
   offers “Try again”; if it takes too long, “Keep waiting”. If Xcode, the Android SDK or a virtual
   device is missing, the tab says what to do.
 
+### Fixes
+
+- **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
+
 ## 1.4.0-beta.1 — December 2, 2026
 
 ### New

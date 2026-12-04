@@ -233,9 +233,12 @@ class FakeView {
   }
   /** Toutes les poses, dans l'ordre (aller-retour d'un pixel compris, `view-pose.ts`). */
   readonly poses: BrowserBounds[] = []
+  /** Vue montrée ou non à chaque pose, dans le même ordre que `poses`. */
+  readonly posedVisible: boolean[] = []
   setBounds(bounds: BrowserBounds) {
     this.bounds = { ...bounds }
     this.poses.push({ ...bounds })
+    this.posedVisible.push(this.visible)
   }
   getBounds() {
     return { ...this.bounds }
@@ -386,5 +389,41 @@ describe('revue 295, cinquième passage', () => {
     restore?.()
     // Pendant l'action, l'onglet de fond ne doit pas venir couvrir la page de l'onglet actif.
     expect(during).toEqual(revealed)
+  })
+})
+
+/* ---------- Fiabilité des essais (chasse 1.4) : bande blanche sous Linux ---------- */
+
+describe('taille de même rapport prise pendant que la vue est cachée (menu d’appareils ouvert)', () => {
+  it('au retour, l’aller-retour d’un pixel a lieu vue montrée : Chromium sous Linux ignore une vue cachée', async () => {
+    const { manager, tabs } = await withTabs(1)
+    const area = { x: 0, y: 0, width: 600, height: 700 }
+    await manager.setDevice('c1', tabs[0].id, {
+      kind: 'custom',
+      width: 375,
+      height: 812,
+      mobile: true,
+      colorScheme: null
+    })
+    await idle(manager)
+    const view = tabs[0].view
+    const framed = view.getBounds()
+    // Menu d'appareils ouvert : la vue native est cachée ; l'utilisateur y choisit iPhone 14, de
+    // même rapport (mêmes bornes de vue, échelle neuve).
+    manager.hide()
+    await manager.setDevice('c1', tabs[0].id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const before = view.poses.length
+    manager.show('c1', area)
+    const poses = view.poses.slice(before)
+    const shown = view.posedVisible.slice(before)
+    expect(view.getBounds()).toEqual(framed)
+    // L'aller-retour d'un pixel (largeur + 1, puis les bornes) : Chromium redessine à la nouvelle
+    // échelle. Posé vue cachée, il était perdu sous Linux (bande blanche, e2e browser-device-bar).
+    const shake = poses.findIndex((b) => b.width === framed.width + 1)
+    expect(shake).toBeGreaterThanOrEqual(0)
+    expect(shown[shake]).toBe(true)
+    expect(shown[shake + 1]).toBe(true)
+    expect(view.visible).toBe(true)
   })
 })
