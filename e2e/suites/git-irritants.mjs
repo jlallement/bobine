@@ -55,15 +55,23 @@ export async function gitIrritantsSuite(scheme) {
         writeFileSync(turnLock, '')
         await ui.send('/scenario lent')
         await ui.waitFor(`!!document.querySelector('.working')`, 20000)
+        // Mode et modèle : « ce réglage se choisit à la fin de sa réponse » ; l'agent : sa propre
+        // raison, qui dit aussi « ou arrêtez-la » (`handover.error.busy`).
         const reason = maybeL('composer.busyReason')
+        const want = {
+          'mode-chip': reason,
+          'model-chip': reason,
+          'agent-menu': L('handover.error.busy')
+        }
         const chips = await ui.ev(`['mode-chip', 'model-chip', 'agent-menu'].map((id) => {
           const el = document.querySelector('[data-testid="' + id + '"]')
           return el && { id, disabled: el.disabled, aria: el.getAttribute('aria-disabled'), why: el.getAttribute('aria-description'), data: el.dataset.reason }
         }).filter(Boolean)`)
         check(
-          chips.length >= 2 &&
+          chips.length === 3 &&
             chips.every(
-              (c) => !c.disabled && c.aria === 'true' && c.why === reason && c.data === reason
+              (c) =>
+                !c.disabled && c.aria === 'true' && c.why === want[c.id] && c.data === want[c.id]
             ),
           `pendant un tour, mode, modèle et agent disent pourquoi ils sont grisés (${JSON.stringify(chips)})`
         )
