@@ -1,6 +1,6 @@
 # 325 — Irritants git de la recette 1.4 (beta.2)
 
-- **Statut** : en cours
+- **Statut** : fait (en relecture)
 - **Dépend de** : 312, 316, 323
 - **Agents** : les deux (vue Git, fusion des worktrees et saisie : rien de propre à un agent)
 
@@ -13,23 +13,23 @@ vrai, ou qui se taisent. Cette fiche les corrige pour la beta.2, **sans changer 
 
 ## Critères d'acceptation
 
-- [ ] **1. Refus de fusion** : « pourrait les écraser » ne porte que sur les fichiers qui bloquent
+- [x] **1. Refus de fusion** : « pourrait les écraser » ne porte que sur les fichiers qui bloquent
       la fusion. Les non suivis que la fusion n'écrit pas (`MainDirty.untouched`, déjà calculé dans
       le main) sont listés à part : « ils restent en place ». La détection ne change pas.
-- [ ] **2. Bandeau de la branche fille** : « N modifications non commitées du dossier d'origine ne
+- [x] **2. Bandeau de la branche fille** : « N modifications non commitées du dossier d'origine ne
       sont pas ici » est relu à chaque lecture de la vue, et compte le même dossier, de la même façon,
       que le refus de fusion. Il ne reste pas figé à la création du worktree.
-- [ ] **3. Message de commit** : le texte écrit par la machine (proposition de Bobine, ou brouillon
+- [x] **3. Message de commit** : le texte écrit par la machine (proposition de Bobine, ou brouillon
       de l'agent) arrive **sélectionné** dans le champ qui a le focus. La frappe le remplace au lieu
       de s'y coller ; Fin ou → le garde, pour le compléter. Une retouche n'est jamais remplacée sans
       clic (inchangé, fiche 246).
-- [ ] **4. Renommage** : dans « Committer d'abord » et dans la liste du refus, un fichier renommé
+- [x] **4. Renommage** : dans « Committer d'abord » et dans la liste du refus, un fichier renommé
       montre son ancien nom (« ← ancien »).
-- [ ] **5. Conflit** : un fichier en conflit n'est jamais « apparu depuis ». Il est vu dès qu'il est
+- [x] **5. Conflit** : un fichier en conflit n'est jamais « apparu depuis ». Il est vu dès qu'il est
       listé, et le reste une fois le conflit résolu.
-- [ ] **6. Pastilles mode et modèle** (et agent) grisées pendant un tour : la raison est dite
+- [x] **6. Pastilles mode et modèle** (et agent, et l'onglet Session) grisées pendant un tour : la raison est dite
       (infobulle, `aria-description`, `data-reason`), selon le motif de `ReasonButton` (fiche 287).
-- [ ] Un essai rouge puis vert par irritant ; captures avant/après (clair, sombre, anglais).
+- [x] Un essai rouge puis vert par irritant ; captures avant/après (clair, sombre, anglais).
 
 ## Plan
 
@@ -52,3 +52,30 @@ ni parcours nouveau : pas de maquette, captures avant/après.
 
 - 2026-12-04 — Plan, causes relevées dans le code (worktree `1.4-irritants-git`, depuis `origin/1.4`
   b53e9ce8).
+- 2026-12-04 — Fait, un commit par irritant, chaque essai rouge sans le correctif puis vert :
+  - e2e `git-irritants` (nouvelle, au catalogue) : les six scènes sur un dépôt jetable et l'agent
+    factice. Jouée sur le code de départ (`ebd85ac6`) : rouge sur les six, captures « avant » ; puis
+    verte, captures « après » (`~/Dev/bobine-oss-wt/irritants-git-captures/`).
+  - 1 : `MainDirtyCard.test.tsx` (nouveau). 2 : `worktree-cycle.test.ts` (bandeau relu, même compte
+    que le refus, `.git/index` inchangé octet pour octet) et `WorktreeBar.test.tsx`. 3 :
+    `CommitDraft.test.tsx`. 4 : `worktree-cycle.test.ts` (renommage refusé, listé, rien ne bouge) et
+    `CommitChooser.test.tsx`. 5 : `GitView.test.tsx`. 6 : `Composer.test.tsx`, `SessionTab.test.tsx`.
+  - `pnpm invariants` : 16/16 verts.
+- Écarts au plan :
+  - 2 : la lecture du dossier d'origine est sortie dans `origin-status.ts` (`originFiles`,
+    `countOriginDirty`), partagée par le refus et le bandeau (limite de 800 lignes de
+    `worktree-cycle.ts`). La carte du fil, qui garde l'instantané, dit désormais « Au départ, N …
+    n'ont pas été emportées ici » : à côté du bandeau relu, l'ancien présent (« ne sont pas ici »)
+    se contredisait sur le même écran.
+  - 4 : l'ancien nom cède la place au dossier (`flex` partagé), vu sur les captures (« do… »).
+  - 6 : l'onglet Session a les mêmes puces, grisées sans raison : corrigé aussi (même règle). La
+    puce de l'agent a sa propre raison, qui existait déjà (`handover.error.busy`, « …ou
+    arrêtez-la »). Hors tour (`error`, `exited`…), les puces gardent leur `disabled` d'avant.
+  - `styles.css` et `commit-chooser.css` touchés (états `aria-disabled` des puces, ancien nom) : le
+    sombre joue pour toutes les suites avec `--changed` (ADR-0071).
+- Hors de cette fiche (relevés par la recette, non traités ici) : f1 « mise de côté en tout ou
+  rien » et son message, w1 refus brut de git sur un worktree verrouillé, « . » orphelin de la
+  question de « Nettoyer », « Committer » de la barre grisé sans raison quand rien n'est coché,
+  « Committer » actif pendant la rédaction (voulu par la fiche 312), « écrit encore » pour un agent
+  qui attend une connexion.
+
