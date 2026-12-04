@@ -6,6 +6,20 @@ import { cpuTime } from './linear-time.testing'
 const numbered = (n: number) =>
   Array.from({ length: n }, (_, i) => `ligne ${i + 1}`).join('\n') + '\n'
 
+/**
+ * Horloge figée pendant `run` (fiche 326, revue M1) : les délais de dernier recours du diff, en
+ * temps écoulé, ne peuvent pas jouer ; un résultat exact ou borné vient de la borne déterministe,
+ * quelle que soit la charge de la machine.
+ */
+function frozenClock<T>(run: () => T): T {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    return run()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 describe('computeDiff', () => {
   it('nouveau fichier : tout en ajout, numéroté', () => {
     const diff = computeDiff(undefined, 'a\nb\n')
@@ -97,11 +111,12 @@ describe('calcul borné (fiche 192)', () => {
     // Temps processeur, pas temps écoulé : la charge de la machine ne compte pas (chasse 1.4).
     // Sans borne, ce calcul prend une minute.
     const { ms, value: diff } = cpuTime(() =>
-      computeDiff(`début\n${before}\nfin\n`, `début\n${after}\nfin\n`)
+      frozenClock(() => computeDiff(`début\n${before}\nfin\n`, `début\n${after}\nfin\n`))
     )
     expect(ms).toBeLessThan(3000)
-    // Simplifié par la borne déterministe, pas par le délai de dernier recours (2 s) : sans la
-    // borne, ce délai rattraperait le calcul sous les 3 s et l'essai ne verrait rien.
+    // Simplifié par la borne déterministe, pas par le délai de dernier recours (2 s, en temps
+    // écoulé) : l'horloge est figée pendant le calcul, ce délai ne peut pas jouer ; sans la borne, le
+    // calcul prendrait une minute de processeur (fiche 326, revue M1).
     expect(diff).toMatchObject({
       added: 20_000,
       removed: 20_000,
@@ -170,7 +185,9 @@ describe('diff ancré au-delà de la borne (chasse 1.4, F12)', () => {
 
   it('compte juste : une ligne sur trois entrées, pas tout le fichier', () => {
     // Temps processeur, même seuil : le temps écoulé s'étire sous la charge (chasse 1.4).
-    const { ms, value: stats } = cpuTime(() => diffStats(lockfile(false), lockfile(true)))
+    const { ms, value: stats } = cpuTime(() =>
+      frozenClock(() => diffStats(lockfile(false), lockfile(true)))
+    )
     expect(stats).toEqual({ added: 1000, removed: 1000, exact: true })
     expect(ms).toBeLessThan(2000)
   })

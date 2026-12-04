@@ -74,10 +74,12 @@ describe('shell-env', () => {
     expect(result.problem).toContain('n’a pas répondu')
     expect(result.fallbackFrom).toBeUndefined()
     // Arrêté, pas seulement abandonné : le shell ne vit plus (condition attendue, pas un délai).
-    const pid = Number(readFileSync(pidFile, 'utf8'))
+    // Sous charge, il peut être tué avant d'avoir écrit son pid (revue M2, fiche 326) : sans
+    // fichier, rien n'a tourné, c'est la preuve qu'il est mort.
     const alive = () => {
+      if (!existsSync(pidFile)) return false
       try {
-        process.kill(pid, 0)
+        process.kill(Number(readFileSync(pidFile, 'utf8')), 0)
         return true
       } catch {
         return false
