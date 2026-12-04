@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceBoot, DeviceCatalog } from '@shared/device-boot'
 import type { SimulatorState } from '@shared/simulator'
 import { SimulatorTab } from './SimulatorTab'
-import { starterView, deviceGroups, chosenDevice } from '../../device-starter'
+import { starterView, deviceGroups, chosenDevice, pickableDevices } from '../../device-starter'
 
 const original = window.api
 afterEach(() => {
@@ -218,6 +218,20 @@ describe('modèle de l’état vide (fiche 324)', () => {
     expect(chosenDevice(CATALOG, undefined)?.id).toBe('U2')
     expect(chosenDevice(CATALOG, 'U4')?.id).toBe('U4')
     expect(chosenDevice(CATALOG, 'disparu')?.id).toBe('U2')
+  })
+
+  it('un téléphone branché n’est jamais proposé ni choisi d’office (revue 324-1b, b1)', () => {
+    const catalog: DeviceCatalog = {
+      tools: 'ok',
+      canOpenIde: false,
+      devices: [
+        { id: 'R5CT', name: 'Pixel 8', group: '', running: true, kind: 'phone', plugged: true },
+        { id: 'Medium', name: 'Medium Phone', group: '', running: false, kind: 'phone' }
+      ]
+    }
+    expect(pickableDevices(catalog.devices).map((d) => d.id)).toEqual(['Medium'])
+    expect(chosenDevice(catalog, undefined)?.id).toBe('Medium')
+    expect(chosenDevice(catalog, 'R5CT')?.id).toBe('Medium')
   })
 })
 

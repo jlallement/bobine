@@ -2881,6 +2881,7 @@ export type FrResources = {
       readonly ready: '« {{name}} » est prêt'
       readonly stopped: '« {{name}} » arrêté'
     }
+    readonly reason: { readonly closed: '« {{name}} » a été fermé avant d’être prêt.' }
   }
   readonly simulator: {
     readonly shutdown: '« {{name}} » est arrêté. L’agent peut le démarrer (ios_boot).'

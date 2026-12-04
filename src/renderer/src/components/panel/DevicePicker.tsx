@@ -3,7 +3,7 @@ import { Check, ChevronDown, Smartphone, Tablet } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BootableDevice } from '@shared/device-boot'
-import { deviceGroups, type DeviceKind } from '../../device-starter'
+import { deviceGroups, pickableDevices, type DeviceKind } from '../../device-starter'
 
 /**
  * Sélecteur de l'appareil à démarrer (fiche 324, C3, C5) : bouton contour pleine largeur (nom, puis
@@ -27,7 +27,7 @@ export function DevicePicker({
   const { t } = useTranslation()
   const labelId = useId()
   const valueId = useId()
-  const groups = deviceGroups(devices.filter((d) => !d.plugged))
+  const groups = deviceGroups(pickableDevices(devices))
   return (
     <Dropdown.Root modal={false} onOpenChange={(open) => open && onOpen?.()}>
       <span className="sr-only" id={labelId}>

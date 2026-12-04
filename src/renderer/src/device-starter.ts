@@ -40,12 +40,17 @@ export function deviceGroups(
   return groups
 }
 
+/** Appareils du sélecteur : jamais un téléphone branché, que Bobine ne démarre pas (C20, C27). */
+export function pickableDevices(devices: BootableDevice[]): BootableDevice[] {
+  return devices.filter((d) => !d.plugged)
+}
+
 /** Appareil proposé : le choix de l'utilisateur s'il existe encore, sinon celui du main (C4). */
 export function chosenDevice(
   catalog: DeviceCatalog | null,
   picked: string | undefined
 ): BootableDevice | undefined {
-  const devices = catalog?.devices ?? []
+  const devices = pickableDevices(catalog?.devices ?? [])
   return (
     devices.find((d) => d.id === picked) ??
     devices.find((d) => d.id === catalog?.preferred) ??

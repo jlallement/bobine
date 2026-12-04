@@ -2926,6 +2926,9 @@
       "booting": "Démarrage de « {{name}} »",
       "ready": "« {{name}} » est prêt",
       "stopped": "« {{name}} » arrêté"
+    },
+    "reason": {
+      "closed": "« {{name}} » a été fermé avant d’être prêt."
     }
   },
   "simulator": {

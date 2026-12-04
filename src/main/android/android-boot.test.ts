@@ -75,6 +75,7 @@ function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
     },
     killTree,
     pollMs: 5,
+    vanishMs: 40,
     timeoutMs: 60_000
   })
   return { boot, manager, machine, children, logs, killTree, changed }
@@ -88,6 +89,21 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
       tools: 'ok',
       preferred: 'Medium_Phone_API_37.0',
       devices: [{ id: 'Medium_Phone_API_37.0', name: 'Medium Phone API 37.0', running: false }]
+    })
+  })
+
+  it('catalogue : « branché » seulement pour un téléphone, jamais pour un AVD ni un émulateur (revue 324-1b, b1)', async () => {
+    const t = setup()
+    t.machine.running.push(
+      { serial: 'R5CT', state: 'device' },
+      { serial: 'emulator-5556', state: 'device', avd: 'Hors_Catalogue' }
+    )
+    const devices = (await t.boot.catalog('c1')).devices
+    const plugged = Object.fromEntries(devices.map((d) => [d.id, d.plugged === true]))
+    expect(plugged).toEqual({
+      'Medium_Phone_API_37.0': false,
+      R5CT: true,
+      'emulator-5556': false
     })
   })
 
@@ -170,6 +186,39 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
     expect(t.machine.calls.some((c) => c.startsWith('launch'))).toBe(false)
     expect(t.boot.view('c1')?.canStop).toBe(false)
+  })
+
+  it('AVD ouvert hors de Bobine puis fermé avant d’être prêt : échec, et une nouvelle demande le lance (revue 324-1b, b2)', async () => {
+    const t = setup()
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    const first = await t.boot.start('c1', 'Medium_Phone_API_37.0', 'agent')
+    await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
+    expect(t.boot.view('c1')?.canStop).toBe(false)
+    // Fermé dans Android Studio : la série disparaît d'`adb devices`.
+    t.machine.running.length = 0
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
+    expect((await first?.done)?.outcome).toBe('failed')
+    expect(t.boot.view('c1')?.reason?.key).toBe('deviceStart.reason.closed')
+    // La file est libérée : la demande suivante lance l'émulateur.
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
+  })
+
+  it('série absente un court instant (moins que le délai) : le démarrage continue', async () => {
+    const t = setup()
+    const device = { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' }
+    t.machine.running.push(device)
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'agent')
+    await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
+    t.machine.running.length = 0
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    t.machine.running.push(device)
+    t.machine.bootCompleted = true
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('ready')
   })
 
   it('arrêter un appareil prêt : seulement un émulateur, jamais un téléphone', async () => {

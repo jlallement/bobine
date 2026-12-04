@@ -6,13 +6,22 @@
 import { existsSync } from 'node:fs'
 import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@shared/device-boot'
 import type { SimDevice } from '@shared/simulator'
-import { BootFailure, DeviceBootQueue, lastUsefulLine, type BootResult } from '../device-boot-queue'
+import {
+  BootFailure,
+  closedBeforeReady,
+  DeviceBootQueue,
+  lastUsefulLine,
+  type BootResult
+} from '../device-boot-queue'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
 import { selectXcodeCommand, xcodePresence, xcodeState, type XcodeSearch } from './xcode-presence'
 
-/** Une attente de `bootstatus` ; le démarrage la relance jusqu'à « prêt » ou l'arrêt. */
-const BOOTSTATUS_ROUND_MS = 60_000
+/**
+ * Une attente de `bootstatus` (une sonde de 5 s au plus) ; entre deux, l'état est relu : un
+ * simulateur éteint ailleurs fait échouer le démarrage au lieu d'être sondé pour toujours (b2).
+ */
+const BOOTSTATUS_ROUND_MS = 5_000
 /** L'état « Xcode choisi » est gardé ce temps (l'onglet relit son état toutes les 3 s). */
 const TOOLS_CACHE_MS = 2000
 
@@ -26,6 +35,8 @@ export interface SimulatorBootOptions {
   timeoutMs?: number
   /** Système (essais) ; le simulateur iOS n'existe que sous macOS. */
   platform?: NodeJS.Platform
+  /** Durée d'une attente de `bootstatus` entre deux relectures de l'état (essais : courte). */
+  roundMs?: number
 }
 
 export class SimulatorBoot {
@@ -126,7 +137,7 @@ export class SimulatorBoot {
       udid,
       device.name,
       { conversationId, origin },
-      (signal) => this.boot(udid, signal),
+      (signal) => this.boot(udid, device.name, signal),
       { possible: () => true, stop: () => manager.simctl.shutdown(udid) }
     )
     return { device, done }
@@ -175,8 +186,9 @@ export class SimulatorBoot {
    * lancement, pas à la demande : une demande arrivée pendant un arrêt attend sa fin, et
    * l'appareil, « Booted » à la demande, est alors éteint (revue 324-1).
    */
-  private async boot(udid: string, signal: AbortSignal): Promise<void> {
-    const state = (await this.options.manager.simctl.devices()).find((d) => d.udid === udid)?.state
+  private async boot(udid: string, name: string, signal: AbortSignal): Promise<void> {
+    const { simctl } = this.options.manager
+    const state = (await simctl.devices()).find((d) => d.udid === udid)?.state
     if (signal.aborted) throw new Error('aborted')
     if (state !== 'Booted') {
       const result = await this.options.run(this.options.xcrun, ['simctl', 'boot', udid], {
@@ -192,8 +204,15 @@ export class SimulatorBoot {
         })
       }
     }
+    const round = this.options.roundMs ?? BOOTSTATUS_ROUND_MS
     while (!signal.aborted) {
-      if (await this.options.manager.simctl.waitBooted(udid, BOOTSTATUS_ROUND_MS, signal)) return
+      if (await simctl.waitBooted(udid, round, signal)) return
+      if (signal.aborted) break
+      // Après `simctl boot` (ou déjà « Booted »), « Shutdown » ne vient que d'une extinction ailleurs.
+      const now = (await simctl.devices()).find((d) => d.udid === udid)
+      if (!now || now.state === 'Shutdown') {
+        throw closedBeforeReady(name, `"${name}" was closed before it finished booting.`)
+      }
     }
     throw new Error('aborted')
   }

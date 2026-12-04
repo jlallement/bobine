@@ -291,6 +291,16 @@ export async function withinBudget(
   }
 }
 
+/**
+ * Appareil fermé ailleurs (Xcode, Android Studio, `simctl shutdown`) avant d'être prêt : échec, qui
+ * libère la file au lieu de sonder pour toujours (revue 324-1b, b2). `message` va à l'agent.
+ */
+export function closedBeforeReady(name: string, message: string): BootFailure {
+  return new BootFailure(message, {
+    reason: { key: 'deviceStart.reason.closed', values: { name } }
+  })
+}
+
 /** Erreur quelconque → échec avec sa dernière ligne utile. */
 export function asFailure(error: unknown): BootFailure {
   const text = error instanceof Error ? error.message : String(error)

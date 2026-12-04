@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import { SimulatorBoot } from './simulator-boot'
@@ -24,6 +24,8 @@ function setup(
     runtimes?: ReturnType<typeof RUNTIME>[]
     listFails?: string
     platform?: NodeJS.Platform
+    /** `simctl bootstatus` ne dit jamais prêt ; `simctl boot` passe l'appareil à « Booted ». */
+    neverReady?: boolean
   } = {}
 ) {
   const calls: string[] = []
@@ -34,6 +36,13 @@ function setup(
     if (file !== 'xcrun') return { code: 1, stdout: Buffer.alloc(0), stderr: 'inattendu' }
     if (options.listFails) return { code: 1, stdout: Buffer.alloc(0), stderr: options.listFails }
     if (args[2] === 'runtimes') return ok(JSON.stringify({ runtimes: options.runtimes ?? [] }))
+    if (options.neverReady && args[1] === 'boot') {
+      for (const list of Object.values(options.devices ?? {}))
+        for (const d of list) if (d.udid === args[2]) d.state = 'Booted'
+      return ok()
+    }
+    if (options.neverReady && args[1] === 'bootstatus')
+      return { code: 1, stdout: Buffer.alloc(0), stderr: 'Waiting on device' }
     const devices = Object.fromEntries(
       Object.entries(options.devices ?? {}).map(([runtime, list]) => [
         `com.apple.CoreSimulator.SimRuntime.${runtime}`,
@@ -61,7 +70,8 @@ function setup(
     home: '/Users/u',
     env: { BOBINE_XCODE_SEARCH: '/apps' },
     exists: (path) => path !== '/supprime/Contents/Developer',
-    platform: options.platform ?? 'darwin'
+    platform: options.platform ?? 'darwin',
+    roundMs: 10
   })
   return { boot, manager, calls }
 }
@@ -131,6 +141,26 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
   it('Xcode choisi puis supprimé : comme absent', async () => {
     const { boot } = setup({ developer: '/supprime/Contents/Developer' })
     expect((await boot.catalog('c1')).tools).toBe('no-xcode')
+  })
+
+  it('simulateur éteint ailleurs pendant le démarrage : échec, et une nouvelle demande relance (revue 324-1b, b2)', async () => {
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro'
+    }
+    const devices = { 'iOS-26-5': [pro] }
+    const { boot, calls } = setup({ devices, neverReady: true })
+    const first = await boot.start('c1', 'PRO', 'agent')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl bootstatus PRO'))
+    // Fermé dans Xcode (ou `simctl shutdown` ailleurs) : il repasse « Shutdown ».
+    pro.state = 'Shutdown'
+    expect(await boot.queue.wait('PRO', 5000)).toBe('failed')
+    expect((await first?.done)?.outcome).toBe('failed')
+    expect(boot.view('c1')?.reason?.key).toBe('deviceStart.reason.closed')
+    const boots = () => calls.filter((c) => c === 'xcrun simctl boot PRO').length
+    expect(boots()).toBe(1)
+    await boot.start('c1', 'PRO', 'panel')
+    await vi.waitFor(() => expect(boots()).toBe(2))
   })
 
   it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {

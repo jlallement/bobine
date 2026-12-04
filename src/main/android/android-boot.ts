@@ -13,6 +13,7 @@ import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@sha
 import {
   asFailure,
   BootFailure,
+  closedBeforeReady,
   DeviceBootQueue,
   lastUsefulLine,
   type BootResult
@@ -24,6 +25,11 @@ import { emulatorFailure } from './emulator-failure'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
+/**
+ * Émulateur lancé hors de Bobine, absent d'`adb devices` depuis ce délai : fermé ailleurs, le
+ * démarrage échoue (revue 324-1b, b2). Assez long pour qu'un `offline` passager ne compte pas.
+ */
+const VANISH_MS = 10_000
 /** Émulateur arrêté qui ignore SIGTERM : SIGKILL au bout de ce délai. */
 const KILL_AFTER_MS = 5000
 
@@ -44,6 +50,8 @@ export interface AndroidBootOptions {
   studio?: string
   timeoutMs?: number
   pollMs?: number
+  /** Délai avant de tenir pour fermé un émulateur lancé ailleurs (essais : court). */
+  vanishMs?: number
 }
 
 export class AndroidBoot {
@@ -82,8 +90,7 @@ export class AndroidBoot {
           name: names.get(avd) ?? avd,
           group: '',
           running: running.some((d) => d.name === avd && d.state === 'device'),
-          kind: 'phone' as const,
-          plugged: true
+          kind: 'phone' as const
         }))
         .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })),
       // Téléphones branchés (et émulateurs d'un AVD inconnu) : seulement dans « Démarrés ».
@@ -94,7 +101,9 @@ export class AndroidBoot {
           name: d.name,
           group: '',
           running: true,
-          kind: 'phone' as const
+          kind: 'phone' as const,
+          // Une série hors `emulator-*` est un téléphone branché : ni démarré ni arrêté par Bobine.
+          ...(d.serial.startsWith('emulator-') ? {} : { plugged: true })
         }))
     ]
     const preferred = [manager.wantedOf(conversationId), this.lastStarted, avds[0]].find(
@@ -129,7 +138,7 @@ export class AndroidBoot {
       names.get(avd) ?? avd,
       { conversationId, origin },
       async (signal) => {
-        const ready = await this.boot(avd, signal, (launched) => (child = launched))
+        const ready = await this.boot(avd, names.get(avd) ?? avd, signal, (l) => (child = l))
         for (const id of this.requestersOf(avd, conversationId)) manager.select(id, ready)
       },
       {
@@ -187,6 +196,7 @@ export class AndroidBoot {
   /** Lance l'émulateur s'il ne tourne pas, puis attend qu'il soit prêt ; rend sa série. */
   private async boot(
     avd: string,
+    name: string,
     signal: AbortSignal,
     launched: (child: ChildProcess) => void
   ): Promise<string> {
@@ -208,10 +218,20 @@ export class AndroidBoot {
       })
       exited.catch(() => {})
     }
+    // Lancé ailleurs : sa série est suivie ; disparue d'`adb devices` trop longtemps, il a été fermé
+    // (son nom n'est lu que pour un émulateur prêt). Lancé ici : sa sortie le dit (`exited`).
+    let lastSeen = Date.now()
     while (!signal.aborted) {
-      const device = (await manager.adb.devices()).find((d) => d.name === avd)
+      const devices = await manager.adb.devices()
+      const device = devices.find((d) => d.name === avd)
       if (device?.state === 'device' && (await manager.adb.booted(device.serial))) {
         return device.serial
+      }
+      if (already && !exited) {
+        if (device || devices.some((d) => d.serial === already.serial)) lastSeen = Date.now()
+        else if (Date.now() - lastSeen >= (this.options.vanishMs ?? VANISH_MS)) {
+          throw closedBeforeReady(name, 'it was closed before it finished booting.')
+        }
       }
       await Promise.race([
         delay(this.options.pollMs ?? POLL_MS, { unref: true }),
