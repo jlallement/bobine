@@ -63,12 +63,12 @@ export async function gitIrritantsSuite(scheme) {
           'model-chip': reason,
           'agent-menu': L('handover.error.busy')
         }
-        const chips = await ui.ev(`['mode-chip', 'model-chip', 'agent-menu'].map((id) => {
-          const el = document.querySelector('[data-testid="' + id + '"]')
-          return el && { id, disabled: el.disabled, aria: el.getAttribute('aria-disabled'), why: el.getAttribute('aria-description'), data: el.dataset.reason }
-        }).filter(Boolean)`)
+        const chips = await ui.ev(`['mode-chip', 'model-chip', 'agent-menu'].flatMap((id) =>
+          // Saisie et onglet Session (mêmes puces) : toutes disent pourquoi.
+          [...document.querySelectorAll('[data-testid="' + id + '"]')].map((el) => ({ id, disabled: el.disabled, aria: el.getAttribute('aria-disabled'), why: el.getAttribute('aria-description'), data: el.dataset.reason }))
+        )`)
         check(
-          chips.length === 3 &&
+          chips.length >= 3 &&
             chips.every(
               (c) =>
                 !c.disabled && c.aria === 'true' && c.why === want[c.id] && c.data === want[c.id]
