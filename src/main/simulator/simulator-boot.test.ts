@@ -1,0 +1,219 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Run } from './run'
+import { SimulatorManager } from './simulator-manager'
+import { SimulatorBoot } from './simulator-boot'
+import { MACOS_FEATURES } from '../test-platform'
+
+const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
+
+const RUNTIME = (name: string, platform = 'iOS') => ({
+  identifier: `com.apple.CoreSimulator.SimRuntime.${name.replace(/[ .]/g, '-')}`,
+  platform,
+  name,
+  isAvailable: true
+})
+
+/**
+ * Faux `xcode-select` et `xcrun` : `developer` vide = rien de choisi ; `devices` par runtime ;
+ * `listFails` : `simctl list` en erreur (licence, CoreSimulator…). Chaque appel est noté.
+ */
+function setup(
+  options: {
+    developer?: string
+    devices?: Record<string, { udid: string; name: string; state?: string; type?: string }[]>
+    runtimes?: ReturnType<typeof RUNTIME>[]
+    listFails?: string
+    platform?: NodeJS.Platform
+    /** `simctl bootstatus` ne dit jamais prêt ; `simctl boot` passe l'appareil à « Booted ». */
+    neverReady?: boolean
+    /** Nombre de prochains `simctl list devices` en erreur (CoreSimulatorService passager). */
+    listErrors?: number
+  } = {}
+) {
+  const calls: string[] = []
+  const run: Run = async (file, args) => {
+    calls.push([file, ...args].join(' '))
+    if (file === 'xcode-select')
+      return ok(`${options.developer ?? '/X/Xcode.app/Contents/Developer'}\n`)
+    if (file !== 'xcrun') return { code: 1, stdout: Buffer.alloc(0), stderr: 'inattendu' }
+    if (options.listFails) return { code: 1, stdout: Buffer.alloc(0), stderr: options.listFails }
+    if (args[2] === 'runtimes') return ok(JSON.stringify({ runtimes: options.runtimes ?? [] }))
+    if (args[1] === 'list' && options.listErrors) {
+      options.listErrors--
+      const stderr = 'CoreSimulatorService connection became invalid.'
+      return { code: 1, stdout: Buffer.alloc(0), stderr }
+    }
+    if (options.neverReady && args[1] === 'boot') {
+      for (const list of Object.values(options.devices ?? {}))
+        for (const d of list) if (d.udid === args[2]) d.state = 'Booted'
+      return ok()
+    }
+    if (options.neverReady && args[1] === 'bootstatus')
+      return { code: 1, stdout: Buffer.alloc(0), stderr: 'Waiting on device' }
+    const devices = Object.fromEntries(
+      Object.entries(options.devices ?? {}).map(([runtime, list]) => [
+        `com.apple.CoreSimulator.SimRuntime.${runtime}`,
+        list.map((d) => ({
+          udid: d.udid,
+          name: d.name,
+          state: d.state ?? 'Shutdown',
+          isAvailable: true,
+          ...(d.type ? { deviceTypeIdentifier: d.type } : {})
+        }))
+      ])
+    )
+    return ok(JSON.stringify({ devices }))
+  }
+  const manager = new SimulatorManager({
+    run,
+    axeBinary: undefined,
+    resize: (_j, width, height) => ({ data: '', width, height, sourceWidth: 1, sourceHeight: 1 }),
+    emitState: () => {}
+  })
+  const boot = new SimulatorBoot({
+    manager,
+    run,
+    xcrun: 'xcrun',
+    home: '/Users/u',
+    env: { BOBINE_XCODE_SEARCH: '/apps' },
+    exists: (path) => path !== '/supprime/Contents/Developer',
+    platform: options.platform ?? 'darwin',
+    roundMs: 10
+  })
+  return { boot, manager, calls }
+}
+
+/** Dans l'ordre de `simctl` (celui d'Xcode, d'Apple), qui n'est pas l'ordre alphabétique. */
+const DEVICES = {
+  'iOS-18-6': [{ udid: 'OLD', name: 'iPhone 16' }],
+  'iOS-26-5': [
+    { udid: 'P17', name: 'iPhone 17' },
+    { udid: 'PRO', name: 'iPhone 17 Pro' },
+    { udid: 'MAX', name: 'iPhone 17 Pro Max' },
+    { udid: 'AIR', name: 'iPhone Air' },
+    { udid: 'E16', name: 'iPhone 16e' },
+    {
+      udid: 'PAD',
+      name: 'iPad Pro 13-inch (M5)',
+      type: 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro'
+    }
+  ],
+  'watchOS-12-0': [{ udid: 'WATCH', name: 'Apple Watch' }]
+}
+
+describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fiche 324)', () => {
+  it('catalogue : iOS seulement, plus récent d’abord, dans l’ordre d’Xcode ; premier iPhone proposé (décision du 2026-12-04)', async () => {
+    const { boot } = setup({ devices: DEVICES })
+    const catalog = await boot.catalog('c1')
+    expect(catalog.tools).toBe('ok')
+    expect(catalog.devices.map((d) => [d.name, d.group, d.kind])).toEqual([
+      ['iPhone 17', 'iOS 26.5', 'phone'],
+      ['iPhone 17 Pro', 'iOS 26.5', 'phone'],
+      ['iPhone 17 Pro Max', 'iOS 26.5', 'phone'],
+      ['iPhone Air', 'iOS 26.5', 'phone'],
+      ['iPhone 16e', 'iOS 26.5', 'phone'],
+      ['iPad Pro 13-inch (M5)', 'iOS 26.5', 'tablet'],
+      ['iPhone 16', 'iOS 18.6', 'phone']
+    ])
+    expect(catalog.preferred).toBe('P17')
+  })
+
+  it('premier iPhone d’Xcode proposé, même quand un iPad le précède ou qu’un autre est démarré', async () => {
+    const { boot } = setup({
+      devices: {
+        'iOS-26-5': [
+          { udid: 'PAD', name: 'iPad Air', type: 'com.apple.CoreSimulator.SimDeviceType.iPad-Air' },
+          { udid: 'PRO', name: 'iPhone 17 Pro' },
+          { udid: 'E16', name: 'iPhone 16e', state: 'Booted' }
+        ]
+      }
+    })
+    const catalog = await boot.catalog('c1')
+    expect(catalog.devices.map((d) => d.id)).toEqual(['PAD', 'PRO', 'E16'])
+    expect(catalog.preferred).toBe('PRO')
+  })
+
+  it('proposé d’office : l’appareil de la conversation, sinon le dernier démarré depuis le panneau', async () => {
+    const { boot, manager } = setup({ devices: DEVICES })
+    await boot.start('c2', 'OLD', 'panel')
+    expect((await boot.catalog('c1')).preferred).toBe('OLD')
+    manager.select('c1', 'PRO')
+    expect((await boot.catalog('c1')).preferred).toBe('PRO')
+  })
+
+  it('plateforme iOS absente, ou présente sans simulateur', async () => {
+    expect((await setup({ devices: {}, runtimes: [] }).boot.catalog('c1')).tools).toBe(
+      'no-ios-platform'
+    )
+    expect(
+      (await setup({ devices: {}, runtimes: [RUNTIME('iOS 26.5')] }).boot.catalog('c1')).tools
+    ).toBe('no-simulator')
+  })
+
+  it('`simctl list` en erreur : état « error » avec la dernière ligne et la sortie', async () => {
+    const { boot } = setup({ listFails: 'xcrun: error: unable to find utility "simctl"\nfin' })
+    expect(await boot.catalog('c1')).toMatchObject({
+      tools: 'error',
+      said: expect.stringContaining('fin')
+    })
+  })
+
+  it('Xcode pas choisi : catalogue sans `xcrun`, panneau refusé, état sans `xcrun` (C16)', async () => {
+    const { boot, manager, calls } = setup({ developer: '/Library/Developer/CommandLineTools' })
+    expect((await boot.catalog('c1')).tools).toBe('no-xcode')
+    expect(await boot.start('c1', 'P17', 'panel')).toBeUndefined()
+    const state = await manager.state('c1')
+    expect(state.device).toBeNull()
+    expect(calls.filter((c) => c.startsWith('xcrun'))).toEqual([])
+  })
+
+  it('Xcode choisi puis supprimé : comme absent', async () => {
+    const { boot } = setup({ developer: '/supprime/Contents/Developer' })
+    expect((await boot.catalog('c1')).tools).toBe('no-xcode')
+  })
+
+  it('simulateur éteint ailleurs pendant le démarrage : échec, et une nouvelle demande relance (revue 324-1b, b2)', async () => {
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro'
+    }
+    const devices = { 'iOS-26-5': [pro] }
+    const { boot, calls } = setup({ devices, neverReady: true })
+    const first = await boot.start('c1', 'PRO', 'agent')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl bootstatus PRO'))
+    // Fermé dans Xcode (ou `simctl shutdown` ailleurs) : il repasse « Shutdown ».
+    pro.state = 'Shutdown'
+    expect(await boot.queue.wait('PRO', 5000)).toBe('failed')
+    expect((await first?.done)?.outcome).toBe('failed')
+    expect(boot.view('c1')?.reason?.key).toBe('deviceStart.reason.closed')
+    const boots = () => calls.filter((c) => c === 'xcrun simctl boot PRO').length
+    expect(boots()).toBe(1)
+    await boot.start('c1', 'PRO', 'panel')
+    await vi.waitFor(() => expect(boots()).toBe(2))
+  })
+
+  it('`simctl list` en erreur une fois pendant le démarrage : le démarrage continue (revue 324-inc2, M2)', async () => {
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro'
+    }
+    const options = { devices: { 'iOS-26-5': [pro] }, neverReady: true, listErrors: 0 }
+    const { boot, calls } = setup(options)
+    await boot.start('c1', 'PRO', 'agent')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl bootstatus PRO'))
+    options.listErrors = 1
+    const lists = () => calls.filter((c) => c === 'xcrun simctl list devices available -j').length
+    const before = lists()
+    // L'erreur est rendue, puis une relecture réussie : l'appareil démarre toujours.
+    await vi.waitFor(() => expect(lists()).toBeGreaterThanOrEqual(before + 2), { timeout: 5000 })
+    expect(boot.view('c1')?.status).toBe('booting')
+    options.neverReady = false
+    expect(await boot.queue.wait('PRO', 5000)).toBe('ready')
+  })
+
+  it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {
+    const { boot, calls } = setup({ platform: 'linux' })
+    expect(await boot.toolsReady()).toBe(false)
+    expect(calls).toEqual([])
+  })
+})

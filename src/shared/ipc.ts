@@ -42,6 +42,7 @@ import { DOCUMENTS_CHANNELS, type DocumentsIpcContract } from './documents-ipc'
 import { OFFICE_SKILLS_CHANNELS, type OfficeSkillsIpcContract } from './office-skills-ipc'
 import { QUICK_CHANNELS, type QuickIpcContract } from './quick-ipc'
 import { BROWSER_CHANNELS, type BrowserIpcContract } from './browser-ipc'
+import { DEVICE_BOOT_CHANNELS, type DeviceBootIpcContract } from './device-boot-ipc'
 import type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
@@ -137,6 +138,7 @@ export interface IpcInvokeContract
     OfficeSkillsIpcContract,
     QuickIpcContract,
     BrowserIpcContract,
+    DeviceBootIpcContract,
     FilesIpcContract {
   'app:getInfo': { args: []; result: AppInfo }
   /** Polices installées (fiche 136), lues une fois par le main. */
@@ -1130,6 +1132,7 @@ export const IPC_CHANNELS = [
   ...OFFICE_SKILLS_CHANNELS,
   ...QUICK_CHANNELS,
   ...BROWSER_CHANNELS,
+  ...DEVICE_BOOT_CHANNELS,
   ...APP_MENU_CHANNELS,
   ...USAGE_CHANNELS,
   ...FILES_CHANNELS

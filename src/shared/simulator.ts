@@ -1,6 +1,7 @@
 /**
  * Simulateur iOS (fiche 008) : ce que l'UI affiche de l'appareil d'une conversation.
  */
+import type { DeviceBoot } from './device-boot'
 
 export interface SimDevice {
   udid: string
@@ -17,6 +18,8 @@ export interface SimDevice {
 export interface SimulatorState {
   conversationId: string
   device: SimDevice | null
+  /** Démarrage en cours, trop long ou raté qui concerne la conversation (fiche 324). */
+  boot?: DeviceBoot
   /** Taille de l'écran en points (coordonnées des touchers), si connue. */
   screen: { width: number; height: number } | null
   /** AXe utilisable (présent, version suffisante) : touchers, glisser, saisie, lecture, vidéo. */

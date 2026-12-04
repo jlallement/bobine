@@ -1,3 +1,4 @@
+import { deviceBootApi, openDeviceTool } from './device-boot-api'
 import type { AppAlert, AppAlertKind } from '@shared/app-alerts'
 import type { UpdateView } from '@shared/update-check'
 import type { HintId, TipAction, TipId, TipsView } from '@shared/tips'
@@ -840,8 +841,11 @@ export function createApi(
       onAnnotate: (listener: (event: IpcEventContract['browser:annotate']) => void) =>
         subscribe('browser:annotate', listener)
     },
+    /** Ouvre Xcode, Android Studio ou leur page (fiche 324). */
+    deviceTools: { open: openDeviceTool(invoke) },
     /** Simulateur iOS de la conversation (fiche 008). */
     simulator: {
+      ...deviceBootApi(invoke, 'simulator'),
       getState: (id: string) => invoke('simulator:getState', id),
       screenshot: (id: string) => invoke('simulator:screenshot', id),
       tap: (id: string, x: number, y: number) => invoke('simulator:tap', id, x, y),
@@ -879,6 +883,7 @@ export function createApi(
     },
     /** Émulateur Android de la conversation (fiche 032). */
     android: {
+      ...deviceBootApi(invoke, 'android'),
       getState: (id: string) => invoke('android:getState', id),
       screenshot: (id: string) => invoke('android:screenshot', id),
       tap: (id: string, x: number, y: number, holdMs?: number) =>

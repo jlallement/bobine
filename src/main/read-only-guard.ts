@@ -10,6 +10,7 @@
 import { readOnlyError } from './read-only-error'
 import { ROUNDTABLE_CHANNELS, ROUNDTABLE_READ_ONLY_SAFE } from '@shared/roundtable-ipc'
 import type { IpcChannel, IpcHandlers } from '@shared/ipc'
+import { DEVICE_BOOT_CHANNELS } from '@shared/device-boot-ipc'
 import type { ConversationManager } from './conversations/manager'
 
 /** Permis en lecture seule : rien n'y change le profil. */
@@ -209,6 +210,9 @@ export const READ_ONLY_SAFE = [
   'android:key',
   'android:startStream',
   'android:stopStream',
+  // Démarrer, arrêter, choisir un appareil, ouvrir Xcode ou Android Studio (fiche 324) : rien
+  // n'est écrit dans le profil.
+  ...DEVICE_BOOT_CHANNELS,
   'terminal:list',
   'terminal:create',
   'terminal:write',

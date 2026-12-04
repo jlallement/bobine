@@ -14,6 +14,7 @@ import { parseAttachments, type ScreenCaptureResult, type WorkspaceFile } from '
 import { exclusionsFor } from './agent-config/exclusions'
 import { worktreeSetupHandlers, type WorktreeSetupControl } from './changes/worktree-setup-ipc'
 import { deviceHandlers, type AndroidController, type SimulatorController } from './device-ipc'
+import { openDeviceTarget } from './device-open'
 import type { AttentionDetails, AttentionState, NotificationStatus } from '@shared/attention'
 import type { GitStatus } from '@shared/git'
 import type { UserCommand } from '@shared/user-commands'
@@ -464,7 +465,7 @@ export function createHandlers(
     ...childHandlers(deps.children),
     ...reviewHandlers(deps.children?.reviews),
     ...worktreeHandlers(deps.worktree),
-    ...deviceHandlers(deps.simulator, deps.android),
+    ...deviceHandlers(deps.simulator, deps.android, openDeviceTarget),
     ...childrenMergeHandlers(deps.childrenMerge),
     ...asideHandlers(
       deps.asides &&

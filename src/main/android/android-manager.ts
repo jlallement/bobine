@@ -5,6 +5,7 @@
  */
 import type { ChildProcess } from 'node:child_process'
 import type { AndroidDevice, AndroidState } from '@shared/android'
+import type { DeviceBoot } from '@shared/device-boot'
 import { H264Splitter, type H264Frame } from './h264'
 import type { EncodeBgra, ResizeJpeg } from '../simulator/simulator-manager'
 import type { FilmFrame } from '../filmstrip/sheet'
@@ -53,6 +54,8 @@ export class AndroidManager {
   readonly adb: Adb
   private readonly options: AndroidManagerOptions
   private readonly selected = new Map<string, string>()
+  private readonly wanted = new Map<string, string>()
+  private bootView: ((conversationId: string) => DeviceBoot | undefined) | undefined
   private readonly displays = new Map<string, Display>()
   /** Dernière orientation vue par appareil, pour signaler un changement à l'onglet. */
   private readonly orientations = new Map<string, string>()
@@ -89,6 +92,20 @@ export class AndroidManager {
   select(conversationId: string, serial: string): void {
     this.selected.set(conversationId, serial)
     this.refs.delete(conversationId)
+  }
+
+  /** AVD voulu par la conversation (fiche 324) : proposé d'office, il survit à sa série. */
+  want(conversationId: string, avd: string): void {
+    this.wanted.set(conversationId, avd)
+  }
+
+  wantedOf(conversationId: string): string | undefined {
+    return this.wanted.get(conversationId)
+  }
+
+  /** Démarrages depuis le panneau (fiche 324) : leur état entre dans `state()`. */
+  attachBoots(view: (conversationId: string) => DeviceBoot | undefined): void {
+    this.bootView = view
   }
 
   /** Taille de l'écran en dp, orientation comprise (coordonnées de l'agent). */
@@ -183,10 +200,14 @@ export class AndroidManager {
     const device = await this.device(conversationId).catch(() => null)
     const current =
       device?.state === 'device' ? await this.current(device.serial).catch(() => null) : null
-    if (!current) return { conversationId, device, screen: null, sdk: true }
+    const boot = this.bootView?.(conversationId)
+    const avd = this.wanted.get(conversationId)
+    const extra = { ...(boot ? { boot } : {}), ...(avd ? { avd } : {}) }
+    if (!current) return { conversationId, device, screen: null, sdk: true, ...extra }
     return {
       conversationId,
       device,
+      ...extra,
       screen: this.dp(current),
       rotation: current.rotation,
       cornerRadius: Math.round(current.cornerRadius / current.ratio),

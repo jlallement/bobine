@@ -864,6 +864,30 @@ export const SUITES = [
     ]
   },
   {
+    // Démarrer un simulateur ou un émulateur depuis le panneau (fiche 324) : iOS sous macOS
+    // seulement (capacité `simulator`, sauté ailleurs dans la suite), Android partout.
+    name: 'demarrer-appareil',
+    file: 'demarrer-appareil.mjs',
+    run: 'demarrerAppareilSuite',
+    themes: BOTH,
+    sources: [
+      'src/main/device-ipc.ts',
+      'src/main/device-boot-queue.ts',
+      'src/main/device-open.ts',
+      'src/main/simulator/simulator-boot.ts',
+      'src/main/simulator/xcode-presence.ts',
+      'src/main/android/android-boot.ts',
+      'src/shared/device-boot.ts',
+      'src/shared/device-boot-ipc.ts',
+      `${C}panel/DeviceStarter.tsx`,
+      `${C}panel/DevicePicker.tsx`,
+      `${R}device-starter.ts`,
+      `${R}device-starter.css`,
+      `${C}panel/SimulatorTab.tsx`,
+      `${C}panel/AndroidTab.tsx`
+    ]
+  },
+  {
     name: 'android',
     file: 'android.mjs',
     run: 'androidSuite',

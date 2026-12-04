@@ -2785,6 +2785,29 @@
     },
     "unknown": "No “{{name}}” server running for this folder"
   },
+  "deviceStart": {
+    "noSimulator": "No simulator running",
+    "noAndroid": "No Android device ready",
+    "agentCanToo": "The agent can also start one when it needs it.",
+    "agentCanIt": "The agent can also start it when it needs it.",
+    "stopped": "“{{name}}” is stopped",
+    "start": "Start",
+    "pickSimulator": "Simulator to start:",
+    "pickAndroid": "Android device to start:",
+    "booting": "Starting “{{name}}”…",
+    "agentBooting": "The agent is starting “{{name}}”…",
+    "elsewhere": "“{{name}}” is starting",
+    "slow": "A first start can take several minutes.",
+    "stop": "Stop",
+    "announce": {
+      "booting": "Starting “{{name}}”",
+      "ready": "“{{name}}” is ready",
+      "stopped": "“{{name}}” stopped"
+    },
+    "reason": {
+      "closed": "“{{name}}” was closed before it was ready."
+    }
+  },
   "simulator": {
     "shutdown": "“{{name}}” is shut down. The agent can start it (ios_boot).",
     "none": "No simulator running. The agent can start one, or open one in Xcode.",

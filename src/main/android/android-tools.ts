@@ -12,6 +12,8 @@ import { waitAtMost } from '../jobs/command-job'
 import type { Run } from '../simulator/run'
 import { KEYS } from './adb'
 import type { AndroidManager } from './android-manager'
+import type { AndroidBoot } from './android-boot'
+import { withinBudget } from '../device-boot-queue'
 import {
   findAndroidProjects,
   gradleCommand,
@@ -50,6 +52,8 @@ export interface AndroidToolsOptions {
   budgetMs?: number
   /** Images de la planche contact (fiche 076) ; sans lui, pas de `android_filmstrip`. */
   imageCodec?: ImageCodec
+  /** File des démarrages partagée avec le panneau (fiche 324) ; sans elle, lancement direct. */
+  boot?: AndroidBoot
 }
 
 export function androidToolsModule(options: AndroidToolsOptions): AppToolModule {
@@ -170,6 +174,7 @@ function createTools(
       { avd: { type: 'string' } },
       async (args) => {
         const wanted = typeof args['avd'] === 'string' ? args['avd'] : ''
+        const until = Date.now() + budget
         const running = (await manager.adb.devices()).find(
           (d) => d.name === wanted || d.serial === wanted
         )
@@ -181,9 +186,27 @@ function createTools(
               true
             )
           }
-          manager.adb.startEmulator(wanted)
+          if (options.boot) {
+            // Par la file du panneau (fiche 324) : un seul lancement ; l'échec est dit, lu dans la
+            // fin rendue à ce demandeur (jamais effacé : le panneau le montre encore).
+            const started = await options.boot.start(id, wanted, 'agent', avds)
+            const result = started
+              ? await withinBudget(started.done, Math.max(0, until - Date.now()))
+              : 'pending'
+            if (result === 'pending') {
+              return textResult(
+                `"${wanted}" is still booting. Call android_boot again to keep waiting.`
+              )
+            }
+            if (result.outcome === 'failed') {
+              const said = result.failure?.message ?? 'emulator exited'
+              return textResult(`"${wanted}" did not start: ${said}`, true)
+            }
+            if (result.outcome === 'stopped') {
+              return textResult(`"${wanted}" was stopped before it finished booting.`)
+            }
+          } else manager.adb.startEmulator(wanted)
         }
-        const until = Date.now() + budget
         while (Date.now() < until) {
           const device = (await manager.adb.devices()).find(
             (d) => d.name === wanted || d.serial === wanted

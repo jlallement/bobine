@@ -16,7 +16,14 @@ export interface RunResult {
 export type Run = (
   file: string,
   args: string[],
-  options?: { timeoutMs?: number; input?: string | Buffer; cwd?: string; env?: NodeJS.ProcessEnv }
+  options?: {
+    timeoutMs?: number
+    input?: string | Buffer
+    cwd?: string
+    env?: NodeJS.ProcessEnv
+    /** Arrête la commande (démarrage d'un appareil arrêté par l'utilisateur, fiche 324). */
+    signal?: AbortSignal
+  }
 ) => Promise<RunResult>
 
 /** Exécution réelle ; ne lève jamais : le code de sortie et la sortie d'erreur sont rendus. */
@@ -46,7 +53,8 @@ export const runCommand: Run = (file, args, options = {}) =>
         ...(windows ? { windowsHide: true } : {}),
         ...(plan.verbatim ? { windowsVerbatimArguments: true } : {}),
         ...(options.cwd ? { cwd: options.cwd } : {}),
-        ...(options.env ? { env: options.env } : {})
+        ...(options.env ? { env: options.env } : {}),
+        ...(options.signal ? { signal: options.signal } : {})
       },
       (error, stdout, stderr) => {
         const code =

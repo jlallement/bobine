@@ -34,7 +34,13 @@ export const SHELL_VARIABLES = [
   'HTTPS_PROXY',
   'HTTP_PROXY',
   'NO_PROXY',
-  'NODE_EXTRA_CA_CERTS'
+  'NODE_EXTRA_CA_CERTS',
+  // SDK Android et appareils virtuels (fiche 324) : posés dans le profil du shell, invisibles pour
+  // une app lancée depuis le Dock. Passés aussi aux agents : utiles à leurs propres outils Android.
+  'ANDROID_HOME',
+  'ANDROID_SDK_ROOT',
+  'ANDROID_AVD_HOME',
+  'ANDROID_USER_HOME'
 ] as const
 export type ShellVariable = (typeof SHELL_VARIABLES)[number]
 

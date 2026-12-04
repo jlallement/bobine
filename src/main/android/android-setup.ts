@@ -3,6 +3,8 @@
  * pour l'agent quand le SDK est sur la machine, et ce que l'interface lui demande par IPC (avec ou
  * sans SDK).
  */
+import { join } from 'node:path'
+import { app } from 'electron'
 import { t } from 'i18next'
 import type { CommandMemory } from '../approvals'
 import type { ImageCodec } from '../filmstrip/sheet'
@@ -14,6 +16,8 @@ import { AndroidManager } from './android-manager'
 import { androidToolsModule } from './android-tools'
 import { GradleBuilds } from './gradle'
 import type { AndroidSdk } from './sdk'
+import type { DeviceBootController } from '../device-ipc'
+import { AndroidBoot, androidStudioPath } from './android-boot'
 
 export interface AndroidSetupOptions {
   /** SDK de la machine ; absent : pas d'émulateur, l'onglet le dit. */
@@ -28,13 +32,18 @@ export interface AndroidSetupOptions {
 
 export interface AndroidSetup {
   manager?: AndroidManager
+  boot?: AndroidBoot
   tools?: AppToolModule
   controller: AndroidController
 }
 
 export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
   const { sdk } = options
-  if (!sdk) return { controller: androidController(undefined, options.send) }
+  if (!sdk) {
+    return {
+      controller: { ...androidController(undefined, options.send), boot: androidBootController() }
+    }
+  }
   const manager = new AndroidManager({
     run: runCommand,
     adb: sdk.adb,
@@ -43,9 +52,16 @@ export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
     encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('android:state', state)
   })
+  const studio = androidStudioPath()
+  // Journal de l'émulateur sous les données de l'app (propres au compte ; jamais `/tmp`, partagé
+  // sous Linux, revue 324-1).
+  const logDir = join(app.getPath('userData'), 'emulator')
+  const boot = new AndroidBoot({ manager, run: runCommand, logDir, ...(studio ? { studio } : {}) })
   return {
     manager,
+    boot,
     tools: androidToolsModule({
+      boot,
       manager,
       builds: new GradleBuilds(sdk),
       sdk,
@@ -53,7 +69,33 @@ export function setupAndroid(options: AndroidSetupOptions): AndroidSetup {
       always: options.always,
       imageCodec: options.imageCodec
     }),
-    controller: androidController(manager, options.send)
+    controller: { ...androidController(manager, options.send), boot: androidBootController(boot) }
+  }
+}
+
+/**
+ * Démarrage depuis le panneau (fiche 324). Sans SDK : le catalogue le dit (`no-sdk`, avec Android
+ * Studio s'il est là), le reste est refusé.
+ */
+export function androidBootController(boot?: AndroidBoot): DeviceBootController {
+  if (!boot) {
+    const canOpenIde = !!androidStudioPath()
+    return {
+      catalog: async () => ({ tools: 'no-sdk', devices: [], canOpenIde }),
+      boot: async () => false,
+      stopBoot: async () => false,
+      waitMore: () => {},
+      select: async () => false,
+      shutdown: async () => false
+    }
+  }
+  return {
+    catalog: (id) => boot.catalog(id),
+    boot: async (id, avd) => !!(await boot.start(id, avd, 'panel')),
+    stopBoot: (id, avd) => boot.stopBoot(id, avd),
+    waitMore: (avd) => boot.waitMore(avd),
+    select: (id, serial) => boot.select(id, serial),
+    shutdown: (id, serial) => boot.shutdown(id, serial)
   }
 }
 

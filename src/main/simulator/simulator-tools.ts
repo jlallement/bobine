@@ -10,6 +10,8 @@ import { approveCommand } from '../mcp/command-approval'
 import type { HardwareButton } from './axe'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
+import type { SimulatorBoot } from './simulator-boot'
+import { withinBudget } from '../device-boot-queue'
 import { deviceFilmstripTool } from '../filmstrip/device-tool'
 import type { ImageCodec } from '../filmstrip/sheet'
 import {
@@ -41,6 +43,8 @@ export interface SimulatorToolsOptions {
   budgetMs?: number
   /** Images de la planche contact (fiche 075) ; sans lui, pas de `ios_filmstrip`. */
   imageCodec?: ImageCodec
+  /** File des démarrages partagée avec le panneau (fiche 324) ; sans elle, démarrage direct. */
+  boot?: SimulatorBoot
 }
 
 export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolModule {
@@ -60,6 +64,36 @@ export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolMod
     followsWorkspace: appleProjectAppears,
     tools: (context) => createTools(context, options, approved)
   }
+}
+
+/**
+ * `ios_boot` par la file du panneau (fiche 324) : mêmes réponses qu'avant. L'échec est lu dans la
+ * fin rendue à ce demandeur, jamais effacé : le panneau le montre encore (revue 324-1).
+ */
+async function bootThroughQueue(
+  boot: SimulatorBoot,
+  conversationId: string,
+  udid: string,
+  budget: number
+): Promise<'ready' | 'pending' | 'stopped'> {
+  const started = await boot.start(conversationId, udid, 'agent')
+  if (!started) return 'pending'
+  const result = await withinBudget(started.done, budget)
+  if (result === 'pending') return 'pending'
+  if (result.outcome === 'failed') throw new Error(result.failure?.message ?? 'simctl boot failed')
+  return result.outcome
+}
+
+/** `ios_boot` sans file (essais du module seul). */
+async function bootDirectly(
+  manager: SimulatorManager,
+  conversationId: string,
+  device: { udid: string; state: string },
+  budget: number
+): Promise<'ready' | 'pending'> {
+  manager.select(conversationId, device.udid)
+  if (device.state !== 'Booted') await manager.simctl.boot(device.udid)
+  return (await manager.simctl.waitBooted(device.udid, budget)) ? 'ready' : 'pending'
 }
 
 function createTools(
@@ -194,14 +228,17 @@ function createTools(
           devices.find((d) => d.name.toLowerCase() === wanted.toLowerCase()) ??
           (!wanted ? devices.find((d) => d.state === 'Booted') : undefined)
         if (!device) return textResult(`Unknown simulator "${wanted}" (see ios_devices).`, true)
-        manager.select(id, device.udid)
-        if (device.state !== 'Booted') await manager.simctl.boot(device.udid)
-        const ready = await manager.simctl.waitBooted(device.udid, budget)
+        const outcome = options.boot
+          ? await bootThroughQueue(options.boot, id, device.udid, budget)
+          : await bootDirectly(manager, id, device, budget)
         manager.changed(id)
+        // `stopped` : arrêté par l'utilisateur depuis le panneau pendant l'attente (fiche 324).
         return textResult(
-          ready
+          outcome === 'ready'
             ? `"${device.name}" (${device.runtime}) is booted and used for this conversation.`
-            : `"${device.name}" is still booting. Call ios_boot again to keep waiting.`
+            : outcome === 'stopped'
+              ? `"${device.name}" was stopped before it finished booting.`
+              : `"${device.name}" is still booting. Call ios_boot again to keep waiting.`
         )
       },
       ['device']
