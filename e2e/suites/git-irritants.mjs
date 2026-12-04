@@ -63,23 +63,47 @@ export async function gitIrritantsSuite(scheme) {
             })
           }
         }
+        /**
+         * Le refus (et « Committer d'abord ») sous les yeux : un changement de taille peut fermer le
+         * panneau ou relire la barre du worktree, qui oublie alors le refus.
+         */
+        const showRefusal = async (commit) => {
+          if (!(await ui.ev(`!!${ui.$('worktree-bar')}`))) {
+            if (!(await ui.ev(`!!${ui.$('changes-tab')}`))) await ui.click(ui.$('changes-toggle'))
+            await ui.waitFor(`!!${ui.$('changes-view-git')}`, 10000)
+            await ui.click(ui.$('changes-view-git'))
+            await ui.waitFor(`!!${ui.$('worktree-bar')}`, 10000)
+          }
+          if (!(await ui.ev(`!!${ui.$('main-dirty')}`))) {
+            await ui.waitFor(`!${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`, 10000)
+            await ui.click(ui.$('worktree-merge'))
+            await ui.waitFor(`!!${ui.$('main-dirty')}`, 10000)
+          }
+          if (commit && !(await ui.ev(`!!${ui.$('main-dirty-commit-message')}`))) {
+            await ui.click(ui.$('main-dirty-commit'))
+            await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`, 10000)
+          }
+          await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
+        }
         /** Largeurs (I2) : fenêtre à 640, 760 et 820 px, puis panneau à 340 px. */
-        const widths = async (name, target) => {
+        const widths = async (name, commit = false) => {
           for (const width of [640, 760, 820]) {
             await ui.viewport(width)
-            await ui.ev(`${target}?.scrollIntoView({ block: 'center' }), true`)
+            await showRefusal(commit)
             await ui.shot(`${name}-${width}`)
           }
           await ui.viewport()
           await ui.click(ui.$('sidebar-hide'))
+          await showRefusal(commit)
           const handle = await ui.ev(
             `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
           )
           await ui.drag(handle, { x: (await ui.ev('innerWidth')) - 340, y: handle.y })
-          await ui.ev(`${target}?.scrollIntoView({ block: 'center' }), true`)
+          await showRefusal(commit)
           await ui.shot(`${name}-p340`)
           await ui.click(`document.querySelector('[aria-label="${L('app.showSidebar')}"]')`)
           await ui.waitFor(`!!${ui.$('sidebar-hide')}`)
+          await showRefusal(commit)
         }
         await ui.ev(
           `window.api.settings.setPreferences({ childProposals: 'never', memoryEnabled: false }).then(() => true)`
@@ -306,7 +330,7 @@ export async function gitIrritantsSuite(scheme) {
         check(back === banner, `aller-retour : le bandeau dit toujours 4 (« ${back} »)`)
         await ui.click(ui.$('worktree-merge'))
         await ui.waitFor(`!!${ui.$('main-dirty')}`)
-        await widths('325-fusion-refusee', ui.$('main-dirty'))
+        await widths('325-fusion-refusee')
         // Le refus est relu au changement de taille du panneau : rouvert pour la suite.
         if (!(await ui.ev(`!!${ui.$('main-dirty')}`))) await ui.click(ui.$('worktree-merge'))
         await ui.waitFor(`!!${ui.$('main-dirty-commit')}`)
@@ -321,7 +345,7 @@ export async function gitIrritantsSuite(scheme) {
           renamed.includes('feuille-de-route.md'),
           `« Committer d’abord » : docs/plan.md montre son ancien nom (« ${renamed} »)`
         )
-        await widths('325-committer-d-abord-renommage', ui.$('main-dirty'))
+        await widths('325-committer-d-abord-renommage', true)
         if (await ui.ev(`!!${ui.$('main-dirty-commit-cancel')}`)) {
           await ui.click(ui.$('main-dirty-commit-cancel'))
           await ui.waitFor(`!${ui.$('main-dirty-commit-message')}`)

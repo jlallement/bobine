@@ -91,6 +91,23 @@ export function middleCut(dir: string, fits: (text: string) => boolean): string 
   const trailing = dir.endsWith('/')
   const parts = dir.split('/').filter(Boolean)
   const end = trailing ? '/' : ''
+  // Un chemin de fichier (fiche 325, revue B : l'ancien nom d'un renommage) : coupé entre ses
+  // dossiers d'abord, puis au milieu de son nom en dernier recours, plutôt que « … » seul. Un
+  // dossier (« …/ » final) garde la règle d'avant.
+  if (!trailing) {
+    const name = parts[parts.length - 1] ?? ''
+    if (parts.length > 1) {
+      const byFolders = middleCut(`${dir}/`, (d) => fits(d.slice(0, -1))).slice(0, -1)
+      if (fits(byFolders)) return byFolders
+    }
+    const prefix = parts.length > 1 ? '…/' : ''
+    for (let keep = name.length - 1; keep >= 4; keep--) {
+      const head = name.slice(0, Math.ceil(keep / 2))
+      const candidate = `${prefix}${head}…${name.slice(name.length - Math.floor(keep / 2))}`
+      if (fits(candidate)) return candidate
+    }
+    return parts.length > 1 ? `…/${name}` : dir
+  }
   if (parts.length < 2) return dir
   const first = parts[0] ?? ''
   const candidates: string[] = []
