@@ -72,6 +72,7 @@ function setup(
     )
     return ok(JSON.stringify({ devices }))
   }
+  const clock = options.clock
   const manager = new SimulatorManager({
     run,
     axeBinary: undefined,
@@ -87,7 +88,7 @@ function setup(
     exists: (path) => path !== '/supprime/Contents/Developer',
     platform: options.platform ?? 'darwin',
     roundMs: 10,
-    ...(options.clock ? { now: () => options.clock!.t } : {}),
+    ...(clock ? { now: () => clock.t } : {}),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
   })
   return { boot, manager, calls }
@@ -294,16 +295,12 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
 
   it('vu ailleurs : un appareil déjà démarré pour la conversation l’emporte ; celui d’une autre conversation est « ailleurs » avec son vrai début (C10, C22)', async () => {
     const clock = { t: 5 }
-    const devices = {
-      'iOS-26-5': [
-        { udid: 'P17', name: 'iPhone 17', state: 'Booted' },
-        { udid: 'PRO', name: 'iPhone 17 Pro', state: 'Booting' }
-      ]
-    }
+    const pro = { udid: 'PRO', name: 'iPhone 17 Pro', state: 'Booting' }
+    const devices = { 'iOS-26-5': [{ udid: 'P17', name: 'iPhone 17', state: 'Booted' }, pro] }
     const { manager, boot } = setup({ devices, clock, neverReady: true })
     expect((await manager.state('c1')).boot).toBeUndefined()
     // c2 démarre PRO depuis son panneau ; c1 l'a choisi : il le voit démarrer « ailleurs ».
-    devices['iOS-26-5'][1]!.state = 'Shutdown'
+    pro.state = 'Shutdown'
     await boot.start('c2', 'PRO', 'panel')
     manager.select('c1', 'PRO')
     await vi.waitFor(async () =>
