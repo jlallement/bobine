@@ -48,7 +48,14 @@ export function MainDirtyCard({
   const checkMain = window.api.worktree.commitCheckMain as
     Window['api']['worktree']['commitCheckMain'] | undefined
   const count = dirty.files.length
-  const more = count - MAX_SHOWN
+  // Fiche 325 (recette 1.4, f1) : « pourrait les écraser » ne vaut que pour les fichiers qui bloquent
+  // la fusion ; les non suivis qu'elle n'écrit pas (`untouched`, relu dans le main) sont à part :
+  // ils restent en place, mise de côté comprise.
+  const untouched = new Set(dirty.untouched ?? [])
+  const blocking = dirty.files.filter((file) => !untouched.has(file.path))
+  const kept = dirty.files.filter((file) => untouched.has(file.path))
+  const more = blocking.length - MAX_SHOWN
+  const keptMore = kept.length - MAX_SHOWN
   return (
     <div className="main-dirty" data-testid="main-dirty">
       <div className="main-dirty-title" data-testid="main-dirty-title">
@@ -61,7 +68,7 @@ export function MainDirtyCard({
           aria-label={t('worktreeCycle.mainDirty.files')}
           title={dirty.root}
         >
-          {dirty.files.slice(0, MAX_SHOWN).map((file) => (
+          {blocking.slice(0, MAX_SHOWN).map((file) => (
             <li key={file.path} data-testid="main-dirty-file">
               {/* Un renommage garde son ancien nom (fiche 325), comme la vue Git. */}
               {file.from ? `${file.from} → ${file.path}` : file.path}
@@ -75,8 +82,29 @@ export function MainDirtyCard({
         </ul>
       )}
       <div className="main-dirty-why" data-testid="main-dirty-why">
-        {t('worktreeCycle.mainDirty.why', { count, base: dirty.base })}
+        {t('worktreeCycle.mainDirty.why', { count: blocking.length, base: dirty.base })}
       </div>
+      {!committing && kept.length > 0 && (
+        <>
+          <ul
+            className="main-dirty-files"
+            aria-label={t('worktreeCycle.mainDirty.untouchedFiles')}
+            title={dirty.root}
+          >
+            {kept.slice(0, MAX_SHOWN).map((file) => (
+              <li key={file.path} data-testid="main-dirty-untouched-file">
+                {file.path}
+              </li>
+            ))}
+            {keptMore > 0 && (
+              <li className="muted">{t('worktreeCycle.mainDirty.more', { count: keptMore })}</li>
+            )}
+          </ul>
+          <div className="main-dirty-why" data-testid="main-dirty-untouched">
+            {t('worktreeCycle.mainDirty.untouched', { count: kept.length })}
+          </div>
+        </>
+      )}
       {committing ? (
         <CommitChooser
           conversationId={conversationId}
