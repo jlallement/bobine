@@ -139,7 +139,7 @@ export function StarterTimeout({
         {t('deviceStart.notReady', { name: boot.name })}
       </b>
       {minutes >= 1 && <p>{t('deviceStart.notReadyText', { count: minutes })}</p>}
-      <div className="ds-actions">
+      <div className={`ds-actions${outside ? ' ds-row' : ''}`}>
         <button
           type="button"
           className="btn primary"

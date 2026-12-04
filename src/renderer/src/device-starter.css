@@ -306,3 +306,23 @@
   margin-top: 2px;
   color: var(--muted);
 }
+
+/*
+ * Vu ailleurs, toujours pas prêt (Q5) : « Attendre encore » et « Choisir un autre appareil » sur une
+ * ligne et de même hauteur, dans la colonne de 280 px ; une étiquette trop longue passe à la ligne
+ * dans son bouton plutôt que la rangée (relevé à 320 px, en français comme en anglais).
+ */
+.ds-actions.ds-row {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  width: 100%;
+  max-width: 280px;
+}
+
+.ds-actions.ds-row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
