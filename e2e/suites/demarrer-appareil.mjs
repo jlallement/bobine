@@ -53,6 +53,11 @@ case "$2" in
       echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[${device('U1', 'iPhone 17', 'iPhone-17')},${device('U2', 'iPhone 17 Pro', 'iPhone-17-Pro')},${device('U4', 'iPhone 17 Pro Max', 'iPhone-17-Pro-Max')},${device('U5', 'iPhone Air', 'iPhone-Air')},${device('U6', 'iPhone 16e', 'iPhone-16e')},${device('U3', 'iPad Pro 13-inch (M5)', 'iPad-Pro-13-inch-M5')}]}}'
     fi ;;
   boot)
+    # Comme \`simctl\` : un appareil déjà en démarrage refuse \`boot\` (revue 324-inc3, B2).
+    if [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booting ]; then
+      echo 'Unable to boot device in current state: Booting' >&2
+      exit 149
+    fi
     echo Booting > '${bin}'/etat-"$3"
     [ -f '${bin}/lent' ] || (sleep 1.5; echo Booted > '${bin}'/etat-"$3") >/dev/null 2>&1 & ;;
   bootstatus) [ "$(cat '${bin}'/etat-"$3" 2>/dev/null)" = Booted ] || { sleep 0.3; exit 1; } ;;

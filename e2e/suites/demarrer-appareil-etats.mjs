@@ -117,10 +117,12 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
         await startTab(ui, 'simulator')
         // Proposé d'office : « iPhone 17 » (U1).
         await ui.click(ui.$('device-start-button'))
-        await ui.waitFor(view('timeout'), 10_000)
+        // Délai d'essai de 61 s : l'écran livré, avec sa phrase des minutes (revue 324-inc3, m8).
+        await ui.waitFor(view('timeout'), 90_000)
         const boxes = await actionBoxes(ui)
         check(
           (await text(ui)).includes(T('deviceStart.notReady', { name: 'iPhone 17' })) &&
+            (await text(ui)).includes(T('deviceStart.notReadyText', { count: 1 })) &&
             boxes.filter((b) => b.primary).length === 1 &&
             sameGauge(boxes),
           `toujours pas prêt : titre, « Attendre encore » seul bouton plein, « Arrêter » à côté, même gabarit (${JSON.stringify(boxes)})`
@@ -171,7 +173,7 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
       },
       undefined,
       'demo',
-      { ...ios, BOBINE_BOOT_TIMEOUT_MS: '2500' }
+      { ...ios, BOBINE_BOOT_TIMEOUT_MS: '61000' }
     )
     flag('echec', false)
     flag('lent', false)
@@ -205,10 +207,27 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
           !calls().slice(before).includes('simctl shutdown'),
           '« Choisir un autre appareil » : retour au choix, rien n’est arrêté'
         )
-        // Il finit de démarrer ailleurs : aucun appareil choisi, il remplace le choix (C22).
+        // « Démarrer » sur ce même appareil, encore en démarrage dans Xcode : le panneau le rejoint,
+        // jamais « n'a pas démarré » (revue 324-inc3, B2).
+        await ui.click(ui.$('device-start-picker'))
+        await ui.waitFor(`!!${ui.$('device-start-choice-U2')}`)
+        await ui.click(ui.$('device-start-choice-U2'))
+        await ui.waitFor(`!${ui.$('device-start-menu')}`)
+        const bootCalls = calls().length
+        await ui.click(ui.$('device-start-button'))
+        await ui.waitFor(view('booting'))
+        check(
+          (await text(ui)).includes(T('deviceStart.booting', { name: 'iPhone 17 Pro' })) &&
+            !(await ui.ev(view('failed'))),
+          '« Démarrer » un appareil qu’Xcode démarre déjà : « Démarrage de … », pas d’échec'
+        )
+        // Il finit de démarrer : l'écran arrive.
         writeFileSync(join(bin, 'etat-U2'), 'Booted')
-        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 10_000)
-        check(true, 'démarré ailleurs : l’écran remplace le choix, sans clic')
+        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 15_000)
+        check(
+          !calls().slice(bootCalls).includes('simctl boot U2') && !(await ui.ev(view('failed'))),
+          'rejoint sans `simctl boot`, l’écran arrive'
+        )
       },
       undefined,
       'demo',
@@ -378,6 +397,10 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
         (await text(ui)).includes(T('deviceStart.elsewhere', { name: 'emulator-5556' })) &&
           (await ui.ev(`!!${ui.$('device-start-other')}`)),
         'émulateur `offline` lancé ailleurs : « est en train de démarrer », « Choisir un autre appareil »'
+      )
+      // « depuis au moins » n'apparaît qu'après une seconde (revue 324-inc3, B1).
+      await ui.waitFor(
+        `${zone(ui)}.innerText.includes(${JSON.stringify(T('deviceStart.seenFor', { duration: '' }).replace(/ ?\.$/, '').trim())})`
       )
       await ui.shot('324-android-ailleurs')
       await ui.waitFor(view('unresponsive'), 10_000)

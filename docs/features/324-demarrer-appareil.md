@@ -110,9 +110,10 @@ en fin de fiche.
       60 s) → « « … » est en train de démarrer » (au lieu du temps : « En démarrage depuis au
       moins {{durée}}. », compté depuis que Bobine le voit), avec « Choisir un autre appareil » (contour)
       qui revient au choix sans rien arrêter (le renderer retient ce renvoi pour cet appareil tant
-      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12. Un appareil
+      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12. Un émulateur
       Android `offline` hors de la file depuis 60 s ou plus : « « … » ne répond pas » — « adb le voit
-      sans pouvoir lui parler. Redémarrez-le, ou débranchez-le et rebranchez-le. »
+      sans pouvoir lui parler. Fermez-le, puis relancez-le. » (seuls les émulateurs y arrivent :
+      on ne débranche pas un appareil virtuel, revue 324-inc3, M2)
 - [ ] **C11.** Pendant le démarrage, « Arrêter » n'est montré que si le seul demandeur est le panneau
       de cette conversation (sinon : pas de bouton, rien de grisé). Une fois le délai dépassé (C12),
       il est montré à toute conversation qui voit cet appareil, quel que soit le demandeur : c'est la
@@ -617,4 +618,20 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     de démarrer (`sys.boot_completed` à 0) garde l'avis existant `android.notReady` ; la détection
     s'appuie sur l'état `Booting` de `simctl` et `offline` d'`adb` (valeurs documentées), pas encore
     vue sur une vraie machine (C40).
+- 2026-12-04 — **Revue indépendante de l'incrément 3** (`revue-324-inc3.md`, « à reprendre »),
+  corrigée : « depuis au moins » caché sous 1 s (B1) ; un simulateur déjà `Booting` est rejoint, jamais
+  envoyé à `simctl boot` (« current state: Booting » toléré, B2) ; un émulateur vu prêt qui passe
+  `offline` n'est jamais « en train de démarrer » (rien pendant 60 s, puis « ne répond pas », M1) ;
+  texte de « ne répond pas » propre à l'émulateur (M2) ; état relu avant `simctl shutdown` d'un
+  démarrage vu ailleurs (M3) ; essais Android rouges sur leurs variantes cassées (M4) ; sortie bornée
+  à 64 Kio (m1) ; échec oublié pour une seule conversation (m2) ; relectures du catalogue qui se
+  croisent (m3) ; « Xcode pas choisi » allégé (m4) ; raison « fermé » sans le nom (m5) ; retour visible
+  des deux copies (m7) ; capture « toujours pas prêt » avec sa phrase (délai d'essai de 61 s, m8) ;
+  avis du téléphone équilibré, phrase du SDK (m9) ; un appareil plus revu depuis 10 s repart de zéro
+  (m11).
+  - **Écarts** : le titre d'un émulateur vu ailleurs est sa série (« emulator-5556 ») et non le nom
+    de son appareil virtuel comme sur la maquette 09 : `adb` ne donne le nom de l'AVD qu'à un émulateur
+    prêt, et aucune autre lecture n'a été relevée (C40). Vu ailleurs au-delà du délai, l'écran C12
+    garde « Attendre encore » et « Arrêter », sans « Choisir un autre appareil » (m10, laissé : trois
+    boutons alourdiraient l'écran ; à trancher par le tech lead).
 
