@@ -56,6 +56,9 @@ export function DeviceStarter({
   const [picked, setPicked] = useState<string | undefined>(undefined)
   const [agentCan, setAgentCan] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // « Choisir un autre appareil » : ce démarrage vu ailleurs n'est plus montré tant que son état ne
+  // change pas (sinon la relecture de 3 s le ramènerait, C10).
+  const [dismissed, setDismissed] = useState<string | undefined>(undefined)
   const zone = useRef<HTMLDivElement>(null)
 
   const loadCatalog = useCallback(() => {
@@ -96,7 +99,8 @@ export function DeviceStarter({
     toolsSeen.current = toolsMissing
   }, [toolsMissing, loadCatalog])
 
-  const view = starterView(catalog, boot)
+  const shownBoot = boot && dismissed === dismissKey(boot) ? undefined : boot
+  const view = starterView(catalog, shownBoot)
   // Annonce du début du démarrage (C31) ; jamais le temps qui passe. Sa fin : catalogue relu.
   const bootKey = boot ? `${boot.id}:${boot.status}` : ''
   const previous = useRef<DeviceBoot | undefined>(undefined)
@@ -168,7 +172,8 @@ export function DeviceStarter({
         onOpen: loadCatalog,
         onStart: start,
         onStop: stop,
-        onWaitMore: waitMore
+        onWaitMore: waitMore,
+        onOther: () => boot && setDismissed(dismissKey(boot))
       })}
     </div>
   )
@@ -187,6 +192,7 @@ interface ViewProps {
   onStart: () => void
   onStop: (id: string) => void
   onWaitMore: (id: string) => void
+  onOther: () => void
 }
 
 function renderView(view: StarterView, props: ViewProps): ReactNode {
@@ -194,7 +200,14 @@ function renderView(view: StarterView, props: ViewProps): ReactNode {
     case 'loading':
       return null
     case 'booting':
-      return <StarterBooting boot={view.boot} icon={props.icon} onStop={props.onStop} />
+      return (
+        <StarterBooting
+          boot={view.boot}
+          icon={props.icon}
+          onStop={props.onStop}
+          onOther={props.onOther}
+        />
+      )
     case 'timeout':
       return <StarterTimeout boot={view.boot} onWaitMore={props.onWaitMore} onStop={props.onStop} />
     case 'tools':
@@ -308,4 +321,9 @@ export function useStarterHandoff(
     focusInsideRef.current = false
   }, [boot, starterShown, firstControl, t])
   return { announce, setAnnounce, focusInsideRef }
+}
+
+/** Ce qui identifie l'état d'un démarrage vu ailleurs, pour son renvoi (C10). */
+function dismissKey(boot: DeviceBoot): string {
+  return `${boot.origin}:${boot.id}:${boot.status}:${boot.unresponsive ? 1 : 0}`
 }

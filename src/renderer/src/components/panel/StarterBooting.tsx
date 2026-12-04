@@ -11,14 +11,21 @@ const SLOW_MS = 30_000
 export function StarterBooting({
   boot,
   icon,
-  onStop
+  onStop,
+  onOther
 }: {
   boot: DeviceBoot
   icon: ReactNode
   onStop: (id: string) => void
+  /** Vu ailleurs : revenir au choix sans rien arrêter (C10). */
+  onOther: () => void
 }) {
   const { t } = useTranslation()
-  const elapsed = useElapsed(boot.startedAt)
+  const outside = boot.origin === 'outside'
+  // Vu ailleurs : son vrai début est inconnu, le temps compte depuis que Bobine le voit.
+  const elapsed = useElapsed(outside ? boot.seenAt : boot.startedAt)
+  if (outside && boot.unresponsive)
+    return <StarterUnresponsive boot={boot} icon={icon} onOther={onOther} />
   const title =
     boot.origin === 'panel'
       ? t('deviceStart.booting', { name: boot.name })
@@ -35,10 +42,13 @@ export function StarterBooting({
       >
         {title}
       </b>
-      {elapsed !== null && elapsed >= SLOW_MS && <p>{t('deviceStart.slow')}</p>}
+      {outside && elapsed !== null && (
+        <p>{t('deviceStart.seenFor', { duration: turnDuration(elapsed) })}</p>
+      )}
+      {!outside && elapsed !== null && elapsed >= SLOW_MS && <p>{t('deviceStart.slow')}</p>}
       <div className="ds-progress">
         <LoaderCircle size={15} className="spin" aria-hidden="true" />
-        {elapsed !== null && (
+        {!outside && elapsed !== null && (
           <span className="ds-elapsed" aria-hidden="true" data-testid="device-start-elapsed">
             {turnDuration(elapsed)}
           </span>
@@ -57,6 +67,42 @@ export function StarterBooting({
           </button>
         </div>
       )}
+      {outside && <OtherDevice onOther={onOther} />}
+    </div>
+  )
+}
+
+/** Android : `offline` depuis 60 s hors de la file (C10) ; pas d'« Arrêter », son AVD n'est pas sûr. */
+function StarterUnresponsive({
+  boot,
+  icon,
+  onOther
+}: {
+  boot: DeviceBoot
+  icon: ReactNode
+  onOther: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="side-panel-empty device-start ds-neutral" data-view="unresponsive">
+      {icon}
+      <b className="side-panel-empty-title" tabIndex={-1} data-autofocus>
+        {t('deviceStart.unresponsive', { name: boot.name })}
+      </b>
+      <p>{t('deviceStart.unresponsiveText')}</p>
+      <OtherDevice onOther={onOther} />
+    </div>
+  )
+}
+
+/** « Choisir un autre appareil » (contour) : retour au choix, rien n'est arrêté (C10). */
+function OtherDevice({ onOther }: { onOther: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="ds-actions">
+      <button type="button" className="btn" onClick={onOther} data-testid="device-start-other">
+        {t('deviceStart.other')}
+      </button>
     </div>
   )
 }
@@ -75,7 +121,8 @@ export function StarterTimeout({
   onStop: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const elapsed = useElapsed(boot.startedAt)
+  // Vu ailleurs : depuis que Bobine le voit (une borne basse, toujours vraie).
+  const elapsed = useElapsed(boot.startedAt ?? boot.seenAt)
   // Minutes entières écoulées ; moins d'une (délai raccourci des essais) : pas de phrase (I8).
   const minutes = Math.floor((elapsed ?? 0) / 60_000)
   return (

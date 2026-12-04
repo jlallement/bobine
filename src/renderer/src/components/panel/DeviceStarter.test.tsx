@@ -505,3 +505,65 @@ describe('outils Android absents, téléphone qui attend l’accord (fiche 324, 
     expect(screen.getByTestId('device-start-picker')).toBeTruthy()
   })
 })
+
+describe('démarrage vu ailleurs (fiche 324, C10)', () => {
+  const outside = (over: Partial<DeviceBoot> = {}): DeviceBoot => ({
+    id: 'U2',
+    name: 'iPhone 17 Pro',
+    origin: 'outside',
+    seenAt: Date.now() - 20_000,
+    status: 'booting',
+    canStop: false,
+    ...over
+  })
+
+  it('« est en train de démarrer », « En démarrage depuis au moins 20 s », « Choisir un autre appareil » en contour', async () => {
+    main({ state: { ...EMPTY, boot: outside() } })
+    show()
+    await waitFor(() => expect(text()).toContain('« iPhone 17 Pro » est en train de démarrer'))
+    expect(text()).toContain('En démarrage depuis au moins 20 s.')
+    expect(screen.queryByTestId('device-start-elapsed')).toBeNull()
+    expect(screen.queryByTestId('device-start-stop')).toBeNull()
+    const other = screen.getByTestId('device-start-other')
+    expect(other.className).toBe('btn')
+    expect(other.textContent).toBe('Choisir un autre appareil')
+  })
+
+  it('« Choisir un autre appareil » revient au choix sans rien arrêter, et y reste à la relecture', async () => {
+    const t = main({ state: { ...EMPTY, boot: outside() } })
+    show()
+    fireEvent.click(await screen.findByTestId('device-start-other'))
+    await screen.findByTestId('device-start-picker')
+    expect(t.simulator.stopBoot).not.toHaveBeenCalled()
+    // La relecture de 3 s ramène le même démarrage : le renvoi tient tant que son état ne change pas.
+    t.push({ ...EMPTY, boot: outside() })
+    expect(screen.getByTestId('device-start-picker')).toBeTruthy()
+    t.push({ ...EMPTY, boot: outside({ status: 'timeout', canStop: true }) })
+    await screen.findByTestId('device-start-wait-more')
+  })
+
+  it('Android `offline` depuis 60 s : « ne répond pas », la phrase sur adb, « Choisir un autre appareil »', async () => {
+    main({
+      state: {
+        ...EMPTY,
+        boot: outside({ id: 'emulator-5556', name: 'emulator-5556', unresponsive: true })
+      }
+    })
+    show()
+    await waitFor(() => expect(text()).toContain('« emulator-5556 » ne répond pas'))
+    expect(text()).toContain('adb le voit sans pouvoir lui parler.')
+    expect(screen.getByTestId('device-start-other')).toBeTruthy()
+  })
+
+  it('toujours pas prêt, vu ailleurs : la durée compte depuis que Bobine le voit', async () => {
+    main({
+      state: {
+        ...EMPTY,
+        boot: outside({ status: 'timeout', canStop: true, seenAt: Date.now() - 7 * 60_000 })
+      }
+    })
+    show()
+    await waitFor(() => expect(text()).toContain('Démarrage en cours depuis 7 min.'))
+    expect(screen.getByTestId('device-start-stop')).toBeTruthy()
+  })
+})
