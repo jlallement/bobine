@@ -1,6 +1,6 @@
 # 324 — Démarrer un simulateur iOS ou un émulateur Android depuis le panneau
 
-- **Statut** : en cours — maquette validée par Jérôme le 2026-12-02 (1.4.0-beta.2)
+- **Statut** : fait, en relecture — incréments 1 à 4 ; reste l'essai réel (C40, étape 8) sur la machine de Jérôme (1.4.0-beta.2)
 - **Dépend de** : 008, 009, 044 (simulateur iOS), 032, 033, 076, 081 (émulateur Android), 241
   (familles d'outils qui suivent le dossier)
 - **Agents** : les deux — fonction du panneau, sans agent ; rien n'est propre à Bob ni à OpenCode
@@ -644,4 +644,38 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   `simctl shutdown` ni de relecture M3 pour ce cas) ; au-delà du délai, « Attendre encore » et
   « Choisir un autre appareil » sur une ligne. Essais rouges puis verts (main et panneau), e2e avec un
   délai d'essai de 3 s ; un démarrage d'une autre conversation garde « Arrêter » (essai C11).
+- 2026-12-04 — **Incrément 4 (menu du nom, bandeau, ligne pour l'agent, b3 à b5)** :
+  - **C25** : `DeviceNameMenu.tsx` : le nom dans la barre est un bouton-menu : « Démarrés » (coche
+    sur celui de la conversation ; en choisir un en fait celui de la conversation, sans redémarrer),
+    « Démarrer un autre appareil › » (la liste des appareils arrêtés remplace le menu ; ‹, ← et Échap
+    reviennent), « Arrêter « … » » (émulateurs seulement sous Android). Le runtime (iOS) ou la série
+    (Android) part de la barre pour l'infobulle et le menu ; « en direct » : un point neutre sous
+    300 px de barre (requête de conteneur), même nom accessible. Le catalogue Android donne la série
+    des appareils en marche (`BootableDevice.serial`).
+  - **C26** : `OtherDeviceNotice.tsx` : un autre appareil demandé depuis le menu montre son démarrage ;
+    arrêté ou en échec alors que l'ancien tourne, le panneau rechoisit l'ancien ; un échec laisse un
+    bandeau « « … » n'a pas démarré » (« Détails », « Masquer », sans rôle `alert`, annoncé par la
+    région de l'onglet). Défaut trouvé par l'e2e : arrêté ensuite depuis le menu, l'onglet montrait
+    l'ancien échec de l'autre appareil au lieu de « est arrêté » — l'état vide ne montre plus que
+    l'échec de l'appareil de la conversation.
+  - **C27, C30** : « Arrêter » depuis le menu : « est arrêté », focus sur « Démarrer » ; prêt : focus
+    sur le nom.
+  - **C28 (Q2)** : `device-agent-notes.ts` : changer d'appareil (menu, sélecteur, démarrage d'un autre)
+    ou l'arrêter depuis le panneau laisse une ligne pour l'agent, en tête du prochain résultat d'outil
+    de la famille, une fois (« The user switched this conversation's simulator to "…". », « … Android
+    device to "…". », « The user stopped "…". »).
+  - **C1** : la phrase sur l'agent suit l'évènement `app-tools` en cours de session (l'écart de
+    l'incrément 2 est levé).
+  - **b3** : un arrêt réel qui ne finit pas ne tient plus la file au-delà de 70 s. **b4** : SIGTERM
+    puis SIGKILL du groupe de l'émulateur, et aucun signal une fois le chef sorti, essayés par un
+    envoi de signal injecté ; réponses « was stopped before it finished booting. » d'`ios_boot` et
+    `android_boot` essayées. **b5** : Android Studio est lancé par l'ouvreur injecté
+    (`fileOpeners().launch`), plus de variable d'essai lue dans `device-open.ts`.
+  - **Aide** (`docs/README.md`) et `CHANGELOG.md` / `CHANGELOG.en.md` complétés pour toute la fonction.
+  - **Écarts** : la ligne pour l'agent n'attend pas « pendant un tour » : elle part au prochain appel
+    d'outil de la famille, quel que soit le moment du changement (la phrase reste vraie) ; sous
+    Android, le nom de la barre reste celui de l'AVD (`emu avd name`), le menu montre celui d'Android
+    Studio ; le point « en direct » n'est pas capturé à l'e2e (pas de flux vidéo sans AXe dans les
+    essais), vérifié par sa règle de conteneur et son nom accessible ; essai réel (C40) à faire,
+    check-list prête.
 
