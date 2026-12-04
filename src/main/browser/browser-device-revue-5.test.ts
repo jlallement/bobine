@@ -427,3 +427,52 @@ describe('taille de même rapport prise pendant que la vue est cachée (menu d�
     expect(view.visible).toBe(true)
   })
 })
+
+describe('onglet de fond : taille de même rapport prise caché (revue M3, fiche 326)', () => {
+  it('à sa sélection, l’aller-retour d’un pixel a lieu vue montrée', async () => {
+    const { manager, tabs } = await withTabs(2)
+    const back = tabs[0]
+    manager.selectTab('c1', back.id)
+    await manager.setDevice('c1', back.id, {
+      kind: 'custom',
+      width: 375,
+      height: 812,
+      mobile: true,
+      colorScheme: null
+    })
+    await idle(manager)
+    const framed = back.view.getBounds()
+    // L'onglet passe au fond ; un réglage de même rapport y est pris (mêmes bornes, échelle neuve).
+    manager.selectTab('c1', tabs[1].id)
+    expect(back.view.visible).toBe(false)
+    await manager.setDevice('c1', back.id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const before = back.view.poses.length
+    manager.selectTab('c1', back.id)
+    const poses = back.view.poses.slice(before)
+    const shown = back.view.posedVisible.slice(before)
+    expect(back.view.getBounds()).toEqual(framed)
+    const shake = poses.findIndex((b) => b.width === framed.width + 1)
+    expect(shake).toBeGreaterThanOrEqual(0)
+    expect(shown[shake]).toBe(true)
+  })
+
+  it('nouveau document dans un onglet de fond sous une taille émulée : secoué à sa sélection', async () => {
+    const { manager, tabs } = await withTabs(2)
+    const back = tabs[0]
+    manager.selectTab('c1', back.id)
+    await manager.setDevice('c1', back.id, { ...IPHONE_14, colorScheme: null })
+    await idle(manager)
+    const framed = back.view.getBounds()
+    manager.selectTab('c1', tabs[1].id)
+    for (const event of ['did-navigate', 'dom-ready', 'did-finish-load'])
+      contentsOf(back).fire(event)
+    const before = back.view.poses.length
+    manager.selectTab('c1', back.id)
+    const poses = back.view.poses.slice(before)
+    const shown = back.view.posedVisible.slice(before)
+    const shake = poses.findIndex((b) => b.width === framed.width + 1)
+    expect(shake).toBeGreaterThanOrEqual(0)
+    expect(shown[shake]).toBe(true)
+  })
+})

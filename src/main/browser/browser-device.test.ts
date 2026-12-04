@@ -253,9 +253,12 @@ class FakeView {
   }
   /** Toutes les poses, dans l'ordre (aller-retour d'un pixel compris, `view-pose.ts`). */
   readonly poses: BrowserBounds[] = []
+  /** Vue montrée ou non à chaque pose, dans le même ordre que `poses`. */
+  readonly posedVisible: boolean[] = []
   setBounds(bounds: BrowserBounds) {
     this.bounds = { ...bounds }
     this.poses.push({ ...bounds })
+    this.posedVisible.push(this.visible)
   }
   getBounds() {
     return { ...this.bounds }
@@ -1023,8 +1026,14 @@ describe('pose de la vue, même rapport (revue du troisième passage, S24)', () 
     ).paintHidden(view)
     restore?.()
     view.poses.length = 0
+    view.posedVisible.length = 0
+    // Vue cachée : un aller-retour y serait perdu sous Linux (revue M3, fiche 326) ; il est fait à
+    // la pose suivante, vue montrée, à sa place.
     contentsOf(tabs[0]).fire('did-navigate')
+    expect(view.poses).toEqual([])
+    manager.show('c1', { x: 0, y: 0, width: 600, height: 700 })
     expect(view.poses).toEqual([{ ...saved, width: saved.width + 1 }, saved])
+    expect(view.posedVisible).toEqual([true, true])
   })
 
   it('onglet neuf, panneau caché : sa première pose est notée (un document arrivé secoue là où il est)', async () => {
@@ -1035,8 +1044,16 @@ describe('pose de la vue, même rapport (revue du troisième passage, S24)', () 
     await idle(env.manager)
     const first = tab.view.poses[0] as BrowserBounds
     tab.view.poses.length = 0
+    tab.view.posedVisible.length = 0
+    // Cachée : rien n'est posé (un aller-retour y serait perdu sous Linux, revue M3, fiche 326).
+    // Montrée, la vue est posée dans le cadre de l'appareil, d'une autre taille que sa première
+    // pose : un vrai redimensionnement, vue montrée, que Chromium redessine.
     contentsOf(tab).fire('did-navigate')
-    expect(tab.view.poses).toEqual([{ ...first, width: first.width + 1 }, first])
+    expect(tab.view.poses).toEqual([])
+    env.manager.show('c1', { x: 0, y: 0, width: 600, height: 700 })
+    const last = tab.view.poses.at(-1) as BrowserBounds
+    expect([last.width, last.height]).not.toEqual([first.width, first.height])
+    expect(tab.view.posedVisible.every(Boolean)).toBe(true)
   })
 
   it('type d’écran seul, mêmes taille et bornes : aller-retour (revue du quatrième passage, étape 1)', async () => {

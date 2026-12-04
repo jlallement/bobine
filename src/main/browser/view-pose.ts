@@ -29,6 +29,7 @@ import type { BrowserBounds } from '@shared/browser'
 
 export interface PosableView {
   setBounds(bounds: BrowserBounds): void
+  getVisible?(): boolean
 }
 
 /**
@@ -63,8 +64,16 @@ export function poseView(
   view: PosableView,
   bounds: BrowserBounds,
   taken: number,
-  memory: PoseMemory
+  memory: PoseMemory,
+  visible = true
 ): void {
+  // Vue cachée (onglet de fond) : ses bornes, mais pas les dimensions prises, laissées à la
+  // prochaine pose montrée, qui fera l'aller-retour (revue M3, fiche 326).
+  if (!visible) {
+    view.setBounds(bounds)
+    memory.bounds = { ...bounds }
+    return
+  }
   if (memory.bounds && memory.taken !== taken && same(memory.bounds, bounds)) shake(view, bounds)
   else view.setBounds(bounds)
   memory.bounds = { ...bounds }
@@ -86,5 +95,8 @@ export function placeView(view: PosableView, bounds: BrowserBounds, memory: Pose
  * elle est (ses bornes courantes connues, hors de la fenêtre si elle s'y peint). Rien si la vue n'a jamais été posée ou si aucune taille n'est émulée.
  */
 export function reshape(view: PosableView, memory: PoseMemory, emulated: boolean): void {
-  if (emulated && memory.bounds) shake(view, memory.bounds)
+  if (!emulated || !memory.bounds) return
+  // Cachée : l'aller-retour serait perdu ; la prochaine pose montrée le fera (revue M3, fiche 326).
+  if (view.getVisible?.() === false) delete memory.taken
+  else shake(view, memory.bounds)
 }
