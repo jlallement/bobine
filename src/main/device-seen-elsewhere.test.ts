@@ -8,11 +8,11 @@ describe('démarrages vus ailleurs (fiche 324, C10)', () => {
     seen.keep(['PRO'])
     clock.t = 3000
     seen.keep(['PRO'])
-    expect(seen.view('PRO', 'iPhone 17 Pro', { stoppable: true })?.seenAt).toBe(0)
+    expect(seen.view('PRO', 'iPhone 17 Pro', { timesOut: true })?.seenAt).toBe(0)
     // Démarré puis relancé sans lecture entre-temps : rien ne relie les deux démarrages.
     clock.t = 120_000
     seen.keep(['PRO'])
-    expect(seen.view('PRO', 'iPhone 17 Pro', { stoppable: true })).toMatchObject({
+    expect(seen.view('PRO', 'iPhone 17 Pro', { timesOut: true })).toMatchObject({
       seenAt: 120_000,
       status: 'booting',
       canStop: false

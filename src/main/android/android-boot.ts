@@ -102,7 +102,7 @@ export class AndroidBoot {
     const device = offline.find((d) => d.serial === mine?.serial) ?? offline[0]
     if (!device) return undefined
     const view = this.elsewhere.view(device.serial, device.name, {
-      stoppable: false,
+      timesOut: false,
       unresponsive: !this.queue.anyActive()
     })
     // Déjà vu prêt : il ne démarre pas, il ne répond plus. Rien d'annoncé avant 60 s (un `offline`

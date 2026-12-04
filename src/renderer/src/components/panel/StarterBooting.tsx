@@ -115,12 +115,18 @@ function OtherDevice({ onOther }: { onOther: () => void }) {
 export function StarterTimeout({
   boot,
   onWaitMore,
-  onStop
+  onStop,
+  onOther
 }: {
   boot: DeviceBoot
   onWaitMore: (id: string) => void
   onStop: (id: string) => void
+  /** Vu ailleurs : revenir au choix, à côté d'« Attendre encore » (décision du 2026-12-04). */
+  onOther: () => void
 }) {
+  // Vu ailleurs et jamais lancé par Bobine (pas de vrai début connu) ; un démarrage d'une autre
+  // conversation, lancé par Bobine, garde « Arrêter » (C11).
+  const outside = boot.origin === 'outside' && boot.startedAt === undefined
   const { t } = useTranslation()
   // Vu ailleurs : depuis que Bobine le voit (une borne basse, toujours vraie).
   const elapsed = useElapsed(boot.startedAt ?? boot.seenAt)
@@ -143,15 +149,22 @@ export function StarterTimeout({
         >
           {t('deviceStart.waitMore')}
         </button>
-        {boot.canStop && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onStop(boot.id)}
-            data-testid="device-start-stop"
-          >
-            {t('deviceStart.stop')}
+        {/* Vu ailleurs : jamais « Arrêter », Bobine ne l'a pas lancé (décision du 2026-12-04). */}
+        {outside ? (
+          <button type="button" className="btn" onClick={onOther} data-testid="device-start-other">
+            {t('deviceStart.other')}
           </button>
+        ) : (
+          boot.canStop && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => onStop(boot.id)}
+              data-testid="device-start-stop"
+            >
+              {t('deviceStart.stop')}
+            </button>
+          )
         )}
       </div>
     </div>

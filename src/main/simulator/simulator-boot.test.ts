@@ -286,7 +286,7 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect((await manager.state('c1')).boot?.seenAt).toBe(9000)
   })
 
-  it('vu ailleurs au-delà du délai : « Arrêter » par `simctl shutdown`, « Attendre encore » relance le délai (C10, C12)', async () => {
+  it('vu ailleurs au-delà du délai : « toujours pas prêt », jamais d’« Arrêter », « Attendre encore » relance le délai (C10, C12, décision du 2026-12-04)', async () => {
     const clock = { t: 0 }
     const pro: { udid: string; name: string; state?: string } = {
       udid: 'PRO',
@@ -299,15 +299,14 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
       timeoutMs: 60_000
     })
     manager.select('c1', 'PRO')
-    expect(await boot.stopBoot('c1', 'PRO')).toBe(false)
     expect((await manager.state('c1')).boot?.canStop).toBe(false)
     await readUntil(manager, clock, 61_000)
-    expect((await manager.state('c1')).boot).toMatchObject({ status: 'timeout', canStop: true })
+    expect((await manager.state('c1')).boot).toMatchObject({ status: 'timeout', canStop: false })
+    // Bobine n'éteint jamais un démarrage qu'elle n'a pas lancé, même si on le lui demande.
+    expect(await boot.stopBoot('c1', 'PRO')).toBe(false)
+    expect(calls).not.toContain('xcrun simctl shutdown PRO')
     boot.waitMore('PRO')
     expect((await manager.state('c1')).boot).toMatchObject({ status: 'booting', seenAt: 0 })
-    await readUntil(manager, clock, 200_000)
-    expect(await boot.stopBoot('c1', 'PRO')).toBe(true)
-    expect(calls).toContain('xcrun simctl shutdown PRO')
   })
 
   it('vu ailleurs : un appareil déjà démarré pour la conversation l’emporte ; celui d’une autre conversation est « ailleurs » avec son vrai début (C10, C22)', async () => {
@@ -345,20 +344,6 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     })
     await race.boot.start('c1', 'PRO', 'panel')
     expect(await race.boot.queue.wait('PRO', 2000)).toBe('ready')
-  })
-
-  it('« Arrêter » un démarrage vu ailleurs devenu prêt entre-temps : jamais éteint (revue 324-inc3, M3, C11)', async () => {
-    const clock = { t: 0 }
-    const pro = { udid: 'PRO', name: 'iPhone 17 Pro', state: 'Booting' }
-    const t = setup({ devices: { 'iOS-26-5': [pro] }, clock, timeoutMs: 60_000 })
-    t.manager.select('c1', 'PRO')
-    await t.manager.state('c1')
-    await readUntil(t.manager, clock, 61_000)
-    expect((await t.manager.state('c1')).boot?.canStop).toBe(true)
-    // Il finit de démarrer dans Xcode ; « Arrêter » arrive avant la relecture suivante.
-    pro.state = 'Booted'
-    expect(await t.boot.stopBoot('c1', 'PRO')).toBe(false)
-    expect(t.calls).not.toContain('xcrun simctl shutdown PRO')
   })
 
   it('sortie de `simctl` énorme : bornée à 64 Kio, la fin gardée (revue 324-inc3, m1)', async () => {

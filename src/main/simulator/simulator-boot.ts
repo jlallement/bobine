@@ -165,23 +165,11 @@ export class SimulatorBoot {
   }
 
   /**
-   * « Arrêter » pendant le démarrage (C11, C12). Démarrage vu ailleurs : seulement après le délai,
-   * par `simctl shutdown` (toujours réalisable sous iOS).
+   * « Arrêter » pendant le démarrage (C11, C12) : seulement un démarrage de la file. Un démarrage vu
+   * ailleurs n'est jamais éteint par Bobine (décision du 2026-12-04).
    */
-  async stopBoot(conversationId: string, udid: string): Promise<boolean> {
-    if (this.queue.active(udid)) return this.queue.stop(udid, conversationId)
-    if (!this.elsewhere.timedOut(udid)) return false
-    // Relu juste avant : un simulateur prêt entre-temps n'est jamais éteint (C11, revue 324-inc3, M3).
-    const now = (await this.options.manager.simctl.devices()).find((d) => d.udid === udid)
-    if (now?.state !== 'Booting') {
-      this.elsewhere.forget(udid)
-      this.options.manager.changed(conversationId)
-      return false
-    }
-    await this.options.manager.simctl.shutdown(udid)
-    this.elsewhere.forget(udid)
-    this.options.manager.changed(conversationId)
-    return true
+  stopBoot(conversationId: string, udid: string): Promise<boolean> {
+    return this.queue.stop(udid, conversationId)
   }
 
   /** « Attendre encore » (C12), d'un démarrage de la file ou vu ailleurs. */
@@ -205,7 +193,7 @@ export class SimulatorBoot {
       : devices.some((d) => d.state === 'Booted')
         ? undefined
         : booting[0]
-    return device ? this.elsewhere.view(device.udid, device.name, { stoppable: true }) : undefined
+    return device ? this.elsewhere.view(device.udid, device.name, { timesOut: true }) : undefined
   }
 
   /** Choisir un appareil déjà démarré (C23, C25). `false` s'il ne tourne pas. */

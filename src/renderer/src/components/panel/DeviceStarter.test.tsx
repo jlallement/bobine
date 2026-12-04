@@ -556,16 +556,42 @@ describe('démarrage vu ailleurs (fiche 324, C10)', () => {
     expect(screen.getByTestId('device-start-other')).toBeTruthy()
   })
 
-  it('toujours pas prêt, vu ailleurs : la durée compte depuis que Bobine le voit', async () => {
+  it('toujours pas prêt, vu ailleurs : « Attendre encore » et « Choisir un autre appareil », jamais « Arrêter » (décision du 2026-12-04)', async () => {
     main({
       state: {
         ...EMPTY,
+        // Même si le main disait l'arrêt possible, l'écran ne le propose pas.
         boot: outside({ status: 'timeout', canStop: true, seenAt: Date.now() - 7 * 60_000 })
       }
     })
     show()
     await waitFor(() => expect(text()).toContain('Démarrage en cours depuis 7 min.'))
+    expect(screen.queryByTestId('device-start-stop')).toBeNull()
+    expect(screen.getByTestId('device-start-wait-more').className).toBe('btn primary')
+    const other = screen.getByTestId('device-start-other')
+    expect(other.className).toBe('btn')
+    // Les deux sur la même rangée.
+    expect(other.parentElement).toBe(screen.getByTestId('device-start-wait-more').parentElement)
+    fireEvent.click(other)
+    await screen.findByTestId('device-start-picker')
+  })
+})
+
+describe('toujours pas prêt, démarré par une autre conversation (C11)', () => {
+  it('Bobine l’a lancé : « Arrêter » reste proposé à tous après le délai', async () => {
+    const boot: DeviceBoot = {
+      id: 'U2',
+      name: 'iPhone 17 Pro',
+      origin: 'outside',
+      startedAt: Date.now() - 6 * 60_000,
+      status: 'timeout',
+      canStop: true
+    }
+    main({ state: { ...EMPTY, boot } })
+    show()
+    await screen.findByTestId('device-start-wait-more')
     expect(screen.getByTestId('device-start-stop')).toBeTruthy()
+    expect(screen.queryByTestId('device-start-other')).toBeNull()
   })
 })
 

@@ -110,7 +110,7 @@ en fin de fiche.
       60 s) → « « … » est en train de démarrer » (au lieu du temps : « En démarrage depuis au
       moins {{durée}}. », compté depuis que Bobine le voit), avec « Choisir un autre appareil » (contour)
       qui revient au choix sans rien arrêter (le renderer retient ce renvoi pour cet appareil tant
-      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12. Un émulateur
+      que son état ne change pas, sinon la relecture de C22 le ramènerait) ; au-delà du délai de C12, l'état C12 avec « Attendre encore » (plein) et « Choisir un autre appareil » (contour), sur une ligne, **jamais « Arrêter »** : Bobine n'éteint pas un démarrage qu'elle n'a pas lancé (Q5). Un émulateur
       Android `offline` hors de la file depuis 60 s ou plus : « « … » ne répond pas » — « adb le voit
       sans pouvoir lui parler. Fermez-le, puis relancez-le. » (seuls les émulateurs y arrivent :
       on ne débranche pas un appareil virtuel, revue 324-inc3, M2)
@@ -132,8 +132,9 @@ en fin de fiche.
       starting for {{n}} min and may still finish. » (minutes entières, pluriel i18n) ; « Attendre
       encore » (plein, relance le délai) et « Arrêter » (contour, C11) **s'il est réalisable** :
       toujours sous iOS (`simctl shutdown`) ; sous Android, seulement pour un émulateur lancé par ce
-      Bobine ou dont l'AVD est confirmé (sinon pas de bouton, C32). Cet état reste
-      relu (C21) : un appareil qui finit par démarrer remplace l'écran.
+      Bobine ou dont l'AVD est confirmé (sinon pas de bouton, C32). Démarrage vu ailleurs, jamais
+      lancé par Bobine (C10) : « Choisir un autre appareil » (contour) au lieu d'« Arrêter » (Q5).
+      Cet état reste relu (C21) : un appareil qui finit par démarrer remplace l'écran.
 
 ### Échecs
 
@@ -402,6 +403,10 @@ Aucun code propre à un agent. **Aucune ligne dans `main/index.ts`** (849/850).
 - **Q4.** (2026-12-04) Appareil proposé d'office : le premier iPhone du runtime le plus récent, dans
   l'ordre d'Xcode (`simctl`, l'ordre d'Apple), soit « iPhone 17 » aujourd'hui ; aucun nom de modèle
   en dur. Le menu suit le même ordre, et non plus l'ordre alphabétique (C3, C4).
+- **Q5.** (2026-12-04) Démarrage vu ailleurs, au-delà du délai : « Attendre encore » (plein) et
+  « Choisir un autre appareil » (contour), sur une ligne et de même hauteur ; **pas d'« Arrêter »** :
+  Bobine n'éteint jamais un démarrage qu'elle n'a pas lancé (C10, C12). Un démarrage d'une autre
+  conversation, lancé par Bobine, garde « Arrêter » après le délai (C11).
 
 Découpage de l'implémentation : 1. main (outils, liste, file partagée avec `ios_boot` /
 `android_boot`, IPC à part) ; 2. panneau vide, choix, « Démarrer » ; 3. démarrage, échec, outils
@@ -634,4 +639,9 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     prêt, et aucune autre lecture n'a été relevée (C40). Vu ailleurs au-delà du délai, l'écran C12
     garde « Attendre encore » et « Arrêter », sans « Choisir un autre appareil » (m10, laissé : trois
     boutons alourdiraient l'écran ; à trancher par le tech lead).
+- 2026-12-04 — **Décision Q5 appliquée** (m10 de la revue) : plus d'arrêt d'un démarrage vu ailleurs
+  (`SeenElsewhere` ne dit jamais `canStop`, `stopBoot` ne passe que par la file, plus de
+  `simctl shutdown` ni de relecture M3 pour ce cas) ; au-delà du délai, « Attendre encore » et
+  « Choisir un autre appareil » sur une ligne. Essais rouges puis verts (main et panneau), e2e avec un
+  délai d'essai de 3 s ; un démarrage d'une autre conversation garde « Arrêter » (essai C11).
 

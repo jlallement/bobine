@@ -221,7 +221,14 @@ function renderView(view: StarterView, props: ViewProps): ReactNode {
         />
       )
     case 'timeout':
-      return <StarterTimeout boot={view.boot} onWaitMore={props.onWaitMore} onStop={props.onStop} />
+      return (
+        <StarterTimeout
+          boot={view.boot}
+          onWaitMore={props.onWaitMore}
+          onStop={props.onStop}
+          onOther={props.onOther}
+        />
+      )
     case 'tools':
       return <StarterTools catalog={view.catalog} icon={props.icon} />
     case 'failed':

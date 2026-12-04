@@ -235,6 +235,43 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
     )
     writeFileSync(join(bin, 'etat-U2'), 'Shutdown')
 
+    // Q5 : vu ailleurs au-delà du délai (3 s pour l'essai) : « Attendre encore » et « Choisir un
+    // autre appareil », sur une ligne, de même hauteur ; jamais « Arrêter ».
+    for (const udid of ['U1', 'U2', 'U3', 'U4', 'U5', 'U6']) {
+      writeFileSync(join(bin, `etat-${udid}`), udid === 'U4' ? 'Booting' : 'Shutdown')
+    }
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await startTab(ui, 'simulator', view('timeout'))
+        const boxes = await actionBoxes(ui)
+        check(
+          (await text(ui)).includes(T('deviceStart.notReady', { name: 'iPhone 17 Pro Max' })) &&
+            !(await ui.ev(`!!${ui.$('device-start-stop')}`)) &&
+            (await ui.ev(`${ui.$('device-start-wait-more')}.className`)) === 'btn primary' &&
+            (await ui.ev(`${ui.$('device-start-other')}.className`)) === 'btn' &&
+            boxes.length === 2 &&
+            boxes[0].h === boxes[1].h &&
+            boxes[0].top === boxes[1].top,
+          `vu ailleurs, toujours pas prêt : « Attendre encore » et « Choisir un autre appareil » sur une ligne, même hauteur, pas d’« Arrêter » (${JSON.stringify(boxes)})`
+        )
+        await ui.hover({ x: 700, y: 600 })
+        await ui.shot('324-ailleurs-pas-pret')
+        const before = calls().length
+        await ui.click(ui.$('device-start-other'))
+        await ui.waitFor(`!!${ui.$('device-start-picker')}`)
+        check(
+          !calls().slice(before).includes('simctl shutdown'),
+          '« Choisir un autre appareil » : retour au choix, rien n’est éteint'
+        )
+      },
+      undefined,
+      'demo',
+      { ...ios, BOBINE_BOOT_TIMEOUT_MS: '3000' }
+    )
+    writeFileSync(join(bin, 'etat-U4'), 'Shutdown')
+
     // Outils absents : Xcode absent, puis présent mais pas choisi, puis choisi et muet.
     const apps = join(bin, 'apps')
     mkdirSync(apps, { recursive: true })

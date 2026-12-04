@@ -43,34 +43,29 @@ export class SeenElsewhere {
   }
 
   /**
-   * Démarrage à montrer. `stoppable` : arrêt réalisable après le délai (iOS : `simctl shutdown`,
-   * C12) ; `unresponsive` : Android, `offline` depuis 60 s ou plus hors de la file.
+   * Démarrage à montrer. `timesOut` : après le délai, l'état C12 (iOS) ; `unresponsive` : Android,
+   * `offline` depuis 60 s ou plus hors de la file. Jamais d'« Arrêter » : Bobine n'éteint pas un
+   * démarrage qu'elle n'a pas lancé (décision du 2026-12-04).
    */
   view(
     key: string,
     name: string,
-    options: { stoppable: boolean; unresponsive?: boolean }
+    options: { timesOut: boolean; unresponsive?: boolean }
   ): DeviceBoot | undefined {
     const seen = this.seen.get(key)
     if (!seen) return undefined
-    const timedOut = options.stoppable && this.now() - seen.armedAt >= this.timeoutMs
+    const timedOut = options.timesOut && this.now() - seen.armedAt >= this.timeoutMs
     return {
       id: key,
       name,
       origin: 'outside',
       seenAt: seen.seenAt,
       status: timedOut ? 'timeout' : 'booting',
-      canStop: timedOut,
+      canStop: false,
       ...(options.unresponsive && this.now() - seen.seenAt >= this.unresponsiveMs
         ? { unresponsive: true as const }
         : {})
     }
-  }
-
-  /** Délai dépassé (C12) : « Arrêter » est permis à tous. */
-  timedOut(key: string): boolean {
-    const seen = this.seen.get(key)
-    return !!seen && this.now() - seen.armedAt >= this.timeoutMs
   }
 
   /** « Attendre encore » : le délai repart, le temps vu reste (C12). */
