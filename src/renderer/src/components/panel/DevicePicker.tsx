@@ -56,35 +56,38 @@ export function DevicePicker({
           style={{ width: 'var(--radix-dropdown-menu-trigger-width)' }}
           data-testid="device-start-menu"
         >
-          <Dropdown.RadioGroup value={value.id} onValueChange={onChoose}>
-            {groups.map((group, index) => (
-              <Dropdown.Group key={group.title || index}>
-                {index > 0 && <Dropdown.Separator className="menu-separator" />}
-                {group.title && (
-                  <Dropdown.Label className="menu-label">{group.title}</Dropdown.Label>
-                )}
-                {group.devices.map((device) => (
-                  <Dropdown.RadioItem
-                    key={device.id}
-                    value={device.id}
-                    className="menu-item"
-                    title={device.id === device.name ? undefined : device.id}
-                    data-testid={`device-start-choice-${device.id}`}
-                  >
-                    <DeviceIcon device={device} className="menu-icon" />
-                    <span className="menu-text">
-                      <span className="menu-title">{device.name}</span>
-                    </span>
-                    <span className="ds-check-room">
-                      <Dropdown.ItemIndicator>
-                        <Check size={15} className="menu-check" />
-                      </Dropdown.ItemIndicator>
-                    </span>
-                  </Dropdown.RadioItem>
-                ))}
-              </Dropdown.Group>
-            ))}
-          </Dropdown.RadioGroup>
+          {/* La liste défile dans le menu ; un fondu en bas dit qu'il reste des appareils (I3). */}
+          <div className="ds-menu-list" data-testid="device-start-menu-list">
+            <Dropdown.RadioGroup value={value.id} onValueChange={onChoose}>
+              {groups.map((group, index) => (
+                <Dropdown.Group key={group.title || index}>
+                  {index > 0 && <Dropdown.Separator className="menu-separator" />}
+                  {group.title && (
+                    <Dropdown.Label className="menu-label">{group.title}</Dropdown.Label>
+                  )}
+                  {group.devices.map((device) => (
+                    <Dropdown.RadioItem
+                      key={device.id}
+                      value={device.id}
+                      className="menu-item"
+                      title={device.id === device.name ? undefined : device.id}
+                      data-testid={`device-start-choice-${device.id}`}
+                    >
+                      <DeviceIcon device={device} className="menu-icon" />
+                      <span className="menu-text">
+                        <span className="menu-title">{device.name}</span>
+                      </span>
+                      <span className="ds-check-room">
+                        <Dropdown.ItemIndicator>
+                          <Check size={15} className="menu-check" />
+                        </Dropdown.ItemIndicator>
+                      </span>
+                    </Dropdown.RadioItem>
+                  ))}
+                </Dropdown.Group>
+              ))}
+            </Dropdown.RadioGroup>
+          </div>
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>

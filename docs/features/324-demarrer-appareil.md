@@ -540,3 +540,23 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     émulateur était prêt presque tout de suite, et l'état de démarrage Android pouvait passer avant
     que l'essai voie « Arrêter ». Le faux émulateur attend désormais un fichier posé par l'essai
     après la vérification ; rejoué deux fois à `--jobs 3` et en anglais : vert.
+- 2026-12-04 — **Revue indépendante de l'incrément 2** (`revue-324-inc2.md`, OK avec réserves),
+  corrigée :
+  - **M1** — Android : l'absence d'un émulateur lancé ailleurs se compte depuis la première sonde
+    où sa série manque, et il faut 10 s **et** 3 sondes de suite sans elle : une seule liste vide
+    après une veille du Mac ou un `adb` relancé ne fait plus échouer. Horloge injectée ; essais
+    pilotés par les sondes (M3).
+  - **M2** — iOS : un `simctl list` en erreur pendant l'attente veut dire « on ne sait pas » ;
+    seule une liste lue avec succès (« Shutdown », ou appareil absent) fait échouer.
+  - Série reprise par un autre AVD connu (même `emulator-5554`) : tenue pour disparue.
+  - Menu : la liste défile dans le menu et s'efface sur ses 28 derniers pixels tant qu'il reste des
+    appareils plus bas (fondu lié au défilement ; rien quand tout tient).
+  - **Hauteur du bloc** : la même règle que la maquette, `--empty-top` des vides du panneau
+    (`clamp(48px, 14vh, 120px)`, fiche 311) : 115 px dans une fenêtre de 820 px, 120 px dans la
+    maquette. Le bloc paraît plus haut dans l'app parce que le panneau y est plus haut ; mesuré à
+    l'e2e. Pas de changement.
+  - **Appareil proposé d'office** : la fiche (C3 « par nom », C4 « le premier iPhone du runtime le
+    plus récent » → « iPhone 16e ») contredit la maquette (ordre d'Apple, « iPhone 17 Pro »
+    proposé) : laissé tel quel, à trancher par le tech lead.
+  - Captures refaites : sans infobulle, panneau rouvert à 640 px, vrai temps écoulé au démarrage
+    (« sans fin », remplace « lent ») et après l'aller-retour (le temps a avancé, vérifié).

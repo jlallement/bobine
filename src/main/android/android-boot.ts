@@ -26,10 +26,13 @@ import { emulatorFailure } from './emulator-failure'
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
 /**
- * Émulateur lancé hors de Bobine, absent d'`adb devices` depuis ce délai : fermé ailleurs, le
- * démarrage échoue (revue 324-1b, b2). Assez long pour qu'un `offline` passager ne compte pas.
+ * Émulateur lancé hors de Bobine, absent d'`adb devices` depuis ce délai **et** pendant ce nombre
+ * de sondes de suite : fermé ailleurs, le démarrage échoue (revue 324-1b, b2). Le délai part de la
+ * première sonde où il manque, jamais de la dernière où on l'a vu : après une veille du Mac ou un
+ * `adb` relancé, une seule liste vide ne suffit pas (revue 324-inc2, M1).
  */
 const VANISH_MS = 10_000
+const VANISH_POLLS = 3
 /** Émulateur arrêté qui ignore SIGTERM : SIGKILL au bout de ce délai. */
 const KILL_AFTER_MS = 5000
 
@@ -52,6 +55,8 @@ export interface AndroidBootOptions {
   pollMs?: number
   /** Délai avant de tenir pour fermé un émulateur lancé ailleurs (essais : court). */
   vanishMs?: number
+  /** Horloge (essais : pilotée par les sondes). */
+  now?: () => number
 }
 
 export class AndroidBoot {
@@ -138,7 +143,7 @@ export class AndroidBoot {
       names.get(avd) ?? avd,
       { conversationId, origin },
       async (signal) => {
-        const ready = await this.boot(avd, names.get(avd) ?? avd, signal, (l) => (child = l))
+        const ready = await this.boot(avd, names.get(avd) ?? avd, avds, signal, (l) => (child = l))
         for (const id of this.requestersOf(avd, conversationId)) manager.select(id, ready)
       },
       {
@@ -197,6 +202,8 @@ export class AndroidBoot {
   private async boot(
     avd: string,
     name: string,
+    /** AVD connus : une série reprise par l'un d'eux n'est plus la nôtre. */
+    avds: string[],
     signal: AbortSignal,
     launched: (child: ChildProcess) => void
   ): Promise<string> {
@@ -218,9 +225,10 @@ export class AndroidBoot {
       })
       exited.catch(() => {})
     }
-    // Lancé ailleurs : sa série est suivie ; disparue d'`adb devices` trop longtemps, il a été fermé
-    // (son nom n'est lu que pour un émulateur prêt). Lancé ici : sa sortie le dit (`exited`).
-    let lastSeen = Date.now()
+    // Lancé ailleurs : sa série est suivie ; disparue d'`adb devices` trop longtemps, ou reprise par
+    // un autre AVD, il a été fermé (son nom n'est lu que pour un émulateur prêt). Lancé ici : sa
+    // sortie le dit (`exited`).
+    const vanish = new Vanish(this.options.now ?? Date.now, this.options.vanishMs ?? VANISH_MS)
     while (!signal.aborted) {
       const devices = await manager.adb.devices()
       const device = devices.find((d) => d.name === avd)
@@ -228,8 +236,10 @@ export class AndroidBoot {
         return device.serial
       }
       if (already && !exited) {
-        if (device || devices.some((d) => d.serial === already.serial)) lastSeen = Date.now()
-        else if (Date.now() - lastSeen >= (this.options.vanishMs ?? VANISH_MS)) {
+        const ours = (d: AndroidDevice) =>
+          d.serial === already.serial &&
+          !(d.state === 'device' && d.name !== avd && avds.includes(d.name))
+        if (vanish.gone(!!device || devices.some(ours))) {
           throw closedBeforeReady(name, 'it was closed before it finished booting.')
         }
       }
@@ -303,6 +313,30 @@ export class AndroidBoot {
     } catch {
       return ''
     }
+  }
+}
+
+/** Absence comptée depuis la première sonde qui ne voit plus l'appareil (revue 324-inc2, M1). */
+class Vanish {
+  private since: number | undefined
+  private missed = 0
+  private readonly now: () => number
+  private readonly delayMs: number
+  constructor(now: () => number, delayMs: number) {
+    this.now = now
+    this.delayMs = delayMs
+  }
+
+  /** `true` quand l'appareil manque depuis le délai et pendant `VANISH_POLLS` sondes de suite. */
+  gone(seen: boolean): boolean {
+    if (seen) {
+      this.since = undefined
+      this.missed = 0
+      return false
+    }
+    this.since ??= this.now()
+    this.missed++
+    return this.missed >= VANISH_POLLS && this.now() - this.since >= this.delayMs
   }
 }
 

@@ -209,7 +209,11 @@ export class SimulatorBoot {
       if (await simctl.waitBooted(udid, round, signal)) return
       if (signal.aborted) break
       // Après `simctl boot` (ou déjà « Booted »), « Shutdown » ne vient que d'une extinction ailleurs.
-      const now = (await simctl.devices()).find((d) => d.udid === udid)
+      // Seule une liste lue avec succès compte : une erreur passagère de CoreSimulatorService veut
+      // dire « on ne sait pas », et l'attente continue (revue 324-inc2, M2).
+      const list = await simctl.devices().catch(() => undefined)
+      if (!list) continue
+      const now = list.find((d) => d.udid === udid)
       if (!now || now.state === 'Shutdown') {
         throw closedBeforeReady(name, `"${name}" was closed before it finished booting.`)
       }

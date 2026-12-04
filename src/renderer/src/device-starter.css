@@ -104,6 +104,40 @@
   /* La place donnée par Radix part du bouton, sans l'écart de 6 px (`sideOffset`) : retiré ici,
      pour garder les 12 px du bord (relevé : 10,7 px sans lui). */
   max-height: min(320px, calc(var(--radix-dropdown-menu-content-available-height, 326px) - 6px));
+  /* Le menu garde son bord et son ombre ; c'est la liste dedans qui défile. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/*
+ * Il reste des appareils plus bas : la liste s'efface sur ses 28 derniers pixels, et le fondu
+ * disparaît en arrivant au bout (animation liée au défilement). Une liste qui tient en entier n'a
+ * pas de ligne de temps active : aucun fondu (revue 324-inc2).
+ */
+@property --ds-more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.ds-menu-list {
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ds-more)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ds-more)), transparent);
+  animation: ds-more linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - 28px) 100%;
+}
+
+@keyframes ds-more {
+  from {
+    --ds-more: 28px;
+  }
+  to {
+    --ds-more: 0px;
+  }
 }
 
 .ds-check-room {

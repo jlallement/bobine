@@ -26,7 +26,14 @@ function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
   const machine = {
     running: [] as { serial: string; state: string; avd?: string }[],
     bootCompleted: false,
-    calls: [] as string[]
+    calls: [] as string[],
+    /** Horloge des essais : avance de `tick` à chaque `adb devices` (sondes, pas minuteurs). */
+    clock: 0,
+    tick: 0,
+    /** Nombre de prochains `adb devices` qui rendent une liste vide (adb relancé, veille). */
+    hidden: 0,
+    /** Temps qui passe pendant le prochain `adb devices` (Mac en veille pendant la sonde). */
+    stall: 0
   }
   const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
   const run: Run = async (file, args) => {
@@ -34,6 +41,12 @@ function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
     if (file.endsWith('emulator')) return ok((options.avds ?? ['Medium_Phone_API_37.0']).join('\n'))
     const command = args.slice(2).join(' ')
     if (args[0] === 'devices') {
+      machine.clock += machine.tick + machine.stall
+      machine.stall = 0
+      if (machine.hidden > 0) {
+        machine.hidden--
+        return ok('List of devices attached\n')
+      }
       // Un téléphone non autorisé ne donne pas son modèle (`adb devices -l`).
       const lines = machine.running.map(
         (d) => `${d.serial}\t${d.state}${d.state === 'device' ? ' model:sdk' : ''}`
@@ -75,7 +88,8 @@ function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
     },
     killTree,
     pollMs: 5,
-    vanishMs: 40,
+    vanishMs: 5000,
+    now: () => machine.clock,
     timeoutMs: 60_000
   })
   return { boot, manager, machine, children, logs, killTree, changed }
@@ -188,37 +202,65 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     expect(t.boot.view('c1')?.canStop).toBe(false)
   })
 
-  it('AVD ouvert hors de Bobine puis fermé avant d’être prêt : échec, et une nouvelle demande le lance (revue 324-1b, b2)', async () => {
+  /** Émulateur `Medium_Phone_API_37.0` ouvert hors de Bobine, pas encore prêt ; l'agent le rejoint. */
+  async function joinedOutside() {
     const t = setup()
-    t.machine.running.push({
-      serial: 'emulator-5554',
-      state: 'device',
-      avd: 'Medium_Phone_API_37.0'
-    })
+    const device = { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' }
+    t.machine.running.push(device)
     const first = await t.boot.start('c1', 'Medium_Phone_API_37.0', 'agent')
     await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
     expect(t.boot.view('c1')?.canStop).toBe(false)
+    const polls = () => t.machine.calls.filter((c) => c === 'adb devices -l').length
+    return { ...t, device, first, polls }
+  }
+
+  it('AVD ouvert hors de Bobine puis fermé avant d’être prêt : échec, et une nouvelle demande le lance (revue 324-1b, b2)', async () => {
+    const t = await joinedOutside()
+    t.machine.tick = 1000
     // Fermé dans Android Studio : la série disparaît d'`adb devices`.
     t.machine.running.length = 0
     expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
-    expect((await first?.done)?.outcome).toBe('failed')
+    expect((await t.first?.done)?.outcome).toBe('failed')
     expect(t.boot.view('c1')?.reason?.key).toBe('deviceStart.reason.closed')
     // La file est libérée : la demande suivante lance l'émulateur.
     await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
     await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
   })
 
-  it('série absente un court instant (moins que le délai) : le démarrage continue', async () => {
-    const t = setup()
-    const device = { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' }
-    t.machine.running.push(device)
-    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'agent')
-    await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
-    t.machine.running.length = 0
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    t.machine.running.push(device)
+  it('série absente deux sondes (moins que le délai) : le démarrage continue (revue 324-inc2, M3)', async () => {
+    const t = await joinedOutside()
+    t.machine.tick = 1000
+    const before = t.polls()
+    t.machine.hidden = 2
+    await vi.waitFor(() => expect(t.polls()).toBeGreaterThanOrEqual(before + 3))
     t.machine.bootCompleted = true
     expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('ready')
+  })
+
+  it('une seule sonde sans la série après une longue pause (veille, adb relancé) : le démarrage continue (revue 324-inc2, M1)', async () => {
+    const t = await joinedOutside()
+    const before = t.polls()
+    // Le Mac dort une minute entre deux sondes ; au réveil, adb relancé rend une liste vide une fois.
+    t.machine.stall = 60_000
+    t.machine.hidden = 1
+    await vi.waitFor(() => expect(t.polls()).toBeGreaterThanOrEqual(before + 3))
+    t.machine.bootCompleted = true
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('ready')
+  })
+
+  it('série reprise par un autre AVD après la fermeture : échec, pas d’attente sans fin (revue 324-inc2)', async () => {
+    const t = setup({ avds: ['Medium_Phone_API_37.0', 'Pixel_9'] })
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'agent')
+    await vi.waitFor(() => expect(t.boot.view('c1')?.status).toBe('booting'))
+    t.machine.tick = 1000
+    // Fermé, puis `Pixel_9` démarre et reprend le même numéro.
+    t.machine.running[0] = { serial: 'emulator-5554', state: 'device', avd: 'Pixel_9' }
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
   })
 
   it('arrêter un appareil prêt : seulement un émulateur, jamais un téléphone', async () => {

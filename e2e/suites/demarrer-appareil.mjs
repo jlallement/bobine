@@ -6,8 +6,9 @@ import { FEATURES, L, root, check, withApp } from '../lib.mjs'
 /**
  * Démarrer un appareil depuis le panneau (fiche 324), sans vrai simulateur ni émulateur : un faux
  * `xcrun` dont `simctl boot` fait passer un fichier d'état à « Booted » après une seconde et demie
- * (`bootstatus` l'attend ; jamais tant que le fichier `lent` existe), un faux `xcode-select`, et un faux SDK Android dont `emulator -avd`
- * écrit un marqueur que le faux `adb` lit, puis s'arrête seul (rien ne survit à la suite).
+ * (`bootstatus` l'attend ; jamais tant que le fichier `lent` existe), un faux `xcode-select`, et un
+ * faux SDK Android dont `emulator -avd` écrit un marqueur que le faux `adb` lit, puis s'arrête seul
+ * (rien ne survit à la suite).
  * L'onglet est ouvert par le menu « + » du panneau : l'agent ne fait rien.
  */
 export async function demarrerAppareilSuite(scheme) {
@@ -62,6 +63,10 @@ exit 0
     await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
     await ui.click(`${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=${tab}]')`)
     await ui.waitFor(`!!${ui.$('device-start-button')}`, 10_000)
+    // Ni infobulle ni anneau du « + » sur les captures : souris sur la conversation, focus rendu.
+    await ui.hover({ x: 700, y: 600 })
+    await ui.ev(`document.activeElement?.blur(), true`)
+    await ui.waitFor(`!document.querySelector('[role=tooltip]')`, 3000)
   }
   const flat = (expression) => `(${expression}).replace(/\\s+/g, ' ')`
   /**
@@ -83,7 +88,8 @@ exit 0
         const p = box('[data-testid=device-start-picker]'), b = box('[data-testid=device-start-button]')
         const t = box('[data-testid=device-start] .side-panel-empty-title'), z = box('[data-testid=device-start]')
         const panel = box('[data-testid=side-panel]')
-        return { picker: [Math.round(p.left), Math.round(p.right)], pickerCenter: (p.left + p.right) / 2,
+        const body = box('.side-panel-body'), icon = box('[data-testid=device-start] svg')
+        return { top: Math.round(icon.top - body.top), bodyHeight: Math.round(body.height), picker: [Math.round(p.left), Math.round(p.right)], pickerCenter: (p.left + p.right) / 2,
           buttonCenter: (b.left + b.right) / 2, titleCenter: (t.left + t.right) / 2,
           zoneCenter: (z.left + z.right) / 2, inside: p.left >= panel.left && p.right <= panel.right,
           panel: Math.round(panel.width) }
@@ -95,9 +101,22 @@ exit 0
         Math.abs(measured.pickerCenter - measured.zoneCenter) < 1,
       `alignement : sélecteur, bouton et titre sur le même axe (x ${JSON.stringify(measured)})`
     )
+    // Hauteur : la marge haute des états vides du panneau, `clamp(48px, 14vh, 120px)` (fiche 311),
+    // celle de la maquette (115 px dans une fenêtre de 820 px, 120 px dans la maquette).
+    const expectedTop = Math.min(120, Math.max(48, 0.14 * (await ui.ev('innerHeight'))))
+    check(
+      Math.abs(measured.top - expectedTop) <= 1,
+      `hauteur : pastille à ${measured.top} px du haut du panneau (attendu ${expectedTop.toFixed(1)})`
+    )
     for (const width of [820, 760, 640]) {
       await ui.viewport(width)
+      // Fenêtre étroite : le panneau se replie ; il est rouvert pour la preuve (I2).
+      if (!(await ui.ev(`!!${ui.$('side-panel')}`))) {
+        await ui.click(ui.$('panel-toggle'))
+        await ui.waitFor(`!!${ui.$('device-start-picker')}`, 5000)
+      }
       const at = await ui.ev(`!!${ui.$('side-panel')}`)
+      check(at, `fenêtre à ${width} px : panneau visible`)
       if (at) {
         const m = await edges()
         check(
@@ -131,13 +150,29 @@ exit 0
     await ui.waitFor(`!!${ui.$('device-start-menu')}`)
     const menu = await ui.ev(`(() => {
       const m = document.querySelector('[data-testid=device-start-menu]').getBoundingClientRect()
-      return { top: m.top, bottom: m.bottom, height: innerHeight, scroll: document.querySelector('[data-testid=device-start-menu]').scrollHeight > document.querySelector('[data-testid=device-start-menu]').clientHeight }
+      const list = document.querySelector('[data-testid=device-start-menu-list]')
+      return { top: m.top, bottom: m.bottom, height: innerHeight,
+        scroll: list.scrollHeight > list.clientHeight,
+        fade: getComputedStyle(list).getPropertyValue('--ds-more').trim() }
     })()`)
     check(
       menu.top >= 12 && menu.bottom <= menu.height - 12,
       `menu en fenêtre basse : à 12 px au moins des bords (${JSON.stringify(menu)})`
     )
+    check(
+      menu.scroll && menu.fade === '28px',
+      `menu en fenêtre basse : la liste défile et s'efface en bas, il reste des appareils (${JSON.stringify(menu)})`
+    )
     await ui.shot('324-choix-menu-bas')
+    // Au bout de la liste, le fondu disparaît : le dernier appareil est net.
+    await ui.ev(
+      `(() => { const l = document.querySelector('[data-testid=device-start-menu-list]'); l.scrollTop = l.scrollHeight; return true })()`
+    )
+    await ui.waitFor(
+      `getComputedStyle(document.querySelector('[data-testid=device-start-menu-list]')).getPropertyValue('--ds-more').trim() === '0px'`,
+      3000
+    )
+    await ui.shot('324-choix-menu-bas-fin')
     await ui.key('Escape')
     await ui.viewport()
   }
@@ -186,14 +221,50 @@ exit 0
               (await ui.ev(`${picker}.innerText`)).includes('iPhone 17 Pro'),
             `Entrée choisit « iPhone 17 Pro » ; focus rendu au sélecteur (focus : ${focused})`
           )
-          // « Démarrer » au clavier, démarrage qui n'aboutit pas (`lent`) : « Arrêter » le rend au
-          // choix, l'appareil reste celui de la conversation (« est arrêté », C2), focus sur
-          // « Démarrer », « arrêté » annoncé (C11, C30, C31).
+          // « Démarrer » au clavier, démarrage qui n'aboutit pas (`lent`) : titre, temps écoulé, un
+          // seul bouton « Arrêter » en contour, focus dessus (C8, C30).
           writeFileSync(join(bin, 'lent'), '')
+          const booting = L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
+          const elapsed = ui.$('device-start-elapsed')
           await ui.ev(`${ui.$('device-start-button')}.focus()`)
           await ui.enter()
           await ui.waitFor(`!!${ui.$('device-start-stop')}`)
-          await ui.shot('324-demarrage-lent')
+          check(
+            (await ui.ev(flat(`${zone}.innerText`))).includes(booting) &&
+              (await ui.ev(`document.activeElement === ${ui.$('device-start-stop')}`)),
+            'démarrage : titre, temps écoulé, focus sur « Arrêter »'
+          )
+          check(
+            (await ui.ev(`${zone}.querySelectorAll('.btn.primary').length`)) === 0 &&
+              (await ui.ev(`${zone}.querySelectorAll('button').length`)) === 1,
+            'démarrage : un seul bouton, « Arrêter », en contour'
+          )
+          check(calls().includes('xcrun simctl boot U2'), '`simctl boot` demandé pour U2')
+          // Un vrai temps écoulé à l'écran (au moins 2 s), pas « < 1 s ».
+          const seconds = `(Number((${elapsed}?.textContent ?? '').match(/(\\d+)\\s?s/)?.[1] ?? 0))`
+          await ui.waitFor(`${seconds} >= 2`, 10_000)
+          await ui.shot('324-demarrage-sans-fin')
+          // Aller-retour Session → iOS pendant le démarrage : même démarrage, le temps a avancé (C9).
+          const before = await ui.ev(seconds)
+          await ui.click(
+            `document.querySelector('.side-panel-tab[data-tab=session] .side-panel-tab-main')`
+          )
+          await ui.waitFor(`!${ui.$('device-start')}`)
+          // Le temps passé ailleurs est le scénario lui-même (pas une attente de stabilité).
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          await ui.click(
+            `document.querySelector('.side-panel-tab[data-tab=simulator] .side-panel-tab-main')`
+          )
+          await ui.waitFor(`!!${ui.$('device-start-stop')}`)
+          const after = await ui.ev(seconds)
+          check(
+            (await ui.ev(flat(`${zone}.innerText`))).includes(booting) && after >= before + 1,
+            `aller-retour d’onglet pendant le démarrage : le même démarrage, le temps a avancé (${before} s → ${after} s)`
+          )
+          await ui.shot('324-demarrage-aller-retour')
+          // « Arrêter » le rend au choix, l'appareil reste celui de la conversation (« est
+          // arrêté », C2), focus sur « Démarrer », « arrêté » annoncé (C11, C30, C31).
+          await ui.ev(`${ui.$('device-start-stop')}.focus()`)
           await ui.enter()
           await ui.waitFor(`!!${ui.$('device-start-button')}`)
           await ui
@@ -220,40 +291,9 @@ exit 0
           )
           await ui.shot('324-arrete')
           rmSync(join(bin, 'lent'), { force: true })
-          // Puis « Démarrer » de nouveau : cette fois il aboutit.
+          // Puis « Démarrer » de nouveau : cette fois il aboutit (en 1,5 s : le démarrage peut
+          // passer avant d'être vu, seul l'écran est attendu).
           await ui.enter()
-          await ui.waitFor(`!!${ui.$('device-start-stop')}`)
-          check(
-            (await ui.ev(flat(`${zone}.innerText`))).includes(
-              L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
-            ) && (await ui.ev(`document.activeElement === ${ui.$('device-start-stop')}`)),
-            'démarrage : titre, temps écoulé, focus sur « Arrêter »'
-          )
-          check(
-            (await ui.ev(`${zone}.querySelectorAll('.btn.primary').length`)) === 0 &&
-              (await ui.ev(`${zone}.querySelectorAll('button').length`)) === 1,
-            'démarrage : un seul bouton, « Arrêter », en contour'
-          )
-          await ui.shot('324-demarrage')
-          check(calls().includes('xcrun simctl boot U2'), '`simctl boot` demandé pour U2')
-          // Aller-retour Session → iOS pendant le démarrage : même état, le temps a avancé (C9).
-          await ui.click(
-            `document.querySelector('.side-panel-tab[data-tab=session] .side-panel-tab-main')`
-          )
-          await ui.waitFor(`!${ui.$('device-start')}`)
-          await ui.click(
-            `document.querySelector('.side-panel-tab[data-tab=simulator] .side-panel-tab-main')`
-          )
-          await ui.waitFor(`!!${ui.$('device-start-stop')} || !!${ui.$('simulator-tab')}`)
-          if (await ui.ev(`!!${ui.$('device-start-stop')}`)) {
-            check(
-              (await ui.ev(flat(`${zone}.innerText`))).includes(
-                L('deviceStart.booting', { name: 'iPhone 17 Pro' }).replace(/\s+/g, ' ')
-              ),
-              'aller-retour d’onglet pendant le démarrage : le même démarrage est montré'
-            )
-            await ui.shot('324-demarrage-aller-retour')
-          }
           // Prêt : l'écran arrive sans autre clic, et c'est annoncé.
           await ui.waitFor(`!!${ui.$('simulator-tab')}`, 15_000)
           await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 15_000)

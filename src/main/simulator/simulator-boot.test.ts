@@ -26,6 +26,8 @@ function setup(
     platform?: NodeJS.Platform
     /** `simctl bootstatus` ne dit jamais prêt ; `simctl boot` passe l'appareil à « Booted ». */
     neverReady?: boolean
+    /** Nombre de prochains `simctl list devices` en erreur (CoreSimulatorService passager). */
+    listErrors?: number
   } = {}
 ) {
   const calls: string[] = []
@@ -36,6 +38,11 @@ function setup(
     if (file !== 'xcrun') return { code: 1, stdout: Buffer.alloc(0), stderr: 'inattendu' }
     if (options.listFails) return { code: 1, stdout: Buffer.alloc(0), stderr: options.listFails }
     if (args[2] === 'runtimes') return ok(JSON.stringify({ runtimes: options.runtimes ?? [] }))
+    if (args[1] === 'list' && options.listErrors) {
+      options.listErrors--
+      const stderr = 'CoreSimulatorService connection became invalid.'
+      return { code: 1, stdout: Buffer.alloc(0), stderr }
+    }
     if (options.neverReady && args[1] === 'boot') {
       for (const list of Object.values(options.devices ?? {}))
         for (const d of list) if (d.udid === args[2]) d.state = 'Booted'
@@ -161,6 +168,25 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(boots()).toBe(1)
     await boot.start('c1', 'PRO', 'panel')
     await vi.waitFor(() => expect(boots()).toBe(2))
+  })
+
+  it('`simctl list` en erreur une fois pendant le démarrage : le démarrage continue (revue 324-inc2, M2)', async () => {
+    const pro: { udid: string; name: string; state?: string } = {
+      udid: 'PRO',
+      name: 'iPhone 17 Pro'
+    }
+    const options = { devices: { 'iOS-26-5': [pro] }, neverReady: true, listErrors: 0 }
+    const { boot, calls } = setup(options)
+    await boot.start('c1', 'PRO', 'agent')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl bootstatus PRO'))
+    options.listErrors = 1
+    const lists = () => calls.filter((c) => c === 'xcrun simctl list devices available -j').length
+    const before = lists()
+    // L'erreur est rendue, puis une relecture réussie : l'appareil démarre toujours.
+    await vi.waitFor(() => expect(lists()).toBeGreaterThanOrEqual(before + 2), { timeout: 5000 })
+    expect(boot.view('c1')?.status).toBe('booting')
+    options.neverReady = false
+    expect(await boot.queue.wait('PRO', 5000)).toBe('ready')
   })
 
   it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {
