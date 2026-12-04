@@ -99,7 +99,7 @@ export const CommitDock = forwardRef<
   useForgetAfterCommit(draft.forget, committed?.hash, !!undone)
   const field = useRef<HTMLTextAreaElement>(null)
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
-  useSelectMachineText(field, draft.message, draft.edited)
+  const select = useSelectMachineText(field, draft.message, draft.edited)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
   const confirmButton = useRef<HTMLButtonElement>(null)
@@ -248,6 +248,7 @@ export const CommitDock = forwardRef<
           rows={1}
           aria-label={t('worktreeCycle.commit.message')}
           onChange={(e) => draft.setEdited(e.target.value)}
+          {...select}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
               e.preventDefault()

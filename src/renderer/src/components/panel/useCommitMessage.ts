@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   DEFAULT_COMMIT_STYLE,
   proposeCommitMessage,
@@ -165,17 +165,42 @@ export function useCommitMessage(
 
 /**
  * Fiche 325 (recette 1.4, f2) : le texte écrit par la machine (proposition de Bobine, réponse de
- * l'agent) qui arrive dans le champ qui a le focus y est **sélectionné**. La frappe le remplace au
- * lieu de s'y coller (« …modulechore: wip ») ; Fin ou → le garde, pour le compléter. Rien ne bouge
- * une fois le message retouché : une retouche n'est jamais remplacée sans clic (fiche 246).
+ * l'agent) est **sélectionné** quand il arrive dans le champ qui a le focus, et quand le champ
+ * prend le focus (Tab ou clic : revue A, m1). La frappe le remplace au lieu de s'y coller
+ * (« …modulechore: wip ») ; → le garde, pour le compléter ; ⌘Z (Annuler) le rend après une frappe :
+ * le texte posé par la machine est la valeur du champ avant la frappe, que la pile d'annulation
+ * native rétablit (décision de Jérôme, revue de la 325). Rien ne bouge une fois le message
+ * retouché : une retouche n'est jamais remplacée sans clic (fiche 246).
  */
 export function useSelectMachineText(
   field: RefObject<HTMLTextAreaElement | null>,
   message: string,
   edited: boolean
 ) {
-  useEffect(() => {
+  // Le focus vient d'arriver par un clic : la souris relâchée poserait le curseur au point du clic.
+  const clicked = useRef(false)
+  const selectAll = () => {
     const el = field.current
-    if (el && !edited && document.activeElement === el) el.setSelectionRange(0, el.value.length)
+    if (el && !edited) el.setSelectionRange(0, el.value.length)
+  }
+  useEffect(() => {
+    if (document.activeElement === field.current) selectAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé à chaque texte posé, pas à chaque rendu
   }, [field, message, edited])
+  return {
+    onFocus: () => {
+      clicked.current = true
+      selectAll()
+    },
+    onMouseUp: (event: { preventDefault: () => void }) => {
+      if (!clicked.current) return
+      clicked.current = false
+      if (edited) return
+      event.preventDefault()
+      selectAll()
+    },
+    onKeyUp: () => {
+      clicked.current = false
+    }
+  }
 }

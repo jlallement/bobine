@@ -57,7 +57,7 @@ export function CommitForm({
   const { message } = draft
   const field = useRef<HTMLTextAreaElement>(null)
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
-  useSelectMachineText(field, message, draft.edited)
+  const select = useSelectMachineText(field, message, draft.edited)
   return (
     <div className="worktree-form" data-testid={`${testid}-form`}>
       <label className="muted" htmlFor={id}>
@@ -70,6 +70,7 @@ export function CommitForm({
         rows={3}
         autoFocus
         onChange={(e) => draft.setEdited(e.target.value)}
+        {...select}
         data-testid={`${testid}-message`}
       />
       <DraftLine draft={draft} testid={testid} />
@@ -145,6 +146,11 @@ export function DraftLine({
         </button>
       </div>
     )
+  }
+  // Revue B (B1) : le message n'est plus celui de l'agent (retouché, remplacé) : « Rédigé par »
+  // mentirait. ⌘Z, qui le rend, fait revenir la ligne.
+  if (state.result.source === 'agent' && !draft.stale && draft.message !== state.result.message) {
+    return null
   }
   return (
     <DraftOutcome

@@ -219,6 +219,48 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     expect(field().selectionEnd - field().selectionStart).toBe(0)
   })
 
+  it('brouillon arrivé sans focus : un clic dans le champ le sélectionne encore, une fois (revue A, m1)', async () => {
+    const { answers, field } = setup()
+    field().blur()
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: add marques module',
+        agentLabel: 'OpenCode',
+        ms: 2000,
+        withMemory: false
+      })
+    )
+    field().setSelectionRange(24, 24)
+    // Le clic : focus, puis curseur posé au point du clic, puis souris relâchée.
+    fireEvent.focus(field())
+    field().setSelectionRange(10, 10)
+    fireEvent.mouseUp(field())
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 24])
+    // Un second clic pose le curseur : il n'est plus repris.
+    field().setSelectionRange(10, 10)
+    fireEvent.mouseUp(field())
+    expect([field().selectionStart, field().selectionEnd]).toEqual([10, 10])
+  })
+
+  it('« Rédigé par » seulement sous le message de l’agent : retouché, la ligne part ; rendu (⌘Z), elle revient (revue B, B1)', async () => {
+    const { answers, field } = setup()
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: add marques module',
+        agentLabel: 'OpenCode',
+        ms: 2000,
+        withMemory: false
+      })
+    )
+    expect(plain(screen.getByTestId('t-draft').textContent)).toMatch(/^Rédigé par OpenCode/)
+    fireEvent.change(field(), { target: { value: 'feat: mon message' } })
+    expect(screen.queryByTestId('t-draft')).toBeNull()
+    fireEvent.change(field(), { target: { value: 'feat: add marques module' } })
+    expect(plain(screen.getByTestId('t-draft').textContent)).toMatch(/^Rédigé par OpenCode/)
+  })
+
   it('retouché pendant la rédaction : la réponse de l’agent attend, « Utiliser sa proposition » la reprend', async () => {
     const { answers, field } = setup()
     fireEvent.change(field(), { target: { value: 'feat: mine' } })
