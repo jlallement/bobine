@@ -41,6 +41,62 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
     boxes.length === 2 &&
     boxes[0].h === boxes[1].h &&
     (boxes[0].top === boxes[1].top || Math.abs(boxes[0].top - boxes[1].top) >= boxes[0].h)
+  const panelWidth = (ui) => ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
+  /** Poignée du panneau glissée : largeur = fenêtre − abscisse du pointeur (`SidePanel`). */
+  const resizePanel = async (ui, width) => {
+    // Un premier clic dans le panneau (sur le titre, sans effet) : le glissé suivant est bien reçu,
+    // comme dans `demarrer-appareil.mjs` où un clic le précède.
+    await ui.click(`${zone(ui)}.querySelector('.side-panel-empty-title')`)
+    const handle = await ui.ev(
+      `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+    )
+    await ui.drag(handle, { x: (await ui.ev('innerWidth')) - width, y: handle.y })
+    await ui
+      .waitFor(`Math.abs(${ui.$('side-panel')}.getBoundingClientRect().width - ${width}) <= 2`)
+      .catch(() => {})
+  }
+  /** Rien de la zone ne sort du panneau (I2) ; le texte caché au lecteur d'écran n'est pas compté. */
+  const fitsPanel = (ui) =>
+    ui.ev(`(() => {
+      const p = document.querySelector('[data-testid=side-panel]').getBoundingClientRect()
+      return [...document.querySelectorAll('[data-testid=device-start] *:not(.sr-only)')].every((e) => {
+        const r = e.getBoundingClientRect()
+        return r.width === 0 || (r.left >= p.left - 0.5 && r.right <= p.right + 0.5)
+      })
+    })()`)
+  /**
+   * Preuves d'un état (I1, I2) : Aurore du même mode ; panneau à 280 px, puis agrandi. Le panneau
+   * revient ensuite à 320 px et au thème de la suite.
+   */
+  const proofs = async (ui, name, { themes = true, widths = true } = {}) => {
+    if (themes) {
+      const palette = scheme === 'dark' ? 'auroraNight' : 'aurora'
+      const key = scheme === 'dark' ? 'darkTheme' : 'lightTheme'
+      await ui.ev(`window.api.settings.setPreferences({ ${key}: '${palette}' }).then(() => true)`)
+      await ui.waitFor(`document.documentElement.dataset.palette === '${palette}'`)
+      await ui.shot(`${name}-${palette}`)
+      await ui.ev(`window.api.settings.setPreferences({ ${key}: '${scheme}' }).then(() => true)`)
+      await ui.waitFor(`!document.documentElement.dataset.palette`)
+    }
+    if (widths) {
+      await resizePanel(ui, 280)
+      const width = await panelWidth(ui)
+      check(
+        Math.abs(width - 280) <= 2 && (await fitsPanel(ui)),
+        `${name} : panneau à 280 px (${Math.round(width)} px), rien ne sort`
+      )
+      await ui.shot(`${name}-p280`)
+      await resizePanel(ui, 320)
+      await ui.click(ui.$('panel-maximize'))
+      await ui.waitFor(`${ui.$('side-panel')}.getBoundingClientRect().width > 500`)
+      check(await fitsPanel(ui), `${name} : panneau agrandi, rien ne sort`)
+      await ui.shot(`${name}-agrandi`)
+      await ui.click(ui.$('panel-maximize'))
+      await ui.waitFor(`${ui.$('side-panel')}.getBoundingClientRect().width < 500`)
+    }
+  }
+  const calls = () =>
+    existsSync(join(bin, 'appels.log')) ? readFileSync(join(bin, 'appels.log'), 'utf8') : ''
   const ios = {
     BOBINE_WORKSPACE: workspace,
     BOBINE_XCRUN: join(bin, 'xcrun'),
@@ -103,6 +159,7 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
           '« Détails » : la sortie complète, la marge haute réduite'
         )
         await ui.shot('324-echec-details')
+        await proofs(ui, '324-echec-details')
         // Un autre appareil choisi : le bouton redevient « Démarrer ».
         await ui.click(ui.$('device-start-picker'))
         await ui.waitFor(`!!${ui.$('device-start-choice-U2')}`)
@@ -118,6 +175,46 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
     )
     flag('echec', false)
     flag('lent', false)
+
+    // C10 : démarrage vu ailleurs (Xcode, terminal) : aucun appareil choisi, U2 `Booting`.
+    for (const udid of ['U1', 'U2', 'U3', 'U4', 'U5', 'U6']) {
+      writeFileSync(join(bin, `etat-${udid}`), udid === 'U2' ? 'Booting' : 'Shutdown')
+    }
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await startTab(ui, 'simulator', view('booting'))
+        const seconds = `(Number((${zone(ui)}.innerText.match(/(\\d+)\\s?s\\b/) ?? [])[1] ?? 0))`
+        await ui.waitFor(`${seconds} >= 2`, 10_000)
+        check(
+          (await text(ui)).includes(T('deviceStart.elsewhere', { name: 'iPhone 17 Pro' })) &&
+            (await text(ui)).includes(
+              T('deviceStart.seenFor', { duration: '' }).replace(/ ?\.$/, '').trim()
+            ) &&
+            !(await ui.ev(`!!${ui.$('device-start-elapsed')}`)) &&
+            !(await ui.ev(`!!${ui.$('device-start-stop')}`)) &&
+            (await ui.ev(`${ui.$('device-start-other')}.className`)) === 'btn',
+          'vu ailleurs : « est en train de démarrer », « depuis au moins », « Choisir un autre appareil » seul, en contour'
+        )
+        await ui.shot('324-ailleurs')
+        const before = calls().length
+        await ui.click(ui.$('device-start-other'))
+        await ui.waitFor(`!!${ui.$('device-start-picker')}`)
+        check(
+          !calls().slice(before).includes('simctl shutdown'),
+          '« Choisir un autre appareil » : retour au choix, rien n’est arrêté'
+        )
+        // Il finit de démarrer ailleurs : aucun appareil choisi, il remplace le choix (C22).
+        writeFileSync(join(bin, 'etat-U2'), 'Booted')
+        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 10_000)
+        check(true, 'démarré ailleurs : l’écran remplace le choix, sans clic')
+      },
+      undefined,
+      'demo',
+      ios
+    )
+    writeFileSync(join(bin, 'etat-U2'), 'Shutdown')
 
     // Outils absents : Xcode absent, puis présent mais pas choisi, puis choisi et muet.
     const apps = join(bin, 'apps')
@@ -160,6 +257,7 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
         )
         await ui.hover({ x: 700, y: 600 })
         await ui.shot('324-xcode-non-selectionne')
+        await proofs(ui, '324-xcode-non-selectionne')
         // Xcode choisi ; `simctl` en erreur : la relecture légère (3 s) le voit, sans autre geste.
         flag('simctl-ko', true)
         flag('developer', `${join(apps, 'Xcode.app', 'Contents', 'Developer')}\n`)
@@ -246,5 +344,78 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
       ANDROID_SDK_ROOT: sdk,
       ANDROID_AVD_HOME: join(bin, 'avd-vide')
     }
+  )
+
+  // C10 Android : émulateur `offline` lancé ailleurs, puis « ne répond pas » (60 s raccourcies).
+  const avdHome = join(bin, 'avd')
+  for (const [name, devices] of [
+    ['sdk-offline', 'emulator-5556\\toffline'],
+    ['sdk-telephone', 'R58N12ABCDE\\tunauthorized usb:1-1 transport_id:3']
+  ]) {
+    mkdirSync(join(bin, name, 'platform-tools'), { recursive: true })
+    mkdirSync(join(bin, name, 'emulator'), { recursive: true })
+    program(
+      `${name}/emulator/emulator`,
+      '#!/bin/sh\n[ "$1" = -list-avds ] && echo Pixel_E2E\nexit 0\n'
+    )
+    program(
+      `${name}/platform-tools/adb`,
+      `#!/bin/sh\n[ "$1" = devices ] && printf 'List of devices attached\\n${devices}\\n'\nexit 0\n`
+    )
+  }
+  const android = (sdkName) => ({
+    BOBINE_WORKSPACE: workspace,
+    ANDROID_HOME: join(bin, sdkName),
+    ANDROID_SDK_ROOT: join(bin, sdkName),
+    ANDROID_AVD_HOME: avdHome
+  })
+  await withApp(
+    scheme,
+    async (ui) => {
+      await ui.ready()
+      await startTab(ui, 'android', view('booting'))
+      check(
+        (await text(ui)).includes(T('deviceStart.elsewhere', { name: 'emulator-5556' })) &&
+          (await ui.ev(`!!${ui.$('device-start-other')}`)),
+        'émulateur `offline` lancé ailleurs : « est en train de démarrer », « Choisir un autre appareil »'
+      )
+      await ui.shot('324-android-ailleurs')
+      await ui.waitFor(view('unresponsive'), 10_000)
+      check(
+        (await text(ui)).includes(T('deviceStart.unresponsive', { name: 'emulator-5556' })) &&
+          (await text(ui)).includes(T('deviceStart.unresponsiveText')) &&
+          (await ui.ev(`${zone(ui)}.querySelectorAll('button').length`)) === 1,
+        '`offline` trop longtemps : « ne répond pas », la phrase sur adb, un seul bouton'
+      )
+      await ui.shot('324-ne-repond-pas')
+      await ui.click(ui.$('device-start-other'))
+      await ui.waitFor(`!!${ui.$('device-start-picker')}`)
+      check(true, '« ne répond pas » : « Choisir un autre appareil » revient au choix')
+    },
+    undefined,
+    'demo',
+    { ...android('sdk-offline'), BOBINE_UNRESPONSIVE_MS: '2500' }
+  )
+
+  // Téléphone non autorisé : sa série, lisible à 280 px (avis au-dessus du choix, C20).
+  await withApp(
+    scheme,
+    async (ui) => {
+      await ui.ready()
+      await startTab(ui, 'android', `!!${ui.$('device-start-unauthorized')}`)
+      await resizePanel(ui, 280)
+      const notice = await ui.ev(`(() => {
+        const b = document.querySelector('[data-testid=device-start-unauthorized] b')
+        return { text: b.innerText, clipped: b.scrollWidth > b.clientWidth + 1 }
+      })()`)
+      check(
+        notice.text.includes('R58N12ABCDE') && !notice.clipped && (await fitsPanel(ui)),
+        `téléphone non autorisé à 280 px : la série entière, rien ne sort (${JSON.stringify(notice)})`
+      )
+      await ui.shot('324-telephone-non-autorise-p280')
+    },
+    undefined,
+    'demo',
+    android('sdk-telephone')
   )
 }
