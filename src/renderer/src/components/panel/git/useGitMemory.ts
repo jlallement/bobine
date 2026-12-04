@@ -21,7 +21,7 @@ import { IDLE } from './usePush'
  * revue, R9 : un fichier déjà « apparu » quand le tour commence le reste (`held`), pendant le tour
  * et à sa fin, jusqu'au commit ou jusqu'à ce qu'on le coche à la main (`markSeen`). F21 : la vue
  * démontée puis remontée reprend ses marques (`kept`) ; ce qui est arrivé pendant l'absence est vu,
- * comme à une première ouverture.
+ * comme à une première ouverture. Fiche 325 : un fichier en conflit (fusion) n'est jamais « apparu ».
  */
 export function useSeen(
   files: readonly GitFileChange[],
@@ -48,8 +48,12 @@ export function useSeen(
   }
   const markSeen = (paths: readonly string[]) => setSeen((before) => new Set([...before, ...paths]))
   // Ajusté pendant le rendu (pas dans un effet), seulement s'il manque quelque chose.
-  const owned = files.filter((f) => !seen.has(f.path) && !held.has(f.path))
-  if (absorb && owned.length > 0) markSeen(owned.map((f) => f.path))
+  // Fiche 325 (recette 1.4, r3) : un fichier en conflit vient d'une fusion, geste de l'app et pas un
+  // ajout pendant la relecture ; il est vu dès qu'il est listé, et le reste une fois résolu.
+  const owned = files.filter(
+    (f) => !seen.has(f.path) && ((absorb && !held.has(f.path)) || f.conflict)
+  )
+  if (owned.length > 0) markSeen(owned.map((f) => f.path))
   const appeared = useMemo(() => appearedSince(files, seen), [files, seen])
   return { appeared, markSeen }
 }

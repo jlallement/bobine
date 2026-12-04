@@ -136,6 +136,19 @@ export async function gitIrritantsSuite(scheme) {
         // que la fusion écrit (src/app.js) et un qu'elle ne touche pas (carnet.json).
         writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 3\n\n## Utilisation\n')
         git('commit', '-q', '-m', 'v3', '--', 'README.md')
+        // Recette r3 : un fichier que la vue n'a jamais listé (commité dans la branche hors de l'app),
+        // ajouté aussi dans main : en conflit après la fusion, il ne doit pas être « apparu depuis ».
+        const tree = git('worktree', 'list', '--porcelain')
+          .split('\n')
+          .filter((l) => l.startsWith('worktree '))
+          .map((l) => l.slice('worktree '.length))
+          .find((p) => p !== workspace)
+        writeFileSync(join(tree, 'LISEZMOI.md'), 'branche\n')
+        execFileSync('git', ['add', 'LISEZMOI.md'], { cwd: tree })
+        execFileSync('git', ['commit', '-q', '-m', 'lisezmoi'], { cwd: tree })
+        writeFileSync(join(workspace, 'LISEZMOI.md'), 'main\n')
+        git('add', 'LISEZMOI.md')
+        git('commit', '-q', '-m', 'lisezmoi main', '--', 'LISEZMOI.md')
         git('mv', 'docs/feuille-de-route.md', 'docs/plan.md')
         mkdirSync(join(workspace, 'src'), { recursive: true })
         writeFileSync(join(workspace, 'src', 'app.js'), '// le mien\n')
@@ -204,18 +217,19 @@ export async function gitIrritantsSuite(scheme) {
           'refus et « Committer d’abord » annulé : le dossier principal n’a pas bougé'
         )
 
-        // 5. « Mettre de côté » : la fusion s'arrête sur README.md dans le worktree ; le fichier en
+        // 5. « Mettre de côté » : la fusion s'arrête sur README.md et LISEZMOI.md dans le worktree ; le fichier en
         // conflit n'est pas « apparu depuis ».
         await ui.click(ui.$('main-dirty-stash'))
         await ui.waitFor(`!!${ui.$('worktree-conflicts')}`, 30000)
-        await ui.waitFor(`${files}.some((f) => f.dataset.path === 'README.md')`, 20000)
+        await ui.waitFor(`${files}.some((f) => f.dataset.path === 'LISEZMOI.md')`, 20000)
         await ui.shot('325-conflit')
         const marks = await ui.ev(`({
           appeared: document.querySelectorAll('[data-testid=git-appeared]').length,
-          conflict: document.querySelectorAll('[data-testid=git-conflict]').length
+          conflict: document.querySelectorAll('[data-testid=git-conflict]').length,
+          note: document.body.innerText.includes(${JSON.stringify(L('changes.git.appearedNote', { count: 1 }))})
         })`)
         check(
-          marks.conflict === 1 && marks.appeared === 0,
+          marks.conflict === 2 && marks.appeared === 0 && !marks.note,
           `fichier en conflit : jamais « apparu depuis » (${JSON.stringify(marks)})`
         )
         check(

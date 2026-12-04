@@ -335,6 +335,19 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(sectionBox.indeterminate).toBe(true)
   })
 
+  it('un fichier en conflit après une fusion n’est jamais « apparu depuis », même résolu (fiche 325)', () => {
+    const { rerenderWith } = setup()
+    // La fusion (geste de l'app, pas un tour) s'arrête sur LISEZMOI.md, jamais listé avant.
+    rerenderWith(repo([...FILES, { ...f('LISEZMOI.md'), conflict: true }]))
+    expect(within(row('LISEZMOI.md')).getByTestId('git-conflict')).toBeTruthy()
+    expect(within(row('LISEZMOI.md')).queryByTestId('git-appeared')).toBeNull()
+    expect(screen.queryByTestId('git-appeared-note')).toBeNull()
+    // Résolu, il reste vu ; un fichier vraiment apparu depuis l'est toujours.
+    rerenderWith(repo([...FILES, f('LISEZMOI.md'), f('neuf.txt', 'untracked')]))
+    expect(within(row('LISEZMOI.md')).queryByTestId('git-appeared')).toBeNull()
+    expect(within(row('neuf.txt')).getByTestId('git-appeared')).toBeTruthy()
+  })
+
   it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
     const { rerenderWith } = setup({ git: repo([f('a.txt')]) })
     rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))
