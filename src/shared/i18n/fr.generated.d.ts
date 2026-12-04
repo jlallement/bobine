@@ -301,6 +301,7 @@ export type FrResources = {
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
     readonly startingReason: 'L’agent démarre : ce réglage se choisit dès qu’il est prêt.'
+    readonly busyReason: 'L’agent répond : ce réglage se choisit à la fin de sa réponse.'
     readonly restart: 'Relancer'
     readonly pasted: {
       readonly size_one: '{{count}} ligne, {{chars}} caractères'

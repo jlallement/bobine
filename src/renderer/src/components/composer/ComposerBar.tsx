@@ -110,6 +110,13 @@ export function ComposerBar(props: Props) {
   // bouton reste dans la page, caché par le CSS, pour que la mesure du repli le voie.
   // Grisé pendant le démarrage, avec sa raison (relecture I6).
   const startingReason = t('composer.startingReason')
+  // Pendant un tour, mode, modèle et agent sont grisés : ils disent pourquoi (fiche 325).
+  const busyReason = busy ? t('composer.busyReason') : undefined
+  const agentReason = busy
+    ? t('handover.error.busy')
+    : status === 'starting'
+      ? startingReason
+      : undefined
   const sessionSettings = (asSub: boolean) =>
     starting && !asSub ? (
       <StartingSettingsButton label={t('sessionSettings.label')} reason={startingReason} />
@@ -185,6 +192,7 @@ export function ComposerBar(props: Props) {
           <ModeChip
             control={props.modeControl}
             disabled={status !== 'ready'}
+            reason={busyReason}
             onSetControl={props.onSetControl}
           />
         ) : (
@@ -206,6 +214,7 @@ export function ComposerBar(props: Props) {
             <ModelChip
               control={props.modelControl}
               disabled={status !== 'ready' && !(status === 'needs-action' && props.modelRefused)}
+              reason={busyReason}
               onSetControl={props.onPickModel ?? props.onSetControl}
               {...(props.modelAsk ? { openRequest: props.modelAsk } : {})}
             />
@@ -222,6 +231,7 @@ export function ComposerBar(props: Props) {
               settings={settings}
               label={agentLabel}
               disabled={props.locked}
+              reason={props.locked ? agentReason : undefined}
               {...(props.conversationId && !props.fresh
                 ? { conversationId: props.conversationId }
                 : {})}

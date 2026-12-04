@@ -20,7 +20,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { ControlValue, SessionControl } from '@shared/agent'
 import { modelProvider, shortModelName } from '@shared/models'
-import { Tip, useReturnFocus, valueLabel } from './Menus'
+import { Tip, blockedTrigger, useReturnFocus, valueLabel } from './Menus'
 import { controlName } from '../../control-name'
 import { modelMenuOrigin } from '../../model-menu-request'
 import '../../model-chip.css'
@@ -57,6 +57,7 @@ export function modelOptions(control: SessionControl, query: string): SessionCon
 export function ModelChip({
   control,
   disabled,
+  reason,
   onSetControl,
   className,
   icon,
@@ -64,6 +65,8 @@ export function ModelChip({
 }: {
   control: SessionControl
   disabled: boolean
+  /** Pourquoi elle est grisée (un tour en cours) : dite au lieu d'un `disabled` muet (fiche 325). */
+  reason?: string | undefined
   onSetControl: (id: string, value: ControlValue) => void
   /** Classe ajoutée à la puce (style discret de l'onglet « Session », fiche 166). */
   className?: string
@@ -84,7 +87,7 @@ export function ModelChip({
   const [seenRequest, setSeenRequest] = useState(openRequest)
   if (openRequest !== seenRequest) {
     setSeenRequest(openRequest)
-    if (openRequest && !disabled) {
+    if (openRequest && !disabled && !reason) {
       setOpen(true)
       setRequested(true)
     }
@@ -107,11 +110,12 @@ export function ModelChip({
         }
       }}
     >
-      <Tip label={tip}>
+      <Tip label={reason || tip}>
         <Popover.Trigger
           ref={trigger}
           className={`chip model-chip${toChoose ? ' to-choose' : ''}${className ? ` ${className}` : ''}`}
-          disabled={disabled}
+          disabled={disabled && !reason}
+          {...blockedTrigger(reason)}
           data-testid="model-chip"
           {...(toChoose ? { 'data-to-choose': 'true' } : {})}
         >

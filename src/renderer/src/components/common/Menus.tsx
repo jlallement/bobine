@@ -425,15 +425,39 @@ function SelectOptions({
   )
 }
 
+/**
+ * Puce grisée qui dit pourquoi (relecture I6, fiche 325) : un déclencheur `disabled` ne reçoit ni
+ * survol ni focus, son infobulle ne s'ouvrait jamais. Avec une raison, il reste atteignable mais
+ * `aria-disabled`, la raison dans sa description, et ni le pointeur, ni le clic, ni les touches
+ * d'ouverture n'ouvrent son menu (Radix n'agit pas sur un événement déjà `defaultPrevented`).
+ */
+export function blockedTrigger(reason: string | undefined) {
+  if (!reason) return {}
+  const stop = (event: { preventDefault: () => void }) => event.preventDefault()
+  return {
+    'aria-disabled': true,
+    'aria-description': reason,
+    'data-reason': reason,
+    onPointerDown: stop,
+    onClick: stop,
+    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+      if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) event.preventDefault()
+    }
+  } as const
+}
+
 /** Puce dédiée au mode d'autonomie (réglage de catégorie `mode`), comme le sélecteur de Claude. */
 export function ModeChip({
   control,
   disabled,
+  reason,
   onSetControl,
   className
 }: {
   control: SessionControl
   disabled: boolean
+  /** Pourquoi elle est grisée (un tour en cours) : dite au lieu d'un `disabled` muet (fiche 325). */
+  reason?: string | undefined
   onSetControl: (id: string, value: ControlValue) => void
   /** Classe ajoutée à la puce (style discret de l'onglet « Session », fiche 166). */
   className?: string
@@ -444,10 +468,11 @@ export function ModeChip({
   const plan = isPlanMode({ id: String(control.currentValue), name: value })
   return (
     <Dropdown.Root modal={false}>
-      <Tip label={t('sessionSettings.modeTip', { name: controlName(control), value })}>
+      <Tip label={reason || t('sessionSettings.modeTip', { name: controlName(control), value })}>
         <Dropdown.Trigger
           className={`chip mode-chip${className ? ` ${className}` : ''}`}
-          disabled={disabled}
+          disabled={disabled && !reason}
+          {...blockedTrigger(reason)}
           data-testid="mode-chip"
           data-plan={plan ? 'true' : undefined}
         >
