@@ -7,10 +7,11 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { t } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Run } from '../simulator/run'
@@ -323,6 +324,15 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(info).toMatchObject({ dirtyAtStart: 0, originDirty: 3 })
     expect((await cycle.mainDirty(target))?.files).toHaveLength(3)
     expect(readFileSync(join(root, '.git', 'index')).equals(index)).toBe(true)
+    // Revue A (m5) : le worktree aussi est lu sans réécrire son index. Un fichier suivi dont seule
+    // la date change : un `git status` ordinaire rafraîchirait l'index (essai seulement).
+    const later = new Date(Date.now() + 60_000)
+    utimesSync(join(target.worktree.path, 'README.md'), later, later)
+    const own = git(target.worktree.path, 'rev-parse', '--git-path', 'index')
+    const ownIndex = resolve(target.worktree.path, own)
+    const ownBytes = readFileSync(ownIndex)
+    await cycle.info(target)
+    expect(readFileSync(ownIndex).equals(ownBytes)).toBe(true)
   })
 
   it('renommage indexé du dossier principal : refusé, listé avec son ancien nom, rien ne bouge (fiche 325)', async () => {

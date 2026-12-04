@@ -290,7 +290,8 @@ export class WorktreeCycle {
     const base = await this.baseBranch(target)
     const porcelain = await this.gitRun(
       worktree.path,
-      ['status', '--porcelain', '-uall'],
+      // Revue A (m5) : en lecture seule, comme le dossier d'origine : l'index n'est jamais réécrit.
+      ['--no-optional-locks', 'status', '--porcelain', '-uall'],
       target.id
     )
     if (porcelain.code !== 0) throw new Error(gitError(porcelain.stderr) || t('git.statusFailed'))
