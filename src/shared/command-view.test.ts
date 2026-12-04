@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cpuTime } from './linear-time.testing'
 import {
   announcedTitle,
   commandFolderOf,
@@ -113,9 +114,10 @@ describe('commande à autoriser : opérateurs d’enchaînement (0.11, M1)', () 
   it('100 Ko : découpé vite, sans rien perdre', () => {
     const big = Array.from({ length: 4000 }, (_, i) => `echo "ligne ${i}; ok" && true`).join('\n')
     expect(big.length).toBeGreaterThan(100_000)
-    const start = performance.now()
-    const { lines } = commandLines(big)
-    expect(performance.now() - start).toBeLessThan(500)
+    // Temps processeur, pas temps écoulé : la charge de la machine ne compte pas (chasse 1.4).
+    const { ms, value } = cpuTime(() => commandLines(big))
+    expect(ms).toBeLessThan(500)
+    const { lines } = value
     expect(lines).toHaveLength(4000)
     expect(joined(big)).toBe(big)
     expect(ops(big)).toHaveLength(4000)

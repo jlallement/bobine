@@ -1,9 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { diffLines } from 'diff'
 import { computeDiff, diffStats, firstChangedLine, MAX_EDIT_LENGTH, maxEditLengthFor } from './diff'
+import { cpuTime } from './linear-time.testing'
 
 const numbered = (n: number) =>
   Array.from({ length: n }, (_, i) => `ligne ${i + 1}`).join('\n') + '\n'
+
+/**
+ * Horloge figée pendant `run` (fiche 326, revue M1) : les délais de dernier recours du diff, en
+ * temps écoulé, ne peuvent pas jouer ; un résultat exact ou borné vient de la borne déterministe,
+ * quelle que soit la charge de la machine.
+ */
+function frozenClock<T>(run: () => T): T {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    return run()
+  } finally {
+    vi.useRealTimers()
+  }
+}
 
 describe('computeDiff', () => {
   it('nouveau fichier : tout en ajout, numéroté', () => {
@@ -93,11 +108,21 @@ describe('calcul borné (fiche 192)', () => {
   it('fichier de 20 000 lignes toutes changées : borné, milieu remplacé en bloc, rien de perdu', () => {
     const before = Array.from({ length: 20_000 }, (_, i) => `ancienne ${i}`).join('\n')
     const after = Array.from({ length: 20_000 }, (_, i) => `nouvelle ${i}`).join('\n')
-    const start = performance.now()
-    const diff = computeDiff(`début\n${before}\nfin\n`, `début\n${after}\nfin\n`)
-    // Large marge (machine chargée) : sans borne, ce calcul prend une minute.
-    expect(performance.now() - start).toBeLessThan(3000)
-    expect(diff).toMatchObject({ added: 20_000, removed: 20_000, simplified: true })
+    // Temps processeur, pas temps écoulé : la charge de la machine ne compte pas (chasse 1.4).
+    // Sans borne, ce calcul prend une minute.
+    const { ms, value: diff } = cpuTime(() =>
+      frozenClock(() => computeDiff(`début\n${before}\nfin\n`, `début\n${after}\nfin\n`))
+    )
+    expect(ms).toBeLessThan(3000)
+    // Simplifié par la borne déterministe, pas par le délai de dernier recours (2 s, en temps
+    // écoulé) : l'horloge est figée pendant le calcul, ce délai ne peut pas jouer ; sans la borne, le
+    // calcul prendrait une minute de processeur (fiche 326, revue M1).
+    expect(diff).toMatchObject({
+      added: 20_000,
+      removed: 20_000,
+      simplified: true,
+      timedOut: false
+    })
     expect(diff.rows[0]).toEqual({ type: 'ctx', text: 'début', oldNo: 1, newNo: 1 })
     expect(diff.rows[1]).toEqual({ type: 'del', text: 'ancienne 0', oldNo: 2 })
     expect(diff.rows.at(-1)).toEqual({ type: 'ctx', text: 'fin', oldNo: 20_002, newNo: 20_002 })
@@ -159,10 +184,12 @@ describe('diff ancré au-delà de la borne (chasse 1.4, F12)', () => {
     ).join('')
 
   it('compte juste : une ligne sur trois entrées, pas tout le fichier', () => {
-    const t0 = Date.now()
-    const stats = diffStats(lockfile(false), lockfile(true))
+    // Temps processeur, même seuil : le temps écoulé s'étire sous la charge (chasse 1.4).
+    const { ms, value: stats } = cpuTime(() =>
+      frozenClock(() => diffStats(lockfile(false), lockfile(true)))
+    )
     expect(stats).toEqual({ added: 1000, removed: 1000, exact: true })
-    expect(Date.now() - t0).toBeLessThan(2000)
+    expect(ms).toBeLessThan(2000)
   })
 
   it('montré ligne à ligne, chaque paire à sa place (pas « l’ancien puis le nouveau »)', () => {

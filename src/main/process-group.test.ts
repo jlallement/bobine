@@ -159,9 +159,17 @@ describe('en quittant : SIGKILL des groupes arrêtés (fiche 195)', () => {
     const kill = fakeKill(alive)
     terminateGroup(6161, NEVER)
     alive.delete(6161)
-    const started = Date.now()
-    expect(await settleStoppedGroups(1000, 5)).toBe(0)
-    expect(Date.now() - started).toBeLessThan(500)
+    // Horloge figée (chasse 1.4) : « rien à attendre » se prouve sans temps écoulé. La promesse se
+    // règle sans que l'horloge avance ; une attente, même d'un pas, la laisserait pendante.
+    vi.useFakeTimers()
+    try {
+      let settled: number | undefined
+      void settleStoppedGroups(1000, 5).then((n) => (settled = n))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(settled).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
     expect(kill).not.toHaveBeenCalledWith(-6161, 'SIGKILL')
   })
 })

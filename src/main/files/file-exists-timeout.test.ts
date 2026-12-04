@@ -14,11 +14,15 @@ afterEach(() => {
 
 describe('vérification bornée dans le temps (fiche 272, rc.3)', () => {
   it('chemin réel du dossier muet : rendu au délai, tout « inconnu », jamais « absent »', async () => {
-    const started = Date.now()
-    expect(
-      await existingFileLinks('/partage/muet', ['liste.js', 'absent.js'], { timeoutMs: 50 })
-    ).toEqual({ existing: [], unknown: ['liste.js', 'absent.js'] })
-    expect(Date.now() - started).toBeLessThan(1000)
+    // Horloge simulée (chasse 1.4) : réglé au bout du délai demandé (50 ms simulées), quelle que
+    // soit la charge ; un délai ignoré ou plus long laisserait la promesse pendante.
+    vi.useFakeTimers()
+    let found: Awaited<ReturnType<typeof existingFileLinks>> | undefined
+    void existingFileLinks('/partage/muet', ['liste.js', 'absent.js'], { timeoutMs: 50 }).then(
+      (f) => (found = f)
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    expect(found).toEqual({ existing: [], unknown: ['liste.js', 'absent.js'] })
   })
 
   it('après un délai dépassé : plus rien de lancé dans ce dossier pendant 30 s', async () => {

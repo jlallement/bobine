@@ -217,10 +217,10 @@ describe('coût écrit par l’agent factice pendant une lecture (CI Windows du 
     try {
       reader.exec('BEGIN')
       reader.prepare('SELECT costs FROM tasks').all()
-      const started = Date.now()
-      // En mode journal, l'écrivain attendait la fin de la lecture (5 s), puis échouait.
+      // En mode journal, l'écrivain attendait la fin de la lecture (5 s), puis échouait : l'échec
+      // le dit, et le mode WAL est vérifié ci-dessous. Pas de borne en temps écoulé, qui s'étire
+      // sous la charge (chasse 1.4).
       expect(() => writeBobTaskCost(db, 'mock-1', 0.025)).not.toThrow()
-      expect(Date.now() - started).toBeLessThan(1000)
       reader.exec('COMMIT')
       expect(reader.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' })
     } finally {

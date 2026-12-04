@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OFFICE_SKILLS, PYTHON_MODULES } from '@shared/office-skills'
 import { PLACED_MARK, placeOfficeSkills, removeOfficeSkills } from './place'
+import { POSIX_MODES } from '../test-platform'
 import { parsePythonReport, runPython } from './tools'
 
 const made: string[] = []
@@ -287,15 +288,36 @@ describe('variables d’essai dans l’app packagée', () => {
   })
 })
 
-describe('Python dédié qui ignore SIGTERM', () => {
+// Faux Python en script shell : lancé sous macOS et Linux seulement (outils Office : Mac seul,
+// `platform.ts`). Sous Windows, il ne démarre pas, et l'essai n'y prouverait rien (ancien vert
+// vide : `execFile` en échec tout de suite).
+describe.skipIf(!POSIX_MODES)('Python dédié qui ignore SIGTERM', () => {
   it('la vérification rend la main peu après le délai (sinon le lancement de l’agent attend sans fin)', async () => {
     const dir = temp('revue-term-')
     const py = join(dir, 'python')
-    writeFileSync(py, '#!/bin/sh\ntrap "" TERM\nsleep 5\n')
+    const sleeper = join(dir, 'sleep.pid')
+    // Il ignore SIGTERM et dormirait 30 s ; son `sleep` note son pid, pour être arrêté à la fin
+    // (sinon il survit au shell tué).
+    writeFileSync(py, `#!/bin/sh\ntrap "" TERM\nsleep 30 &\necho $! > '${sleeper}'\nwait\n`)
     chmodSync(py, 0o755)
-    const start = Date.now()
-    const out = await runPython(dir, 300)(py)
-    expect(out).toBeUndefined()
-    expect(Date.now() - start).toBeLessThan(2000)
+    // La main est rendue au délai de 300 ms, exactement : horloge simulée (le minuteur naît dans
+    // l'appel), pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let out: string | undefined | null = null
+      const checking = runPython(dir, 300)(py).then((value) => (out = value))
+      // Le faux Python dort (son `sleep` est lancé) avant que le temps simulé avance.
+      // Fin anticipée (faux Python qui ne démarre pas) : l'attente cesse, l'essai rougit plus bas.
+      while (!existsSync(sleeper) && out === null)
+        await new Promise((resolve) => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(299)
+      expect(out).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      await checking
+      expect(out).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+      if (existsSync(sleeper)) process.kill(Number(readFileSync(sleeper, 'utf8')), 'SIGKILL')
+    }
   }, 10_000)
 })

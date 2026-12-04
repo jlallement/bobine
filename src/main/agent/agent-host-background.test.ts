@@ -144,7 +144,18 @@ describe('AgentHost : travail après le tour (fiche 255)', () => {
       expect(all.at(-1)?.at).toBeUndefined()
       const second = all.at(-2)
       expect(second?.text).toContain('travaille encore')
-      expect(turnTimes(items).get(second?.id ?? -1)?.ms).toBeLessThan(5_000)
+      // Sa durée va de son envoi à sa réponse, exactement (même horloge), et cette réponse précède
+      // le rapport du sous-agent : rien du travail d'arrière-plan n'y entre. Pas de borne en temps
+      // écoulé, qui s'étire sous la charge (chasse 1.4).
+      const asked = items
+        .filter((i) => i.kind === 'user')
+        .findLast((i) => (i.at ?? Infinity) < (second?.at ?? 0))
+      const time = turnTimes(items).get(second?.id ?? -1)
+      expect(asked?.text).toContain('où en est le sous-agent')
+      expect((time?.ms ?? NaN) + (time?.waitedMs ?? NaN)).toBe(
+        (second?.at ?? 0) - (asked?.at ?? NaN)
+      )
+      expect(second?.at).toBeLessThan(done(events)?.at ?? -Infinity)
       expect(stateOf(events).backgroundWork).toBeUndefined()
     } finally {
       host.stop()

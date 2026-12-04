@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent, AgentStatus } from '@shared/agent'
 import { translate } from '@shared/i18n/message'
 import { conversationChanges } from '@shared/changes'
@@ -23,7 +23,7 @@ import {
 } from '../../mock-agent/scenarios-pannes.mts'
 import { WITHDRAW_SIGNAL } from '../../mock-agent/scenarios-commandes.mts'
 import { AppToolServer } from '../mcp/tool-server'
-import { initLog, setVerbosity } from '../log'
+import { initLog, log, setVerbosity } from '../log'
 import type { AppToolModule } from '../mcp/tools'
 import { eventLog } from './test-events'
 import { AgentHost, type AgentHostOptions } from './agent-host'
@@ -236,16 +236,27 @@ describe('AgentHost', () => {
       it('rejeu déjà calme (⌘Q puis réouverture) : le message part sans attendre', async () => {
         const profile = storeProfile('streaming-texte', '--rejeu-tardif-ms', '50')
         const sessionId = await firstExchange(profile)
+        // Le message part sans attendre le rejeu : rien n'est attendu (`ReplayBuffer.waitCalm`,
+        // prouvé sous horloge simulée dans replay-buffer.test.ts), et rien n'est dit au journal
+        // d'une attente du rejeu. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse
+        // 1.4, fiche 326).
         const { host, events, until } = reopenHost(profile, sessionId, true, {
-          replayWaitMs: 5000
+          replayWaitMs: 60_000
         })
         await host.start()
         await until(() => events.some((e) => e.type === 'replayed'))
         expect(events.filter((e) => e.type === 'replayed')).toHaveLength(1)
-        const sent = Date.now()
-        await host.prompt('Suite')
-        host.stop()
-        expect(Date.now() - sent).toBeLessThan(1000)
+        const info = vi.spyOn(log, 'info')
+        const warn = vi.spyOn(log, 'warn')
+        try {
+          await host.prompt('Suite')
+          const said = [...info.mock.calls, ...warn.mock.calls].map((c) => String(c[0]))
+          expect(said.filter((line) => line.startsWith('Rejeu de la session'))).toEqual([])
+        } finally {
+          info.mockRestore()
+          warn.mockRestore()
+          host.stop()
+        }
         expect(events.filter((e) => e.type === 'replayed')).toHaveLength(1)
       })
 
@@ -1735,11 +1746,19 @@ describe('AgentHost', () => {
 
     it('plantage à `initialize` (fiche 195) : erreur avec la fin de stderr, pas d’attente', async () => {
       const { host } = failing('demo', {}, ['--panne', 'plantage-initialize'])
-      const started = Date.now()
-      await host.start()
+      // Le plantage vu tout de suite, par la fin du processus : sous horloge simulée qui n'avance
+      // pas, aucun minuteur (délai d'`initialize`, attente quelconque) ne peut le régler. Pas de
+      // borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+      try {
+        let done = false
+        void host.start().finally(() => (done = true))
+        while (!done) await new Promise((resolve) => setImmediate(resolve))
+      } finally {
+        vi.useRealTimers()
+      }
       expect(host.snapshot().status).toBe('error')
       expect(host.snapshot().detail).toContain('panic: initialize')
-      expect(Date.now() - started).toBeLessThan(10_000)
     })
 
     it('`session/new` sans réponse (fiche 195) : erreur explicite au bout du délai', async () => {

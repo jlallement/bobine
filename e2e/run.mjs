@@ -48,7 +48,7 @@
  * sinon. Diagnostic du lot anglais lent sur le runner Mac de GitHub (fiche 250, 2026-11-25).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, rmSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +56,7 @@ import {
   defaultJobs,
   effectiveThemes,
   firstMatch,
+  failureReport,
   formatDuration,
   indicativeWarnings,
   isCi,
@@ -261,6 +262,19 @@ if (fullRun && fingerprint && result.failures === 0) {
 // changer au code de sortie (c'est l'étape du workflow qui ne bloque pas le job).
 if (options.indicative && !isChild && process.env.GITHUB_ACTIONS === 'true') {
   for (const line of indicativeWarnings(result.failed, process.platform)) console.log(line)
+}
+// Échecs d'un lot bloquant, sur GitHub : annotations et résumé du run, visibles même quand le job
+// ne bloque pas (`continue-on-error`, e2e Linux). Le code de sortie ne change pas.
+if (
+  !options.indicative &&
+  !isChild &&
+  process.env.GITHUB_ACTIONS === 'true' &&
+  result.failed.length
+) {
+  const report = failureReport(result.failed, { platform: process.platform, lang: options.lang })
+  for (const line of report.annotations) console.log(line)
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.summary)
 }
 // Relevé (pas un garde-fou) : ce que le lot laisse vivre, et la charge de la machine.
 if (!isChild) {

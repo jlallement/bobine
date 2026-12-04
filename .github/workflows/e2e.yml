@@ -161,6 +161,8 @@ jobs:
   # Lancé aussi à chaque poussée sur `main` (fiche 229), sombre ciblé, et chaque nuit, les deux
   # thèmes partout (ADR-0071). Non bloquant (`continue-on-error`) tant
   # qu'il n'a pas été vert plusieurs fois de suite après la quarantaine de `terminal` (fiche 250).
+  # Non bloquant ne veut pas dire muet : le lanceur annote chaque tâche rouge (`::error::`) et en
+  # écrit le tableau dans le résumé du run (chasse 1.4), le workflow restant vert.
   e2e-linux:
     name: pnpm e2e (Linux x64)
     if: github.event_name == 'push' || github.event_name == 'schedule' || inputs.systeme == 'linux' || inputs.systeme == 'les-deux'
@@ -255,7 +257,9 @@ jobs:
         shell: bash
     env:
       # Scripts de package.json (`pree2e` : ./scripts/check-electron) par bash, pas par `cmd`.
-      npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
+      # Préfixe `pnpm_config_` : pnpm 12 ne lit plus `npm_config_script_shell` (`pnpm config get
+      # script-shell` le voit `undefined`), et `pree2e` partait par `cmd` (« '.' is not recognized »).
+      pnpm_config_script_shell: C:\Program Files\Git\bin\bash.exe
     steps:
       - name: Suites demandées
         run: |

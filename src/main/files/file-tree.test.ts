@@ -23,8 +23,20 @@ const disk = vi.hoisted(() => ({
   realpath: 0,
   /** Chemins passés à `stat`. */
   stats: [] as string[],
-  beforeOpen: undefined as ((path: string) => void) | undefined
+  beforeOpen: undefined as ((path: string) => void) | undefined,
+  /** Appels à git (`gitRun`) : la borne de la bissection se compte, pas en temps (chasse 1.4). */
+  git: 0
 }))
+vi.mock('../git/git-queue', async (importOriginal) => {
+  const queue = await importOriginal<typeof import('../git/git-queue')>()
+  return {
+    ...queue,
+    gitRun: ((...args: Parameters<typeof queue.gitRun>) => {
+      disk.git++
+      return queue.gitRun(...args)
+    }) as typeof queue.gitRun
+  }
+})
 /**
  * Borne d'un dossier réduite pour ces essais (fiche 322) : 100 entrées au lieu de 2 000. Les
  * essais de la borne créaient puis effaçaient 2 000 à 2 500 fichiers ou liens chacun, jusqu'à
@@ -311,10 +323,13 @@ describe('gitIgnored', () => {
     execFileSync('git', ['init', '-q'], { cwd: root })
     symlinkSync(join(root, 'src'), join(root, 'raccourci'))
     const paths = Array.from({ length: 200 }, (_, i) => `raccourci/f${i}`)
-    const started = Date.now()
+    // Compté, pas chronométré (chasse 1.4) : le lot entier, le contrôle du dépôt, puis la
+    // bissection à 12 appels au plus. Sans borne, 200 chemins en demanderaient des centaines.
+    disk.git = 0
     const found = await gitIgnored(root, [...paths, 'build/'])
     expect(found && [...found]).not.toContain('raccourci/f1')
-    expect(Date.now() - started).toBeLessThan(1500)
+    expect(disk.git).toBeGreaterThan(2)
+    expect(disk.git).toBeLessThanOrEqual(2 + 12)
   })
 
   it('un chemin au-delà d’un lien n’efface pas les autres marques (M4)', async () => {

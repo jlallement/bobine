@@ -1,7 +1,15 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { runCommand, type Run } from '../simulator/run'
 import {
   forgeFailure,
@@ -25,6 +33,23 @@ import {
 } from './forge-gitlab'
 import { toolError } from './git-text'
 import { ON_WINDOWS } from '../test-platform'
+
+/**
+ * `execFile` réel, dont on note le délai donné (`timeout`) : c'est son minuteur, interne à Node,
+ * qui tue la commande trop lente (chasse 1.4, fiche 326).
+ */
+const execFileTimeouts = vi.hoisted((): (number | undefined)[] => [])
+vi.mock('node:child_process', async (original) => {
+  const actual = await original<typeof import('node:child_process')>()
+  const execFile = (...args: unknown[]): unknown => {
+    const options = args.find(
+      (a): a is { timeout?: number } => typeof a === 'object' && a !== null && !Array.isArray(a)
+    )
+    execFileTimeouts.push(options?.timeout)
+    return Reflect.apply(actual.execFile, undefined, args)
+  }
+  return { ...actual, execFile }
+})
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', 'glab', name), 'utf8')
 
@@ -327,27 +352,41 @@ describe('relecture du tech lead (fiche 189)', () => {
 
   it('faux glab qui dort : tué au bout du délai, timedOut, hôte injoignable', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bob-sleepy-'))
+    const pids = join(dir, 'pids')
     // Faux glab qui dort quels que soient ses arguments : un script `sh` sous Unix ; sous Windows,
     // node lui-même (un vrai `.exe`, comme glab), endormi par `NODE_OPTIONS=--require` (fiche 229).
+    // Il dort 120 s, bien plus que le délai d'essai le plus long (30 s sous Windows en CI). Sous
+    // Unix, il note son pid : chaque faux glab est vérifié mort à la fin, et tué s'il ne l'est pas
+    // (sous Windows, le délai tue node lui-même par son handle ; un pid y est vite réattribué).
     const glab = ON_WINDOWS ? process.execPath : join(dir, 'glab')
     const sleeper = join(dir, 'dort.cjs')
-    // Attente bloquante : chargée avant le « script » (`auth`, absent), elle dort 30 s quoi qu'il suive.
-    writeFileSync(sleeper, 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000)\n')
+    // Attente bloquante : chargée avant le « script » (`auth`, absent), elle dort quoi qu'il suive.
+    writeFileSync(sleeper, 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000)\n')
     const env = ON_WINDOWS
       ? { ...process.env, NODE_OPTIONS: `--require "${sleeper.replace(/\\/g, '/')}"` }
       : undefined
     if (!ON_WINDOWS) {
-      writeFileSync(glab, '#!/bin/sh\nsleep 30\n')
+      // `exec` : le pid noté est celui du `sleep`, que le délai tue lui-même (pas d'orphelin).
+      writeFileSync(glab, `#!/bin/sh\necho $$ >> '${pids}'\nexec sleep 120\n`)
       chmodSync(glab, 0o755)
     }
+    const sleepers = (): number[] =>
+      existsSync(pids) ? readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number) : []
+    // Horloge factice pour les minuteurs de l'app : le délai de la commande est celui d'`execFile`
+    // (minuteur interne à Node, réel), noté ci-dessus ; une attente que l'app ajouterait ne
+    // tournerait jamais et l'essai ne finirait pas. Pas de borne en temps écoulé, qui s'étire sous
+    // la charge (chasse 1.4, fiche 326).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      const started = Date.now()
+      execFileTimeouts.length = 0
       const result = await runCommand(glab, ['auth', 'status'], {
         timeoutMs: 300,
         ...(env ? { env } : {})
       })
+      // Tué par ce délai-là, et lui seul : `timedOut` (tué par `execFile`) au délai de 300 ms.
       expect(result.timedOut).toBe(true)
-      expect(Date.now() - started).toBeLessThan(5_000)
+      expect(execFileTimeouts).toEqual([300])
+      vi.useRealTimers()
       const quick = ON_WINDOWS
         ? await runCommand(process.execPath, ['-e', 'process.exit(3)'], { timeoutMs: 5_000 })
         : await runCommand('/bin/sh', ['-c', 'exit 3'], { timeoutMs: 5_000 })
@@ -356,7 +395,21 @@ describe('relecture du tech lead (fiche 189)', () => {
       const slow: Run = (file, args) =>
         runCommand(file, args, { timeoutMs: 300, ...(env ? { env } : {}) })
       expect(await gitlabForge.auth(slow, glab, 'h')).toMatchObject({ reason: 'unreachable' })
+      expect(execFileTimeouts).toEqual([300, 5_000, 300])
+      // Les deux faux glab sont morts (le délai les a tués eux-mêmes, sans enfant qui leur survive).
+      expect(sleepers()).toHaveLength(ON_WINDOWS ? 0 : 2)
+      for (const pid of sleepers()) {
+        await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+      }
     } finally {
+      vi.useRealTimers()
+      for (const pid of sleepers()) {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {
+          // Déjà mort.
+        }
+      }
       rmSync(dir, { recursive: true, force: true })
     }
   })

@@ -140,11 +140,17 @@ describe('fiche 290, relevés du testeur : vrai disque', () => {
       access: async () => 'ok'
     }
     const m = fakeManager('/figé/ws', ['/figé/a', '/figé/b'])
-    const started = Date.now()
-    const result = await addAdditionalDirectory(m, 'c1', '/x/projet', frozen)
-    const elapsed = Date.now() - started
-    expect(result).toMatchObject({ ok: true })
-    // Un seul délai de 200 ms, pas trois ; marge pour une machine chargée.
-    expect(elapsed).toBeLessThan(450)
+    // Horloge simulée (chasse 1.4) : un seul délai de 200 ms, pas trois, se compte sans temps
+    // écoulé. Réglé à 210 ms simulées (le budget épuisé, chaque contrôle suivant arme un délai de
+    // 0 ms, que Node arrondit à 1 ms) ; trois délais à la suite en demanderaient 600.
+    vi.useFakeTimers()
+    try {
+      let result: Awaited<ReturnType<typeof addAdditionalDirectory>> | undefined
+      void addAdditionalDirectory(m, 'c1', '/x/projet', frozen).then((r) => (result = r))
+      await vi.advanceTimersByTimeAsync(210)
+      expect(result).toMatchObject({ ok: true })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
