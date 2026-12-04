@@ -39,7 +39,10 @@ const booting = (over: Partial<DeviceBoot> = {}): DeviceBoot => ({
 })
 
 /** Le main simulé : `push` envoie un nouvel état comme `simulator:state`. */
-function main(options: { state?: SimulatorState; agentTools?: string[] } = {}) {
+function main(
+  options: { state?: SimulatorState; agentTools?: string[]; catalog?: DeviceCatalog } = {}
+) {
+  let catalog = options.catalog ?? CATALOG
   let listener: ((s: SimulatorState) => void) | undefined
   let current = options.state ?? EMPTY
   const simulator = {
@@ -56,17 +59,21 @@ function main(options: { state?: SimulatorState; agentTools?: string[] } = {}) {
     tap: vi.fn(async () => undefined),
     swipe: vi.fn(async () => undefined),
     button: vi.fn(async () => undefined),
-    catalog: vi.fn(async () => CATALOG),
+    catalog: vi.fn(async () => catalog),
     boot: vi.fn(async () => true),
-    stopBoot: vi.fn(async () => true)
+    stopBoot: vi.fn(async () => true),
+    waitMore: vi.fn(async () => undefined)
   }
+  const deviceTools = { open: vi.fn(async () => undefined) }
   const conversations = {
     ...original.conversations,
     appTools: vi.fn(async () => ({ names: options.agentTools ?? [], tokens: 0 }))
   }
-  window.api = { ...original, simulator, conversations } as unknown as Window['api']
+  window.api = { ...original, simulator, conversations, deviceTools } as unknown as Window['api']
   return {
     simulator,
+    deviceTools,
+    setCatalog: (next: DeviceCatalog) => (catalog = next),
     push: (state: SimulatorState) => {
       current = state
       act(() => listener?.(state))
@@ -283,5 +290,198 @@ describe('onglet Android sans appareil (fiche 324)', () => {
     expect(text()).toContain('L’agent peut aussi en démarrer un')
     fireEvent.click(screen.getByTestId('device-start-button'))
     expect(android.boot).toHaveBeenCalledWith('c1', 'Medium_Phone_API_37.0')
+  })
+})
+
+describe('délai, échec, outils absents (fiche 324, incrément 3)', () => {
+  const tools = (over: Partial<DeviceCatalog>): DeviceCatalog => ({
+    tools: 'ok',
+    devices: [],
+    canOpenIde: true,
+    ...over
+  })
+  const primaries = () => screen.getByTestId('device-start').querySelectorAll('.btn.primary')
+
+  it('toujours pas prêt : minutes entières, « Attendre encore » seul bouton plein, « Arrêter » en contour (C12)', async () => {
+    const t = main({
+      state: {
+        ...EMPTY,
+        boot: booting({ status: 'timeout', startedAt: Date.now() - 6 * 60_000 - 5000 })
+      }
+    })
+    show()
+    await waitFor(() => expect(text()).toContain('« iPhone 17 Pro » n’est toujours pas prêt'))
+    expect(text()).toContain('Démarrage en cours depuis 6 min. Il peut encore aboutir.')
+    expect(primaries()).toHaveLength(1)
+    expect(primaries()[0]?.textContent).toBe('Attendre encore')
+    expect(screen.getByTestId('device-start-stop').className).toBe('btn')
+    fireEvent.click(screen.getByTestId('device-start-wait-more'))
+    expect(t.simulator.waitMore).toHaveBeenCalledWith('U2')
+  })
+
+  it('toujours pas prêt, arrêt impossible ou interdit : pas de bouton « Arrêter » (C12, C32)', async () => {
+    main({ state: { ...EMPTY, boot: booting({ status: 'timeout', canStop: false }) } })
+    show()
+    await screen.findByTestId('device-start-wait-more')
+    expect(screen.queryByTestId('device-start-stop')).toBeNull()
+  })
+
+  it('échec à raison reconnue : la raison traduite, « Réessayer » sur cet appareil (C13)', async () => {
+    const boot = booting({
+      status: 'failed',
+      canStop: false,
+      reason: { key: 'deviceStart.reason.closed', values: { name: 'iPhone 17 Pro' } }
+    })
+    const t = main({ state: { ...EMPTY, boot } })
+    show()
+    await waitFor(() => expect(text()).toContain('« iPhone 17 Pro » n’a pas démarré'))
+    expect(text()).toContain('« iPhone 17 Pro » a été fermé avant d’être prêt.')
+    expect(screen.getByTestId('device-start-picker').textContent).toContain('iPhone 17 Pro')
+    expect(primaries()).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('device-start-button'))
+    expect(screen.getByTestId('device-start-button').textContent).toBe('Réessayer')
+    expect(t.simulator.boot).toHaveBeenCalledWith('c1', 'U2')
+    expect(screen.queryByTestId('device-start-details')).toBeNull()
+  })
+
+  it('échec non reconnu : « Xcode a répondu : » et sa dernière ligne ; « Détails » déplie la sortie', async () => {
+    const boot = booting({
+      status: 'failed',
+      canStop: false,
+      said: 'launchd failed to respond.',
+      detail: 'Unable to boot the Simulator.\nlaunchd failed to respond.'
+    })
+    main({ state: { ...EMPTY, boot } })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode a répondu : launchd failed to respond.'))
+    const toggle = screen.getByTestId('device-start-details')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('device-start-log').textContent).toContain('Unable to boot')
+    expect(screen.getByTestId('device-start-copy-log').getAttribute('aria-label')).toBe(
+      'Copier la sortie'
+    )
+    expect(document.querySelector('.device-start.has-details')).not.toBeNull()
+  })
+
+  it('Xcode absent : « Obtenir Xcode (App Store) » ouvre la page de la boutique (C17)', async () => {
+    const t = main({ catalog: tools({ tools: 'no-xcode', canOpenIde: false }) })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas installé'))
+    expect(primaries()).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('device-start-tool'))
+    expect(t.deviceTools.open).toHaveBeenCalledWith('appStoreXcode')
+    expect(screen.queryByTestId('device-start-button')).toBeNull()
+  })
+
+  it('Xcode pas sélectionné : la commande, « Ouvrir Xcode » (plein) et « Copier la commande », puis « Copié » (C18)', async () => {
+    const command = "sudo xcode-select -s '/Applications/Xcode.app'"
+    const writeText = vi.fn(async () => undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    const t = main({ catalog: tools({ tools: 'xcode-not-selected', selectCommand: command }) })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas sélectionné'))
+    expect(screen.getByTestId('device-start-command').textContent).toBe(command)
+    expect(primaries()).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('device-start-tool'))
+    expect(t.deviceTools.open).toHaveBeenCalledWith('xcode')
+    fireEvent.click(screen.getByTestId('device-start-copy-command'))
+    expect(writeText).toHaveBeenCalledWith(command)
+    await waitFor(() =>
+      expect(screen.getByTestId('device-start-copy-command').textContent).toBe('Copié')
+    )
+  })
+
+  it('`simctl` en erreur : ce qu’Xcode a répondu, « Ouvrir Xcode » en contour, « Détails » (C19)', async () => {
+    main({
+      catalog: tools({
+        tools: 'error',
+        said: 'Unable to locate device set.',
+        detail: 'code=2: Unable to locate device set.'
+      })
+    })
+    show()
+    await waitFor(() => expect(text()).toContain('Les simulateurs ne répondent pas'))
+    expect(text()).toContain('Xcode a répondu : Unable to locate device set.')
+    expect(primaries()).toHaveLength(0)
+    expect(screen.getByTestId('device-start-tool').className).toBe('btn')
+    expect(screen.getByTestId('device-start-details')).toBeTruthy()
+  })
+
+  it('Xcode choisi entre-temps : la relecture légère le voit, le catalogue est relu (C22)', async () => {
+    const t = main({
+      state: { ...EMPTY, toolsMissing: true },
+      catalog: tools({ tools: 'xcode-not-selected', selectCommand: 'x' })
+    })
+    show()
+    await waitFor(() => expect(text()).toContain('Xcode n’est pas sélectionné'))
+    t.setCatalog(CATALOG)
+    t.push(EMPTY)
+    await screen.findByTestId('device-start-picker')
+    expect(text()).toContain('Aucun simulateur démarré')
+  })
+})
+
+describe('outils Android absents, téléphone qui attend l’accord (fiche 324, C20)', () => {
+  async function android(catalog: DeviceCatalog, sdk = true) {
+    const api = {
+      getState: vi.fn(async () => ({ conversationId: 'c1', device: null, screen: null, sdk })),
+      onState: () => () => {},
+      onFrame: () => () => {},
+      onStreamEnded: () => () => {},
+      startStream: vi.fn(async () => false),
+      stopStream: vi.fn(async () => undefined),
+      catalog: vi.fn(async () => catalog),
+      boot: vi.fn(async () => true)
+    }
+    const deviceTools = { open: vi.fn(async () => undefined) }
+    const conversations = {
+      ...original.conversations,
+      appTools: vi.fn(async () => ({ names: [], tokens: 0 }))
+    }
+    window.api = {
+      ...original,
+      android: api,
+      conversations,
+      deviceTools
+    } as unknown as Window['api']
+    const { AndroidTab } = await import('./AndroidTab')
+    render(
+      <Tooltip.Provider>
+        <AndroidTab conversationId="c1" />
+      </Tooltip.Provider>
+    )
+    return { deviceTools }
+  }
+
+  it('SDK absent : la phrase avec ANDROID_HOME, « Obtenir Android Studio » ouvre sa page web', async () => {
+    const t = await android({ tools: 'no-sdk', devices: [], canOpenIde: false }, false)
+    await waitFor(() => expect(text()).toContain('SDK Android introuvable'))
+    expect(screen.getByTestId('device-start').querySelector('code')?.textContent).toBe(
+      'ANDROID_HOME'
+    )
+    fireEvent.click(screen.getByTestId('device-start-tool'))
+    expect(t.deviceTools.open).toHaveBeenCalledWith('androidStudioPage')
+  })
+
+  it('aucun AVD, Android Studio introuvable : aucun bouton (C20, C32)', async () => {
+    await android({ tools: 'no-avd', devices: [], canOpenIde: false })
+    await waitFor(() => expect(text()).toContain('Aucun appareil virtuel'))
+    expect(screen.getByTestId('device-start').querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('téléphone non autorisé : avis au-dessus du choix, le sélecteur reste dessous', async () => {
+    await android({
+      tools: 'ok',
+      canOpenIde: false,
+      unauthorized: ['R5CT'],
+      devices: [{ id: 'Pixel_9', name: 'Pixel 9', group: '', running: false, kind: 'phone' }]
+    })
+    await screen.findByTestId('device-start-unauthorized')
+    expect(text()).toContain(
+      '« R5CT » attend votre accordAcceptez le débogage USB sur le téléphone.'
+    )
+    expect(screen.getByTestId('device-start-picker')).toBeTruthy()
   })
 })

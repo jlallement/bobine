@@ -207,6 +207,7 @@ export function SimulatorTab({
           conversationId={conversationId}
           boot={state?.boot}
           stopped={state?.device?.state === 'Shutdown' ? state.device.udid : undefined}
+          toolsMissing={state?.toolsMissing === true}
           refresh={refresh}
           onAnnounce={handoff.setAnnounce}
           focusInsideRef={handoff.focusInsideRef}
