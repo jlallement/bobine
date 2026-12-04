@@ -24,8 +24,8 @@ d'un job non bloquant.
   même quand le job ne bloque pas (e2e Linux).
 - [x] Navigateur intégré sous Linux : la page dessinée remplit sa vue après un choix d'appareil de
   même rapport (bande blanche corrigée à la cause).
-- [ ] `browser-device` « page plantée » sur le runner Linux de GitHub : détection explicite, à
-  valider par le tech lead.
+- [x] `browser-device` « page plantée » sur le runner Linux de GitHub : une sonde dit, par un échec
+  nommé, qu'un rendu planté n'y est pas signalé ; ailleurs, les contrôles se jouent comme avant.
 - [ ] `filles`, `fun`, `degrade-haut`, `session`, `browser` : non reproduits (voir journal).
 
 ## Plan
@@ -77,7 +77,16 @@ Aucune nouvelle dépendance.
 - **Page plantée** (`browser-device`, runner Linux de GitHub) : rouge sur le runner, sur `main` et
   sur 1.4 (passe 47388583421), vert dans Docker sur les deux, même limité à 2 processeurs. Le rendu
   écrit « Crashing because hung », mais ne meurt pas : `isCrashed()` reste faux. Environnement du
-  runner ; détection explicite proposée au tech lead, rien changé dans l'essai.
+  runner. Sonde (validée par le tech lead) : une fenêtre jetable, cachée, sans boîte, est plantée ;
+  signalé en 5 s au plus, les contrôles du plantage se jouent comme avant (Mac ≈ 280 ms, Docker
+  ≈ 5 ms, passe verte en verbeux) ; sinon un échec nommé le dit, jamais un vert, et la suite repart
+  de la page intacte (prouvé en forçant la sonde : un échec, « refus du main » et « barre fermée »
+  verts).
+- **Nouvelle règle à l'œuvre** : elle a trouvé une borne dans `scripts/pilote/cible.test.mjs`,
+  remplacée par la preuve du message (« page fermée », pas le délai de 30 s).
+- **Vérifications** : `./scripts/verify` vert ; suites navigateur vertes sur Mac et dans Docker
+  Linux, deux thèmes ; passe e2e par défaut (ce que `--changed` désigne : tout) lancée sous le
+  verrou.
 - **Non reproduits** : `filles`, `fun`, `degrade-haut`, `session` six fois de suite sous dix
   processus de charge sur le Mac, verts ; les mêmes plus `browser` sur le runner Linux sur 1.4
   (passe 47388583421), verts. `filles` et `browser` ont le même aspect à l'échec (fil arrêté juste
