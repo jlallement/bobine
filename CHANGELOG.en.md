@@ -13,6 +13,18 @@ What changes for you, version by version. Shown in Settings › What’s new.
   offers “Try again”; if it takes too long, “Keep waiting”. If Xcode, the Android SDK or a virtual
   device is missing, the tab says what to do.
 
+### Fixes
+
+- **Merge refused**: “could overwrite them” now covers only the files that block the merge;
+  untracked files it doesn’t touch are listed apart, “they stay in place”. A renamed file shows its
+  old name, there and in “Commit first”.
+- In a worktree, “N uncommitted changes of the origin folder” follows that folder as it is, with
+  the same number as the merge refusal.
+- **Commit message**: Bobine’s or the agent’s proposal arrives selected; what you type replaces it
+  instead of sticking to it.
+- A file in conflict after a merge is no longer marked “appeared since”.
+- During a reply, the mode, model and agent chips say why they are greyed out.
+
 ## 1.4.0-beta.1 — December 2, 2026
 
 ### New
