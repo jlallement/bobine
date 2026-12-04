@@ -479,14 +479,15 @@ describe('vérifications de la forge (relecture)', () => {
     }
     const settled: string[] = []
     const cycle = cycleWith(run, { forgeBudgetMs: 100, onForgeSettled: (id) => settled.push(id) })
-    const started = Date.now()
+    // L'hôte ne répond jamais (`gate`) : rendre la vue, avec « checking », prouve que le budget a
+    // joué ; sans lui, `info()` attendrait sans fin (délai de l'essai). Pas de borne en temps
+    // écoulé, qui s'étire sous la charge (chasse 1.4).
     const view = await cycle.info(target)
-    expect(Date.now() - started).toBeLessThan(3_000)
     expect(view.pr).toEqual({ ok: false, reason: 'checking' })
     expect(view.branch).toBe(target.worktree.branch)
     release?.()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(settled).toEqual(['c1'])
+    // Attendre la condition, pas un délai fixe (chasse 1.4).
+    await vi.waitFor(() => expect(settled).toEqual(['c1']))
     // Injoignable : gardé (pas de nouvelle sonde à chaque relecture).
     expect((await cycle.info(target)).pr).toEqual({
       ok: false,

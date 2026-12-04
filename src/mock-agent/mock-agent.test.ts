@@ -298,10 +298,10 @@ describe('agent factice', () => {
   })
 
   it('--pas-morceaux : seul le texte diffusé va plus vite, les pauses des scénarios gardent leur durée (fiche 279)', async () => {
-    const timed = async (scenario: string) => {
+    const timed = async (scenario: string, delayMs: number) => {
       const started = Date.now()
       const turn = await withMockAgent(
-        { scenario, delayMs: 100, args: ['--pas-morceaux', '0'] },
+        { scenario, delayMs, args: ['--pas-morceaux', '0'] },
         async (ctx) => {
           await initialize(ctx)
           return ctx.buildSession(CWD).withSession((session) => playTurn(session, 'Vas-y'))
@@ -309,12 +309,13 @@ describe('agent factice', () => {
       )
       return { turn, ms: Date.now() - started }
     }
-    // 200 morceaux : 20 s au délai de base, quelques instants au pas des morceaux.
-    const fast = await timed('lent')
+    // 200 morceaux : 200 s au délai de base (1 s), quelques instants au pas des morceaux. Le pas
+    // ignoré, l'essai dépasserait son délai et échouerait : pas de borne en temps écoulé, qui
+    // s'étire sous la charge (chasse 1.4).
+    const fast = await timed('lent', 1000)
     expect(ofType(fast.turn.updates, 'agent_message_chunk').length).toBe(200)
-    expect(fast.ms).toBeLessThan(10_000)
     // `plan` : trois pauses de 3 pas, au délai de base (100 ms) quel que soit le pas des morceaux.
-    const paused = await timed('plan')
+    const paused = await timed('plan', 100)
     expect(paused.turn.stopReason).toBe('end_turn')
     expect(paused.ms).toBeGreaterThanOrEqual(900)
   })

@@ -180,10 +180,11 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('réponse lente au-delà du délai : repli `timeout` en anglais, agent arrêté', async () => {
     const { drafts, pids } = setup('message-commit-lent', { timeoutMs: 2_500 })
-    const started = Date.now()
+    // L'agent ne répond jamais, même à `session/cancel` : sans le délai, l'essai dépasserait le sien.
+    // `reason: 'timeout'` dit que c'est bien le délai qui a joué. Pas de borne en temps écoulé, qui
+    // s'étire sous la charge (chasse 1.4).
     const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
     expect(result).toMatchObject({ source: 'fallback', reason: 'timeout', timeoutMs: 2_500 })
-    expect(Date.now() - started).toBeLessThan(6_000)
     expect(result.message).toBe('feat: add filters.js and .env, update app.js')
     expect(await noAgentLeft(pids, drafts)).toBe(1)
   })

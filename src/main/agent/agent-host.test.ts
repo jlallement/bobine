@@ -236,16 +236,16 @@ describe('AgentHost', () => {
       it('rejeu déjà calme (⌘Q puis réouverture) : le message part sans attendre', async () => {
         const profile = storeProfile('streaming-texte', '--rejeu-tardif-ms', '50')
         const sessionId = await firstExchange(profile)
+        // Attente du rejeu bien plus longue que le délai de l'essai : si le message l'attendait,
+        // l'essai échouerait. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
         const { host, events, until } = reopenHost(profile, sessionId, true, {
-          replayWaitMs: 5000
+          replayWaitMs: 60_000
         })
         await host.start()
         await until(() => events.some((e) => e.type === 'replayed'))
         expect(events.filter((e) => e.type === 'replayed')).toHaveLength(1)
-        const sent = Date.now()
         await host.prompt('Suite')
         host.stop()
-        expect(Date.now() - sent).toBeLessThan(1000)
         expect(events.filter((e) => e.type === 'replayed')).toHaveLength(1)
       })
 
@@ -1735,11 +1735,11 @@ describe('AgentHost', () => {
 
     it('plantage à `initialize` (fiche 195) : erreur avec la fin de stderr, pas d’attente', async () => {
       const { host } = failing('demo', {}, ['--panne', 'plantage-initialize'])
-      const started = Date.now()
+      // Le plantage vu tout de suite : attendre le délai d'`initialize` (60 s) dépasserait celui de
+      // l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
       await host.start()
       expect(host.snapshot().status).toBe('error')
       expect(host.snapshot().detail).toContain('panic: initialize')
-      expect(Date.now() - started).toBeLessThan(10_000)
     })
 
     it('`session/new` sans réponse (fiche 195) : erreur explicite au bout du délai', async () => {

@@ -263,16 +263,17 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
     const fake = fakeAdb((dir) => {
       writeFileSync(join(dir, 'a'), rawFrame(4, 8, 10))
       writeFileSync(join(dir, 'b'), rawFrame(4, 8, 200))
+      // Puis le faux adb reste ouvert 120 s, bien plus que le plus long délai d'essai (30 s sous
+      // Windows en CI) : un film qui attendrait sa fin au lieu de l'arrêter ferait échouer l'essai.
+      // Pas de borne en temps écoulé (chasse 1.4).
       return {
-        sh: `cat '${dir}/a'; sleep 0.1; cat '${dir}/b'; sleep 5`,
-        js: `${catJs(join(dir, 'a'))}\nsetTimeout(() => ${catJs(join(dir, 'b'))}, 100)\nsetTimeout(() => {}, 5000)\n`
+        sh: `cat '${dir}/a'; sleep 0.1; cat '${dir}/b'; sleep 120`,
+        js: `${catJs(join(dir, 'a'))}\nsetTimeout(() => ${catJs(join(dir, 'b'))}, 100)\nsetTimeout(() => {}, 120000)\n`
       }
     })
     const t = setup(undefined, fake.adb)
     const run = vi.fn(async () => {})
-    const started = Date.now()
     const frames = await t.manager.film('c1', run, 400)
-    expect(Date.now() - started).toBeLessThan(3000)
     expect(run).toHaveBeenCalledOnce()
     expect(readFileSync(fake.args, 'utf8').trim()).toBe(
       '-s emulator-5554 exec-out screenrecord --output-format=frames --size 411x914 -'

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { discussionFolder } from './discussion-space'
 import { folderGone, guardSendFolder } from './send-folder'
 
@@ -14,10 +14,17 @@ describe('dossier au moment d’envoyer (fiche 272)', () => {
     expect(await folderGone('/x', 1000, async () => ({ isDirectory: () => false }))).toBe(true)
     expect(await folderGone('/x', 1000, failing('EACCES'))).toBe(false)
     expect(await folderGone('/x', 1000, failing('ETIMEDOUT'))).toBe(false)
-    // Partage réseau muet : la lecture ne répond jamais, l'envoi n'attend pas.
-    const started = Date.now()
-    expect(await folderGone('/x', 30, () => new Promise(() => {}))).toBe(false)
-    expect(Date.now() - started).toBeLessThan(1000)
+    // Partage réseau muet : la lecture ne répond jamais, l'envoi n'attend pas. Horloge simulée
+    // (chasse 1.4) : réglé au bout du délai demandé (30 ms simulées), quelle que soit la charge.
+    vi.useFakeTimers()
+    try {
+      let gone: boolean | undefined
+      void folderGone('/x', 30, () => new Promise(() => {})).then((g) => (gone = g))
+      await vi.advanceTimersByTimeAsync(30)
+      expect(gone).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('vrai dossier supprimé : refusé avec le dossier ; discussion : son dossier est recréé', async () => {

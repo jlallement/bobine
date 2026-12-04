@@ -10,6 +10,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { t } from 'i18next'
 import { basename, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentSessionView, ConversationEvent, ConversationsState } from '@shared/agent'
@@ -1334,12 +1335,12 @@ describe('ConversationManager', () => {
     strict.manager.stopAll()
     // Demandé explicitement, un dossier introuvable reste refusé.
     await expect(app.manager.create({ workspace: gone })).rejects.toThrow(gone)
-    // « Nouveau worktree » depuis un dossier disparu : refusé tout de suite, avec le dossier.
-    const started = Date.now()
+    // « Nouveau worktree » depuis un dossier disparu : refusé tout de suite, avec le dossier, sans
+    // lancer git (son échec dirait « pas un dépôt », sans le dossier). Le message le prouve ; pas
+    // de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
     await expect(new Worktrees(gitCommand, 'git', { held: () => [] }).create(gone)).rejects.toThrow(
-      gone
+      t('worktrees.folderGone', { folder: gone })
     )
-    expect(Date.now() - started).toBeLessThan(1000)
     app.manager.stopAll()
   })
 
@@ -1935,9 +1936,9 @@ describe('ConversationManager — session des conversations vides', () => {
     const { manager } = environment(['--demarrage-bloque']).launch({ only: ['texte'] })
     void manager.startActive()
     await waitFor(() => manager.hasDraftSessions())
-    const started = Date.now()
+    // Le démarrage ne finit jamais : sans le délai de 300 ms, l'attente dépasserait celui de
+    // l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
     await manager.dropDraftSessions(300)
-    expect(Date.now() - started).toBeLessThan(2000)
     expect(manager.hasDraftSessions()).toBe(false)
     manager.stopAll()
   })

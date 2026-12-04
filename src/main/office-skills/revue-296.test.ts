@@ -291,11 +291,11 @@ describe('Python dédié qui ignore SIGTERM', () => {
   it('la vérification rend la main peu après le délai (sinon le lancement de l’agent attend sans fin)', async () => {
     const dir = temp('revue-term-')
     const py = join(dir, 'python')
-    writeFileSync(py, '#!/bin/sh\ntrap "" TERM\nsleep 5\n')
+    // Il dormirait 30 s, plus que le délai de l'essai (10 s) : attendre sa sortie au lieu de rendre
+    // la main au délai ferait échouer l'essai. Pas de borne en temps écoulé (chasse 1.4).
+    writeFileSync(py, '#!/bin/sh\ntrap "" TERM\nsleep 30\n')
     chmodSync(py, 0o755)
-    const start = Date.now()
     const out = await runPython(dir, 300)(py)
     expect(out).toBeUndefined()
-    expect(Date.now() - start).toBeLessThan(2000)
   }, 10_000)
 })

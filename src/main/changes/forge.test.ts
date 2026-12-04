@@ -341,13 +341,13 @@ describe('relecture du tech lead (fiche 189)', () => {
       chmodSync(glab, 0o755)
     }
     try {
-      const started = Date.now()
+      // Tué au délai : `timedOut` le dit. Non tué, le faux glab dormirait 30 s, plus que le délai de
+      // l'essai : il échouerait. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
       const result = await runCommand(glab, ['auth', 'status'], {
         timeoutMs: 300,
         ...(env ? { env } : {})
       })
       expect(result.timedOut).toBe(true)
-      expect(Date.now() - started).toBeLessThan(5_000)
       const quick = ON_WINDOWS
         ? await runCommand(process.execPath, ['-e', 'process.exit(3)'], { timeoutMs: 5_000 })
         : await runCommand('/bin/sh', ['-c', 'exit 3'], { timeoutMs: 5_000 })

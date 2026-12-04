@@ -99,14 +99,21 @@ describe('autres dossiers envoyés à l’ouverture de session (fiche 179)', () 
   })
 
   it('fiche 290 : un dossier figé (partage réseau) ne bloque pas l’ouverture, il n’est pas envoyé', async () => {
-    const started = Date.now()
-    const present = await presentFolders(
-      ['/figé/a', other],
-      (path) => (path === other ? Promise.resolve(true) : new Promise<boolean>(() => {})),
-      50
-    )
-    expect(present).toEqual([other])
-    expect(Date.now() - started).toBeLessThan(1000)
+    // Horloge simulée (chasse 1.4) : réglé au bout du délai demandé (50 ms simulées), sans
+    // dépendre de la charge de la machine ; un délai ignoré ou plus long la laisserait pendante.
+    vi.useFakeTimers()
+    try {
+      let present: string[] | undefined
+      void presentFolders(
+        ['/figé/a', other],
+        (path) => (path === other ? Promise.resolve(true) : new Promise<boolean>(() => {})),
+        50
+      ).then((p) => (present = p))
+      await vi.advanceTimersByTimeAsync(50)
+      expect(present).toEqual([other])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ligne de contexte (D13) : au premier message, puis une fois par changement', async () => {

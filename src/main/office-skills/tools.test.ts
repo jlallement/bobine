@@ -128,10 +128,10 @@ describe.skipIf(!POSIX_MODES)('lancement du Python dédié (fiche 296)', () => {
   })
 
   it('trop lent : abandonné au délai, rien rendu', async () => {
-    const python = executable(join(temp('python-'), 'python'), 'sleep 5')
-    const started = Date.now()
+    // Il dormirait 30 s, plus que le délai de l'essai : ne pas l'abandonner au délai ferait échouer
+    // l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
+    const python = executable(join(temp('python-'), 'python'), 'sleep 30')
     expect(await runPython(temp('courant-'), 200)(python)).toBeUndefined()
-    expect(Date.now() - started).toBeLessThan(3000)
   })
 
   it('bavard au-delà de la borne, ou en échec : rien rendu', async () => {

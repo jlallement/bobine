@@ -1,7 +1,7 @@
-import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   applyShellEnv,
   extractEnv,
@@ -64,13 +64,26 @@ describe('shell-env', () => {
     const dir = mkdtempSync(join(tmpdir(), 'shell-'))
     const slow = join(dir, 'sh')
     // Comme un shell interactif, il ignore SIGTERM : arrêté quand même, et sans repli (fiche 253).
-    writeFileSync(slow, "#!/bin/sh\ntrap '' TERM\nsleep 5\n")
+    // Il dormirait 30 s, plus que le délai de l'essai : attendre sa sortie au lieu de l'arrêter
+    // ferait échouer l'essai. Pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4).
+    const pidFile = join(dir, 'pid')
+    writeFileSync(slow, `#!/bin/sh\necho $$ > '${pidFile}'\ntrap '' TERM\nsleep 30\n`)
     chmodSync(slow, 0o755)
     const result = await loginShellEnv(slow, 200)
     expect(result.values).toEqual({})
     expect(result.problem).toContain('n’a pas répondu')
     expect(result.fallbackFrom).toBeUndefined()
-    expect(result.ms).toBeLessThan(2000)
+    // Arrêté, pas seulement abandonné : le shell ne vit plus (condition attendue, pas un délai).
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    const alive = () => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    await vi.waitFor(() => expect(alive()).toBe(false), { timeout: 10_000 })
   })
 
   describe('shells qui ne s’y prêtent pas (fiche 253)', () => {
@@ -86,11 +99,12 @@ describe('shell-env', () => {
       'un fichier rc qui lit l’entrée ne fait pas attendre le délai',
       async () => {
         // `read` bloque tant que l'entrée reste ouverte : avec stdin sur /dev/null, il finit aussitôt.
+        // Bloqué, il irait jusqu'au délai : `problem` le dirait. Délai large et pas de borne en
+        // temps écoulé : la charge de la machine ne fait pas échouer l'essai (chasse 1.4).
         const reader = fakeShell('sh', 'read answer\nexec /bin/sh -c "$2"')
-        const result = await loginShellEnv(reader, 3000)
+        const result = await loginShellEnv(reader, 10_000)
         expect(result.problem).toBeUndefined()
         expect(result.values.PATH).toContain('/usr/bin')
-        expect(result.ms).toBeLessThan(2000)
       }
     )
 

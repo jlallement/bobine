@@ -19,6 +19,7 @@ import {
   quotaStatusDir,
   type QuotaReaderOptions
 } from './quota'
+import { log } from '../log'
 import { ON_WINDOWS } from '../test-platform'
 
 const source = (read: (context: QuotaContext) => Promise<QuotaReading>): QuotaSource => ({
@@ -218,9 +219,15 @@ describe('quota : un seul dossier, pas d’attente au lancement (D6, D11)', () =
     const fake = fakeBob(state)
     const clock = { now: 1000 }
     const first = bobReader(statusDir, fake.spawnPty, clock)
-    const started = Date.now()
+    // Un essai court : arrêté au délai de 300 ms, ce que dit la raison écrite au journal (« … après 300 ms » ; au délai
+    // par défaut, elle dirait 20000 ms). Pas de borne en temps écoulé, qui s'étire sous la charge
+    // (chasse 1.4).
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     await first.refresh('bob')
-    expect(Date.now() - started).toBeLessThan(5000)
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
+      expect.stringMatching(/ après 300 ms$/)
+    )
+    warn.mockRestore()
     expect(first.list()).toEqual([])
     expect(fake.runs).toHaveLength(1)
     // Plus de pause de 12 h (D11) : aucune lecture ne se fait d'office au lancement.
@@ -376,10 +383,10 @@ describe('quota : l’app quitte pendant une lecture (fiche 208)', () => {
     quota.subscribe(listener)
     const reading = quota.refresh()
     await vi.waitFor(() => expect(spawned).toBe(1))
-    const started = Date.now()
+    // Sans l'arrêt, la lecture irait jusqu'à son délai (60 s), bien au-delà de celui de l'essai :
+    // rendre la main suffit à le prouver. Pas de borne en temps écoulé (chasse 1.4).
     quota.stop()
     await reading
-    expect(Date.now() - started).toBeLessThan(1000)
     expect(killed).toBe(1)
     expect(deleteSessions).not.toHaveBeenCalled()
     expect(listener).not.toHaveBeenCalled()
