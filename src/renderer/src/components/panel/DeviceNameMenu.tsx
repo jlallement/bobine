@@ -54,6 +54,8 @@ export function DeviceNameMenu({
   const running = devices.filter((d) => d.running)
   const actionId = (d: BootableDevice) => (kind === 'android' ? (d.serial ?? d.id) : d.id)
   const others = deviceGroups(pickableDevices(devices).filter((d) => !d.running))
+  // Même nom que dans « Démarrés » (Android : celui d'Android Studio, pas l'AVD brut, I12).
+  const shownName = running.find((d) => actionId(d) === current.id)?.name ?? current.name
   // Seuls les émulateurs s'arrêtent, jamais un téléphone branché (C27).
   const stoppable = kind === 'ios' || current.id.startsWith('emulator-')
   const choose = (id: string) => {
@@ -165,7 +167,7 @@ export function DeviceNameMenu({
                     <Power size={15} className="menu-icon" aria-hidden="true" />
                     <span className="menu-text">
                       <span className="menu-title">
-                        {t('deviceStart.stopDevice', { name: current.name })}
+                        {t('deviceStart.stopDevice', { name: shownName })}
                       </span>
                     </span>
                   </Dropdown.Item>

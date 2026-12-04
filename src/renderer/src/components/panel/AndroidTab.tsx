@@ -86,6 +86,11 @@ export function AndroidTab({
     handoff.setAnnounce
   )
   const notice = switchBack.notice
+  // L'échec d'un autre AVD (bandeau, C26) ne remplace jamais l'état de celui de la conversation.
+  const starterBoot =
+    state?.boot?.status === 'failed' && state.avd && state.boot.id !== state.avd
+      ? undefined
+      : state?.boot
   const otherFailed =
     !!notice &&
     state?.boot?.id === notice.bootId &&
@@ -264,7 +269,7 @@ export function AndroidTab({
         <DeviceStarter
           kind="android"
           conversationId={conversationId}
-          boot={state.boot}
+          boot={starterBoot}
           stopped={state.avd}
           refresh={refresh}
           onAnnounce={handoff.setAnnounce}

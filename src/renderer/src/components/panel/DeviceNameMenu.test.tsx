@@ -202,6 +202,28 @@ describe('un autre appareil n’a pas démarré : retour à l’ancien (fiche 32
   })
 })
 
+describe('arrêté depuis le menu après l’échec d’un autre appareil (e2e, incrément 4)', () => {
+  it('l’onglet dit « est arrêté » pour son appareil, pas l’ancien échec de l’autre', async () => {
+    const t = main()
+    const old: DeviceBoot = {
+      id: 'U1',
+      name: 'iPhone 17',
+      origin: 'panel',
+      startedAt: Date.now() - 9000,
+      status: 'failed',
+      canStop: false,
+      said: 'launchd failed to respond.'
+    }
+    await screen.findByTestId('device-name')
+    t.push({ ...RUNNING, device: device('U2', 'iPhone 17 Pro', 'Shutdown'), boot: old })
+    await screen.findByTestId('device-start-button')
+    expect(flat(screen.getByTestId('device-start').textContent)).toContain(
+      '« iPhone 17 Pro » est arrêté'
+    )
+    expect(flat(screen.getByTestId('device-start').textContent)).not.toContain('n’a pas démarré')
+  })
+})
+
 describe('phrase de C1 et outils de l’agent en cours de session (revue de l’incrément 2)', () => {
   it('les outils iOS arrivent pendant la session : la phrase apparaît sans rouvrir l’onglet', async () => {
     const t = main({ conversationId: 'c1', device: null, screen: null, touch: true })

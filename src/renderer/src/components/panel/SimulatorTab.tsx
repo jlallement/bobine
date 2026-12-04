@@ -75,6 +75,12 @@ export function SimulatorTab({
     handoff.setAnnounce
   )
   const notice = switchBack.notice
+  // L'échec d'un autre appareil (bandeau, C26) ne remplace jamais l'état de celui de la
+  // conversation : arrêté ensuite depuis le menu, l'onglet dit « est arrêté » (C27).
+  const starterBoot =
+    state?.boot?.status === 'failed' && state.device && state.boot.id !== state.device.udid
+      ? undefined
+      : state?.boot
   const otherFailed =
     !!notice &&
     state?.boot?.id === notice.bootId &&
@@ -231,7 +237,7 @@ export function SimulatorTab({
         <DeviceStarter
           kind="ios"
           conversationId={conversationId}
-          boot={state?.boot}
+          boot={starterBoot}
           stopped={state?.device?.state === 'Shutdown' ? state.device.udid : undefined}
           toolsMissing={state?.toolsMissing === true}
           refresh={refresh}
