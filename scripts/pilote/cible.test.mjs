@@ -208,9 +208,9 @@ describe('cible DevTools : la fenêtre principale de Bobine, toujours (fiche 248
     const main = mainWindow()
     const p = await connect(PORT)
     closeTarget(main)
-    const started = Date.now()
+    // « page fermée », pas le délai de 30 s : attendre ce délai dépasserait celui de l'essai. Pas
+    // de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
     await expect(p.ev('1 + 1')).rejects.toThrow('page fermée')
-    expect(Date.now() - started).toBeLessThan(1000)
   })
 
   it('fenêtre absente ou ambiguë : erreur qui le dit, avec les pages vues', async () => {
