@@ -15,8 +15,10 @@ const FILES: Record<string, string> = {
   '/avd/Medium_Phone.avd/config.ini':
     'AvdId=Medium_Phone_API_37.0\navd.ini.displayname=Medium Phone API 37.0\ntag.displaynames=Google Play\n'
 }
+/** Le faux disque compare en `/` : sous Windows, l'app joint ses chemins avec `\\` (CI, 2026-12-04). */
+const slash = (path: string) => path.replace(/\\/g, '/')
 const read = (path: string) => {
-  const text = FILES[path]
+  const text = FILES[slash(path)]
   if (text === undefined) throw new Error(`ENOENT ${path}`)
   return text
 }
@@ -78,7 +80,7 @@ function setup(options: { avds?: string[]; emulatorPresent?: boolean } = {}) {
     env: { ANDROID_AVD_HOME: '/avd' },
     logDir: '/tmp/logs-essai',
     exists: (path) => path !== '/sdk/emulator/emulator' || options.emulatorPresent !== false,
-    read: (path) => logs[path] ?? read(path),
+    read: (path) => logs[slash(path)] ?? read(path),
     launch: (avd) => {
       machine.calls.push(`launch ${avd}`)
       const child = new EventEmitter() as ChildProcess & EventEmitter
@@ -374,5 +376,15 @@ describe('noms et chemins Android (fiche 324)', () => {
     expect(
       androidStudioPath({}, (p) => p === '/Applications/Android Studio.app', '/Users/u', 'darwin')
     ).toBe('/Applications/Android Studio.app')
+    // Les chemins suivent le système demandé, pas celui qui lance l'essai (CI Windows, 2026-12-04).
+    const windows = 'C:\\Program Files\\Android\\Android Studio\\bin\\studio64.exe'
+    expect(
+      androidStudioPath(
+        { ProgramFiles: 'C:\\Program Files' },
+        (p) => p === windows,
+        'C:\\Users\\u',
+        'win32'
+      )
+    ).toBe(windows)
   })
 })

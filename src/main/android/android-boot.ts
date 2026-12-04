@@ -7,7 +7,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import type { AndroidDevice } from '@shared/android'
 import type { BootableDevice, BootOrigin, DeviceBoot, DeviceCatalog } from '@shared/device-boot'
 import {
@@ -412,6 +412,8 @@ export function androidStudioPath(
 ): string | undefined {
   const forced = env['BOBINE_ANDROID_STUDIO']
   if (forced !== undefined) return forced || undefined
+  // Les séparateurs du système demandé, pas de celui qui exécute (comme `findAndroidSdk`).
+  const { join } = platform === 'win32' ? win32 : posix
   const candidates =
     platform === 'darwin'
       ? ['/Applications/Android Studio.app', join(home, 'Applications', 'Android Studio.app')]
