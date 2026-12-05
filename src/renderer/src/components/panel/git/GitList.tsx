@@ -207,6 +207,9 @@ function Section({
 }) {
   const { t } = useTranslation()
   const { checked, onCheck, folded, onFold, truncated } = props
+  // « En conflit » se lit d'un coup, comme la maquette : ni chevron, ni repli (`GitView` ne le replie
+  // jamais ; troisième revue).
+  const conflictHead = section.kind === 'state' && section.state === 'conflict'
   const isFolded = folded.has(section.key)
   // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
   // Ni un conflit, qui ne se committe pas (fiche 327, inc. 1).
@@ -264,21 +267,28 @@ function Section({
             data-testid="git-section-check"
           />
         )}
-        <button
-          type="button"
-          className="git-section-toggle"
-          aria-expanded={!isFolded}
-          onClick={() => onFold(section.key)}
-          data-testid="git-section-toggle"
-        >
-          {isFolded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-          {section.kind === 'folder' ? (
-            <MiddleCut className="git-section-path" text={label} />
-          ) : (
+        {conflictHead ? (
+          <span className="git-section-toggle git-section-still" data-testid="git-section-title">
             <span className="git-section-label">{label}</span>
-          )}
-          <span className="git-section-count">{countText(section.files.length)}</span>
-        </button>
+            <span className="git-section-count">{countText(section.files.length)}</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="git-section-toggle"
+            aria-expanded={!isFolded}
+            onClick={() => onFold(section.key)}
+            data-testid="git-section-toggle"
+          >
+            {isFolded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+            {section.kind === 'folder' ? (
+              <MiddleCut className="git-section-path" text={label} />
+            ) : (
+              <span className="git-section-label">{label}</span>
+            )}
+            <span className="git-section-count">{countText(section.files.length)}</span>
+          </button>
+        )}
         {/* Rien à cocher d'un geste (tout est « apparu depuis ») : pas de « cocher les 0 » (revue C, I). */}
         {!truncated && (paths.length > 0 || state === 'all') && (
           <button

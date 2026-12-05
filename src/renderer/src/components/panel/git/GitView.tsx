@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Trans, useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileChange, GitFileDiff } from '@shared/changes'
 import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
+import type { GitSection } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
@@ -20,6 +21,20 @@ import { DroppedNote, useSelection } from './useSelection'
 import { ConflictStop, useCommitGuard } from './CommitGuard'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
+
+/** Sections repliées : d'office ou au choix ; « En conflit » jamais, il n'a pas de chevron
+ *  (troisième revue de l'inc. 1). */
+function foldedOf(
+  sections: readonly GitSection<GitFileChange>[],
+  choice: Record<string, boolean>
+): Set<string> {
+  return new Set(
+    sections
+      .filter((s) => s.state !== 'conflict' || s.kind !== 'state')
+      .filter((s) => choice[s.key] ?? foldedByDefault(s))
+      .map((s) => s.key)
+  )
+}
 
 /**
  * Vue Git de Modifications (fiche 312, V1 « le pupitre », ADR-0081). Zone 2 : la bascule
@@ -91,11 +106,7 @@ export function GitView({
   )
   // Repli de chaque section : d'office au-delà de 20 lignes, puis celui que l'utilisateur choisit.
   const [foldChoice, setFoldChoice] = useState<Record<string, boolean>>({})
-  const folded = useMemo(
-    () =>
-      new Set(sections.filter((s) => foldChoice[s.key] ?? foldedByDefault(s)).map((s) => s.key)),
-    [sections, foldChoice]
-  )
+  const folded = useMemo(() => foldedOf(sections, foldChoice), [sections, foldChoice])
   const truncated = (git.total ?? files.length) > files.length
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const {

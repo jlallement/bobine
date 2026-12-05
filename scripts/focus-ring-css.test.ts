@@ -87,8 +87,16 @@ const FOCUS_EXEMPT: Record<string, string> = {
   '.chip': 'focus à la souris seulement (:not(:focus-visible))',
   '[data-work-anchor]': 'focus à la souris seulement (:not(:focus-visible))',
   '.file-code': 'zone de code défilante, pas un contrôle',
-  '.onboarding-title': 'titre d’étape focalisé (tabIndex -1), pas un contrôle',
-  '.git-list': 'ligne courante de la vue Git : anneau --focus-ring sur toute la ligne (fiche 327)'
+  '.onboarding-title': 'titre d’étape focalisé (tabIndex -1), pas un contrôle'
+}
+
+/**
+ * Règles exemptées une à une, par leur sélecteur exact : une autre règle du même composant qui
+ * retirerait l'anneau ne passe pas (troisième revue de la fiche 327, mineur 3).
+ */
+const FOCUS_EXEMPT_RULES: Record<string, string> = {
+  '.git-row .changes-check:focus-visible':
+    'case de la vue Git : l’anneau --focus-ring est sur toute la ligne (fiche 327)'
 }
 
 describe('focus par bordure et contraste élevé des contrôles (revue de la fiche 321)', () => {
@@ -103,6 +111,7 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
         ? []
         : rules(css)
             .filter((r) => r.selector.includes(':focus') && !r.selector.includes(':not(:focus'))
+            .filter((r) => !(r.selector.replace(/\s+/g, ' ') in FOCUS_EXEMPT_RULES))
             .filter(
               (r) =>
                 /outline\s*:\s*(none|0)\b/.test(r.body) ||
@@ -202,16 +211,30 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
 })
 
 describe('vue Git : la ligne courante (fiche 327, revues de l’incrément 1)', () => {
-  it('fond et anneau --focus-ring sur toute la ligne ; la case sans anneau en plus', () => {
+  it('fond et anneau --focus-ring sur toute la ligne, au Tab comme à l’ouverture ; la case sans anneau en plus', () => {
     const git = rules(sheets['./git-view.css'] ?? '')
-    const line = git.find(
-      (r) => r.selector === '.git-list[data-keyboard] .git-row:has(.changes-check:focus)'
+    const line = git.find((r) =>
+      r.selector
+        .split(',')
+        .map((x) => x.trim())
+        .includes('.git-row:has(.changes-check:focus-visible)')
+    )
+    // Au Tab (`:focus-visible`) et à l'ouverture ou aux flèches (`data-keyboard`) : la même règle.
+    expect(line?.selector.replace(/\s+/g, ' ')).toBe(
+      '.git-row:has(.changes-check:focus-visible), .git-list[data-keyboard] .git-row:has(.changes-check:focus)'
     )
     expect(line?.body).toContain('outline: 2px solid var(--focus-ring);')
     expect(line?.body).toContain('background: var(--surface-3);')
-    const box = git.find(
-      (r) => r.selector === '.git-list[data-keyboard] .git-row .changes-check:focus-visible'
-    )
+    const box = git.find((r) => r.selector === '.git-row .changes-check:focus-visible')
     expect(box?.body).toContain('outline: none;')
+  })
+
+  it('l’exemption est au sélecteur exact : aucune autre règle .git-list ou .git-row ne retire l’anneau', () => {
+    const git = rules(sheets['./git-view.css'] ?? '')
+    const removing = git
+      .filter((r) => /\.git-(list|row)\b/.test(r.selector) && r.selector.includes(':focus'))
+      .filter((r) => /outline\s*:\s*(none|0)\b/.test(r.body))
+      .map((r) => r.selector)
+    expect(removing).toEqual(Object.keys(FOCUS_EXEMPT_RULES))
   })
 })

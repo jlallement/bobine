@@ -138,6 +138,14 @@
 .git-section-toggle:hover {
   color: var(--text-2);
 }
+/* « En conflit » : un titre, pas un bouton ; la place du chevron gardée, les titres restent alignés. */
+.git-section-still {
+  cursor: default;
+  padding-left: 22px;
+}
+.git-section-still:hover {
+  color: var(--muted);
+}
 .git-section-toggle > svg {
   flex-shrink: 0;
 }
@@ -194,20 +202,17 @@
 .git-row:hover {
   background: var(--surface-2);
 }
-.git-row:has(.changes-check:focus-visible) {
-  /* L'anneau `--focus-ring` est sur la case (fiche 321) ; la ligne se signale par son fond. */
-  background: var(--surface-2);
-}
-/* Ligne courante quand le clavier mène (ouverture, ↑↓ ; fiche 327, revues de l'inc. 1) : fond et
-   anneau `--focus-ring` sur toute la ligne, comme la maquette ; la case n'a pas le sien en plus.
-   Le focus donné à l'ouverture ne déclenche pas `:focus-visible` ; `data-keyboard` tombe au premier
+/* Ligne courante au clavier (Tab, ouverture, ↑↓ ; fiche 327, revues de l'inc. 1) : fond et anneau
+   `--focus-ring` sur toute la ligne, comme la maquette ; la case n'a pas le sien en plus. Le focus
+   donné à l'ouverture ne déclenche pas `:focus-visible` : `data-keyboard` le dit, et tombe au premier
    geste de souris. */
+.git-row:has(.changes-check:focus-visible),
 .git-list[data-keyboard] .git-row:has(.changes-check:focus) {
   background: var(--surface-3);
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.git-list[data-keyboard] .git-row .changes-check:focus-visible {
+.git-row .changes-check:focus-visible {
   outline: none;
 }
 .git-chevron {
@@ -914,13 +919,7 @@
   flex-shrink: 0;
   color: var(--warn);
   border-radius: var(--radius-xs);
-  /* Un bouton (Entrée ouvre le fichier), sans l'habit d'un bouton. */
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.git-row .git-lock[aria-disabled='true'] {
+  /* Une case indisponible : rien ne se clique (seconde revue, R7). */
   cursor: default;
 }
 .git-lockspace {

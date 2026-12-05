@@ -96,3 +96,14 @@ describe('onglets du panneau (fiche 272)', () => {
     expect(list()?.hasAttribute('data-loading')).toBe(false)
   })
 })
+
+describe('onglet Modifications : il ouvre la vue Git (fiche 327, troisième revue, Y9)', () => {
+  it('l’onglet Modifications porte `data-opens-changes` ; les autres, non', () => {
+    render(<Panel onCloseTab={vi.fn()} />)
+    const changes = document.querySelector('.side-panel-tab[data-tab=changes] [role=tab]')
+    const tasks = document.querySelector('.side-panel-tab[data-tab=tasks] [role=tab]')
+    // Le focus parti de cet onglet est rendu à la liste Git qui s'ouvre (`GitList`).
+    expect(changes?.hasAttribute('data-opens-changes')).toBe(true)
+    expect(tasks?.hasAttribute('data-opens-changes')).toBe(false)
+  })
+})

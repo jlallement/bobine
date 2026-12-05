@@ -387,14 +387,16 @@ l'app.
     Modifications du panneau, bouton Modifications, puce de branche. `role="tab"` n'est plus une
     ouverture (onglets d'une carte de question, Code | Discussion, État | Dossier…). Essais :
     `ChangesTabFocus.test.tsx` (lecture, erreur, lecture : le focus reste sur un onglet du fil, ou
-    au corps de la page), R6.
+    au corps de la page), R6. **Incomplet, complété par la troisième revue** : un « Git » recliqué
+    alors que la vue y était déjà comptait une ouverture que personne ne prenait (D1).
   - **R7** : le ⚠ n'est pas un bouton (une case indisponible : `role="checkbox"`,
     `aria-disabled`) ; un clic dessus n'ouvre rien. « Ouvrir » au bout de la ligne ouvre l'éditeur ;
     au clavier, Entrée sur le ⚠ fait « Ouvrir » (même bouton), Espace rien.
   - **Anneau de la ligne courante** : sur toute la ligne, fond et anneau `--focus-ring`, comme la
     maquette ; la case n'a pas le sien en plus. `focus-ring-css.test.ts` : la vue Git exemptée de la
     règle « pas d'`outline: none` au focus », avec sa raison, et un essai qui vérifie l'anneau de la
-    ligne.
+    ligne. **Inexact, corrigé par la troisième revue** : vrai à l'ouverture et après ↑↓ seulement ;
+    au Tab l'anneau restait sur la case.
   - **R1b** : au retour dans la vue, un coché passé en conflit pendant l'absence est décoché et
     c'est dit (même note d'une ligne, `changes.git.droppedConflict`).
   - **Pas de chevron** sur une ligne en conflit (sa place reste, les noms alignés).
@@ -410,3 +412,51 @@ l'app.
   - **Vérifications** : `verify` vert (10 843 essais) ; 35 mutants tués sur 35 ; e2e git,
     git-irritants, changes, commit-choisi, commit-redige, pr-ci, parcours-matinee, panel vertes en
     clair et en sombre ; captures `327-inc1/revue-b/` en regard de la scène 1 de la maquette.
+- 2026-12-05, **troisième revue de l'incrément 1** (« À corriger » : 2 majeurs, 7 mineurs ;
+  `~/Dev/bobine-oss-wt/revue-327-inc1-c.md`), avec les arbitrages du tech lead :
+  - **D1, « Git » recliqué** : la cause est bien celle du relecteur. `setChosen('git')` comptait une
+    ouverture même quand la vue y était déjà ; rien ne montait pour la prendre, et la vue remontée
+    après une erreur de lecture la prenait (focus volé s'il était au corps de la page). Une ouverture
+    ne se compte plus qu'en passant d'une autre vue à Git. Essais D1 et D2 dans
+    `ChangesTabFocus.test.tsx` ; D1 rouge sans le correctif.
+  - **Anneau au Tab** : la même règle couvre `.git-row:has(.changes-check:focus-visible)` (Tab) et
+    `.git-list[data-keyboard] …:focus` (ouverture, ↑↓) ; la case n'a jamais son anneau en plus.
+    L'e2e `git` entre dans la liste au Tab après un geste de souris et vérifie l'anneau sur la ligne,
+    aucun sur la case (`327-clavier-tab`).
+  - **Couleur de l'anneau** : l'orange `--focus-ring` de l'app est gardé (arbitrage : la cohérence
+    avec la fiche 321 prime sur le gris neutre de la maquette).
+  - **Sémantique du ⚠** : une case indisponible (`role="checkbox"`, `aria-checked="false"`,
+    `aria-disabled="true"`), qui dit d'elle-même ce qui est vrai : elle ne se coche pas. Entrée est
+    un geste de la ligne (`GitList`) : le lecteur d'écran l'apprend par la description
+    (`aria-describedby`, « Entrée l'ouvre dans l'éditeur »), plus par le nom ni par
+    `aria-keyshortcuts`. Un conflit supprimé n'a pas de description.
+  - **« En conflit »** : un titre sans chevron, qui ne se replie pas (`GitView` ne le met jamais
+    dans les replis) ; la place du chevron est gardée, les titres restent alignés.
+  - **CSS** : le faux commentaire « un bouton » et le `cursor: pointer` toujours écrasé de `.git-lock`
+    retirés. `focus-ring-css.test.ts` : l'exemption n'est plus la classe `.git-list` entière mais le
+    seul sélecteur `.git-row .changes-check:focus-visible`, et un essai vérifie qu'aucune autre règle
+    `.git-list` ou `.git-row` ne retire l'anneau.
+  - **Essai « Entrée sur le nom »** : il tuait déjà le mutant N6 (sans la garde, `GitList`
+    cliquait « Ouvrir ») ; il rejoue en plus le clic natif qu'Entrée donne au bouton du nom (jsdom
+    ne le fait pas) et vérifie qu'il déplie le diff sans ouvrir.
+  - **Essais du relecteur** : C1 à C8 dans `GitView.test.tsx`, D1 et D2 dans `ChangesTabFocus`. Y13
+    et Y4 (le ⚠ dans le roving), Y17 (C8), Y9 (`SidePanelTabs.test.tsx`) ont chacun leur essai.
+    Y15 (Entrée sur le ⚠ sans `preventDefault`) et Y16 (« k sur N » sur `files.length`, visible
+    au-delà de 500 fichiers seulement) restent sans essai, par arbitrage. Mon premier essai Y13
+    passait sous le mutant (le focus pris à l'ouverture faisait tourner le roving) : il pose
+    maintenant le focus ailleurs avant le rendu. Nouvel essai S1 : « En conflit » ne se replie pas
+    même au-delà de 20 lignes (le repli d'office l'aurait caché sans chevron pour le rouvrir).
+  - **Capture** `modifs-conflits-clavier-ouverture` : prise à l'ouverture, avant toute touche ;
+    l'ancienne, prise après ↓↓, devient `clavier-bas-bas`.
+  - **Vérifications** :
+    - un premier `verify`, lancé pendant les mutants, a eu un rouge dans l'étape Tests, **non
+      identifié : sortie perdue** (seule la fin était gardée, et `verify` efface ses journaux) ;
+    - puis, mutants arrêtés (charge des autres sessions autour de 30) : `verify` vert, et
+      `pnpm test` deux fois vert (10 859 essais chaque fois), sorties complètes dans
+      `327-inc1/revue-c-sorties/` ;
+    - mutants : 53 lancés (`rev327c/mut6.py`), 51 tués ; Y15 et Y16 survivent par arbitrage ; Y1
+      n'a plus d'objet (la règle visée n'existe plus, son cas est T2, tué) ;
+    - e2e git, git-irritants, changes, commit-choisi, commit-redige, pr-ci, parcours-matinee, panel :
+      16 sur 16 en clair et en sombre, sous le verrou ; contre-épreuve : sans le sélecteur
+      `:focus-visible`, l'e2e `git` échoue à l'étape Tab ;
+    - captures `327-inc1/revue-c/` regardées en regard de la scène 1 de la maquette.

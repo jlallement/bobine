@@ -282,14 +282,6 @@ export function ChangesTab({
     claimed.current = openings
     return true
   }, [openings])
-  const setChosen = (next: View) => {
-    if (next === 'git') setOpenings((n) => n + 1)
-    rememberView(conversationId, {
-      view: next,
-      seq: chosenView<View>(conversationId)?.seq ?? initialViewSeq ?? 0
-    })
-    setChosenState(next)
-  }
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(fileAsked && !fileAsked.since ? [fileAsked.path] : [])
   )
@@ -313,6 +305,16 @@ export function ChangesTab({
   const fallback: View = wholeConversation.length === 0 && git ? 'git' : 'conversation'
   const childCount = childWorktrees?.rows.length ?? 0
   const view: View = chosen === 'children' && childCount === 0 ? fallback : (chosen ?? fallback)
+  const setChosen = (next: View) => {
+    // Recliquer « Git » quand la vue y est déjà ne monte rien : pas d'ouverture, sinon une remontée
+    // ultérieure (erreur de lecture puis succès) la prendrait et volerait le focus (troisième revue, D1).
+    if (next === 'git' && view !== 'git') setOpenings((n) => n + 1)
+    rememberView(conversationId, {
+      view: next,
+      seq: chosenView<View>(conversationId)?.seq ?? initialViewSeq ?? 0
+    })
+    setChosenState(next)
+  }
 
   // Outils terminés : l'état du dépôt a pu changer.
   const finished = items.filter((i) => i.kind === 'tool' && i.status === 'completed').length

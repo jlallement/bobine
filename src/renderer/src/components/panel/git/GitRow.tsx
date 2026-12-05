@@ -6,7 +6,7 @@ import {
   SquareArrowUpRightExit,
   TriangleAlert
 } from 'lucide-react'
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import type { DiffNote } from '@shared/diff-notes'
@@ -453,36 +453,37 @@ function ConflictLock({
   onFocus: (e: { currentTarget: HTMLElement }) => void
 }) {
   const { t } = useTranslation()
-  // Pas un bouton (arbitrage de la seconde revue, R7) : une case indisponible, qui garde la place
-  // et le clavier ; un clic n'ouvre rien. Entrée fait « Ouvrir » (`GitList`), seul geste d'ouverture
-  // avec le bouton « Ouvrir » au bout de la ligne.
+  const hint = useId()
+  // Pas un bouton (arbitrage de la seconde revue, R7) : une case indisponible (`aria-disabled`, non
+  // cochée), qui garde la place et le clavier ; un clic n'ouvre rien. Entrée est un geste de la ligne
+  // (`GitList`), qui fait « Ouvrir » : le lecteur d'écran l'apprend par la description, pas par le nom
+  // ni par `aria-keyshortcuts`, qui disent la case elle-même (troisième revue, mineur 1).
   return (
-    <span
-      className="changes-check git-lock"
-      role="checkbox"
-      aria-checked="false"
-      aria-disabled="true"
-      tabIndex={tabbable ? 0 : -1}
-      onFocus={onFocus}
-      aria-label={t('changes.git.lockLabel', {
-        path: shown,
-        marks: [
-          openable ? t('changes.git.lockOpen') : '',
-          t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
-        ]
-          .filter(Boolean)
-          .join(', ')
-      })}
-      aria-keyshortcuts={
-        openable
-          ? 'ArrowUp ArrowDown ArrowRight ArrowLeft Enter'
-          : 'ArrowUp ArrowDown ArrowRight ArrowLeft'
-      }
-      title={t('changes.git.conflictHint')}
-      data-testid="git-conflict-lock"
-    >
-      <TriangleAlert size={13} aria-hidden />
-    </span>
+    <>
+      <span
+        className="changes-check git-lock"
+        role="checkbox"
+        aria-checked="false"
+        aria-disabled="true"
+        tabIndex={tabbable ? 0 : -1}
+        onFocus={onFocus}
+        aria-label={t('changes.git.lockLabel', {
+          path: shown,
+          marks: t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
+        })}
+        aria-describedby={openable ? hint : undefined}
+        aria-keyshortcuts="ArrowUp ArrowDown ArrowRight ArrowLeft"
+        title={t('changes.git.conflictHint')}
+        data-testid="git-conflict-lock"
+      >
+        <TriangleAlert size={13} aria-hidden />
+      </span>
+      {openable && (
+        <span id={hint} hidden data-testid="git-conflict-hint">
+          {t('changes.git.lockOpen')}
+        </span>
+      )}
+    </>
   )
 }
 

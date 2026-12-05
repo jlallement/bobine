@@ -228,6 +228,25 @@ export async function gitSuite(scheme) {
           true,
           'fiche 327 : ouverte depuis l’onglet, le clavier sur la première ligne ; ↓↓ Espace coche la troisième'
         )
+        // Troisième revue (majeur 2) : un geste de souris retire le repère clavier ; entrer ensuite
+        // dans la liste au Tab met encore l'anneau sur toute la ligne, pas sur la case.
+        await ui.ev(
+          `document.querySelector('.git-list').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`
+        )
+        await ui.waitFor(`!document.querySelector('.git-list').hasAttribute('data-keyboard')`)
+        await ui.ev(`(() => {
+          const all = [...document.querySelectorAll('button, input, [tabindex]')].filter(
+            (e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0
+          )
+          const row = all.find((e) => e.matches('.git-row .changes-check'))
+          all[all.indexOf(row) - 1].focus()
+        })()`)
+        await ui.press('Tab')
+        await ui.waitFor(
+          `document.activeElement?.matches('.git-row .changes-check') && !document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(document.activeElement.closest('.git-row')).outlineStyle === 'solid' && getComputedStyle(document.activeElement).outlineStyle === 'none'`
+        )
+        await ui.shot('327-clavier-tab')
+        check(true, 'fiche 327 : entrée au Tab, l’anneau sur toute la ligne, aucun sur la case')
         rmSync(join(workspace, 'clavier.txt'))
         await ui.click(
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`

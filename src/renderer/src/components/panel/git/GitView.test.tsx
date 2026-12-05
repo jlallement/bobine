@@ -117,13 +117,14 @@ function setup(
   } as unknown as Window['api']
   const onChanged = vi.fn()
   const onAct = vi.fn()
+  const onToggle = vi.fn()
   const view = (git: GitChanges, busy = !!options.agentBusy, turnEnd = 0, refreshSeq = 0) => (
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
         git={git}
         open={new Set()}
-        onToggle={vi.fn()}
+        onToggle={onToggle}
         gitDiffs={{}}
         annotationsFor={() => undefined}
         onAct={onAct}
@@ -141,6 +142,7 @@ function setup(
   const utils = render(view(options.git ?? repo()))
   return {
     ...utils,
+    onToggle,
     commit,
     commitCheck,
     draft,
@@ -1665,9 +1667,17 @@ describe('fiche 327, revue de l’incrément 1', () => {
       expect(lock.getAttribute('role')).toBe('checkbox')
       expect(lock.getAttribute('aria-disabled')).toBe('true')
       expect(plain(lock.getAttribute('aria-label'))).toBe(
-        'todo.js : en conflit, ne se committe pas, Entrée l’ouvre dans l’éditeur, diff replié'
+        'todo.js : en conflit, ne se committe pas, diff replié'
       )
-      expect(lock.getAttribute('aria-keyshortcuts')).toContain('Enter')
+      // Entrée est un geste de la ligne, pas de la case indisponible : dit par la description, pas
+      // par le nom ni par `aria-keyshortcuts` (troisième revue, mineur 1).
+      expect(lock.getAttribute('aria-keyshortcuts')).not.toContain('Enter')
+      expect(
+        screen.getByRole('checkbox', {
+          name: /todo\.js\s: en conflit/,
+          description: 'Entrée l’ouvre dans l’éditeur'
+        })
+      ).toBe(lock)
       fireEvent.click(lock)
       expect(onAct).not.toHaveBeenCalled()
     })
@@ -1691,7 +1701,8 @@ describe('fiche 327, revue de l’incrément 1', () => {
       const lock = within(row('todo.js')).getByTestId('git-conflict-lock')
       expect(within(row('todo.js')).queryByTestId('git-conflict-open')).toBeNull()
       expect(lock.getAttribute('aria-disabled')).toBe('true')
-      expect(lock.getAttribute('aria-keyshortcuts')).not.toContain('Enter')
+      expect(lock.hasAttribute('aria-describedby')).toBe(false)
+      expect(within(row('todo.js')).queryByTestId('git-conflict-hint')).toBeNull()
       fireEvent.click(lock)
       expect(onAct).not.toHaveBeenCalled()
     })
@@ -1818,10 +1829,19 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
     expect(within(row('package.json')).getByTestId('changes-chevron')).toBeTruthy()
   })
 
-  it('Entrée ailleurs sur une ligne en conflit (le nom) n’ouvre rien', () => {
-    const { onAct } = setup({ git: repo([conflict(), ...FILES]) })
-    fireEvent.keyDown(within(row('todo.js')).getByTestId('changes-name'), { key: 'Enter' })
+  // Seule Entrée sur le ⚠ fait « Ouvrir ». Cet essai tue le mutant N6 (Entrée gérée pour toute la
+  // ligne en conflit) : sans la garde, `GitList` cliquerait « Ouvrir ». Le clic natif qu'Entrée
+  // donne au bouton du nom dans un vrai navigateur est rejoué à la main (jsdom ne le fait pas) : il
+  // déplie le diff, il n'ouvre pas (troisième revue, mineur 6).
+  it('Entrée ailleurs sur une ligne en conflit (le nom) n’ouvre rien : elle déplie le diff', () => {
+    const { onAct, onToggle } = setup({ git: repo([conflict(), ...FILES]) })
+    const name = within(row('todo.js')).getByTestId('changes-name')
+    name.focus()
+    const handled = fireEvent.keyDown(name, { key: 'Enter' })
+    expect(handled).toBe(true) // ni empêchée ni prise par la liste : le bouton garde son Entrée
+    fireEvent.click(name)
     expect(onAct).not.toHaveBeenCalled()
+    expect(onToggle).toHaveBeenCalledWith('todo.js')
   })
 
   it('Entrée sur le ⚠ fait « Ouvrir » (« Ouvrir » au clavier) ; Espace, rien', () => {
@@ -1834,5 +1854,128 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
     expect(onAct).toHaveBeenCalledWith('open', 'todo.js')
     fireEvent.click(within(row('todo.js')).getByTestId('git-conflict-open'))
     expect(onAct).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('fiche 327, troisième revue de l’incrément 1 (essais du relecteur, C1 à C8)', () => {
+  const conflict = (path = 'todo.js', status: GitFileChange['status'] = 'modified') => ({
+    ...f(path, status),
+    conflict: true as const
+  })
+  afterEach(() => {
+    document.querySelectorAll('body > button').forEach((b) => b.remove())
+  })
+  it('C1 note au retour dite une fois : au second retour, plus rien', () => {
+    const a = setup({ git: repo([f('c1.js'), ...FILES]) })
+    fireEvent.click(box('c1.js'))
+    a.unmount()
+    const b = setup({ git: repo([conflict('c1.js'), ...FILES]) })
+    expect(screen.getByTestId('git-dropped-conflict')).toBeTruthy()
+    b.unmount()
+    setup({ git: repo([conflict('c1.js'), ...FILES]) })
+    expect(screen.queryByTestId('git-dropped-conflict')).toBeNull()
+  })
+  it('C2 conflit supprimé : Entrée sur le ⚠ n’ouvre rien, nom sans « Entrée »', () => {
+    const { onAct } = setup({ git: repo([conflict('gone.js', 'deleted'), ...FILES]) })
+    const lock = within(row('gone.js')).getByTestId('git-conflict-lock')
+    expect(lock.getAttribute('aria-keyshortcuts')).not.toContain('Enter')
+    expect(plain(lock.getAttribute('aria-label'))).not.toContain('Entrée')
+    fireEvent.keyDown(lock, { key: 'Enter' })
+    fireEvent.click(lock)
+    expect(onAct).not.toHaveBeenCalled()
+  })
+  it('C3 ⌘Entrée sur le ⚠ ne fait pas « Ouvrir »', () => {
+    const { onAct } = setup({ git: repo([conflict(), ...FILES]) })
+    const lock = within(row('todo.js')).getByTestId('git-conflict-lock')
+    fireEvent.keyDown(lock, { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(lock, { key: 'Enter', altKey: true })
+    expect(onAct).not.toHaveBeenCalledWith('open', 'todo.js')
+  })
+  it('C4 ouverture : le focus est sur le ⚠ du conflit en tête, repère clavier posé', () => {
+    const tab = document.createElement('button')
+    tab.setAttribute('data-opens-changes', '')
+    document.body.appendChild(tab)
+    tab.focus()
+    setup({ git: repo([conflict(), ...FILES]) })
+    expect(document.activeElement).toBe(within(row('todo.js')).getByTestId('git-conflict-lock'))
+    expect(document.querySelector('.git-list')?.hasAttribute('data-keyboard')).toBe(true)
+    // ↓ passe à la première ligne cochable ; Espace la coche.
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(box('package.json'))
+  })
+  // Le repère n'est pas posé au Tab : c'est `:focus-visible` qui met alors l'anneau sur la ligne
+  // (majeur 2, vérifié par `focus-ring-css.test.ts` et l'e2e `git`).
+  it('C5 Tab dans la liste (sans flèche) : le repère clavier n’est pas posé', () => {
+    setup({ git: repo([conflict(), ...FILES]) })
+    const l = document.querySelector('.git-list') as HTMLElement
+    fireEvent.pointerDown(l)
+    expect(l.hasAttribute('data-keyboard')).toBe(false)
+    // Tab amène le focus sur la case courante : le navigateur ne passe pas par onKeyDown de la liste.
+    box('package.json').focus()
+    expect(l.hasAttribute('data-keyboard')).toBe(false)
+  })
+  it('C6 clic sur le ⚠ ne déplie pas le diff', () => {
+    const { onAct } = setup({ git: repo([conflict(), ...FILES]) })
+    fireEvent.click(within(row('todo.js')).getByTestId('git-conflict-lock'))
+    expect(onAct).not.toHaveBeenCalled()
+    expect(row('todo.js').querySelector('[aria-expanded="true"]')).toBeNull()
+  })
+  it('C7 k sur N : 2 conflits, rien coché puis 1 coché', () => {
+    setup({ git: repo([conflict('a.js'), conflict('b.js'), ...FILES]) })
+    fireEvent.click(box('package.json'))
+    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('1 sur 6 coché · Tout cocher')
+  })
+  it('C8 lecteur d’écran : le ⚠ est une case non cochée, indisponible, avec un nom', () => {
+    setup({ git: repo([conflict(), ...FILES]) })
+    const cb = screen.getAllByRole('checkbox').find((e) => e.dataset.testid === 'git-conflict-lock')
+    expect(cb?.getAttribute('aria-checked')).toBe('false')
+    expect(cb?.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByRole('checkbox', { name: /todo\.js\s: en conflit/ })).toBe(cb)
+  })
+})
+
+describe('fiche 327, troisième revue de l’incrément 1 (mutants et en-tête)', () => {
+  const conflict = (path = 'todo.js') => ({ ...f(path), conflict: true as const })
+
+  it('Y13 : le ⚠ de la ligne courante est celui où Tab entre (tabIndex 0), les autres cases non', () => {
+    // Le focus est ailleurs : la liste ne le prend pas, et rien n'a encore fait tourner le roving.
+    const elsewhere = document.createElement('button')
+    document.body.appendChild(elsewhere)
+    elsewhere.focus()
+    setup({ git: repo([conflict(), ...FILES]) })
+    expect(document.activeElement).toBe(elsewhere)
+    const lock = within(row('todo.js')).getByTestId('git-conflict-lock')
+    expect(lock.tabIndex).toBe(0)
+    expect(box('package.json').tabIndex).toBe(-1)
+    elsewhere.remove()
+  })
+
+  it('Y4 : le focus sur le ⚠ en fait la ligne où Tab revient', () => {
+    setup({ git: repo([conflict(), ...FILES]) })
+    const lock = within(row('todo.js')).getByTestId('git-conflict-lock')
+    box('package.json').focus()
+    expect(lock.tabIndex).toBe(-1)
+    lock.focus()
+    expect(lock.tabIndex).toBe(0)
+    expect(box('package.json').tabIndex).toBe(-1)
+  })
+
+  it('S1 : « En conflit » ne se replie jamais, même au-delà du repli d’office (plus de 20 lignes)', () => {
+    const many = Array.from({ length: 25 }, (_, i) => conflict(`c${i}.js`))
+    setup({ git: repo([...many, ...FILES]) })
+    const head = screen.getAllByTestId('git-section')[0] as HTMLElement
+    expect(head.dataset.folded).toBeUndefined()
+    expect(within(head).getAllByTestId('git-conflict-lock').length).toBe(25)
+  })
+
+  it('« En conflit » : un titre sans chevron, qui ne se replie pas ; les autres sections, si', () => {
+    setup({ git: repo([conflict(), ...FILES]) })
+    const head = screen.getByTestId('git-section-title')
+    expect(plain(head.textContent)).toBe('En conflit1')
+    expect(head.tagName).toBe('SPAN')
+    expect(head.querySelector('svg')).toBeNull()
+    const sections = screen.getAllByTestId('git-section')
+    expect(within(sections[0] as HTMLElement).queryByTestId('git-section-toggle')).toBeNull()
+    expect(screen.getAllByTestId('git-section-toggle').length).toBe(sections.length - 1)
   })
 })

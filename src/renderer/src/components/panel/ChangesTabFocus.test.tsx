@@ -118,3 +118,64 @@ describe('ChangesTab : le focus à l’ouverture de la vue Git, pas à sa remont
     await waitFor(() => expect(document.activeElement).toBe(first()))
   })
 })
+
+const mkApi = (answers: (GitChanges | Error)[]) => {
+  window.api = {
+    ...api,
+    changes: {
+      ...api.changes,
+      git: async () => {
+        const next = answers.shift() ?? REPO
+        if (next instanceof Error) throw next
+        return next
+      },
+      pushState: async () => null
+    },
+    worktree: { ...api.worktree, info: async () => null },
+    settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
+  } as unknown as Window['api']
+}
+describe('ChangesTab : ni un « Git » recliqué ni la saisie ne donnent une ouverture (troisième revue)', () => {
+  it('D1 « Git » recliqué alors qu’elle est déjà ouverte, puis remontée (focus libre) : pas volé', async () => {
+    mkApi([REPO, new Error('x'), REPO])
+    render(
+      <Tooltip.Provider>
+        <ChangesTab conversationId="revc-d1" workspace="/depot" items={[]} />
+      </Tooltip.Provider>
+    )
+    const first = () => document.querySelector<HTMLElement>('.git-row .changes-check')
+    await waitFor(() => expect(document.activeElement).toBe(first()))
+    // Un clic de trop sur « Git », déjà choisie : rien ne change à l'écran.
+    fireEvent.click(screen.getByTestId('changes-view-git'))
+    await act(async () => {})
+    const refresh = () => fireEvent.click(screen.getByRole('button', { name: 'Actualiser' }))
+    refresh()
+    await waitFor(() => expect(first()).toBeNull())
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    refresh()
+    await waitFor(() => expect(first()).not.toBeNull())
+    await act(async () => {})
+    expect(document.activeElement).toBe(document.body)
+  })
+  it('D2 remontée, focus dans la saisie (textarea) : pas volé', async () => {
+    mkApi([REPO, new Error('x'), REPO])
+    render(
+      <Tooltip.Provider>
+        <ChangesTab conversationId="revc-d2" workspace="/depot" items={[]} />
+      </Tooltip.Provider>
+    )
+    const first = () => document.querySelector<HTMLElement>('.git-row .changes-check')
+    await waitFor(() => expect(document.activeElement).toBe(first()))
+    const ta = document.createElement('textarea')
+    document.body.appendChild(ta)
+    const refresh = () => fireEvent.click(screen.getByRole('button', { name: 'Actualiser' }))
+    refresh()
+    await waitFor(() => expect(first()).toBeNull())
+    ta.focus()
+    refresh()
+    await waitFor(() => expect(first()).not.toBeNull())
+    await act(async () => {})
+    expect(document.activeElement).toBe(ta)
+    ta.remove()
+  })
+})
