@@ -34,7 +34,6 @@
     "i18n-types": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n-types.mts",
     "themes-css": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/themes-css.mts",
     "test": "vitest run",
-    "invariants": "BOBINE_INVARIANTS=all vitest run --project node worktree-invariants-",
     "coverage": "vitest run --coverage",
     "mock-agent": "node src/mock-agent/main.mts",
     "guide-shortcuts": "BOBINE_WRITE_GUIDE=1 vitest run --project node scripts/guide-shortcuts.test.ts",
