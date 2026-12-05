@@ -407,4 +407,6 @@ l'app.
     les nouveaux mutants. Mes essais de l'incrément 1 qui posaient le focus sur un `role="tab"` le
     posent sur un `data-opens-changes` ; celui qui voulait un ⚠ bouton qui ouvre veut maintenant un
     ⚠ qui n'ouvre rien au clic.
-
+  - **Vérifications** : `verify` vert (10 843 essais) ; 35 mutants tués sur 35 ; e2e git,
+    git-irritants, changes, commit-choisi, commit-redige, pr-ci, parcours-matinee, panel vertes en
+    clair et en sombre ; captures `327-inc1/revue-b/` en regard de la scène 1 de la maquette.
