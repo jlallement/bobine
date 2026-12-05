@@ -64,6 +64,12 @@ export interface SimulatorManagerOptions {
   emitState: (state: SimulatorState) => void
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
   monotonic?: () => number
+  /**
+   * Programme la nouvelle tentative d'une mesure ratée (essais) ; `setTimeout` sans retenir le
+   * processus par défaut. Un essai y compte les seules tentatives de mesure, sans les autres
+   * minuteries du processus (essai M-B instable en CI, fiche 324).
+   */
+  scheduleRetry?: (retry: () => void, ms: number) => void
 }
 
 type StreamFormat = 'bgra' | 'mjpeg'
@@ -555,13 +561,14 @@ export class SimulatorManager {
 
   /** Nouvelle tentative après le délai, pour les conversations qui attendaient (revue 2, m-3). */
   private retryMeasure(udid: string, waiting: Set<string>): void {
-    const timer = setTimeout(() => {
+    const retry = () => {
       if (this.screens.has(udid)) return
       const failed = this.measureFailed.get(udid)
       if (failed) failed.due = true
       for (const id of waiting) this.changed(id)
-    }, MEASURE_RETRY_MS)
-    timer.unref?.()
+    }
+    if (this.options.scheduleRetry) this.options.scheduleRetry(retry, MEASURE_RETRY_MS)
+    else setTimeout(retry, MEASURE_RETRY_MS).unref?.()
   }
 
   /** Dernière mesure ratée de cet appareil : l'onglet le dit au lieu d'attendre sans fin (m-1). */

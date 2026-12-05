@@ -44,6 +44,8 @@ function setup(
     screenshotHeld?: boolean
     /** Horloge monotone du gestionnaire (délai de nouvelle tentative). */
     monotonic?: { t: number }
+    /** Programmateur des nouvelles tentatives de mesure (sinon `setTimeout`). */
+    scheduleRetry?: (retry: () => void, ms: number) => void
   } = {}
 ) {
   const calls: string[] = []
@@ -107,7 +109,8 @@ function setup(
       sourceHeight: 2622
     }),
     emitState: (state) => emitted.push(state),
-    ...(options.monotonic ? { monotonic: () => options.monotonic?.t ?? 0 } : {})
+    ...(options.monotonic ? { monotonic: () => options.monotonic?.t ?? 0 } : {}),
+    ...(options.scheduleRetry ? { scheduleRetry: options.scheduleRetry } : {})
   })
   const boot = new SimulatorBoot({
     manager,
@@ -489,44 +492,43 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
   })
 
   it('mesure toujours ratée : 1 mesure et 3 nouvelles tentatives du main, puis plus aucune (revue 324-onglets-3, M-B)', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
-    try {
-      const devices: DeviceList = structuredClone(DEVICES)
-      setState(devices, 'PRO', 'Booted')
-      const clock = { t: 0 }
-      const { manager, calls, emitted } = setup({
-        devices,
-        screenshotFails: true,
-        monotonic: clock
+    // Sans minuteries factices : elles comptaient aussi celles des autres chemins (sondes de
+    // démarrage encore en cours d'essais précédents…), selon l'ordre — instable en CI. Seules les
+    // nouvelles tentatives de la mesure passent par `scheduleRetry`, que l'essai déclenche lui-même.
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const clock = { t: 0 }
+    const retries: { retry: () => void; ms: number }[] = []
+    const { manager, calls, emitted } = setup({
+      devices,
+      screenshotFails: true,
+      monotonic: clock,
+      scheduleRetry: (retry, ms) => retries.push({ retry, ms })
+    })
+    manager.select('c1', 'PRO')
+    const captures = () => calls.filter((c) => c.includes('simctl io')).length
+    await manager.state('c1')
+    // Première mesure ratée : une nouvelle tentative est programmée, à 5 s.
+    await vi.waitFor(() => expect(retries).toHaveLength(1))
+    expect(retries[0]?.ms).toBe(5000)
+    expect(captures()).toBe(1)
+    for (const expected of [2, 3, 4]) {
+      const before = emitted.length
+      const next = retries.shift()
+      clock.t += 5000
+      next?.retry()
+      // La tentative relit l'état (un état émis), mesure, échoue, puis prévient l'onglet (un
+      // second) : l'échec est alors retenu et la tentative suivante programmée, ou non.
+      await vi.waitFor(() => {
+        expect(captures()).toBe(expected)
+        expect(emitted.length).toBeGreaterThanOrEqual(before + 2)
       })
-      manager.select('c1', 'PRO')
-      const captures = () => calls.filter((c) => c.includes('simctl io')).length
-      await manager.state('c1')
-      // Première mesure ratée : une nouvelle tentative est armée.
-      await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
-      expect(captures()).toBe(1)
-      for (const expected of [2, 3, 4]) {
-        const before = emitted.length
-        clock.t += 5000
-        await vi.advanceTimersByTimeAsync(5000)
-        // La tentative relit l'état (un état émis), mesure, échoue, puis prévient l'onglet (un
-        // second) : l'échec est alors retenu et la tentative suivante armée, ou non.
-        await vi.waitFor(() => {
-          expect(captures()).toBe(expected)
-          expect(emitted.length).toBeGreaterThanOrEqual(before + 2)
-        })
-      }
-      // Après la troisième tentative ratée : plus aucun minuteur, donc plus aucune capture.
-      expect(vi.getTimerCount()).toBe(0)
-      for (let step = 0; step < 8; step++) {
-        clock.t += 5000
-        await vi.advanceTimersByTimeAsync(5000)
-      }
-      await settle()
-      expect(captures()).toBe(4)
-    } finally {
-      vi.useRealTimers()
     }
+    // Après la troisième tentative ratée : plus rien de programmé, donc plus aucune capture.
+    expect(retries).toHaveLength(0)
+    await settle()
+    expect(retries).toHaveLength(0)
+    expect(captures()).toBe(4)
   })
 
   it('nouvelle tentative programmée partie un peu avant l’échéance (4999,5 ms) : elle mesure quand même (revue 324-onglets-3, m-8)', async () => {
