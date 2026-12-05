@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { t } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand } from '../git/git-queue'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
@@ -234,5 +235,26 @@ describe('« Committer » hors worktree (fiche 123)', () => {
       { message: 'feat: a', files: ['a.txt'] }
     )
     expect(git(root, 'show', '--name-only', '--format=', 'HEAD')).toBe('app/a.txt')
+  })
+
+  it('chasse rc.1 : fusion en cours (conflit résolu) : refusé avant git, dit, rien d’indexé', async () => {
+    const { root, place } = plain()
+    git(root, 'checkout', '-q', '-b', 'autre')
+    writeFileSync(join(root, 'README.md'), '# Démo\nautre\n')
+    git(root, 'commit', '-qam', 'autre')
+    git(root, 'checkout', '-q', 'main')
+    writeFileSync(join(root, 'README.md'), '# Démo\nmain\n')
+    git(root, 'commit', '-qam', 'main')
+    expect(() => git(root, 'merge', 'autre')).toThrow()
+    // L'utilisateur résout dans son éditeur et marque résolu ; un fichier sans rapport traîne.
+    writeFileSync(join(root, 'README.md'), '# Démo\nmain\nautre\n')
+    git(root, 'add', 'README.md')
+    writeFileSync(join(root, '.env.local'), 'SECRET=1\n')
+    const cycle = new WorktreeCycle(gitCommand)
+    await expect(
+      cycle.commitIn(place, { message: 'fix: x', files: ['.env.local'] })
+    ).rejects.toThrow(t('worktreeCycle.error.mergeInProgress'))
+    // Rien n'a bougé : le fichier coché n'est pas indexé, la fusion attend toujours.
+    expect(git(root, 'status', '--porcelain')).toBe('M  README.md\n?? .env.local')
   })
 })

@@ -2387,7 +2387,7 @@
       "lockLabel": "{{path}}: in conflict, cannot be committed, {{marks}}",
       "lockOpen": "Enter opens it in the editor",
       "renamedFrom": "← {{name}}",
-      "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
+      "conflictHint": "Unmerged file: resolve the conflict and mark it resolved (git add), or ask the agent to finish the merge, then “Refresh”.",
       "markers": "markers?",
       "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
       "expand": "Expand panel ({{keys}})",
@@ -4337,7 +4337,8 @@
       "emptyMessage": "The commit message is empty.",
       "noFile": "No file checked.",
       "noWorktree": "This conversation is not in a worktree.",
-      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends."
+      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
+      "mergeInProgress": "A merge is in progress in this folder: git won’t commit some of the files meanwhile. Ask the agent to finish it, or finish it in the terminal."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -6732,6 +6733,7 @@
       "dirty_other": "Commit first: {{count}} uncommitted changes.",
       "nothing": "Nothing to merge: {{base}} already has everything."
     },
+    "blockedWork": "“{{title}}”: {{reason}}",
     "alreadySent": "Instruction already sent: the agent is working on it.",
     "failed": "The merge instruction could not be sent ({{error}})."
   }

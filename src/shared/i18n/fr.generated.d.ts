@@ -2454,7 +2454,7 @@ export type FrResources = {
       readonly lockLabel: '{{path}} : en conflit, ne se committe pas, {{marks}}'
       readonly lockOpen: 'Entrée l’ouvre dans l’éditeur'
       readonly renamedFrom: '← {{name}}'
-      readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
+      readonly conflictHint: 'Fichier non fusionné : résolvez le conflit et marquez-le résolu (git add), ou demandez à l’agent de finir la fusion, puis « Actualiser ».'
       readonly markers: 'marqueurs ?'
       readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
       readonly expand: 'Agrandir le panneau ({{keys}})'
@@ -4334,6 +4334,7 @@ export type FrResources = {
       readonly noFile: 'Aucun fichier coché.'
       readonly noWorktree: 'Cette conversation n’est pas dans un worktree.'
       readonly turnRunning: '« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.'
+      readonly mergeInProgress: 'Une fusion est en cours dans ce dossier : git ne committe pas une partie des fichiers pendant ce temps. Demandez à l’agent de la finir, ou finissez-la dans le terminal.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -6780,6 +6781,7 @@ export type FrResources = {
       readonly dirty_many: 'Committez d’abord : {{count}} modifications non commitées.'
       readonly nothing: 'Rien à fusionner : {{base}} a déjà tout.'
     }
+    readonly blockedWork: '« {{title}} » : {{reason}}'
     readonly alreadySent: 'Consigne déjà envoyée : l’agent y travaille.'
     readonly failed: 'La consigne de fusion n’a pas pu partir ({{error}}).'
   }

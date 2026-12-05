@@ -155,7 +155,11 @@ export function worktreeHandlers(
       const { conversations, cycle } = available()
       await askMerge(
         conversations,
-        (found) => cycle.baseBranch(found),
+        // Chasse rc.1 : les mêmes refus que la barre du worktree, relus au clic (carte de groupe).
+        async (found) => {
+          const view = await cycle.info(found)
+          return { ...view, base: view.baseBranch, ...(ownTurn(found) ? { turn: true } : {}) }
+        },
         ids.map((id) => str(id, 'id')),
         asking
       )

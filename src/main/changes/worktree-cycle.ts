@@ -242,6 +242,10 @@ export class WorktreeCycle {
     if (request.files.length === 0) throw new Error(t('worktreeCycle.error.noFile'))
     const chosen = request.files.map((file) => insideWorkspace(place.workspace, file))
     const { cwd, id } = place
+    // Chasse rc.1 : fusion (ou picorage, retour) en cours — git refuse tout commit de fichiers
+    // choisis (« cannot do a partial commit during a merge ») ; Bobine ne la conclut plus (fiche
+    // 329). Refusé avant `git add`, pour ne rien indexer, et dit : l'agent ou le terminal la finit.
+    if (await this.sequencing(cwd, id)) throw new Error(t('worktreeCycle.error.mergeInProgress'))
     // Renommage (`git mv`) : l'ancien chemin part avec le nouveau, sinon le commit n'en prend que
     // la moitié et laisse la suppression indexée (0.9.1).
     const paths = [...new Set([...chosen, ...(await this.renamedFrom(cwd, chosen, id))])]
@@ -268,6 +272,15 @@ export class WorktreeCycle {
       60_000
     )
     return madeCommit(git, before, paths, await this.exec(cwd, ['rev-parse', 'HEAD'], id))
+  }
+
+  /** Une fusion, un picorage ou un retour en cours dans ce dossier (git l'écrit dans `.git`). */
+  private async sequencing(cwd: string, id?: string): Promise<boolean> {
+    for (const ref of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+      const found = await this.gitRun(cwd, ['rev-parse', '-q', '--verify', ref], id)
+      if (found.code === 0) return true
+    }
+    return false
   }
 
   /** Anciens chemins des renommages dont le nouveau chemin est choisi (`git status`). */

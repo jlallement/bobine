@@ -280,6 +280,18 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     )
   })
 
+  it('chasse rc.1 : « Demander à l’agent de fusionner » relit le worktree ; non commité, refusé', async () => {
+    const { handlers, cycle, conversations } = setup()
+    cycle.info.mockResolvedValueOnce({ ...(await cycle.info()), dirty: 2 })
+    await expect(handlers['worktree:askMerge'](['c1'])).rejects.toThrow(
+      t('askMerge.blocked.dirty', { count: 2 })
+    )
+    expect(conversations.prompt).not.toHaveBeenCalled()
+    // Plus rien de non commité : la consigne part.
+    await handlers['worktree:askMerge'](['c1'])
+    expect(conversations.prompt).toHaveBeenCalledTimes(1)
+  })
+
   it('indisponible : chaque canal le dit', () => {
     expect(() => worktreeHandlers(undefined)['worktree:info']('c1')).toThrow(
       t('ipc.unavailable.worktree')
