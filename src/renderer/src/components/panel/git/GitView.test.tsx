@@ -1397,7 +1397,7 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
     setup({ git: repo([conflict('a.js'), conflict('b.js')]) })
     expect(master().disabled).toBe(true)
     expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
-      'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
+      'Fichier non fusionné : résolvez le conflit et marquez-le résolu (git add), ou demandez à l’agent de finir la fusion, puis « Actualiser ».'
     )
   })
 

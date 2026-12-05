@@ -2498,7 +2498,7 @@
       "lockLabel": "{{path}} : en conflit, ne se committe pas, {{marks}}",
       "lockOpen": "Entrée l’ouvre dans l’éditeur",
       "renamedFrom": "← {{name}}",
-      "conflictHint": "Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».",
+      "conflictHint": "Fichier non fusionné : résolvez le conflit et marquez-le résolu (git add), ou demandez à l’agent de finir la fusion, puis « Actualiser ».",
       "markers": "marqueurs ?",
       "markersHint": "Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.",
       "expand": "Agrandir le panneau ({{keys}})",
@@ -4509,7 +4509,8 @@
       "emptyMessage": "Le message de commit est vide.",
       "noFile": "Aucun fichier coché.",
       "noWorktree": "Cette conversation n’est pas dans un worktree.",
-      "turnRunning": "« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour."
+      "turnRunning": "« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.",
+      "mergeInProgress": "Une fusion est en cours dans ce dossier : git ne committe pas une partie des fichiers pendant ce temps. Demandez à l’agent de la finir, ou finissez-la dans le terminal."
     },
     "start": {
       "from": "Départ : {{branch}} à {{hash}} · {{date}}",
