@@ -968,9 +968,6 @@ describe('vue Git d’un worktree (fiche 110)', () => {
     ).toBe(false)
     // Dans un worktree, la barre du cycle committe et pousse : pas de pupitre.
     expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
-    // Sans dépôt distant : ni « Ouvrir une PR » ni raison.
-    expect(screen.queryByTestId('worktree-pr')).toBeNull()
-    expect(screen.queryByTestId('worktree-pr-blocker')).toBeNull()
   })
 })
 

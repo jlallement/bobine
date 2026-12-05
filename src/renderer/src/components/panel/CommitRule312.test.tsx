@@ -22,8 +22,7 @@ const info: WorktreeCycleView = {
   ahead: 1,
   behind: 0,
   commits: ['feat: x'],
-  merged: false,
-  pr: { ok: false, reason: 'no-gh' }
+  merged: false
 }
 const markers: CommitCheck = { unmerged: [], markers: [{ path: 'a.txt', lines: [3] }] }
 const unmerged: CommitCheck = { unmerged: ['a.txt'], markers: [] }

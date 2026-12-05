@@ -108,62 +108,7 @@ export interface WorktreeCycleView {
   review?: { files: string[] }
   /** Fiche 289 : son agent travaille (tour en cours) ; la fusion attend la fin de son tour. */
   turn?: true
-  /** « Ouvrir une PR » possible, ou pourquoi pas. */
-  pr: PrAvailability
-  /**
-   * Aucun dépôt distant (fiche 189) : ni bouton ni raison. À part de `pr`, dont la raison reste
-   * celle d'avant (`gh` vérifié d'abord) pour GitHub.
-   */
-  noRemote?: true
 }
-
-/**
- * « Ouvrir une PR / MR » possible, ou pourquoi pas (fiche 189, ADR-0041). `noun` : mot de la forge
- * pour une demande de fusion, `mr` (GitLab) ; absent, `pr` (GitHub, comme avant). `host` : hôte du
- * dépôt distant, pour les messages. `open` : demande déjà ouverte de la branche, pour une forge
- * sans suivi (GitLab) ; GitHub la donne par le suivi de la fiche 176.
- */
-export type PrAvailability = (
-  | { ok: true; remote: string; open?: { url: string; title?: string } }
-  | { ok: false; reason: PrBlocker }
-) & { noun?: 'mr'; host?: string }
-
-/**
- * `no-gh` : `gh` absent (GitHub) ; `no-tool` : l'outil de la forge absent (`glab`) ;
- * `unknown-forge` : ni GitHub ni GitLab ; `unreachable`, `certificate` : l'outil est connecté à
- * l'hôte, mais il ne répond pas ou son certificat est refusé.
- */
-export type PrBlocker =
-  | 'no-gh'
-  | 'not-logged'
-  | 'no-remote'
-  | 'no-tool'
-  | 'unknown-forge'
-  | 'unreachable'
-  | 'certificate'
-  /** Vérification de la forge encore en cours (hôte lent) : la vue git n'attend pas (fiche 189). */
-  | 'checking'
-  /** API introuvable (404) : GitLab sous un sous-chemin non déclaré à glab (fiche 189). */
-  | 'not-found'
-
-/** Clé de `worktreeCycle.pr.*` d'une raison (avec le contexte `mr` pour GitLab). */
-export function prBlockerKey(reason: PrBlocker): PrBlockerKey {
-  return PR_BLOCKER_KEYS[reason]
-}
-
-const PR_BLOCKER_KEYS = {
-  'no-gh': 'noGh',
-  'not-logged': 'notLogged',
-  'no-remote': 'noRemote',
-  'no-tool': 'noTool',
-  'unknown-forge': 'unknownForge',
-  unreachable: 'unreachable',
-  certificate: 'certificate',
-  checking: 'checking',
-  'not-found': 'notFound'
-} as const satisfies Record<PrBlocker, string>
-
-export type PrBlockerKey = (typeof PR_BLOCKER_KEYS)[PrBlocker]
 
 export interface CommitOutcome {
   hash: string
@@ -265,14 +210,6 @@ export type StashOutcome =
       /** Le dossier n'a pas pu revenir exactement à son état d'après la fusion : à vérifier. */
       dirty?: true
     }
-
-export interface PrOutcome {
-  url: string
-  /** La PR existait déjà pour cette branche : son lien est rendu. */
-  existed: boolean
-  /** `mr` sur GitLab (fiche 189) ; absent : `pr`. */
-  noun?: 'mr'
-}
 
 /** Worktree de Bobine sans conversation (supprimée sans cocher « Supprimer aussi le worktree »). */
 export interface OrphanWorktree {
@@ -491,25 +428,6 @@ function fileNote(file: CommitFile): string {
   }
 }
 
-/** Titre et corps proposés pour la PR : le titre de la conversation, les commits, les fichiers. */
-export function proposePr(
-  title: string,
-  commits: readonly string[],
-  files: readonly string[]
-): { title: string; body: string } {
-  const subject = title.replace(/\s+/g, ' ').trim() || 'Changes from Bobine'
-  const sections: string[] = []
-  if (commits.length > 0) {
-    sections.push(['## Commits', ...commits.map((c) => `- ${c}`)].join('\n'))
-  }
-  if (files.length > 0) {
-    const shown = files.slice(0, BODY_FILES_MAX).map((f) => `- ${f}`)
-    if (files.length > BODY_FILES_MAX) shown.push(`- … and ${files.length - BODY_FILES_MAX} more`)
-    sections.push(['## Files', ...shown].join('\n'))
-  }
-  return { title: subject, body: sections.join('\n\n') }
-}
-
 /**
  * Consigne envoyée à l'agent pour résoudre les conflits (ADR-0014 : ce qui va à l'agent n'est pas
  * traduit). Il ne committe pas : l'app termine la fusion quand les marqueurs ont disparu.
@@ -551,32 +469,6 @@ export interface WorktreeStart {
   dirty?: number
 }
 
-/** Pourquoi « Ouvrir une PR » n'est pas possible : clé de `worktreeCycle.pr.*`, ou rien. */
-export function prBlocker(
-  info: Pick<
-    WorktreeCycleView,
-    'pr' | 'ahead' | 'detachedStart' | 'headDetached' | 'moved' | 'merging'
-  >
-):
-  | PrBlockerKey
-  | 'nothing'
-  | 'detachedStart'
-  | 'headDetached'
-  | 'moved'
-  | 'renamed'
-  | 'merging'
-  | undefined {
-  // Revue finale C (F5) : une fusion arrêtée sur des conflits se termine ou s'abandonne d'abord.
-  if (info.merging) return 'merging'
-  if (!info.pr.ok) return prBlockerKey(info.pr.reason)
-  // Fiche 316 : sans branche de base, tête détachée, ou branche prise par l'agent (peut-être celle
-  // d'un collègue : revue P2), pas de PR (refusée aussi côté main).
-  if (info.detachedStart) return 'detachedStart'
-  if (info.headDetached) return 'headDetached'
-  if (info.moved) return info.moved.gone ? 'renamed' : 'moved'
-  return info.ahead === 0 ? 'nothing' : undefined
-}
-
 /** Pourquoi « Fusionner » n'est pas possible : à committer d'abord, ou rien à fusionner. */
 export function mergeBlocker(
   info: Pick<
@@ -614,18 +506,6 @@ export interface WorktreeCleanup {
 
 /** Côté gardé d'un conflit sans marqueurs : la branche (le travail) ou la base (fiche 301). */
 export type ConflictSide = 'branch' | 'base'
-
-/**
- * Nom court d'une demande de fusion pour son lien (fiche 189, verdict UX) : `groupe/projet!1`
- * (GitLab), `owner/repo#12` (GitHub) ; l'adresse telle quelle sinon.
- */
-export function requestRef(url: string): string {
-  const gitlab = /^https?:\/\/[^/]+\/(.+?)\/-\/merge_requests\/(\d+)\/?(?:[?#].*)?$/.exec(url)
-  if (gitlab) return `${gitlab[1]}!${gitlab[2]}`
-  const github = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/(\d+)\/?(?:[?#].*)?$/.exec(url)
-  if (github) return `${github[1]}#${github[2]}`
-  return url
-}
 
 /** Préfixe d'un worktree mis de côté pour être effacé (fiche 316, revue finale C, F1). */
 export const PURGE_PREFIX = '.bobine-purge-'

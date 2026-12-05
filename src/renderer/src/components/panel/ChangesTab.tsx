@@ -429,7 +429,7 @@ export function ChangesTab({
         onRefresh={() => {
           // « Actualiser » relit aussi la barre du worktree (fiche 176, D15).
           refresh()
-          cycle.refresh(true)
+          cycle.refresh()
           setResets((n) => n + 1)
         }}
         onReview={onReview}

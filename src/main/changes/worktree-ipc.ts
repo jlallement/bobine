@@ -4,10 +4,8 @@
  * « Committer d'abord » dans le dossier principal, et « Committer » hors worktree
  * (`changes:commit`), par le même code, dans le dossier de la conversation.
  */
-import { appNotice, packagedApp } from '../app-notices'
+import { appNotice } from '../app-notices'
 import type { Message } from '@shared/i18n/message'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { t } from 'i18next'
 import type { IpcEventContract, IpcHandlers } from '@shared/ipc'
 import {
@@ -17,14 +15,11 @@ import {
   type OrphanRef,
   type ResolveOutcome
 } from '@shared/worktree-cycle'
-import { findExecutable } from '../agent/profiles'
 import { ChildMergeRecorder, type MergedFacts } from '../conversations/child-merge-record'
 import type { ConversationManager } from '../conversations/manager'
 import { agentLog } from '../log'
 import type { ConversationTrash } from '../conversations/trash'
 import type { Run } from '../simulator/run'
-import type { PrOptions } from '@shared/pr-tracking'
-import { PrWatcher } from './pr-watch'
 import type { WorktreeInfo, Worktrees } from './worktrees'
 import { commitThenMerge } from './commit-then-merge'
 import {
@@ -80,24 +75,8 @@ export interface WorktreeCycleDeps {
     | 'concludeAgent'
     | 'mergeAbort'
     | 'pickSide'
-    | 'pullRequest'
-    | 'forgetGh'
     | 'orphans'
     | 'removeOrphan'
-    | 'knowCommit'
-  >
-  /** Suivi de la PR et de la CI (fiche 176) ; absent : canaux `pr:*` sans suivi. */
-  prs?: Pick<
-    PrWatcher,
-    | 'status'
-    | 'refresh'
-    | 'refreshNow'
-    | 'pushed'
-    | 'setOptions'
-    | 'fixChecks'
-    | 'mergeNow'
-    | 'mergedHead'
-    | 'forget'
   >
   conversations: WorktreeHost
   /** Suppression d'un worktree et de sa branche (fiche 036), et son garde-fou (fiche 301). */
@@ -126,23 +105,6 @@ export interface WorktreeCycleDeps {
   push?: Pick<FolderPush, 'state' | 'push' | 'publish' | 'top'>
 }
 
-/** Branchement réel (`index.ts`) : `gh` cherché dans le PATH, commandes dans `agents.log`. */
-/**
- * BOBINE_GH, BOBINE_GLAB : outil imposé (essais de bout en bout : un faux `gh` ou `glab`, jamais
- * GitHub ni GitLab) ; vide = pas d'outil. Sans effet dans l'app installée (fiche 316, revue A v3,
- * B3) : un programme d'un autre nom y échapperait à la barrière.
- */
-export function forcedForgeTools(
-  env: NodeJS.ProcessEnv,
-  packaged: boolean
-): { gh?: string; glab?: string } {
-  if (packaged) return {}
-  return {
-    ...(env['BOBINE_GH'] !== undefined ? { gh: env['BOBINE_GH'] } : {}),
-    ...(env['BOBINE_GLAB'] !== undefined ? { glab: env['BOBINE_GLAB'] } : {})
-  }
-}
-
 export function worktreeCycleDeps(
   run: Run,
   conversations: WorktreeHost,
@@ -158,61 +120,14 @@ export function worktreeCycleDeps(
     | 'setAside'
   >,
   settings: { current: { recentWorkspaces: string[] } },
-  /**
-   * Évènements vers les fenêtres (`pr:changed`, fiche 176). Donné, le suivi des PR suit aussi le
-   * premier plan des fenêtres (`pr-watch-focus.ts`, chargé à part : les essais de ce module
-   * n'importent pas Electron).
-   */
-  send?: <C extends 'pr:changed' | 'worktree:forge' | 'worktree:orphansChanged'>(
-    channel: C,
-    change: IpcEventContract[C]
-  ) => void,
+  /** Évènements vers les fenêtres (liste des orphelins à relire). */
+  send?: <C extends 'worktree:orphansChanged'>(channel: C, change: IpcEventContract[C]) => void,
   /** Le profil : sa corbeille tient des worktrees, et dit quand elle change (fiche 228). */
-  profile?: { trash: Pick<ConversationTrash, 'worktrees' | 'onChange'> },
-  env: {
-    path?: () => string | undefined
-    packaged?: boolean
-  } = {}
+  profile?: { trash: Pick<ConversationTrash, 'worktrees' | 'onChange'> }
 ): WorktreeCycleDeps {
-  const pathEnv = env.path ?? (() => process.env['PATH'])
   const log = (id: string | undefined, line: string) =>
     agentLog.line({ ...(id ? { conversation: id } : {}), agent: 'git' }, line)
-  const { gh: forced, glab: forcedGlab } = forcedForgeTools(
-    process.env,
-    env.packaged ?? packagedApp()
-  )
-  const cycle = new WorktreeCycle(run, {
-    gh: () => (forced !== undefined ? forced || undefined : findExecutable('gh', pathEnv())),
-    glab: () =>
-      forcedGlab !== undefined ? forcedGlab || undefined : findExecutable('glab', pathEnv()),
-    log,
-    onForgeSettled: (id) => send?.('worktree:forge', { id })
-  })
-  const prs = new PrWatcher({
-    run,
-    log,
-    // Fiche 316 (revue P2) : la PR de la branche créée par Bobine, jamais celle d'une branche que
-    // l'agent a prise (peut-être celle d'un collègue) : fusion et corrections d'office comprises.
-    targetOf: (id) => {
-      const found = conversations.worktreeOf(id)
-      return found ? { id, cwd: found.worktree.path, branch: found.worktree.branch } : undefined
-    },
-    ghFor: async (id) => {
-      const found = conversations.worktreeOf(id)
-      return found ? cycle.ghFor(found) : undefined
-    },
-    emit: (id, track) => send?.('pr:changed', { id, track }),
-    prompt: (id, text) => conversations.prompt(id, text),
-    commitDate: async (id, commit) => {
-      const found = conversations.worktreeOf(id)
-      return found ? cycle.commitDate(found, commit) : undefined
-    },
-    workflows: async (id) => {
-      const found = conversations.worktreeOf(id)
-      return found ? hasWorkflows(found.worktree.path) : true
-    }
-  })
-  if (send) void import('./pr-watch-focus').then(({ watchFocus }) => watchFocus(prs))
+  const cycle = new WorktreeCycle(run, { log })
   // Conversation mise à la corbeille, restaurée ou effacée : la liste des orphelins est à relire.
   const trash = profile?.trash
   trash?.onChange(() => send?.('worktree:orphansChanged', null))
@@ -233,7 +148,6 @@ export function worktreeCycleDeps(
   })
   return {
     cycle,
-    prs,
     push,
     checkCommit: (root, paths) => commitCheck(run, 'git', root, paths),
     conversations,
@@ -244,7 +158,7 @@ export function worktreeCycleDeps(
 }
 
 type WorktreeChannel =
-  | Extract<keyof IpcHandlers, `worktree:${string}` | `pr:${string}`>
+  | Extract<keyof IpcHandlers, `worktree:${string}`>
   | 'changes:commit'
   | 'changes:undoCommit'
   | FolderPushChannel
@@ -260,11 +174,6 @@ export function worktreeHandlers(
   const available = () => {
     if (!deps) throw new Error(t('ipc.unavailable.worktree'))
     return deps
-  }
-  const prs = () => {
-    const found = available().prs
-    if (!found) throw new Error(t('ipc.unavailable.worktree'))
-    return found
   }
   const target = (id: unknown): CycleTarget => {
     const found = available().conversations.worktreeOf(str(id, 'id'))
@@ -397,13 +306,8 @@ export function worktreeHandlers(
     // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour
     // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
     // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
-    const head = available().prs?.mergedHead(conversation)
-    // Tête de la PR jamais vue ici : récupérée en lecture seule avant de compter (revue B, P3-5).
-    if (found && head) await cycle.knowCommit(found, head)
-    // PR fusionnée par squash ou rebase : ses commits sont dans la base, sans y être contenus.
     const guard = {
       ...seenOf(options),
-      ...(head ? { kept: [head] } : {}),
       by: conversation,
       idle: idleNow(conversation)
     }
@@ -418,11 +322,10 @@ export function worktreeHandlers(
     // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
     const recorder = new ChildMergeRecorder(conversations)
     const motherId = recorder.motherOf(conversation)
-    const merged = motherId && found ? await mergedFacts(cycle, found, !!head) : undefined
+    const merged = motherId && found ? await mergedFacts(cycle, found, false) : undefined
     // Revue A D4 : supprimé d'abord ; la conversation ne quitte son worktree qu'en cas de succès
     // (un refus de git la laisse telle quelle). ADR-0083 : rien sur le distant.
     if (found && !shared) await worktrees.remove(found.worktree, guard)
-    available().prs?.forget(conversation)
     conversations.leaveWorktree(conversation)
     if (found && shared) {
       // Revue C M5, v3 D5 : dit dans la conversation qui garde le worktree, et en haut de la
@@ -442,16 +345,12 @@ export function worktreeHandlers(
   }
 
   return {
-    'worktree:info': (id, options) => {
+    'worktree:info': (id) => {
       const found = available().conversations.worktreeOf(str(id, 'id'))
       if (!found) return Promise.resolve(null)
-      const fresh = isFresh(options)
-      if (fresh) available().cycle.forgetGh()
       // Fiche 289 : une résolution de l'agent à relire, dite chez la mère, revient dans la vue Git.
-      // Fiche 301 : une PR fusionnée (squash, rebase) garde ses commits ; « Nettoyer » ne les compte pas.
-      const kept = available().prs?.mergedHead(found.id)
       return available()
-        .cycle.info(found, { ...(fresh ? { fresh } : {}), ...(kept ? { kept: [kept] } : {}) })
+        .cycle.info(found)
         .then((view) => {
           const review = new ChildMergeRecorder(available().conversations).review(found.id)
           const busy = ownTurn(found)
@@ -566,28 +465,6 @@ export function worktreeHandlers(
       )
       return recorded(found, () => cycle.concludeAgent(found))
     },
-    'worktree:pullRequest': (id, request) => {
-      const found = target(id)
-      return available()
-        .cycle.pullRequest(found, parsePr(request))
-        .then((outcome) => {
-          // Fiche 176 : la PR ouverte est suivie tout de suite, de près le temps que GitHub
-          // inscrive les contrôles (0.9.1, D16).
-          void available()
-            .prs?.pushed(found.id)
-            .catch(() => {})
-          return outcome
-        })
-    },
-    'pr:status': (id) => prs().status(str(id, 'id')),
-    'pr:refresh': (id) => {
-      const conversation = str(id, 'id')
-      available().cycle.forgetGh()
-      return prs().refreshNow(conversation)
-    },
-    'pr:options': (id, options) => prs().setOptions(str(id, 'id'), parsePrOptions(options)),
-    'pr:fixChecks': (id) => prs().fixChecks(str(id, 'id')),
-    'pr:mergeNow': (id) => prs().mergeNow(str(id, 'id')),
     'worktree:cleanup': async (id, options) => {
       const conversation = str(id, 'id')
       const found = available().conversations.worktreeOf(conversation)
@@ -693,23 +570,6 @@ const isConfirmed = (options: unknown): boolean =>
   options !== null &&
   (options as { confirmed?: unknown }).confirmed === true
 
-/** « Actualiser » : l'état de `gh` est relu aussi. */
-const isFresh = (options: unknown): boolean =>
-  typeof options === 'object' && options !== null && (options as { fresh?: unknown }).fresh === true
-
-/**
- * Une CI GitHub dans la branche : un fichier `.yml` ou `.yaml` dans `.github/workflows`. Lu sur le
- * disque, sans appel à GitHub ; une CI externe (statuts) n'est vue qu'à son premier contrôle.
- */
-export async function hasWorkflows(worktree: string): Promise<boolean> {
-  try {
-    const files = await readdir(join(worktree, '.github', 'workflows'))
-    return files.some((f) => /\.ya?ml$/i.test(f))
-  } catch {
-    return false
-  }
-}
-
 /**
  * Branche d'une fille au moment de la nettoyer (fiche 287) : déjà dans la base, ou sa PR
  * fusionnée (`prMerged`) ; `undefined` sinon, ou illisible.
@@ -766,24 +626,6 @@ function parseCommit(value: unknown): { message: string; files: string[] } {
     throw new Error('Paramètre invalide : files')
   }
   return { message, files: files as string[] }
-}
-
-function parsePr(value: unknown): { title: string; body: string } {
-  if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { title, body } = value as Record<string, unknown>
-  if (typeof title !== 'string') throw new Error('Paramètre invalide : title')
-  if (typeof body !== 'string') throw new Error('Paramètre invalide : body')
-  return { title, body }
-}
-
-/** Seuls les booléens connus passent ; le reste est ignoré. */
-function parsePrOptions(value: unknown): Partial<PrOptions> {
-  if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const raw = value as Record<string, unknown>
-  const options: Partial<PrOptions> = {}
-  if (typeof raw['autoFix'] === 'boolean') options.autoFix = raw['autoFix']
-  if (typeof raw['autoMerge'] === 'boolean') options.autoMerge = raw['autoMerge']
-  return options
 }
 
 function parseOrphan(value: unknown): OrphanRef {

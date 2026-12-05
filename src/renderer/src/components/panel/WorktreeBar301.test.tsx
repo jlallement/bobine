@@ -21,7 +21,6 @@ const view = (over: Partial<WorktreeCycleView> = {}): WorktreeCycleView => ({
   behind: 0,
   commits: [],
   merged: true,
-  pr: { ok: false, reason: 'no-gh' },
   ...over
 })
 
@@ -35,11 +34,6 @@ function api() {
   }
   window.api = {
     ...original,
-    pr: {
-      ...original.pr,
-      status: async () => ({ status: 'none', checkedAt: 0 }),
-      onChanged: () => () => {}
-    },
     worktree
   } as unknown as Window['api']
   return worktree

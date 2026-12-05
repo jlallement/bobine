@@ -30,8 +30,7 @@ describe('Barre du worktree : fusion refusée, dossier principal sale (fiche 123
     ahead: 1,
     behind: 0,
     commits: ['feat: x'],
-    merged: false,
-    pr: { ok: false, reason: 'no-gh' }
+    merged: false
   }
 
   it('« Fusionner » refusé : encadré, puis « Mettre de côté » fusionne et le dit', async () => {

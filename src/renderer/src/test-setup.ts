@@ -25,13 +25,10 @@ window.api = {
   worktree: {
     info: async () => null,
     orphans: async () => [],
-    onForge: () => () => {},
     onOrphansChanged: () => () => {}
   },
   // Fin de tour d'un agent : relit la barre du worktree (fiche 176, D15).
   agent: { onEvent: () => () => {} },
-  // Suivi de la PR (fiche 176) : pas de `gh`, pas de carte.
-  pr: { status: async () => ({ status: 'unavailable' }), onChanged: () => () => {} },
   // Aucun éditeur installé (fiche 156) : pas de « Ouvrir dans… ».
   editors: { list: async () => [] },
   // Message de commit (fiche 246) : réglage coupé par défaut, le repli déduit des fichiers ; un

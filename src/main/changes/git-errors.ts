@@ -28,3 +28,13 @@ export const gitErrorLine = (stderr: string): string =>
     .split('\n')
     .map((line) => line.trim())
     .join(' ⏎ ')
+
+/**
+ * Ce qui part au journal : sans identifiants dans une URL (`https://jeton@hôte`) ni jeton de
+ * forge reconnu (sorti de `forge.ts`, fiche 329).
+ */
+export function redact(text: string): string {
+  return text
+    .replace(/\b(https?:\/\/)[^/\s@]+@/gi, '$1***@')
+    .replace(/\b(glpat-|gloas-|glrt-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_-]+/g, '$1***')
+}

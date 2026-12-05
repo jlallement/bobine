@@ -100,20 +100,6 @@ const TOOLS = [
   'src/shared/tool-label.ts'
 ]
 /** Outils de l'app servis à l'agent par MCP (navigateur, appareils, filles). */
-/** Suivi de la PR et de la CI (fiche 176) : ce que ses deux suites exercent. */
-const PR_SOURCES = [
-  'e2e/fake-gh.mjs',
-  'e2e/pr-repo.mjs',
-  `${C}panel/PrCard.tsx`,
-  `${C}panel/WorktreeBar.tsx`,
-  `${R}usePrTrack.ts`,
-  `${R}pr-card.css`,
-  'src/main/changes/pr-watch*.ts',
-  'src/main/changes/worktree-ipc.ts',
-  'src/main/changes/worktree-cycle.ts',
-  'src/main/conversations/folder-fallback.ts',
-  'src/shared/pr-tracking.ts'
-]
 const APP_TOOLS = [
   'src/main/mcp/',
   'src/main/agent/app-tools-bridge.ts',
@@ -1146,46 +1132,6 @@ export const SUITES = [
       `${C}common/ModelMenu.tsx`,
       `${C}common/Menus.tsx`,
       ...GIT,
-      'src/shared/worktree-cycle.ts'
-    ]
-  },
-  {
-    // Suivi de la PR et de la CI (fiche 176) : faux `gh` (`BOBINE_GH`), jamais GitHub.
-    name: 'pr-ci',
-    file: 'pr-ci.mjs',
-    run: 'prCiSuite',
-    themes: BOTH,
-    sources: [
-      ...PR_SOURCES,
-      `${C}panel/SessionTab.tsx`,
-      `${C}panel/ChangesTab.tsx`,
-      `${R}useWorktreeCycle.ts`
-    ]
-  },
-  {
-    // Dépôt sans CI (fiche 176, 0.9.1) : « Aucune CI détectée », « Fusionner maintenant ».
-    name: 'pr-ci-sans-ci',
-    file: 'pr-ci-sans-ci.mjs',
-    run: 'prCiNoCiSuite',
-    themes: BOTH,
-    sources: PR_SOURCES
-  },
-  {
-    // GitLab auto-hébergé (fiche 189) : faux `glab` (`BOBINE_GLAB`), jamais GitLab.
-    name: 'gitlab',
-    file: 'gitlab.mjs',
-    run: 'gitlabSuite',
-    themes: BOTH,
-    sources: [
-      'e2e/fake-glab.mjs',
-      'e2e/pr-repo.mjs',
-      `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/ChangesTab.tsx`,
-      `${R}useWorktreeCycle.ts`,
-      'src/main/changes/forge*.ts',
-      `${C}panel/worktree-outcome.ts`,
-      'src/main/changes/worktree-ipc.ts',
-      'src/main/changes/worktree-cycle.ts',
       'src/shared/worktree-cycle.ts'
     ]
   },

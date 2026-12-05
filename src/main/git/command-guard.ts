@@ -9,8 +9,7 @@
  *   prendrait destination et forçage dans `remote.<distant>.push`), `fetch` seulement d'un commit,
  *   `config` en lecture, `submodule status`, `remote` en lecture ; jamais un programme
  *   `git-<commande>` direct.
- * - gh, glab : les formes exactes que l'app lance (comme `pushBranch`) ; une option courte
- *   groupée ou inconnue est refusée.
+ * - gh, glab : toujours refusés (git light, ADR-0085).
  * Une commande refusée lève `CommandRefused` sans rien lancer. Ce que la barrière ne garde pas
  * (ADR-0084) : les commandes de préparation d'un worktree (`sh -c`) et tout ce que lance l'agent.
  */
@@ -290,68 +289,6 @@ function assertConfigPair(pair: string): void {
   if (at < 0 || !allowed || !allowed.test(pair.slice(at + 1))) refuse(`git -c ${pair}`)
 }
 
-/** Une pièce d'une forme : un mot exact, une valeur qui suit un motif, ou une suite facultative. */
-type Piece = string | RegExp | { optional: readonly Piece[] }
-
-/** Une valeur libre (titre, description) : elle suit toujours son option, jamais interprétée. */
-const VALUE = /^[\s\S]*$/
-const BRANCH = /^[^\s-][^\s]*$/
-const HOST = /^[A-Za-z0-9.-]+(:\d+)?$/
-const FIELDS = /^[A-Za-z,]+$/
-
-/** Les formes de `gh` que l'app lance (fiches 110, 176, 316), et rien d'autre. */
-const GH_FORMS: readonly (readonly Piece[])[] = [
-  ['auth', 'status', { optional: ['--hostname', HOST] }],
-  ['pr', 'create', '--base', BRANCH, '--head', BRANCH, '--title', VALUE, '--body', VALUE],
-  ['pr', 'view', BRANCH, '--json', FIELDS, { optional: ['--jq', '.url'] }],
-  ['pr', 'merge', /^\d+$/, /^--(merge|squash|rebase)$/, '--match-head-commit', SHA],
-  ['run', 'view', '--job', /^\d+$/, '--log-failed'],
-  ['repo', 'view', '--json', FIELDS],
-  // Lecture seule (GET par défaut, sans champ) : protection et règles de la branche de base.
-  ['api', /^repos\/\{owner\}\/\{repo\}\/(rules\/)?branches\/[^\s?#]+$/]
-]
-
-/** Les formes de `glab` que l'app lance (fiche 189). */
-const GLAB_FORMS: readonly (readonly Piece[])[] = [
-  ['auth', 'status', '--hostname', HOST],
-  [
-    'mr',
-    'create',
-    { optional: [/^--repo=\S+$/] },
-    /^--source-branch=\S+$/,
-    /^--target-branch=\S+$/,
-    /^--title=[\s\S]*$/,
-    '--description-file',
-    '-',
-    '--yes'
-  ],
-  ['mr', 'list', { optional: [/^--repo=\S+$/] }, /^--source-branch=\S+$/, '--output', 'json']
-]
-
-/** `args` suit-elle exactement la forme ? */
-function fits(args: readonly string[], form: readonly Piece[]): boolean {
-  const go = (a: number, f: number): boolean => {
-    if (f === form.length) return a === args.length
-    const piece = form[f]
-    if (piece === undefined) return false
-    if (typeof piece === 'object' && 'optional' in piece) {
-      const length = piece.optional.length
-      const taken = fits(args.slice(a, a + length), piece.optional) && go(a + length, f + 1)
-      return taken || go(a, f + 1)
-    }
-    const arg = args[a]
-    if (arg === undefined) return false
-    const ok = typeof piece === 'string' ? arg === piece : piece.test(arg)
-    return ok && go(a + 1, f + 1)
-  }
-  return go(0, 0)
-}
-
-function assertForge(tool: 'gh' | 'glab', args: readonly string[]): void {
-  const forms = tool === 'gh' ? GH_FORMS : GLAB_FORMS
-  if (!forms.some((form) => fits(args, form))) refuse(`${tool} ${args.join(' ')}`)
-}
-
 function refuse(raw: string): never {
   // Jamais un mot de passe ou un jeton d'adresse à l'écran ni au journal (revue B du plan F1).
   const what = raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/gi, '$1***@')
@@ -360,14 +297,14 @@ function refuse(raw: string): never {
   )
 }
 
-/** Vérifie une commande avant de la lancer : git, gh et glab ; les autres passent. */
+/** Vérifie une commande avant de la lancer : git gardé, gh et glab refusés ; les autres passent. */
 export function assertAllowed(file: string, args: readonly string[]): void {
   const name = toolName(file)
   // `git-push`, `git-receive-pack`… lancés directement : jamais.
   if (name.startsWith('git-')) refuse(name)
   if (name === 'git') assertGit(args)
-  else if (name === 'gh') assertForge('gh', args)
-  else if (name === 'glab') assertForge('glab', args)
+  // Git light (ADR-0085) : Bobine ne lance plus ni gh ni glab.
+  else if (name === 'gh' || name === 'glab') refuse(`${name} ${args.join(' ')}`)
 }
 
 /** Le lanceur gardé : une commande refusée ne part jamais. */

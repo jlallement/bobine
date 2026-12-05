@@ -44,7 +44,12 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['gh', ['pr', 'merge', '1', '--squash', '-d']],
       ['gh', ['pr', 'close', '1', '--delete-branch']],
       ['glab', ['mr', 'create', '--remove-source-branch']],
-      ['glab', ['mr', 'merge', '1']]
+      ['glab', ['mr', 'merge', '1']],
+      // Git light (ADR-0085) : même les anciennes formes en lecture sont refusées.
+      ['gh', ['auth', 'status']],
+      ['gh', ['pr', 'view', branch, '--json', 'url']],
+      ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
+      ['/opt/homebrew/bin/gh', ['--version']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).toThrow(CommandRefused)
     }
@@ -57,15 +62,6 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
       ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
       ['git', ['fetch', '--quiet', '--no-tags', 'origin', 'a'.repeat(40)]],
-      ['gh', ['auth', 'status']],
-      ['gh', ['pr', 'view', branch, '--json', 'url']],
-      ['gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', 't', '--body', 'b']],
-      ['gh', ['pr', 'merge', '1', '--squash', '--match-head-commit', 'a'.repeat(40)]],
-      ['gh', ['api', 'repos/{owner}/{repo}/branches/main']],
-      ['gh', ['run', 'view', '--job', '1', '--log-failed']],
-      ['gh', ['repo', 'view', '--json', 'squashMergeAllowed']],
-      ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
-      ['glab', ['mr', 'list', `--source-branch=${branch}`, '--output', 'json']],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()

@@ -8,8 +8,6 @@
 import { t } from 'i18next'
 import { shellWord } from '@shared/git-push'
 import type { RunResult } from '../simulator/run'
-import { pushBranch } from '../git/command-guard'
-import { redact } from './forge'
 
 const text = (result: RunResult) => result.stdout.toString('utf8').trim()
 
@@ -88,22 +86,4 @@ export function resetsRemoteLists(version: string): boolean {
   const found = /(\d+)\.(\d+)/.exec(version)
   const [major, minor] = found ? [Number(found[1]), Number(found[2])] : [0, 0]
   return major > 2 || (major === 2 && minor >= 46)
-}
-
-/**
- * La poussée de « Ouvrir une PR » (ADR-0084) : la branche de Bobine, avec suivi, sans force ;
- * refusée si la configuration l'envoie ailleurs ou y lance un programme (`assertPushHere`), puis
- * figée sur l'adresse vérifiée (`frozenUrl`, revue finale B 2, F1). Un refus de git est dit par
- * `failed`, l'adresse masquée (jeton compris).
- */
-export async function pushForPr(
-  run: (args: string[], timeoutMs?: number) => Promise<RunResult>,
-  remote: string,
-  branch: string,
-  failed: (stderr: string) => string
-): Promise<void> {
-  await assertPushHere(run, remote, branch)
-  const args = pushBranch(remote, branch, await frozenUrl(run, remote))
-  const pushed = await run(args, 180_000)
-  if (pushed.code !== 0) throw new Error(redact(failed(pushed.stderr)))
 }

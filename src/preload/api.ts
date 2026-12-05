@@ -529,8 +529,7 @@ export function createApi(
       mainDirty: (id: string) => invoke('worktree:mainDirty', id),
       commitCheckMain: (id: string, root: string, paths: string[]) =>
         invoke('worktree:commitCheckMain', id, root, paths),
-      info: (id: string, options?: { fresh?: boolean }) =>
-        invoke('worktree:info', id, ...(options ? [options] : [])),
+      info: (id: string) => invoke('worktree:info', id),
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
       undoCommit: (id: string, hash: string) => invoke('worktree:undoCommit', id, hash),
@@ -543,8 +542,6 @@ export function createApi(
         invoke('worktree:mergeAbort', id, ...(options ? [options] : [])),
       resolveWithAgent: (id: string, options?: { stash?: boolean }) =>
         invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
-      pullRequest: (id: string, request: { title: string; body: string }) =>
-        invoke('worktree:pullRequest', id, request),
       cleanup: (id: string, options?: { seen?: string }) =>
         invoke('worktree:cleanup', id, ...(options ? [options] : [])),
       /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
@@ -553,22 +550,8 @@ export function createApi(
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
       aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
-      /** La forge a répondu après coup (hôte lent) : l'état est à relire (fiche 189). */
-      onForge: (listener: (change: IpcEventContract['worktree:forge']) => void) =>
-        subscribe('worktree:forge', listener),
       /** Corbeille changée : la liste des worktrees orphelins est à relire (fiche 228). */
       onOrphansChanged: (listener: () => void) => subscribe('worktree:orphansChanged', listener)
-    },
-    /** Suivi de la PR et de la CI d'une conversation en worktree (fiche 176). */
-    pr: {
-      status: (id: string) => invoke('pr:status', id),
-      refresh: (id: string) => invoke('pr:refresh', id),
-      setOptions: (id: string, options: { autoFix?: boolean; autoMerge?: boolean }) =>
-        invoke('pr:options', id, options),
-      fixChecks: (id: string) => invoke('pr:fixChecks', id),
-      mergeNow: (id: string) => invoke('pr:mergeNow', id),
-      onChanged: (listener: (change: IpcEventContract['pr:changed']) => void) =>
-        subscribe('pr:changed', listener)
     },
     /** Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120). */
     children: {

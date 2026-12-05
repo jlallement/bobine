@@ -17,7 +17,7 @@ import {
 } from '@shared/git-push'
 import type { Run, RunResult } from '../simulator/run'
 import { redact as redactLog } from '../log-redact'
-import { redact as redactUrl } from './forge'
+import { redact as redactUrl } from './git-errors'
 import { nativeGitPath } from '../git/git-platform'
 import { pushCurrentBranch } from '../git/command-guard'
 import { frozenUrl, pushRedirection } from './push-redirect'

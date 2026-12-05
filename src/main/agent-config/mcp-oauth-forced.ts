@@ -1,8 +1,7 @@
 /**
- * Fausse commande de connexion des essais de bout en bout (fiche 293), sur le modèle de
- * `BOBINE_GH` pour `gh` : jamais le vrai agent, jamais Figma, aucun réseau. Contrairement à
- * `BOBINE_GH`, elle est **gardée** : sans effet dans l'app installée (`isPackaged`), où rien ne
- * peut remplacer la commande de l'agent.
+ * Fausse commande de connexion des essais de bout en bout (fiche 293) : jamais le vrai agent,
+ * jamais Figma, aucun réseau. Elle est **gardée** : sans effet dans l'app installée
+ * (`isPackaged`), où rien ne peut remplacer la commande de l'agent.
  *
  * - `BOBINE_FAKE_MCP_AUTH` : script Node lancé par l'exécutable de l'app (`ELECTRON_RUN_AS_NODE=1`,
  *   comme l'agent factice) à la place de la commande de l'agent, avec les mêmes arguments ; vide :

@@ -16,7 +16,6 @@ const ERRORS: [string, string][] = [
   ['./components/panel/git/CommitDock.tsx', 'data-testid="changes-commit-error"'],
   ['./components/panel/git/PushRow.tsx', 'data-testid="changes-push-error"'],
   ['./components/panel/WorktreeBar.tsx', 'data-testid="worktree-error"'],
-  ['./components/panel/PrCard.tsx', 'data-testid="pr-action-error"'],
   ['./components/thread/WorkMerge.tsx', 'data-testid="work-merge-error"'],
   ['./components/thread/SubtasksMerge.tsx', 'data-testid="subtasks-merge-error"'],
   ['./components/settings/ApiKeys.tsx', 'data-testid="api-key-error"'],
@@ -72,7 +71,6 @@ describe('erreurs annoncées après une action (fiche 304)', () => {
  */
 const STATES: [string, string][] = [
   ['./components/thread/WorkAnswer.tsx', 'data-testid="work-error"'],
-  ['./components/panel/PrCard.tsx', 'data-testid="pr-error"'],
   ['./components/composer/BlockerPanel.tsx', 'data-testid="blocker-auth-failed"']
 ]
 

@@ -4461,45 +4461,8 @@ export type FrResources = {
       readonly mergeCommit: 'C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait.'
     }
     readonly pr: {
-      readonly merging: 'Une fusion est arrêtée sur des conflits : terminez-la ou abandonnez-la avant d’ouvrir une PR.'
       readonly elsewhere: 'Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
       readonly redirected: 'Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}'
-      readonly noGh: '« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.'
-      readonly notLogged: '« gh » n’est pas connecté à GitHub : lancez « gh auth login » dans un terminal.'
-      readonly noRemote: 'Le dépôt n’a pas de dépôt distant : rien où pousser la branche.'
-      readonly nothing: 'Rien à pousser : aucun commit sur la branche.'
-      readonly failed: 'gh pr create a échoué'
-      readonly open: 'Ouvrir une PR'
-      readonly title: 'Titre'
-      readonly body: 'Description'
-      readonly confirm: 'Pousser et ouvrir la PR'
-      readonly working: 'Poussée de la branche et création de la PR…'
-      readonly created: 'PR ouverte : <anchor>{{name}}</anchor>'
-      readonly existed: 'Une PR existe déjà : <anchor>{{name}}</anchor>'
-      readonly pushToPr: 'Pousser vers la PR'
-      readonly noTool: 'L’outil de la forge est introuvable : installez-le pour ouvrir une demande de fusion depuis l’app.'
-      readonly noTool_mr: '« glab » (GitLab CLI) est introuvable : installez-le (brew install glab) pour ouvrir une MR depuis l’app.'
-      readonly notLogged_mr: '« glab » n’est pas connecté à {{host}} : lancez « glab auth login --hostname {{host}} » dans un terminal.'
-      readonly unreachable: '{{host}} ne répond pas : vérifiez le réseau ou le VPN, puis Actualiser.'
-      readonly unreachable_mr: '{{host}} ne répond pas : vérifiez le réseau ou le VPN de l’entreprise, puis Actualiser.'
-      readonly certificate: 'Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans le trousseau, puis Actualiser.'
-      readonly certificate_mr: '« glab » refuse le certificat de {{host}} : installez le certificat de l’entreprise dans le trousseau (ou « glab config set ca_cert <fichier> --host {{host}} »), puis Actualiser.'
-      readonly unknownForge: 'Pas de PR depuis l’app : {{host}} n’est ni GitHub ni GitLab. Si c’est un GitLab : <code>glab auth login --hostname {{host}}</code>, puis Actualiser.'
-      readonly failed_mr: 'glab mr create a échoué'
-      readonly open_mr: 'Ouvrir une MR'
-      readonly confirm_mr: 'Pousser et ouvrir la MR'
-      readonly working_mr: 'Poussée de la branche et création de la MR…'
-      readonly created_mr: 'MR ouverte : <anchor>{{name}}</anchor>'
-      readonly existed_mr: 'Une MR existe déjà : <anchor>{{name}}</anchor>'
-      readonly pushToPr_mr: 'Pousser vers la MR'
-      readonly checking: 'Vérification de la forge du dépôt distant…'
-      readonly unknownForge_nohost: 'Pas de PR depuis l’app : ce dépôt distant n’est ni GitHub ni GitLab. Si c’est un GitLab, connectez « glab » à son hôte, puis Actualiser.'
-      readonly notFound: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
-      readonly notFound_mr: '« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.'
-      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche de base pour une PR.'
-      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant d’ouvrir une PR.'
-      readonly moved: 'L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine.'
-      readonly renamed: 'La branche de Bobine n’existe plus (renommée par l’agent) : pas de PR depuis l’app.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4612,7 +4575,6 @@ export type FrResources = {
       readonly loss_other: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly loss_many: '{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.'
       readonly keep: 'Garder'
-      readonly askRemote: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.'
       readonly done: 'Worktree nettoyé.'
       readonly lost_one: '{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.'
       readonly lost_many: '{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.'
@@ -4668,17 +4630,6 @@ export type FrResources = {
       readonly stillBlocking_one: 'Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.'
       readonly stillBlocking_other: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
       readonly stillBlocking_many: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
-    }
-    readonly mr: {
-      readonly error: {
-        readonly 'not-logged': '{{host}} refuse la connexion de « glab » : relancez « glab auth login --hostname {{host}} » dans un terminal (jeton expiré ou révoqué ?).'
-        readonly unreachable: '{{host}} ne répond pas : vérifiez le réseau ou le VPN de l’entreprise, puis réessayez.'
-        readonly certificate: 'Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans le trousseau, puis réessayez.'
-        readonly denied: 'Vous n’avez pas le droit de pousser sur ce projet de {{host}} : demandez le rôle Developer, ou poussez sur votre fork.'
-        readonly protected: '{{branch}} n’a pas pu être poussée : cette branche est protégée sur {{host}}. Demandez l’accès, ou changez les règles de protection, puis réessayez.'
-        readonly 'ssh-key': '{{host}} refuse la clé SSH : vérifiez-la (« ssh -T git@{{host}} ») ou ajoutez-la à votre compte, puis réessayez.'
-        readonly 'not-found': '{{host}} ne trouve pas ce projet. Si GitLab est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : « glab config set subfolder <chemin> --host {{host}} », puis réessayez.'
-      }
     }
     readonly choose: {
       readonly files: 'Fichiers à committer'
@@ -5160,8 +5111,6 @@ export type FrResources = {
     readonly openChild: 'Ouvrir « {{label}} »'
     readonly finished: 'Finis : {{count}}'
     readonly noStop: 'Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.'
-    readonly pr: 'Pull request'
-    readonly prTip: 'Voir la PR dans la vue Git'
     readonly extraFolders: 'Autres dossiers'
     readonly removeFolder: 'Retirer {{name}} de la conversation'
     readonly foldersBusy: 'L’agent répond : un dossier s’ajoute ou se retire une fois son tour fini.'
@@ -5199,94 +5148,6 @@ export type FrResources = {
     readonly blocked: 'bloqué'
     readonly lost: 'Suivi perdu : {{count}}'
     readonly followLost: 'suivi perdu'
-  }
-  readonly prTrack: {
-    readonly title: '#{{number}} {{title}}'
-    readonly refresh: 'Actualiser'
-    readonly error: 'Suivi de la PR impossible : {{message}}'
-    readonly state: {
-      readonly open: 'Ouverte'
-      readonly draft: 'Brouillon'
-      readonly merged: 'Fusionnée'
-      readonly closed: 'Fermée'
-    }
-    readonly checks: {
-      readonly none: 'Aucun contrôle de CI'
-      readonly failed_one: '{{count}} en échec'
-      readonly failed_many: '{{count}} en échec'
-      readonly failed_other: '{{count}} en échec'
-      readonly pending_one: '{{count}} en cours'
-      readonly pending_many: '{{count}} en cours'
-      readonly pending_other: '{{count}} en cours'
-      readonly passed_one: '{{count}} réussi'
-      readonly passed_many: '{{count}} réussis'
-      readonly passed_other: '{{count}} réussis'
-      readonly skipped_one: '{{count}} ignoré'
-      readonly skipped_many: '{{count}} ignorés'
-      readonly skipped_other: '{{count}} ignorés'
-    }
-    readonly checkState: {
-      readonly passed: 'Réussi'
-      readonly failed: 'En échec'
-      readonly pending: 'En cours'
-      readonly skipped: 'Ignoré'
-    }
-    readonly comments_one: '{{count}} commentaire'
-    readonly comments_many: '{{count}} commentaires'
-    readonly comments_other: '{{count}} commentaires'
-    readonly review: {
-      readonly approved: 'Approuvée'
-      readonly 'changes-requested': 'Changements demandés'
-      readonly 'review-required': 'Relecture demandée'
-    }
-    readonly mergeable: {
-      readonly mergeable: 'Fusionnable'
-      readonly conflicting: 'En conflit avec la base'
-    }
-    readonly fix: 'Corriger les contrôles en échec'
-    readonly autoFix: 'Corriger d’office'
-    readonly autoMerge: 'Fusionner quand tout est vert'
-    readonly event: {
-      readonly fixSent_one: 'Contrôle en échec envoyé à l’agent.'
-      readonly fixSent_many: '{{count}} contrôles en échec envoyés à l’agent.'
-      readonly fixSent_other: '{{count}} contrôles en échec envoyés à l’agent.'
-      readonly fixSentAuto_one: 'Contrôle en échec envoyé d’office à l’agent.'
-      readonly fixSentAuto_many: '{{count}} contrôles en échec envoyés d’office à l’agent.'
-      readonly fixSentAuto_other: '{{count}} contrôles en échec envoyés d’office à l’agent.'
-      readonly merged: 'PR fusionnée par l’app ({{method}}) : tout était vert.'
-      readonly mergeFailed: 'La fusion de la PR a échoué : {{message}}'
-      readonly fixFailed: 'La consigne n’a pas pu partir à l’agent : {{message}}'
-      readonly noMergeMethod: 'Le dépôt ne permet aucune méthode de fusion à l’app.'
-      readonly mergedNoCi: 'PR fusionnée ({{method}}), sans CI détectée.'
-    }
-    readonly method: {
-      readonly merge: 'commit de fusion'
-      readonly squash: 'squash'
-      readonly rebase: 'rebase'
-    }
-    readonly autoMergeWith: 'Fusionner quand tout est vert ({{method}})'
-    readonly wait: {
-      readonly draft: 'Fusion en attente : la PR est un brouillon (à marquer prête sur GitHub).'
-      readonly conflicting: 'Fusion en attente : conflit avec {{base}} à résoudre (« Fusionner dans {{base}} », puis pousser).'
-      readonly 'changes-requested': 'Fusion en attente : un relecteur demande des modifications.'
-      readonly 'review-required': 'Fusion en attente : la PR doit être approuvée par un relecteur.'
-      readonly failed: 'Fusion en attente : des contrôles sont en échec.'
-      readonly pending: 'Fusion dès que les contrôles seront verts.'
-      readonly behind: 'Fusion en attente : la branche doit d’abord reprendre {{base}} (règle de la branche sur GitHub).'
-      readonly blocked: 'Fusion en attente : bloquée par les règles de {{base}} sur GitHub (contrôle ou relecture requis).'
-      readonly awaited: 'Fusion en attente : GitHub n’a pas encore signalé les contrôles.'
-      readonly silent: 'Fusion en attente : aucun contrôle signalé depuis 5 min. La CI du dépôt se lance-t-elle sur les pull requests ?'
-      readonly 'no-ci': 'Aucune CI détectée : rien ne sera fusionné d’office. Fusionnez quand vous voulez.'
-      readonly mergeability: 'Fusion en attente : GitHub calcule si la PR est fusionnable.'
-    }
-    readonly checksAwaited: 'Contrôles en attente'
-    readonly checksSilent: 'Aucun contrôle signalé'
-    readonly checksNoCi: 'Aucune CI détectée'
-    readonly mergeNow: 'Fusionner maintenant'
-    readonly mergingNow: 'Fusion…'
-    readonly rulesUnreadable: 'Règles de la branche illisibles sur GitHub : une CI est supposée.'
-    readonly mergeabilityUnreported: 'Fusion en attente : GitHub ne dit pas si la PR est fusionnable (rien depuis 10 min). Rien ne sera fusionné d’office ; fusionnez depuis GitHub.'
-    readonly deletesBranch: 'Ce dépôt est réglé pour que GitHub supprime la branche de la PR à sa fusion. Bobine ne la supprime jamais ; vos commits restent dans la base et dans la PR.'
   }
   readonly worktreeSetup: {
     readonly title: 'Préparation du worktree'
@@ -6735,17 +6596,6 @@ export type FrResources = {
       }
       readonly git: {
         readonly missing: 'git est introuvable. Installez-le avec le gestionnaire de paquets de votre système (Ubuntu, Debian : `sudo apt install git`). Déjà installé ? Réglages › Diagnostic › Relire le PATH.'
-      }
-      readonly worktreeCycle: {
-        readonly pr: {
-          readonly certificate: 'Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans les certificats du système, puis Actualiser.'
-          readonly certificate_mr: '« glab » refuse le certificat de {{host}} : installez le certificat de l’entreprise dans les certificats du système (ou « glab config set ca_cert <fichier> --host {{host}} »), puis Actualiser.'
-        }
-        readonly mr: {
-          readonly error: {
-            readonly certificate: 'Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans les certificats du système, puis réessayez.'
-          }
-        }
       }
       readonly aboutWindow: {
         readonly copyInfoHint: 'Version, commit, Electron, système et agents installés, pour un signalement'

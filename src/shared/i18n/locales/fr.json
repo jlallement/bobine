@@ -4636,45 +4636,8 @@
       "mergeCommit": "C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait."
     },
     "pr": {
-      "merging": "Une fusion est arrêtée sur des conflits : terminez-la ou abandonnez-la avant d’ouvrir une PR.",
       "elsewhere": "Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.",
-      "redirected": "Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}",
-      "noGh": "« gh » (GitHub CLI) est introuvable : installez-le (brew install gh) pour ouvrir une PR depuis l’app.",
-      "notLogged": "« gh » n’est pas connecté à GitHub : lancez « gh auth login » dans un terminal.",
-      "noRemote": "Le dépôt n’a pas de dépôt distant : rien où pousser la branche.",
-      "nothing": "Rien à pousser : aucun commit sur la branche.",
-      "failed": "gh pr create a échoué",
-      "open": "Ouvrir une PR",
-      "title": "Titre",
-      "body": "Description",
-      "confirm": "Pousser et ouvrir la PR",
-      "working": "Poussée de la branche et création de la PR…",
-      "created": "PR ouverte : <anchor>{{name}}</anchor>",
-      "existed": "Une PR existe déjà : <anchor>{{name}}</anchor>",
-      "pushToPr": "Pousser vers la PR",
-      "noTool": "L’outil de la forge est introuvable : installez-le pour ouvrir une demande de fusion depuis l’app.",
-      "noTool_mr": "« glab » (GitLab CLI) est introuvable : installez-le (brew install glab) pour ouvrir une MR depuis l’app.",
-      "notLogged_mr": "« glab » n’est pas connecté à {{host}} : lancez « glab auth login --hostname {{host}} » dans un terminal.",
-      "unreachable": "{{host}} ne répond pas : vérifiez le réseau ou le VPN, puis Actualiser.",
-      "unreachable_mr": "{{host}} ne répond pas : vérifiez le réseau ou le VPN de l’entreprise, puis Actualiser.",
-      "certificate": "Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans le trousseau, puis Actualiser.",
-      "certificate_mr": "« glab » refuse le certificat de {{host}} : installez le certificat de l’entreprise dans le trousseau (ou « glab config set ca_cert <fichier> --host {{host}} »), puis Actualiser.",
-      "unknownForge": "Pas de PR depuis l’app : {{host}} n’est ni GitHub ni GitLab. Si c’est un GitLab : <code>glab auth login --hostname {{host}}</code>, puis Actualiser.",
-      "failed_mr": "glab mr create a échoué",
-      "open_mr": "Ouvrir une MR",
-      "confirm_mr": "Pousser et ouvrir la MR",
-      "working_mr": "Poussée de la branche et création de la MR…",
-      "created_mr": "MR ouverte : <anchor>{{name}}</anchor>",
-      "existed_mr": "Une MR existe déjà : <anchor>{{name}}</anchor>",
-      "pushToPr_mr": "Pousser vers la MR",
-      "checking": "Vérification de la forge du dépôt distant…",
-      "unknownForge_nohost": "Pas de PR depuis l’app : ce dépôt distant n’est ni GitHub ni GitLab. Si c’est un GitLab, connectez « glab » à son hôte, puis Actualiser.",
-      "notFound": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
-      "notFound_mr": "« glab » ne trouve pas GitLab sur {{host}}. S’il est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : glab config set subfolder <chemin> --host {{host}}, puis Actualiser.",
-      "detachedStart": "Parti d’une HEAD détachée : pas de branche de base pour une PR.",
-      "headDetached": "Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant d’ouvrir une PR.",
-      "moved": "L’agent travaille sur une autre branche que celle de Bobine : la PR ne part que de la branche de Bobine.",
-      "renamed": "La branche de Bobine n’existe plus (renommée par l’agent) : pas de PR depuis l’app."
+      "redirected": "Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}"
     },
     "start": {
       "from": "Départ : {{branch}} à {{hash}} · {{date}}",
@@ -4787,7 +4750,6 @@
       "loss_other": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "loss_many": "{{count}} fichiers non commités seraient perdus : committez-les d’abord pour les garder.",
       "keep": "Garder",
-      "askRemote": "Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ici ? La branche reste sur GitHub (GitHub peut la supprimer lui-même, selon le réglage du dépôt). Si vous la ressortez des archives, elle reprend dans le dossier principal.",
       "done": "Worktree nettoyé.",
       "lost_one": "{{count}} commit de la branche n’est gardé par aucune autre branche : il serait perdu. Fusionnez ou poussez-le d’abord pour le garder.",
       "lost_many": "{{count}} commits de la branche ne sont gardés par aucune autre branche : ils seraient perdus. Fusionnez ou poussez-les d’abord pour les garder.",
@@ -4843,17 +4805,6 @@
       "stillBlocking_one": "Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.",
       "stillBlocking_other": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.",
       "stillBlocking_many": "Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné."
-    },
-    "mr": {
-      "error": {
-        "not-logged": "{{host}} refuse la connexion de « glab » : relancez « glab auth login --hostname {{host}} » dans un terminal (jeton expiré ou révoqué ?).",
-        "unreachable": "{{host}} ne répond pas : vérifiez le réseau ou le VPN de l’entreprise, puis réessayez.",
-        "certificate": "Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans le trousseau, puis réessayez.",
-        "denied": "Vous n’avez pas le droit de pousser sur ce projet de {{host}} : demandez le rôle Developer, ou poussez sur votre fork.",
-        "protected": "{{branch}} n’a pas pu être poussée : cette branche est protégée sur {{host}}. Demandez l’accès, ou changez les règles de protection, puis réessayez.",
-        "ssh-key": "{{host}} refuse la clé SSH : vérifiez-la (« ssh -T git@{{host}} ») ou ajoutez-la à votre compte, puis réessayez.",
-        "not-found": "{{host}} ne trouve pas ce projet. Si GitLab est installé sous un sous-chemin (https://hôte/gitlab/…), déclarez-le : « glab config set subfolder <chemin> --host {{host}} », puis réessayez."
-      }
     },
     "choose": {
       "files": "Fichiers à committer",
@@ -5337,8 +5288,6 @@
     "openChild": "Ouvrir « {{label}} »",
     "finished": "Finis : {{count}}",
     "noStop": "Bobine ne sait pas arrêter un sous-agent seul : l’arrêt du tour l’arrête.",
-    "pr": "Pull request",
-    "prTip": "Voir la PR dans la vue Git",
     "extraFolders": "Autres dossiers",
     "removeFolder": "Retirer {{name}} de la conversation",
     "foldersBusy": "L’agent répond : un dossier s’ajoute ou se retire une fois son tour fini.",
@@ -5376,94 +5325,6 @@
     "blocked": "bloqué",
     "lost": "Suivi perdu : {{count}}",
     "followLost": "suivi perdu"
-  },
-  "prTrack": {
-    "title": "#{{number}} {{title}}",
-    "refresh": "Actualiser",
-    "error": "Suivi de la PR impossible : {{message}}",
-    "state": {
-      "open": "Ouverte",
-      "draft": "Brouillon",
-      "merged": "Fusionnée",
-      "closed": "Fermée"
-    },
-    "checks": {
-      "none": "Aucun contrôle de CI",
-      "failed_one": "{{count}} en échec",
-      "failed_many": "{{count}} en échec",
-      "failed_other": "{{count}} en échec",
-      "pending_one": "{{count}} en cours",
-      "pending_many": "{{count}} en cours",
-      "pending_other": "{{count}} en cours",
-      "passed_one": "{{count}} réussi",
-      "passed_many": "{{count}} réussis",
-      "passed_other": "{{count}} réussis",
-      "skipped_one": "{{count}} ignoré",
-      "skipped_many": "{{count}} ignorés",
-      "skipped_other": "{{count}} ignorés"
-    },
-    "checkState": {
-      "passed": "Réussi",
-      "failed": "En échec",
-      "pending": "En cours",
-      "skipped": "Ignoré"
-    },
-    "comments_one": "{{count}} commentaire",
-    "comments_many": "{{count}} commentaires",
-    "comments_other": "{{count}} commentaires",
-    "review": {
-      "approved": "Approuvée",
-      "changes-requested": "Changements demandés",
-      "review-required": "Relecture demandée"
-    },
-    "mergeable": {
-      "mergeable": "Fusionnable",
-      "conflicting": "En conflit avec la base"
-    },
-    "fix": "Corriger les contrôles en échec",
-    "autoFix": "Corriger d’office",
-    "autoMerge": "Fusionner quand tout est vert",
-    "event": {
-      "fixSent_one": "Contrôle en échec envoyé à l’agent.",
-      "fixSent_many": "{{count}} contrôles en échec envoyés à l’agent.",
-      "fixSent_other": "{{count}} contrôles en échec envoyés à l’agent.",
-      "fixSentAuto_one": "Contrôle en échec envoyé d’office à l’agent.",
-      "fixSentAuto_many": "{{count}} contrôles en échec envoyés d’office à l’agent.",
-      "fixSentAuto_other": "{{count}} contrôles en échec envoyés d’office à l’agent.",
-      "merged": "PR fusionnée par l’app ({{method}}) : tout était vert.",
-      "mergeFailed": "La fusion de la PR a échoué : {{message}}",
-      "fixFailed": "La consigne n’a pas pu partir à l’agent : {{message}}",
-      "noMergeMethod": "Le dépôt ne permet aucune méthode de fusion à l’app.",
-      "mergedNoCi": "PR fusionnée ({{method}}), sans CI détectée."
-    },
-    "method": {
-      "merge": "commit de fusion",
-      "squash": "squash",
-      "rebase": "rebase"
-    },
-    "autoMergeWith": "Fusionner quand tout est vert ({{method}})",
-    "wait": {
-      "draft": "Fusion en attente : la PR est un brouillon (à marquer prête sur GitHub).",
-      "conflicting": "Fusion en attente : conflit avec {{base}} à résoudre (« Fusionner dans {{base}} », puis pousser).",
-      "changes-requested": "Fusion en attente : un relecteur demande des modifications.",
-      "review-required": "Fusion en attente : la PR doit être approuvée par un relecteur.",
-      "failed": "Fusion en attente : des contrôles sont en échec.",
-      "pending": "Fusion dès que les contrôles seront verts.",
-      "behind": "Fusion en attente : la branche doit d’abord reprendre {{base}} (règle de la branche sur GitHub).",
-      "blocked": "Fusion en attente : bloquée par les règles de {{base}} sur GitHub (contrôle ou relecture requis).",
-      "awaited": "Fusion en attente : GitHub n’a pas encore signalé les contrôles.",
-      "silent": "Fusion en attente : aucun contrôle signalé depuis 5 min. La CI du dépôt se lance-t-elle sur les pull requests ?",
-      "no-ci": "Aucune CI détectée : rien ne sera fusionné d’office. Fusionnez quand vous voulez.",
-      "mergeability": "Fusion en attente : GitHub calcule si la PR est fusionnable."
-    },
-    "checksAwaited": "Contrôles en attente",
-    "checksSilent": "Aucun contrôle signalé",
-    "checksNoCi": "Aucune CI détectée",
-    "mergeNow": "Fusionner maintenant",
-    "mergingNow": "Fusion…",
-    "rulesUnreadable": "Règles de la branche illisibles sur GitHub : une CI est supposée.",
-    "mergeabilityUnreported": "Fusion en attente : GitHub ne dit pas si la PR est fusionnable (rien depuis 10 min). Rien ne sera fusionné d’office ; fusionnez depuis GitHub.",
-    "deletesBranch": "Ce dépôt est réglé pour que GitHub supprime la branche de la PR à sa fusion. Bobine ne la supprime jamais ; vos commits restent dans la base et dans la PR."
   },
   "worktreeSetup": {
     "title": "Préparation du worktree",
@@ -6951,17 +6812,6 @@
       },
       "git": {
         "missing": "git est introuvable. Installez-le avec le gestionnaire de paquets de votre système (Ubuntu, Debian : `sudo apt install git`). Déjà installé ? Réglages › Diagnostic › Relire le PATH."
-      },
-      "worktreeCycle": {
-        "pr": {
-          "certificate": "Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans les certificats du système, puis Actualiser.",
-          "certificate_mr": "« glab » refuse le certificat de {{host}} : installez le certificat de l’entreprise dans les certificats du système (ou « glab config set ca_cert <fichier> --host {{host}} »), puis Actualiser."
-        },
-        "mr": {
-          "error": {
-            "certificate": "Le certificat de {{host}} est refusé : installez le certificat de l’entreprise dans les certificats du système, puis réessayez."
-          }
-        }
       },
       "aboutWindow": {
         "copyInfoHint": "Version, commit, Electron, système et agents installés, pour un signalement"

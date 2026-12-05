@@ -60,14 +60,14 @@ describe('langue des messages de git (fiche 145)', () => {
     }
     const english = withGitLanguage(run, () => ({ LANG: 'fr_FR.UTF-8' }))
     await english('/usr/bin/git', ['status'])
-    await english('gh', ['pr', 'list'])
+    await english('node', ['-v'])
     await english('git', ['log'], { env: { LANG: 'de_DE.UTF-8' } })
     expect(seen).toEqual([
       {
         file: '/usr/bin/git',
         env: machineGit({ LANG: 'fr_FR.UTF-8', LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' })
       },
-      { file: 'gh' },
+      { file: 'node' },
       {
         file: 'git',
         env: machineGit({ LANG: 'de_DE.UTF-8', LANGUAGE: 'C', GIT_TERMINAL_PROMPT: '0' })
@@ -294,19 +294,19 @@ describe('GitQueue', () => {
 })
 
 describe('queuedGit', () => {
-  it('une file par dépôt : deux dépôts écrivent en même temps, `gh` passe tout droit', async () => {
+  it('une file par dépôt : deux dépôts écrivent en même temps, un autre programme passe tout droit', async () => {
     const git = controlledRun()
     const run = queuedGit(git.run, { keyOf: (dir) => dir })
     const a = run('git', ['commit', 'a'], { cwd: '/a' })
     const b = run('/usr/bin/git', ['commit', 'b'], { cwd: '/b' })
     const a2 = run('git', ['commit', 'a2'], { cwd: '/a' })
-    const gh = run('gh', ['pr', 'view'], { cwd: '/a' })
+    const other = run('node', ['pr', 'view'], { cwd: '/a' })
     await flush()
     expect([...git.started].sort()).toEqual(['commit a', 'commit b', 'pr view'])
     await git.finish('commit a')
     expect(git.started).toContain('commit a2')
     await Promise.all([git.finish('commit b'), git.finish('commit a2'), git.finish('pr view')])
-    await Promise.all([a, b, a2, gh])
+    await Promise.all([a, b, a2, other])
   })
 
   it('une lecture passe `--no-optional-locks` (pas d’`index.lock` pris au passage)', async () => {

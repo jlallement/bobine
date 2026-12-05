@@ -63,7 +63,6 @@ export function cleanupLosses(
 export function WorktreeCleanupAsk({
   info,
   stale = false,
-  remoteToo,
   busy,
   onKeep,
   onConfirm,
@@ -76,8 +75,6 @@ export function WorktreeCleanupAsk({
    * dit, ne propose plus l'action qui efface, seulement « Relire » et le refus (revue C v4 V1).
    */
   stale?: boolean
-  /** PR fusionnée : la question dit que la branche distante reste. */
-  remoteToo: boolean
   busy: boolean
   onKeep: () => void
   onConfirm: () => void
@@ -85,11 +82,7 @@ export function WorktreeCleanupAsk({
 }) {
   const { t } = useTranslation()
   const shared = info.sharedWith !== undefined
-  const key = shared
-    ? 'worktreeCycle.cleanup.askShared'
-    : remoteToo
-      ? 'worktreeCycle.cleanup.askRemote'
-      : 'worktreeCycle.cleanup.ask'
+  const key = shared ? 'worktreeCycle.cleanup.askShared' : 'worktreeCycle.cleanup.ask'
   const question = (
     <Trans
       t={t}
@@ -223,7 +216,6 @@ export function CleanupQuestion({
   conversationId,
   opened,
   live,
-  remoteToo,
   busy,
   onClose,
   confirm
@@ -233,7 +225,6 @@ export function CleanupQuestion({
   opened: WorktreeCycleView
   /** La vue de la barre maintenant. */
   live: WorktreeCycleView
-  remoteToo: boolean
   busy: boolean
   onClose: () => void
   /** Supprime, avec l'empreinte de ce qui est montré. */
@@ -301,7 +292,6 @@ export function CleanupQuestion({
       <WorktreeCleanupAsk
         info={shown.view}
         stale={!!shown.next || liveMoved}
-        remoteToo={remoteToo}
         busy={busy || confirming}
         onKeep={onClose}
         onConfirm={() => void onConfirm()}

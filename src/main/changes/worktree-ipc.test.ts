@@ -1,13 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { t } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
 import type { ChildrenMerge } from '@shared/children-merge'
 import type { MergeOutcome } from '@shared/worktree-cycle'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
-import { hasWorkflows, worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
+import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 import type { CycleTarget } from './worktree-cycle'
 
 /** Fiche 316 : le relevé des tours, relu dans la file du dépôt juste avant de supprimer. */
@@ -21,7 +18,6 @@ function setup(
     others?: { id: string; title: string; workspace: string; status: string }[]
     merging?: string[]
     inWorktree?: boolean
-    prs?: boolean
     merged?: boolean
     /** Fiche 316 : « Repartir » — c3 partage le worktree de c1, et son agent travaille. */
     sharedBusy?: boolean
@@ -51,8 +47,7 @@ function setup(
       behind: 0,
       commits: ['feat: x'],
       merged: false,
-      ...(options.merging ? { merging: { files: options.merging } } : {}),
-      pr: { ok: false as const, reason: 'no-gh' as const }
+      ...(options.merging ? { merging: { files: options.merging } } : {})
     })),
     commit: vi.fn(async () => ({ hash: 'deadbeef', short: 'deadbee' })),
     undoCommit: vi.fn(async () => {}),
@@ -91,7 +86,6 @@ function setup(
     })),
     mergeAbort: vi.fn(async (_target: CycleTarget, _options?: { confirmed?: boolean }) => {}),
     pickSide: vi.fn(async () => {}),
-    pullRequest: vi.fn(async () => ({ url: 'https://x/pull/1', existed: false })),
     orphans: vi.fn(async (roots: readonly string[], known: ReadonlySet<string>) =>
       [...roots]
         .map((root) => ({ root, path: `${root}/.worktrees/o`, branch: 'b', dirty: 0, ahead: 0 }))
@@ -100,9 +94,7 @@ function setup(
     removeOrphan: vi.fn(async () => {}),
     checkedOutBranch: vi.fn(async (found: CycleTarget) =>
       options.moved ? 'develop' : found.worktree.branch
-    ),
-    knowCommit: vi.fn(async () => {}),
-    forgetGh: vi.fn()
+    )
   }
   // « Repartir » (fiche 316) : c3 travaille dans le même worktree que c1.
   if (options.sharedBusy) {
@@ -172,21 +164,8 @@ function setup(
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
   const posted: ChildrenMerge[] = []
-  const track = { status: 'none' as const, checkedAt: 0 }
-  const prs = {
-    status: vi.fn(async () => track),
-    refresh: vi.fn(async () => track),
-    refreshNow: vi.fn(async () => track),
-    pushed: vi.fn(async () => track),
-    setOptions: vi.fn(async () => track),
-    fixChecks: vi.fn(async () => track),
-    mergeNow: vi.fn(async () => track),
-    mergedHead: vi.fn(() => (options.merged ? 'h9' : undefined)),
-    forget: vi.fn()
-  }
   const deps = {
     cycle,
-    ...(options.prs === false ? {} : { prs }),
     conversations,
     worktrees,
     recentWorkspaces: () => ['/repo', '/recent']
@@ -198,7 +177,6 @@ function setup(
     conversations,
     worktrees,
     target,
-    prs,
     posted,
     extra
   }
@@ -225,13 +203,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(cycle.commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), {
       message: 'm',
       files: ['a']
-    })
-    expect(() =>
-      handlers['worktree:pullRequest']('c1', { title: 'x' } as { title: string; body: string })
-    ).toThrow('body')
-    expect(await handlers['worktree:pullRequest']('c1', { title: 'x', body: '' })).toEqual({
-      url: 'https://x/pull/1',
-      existed: false
     })
     expect(await handlers['worktree:undoCommit']('c1', 'deadbeef')).toBeUndefined()
     expect(await handlers['worktree:mergeAbort']('c1')).toBeUndefined()
@@ -375,7 +346,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
     // Le garde-fou est celui de `remove` : il refuse avant de rien supprimer.
     expect(refused.worktrees.assertRemovable).toHaveBeenCalled()
-    expect(refused.prs.forget).not.toHaveBeenCalled()
   })
 
   it('nettoyage confirmé : ce qui a été vu (empreinte) va au garde-fou et à la suppression', async () => {
@@ -404,31 +374,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       })
       expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1', idle: IDLE })
     }
-  })
-
-  it('PR fusionnée (squash, rebase) : sa tête va au garde-fou, à la suppression et à l’état (fiche 301)', async () => {
-    const merged = setup({ merged: true })
-    await merged.handlers['worktree:info']('c1')
-    expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { kept: ['h9'] })
-    await merged.handlers['worktree:info']('c1', { fresh: true })
-    expect(merged.cycle.info).toHaveBeenLastCalledWith(merged.target, { fresh: true, kept: ['h9'] })
-    await merged.handlers['worktree:cleanup']('c1', { seen: 'a1b2c3d4e5f60718' })
-    expect(merged.worktrees.assertRemovable).toHaveBeenCalledWith(merged.target.worktree, {
-      seen: 'a1b2c3d4e5f60718',
-      kept: ['h9'],
-      by: 'c1',
-      idle: IDLE
-    })
-    expect(merged.worktrees.remove).toHaveBeenCalledWith(merged.target.worktree, {
-      seen: 'a1b2c3d4e5f60718',
-      kept: ['h9'],
-      by: 'c1',
-      idle: IDLE
-    })
-    // Sans PR fusionnée : rien de gardé en plus, comme avant.
-    const plain = setup()
-    await plain.handlers['worktree:info']('c1')
-    expect(plain.cycle.info).toHaveBeenLastCalledWith(plain.target, {})
   })
 
   it('nettoyage pendant un tour de la conversation (fiche 301) : refusé avant tout changement', async () => {
@@ -735,57 +680,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(mother.cycle.commit).toHaveBeenCalled()
   })
 
-  it('suivi de la PR (fiche 176) : canaux, options vérifiées, suivi après « Ouvrir une PR »', async () => {
-    const { handlers, prs } = setup()
-    await handlers['pr:status']('c1')
-    expect(prs.status).toHaveBeenCalledWith('c1')
-    await handlers['pr:fixChecks']('c1')
-    expect(prs.fixChecks).toHaveBeenCalledWith('c1')
-    await handlers['pr:options']('c1', {
-      autoMerge: true,
-      autoFix: 'oui',
-      other: 1
-    } as unknown as { autoMerge: boolean })
-    expect(prs.setOptions).toHaveBeenCalledWith('c1', { autoMerge: true })
-    expect(() => handlers['pr:options']('c1', null as unknown as object)).toThrow()
-    expect(() => handlers['pr:status']('')).toThrow()
-    await handlers['worktree:pullRequest']('c1', { title: 'x', body: '' })
-    // Branche poussée : relève rapprochée (0.9.1, D16).
-    expect(prs.pushed).toHaveBeenCalledWith('c1')
-    await handlers['pr:mergeNow']('c1')
-    expect(prs.mergeNow).toHaveBeenCalledWith('c1')
-    await handlers['worktree:cleanup']('c1')
-    expect(prs.forget).toHaveBeenCalledWith('c1')
-    const without = setup({ prs: false })
-    expect(() => without.handlers['pr:status']('c1')).toThrow(t('ipc.unavailable.worktree'))
-  })
-
-  it('« Actualiser » relit l’état de gh (0.9.1, D7)', async () => {
-    const { handlers, cycle, prs } = setup()
-    await handlers['worktree:info']('c1')
-    expect(cycle.forgetGh).not.toHaveBeenCalled()
-    await handlers['worktree:info']('c1', { fresh: true })
-    expect(cycle.forgetGh).toHaveBeenCalledTimes(1)
-    await handlers['pr:refresh']('c1')
-    expect(cycle.forgetGh).toHaveBeenCalledTimes(2)
-    // « Actualiser » de la carte relit aussi des règles de la base illisibles (remarque 2).
-    expect(prs.refreshNow).toHaveBeenCalledWith('c1')
-  })
-
-  it('CI de la branche : un workflow GitHub dans .github/workflows (0.9.1, D20)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'bob-ci-'))
-    try {
-      expect(await hasWorkflows(dir)).toBe(false)
-      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
-      writeFileSync(join(dir, '.github', 'workflows', 'README.md'), '')
-      expect(await hasWorkflows(dir)).toBe(false)
-      writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), 'on: pull_request\n')
-      expect(await hasWorkflows(dir)).toBe(true)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   it('indisponible : chaque canal le dit', () => {
     expect(() => worktreeHandlers(undefined)['worktree:info']('c1')).toThrow(
       t('ipc.unavailable.worktree')
@@ -932,8 +826,8 @@ describe('fusion et nettoyage depuis l’onglet Git, dits chez la mère (fiche 2
     expect(env.posted).toHaveLength(0)
   })
 
-  it('nettoyée sans fusion dite (faite hors de Bobine, ou PR fusionnée) : fusionnée et nettoyée', async () => {
-    const inBase = setup({ merged: true, prs: false })
+  it('nettoyée sans fusion dite (faite hors de Bobine) : fusionnée et nettoyée', async () => {
+    const inBase = setup({ merged: true })
     await inBase.handlers['worktree:cleanup']('c1')
     expect(inBase.posted).toHaveLength(1)
     expect(inBase.posted[0]?.rows[0]).toMatchObject({
@@ -942,18 +836,6 @@ describe('fusion et nettoyage depuis l’onglet Git, dits chez la mère (fiche 2
       cleaned: true,
       commit: 'f00ba12'
     })
-    const pr = setup({ merged: true })
-    pr.cycle.branchState.mockImplementationOnce(async () => ({
-      base: 'main',
-      dirty: 0,
-      ahead: 1,
-      sinceBase: 1,
-      files: [],
-      added: 0,
-      removed: 0
-    }))
-    await pr.handlers['worktree:cleanup']('c1')
-    expect(pr.posted[0]?.rows[0]).toMatchObject({ state: 'merged', cleaned: true })
   })
 
   it('nettoyée sans être fusionnée : rien n’est inventé', async () => {

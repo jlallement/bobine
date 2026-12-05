@@ -279,21 +279,6 @@ describe('base introuvable (fiche 301)', () => {
   })
 })
 
-describe('PR fusionnée par squash : rien de perdu à nettoyer (fiche 301)', () => {
-  it('tête de la PR gardée : `lost` 0 ; sans elle : les 2 commits', async () => {
-    const root = repo()
-    const target = await child(root)
-    commitIn(target.worktree.path, 'a.txt', 'a\n')
-    commitIn(target.worktree.path, 'b.txt', 'b\n')
-    const head = git(target.worktree.path, 'rev-parse', 'HEAD')
-    const cycle = new WorktreeCycle(run)
-    expect(await cycle.info(target)).toMatchObject({ lost: 2 })
-    expect(await cycle.info(target, { kept: [head] })).toMatchObject({ lost: 0 })
-    commitIn(target.worktree.path, 'c.txt', 'c\n')
-    expect(await cycle.info(target, { kept: [head] })).toMatchObject({ lost: 1 })
-  })
-})
-
 describe('fusions simultanées (fiche 301)', () => {
   it('deux fusions en même temps dans une base non extraite : aucune ne perd l’autre', async () => {
     const root = repo()

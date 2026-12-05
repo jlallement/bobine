@@ -1,6 +1,6 @@
 /**
- * Cycle complet d'un worktree (fiche 110, ADR-0022) : commit des fichiers cochés, PR par la forge
- * du dépôt distant (`gh` ou `glab`, détectés, jamais requis : fiche 189, ADR-0041), fusion dans la base (la base entre d'abord dans le worktree, puis
+ * Cycle complet d'un worktree (fiche 110, ADR-0022) : commit des fichiers cochés, fusion dans la
+ * base (la base entre d'abord dans le worktree, puis
  * avance en fast-forward), nettoyage et worktrees orphelins. Tout passe par `git` en ligne de
  * commande, ici dans le main process, et chaque commande va dans `agents.log` (fiche 080).
  *
@@ -18,25 +18,13 @@ import {
   type MergeOutcome,
   type OrphanRef,
   type OrphanWorktree,
-  prBlockerKey,
-  type PrAvailability,
-  type PrOutcome,
   type StashOutcome,
   type WorktreeCycleView
 } from '@shared/worktree-cycle'
 import type { Run, RunResult } from '../simulator/run'
-import { redact } from './forge'
-import { ForgeBudget, FORGE_BUDGET_MS } from './forge-budget'
-import { commitDateIn, forgeErrorText, PrHeads, remoteOfBase } from './pr-heads'
-import {
-  ForgeResolver,
-  type ForgeResolverOptions,
-  type RemoteInfo,
-  type ResolvedForge
-} from './forge-resolver'
 import { concludeMerge, insideWorkspace, onDisk, parseStatus } from './git'
 import { isDirectory } from '../agent/process-utils'
-import { gitError, gitErrorLine } from './git-errors'
+import { gitError, gitErrorLine, redact } from './git-errors'
 import type { WorktreeInfo } from './worktrees'
 import { findOrphans, listWorktrees, removeOrphan } from './worktree-orphans'
 import * as agentMerge from './merge-conclude'
@@ -64,7 +52,6 @@ import {
   writtenByMerge
 } from './merge-guards'
 import { headOf, madeCommit, undoLastCommit, type UndoGuard } from './undo-commit'
-import { pushForPr } from './push-redirect'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -73,7 +60,6 @@ import { pushForPr } from './push-redirect'
 const gitRelative = (from: string, to: string) => relative(from, to).split(sep).join('/')
 
 /** `fresh` : « Actualiser » ; `kept` : têtes de PR fusionnées, commits non perdus (fiche 301). */
-type InfoOptions = { fresh?: boolean; kept?: string[] }
 
 /** Ce que le cycle sait d'une conversation en worktree. */
 export interface CycleTarget {
@@ -122,25 +108,11 @@ export interface BranchState {
   undecided?: string[]
 }
 
-/**
- * `gh`, `glab`, leurs caches et la lecture de leurs configurations : voir `ForgeResolver`
- * (fiche 189, ADR-0041).
- */
-export interface WorktreeCycleOptions extends ForgeResolverOptions {
+export interface WorktreeCycleOptions {
   git?: string
   /** Une ligne du journal des commandes (`agents.log`). */
   log?: (conversationId: string | undefined, line: string) => void
-  /**
-   * Attente au plus de la forge dans `info()` (250 ms par défaut) : au-delà, la vue part avec « en
-   * cours de vérification », et `onForgeSettled` dit quand relire.
-   */
-  forgeBudgetMs?: number
-  /** La vérification de la forge d'une conversation, partie trop longue pour `info()`, est finie. */
-  onForgeSettled?: (conversationId: string) => void
 }
-
-/** Sans demande ouverte connue, relue au plus toutes les minutes (pour « Pousser vers la MR »). */
-const OPEN_TTL_MS = 60_000
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 const lines = (buffer: Buffer) => text(buffer).split('\n').filter(Boolean)
@@ -149,27 +121,13 @@ export class WorktreeCycle {
   private readonly run: Run
   private readonly git: string
   private readonly options: WorktreeCycleOptions
-  private readonly forges: ForgeResolver
-  /** Demande ouverte d'une branche, pour une forge sans suivi (GitLab). */
-  private readonly opened = new Map<
-    string,
-    { at: number; open?: { url: string; title?: string } }
-  >()
-  /** La forge attendue au plus `forgeBudgetMs` (`forge-budget.ts`). */
-  private readonly budget: ForgeBudget
   /** File des fusions par dépôt (fiche 301). */
   private readonly queues = repoQueue
-  private readonly openInflight = new Map<
-    string,
-    Promise<{ url: string; title?: string } | undefined>
-  >()
 
   constructor(run: Run, options: WorktreeCycleOptions = {}) {
     this.run = run
     this.git = options.git ?? 'git'
     this.options = options
-    this.forges = new ForgeResolver(run, options)
-    this.budget = new ForgeBudget(options.forgeBudgetMs ?? FORGE_BUDGET_MS, options.onForgeSettled)
   }
 
   /** Lance git, journalise, et rend le résultat tel quel. */
@@ -282,7 +240,7 @@ export class WorktreeCycle {
   }
 
   /** État du worktree pour la barre de la vue « Git ». */
-  async info(target: CycleTarget, options: InfoOptions = {}): Promise<WorktreeCycleView> {
+  async info(target: CycleTarget): Promise<WorktreeCycleView> {
     // Fiche 316 : la branche vraiment extraite (changée, renommée par l'agent), et ce qui la gêne.
     const found = await checkout(this.worktreeGit(target), target)
     const { worktree } = found.target
@@ -317,18 +275,13 @@ export class WorktreeCycle {
     // 316) : commits gardés nulle part ailleurs, tête du worktree comprise, et fichiers ignorés.
     // Illisible : la vue le dit (erreur), jamais « 0 ».
     const gitAt = (cwd: string, args: string[]) => this.gitRun(cwd, args, target.id)
-    // Tête d'une PR fusionnée jamais vue ici (« Update branch ») : récupérée en lecture seule,
-    // sinon ses commits seraient annoncés perdus à tort (revue B, P3-5).
-    for (const head of options.kept ?? []) await this.knowCommit(target, head)
-    const loss = await measureLoss(gitAt, target.worktree, options.kept ?? [])
+    const loss = await measureLoss(gitAt, target.worktree, [])
     const pushed = await this.gitRun(worktree.path, [
       'rev-list',
       '--count',
       `${worktree.branch}@{u}..${worktree.branch}`
     ])
     const unpushed = pushed.code === 0 ? Number(text(pushed.stdout)) : NaN
-    // Une seule lecture du dépôt distant par relève (seconde relecture, point 6).
-    const remote = await this.remoteInfo(target, base)
     // Le bandeau « du dossier d'origine » relu à chaque vue, pas l'instantané de la création (325).
     const originDirty = await countOriginDirty(this.gitIn(worktree.root, target.id))
     const merging = (await this.isMerging(worktree.path))
@@ -370,13 +323,7 @@ export class WorktreeCycle {
         : {}),
       ...(target.sharedWith ? { sharedWith: target.sharedWith } : {}),
       ...lossView(loss),
-      ...(merging ? { merging } : {}),
-      pr: await this.budget.of(
-        target,
-        remote,
-        this.forgeStatus(found.target, remote, Number.isFinite(unpushed), options.fresh)
-      ),
-      ...(remote ? {} : { noRemote: true as const })
+      ...(merging ? { merging } : {})
     }
   }
 
@@ -867,178 +814,6 @@ export class WorktreeCycle {
   }
 
   /* ----- PR ----- */
-
-  /**
-   * Forge du dépôt distant de la base (ADR-0041). `fresh` : « Actualiser », un hôte que rien ne
-   * déclare est alors dit inconnu.
-   */
-  private async resolveForge(
-    target: CycleTarget,
-    base: string,
-    fresh = false
-  ): Promise<ResolvedForge> {
-    return this.forges.resolve(await this.remoteInfo(target, base), fresh)
-  }
-
-  /** Dépôt distant de la base et son URL (git seulement, jamais la forge). */
-  private async remoteInfo(target: CycleTarget, base: string): Promise<RemoteInfo | undefined> {
-    const remote = await this.remoteOf(target, base)
-    if (!remote) return undefined
-    const url = await this.gitRun(target.worktree.path, ['remote', 'get-url', remote], target.id)
-    return { name: remote, ...(url.code === 0 ? { url: text(url.stdout) } : {}) }
-  }
-
-  /** Date (ms) d'un commit du worktree ; `undefined` s'il n'est pas connu ici (0.9.1). */
-  commitDate(target: CycleTarget, commit: string): Promise<number | undefined> {
-    const git = (cwd: string, args: string[], timeoutMs?: number) =>
-      this.gitRun(cwd, args, target.id, timeoutMs)
-    return commitDateIn(git, target.worktree.path, commit)
-  }
-
-  /** « Actualiser » : l'état des outils (`gh`, `glab`) et des MR ouvertes est relu ensuite. */
-  forgetGh(): void {
-    this.forges.forget()
-    this.opened.clear()
-    this.budget.clear()
-  }
-
-  /** Têtes de PR récupérées en lecture seule (`pr-heads.ts`). */
-  private readonly heads = new PrHeads()
-
-  /** Tête d'une PR jamais vue ici : récupérée en lecture seule (ADR-0083), une fois par commit. */
-  knowCommit(target: CycleTarget, commit: string): Promise<void> {
-    const git = (cwd: string, args: string[], timeoutMs?: number) =>
-      this.gitRun(cwd, args, target.id, timeoutMs)
-    return this.heads.know(git, target.worktree, commit, () => this.baseBranch(target))
-  }
-
-  private remoteOf(target: CycleTarget, base: string): Promise<string | undefined> {
-    return remoteOfBase((cwd, args) => this.gitRun(cwd, args), target.worktree, base)
-  }
-
-  private async forgeStatus(
-    target: CycleTarget,
-    remote: RemoteInfo | undefined,
-    pushed: boolean,
-    fresh?: boolean
-  ): Promise<PrAvailability> {
-    const forge = await this.forges.resolve(remote, fresh)
-    if (!forge.ok) return forge
-    const noun = forge.adapter.noun === 'mr' ? { noun: 'mr' as const } : {}
-    // Forge sans suivi (GitLab) : la MR ouverte de la branche, si elle a été poussée.
-    const open = !forge.adapter.tracks && pushed ? await this.openRequest(target, forge) : undefined
-    return { ok: true, remote: forge.remote, ...noun, ...(open ? { open } : {}) }
-  }
-
-  /** Demande ouverte de la branche, gardée une minute (une relève par minute au plus). */
-  private async openRequest(
-    target: CycleTarget,
-    forge: Extract<ResolvedForge, { ok: true }>
-  ): Promise<{ url: string; title?: string } | undefined> {
-    const key = `${target.worktree.path}|${target.worktree.branch}`
-    const known = this.opened.get(key)
-    if (known && Date.now() - known.at < OPEN_TTL_MS) return known.open
-    const running = this.openInflight.get(key)
-    if (running) return running
-    const lookup = forge.adapter
-      .findOpen(this.run, forge.path, {
-        cwd: target.worktree.path,
-        branch: target.worktree.branch,
-        ...(forge.repo ? { repo: forge.repo } : {})
-      })
-      .then((open) => {
-        this.options.log?.(target.id, `${forge.adapter.tool} mr list (open) → ${open ? 1 : 0}`)
-        this.opened.set(key, { at: Date.now(), ...(open ? { open } : {}) })
-        return open
-      })
-      .finally(() => this.openInflight.delete(key))
-    this.openInflight.set(key, lookup)
-    return lookup
-  }
-
-  /**
-   * Chemin de `gh` pour suivre la PR de ce worktree (fiche 176) : forge GitHub (seule à avoir le
-   * suivi, ADR-0041), `gh` installé, connecté, et un dépôt distant ; sinon `undefined`, et le
-   * suivi ne lance rien.
-   */
-  async ghFor(target: CycleTarget): Promise<string | undefined> {
-    const forge = await this.resolveForge(target, await this.baseBranch(target))
-    return forge.ok && forge.adapter.tracks ? forge.path : undefined
-  }
-
-  /**
-   * Pousse la branche et ouvre la demande de fusion vers la base par l'outil de la forge (PR par
-   * `gh`, MR par `glab`) ; rend celle qui existe déjà.
-   */
-  async pullRequest(
-    chosen: CycleTarget,
-    request: { title: string; body: string }
-  ): Promise<PrOutcome> {
-    // Fiche 316 : la branche vraiment extraite ; sans branche de base ni tête rattachée, refusé.
-    const target = await attached(this.worktreeGit(chosen), chosen, { own: true })
-    const base = await this.baseBranch(target)
-    const forge = await this.resolveForge(target, base)
-    if (!forge.ok) {
-      throw new Error(
-        t(`worktreeCycle.pr.${prBlockerKey(forge.reason)}`, {
-          ...(forge.noun ? { context: forge.noun } : {}),
-          host: forge.host ?? ''
-        })
-      )
-    }
-    const { adapter } = forge
-    const noun = adapter.noun === 'mr' ? { noun: 'mr' as const } : {}
-    const title = request.title.trim()
-    if (!title)
-      throw new Error(t('worktreeCycle.error.emptyTitle', noun.noun ? { context: 'mr' } : {}))
-    const cwd = target.worktree.path
-    const branch = target.worktree.branch
-    // Le seul `push` de l'app (ADR-0084), vérifié puis figé (`push-redirect.ts`).
-    const run = (args: string[], timeoutMs?: number) => this.gitRun(cwd, args, target.id, timeoutMs)
-    await pushForPr(run, forge.remote, branch, (stderr) =>
-      adapter.kind === 'github'
-        ? gitError(stderr) || t('worktrees.gitFailed', { command: 'push' })
-        : forgeErrorText(forge.host, stderr, 'push', branch)
-    )
-    const repo = forge.repo ? { repo: forge.repo } : {}
-    const created = await adapter.create(this.run, forge.path, {
-      cwd,
-      ...repo,
-      base,
-      branch,
-      title,
-      body: request.body
-    })
-    const verb = adapter.noun === 'mr' ? 'mr' : 'pr'
-    this.options.log?.(
-      target.id,
-      `${adapter.tool} ${verb} create → ${'url' in created ? 0 : created.code}`
-    )
-    if ('url' in created) {
-      this.opened.set(`${cwd}|${branch}`, { at: Date.now(), open: { url: created.url, title } })
-      return { url: created.url, existed: false, ...noun }
-    }
-    const existing = await adapter.findOpen(this.run, forge.path, { cwd, branch, ...repo })
-    this.options.log?.(
-      target.id,
-      `${adapter.tool} ${adapter.kind === 'github' ? 'pr view' : 'mr list'} → ${existing ? 0 : 1}`
-    )
-    if (existing) {
-      this.opened.set(`${cwd}|${branch}`, { at: Date.now(), open: existing })
-      return { url: existing.url, existed: true, ...noun }
-    }
-    if (adapter.kind === 'github') {
-      throw new Error(gitError(created.stderr) || t('worktreeCycle.pr.failed'))
-    }
-    throw new Error(
-      forgeErrorText(
-        forge.host,
-        created.timedOut ? 'i/o timeout' : created.stderr,
-        'create',
-        branch
-      )
-    )
-  }
 
   /**
    * Message d'un échec sur GitLab (fiche 189) : ce qu'il faut faire quand la cause est connue

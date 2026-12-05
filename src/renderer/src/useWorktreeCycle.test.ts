@@ -5,7 +5,7 @@ import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import { useWorktreeCycle } from './useWorktreeCycle'
 
 const originalApi = window.api
-let calls: { id: string; options?: { fresh?: boolean } }[] = []
+let calls: { id: string }[] = []
 let ahead = 1
 let onEvent: ((payload: ConversationEvent) => void) | undefined
 
@@ -18,11 +18,10 @@ beforeEach(() => {
   window.api = {
     ...originalApi,
     worktree: {
-      info: async (id: string, options?: { fresh?: boolean }) => {
-        calls.push({ id, ...(options ? { options } : {}) })
+      info: async (id: string) => {
+        calls.push({ id })
         return view()
-      },
-      onForge: () => () => {}
+      }
     },
     agent: {
       onEvent: (listener: (payload: ConversationEvent) => void) => {
@@ -79,7 +78,7 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
     expect(calls).toHaveLength(1)
     expect(result.current.info?.ahead).toBe(1)
     // « Actualiser » : le commit est vu.
-    act(() => result.current.refresh(true))
+    act(() => result.current.refresh())
     await waitFor(() => expect(result.current.info?.ahead).toBe(2))
   })
 
@@ -91,13 +90,11 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
     await waitFor(() => expect(result.current.info?.ahead).toBe(3))
   })
 
-  it('« Actualiser » demande au main de relire aussi `gh` (D7)', async () => {
+  it('« Actualiser » relit, puis plus d’écoute une fois la vue fermée', async () => {
     const { result, unmount } = renderHook(() => useWorktreeCycle('c1', 0))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]?.options).toBeUndefined()
-    act(() => result.current.refresh(true))
+    act(() => result.current.refresh())
     await waitFor(() => expect(calls).toHaveLength(2))
-    expect(calls[1]?.options).toEqual({ fresh: true })
     // Plus d'écoute une fois la vue fermée.
     unmount()
     expect(onEvent).toBeUndefined()
@@ -110,8 +107,7 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
     window.api = {
       ...window.api,
       worktree: {
-        info: () => new Promise<WorktreeCycleView>((resolve) => answers.push(resolve)),
-        onForge: () => () => {}
+        info: () => new Promise<WorktreeCycleView>((resolve) => answers.push(resolve))
       }
     } as unknown as Window['api']
     const { result } = renderHook(() => useWorktreeCycle('c1', 0))
@@ -121,32 +117,5 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
     await act(async () => answers[1]?.({ ahead: 2 } as WorktreeCycleView))
     await act(async () => answers[0]?.({ ahead: 1 } as WorktreeCycleView))
     expect(result.current.info?.ahead).toBe(2)
-  })
-})
-
-describe('useWorktreeCycle : la forge répond après coup (fiche 189)', () => {
-  it('« worktree:forge » de cette conversation : l’état est relu ; d’une autre : rien', async () => {
-    let forge: ((change: { id: string }) => void) | undefined
-    let reads = 0
-    window.api = {
-      ...originalApi,
-      worktree: {
-        info: async () => {
-          reads++
-          return null
-        },
-        onForge: (listener: (change: { id: string }) => void) => {
-          forge = listener
-          return () => (forge = undefined)
-        }
-      },
-      agent: { onEvent: () => () => {} }
-    } as unknown as Window['api']
-    renderHook(() => useWorktreeCycle('c1', 0))
-    await waitFor(() => expect(reads).toBe(1))
-    act(() => forge?.({ id: 'autre' }))
-    expect(reads).toBe(1)
-    act(() => forge?.({ id: 'c1' }))
-    await waitFor(() => expect(reads).toBe(2))
   })
 })

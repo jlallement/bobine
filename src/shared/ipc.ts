@@ -56,12 +56,10 @@ import type {
   CommitRequest,
   MergeOutcome,
   ResolveOutcome,
-  PrOutcome,
   ConflictSide,
   WorktreeCleanup,
   WorktreeCycleView
 } from './worktree-cycle'
-import type { PrOptions, PrTrack } from './pr-tracking'
 import type { UserCommand } from './user-commands'
 import type { ExportFormat } from './export'
 import type { Preferences } from './preferences'
@@ -585,9 +583,8 @@ export interface IpcInvokeContract
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */
   'git:status': { args: [id: string]; result: GitStatus | null }
   /** État du worktree d'une conversation pour la vue « Git » (fiche 110) ; `null` sans worktree. */
-  /** `fresh` (« Actualiser ») : l'état de `gh` est relu aussi (0.9.1, D7). */
   'worktree:info': {
-    args: [id: string, options?: { fresh?: boolean }]
+    args: [id: string]
     result: WorktreeCycleView | null
   }
   /** Committe les fichiers cochés du worktree avec ce message. */
@@ -651,21 +648,6 @@ export interface IpcInvokeContract
     args: [id: string, options?: { stash?: boolean }]
     result: ResolveOutcome
   }
-  /** Pousse la branche et ouvre une PR vers la base par `gh` (détecté, jamais requis). */
-  'worktree:pullRequest': {
-    args: [id: string, request: { title: string; body: string }]
-    result: PrOutcome
-  }
-  /** Suivi de la PR et de la CI (fiche 176) : état connu, relu au besoin ; commence le suivi. */
-  'pr:status': { args: [id: string]; result: PrTrack }
-  /** « Actualiser » : relit la PR tout de suite. */
-  'pr:refresh': { args: [id: string]; result: PrTrack }
-  /** « Corriger d'office », « Fusionner quand tout est vert » (décochés par défaut). */
-  'pr:options': { args: [id: string, options: Partial<PrOptions>]; result: PrTrack }
-  /** « Corriger les contrôles en échec » : consigne et extraits des journaux, à l'agent. */
-  'pr:fixChecks': { args: [id: string]; result: PrTrack }
-  /** « Fusionner maintenant » : dépôt sans CI seulement (0.9.1, D20). */
-  'pr:mergeNow': { args: [id: string]; result: PrTrack }
   /**
    * Après la fusion : archive la conversation, supprime le worktree et la branche locale ; jamais
    * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
@@ -837,10 +819,6 @@ export interface IpcEventContract {
   /** Nouveaux échanges ACP d'une conversation regardée (fiche 135). */
   'acp:messages': AcpExchangesBatch
   'attention:changed': AttentionState
-  /** État de la PR d'une conversation relu (fiche 176). */
-  'pr:changed': { id: string; track: PrTrack }
-  /** La forge du dépôt distant d'une conversation a répondu après `worktree:info` : à relire (fiche 189). */
-  'worktree:forge': { id: string }
   /**
    * Une conversation est partie à la corbeille, en est revenue ou y a été effacée : les worktrees
    * orphelins sont à relire (Réglages › Données, fiche 228).
@@ -1051,11 +1029,6 @@ export const IPC_CHANNELS = [
   'changes:git',
   'git:status',
   'worktree:info',
-  'pr:status',
-  'pr:refresh',
-  'pr:options',
-  'pr:fixChecks',
-  'pr:mergeNow',
   'worktree:commit',
   'worktree:undoCommit',
   'changes:commit',
@@ -1068,7 +1041,6 @@ export const IPC_CHANNELS = [
   'worktree:mergeAbort',
   'worktree:pickSide',
   'worktree:resolveWithAgent',
-  'worktree:pullRequest',
   'worktree:cleanup',
   'children:mergePlan',
   'children:merge',

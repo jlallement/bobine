@@ -4462,45 +4462,8 @@
       "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
     },
     "pr": {
-      "merging": "A merge stopped on conflicts: finish or abort it before opening a PR.",
       "elsewhere": "Your git configuration ({{key}}) would send this push to another address than the remote’s: Bobine pushed nothing. Any `git push` command would follow it too: check this setting before pushing.",
-      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}",
-      "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
-      "notLogged": "“gh” is not logged in to GitHub: run “gh auth login” in a terminal.",
-      "noRemote": "The repository has no remote: nowhere to push the branch.",
-      "nothing": "Nothing to push: no commit on the branch.",
-      "failed": "gh pr create failed",
-      "open": "Open a PR",
-      "title": "Title",
-      "body": "Description",
-      "confirm": "Push and open the PR",
-      "working": "Pushing the branch and creating the PR…",
-      "created": "PR opened: <anchor>{{name}}</anchor>",
-      "existed": "A PR already exists: <anchor>{{name}}</anchor>",
-      "pushToPr": "Push to the PR",
-      "noTool": "The forge’s tool was not found: install it to open a merge request from the app.",
-      "noTool_mr": "“glab” (GitLab CLI) was not found: install it (brew install glab) to open an MR from the app.",
-      "notLogged_mr": "“glab” is not logged in to {{host}}: run “glab auth login --hostname {{host}}” in a terminal.",
-      "unreachable": "{{host}} is not responding: check the network or VPN, then Refresh.",
-      "unreachable_mr": "{{host}} is not responding: check the network or the company VPN, then Refresh.",
-      "certificate": "The certificate of {{host}} is rejected: install the company certificate in the keychain, then Refresh.",
-      "certificate_mr": "“glab” rejects the certificate of {{host}}: install the company certificate in the keychain (or “glab config set ca_cert <file> --host {{host}}”), then Refresh.",
-      "unknownForge": "No PR from the app: {{host}} is neither GitHub nor GitLab. If it is a GitLab: <code>glab auth login --hostname {{host}}</code>, then Refresh.",
-      "failed_mr": "glab mr create failed",
-      "open_mr": "Open an MR",
-      "confirm_mr": "Push and open the MR",
-      "working_mr": "Pushing the branch and creating the MR…",
-      "created_mr": "MR opened: <anchor>{{name}}</anchor>",
-      "existed_mr": "An MR already exists: <anchor>{{name}}</anchor>",
-      "pushToPr_mr": "Push to the MR",
-      "checking": "Checking the remote’s forge…",
-      "unknownForge_nohost": "No PR from the app: this remote is neither GitHub nor GitLab. If it is a GitLab, log “glab” in to its host, then Refresh.",
-      "notFound": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "detachedStart": "Started from a detached HEAD: no base branch for a PR.",
-      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before opening a PR.",
-      "moved": "The agent is working on another branch than Bobine’s: the PR only starts from Bobine’s branch.",
-      "renamed": "Bobine’s branch no longer exists (renamed by the agent): no PR from the app."
+      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}"
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4602,7 +4565,6 @@
       "loss_one": "{{count}} uncommitted file would be lost: commit it first to keep it.",
       "loss_other": "{{count}} uncommitted files would be lost: commit them first to keep them.",
       "keep": "Keep",
-      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code> here? The branch stays on GitHub (GitHub can delete it itself, depending on the repository’s setting). If brought back, the conversation continues in the main folder.",
       "done": "Worktree cleaned up.",
       "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
       "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them.",
@@ -4647,17 +4609,6 @@
       "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
       "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",
       "stillBlocking_other": "Set-aside changes put back: {{files}} still block the merge (a nested repository, or files written meanwhile). Nothing was merged."
-    },
-    "mr": {
-      "error": {
-        "not-logged": "{{host}} rejects “glab”’s login: run “glab auth login --hostname {{host}}” again in a terminal (expired or revoked token?).",
-        "unreachable": "{{host}} is not responding: check the network or the company VPN, then try again.",
-        "certificate": "The certificate of {{host}} is rejected: install the company certificate in the keychain, then try again.",
-        "denied": "You are not allowed to push to this project on {{host}}: ask for the Developer role, or push to your fork.",
-        "protected": "{{branch}} could not be pushed: this branch is protected on {{host}}. Ask for access, or change the protection rules, then try again.",
-        "ssh-key": "{{host}} rejects the SSH key: check it (“ssh -T git@{{host}}”) or add it to your account, then try again.",
-        "not-found": "{{host}} cannot find this project. If GitLab is installed under a subpath (https://host/gitlab/…), declare it: “glab config set subfolder <path> --host {{host}}”, then try again."
-      }
     },
     "choose": {
       "files": "Files to commit",
@@ -5105,8 +5056,6 @@
     "openChild": "Open “{{label}}”",
     "finished": "Finished: {{count}}",
     "noStop": "Bobine cannot stop a single subagent: stopping the turn stops it.",
-    "pr": "Pull request",
-    "prTip": "See the PR in the Git view",
     "extraFolders": "Other folders",
     "removeFolder": "Remove {{name}} from the conversation",
     "foldersBusy": "The agent is responding: you can add or remove a folder once its turn ends.",
@@ -5144,87 +5093,6 @@
     "blocked": "blocked",
     "lost": "Tracking lost: {{count}}",
     "followLost": "tracking lost"
-  },
-  "prTrack": {
-    "title": "#{{number}} {{title}}",
-    "refresh": "Refresh",
-    "error": "Could not follow the PR: {{message}}",
-    "state": {
-      "open": "Open",
-      "draft": "Draft",
-      "merged": "Merged",
-      "closed": "Closed"
-    },
-    "checks": {
-      "none": "No CI checks",
-      "failed_one": "{{count}} failed",
-      "failed_other": "{{count}} failed",
-      "pending_one": "{{count}} running",
-      "pending_other": "{{count}} running",
-      "passed_one": "{{count}} passed",
-      "passed_other": "{{count}} passed",
-      "skipped_one": "{{count}} skipped",
-      "skipped_other": "{{count}} skipped"
-    },
-    "checkState": {
-      "passed": "Passed",
-      "failed": "Failed",
-      "pending": "Running",
-      "skipped": "Skipped"
-    },
-    "comments_one": "{{count}} comment",
-    "comments_other": "{{count}} comments",
-    "review": {
-      "approved": "Approved",
-      "changes-requested": "Changes requested",
-      "review-required": "Review required"
-    },
-    "mergeable": {
-      "mergeable": "Can be merged",
-      "conflicting": "Conflicts with the base"
-    },
-    "fix": "Fix failed checks",
-    "autoFix": "Fix automatically",
-    "autoMerge": "Merge when everything is green",
-    "event": {
-      "fixSent_one": "Failed check sent to the agent.",
-      "fixSent_other": "{{count}} failed checks sent to the agent.",
-      "fixSentAuto_one": "Failed check sent to the agent automatically.",
-      "fixSentAuto_other": "{{count}} failed checks sent to the agent automatically.",
-      "merged": "PR merged by the app ({{method}}): everything was green.",
-      "mergeFailed": "Merging the PR failed: {{message}}",
-      "fixFailed": "Could not send the request to the agent: {{message}}",
-      "noMergeMethod": "The repository allows no merge method the app can use.",
-      "mergedNoCi": "PR merged ({{method}}), no CI detected."
-    },
-    "method": {
-      "merge": "merge commit",
-      "squash": "squash",
-      "rebase": "rebase"
-    },
-    "autoMergeWith": "Merge when everything is green ({{method}})",
-    "wait": {
-      "draft": "Merge on hold: the PR is a draft (mark it ready on GitHub).",
-      "conflicting": "Merge on hold: conflicts with {{base}} to resolve (“Merge into {{base}}”, then push).",
-      "changes-requested": "Merge on hold: a reviewer requested changes.",
-      "review-required": "Merge on hold: the PR needs a reviewer’s approval.",
-      "failed": "Merge on hold: some checks failed.",
-      "pending": "Merging as soon as the checks are green.",
-      "behind": "Merge on hold: the branch must first catch up with {{base}} (branch rule on GitHub).",
-      "blocked": "Merge on hold: blocked by the rules of {{base}} on GitHub (a check or review is required).",
-      "awaited": "Merge on hold: GitHub hasn’t reported the checks yet.",
-      "silent": "Merge on hold: no check reported for 5 min. Does the repository’s CI run on pull requests?",
-      "no-ci": "No CI detected: nothing will be merged automatically. Merge whenever you like.",
-      "mergeability": "Merge on hold: GitHub is working out whether the PR can be merged."
-    },
-    "checksAwaited": "Checks pending",
-    "checksSilent": "No check reported",
-    "checksNoCi": "No CI detected",
-    "mergeNow": "Merge now",
-    "mergingNow": "Merging…",
-    "rulesUnreadable": "Branch rules unreadable on GitHub: a CI is assumed.",
-    "mergeabilityUnreported": "Merge on hold: GitHub doesn’t report whether the PR can be merged (nothing for 10 min). Nothing will be merged automatically; merge it on GitHub.",
-    "deletesBranch": "This repository is set for GitHub to delete the PR’s branch when it is merged. Bobine never deletes it; your commits stay in the base and in the PR."
   },
   "worktreeSetup": {
     "title": "Worktree setup",
@@ -6657,17 +6525,6 @@
       },
       "git": {
         "missing": "git can’t be found. Install it with your system’s package manager (Ubuntu, Debian: `sudo apt install git`). Already installed? Settings › Diagnostics › Reload PATH."
-      },
-      "worktreeCycle": {
-        "pr": {
-          "certificate": "The certificate of {{host}} is rejected: install the company certificate in the system’s certificate store, then Refresh.",
-          "certificate_mr": "“glab” rejects the certificate of {{host}}: install the company certificate in the system’s certificate store (or “glab config set ca_cert <file> --host {{host}}”), then Refresh."
-        },
-        "mr": {
-          "error": {
-            "certificate": "The certificate of {{host}} is rejected: install the company certificate in the system’s certificate store, then try again."
-          }
-        }
       },
       "aboutWindow": {
         "copyInfoHint": "Version, commit, Electron, system and installed agents, for a bug report"

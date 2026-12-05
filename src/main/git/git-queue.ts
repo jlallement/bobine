@@ -318,7 +318,7 @@ export function queuedGit(run: Run, options: QueuedGitOptions = {}): Run {
 }
 
 /** git sans file d'attente, messages en anglais : ce que les essais sur un vrai dépôt lancent. */
-/** Fiche 316 (ADR-0084) : toute commande git, gh ou glab de l'app passe par la barrière. */
+/** Fiche 316 (ADR-0084) : toute commande de l'app passe par la barrière (gh, glab refusés, ADR-0085). */
 export const gitCommand: Run = guarded(hardenedGit(withGitLanguage(runCommand), isGitProgram))
 
 /** Les commandes git du main, toutes par la même file (`index.ts`), messages en anglais. */
