@@ -2501,32 +2501,21 @@ export type FrResources = {
     }
     readonly git: {
       readonly mode: {
-        readonly label: 'Ranger par'
+        readonly label: 'Ranger'
         readonly state: 'État'
         readonly folder: 'Dossier'
       }
-      readonly picked_one: '<b>{{checked}}</b> sur {{total}} coché'
-      readonly picked_many: '<b>{{checked}}</b> sur {{total}} cochés'
-      readonly picked_other: '<b>{{checked}}</b> sur {{total}} cochés'
-      readonly nothingPicked: 'rien de coché'
-      readonly since_one: '{{count}} changement depuis le dernier commit'
-      readonly since_many: '{{count}} changements depuis le dernier commit'
-      readonly since_other: '{{count}} changements depuis le dernier commit'
-      readonly news_one: 'dont {{count}} nouveau'
-      readonly news_many: 'dont {{count}} nouveaux'
-      readonly news_other: 'dont {{count}} nouveaux'
       readonly section: {
         readonly modified: 'Modifiés'
+        readonly renamed: 'Renommés'
         readonly new: 'Nouveaux'
         readonly deleted: 'Supprimés'
         readonly conflict: 'En conflit'
       }
       readonly root: '(racine)'
-      readonly uncheckAll: 'tout décocher'
       readonly unfoldToCheck: 'Dépliez pour cocher'
       readonly noAll: 'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
       readonly checkSection: 'Cocher toute la section {{name}}'
-      readonly showDiff: 'Afficher le diff de {{path}}'
       readonly word: {
         readonly new: 'nouveau'
         readonly deleted: 'supprimé'
@@ -2534,21 +2523,13 @@ export type FrResources = {
       }
       readonly appeared: 'apparu depuis'
       readonly appearedHint: 'Apparu pendant votre relecture : jamais coché d’office.'
-      readonly appearedNote_one: '{{count}} fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
-      readonly appearedNote_many: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.'
-      readonly appearedNote_other: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (« cocher les N », « Tout cocher ») les laissent de côté. Cochez-les à la main.'
+      readonly appearedNote_one: '{{count}} fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (cases de groupe, « Tout cocher ») le laissent de côté. Cochez-le à la main.'
+      readonly appearedNote_many: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (cases de groupe, « Tout cocher ») les laissent de côté. Cochez-les à la main.'
+      readonly appearedNote_other: '{{count}} fichiers sont apparus pendant votre relecture : ils ne sont pas cochés, et les gestes groupés (cases de groupe, « Tout cocher ») les laissent de côté. Cochez-les à la main.'
       readonly truncated: '{{shown}} premiers fichiers sur {{total}} : committez le reste depuis un terminal.'
       readonly turn: '{{name}} écrit encore dans ce dossier : la liste peut changer.'
-      readonly keys: {
-        readonly browse: 'parcourir'
-        readonly space: 'Espace'
-        readonly check: 'cocher'
-        readonly diff: 'diff'
-        readonly close: 'Ne plus montrer la légende du clavier'
-      }
       readonly openTerminal: 'Ouvrir le terminal'
       readonly checkShown: 'Tout cocher'
-      readonly uncheckShown: 'Tout décocher'
       readonly rowLabel: 'Committer {{path}} : {{state}}, {{stats}}, {{marks}}'
       readonly diffShown: 'diff déplié'
       readonly diffHidden: 'diff replié'
@@ -2567,12 +2548,10 @@ export type FrResources = {
       readonly lockOpen: 'Entrée l’ouvre dans l’éditeur'
       readonly renamedFrom: '← {{name}}'
       readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
-      readonly checkAll_one: 'cocher le fichier'
-      readonly checkAll_many: 'cocher les {{count}}'
-      readonly checkAll_other: 'cocher les {{count}}'
       readonly markers: 'marqueurs ?'
       readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
       readonly expand: 'Agrandir le panneau ({{keys}})'
+      readonly totals: '{{added}} lignes ajoutées, {{removed}} supprimées'
     }
     readonly dock: {
       readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'

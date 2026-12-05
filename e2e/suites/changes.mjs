@@ -40,9 +40,9 @@ export async function changesSuite(scheme) {
 
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`${files}.length === 3`)
-        // Vue Git de la fiche 312 : le chevron de la ligne déplie le diff.
+        // Vue Git (fiche 327, inc. 2) : plus de chevron, un clic sur la ligne déplie le diff.
         await ui.click(
-          `${files}.find((f) => f.dataset.path === 'notes.txt').querySelector('[data-testid=changes-chevron]')`
+          `${files}.find((f) => f.dataset.path === 'notes.txt').querySelector('[data-testid=changes-name]')`
         )
         await ui.waitFor(
           `document.querySelector('[data-testid=changes-diff]')?.innerText.includes('à faire')`
@@ -82,8 +82,7 @@ export async function changesSuite(scheme) {
         await ui.waitFor(`${files}.length === 3`)
         const row = (name) => `${files}.find((f) => f.innerText.includes('${name}'))`
         await ui.click(`${row('notes.txt')}.querySelector('[data-testid=changes-open]')`)
-        // Vue Git de la fiche 312 : « Ouvrir » est dans la tête du diff déplié.
-        await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-chevron]')`)
+        // Vue Git (fiche 327, inc. 2) : « Ouvrir » au bout de la ligne, au survol (diff replié).
         await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-open]')`)
         await ui.waitFor(
           `${ui.$('changes-note')}?.innerText.includes(${JSON.stringify(Lpart('fileLink.executable'))})`

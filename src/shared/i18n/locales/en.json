@@ -2434,29 +2434,21 @@
     },
     "git": {
       "mode": {
-        "label": "Group by",
+        "label": "Arrange",
         "state": "Status",
         "folder": "Folder"
       },
-      "picked_one": "<b>{{checked}}</b> of {{total}} checked",
-      "picked_other": "<b>{{checked}}</b> of {{total}} checked",
-      "nothingPicked": "nothing checked",
-      "since_one": "{{count}} change since the last commit",
-      "since_other": "{{count}} changes since the last commit",
-      "news_one": "{{count}} new",
-      "news_other": "{{count}} new",
       "section": {
         "modified": "Modified",
+        "renamed": "Renamed",
         "new": "New",
         "deleted": "Deleted",
         "conflict": "Conflicts"
       },
       "root": "(root)",
-      "uncheckAll": "uncheck all",
       "unfoldToCheck": "Expand to check",
       "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
       "checkSection": "Check the whole {{name}} section",
-      "showDiff": "Show the diff of {{path}}",
       "word": {
         "new": "new",
         "deleted": "deleted",
@@ -2464,20 +2456,12 @@
       },
       "appeared": "appeared since",
       "appearedHint": "Appeared while you were reviewing: never checked for you.",
-      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (“check all N”, “Check all”) leave it out. Check it by hand.",
-      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (“check all N”, “Check all”) leave them out. Check them by hand.",
+      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (group boxes, “Check all”) leave it out. Check it by hand.",
+      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (group boxes, “Check all”) leave them out. Check them by hand.",
       "truncated": "First {{shown}} files of {{total}}: commit the rest from a terminal.",
       "turn": "{{name}} is still writing in this folder: the list may change.",
-      "keys": {
-        "browse": "browse",
-        "space": "Space",
-        "check": "check",
-        "diff": "diff",
-        "close": "Don’t show the keyboard legend again"
-      },
       "openTerminal": "Open the terminal",
       "checkShown": "Check all",
-      "uncheckShown": "Uncheck all",
       "rowLabel": "Commit {{path}}: {{state}}, {{stats}}, {{marks}}",
       "diffShown": "diff expanded",
       "diffHidden": "diff collapsed",
@@ -2494,11 +2478,10 @@
       "lockOpen": "Enter opens it in the editor",
       "renamedFrom": "← {{name}}",
       "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
-      "checkAll_one": "check the file",
-      "checkAll_other": "check all {{count}}",
       "markers": "markers?",
       "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
-      "expand": "Expand panel ({{keys}})"
+      "expand": "Expand panel ({{keys}})",
+      "totals": "{{added}} lines added, {{removed}} removed"
     },
     "dock": {
       "empty": "Check the files to commit: Bobine will suggest the message.",

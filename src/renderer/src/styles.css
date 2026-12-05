@@ -1878,11 +1878,11 @@ tr.diff-del {
   line-height: 19px;
 }
 .diff-table.compact col.diff-col-gutter {
-  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch);
 }
 .diff-table.compact td.diff-gutter-c {
   position: relative;
-  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch);
   padding: 0 6px 0 0;
   vertical-align: top;
   text-align: right;
@@ -1910,6 +1910,23 @@ tr.diff-del {
   padding-left: calc(var(--hang) + 6px);
   text-indent: calc(-1 * var(--hang));
 }
+/* Le signe d'une ligne ajoutée ou retirée après le numéro, puis « ↪ » et le signe répété, discrets,
+   devant chaque ligne de suite d'une ligne coupée (fiche 327, inc. 2) ; hors de la sélection. */
+.diff-table.compact .diff-sign {
+  display: inline-block;
+  width: 2ch;
+  text-align: center;
+}
+.diff-table.compact .diff-wraps {
+  display: block;
+}
+.diff-table.compact .diff-wrap {
+  display: block;
+  color: var(--muted);
+}
+.diff-table.compact .diff-code-end {
+  display: inline;
+}
 /* Le « + » des remarques par-dessus le numéro, au survol et au focus de la ligne (revue UX, B). */
 .diff-table.compact .diff-note-add {
   position: absolute;
@@ -1924,7 +1941,8 @@ tr.diff-del {
 }
 /* Une ligne amenée par programme n'arrive jamais sous l'en-tête collé (revue UX, 9). */
 .diff-table.compact tr {
-  scroll-margin-top: calc(var(--sticky-top, 52px) + 40px);
+  /* Sous la barre, « Tout cocher », le titre de groupe et la ligne du fichier, collés (fiche 327). */
+  scroll-margin-top: calc(var(--sticky-top, 52px) + 100px);
 }
 .diff-layout-only {
   margin: 8px 10px;

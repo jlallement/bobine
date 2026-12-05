@@ -3,8 +3,6 @@ import {
   appeared,
   bulkAllowed,
   dirOf,
-  FOLD_FROM,
-  foldedByDefault,
   middleCut,
   nameOf,
   pruneChecked,
@@ -32,8 +30,8 @@ const MONO = [
 ]
 
 describe('stateOf (fiche 312)', () => {
-  it('renommé = modifié ; ajouté ou non suivi = nouveau', () => {
-    expect(stateOf(f('a', 'renamed'))).toBe('modified')
+  it('renommé à part (fiche 327, inc. 2) ; ajouté ou non suivi = nouveau', () => {
+    expect(stateOf(f('a', 'renamed'))).toBe('renamed')
     expect(stateOf(f('a', 'added'))).toBe('new')
     expect(stateOf(f('a', 'untracked'))).toBe('new')
     expect(stateOf(f('a', 'deleted'))).toBe('deleted')
@@ -49,16 +47,16 @@ describe('stateOf (fiche 312)', () => {
 })
 
 describe('sectionsByState (fiche 312)', () => {
-  it('Modifiés, Nouveaux, Supprimés, dans cet ordre, l’ordre de git gardé dedans', () => {
+  it('Modifiés, Renommés, Nouveaux, Supprimés, dans cet ordre, l’ordre de git gardé dedans', () => {
     const sections = sectionsByState(MONO)
-    expect(sections.map((s) => s.state)).toEqual(['modified', 'new', 'deleted'])
+    expect(sections.map((s) => s.state)).toEqual(['modified', 'renamed', 'new', 'deleted'])
     expect(sections[0]?.files.map((x) => x.path)).toEqual([
       'packages/core/src/parser.ts',
       'packages/core/src/tokens.ts',
-      'package.json',
-      'src/new.ts'
+      'package.json'
     ])
-    expect(sections[1]?.files.map((x) => x.path)).toEqual([
+    expect(sections[1]?.files.map((x) => x.path)).toEqual(['src/new.ts'])
+    expect(sections[2]?.files.map((x) => x.path)).toEqual([
       'packages/core/test/tokens.test.ts',
       'docs/search.md',
       '.env.local'
@@ -201,18 +199,8 @@ describe('cases (fiche 312)', () => {
     expect(sectionCheck(section, new Set(['a', 'b', 'z']))).toBe('all')
   })
 
-  it('« tout » seulement sur une section dépliée, jamais au-delà de 500 (D3, E4)', () => {
-    expect(bulkAllowed(false, false)).toBe(true)
-    expect(bulkAllowed(true, false)).toBe(false)
-    expect(bulkAllowed(false, true)).toBe(false)
-  })
-
-  it('une section de plus de 20 lignes est repliée d’office', () => {
-    const many = Array.from({ length: FOLD_FROM + 1 }, (_, i) => f(`n${i}.ts`, 'untracked'))
-    const [big] = sectionsByState(many)
-    const [small] = sectionsByState(many.slice(0, FOLD_FROM))
-    if (!big || !small) throw new Error('sections')
-    expect(foldedByDefault(big)).toBe(true)
-    expect(foldedByDefault(small)).toBe(false)
+  it('« tout » jamais au-delà de 500 (E4) ; rien n’est replié (fiche 327, inc. 2)', () => {
+    expect(bulkAllowed(false)).toBe(true)
+    expect(bulkAllowed(true)).toBe(false)
   })
 })

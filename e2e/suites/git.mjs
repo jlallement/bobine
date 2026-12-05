@@ -131,10 +131,11 @@ export async function gitSuite(scheme) {
           if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
           await ui.waitFor(`!!${ui.$('git-check-shown')}`)
           await inside(`fenêtre de ${width} px`)
-          // F3 : la branche reste lisible, dans la barre ou en tête de la ligne du compte.
+          // F3 : la branche reste lisible, dans la barre (fiche 327, inc. 2 : la ligne du compte est
+          // partie).
           check(
             await ui.ev(
-              `[document.querySelector('.changes-branch'), document.querySelector('[data-testid=git-sub-branch]')].some((e) => !!e && e.getClientRects().length > 0 && e.innerText.includes('feat'))`
+              `(() => { const e = document.querySelector('.changes-branch'); return !!e && e.getClientRects().length > 0 && e.innerText.includes('feat') })()`
             ),
             `vue Git, fenêtre de ${width} px : la branche lisible`
           )
@@ -156,21 +157,40 @@ export async function gitSuite(scheme) {
           `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
         )
         await ui.drag(back, { x: grip.x, y: back.y })
-        // « Tout cocher » visible (décision du 2026-12-01) : ce qui est affiché, puis « Tout décocher ».
+        // « Tout cocher », la case de l'en-tête (fiche 327, inc. 2) : tout, puis plus rien.
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => r.querySelector('input').checked)`)
         await ui.shot('312-git-tout-coche')
         await ui.click(ui.$('git-check-shown'))
         await ui.waitFor(`${files}.every((r) => !r.querySelector('input').checked)`)
-        // Le chevron déplie le diff ; en tête, le dossier seul (le nom est sur la ligne), le chemin
-        // complet en infobulle (fiche 312, 2b).
-        await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-chevron]')`)
-        await ui.waitFor(
-          `${ui.$('git-diff-path')}?.innerText.trim() === 'src/' && ${ui.$('git-diff-path')}.querySelector('.git-diff-name').title === 'src/app.js'`
+        // Un clic sur la ligne déplie le diff (plus de chevron, fiche 327, inc. 2) : plus de ligne du
+        // chemin dessous ; la ligne ouverte a un fond léger, le cadre du diff collé dessous, au même
+        // bord gauche, et sa case reste alignée sur les autres.
+        await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-dir]')`)
+        await ui.waitFor(`!!${row('src/app.js')}.querySelector('[data-testid=changes-diff] table')`)
+        const opened = await ui.ev(`(() => {
+          const li = ${row('src/app.js')}
+          const r = li.querySelector('.git-row').getBoundingClientRect()
+          const d = li.querySelector('[data-testid=changes-diff]').getBoundingClientRect()
+          return {
+            path: !!li.querySelector('[data-testid=git-diff-path]'),
+            gap: Math.round(d.top - r.bottom),
+            left: Math.round(d.left - r.left),
+            bg: getComputedStyle(li.querySelector('.git-row')).backgroundColor !== getComputedStyle(document.querySelector('.git-list')).backgroundColor,
+            boxes: [...document.querySelectorAll('.git-row .changes-check')].map((b) => Math.round(b.getBoundingClientRect().left))
+          }
+        })()`)
+        check(
+          !opened.path &&
+            opened.gap === 0 &&
+            opened.left === 0 &&
+            opened.bg &&
+            new Set(opened.boxes).size === 1,
+          `fiche 327 : ligne ouverte, fond léger, diff collé sans décalage, cases alignées (${JSON.stringify(opened)})`
         )
         await ui.shot('312-git-diff-deplie')
         await ui.click(`${row('src/app.js')}.querySelector('[data-testid=changes-name]')`)
-        await ui.waitFor(`!${ui.$('git-diff-path')}`)
+        await ui.waitFor(`!${row('src/app.js')}.querySelector('[data-testid=changes-diff]')`)
         // Un diff qui commence par une ligne repliée « ⋯ » : la colonne des numéros garde la largeur
         // du plus grand numéro (revue du build v3 de la fiche 312, 2 : elle prenait la moitié).
         writeFileSync(join(workspace, 'longue.txt'), longue(' changée'))
@@ -178,26 +198,36 @@ export async function gitSuite(scheme) {
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
         await ui.waitFor(`!!${row('longue.txt')}`)
-        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-name]')`)
         await ui.waitFor(`!!${row('longue.txt')}.querySelector('table.diff-table tr.diff-skip')`)
+        // Largeur attendue : les chiffres du plus grand numéro, le signe (2ch, fiche 327, inc. 2) et
+        // 14 px, mesurée dans la police de la gouttière.
         const gutter = await ui.ev(
-          `(() => { const t = ${row('longue.txt')}.querySelector('table.diff-table'); const first = t.querySelector('tbody tr'); const g = t.querySelector('td.diff-gutter-c').getBoundingClientRect(); return { skipFirst: first.classList.contains('diff-skip'), gutter: Math.round(g.width), table: Math.round(t.getBoundingClientRect().width) } })()`
+          `(() => { const t = ${row('longue.txt')}.querySelector('table.diff-table'); const first = t.querySelector('tbody tr'); const g = t.querySelector('td.diff-gutter-c').getBoundingClientRect(); const probe = document.createElement('span'); probe.textContent = '0'.repeat(100); probe.style.position = 'absolute'; t.appendChild(probe); const ch = probe.getBoundingClientRect().width / 100; probe.remove(); const digits = Number(getComputedStyle(t.querySelector('col.diff-col-gutter')).getPropertyValue('--diff-no-digits')) || 3; return { skipFirst: first.classList.contains('diff-skip'), gutter: Math.round(g.width), expected: Math.round((digits + 2) * ch + 14), table: Math.round(t.getBoundingClientRect().width) } })()`
         )
         check(
-          gutter.skipFirst && gutter.gutter <= 40 && gutter.gutter < gutter.table * 0.2,
+          gutter.skipFirst &&
+            Math.abs(gutter.gutter - gutter.expected) <= 1 &&
+            gutter.gutter < gutter.table * 0.2,
           `diff qui commence par « ⋯ » : colonne des numéros à la largeur des numéros (${JSON.stringify(gutter)})`
         )
-        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-chevron]')`)
+        await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-name]')`)
         git('checkout', '--', 'longue.txt')
         await ui.click(
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
         await ui.waitFor(`!${row('longue.txt')}`)
-        // Mode Dossier, puis retour à « État ».
+        // Mode Dossier par le menu « Ranger » (fiche 327, inc. 2), puis retour à « État ».
+        await ui.click(ui.$('git-arrange'))
+        await ui.waitFor(`!!${ui.$('git-mode-folder')}`)
+        await ui.shot('327-ranger-menu')
         await ui.click(ui.$('git-mode-folder'))
         await ui.waitFor(`${ui.$('git-section')}?.dataset.key === 'dir:'`)
         await ui.shot('312-git-mode-dossier')
+        await ui.click(ui.$('git-arrange'))
+        await ui.waitFor(`!!${ui.$('git-mode-state')}`)
         await ui.click(ui.$('git-mode-state'))
+        await ui.waitFor(`${ui.$('git-section')}?.dataset.key === 'state:modified'`)
 
         // Fiche 327 (inc. 1 et sa revue, M3 et M4) : ouverte d'un clic sur l'onglet « Git », la vue
         // donne le clavier à la première ligne, et la ligne courante se voit ; ↓↓ puis Espace coche
@@ -215,6 +245,13 @@ export async function gitSuite(scheme) {
           `document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(${boxes}[0].closest('.git-row')).outlineStyle === 'solid'`
         )
         await ui.shot('327-clavier-ouverture')
+        // ↓ passe au titre « Nouveaux » (fiche 327, inc. 2) : l'anneau est sur le titre et sa case.
+        const newHead = `document.querySelector('[data-key="state:new"] [data-testid=git-section-check]')`
+        await ui.press('ArrowDown')
+        await ui.waitFor(
+          `document.activeElement === ${newHead} && getComputedStyle(${newHead}.closest('.git-section-title')).outlineStyle === 'solid'`
+        )
+        await ui.shot('327-clavier-titre')
         await ui.press('ArrowDown')
         await ui.press('ArrowDown')
         await ui.press(' ')
@@ -226,8 +263,32 @@ export async function gitSuite(scheme) {
         await ui.waitFor(`${boxes}.every((b) => !b.checked)`)
         check(
           true,
-          'fiche 327 : ouverte depuis l’onglet, le clavier sur la première ligne ; ↓↓ Espace coche la troisième'
+          'fiche 327 : ouverte depuis l’onglet, le clavier sur la première ligne ; ↓ le titre, ↓↓ Espace coche la troisième'
         )
+        // Maj+Espace : les fichiers du même état, d'un geste groupé ; pas le modifié, ni clavier.txt,
+        // « apparu depuis » (revue B, 4) ; puis plus rien. Ni la case seule (Espace natif) en plus.
+        const appearedBox = `${row('clavier.txt')}.querySelector('.changes-check')`
+        const appBox = `${row('src/app.js')}.querySelector('.changes-check')`
+        await ui.press(' ', 8)
+        await ui.waitFor(`${appBox}.checked && !${appearedBox}.checked && !${boxes}[0].checked`)
+        await ui.shot('327-maj-espace')
+        await ui.press(' ', 8)
+        await ui.waitFor(`${boxes}.every((b) => !b.checked)`)
+        // Espace sur le titre coche le groupe.
+        await ui.press('ArrowUp')
+        await ui.press('ArrowUp')
+        await ui.waitFor(`document.activeElement === ${newHead}`)
+        await ui.press(' ')
+        await ui.waitFor(`${appBox}.checked && !${appearedBox}.checked && !${boxes}[0].checked`)
+        await ui.press(' ')
+        await ui.waitFor(`${boxes}.every((b) => !b.checked)`)
+        check(
+          true,
+          'fiche 327 : Maj+Espace coche le même état ; Espace sur un titre, son groupe ; jamais un apparu'
+        )
+        // Retour sur une ligne : c'est elle où Tab entrera.
+        await ui.press('ArrowDown')
+        await ui.waitFor(`document.activeElement === ${boxes}[1]`)
         // Troisième revue (majeur 2) : un geste de souris retire le repère clavier ; entrer ensuite
         // dans la liste au Tab met encore l'anneau sur toute la ligne, pas sur la case.
         await ui.ev(
@@ -252,6 +313,10 @@ export async function gitSuite(scheme) {
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
         await ui.waitFor(`${files}.length === 2`)
+
+        // Fiche 327, inc. 2 : la liste de la maquette A, sur 35 fichiers (30 nouveaux, une image, un
+        // binaire, une ligne longue).
+        await listOfMockupA(ui, { workspace, git, longue, files, row })
 
         // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
         await ui.click(checkOf('README.md'))
@@ -310,9 +375,9 @@ export async function gitSuite(scheme) {
         )
         await ui.waitFor(`${files}.length === 2`)
 
-        // Committer les deux (« cocher les N » par section), puis publier la branche.
+        // Committer les deux (la case de chaque section, fiche 327, inc. 2), puis publier la branche.
         await ui.ev(
-          `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
+          `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
         )
         await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
         await ui.click(ui.$('changes-commit-confirm'))
@@ -548,4 +613,184 @@ export async function gitSuite(scheme) {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Une image PNG d'un pixel (en-tête valide) : git la dit binaire. */
+const PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d4948445200000001000000010806000000' +
+    '1f15c4890000000d4944415478da6364f8ffbf1e000502027fdf4d2a0000000049454e44ae426082',
+  'hex'
+)
+
+/**
+ * Fiche 327, inc. 2 (maquette A, scènes 1 à 3) : cases alignées au pixel et titres centrés, titres
+ * collés et opaques au défilement, rien au bout d'une image, « binaire » pour un autre binaire,
+ * chiffres à partir de 400 px, « Ouvrir » et « Finder » au survol, « ↪ » et le signe dans le diff.
+ */
+async function listOfMockupA(ui, { workspace, git, longue, files, row }) {
+  const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+  mkdirSync(join(workspace, 'gen'), { recursive: true })
+  for (let i = 0; i < 30; i++) {
+    writeFileSync(join(workspace, 'gen', `m${String(i).padStart(2, '0')}.txt`), `ligne ${i}\n`)
+  }
+  writeFileSync(join(workspace, 'logo.png'), PNG)
+  writeFileSync(join(workspace, 'outil.wasm'), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 1]))
+  writeFileSync(join(workspace, 'longue.txt'), longue(` ${'appel.suivant(valeur), '.repeat(9)}`))
+  await ui.click(refresh)
+  await ui.waitFor(`${files}.length === 35`)
+  await ui.ev(`document.querySelector('[data-testid=changes-tab]').scrollTop = 0, true`)
+
+  // Alignement (scène 1) : la case maîtresse, celles des titres et des lignes sur le même axe ; case
+  // et libellé centrés sur la même ligne ; 30 px partout. Écart mesuré : 0 px.
+  const aligned = await ui.ev(`(() => {
+    const mid = (r) => r.left + r.width / 2
+    const midY = (r) => r.top + r.height / 2
+    const boxes = [...document.querySelectorAll('.git-check-all .changes-check, .git-section-title .changes-check, .git-row .changes-check')]
+    const xs = boxes.map((b) => mid(b.getBoundingClientRect()))
+    const labels = [...document.querySelectorAll('.git-check-all, .git-section-title')].filter((l) => l.querySelector('input')).map((l) => {
+      const box = l.querySelector('input').getBoundingClientRect()
+      const text = l.querySelector('span').getBoundingClientRect()
+      return Math.abs(midY(box) - midY(text))
+    })
+    const heights = [document.querySelector('.git-toolbar'), ...document.querySelectorAll('.git-section-head, .git-row')].map((e) => Math.round(e.getBoundingClientRect().height))
+    return { x: Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10, y: Math.round(Math.max(...labels) * 10) / 10, heights: [...new Set(heights)] }
+  })()`)
+  check(
+    aligned.x === 0 && aligned.y <= 0.5 && aligned.heights.join() === '30',
+    `fiche 327 : cases alignées (écart ${aligned.x} px), case et libellé centrés (écart ${aligned.y} px), 30 px partout (${aligned.heights})`
+  )
+  await ui.shot('327-liste-scene-1')
+
+  // Le bout de ligne : rien pour une image, « binaire » pour un autre binaire, sinon la barre.
+  const ends = await ui.ev(`(() => {
+    const end = (p) => { const r = ${files}.find((f) => f.dataset.path === p); return { bar: !!r.querySelector('.git-bar'), num: !!r.querySelector('[data-testid=git-num]'), bin: r.querySelector('[data-testid=git-binary]')?.innerText ?? '' } }
+    return { png: end('logo.png'), wasm: end('outil.wasm'), txt: end('gen/m00.txt') }
+  })()`)
+  check(
+    !ends.png.bar &&
+      !ends.png.num &&
+      ends.png.bin === '' &&
+      !ends.wasm.bar &&
+      ends.wasm.bin === L('changes.binaryBadge') &&
+      ends.txt.bar &&
+      ends.txt.num,
+    `fiche 327 : rien au bout d'une image, « binaire » pour un autre binaire, la barre ailleurs (${JSON.stringify(ends)})`
+  )
+
+  // Les chiffres : seulement à partir de 400 px de panneau ; plus étroit, dans l'infobulle.
+  const numShown = `getComputedStyle(${row('gen/m00.txt')}.querySelector('[data-testid=git-num]')).display !== 'none'`
+  const viewWidth = `document.querySelector('.git-view').getBoundingClientRect().width`
+  check(
+    (await ui.ev(`${viewWidth} >= 400`)) === (await ui.ev(numShown)) &&
+      (await ui.ev(`${row('gen/m00.txt')}.querySelector('.git-row').title.endsWith('+1 −0')`)),
+    `fiche 327 : chiffres sur la ligne selon la largeur (${await ui.ev(viewWidth)} px), toujours dans l'infobulle`
+  )
+  const grip = await ui.ev(
+    `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
+  )
+  const width = await ui.ev(`${ui.$('side-panel')}.getBoundingClientRect().width`)
+  await ui.drag(grip, { x: grip.x - (500 - width), y: grip.y })
+  await ui.waitFor(`${viewWidth} >= 400 && ${numShown}`)
+  await ui.shot('327-liste-480')
+  await ui.drag({ x: grip.x - (500 - width), y: grip.y }, grip)
+  // Le glisser laisse une sélection de texte : retirée avant les captures.
+  await ui.ev(`getSelection().removeAllRanges(), true`)
+  await ui.waitFor(`${viewWidth} < 400 || ${numShown}`)
+
+  // « Ouvrir » et « Finder » au bout de la ligne, au survol seulement.
+  const actions = (p) =>
+    `getComputedStyle(${row(p)}.querySelector('[data-testid=git-row-actions]')).opacity`
+  const over = await ui.ev(
+    `(() => { const r = ${row('gen/m01.txt')}.querySelector('.git-row').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`
+  )
+  await ui.hover(over)
+  await ui.waitFor(`${actions('gen/m01.txt')} === '1' && ${actions('gen/m02.txt')} === '0'`)
+  // Les chiffres de la ligne survolée partent avec la barre (jamais « +N » seul) ; ailleurs, inchangés.
+  check(
+    await ui.ev(
+      `getComputedStyle(${row('gen/m01.txt')}.querySelector('[data-testid=git-num]')).visibility === 'hidden' && getComputedStyle(${row('gen/m02.txt')}.querySelector('[data-testid=git-num]')).visibility === 'visible'`
+    ),
+    'fiche 327 : au survol, les chiffres de la ligne cachés avec la barre'
+  )
+  await ui.shot('327-survol-ouvrir')
+  check(true, 'fiche 327 : « Ouvrir » et « Finder » au bout de la ligne survolée, pas ailleurs')
+
+  // Titres collés (scène 3) : défilé jusqu'au milieu des nouveaux, le titre « Nouveaux » est collé
+  // sous la barre, opaque sur toute sa largeur, avec son filet.
+  await ui.ev(`${row('gen/m15.txt')}.scrollIntoView({ block: 'start' }), true`)
+  // L'état « collé » (`scroll-state`) se met à jour à une image suivante du défilement : attendu, pas
+  // supposé (sans cette attente, la mesure dépendait du moment, rouge en sombre sous charge).
+  await ui.waitFor(
+    `getComputedStyle(document.querySelector('[data-key="state:new"] .git-section-title'), '::after').borderBottomStyle === 'solid'`,
+    5000
+  )
+  const stuck = await ui.ev(`(() => {
+    const head = document.querySelector('[data-key="state:new"] .git-section-head')
+    const r = head.getBoundingClientRect()
+    const bar = document.querySelector('.changes-bar').getBoundingClientRect()
+    const y = r.top + r.height / 2
+    const tab = document.querySelector('[data-testid=changes-tab]')
+    // Sur toute la largeur, aucune ligne de fichier n'est au premier plan sous le titre (au bord
+    // droit, la barre de défilement de l'onglet peut l'être : ce n'est pas une ligne).
+    const right = Math.min(r.right, tab.getBoundingClientRect().left + tab.clientWidth) - 2
+    const hits = [r.left + 2, r.left + r.width / 2, right].map((x) => document.elementFromPoint(x, y))
+    const covered = hits.every((e) => !!e && !e.closest('.git-file')) && head.contains(hits[1])
+    const missed = hits.filter((e) => !head.contains(e)).map((e) => e?.className || e?.tagName)
+    const tools = document.querySelector('.git-toolbar').getBoundingClientRect()
+    const after = getComputedStyle(head.querySelector('.git-section-title'), '::after')
+    // La poignée du panneau reste au-dessus des rangées collées, à leur hauteur.
+    const grip = document.querySelector('.side-panel-resize').getBoundingClientRect()
+    const handle = [tools.top + 15, y].every((at) => document.elementFromPoint(grip.left + grip.width / 2, at)?.classList.contains('side-panel-resize'))
+    // Le pupitre, collé en bas, reste au-dessus de tout titre collé ou qui défile.
+    const dock = document.querySelector('[data-testid=changes-tab] .git-dock')?.getBoundingClientRect()
+    const dockOnTop = !dock || [dock.top + 4, dock.top + dock.height / 2].every((at) => document.elementFromPoint(dock.left + dock.width / 2, at)?.closest('.git-dock'))
+    return { handle, dockOnTop, tools: Math.round(tools.top - bar.bottom), top: Math.round(r.top - tools.bottom), covered, missed, line: after.borderBottomStyle, bg: getComputedStyle(head).backgroundColor }
+  })()`)
+  check(
+    stuck.handle &&
+      stuck.dockOnTop &&
+      stuck.tools === 0 &&
+      stuck.top === 0 &&
+      stuck.covered &&
+      stuck.line === 'solid' &&
+      !/rgba\(.*, 0\)/.test(stuck.bg),
+    `fiche 327 : « Tout cocher » collé sous la barre, le titre collé dessous, opaque, avec son filet (${JSON.stringify(stuck)})`
+  )
+  await ui.shot('327-titres-colles')
+  await ui.ev(`document.querySelector('[data-testid=changes-tab]').scrollTop = 0, true`)
+
+  // Le diff (scène 2) : une ligne coupée a « ↪ » et son signe devant chaque ligne de suite.
+  await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-name]')`)
+  await ui.waitFor(`!!${row('longue.txt')}.querySelector('.diff-wrap')`)
+  const wraps = await ui.ev(`(() => {
+    const t = ${row('longue.txt')}.querySelector('table.diff-table')
+    const add = t.querySelector('tr.diff-add')
+    return {
+      sign: add.querySelector('[data-testid=diff-sign]').textContent,
+      wraps: [...add.querySelectorAll('.diff-wrap')].map((w) => w.textContent),
+      lines: Math.round(add.querySelector('td.diff-code').getBoundingClientRect().height / 19),
+      del: t.querySelector('tr.diff-del [data-testid=diff-sign]').textContent
+    }
+  })()`)
+  check(
+    wraps.sign === '+' &&
+      wraps.del === '−' &&
+      wraps.wraps.length === wraps.lines - 1 &&
+      wraps.wraps.length > 0 &&
+      wraps.wraps.every((w) => w === '↪+'),
+    `fiche 327 : « ↪ » et le signe sur chaque ligne de suite (${JSON.stringify(wraps)})`
+  )
+  await ui.ev(
+    `${row('longue.txt')}.querySelector('table.diff-table').scrollIntoView({ block: 'center' }), true`
+  )
+  await ui.shot('327-diff-suite')
+  await ui.click(`${row('longue.txt')}.querySelector('[data-testid=changes-name]')`)
+  await ui.waitFor(`!${row('longue.txt')}.querySelector('[data-testid=changes-diff]')`)
+
+  rmSync(join(workspace, 'gen'), { recursive: true })
+  rmSync(join(workspace, 'logo.png'))
+  rmSync(join(workspace, 'outil.wasm'))
+  git('checkout', '--', 'longue.txt')
+  await ui.click(refresh)
+  await ui.waitFor(`${files}.length === 2`)
 }

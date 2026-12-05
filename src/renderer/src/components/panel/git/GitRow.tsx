@@ -1,20 +1,15 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  FolderOpen,
-  Maximize2,
-  SquareArrowUpRightExit,
-  TriangleAlert
-} from 'lucide-react'
-import { memo, useEffect, useId, useMemo, useRef } from 'react'
+import { FolderOpen, Maximize2, SquareArrowUpRightExit, TriangleAlert } from 'lucide-react'
+import { memo, useId, useMemo, useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import type { DiffNote } from '@shared/diff-notes'
+import { imageType } from '@shared/files'
 import { dirOf, nameOf, sizeBar, stateOf } from '@shared/git-sections'
 import { countText } from '@shared/i18n/format'
 import { displayKeys } from '@shared/shortcuts'
 import { looksSecret } from '@shared/worktree-cycle'
 import { Tip } from '../../common/Menus'
+import { FileIcon } from '../../files/file-icons'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
 import { GitDiff } from '../ChangesList'
 import { MiddleCut } from './MiddleCut'
@@ -120,17 +115,25 @@ function RowView({
   actions
 }: RowProps) {
   const { t } = useTranslation()
-  const chevron = useRef<HTMLButtonElement>(null)
-  const counts = useWholeCounts(expanded)
+  const nameButton = useRef<HTMLButtonElement>(null)
   const bigDiff = useMemo(() => isBigDiff(file, diff), [file, diff])
   const name = nameOf(file.path)
   const dir = dirOf(file.path)
   const shown = file.from ? `${file.from} → ${file.path}` : file.path
-  const bar = sizeBar(file.added, file.removed)
   const numbers =
     file.added === null
       ? t('changes.binaryBadge')
       : `+${countText(file.added)} −${countText(file.removed ?? 0)}`
+  // Au bout de la ligne (fiche 327, inc. 2) : rien pour une image, « binaire » pour un autre binaire,
+  // sinon la barre de taille, et les chiffres si la place le permet (requête de conteneur).
+  const tail = imageType(name) ? 'none' : file.added === null ? 'binary' : 'bar'
+  // Les chiffres dans l'infobulle de la ligne : ils ne tiennent pas sur la ligne sous 400 px.
+  const rowTitle = tail === 'bar' ? `${shown} · ${numbers}` : shown
+  // Un clic sur la ligne ouvre ou ferme le diff (pas de chevron) ; la case et les boutons gardent le leur.
+  const onRowClick = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('input, button, [role="checkbox"]')) return
+    actions.toggle(file.path)
+  }
   // Renommé : l'ancien nom ; déplacé d'un dossier à l'autre sous le même nom, l'ancien dossier
   // (revue de l'inc. 1, mineurs 1 et 2) — dans les deux modes.
   const from = file.from ? fromText(file.from, name, t('changes.git.root')) : undefined
@@ -140,11 +143,7 @@ function RowView({
   // Nom complet de la case, qui a le clavier (revue C, 3) : le fichier, son état, sa taille, ses
   // repères, et si son diff est déplié.
   // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
-  const rove = (e: { currentTarget: HTMLElement }) => {
-    const boxes =
-      e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ?? []
-    boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
-  }
+  const rove = roveFocus
   const label = t('changes.git.rowLabel', {
     path: shown,
     state: t(`changes.badge.${file.status}`),
@@ -165,7 +164,8 @@ function RowView({
       data-path={file.path}
       data-checked={on || undefined}
     >
-      <div className="git-row" data-path={file.path}>
+      {/* Le clic sur toute la ligne est un raccourci du nom ; le clavier passe par la case (→ ←). */}
+      <div className="git-row" data-path={file.path} title={rowTitle} onClick={onRowClick}>
         {file.conflict ? (
           // En conflit : pas de case, il ne se committe pas (fiche 327, inc. 1). Le ⚠ garde la
           // place de la case et le clavier (↑↓ → ← passent dessus) ; Entrée ouvre le fichier dans
@@ -190,28 +190,15 @@ function RowView({
             data-testid="changes-check"
           />
         )}
-        {file.conflict ? (
-          // Pas de chevron sur un conflit (maquette) : sa place reste, les noms restent alignés.
-          <span className="git-chevron" aria-hidden />
-        ) : (
-          <button
-            ref={chevron}
-            type="button"
-            className="git-chevron"
-            tabIndex={-1}
-            aria-expanded={expanded}
-            aria-label={t('changes.git.showDiff', { path: file.path })}
-            onClick={() => actions.toggle(file.path)}
-            data-testid="changes-chevron"
-          >
-            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          </button>
-        )}
+        <span className={`git-icon ${stateOf(file)}`} aria-hidden data-testid="git-file-icon">
+          <FileIcon name={name} size={14} />
+        </span>
         <button
           type="button"
+          ref={nameButton}
           className="git-name"
           tabIndex={-1}
-          title={shown}
+          aria-expanded={expanded}
           // Nom d'un seul tenant pour le lecteur d'écran : le coupé au milieu est fait de deux boîtes.
           aria-label={name}
           onClick={() => actions.toggle(file.path)}
@@ -243,21 +230,6 @@ function RowView({
             {t(`changes.git.word.${word}`)}
           </span>
         )}
-        {/* Ligne en conflit comme la maquette : ni pastille, ni chiffres, ni barre (mineur 4). */}
-        {file.conflict && openable && (
-          <Tip label={t('changes.openLabel', { path: file.path })}>
-            <button
-              type="button"
-              className="icon-button small"
-              tabIndex={-1}
-              aria-label={t('changes.openLabel', { path: file.path })}
-              onClick={() => actions.act('open', file.path)}
-              data-testid="git-conflict-open"
-            >
-              <SquareArrowUpRightExit size={13} />
-            </button>
-          </Tip>
-        )}
         {marked && (
           <span
             className="git-pill secret"
@@ -285,21 +257,9 @@ function RowView({
             {t('changes.git.appeared')}
           </span>
         )}
-        {!file.conflict && (
-          <span className="git-num" title={numbers} ref={counts} data-testid="git-num">
-            {file.added === null ? (
-              <span className="muted">{numbers}</span>
-            ) : (
-              <>
-                <span className="diff-added">+{countText(file.added)}</span>{' '}
-                <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
-              </>
-            )}
-          </span>
-        )}
         {expanded && bigDiff && (
           // Gros diff à la largeur d'ouverture (2b, revue UX 1) : agrandir le panneau d'un geste ;
-          // l'icône disparaît au-delà de 400 px, le focus revient au chevron (revue UX, 9).
+          // l'icône disparaît au-delà de 400 px, le focus revient au nom (revue UX, 9).
           <Tip label={t('changes.git.expand', { keys: displayKeys('⇧⌘J') })}>
             <button
               type="button"
@@ -307,7 +267,7 @@ function RowView({
               aria-label={t('changes.git.expand', { keys: displayKeys('⇧⌘J') })}
               onClick={() => {
                 runMenuCommand('maximize-panel')
-                requestAnimationFrame(() => chevron.current?.focus())
+                requestAnimationFrame(() => nameButton.current?.focus())
               }}
               data-testid="git-expand"
             >
@@ -315,55 +275,17 @@ function RowView({
             </button>
           </Tip>
         )}
-        {!file.conflict && (
-          <span className="git-bar" title={numbers} aria-hidden>
-            {Array.from({ length: 5 }, (_, i) => (
-              <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
-            ))}
-          </span>
-        )}
+        <RowEnd
+          file={file}
+          tail={tail}
+          numbers={numbers}
+          openable={openable}
+          expanded={expanded}
+          actions={actions}
+        />
       </div>
       {expanded && (
         <div className="changes-diff git-diff" data-testid="changes-diff">
-          <div className="git-diff-path" data-testid="git-diff-path">
-            {/* Le chemin entier ; nom et compteurs sont sur la ligne collée au-dessus (2b). */}
-            {/* Une ligne, coupée au milieu (2b, « le minimum de texte ») ; entier en infobulle. */}
-            {/* Renommé : l'ancien nom reste lisible devant le chemin coupé. */}
-            {/* Le dossier seul, le nom est sur la ligne collée (revue UX du build, 2) ; rien à la
-                racine ; un renommé garde « ancien nom → ». Le chemin entier en infobulle. */}
-            <span className="git-diff-name" title={shown}>
-              {file.from && <span className="git-diff-from">{nameOf(file.from)} → </span>}
-              {dir && (
-                <span className="git-diff-tail">
-                  <bdi>{dir}</bdi>
-                </span>
-              )}
-            </span>
-            {/* « Ouvrir » et « Finder » en tête du diff (revue C, 5) : la ligne ne cache rien. */}
-            {openable && (
-              <span className="git-diff-actions">
-                <Tip label={t('changes.open')}>
-                  <button
-                    className="icon-button small"
-                    aria-label={t('changes.openLabel', { path: file.path })}
-                    onClick={() => actions.act('open', file.path)}
-                    data-testid="changes-open"
-                  >
-                    <SquareArrowUpRightExit size={13} />
-                  </button>
-                </Tip>
-                <Tip label={t('changes.reveal')}>
-                  <button
-                    className="icon-button small"
-                    aria-label={t('changes.revealLabel', { path: file.path })}
-                    onClick={() => actions.act('reveal', file.path)}
-                  >
-                    <FolderOpen size={13} />
-                  </button>
-                </Tip>
-              </span>
-            )}
-          </div>
           <RowDiff
             path={file.path}
             diff={diff}
@@ -385,28 +307,104 @@ function RowView({
 }
 
 /**
- * Les compteurs d'une ligne dépliée rétrécissent devant le nom (revue UX, 1) : s'ils ne tiennent
- * pas tous les deux, ils sont cachés ensemble (`data-cut`), jamais coupés ni montrés à moitié.
+ * Une seule case de la liste dans l'ordre de tabulation : celle qui a le clavier, qu'elle soit sur une
+ * ligne ou sur un titre de groupe (fiche 327, inc. 2).
  */
-function useWholeCounts(active: boolean) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const box = ref.current
-    if (!active || !box) return
-    // Les deux compteurs ou aucun (revue UX du build, 1) : « +800 » seul passerait pour un ajout pur.
-    const fit = () => {
-      box.removeAttribute('data-cut')
-      const right = box.getBoundingClientRect().right
-      const over = [...box.children].some((c) => c.getBoundingClientRect().right > right + 0.5)
-      if (over) box.setAttribute('data-cut', '')
-    }
-    fit()
-    if (typeof ResizeObserver === 'undefined') return // jsdom
-    const observer = new ResizeObserver(fit)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [active])
-  return ref
+export function roveFocus(e: { currentTarget: HTMLElement }) {
+  const boxes = e.currentTarget.closest('.git-list')?.querySelectorAll('.changes-check') ?? []
+  boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
+}
+
+/**
+ * Le bout d'une ligne (fiche 327, inc. 2) : rien pour une image, « binaire » pour un autre binaire,
+ * sinon les chiffres et la barre de taille ; « Ouvrir » d'un conflit ; « Ouvrir » et « Finder » au
+ * survol ou au focus.
+ */
+function RowEnd({
+  file,
+  tail,
+  numbers,
+  openable,
+  expanded,
+  actions
+}: {
+  file: GitFileChange
+  tail: 'none' | 'binary' | 'bar'
+  numbers: string
+  openable: boolean
+  expanded: boolean
+  actions: RowActions
+}) {
+  const { t } = useTranslation()
+  const bar = sizeBar(file.added, file.removed)
+  return (
+    <>
+      {!file.conflict && tail === 'binary' && (
+        <span className="git-binary" data-testid="git-binary">
+          {numbers}
+        </span>
+      )}
+      {!file.conflict && tail === 'bar' && (
+        <>
+          <span className="git-num" data-testid="git-num">
+            <span className="diff-added">+{countText(file.added ?? 0)}</span>{' '}
+            <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+          </span>
+          <span className="git-bar" aria-hidden>
+            {Array.from({ length: 5 }, (_, i) => (
+              <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
+            ))}
+          </span>
+        </>
+      )}
+      {/* Ligne en conflit comme la maquette : ni pastille, ni chiffres, ni barre (mineur 4). */}
+      {file.conflict && openable && (
+        <Tip label={t('changes.openLabel', { path: file.path })}>
+          <button
+            type="button"
+            className="icon-button small"
+            tabIndex={-1}
+            aria-label={t('changes.openLabel', { path: file.path })}
+            onClick={() => actions.act('open', file.path)}
+            data-testid="git-conflict-open"
+          >
+            <SquareArrowUpRightExit size={13} />
+          </button>
+        </Tip>
+      )}
+      {/* « Ouvrir » et « Finder » au bout de la ligne, au survol ou au focus (fiche 327, inc. 2) :
+        plus de ligne du chemin sous la ligne ouverte. Dans l'ordre de tabulation seulement quand
+        le diff est déplié, pour ne pas ajouter deux arrêts par ligne. */}
+      {!file.conflict && openable && (
+        <span className="git-row-actions" data-testid="git-row-actions">
+          <Tip label={t('changes.open')}>
+            <button
+              type="button"
+              className="icon-button small"
+              tabIndex={expanded ? 0 : -1}
+              aria-label={t('changes.openLabel', { path: file.path })}
+              onClick={() => actions.act('open', file.path)}
+              data-testid="changes-open"
+            >
+              <SquareArrowUpRightExit size={13} />
+            </button>
+          </Tip>
+          <Tip label={t('changes.reveal')}>
+            <button
+              type="button"
+              className="icon-button small"
+              tabIndex={expanded ? 0 : -1}
+              aria-label={t('changes.revealLabel', { path: file.path })}
+              onClick={() => actions.act('reveal', file.path)}
+              data-testid="changes-reveal"
+            >
+              <FolderOpen size={13} />
+            </button>
+          </Tip>
+        </span>
+      )}
+    </>
+  )
 }
 
 /** Caractères gardés en fin de nom (l'extension et ce qui la précède). */

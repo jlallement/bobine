@@ -127,8 +127,8 @@ async function withMergeCard(scheme) {
         // La mère a travaillé dans le dossier principal, sans committer.
         work()
         await openGitView(ui)
-        // Fiche 312 : rien de coché d'office ; « cocher les N » de chaque section, le pupitre.
-        const quick = `[...document.querySelectorAll('[data-testid=git-section-quick]')]`
+        // Fiche 312 : rien de coché d'office ; la case de chaque section (fiche 327, inc. 2), le pupitre.
+        const quick = `[...document.querySelectorAll('[data-testid=git-section-check]')]`
         await ui.waitFor(
           `document.querySelectorAll('[data-testid=changes-file]').length === 2`,
           15000

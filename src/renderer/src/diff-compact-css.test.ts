@@ -68,8 +68,15 @@ describe('mise en page compacte (revue UX, 2, 5, 6, 9)', () => {
     // Une ligne « ⋯ » en tête (colspan) partageait la table en deux (revue du build v3, 2) ; la
     // largeur mesurée est vérifiée par l'e2e `git`.
     expect(body('.diff-table.compact col.diff-col-gutter')).toContain(
-      'width: calc(var(--diff-no-digits, 3) * 1ch + 14px)'
+      'width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch)'
     )
+  })
+
+  it('ligne coupée (fiche 327, inc. 2) : « ↪ » et le signe, discrets, hors de la sélection', () => {
+    expect(body('.diff-table.compact .diff-wrap')).toContain('color: var(--muted)')
+    expect(body('.diff-table.compact .diff-wrap')).toContain('display: block')
+    // La gouttière ne se sélectionne pas : ni « ↪ » ni signe dans le texte copié.
+    expect(body('.diff-table.compact td.diff-gutter-c')).toContain('user-select: none')
   })
 
   it('lignes repliées : retrait suspendu, tabulation de 4', () => {

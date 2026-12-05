@@ -12,20 +12,22 @@ export interface GitListed {
   conflict?: boolean | undefined
 }
 
-/** Les sections du mode État, dans cet ordre (« En conflit » seulement s'il y en a). */
-export type GitState = 'conflict' | 'modified' | 'new' | 'deleted'
-export const GIT_STATES: readonly GitState[] = ['conflict', 'modified', 'new', 'deleted']
+/**
+ * Les sections du mode État, dans cet ordre ; une section vide n'est pas rendue. « Renommés » est à
+ * part (fiche 327, inc. 2, maquette A).
+ */
+export type GitState = 'conflict' | 'modified' | 'renamed' | 'new' | 'deleted'
+export const GIT_STATES: readonly GitState[] = ['conflict', 'modified', 'renamed', 'new', 'deleted']
 
-/** Une section repliée d'office au-delà de ce nombre de lignes. */
-export const FOLD_FROM = 20
 /** La vue ne liste pas plus de fichiers (`MAX_FILES` du main) : au-delà, plus aucun « tout » (E4). */
 export const MAX_LISTED = 500
 
-/** Section d'un fichier : un renommé est un modifié, un non suivi un nouveau. */
+/** Section d'un fichier : un non suivi est un nouveau ; un conflit passe avant tout. */
 export function stateOf(file: Pick<GitListed, 'status' | 'conflict'>): GitState {
   if (file.conflict) return 'conflict'
   if (file.status === 'added' || file.status === 'untracked') return 'new'
   if (file.status === 'deleted') return 'deleted'
+  if (file.status === 'renamed') return 'renamed'
   return 'modified'
 }
 
@@ -51,7 +53,7 @@ export function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
-/** Mode État : Modifiés, Nouveaux, Supprimés ; une section vide n'est pas rendue. */
+/** Mode État : En conflit, Modifiés, Renommés, Nouveaux, Supprimés ; une section vide n'est pas rendue. */
 export function sectionsByState<F extends GitListed>(files: readonly F[]): GitSection<F>[] {
   return GIT_STATES.map((state) => ({
     key: `state:${state}`,
@@ -138,10 +140,6 @@ export function appeared(files: readonly GitListed[], seen: ReadonlySet<string>)
   return new Set(files.filter((f) => !seen.has(f.path)).map((f) => f.path))
 }
 
-/** Une section se replie d'office au-delà de `FOLD_FROM` lignes. */
-export const foldedByDefault = (section: GitSection<GitListed>): boolean =>
-  section.files.length > FOLD_FROM
-
 /**
  * Les cases cochées qui existent encore : un fichier parti (commité ailleurs) n'y reste pas. Un
  * fichier en conflit non plus : il ne se committe pas, aucun geste ne le coche (fiche 327, inc. 1).
@@ -179,7 +177,7 @@ export function sectionCheck(
 }
 
 /**
- * Cocher toute une section (case, « cocher les N ») : seulement dépliée, et jamais au-delà de la
- * limite de la liste (D3, E4) — rien ne part sans avoir été vu.
+ * Cocher toute une section (sa case) : jamais au-delà de la limite de la liste (E4) — rien ne part
+ * sans avoir été vu. Rien n'est jamais replié (fiche 327, inc. 2) : tout ce qui est listé est affiché.
  */
-export const bulkAllowed = (folded: boolean, truncated: boolean): boolean => !folded && !truncated
+export const bulkAllowed = (truncated: boolean): boolean => !truncated

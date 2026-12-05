@@ -174,18 +174,21 @@ export async function parcoursMatineeSuite(scheme) {
               `${boxes}.length > 1 && document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard')`,
               15000
             )
+            // ↓ suit l'ordre de la liste, titres de groupe compris (fiche 327, inc. 2).
+            const stops = `[...document.querySelectorAll('.git-list .changes-check:not(:disabled)')]`
+            const next = `${stops}[${stops}.indexOf(${boxes}[0]) + 1]`
             await ui.press('ArrowDown')
-            await ui.waitFor(`document.activeElement === ${boxes}[1]`)
+            await ui.waitFor(`!!${next} && document.activeElement === ${next}`)
             check(
               await ui.ev(`${boxes}.every((b) => !b.checked)`),
               'Modifications au clavier dès l’ouverture : ↓ parcourt, rien de coché'
             )
-            // Fiche 312 : rien de coché d'office ; « cocher les N » de chaque section, puis le pupitre.
-            await ui.waitFor(`!!${ui.$('git-section-quick')}`, 15000)
+            // Fiche 312 : rien de coché d'office ; « Tout cocher », la case de l'en-tête (fiche 327,
+            // inc. 2), d'un vrai clic, puis le pupitre.
+            await ui.waitFor(`!!${ui.$('git-check-shown')}`, 15000)
             const said = await userCount(ui)
-            await ui.ev(
-              `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
-            )
+            await ui.click(ui.$('git-check-shown'))
+            await ui.waitFor(`${ui.$('git-check-shown')}.checked`)
             await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 20000)
             const message = await ui.ev(`${ui.$('changes-commit-message')}.value`)
             await ui.click(ui.$('changes-commit-confirm'))

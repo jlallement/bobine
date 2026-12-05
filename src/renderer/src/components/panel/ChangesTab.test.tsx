@@ -57,7 +57,7 @@ describe('vue Git de l’onglet Modifications : diff déplié et dépôt relu (0
         />
       </Tooltip.Provider>
     )
-    const toggle = await waitFor(() => screen.getByTitle('gros.txt'))
+    const toggle = await waitFor(() => screen.getByRole('button', { name: 'gros.txt' }))
     fireEvent.click(toggle)
     await waitFor(() => expect(gitFile).toHaveBeenCalledTimes(1))
     expect(screen.getByTestId('changes-diff').textContent).toContain('Chargement…')
@@ -167,10 +167,10 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
       </Tooltip.Provider>
     )
     const { rerender, unmount } = render(tab([]))
-    await waitFor(() => expect(screen.getByTitle('gros.txt')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'gros.txt' })).toBeTruthy())
     rerender(tab([]))
     // Un rendu de l'onglet né d'un changement d'état (diff déplié) : même abonnement.
-    fireEvent.click(screen.getByTitle('gros.txt'))
+    fireEvent.click(screen.getByRole('button', { name: 'gros.txt' }))
     await waitFor(() => expect(screen.getByTestId('changes-diff').textContent).toContain('après'))
     rerender(tab([]))
     expect(subscribed).toHaveBeenCalledTimes(1)
@@ -242,7 +242,7 @@ describe('remarques du Code reviewer (fiche 265)', () => {
     gitFile.mockClear()
     // Remonté (autre conversation, puis retour) avec la même demande : rien de rouvert.
     render(tab())
-    await waitFor(() => expect(screen.getByTitle('gros.txt')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'gros.txt' })).toBeTruthy())
     expect(gitFile).not.toHaveBeenCalled()
   })
 

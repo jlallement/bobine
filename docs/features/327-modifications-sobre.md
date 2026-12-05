@@ -40,28 +40,28 @@ Bloquants et clavier, en premier :
   - La ligne courante a un fond et un anneau gris.
 
 La liste :
-- [ ] **Titres de groupe** en casse normale (En conflit, Modifiés, Renommés, Nouveaux, Supprimés),
+- [x] **Titres de groupe** en casse normale (En conflit, Modifiés, Renommés, Nouveaux, Supprimés),
       avec leur compte. Ils restent collés en haut au défilement, opaques sur toute la largeur, avec
       un filet et une ombre ; aucune ligne coupée ne reste lisible dessous. Rien n'est jamais replié
       d'office : la règle des 20 fichiers (`FOLD_FROM`) disparaît.
-- [ ] **Case de groupe** : elle coche tout le groupe, et elle est partielle s'il ne l'est qu'en
+- [x] **Case de groupe** : elle coche tout le groupe, et elle est partielle s'il ne l'est qu'en
       partie, comme la case maîtresse (`aria-checked="mixed"`).
   - Au clavier, Espace sur le titre ; Maj+Espace sur une ligne coche tous les fichiers du même état.
   - Les liens « cocher les N » et « cocher le fichier » disparaissent.
-- [ ] **Ligne** : case, puis icône de type (`FileIcon` de l'onglet Fichiers, sans nouvelle
+- [x] **Ligne** : case, puis icône de type (`FileIcon` de l'onglet Fichiers, sans nouvelle
       dépendance), nom, dossier en sourdine (retiré s'il ne tient pas, sans « … » orphelin), puis
       les 5 cases vertes et rouges de la barre de taille.
   - Une seule graisse pour les noms.
   - Pas de chevron : un clic sur la ligne ouvre le diff.
-- [ ] **Chiffres** « +6 −6 » à côté des cases quand le panneau fait au moins 400 px ; plus étroit,
+- [x] **Chiffres** « +6 −6 » à côté des cases quand le panneau fait au moins 400 px ; plus étroit,
       dans l'infobulle de la ligne.
   - Une image (png, jpg, gif, svg, webp…) n'a rien au bout de sa ligne.
   - Un autre fichier binaire affiche « binaire ».
-- [ ] **Ligne ouverte** : un fond très léger, continu avec le cadre du diff collé dessous, sans
+- [x] **Ligne ouverte** : un fond très léger, continu avec le cadre du diff collé dessous, sans
       aucun décalage. Les cases restent alignées au pixel sur toutes les lignes.
   - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol ou au focus, au lieu de la
     ligne du chemin sous la ligne ouverte.
-- [ ] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
+- [x] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
       décoche tout), et menu « Ranger » (par état ou par dossier, icône `ListTree`).
   - Les totaux +N −N quittent l'en-tête (les barres par fichier suffisent) ; ils restent dans
     l'infobulle de la case maîtresse : « 66 lignes ajoutées, 57 supprimées » (décision du
@@ -99,7 +99,7 @@ Le pupitre (message du commit) :
       dans la maquette : 4,81 et 6,08).
 
 Le diff :
-- [ ] **Suite d'une ligne coupée** : un « ↪ » discret (`--muted`) dans la gouttière, devant chaque
+- [x] **Suite d'une ligne coupée** : un « ↪ » discret (`--muted`) dans la gouttière, devant chaque
       ligne de suite, en plus du retrait aligné et de la coupure après la ponctuation (décision de
       Jérôme, 2026-12-05). Pas dans le texte copié.
 
@@ -460,3 +460,53 @@ l'app.
       16 sur 16 en clair et en sombre, sous le verrou ; contre-épreuve : sans le sélecteur
       `:focus-visible`, l'e2e `git` échoue à l'étape Tab ;
     - captures `327-inc1/revue-c/` regardées en regard de la scène 1 de la maquette.
+- 2026-12-05, **incrément 2** (la liste, maquette A) :
+  - **Titres de groupe** : casse normale, avec leur compte et leur case (partielle : `indeterminate`
+    et `aria-checked="mixed"`). Le titre est l'étiquette de sa case : un clic dessus coche le groupe.
+    Collés en haut, opaques, avec un filet et une ombre une fois collés (`scroll-state(stuck)`).
+    « Renommés » est un groupe à part (`GitState` `renamed`), comme la maquette.
+  - **Rien n'est replié** : `FOLD_FROM`, `foldedByDefault` et tout le repli disparaissent, chevrons
+    compris. Écart au plan : la maquette n'a de chevron sur aucun titre, donc le repli au choix part
+    aussi (il ne reste aucun geste pour replier).
+  - **Clavier** : ↑↓ passent par les cases des titres (une case grisée est sautée), qui suivent le
+    roving ; Espace sur un titre coche le groupe ; Maj+Espace sur une ligne coche les fichiers du même
+    état (jamais un conflit ni un « apparu depuis »), ou les décoche s'ils le sont tous.
+  - **Ligne** : case, `FileIcon` (teinte d'aujourd'hui pour un nouveau ou un supprimé), nom d'une
+    seule graisse, dossier (`MiddleCut drop`), puis la barre de taille. Pas de chevron : un clic sur la
+    ligne ouvre le diff ; le nom porte `aria-expanded`. Au bout : rien pour une image, « binaire »
+    pour un autre binaire. Chiffres à partir de 400 px de vue (requête de conteneur), toujours dans
+    l'infobulle de la ligne. « Ouvrir » et « Finder » au bout de la ligne au survol ou au focus (par
+    tabulation seulement quand le diff est déplié) ; les chiffres partent alors avec la barre.
+  - **Ligne ouverte** : fond léger, le cadre du diff collé dessous, au même bord ; plus de ligne du
+    chemin (`git-diff-path`) ni de `useWholeCounts`.
+  - **En-tête** : une ligne, la case maîtresse « Tout cocher » (partielle, totaux dans l'infobulle,
+    la raison quand elle est grisée, y compris au-delà de 500 fichiers) et le menu « Ranger » (`ListTree`,
+    par état ou par dossier). Disparaissent : `SubLine`, `KeysOnce`, « k sur N », les liens « cocher
+    les N », le sélecteur segmenté. Écart : « Tout cocher » et « Ranger » restent collés en haut
+    (maquette, scène 3), les titres collent dessous. Le compte de l'onglet « Git » était déjà en
+    sourdine (`.segmented .count`).
+  - **Diff** : le signe (+ ou −) après le numéro, puis « ↪ » et le signe sur chaque ligne de suite
+    d'une ligne coupée, mesurées par un seul `ResizeObserver` (repère de fin de texte), hors du texte
+    copié ; colonne des numéros élargie de 2ch.
+  - **Trouvés aux captures et corrigés** : les rangées collées passaient sur la poignée qui
+    redimensionne le panneau (`isolation: isolate` sur l'onglet ; la barre de l'onglet le faisait déjà
+    en haut) ; un titre collé passait sur le pupitre (pupitre au-dessus) ; au survol, « +1 » restait
+    seul à côté des boutons.
+  - **Écarts** : la branche reste dans la barre à toutes les largeurs (la ligne du compte où elle
+    passait sous 340 px a disparu ; elle ira dans le pupitre à l'incrément 3). Le CHANGELOG et le
+    guide des raccourcis (Espace sur un titre, Maj+Espace) sont pour l'incrément 5, comme prévu.
+    L'état vide (scène 4) n'est pas dans cet incrément.
+  - **Essais** : `GitListSober.test.tsx` (21, rouges avant le code), `CompactLine.test.tsx` (4,
+    rouges sur l'ancien code), `git-list-css.test.ts` (rouges sur l'ancienne feuille) ;
+    `GitView.test.tsx`, `GitRow.test.tsx`, `git-sections.test.ts`, `ChangesTab.test.tsx`,
+    `focus-ring-css.test.ts`, `diff-compact-css.test.ts` adaptés. Mutants : 48, tous tués
+    (`327-inc2/mut/mut7.py`). e2e adaptées : `git` (nouvelle étape « liste de la maquette A »),
+    `changes`, `commit-choisi`, `commit-redige`, `parcours-matinee` (« Tout cocher » d'un vrai clic) ;
+    `pr-repo.mjs` inchangé (la case maîtresse se clique comme le lien).
+  - **Vérifications** (sorties complètes dans `327-inc2/sorties/`) : `verify` vert (955 fichiers,
+    10 913 essais, 8 sautés) ; e2e sous le verrou, 13 suites en clair et en sombre : 25 sur 26, le
+    rouge nommé (`git` sombre, le filet du titre collé lu avant que l'état `scroll-state` ne se
+    mette à jour : défaut de l'essai, corrigé par une attente de cet état), puis `git` rejoué seul,
+    2 sur 2 ; contre-épreuve : sans `isolation: isolate`, l'e2e `git` échoue (poignée recouverte).
+    Captures `327-inc2/captures/` regardées en regard des scènes 1 à 3 de la maquette, en clair et
+    en sombre.
