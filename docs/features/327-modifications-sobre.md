@@ -81,8 +81,15 @@ Le pupitre (message du commit) :
   - Sans agent, « ✦ Rédiger » est grisé, la raison en infobulle (« Bob n'est pas connecté »).
   - La ligne « Rédigé par … » et le long avis « Agent factice demande une action… » disparaissent
     du pupitre.
+- [ ] **Pas de jeton de format** (« type: ») dans le pupitre : le format se règle dans Réglages ›
+      Général (décision de Jérôme, 2026-12-05).
 - [ ] `⌘↩` dans « Committer » sans opacité : contraste ≥ 4,5:1 en clair et en sombre (bouton mesuré
       dans la maquette : 4,81 et 6,08).
+
+Le diff :
+- [ ] **Suite d'une ligne coupée** : un « ↪ » discret (`--muted`) dans la gouttière, devant chaque
+      ligne de suite, en plus du retrait aligné et de la coupure après la ponctuation (décision de
+      Jérôme, 2026-12-05). Pas dans le texte copié.
 
 Essais :
 - [ ] Un essai rouge puis vert par bloquant (renommé, conflit, clavier à l'ouverture).
@@ -94,7 +101,7 @@ Essais :
 ## Plan
 
 Écrit le 2026-12-05, avant tout code. Le diff qui passe à la ligne après la ponctuation est déjà là
-(`breakable`, fiche 312) : rien à faire.
+(`breakable`, fiche 312) ; il reste le « ↪ » de suite (incrément 3).
 
 ### Incrément 1 — les deux bloquants et le clavier
 
@@ -137,8 +144,12 @@ e2e à adapter, suite par suite :
 | Champ toujours actif, étiquette et branche, texte d'exemple, « Committer » grisé avec infobulle, phrase retirée | `panel/git/CommitDock.tsx`, `commit-message.css` / `git-view.css`, i18n |
 | « ✦ Rédiger » libellé ; texte de l'agent dans le champ pendant la rédaction (lecture seule, `aria-busy`) ; « Arrêter » ; raison sans agent en infobulle ; « Rédigé par… » et avis long retirés | `panel/CommitForm.tsx` (`DraftLine`), `panel/useCommitMessage.ts` (texte au fil de la réponse), `panel/useCommitDraft.ts`, `commit-draft.css`, i18n |
 | `⌘↩` sans opacité | `git-view.css` / `styles.css` (`kbd` des boutons pleins) |
+| Jeton de format retiré | `panel/git/CommitDock.tsx` (bouton `changes-commit-format`), `git-view.css` (`.git-format`), i18n (`changes.dock.format.*` si plus utilisées) |
+| « ↪ » de suite dans le diff | `thread/CompactLine.tsx` (gouttière `diff-gutter-c`) : le nombre de lignes à l'écran d'une ligne de code est mesuré (`ResizeObserver` sur la cellule, hauteur ÷ hauteur de ligne), et autant de « ↪ » sont posés sous le numéro, `aria-hidden`, hors du texte copié ; `styles.css`. Coût borné : mesure sur les seules lignes rendues (rendu par fenêtre, F14) |
 
-Essais à adapter : `CommitDraft.test.tsx`, `GitView.test.tsx` (pupitre).
+Essais à adapter : `CommitDraft.test.tsx`, `GitView.test.tsx` (pupitre ; plus de
+`changes-commit-format`), `diff-compact-css.test.ts` (règle du « ↪ »), essai de `CompactLine` (le
+« ↪ » n'entre pas dans `copiedText`).
 e2e : `commit-redige`, `commit-choisi`, `auth` (pupitre sans agent : champ visible et actif),
 `parcours-*` (étape « message à la main sans agent »).
 
@@ -154,14 +165,13 @@ e2e : `commit-redige`, `commit-choisi`, `auth` (pupitre sans agent : champ visib
 Aucune nouvelle dépendance : `FileIcon` et les icônes lucide (`ListTree`, `Loader2`) sont déjà dans
 l'app.
 
-### Points à confirmer avec Jérôme
+### Décisions de Jérôme (2026-12-05)
 
-- Jeton de format « type: » du pupitre : absent de la maquette. Proposition : retiré, le format
-  reste dans Réglages › Général.
-- « ↪ » de suite de ligne dans le diff (relecture 1, m6) : non fait dans la maquette. À faire dans le
-  code, ou laisser.
+- Jeton de format « type: » : retiré du pupitre ; le format reste dans Réglages.
+- « ↪ » de suite de ligne dans le diff : oui, discret, dans la gouttière.
 
 ## Journal
 
 - 2026-12-05 : fiche ouverte. Audit, deux relectures UI, maquette A retenue par Jérôme, plan écrit.
   Aucun code.
+- 2026-12-05 : décisions de Jérôme ajoutées (jeton « type: » retiré, « ↪ » de suite), maquette mise à jour.
