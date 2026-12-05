@@ -162,7 +162,24 @@ export async function parcoursMatineeSuite(scheme) {
             await ui.waitFor(`!!${ui.$('side-panel')}`)
             if (await ui.ev(`!!${tab}`)) await ui.click(tab)
             await ui.waitFor(`!!${ui.$('changes-view-git')}`)
+            // Fiche 327 : ouverte d'un clic sur l'onglet « Git », la liste a le clavier ; ↓ passe à la
+            // ligne suivante, sans rien cocher.
+            if (await ui.ev(`!!${ui.$('git-view')}`)) {
+              await ui.click(ui.$('changes-view-conversation'))
+              await ui.waitFor(`!${ui.$('git-view')}`)
+            }
             await ui.click(ui.$('changes-view-git'))
+            const boxes = `[...document.querySelectorAll('.git-row .changes-check')]`
+            await ui.waitFor(
+              `${boxes}.length > 1 && document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard')`,
+              15000
+            )
+            await ui.press('ArrowDown')
+            await ui.waitFor(`document.activeElement === ${boxes}[1]`)
+            check(
+              await ui.ev(`${boxes}.every((b) => !b.checked)`),
+              'Modifications au clavier dès l’ouverture : ↓ parcourt, rien de coché'
+            )
             // Fiche 312 : rien de coché d'office ; « cocher les N » de chaque section, puis le pupitre.
             await ui.waitFor(`!!${ui.$('git-section-quick')}`, 15000)
             const said = await userCount(ui)

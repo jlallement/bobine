@@ -198,6 +198,17 @@
   /* L'anneau `--focus-ring` est sur la case (fiche 321) ; la ligne se signale par son fond. */
   background: var(--surface-2);
 }
+/* Ligne courante quand le clavier mène (ouverture, ↑↓ ; fiche 327, revue de l'inc. 1, M4) : le fond
+   de la ligne et l'anneau unique `--focus-ring` sur sa case, comme au clavier ailleurs (fiche 321).
+   Le focus donné à l'ouverture ne déclenche pas `:focus-visible` ; `data-keyboard` tombe au premier
+   geste de souris. */
+.git-list[data-keyboard] .git-row:has(.changes-check:focus) {
+  background: var(--surface-3);
+}
+.git-list[data-keyboard] .git-row .changes-check:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
 .git-chevron {
   width: 16px;
   height: 22px;
@@ -902,9 +913,19 @@
   flex-shrink: 0;
   color: var(--warn);
   border-radius: var(--radius-xs);
+  /* Un bouton (Entrée ouvre le fichier), sans l'habit d'un bouton. */
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.git-row .git-lock[aria-disabled='true'] {
+  cursor: default;
 }
 .git-lockspace {
   display: inline-block;
   width: 13px;
   flex-shrink: 0;
+  /* La marge de la case (`.changes-check`) : « En conflit » aligné sur les autres titres (mineur 3). */
+  margin: 0 2px 0 6px;
 }

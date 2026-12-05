@@ -1017,10 +1017,10 @@ export async function withApp(
       // Touche avec modificateurs (8 = Maj), keyDown puis keyUp.
       press: async (key, modifiers = 0) => {
         const code =
-          { Tab: 'Tab', Enter: 'Enter', '`': 'Backquote' }[key] ??
+          { Tab: 'Tab', Enter: 'Enter', '`': 'Backquote', ' ': 'Space' }[key] ??
           (/^\d$/.test(key) ? `Digit${key}` : key)
         const vk =
-          { Tab: 9, Enter: 13, Escape: 27, '`': 192 }[key] ??
+          { Tab: 9, Enter: 13, Escape: 27, '`': 192, ' ': 32 }[key] ??
           (/^\d$/.test(key) ? 48 + Number(key) : 0)
         for (const type of ['keyDown', 'keyUp']) {
           await cdp('Input.dispatchKeyEvent', {

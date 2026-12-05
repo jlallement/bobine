@@ -332,3 +332,38 @@ l'app.
     parcours-matinee vertes en clair et en sombre.
   - **Écart** : « ↓ depuis le conteneur » et les titres de groupe dans le parcours du clavier vont
     à l'incrément 2, avec les titres eux-mêmes.
+- 2026-12-05, **revue indépendante de l'incrément 1** (« À corriger » : 1 bloquant, 5 majeurs,
+  7 mineurs ; `~/Dev/bobine-oss-wt/revue-327-inc1.md`). Corrigé :
+  - **B1, un conflit se cochait en secret** (Espace sur le ⚠, « Tout cocher », ⌘A, case d'une
+    section mixte en mode Dossier) et revenait coché une fois résolu. Corrigé à la source :
+    `useSelection.check` n'écrit jamais un conflit dans les cases ; `shownPaths` ne compte pas les
+    conflits ; Espace sur une ligne en conflit ne fait rien. `pruneChecked` reste, en second rempart.
+  - **M1** : « Tout décocher » dès que tout ce qui se coche l'est, conflit affiché ou non.
+  - **M2** : en mode Dossier, la case d'une section ne compte pas ses conflits.
+  - **M3, focus volé** : le focus à l'ouverture ne part que de ce qui ouvre la vue (onglet « Git »,
+    bouton Modifications, puce de branche : `role="tab"` ou `data-opens-changes`), une seule fois
+    (`claimOpening` de `GitView`), et seulement si la vue s'ouvre avec une ligne affichée. Une liste
+    qui apparaît ou revient pendant un tour, une section dépliée, une vue remontée après une erreur
+    de lecture ne le prennent plus ; la saisie, le fil, un bouton du panneau le gardent. Écart au
+    plan : la garde « champ de texte » de l'incrément 1 est remplacée par celle-ci, plus stricte.
+  - **M4** : repère de la ligne courante (fond et anneau, comme la maquette) quand le clavier mène
+    (`data-keyboard` sur la liste : à l'ouverture et sur ↑↓, retiré au premier geste de souris) ;
+    `:focus-visible` ne se déclenche pas sur le focus donné après un clic.
+  - **M5** : l'assertion du message proposé était vide de sens ; elle compare maintenant le texte
+    exact (« feat: update 6 files » : 6 cochés, jamais le conflit).
+  - **Mineurs** : déplacé d'un dossier à l'autre sous le même nom, « ← src/a/ » (1) ; l'ancien nom
+    aussi en mode Dossier (2) ; « En conflit » aligné sur les autres titres (3) ; ligne en conflit
+    comme la maquette, sans pastille, chiffres ni barre (4) ; le ⚠ est un bouton : son nom dit le
+    conflit, Entrée et l'état du diff, Entrée ouvre le fichier, Espace rien ; un conflit supprimé n'a
+    ni « Ouvrir » ni Entrée (5) ; un coché qui passe en conflit est décoché et c'est dit
+    (« todo.js est en conflit : décoché. », clé `changes.git.droppedConflict`) (6).
+  - **Essais** : les essais adverses A1 à A12 de la revue repris dans `GitView.test.tsx` (A9 et A10
+    avec de vraies assertions), plus les cas qui tuent les mutants de la revue ; deux essais dans
+    `GitRow.test.tsx` (conflit seul, renommé dans les deux modes). Deux essais existants regardaient
+    la pastille « en conflit », retirée (mineur 4) : ils regardent le ⚠. e2e : `git` (clavier dès
+    l'ouverture : ↓↓ Espace ; Espace sur le ⚠ ne coche rien), `git-irritants` (⚠ au lieu de la
+    pastille), `parcours-matinee` (étape clavier dans « committer depuis le pupitre ») ;
+    `ui.press(' ')` dans `e2e/lib.mjs`.
+  - **Écarts dits** : l'e2e `commit-choisi` « conflit sans case » n'est pas écrite. Cette suite joue
+    « Committer d'abord » (liste du dossier principal, fiche 244), qui n'est pas la liste de la vue
+    Git et que l'incrément ne touche pas.

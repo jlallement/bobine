@@ -1,5 +1,5 @@
 import { Keyboard, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileDiff } from '@shared/changes'
 import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
@@ -108,12 +108,9 @@ export function GitView({
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
-  const { checked, check, checkRead, clear, dropped, appeared, markSeen } = useSelection(
-    conversationId,
-    files,
-    !!turnName,
-    turnEndRead
-  )
+  const { checked, check, checkRead, clear, dropped, conflicted, appeared, markSeen } =
+    useSelection(conversationId, files, !!turnName, turnEndRead)
+  const claimOpening = useOpening(files.length > 0)
   const chosen: CommitFile[] = files
     .filter((f) => checked.has(f.path))
     .map((f) => ({ path: f.path, status: f.status }))
@@ -215,7 +212,12 @@ export function GitView({
   // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
   // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
   const shown = truncated ? [] : shownPaths(sections, folded, appeared)
-  const all = allGesture(shown, checked, files.length > 0 && appeared.size === files.length)
+  const all = allGesture(
+    shown,
+    checked,
+    files.length > 0 && appeared.size === files.length,
+    files.length > 0 && files.every((f) => f.conflict)
+  )
   const allWhy = turnName ? t('changes.git.turn', { name: turnName }) : all.why && t(all.why)
   const news = files.filter((f) => stateOf(f) === 'new').length
   return (
@@ -290,6 +292,7 @@ export function GitView({
               turnName={turnName}
               appeared={appeared.size}
               dropped={dropped}
+              conflicted={conflicted}
               truncated={truncated ? { shown: files.length, total } : undefined}
             />
           </div>
@@ -312,6 +315,7 @@ export function GitView({
             marked={guard.marked}
             onCommitKey={() => dockRef.current?.commit()}
             locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
+            claimOpening={claimOpening}
           />
         </>
       )}
@@ -347,24 +351,43 @@ export function GitView({
 }
 
 /**
+ * L'ouverture de la vue (revue de l'inc. 1, M3) : la vue ouverte avec des fichiers, prise une fois
+ * par la liste ; une liste qui apparaît ou revient plus tard ne la reprend pas.
+ */
+function useOpening(withFiles: boolean) {
+  const opening = useRef(withFiles)
+  return useCallback(() => {
+    const opened = opening.current
+    opening.current = false
+    return opened
+  }, [])
+}
+
+/**
  * « Tout cocher » de l'en-tête : « Tout décocher » quand tout ce qui se coche d'un geste l'est, même
  * coché à la main (troisième revue, R2) ; grisé avec sa raison quand rien n'est à cocher d'un geste.
  */
 function allGesture(
   shown: readonly string[],
   checked: ReadonlySet<string>,
-  allAppeared: boolean
+  allAppeared: boolean,
+  allConflicts: boolean
 ): {
   uncheck: boolean
   disabled: boolean
-  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck'
+  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck' | 'changes.git.conflictHint'
 } {
+  // `shown` ne compte ni les conflits ni les « apparus » (revue de l'inc. 1, M1).
   const uncheck = checked.size > 0 && shown.every((p) => checked.has(p))
   if (uncheck || shown.length > 0) return { uncheck, disabled: false }
   return {
     uncheck,
     disabled: true,
-    why: allAppeared ? 'changes.git.allAppearedHint' : 'changes.git.unfoldToCheck'
+    why: allConflicts
+      ? 'changes.git.conflictHint'
+      : allAppeared
+        ? 'changes.git.allAppearedHint'
+        : 'changes.git.unfoldToCheck'
   }
 }
 
@@ -373,11 +396,13 @@ function HeadNotes({
   turnName,
   appeared,
   dropped,
+  conflicted,
   truncated
 }: {
   turnName: string | undefined
   appeared: number
   dropped: readonly string[]
+  conflicted: readonly string[]
   truncated: { shown: number; total: number } | undefined
 }) {
   const { t } = useTranslation()
@@ -393,7 +418,7 @@ function HeadNotes({
           {t('changes.git.appearedNote', { count: appeared })}
         </p>
       )}
-      <DroppedNote paths={dropped} />
+      <DroppedNote paths={dropped} conflicted={conflicted} />
       {truncated && (
         <p className="git-note warn" data-testid="git-truncated">
           <TriangleAlert size={11} aria-hidden />{' '}

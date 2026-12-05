@@ -145,3 +145,56 @@ describe('nom d’un fichier (fiche 312, 2b)', () => {
     expect(head(nested).querySelector('.git-diff-name')?.getAttribute('title')).toBe(nested)
   })
 })
+
+describe('fiche 327 : la ligne en conflit et le renommé, seuls', () => {
+  const props = (files: GitFileChange[], onCheck = vi.fn(), mode: 'state' | 'folder' = 'state') =>
+    ({
+      sections: sectionsByState(files),
+      mode,
+      checked: new Set<string>(),
+      onCheck,
+      folded: new Set<string>(),
+      onFold: vi.fn(),
+      truncated: false,
+      appeared: new Set<string>(),
+      open: new Set<string>(),
+      onToggle: vi.fn(),
+      gitDiffs: {},
+      annotationsFor: () => undefined,
+      onAct: vi.fn(),
+      onCommitKey: vi.fn()
+    }) satisfies GitListProps
+  const line = (path: string) =>
+    screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
+
+  it('conflit : un ⚠ à la place de la case ; Espace, la case de section, ⌘A ne le cochent pas', () => {
+    const onCheck = vi.fn()
+    const files: GitFileChange[] = [{ ...f('todo.js'), conflict: true }, f('a.txt')]
+    render(<GitList {...props(files, onCheck)} />, { wrapper })
+    const lock = within(line('todo.js')).getByTestId('git-conflict-lock')
+    expect(within(line('todo.js')).queryByRole('checkbox')).toBeNull()
+    fireEvent.keyDown(lock, { key: ' ' })
+    expect(onCheck).not.toHaveBeenCalled()
+    fireEvent.keyDown(lock, { key: 'a', metaKey: true })
+    expect(onCheck).toHaveBeenCalledWith(['a.txt'], true)
+  })
+
+  it('renommé, dans les deux modes : l’ancien nom ; déplacé sous le même nom : l’ancien dossier', () => {
+    const files: GitFileChange[] = [
+      { ...f('lib/formatting.ts'), status: 'renamed', from: 'lib/format.ts' },
+      { ...f('src/b/x.ts'), status: 'renamed', from: 'src/a/x.ts' },
+      { ...f('y.ts'), status: 'renamed', from: 'old/y.ts' },
+      { ...f('top/z.ts'), status: 'renamed', from: 'z.ts' }
+    ]
+    const from = (path: string) =>
+      within(line(path)).getByTestId('git-renamed-from').textContent?.replace(/ /g, ' ')
+    for (const mode of ['state', 'folder'] as const) {
+      const { unmount } = render(<GitList {...props(files, vi.fn(), mode)} />, { wrapper })
+      expect(from('lib/formatting.ts')).toBe('← format.ts')
+      expect(from('src/b/x.ts')).toBe('← src/a/')
+      expect(from('y.ts')).toBe('← old/')
+      expect(from('top/z.ts')).toBe('← (racine)')
+      unmount()
+    }
+  })
+})
