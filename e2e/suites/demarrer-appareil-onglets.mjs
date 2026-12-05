@@ -237,8 +237,10 @@ exit 0
         BOBINE_XCODE_SEARCH: ''
       }
     )
-    // 7. Mesure de l'écran ratée : une phrase courte au lieu d'une roue sans fin ; le main retente,
-    // et l'écran arrive quand la capture répond de nouveau (revue 324-onglets-2, m-1, m-3).
+    // 7. Mesure de l'écran ratée : une phrase courte au lieu d'une roue sans fin (revue
+    // 324-onglets-2, m-1). Quand la capture répond de nouveau, l'image arrive par la capture que
+    // l'onglet relance chaque seconde : cette étape ne prouve PAS la nouvelle tentative du main,
+    // seul l'essai unitaire de `simulator-boot.test.ts` le fait (revue 324-onglets-3, m-10).
     writeFileSync(ioFails, '')
     writeFileSync(iosReady, '')
     await withApp(
@@ -268,7 +270,7 @@ exit 0
         await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20_000)
         check(
           !(await ui.ev(`!!${ui.$('device-unreadable')}`)),
-          'la capture répond de nouveau : l’écran arrive seul, la phrase s’en va'
+          'la capture répond de nouveau : l’image de l’onglet arrive, la phrase s’en va'
         )
         await ui.shot('324-onglets-mesure-reprise')
       },

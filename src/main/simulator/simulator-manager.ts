@@ -87,7 +87,8 @@ export class SimulatorManager {
   /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
   private readonly measuring = new Map<string, Set<string>>()
   /** Dernière mesure ratée, par appareil : quand (horloge monotone) et combien de fois de suite. */
-  private readonly measureFailed = new Map<string, { at: number; tries: number }>()
+  /** Dernière mesure ratée par appareil ; `due` : la nouvelle tentative programmée est arrivée. */
+  private readonly measureFailed = new Map<string, { at: number; tries: number; due?: boolean }>()
   /** Taille de l'écran en points, par appareil. */
   private readonly screens = new Map<string, { width: number; height: number }>()
   /** Taille de l'écran en pixels, par appareil (taille des images du flux BGRA). */
@@ -284,6 +285,9 @@ export class SimulatorManager {
     }
     const devices = await this.simctl.devices().catch(() => null)
     const device = devices ? this.deviceIn(conversationId, devices) : null
+    // Appareil arrêté (ou qui redémarre) : l'échec de mesure d'avant ne vaut plus. Au redémarrage,
+    // l'onglet repart de la roue, et les nouvelles tentatives du main de zéro (revue 3, m-9).
+    if (device && device.state !== 'Booted') this.measureFailed.delete(device.udid)
     // Rien de demandé par cette conversation : un démarrage vu ailleurs, s'il y en a un (C10).
     const shown = boot ?? (devices ? this.boots?.elsewhere?.(conversationId, devices) : undefined)
     // Fin de démarrage : `simctl` dit « Booted » avant que `bootstatus` soit prêt. L'écran ne se
@@ -528,7 +532,9 @@ export class SimulatorManager {
       return null
     }
     const failed = this.measureFailed.get(udid)
-    if (failed && this.monotonic() - failed.at < MEASURE_RETRY_MS) return null
+    // La garde retient les relectures de l'onglet, pas la nouvelle tentative programmée : un
+    // minuteur de Node part parfois quelques dixièmes de ms avant l'échéance (revue 3, m-8).
+    if (failed && !failed.due && this.monotonic() - failed.at < MEASURE_RETRY_MS) return null
     const waiting = new Set([conversationId])
     this.measuring.set(udid, waiting)
     void this.screenOf(udid)
@@ -551,6 +557,8 @@ export class SimulatorManager {
   private retryMeasure(udid: string, waiting: Set<string>): void {
     const timer = setTimeout(() => {
       if (this.screens.has(udid)) return
+      const failed = this.measureFailed.get(udid)
+      if (failed) failed.due = true
       for (const id of waiting) this.changed(id)
     }, MEASURE_RETRY_MS)
     timer.unref?.()

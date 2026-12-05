@@ -745,3 +745,11 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     « device » avant la fin de son démarrage, lancé hors de la file (Android Studio), peut retenir
     l'état. Même remède qu'iOS (mesure en arrière-plan, taille gardée, échec dit), à faire dans un
     lot à part ; Android prêt sans image n'a pas non plus de roue de zone.
+- 2026-12-05 — **Troisième revue (`revue-324-onglets-3.md`, à corriger)** : borne des nouvelles
+  tentatives prouvée (M-B) — 1 mesure et 3 tentatives du main, puis plus aucune, en minuteries
+  simulées sur 60 s ; la tentative programmée contourne la garde des 5 s (`due`), car un minuteur de
+  Node part parfois quelques dixièmes de ms avant l'échéance (m-8, essai à 4999,5 ms) ; l'échec
+  retenu est oublié quand l'appareil n'est plus « Booted », pour qu'un redémarrage reparte de la roue
+  et de zéro tentative (m-9). L'étape 7 de l'e2e ne prouve pas la nouvelle tentative du main (l'image
+  vient de la capture que l'onglet relance chaque seconde) : commentaire corrigé, seul l'essai
+  unitaire la prouve (m-10).

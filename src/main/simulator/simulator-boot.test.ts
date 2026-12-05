@@ -125,6 +125,11 @@ function setup(
   return { boot, manager, calls, emitted, release }
 }
 
+/** Laisse les chaînes de promesses (relecture, mesure, prévenir l'onglet) aller au bout. */
+const settle = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((resolve) => setImmediate(resolve))
+}
+
 /** Appareils du faux `simctl`, par runtime (état modifiable en cours d'essai). */
 type DeviceList = Record<string, { udid: string; name: string; state?: string; type?: string }[]>
 
@@ -481,6 +486,91 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('mesure toujours ratée : 1 mesure et 3 nouvelles tentatives du main, puis plus aucune (revue 324-onglets-3, M-B)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const devices: DeviceList = structuredClone(DEVICES)
+      setState(devices, 'PRO', 'Booted')
+      const clock = { t: 0 }
+      const { manager, calls, emitted } = setup({
+        devices,
+        screenshotFails: true,
+        monotonic: clock
+      })
+      manager.select('c1', 'PRO')
+      const captures = () => calls.filter((c) => c.includes('simctl io')).length
+      await manager.state('c1')
+      // Première mesure ratée : une nouvelle tentative est armée.
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
+      expect(captures()).toBe(1)
+      for (const expected of [2, 3, 4]) {
+        const before = emitted.length
+        clock.t += 5000
+        await vi.advanceTimersByTimeAsync(5000)
+        // La tentative relit l'état (un état émis), mesure, échoue, puis prévient l'onglet (un
+        // second) : l'échec est alors retenu et la tentative suivante armée, ou non.
+        await vi.waitFor(() => {
+          expect(captures()).toBe(expected)
+          expect(emitted.length).toBeGreaterThanOrEqual(before + 2)
+        })
+      }
+      // Après la troisième tentative ratée : plus aucun minuteur, donc plus aucune capture.
+      expect(vi.getTimerCount()).toBe(0)
+      for (let step = 0; step < 8; step++) {
+        clock.t += 5000
+        await vi.advanceTimersByTimeAsync(5000)
+      }
+      await settle()
+      expect(captures()).toBe(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('nouvelle tentative programmée partie un peu avant l’échéance (4999,5 ms) : elle mesure quand même (revue 324-onglets-3, m-8)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const devices: DeviceList = structuredClone(DEVICES)
+      setState(devices, 'PRO', 'Booted')
+      const clock = { t: 0 }
+      const { manager, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+      manager.select('c1', 'PRO')
+      const captures = () => calls.filter((c) => c.includes('simctl io')).length
+      await manager.state('c1')
+      await vi.waitFor(() => expect(captures()).toBe(1))
+      // Le minuteur de 5 s part alors que l'horloge monotone n'a avancé que de 4999,5 ms.
+      clock.t += 4999.5
+      await vi.advanceTimersByTimeAsync(5000)
+      await vi.waitFor(() => expect(captures()).toBe(2))
+      // Une relecture de l'onglet dans les 5 s reste retenue par la garde.
+      clock.t += 100
+      await manager.state('c1')
+      await settle()
+      expect(captures()).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('mesure ratée puis appareil arrêté et redémarré : l’échec est oublié, roue et nouvelle mesure aussitôt (revue 324-onglets-3, m-9)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const clock = { t: 0 }
+    const { manager, emitted, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+    manager.select('c1', 'PRO')
+    const captures = () => calls.filter((c) => c.includes('simctl io')).length
+    await manager.state('c1')
+    await vi.waitFor(() => expect(emitted.at(-1)?.screenUnreadable).toBe(true))
+    expect(captures()).toBe(1)
+    setState(devices, 'PRO', 'Shutdown')
+    expect((await manager.state('c1')).screenUnreadable).toBeUndefined()
+    // Redémarré dans les 5 s : pas de phrase d'échec d'avant, et une mesure part tout de suite.
+    clock.t += 10
+    setState(devices, 'PRO', 'Booted')
+    expect((await manager.state('c1')).screenUnreadable).toBeUndefined()
+    await vi.waitFor(() => expect(captures()).toBe(2))
   })
 
   it('écran mesuré en arrière-plan : l’onglet reçoit l’état avec sa taille, gardée ensuite', async () => {
