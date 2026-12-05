@@ -7,7 +7,7 @@
 import { t } from 'i18next'
 import { shortHash } from '@shared/worktree-cycle'
 import { isDirectory } from '../agent/process-utils'
-import type { GitIn } from './conflict-sides'
+import type { GitIn } from './git-in'
 import type { WorktreeInfo } from './worktrees'
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()

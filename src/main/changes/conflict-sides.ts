@@ -8,24 +8,10 @@
  */
 import { t } from 'i18next'
 import type { ConflictSide, MergeOutcome } from '@shared/worktree-cycle'
-import type { RunResult } from '../simulator/run'
 import { markersLeft } from './commit-then-merge'
+import { unmergedFiles, zList, type GitIn } from './git-in'
 
-/** Git dans un dossier : la commande, et la même qui lève sur un échec. */
-export interface GitIn {
-  cwd: string
-  run: (args: string[], timeoutMs?: number) => Promise<RunResult>
-  exec: (args: string[], timeoutMs?: number) => Promise<string>
-}
-
-/** Chemins d'une sortie `-z` de git : tels quels, accents et espaces compris. */
-export const zList = (result: RunResult): string[] =>
-  result.code === 0 ? result.stdout.toString('utf8').split('\0').filter(Boolean) : []
-
-/** Fichiers encore en conflit (non fusionnés dans l'index). */
-export async function unmergedFiles(git: Pick<GitIn, 'run'>): Promise<string[]> {
-  return zList(await git.run(['diff', '--name-only', '-z', '--diff-filter=U']))
-}
+export { unmergedFiles, zList, type GitIn }
 
 /** Étapes de l'index d'un fichier en conflit : 1 l'ancêtre, 2 la branche (« ours »), 3 la base. */
 type Stages = Partial<Record<1 | 2 | 3, string>>

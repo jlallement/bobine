@@ -44,7 +44,7 @@ import type { CycleTarget, StashHandle, WorktreeCycle } from '../changes/worktre
 import type { Worktrees } from '../changes/worktrees'
 import { assertOnlyChecked } from '../changes/commit-then-merge'
 import { turnInFolder } from '../changes/folder-turn'
-import { assertIdle } from '../changes/folder-push-ipc'
+import { assertIdle } from '../changes/folder-busy'
 import type { ConversationManager } from './manager'
 
 /** Ce que la fusion demande au gestionnaire de conversations. */

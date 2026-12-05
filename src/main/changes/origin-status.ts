@@ -6,7 +6,7 @@
 import { t } from 'i18next'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { isDirectory } from '../agent/process-utils'
-import type { GitIn } from './conflict-sides'
+import type { GitIn } from './git-in'
 import { parseStatus, statusOf } from './git'
 import { gitError } from './git-errors'
 
