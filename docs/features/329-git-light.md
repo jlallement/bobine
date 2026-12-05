@@ -251,3 +251,25 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
     Bobine ne les montre ni ne les efface plus (à retirer à la main) ;
   - suite à part : clés mortes déjà là avant la fiche (`conversations.notice.historyDamaged`,
     `worktrees.loss{Commits,Dirty,Ignored}`, `worktrees.notice.*`, `worktreeCycle.commit.select`).
+- Incrément 6 bis (relecture des captures) : le nom d'un orphelin passe à la ligne au lieu d'être
+  coupé à 640 px ; « dossier absent » en gris.
+- Incrément 7 (barrière réduite, garde-fou) :
+  - `command-guard.ts` : liste blanche réduite à ce que l'app lance encore (`add`, `branch`
+    — lecture ou `-d <nom>` seulement —, `cat-file`, `check-ignore`, `commit` sans `--amend`,
+    `diff`, `diff-tree`, `ls-files`, `log`, `merge-base`, `rev-list`, `rev-parse`, `show`,
+    `show-ref`, `status`, `symbolic-ref` sans `--delete`, `worktree add -b / list / remove` sans
+    `--force`, `config` en lecture, `submodule status`) ; retirés : `merge`, `stash` (et ses formes),
+    `reset`, `checkout`, `update-ref`, `commit-tree`, `write-tree`, `hash-object`, `ls-tree`,
+    `for-each-ref`, `rm`, `remote` ;
+  - plomberie morte retirée en passant : l'étiquette `push` de la file du dépôt (`QueueLabel`, clé
+    `repoQueue.waitingPush`), les cas `stash` et `remote` du classement lecture/écriture de
+    `git-queue.ts` (désormais comptés comme écritures, par prudence) ;
+  - `src/main/git-light.test.ts` : modules retirés, groupes de clés retirés (fr et en), et aucun
+    tableau de chaînes du code de l'app (main, preload, shared, commentaires exclus) contenant
+    `push`, `fetch`, `stash` ou `merge`, ni `gh` / `glab` nommés ; deux exceptions dites (genres
+    d'outils ACP : `app-tools-bridge.ts`, `tool-groups.ts`). Preuve : un module `git-push.ts`
+    planté (`run('git', [..., 'push'])`, `spawn('glab')`) et une clé `prTrack.title` rendent les
+    trois essais rouges ; retirés, verts ;
+  - grep consigné (code de l'app, hors essais et commentaires) :
+    `grep -rnwE "push|fetch|stash|gh|glab" src/main src/preload` ne laisse que des genres d'outils
+    ACP (`'fetch'`) et des textes ; aucune commande.

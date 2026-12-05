@@ -6980,7 +6980,6 @@
     "mentionCount_other": "{{count}} propositions"
   },
   "repoQueue": {
-    "waitingPush": "En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.",
     "waitingOther": "En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après."
   },
   "askMerge": {

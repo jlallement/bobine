@@ -200,10 +200,11 @@ describe('lecture ou écriture', () => {
     [['rev-parse', '--show-toplevel'], 'read'],
     [['diff', 'HEAD', '--numstat'], 'read'],
     [['worktree', 'list', '--porcelain'], 'read'],
-    [['stash', 'list', '--format=%H'], 'read'],
+    // Git light (fiche 329) : plus lancées par l'app, comptées comme écritures, par prudence.
+    [['stash', 'list', '--format=%H'], 'write'],
     [['symbolic-ref', '--quiet', '--short', 'HEAD'], 'read'],
     [['config', '--get', 'remote.origin.url'], 'read'],
-    [['remote'], 'read'],
+    [['remote'], 'write'],
     [['branch', '--show-current'], 'read'],
     [['-C', '/x', 'ls-files', '-z'], 'read'],
     [['commit', '-q', '-m', 'x'], 'write'],

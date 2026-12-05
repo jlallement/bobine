@@ -6751,7 +6751,6 @@ export type FrResources = {
     readonly mentionCount_other: '{{count}} propositions'
   }
   readonly repoQueue: {
-    readonly waitingPush: 'En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.'
     readonly waitingOther: 'En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après.'
   }
   readonly askMerge: {

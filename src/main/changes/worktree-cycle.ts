@@ -21,7 +21,7 @@ import type { WorktreeInfo } from './worktrees'
 import { findOrphans } from './worktree-orphans'
 import type { GitIn } from './git-in'
 import { countOriginDirty } from './origin-status'
-import { repoQueue, type QueueLabel } from './repo-queue'
+import { repoQueue } from './repo-queue'
 import { checkout, detachedCount, detachedStart } from './branch-checkout'
 import { startFolder } from './worktree-folders'
 import { headOf, madeCommit } from './commit-made'
@@ -300,8 +300,8 @@ export class WorktreeCycle {
    * File git du dépôt de `cwd`, clé : le dossier git commun : les commits d'un même dépôt l'un après
    * l'autre (fiches 301, 312).
    */
-  inRepoQueue<T>(cwd: string, action: () => Promise<T>, label?: QueueLabel): Promise<T> {
-    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action, label)
+  inRepoQueue<T>(cwd: string, action: () => Promise<T>): Promise<T> {
+    return this.queues.inRepo((args) => this.gitRun(cwd, args), cwd, action)
   }
 
   /* ----- Worktrees sans conversation (`worktree-orphans.ts`) ----- */

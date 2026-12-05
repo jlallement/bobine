@@ -78,7 +78,14 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
     for (const [file, list] of [
       ['git', ['status', '--porcelain']],
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
-      ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
+      ['git', ['add', '-A', '--', 'a.txt']],
+      ['git', ['worktree', 'add', '-b', branch, '/r/.worktrees/w', 'abc']],
+      ['git', ['worktree', 'list', '--porcelain']],
+      ['git', ['worktree', 'remove', '/r/.worktrees/w']],
+      ['git', ['branch', '-d', branch]],
+      ['git', ['branch', '--list', 'bobine/*', '--format=%(refname:short)']],
+      ['git', ['branch', '--contains', 'abc']],
+      ['git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
@@ -103,48 +110,30 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
   })
 })
 
-describe('`git stash` borné (fiche 316, revue B, P4)', () => {
-  const hash = 'a'.repeat(40)
-  it('les formes de l’app passent', () => {
+describe('git light : ce que Bobine ne fait plus est refusé (fiche 329, ADR-0085)', () => {
+  it('fusion, mise de côté, retours en arrière, forçages et effacements de branche : refusés', () => {
     for (const list of [
-      ['stash', 'push', '--include-untracked', '-m', 'bobine: before merging bobine/x'],
-      [
-        'stash',
-        'push',
-        '--include-untracked',
-        '-m',
-        'm',
-        '--',
-        ':(top)',
-        ':(exclude,top,literal)a b'
-      ],
-      ['stash', 'apply', '--index', hash],
-      ['stash', 'apply', hash],
-      ['stash', 'list', '--format=%H'],
-      ['stash', 'drop', '-q', 'stash@{2}'],
-      ['--literal-pathspecs', 'stash', 'show', '--name-only', hash]
-    ]) {
-      expect(() => assertAllowed('git', list), list.join(' ')).not.toThrow()
-    }
-  })
-
-  it('jamais `clear`, `pop`, ni un `drop` ou un `apply` d’une autre forme', () => {
-    for (const list of [
-      ['stash', 'clear'],
-      ['stash', 'pop'],
-      ['stash', 'pop', '--index', hash],
-      ['stash'],
-      ['stash', 'save', 'x'],
-      ['stash', 'branch', 'b'],
-      ['stash', 'store', hash],
-      ['stash', 'drop'],
-      ['stash', 'drop', 'stash@{0}', 'stash@{1}'],
-      ['stash', 'drop', hash],
-      ['stash', 'apply', 'stash@{0}'],
-      ['stash', 'apply', '--quiet', hash],
-      ['stash', 'push', '--all', '-m', 'x'],
-      ['stash', 'push', '--keep-index'],
-      ['-c', 'alias.s=stash clear', 'stash', 'clear']
+      ['merge', '--no-ff', branch],
+      ['stash', 'push', '-u'],
+      ['stash', 'list'],
+      ['reset', '--hard', 'HEAD~1'],
+      ['checkout', 'main'],
+      ['update-ref', 'refs/heads/main', 'a'.repeat(40)],
+      ['commit', '--amend', '-m', 'x'],
+      ['branch', '-D', branch],
+      ['branch', '-d', '-f', branch],
+      ['branch', '--delete', '--force', branch],
+      ['branch', '-m', branch, 'autre'],
+      ['branch', '-f', 'main', 'abc'],
+      ['branch', 'nouvelle'],
+      ['worktree', 'remove', '--force', '/r/.worktrees/w'],
+      ['worktree', 'remove', '-f', '/r/.worktrees/w'],
+      ['worktree', 'prune'],
+      ['worktree', 'move', '/a', '/b'],
+      ['worktree', 'add', '--force', '-b', branch, '/r/w', 'abc'],
+      ['symbolic-ref', '--delete', 'HEAD'],
+      ['remote', '-v'],
+      ['remote', 'get-url', 'origin']
     ]) {
       expect(() => assertAllowed('git', list), list.join(' ')).toThrow(CommandRefused)
     }

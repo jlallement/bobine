@@ -3,8 +3,9 @@
  * avant que l'app lance `git`, la commande est comparée à ce que l'app lance vraiment. C'est une
  * **liste blanche** : tout ce qui n'y est pas est refusé.
  * - git : options globales connues (`-C`, `--no-optional-locks`, `--literal-pathspecs`, `-c` pour
- *   quelques clés), sous-commandes que l'app lance ; jamais `push` ni `fetch` ; `config` en
- *   lecture, `submodule status`, `remote` en lecture ; jamais un programme `git-<commande>` direct.
+ *   quelques clés), sous-commandes que l'app lance encore (voir, committer, créer et retirer un
+ *   worktree par les refus de git) ; jamais `push`, `fetch`, `merge` ni `stash` ; `config` en
+ *   lecture, `submodule status` ; jamais un programme `git-<commande>` direct.
  * - gh, glab : toujours refusés.
  * Une commande refusée lève `CommandRefused` sans rien lancer. Ce que la barrière ne garde pas
  * (ADR-0084) : les commandes de préparation d'un worktree (`sh -c`) et tout ce que lance l'agent.
@@ -13,22 +14,6 @@ import type { Run } from '../simulator/run'
 import { toolName } from './git-platform'
 
 export class CommandRefused extends Error {}
-
-/** Nom d'un dépôt distant : jamais une option, une URL forcée ou un chemin `.`. */
-const REMOTE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
-const SHA = /^[0-9a-f]{40,64}$/
-/**
- * Nom d'un dépôt distant placé après `--` (fiche 312, revue R1) : git le lit alors comme un nom ;
- * jamais une URL (`:`), un chemin (`/`, `.`, `..`, `\\`) ni un blanc (revue finale B, R5).
- */
-const REMOTE_AFTER_DASHES = /^(?![./])(?!.*\.\.)[^\s:\\]+$/
-
-/** `remote get-url [--push] [--] <distant>` : lecture d'une adresse, rien d'autre. */
-function allowedGetUrl(rest: readonly string[]): boolean {
-  const args = rest[0] === '--push' ? rest.slice(1) : [...rest]
-  if (args.length === 1) return REMOTE.test(args[0] ?? '')
-  return args.length === 2 && args[0] === '--' && REMOTE_AFTER_DASHES.test(args[1] ?? '')
-}
 
 /**
  * Clés `-c` permises et leurs valeurs : lecture des chemins (`core.quotePath`), identité d'un
@@ -45,57 +30,69 @@ const CONFIG_KEYS: Record<string, RegExp> = {
 
 type Rule = true | ((rest: readonly string[]) => boolean)
 
-/** Sous-commandes que l'app lance ; `true` : toutes leurs formes (elles n'écrivent qu'en local). */
+/** Options de lecture de `branch` ; celles qui filtrent prennent des motifs ou des commits. */
+const BRANCH_READ =
+  /^(--list|--show-current|--contains|--merged|--no-merged|--format=.*|-a|-r|-v|-vv)$/
+const BRANCH_FILTER = new Set(['--list', '--contains', '--merged', '--no-merged'])
+
+/**
+ * `branch` : lire, ou `branch -d <nom>` (git refuse une branche non fusionnée) ; jamais `-D`, `-f`,
+ * `-m`, ni la création d'une branche (`branch <nom>` sans filtre).
+ */
+function branchForm(rest: readonly string[]): boolean {
+  if (rest[0] === '-d') return rest.length === 2 && !(rest[1] ?? '-').startsWith('-')
+  const flags = rest.filter((arg) => arg.startsWith('-'))
+  if (!flags.every((flag) => BRANCH_READ.test(flag))) return false
+  return flags.length === rest.length || flags.some((flag) => BRANCH_FILTER.has(flag))
+}
+
+/**
+ * `worktree` (fiche 329) : `add -b <branche> <dossier> <départ>`, `list`, `remove <dossier>` ;
+ * jamais `--force`, `prune`, `move`, `lock`, `repair`.
+ */
+function worktreeForm(rest: readonly string[]): boolean {
+  const [sub, ...args] = rest
+  const plain = args.every((arg) => !arg.startsWith('-'))
+  switch (sub) {
+    case 'list':
+      return args.every((arg) => arg === '--porcelain' || arg === '-z')
+    case 'remove':
+      return args.length === 1 && plain
+    case 'add':
+      return (
+        args[0] === '-b' && args.length === 4 && args.slice(1).every((arg) => !arg.startsWith('-'))
+      )
+    default:
+      return false
+  }
+}
+
+/**
+ * Sous-commandes que l'app lance encore (git light, ADR-0085) ; `true` : toutes leurs formes (lecture,
+ * ou écriture locale du commit). Ni `push`, `fetch`, `merge`, `stash`, `reset`, `checkout`,
+ * `update-ref`, ni `remote` : absents, donc refusés.
+ */
 const GIT_COMMANDS: Record<string, Rule> = {
   add: true,
-  branch: true,
+  branch: branchForm,
   'cat-file': true,
   'check-ignore': true,
-  checkout: true,
-  commit: true,
-  'commit-tree': true,
+  commit: (rest) => !rest.includes('--amend'),
   diff: true,
   'diff-tree': true,
-  'for-each-ref': true,
-  'hash-object': true,
   'ls-files': true,
-  // Lecture d'un arbre (fichiers non suivis d'une mise de côté, chasse 1.4 dev F2) : seulement
-  // `ls-tree [-r] [-z] [--name-only] <arbre>`.
-  'ls-tree': (rest) => {
-    const options = rest.slice(0, -1)
-    const tree = rest.at(-1) ?? ''
-    return (
-      options.every((arg) => arg === '-r' || arg === '-z' || arg === '--name-only') &&
-      new Set(options).size === options.length &&
-      /^[0-9A-Za-z^~._/-]+$/.test(tree) &&
-      !tree.startsWith('-')
-    )
-  },
   log: true,
-  merge: true,
   'merge-base': true,
-  reset: true,
   'rev-list': true,
   'rev-parse': true,
-  rm: true,
   show: true,
   'show-ref': true,
-  // Fiche 316 (revue B, P4), zéro perte : seulement les formes que l'app emploie. Jamais `clear`
-  // ni `pop` (une remise en conflit garderait ou perdrait l'entrée), ni `drop` d'une autre forme.
-  stash: (rest) => stashForm(rest),
   status: true,
-  'symbolic-ref': true,
-  'update-ref': true,
-  // L'arbre de l'index, pour le commit de fusion fait base d'abord (recette 1.4, j3) : sans option.
-  'write-tree': (rest) => rest.length === 0,
-  // Jamais `prune` (revue finale A 2, G1) : il oublie tous les worktrees absents, pas un seul.
-  worktree: (rest) => rest[0] !== 'prune',
+  'symbolic-ref': (rest) =>
+    !rest.some((arg) => arg === '-d' || arg === '--delete') && rest.length <= 3,
+  worktree: worktreeForm,
   config: (rest) => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(rest[0] ?? ''),
-  submodule: (rest) => rest[0] === 'status',
-  remote: (rest) =>
-    rest.length === 0 ||
-    (rest.length === 1 && rest[0] === '-v') ||
-    (rest[0] === 'get-url' && allowedGetUrl(rest.slice(1)))
+  submodule: (rest) => rest[0] === 'status'
 }
 
 function assertGit(args: readonly string[]): void {
@@ -174,44 +171,4 @@ export function hardenedGit(run: Run, isGit: (file: string) => boolean): Run {
     isGit(file) && !(args.length === 1 && args[0] === '--version')
       ? run(file, [...HARDENED, ...args], options)
       : run(file, args, options)
-}
-
-/** Options de `stash push` que l'app emploie ; `-m` prend une valeur. */
-const STASH_PUSH = new Set(['--include-untracked', '-u', '-q', '--quiet'])
-
-/**
- * Les formes de `git stash` permises (fiche 316) : `push [-u] [-q] [-m <message>] [-- <chemins>]`,
- * `apply [--index] <hash>`, `drop [-q] stash@{N}`, `list [--format=…]`, `show …` (lecture).
- */
-function stashForm(rest: readonly string[]): boolean {
-  const [sub, ...args] = rest
-  switch (sub) {
-    case 'push': {
-      for (let i = 0; i < args.length; i++) {
-        const arg = args[i] ?? ''
-        if (arg === '--') return true
-        if (arg === '-m' && i + 1 < args.length) i++
-        else if (!STASH_PUSH.has(arg)) return false
-      }
-      return true
-    }
-    case 'apply': {
-      const hash = args.at(-1) ?? ''
-      const options = args.slice(0, -1)
-      return SHA.test(hash) && options.every((arg) => arg === '--index')
-    }
-    case 'drop': {
-      const ref = args.at(-1) ?? ''
-      const options = args.slice(0, -1)
-      return (
-        /^stash@\{\d+\}$/.test(ref) && options.every((arg) => arg === '-q' || arg === '--quiet')
-      )
-    }
-    case 'list':
-      return args.every((arg) => arg.startsWith('--format='))
-    case 'show':
-      return true
-    default:
-      return false
-  }
 }

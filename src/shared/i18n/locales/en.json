@@ -6707,7 +6707,6 @@
     "mentionCount_other": "{{count}} suggestions"
   },
   "repoQueue": {
-    "waitingPush": "Waiting: a push is in progress on this repository; the requested operation runs right after it.",
     "waitingOther": "Waiting: another git operation is in progress on this repository; the requested operation runs right after it."
   },
   "askMerge": {

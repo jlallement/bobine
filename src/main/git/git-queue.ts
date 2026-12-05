@@ -106,12 +106,8 @@ function readOnly(command: string, rest: string[]): boolean {
   switch (command) {
     case 'worktree':
       return sub === 'list'
-    case 'stash':
-      return sub === 'list' || sub === 'show'
     case 'config':
       return rest.some((a) => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(a))
-    case 'remote':
-      return sub === undefined || sub === '-v' || sub === 'get-url' || sub === 'show'
     case 'branch':
       return rest.length === 0 || rest.includes('--show-current') || rest.includes('--list')
     case 'symbolic-ref':
@@ -286,7 +282,7 @@ export interface QueuedGitOptions {
 }
 
 /**
- * `Run` qui fait passer les commandes git par la file de leur dépôt ; les autres (`gh`…) passent
+ * `Run` qui fait passer les commandes git par la file de leur dépôt ; les autres programmes passent
  * tout droit. Une commande refusée par un verrou est relancée une fois ; si elle échoue encore, son
  * erreur est rendue telle quelle (montrée en entier par `gitError`, fiche 123).
  */
