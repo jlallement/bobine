@@ -8,13 +8,44 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nativeGitPath, samePath } from '../git/git-platform'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
+import type { Run } from '../simulator/run'
+import { leftovers } from './worktree-purge'
 import { Worktrees, type WorktreeInfo } from './worktrees'
 
+/**
+ * Les commandes git lancées par `Worktrees`, encore en vol. `remove` rend la main avant la fin de
+ * l'effacement du dossier mis de côté (`void this.purge`, et la reprise `purgeLeftovers`) : voulu
+ * dans l'app (fiche 316), mais le nettoyage de l'essai ne doit pas effacer le dépôt pendant ce
+ * temps. Sous Windows, deux effacements du même arbre, ou un `git` dont le dossier courant est dans
+ * le dépôt, donnent EPERM (ci.yml Windows, run 47460216906).
+ */
+const inFlight = new Set<Promise<unknown>>()
+const trackedGit: Run = (file, args, options) => {
+  const running = gitCommand(file, args, options)
+  inFlight.add(running)
+  const done = () => inFlight.delete(running)
+  void running.then(done, done)
+  return running
+}
+
+/** Plus rien en vol : aucun `git` lancé, aucun dossier mis de côté encore là (effacement fini). */
+async function settled(roots: string[]): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      expect(inFlight.size).toBe(0)
+      expect((await Promise.all(roots.map(leftovers))).flat()).toEqual([])
+    },
+    { timeout: 8_000, interval: 20 }
+  )
+}
+
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  const roots = dirs.splice(0)
+  await settled(roots)
+  for (const dir of roots) rmSync(dir, { recursive: true, force: true })
 })
 
 const git = (cwd: string, ...args: string[]) =>
@@ -64,7 +95,7 @@ function nestedBefore316(mother: WorktreeInfo): WorktreeInfo {
 describe('suppression d’un worktree : ce qui marchait avant (caractérisation)', () => {
   it('worktree intact, sans commit : dossier et branche supprimés, sans rien demander', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     await worktrees.remove(info)
     expect(existsSync(info.path)).toBe(false)
@@ -73,7 +104,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('fichiers non commités : refusé sans les avoir annoncés, supprimé une fois vus (fiche 316)', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
     await expect(worktrees.remove(info)).rejects.toThrow()
@@ -85,7 +116,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('commits déjà fusionnés dans la base : supprimé sans confirmation', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     git(root, 'merge', '-q', '--ff-only', info.branch)
@@ -96,7 +127,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('commits gardés par une étiquette : rien de perdu, supprimé ; une branche de suivi seule ne garde rien', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const tagged = await made(worktrees, root)
     commit(tagged.path, 't.txt')
     git(root, 'tag', 'v-essai', tagged.branch)
@@ -112,7 +143,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('dossier déjà effacé à la main, sans commit : branche supprimée, worktree désinscrit', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     rmSync(info.path, { recursive: true, force: true })
     await worktrees.remove(info)
@@ -128,7 +159,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('branche déjà supprimée à la main : le dossier part quand même, sans erreur', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     git(info.path, 'switch', '-q', '--detach')
     git(root, 'branch', '-D', info.branch)
@@ -138,7 +169,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('hors de `.worktrees` : refusé, rien de touché', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     await expect(worktrees.remove({ ...info, path: root })).rejects.toThrow()
     expect(existsSync(info.path)).toBe(true)
@@ -147,7 +178,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('deux suppressions de suite : la seconde ne lève pas', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     await worktrees.remove(info)
     await worktrees.remove(info)
@@ -156,7 +187,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 
   it('fermeture de l’app : worktree intact supprimé, worktree modifié gardé', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const intact = await made(worktrees, root)
     const touched = await made(worktrees, root)
     writeFileSync(join(touched.path, 'brouillon.txt'), 'x\n')
@@ -172,7 +203,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
 describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
   it('commits que rien d’autre ne garde : refusé sans confirmation, dossier et branche intacts', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
@@ -184,7 +215,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('confirmé avec le bon compte : supprimé', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
@@ -195,7 +226,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('un commit de plus depuis la confirmation : refusé (le compte vu n’est plus le bon)', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
@@ -205,7 +236,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('confirmation à 0 ou négative : vaut refus quand des commits seraient perdus', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     await expect(worktrees.remove(info, {})).rejects.toThrow(/1 commit/)
@@ -215,7 +246,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('dossier effacé à la main mais branche avec des commits : la branche reste', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     rmSync(info.path, { recursive: true, force: true })
@@ -226,7 +257,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
   it('base renommée après le départ : les commits de la fille comptent toujours', async () => {
     const root = repo()
     git(root, 'switch', '-q', '-c', 'feature-x')
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     git(root, 'switch', '-q', 'main')
@@ -237,7 +268,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('fermeture de l’app : worktree propre mais commité à la main, rien n’est supprimé', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'fait-main.txt')
     const tip = git(info.path, 'rev-parse', 'HEAD')
@@ -248,7 +279,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 
   it('pré-vérification seule : dit ce qui serait perdu sans rien toucher', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     await worktrees.assertRemovable(info)
     commit(info.path, 'a.txt')
@@ -262,7 +293,7 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
 describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
   it('mère qui contient le worktree d’une fille : refusé, avec ou sans force, travail intact', async () => {
     const root = repo()
-    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const worktrees = new Worktrees(queuedGit(trackedGit), 'git', { held: () => [] })
     const mother = await made(worktrees, root)
     const child = nestedBefore316(mother)
     expect(child.path.startsWith(mother.path)).toBe(true)
@@ -275,7 +306,7 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
 
   it('la fille supprimée d’abord : la mère part ensuite', async () => {
     const root = repo()
-    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const worktrees = new Worktrees(queuedGit(trackedGit), 'git', { held: () => [] })
     const mother = await made(worktrees, root)
     const child = nestedBefore316(mother)
     await worktrees.remove(child)
@@ -286,7 +317,7 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
 
   it('dossier de la fille déjà effacé à la main : rien à emporter, la mère part', async () => {
     const root = repo()
-    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const worktrees = new Worktrees(queuedGit(trackedGit), 'git', { held: () => [] })
     const mother = await made(worktrees, root)
     const child = nestedBefore316(mother)
     rmSync(child.path, { recursive: true, force: true })
@@ -296,7 +327,7 @@ describe('garde-fou : les worktrees imbriqués des filles (fiche 301)', () => {
 
   it('un worktree voisin (pas dedans) ne bloque pas, même au nom qui commence pareil', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const a = await made(worktrees, root)
     // Voisin au nom préfixé par celui de `a` : `<a>-bis` n'est pas dans `<a>`.
     git(root, 'worktree', 'add', '-q', '-b', 'voisin', `${a.path}-bis`, 'HEAD')
@@ -310,7 +341,7 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
   /** Une branche de 3 commits, poussée puis fusionnée sur la forge : plus aucune référence locale. */
   async function squashed() {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     for (const file of ['a.txt', 'b.txt', 'c.txt']) commit(info.path, file)
     const prHead = git(info.path, 'rev-parse', 'HEAD')
@@ -361,7 +392,7 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
 describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', () => {
   it('worktree sans commit perdu (modifié, forcé) : `archive` lancée, puis supprimé', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const seen: string[] = []
     worktrees.beforeRemove = async (info) => {
       seen.push(info.path)
@@ -375,7 +406,7 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
 
   it('refusé par le garde-fou (commits perdus, worktree imbriqué) : `archive` jamais lancée', async () => {
     const root = repo()
-    const worktrees = new Worktrees(queuedGit(gitCommand), 'git', { held: () => [] })
+    const worktrees = new Worktrees(queuedGit(trackedGit), 'git', { held: () => [] })
     const seen: string[] = []
     worktrees.beforeRemove = async (info) => {
       seen.push(info.path)
@@ -391,7 +422,7 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
 
   it('`archive` qui lève : la suppression se fait quand même (comme avant)', async () => {
     const root = repo()
-    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     worktrees.beforeRemove = async () => {
       throw new Error('archive en échec')
     }
