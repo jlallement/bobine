@@ -150,7 +150,6 @@ function RowView({
     state: t(`changes.badge.${file.status}`),
     stats: numbers,
     marks: [
-      file.conflict ? t('changes.git.conflict') : '',
       marked ? t('changes.git.markers') : '',
       secret ? t('worktreeCycle.choose.secret') : '',
       isNew ? t('changes.git.appeared') : '',
@@ -172,13 +171,11 @@ function RowView({
           // place de la case et le clavier (↑↓ → ← passent dessus) ; Entrée ouvre le fichier dans
           // l'éditeur, Espace ne fait rien (revue de l'inc. 1, B1 et mineur 5).
           <ConflictLock
-            path={file.path}
             shown={shown}
             openable={openable}
             expanded={expanded}
             tabbable={tabbable}
             onFocus={rove}
-            actions={actions}
           />
         ) : (
           <input
@@ -193,18 +190,23 @@ function RowView({
             data-testid="changes-check"
           />
         )}
-        <button
-          ref={chevron}
-          type="button"
-          className="git-chevron"
-          tabIndex={-1}
-          aria-expanded={expanded}
-          aria-label={t('changes.git.showDiff', { path: file.path })}
-          onClick={() => actions.toggle(file.path)}
-          data-testid="changes-chevron"
-        >
-          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        </button>
+        {file.conflict ? (
+          // Pas de chevron sur un conflit (maquette) : sa place reste, les noms restent alignés.
+          <span className="git-chevron" aria-hidden />
+        ) : (
+          <button
+            ref={chevron}
+            type="button"
+            className="git-chevron"
+            tabIndex={-1}
+            aria-expanded={expanded}
+            aria-label={t('changes.git.showDiff', { path: file.path })}
+            onClick={() => actions.toggle(file.path)}
+            data-testid="changes-chevron"
+          >
+            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+        )}
         <button
           type="button"
           className="git-name"
@@ -438,30 +440,30 @@ function fromText(from: string, name: string, root: string): string {
  * Espace ne fait rien.
  */
 function ConflictLock({
-  path,
   shown,
   openable,
   expanded,
   tabbable,
-  onFocus,
-  actions
+  onFocus
 }: {
-  path: string
   shown: string
   openable: boolean
   expanded: boolean
   tabbable: boolean
   onFocus: (e: { currentTarget: HTMLElement }) => void
-  actions: RowActions
 }) {
   const { t } = useTranslation()
+  // Pas un bouton (arbitrage de la seconde revue, R7) : une case indisponible, qui garde la place
+  // et le clavier ; un clic n'ouvre rien. Entrée fait « Ouvrir » (`GitList`), seul geste d'ouverture
+  // avec le bouton « Ouvrir » au bout de la ligne.
   return (
-    <button
-      type="button"
+    <span
       className="changes-check git-lock"
+      role="checkbox"
+      aria-checked="false"
+      aria-disabled="true"
       tabIndex={tabbable ? 0 : -1}
       onFocus={onFocus}
-      aria-disabled={!openable || undefined}
       aria-label={t('changes.git.lockLabel', {
         path: shown,
         marks: [
@@ -477,17 +479,10 @@ function ConflictLock({
           : 'ArrowUp ArrowDown ArrowRight ArrowLeft'
       }
       title={t('changes.git.conflictHint')}
-      onClick={() => {
-        if (openable) actions.act('open', path)
-      }}
-      // Espace n'ouvre rien : sur un bouton, le clic part au relâché.
-      onKeyUp={(e) => {
-        if (e.key === ' ') e.preventDefault()
-      }}
       data-testid="git-conflict-lock"
     >
       <TriangleAlert size={13} aria-hidden />
-    </button>
+    </span>
   )
 }
 

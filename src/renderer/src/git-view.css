@@ -198,16 +198,17 @@
   /* L'anneau `--focus-ring` est sur la case (fiche 321) ; la ligne se signale par son fond. */
   background: var(--surface-2);
 }
-/* Ligne courante quand le clavier mène (ouverture, ↑↓ ; fiche 327, revue de l'inc. 1, M4) : le fond
-   de la ligne et l'anneau unique `--focus-ring` sur sa case, comme au clavier ailleurs (fiche 321).
+/* Ligne courante quand le clavier mène (ouverture, ↑↓ ; fiche 327, revues de l'inc. 1) : fond et
+   anneau `--focus-ring` sur toute la ligne, comme la maquette ; la case n'a pas le sien en plus.
    Le focus donné à l'ouverture ne déclenche pas `:focus-visible` ; `data-keyboard` tombe au premier
    geste de souris. */
 .git-list[data-keyboard] .git-row:has(.changes-check:focus) {
   background: var(--surface-3);
-}
-.git-list[data-keyboard] .git-row .changes-check:focus {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+.git-list[data-keyboard] .git-row .changes-check:focus-visible {
+  outline: none;
 }
 .git-chevron {
   width: 16px;

@@ -172,7 +172,7 @@ describe('fiche 327 : la ligne en conflit et le renommé, seuls', () => {
     const files: GitFileChange[] = [{ ...f('todo.js'), conflict: true }, f('a.txt')]
     render(<GitList {...props(files, onCheck)} />, { wrapper })
     const lock = within(line('todo.js')).getByTestId('git-conflict-lock')
-    expect(within(line('todo.js')).queryByRole('checkbox')).toBeNull()
+    expect(line('todo.js').querySelector('input')).toBeNull()
     fireEvent.keyDown(lock, { key: ' ' })
     expect(onCheck).not.toHaveBeenCalled()
     fireEvent.keyDown(lock, { key: 'a', metaKey: true })

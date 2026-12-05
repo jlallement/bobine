@@ -1,7 +1,7 @@
 import { Keyboard, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import type { GitChanges, GitFileDiff } from '@shared/changes'
+import type { GitChanges, GitFileChange, GitFileDiff } from '@shared/changes'
 import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
@@ -45,7 +45,8 @@ export function GitView({
   handoff,
   onChanged,
   onChecked,
-  empty
+  empty,
+  opening
 }: {
   conversationId: string
   git: GitChanges
@@ -74,6 +75,11 @@ export function GitView({
   onChecked?: (files: CommitFile[]) => void
   /** Rien de changé : ce que la vue dit à la place de la liste. */
   empty: ReactNode
+  /**
+   * Une vraie ouverture de la vue par l'utilisateur, prise une seule fois (fiche 327, M3 et R6) :
+   * vrai la première fois seulement. Tenue par `ChangesTab`, au-dessus des remontées de la vue.
+   */
+  opening?: (() => boolean) | undefined
 }) {
   const { t } = useTranslation()
   const files = git.files
@@ -110,7 +116,7 @@ export function GitView({
     : pushState?.turn
   const { checked, check, checkRead, clear, dropped, conflicted, appeared, markSeen } =
     useSelection(conversationId, files, !!turnName, turnEndRead)
-  const claimOpening = useOpening(files.length > 0)
+  const claimOpening = useOpening(opening, files.length === 0)
   const chosen: CommitFile[] = files
     .filter((f) => checked.has(f.path))
     .map((f) => ({ path: f.path, status: f.status }))
@@ -209,15 +215,12 @@ export function GitView({
       />
     ) : undefined
   const total = git.total ?? files.length
+  // « k sur N » : N ne compte que ce qui se coche, sans les conflits (seconde revue, mineur 4).
+  const checkable = total - files.filter((f) => f.conflict).length
   // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
   // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
   const shown = truncated ? [] : shownPaths(sections, folded, appeared)
-  const all = allGesture(
-    shown,
-    checked,
-    files.length > 0 && appeared.size === files.length,
-    files.length > 0 && files.every((f) => f.conflict)
-  )
+  const all = allGesture(shown, checked, files, appeared)
   const allWhy = turnName ? t('changes.git.turn', { name: turnName }) : all.why && t(all.why)
   const news = files.filter((f) => stateOf(f) === 'new').length
   return (
@@ -255,7 +258,7 @@ export function GitView({
                       t={t}
                       i18nKey="changes.git.picked"
                       count={chosen.length}
-                      values={{ checked: countText(chosen.length), total: countText(total) }}
+                      values={{ checked: countText(chosen.length), total: countText(checkable) }}
                       components={{ b: <b /> }}
                     />
                   ) : (
@@ -351,16 +354,23 @@ export function GitView({
 }
 
 /**
- * L'ouverture de la vue (revue de l'inc. 1, M3) : la vue ouverte avec des fichiers, prise une fois
- * par la liste ; une liste qui apparaît ou revient plus tard ne la reprend pas.
+ * L'ouverture de la vue quand personne ne la tient (essais de `GitView` seule) : une, au montage.
+ * Dans l'app, `ChangesTab` la tient (`opening`), pour qu'une remontée ne soit pas une ouverture.
  */
-function useOpening(withFiles: boolean) {
-  const opening = useRef(withFiles)
-  return useCallback(() => {
-    const opened = opening.current
-    opening.current = false
+function useOpening(held: (() => boolean) | undefined, empty: boolean) {
+  const own = useRef(true)
+  const ownClaim = useCallback(() => {
+    const opened = own.current
+    own.current = false
     return opened
   }, [])
+  const claim = held ?? ownClaim
+  // Ouverte sans fichier : l'ouverture est prise ici, une liste qui apparaît ensuite ne l'a plus.
+  const [emptyAtOpen] = useState(empty)
+  useEffect(() => {
+    if (emptyAtOpen) claim()
+  }, [emptyAtOpen, claim])
+  return claim
 }
 
 /**
@@ -370,8 +380,8 @@ function useOpening(withFiles: boolean) {
 function allGesture(
   shown: readonly string[],
   checked: ReadonlySet<string>,
-  allAppeared: boolean,
-  allConflicts: boolean
+  files: readonly GitFileChange[],
+  appeared: ReadonlySet<string>
 ): {
   uncheck: boolean
   disabled: boolean
@@ -380,6 +390,8 @@ function allGesture(
   // `shown` ne compte ni les conflits ni les « apparus » (revue de l'inc. 1, M1).
   const uncheck = checked.size > 0 && shown.every((p) => checked.has(p))
   if (uncheck || shown.length > 0) return { uncheck, disabled: false }
+  const allAppeared = files.length > 0 && appeared.size === files.length
+  const allConflicts = files.length > 0 && files.every((f) => f.conflict)
   return {
     uncheck,
     disabled: true,

@@ -87,7 +87,8 @@ const FOCUS_EXEMPT: Record<string, string> = {
   '.chip': 'focus à la souris seulement (:not(:focus-visible))',
   '[data-work-anchor]': 'focus à la souris seulement (:not(:focus-visible))',
   '.file-code': 'zone de code défilante, pas un contrôle',
-  '.onboarding-title': 'titre d’étape focalisé (tabIndex -1), pas un contrôle'
+  '.onboarding-title': 'titre d’étape focalisé (tabIndex -1), pas un contrôle',
+  '.git-list': 'ligne courante de la vue Git : anneau --focus-ring sur toute la ligne (fiche 327)'
 }
 
 describe('focus par bordure et contraste élevé des contrôles (revue de la fiche 321)', () => {
@@ -197,5 +198,20 @@ describe('focus par bordure et contraste élevé des contrôles (revue de la fic
     for (const selector of [...new Set(nested), '.side-panel-tab-main']) {
       expect(inset, selector).toContain(selector)
     }
+  })
+})
+
+describe('vue Git : la ligne courante (fiche 327, revues de l’incrément 1)', () => {
+  it('fond et anneau --focus-ring sur toute la ligne ; la case sans anneau en plus', () => {
+    const git = rules(sheets['./git-view.css'] ?? '')
+    const line = git.find(
+      (r) => r.selector === '.git-list[data-keyboard] .git-row:has(.changes-check:focus)'
+    )
+    expect(line?.body).toContain('outline: 2px solid var(--focus-ring);')
+    expect(line?.body).toContain('background: var(--surface-3);')
+    const box = git.find(
+      (r) => r.selector === '.git-list[data-keyboard] .git-row .changes-check:focus-visible'
+    )
+    expect(box?.body).toContain('outline: none;')
   })
 })

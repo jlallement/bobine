@@ -343,8 +343,11 @@ l'app.
   - **M3, focus volé** : le focus à l'ouverture ne part que de ce qui ouvre la vue (onglet « Git »,
     bouton Modifications, puce de branche : `role="tab"` ou `data-opens-changes`), une seule fois
     (`claimOpening` de `GitView`), et seulement si la vue s'ouvre avec une ligne affichée. Une liste
-    qui apparaît ou revient pendant un tour, une section dépliée, une vue remontée après une erreur
-    de lecture ne le prennent plus ; la saisie, le fil, un bouton du panneau le gardent. Écart au
+    qui apparaît ou revient pendant un tour, une section dépliée ne le prennent plus ; la saisie,
+    le fil, un bouton du panneau le gardent. **Inexact, corrigé par la seconde revue** : ici était
+    écrit qu'une vue remontée après une erreur de lecture ne prenait plus le focus. C'était faux
+    (l'ouverture vivait dans `GitView`, remonté à chaque erreur, et `role="tab"` attrapait tous les
+    onglets de l'app) ; voir l'entrée suivante. Écart au
     plan : la garde « champ de texte » de l'incrément 1 est remplacée par celle-ci, plus stricte.
   - **M4** : repère de la ligne courante (fond et anneau, comme la maquette) quand le clavier mène
     (`data-keyboard` sur la liste : à l'ouverture et sur ↑↓, retiré au premier geste de souris) ;
@@ -364,9 +367,9 @@ l'app.
     l'ouverture : ↓↓ Espace ; Espace sur le ⚠ ne coche rien), `git-irritants` (⚠ au lieu de la
     pastille), `parcours-matinee` (étape clavier dans « committer depuis le pupitre ») ;
     `ui.press(' ')` dans `e2e/lib.mjs`.
-  - **M4, précision** : l'anneau sur toute la ligne (maquette) est refusé par la règle de l'anneau
-    unique de la fiche 321 (`focus-ring-css.test.ts`) : fond sur la ligne, anneau `--focus-ring`
-    sur sa case.
+  - **M4, précision (retirée par la seconde revue)** : il était écrit ici que l'anneau sur toute
+    la ligne était refusé par une règle d'« anneau unique » de la fiche 321. Cette règle n'existe
+    pas ; l'anneau suit maintenant la maquette (entrée suivante).
   - **Mutants** : les 9 de la revue et 10 nouveaux, 19 tués sur 19.
   - **Vérifications** : `verify` vert (10 825 essais) ; e2e git, git-irritants, changes,
     commit-choisi, commit-redige, pr-ci, parcours-matinee vertes en clair et en sombre. `--changed`
@@ -374,3 +377,34 @@ l'app.
   - **Écarts dits** : l'e2e `commit-choisi` « conflit sans case » n'est pas écrite. Cette suite joue
     « Committer d'abord » (liste du dossier principal, fiche 244), qui n'est pas la liste de la vue
     Git et que l'incrément ne touche pas.
+- 2026-12-05, **seconde revue de l'incrément 1** (« À corriger » : 1 majeur, 8 mineurs ;
+  `~/Dev/bobine-oss-wt/revue-327-inc1-b.md`), avec les arbitrages du tech lead :
+  - **Majeur, focus volé à la remontée de la vue** : l'ouverture est tenue par `ChangesTab`
+    (`openings` : le montage de l'onglet, puis chaque choix de « Git » ; `claimOpening`, prise une
+    fois), au-dessus des remontées de `GitView` ; une vue remontée après une erreur de lecture n'a
+    pas de nouvelle ouverture. Le focus ne se prend que s'il est libre (le corps de la page) ou sur
+    ce qui a ouvert la vue, marqué `data-opens-changes` : onglet « Git » de la vue, onglet
+    Modifications du panneau, bouton Modifications, puce de branche. `role="tab"` n'est plus une
+    ouverture (onglets d'une carte de question, Code | Discussion, État | Dossier…). Essais :
+    `ChangesTabFocus.test.tsx` (lecture, erreur, lecture : le focus reste sur un onglet du fil, ou
+    au corps de la page), R6.
+  - **R7** : le ⚠ n'est pas un bouton (une case indisponible : `role="checkbox"`,
+    `aria-disabled`) ; un clic dessus n'ouvre rien. « Ouvrir » au bout de la ligne ouvre l'éditeur ;
+    au clavier, Entrée sur le ⚠ fait « Ouvrir » (même bouton), Espace rien.
+  - **Anneau de la ligne courante** : sur toute la ligne, fond et anneau `--focus-ring`, comme la
+    maquette ; la case n'a pas le sien en plus. `focus-ring-css.test.ts` : la vue Git exemptée de la
+    règle « pas d'`outline: none` au focus », avec sa raison, et un essai qui vérifie l'anneau de la
+    ligne.
+  - **R1b** : au retour dans la vue, un coché passé en conflit pendant l'absence est décoché et
+    c'est dit (même note d'une ligne, `changes.git.droppedConflict`).
+  - **Pas de chevron** sur une ligne en conflit (sa place reste, les noms alignés).
+  - **« k sur N »** : N ne compte que ce qui se coche (« 6 sur 6 cochés · Tout décocher »).
+  - **Code mort** retiré : « en conflit » dans le nom de la case, que le conflit n'a plus ;
+    `clear()` n'efface plus la note de conflit (mutant X7 équivalent : la note ne vit que tant que
+    le conflit est là, et aucun commit ne part pendant un conflit) ; la garde « focus déjà dans la
+    liste » (X6) ne pouvait plus servir.
+  - **Essais** : R1 à R7 de la revue repris dans `GitView.test.tsx`, et les cas qui tuent X1, X8 et
+    les nouveaux mutants. Mes essais de l'incrément 1 qui posaient le focus sur un `role="tab"` le
+    posent sur un `data-opens-changes` ; celui qui voulait un ⚠ bouton qui ouvre veut maintenant un
+    ⚠ qui n'ouvre rien au clic.
+

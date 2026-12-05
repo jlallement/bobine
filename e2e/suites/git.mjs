@@ -212,7 +212,7 @@ export async function gitSuite(scheme) {
         await ui.click(ui.$('changes-view-git'))
         const boxes = `[...document.querySelectorAll('.git-row .changes-check')]`
         await ui.waitFor(
-          `document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(${boxes}[0]).outlineStyle === 'solid'`
+          `document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(${boxes}[0].closest('.git-row')).outlineStyle === 'solid'`
         )
         await ui.shot('327-clavier-ouverture')
         await ui.press('ArrowDown')

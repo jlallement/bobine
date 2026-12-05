@@ -24,7 +24,10 @@ export function useSelection(
     pruneChecked(kept?.checked ?? new Set(), files)
   )
   const [dropped, setDropped] = useState<readonly string[]>(() => goneFrom(kept?.checked, files))
-  const [conflicted, setConflicted] = useState<readonly string[]>([])
+  // Au retour dans la vue aussi (seconde revue, R1b) : un coché passé en conflit pendant l'absence.
+  const [conflicted, setConflicted] = useState<readonly string[]>(() =>
+    conflictsIn(kept?.checked ?? new Set(), files)
+  )
   // Ajusté pendant le rendu, à chaque nouvelle liste (pas dans un effet).
   const [listed, setListed] = useState(files)
   if (listed !== files) {
@@ -65,7 +68,6 @@ export function useSelection(
   const clear = () => {
     setCheckedState(new Set())
     setDropped([])
-    setConflicted([])
   }
   // Revue B (M4) : un fichier sorti puis revenu (en conflit après une fusion) n'est plus dit
   // « sans modification » ; seuls ceux qui restent absents de la liste le sont.

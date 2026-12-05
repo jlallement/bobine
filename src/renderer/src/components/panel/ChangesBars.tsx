@@ -51,6 +51,8 @@ export function ChangesViews({
       className={view === id ? 'active' : ''}
       onClick={() => onChoose(id)}
       data-testid={`changes-view-${id}`}
+      // « Git » ouvre la vue Git : sa liste peut y prendre le clavier (fiche 327).
+      data-opens-changes={id === 'git' || undefined}
     >
       {label} <span className="count">{count}</span>
     </button>

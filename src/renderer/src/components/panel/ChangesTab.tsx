@@ -272,7 +272,18 @@ export function ChangesTab({
     }
     return remembered?.view ?? null
   })
+  // Ouvertures de la vue Git par l'utilisateur (fiche 327, seconde revue, R6) : le montage de
+  // l'onglet (panneau ouvert, puce de branche), puis chaque choix de « Git ». La liste en prend une
+  // une seule fois ; la vue remontée après une erreur de lecture n'en a pas de nouvelle.
+  const [openings, setOpenings] = useState(1)
+  const claimed = useRef(0)
+  const claimOpening = useCallback(() => {
+    if (claimed.current >= openings) return false
+    claimed.current = openings
+    return true
+  }, [openings])
   const setChosen = (next: View) => {
+    if (next === 'git') setOpenings((n) => n + 1)
     rememberView(conversationId, {
       view: next,
       seq: chosenView<View>(conversationId)?.seq ?? initialViewSeq ?? 0
@@ -497,6 +508,7 @@ export function ChangesTab({
               refreshSeq={resets}
               handoff={{ editor, onShowTerminal }}
               onChanged={refresh}
+              opening={claimOpening}
               empty={
                 <ChangesEmpty
                   view={view}

@@ -102,6 +102,12 @@ export function GitList(props: GitListProps) {
     if (!row || event.altKey || mod) return
     const path = row.dataset.path ?? ''
     switch (event.key) {
+      case 'Enter':
+        // Sur le ⚠ d'un conflit : « Ouvrir » au clavier (seconde revue de l'inc. 1, R7).
+        if (!(event.target as HTMLElement).matches('.git-lock')) return
+        event.preventDefault()
+        row.querySelector<HTMLElement>('[data-testid="git-conflict-open"]')?.click()
+        break
       case 'ArrowDown':
       case 'ArrowUp':
         event.preventDefault()
@@ -150,19 +156,19 @@ export function GitList(props: GitListProps) {
     []
   )
   const first = sections.find((s) => !folded.has(s.key))?.files[0]?.path
-  // Clavier dès l'ouverture (fiche 327, inc. 1 et sa revue, M3) : à l'ouverture de la vue
-  // seulement, et seulement si une ligne est alors affichée. Jamais plus tard : ni une liste qui
-  // apparaît pendant un tour, ni une section dépliée, ni la vue remontée après une erreur de
-  // lecture. Et seulement depuis ce qui l'ouvre (un onglet, le bouton Modifications, la puce de
-  // branche : `data-opens-changes`) : le focus ailleurs (la saisie, le fil, un bouton du panneau)
-  // y reste.
+  // Clavier dès l'ouverture (fiche 327, inc. 1 et ses revues, M3) : à une vraie ouverture de la vue
+  // par l'utilisateur seulement (`claimOpening`, tenu par ce qui ouvre la vue : `ChangesTab`), une
+  // fois, et seulement si une ligne est alors affichée. Jamais plus tard : ni une liste qui apparaît
+  // pendant un tour, ni une section dépliée, ni la vue remontée après une erreur de lecture. Et
+  // seulement si le focus est libre ou sur ce qui a ouvert la vue (onglet « Git », onglet et bouton
+  // Modifications, puce de branche : `data-opens-changes`) : ailleurs, il y reste.
   const [atOpen] = useState(first)
   useEffect(() => {
     const opened = latest.current.claimOpening?.() ?? false
     if (!opened || !atOpen) return
+    // Libre : rien n'a le focus (le corps de la page), ou ce qui vient d'ouvrir la vue l'a.
     const active = document.activeElement
-    if (!active?.closest('[role="tab"], [data-opens-changes]') || list.current?.contains(active))
-      return
+    if (active && active !== document.body && !active.closest('[data-opens-changes]')) return
     list.current?.querySelector<HTMLElement>('.git-row .changes-check')?.focus()
     keyboard(true)
   }, [atOpen])
