@@ -2481,7 +2481,11 @@
       "markers": "markers?",
       "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
       "expand": "Expand panel ({{keys}})",
-      "totals": "{{added}} lines added, {{removed}} removed"
+      "totals": "{{added}}, {{removed}}",
+      "totalsAdded_one": "{{n}} line added",
+      "totalsAdded_other": "{{n}} lines added",
+      "totalsRemoved_one": "{{n}} removed",
+      "totalsRemoved_other": "{{n}} removed"
     },
     "dock": {
       "placeholder": "Describe the change, e.g. fix: correct the VAT calculation",

@@ -218,9 +218,12 @@ export function GitView({
       ? t('changes.git.turn', { name: turnName })
       : all.why && t(all.why)
   // Les totaux quittent l'en-tête : dans l'infobulle de la case maîtresse (décision du 2026-12-05).
+  const added = files.reduce((n, f) => n + (f.added ?? 0), 0)
+  const removed = files.reduce((n, f) => n + (f.removed ?? 0), 0)
+  // Au pluriel juste : « 1 ligne ajoutée, 1 supprimée » (revue de l'inc. 2, m4).
   const totals = t('changes.git.totals', {
-    added: countText(files.reduce((n, f) => n + (f.added ?? 0), 0)),
-    removed: countText(files.reduce((n, f) => n + (f.removed ?? 0), 0))
+    added: t('changes.git.totalsAdded', { count: added, n: countText(added) }),
+    removed: t('changes.git.totalsRemoved', { count: removed, n: countText(removed) })
   })
   const masterState = all.uncheck ? 'all' : checked.size > 0 ? 'some' : 'none'
   return (

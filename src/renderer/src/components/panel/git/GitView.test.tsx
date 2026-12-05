@@ -96,7 +96,7 @@ function setup(
   let prefsChanged: ((s: unknown) => void) | undefined
   const prefs = options.prefs
   const asSettings = (p: NonNullable<typeof options.prefs>) => ({
-    preferences: { ...p, gitKeysSeen: true }
+    preferences: { ...p }
   })
   window.api = {
     ...api,
@@ -1547,11 +1547,11 @@ describe('fiche 327, revue de l’incrément 1', () => {
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
       // L'ordre affiché : Modifiés (package.json, src/app.js), le titre « Nouveaux », puis
-      // src/calc.js (fiche 327, inc. 2 : les titres sont dans le parcours).
-      expect(document.activeElement).toBe(box('src/calc.js'))
+      // .env.local, en ordre naturel (fiche 327, inc. 2 et sa revue, M1).
+      expect(document.activeElement).toBe(box('.env.local'))
       // La case garde son Espace natif (un clic) ; ailleurs sur la ligne, la liste le fait.
       fireEvent.click(document.activeElement as HTMLElement)
-      expect(row('src/calc.js').dataset.checked).toBe('true')
+      expect(row('.env.local').dataset.checked).toBe('true')
       expect(row('package.json').dataset.checked).toBeUndefined()
       expect(row('src/app.js').dataset.checked).toBeUndefined()
       expect(document.querySelector('.git-list')?.hasAttribute('data-keyboard')).toBe(true)

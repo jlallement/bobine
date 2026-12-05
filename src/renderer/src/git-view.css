@@ -273,6 +273,8 @@ span.git-section-title {
 @container gitview (min-width: 400px) {
   .git-num {
     display: inline;
+    /* Un peu d'air avant la barre, comme la maquette (revue de l'inc. 2, m3). */
+    margin-right: 4px;
   }
 }
 /* Un binaire qui n'est pas une image : « binaire » au bout de la ligne, à la place de la barre. */
@@ -298,15 +300,17 @@ span.git-section-title {
   opacity: 0;
   pointer-events: none;
 }
+/* Au survol, ou au focus des boutons eux-mêmes : la ligne courante au clavier garde sa barre et ses
+   chiffres, comme la maquette (revue de l'inc. 2, M2). */
 .git-row:hover .git-row-actions,
-.git-row:focus-within .git-row-actions {
+.git-row-actions:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
 /* Les chiffres partent avec la barre que les boutons recouvrent : « +1 » seul se lirait comme un
    ajout pur (revue UX du build, 1). */
 .git-row:has(.git-row-actions):hover .git-num,
-.git-row:has(.git-row-actions):focus-within .git-num {
+.git-row:has(.git-row-actions :focus) .git-num {
   visibility: hidden;
 }
 /* Petite barre de taille (5 cases), comme GitHub. */
@@ -630,7 +634,9 @@ span.git-section-title {
   scroll-padding-top: calc(var(--sticky-top, 52px) + 60px);
 }
 .changes-tab:has(.git-dock) {
-  scroll-padding-bottom: 140px;
+  /* La hauteur réelle du pupitre (`--dock-h`, mesurée) : une ligne amenée au clavier n'est jamais
+     rognée dessous (revue de l'inc. 2, m1). */
+  scroll-padding-bottom: calc(var(--dock-h, 140px) + 8px);
 }
 
 .git-extra {

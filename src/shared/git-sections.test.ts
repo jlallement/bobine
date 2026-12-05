@@ -47,19 +47,19 @@ describe('stateOf (fiche 312)', () => {
 })
 
 describe('sectionsByState (fiche 312)', () => {
-  it('Modifiés, Renommés, Nouveaux, Supprimés, dans cet ordre, l’ordre de git gardé dedans', () => {
+  it('Modifiés, Renommés, Nouveaux, Supprimés, dans cet ordre ; dedans, l’ordre naturel (fiche 327, M1)', () => {
     const sections = sectionsByState(MONO)
     expect(sections.map((s) => s.state)).toEqual(['modified', 'renamed', 'new', 'deleted'])
     expect(sections[0]?.files.map((x) => x.path)).toEqual([
+      'package.json',
       'packages/core/src/parser.ts',
-      'packages/core/src/tokens.ts',
-      'package.json'
+      'packages/core/src/tokens.ts'
     ])
     expect(sections[1]?.files.map((x) => x.path)).toEqual(['src/new.ts'])
     expect(sections[2]?.files.map((x) => x.path)).toEqual([
-      'packages/core/test/tokens.test.ts',
+      '.env.local',
       'docs/search.md',
-      '.env.local'
+      'packages/core/test/tokens.test.ts'
     ])
   })
 
@@ -83,8 +83,8 @@ describe('sectionsByFolder (fiche 312, D10)', () => {
       'src/'
     ])
     expect(sectionsByFolder(MONO)[0]?.files.map((x) => x.path)).toEqual([
-      'package.json',
-      '.env.local'
+      '.env.local',
+      'package.json'
     ])
   })
 

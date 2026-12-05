@@ -2594,7 +2594,13 @@
       "markers": "marqueurs ?",
       "markersHint": "Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.",
       "expand": "Agrandir le panneau ({{keys}})",
-      "totals": "{{added}} lignes ajoutées, {{removed}} supprimées"
+      "totals": "{{added}}, {{removed}}",
+      "totalsAdded_one": "{{n}} ligne ajoutée",
+      "totalsAdded_many": "{{n}} lignes ajoutées",
+      "totalsAdded_other": "{{n}} lignes ajoutées",
+      "totalsRemoved_one": "{{n}} supprimée",
+      "totalsRemoved_many": "{{n}} supprimées",
+      "totalsRemoved_other": "{{n}} supprimées"
     },
     "dock": {
       "placeholder": "Décrivez la modification, ex. fix: corrige le calcul de la TVA",

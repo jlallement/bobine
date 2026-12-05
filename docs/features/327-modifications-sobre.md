@@ -59,8 +59,9 @@ La liste :
   - Un autre fichier binaire affiche « binaire ».
 - [x] **Ligne ouverte** : un fond très léger, continu avec le cadre du diff collé dessous, sans
       aucun décalage. Les cases restent alignées au pixel sur toutes les lignes.
-  - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol ou au focus, au lieu de la
-    ligne du chemin sous la ligne ouverte.
+  - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol, ou au focus des boutons
+    eux-mêmes, au lieu de la ligne du chemin sous la ligne ouverte. La ligne courante au clavier
+    garde sa barre (maquette, scène 1 ; revue de l'inc. 2, M2).
 - [x] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
       décoche tout), et menu « Ranger » (par état ou par dossier, icône `ListTree`).
   - Les totaux +N −N quittent l'en-tête (les barres par fichier suffisent) ; ils restent dans
@@ -510,3 +511,29 @@ l'app.
     2 sur 2 ; contre-épreuve : sans `isolation: isolate`, l'e2e `git` échoue (poignée recouverte).
     Captures `327-inc2/captures/` regardées en regard des scènes 1 à 3 de la maquette, en clair et
     en sombre.
+- 2026-12-05, **revue de l'incrément 2** (`revue-327-inc2.md`, à corriger, aucun bloquant) :
+  - **M1, tri naturel** : `naturalCompare` (`numeric`, sans la casse) dans les deux modes, fichiers
+    et dossiers (`module2` avant `module10`) ; la boîte de choix des commits suit le même ordre.
+  - **M2, la ligne courante au clavier garde sa barre** : « Ouvrir » et « Finder » au survol, ou au
+    focus des boutons eux-mêmes, plus au focus de la case.
+  - **m5, m6** : les boutons et leurs infobulles ne sont montés que pour la ligne survolée ou
+    dépliée (plus 1 000 `Tip` à 500 fichiers) ; un `title` vide sur leur conteneur coupe celui de la
+    ligne (plus de double infobulle).
+  - **m1** : la hauteur du pupitre est mesurée (`--dock-h`, `ResizeObserver`) et donne le
+    `scroll-padding-bottom` de l'onglet, au lieu de 140 px fixes.
+  - **m2, m3, m4** : « +48 » seul, sans « −0 » (ligne et infobulle) ; un peu d'air entre les
+    chiffres et la barre ; « 1 ligne ajoutée, 1 supprimée » (pluriels). La police monospace des
+    chiffres est laissée à l'incrément 4.
+  - **m7** : les `check(true, …)` du survol, de Maj+Espace et du clavier vérifient l'état réel ; le
+    retour sous 400 px vérifie que les chiffres partent.
+  - **m8** : la préférence `gitKeysSeen` (légende du clavier, retirée à l'inc. 2) est retirée ;
+    une valeur déjà enregistrée reste dans `extra`, sans effet.
+  - **m9** : les étapes de la liste quittent `e2e/suites/git.mjs` pour `e2e/git-liste.mjs`.
+  - **m5 (mesure)** : une étape e2e à 497 fichiers compte en images (`requestAnimationFrame`) le
+    premier rendu, « Tout cocher » et 20 × ↓, bornés ; les mesures sont dans le rapport.
+  - **m10** : la branche a quitté la rangée Conversation | Git à l'incrément 3.
+  - **m12** : Maj+Espace dit pourquoi il ne fait rien (tour en cours, plus de 500 fichiers), au
+    lecteur d'écran.
+  - **m11, à décider par Jérôme** : le repli au choix a disparu avec les chevrons (maquette) ; en
+    mode Dossier à 500 fichiers, plus rien ne se replie.
+

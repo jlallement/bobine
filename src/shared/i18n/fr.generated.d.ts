@@ -2551,7 +2551,13 @@ export type FrResources = {
       readonly markers: 'marqueurs ?'
       readonly markersHint: 'Ce fichier contient des marqueurs de conflit (<<<<<<<, =======, >>>>>>>) : un reste de fusion ? Committer demandera une confirmation.'
       readonly expand: 'Agrandir le panneau ({{keys}})'
-      readonly totals: '{{added}} lignes ajoutées, {{removed}} supprimées'
+      readonly totals: '{{added}}, {{removed}}'
+      readonly totalsAdded_one: '{{n}} ligne ajoutée'
+      readonly totalsAdded_many: '{{n}} lignes ajoutées'
+      readonly totalsAdded_other: '{{n}} lignes ajoutées'
+      readonly totalsRemoved_one: '{{n}} supprimée'
+      readonly totalsRemoved_many: '{{n}} supprimées'
+      readonly totalsRemoved_other: '{{n}} supprimées'
     }
     readonly dock: {
       readonly placeholder: 'Décrivez la modification, ex. fix: corrige le calcul de la TVA'

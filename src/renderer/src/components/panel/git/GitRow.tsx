@@ -1,5 +1,5 @@
 import { FolderOpen, Maximize2, SquareArrowUpRightExit, TriangleAlert } from 'lucide-react'
-import { memo, useId, useMemo, useRef, type MouseEvent } from 'react'
+import { memo, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import type { DiffNote } from '@shared/diff-notes'
@@ -120,10 +120,9 @@ function RowView({
   const name = nameOf(file.path)
   const dir = dirOf(file.path)
   const shown = file.from ? `${file.from} → ${file.path}` : file.path
-  const numbers =
-    file.added === null
-      ? t('changes.binaryBadge')
-      : `+${countText(file.added)} −${countText(file.removed ?? 0)}`
+  const numbers = file.added === null ? t('changes.binaryBadge') : countsText(file)
+  // Survolée : « Ouvrir » et « Finder » montés (revue de l'inc. 2, m5 : pas 1 000 infobulles d'office).
+  const [hovered, setHovered] = useState(false)
   // Au bout de la ligne (fiche 327, inc. 2) : rien pour une image, « binaire » pour un autre binaire,
   // sinon la barre de taille, et les chiffres si la place le permet (requête de conteneur).
   const tail = imageType(name) ? 'none' : file.added === null ? 'binary' : 'bar'
@@ -165,7 +164,14 @@ function RowView({
       data-checked={on || undefined}
     >
       {/* Le clic sur toute la ligne est un raccourci du nom ; le clavier passe par la case (→ ←). */}
-      <div className="git-row" data-path={file.path} title={rowTitle} onClick={onRowClick}>
+      <div
+        className="git-row"
+        data-path={file.path}
+        title={rowTitle}
+        onClick={onRowClick}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+      >
         {file.conflict ? (
           // En conflit : pas de case, il ne se committe pas (fiche 327, inc. 1). Le ⚠ garde la
           // place de la case et le clavier (↑↓ → ← passent dessus) ; Entrée ouvre le fichier dans
@@ -281,6 +287,7 @@ function RowView({
           numbers={numbers}
           openable={openable}
           expanded={expanded}
+          hot={hovered || expanded}
           actions={actions}
         />
       </div>
@@ -326,6 +333,7 @@ function RowEnd({
   numbers,
   openable,
   expanded,
+  hot,
   actions
 }: {
   file: GitFileChange
@@ -333,6 +341,8 @@ function RowEnd({
   numbers: string
   openable: boolean
   expanded: boolean
+  /** Ligne survolée ou diff déplié : ses boutons sont montés (ailleurs, rien à monter). */
+  hot: boolean
   actions: RowActions
 }) {
   const { t } = useTranslation()
@@ -346,9 +356,15 @@ function RowEnd({
       )}
       {!file.conflict && tail === 'bar' && (
         <>
+          {/* « +48 » seul, sans « −0 » (revue de l'inc. 2, m2, comme la maquette). */}
           <span className="git-num" data-testid="git-num">
-            <span className="diff-added">+{countText(file.added ?? 0)}</span>{' '}
-            <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+            {(file.added ?? 0) > 0 && (
+              <span className="diff-added">+{countText(file.added ?? 0)}</span>
+            )}
+            {(file.added ?? 0) > 0 && (file.removed ?? 0) > 0 && ' '}
+            {((file.removed ?? 0) > 0 || (file.added ?? 0) === 0) && (
+              <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+            )}
           </span>
           <span className="git-bar" aria-hidden>
             {Array.from({ length: 5 }, (_, i) => (
@@ -372,11 +388,13 @@ function RowEnd({
           </button>
         </Tip>
       )}
-      {/* « Ouvrir » et « Finder » au bout de la ligne, au survol ou au focus (fiche 327, inc. 2) :
-        plus de ligne du chemin sous la ligne ouverte. Dans l'ordre de tabulation seulement quand
-        le diff est déplié, pour ne pas ajouter deux arrêts par ligne. */}
-      {!file.conflict && openable && (
-        <span className="git-row-actions" data-testid="git-row-actions">
+      {/* « Ouvrir » et « Finder » au bout de la ligne, au survol, ou au focus des boutons eux-mêmes
+        (revue de l'inc. 2, M2 : la ligne courante au clavier garde sa barre, comme la maquette).
+        Montés seulement pour la ligne survolée ou dépliée (m5) ; dans l'ordre de tabulation
+        seulement quand le diff est déplié. `title` vide : pas l'infobulle de la ligne en plus du
+        `Tip` (m6). */}
+      {!file.conflict && openable && hot && (
+        <span className="git-row-actions" title="" data-testid="git-row-actions">
           <Tip label={t('changes.open')}>
             <button
               type="button"
@@ -405,6 +423,21 @@ function RowEnd({
       )}
     </>
   )
+}
+
+/**
+ * Les chiffres d'une ligne (revue de l'inc. 2, m2) : « +48 » ou « −40 » seuls quand l'autre est nul,
+ * « −0 » si rien n'a changé ; comme sur la ligne.
+ */
+export function countsText(file: Pick<GitFileChange, 'added' | 'removed'>): string {
+  const added = file.added ?? 0
+  const removed = file.removed ?? 0
+  return [
+    added > 0 && `+${countText(added)}`,
+    (removed > 0 || added === 0) && `−${countText(removed)}`
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** Caractères gardés en fin de nom (l'extension et ce qui la précède). */

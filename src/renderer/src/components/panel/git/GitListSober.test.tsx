@@ -141,8 +141,8 @@ describe('titres de groupe (fiche 327, inc. 2)', () => {
 describe('clavier : titres dans le parcours, Maj+Espace (fiche 327, inc. 2)', () => {
   it('↓ passe de la dernière ligne d’un groupe à la case du titre suivant, ↑ y revient', () => {
     setup()
-    box('package.json').focus()
-    fireEvent.keyDown(box('package.json'), { key: 'ArrowDown' })
+    box('src/routes/users.ts').focus()
+    fireEvent.keyDown(box('src/routes/users.ts'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(headBox('state:renamed'))
     fireEvent.keyDown(headBox('state:renamed'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(box('src/theme.css'))
@@ -163,8 +163,8 @@ describe('clavier : titres dans le parcours, Maj+Espace (fiche 327, inc. 2)', ()
     )
     expect(first).toEqual([within(row('src/app.ts')).getByTestId('git-conflict-lock')])
     elsewhere.remove()
-    box('package.json').focus()
-    fireEvent.keyDown(box('package.json'), { key: 'ArrowDown' })
+    box('src/routes/users.ts').focus()
+    fireEvent.keyDown(box('src/routes/users.ts'), { key: 'ArrowDown' })
     const tabbable = [...document.querySelectorAll('.git-list .changes-check')].filter(
       (b) => b.getAttribute('tabindex') === '0'
     )
@@ -202,8 +202,8 @@ describe('cases grisées et limite (fiche 327, inc. 2)', () => {
   it('pendant un tour, ↓ saute la case grisée d’un titre', () => {
     setup(repo(), new Set(), true)
     expect(headBox('state:renamed').disabled).toBe(true)
-    box('package.json').focus()
-    fireEvent.keyDown(box('package.json'), { key: 'ArrowDown' })
+    box('src/routes/users.ts').focus()
+    fireEvent.keyDown(box('src/routes/users.ts'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(box('src/theme.css'))
   })
 
@@ -260,16 +260,20 @@ describe('la ligne (fiche 327, inc. 2)', () => {
   it('« Ouvrir » et « Finder » au bout de la ligne, plus de ligne du chemin sous la ligne ouverte', () => {
     const { onAct } = setup(repo(), new Set(['README.md']))
     expect(screen.queryByTestId('git-diff-path')).toBeNull()
+    // Montés au survol (revue de l'inc. 2, m5).
+    fireEvent.pointerEnter(row('package.json').querySelector('.git-row') as HTMLElement)
     fireEvent.click(within(row('package.json')).getByTestId('changes-open'))
     expect(onAct).toHaveBeenCalledWith('open', 'package.json')
     fireEvent.click(within(row('package.json')).getByTestId('changes-reveal'))
     expect(onAct).toHaveBeenCalledWith('reveal', 'package.json')
     // Un supprimé ne s'ouvre pas.
+    fireEvent.pointerEnter(row('old/legacy.js').querySelector('.git-row') as HTMLElement)
     expect(within(row('old/legacy.js')).queryByTestId('changes-open')).toBeNull()
   })
 
   it('« Ouvrir » et « Finder » ne déplient pas le diff', () => {
     const { onToggle } = setup()
+    fireEvent.pointerEnter(row('package.json').querySelector('.git-row') as HTMLElement)
     fireEvent.click(within(row('package.json')).getByTestId('changes-open'))
     expect(onToggle).not.toHaveBeenCalled()
   })

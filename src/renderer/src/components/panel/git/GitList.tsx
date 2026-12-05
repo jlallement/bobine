@@ -82,7 +82,12 @@ export function GitList(props: GitListProps) {
   // Maj+Espace : tous les fichiers du même état que la ligne, cochés, ou décochés s'ils le sont tous.
   const checkSameState = (path: string) => {
     const file = sections.flatMap((s) => s.files).find((f) => f.path === path)
-    if (!file || file.conflict || truncated || props.locked) return
+    if (!file || file.conflict) return
+    // Rien à cocher d'un geste : dit au clavier aussi (revue de l'inc. 2, m12).
+    if (truncated || props.locked) {
+      setSaid(truncated ? t('changes.git.noAll') : (props.locked ?? ''))
+      return
+    }
     const state = stateOf(file)
     const same = shownPaths(sections, props.appeared, (f) => stateOf(f) === state)
     if (same.length > 0) onCheck(same, !same.every((p) => checked.has(p)))

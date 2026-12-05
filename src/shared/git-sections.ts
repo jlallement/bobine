@@ -53,27 +53,38 @@ export function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
+/**
+ * Ordre naturel (revue de l'inc. 2 de la fiche 327, M1) : `module2` avant `module10`, sans tenir
+ * compte de la casse, comme le Finder et la maquette A.
+ */
+export const naturalCompare = (a: string, b: string): number =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+const byPath = <F extends GitListed>(files: readonly F[]): F[] =>
+  [...files].sort((a, b) => naturalCompare(a.path, b.path))
+
 /** Mode État : En conflit, Modifiés, Renommés, Nouveaux, Supprimés ; une section vide n'est pas rendue. */
 export function sectionsByState<F extends GitListed>(files: readonly F[]): GitSection<F>[] {
+  const sorted = byPath(files)
   return GIT_STATES.map((state) => ({
     key: `state:${state}`,
     kind: 'state' as const,
     state,
-    files: files.filter((f) => stateOf(f) === state)
+    files: sorted.filter((f) => stateOf(f) === state)
   })).filter((s) => s.files.length > 0)
 }
 
 /** Mode Dossier : un titre plat par dossier, la racine d'abord, puis l'ordre alphabétique. */
 export function sectionsByFolder<F extends GitListed>(files: readonly F[]): GitSection<F>[] {
   const groups = new Map<string, F[]>()
-  for (const file of files) {
+  for (const file of byPath(files)) {
     const dir = dirOf(file.path)
     const list = groups.get(dir)
     if (list) list.push(file)
     else groups.set(dir, [file])
   }
   return [...groups.keys()]
-    .sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
+    .sort((a, b) => (a === '' ? -1 : b === '' ? 1 : naturalCompare(a, b)))
     .map((dir) => ({
       key: `dir:${dir}`,
       kind: 'folder' as const,

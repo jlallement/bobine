@@ -67,19 +67,34 @@ describe('la ligne (fiche 327, inc. 2)', () => {
     expect(body('.git-num')).toContain('display: none')
   })
 
-  it('« Ouvrir » et « Finder » au survol ou au focus de la ligne seulement', () => {
+  it('« Ouvrir » et « Finder » au survol, ou au focus des boutons eux-mêmes (revue de l’inc. 2, M2)', () => {
     expect(body('.git-row-actions')).toContain('opacity: 0')
-    expect(
-      body('.git-row:hover .git-row-actions,\n.git-row:focus-within .git-row-actions')
-    ).toContain('opacity: 1')
+    expect(body('.git-row:hover .git-row-actions,\n.git-row-actions:focus-within')).toContain(
+      'opacity: 1'
+    )
+    // La ligne courante au clavier (focus sur la case) garde sa barre : plus de `:focus-within` de
+    // la ligne entière.
+    expect(css).not.toMatch(/\.git-row:focus-within \.git-row-actions/)
   })
 
   it('boutons montrés : les chiffres cachés ensemble, jamais « +N » seul', () => {
     expect(
       body(
-        '.git-row:has(.git-row-actions):hover .git-num,\n.git-row:has(.git-row-actions):focus-within .git-num'
+        '.git-row:has(.git-row-actions):hover .git-num,\n.git-row:has(.git-row-actions :focus) .git-num'
       )
     ).toContain('visibility: hidden')
+  })
+
+  it('un peu d’air entre les chiffres et la barre (revue de l’inc. 2, m3)', () => {
+    expect(css).toMatch(
+      /@container gitview \(min-width: 400px\) \{\s*\.git-num \{[^}]*margin-right: 4px;/
+    )
+  })
+
+  it('le pupitre réel, pas 140 px fixes, sous une ligne amenée au clavier (revue de l’inc. 2, m1)', () => {
+    expect(body('.changes-tab:has(.git-dock)')).toContain(
+      'scroll-padding-bottom: calc(var(--dock-h, 140px) + 8px)'
+    )
   })
 
   it('ligne ouverte : fond léger, collée au diff, sans décalage du diff', () => {

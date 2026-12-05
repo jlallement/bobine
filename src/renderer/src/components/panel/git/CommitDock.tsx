@@ -138,6 +138,7 @@ export const CommitDock = forwardRef<
   })
   const note = useRef<HTMLDivElement>(null)
   const more = useScrollsMore(box)
+  useDockHeight(box)
   // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
   // défait ; le focus passe à la ligne qui les remplace, jamais à la saisie de la conversation.
   const lastHash = useRef(committed?.hash)
@@ -339,6 +340,26 @@ function useScrollsMore(box: React.RefObject<HTMLDivElement | null>): boolean {
     }
   })
   return more
+}
+
+/**
+ * La hauteur du pupitre, posée en `--dock-h` sur l'onglet (revue de l'inc. 2 de la fiche 327, m1) :
+ * le `scroll-padding-bottom` de l'onglet la suit, une ligne amenée au clavier n'est pas rognée.
+ */
+function useDockHeight(box: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const el = box.current
+    const tab = el?.closest<HTMLElement>('.changes-tab')
+    if (!el || !tab) return
+    const set = () => tab.style.setProperty('--dock-h', `${el.offsetHeight}px`)
+    set()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(set)
+    observer?.observe(el)
+    return () => {
+      observer?.disconnect()
+      tab.style.removeProperty('--dock-h')
+    }
+  }, [box])
 }
 
 /**
