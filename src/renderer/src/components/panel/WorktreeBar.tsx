@@ -189,7 +189,8 @@ export function WorktreeBar({
           <CommandText text={error} />
         </div>
       )}
-      {note && <WorktreeNote note={note} />}
+      {/* « Consigne envoyée » : dite par le bouton seul, pas répétée ici. */}
+      {note?.kind === 'committed' && <WorktreeNote hash={note.hash} />}
     </div>
   )
 }
@@ -328,17 +329,13 @@ function askReason(info: WorktreeCycleView, t: TFunction): string | undefined {
   }
 }
 
-/** Ce que la dernière action a donné. */
-function WorktreeNote({ note }: { note: Note }) {
+/** Ce que le dernier commit a donné. */
+function WorktreeNote({ hash }: { hash: string }) {
   const { t } = useTranslation()
   return (
-    <div className="panel-note worktree-note" data-testid="worktree-note" data-kind={note.kind}>
+    <div className="panel-note worktree-note" data-testid="worktree-note" data-kind="committed">
       <CircleCheck size={13} />
-      <span>
-        {note.kind === 'committed'
-          ? t('worktreeCycle.commit.done', { hash: note.hash.slice(0, 7) })
-          : t('askMerge.sent')}
-      </span>
+      <span>{t('worktreeCycle.commit.done', { hash: hash.slice(0, 7) })}</span>
     </div>
   )
 }

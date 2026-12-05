@@ -129,11 +129,12 @@ describe('barre du worktree : départ, fusion demandée à l’agent (fiches 110
     )
     const ready = screen.getByTestId('ask-merge') as HTMLButtonElement
     expect(ready.hasAttribute('aria-disabled')).toBe(false)
-    // Bobine ne fusionne rien : la consigne part à l'agent, la note le dit, le bouton aussi.
+    // Bobine ne fusionne rien : la consigne part à l'agent ; le bouton le dit, une seule fois.
     fireEvent.click(ready)
     await waitFor(() => expect(asking).toHaveBeenCalledWith(['c1']))
-    expect((await screen.findByTestId('worktree-note')).dataset['kind']).toBe('asked')
-    expect(ready.dataset['state']).toBe('sent')
+    await waitFor(() => expect(ready.dataset['state']).toBe('sent'))
+    expect(ready.textContent).toBe('Consigne envoyée à l’agent')
+    expect(screen.queryByTestId('worktree-note')).toBeNull()
     expect(ready.disabled).toBe(true)
   })
 

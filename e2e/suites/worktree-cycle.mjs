@@ -77,7 +77,8 @@ export async function worktreeCycleSuite(scheme) {
         await ui.click(ui.$('panel-toggle'))
         await ui.waitFor(`!${ui.$('changes-tab')}`)
 
-        await ui.send('Fais les modifications')
+        // Ce tour seul modifie : la consigne de fusion qui suit tombe sur `echo`, qui n'écrit rien.
+        await ui.send('/scenario modifications')
         await ui.ready()
         await ui.waitFor(`!!${ui.$('changes-toggle')}`)
         await ui.click(ui.$('changes-toggle'))
@@ -144,7 +145,7 @@ export async function worktreeCycleSuite(scheme) {
         )
       },
       userData,
-      'modifications',
+      'echo',
       { BOBINE_WORKSPACE: workspace }
     )
 
@@ -395,7 +396,7 @@ export async function worktreeCycleSuite(scheme) {
         git('branch', '-D', 'bobine/20261001-1400-lock')
       },
       userData,
-      'modifications',
+      'echo',
       { BOBINE_WORKSPACE: workspace, MOCK_AGENT_START_LOCK: startLock }
     )
   } finally {
