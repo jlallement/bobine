@@ -316,3 +316,19 @@ l'app.
 - 2026-12-05 : couleurs réglées pour la protanopie de Jérôme (relecture indépendante, 4 retouches appliquées) ; signe répété sur les lignes de diff coupées.
 - 2026-12-05 : décision de Jérôme, une seule palette vert et rouge réglée pour sa protanopie (pas de réglage « Couleurs », pas de bleu ni d'orange, pas de nouvel ADR) ; plan et critères mis à jour ; succès et erreur inchangés ; voyants ronds sans icône à revoir à part.
 - 2026-12-05 : relecture vert et rouge, 3 points majeurs pris en compte : rouge clair plus rouge, vert sombre plus vert, rouge sombre écarté de l'accent ; couleurs forcées de Windows, essais en vision simulée et frontière élargie ajoutés au plan.
+- 2026-12-05, **incrément 1** (bloquants et clavier) :
+  - **Renommé** : en mode État, « ← ancien nom » à la place du dossier, le trajet entier en
+    infobulle (`GitRow.tsx`, clé `changes.git.renamedFrom`).
+  - **Conflit** : pas de case. Un ⚠ (`git-conflict-lock`) garde la place et le clavier, et un
+    bouton « Ouvrir » (`git-conflict-open`) est sur la ligne ; la section « En conflit » n'a pas de
+    case. `pruneChecked` retire les conflits des cochés, donc aucun geste ne les coche (ligne,
+    section, « Tout cocher », ⌘A) et le message proposé ne les couvre pas.
+  - **Clavier** : quand la liste a sa première ligne, celle-ci prend le focus, une fois par
+    ouverture de la vue, sauf si un champ de texte a déjà le focus (`GitList.tsx`).
+  - **Essais** : trois essais de `GitView.test.tsx`, rouges avant, verts après, et un essai de
+    `git-sections.test.ts`. L'e2e `git` est adaptée : un conflit n'a pas de case, et le refus du
+    commit est vérifié en cochant un autre fichier.
+  - **Vérifications** : `verify` vert ; e2e git, changes, commit-choisi, commit-redige, pr-ci et
+    parcours-matinee vertes en clair et en sombre.
+  - **Écart** : « ↓ depuis le conteneur » et les titres de groupe dans le parcours du clavier vont
+    à l'incrément 2, avec les titres eux-mêmes.

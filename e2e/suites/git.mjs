@@ -346,10 +346,22 @@ export async function gitSuite(scheme) {
         } catch {
           // Conflit attendu.
         }
+        // Un autre fichier modifié, cochable, le temps de vérifier le refus (retiré ensuite).
+        writeFileSync(join(workspace, 'AUTRE.md'), 'autre\n')
         const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         await ui.click(refresh)
         await ui.waitFor(`!!${row('CONFLIT.md')}?.querySelector('[data-testid=git-conflict]')`)
-        await ui.click(checkOf('CONFLIT.md'))
+        // Fiche 327 (inc. 1) : un fichier en conflit n'a pas de case, un ⚠ à sa place ; il ne se
+        // coche pas. Un autre fichier coché, le commit reste refusé tant que le conflit est là.
+        check(
+          (await ui.ev(
+            `!${row('CONFLIT.md')}.querySelector('[data-testid=changes-check]') && !!${row('CONFLIT.md')}.querySelector('[data-testid=git-conflict-lock]')`
+          )) === true,
+          'fiche 327 : un fichier en conflit n’a pas de case (⚠ à sa place)'
+        )
+        const notConflict = `${files}.find((r) => r.dataset.path !== 'CONFLIT.md' && r.querySelector('[data-testid=changes-check]'))`
+        await ui.waitFor(`!!${notConflict}`)
+        await ui.click(`${notConflict}.querySelector('[data-testid=changes-check]')`)
         await ui.waitFor(`!!${ui.$('changes-commit-conflict')}`)
         check(
           (await ui.ev(`${ui.$('git-section')}.dataset.key`)) === 'state:conflict' &&
@@ -357,6 +369,7 @@ export async function gitSuite(scheme) {
           'F2 : « En conflit » en tête, « Committer » refusé avec la raison'
         )
         await ui.shot('312-conflit-refuse')
+        rmSync(join(workspace, 'AUTRE.md'))
         // Fusion abandonnée ; une note qui cite des marqueurs (un cas légitime) est cochée.
         git('merge', '--abort')
         writeFileSync(
