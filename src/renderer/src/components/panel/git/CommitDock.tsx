@@ -241,7 +241,12 @@ export const CommitDock = forwardRef<
     <SoftNotice secrets={secrets} draft={draft} agent={agent} />
   )
   const compose = listed ? (
-    <div className="git-compose" data-testid="changes-commit-form">
+    <div
+      className="git-compose"
+      // Où en est la rédaction : pour les essais de bout en bout, la ligne qui le disait est partie.
+      data-draft={draftStage(draft.state)}
+      data-testid="changes-commit-form"
+    >
       <ComposeHead fieldId={fieldId} branch={branch} />
       <textarea
         ref={field}
@@ -520,6 +525,15 @@ function WriteButton({
       {t(state?.status === 'done' ? 'changes.dock.writeAgain' : 'changes.dock.write')}
     </button>
   )
+}
+
+/** La rédaction : en cours, réponse de l'agent, repli ; rien avant la première. */
+function draftStage(
+  state: ReturnType<typeof useCommitMessage>['state']
+): 'drafting' | 'agent' | 'fallback' | undefined {
+  if (state?.status === 'drafting') return 'drafting'
+  if (state?.status === 'done') return state.result.source === 'agent' ? 'agent' : 'fallback'
+  return undefined
 }
 
 /** Pourquoi « Committer » est grisé : la première raison, dans cet ordre. */

@@ -19,6 +19,171 @@ import { L, check, sleep, withApp } from '../lib.mjs'
 export async function commitRedigeSuite(scheme) {
   console.log(`\n— Message de commit rédigé par l’agent (${scheme})`)
   await withMergeCard(scheme)
+  await withStreamedDraft(scheme)
+  await withoutAgent(scheme)
+}
+
+/** Contraste WCAG de la couleur du texte d'un élément sur le fond de `onto`, mesuré dans la page. */
+const contrastOf = (element, onto) => `(() => {
+  const rgb = (c) => (c.match(/[\\d.]+/g) ?? []).slice(0, 3).map(Number)
+  const lum = (c) => {
+    const [r, g, b] = rgb(c).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const a = lum(getComputedStyle(${element}).color)
+  const b = lum(getComputedStyle(${onto}).backgroundColor)
+  return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100
+})()`
+
+/**
+ * Fiche 327, inc. 3 (maquette A, scène 5) : rien de coché, un vrai champ, son étiquette, la branche
+ * et son texte d'exemple ; un seul anneau au focus ; puis le sujet de l'agent arrive dans le champ,
+ * un mot à la fois, en lecture seule, avec « Arrêter » ; ensuite « ✦ Rédiger à nouveau » et
+ * « Committer ⌘↩ », ⌘↩ lisible (≥ 4,5:1).
+ */
+async function withStreamedDraft(scheme) {
+  const { workspace, work } = repo('bob-e2e-commit-flux-')
+  try {
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await ui.send('/scenario echo Ajoute le filtre par statut')
+        await ui.ready()
+        work()
+        await openGitView(ui)
+        const field = ui.$('changes-commit-message')
+        await ui.waitFor(
+          `document.querySelectorAll('[data-testid=changes-file]').length === 2`,
+          15000
+        )
+        // Rien de coché : un vrai champ, actif, avec son étiquette, la branche et le texte d'exemple.
+        check(
+          (await ui.ev(
+            `${field}.value === '' && !${field}.readOnly && !${field}.disabled && ${field}.placeholder === ${JSON.stringify(L('changes.dock.placeholder'))} && ${ui.$('changes-commit-branch')}.innerText === 'main' && document.querySelector('.git-compose-label').innerText === ${JSON.stringify(L('worktreeCycle.commit.message'))}`
+          )) === true,
+          'fiche 327 : rien de coché, le pupitre a un vrai champ, son étiquette, la branche, un exemple'
+        )
+        // Un seul anneau au focus : il remplace la bordure.
+        await ui.click(field)
+        await ui.waitFor(`document.activeElement === ${field}`)
+        const ring = await ui.ev(
+          `(() => { const s = getComputedStyle(${field}); return { outline: s.outlineStyle, width: s.outlineWidth, border: s.borderTopColor } })()`
+        )
+        check(
+          ring.outline === 'solid' && /rgba\(.*, 0\)/.test(ring.border),
+          `fiche 327 : un seul anneau au focus, la bordure s'efface (${JSON.stringify(ring)})`
+        )
+        await ui.shot('327-pupitre-vide-focus')
+        // Les deux fichiers cochés : le sujet arrive dans le champ, un mot à la fois, en lecture seule.
+        await ui.ev(
+          `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
+        )
+        await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'drafting'`, 15000)
+        await ui.waitFor(`${field}.readOnly && ${field}.getAttribute('aria-busy') === 'true'`)
+        await ui.waitFor(`/^feat:? ?\\S*$/.test(${field}.value) && ${field}.value !== ''`, 15000)
+        const partial = await ui.ev(`${field}.value`)
+        check(
+          (await ui.ev(
+            `!!${ui.$('changes-commit-drafting')} && ${ui.$('changes-commit-confirm')}.disabled`
+          )) && partial.split(' ').length < 4,
+          `fiche 327 : pendant la rédaction, le sujet arrive dans le champ (« ${partial} »), « Arrêter », « Committer » grisé`
+        )
+        // L'indicateur tient sur une ligne (« Committer » passe dessous s'il le faut).
+        const note = await ui.ev(
+          `(() => { const n = ${ui.$('changes-commit-drafting')}; const line = parseFloat(getComputedStyle(n).lineHeight) || 18; return { height: Math.round(n.getBoundingClientRect().height), line } })()`
+        )
+        check(
+          note.height <= note.line + 4,
+          `fiche 327 : « … rédige… Arrêter » sur une ligne (${JSON.stringify(note)})`
+        )
+        await ui.shot('327-pupitre-redaction')
+        await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 30000)
+        const done = await ui.ev(`${field}.value`)
+        check(
+          done.startsWith(partial.trim()) &&
+            done.length > partial.length &&
+            (await ui.ev(`!${field}.readOnly && !${field}.hasAttribute('aria-busy')`)) &&
+            (await ui.ev(`${ui.$('changes-commit-write')}.innerText`)) ===
+              L('changes.dock.writeAgain'),
+          `fiche 327 : la réponse dans le champ, modifiable, puis « ✦ Rédiger à nouveau » (« ${done} »)`
+        )
+        // « Committer ⌘↩ » sans nombre ; ⌘↩ sans opacité, au contraste du libellé.
+        const confirm = ui.$('changes-commit-confirm')
+        const kbd = `${confirm}.querySelector('kbd')`
+        const contrast = await ui.ev(contrastOf(kbd, confirm))
+        check(
+          (await ui.ev(`getComputedStyle(${kbd}).opacity`)) === '1' &&
+            contrast >= 4.5 &&
+            (await ui.ev(`${confirm}.innerText.replace(/\\s+/g, ' ').trim()`)).startsWith(
+              L('changes.dock.commit') + ' '
+            ) &&
+            !(await ui.ev(`/\\d/.test(${confirm}.innerText)`)),
+          `fiche 327 : « Committer ⌘↩ », sans nombre, ⌘↩ à ${contrast}:1`
+        )
+        await ui.shot('327-pupitre-redige')
+      },
+      undefined,
+      'echo',
+      { BOBINE_WORKSPACE: workspace, MOCK_AGENT_COMMIT: 'message-commit-flux' }
+    )
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Fiche 327, inc. 3 : agent non connecté (scénario `connexion-terminal`). Le pupitre a un vrai
+ * champ, jamais une ligne à cliquer ; « ✦ Rédiger » grisé dit pourquoi ; aucune rédaction ne part ;
+ * un message écrit à la main se committe.
+ */
+async function withoutAgent(scheme) {
+  const { workspace, work, git } = repo('bob-e2e-commit-sans-agent-')
+  try {
+    await withApp(
+      scheme,
+      async (ui) => {
+        // L'agent attend sa connexion (commande dans un terminal) : il n'est pas connecté.
+        await ui.waitFor(`!!${ui.$('blocker-auth')}`, 20000)
+        work()
+        await ui.click(ui.$('git-branch'))
+        await ui.waitFor(`!!${ui.$('git-view')}`, 20000)
+        await ui.waitFor(
+          `document.querySelectorAll('[data-testid=changes-file]').length === 2`,
+          15000
+        )
+        const field = ui.$('changes-commit-message')
+        const write = ui.$('changes-commit-write')
+        await ui.ev(
+          `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
+        )
+        // Le délai de départ de la rédaction passé : rien ne part.
+        await sleep(2000)
+        check(
+          (await ui.ev(
+            `${write}.disabled && ${write}.title === ${JSON.stringify(L('changes.dock.notConnected', { agent: 'Agent factice' }))} && ${ui.$('changes-commit-form')}.dataset.draft === undefined && !${field}.readOnly`
+          )) === true,
+          'fiche 327 : sans agent connecté, « ✦ Rédiger » grisé avec sa raison, aucune rédaction'
+        )
+        await ui.click(field)
+        await ui.ev(`${field}.select(), true`)
+        await ui.type('docs: écrit à la main')
+        await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`)
+        await ui.shot('327-pupitre-sans-agent')
+        await ui.click(ui.$('changes-commit-confirm'))
+        await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+        check(
+          git(workspace, 'log', '-1', '--format=%s') === 'docs: écrit à la main',
+          'fiche 327 : sans agent, le message écrit à la main est committé'
+        )
+      },
+      undefined,
+      'connexion-terminal',
+      { BOBINE_WORKSPACE: workspace }
+    )
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
 }
 
 function repo(prefix) {
@@ -135,16 +300,18 @@ async function withMergeCard(scheme) {
         )
         const before = pidsIn(pids)
         await ui.ev(`${quick}.forEach((b) => b.click()), true`)
-        // Le libellé du pupitre (revue B, 14) : les deux fichiers cochés.
+        // Les deux fichiers cochés ; « Committer », sans nombre (fiche 327, inc. 3).
         await ui.waitFor(
-          `${ui.$('changes-commit-confirm')}?.innerText.startsWith(${JSON.stringify(L('changes.dock.commit', { count: 2 }))})`
+          `document.querySelectorAll('[data-testid=changes-file][data-checked]').length === 2 && ${ui.$('changes-commit-confirm')}?.innerText.startsWith(${JSON.stringify(L('changes.dock.commit'))})`
         )
-        await ui.waitFor(`${ui.$('changes-commit-draft')}?.dataset.state === 'agent'`, 15000)
+        await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 15000)
         await ui.shot('246-message-redige')
         await draftAgentsGone(pids, before)
-        // Tout décoché : le pupitre revient à sa phrase.
+        // Tout décoché : le champ reste, vide, et « Committer » attend une case (fiche 327, inc. 3).
         await ui.ev(`${quick}.forEach((b) => b.click()), true`)
-        await ui.waitFor(`!!${ui.$('changes-commit-empty')}`)
+        await ui.waitFor(
+          `${ui.$('changes-commit-message')}?.value === '' && ${ui.$('changes-commit-confirm')}.disabled`
+        )
 
         // D4 : « Committer puis fusionner » depuis la carte, la vue Git restant ouverte. Le dossier
         // principal est modifié : la carte refuse la fusion d'avance (fiche 123).

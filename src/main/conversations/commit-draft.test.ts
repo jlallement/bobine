@@ -195,7 +195,9 @@ describe('CommitDrafts (fiche 246)', () => {
       true
     )
     // Le dernier envoyé est la première ligne de la réponse ; jamais deux fois le même.
-    expect(texts.at(-1)?.[1]).toBe(isAgent(result) ? (result.reply ?? '').split('\n')[0]?.trim() : '')
+    expect(texts.at(-1)?.[1]).toBe(
+      isAgent(result) ? (result.reply ?? '').split('\n')[0]?.trim() : ''
+    )
     expect(new Set(texts.map(([, t]) => t)).size).toBe(texts.length)
   })
 

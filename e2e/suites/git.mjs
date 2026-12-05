@@ -99,7 +99,10 @@ export async function gitSuite(scheme) {
         check(
           (await ui.ev(`${files}.every((r) => !r.querySelector('input').checked)`)) &&
             // Pas de phrase d'attente : le pupitre propose déjà « Publier » (un seul distant).
-            (await ui.ev(`!!${ui.$('changes-publish')} && !${ui.$('changes-commit-empty')}`)) &&
+            // Le pupitre : son champ, vide, même rien de coché (fiche 327, inc. 3).
+            (await ui.ev(
+              `!!${ui.$('changes-publish')} && ${ui.$('changes-commit-message')}?.value === ''`
+            )) &&
             (await ui.ev(
               `[...document.querySelectorAll('[data-testid=git-section]')].map((s) => s.dataset.key).join()`
             )) === 'state:modified,state:new' &&
@@ -131,13 +134,21 @@ export async function gitSuite(scheme) {
           if (!(await ui.ev(`!!${ui.$('git-view')}`))) await ui.click(ui.$('changes-view-git'))
           await ui.waitFor(`!!${ui.$('git-check-shown')}`)
           await inside(`fenêtre de ${width} px`)
-          // F3 : la branche reste lisible, dans la barre (fiche 327, inc. 2 : la ligne du compte est
-          // partie).
+          // F3 : la branche reste lisible, dans l'étiquette du pupitre (fiche 327, inc. 3), plus dans
+          // la barre de l'onglet.
           check(
             await ui.ev(
-              `(() => { const e = document.querySelector('.changes-branch'); return !!e && e.getClientRects().length > 0 && e.innerText.includes('feat') })()`
+              `(() => { const e = document.querySelector('[data-testid=changes-commit-branch]'); return !!e && e.getClientRects().length > 0 && e.innerText.includes('feat') && !document.querySelector('.changes-bar .changes-branch') })()`
             ),
             `vue Git, fenêtre de ${width} px : la branche lisible`
+          )
+          // L'étiquette et la branche sur une ligne, à la largeur d'ouverture (fiche 327, inc. 3).
+          const head = await ui.ev(
+            `(() => { const h = document.querySelector('.git-compose-head'); const r = h.getBoundingClientRect(); const b = h.querySelector('.git-compose-branch')?.getBoundingClientRect(); return { height: Math.round(r.height), inside: !b || b.right <= r.right + 0.5 } })()`
+          )
+          check(
+            head.height <= 20 && head.inside,
+            `vue Git, fenêtre de ${width} px : « Message du commit » et la branche sur une ligne (${JSON.stringify(head)})`
           )
           await ui.shot(`312-git-${width}`)
         }
@@ -321,11 +332,12 @@ export async function gitSuite(scheme) {
         // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
         await ui.click(checkOf('README.md'))
         await ui.waitFor(`${ui.$('changes-commit-message')}?.value === 'docs: update README.md'`)
-        const draft = `${ui.$('changes-commit-draft')}?.dataset.state`
+        const draft = `${ui.$('changes-commit-form')}?.dataset.draft`
         await ui.waitFor(`${draft} === 'agent'`, 15000)
         const message = `${ui.$('changes-commit-message')}.value`
-        // Cocher puis décocher src/app.js : « les fichiers cochés ont changé », puis plus rien.
-        const line = `${ui.$('changes-commit-draft')}.innerText`
+        // Cocher puis décocher src/app.js : « les fichiers cochés ont changé », dit par l'infobulle
+        // de « ✦ Rédiger à nouveau » (fiche 327, inc. 3), puis plus rien.
+        const line = `(${ui.$('changes-commit-write')}.title ?? '')`
         await ui.click(checkOf('src/app.js'))
         await ui.waitFor(
           `${line}.startsWith(${JSON.stringify(L('worktreeCycle.commit.draft.changedFollows'))})`
@@ -359,7 +371,8 @@ export async function gitSuite(scheme) {
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(kept)
         check(
-          retouched.endsWith(' (relu)') && !(await ui.ev(`!!${ui.$('changes-commit-empty')}`)),
+          retouched.endsWith(' (relu)') &&
+            (await ui.ev(`${ui.$('changes-commit-message')}.value`)) === retouched,
           'F21 : Ce tour, panneau masqué puis rouvert : la case et le message retouché restent'
         )
         await ui.shot('312-retour-sur-git')
@@ -485,7 +498,7 @@ export async function gitSuite(scheme) {
         await ui.press(' ')
         check(
           (await ui.ev(
-            `${row('CONFLIT.md')}.dataset.checked === undefined && !${ui.$('changes-commit-message')}`
+            `${row('CONFLIT.md')}.dataset.checked === undefined && ${ui.$('changes-commit-confirm')}.disabled`
           )) === true,
           'fiche 327 : Espace sur le ⚠ ne coche rien'
         )

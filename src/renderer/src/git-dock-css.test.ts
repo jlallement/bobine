@@ -37,6 +37,12 @@ describe('le pupitre (fiche 327, inc. 3)', () => {
     expect(body('.git-dock-foot .btn kbd')).not.toMatch(/opacity/)
   })
 
+  it('rédaction : l’indicateur sur une ligne, « Committer » passe dessous à droite', () => {
+    expect(body('.git-drafting')).toContain('white-space: nowrap')
+    expect(body('.git-dock-foot')).toContain('flex-wrap: wrap')
+    expect(body('.git-dock-foot > .btn')).toContain('margin-left: auto')
+  })
+
   it('plus de jeton de format', () => {
     expect(css).not.toContain('.git-format')
   })

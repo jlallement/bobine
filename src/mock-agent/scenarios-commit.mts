@@ -85,6 +85,11 @@ export const commitScenarios: Record<string, Scenario> = {
       'Demande de message de commit (fiche 246) : répond un message Conventional Commits tiré des fichiers reçus, et dit ce qu’il a reçu (notes, demande de départ, contenus retenus, lignes masquées) ; joué d’office pour cette demande',
     steps: [{ kind: 'commit-message' }]
   },
+  'message-commit-flux': {
+    description:
+      'Demande de message de commit : la même réponse, le sujet un mot toutes les 600 ms, pour voir le texte arriver dans le champ du pupitre (fiche 327) ; `MOCK_AGENT_COMMIT=message-commit-flux`',
+    steps: [{ kind: 'commit-message', pauseMs: 600 }]
+  },
   'message-commit-lent': {
     description:
       'Demande de message de commit qui ne répond jamais, même à `session/cancel` (au-delà du délai de Bobine, fiche 246) ; `MOCK_AGENT_COMMIT=message-commit-lent`',
