@@ -288,3 +288,28 @@ describe('échec oublié pour une conversation seulement (revue 324-inc3, m2)', 
     expect(queue.view('A', 'c2')).toBeUndefined()
   })
 })
+
+describe('arrêt borné (revue 324-1b, b3)', () => {
+  it('un arrêt qui ne finit jamais ne bloque pas la file au-delà de son délai', async () => {
+    const queue = new DeviceBootQueue({ changed: vi.fn(), stopMaxMs: 50 })
+    const never = { possible: () => true, stop: () => new Promise<void>(() => {}) }
+    const run = (signal: AbortSignal) =>
+      new Promise<void>((_, reject) =>
+        signal.addEventListener('abort', () => reject(new Error('x')))
+      )
+    void queue.start('A', 'A', { conversationId: 'c1', origin: 'panel' }, run, never)
+    expect(await queue.stop('A', 'c1')).toBe(true)
+    // La file est libre : un nouveau démarrage part.
+    let started = false
+    void queue.start(
+      'A',
+      'A',
+      { conversationId: 'c1', origin: 'panel' },
+      async () => {
+        started = true
+      },
+      never
+    )
+    await vi.waitFor(() => expect(started).toBe(true))
+  })
+})

@@ -59,6 +59,8 @@ export interface BootableDevice {
   kind: 'phone' | 'tablet'
   /** Téléphone branché : seulement dans « Démarrés », jamais démarré ni arrêté par Bobine. */
   plugged?: boolean
+  /** Android, en marche : sa série (le choisir ou l'arrêter depuis le menu du nom, C25). */
+  serial?: string
 }
 
 /** Ce que le sélecteur propose (`simulator:catalog`, `android:catalog`). */

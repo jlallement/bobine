@@ -3,6 +3,8 @@ import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
+import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
+import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { AndroidState } from '@shared/android'
 import { androidChassis, type Rect, type SideKey } from '../../android-chassis'
 import { useDeviceRoom } from '../../device-room'
@@ -53,19 +55,52 @@ export function AndroidTab({
   const controls = useRef<HTMLDivElement>(null)
   const busy = useRef(false)
   // Un démarrage en cours prime sur l'appareil vu par `adb` avant la fin du démarrage (C6).
+  // Un autre AVD demandé depuis le menu du nom : son démarrage s'affiche, l'ancien attend (C26).
   const booting =
     !!state?.boot &&
     state.boot.status !== 'failed' &&
-    (!state.device || state.device.name === state.boot.id)
+    (!state.device || state.device.name === state.boot.id || state.avd === state.boot.id)
   const ready = state?.device?.state === 'device' && !booting
   const serial = state?.device?.serial
+  // Un seul nom par appareil (I12) : celui d'Android Studio, sinon celui d'`adb`.
+  const shownName = state?.displayName ?? state?.device?.name ?? ''
   // Place disponible pour le cadre, suivie quand le panneau change de taille.
   const room = useDeviceRoom(area, ready, controls)
-  // Démarrage depuis l'onglet (fiche 324) : annonce et focus quand l'appareil arrive.
-  const handoff = useStarterHandoff(state?.boot, !ready, controls)
+  // Démarrage depuis l'onglet (fiche 324) : annonce, et focus sur le nom quand l'appareil arrive.
+  const bar = useRef<HTMLDivElement>(null)
+  const handoff = useStarterHandoff(state?.boot, !ready, bar)
   const refresh = useCallback(() => {
     void window.api.android.getState(conversationId).then(setState)
   }, [conversationId])
+  // « Démarrer un autre appareil » depuis le menu du nom : retour à l'ancien si besoin (C26).
+  const switchBack = useSwitchBack(
+    'android',
+    conversationId,
+    (started) =>
+      state?.boot?.id === started
+        ? state.boot.status === 'failed'
+          ? 'failed'
+          : 'booting'
+        : state?.device?.name === started && state.device.state === 'device'
+          ? 'ready'
+          : 'stopped',
+    refresh,
+    handoff.setAnnounce,
+    handoff.focusBar
+  )
+  const notice = switchBack.notice
+  // L'échec d'un autre AVD (bandeau, C26) ne remplace jamais l'état de celui de la conversation.
+  const starterBoot =
+    state?.boot?.status === 'failed' && state.avd && state.boot.id !== state.avd
+      ? undefined
+      : state?.boot
+  const otherFailed =
+    !!notice &&
+    state?.boot?.id === notice.bootId &&
+    state.boot.status === 'failed' &&
+    state.device?.serial === notice.deviceId
+      ? state.boot
+      : undefined
   // `screenrecord` garde la taille de son départ : la vidéo repart quand l'écran tourne.
   const orientation = state?.screen
     ? `${state.screen.width}x${state.screen.height}@${state.rotation ?? 0}`
@@ -237,7 +272,7 @@ export function AndroidTab({
         <DeviceStarter
           kind="android"
           conversationId={conversationId}
-          boot={state.boot}
+          boot={starterBoot}
           stopped={state.avd}
           refresh={refresh}
           onAnnounce={handoff.setAnnounce}
@@ -250,7 +285,7 @@ export function AndroidTab({
     return (
       <div className="side-panel-empty" data-testid="android-empty">
         <Smartphone size={22} />
-        <p>{t('android.notReady', { name: state.device.name, state: state.device.state })}</p>
+        <p>{t('android.notReady', { name: shownName, state: state.device.state })}</p>
       </div>
     )
   }
@@ -262,7 +297,7 @@ export function AndroidTab({
       {!showVideo && shot && (
         <img
           src={`data:image/jpeg;base64,${shot.data}`}
-          alt={t('panel.device.screen', { name: state.device.name })}
+          alt={t('panel.device.screen', { name: shownName })}
           draggable={false}
           data-testid="android-screen"
         />
@@ -273,15 +308,33 @@ export function AndroidTab({
     <>
       {announce}
       <div className="simulator-tab" data-testid="android-tab">
-        <div className="simulator-bar">
-          <span className="simulator-name" title={state.device.serial}>
-            {state.device.name} <span>{state.device.serial}</span>
-          </span>
-          {showVideo && (
-            <span className="simulator-live" data-testid="android-live">
-              {t('panel.device.live')}
-            </span>
-          )}
+        <div className="simulator-bar" ref={bar}>
+          <DeviceNameMenu
+            kind="android"
+            conversationId={conversationId}
+            current={{
+              id: state.device.serial,
+              name: shownName,
+              detail: state.device.serial
+            }}
+            onChanged={() => {
+              setError(null)
+              refresh()
+            }}
+            onStartOther={(device) => {
+              // Le focus suit le démarrage, puis revient au nom en cas d'échec (B1, C30).
+              handoff.focusInside()
+              switchBack.remember(state.device?.serial ?? '', device)
+            }}
+            onStop={handoff.focusInside}
+            onStopped={(name) => handoff.setAnnounce(t('deviceStart.announce.stopped', { name }))}
+            onFailed={(text) => {
+              handoff.cancel()
+              switchBack.forget()
+              setError(text)
+            }}
+          />
+          {showVideo && <LiveBadge testId="android-live" />}
           {showVideo && fps !== null && (
             <span className="simulator-name" title={t('android.fps')} data-testid="android-fps">
               <span>{t('panel.device.fps', { fps })}</span>
@@ -292,6 +345,9 @@ export function AndroidTab({
             <DeviceZoomControls zoom={zoom} scale={scale} onZoom={setZoom} testId="android-zoom" />
           )}
         </div>
+        {otherFailed && (
+          <OtherDeviceNotice kind="android" boot={otherFailed} onDismiss={switchBack.dismiss} />
+        )}
         {error && (
           <div className="browser-error" role="alert" data-testid="android-error">
             {error}
@@ -408,7 +464,9 @@ export function AndroidTab({
                   take={async () =>
                     screenAttachment(
                       await window.api.android.screenshot(conversationId),
-                      t('android.title', { name: state.device?.name ?? '' }).trim()
+                      t('android.title', {
+                        name: state.displayName ?? state.device?.name ?? ''
+                      }).trim()
                     )
                   }
                   onAttach={onAttach}

@@ -326,3 +326,122 @@
   text-align: center;
   white-space: normal;
 }
+
+/* Barre de l'appareil en marche : le nom devient un bouton-menu (C25). Le runtime n'y est plus (il
+   reste dans l'infobulle et le menu) : le nom se coupe en dernier. */
+.ds-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: -6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.ds-name:hover,
+.ds-name[data-state='open'] {
+  background: var(--surface-2);
+}
+
+.ds-name-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.ds-bar-menu {
+  width: min(280px, calc(100vw - 24px));
+}
+
+.ds-menu .menu-text > span {
+  display: block;
+}
+
+/* « Démarrer un autre appareil » passe à la ligne plutôt que d'être coupé (C25). */
+.ds-menu .ds-wrap .menu-title,
+.ds-menu-back .menu-title {
+  white-space: normal;
+}
+
+.ds-menu-back .menu-title {
+  font-weight: 600;
+}
+
+/* « en direct » : jamais sur deux lignes ; sous 300 px de barre, un point neutre (C25). */
+.simulator-bar {
+  container-type: inline-size;
+}
+
+.simulator-bar .simulator-live {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@container (max-width: 300px) {
+  .simulator-bar .simulator-live {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    background: var(--muted);
+  }
+
+  .simulator-bar .ds-live-text {
+    display: none;
+  }
+}
+
+/* Le nom se coupe en dernier (C25, revue 324-4 M5) : au plus étroit (panneau de 280 px), le niveau
+   de zoom et « 1:1 » partent d'abord ; dézoomer, ajuster et zoomer restent. À la largeur par
+   défaut (320 px, barre d'environ 296 px), tout reste. */
+@container (max-width: 270px) {
+  .simulator-bar .device-zoom-level,
+  .simulator-bar .device-zoom button:has(.device-zoom-actual) {
+    display: none;
+  }
+}
+
+/* Un autre appareil n'a pas démarré : bandeau au-dessus de l'écran (C26), rouge pâle : le jeton
+   `--err-soft` de chaque thème, lisible aussi en sombre (revue 324-4, mineur 2). */
+.ds-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--err-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-notice-icon {
+  flex-shrink: 0;
+  color: var(--err);
+}
+
+/* Deux lignes seulement s'il le faut, et équilibrées (mineur 1). */
+.ds-notice-text {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.ds-notice .ds-details-toggle {
+  flex-shrink: 0;
+  padding: 4px 6px;
+}
+
+.ds-notice-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-notice-details p {
+  margin: 0;
+}

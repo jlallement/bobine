@@ -43,6 +43,16 @@ onglets, le zoom (fiche 084) : dézoomer, ajuster au panneau (par défaut, à ch
 taille réelle (un point de l'appareil pour un point de l'écran), zoomer, et le niveau. Zoomé,
 l'appareil défile et la molette déplace la vue ; on fait défiler l'app en glissant.
 
+Démarrer un appareil depuis le panneau (fiche 324) : sans appareil démarré, l'onglet iOS ou Android
+propose vos simulateurs ou appareils virtuels et « Démarrer », sans passer par l'agent. Le
+démarrage montre son temps écoulé et « Arrêter ». Un échec dit pourquoi, avec « Détails » et
+« Réessayer » ; s'il manque Xcode, le SDK Android ou un appareil virtuel, l'onglet dit quoi faire
+(Bobine n'installe rien). Un appareil démarré ailleurs est montré pendant son démarrage ; Bobine
+n'arrête jamais ce qu'elle n'a pas lancé. En marche, le nom de l'appareil ouvre un menu : les
+appareils démarrés, « Démarrer un autre appareil » et « Arrêter ». **Un appareil démarré reste
+démarré quand on ferme l'onglet ou Bobine** : pour l'éteindre, « Arrêter » dans ce menu. Quand
+l'utilisateur change ou arrête l'appareil, l'agent l'apprend au prochain appel d'un de ses outils.
+
 ```bash
 pnpm install       # le binaire Electron se télécharge au premier lancement
 pnpm dev           # app en mode développement (rechargement à chaud du renderer)

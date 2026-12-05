@@ -428,6 +428,24 @@ exit 0
           calls().includes('emulator -avd Pixel_E2E -no-window -no-audio -no-boot-anim'),
           'émulateur lancé sans fenêtre, puis l’onglet passe à l’appareil'
         )
+        // Un seul nom (I12) : celui d'Android Studio dans la barre comme dans le menu.
+        await ui.waitFor(`${ui.$('device-name')}?.innerText.trim() === 'Pixel E2E API 37'`, 5000)
+        check(
+          (await ui.ev(`${ui.$('device-name')}.innerText.trim()`)) === 'Pixel E2E API 37',
+          'barre (Android) : le nom d’Android Studio, pas l’AVD brut'
+        )
+        // Menu du nom, Android (C25) : l'émulateur dans « Démarrés », « Arrêter » proposé.
+        await ui.click(ui.$('device-name'))
+        await ui.waitFor(`!!${ui.$('device-name-running-Pixel_E2E')}`)
+        check(
+          (await ui.ev(`${ui.$('device-name-menu')}.innerText`)).includes('Pixel E2E API 37') &&
+            (await ui.ev(flat(`${ui.$('device-name-stop')}.innerText`))).includes(
+              'Pixel E2E API 37'
+            ),
+          'menu du nom (Android) : l’émulateur dans « Démarrés », « Arrêter » proposé'
+        )
+        await ui.shot('324-android-en-marche-menu')
+        await ui.key('Escape')
       },
       undefined,
       'demo',

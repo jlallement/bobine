@@ -17,6 +17,7 @@ import {
 import type { Run } from './run'
 import { SimctlError } from './simctl'
 import { SeenElsewhere } from '../device-seen-elsewhere'
+import { AgentNotes } from '../device-agent-notes'
 import type { SimulatorManager } from './simulator-manager'
 import { selectXcodeCommand, xcodePresence, xcodeState, type XcodeSearch } from './xcode-presence'
 
@@ -52,6 +53,8 @@ export class SimulatorBoot {
   private toolsCache: { at: number; ready: Promise<boolean> } | undefined
   /** Démarrages vus ailleurs (C10). */
   private readonly elsewhere: SeenElsewhere
+  /** Lignes pour l'agent (C28), lues par les outils `ios_*`. */
+  readonly notes = new AgentNotes()
 
   constructor(options: SimulatorBootOptions) {
     this.options = options
@@ -149,7 +152,9 @@ export class SimulatorBoot {
     if (origin === 'panel' && !(await this.toolsReady())) return undefined
     const device = (await manager.simctl.devices()).find((d) => d.udid === udid)
     if (!device) return undefined
+    const previous = manager.selectedOf(conversationId)
     manager.select(conversationId, udid)
+    if (origin === 'panel' && previous) this.switched(conversationId, previous, device)
     if (origin === 'panel') {
       this.lastStarted = udid
       this.queue.clearFailedOf(conversationId, udid)
@@ -202,7 +207,9 @@ export class SimulatorBoot {
     if (!(await this.toolsReady())) return false
     const device = (await manager.simctl.devices()).find((d) => d.udid === udid)
     if (device?.state !== 'Booted') return false
+    const previous = manager.selectedOf(conversationId)
     manager.select(conversationId, udid)
+    this.switched(conversationId, previous, device)
     manager.changed(conversationId)
     return true
   }
@@ -214,8 +221,19 @@ export class SimulatorBoot {
     const device = (await manager.simctl.devices()).find((d) => d.udid === udid)
     if (device?.state !== 'Booted') return false
     await manager.simctl.shutdown(udid)
+    this.notes.stopped(conversationId, `The user stopped "${device.name}".`)
     manager.changed(conversationId)
     return true
+  }
+
+  /** Ligne pour l'agent (C28) : l'appareil de la conversation a changé par le panneau. */
+  private switched(conversationId: string, previous: string | undefined, device: SimDevice): void {
+    this.notes.switched(
+      conversationId,
+      previous,
+      device.udid,
+      `The user switched this conversation's simulator to "${device.name}".`
+    )
   }
 
   /** Démarrage à montrer à la conversation : le dernier qu'elle a demandé (C10). */

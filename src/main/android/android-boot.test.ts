@@ -124,6 +124,19 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     })
   })
 
+  it('catalogue : un appareil en marche porte sa série, pour le choisir ou l’arrêter (C25)', async () => {
+    const t = setup()
+    t.machine.running.push(
+      { serial: 'emulator-5554', state: 'device', avd: 'Medium_Phone_API_37.0' },
+      { serial: 'R5CT', state: 'device' }
+    )
+    const devices = (await t.boot.catalog('c1')).devices
+    expect(devices.map((d) => [d.id, d.running, d.serial])).toEqual([
+      ['Medium_Phone_API_37.0', true, 'emulator-5554'],
+      ['R5CT', true, 'R5CT']
+    ])
+  })
+
   it('catalogue : émulateur absent du SDK, aucun AVD, téléphone qui attend l’accord', async () => {
     expect((await setup({ emulatorPresent: false }).boot.catalog('c1')).tools).toBe('no-emulator')
     const t = setup({ avds: [] })
@@ -386,5 +399,48 @@ describe('noms et chemins Android (fiche 324)', () => {
         'win32'
       )
     ).toBe(windows)
+  })
+})
+
+describe('arrêt de l’arbre de l’émulateur (revue 324-1b, b4)', () => {
+  function stoppable(exited: boolean) {
+    const t = setup()
+    const signals: string[] = []
+    const boot = new AndroidBoot({
+      manager: t.manager,
+      run: async () => ({ code: 0, stdout: Buffer.from('Medium_Phone_API_37.0\n'), stderr: '' }),
+      env: { ANDROID_AVD_HOME: '/avd' },
+      logDir: '/tmp/logs-essai',
+      exists: () => true,
+      read: () => '',
+      launch: () => {
+        const child = new EventEmitter() as ChildProcess & EventEmitter
+        Object.defineProperty(child, 'pid', { value: 4242 })
+        Object.defineProperty(child, 'exitCode', { value: exited ? 0 : null })
+        Object.defineProperty(child, 'signalCode', { value: null })
+        return child
+      },
+      signal: (pid, name) => signals.push(`${name} ${pid}`),
+      killAfterMs: 20,
+      pollMs: 5,
+      platform: 'darwin'
+    })
+    return { boot, signals }
+  }
+
+  it('SIGTERM au groupe, puis SIGKILL s’il vit encore', async () => {
+    const { boot, signals } = stoppable(false)
+    await boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(boot.view('c1')?.canStop).toBe(true))
+    expect(await boot.stopBoot('c1', 'Medium_Phone_API_37.0')).toBe(true)
+    expect(signals).toEqual(['SIGTERM -4242', 'SIGKILL -4242'])
+  })
+
+  it('chef du groupe déjà sorti : aucun signal (le numéro de groupe peut être réutilisé)', async () => {
+    const { boot, signals } = stoppable(true)
+    await boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(boot.view('c1')?.canStop).toBe(true))
+    await boot.stopBoot('c1', 'Medium_Phone_API_37.0')
+    expect(signals).toEqual([])
   })
 })

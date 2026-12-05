@@ -3,6 +3,8 @@ import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
+import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
+import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
 import { useDeviceRoom } from '../../device-room'
@@ -51,11 +53,42 @@ export function SimulatorTab({
   const udid = state?.device?.udid
   // Place disponible pour le cadre, suivie quand le panneau change de taille.
   const room = useDeviceRoom(area, booted, controls)
-  // Démarrage depuis l'onglet (fiche 324) : annonce et focus quand l'appareil arrive.
-  const handoff = useStarterHandoff(state?.boot, !booted, controls)
+  // Démarrage depuis l'onglet (fiche 324) : annonce, et focus sur le nom quand l'appareil arrive.
+  const bar = useRef<HTMLDivElement>(null)
+  const handoff = useStarterHandoff(state?.boot, !booted, bar)
   const refresh = useCallback(() => {
     void window.api.simulator.getState(conversationId).then(setState)
   }, [conversationId])
+  // « Démarrer un autre appareil » depuis le menu du nom : retour à l'ancien si besoin (C26).
+  const switchBack = useSwitchBack(
+    'ios',
+    conversationId,
+    (started) =>
+      state?.boot?.id === started
+        ? state.boot.status === 'failed'
+          ? 'failed'
+          : 'booting'
+        : state?.device?.udid === started && state.device.state === 'Booted'
+          ? 'ready'
+          : 'stopped',
+    refresh,
+    handoff.setAnnounce,
+    handoff.focusBar
+  )
+  const notice = switchBack.notice
+  // L'échec d'un autre appareil (bandeau, C26) ne remplace jamais l'état de celui de la
+  // conversation : arrêté ensuite depuis le menu, l'onglet dit « est arrêté » (C27).
+  const starterBoot =
+    state?.boot?.status === 'failed' && state.device && state.boot.id !== state.device.udid
+      ? undefined
+      : state?.boot
+  const otherFailed =
+    !!notice &&
+    state?.boot?.id === notice.bootId &&
+    state.boot.status === 'failed' &&
+    state.device?.udid === notice.deviceId
+      ? state.boot
+      : undefined
 
   useEffect(() => {
     let alive = true
@@ -205,7 +238,7 @@ export function SimulatorTab({
         <DeviceStarter
           kind="ios"
           conversationId={conversationId}
-          boot={state?.boot}
+          boot={starterBoot}
           stopped={state?.device?.state === 'Shutdown' ? state.device.udid : undefined}
           toolsMissing={state?.toolsMissing === true}
           refresh={refresh}
@@ -235,15 +268,33 @@ export function SimulatorTab({
     <>
       {announce}
       <div className="simulator-tab" data-testid="simulator-tab">
-        <div className="simulator-bar">
-          <span className="simulator-name" title={state.device.udid}>
-            {state.device.name} <span>{state.device.runtime}</span>
-          </span>
-          {streaming && (
-            <span className="simulator-live" data-testid="simulator-live">
-              {t('panel.device.live')}
-            </span>
-          )}
+        <div className="simulator-bar" ref={bar}>
+          <DeviceNameMenu
+            kind="ios"
+            conversationId={conversationId}
+            current={{
+              id: state.device.udid,
+              name: state.device.name,
+              detail: state.device.runtime
+            }}
+            onChanged={() => {
+              setError(null)
+              refresh()
+            }}
+            onStartOther={(device) => {
+              // Le focus suit le démarrage, puis revient au nom en cas d'échec (B1, C30).
+              handoff.focusInside()
+              switchBack.remember(state.device?.udid ?? '', device)
+            }}
+            onStop={handoff.focusInside}
+            onStopped={(name) => handoff.setAnnounce(t('deviceStart.announce.stopped', { name }))}
+            onFailed={(text) => {
+              handoff.cancel()
+              switchBack.forget()
+              setError(text)
+            }}
+          />
+          {streaming && <LiveBadge testId="simulator-live" />}
           {streaming && fps !== null ? (
             <span
               className="simulator-name"
@@ -281,6 +332,9 @@ export function SimulatorTab({
             />
           )}
         </div>
+        {otherFailed && (
+          <OtherDeviceNotice kind="ios" boot={otherFailed} onDismiss={switchBack.dismiss} />
+        )}
         {error && (
           <div className="browser-error" role="alert" data-testid="simulator-error">
             {error}

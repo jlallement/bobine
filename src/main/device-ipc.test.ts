@@ -61,7 +61,11 @@ describe('canaux du démarrage depuis le panneau (fiche 324)', () => {
   })
 
   it('pages ouvertes : App Store pour Xcode, site d’Android Studio ; rien installé', async () => {
-    const openers = { openPath: vi.fn(async () => ''), openExternal: vi.fn(async () => {}) }
+    const openers = {
+      openPath: vi.fn(async () => ''),
+      openExternal: vi.fn(async () => {}),
+      launch: vi.fn()
+    }
     await openDeviceTarget('appStoreXcode', openers)
     await openDeviceTarget('androidStudioPage', openers)
     expect(openers.openExternal.mock.calls).toEqual([[XCODE_APP_STORE], [ANDROID_STUDIO_PAGE]])

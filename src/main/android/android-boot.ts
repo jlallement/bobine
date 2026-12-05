@@ -24,6 +24,7 @@ import { delay } from '../delay'
 import type { AndroidManager } from './android-manager'
 import { emulatorFailure } from './emulator-failure'
 import { SeenElsewhere } from '../device-seen-elsewhere'
+import { AgentNotes } from '../device-agent-notes'
 
 /** Sonde de `adb devices` pendant un démarrage (comme `android_boot`). */
 const POLL_MS = 2000
@@ -61,6 +62,10 @@ export interface AndroidBootOptions {
   now?: () => number
   /** `offline` hors de la file depuis ce temps : « ne répond pas » (C10 ; essais : court). */
   unresponsiveMs?: number
+  /** Envoi d'un signal au groupe (essais : noté, jamais envoyé), délai avant SIGKILL, système. */
+  signal?: (pid: number, name: NodeJS.Signals) => void
+  killAfterMs?: number
+  platform?: NodeJS.Platform
 }
 
 export class AndroidBoot {
@@ -69,6 +74,8 @@ export class AndroidBoot {
   private lastStarted: string | undefined
   /** Émulateurs vus démarrer ailleurs (C10). */
   private readonly elsewhere: SeenElsewhere
+  /** Lignes pour l'agent (C28), lues par les outils `android_*`. */
+  readonly notes = new AgentNotes()
   /** Séries vues prêtes pendant ce lancement : `offline` ensuite, elles ne « démarrent » pas (M1). */
   private readonly seenReady = new Set<string>()
 
@@ -83,7 +90,8 @@ export class AndroidBoot {
       ...(options.unresponsiveMs ? { unresponsiveMs: options.unresponsiveMs } : {})
     })
     options.manager.attachBoots(
-      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined)
+      (id, devices) => this.view(id) ?? (devices ? this.seenElsewhere(id, devices) : undefined),
+      (name) => this.displayName(name)
     )
   }
 
@@ -128,13 +136,18 @@ export class AndroidBoot {
     const names = avdDisplayNames(avds, this.avdHome(), this.read)
     const list: BootableDevice[] = [
       ...avds
-        .map((avd) => ({
-          id: avd,
-          name: names.get(avd) ?? avd,
-          group: '',
-          running: running.some((d) => d.name === avd && d.state === 'device'),
-          kind: 'phone' as const
-        }))
+        .map((avd) => {
+          const live = running.find((d) => d.name === avd && d.state === 'device')
+          return {
+            id: avd,
+            name: names.get(avd) ?? avd,
+            group: '',
+            running: !!live,
+            kind: 'phone' as const,
+            // En marche : sa série, pour le choisir ou l'arrêter depuis le menu du nom (C25).
+            ...(live ? { serial: live.serial } : {})
+          }
+        })
         .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })),
       // Téléphones branchés (et émulateurs d'un AVD inconnu) : seulement dans « Démarrés ».
       ...running
@@ -145,6 +158,7 @@ export class AndroidBoot {
           group: '',
           running: true,
           kind: 'phone' as const,
+          serial: d.serial,
           // Une série hors `emulator-*` est un téléphone branché : ni démarré ni arrêté par Bobine.
           ...(d.serial.startsWith('emulator-') ? {} : { plugged: true })
         }))
@@ -169,12 +183,14 @@ export class AndroidBoot {
     const { manager } = this.options
     const avds = known ?? (await manager.adb.avds().catch(() => [] as string[]))
     if (!avds.includes(avd)) return undefined
+    const names = avdDisplayNames([avd], this.avdHome(), this.read)
+    // Ligne pour l'agent posée au succès seulement : la série ne change qu'à ce moment (B2).
+    const before = origin === 'panel' ? manager.selectedOf(conversationId) : undefined
     if (origin === 'panel') {
       manager.want(conversationId, avd)
       this.lastStarted = avd
       this.queue.clearFailedOf(conversationId, avd)
     }
-    const names = avdDisplayNames([avd], this.avdHome(), this.read)
     let child: ChildProcess | undefined
     // Dans un objet : une promesse rendue par une fonction `async` serait attendue jusqu'au bout.
     const done = this.queue.start(
@@ -184,6 +200,7 @@ export class AndroidBoot {
       async (signal) => {
         const ready = await this.boot(avd, names.get(avd) ?? avd, avds, signal, (l) => (child = l))
         for (const id of this.requestersOf(avd, conversationId)) manager.select(id, ready)
+        if (before) this.switched(conversationId, before, ready, avd)
       },
       {
         // Arrêt réalisable seulement pour un émulateur lancé par ce Bobine (C11) : le nom de l'AVD
@@ -210,8 +227,10 @@ export class AndroidBoot {
     const { manager } = this.options
     const device = (await manager.adb.devices()).find((d) => d.serial === serial)
     if (device?.state !== 'device') return false
+    const previous = manager.selectedOf(conversationId)
     manager.select(conversationId, serial)
     if (device.serial.startsWith('emulator-')) manager.want(conversationId, device.name)
+    this.switched(conversationId, previous, serial, device.name)
     manager.changed(conversationId)
     return true
   }
@@ -227,8 +246,39 @@ export class AndroidBoot {
     const result = await this.options.run(manager.adb.adb, ['-s', serial, 'emu', 'kill'], {
       timeoutMs: 15_000
     })
+    if (result.code === 0)
+      this.notes.stopped(conversationId, `The user stopped ${this.label(device.name)}.`)
     manager.changed(conversationId)
     return result.code === 0
+  }
+
+  /** Ligne pour l'agent (C28) : l'appareil de la conversation a changé par le panneau. */
+  private switched(
+    conversationId: string,
+    previous: string | undefined,
+    serial: string,
+    name: string
+  ): void {
+    this.notes.switched(
+      conversationId,
+      previous,
+      serial,
+      `The user switched this conversation's Android device to ${this.label(name)}.`
+    )
+  }
+
+  /**
+   * Nom d'un appareil pour l'agent (I12) : celui d'Android Studio, que l'utilisateur voit, suivi de
+   * l'AVD que l'agent passe à `android_boot` quand ils diffèrent.
+   */
+  private label(name: string): string {
+    const shown = this.displayName(name)
+    return shown === name ? `"${name}"` : `"${shown}" (AVD ${name})`
+  }
+
+  /** Nom d'Android Studio d'un AVD, sinon le nom tel quel (téléphone branché : son modèle). */
+  displayName(name: string): string {
+    return avdDisplayNames([name], this.avdHome(), this.read).get(name) ?? name
   }
 
   /** Démarrage à montrer à la conversation : le dernier qu'elle a demandé (C10). */
@@ -324,23 +374,24 @@ export class AndroidBoot {
     if (this.options.killTree) return this.options.killTree(child)
     const pid = child.pid
     if (!pid) return
-    if (process.platform === 'win32') {
+    if ((this.options.platform ?? process.platform) === 'win32') {
       await this.options.run('taskkill', ['/PID', String(pid), '/T', '/F'], { timeoutMs: 15_000 })
       return
     }
     // `detached` : l'émulateur a son propre groupe ; tout le groupe s'arrête (qemu compris). S'il
     // ignore SIGTERM, SIGKILL après 5 s ; jamais un groupe dont le chef est déjà sorti (PGID réutilisé).
     const alive = () => child.exitCode === null && child.signalCode === null
+    const send = this.options.signal ?? ((group, name) => process.kill(group, name))
     const signal = (name: NodeJS.Signals) => {
       try {
-        if (alive()) process.kill(-pid, name)
+        if (alive()) send(-pid, name)
       } catch {
         // Déjà sorti.
       }
     }
     signal('SIGTERM')
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
-    await Promise.race([exited, delay(KILL_AFTER_MS, { unref: true })])
+    await Promise.race([exited, delay(this.options.killAfterMs ?? KILL_AFTER_MS, { unref: true })])
     signal('SIGKILL')
   }
 

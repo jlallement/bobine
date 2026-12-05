@@ -28,6 +28,7 @@ import { deviceFilmstripTool } from '../filmstrip/device-tool'
 import type { ImageCodec } from '../filmstrip/sheet'
 import { t } from 'i18next'
 import { delay } from '../delay'
+import { withAgentNote } from '../device-agent-notes'
 
 /** Commande pour retrouver l'APK écrit : `find` sous Unix, PowerShell sous Windows (fiche 229). */
 const FIND_APK =
@@ -71,7 +72,11 @@ export function androidToolsModule(options: AndroidToolsOptions): AppToolModule 
     enabled: (context) => hasAndroidProject(context.workspace),
     // Projet créé pendant la conversation : outils ajoutés en cours de session (fiche 241).
     followsWorkspace: androidProjectAppears,
-    tools: (context) => createTools(context, options, approved)
+    // Ligne pour l'agent quand l'utilisateur a changé ou arrêté l'appareil (fiche 324, C28).
+    tools: (context) =>
+      withAgentNote(createTools(context, options, approved), () =>
+        options.boot?.notes.take(context.conversationId)
+      )
   }
 }
 
