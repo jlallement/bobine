@@ -4,7 +4,7 @@
 # Rien du dépôt n'est copié dans l'image : les sources arrivent au lancement (`entrypoint.sh`).
 # Image épinglée par digest (index multi-architecture, relevé le 2026-11-19, fiche 252) ; Dependabot
 # (écosystème `docker`) propose la mise à jour du digest.
-FROM ubuntu:24.04@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 ARG NODE_MAJOR=24
 ARG PNPM_VERSION
