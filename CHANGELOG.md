@@ -2,7 +2,7 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
-## Prochaine version
+## 1.4.0-rc.1 — 6 décembre 2026
 
 ### Nouveautés
 
@@ -15,7 +15,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   Un appareil lancé depuis Xcode ou Android Studio est montré pendant son démarrage, et Bobine ne
   l’arrête jamais. En marche, cliquez sur le nom de l’appareil : choisissez un autre appareil
   démarré, démarrez-en un autre ou arrêtez-le. L’agent est prévenu si vous changez d’appareil ou
-  l’arrêtez.
+  l’arrêtez. Revenir sur l’onglet pendant un démarrage le montre toujours en cours ; un appareil
+  démarré mais pas encore prêt affiche une roue d’attente, puis « L’écran ne répond pas encore ».
 
 ### Amélioré
 
@@ -63,10 +64,6 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   modification ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.
-- **Onglets iOS et Android** : revenir sur l’onglet pendant un démarrage le montre toujours en
-  cours, avec son temps écoulé, au lieu de reproposer le choix de l’appareil. Un appareil démarré
-  mais pas encore prêt ne laisse plus l’onglet vide : une roue d’attente s’affiche, puis « L’écran
-  ne répond pas encore » s’il tarde.
 - **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.
 
 ## 1.4.0-beta.1 — 2 décembre 2026

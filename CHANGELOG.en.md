@@ -2,7 +2,7 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
-## Next version
+## 1.4.0-rc.1 — December 6, 2026
 
 ### New
 
@@ -14,6 +14,8 @@ What changes for you, version by version. Shown in Settings › What’s new.
   device is missing, the tab says what to do. A device started from Xcode or Android Studio shows
   while it starts, and Bobine never stops it. While a device runs, click its name: pick another
   running device, start another one or stop it. The agent is told when you switch or stop devices.
+  Coming back to the tab during a boot still shows it in progress; a device that is booted but
+  not ready yet shows a waiting wheel, then “The screen isn’t responding yet”.
 
 ### Improved
 
@@ -55,10 +57,6 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - A file in conflict after a merge is no longer marked “new”, nor said to have “no
   changes”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
-- **iOS and Android tabs**: coming back to the tab during a boot still shows it in progress, with
-  its elapsed time, instead of offering the device choice again. A device that is booted but not
-  ready yet no longer leaves the tab blank: a waiting wheel shows, then “The screen isn’t
-  responding yet” if it takes long.
 - **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
 
 ## 1.4.0-beta.1 — December 2, 2026
