@@ -24,27 +24,49 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   le worktree et Fusionner les travaux (remplacés par « Demander à l’agent de fusionner »),
   Abandonner la fusion, Garder la version de…, Continuer, Défaire le dernier commit, Pousser,
   Publier la branche, Mettre de côté, Committer d’abord, Ouvrir une PR ou une MR, le suivi des PR
-  et de la CI, la recommandation de la mère, Nettoyer un worktree. Supprimer une conversation avec
-  son worktree passe par git seul : un worktree modifié ou verrouillé reste, et une branche que git
-  dit non fusionnée est gardée avec ses commits. Les worktrees sans conversation restent listés dans
-  Réglages › Données, avec « Ouvrir le terminal ». Bobine ne supprime ni ne force jamais rien sur
-  un dépôt distant.
-- **Vue Git** : un fichier apparu pendant votre relecture porte un petit point, « nouveau » au
-  survol, au lieu d’une étiquette et d’un paragraphe ; il n’est toujours pas coché d’office. Le diff
-  ouvert fait un seul cadre avec sa ligne, et la liste s’efface en fondu au-dessus du pupitre au lieu
-  d’y couper une ligne.
+  et de la CI, la recommandation de la mère, Nettoyer un worktree. « Demander à l’agent de
+  fusionner » ne vise que les travaux qui ont des commits : si l’un d’eux est bloqué (modifications
+  non commitées, agent qui répond encore…), rien ne part et il est nommé avec la raison ; ceux qui
+  n’ont rien à fusionner sont laissés de côté. Supprimer une conversation avec son worktree passe
+  par git seul : un worktree modifié ou verrouillé reste, et une branche que git dit non fusionnée
+  est gardée avec ses commits. Les worktrees sans conversation restent listés dans Réglages ›
+  Données, avec « Ouvrir le terminal ». Bobine ne supprime ni ne force jamais rien sur un dépôt
+  distant.
+- **Vue Git plus sobre** : les fichiers sont groupés (En conflit, Modifiés, Renommés, Nouveaux,
+  Supprimés), chaque groupe a sa case, « Tout cocher » est en tête, et « Ranger » les classe par
+  état ou par dossier. Chaque fichier a l’icône de son type et une petite barre de taille du
+  changement ; un clic sur la ligne ouvre son diff, dans un seul cadre avec elle. Un fichier
+  renommé montre son ancien nom. Un fichier en conflit n’a pas de case et ne se coche jamais,
+  quel que soit le geste ; il s’ouvre dans l’éditeur. Le clavier marche dès l’ouverture : ↑↓ pour
+  parcourir, Espace pour cocher, → pour ouvrir le diff. Un fichier apparu pendant votre relecture
+  porte un petit point, « nouveau » au survol, et n’est jamais coché d’office. La liste s’efface en
+  fondu au-dessus du pupitre au lieu d’y couper une ligne.
+- **Message de commit** : le champ a toujours l’air d’un champ, même sans agent connecté ou sans
+  fichier coché. « ✦ Rédiger » demande le message à l’agent, qui l’écrit dans le champ sous vos
+  yeux, avec « Arrêter » ; sans agent, le bouton grisé dit pourquoi. « Committer » ne donne plus de
+  nombre, les cases suffisent, et le jeton « type: » quitte le pupitre : le format se règle dans
+  Réglages › Général.
+- **Ajouts et suppressions plus lisibles, dans toute l’app** : un vert et un rouge plus contrastés,
+  distincts aussi pour les daltoniens. Une suppression est en contour, un ajout plein ; dans un
+  diff, chaque ligne porte son + ou son −, et une ligne trop longue coupée en deux est marquée d’un
+  « ↪ ».
 
 ### Corrections
 
 - Dans un worktree, « N modifications non commitées du dossier d’origine » suit ce dossier tel qu’il
   est.
 - **Message de commit** : la proposition de Bobine ou de l’agent arrive sélectionnée ; ce que vous
-  tapez la remplace au lieu de s’y coller, et ⌘Z la rend. « Rédigé par… » ne s’affiche plus sous un
-  message que vous avez remplacé.
+  tapez la remplace au lieu de s’y coller, et ⌘Z la rend.
+- **Pendant une fusion en cours**, « Committer » refuse avec un message clair (finir la fusion avec
+  l’agent ou dans le terminal) au lieu de l’erreur de git.
 - Un fichier en conflit après une fusion n’est plus marqué « nouveau », ni dit « sans
   modification ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.
+- **Onglets iOS et Android** : revenir sur l’onglet pendant un démarrage le montre toujours en
+  cours, avec son temps écoulé, au lieu de reproposer le choix de l’appareil. Un appareil démarré
+  mais pas encore prêt ne laisse plus l’onglet vide : une roue d’attente s’affiche, puis « L’écran
+  ne répond pas encore » s’il tarde.
 - **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.
 
 ## 1.4.0-beta.1 — 2 décembre 2026

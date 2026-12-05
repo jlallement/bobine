@@ -19,25 +19,46 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 - **Simpler git**: Bobine shows changes, commits, and creates a child task’s worktree. For the
   rest, it leaves it to the agent, the terminal or the editor. Removed: Merge the worktree and
-  Merge the works (replaced by “Ask the agent to merge”), Abort merge, Keep the version of…,
+  Merge the tasks (replaced by “Ask the agent to merge”), Abort merge, Keep the version of…,
   Continue, Undo last commit, Push, Publish branch, Set aside, Commit first, Open a PR or MR, PR
-  and CI tracking, the mother’s recommendation, Clean a worktree. Deleting a conversation with its
-  worktree goes through git alone: a modified or locked worktree stays, and a branch git calls
-  unmerged is kept with its commits. Worktrees with no conversation are still listed in Settings ›
-  Data, with “Open the terminal”. Bobine never deletes or forces anything on a remote.
-- **Git view**: a file that appears while you review has a small dot, “new” on hover, instead of a
-  label and a paragraph; it is still never checked for you. An open diff forms one frame with its
-  row, and the list fades out above the desk instead of cutting a row in half.
+  and CI tracking, the mother’s recommendation, Clean a worktree. “Ask the agent to merge” only
+  covers tasks that have commits: if one is blocked (uncommitted changes, agent still replying…),
+  nothing is sent and it is named with the reason; those with nothing to merge are left out.
+  Deleting a conversation with its worktree goes through git alone: a modified or locked worktree
+  stays, and a branch git calls unmerged is kept with its commits. Worktrees with no conversation
+  are still listed in Settings › Data, with “Open the terminal”. Bobine never deletes or forces
+  anything on a remote.
+- **A plainer Git view**: files are grouped (Conflicts, Modified, Renamed, New, Deleted), each
+  group has its checkbox, “Check all” sits at the top, and “Arrange” sorts them by status or by
+  folder. Each file has its type icon and a small bar for the size of the change; clicking the row
+  opens its diff, in one frame with it. A renamed file shows its old name. A file in conflict has
+  no checkbox and is never checked, whatever the gesture; it opens in the editor. The keyboard
+  works from the start: ↑↓ to move, Space to check, → to open the diff. A file that appears while
+  you review has a small dot, “new” on hover, and is never checked for you. The list fades out
+  above the desk instead of cutting a row in half.
+- **Commit message**: the field always looks like a field, even with no agent connected or nothing
+  checked. “✦ Draft” asks the agent for the message, which it writes into the field as you watch,
+  with “Stop”; with no agent, the greyed-out button says why. “Commit” no longer shows a count, the
+  checkboxes are enough, and the “type:” chip leaves the desk: the format is set in Settings ›
+  General.
+- **Easier-to-read additions and removals, across the app**: a green and a red with more
+  contrast, distinct for colour-blind people too. A removal is outlined, an addition filled; in a
+  diff, each line has its + or −, and a long line wrapped in two is marked with “↪”.
 
 ### Fixes
 
 - In a worktree, “N uncommitted changes in the original folder” follows that folder as it is.
 - **Commit message**: Bobine’s or the agent’s proposal arrives selected; what you type replaces it
-  instead of sticking to it, and ⌘Z brings it back. “Written by…” no longer shows under a message
-  you replaced.
+  instead of sticking to it, and ⌘Z brings it back.
+- **During a merge in progress**, “Commit” refuses with a clear message (finish the merge with the
+  agent or in the terminal) instead of git’s error.
 - A file in conflict after a merge is no longer marked “new”, nor said to have “no
   changes”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
+- **iOS and Android tabs**: coming back to the tab during a boot still shows it in progress, with
+  its elapsed time, instead of offering the device choice again. A device that is booted but not
+  ready yet no longer leaves the tab blank: a waiting wheel shows, then “The screen isn’t
+  responding yet” if it takes long.
 - **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
 
 ## 1.4.0-beta.1 — December 2, 2026
