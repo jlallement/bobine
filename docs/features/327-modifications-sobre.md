@@ -61,8 +61,13 @@ La liste :
       aucun décalage. Les cases restent alignées au pixel sur toutes les lignes.
   - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol ou au focus, au lieu de la
     ligne du chemin sous la ligne ouverte.
-- [ ] **En-tête sur une ligne** : case maîtresse (sans libellé), totaux, menu « Ranger » (par état ou
-      par dossier, icône `ListTree`).
+- [ ] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
+      décoche tout), et menu « Ranger » (par état ou par dossier, icône `ListTree`).
+  - Les totaux +N −N quittent l'en-tête (les barres par fichier suffisent) ; ils restent dans
+    l'infobulle de la case maîtresse : « 66 lignes ajoutées, 57 supprimées » (décision du
+    2026-12-05).
+  - Case, libellé et titres de groupe centrés sur le même axe (`align-items: center`, même hauteur
+    de ligne que les fichiers) : écart mesuré de 0 px.
   - Disparaissent : « rien de coché · Tout cocher », la branche et « N changements depuis le dernier
     commit » de la sous-ligne, la légende du clavier (`KeysOnce`), le sélecteur segmenté
     État / Dossier.
@@ -70,8 +75,15 @@ La liste :
 
 Le pupitre (message du commit) :
 - [ ] **Le champ a toujours l'air d'un champ**, agent connecté ou non et même quand rien n'est
-      coché : étiquette « Message du commit · <branche> », bordure, texte d'exemple, et le champ
-      toujours actif.
+      coché : étiquette « Message du commit », bordure, texte d'exemple, et le champ toujours
+      actif.
+  - Focalisé : un seul anneau. L'anneau de focus remplace la bordure, sans s'y ajouter.
+  - La branche suit l'étiquette : l'icône lucide `GitBranch` (celle de la pastille de branche
+    du haut), puis le nom en chasse fixe, un peu plus contrasté que l'étiquette, sans gras ni
+    pastille. Un nom long se coupe avec « … », le nom entier est dans l'infobulle, et la ligne
+    ne casse pas à 320 px.
+  - « Committer » ne dit pas de nombre (« Committer ⌘↩ ») : le nombre coché se lit sur les cases
+    (décision de Jérôme, contre la relecture 2).
   - Seul « Committer » se grise, avec la raison en infobulle.
   - La phrase « Cochez les fichiers à committer… » disparaît.
 - [ ] **L'agent aide sans prendre la place** : l'action libellée « ✦ Rédiger » (« ✦ Rédiger à
@@ -121,7 +133,7 @@ sans case), `parcours-matinee` (étape clavier ajoutée, ADR-0069).
 | Titres de groupe (casse, collants opaques, case partielle, Espace) ; plus de repli d'office | `panel/git/GitList.tsx`, `shared/git-sections.ts` (retirer `FOLD_FROM`, `foldedByDefault`), `git-view.css` (`.git-section-*`), `src/shared/i18n/locales/{fr,en}.json` (titres en casse normale ; retirer `cocherLes*`) |
 | Ligne : `FileIcon`, pas de chevron, une graisse, dossier retiré sans « … », barre de taille, chiffres en requête de conteneur, images sans rien, « binaire » | `panel/git/GitRow.tsx`, `components/files/file-icons.tsx` (réutilisé tel quel), `panel/git/MiddleCut.tsx` (`drop` déjà là : le passer au dossier de la ligne) et `MiddleCut.test.ts`, `git-view.css` (`.git-name`, `.git-bar`, `.git-num` ; retirer `.git-file.on .git-name { font-weight }`) |
 | Ligne ouverte : fond léger continu avec le diff ; Ouvrir / Finder au bout de la ligne | `panel/git/GitRow.tsx` (retirer la ligne `git-diff-path`), `git-view.css` |
-| En-tête d'une ligne, menu « Ranger », légende et sous-ligne retirées | `panel/git/GitView.tsx` (`SubLine`, `KeysOnce`, compte des cochés), `panel/ChangesBars.tsx` (compte de l'onglet en sourdine), `git-view.css`, i18n (retirer les clés devenues inutiles ; `pnpm i18n-types`) |
+| En-tête d'une ligne (« Tout cocher », totaux dans son infobulle), menu « Ranger », légende et sous-ligne retirées | `panel/git/GitView.tsx` (`SubLine`, `KeysOnce`, compte des cochés), `panel/ChangesBars.tsx` (compte de l'onglet en sourdine), `git-view.css`, i18n (retirer les clés devenues inutiles ; `pnpm i18n-types`) |
 
 Essais à adapter : `GitRow.test.tsx`, `GitView.test.tsx` (sections, cases, ⌘A, liens retirés),
 `git-sections.test.ts` (plus de repli d'office), `diff-compact-css.test.ts` si des règles bougent.
@@ -141,7 +153,8 @@ e2e à adapter, suite par suite :
 
 | Point | Fichiers |
 |---|---|
-| Champ toujours actif, étiquette et branche, texte d'exemple, « Committer » grisé avec infobulle, phrase retirée | `panel/git/CommitDock.tsx`, `commit-message.css` / `git-view.css`, i18n |
+| Champ toujours actif, étiquette, texte d'exemple, anneau de focus unique, « Committer » sans nombre et grisé avec infobulle, phrase retirée | `panel/git/CommitDock.tsx`, `commit-message.css` / `git-view.css`, i18n (`changes.dock.commit` sans `count`) |
+| Branche après l'étiquette : `GitBranch` et nom en chasse fixe coupé avec « … » | `panel/git/CommitDock.tsx` (nom de branche, déjà connu de la vue), `git-view.css` ; même icône que `BranchChip` (`common/Menus.tsx`). Écart à trancher : la pastille du haut écrit le nom en police d'interface, le pupitre en chasse fixe |
 | « ✦ Rédiger » libellé ; texte de l'agent dans le champ pendant la rédaction (lecture seule, `aria-busy`) ; « Arrêter » ; raison sans agent en infobulle ; « Rédigé par… » et avis long retirés | `panel/CommitForm.tsx` (`DraftLine`), `panel/useCommitMessage.ts` (texte au fil de la réponse), `panel/useCommitDraft.ts`, `commit-draft.css`, i18n |
 | `⌘↩` sans opacité | `git-view.css` / `styles.css` (`kbd` des boutons pleins) |
 | Jeton de format retiré | `panel/git/CommitDock.tsx` (bouton `changes-commit-format`), `git-view.css` (`.git-format`), i18n (`changes.dock.format.*` si plus utilisées) |
@@ -175,3 +188,4 @@ l'app.
 - 2026-12-05 : fiche ouverte. Audit, deux relectures UI, maquette A retenue par Jérôme, plan écrit.
   Aucun code.
 - 2026-12-05 : décisions de Jérôme ajoutées (jeton « type: » retiré, « ↪ » de suite), maquette mise à jour.
+- 2026-12-05 : retouches de Jérôme dans la maquette et la fiche. En-tête « Tout cocher » avec les totaux en infobulle ; « Committer » sans nombre ; branche avec `GitBranch` ; anneau de focus unique ; titres de groupe centrés (écart de 0 px). Couleurs d'ajout et de suppression : planche `maquettes-modifs/couleurs.html`, en attente du choix de Jérôme.
