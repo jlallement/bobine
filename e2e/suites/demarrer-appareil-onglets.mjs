@@ -25,6 +25,8 @@ export async function demarrerAppareilOngletsSuite(scheme) {
   }
   const iosReady = join(bin, 'ios-pret')
   const androidReady = join(bin, 'android-pret')
+  // Posé dans le `finally` : le faux émulateur vit jusque-là, jamais de course avec la sonde de 2 s.
+  const end = join(bin, 'fin')
   const state = (udid) => `$(cat '${bin}/etat-${udid}' 2>/dev/null || echo Shutdown)`
   program('xcode-select', `#!/bin/sh\necho '${developer}'\n`)
   program(
@@ -61,9 +63,9 @@ exit 0
     `#!/bin/sh
 if [ "$1" = -list-avds ]; then echo Pixel_E2E; exit 0; fi
 echo lance > '${marker}'
-# Reste en vie jusqu'à « prêt » (au plus 30 s), puis s'arrête seul : rien ne survit à la suite.
-i=0; while [ ! -f '${androidReady}' ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
-sleep 2
+# Vit jusqu'à la fin de la suite (fichier \`fin\`, au plus 60 s) : jamais sorti pendant la sonde de 2 s
+# qui suit « prêt » (revue 324-onglets, M1) ; rien ne survit à la suite.
+i=0; while [ ! -f '${end}' ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
 `
   )
   program(
@@ -134,10 +136,9 @@ exit 0
         await openTab(ui, 'android')
         await ui.click(ui.$('device-start-button'))
         await ui.waitFor(`!!${ui.$('device-start-stop')}`)
+        // Au moins 1 s de démarrage Android avant de partir (revue 324-onglets, m3).
+        await ui.waitFor(`(${elapsedExpr}) >= 1`, 10_000)
         // 3. Retour sur iOS : l'état réel, sans passer par le choix ; le temps compte depuis le vrai début.
-        await ui.waitFor(
-          `/\\d/.test(document.querySelector('[data-testid=device-start-elapsed]')?.textContent ?? '')`
-        )
         const iosChoice = await visit(ui, 'simulator')
         const iosTitle = await ui.ev(flat(`${zone}?.innerText ?? ''`))
         check(
@@ -163,12 +164,14 @@ exit 0
         await ui.shot('324-onglets-android-retour')
         // 5. Les deux finissent : chaque écran arrive seul, sur son onglet.
         writeFileSync(androidReady, '')
-        await ui.waitFor(`!${ui.$('device-start')}`, 15_000)
+        // L'écran d'Android lui-même (et non la seule absence de l'état vide, revue m2).
+        await ui.waitFor(`!!${ui.$('android-tab')}`, 15_000)
         writeFileSync(iosReady, '')
         await ui.click(tab('simulator'))
         await ui.waitFor(`!!${ui.$('simulator-tab')}`, 15_000)
         check(
-          await ui.ev(`!${ui.$('device-start')} && !!${ui.$('simulator-tab')}`),
+          !(await ui.ev(`!!${ui.$('device-start')}`)) &&
+            (await ui.ev(`!!${ui.$('simulator-tab')}`)),
           'les deux démarrages aboutissent : écran d’Android puis d’iOS, sans autre clic'
         )
         await ui.shot('324-onglets-ios-pret')
@@ -185,7 +188,48 @@ exit 0
         ANDROID_AVD_HOME: avdHome
       }
     )
+    // 6. Simulateur démarré ailleurs (Xcode), « Booted » mais pas prêt : l'onglet répond tout de
+    // suite (barre et attente), jamais un panneau vide ; l'écran arrive seul (revue 324-onglets, M2).
+    rmSync(iosReady, { force: true })
+    writeFileSync(join(bin, 'etat-U2'), 'Booted')
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await ui.send('/scenario echo Bonjour')
+        await ui.ready()
+        if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
+        await ui.click(ui.$('panel-more'))
+        await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
+        await ui.click(
+          `${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=simulator]')`
+        )
+        // La capture tarde (au plus 12 s) : l'onglet doit répondre bien avant.
+        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 3000)
+        // Ni infobulle ni anneau du « + » sur la capture.
+        await ui.hover({ x: 700, y: 600 })
+        await ui.ev(`document.activeElement?.blur(), true`)
+        await ui.waitFor(`!document.querySelector('[role=tooltip]')`, 3000)
+        check(
+          await ui.ev(`!!${ui.$('simulator-tab')} && !!${ui.$('device-loading')}`),
+          'simulateur démarré ailleurs, pas encore prêt : l’onglet répond aussitôt, avec l’attente (jamais vide)'
+        )
+        await ui.shot('324-onglets-ailleurs-attente')
+        writeFileSync(iosReady, '')
+        await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 15_000)
+        await ui.shot('324-onglets-ailleurs-pret')
+      },
+      undefined,
+      'demo',
+      {
+        BOBINE_WORKSPACE: workspace,
+        BOBINE_XCRUN: join(bin, 'xcrun'),
+        BOBINE_XCODE_SELECT: join(bin, 'xcode-select'),
+        BOBINE_XCODE_SEARCH: ''
+      }
+    )
   } finally {
+    writeFileSync(end, '')
     writeFileSync(iosReady, '')
     writeFileSync(androidReady, '')
     rmSync(workspace, { recursive: true, force: true })

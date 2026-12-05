@@ -719,3 +719,15 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   capture), `android-boot.test.ts` (même règle), `DeviceStarter.test.tsx` (onglet remonté), e2e
   `demarrer-appareil-onglets` (iOS → Android → retour iOS, l'inverse, les deux démarrages à la fois),
   clair et sombre ; captures avant / après dans `324-onglets-captures/`.
+- 2026-12-05 — **Revue de `6248dc2f` (`revue-324-onglets.md`, à corriger)** : M2, l'onglet iOS restait
+  vide 15 s ou plus à chaque retour quand un simulateur démarré ailleurs (Xcode) était « Booted »
+  mais pas prêt (`state()` attendait la mesure de l'écran, et un échec n'était pas gardé). Corrigé à
+  la cause : `state()` n'attend plus jamais la mesure ; la taille connue, sinon `null`, et une mesure
+  en arrière-plan (une à la fois par appareil, retentée après 5 s si elle échoue) qui prévient
+  l'onglet par `simulator:state`. L'onglet rouvert montre une attente sobre (roue grise, après
+  200 ms, texte pour le lecteur d'écran seulement) au lieu d'un vide, iOS et Android ; un appareil
+  sans image encore montre la même attente dans sa zone. M1 : le faux émulateur de l'e2e vit jusqu'à
+  un fichier `fin` posé dans le `finally`. m1 : essais qui tuent les mutants élargissants
+  (`!!shown`, sans `failed`, sans l'id ; `!!boot`, sans `failed`). m2 : l'e2e attend l'écran
+  d'Android. m3 : 1 s de démarrage Android avant de partir. m5 : plus de pause dans l'essai unitaire.
+  E2e : nouveau parcours « simulateur démarré ailleurs, pas prêt ».

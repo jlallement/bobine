@@ -3,6 +3,7 @@ import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import { SimulatorBoot } from './simulator-boot'
 import { MACOS_FEATURES } from '../test-platform'
+import type { SimulatorState } from '@shared/simulator'
 
 const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
 
@@ -40,6 +41,7 @@ function setup(
   } = {}
 ) {
   const calls: string[] = []
+  const emitted: SimulatorState[] = []
   const run: Run = async (file, args) => {
     calls.push([file, ...args].join(' '))
     if (file === 'xcode-select')
@@ -84,8 +86,14 @@ function setup(
   const manager = new SimulatorManager({
     run,
     axeBinary: undefined,
-    resize: (_j, width, height) => ({ data: '', width, height, sourceWidth: 1, sourceHeight: 1 }),
-    emitState: () => {}
+    resize: (_j, width, height) => ({
+      data: '',
+      width,
+      height,
+      sourceWidth: 1206,
+      sourceHeight: 2622
+    }),
+    emitState: (state) => emitted.push(state)
   })
   const boot = new SimulatorBoot({
     manager,
@@ -99,7 +107,16 @@ function setup(
     ...(clock ? { now: () => clock.t } : {}),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
   })
-  return { boot, manager, calls }
+  return { boot, manager, calls, emitted }
+}
+
+/** Appareils du faux `simctl`, par runtime (état modifiable en cours d'essai). */
+type DeviceList = Record<string, { udid: string; name: string; state?: string; type?: string }[]>
+
+/** Change l'état d'un appareil du faux `simctl` (ouvert ou fermé ailleurs). */
+const setState = (devices: DeviceList, udid: string, state: string) => {
+  for (const list of Object.values(devices))
+    for (const d of list) if (d.udid === udid) d.state = state
 }
 
 /** Dans l'ordre de `simctl` (celui d'Xcode, d'Apple), qui n'est pas l'ordre alphabétique. */
@@ -372,6 +389,56 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(state.boot).toMatchObject({ id: 'PRO', status: 'booting' })
     expect(state.screen).toBeNull()
     expect(calls.some((c) => c.includes('simctl io'))).toBe(false)
+  })
+
+  it('simulateur démarré ailleurs, « Booted » mais pas prêt : l’état répond tout de suite, l’écran se mesure en arrière-plan (revue 324-onglets, M2)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const { manager, calls } = setup({ devices, screenshotHangs: true })
+    manager.select('c1', 'PRO')
+    // La capture ne répond jamais : si l'état l'attendait, l'essai resterait bloqué.
+    const state = await manager.state('c1')
+    expect(state.device?.udid).toBe('PRO')
+    expect(state.screen).toBeNull()
+    expect(state.boot).toBeUndefined()
+    // Une seule mesure en cours, même relu plusieurs fois (relecture de 3 s de l'onglet).
+    await manager.state('c1')
+    expect(calls.filter((c) => c.includes('simctl io')).length).toBeLessThanOrEqual(1)
+  })
+
+  it('écran mesuré en arrière-plan : l’onglet reçoit l’état avec sa taille, gardée ensuite', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const { manager, emitted } = setup({ devices })
+    manager.select('c1', 'PRO')
+    expect((await manager.state('c1')).screen).toBeNull()
+    await vi.waitFor(() => expect(emitted.at(-1)?.screen).toEqual({ width: 402, height: 874 }))
+    expect((await manager.state('c1')).screen).toEqual({ width: 402, height: 874 })
+  })
+
+  it('démarrage raté, puis l’appareil « Booted » (ouvert ailleurs) : son écran se mesure (revue 324-onglets, m1)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    const { boot, manager, emitted } = setup({ devices, bootFails: ['PRO'] })
+    await boot.start('c1', 'PRO', 'panel')
+    await vi.waitFor(async () => expect((await manager.state('c1')).boot?.status).toBe('failed'))
+    setState(devices, 'PRO', 'Booted')
+    await manager.state('c1')
+    await vi.waitFor(() => expect(emitted.some((e) => e.screen !== null)).toBe(true))
+  })
+
+  it('démarrage d’un autre appareil par la conversation, appareil choisi ensuite : son écran se mesure (revue 324-onglets, m1)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const { boot, manager, emitted, calls } = setup({ devices, neverReady: true })
+    await boot.start('c1', 'P17', 'panel')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl boot P17'))
+    // Le menu du nom choisit un appareil déjà démarré pendant que P17 démarre encore.
+    manager.select('c1', 'PRO')
+    const state = await manager.state('c1')
+    expect(state.boot?.id).toBe('P17')
+    await vi.waitFor(() =>
+      expect(emitted.some((e) => e.device?.udid === 'PRO' && e.screen !== null)).toBe(true)
+    )
   })
 
   it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {

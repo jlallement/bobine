@@ -33,6 +33,8 @@ const BGRA_FIRST_FRAME_MS = 4000
 /** Planche contact (fiche 075) : attente de la première image du flux, images gardées au plus. */
 const FILM_FIRST_FRAME_MS = 6000
 const MAX_FILM_FRAMES = 300
+/** Mesure de l'écran ratée (appareil qui ne dessine pas encore) : retentée après ce délai. */
+const MEASURE_RETRY_MS = 5000
 /** Un AXe absent ou inutilisable est revérifié après ce délai (installé entre-temps…). */
 const AXE_RECHECK_MS = 10_000
 
@@ -78,6 +80,10 @@ export class SimulatorManager {
   private readonly axe: Axe | undefined
   private readonly options: SimulatorManagerOptions
   private readonly selected = new Map<string, string>()
+  /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
+  private readonly measuring = new Map<string, Set<string>>()
+  /** Dernière mesure ratée, par appareil (horloge du main). */
+  private readonly measureFailed = new Map<string, number>()
   /** Taille de l'écran en points, par appareil. */
   private readonly screens = new Map<string, { width: number; height: number }>()
   /** Taille de l'écran en pixels, par appareil (taille des images du flux BGRA). */
@@ -280,9 +286,12 @@ export class SimulatorManager {
     // lit pas encore (capture qui tarde jusqu'à 15 s) et l'onglet montre le démarrage : rien à
     // mesurer. Sinon, l'état relu au retour sur l'onglet tardait d'autant (recette 2026-12-05).
     const bootingHere = !!shown && shown.status !== 'failed' && !!device && shown.id === device.udid
+    // L'état n'attend jamais la mesure de l'écran (AXe jusqu'à 30 s, capture 15 s sur un simulateur
+    // qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue, sinon `null`, et
+    // une mesure en arrière-plan qui prévient l'onglet une fois faite (revue 324-onglets, M2).
     const screen =
       device?.state === 'Booted' && !bootingHere
-        ? await this.screenOf(device.udid).catch(() => null)
+        ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
         : null
     const check = await this.axeCheck()
     const version = check.ok ? check.version : check.version
@@ -498,6 +507,33 @@ export class SimulatorManager {
   /** Quelque chose a changé à l'écran ou sur l'appareil : l'onglet se rafraîchit. */
   changed(conversationId: string): void {
     void this.state(conversationId).then((state) => this.options.emitState(state))
+  }
+
+  /**
+   * Mesure l'écran en arrière-plan (une seule à la fois par appareil) ; les conversations qui
+   * l'attendent reçoivent leur état une fois la taille connue. Une mesure ratée n'est retentée
+   * qu'après `MEASURE_RETRY_MS` : un appareil qui ne répond pas n'est pas sondé en boucle.
+   */
+  private measureLater(udid: string, conversationId: string): null {
+    const pending = this.measuring.get(udid)
+    if (pending) {
+      pending.add(conversationId)
+      return null
+    }
+    const failed = this.measureFailed.get(udid)
+    if (failed !== undefined && Date.now() - failed < MEASURE_RETRY_MS) return null
+    const waiting = new Set([conversationId])
+    this.measuring.set(udid, waiting)
+    void this.screenOf(udid)
+      .then(
+        () => this.measureFailed.delete(udid),
+        () => this.measureFailed.set(udid, Date.now())
+      )
+      .finally(() => {
+        this.measuring.delete(udid)
+        if (this.screens.has(udid)) for (const id of waiting) this.changed(id)
+      })
+    return null
   }
 
   /** AXe utilisable (présent, répond, version suffisante), sinon une erreur qui dit quoi faire. */

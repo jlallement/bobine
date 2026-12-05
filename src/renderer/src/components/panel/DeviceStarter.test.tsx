@@ -669,13 +669,32 @@ describe('retour sur l’onglet pendant un démarrage (fiche 324, 2026-12-05)', 
       () => new Promise<SimulatorState>((resolve) => (answer = resolve))
     )
     show()
-    // Le catalogue a eu le temps d'arriver : le choix ne doit pas s'afficher à la place.
-    await waitFor(() => expect(app.simulator.getState).toHaveBeenCalledTimes(2))
-    await new Promise((r) => setTimeout(r, 50))
+    // En attendant l'état : l'attente visible (jamais un panneau vide), jamais le choix.
+    expect(await screen.findByTestId('device-loading')).toBeTruthy()
+    expect(screen.getByTestId('device-loading').getAttribute('role')).toBe('status')
     expect(screen.queryByTestId('device-start-button')).toBeNull()
     await act(async () => answer({ ...EMPTY, boot: booting({ startedAt: Date.now() - 21_000 }) }))
     await waitFor(() => expect(text()).toMatch(/Démarrage de « iPhone 17 Pro »/))
     expect(screen.getByTestId('device-start-elapsed').textContent).toMatch(/2[12]\s+s/)
     expect(screen.getByTestId('device-start-stop')).toBeTruthy()
+  })
+})
+
+describe('onglet Android rouvert (fiche 324, revue 324-onglets)', () => {
+  it('état pas encore lu : l’attente visible, jamais un panneau vide', async () => {
+    const android = {
+      getState: vi.fn(() => new Promise(() => {})),
+      onState: () => () => {},
+      onFrame: () => () => {},
+      onStreamEnded: () => () => {}
+    }
+    window.api = { ...original, android } as unknown as Window['api']
+    const { AndroidTab } = await import('./AndroidTab')
+    render(
+      <Tooltip.Provider>
+        <AndroidTab conversationId="c1" />
+      </Tooltip.Provider>
+    )
+    expect(await screen.findByTestId('device-loading')).toBeTruthy()
   })
 })

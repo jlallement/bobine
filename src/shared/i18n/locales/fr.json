@@ -2910,6 +2910,7 @@
     "unknown": "Aucun serveur « {{name}} » lancé pour ce dossier"
   },
   "deviceStart": {
+    "loading": "Lecture de l’appareil…",
     "noSimulator": "Aucun simulateur démarré",
     "noAndroid": "Aucun appareil Android prêt",
     "agentCanToo": "L’agent peut aussi en démarrer un quand il en a besoin.",
