@@ -30,28 +30,27 @@ walks you through it.
 ## Working
 
 4. [Worktrees](worktrees.md): a conversation on its own branch, its setup (`.worktreeinclude`,
-   `.bobine/worktree.json`), merging back into `main`.
-5. [Delegated tasks and merging](conversations-filles.md): hand tasks to a role or another agent,
-   read their responses, then merge their work.
+   `.bobine/worktree.json`), committing, then the merge handed to the agent.
+5. [Delegated tasks](conversations-filles.md): hand tasks to a role or another agent, read their
+   responses, then ask the agent to merge their work.
 6. [Request review](faire-relire.md): ask another agent to review the work.
-7. [PR and CI tracking](suivi-pr-ci.md): open a pull request and follow its checks.
-8. [Scheduled tasks](taches-planifiees.md): run a prompt at a set time.
-9. [Aside](aparte.md): ask a question on the side, without touching the conversation.
-10. [Roundtable](tour-de-table.md): ask several models a question, then synthesize their
+7. [Scheduled tasks](taches-planifiees.md): run a prompt at a set time.
+8. [Aside](aparte.md): ask a question on the side, without touching the conversation.
+9. [Roundtable](tour-de-table.md): ask several models a question, then synthesize their
     opinions.
-11. [Multiple folders](plusieurs-dossiers.md): give the agent another folder as well.
-12. [Shared memory](memoire.md): what the agents remember about you, with your approval.
+10. [Multiple folders](plusieurs-dossiers.md): give the agent another folder as well.
+11. [Shared memory](memoire.md): what the agents remember about you, with your approval.
 
 ## Reference
 
-13. [Panels](panneaux.md): the session, changes, files, the built-in browser, the terminal, the
+12. [Panels](panneaux.md): the session, changes, files, the built-in browser, the terminal, the
     iOS Simulator.
-14. [Settings: privacy and data](reglages.md): what Bobine remembers and how to
+13. [Settings: privacy and data](reglages.md): what Bobine remembers and how to
     erase it; the trash, backups.
-15. [Agents](agents.md): IBM Bob, OpenCode, and what each one can do.
-16. [Troubleshooting](depannage.md): diagnostics, the log, common problems (quiet agent,
+14. [Agents](agents.md): IBM Bob, OpenCode, and what each one can do.
+15. [Troubleshooting](depannage.md): diagnostics, the log, common problems (quiet agent,
     crash, agent version).
-17. [Keyboard shortcuts](raccourcis.md).
+16. [Keyboard shortcuts](raccourcis.md).
 
 ## See also
 

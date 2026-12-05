@@ -52,7 +52,7 @@
   OpenCode, par défaut, ne demande rien ([le régler](docs/guide/fr/agents.md#autorisations)).
 - **Travailler en parallèle.** Appeler des spécialistes (`@security-expert`, `@code-reviewer`…)
   ou laisser l'agent partager le travail : chaque travail avance de son côté, dans le dossier ou
-  dans un worktree git, et vous fusionnez le résultat.
+  dans un worktree git, et vous demandez à l'agent de fusionner le résultat.
 - **Plusieurs avis, une synthèse.** Le tour de table (`/roundtable`) pose la même question à deux
   à cinq modèles, sans qu'aucun voie les autres ; puis la conversation compare les avis et rend une
   synthèse qui tranche.
@@ -67,9 +67,9 @@
 
 L'agent explique ce qu'il a trouvé et demande avant de toucher un fichier. Ensuite, le panneau
 **Modifications** montre ce que la conversation a changé, ou seulement le dernier tour, fichier
-par fichier. La vue Git ne coche rien pour vous, propose le message de commit (Conventional
-Commits, gitmoji au choix) et pousse le cas simple d'un clic. Bobine ne supprime ni ne force
-jamais rien sur un dépôt distant ([ce qu'elle fait avec git](docs/guide/fr/worktrees.md#git-garanties)).
+par fichier. La vue Git ne coche rien pour vous et propose le message de commit (Conventional
+Commits, gitmoji au choix) ; fusionner, pousser et ouvrir une pull request reviennent à l'agent ou
+au terminal. Bobine ne supprime ni ne force jamais rien sur un dépôt distant ([ce qu'elle fait avec git](docs/guide/fr/worktrees.md#git-garanties)).
 
 ![Le panneau Modifications montre la correction de panier.py](docs/images/readme/fr/changes.png)
 
@@ -251,8 +251,8 @@ et elle est écrite de zéro avec Electron, React et le
   skills Office dans une Discussion (macOS), pour que l'agent lise et produise des Word, Excel,
   PowerPoint et PDF propres ; l'astuce du jour et ce qui attend dans vos autres conversations sur
   l'accueil ; fichiers, fusions et commandes plus sûrs ; des détails visuels soignés partout.
-- **En préparation, la 1.4 :** la vue Git refaite (rien de coché d'office, message de commit
-  proposé, « Pousser » et « Publier » d'un clic), « Ce tour » dans Modifications, un fil regroupé
+- **En préparation, la 1.4 :** une vue Git plus simple (rien de coché d'office, message de commit
+  proposé ; fusionner, pousser et les pull requests laissés à l'agent), « Ce tour » dans Modifications, un fil regroupé
   quand l'agent enchaîne les commandes, la reprise au lancement là où vous lisiez, et des règles
   « refusé partout » qui ne passent plus par une enveloppe (`sudo`, `sh -c`…).
 - **Idée, pas encore prévue :** donner la même tâche à deux agents et garder le meilleur résultat.

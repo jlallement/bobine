@@ -1,6 +1,6 @@
 # ADR-0083 — Bobine ne supprime ni ne réécrit jamais rien sur un dépôt distant
 
-- **Statut** : accepté (décision de l'utilisateur, 2026-12-01, relayée par le tech lead)
+- **Statut** : accepté (décision de l'utilisateur, 2026-12-01, relayée par le tech lead) — point 4 (invariants) et point 5 (poussée) remplacés par ADR-0085
 - **Date** : 2026-12-01
 - **Remplace** : la décision D19 de la recette 0.9.1 (fiche [176](../features/176-suivi-pr-ci.md)) :
   « Nettoyer » après une PR fusionnée supprimait aussi la branche distante (bail

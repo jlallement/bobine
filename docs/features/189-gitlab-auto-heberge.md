@@ -1,6 +1,6 @@
 # 189 — GitLab auto-hébergé : ouvrir une MR
 
-- **Statut** : fait
+- **Statut** : fait — remplacée par la fiche 329 (git light)
 - **Dépend de** : 096, 123 (« Ouvrir une PR », cycle du worktree), 176 (suivi de la PR et de la CI)
 - **Agents** : les deux. C'est le dépôt qui compte, pas l'agent.
 

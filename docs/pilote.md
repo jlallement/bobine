@@ -61,9 +61,9 @@ pnpm pilote arreter
   jetable …` ou `Agents : VRAI dossier personnel …`), repris dans le journal. Une app d'avant la
   fiche 305 n'isole pas les agents avec `--profil` : le pilote le voit (Bobine n'écrit pas la
   ligne `Agents isolés : …`), l'arrête et le dit. Comme pour `--agents-neufs` de Bobine (fiche
-  148), ce dossier personnel vaut pour toute l'instance : Git, `gh`, `glab` et `ssh` lancés par
-  Bobine n'y trouvent ni identité ni connexion ; une recette qui pousse vers un vrai dépôt prend
-  aussi `--agents-reels`. Trousseau
+  148), ce dossier personnel vaut pour toute l'instance : Git et `ssh` lancés par Bobine ou par
+  l'agent n'y trouvent ni identité ni connexion ; une recette où l'agent pousse vers un vrai dépôt
+  prend aussi `--agents-reels`. Trousseau
   simulé (`--use-mock-keychain`) sauf `--vrai-trousseau` : la boîte du trousseau bloquerait Bobine,
   et Claude n'y tape pas de mot de passe. **Shell isolé** (chasse 1.4) : le terminal intégré
   lance le shell de l'utilisateur sans ses fichiers de démarrage, comme dans les e2e
@@ -203,8 +203,7 @@ et « Tout lancer » ; une carte toute décidée garde « Lancer » mais n'atten
 `souvenir`). `repondre` et `capture --zone carte` visent la dernière de ces cartes.
 
 Cartes de groupe (fiche 264) : `etat` les dit (« Carte de groupe : 3 travaux · 1 en cours, 2
-finis », une ligne par travail — nom, état, pastille de fusion —, puis la fusion en cours ou son
-résultat) ; `attendre` attend tant qu'une ligne est en cours (`shot.groups`).
+finis », une ligne par travail — nom, état —, puis les boutons du pied) ; `attendre` attend tant qu'une ligne est en cours (`shot.groups`).
 
 Relecture par le Code reviewer (fiche 265) : sous la ligne « Travail (code-reviewer) », `etat` dit
 le nombre de remarques par gravité (« Remarques : 3 (1 haute, 2 basses) », « aucune ») ; avec

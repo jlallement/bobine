@@ -62,7 +62,7 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
   })
 
   it('commit fait hors de la barre, sans signal : pas relu de lui-même (pas de relève minutée)', async () => {
-    // Remplaçant de la vérification de composant n° 10 de la suite e2e `pr-ci` (inventaire B) :
+    // Remplaçant de la vérification n° 10 de l'ancienne suite e2e des PR (retirée, fiche 329) :
     // l'état n'est relu que sur un signal (fin de tour, fenêtre reprise, « Actualiser »).
     const { result } = renderHook(() => useWorktreeCycle('c1', 0))
     await waitFor(() => expect(result.current.info?.ahead).toBe(1))

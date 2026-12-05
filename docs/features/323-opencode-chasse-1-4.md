@@ -1,6 +1,6 @@
 # 323 — Chasse 1.4 : trois défauts liés à OpenCode (F1, F4, F5)
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 122, 232, 255, 303 (sous-agents en arrière-plan), 210, 259, 267 (modèle refusé
   au message), 287 (tour en cours dans un dossier)
 - **Agents** : OpenCode pour ce qui est lu de lui (`session_move`, « Upstream request failed:

@@ -1,6 +1,6 @@
 # 246 — Message de commit rédigé par l'agent ; vue Git à jour après un commit fait ailleurs
 
-- **Statut** : fait — non poussé, en attente de relecture
+- **Statut** : fait — non poussé, en attente de relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 110 (cycle des worktrees, message proposé), 123 (« Committer d'abord »), 180
   (aparté : session jetable), 182 (mémoire commune, ADR-0040), 244 (fichiers cochés, « secret ? »)
   — décision : ADR-0056 (accepté)

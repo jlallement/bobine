@@ -42,7 +42,6 @@ La conversation d'un coup d'œil :
   Bobine, autres serveurs MCP, agent, libre). C'est une estimation, sans aucun coût ;
 - **Modifications** : ce que la conversation a modifié (ligne **Conversation**) et les fichiers non
   commités du dossier (ligne **Dossier**) ; un clic ouvre l'onglet Modifications ;
-- **Pull request**, quand il y en a une : voir [Suivi des PR](suivi-pr-ci.md) ;
 - **En cours** : terminaux, serveurs de dev, sous-agents, travaux délégués, avec leur durée et
   un bouton pour les arrêter.
 
@@ -58,9 +57,9 @@ L'onglet **Modifications** (⇧⌘D) a deux ou trois vues :
   commandes ont pu écrire autre chose, avec **Voir la vue Git**. Chaque modification s'annule
   fichier par fichier ; sous « Ce tour », le fichier revient à son état d'avant ce tour, et le
   travail des tours précédents reste.
-- **Git** : l'état du dépôt, pour [committer](worktrees.md#committer),
-  [pousser](worktrees.md#pousser) et, dans un worktree,
-  [ouvrir une PR ou fusionner](worktrees.md#vue-git) ;
+- **Git** : l'état du dépôt, pour [committer](worktrees.md#committer) et, dans un worktree,
+  [demander à l'agent de fusionner](worktrees.md#fusionner) ; pousser ou ouvrir une PR passe par
+  l'agent ou par un terminal ;
 - **Travaux**, dans la conversation d'origine de travaux : voir
   [Travaux délégués](conversations-filles.md#suivre).
 

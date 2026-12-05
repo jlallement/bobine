@@ -147,13 +147,11 @@ Derrière un proxy, sans droits administrateur, ou depuis l'app installable : vo
   `/revue`, en-tête `description:` / `hint:` facultatif ; l'ancien `.bob-desktop/commands/` reste
   lu), partagés avec l'équipe via git. Dans le
   menu « / », elles sont marquées « Vous » ou « Projet » ; une commande de l'agent garde son nom.
-- **Git, pull request et CI** : la branche du dossier est affichée en haut à droite, avec un point
-  quand des modifications ne sont pas commitées. Elle ouvre l'onglet « Git » : committer tout
-  (message proposé par l'agent sur demande), pousser, créer la pull request (GitHub, via `gh`) ou
-  la merge request (GitLab, via `glab`) avec un titre et une description tirés des commits, puis
-  suivre ses vérifications CI, sa revue et ses commentaires. Quand une vérification passe au
-  rouge, un message pour l'agent est prêt dans la zone de saisie ; rien n'est envoyé sans vous.
-  Les remarques de revue se font dans la PR / MR, l'agent les lit de là. Dossier sans dépôt :
+- **Git** (git light, fiche 329) : la branche du dossier est affichée en haut à droite, avec un
+  point quand des modifications ne sont pas commitées. Elle ouvre l'onglet « Git » : voir les
+  modifications et committer les fichiers cochés (message proposé). Fusionner, pousser, ouvrir une
+  pull request et suivre la CI reviennent à l'agent (« Demander à l'agent de fusionner ») ou au
+  terminal (« Ouvrir le terminal »). Dossier sans dépôt :
   l'onglet le dit avec son chemin et propose de créer le dépôt (`git init`, branche `main`).
 - **Panneau de droite** : bouton à côté de `>_` ; onglets Navigateur, iOS, Android, Terminal, Tâches, Modifications, Git.
   Il s'ouvre aussi tout seul quand l'agent se sert de l'un de ces outils.

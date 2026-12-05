@@ -2,18 +2,18 @@
 
 Un worktree git est un second dossier de travail du même dépôt, sur sa propre branche. Une
 conversation dans un worktree travaille à part : l'agent y modifie ce qu'il veut sans toucher à
-votre dossier, et vous pouvez en lancer plusieurs en parallèle. Quand le travail est prêt, Bobine
-le ramène dans `main` sans passer par un terminal.
+votre dossier, et vous pouvez en lancer plusieurs en parallèle. Bobine crée le worktree, montre ses
+modifications et committe ce que vous cochez ; pour ramener le travail dans `main`, elle le demande
+à l'agent.
 
 Ici, vous pouvez :
 
 - [ouvrir une conversation dans un worktree](#nouveau-worktree) ;
 - [préparer chaque nouveau worktree](#preparation) : copier `.env`, lancer `pnpm install` ;
-- [committer](#committer), [pousser hors worktree](#pousser), [ouvrir une PR](#pr),
-  [fusionner dans `main`](#fusionner) ;
-- [nettoyer](#nettoyer) le worktree une fois fusionné ;
+- [committer](#committer), puis [demander à l'agent de fusionner](#fusionner) ;
+- [supprimer une conversation avec son worktree](#supprimer) ;
 - retrouver les [worktrees orphelins](#orphelins) ;
-- savoir [ce que Bobine fait avec git, et ce qu'elle ne fera jamais](#git-garanties).
+- savoir [ce que Bobine fait avec git, et ce qu'elle laisse à l'agent ou au terminal](#git-garanties).
 
 <a id="nouveau-worktree"></a>
 
@@ -82,9 +82,8 @@ Gardez ce fichier pour les petits fichiers de configuration : pour les dépendan
 
 - `setup` est lancée à la création du worktree, après la copie, à la racine du worktree. Elle a
   15 minutes au plus.
-- `archive` est lancée dans le worktree juste avant que Bobine le supprime (« Nettoyer », ou
-  suppression de la conversation avec son worktree). Elle a 2 minutes au plus ; un échec
-  n'empêche pas la suppression.
+- `archive` est lancée dans le worktree juste avant que Bobine le supprime, avec sa
+  conversation. Elle a 2 minutes au plus ; un échec n'empêche pas la suppression.
 
 Les deux sont facultatives. Chacune est **une** commande du shell, écrite en une chaîne (pour en
 enchaîner plusieurs : `pnpm install && pnpm build`). Une liste, une autre clé ou un JSON invalide
@@ -134,8 +133,9 @@ sans la préparation, et le dit. Une commande déjà autorisée est lancée norm
 
 Ouvrez l'onglet **Modifications** du panneau de droite (⇧⌘D), puis la vue **Git**. En haut : la
 branche, son point de départ, et son état (« 2 commits sur la branche », « 3 fichiers à
-committer », « Fusionné dans main »…). En dessous, les fichiers modifiés (rien n'est coché d'office)
-et les actions.
+committer », « Fusionné dans main. »…). En dessous, les fichiers modifiés (rien n'est coché
+d'office) et trois actions : **Committer**, **Demander à l'agent de fusionner** et **Ouvrir le
+terminal**.
 
 <a id="committer"></a>
 
@@ -158,102 +158,61 @@ avertissement s'affiche au-dessus du bouton, sans bloquer. Pendant qu'un agent t
 dossier, **Committer** est grisé, avec la raison. Au-delà de 500 fichiers, la vue montre les 500
 premiers : committez le reste depuis un terminal.
 
-Un fichier encore en conflit dans le dépôt refuse le commit. Des marqueurs de conflit (`<<<<<<<`,
-`=======`, `>>>>>>>`) dans un fichier coché le font marquer « marqueurs ? », et **Committer**
-demande alors **Committer quand même**. La même règle vaut pour **Committer** dans la barre d'un
-worktree et pour **Committer d'abord**.
+Un fichier encore en conflit dans le dépôt (non fusionné) refuse le commit : résolvez le conflit
+dans votre éditeur, ou demandez-le à l'agent, puis actualisez la vue. Des marqueurs de conflit
+(`<<<<<<<`, `=======`, `>>>>>>>`) dans un fichier coché le font marquer « marqueurs ? », et
+**Committer** demande alors **Committer quand même**. La même règle vaut pour **Committer** dans la
+barre d'un worktree.
 
-**Défaire** annule le dernier commit, ses modifications redeviennent à committer. Il refuse un
-commit déjà présent sur une branche distante, et un commit de fusion.
+Pour défaire un commit, demandez-le à l'agent, ou faites-le dans un terminal.
 
 « Committer » existe aussi hors worktree, dans la vue Git d'une conversation ordinaire.
 
-<a id="pousser"></a>
-
-## Pousser et publier, hors worktree
-
-Dans la vue Git d'une conversation ordinaire, quand rien n'est coché, le pupitre propose :
-
-- **Pousser**, si la branche suit sa branche distante et a des commits à pousser ;
-- **Publier sur <distant>**, si la branche n'est suivie nulle part et que le dépôt n'a qu'un
-  distant (**Suivre <distant>/<branche> et pousser** si cette branche existe déjà là-bas). Pour
-  `main`, `master` ou `develop`, une confirmation est demandée.
-
-Bobine n'envoie que la branche : jamais de forçage, ni de récupération (`fetch`, `pull`), ni de
-crochet sauté. Après la poussée, **Défaire** n'est plus possible. Pendant qu'un agent travaille
-dans le dossier, **Pousser** est grisé.
-
-Ailleurs (plusieurs distants, branche qui suit une autre branche ou un dépôt réglé à part), pas de
-bouton : la commande `git push` est proposée à copier. Un refus du serveur (commits distants que
-vous n'avez pas, branche protégée, crochet `pre-push`) est dit en une phrase, avec la réponse de
-git en entier et **Ouvrir dans <éditeur>** (le terminal, sans éditeur) ; s'il manque des commits,
-récupérez-les (`git pull`, à copier), réglez les conflits, puis poussez à nouveau.
-
-Dans un worktree, la branche se pousse avec sa PR : voir [Ouvrir une pull request](#pr). Ce que
-Bobine s'interdit sur un dépôt distant : [Git dans Bobine](#git-garanties).
-
-<a id="pr"></a>
-
-## Ouvrir une pull request
-
-1. Cliquez sur **Ouvrir une PR**.
-2. Relisez le **Titre** et la **Description** proposés.
-3. Cliquez sur **Pousser et ouvrir la PR**.
-
-Bobine pousse la branche, puis crée la PR avec la commande `gh`. Il faut
-[`gh` installé et connecté à GitHub](depannage.md#gh) et un dépôt distant ; sinon, la raison
-s'affiche sous les boutons. Ensuite, la vue Git suit la PR et sa CI : voir
-[Suivi des PR et de la CI](suivi-pr-ci.md).
-
 <a id="fusionner"></a>
 
-## Fusionner dans `main`
+## Fusionner, pousser, ouvrir une PR : par l'agent ou le terminal
 
-Cliquez sur **Fusionner dans main** (ou le nom de votre branche de base). Le bouton est grisé tant
-qu'il reste des modifications non commitées dans le worktree, ou s'il n'y a rien à fusionner ;
-le survol, ou le focus au clavier, dit pourquoi.
+Bobine ne fusionne rien, ne pousse rien et n'ouvre pas de pull request. Ces gestes passent par
+l'agent, qui les fait dans la conversation avec tout son contexte, ou par votre terminal.
 
-Bobine met d'abord le worktree à jour avec la base si elle a avancé, puis avance la base.
+**Demander à l'agent de fusionner.** Ce bouton, dans la vue Git d'un worktree et sur la carte des
+[travaux délégués](conversations-filles.md), envoie une consigne à l'agent de la conversation
+d'origine (à celui de la conversation elle-même si elle n'en a pas) : fusionner la branche
+`bobine/…` dans la branche de base, résoudre les conflits, puis dire ce qu'il a fait. Le bouton
+devient « Consigne envoyée à l'agent » ; la suite se lit dans le fil de cet agent.
 
-**Conflits.** Si la mise à jour bute sur des conflits, la vue les liste fichier par fichier :
+Le bouton est grisé, et dit pourquoi au survol ou au focus clavier, quand :
 
-- **Laisser l'agent résoudre** : l'agent retire les marques de conflit ; sa résolution est
-  commitée dans la branche, et rien n'entre dans la base sans vous. La vue le dit (« Conflit
-  résolu par l'agent… ») : relisez la résolution (onglet **Conversation**, **Faire relire…**), puis
-  **Fusionner dans main**. Dans une conversation en worktree qui n'est pas un travail d'une autre,
-  cette note ne revient pas après une relance de Bobine, mais rien n'est fusionné sans ce bouton ;
-- **Réessayer**, après les avoir résolus vous-même ;
-- **Abandonner** : la branche revient comme avant.
+- le worktree a des modifications non commitées : committez d'abord ;
+- il n'y a rien à fusionner : la base a déjà tout ;
+- un agent travaille encore dans le worktree : attendez la fin de son tour ;
+- la branche de base est introuvable, ou le worktree n'est sur aucune branche.
 
-**Le dossier principal a des modifications non commitées.** La fusion pourrait les écraser :
-Bobine refuse de partir et liste les fichiers. Deux choix :
+Si l'agent a changé de branche ou l'a renommée, un avertissement le dit au-dessus des actions :
+précisez-lui laquelle fusionner.
 
-- **Committer d'abord** : un message est proposé, puis **Committer puis fusionner** ;
-- **Mettre de côté** : seul ce qui gêne la fusion est rangé (`git stash`) le temps de la fusion,
-  puis remis ; les fichiers non suivis qu'elle n'écrit pas restent en place. Si les modifications
-  ne peuvent pas revenir sans conflit, le dossier reste tel que la fusion l'a laissé, elles restent
-  intactes dans `git stash`, et la carte donne la commande qui les reprend
-  (`git stash apply <hash>`).
+**Pousser, ouvrir une PR, résoudre un conflit, défaire un commit.** Demandez-le à l'agent dans la
+conversation (« pousse la branche et ouvre une PR »), ou faites-le vous-même : **Ouvrir le
+terminal** ouvre le terminal du système dans le worktree, et un fichier s'ouvre dans votre éditeur
+depuis la vue Git.
 
-Tant qu'un tour est en cours dans le dossier principal (agent qui répond ou attend votre accord),
-**Committer puis fusionner** est refusé avant tout commit, avec la raison : réessayez une fois le
-tour fini.
+<a id="supprimer"></a>
 
-<a id="nettoyer"></a>
+## Supprimer une conversation avec son worktree
 
-## Nettoyer
+Une conversation qui a un worktree se supprime comme les autres : elle va à la corbeille. La case
+**Supprimer aussi le worktree et la branche** est cochée d'office seulement quand rien ne serait
+perdu ; sinon, Bobine dit ce qui le serait (fichiers non commités, commits gardés nulle part
+ailleurs, éléments ignorés par git).
 
-Une fois la branche fusionnée (ou sa PR fusionnée sur GitHub), **Nettoyer** archive la
-conversation, lance la commande `archive` si vous l'avez autorisée, puis supprime le worktree et sa
-branche locale. La branche distante reste (GitHub peut la supprimer lui-même, selon le réglage du
-dépôt). Ressortie des archives, la conversation continue dans le dossier principal. S'il reste
-des fichiers non commités, la question le dit (« 1 fichier non commité serait perdu ») et
-**Garder** est le bouton par défaut. Nettoyer un travail délégué ouvert ramène à sa conversation
-d'origine.
+Cochée, Bobine lance la commande `archive` si vous l'avez autorisée, puis supprime le worktree et
+sa branche locale comme git le fait sans forcer :
 
-**Supprimer une conversation qui a un worktree** : la case **Supprimer aussi le worktree et la
-branche** est cochée d'office seulement quand rien ne serait perdu ; sinon, Bobine dit ce qui le
-serait.
+- un worktree qui a des modifications, ou verrouillé (`git worktree lock`), est gardé ;
+- une branche dont les commits ne sont pas fusionnés est gardée.
+
+Ce qui est gardé est dit (« son worktree est gardé : … ») et rejoint la liste des
+[worktrees orphelins](#orphelins). Rien n'est supprimé sur un dépôt distant.
 
 Un worktree où rien n'a été fait disparaît tout seul à la fermeture de Bobine.
 
@@ -261,55 +220,39 @@ Un worktree où rien n'a été fait disparaît tout seul à la fermeture de Bobi
 
 ## Worktrees orphelins
 
-Un worktree dont la conversation a été supprimée reste sur le disque. Pour les retrouver :
-Réglages › Données › **Worktrees orphelins**. **Nettoyer** supprime le worktree et la branche
-que Bobine avait créée (jamais une branche à vous), après confirmation (Bobine dit s'il reste des
-fichiers non commités ou des commits non fusionnés). La commande `archive` n'est pas lancée dans
-ce cas.
+Un worktree sans conversation, corbeille comprise, reste sur le disque : par exemple quand git a
+refusé de le supprimer. Réglages › Données › **Worktrees orphelins** les liste, en lecture seule ;
+**Rechercher** relit la liste. Chaque ligne propose **Ouvrir le terminal** dans le worktree, ou
+dit « dossier absent » si son dossier n'existe plus.
 
-Un gros worktree est mis de côté, puis effacé en arrière-plan. Si l'app est quittée pendant
-l'effacement, il reprend au lancement suivant ; ce qui reste se voit dans la même liste, avec
-**Reprendre**. Un worktree verrouillé (`git worktree lock`) resté mis de côté y a sa ligne, sans
-rien effacer : **Remettre à sa place**, ou **Ouvrir le dossier** si sa place est prise.
+Bobine n'en supprime aucun : faites-le avec git dans le terminal (`git worktree remove`,
+`git branch -d`), ou demandez-le à un agent.
 
 <a id="git-garanties"></a>
 
-## Git dans Bobine : ce qu'elle fait et ne fera jamais
+## Git dans Bobine : ce qu'elle fait, ce qu'elle laisse
 
-**Ce que Bobine fait**, seulement quand vous cliquez : committer les fichiers cochés, défaire le
-dernier commit, fusionner une branche de travail, et pousser **une** branche :
+**Ce que Bobine fait**, seulement quand vous le demandez : créer le worktree d'une conversation,
+committer les fichiers cochés, et supprimer un worktree avec sa conversation, sans forcer.
+**Demander à l'agent de fusionner** n'écrit rien dans le dépôt : c'est l'agent qui fusionne.
 
-- **Pousser** et **Publier** : votre branche, vers la branche distante du même nom ;
-- **Ouvrir une PR** : la branche que Bobine a créée pour le worktree.
-
-Chaque poussée nomme sa destination (`refs/heads/<branche>:refs/heads/<branche>`), sans `+`, et
-n'envoie ni étiquettes ni options de poussée du dépôt (sur GitLab : fusion d'office, suppression de
-la branche). Un réglage du dépôt qui la détournerait (`remote.<distant>.push`, `pushurl`,
-`pushInsteadOf`) ou lancerait un programme (`receivepack`, `vcs`) est refusé et nommé.
-
-**Ce que Bobine ne fera jamais sur un dépôt distant** : supprimer une branche, forcer une poussée
-(`--force`, `--force-with-lease`, refspec en `+`), pousser en miroir ou élaguer (`--mirror`,
-`--prune`), fusionner une PR en supprimant sa branche. Avant de lancer une commande `git`, `gh` ou
-`glab`, Bobine la compare à la liste de ce qu'elle lance vraiment : le reste est refusé sans rien
-lancer, même écrit autrement (option abrégée ou groupée, alias). **Nettoyer** laisse la branche
-distante en place. Localement, `git stash` ne sert que sous les formes de l'app : jamais `clear`
-ni `pop`, et elle ne retire que l'entrée qu'elle vient de remettre.
+**Ce qu'elle ne fait pas** : fusionner, résoudre un conflit, défaire un commit, mettre de côté
+(`git stash`), pousser, ouvrir une PR ou une MR, suivre la CI. Demandez-le à l'agent, ou faites-le
+dans votre terminal ou votre éditeur. Avant de lancer une commande `git`, Bobine la compare à la
+liste de ce qu'elle lance vraiment : le reste (`push`, `fetch`, `stash`, `merge`, `gh`, `glab`…)
+est refusé sans rien lancer, même écrit autrement (option abrégée ou groupée, alias). Bobine
+n'envoie donc jamais rien vers un dépôt distant.
 
 **Sur votre disque**, rien n'est supprimé sans avoir été annoncé, puis recompté au moment de
 supprimer : modifications non commitées, commits gardés nulle part ailleurs (tête détachée,
-sous-modules, PR fusionnée), éléments ignorés par git. Si quelque chose a changé entre-temps, rien
-n'est supprimé et c'est dit.
+sous-modules), éléments ignorés par git. Si quelque chose a changé entre-temps, rien n'est
+supprimé et c'est dit.
 
 **Ce que cette barrière ne garde pas** :
 
-- les commandes que **l'agent** lance lui-même, dans son terminal : il peut écrire
-  `git push --force`. Avec IBM Bob, refusez-la [partout](conversations.md#regles-bob) ; avec
-  OpenCode, réglez `permission` pour qu'il demande ([Agents](agents.md#autorisations)) ;
+- les commandes que **l'agent** lance lui-même, dans son terminal, y compris les fusions et les
+  poussées que vous lui demandez : il peut écrire `git push --force`. Avec IBM Bob, refusez-la
+  [partout](conversations.md#regles-bob) ; avec OpenCode, réglez `permission` pour qu'il demande
+  ([Agents](agents.md#autorisations)) ;
 - les commandes de [préparation d'un worktree](#accord), que vous autorisez ;
-- ce que le serveur fait de lui-même : un dépôt GitHub réglé pour supprimer la branche à la fusion
-  la supprime quand Bobine fusionne la PR. La carte de la PR le dit avant.
-
-**Pousser vous-même.** Quand Bobine ne propose pas de bouton, ou que la poussée est refusée,
-poussez depuis votre terminal ou votre éditeur (**Ouvrir dans <éditeur>**) : la commande `git push`
-proposée à copier ; s'il manque des commits distants, `git pull`, puis `git push`. Bobine ne force
-jamais à votre place : forcer reste votre décision, dans votre terminal.
+- ce que vous lancez dans votre terminal.

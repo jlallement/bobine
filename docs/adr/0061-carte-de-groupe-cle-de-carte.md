@@ -1,6 +1,6 @@
 # ADR-0061 — Carte de groupe : une clé de carte sur chaque lancement, la fusion dans la carte
 
-- **Statut** : proposé (fiche 264, maquettes de la fiche 260, écrans C et D, validées le 2026-11-19)
+- **Statut** : proposé (fiche 264, maquettes de la fiche 260, écrans C et D, validées le 2026-11-19) — décisions 4 et 5 (fusion dans la carte) remplacées par ADR-0085
 - **Date** : 2026-11-20
 - **Complète** : ADR-0060 (bulle et carte-réponse), ADR-0019 et ADR-0020 (conversations filles),
   fiche 120 (fusion enchaînée)

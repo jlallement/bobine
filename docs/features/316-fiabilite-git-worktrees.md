@@ -1,6 +1,6 @@
 # 316 — Fiabilité de git pour les tâches filles et les worktrees
 
-- **Statut** : fait, en relecture (troisième passage)
+- **Statut** : fait, en relecture (troisième passage) — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 036, 110, 175, 240, 280, 301
 - **Agents** : les deux (générique : git en ligne de commande côté main, aucun appel ACP)
 

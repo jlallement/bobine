@@ -1,6 +1,6 @@
 # 161 — Vue « Filles » dans l'onglet Modifications
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 021 (onglet Modifications), 097 (conversations filles), 156 (éditeur), 158 (menu
   du dossier), 160 (recommandation de fusion)
 - **Agents** : les deux (rien de propre à un agent : les filles sont des conversations de l'app)

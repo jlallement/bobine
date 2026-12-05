@@ -9,9 +9,9 @@ Here you can:
 - [report an issue](#signaler);
 - fix common cases: [agent not found](#agent-introuvable),
   [OpenCode sign-in expired](#opencode-connexion), [IBM Bob stuck at startup](#bob-bloque),
-  [`gh` missing or not logged in](#gh), [connection lost](#connexion-perdue),
-  [screenshot unavailable](#capture), [unchecked agent version](#version),
-  [the agent has gone quiet](#silence), [after an unexpected stop](#plantage).
+  [connection lost](#connexion-perdue), [screenshot unavailable](#capture),
+  [unchecked agent version](#version), [the agent has gone quiet](#silence),
+  [after an unexpected stop](#plantage).
 
 <a id="diagnostic"></a>
 
@@ -125,21 +125,6 @@ Bob stops at the first refusal: diagnostics check the rest once the folder is tr
 
 **Quota used up**: an exceeded budget or quota isn’t retried; the error shows in the
 conversation. The monthly quota is under Bob’s name, at the bottom of the sidebar.
-
-<a id="gh"></a>
-
-## `gh` missing or not logged in to GitHub
-
-“Open a PR” and [PR tracking](suivi-pr-ci.md) go through the `gh` command (GitHub CLI). The
-worktree’s Git view tells you what’s missing:
-
-- **`gh` not found**: install it (`brew install gh`), then Settings › Diagnostics › **Reload
-  PATH**;
-- **`gh` not logged in**: in a terminal, `gh auth login`.
-
-After you log in, Bobine can take up to 5 minutes to notice.
-
-- **No remote**: add one (`git remote add origin …`) so you can push the branch.
 
 <a id="connexion-perdue"></a>
 

@@ -1,6 +1,6 @@
 # 264 — Carte de groupe à place fixe, fusion dans la carte
 
-- **Statut** : fait (relecture du tech lead)
+- **Statut** : fait (relecture du tech lead) — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 260 (lot 3, écrans C et D des maquettes `docs/maquettes/260-travail-delegue.html`),
   263 (bulle @rôle, carte-réponse `WorkCard`, ADR-0060), 262 (ligne de lancement, « Changer… »),
   261 (repère), 258 (états, pastille « fusionnée »), 120 (fusion enchaînée), 160 (recommandations)

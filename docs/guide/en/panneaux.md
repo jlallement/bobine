@@ -41,7 +41,6 @@ The conversation at a glance:
   Other MCP servers, Agent, Free). It’s an estimate, at no cost;
 - **Changes**: what the conversation changed (**Conversation** line) and the folder’s uncommitted
   files (**Folder** line); a click opens the Changes tab;
-- **Pull request**, when there is one: see [PR and CI tracking](suivi-pr-ci.md);
 - **Running**: terminals, dev servers, subagents, delegated tasks, with how long they’ve been
   running and a button to stop them.
 
@@ -56,9 +55,9 @@ The **Changes** tab (⇧⌘D) has two or three views:
   (the same count as the turn footer in the conversation), and says when commands may have written
   something else, with **See the Git view**. Each change can be reverted file by file; under “This
   turn”, the file goes back to how it was before this turn, and earlier turns’ work stays.
-- **Git**: the repository status, to [commit](worktrees.md#committer),
-  [push](worktrees.md#pousser) and, in a worktree,
-  [open a PR or merge](worktrees.md#vue-git);
+- **Git**: the repository status, to [commit](worktrees.md#committer) and, in a worktree,
+  [ask the agent to merge](worktrees.md#fusionner); pushing or opening a PR goes through the agent
+  or a terminal;
 - **Tasks**, in the source conversation of tasks: see
   [Delegated tasks](conversations-filles.md#suivre).
 

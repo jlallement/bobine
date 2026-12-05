@@ -1,6 +1,6 @@
 # 289 — S'arrêter avant de fusionner un conflit résolu par l'agent
 
-- **Statut** : fait (1.2), à repasser par le testeur
+- **Statut** : fait (1.2), à repasser par le testeur — remplacée par la fiche 329 (git light)
 - **Dépend de** : 110 (conflit renvoyé à l'agent), 120 et 264 (fusion enchaînée depuis la carte,
   carte de groupe, carte d'un travail), 123 et 287 (refus de la fusion), 177 et 265 (« Faire
   relire »)

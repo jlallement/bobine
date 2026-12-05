@@ -273,3 +273,14 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
   - grep consigné (code de l'app, hors essais et commentaires) :
     `grep -rnwE "push|fetch|stash|gh|glab" src/main src/preload` ne laisse que des genres d'outils
     ACP (`'fetch'`) et des textes ; aucune commande.
+- Incrément 8 (doc) : CHANGELOG fr/en (« Amélioré » : Git plus simple, suppression par les seuls
+  refus de git ; lignes de « Prochaine version » sur la fusion refusée et « Abandonner » retirées
+  ou réécrites) ; `architecture.md` (cycle du worktree réécrit, lignes forge et suivi des PR
+  retirées, anciennes fusions des filles en une ligne) ; guide fr/en (`suivi-pr-ci.md` retiré,
+  `worktrees.md` : « Fusionner, pousser, ouvrir une PR : par l'agent ou le terminal », supprimer
+  avec le worktree, orphelins en lecture seule ; « Travaux délégués » ; réglages, panneaux,
+  dépannage sans `gh`) ; `README.md`, `README.fr.md`, `docs/README.md`, `CONTRIBUTING.md`,
+  `docs/pilote.md` ; marques « remplacé par » sur les ADR 0022, 0041, 0081 (et précisions sur
+  0036, 0037, 0056, 0061, 0072, 0082, 0083, 0084) et sur les fiches listées plus haut, index
+  compris. En passant : `worktrees.nested` ne conseille plus « nettoyez », mots de recherche des
+  orphelins sans « nettoyer ».

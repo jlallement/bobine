@@ -1,7 +1,7 @@
 # ADR-0072 — Tour de table : des participants filles en lecture seule, menés par l'app
 
 - **Statut** : accepté le 2026-11-24 (étude `docs/tour-de-table-etude-technique.md`, fiche 285,
-  décisions C1 à C8)
+  décisions C1 à C8) — précisé par ADR-0085 (mention de `recommend_merge`)
 - **Date** : 2026-11-24 (révisé le même jour après les décisions de l'utilisateur, puis aligné sur
   les maquettes finales `docs/maquettes/1.2-tour-de-table-v2.html`)
 - **Complète** : ADR-0019 et ADR-0020 (conversations filles, plafond de travaux), ADR-0036 (mère

@@ -1,11 +1,11 @@
-# Travaux délégués et fusion
+# Travaux délégués
 
 Un **travail** est une demande confiée à un rôle de l'Équipe, ou à un autre agent, qui la fait de
 son côté, dans sa propre conversation, puis rend une **réponse**. Vous le lancez avec `@rôle` dans
 la saisie, depuis le menu **…** (« Lancer en parallèle… »), ou l'agent vous le propose quand votre
 demande contient plusieurs chantiers indépendants. Un travail qui écrit du code travaille dans son
-propre [worktree](worktrees.md), sur une nouvelle branche ; quand il est prêt, vous le fusionnez
-depuis sa carte.
+propre [worktree](worktrees.md), sur une nouvelle branche ; quand il est prêt, sa carte demande à
+l'agent de le fusionner.
 
 Un travail a sa vraie conversation : vous pouvez l'ouvrir, lui écrire, l'arrêter. Ce n'est pas un
 sous-agent (ceux que l'agent lance lui-même restent dans le flux de ses outils).
@@ -18,7 +18,7 @@ Ici, vous pouvez :
 - [lancer un travail](#lancer) ;
 - [répondre aux travaux proposés par l'agent](#taches-proposees) ;
 - [suivre les travaux](#suivre) ;
-- [fusionner leurs modifications](#fusionner) ;
+- [faire fusionner leurs modifications](#fusionner) ;
 - [régler ce que l'agent propose](#reglages).
 
 <a id="lancer"></a>
@@ -103,7 +103,7 @@ provenance (« De la conversation d'origine… », « Du travail… ») ; un cli
 conversation.
 
 **La vue Travaux.** Dans l'onglet **Modifications**, la vue **Travaux** liste les worktrees des
-travaux : état, branche, fichiers modifiés, avis de l'agent. Pour chacun :
+travaux : état, branche, fichiers modifiés. Pour chacun :
 <!-- si: finder -->
 l'afficher dans le Finder,
 <!-- si: !finder !explorer
@@ -118,51 +118,27 @@ l'ouvrir dans votre éditeur, [le faire relire](faire-relire.md) ou
 **Avec IBM Bob en mode Agent**, chaque écriture ou commande d'un travail demande votre accord dans
 sa conversation : il reste sur « Attend un accord » tant que vous n'y avez pas répondu.
 
-<a id="avis-de-la-mere"></a>
-
-## L'avis de l'agent
-
-L'agent lit les réponses, vérifie le travail, renvoie ses corrections, puis dit si la branche est
-prête. Sur la ligne du travail :
-
-- **Recommandé** : prêt à fusionner ;
-- **Pas encore recommandé** ;
-- **À revoir** : le travail a refait un tour depuis cet avis.
-
-Le survol donne la raison. C'est toujours vous qui fusionnez.
-
 <a id="fusionner"></a>
 
-## Fusionner les modifications
+## Faire fusionner les modifications
 
-Un travail qui écrit se fusionne **depuis sa carte** : **Fusionner dans main** (le bouton nomme
-votre branche si ce n'est pas main), après **Voir les modifications** et, si vous le voulez, **Faire
-relire** (voir [Faire relire](faire-relire.md)). Une carte de groupe propose **Fusionner les N prêts
-dans main** ; avec un avis de l'agent, **Fusionner les N travaux recommandés dans main**, et
-**Inclure les M autres…** pour les autres, après confirmation.
+Bobine ne fusionne rien elle-même. La carte d'un travail qui écrit propose **Voir les
+modifications**, **Faire relire** (voir [Faire relire](faire-relire.md)) et **Demander à l'agent de
+fusionner** ; une carte de groupe propose **Voir les modifications** et **Demander à l'agent de
+fusionner** pour les travaux prêts.
 
-**Puis nettoyer (archiver, supprimer les branches)** : une case, avant le bouton. Elle archive la
-conversation de chaque travail fusionné et supprime son worktree et sa branche.
+**Demander à l'agent de fusionner** envoie une consigne à l'agent de la conversation d'origine :
+fusionner la branche de chaque travail dans la branche de base, résoudre les conflits, puis dire
+ce qu'il a fait. Le bouton devient « Consigne envoyée à l'agent » ; la fusion se suit dans le fil,
+comme toute réponse de l'agent. Si la consigne ne peut pas partir (modifications non commitées
+dans un travail, agent encore au travail…), rien n'est envoyé et la raison s'affiche. Voir
+[Fusionner, pousser, ouvrir une PR](worktrees.md#fusionner).
 
-Les branches entrent l'une après l'autre, dans l'ordre de lancement, avec l'état de chaque ligne
-en direct. **Arrêter** s'arrête après la fusion en cours.
+Bobine ne pousse rien et n'ouvre aucune PR : demandez-le à l'agent, ou passez par le terminal
+(**Ouvrir le terminal**, dans la [vue Git du travail](worktrees.md#vue-git)).
 
-**Un conflit.** Le travail concerné le résout lui-même, dans sa branche, puis la fusion s'arrête :
-rien de sa résolution n'entre dans `main` sans vous. Sa ligne dit **conflit résolu · à relire** ;
-**Voir la résolution** ouvre ses modifications (onglet Conversation), **Faire relire** la confie au Code reviewer. Quand elle vous
-convient, le bouton habituel de la carte la fusionne (avec les travaux restés en attente). S'il
-reste des conflits : **Réessayer**, **Abandonner** ou **Voir le conflit** (sa vue Git).
-
-**Le dossier principal a des modifications non commitées** : la fusion ne part pas. Comme pour un
-worktree : **Committer d'abord** ou **Mettre de côté**. Voir
-[Fusionner dans `main`](worktrees.md#fusionner).
-
-Tant qu'un tour est en cours dans le dossier principal (agent qui répond ou attend votre accord),
-ou qu'un des travaux à fusionner répond encore, **Committer puis fusionner** est refusé avant tout
-commit, avec la raison : réessayez une fois le tour fini.
-
-Rien n'est poussé, et aucune PR n'est ouverte : pour une PR, passez par la
-[vue Git du travail](worktrees.md#pr).
+Une fois le travail fusionné, supprimez sa conversation avec son worktree si vous n'en avez plus
+besoin : voir [Supprimer une conversation avec son worktree](worktrees.md#supprimer).
 
 **Archiver ou supprimer leur conversation d'origine** : ses travaux deviennent des
 conversations ordinaires. Désarchivée, elle les retrouve.

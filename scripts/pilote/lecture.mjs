@@ -149,7 +149,7 @@ function readScreen(main) {
   })
   if (works.length) shot.works = works
   // Cartes de groupe (fiche 264) : titre, étape, comptes, une ligne par travail (proposé ou lancé,
-  // dans l'ordre), et la fusion (progression, résultat) quand elle est dans la carte.
+  // dans l'ordre), et les boutons du pied.
   const workGroups = $$('[data-testid=work-group]').map((g) => ({
     title: text($('[data-testid=work-group-title]', g)),
     stage: g.dataset.stage ?? '',

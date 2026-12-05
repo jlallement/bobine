@@ -1,6 +1,6 @@
 # 160 — Conversations filles pilotées comme les sessions de Claude Desktop (la mère en tech lead)
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 097 (conversations filles, ADR-0019), 112 (carte « Tâches proposées »), 117
   (carte « Sous-tâches »), 118 (contexte de session d'une mère), 120 (fusionner toutes les filles),
   150 (consignes consultables), ADR-0020 (plafond), ADR-0028 (indépendance aux agents)

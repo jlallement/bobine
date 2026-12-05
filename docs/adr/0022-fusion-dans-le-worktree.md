@@ -1,6 +1,6 @@
 # ADR-0022 — La fusion d'un worktree se fait dans le worktree, puis la base avance en fast-forward
 
-- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 110)
+- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 110) — remplacé par ADR-0085 (git light, fiche 329 : Bobine ne fusionne plus)
 - **Date** : 2026-10-21
 - **Précise** : la fiche 036 (worktrees) et la fiche 110 (cycle complet)
 

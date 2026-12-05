@@ -20,7 +20,7 @@ Here you can:
 - [be told about a new version, or stop it](#nouvelles-versions);
 - [back up your history, and restore it](#sauvegarde);
 - [recover a deleted conversation](#corbeille);
-- [forget a recent folder](#dossiers-recents) and [clean up orphan worktrees](#orphelins);
+- [forget a recent folder](#dossiers-recents) and [find orphan worktrees](#orphelins);
 - [reset usage](#consommation);
 - [try Bobine as new, or reset it](#recommencer).
 
@@ -119,10 +119,12 @@ touched.
 
 <a id="orphelins"></a>
 
-## Clean up orphan worktrees
+## Find orphan worktrees
 
-Settings › Data › **Orphan worktrees**: worktrees whose conversation was deleted. **Clean up**
-erases them with their contents, after confirmation. See [Worktrees](worktrees.md#orphelins).
+Settings › Data › **Orphan worktrees**: the worktrees used by no conversation, trash included,
+read-only. **Open the terminal** opens a terminal in one of them; “folder missing” says its folder
+no longer exists. Bobine removes none of them: do it with git, or ask an agent. See
+[Worktrees](worktrees.md#orphelins).
 
 <a id="consommation"></a>
 
