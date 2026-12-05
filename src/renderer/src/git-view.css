@@ -193,10 +193,10 @@ span.git-section-title {
   color: var(--muted);
 }
 .git-icon.new {
-  color: var(--ok);
+  color: var(--add-text);
 }
 .git-icon.deleted {
-  color: var(--err);
+  color: var(--del-text);
 }
 /* Une seule graisse pour les noms (fiche 327, inc. 2) : cocher ne change pas le nom. */
 .git-name {
@@ -216,7 +216,8 @@ span.git-section-title {
 }
 .git-file.gone .git-name {
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--err) 60%, transparent);
+  text-decoration-color: var(--del-text);
+  text-decoration-thickness: 2px;
 }
 /* Le dossier prend la place libre : coupé au milieu d'après la largeur mesurée (S1). */
 .git-dir {
@@ -240,12 +241,12 @@ span.git-section-title {
   white-space: nowrap;
 }
 .git-word.new {
-  color: var(--ok);
+  color: var(--add-text);
   background: var(--diff-new);
 }
 .git-word.deleted {
-  color: var(--err);
-  background: color-mix(in srgb, var(--err) 12%, transparent);
+  color: var(--del-text);
+  background: var(--diff-old);
 }
 .git-word.renamed {
   color: var(--warn);
@@ -316,21 +317,48 @@ span.git-section-title {
 /* Petite barre de taille (5 cases), comme GitHub. */
 .git-bar {
   display: inline-flex;
-  gap: 1.5px;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
   margin-right: 4px;
 }
+/* La forme, pour tout le monde (fiche 327, inc. 4) : une case pleine pour un ajout, en contour pour
+   une suppression (jamais pleine), une petite case grise pour le reste. Le plein en `box-shadow` :
+   il reste en couleurs forcées, où `background` est remplacé. */
 .git-bar i {
   width: 5px;
-  height: 8px;
-  border-radius: var(--radius-xs);
+  height: 5px;
+  align-self: center;
+  /* Des cases, pas des ronds (maquette) : 1,5 px de coin. */
+  border-radius: calc(var(--radius-xs) - 2.5px);
   background: var(--surface-3);
 }
+.git-bar i.a,
+.git-bar i.d {
+  width: 8px;
+  height: 8px;
+}
 .git-bar i.a {
-  background: var(--ok);
+  background: transparent;
+  box-shadow: inset 0 0 0 4px var(--add);
 }
 .git-bar i.d {
-  background: var(--err);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--del);
+}
+@media (forced-colors: active) {
+  .git-bar i.a {
+    forced-color-adjust: none;
+    box-shadow: inset 0 0 0 4px CanvasText;
+  }
+  .git-bar i.d {
+    forced-color-adjust: none;
+    box-shadow: inset 0 0 0 1.6px CanvasText;
+  }
+  .git-bar i:not(.a):not(.d) {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
 }
 
 /* ----- Zone 4 : le pupitre ----- */
@@ -889,4 +917,31 @@ span.git-section-title {
   flex-shrink: 0;
   /* La marge de la case (`.changes-check`) : « En conflit » aligné sur les autres titres (mineur 3). */
   margin: 0 2px 0 6px;
+}
+/* Case partielle (fiche 327, inc. 4) : un carré plein centré, propre à l'état partiel ; le « − » de la
+   case native était le signe de la suppression. Même taille et même marge que la case native. */
+.git-view .changes-check:indeterminate {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: calc(var(--radius-xs) - 1px);
+  background: var(--accent);
+}
+.git-view .changes-check:indeterminate::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: calc(var(--radius-xs) - 3px);
+  background: var(--on-accent);
+}
+@media (forced-colors: active) {
+  .git-view .changes-check:indeterminate {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .git-view .changes-check:indeterminate::before {
+    background: HighlightText;
+  }
 }

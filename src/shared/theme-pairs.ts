@@ -20,9 +20,15 @@ export function pairs(t: ThemeTokens): [string, string, string, string, number][
   for (const role of ['text', 'text2', 'muted'] as const) {
     on(role, t[role], ['bg', 'sidebar', 'surface', 'surface2'], TEXT)
   }
-  on('ok', t.ok, ['bg', 'surface', 'surface2', 'okSoft', 'diffNew'], TEXT)
+  on('ok', t.ok, ['bg', 'surface', 'surface2', 'okSoft'], TEXT)
   on('warn', t.warn, ['bg', 'surface', 'surface2', 'warnSoft'], TEXT)
-  on('err', t.err, ['bg', 'surface', 'surface2', 'errSoft', 'diffOld'], TEXT)
+  on('err', t.err, ['bg', 'surface', 'surface2', 'errSoft'], TEXT)
+  // Ajout et suppression (fiche 327, inc. 4) : chiffres et signes sur les fonds et les fonds de diff,
+  // cases (éléments d'interface) sur les fonds.
+  on('addText', t.addText, ['bg', 'surface', 'surface2', 'diffNew'], TEXT)
+  on('delText', t.delText, ['bg', 'surface', 'surface2', 'diffOld'], TEXT)
+  on('add', t.add, ['bg', 'surface'], UI)
+  on('del', t.del, ['bg', 'surface'], UI)
   on('text', t.text, ['diffOld', 'diffNew'], TEXT)
   // Avis sur fond orange doux : commande sans sortie, plafond atteint (fiche 157).
   on('text', t.text, ['warnSoft'], TEXT)

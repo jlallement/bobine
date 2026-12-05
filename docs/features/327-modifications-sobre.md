@@ -106,22 +106,22 @@ Le diff :
 
 Les couleurs d'ajout et de suppression (décision de Jérôme, 2026-12-05 : une seule palette, vert et
 rouge, sans réglage) :
-- [ ] Vert et rouge, séparés par la **luminosité** : en clair, un vert franc et un rouge profond ;
+- [x] Vert et rouge, séparés par la **luminosité** : en clair, un vert franc et un rouge profond ;
       en sombre, un vert très clair et un rouge vif. L'écart est réglé pour la forte protanopie de
       Jérôme, mesuré en protanopie simulée (Machado, sévérité 1,0), et reste lisible en
       deutéranopie.
-- [ ] La **forme**, pour tout le monde : case pleine pour un ajout, case en contour pour une
+- [x] La **forme**, pour tout le monde : case pleine pour un ajout, case en contour pour une
       suppression, petite case grise pour le reste ; signes + et − dans la gouttière du diff (et
       répétés en gris après « ↪ » sur une ligne coupée). Règle : une suppression n'est jamais
       pleine.
-- [ ] Jetons dédiés pour les 7 palettes (`--add`, `--del`, `--add-text`, `--del-text`,
+- [x] Jetons dédiés pour les 7 palettes (`--add`, `--del`, `--add-text`, `--del-text`,
       `--diff-new`, `--diff-old`). Succès, erreur et avertissement (`--ok`, `--err`, `--warn`)
       inchangés.
-- [ ] Contrastes mesurés sur le fond réel, en vision normale, en protanopie et en deutéranopie,
+- [x] Contrastes mesurés sur le fond réel, en vision normale, en protanopie et en deutéranopie,
       en clair et en sombre (planche `maquettes-modifs/couleurs.html`) : cases ≥ 3:1 sur le fond,
       chiffres ≥ 4,5:1, vert contre rouge ≥ 3:1. Une seule exception, voulue : 2,77 en sombre et
       en deutéranopie, où la forme porte la distinction.
-- [ ] Rien ne touche au contenu affiché (navigateur, simulateur, Android, images, pièces jointes,
+- [x] Rien ne touche au contenu affiché (navigateur, simulateur, Android, images, pièces jointes,
       aperçus, fichiers ouverts, artifacts) : aucun filtre global, seulement des jetons appliqués
       à nos composants.
 
@@ -575,4 +575,31 @@ revue de l'incrément 2. Restent :
   - **Essais** : `CommitDockSober.test.tsx` (11, rouges avant le code), le flux côté main (rouge
     sur l'ancien service), `git-dock-css.test.ts` (rouges sur l'ancienne feuille), le scénario
     factice ; 31 mutants (`327-inc3/mut/mut8.py`), tous tués après trois essais de plus.
+- 2026-12-05, **incrément 4** (couleurs d'ajout et de suppression), selon la nouvelle méthode
+  (essais simples rouges puis verts, `verify` une fois, e2e touchées en clair et en sombre, quelques
+  captures, sans mutants) :
+  - **Jetons** `--add`, `--del`, `--add-text`, `--del-text`, et `--diff-new` / `--diff-old`
+    recalculés : les valeurs de la planche pour Clair et Sombre ; pour Noir, Fjord, Fjord nuit,
+    Aurore et Aurore nuit, les mêmes teintes, la luminosité poussée vers le texte de la palette
+    jusqu'aux seuils (`diffColors`, `fit`). `--ok` et `--err` sont inchangés.
+  - **Essai** `themes-diff-colors.test.ts`, pour les 7 palettes : cases ≥ 3:1 et chiffres ≥ 4,5:1
+    sur le fond et la surface, chiffres ≥ 4,5:1 sur les fonds de diff ; vert contre rouge ≥ 3,5:1
+    en protanopie simulée, ≥ 2,4:1 en vision normale et en deutéranopie (Machado, sévérité 1,0).
+    Les couples de `theme-pairs.ts` suivent : `ok` et `err` ne sont plus mesurés sur les fonds de
+    diff, `addText` et `delText` le sont.
+  - **Endroits** : barre de taille, chiffres (`.diff-added`, `.diff-removed`, donc aussi les totaux
+    des tours et des sous-tâches), nom barré d'un supprimé (2 px), icône d'un nouveau ou d'un
+    supprimé, mots du mode Dossier, badges de la vue Conversation, lignes et marques du diff,
+    `.diff-badge`, blocs de diff du fil (`.hljs-addition`, `.hljs-deletion` et leurs liserés).
+  - **Forme** : case pleine pour un ajout (en `box-shadow`, gardée en couleurs forcées), contour de
+    1,6 px pour une suppression, petite case grise sinon ; signe + ou − en couleur dans la gouttière
+    du diff, à la place des filets, gris après « ↪ ». Couleurs forcées : `CanvasText` plein ou en
+    contour, `GrayText` pour le reste (non essayé sous Windows en contraste élevé : à faire).
+  - **Case partielle** : un carré plein centré dans la vue Git, à la place du « − » de la case
+    native.
+  - **Frontière** : aucun filtre ni mélange sur la page, et aucun de ces jetons sur webview,
+    iframe, image, vidéo ou canvas (essai CSS).
+  - **Écart** : la coloration syntaxique sur `--diff-new` / `--diff-old` n'est pas mesurée. Les
+    diffs de l'app n'ont pas de coloration syntaxique (le surlignage de `CompactLine` est celui des
+    morceaux changés) ; mesurée, elle aurait échoué sur plusieurs palettes, sans rien d'affiché.
 
