@@ -2870,6 +2870,8 @@ export type FrResources = {
     readonly unknown: 'Aucun serveur « {{name}} » lancé pour ce dossier'
   }
   readonly deviceStart: {
+    readonly screenUnreadable: 'L’écran ne répond pas encore.'
+    readonly loading: 'Lecture de l’appareil…'
     readonly noSimulator: 'Aucun simulateur démarré'
     readonly noAndroid: 'Aucun appareil Android prêt'
     readonly agentCanToo: 'L’agent peut aussi en démarrer un quand il en a besoin.'

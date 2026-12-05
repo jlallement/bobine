@@ -216,9 +216,14 @@ export class AndroidManager {
   async state(conversationId: string): Promise<AndroidState> {
     const devices = await this.adb.devices().catch(() => null)
     const device = devices ? this.deviceIn(conversationId, devices) : null
-    const current =
-      device?.state === 'device' ? await this.current(device.serial).catch(() => null) : null
     const boot = this.bootView?.(conversationId, devices)
+    // Émulateur vu par `adb` avant la fin de son démarrage : l'écran ne se mesure pas encore, et
+    // l'onglet montre le démarrage (même règle qu'iOS, recette 2026-12-05).
+    const bootingHere = !!boot && boot.status !== 'failed' && !!device && device.name === boot.id
+    const current =
+      device?.state === 'device' && !bootingHere
+        ? await this.current(device.serial).catch(() => null)
+        : null
     const avd = this.wanted.get(conversationId)
     const shown = device && this.nameOf?.(device.name)
     const extra = {

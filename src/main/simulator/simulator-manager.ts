@@ -33,6 +33,10 @@ const BGRA_FIRST_FRAME_MS = 4000
 /** Planche contact (fiche 075) : attente de la première image du flux, images gardées au plus. */
 const FILM_FIRST_FRAME_MS = 6000
 const MAX_FILM_FRAMES = 300
+/** Mesure de l'écran ratée (appareil qui ne dessine pas encore) : retentée après ce délai. */
+const MEASURE_RETRY_MS = 5000
+/** Nouvelles tentatives lancées par le main lui-même ; ensuite, à la relecture suivante de l'état. */
+const MEASURE_AUTO_RETRIES = 3
 /** Un AXe absent ou inutilisable est revérifié après ce délai (installé entre-temps…). */
 const AXE_RECHECK_MS = 10_000
 
@@ -58,6 +62,8 @@ export interface SimulatorManagerOptions {
   /** Sans encodeur, le flux vidéo reste en MJPEG (captures successives d'AXe). */
   encodeBgra?: EncodeBgra
   emitState: (state: SimulatorState) => void
+  /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
+  monotonic?: () => number
 }
 
 type StreamFormat = 'bgra' | 'mjpeg'
@@ -78,6 +84,11 @@ export class SimulatorManager {
   private readonly axe: Axe | undefined
   private readonly options: SimulatorManagerOptions
   private readonly selected = new Map<string, string>()
+  /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
+  private readonly measuring = new Map<string, Set<string>>()
+  /** Dernière mesure ratée, par appareil : quand (horloge monotone) et combien de fois de suite. */
+  /** Dernière mesure ratée par appareil ; `due` : la nouvelle tentative programmée est arrivée. */
+  private readonly measureFailed = new Map<string, { at: number; tries: number; due?: boolean }>()
   /** Taille de l'écran en points, par appareil. */
   private readonly screens = new Map<string, { width: number; height: number }>()
   /** Taille de l'écran en pixels, par appareil (taille des images du flux BGRA). */
@@ -274,17 +285,31 @@ export class SimulatorManager {
     }
     const devices = await this.simctl.devices().catch(() => null)
     const device = devices ? this.deviceIn(conversationId, devices) : null
+    // Appareil arrêté (ou qui redémarre) : l'échec de mesure d'avant ne vaut plus. Au redémarrage,
+    // l'onglet repart de la roue, et les nouvelles tentatives du main de zéro (revue 3, m-9).
+    if (device && device.state !== 'Booted') this.measureFailed.delete(device.udid)
     // Rien de demandé par cette conversation : un démarrage vu ailleurs, s'il y en a un (C10).
     const shown = boot ?? (devices ? this.boots?.elsewhere?.(conversationId, devices) : undefined)
+    // Fin de démarrage : `simctl` dit « Booted » avant que `bootstatus` soit prêt. L'écran ne se
+    // lit pas encore (capture qui tarde jusqu'à 15 s) et l'onglet montre le démarrage : rien à
+    // mesurer. Sinon, l'état relu au retour sur l'onglet tardait d'autant (recette 2026-12-05).
+    const bootingHere = !!shown && shown.status !== 'failed' && !!device && shown.id === device.udid
+    // L'état n'attend jamais la mesure de l'écran (AXe jusqu'à 30 s, capture 15 s sur un simulateur
+    // qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue, sinon `null`, et
+    // une mesure en arrière-plan qui prévient l'onglet une fois faite (revue 324-onglets, M2).
     const screen =
-      device?.state === 'Booted' ? await this.screenOf(device.udid).catch(() => null) : null
+      device?.state === 'Booted' && !bootingHere
+        ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
+        : null
     const check = await this.axeCheck()
     const version = check.ok ? check.version : check.version
     const error = axeProblemText(check, this.options.axeInstallHint)
+    const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {
       conversationId,
       device,
       screen,
+      ...(unreadable ? { screenUnreadable: true } : {}),
       ...(shown ? { boot: shown } : {}),
       touch: check.ok,
       axe: {
@@ -492,6 +517,60 @@ export class SimulatorManager {
   /** Quelque chose a changé à l'écran ou sur l'appareil : l'onglet se rafraîchit. */
   changed(conversationId: string): void {
     void this.state(conversationId).then((state) => this.options.emitState(state))
+  }
+
+  /**
+   * Mesure l'écran en arrière-plan (une seule à la fois par appareil) ; les conversations qui
+   * l'attendent reçoivent leur état à la fin, réussie ou ratée (l'onglet dit alors que l'écran ne
+   * répond pas encore). Une mesure ratée n'est retentée qu'après `MEASURE_RETRY_MS` (horloge
+   * monotone) : par le main lui-même, `MEASURE_AUTO_RETRIES` fois, puis à la relecture suivante.
+   */
+  private measureLater(udid: string, conversationId: string): null {
+    const pending = this.measuring.get(udid)
+    if (pending) {
+      pending.add(conversationId)
+      return null
+    }
+    const failed = this.measureFailed.get(udid)
+    // La garde retient les relectures de l'onglet, pas la nouvelle tentative programmée : un
+    // minuteur de Node part parfois quelques dixièmes de ms avant l'échéance (revue 3, m-8).
+    if (failed && !failed.due && this.monotonic() - failed.at < MEASURE_RETRY_MS) return null
+    const waiting = new Set([conversationId])
+    this.measuring.set(udid, waiting)
+    void this.screenOf(udid)
+      .then(
+        () => this.measureFailed.delete(udid),
+        () => {
+          const tries = (failed?.tries ?? 0) + 1
+          this.measureFailed.set(udid, { at: this.monotonic(), tries })
+          if (tries <= MEASURE_AUTO_RETRIES) this.retryMeasure(udid, waiting)
+        }
+      )
+      .finally(() => {
+        this.measuring.delete(udid)
+        for (const id of waiting) this.changed(id)
+      })
+    return null
+  }
+
+  /** Nouvelle tentative après le délai, pour les conversations qui attendaient (revue 2, m-3). */
+  private retryMeasure(udid: string, waiting: Set<string>): void {
+    const timer = setTimeout(() => {
+      if (this.screens.has(udid)) return
+      const failed = this.measureFailed.get(udid)
+      if (failed) failed.due = true
+      for (const id of waiting) this.changed(id)
+    }, MEASURE_RETRY_MS)
+    timer.unref?.()
+  }
+
+  /** Dernière mesure ratée de cet appareil : l'onglet le dit au lieu d'attendre sans fin (m-1). */
+  screenFailed(udid: string): boolean {
+    return this.measureFailed.has(udid) && !this.screens.has(udid)
+  }
+
+  private monotonic(): number {
+    return (this.options.monotonic ?? performance.now.bind(performance))()
   }
 
   /** AXe utilisable (présent, répond, version suffisante), sinon une erreur qui dit quoi faire. */

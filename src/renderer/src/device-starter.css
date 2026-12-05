@@ -445,3 +445,35 @@
 .ds-notice-details p {
   margin: 0;
 }
+
+/* Onglet rouvert, état pas encore lu : une roue grise, à la hauteur des états vides, qui n'apparaît
+   qu'après 200 ms (revue 324-onglets, M2). */
+.device-loading {
+  align-items: center;
+  padding-top: var(--empty-top, clamp(48px, 14vh, 120px));
+  color: var(--muted);
+  animation: device-loading-in 0.15s ease-out 0.2s both;
+}
+
+@keyframes device-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-loading .spin {
+    animation: none;
+  }
+}
+
+/* Mesure de l'écran ratée : une phrase grise, pas de roue (revue 324-onglets-2, m-1). */
+.device-unreadable {
+  margin: 0;
+  max-width: 280px;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
