@@ -229,15 +229,3 @@ export function answerTitle(text: string): string | undefined {
   const bare = /^[«"“]\s*(.+?)\s*[»"”]$/.exec(named)?.[1] ?? named
   return bare.trim() || undefined
 }
-
-/**
- * Fichiers et lignes d'un travail, comme `FileStats` les montre ; lus sur sa branche (fiche 264) :
- * son départ (`from`, sur `base`) et `empty` quand elle n'apporte rien.
- */
-export type WorkChanges = Pick<Report, 'fileCount' | 'added' | 'removed'> & {
-  from?: string
-  base?: string
-  empty?: true
-  /** Modifications non commitées dans sa branche : la fusion ne les prend pas (à committer). */
-  dirty?: number
-}

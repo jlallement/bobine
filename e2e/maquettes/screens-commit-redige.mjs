@@ -2,13 +2,11 @@
 // session jetable, puis modifiable ; repli en anglais déduit des fichiers. Sur la vraie fenêtre :
 // vraie vue Git d'une conversation ordinaire, vrais fichiers modifiés, vrai formulaire de commit
 // (« Committer » cliqué) ; seul l'état de la rédaction est injecté dans le formulaire.
-// Écran 4 : la même rédaction dans « Committer d'abord » de la carte « Fusion refusée » (scène de
-// la fiche 244). node e2e/maquettes/run.mjs light f246
+// node e2e/maquettes/run.mjs light f246
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { i, resolveIcons } from './icons.mjs'
-import { MERGE_CARD_CSS, mergeCardScene, scrollToCard } from './screens-commit-choisi.mjs'
 
 /** Fichiers du chantier « filtre par statut » de la conversation (carnet de lecture). */
 const FILES = {
@@ -35,14 +33,6 @@ const FALLBACK = `chore: update 4 files in public
 - public/filters.js (new)
 - public/index.html
 - public/style.css`
-
-const FALLBACK_FIVE = `chore: update 5 files
-
-- plan.md
-- server/index.js
-- server/routes/tasks.js (new)
-- public/app.js
-- test/api.test.js (new)`
 
 /* ----------------------------------------------------------------- styles */
 
@@ -178,33 +168,6 @@ export const COMMIT_DRAFT_SCREENS = [
         line: fallback('OpenCode n’a pas répondu en 45 s'),
         text: FALLBACK
       })
-    }
-  },
-  {
-    id: 'f246-4-carte-fusion',
-    agent: 'IBM Bob',
-    prepare: async (h, scheme) => {
-      await mergeCardScene(h, scheme)
-      await h.css(MERGE_CARD_CSS + CSS)
-      await draftState(h, '[data-maq] .main-dirty', {
-        line: drafting('IBM Bob', 6),
-        text: '',
-        waiting: true
-      })
-      await scrollToCard(h)
-    }
-  },
-  {
-    id: 'f246-5-carte-fusion-bob-connexion',
-    agent: 'IBM Bob',
-    prepare: async (h, scheme) => {
-      await mergeCardScene(h, scheme)
-      await h.css(MERGE_CARD_CSS + CSS)
-      await draftState(h, '[data-maq] .main-dirty', {
-        line: fallback('IBM Bob demande une connexion (ouvrez la conversation pour la renouveler)'),
-        text: FALLBACK_FIVE
-      })
-      await scrollToCard(h)
     }
   }
 ]

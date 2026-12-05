@@ -4286,8 +4286,8 @@
       "needsAction": "Its agent needs you to act (sign-in, folder to approve): open its conversation.",
       "agentFailed": "Its agent did not start: {{detail}}",
       "noStartChild": "No delegated task possible here: it takes a folder in a git repository, a conversation that is not itself a task, and the “Delegated tasks” tool family turned on (Settings › MCP servers).",
-      "uncommitted_one": "This folder has {{count}} uncommitted change: choose “Commit first” or “Start without them” in “Choose…”.",
-      "uncommitted_other": "This folder has {{count}} uncommitted changes: choose “Commit first” or “Start without them” in “Choose…”."
+      "uncommitted_one": "This folder has {{count}} uncommitted change: choose “Start without them” in “Choose…”, or commit first.",
+      "uncommitted_other": "This folder has {{count}} uncommitted changes: choose “Start without them” in “Choose…”, or commit first."
     },
     "notice": {
       "promptFailed": "The instruction could not be sent ({{error}}). Here it is, to send again: {{prompt}}",
@@ -4369,22 +4369,8 @@
     "error": {
       "emptyMessage": "The commit message is empty.",
       "noFile": "No file checked.",
-      "mainDirty": "The base branch could not move forward in the main repository: {{detail}}",
-      "baseElsewhere": "The base branch is checked out in another worktree ({{path}}): merge it from there.",
       "noWorktree": "This conversation is not in a worktree.",
-      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
-      "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
-      "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
-      "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
-      "sideChanged": "“{{file}}” changed on disk since the conflict was shown: nothing was overwritten. Review it, then choose again.",
-      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
-      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
-      "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
-      "headDetached": "This worktree’s HEAD is no longer on a branch: nothing was merged or pushed. Ask the agent to bring these commits back onto {{branch}} (and to go back to it).",
-      "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
-      "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
-      "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again.",
-      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again."
+      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4403,8 +4389,6 @@
       "dirty_one": "{{count}} file to commit",
       "dirty_other": "{{count}} files to commit",
       "merged": "Merged into {{base}}.",
-      "merging_one": "Merge stopped: {{count}} conflicting file.",
-      "merging_other": "Merge stopped: {{count}} conflicting files.",
       "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)",
       "headDetachedCommits_one": "{{count}} commit on no branch",
       "headDetachedCommits_other": "{{count}} commits on no branch"
@@ -4444,39 +4428,6 @@
         "changedFollows": "The checked files changed: the message is Bobine’s for this selection."
       }
     },
-    "merge": {
-      "stopped": "A merge stopped on conflicts: finish it (“Retry”) or abort it, below.",
-      "action": "Merge into {{base}}",
-      "working": "Merging…",
-      "dirty_one": "Commit first: {{count}} uncommitted change.",
-      "dirty_other": "Commit first: {{count}} uncommitted changes.",
-      "nothing": "Nothing to merge: {{base}} already has everything.",
-      "fastForward": "Merged into {{base}} (fast-forward).",
-      "merge": "Merged into {{base}} (merge commit).",
-      "conflicts_one": "Conflict in {{count}} file:",
-      "conflicts_other": "Conflicts in {{count}} files:",
-      "resolve": "Let the agent resolve",
-      "resolving": "The agent is resolving the conflicts…",
-      "retry": "Retry",
-      "abort": "Abort",
-      "aborted": "Merge aborted: the branch is as before.",
-      "resolved": "Conflict in {{files}} resolved and committed on the branch; nothing went into {{base}}. Review the resolution (Conversation tab, “Request review…”) before merging.",
-      "turn": "Its agent is still working: the merge waits for its turn to end.",
-      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): you can’t merge into it.",
-      "undecided": "No markers to remove (binary file, or deleted on one side): choose which version to keep.",
-      "keepBranch": "Keep the branch’s",
-      "keepBase": "Keep {{base}}’s",
-      "keepBranchFile": "Keep the branch’s version of {{file}}",
-      "keepBaseFile": "Keep {{base}}’s version of {{file}}",
-      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
-      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before merging.",
-      "actionDetached": "Merge",
-      "abortAsk": "Abort the merge?",
-      "abortConfirm": "Abort the merge",
-      "abortKeep": "Continue resolving",
-      "turnOther": "The agent of “{{title}}” is working in this worktree: the merge waits for the end of its turn.",
-      "abortLoss": "The conflicting files go back to their state before the merge: what was resolved (by hand or by the agent) is lost."
-    },
     "cleanup": {
       "action": "Clean up",
       "ask": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>? If brought back, the conversation continues in the main folder.",
@@ -4502,32 +4453,6 @@
       "reread": "Review",
       "quoted": "“{{title}}”",
       "already": "This worktree is already being cleaned up."
-    },
-    "mainDirty": {
-      "title_one": "Merge refused: the main folder has an uncommitted change.",
-      "title_other": "Merge refused: the main folder has {{count}} uncommitted changes.",
-      "why_one": "Merging into {{base}} could overwrite it. Commit it first, or set it aside: it will come back after the merge.",
-      "why_other": "Merging into {{base}} could overwrite them. Commit them first, or set them aside: they will come back after the merge.",
-      "more_one": "… and {{count}} more",
-      "more_other": "… and {{count}} more",
-      "files": "Uncommitted files of the main folder",
-      "untouched_one": "Stays in place, outside the merge: {{files}}.",
-      "untouched_other": "Stay in place, outside the merge: {{files}}.",
-      "others_one": "{{count}} other",
-      "others_other": "{{count}} others",
-      "commit": "Commit first",
-      "commitConfirm": "Commit, then merge",
-      "stash": "Set aside",
-      "stashHint": "git stash for the duration of the merge, then put back",
-      "stashRestored_one": "Your set-aside change is back.",
-      "stashRestored_other": "Your {{count}} set-aside changes are back.",
-      "stashFailed": "Set-aside changes not restored ({{files}}): intact in git stash. To get them back: {{command}}",
-      "stashDirty": "Set-aside changes not restored ({{files}}), check the folder before committing: intact in git stash. To get them back: {{command}}",
-      "stashKept": "Set-aside changes not restored: intact in git stash. To get them back: {{command}}",
-      "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
-      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
-      "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",
-      "stillBlocking_other": "Set-aside changes put back: {{files}} still block the merge (a nested repository, or files written meanwhile). Nothing was merged."
     },
     "choose": {
       "files": "Files to commit",
@@ -5341,9 +5266,6 @@
     "review": "Get a review",
     "reviewLabel": "Get a review of this task’s branch",
     "brief": "Task instruction",
-    "from": "from {{base}} {{commit}}",
-    "dirty_one": "{{count}} uncommitted change",
-    "dirty_other": "{{count}} uncommitted changes",
     "fix": "Ask {{agent}} to fix",
     "fixMessage": "Fix the comments from {{role}}.",
     "fixMessageWork": "Have “{{work}}” fix the comments from {{role}} on its branch.",
@@ -6497,8 +6419,6 @@
       "works": "This folder is not a git repository: these tasks cannot start from here (they need a worktree)"
     },
     "menu": {
-      "commit": "Commit first",
-      "commitDesc": "You will choose the files and the message; the task will start from this commit, with the checked files.",
       "without": "Start without them",
       "withoutDesc_one": "The task will start from the last commit ({{commit}}). Your changed file will stay here, untouched.",
       "withoutDesc_other": "The task will start from the last commit ({{commit}}). Your {{count}} changed files will stay here, untouched.",
@@ -6517,11 +6437,6 @@
       "previewMore": "{{names}}…"
     },
     "files": "Uncommitted changes in this folder",
-    "left_one": "{{count}} unchecked file stays in this folder, uncommitted: the task will start without it.",
-    "left_other": "{{count}} unchecked files stay in this folder, uncommitted: the task will start without them.",
-    "commitThenSend": "Commit, then send",
-    "commitThenStart": "Commit, then start",
-    "commitOnly": "Commit",
     "without_one": "from the last commit, without your uncommitted change",
     "without_other": "from the last commit, without your {{count}} uncommitted changes",
     "withoutAlone": {
@@ -6530,9 +6445,9 @@
       "works_one": "Will start from the last commit, without your uncommitted change",
       "works_other": "Will start from the last commit, without your {{count}} uncommitted changes"
     },
-    "committing": "Will start from your commit, with the files checked below",
     "heldReading": "One moment: reading the folder",
-    "heldCommitting": "Finish or cancel the commit above"
+    "more_one": "… and {{count}} more",
+    "more_other": "… and {{count}} more"
   },
   "workGroup": {
     "titleProposed_one": "{{count}} proposed task",
@@ -6869,18 +6784,21 @@
     "waitingPush": "Waiting: a push is in progress on this repository; the requested operation runs right after it.",
     "waitingOther": "Waiting: another git operation is in progress on this repository; the requested operation runs right after it."
   },
-  "childrenMerge": {
-    "error": {
-      "notResolved": "“{{title}}” no longer has a merge in progress and its branch did not receive {{base}} (merge aborted?): nothing was merged.",
-      "undone": "“{{title}}”: its branch is no longer the one its agent was to resolve (head then: {{head}}, recover it with git branch <name> {{head}}); nothing was merged. Clicking again merges the branch as it is.",
-      "enteredBase": "“{{title}}” went into {{base}} while its conflict was being resolved, outside this merge: none of it was reviewed. Check {{base}}."
-    }
-  },
   "askMerge": {
     "action": "Ask the agent to merge",
     "sent": "Instructions sent to the agent",
     "label": "Bobine doesn’t merge anything: instructions go to the conversation’s agent, which merges and tells you what it did.",
     "legacy_one": "Merged by an earlier version of Bobine: {{count}} branch into {{base}}.",
-    "legacy_other": "Merged by an earlier version of Bobine: {{count}} branches into {{base}}."
+    "legacy_other": "Merged by an earlier version of Bobine: {{count}} branches into {{base}}.",
+    "blocked": {
+      "turn": "Its agent is still working: wait for its turn to end.",
+      "turnOther": "The agent of “{{title}}” is working in this worktree: wait for the end of its turn.",
+      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): you can’t merge into it.",
+      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before merging.",
+      "dirty_one": "Commit first: {{count}} uncommitted change.",
+      "dirty_other": "Commit first: {{count}} uncommitted changes.",
+      "nothing": "Nothing to merge: {{base}} already has everything."
+    }
   }
 }

@@ -9,7 +9,6 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSnapshot, ProfileSummary } from '@shared/agent'
-import { naturalCompare } from '@shared/git-sections'
 import type { FolderDirty, LaunchFolderState } from '@shared/launch-folder'
 import type { RoleView } from '@shared/roles'
 import { Composer } from '../composer/Composer'
@@ -64,7 +63,6 @@ const DIRTY: FolderDirty = {
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ')
 
 const HEAD = '9970242aa11bb22cc33dd44ee55ff66778899aab'
-const AFTER = '1234567aa11bb22cc33dd44ee55ff66778899aab'
 const folderOf = (dirty?: FolderDirty, head = HEAD): LaunchFolderState => ({
   place: 'worktree',
   root: '/tmp/taches',
@@ -83,17 +81,12 @@ function setup() {
     started: names,
     failed: []
   }))
-  const commitFolder = vi.fn(async () => {
-    // Commité : le dossier est propre à la relecture, HEAD a changé.
-    childFolder.mockResolvedValue(folderOf(undefined, AFTER))
-  })
   const roles: ComposerRoles = {
     list: ROLES,
     invokable: true,
     refresh: vi.fn(),
     send,
     motherId: 'm',
-    commitFolder,
     profiles: [{ id: 'mock', label: 'Agent factice', available: true }] as ProfileSummary[]
   }
   const noop = vi.fn()
@@ -144,7 +137,7 @@ function setup() {
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
   }
   const line = () => plain(screen.getByTestId('role-destination').textContent)
-  return { input, type, enter, change, line, send, commitFolder }
+  return { input, type, enter, change, line, send }
 }
 
 describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262)', () => {
@@ -180,12 +173,12 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     expect(document.activeElement).toBe(input)
   })
 
-  it('« Changer… » : committer d’abord, partir sans elles (coché), juste un avis, voir', async () => {
+  it('« Changer… » : partir sans elles (coché), juste un avis, voir ; plus de « Committer d’abord » (fiche 329)', async () => {
     const { type } = setup()
     await type('@front-architect construisez la page')
     fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
     const menu = await screen.findByTestId('launch-line-menu')
-    expect(plain(menu.textContent)).toContain('Committer d’abord')
+    expect(plain(menu.textContent)).not.toContain('Committer d’abord')
     expect(plain(menu.textContent)).toContain('Juste un avis, en lecture seule')
     expect(plain(menu.textContent)).toContain('Voir les 17 modifications')
     expect(plain(menu.textContent)).toContain('9970242')
@@ -255,45 +248,6 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     expect(line()).not.toContain('pour un avis')
   })
 
-  it('« Committer d’abord » : le choix de commit, puis le message part de ce commit', async () => {
-    const { type, change, send, commitFolder } = setup()
-    await type('@front-architect construisez la page')
-    await change('launch-line-commit')
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-    await waitFor(() =>
-      expect(
-        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
-      ).toBe(false)
-    )
-    const message = screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement
-    expect(message.value).not.toBe('')
-    expect(send).not.toHaveBeenCalled()
-    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
-    // Dans l'ordre affiché, naturel (fiche 327, revue de l'inc. 2, M1).
-    expect(commitFolder).toHaveBeenCalledWith(
-      message.value,
-      DIRTY.files.map((f) => f.path).sort(naturalCompare)
-    )
-    // Dossier propre après le commit : rien à laisser, aucun choix à porter.
-    expect(send).toHaveBeenCalledWith(['front-architect'], 'construisez la page')
-  })
-
-  it('« Committer d’abord » ouvert : la ligne dit ce qui partira, sans orange ; coché dans le menu', async () => {
-    const { type, change, line } = setup()
-    await type('@front-architect construisez la page')
-    await change('launch-line-commit')
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-    const segment = screen.getByTestId('launch-line')
-    expect(segment.className).not.toContain('warn')
-    expect(segment.dataset.choice).toBe('commit')
-    expect(line()).toContain('Partira de votre commit, avec les fichiers cochés ci-dessous')
-    // Annulé : le choix revient à « Partir sans elles », en orange.
-    fireEvent.click(screen.getByTestId('launch-line-commit-cancel'))
-    expect(screen.getByTestId('launch-line').className).toContain('warn')
-  })
-
   it('l’envoi referme la liste des modifications (revue UX, 4)', async () => {
     const { type, change, enter } = setup()
     await type('@front-architect construisez la page')
@@ -316,55 +270,6 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     expect(plain(screen.getByTestId('launch-line-opinion').textContent)).toContain(
       'ils verront vos modifications'
     )
-  })
-
-  it('« Committer d’abord » ouvert : Entrée mène au bouton du commit, rien ne part avant', async () => {
-    const { type, change, enter, send } = setup()
-    await type('@front-architect construisez la page')
-    await change('launch-line-commit')
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-    await enter()
-    expect(send).not.toHaveBeenCalled()
-    expect(document.activeElement).toBe(screen.getByTestId('launch-line-commit-confirm'))
-  })
-
-  it('fiche 244 : un fichier décoché reste ; le message part sans lui (« anyway »)', async () => {
-    const { type, change, send, commitFolder } = setup()
-    // Après le commit, le fichier décoché reste : le dossier n'est pas propre.
-    commitFolder.mockImplementation(async () => {
-      childFolder.mockResolvedValue(
-        folderOf({ ...DIRTY, count: 1, files: DIRTY.files.slice(0, 1) }, AFTER)
-      )
-    })
-    await type('@front-architect construisez la page')
-    await change('launch-line-commit')
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-    fireEvent.click(
-      screen
-        .getAllByTestId('launch-line-commit-file')
-        .find((li) => li.dataset.path === 'plan.md')
-        ?.querySelector('input') as HTMLInputElement
-    )
-    await waitFor(() =>
-      expect(
-        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
-      ).toBe(false)
-    )
-    const message = screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement
-    expect(plain(screen.getByTestId('launch-line-commit-left').textContent)).toBe(
-      '1 fichier décoché reste dans ce dossier, non commité : le travail partira sans lui.'
-    )
-    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
-    expect(commitFolder).toHaveBeenCalledWith(
-      message.value,
-      DIRTY.files
-        .slice(1)
-        .map((f) => f.path)
-        .sort(naturalCompare)
-    )
-    expect(send).toHaveBeenCalledWith(['front-architect'], 'construisez la page', 'anyway')
   })
 
   it('rôle de conseil : ni lecture du dossier ni ligne orange, il part en lecture seule', async () => {
@@ -418,29 +323,6 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     const { type, line } = setup()
     await type('@front-architect @security-expert construisez la page')
     expect(line()).toContain('le rôle travaillera dans ce dossier')
-  })
-
-  it('commit en échec : l’erreur est dite, rien ne part', async () => {
-    const { type, change, send, commitFolder } = setup()
-    commitFolder.mockRejectedValue(new Error('pre-commit refusé'))
-    await type('@front-architect construisez la page')
-    await change('launch-line-commit')
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-    await waitFor(() =>
-      expect(
-        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
-      ).toBe(false)
-    )
-    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
-    expect(screen.getByTestId('launch-line-commit-error').textContent).toContain(
-      'pre-commit refusé'
-    )
-    expect(send).not.toHaveBeenCalled()
-    // Le choix de commit reste ouvert, hors de la région annoncée de la ligne (revue QA, 6).
-    expect(
-      screen.getByTestId('role-destination').contains(screen.getByTestId('launch-line-commit-box'))
-    ).toBe(false)
   })
 
   it('double Entrée : un seul envoi', async () => {

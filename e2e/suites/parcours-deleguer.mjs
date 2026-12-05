@@ -18,7 +18,6 @@ import {
 } from '../parcours.mjs'
 
 const MOTHER = '/scenario echo Organise le carnet'
-/** Ce qu'écrit le scénario `conflits` de l'agent factice quand on lui demande de résoudre. */
 const askMerge = `document.querySelector('[data-testid=work-group-merge] [data-testid=ask-merge]')`
 const workRow = (title) =>
   `[...document.querySelectorAll('[data-testid=work-row]')].find((r) => r.querySelector('[data-testid=work-row-name]')?.innerText === ${JSON.stringify(title)})`
@@ -289,7 +288,7 @@ export async function parcoursDeleguerSuite(scheme) {
         )
       },
       userData,
-      'conflits',
+      'modifications',
       { BOBINE_WORKSPACE: workspace },
       [`--inspect=${MAIN_PORT}`]
     )

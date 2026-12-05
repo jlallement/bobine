@@ -265,7 +265,7 @@ async function targetSteps({ pilote, inPage, project, mockup }) {
   check(w.code === 0, `souvenir décidé : plus de carte (${firstLine(w)})`)
 
   // « Tâches proposées » : en attente, puis traitée (« Lancer ») : plus une carte.
-  // Rien de non commité : « Lancer » n'attend pas « Committer d'abord » (fiche 240). L'outil
+  // Rien de non commité : « Lancer » part sans demander de choix (fiche 240). L'outil
   // `start_child` demande d'abord l'accord (agent factice, mode Code).
   git(project, 'add', '-A')
   git(project, 'commit', '-q', '--allow-empty', '-m', 'pilote')

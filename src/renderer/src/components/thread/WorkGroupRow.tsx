@@ -10,7 +10,7 @@ import { RoleAvatar, useRoleStyle } from '../roles/RoleAvatar'
 import type { ChildTool } from '../roles/RoleWork'
 import { FileStats, type SubtasksInfo } from './Subtasks'
 import { AGENT_BADGE, AVATAR, elapsedText, useNow, WorkCard, WorkReviews } from './WorkCard'
-import { currentReport, exchangeStart, type WorkChanges, type WorkState } from './work-card'
+import { currentReport, exchangeStart, type WorkState } from './work-card'
 
 /**
  * Ligne lancée d'une carte de groupe (fiche 264, revue UX) : le titre seul en gras ; dessous, une
@@ -154,16 +154,13 @@ function RowMeta({
   child,
   state,
   report,
-  activity,
-  changes
+  activity
 }: {
   card: WorkCardData
   child: ConversationSummary | undefined
   state: WorkState
   report: ReturnType<typeof currentReport>
   activity: ChildTool | undefined
-  /** Sa branche contre sa base (fiche 264) ; `null` : rien à dire ; absent : sa dernière réponse. */
-  changes?: WorkChanges | null | undefined
 }) {
   const { t } = useTranslation()
   const now = useNow(state === 'running')
@@ -192,13 +189,7 @@ function RowMeta({
       </span>
     )
   } else parts.push(t('workGroup.place.folder'))
-  const stats = changes === null ? undefined : (changes ?? report)
-  if (changes?.empty && !changes.dirty) parts.push(t('workGroup.row.nothing'))
-  // Rien de commité mais des modifications : seules elles sont dites (pas « rien modifié »).
-  else if (stats && !(changes?.dirty && stats.fileCount === 0)) {
-    parts.push(<FileStats report={stats} />)
-  }
-  if (changes?.dirty) parts.push(t('workCard.dirty', { count: changes.dirty }))
+  if (report) parts.push(<FileStats report={report} />)
   return <Dotted parts={parts} />
 }
 

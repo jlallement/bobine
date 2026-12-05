@@ -4278,9 +4278,9 @@ export type FrResources = {
       readonly needsAction: 'Son agent attend une action de votre part (connexion, dossier à approuver) : ouvrez sa conversation.'
       readonly agentFailed: 'Son agent n’a pas démarré : {{detail}}'
       readonly noStartChild: 'Pas de travail délégué possible ici : il faut un dossier dans un dépôt git, une conversation qui n’est pas elle-même un travail, et la famille d’outils « Travaux délégués » active (Réglages › Serveurs MCP).'
-      readonly uncommitted_one: 'Ce dossier a {{count}} modification non commitée : choisissez « Committer d’abord » ou « Partir sans elles » dans « Changer… ».'
-      readonly uncommitted_many: 'Ce dossier a {{count}} modifications non commitées : choisissez « Committer d’abord » ou « Partir sans elles » dans « Changer… ».'
-      readonly uncommitted_other: 'Ce dossier a {{count}} modifications non commitées : choisissez « Committer d’abord » ou « Partir sans elles » dans « Changer… ».'
+      readonly uncommitted_one: 'Ce dossier a {{count}} modification non commitée : choisissez « Partir sans elles » dans « Changer… », ou committez d’abord.'
+      readonly uncommitted_many: 'Ce dossier a {{count}} modifications non commitées : choisissez « Partir sans elles » dans « Changer… », ou committez d’abord.'
+      readonly uncommitted_other: 'Ce dossier a {{count}} modifications non commitées : choisissez « Partir sans elles » dans « Changer… », ou committez d’abord.'
     }
     readonly notice: {
       readonly promptFailed: 'La consigne n’a pas pu partir ({{error}}). La voici, à renvoyer : {{prompt}}'
@@ -4367,23 +4367,8 @@ export type FrResources = {
     readonly error: {
       readonly emptyMessage: 'Le message de commit est vide.'
       readonly noFile: 'Aucun fichier coché.'
-      readonly mainDirty: 'La branche de base n’a pas pu avancer dans le dépôt principal : {{detail}}'
-      readonly baseElsewhere: 'La branche de base est extraite dans un autre worktree ({{path}}) : fusionnez-la de là.'
       readonly noWorktree: 'Cette conversation n’est pas dans un worktree.'
       readonly turnRunning: '« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.'
-      readonly mainChanged_one: 'Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
-      readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
-      readonly mainChanged_many: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
-      readonly notInConflict: '« {{file}} » n’est pas (ou plus) en conflit : rien n’a été changé.'
-      readonly sideChanged: '« {{file}} » a changé sur le disque depuis l’affichage du conflit : rien n’a été écrasé. Relisez-le, puis choisissez à nouveau.'
-      readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : rien n’a été fusionné. Les commits de la branche sont toujours là.'
-      readonly baseMoved: 'La branche « {{base}} » a reçu d’autres commits pendant la fusion : rien n’a été écrasé. Relancez la fusion.'
-      readonly detachedStart: 'Ce worktree est parti du commit {{hash}}, sur une HEAD détachée : il n’y a pas de branche où fusionner. Rien n’a été fusionné ni poussé ; les commits de la branche sont toujours là.'
-      readonly headDetached: 'La tête de ce worktree n’est plus sur une branche : rien n’a été fusionné ni poussé. Demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir).'
-      readonly prMoved: 'L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.'
-      readonly abortResolution: 'La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.'
-      readonly ignoredInTheWay: 'La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.'
-      readonly ignoredInWorktree: 'La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez.'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4406,9 +4391,6 @@ export type FrResources = {
       readonly dirty_other: '{{count}} fichiers à committer'
       readonly dirty_many: '{{count}} fichiers à committer'
       readonly merged: 'Fusionné dans {{base}}.'
-      readonly merging_one: 'Fusion arrêtée : {{count}} fichier en conflit.'
-      readonly merging_other: 'Fusion arrêtée : {{count}} fichiers en conflit.'
-      readonly merging_many: 'Fusion arrêtée : {{count}} fichiers en conflit.'
       readonly baseMissing: 'Branche de base « {{base}} » introuvable (renommée ou supprimée)'
       readonly headDetachedCommits_one: '{{count}} commit hors de toute branche'
       readonly headDetachedCommits_other: '{{count}} commits hors de toute branche'
@@ -4451,41 +4433,6 @@ export type FrResources = {
         readonly changedFollows: 'Les fichiers cochés ont changé : le message est celui de Bobine pour cette sélection.'
       }
     }
-    readonly merge: {
-      readonly stopped: 'Une fusion est arrêtée sur des conflits : terminez-la (« Réessayer ») ou abandonnez-la, ci-dessous.'
-      readonly action: 'Fusionner dans {{base}}'
-      readonly working: 'Fusion en cours…'
-      readonly dirty_one: 'Committez d’abord : {{count}} modification non commitée.'
-      readonly dirty_other: 'Committez d’abord : {{count}} modifications non commitées.'
-      readonly dirty_many: 'Committez d’abord : {{count}} modifications non commitées.'
-      readonly nothing: 'Rien à fusionner : {{base}} a déjà tout.'
-      readonly fastForward: 'Fusionné dans {{base}} (fast-forward).'
-      readonly merge: 'Fusionné dans {{base}} (commit de fusion).'
-      readonly conflicts_one: 'Conflit dans {{count}} fichier :'
-      readonly conflicts_other: 'Conflits dans {{count}} fichiers :'
-      readonly conflicts_many: 'Conflits dans {{count}} fichiers :'
-      readonly resolve: 'Laisser l’agent résoudre'
-      readonly resolving: 'L’agent résout les conflits…'
-      readonly retry: 'Réessayer'
-      readonly abort: 'Abandonner'
-      readonly aborted: 'Fusion abandonnée : la branche est comme avant.'
-      readonly resolved: 'Conflit dans {{files}} résolu et commité dans la branche ; rien n’est entré dans {{base}}. Relisez la résolution (onglet Conversation, « Faire relire… ») avant de fusionner.'
-      readonly turn: 'Son agent travaille encore : la fusion attend la fin de son tour.'
-      readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : impossible d’y fusionner.'
-      readonly undecided: 'Pas de marqueurs à retirer (fichier binaire, ou supprimé d’un côté) : choisissez la version à garder.'
-      readonly keepBranch: 'Garder celle de la branche'
-      readonly keepBase: 'Garder celle de {{base}}'
-      readonly keepBranchFile: 'Garder la version de la branche pour {{file}}'
-      readonly keepBaseFile: 'Garder la version de {{base}} pour {{file}}'
-      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche où fusionner.'
-      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant de fusionner.'
-      readonly actionDetached: 'Fusionner'
-      readonly abortAsk: 'Abandonner la fusion ?'
-      readonly abortConfirm: 'Abandonner la fusion'
-      readonly abortKeep: 'Continuer la résolution'
-      readonly turnOther: 'L’agent de « {{title}} » travaille dans ce worktree : la fusion attend la fin de son tour.'
-      readonly abortLoss: 'Les fichiers en conflit reviennent à leur état d’avant la fusion : ce qui a été résolu (à la main ou par l’agent) est perdu.'
-    }
     readonly cleanup: {
       readonly action: 'Nettoyer'
       readonly ask: 'Archiver la conversation, puis supprimer le worktree et la branche <code>{{branch}}</code> ? Si vous la ressortez des archives, elle reprend dans le dossier principal.'
@@ -4515,40 +4462,6 @@ export type FrResources = {
       readonly reread: 'Relire'
       readonly quoted: '« {{title}} »'
       readonly already: 'Le nettoyage de ce worktree est déjà en cours.'
-    }
-    readonly mainDirty: {
-      readonly title_one: 'Fusion refusée : le dossier principal a une modification non commitée.'
-      readonly title_other: 'Fusion refusée : le dossier principal a {{count}} modifications non commitées.'
-      readonly title_many: 'Fusion refusée : le dossier principal a {{count}} modifications non commitées.'
-      readonly why_one: 'La fusion dans {{base}} pourrait l’écraser. Committez-la d’abord, ou mettez-la de côté : elle reviendra après la fusion.'
-      readonly why_other: 'La fusion dans {{base}} pourrait les écraser. Committez-les d’abord, ou mettez-les de côté : elles reviendront après la fusion.'
-      readonly why_many: 'La fusion dans {{base}} pourrait les écraser. Committez-les d’abord, ou mettez-les de côté : elles reviendront après la fusion.'
-      readonly more_one: '… et {{count}} autre'
-      readonly more_other: '… et {{count}} autres'
-      readonly more_many: '… et {{count}} autres'
-      readonly files: 'Fichiers non commités du dossier principal'
-      readonly untouched_one: 'Reste en place, hors de la fusion : {{files}}.'
-      readonly untouched_other: 'Restent en place, hors de la fusion : {{files}}.'
-      readonly untouched_many: 'Restent en place, hors de la fusion : {{files}}.'
-      readonly others_one: '{{count}} autre'
-      readonly others_other: '{{count}} autres'
-      readonly others_many: '{{count}} autres'
-      readonly commit: 'Committer d’abord'
-      readonly commitConfirm: 'Committer puis fusionner'
-      readonly stash: 'Mettre de côté'
-      readonly stashHint: 'git stash le temps de la fusion, puis remis'
-      readonly stashRestored_one: 'Votre modification mise de côté est revenue.'
-      readonly stashRestored_other: 'Vos {{count}} modifications mises de côté sont revenues.'
-      readonly stashRestored_many: 'Vos {{count}} modifications mises de côté sont revenues.'
-      readonly stashFailed: 'Mise de côté pas revenue ({{files}}) : intacte dans git stash. Pour la reprendre : {{command}}'
-      readonly stashDirty: 'Mise de côté pas revenue ({{files}}), dossier à vérifier avant de committer : intacte dans git stash. Pour la reprendre : {{command}}'
-      readonly stashKept: 'Mise de côté pas revenue : intacte dans git stash. Pour la reprendre : {{command}}'
-      readonly left_one: '{{count}} fichier décoché reste non commité : mis de côté le temps de la fusion, puis remis.'
-      readonly left_many: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
-      readonly left_other: '{{count}} fichiers décochés restent non commités : mis de côté le temps de la fusion, puis remis.'
-      readonly stillBlocking_one: 'Mise de côté remise : {{files}} refuse encore la fusion (dépôt imbriqué, ou fichier écrit entre-temps). Rien n’a été fusionné.'
-      readonly stillBlocking_other: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
-      readonly stillBlocking_many: 'Mise de côté remise : {{files}} refusent encore la fusion (dépôt imbriqué, ou fichiers écrits entre-temps). Rien n’a été fusionné.'
     }
     readonly choose: {
       readonly files: 'Fichiers à committer'
@@ -5394,10 +5307,6 @@ export type FrResources = {
     readonly review: 'Faire relire'
     readonly reviewLabel: 'Faire relire la branche de ce travail'
     readonly brief: 'Consigne du travail'
-    readonly from: 'part de {{base}} {{commit}}'
-    readonly dirty_one: '{{count}} modification non commitée'
-    readonly dirty_other: '{{count}} modifications non commitées'
-    readonly dirty_many: '{{count}} modifications non commitées'
     readonly fix: 'Demander à {{agent}} de corriger'
     readonly fixMessage: 'Corrige les remarques de {{role}}.'
     readonly fixMessageWork: 'Fais corriger par « {{work}} » les remarques de {{role}} sur sa branche.'
@@ -6527,8 +6436,6 @@ export type FrResources = {
       readonly works: 'Ce dossier n’est pas un dépôt git : ces travaux ne peuvent pas partir d’ici (il leur faut un worktree)'
     }
     readonly menu: {
-      readonly commit: 'Committer d’abord'
-      readonly commitDesc: 'Vous choisirez les fichiers et le message ; le travail partira de ce commit, avec les fichiers cochés.'
       readonly without: 'Partir sans elles'
       readonly withoutDesc_one: 'Le travail partira du dernier commit ({{commit}}). Votre fichier modifié restera ici, intact.'
       readonly withoutDesc_many: 'Le travail partira du dernier commit ({{commit}}). Vos {{count}} fichiers modifiés resteront ici, intacts.'
@@ -6550,12 +6457,6 @@ export type FrResources = {
       readonly previewMore: '{{names}}…'
     }
     readonly files: 'Modifications non commitées de ce dossier'
-    readonly left_one: '{{count}} fichier décoché reste dans ce dossier, non commité : le travail partira sans lui.'
-    readonly left_many: '{{count}} fichiers décochés restent dans ce dossier, non commités : le travail partira sans eux.'
-    readonly left_other: '{{count}} fichiers décochés restent dans ce dossier, non commités : le travail partira sans eux.'
-    readonly commitThenSend: 'Committer puis envoyer'
-    readonly commitThenStart: 'Committer puis lancer'
-    readonly commitOnly: 'Committer'
     readonly without_one: 'depuis le dernier commit, sans votre modification'
     readonly without_many: 'depuis le dernier commit, sans vos {{count}} modifications'
     readonly without_other: 'depuis le dernier commit, sans vos {{count}} modifications'
@@ -6567,9 +6468,10 @@ export type FrResources = {
       readonly works_many: 'Partiront du dernier commit, sans vos {{count}} modifications'
       readonly works_other: 'Partiront du dernier commit, sans vos {{count}} modifications'
     }
-    readonly committing: 'Partira de votre commit, avec les fichiers cochés ci-dessous'
     readonly heldReading: 'Un instant : lecture du dossier'
-    readonly heldCommitting: 'Terminez ou annulez le commit ci-dessus'
+    readonly more_one: '… et {{count}} autre'
+    readonly more_other: '… et {{count}} autres'
+    readonly more_many: '… et {{count}} autres'
   }
   readonly workGroup: {
     readonly titleProposed_one: '{{count}} travail proposé'
@@ -6936,13 +6838,6 @@ export type FrResources = {
     readonly waitingPush: 'En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.'
     readonly waitingOther: 'En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après.'
   }
-  readonly childrenMerge: {
-    readonly error: {
-      readonly notResolved: '« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.'
-      readonly undone: '« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.'
-      readonly enteredBase: '« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}.'
-    }
-  }
   readonly askMerge: {
     readonly action: 'Demander à l’agent de fusionner'
     readonly sent: 'Consigne envoyée à l’agent'
@@ -6950,5 +6845,16 @@ export type FrResources = {
     readonly legacy_one: 'Fusion faite par une ancienne version de Bobine : {{count}} branche dans {{base}}.'
     readonly legacy_other: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
     readonly legacy_many: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
+    readonly blocked: {
+      readonly turn: 'Son agent travaille encore : attendez la fin de son tour.'
+      readonly turnOther: 'L’agent de « {{title}} » travaille dans ce worktree : attendez la fin de son tour.'
+      readonly baseMissing: 'La branche de base « {{base}} » est introuvable (renommée ou supprimée) : impossible d’y fusionner.'
+      readonly detachedStart: 'Parti d’une HEAD détachée : pas de branche où fusionner.'
+      readonly headDetached: 'Tête du worktree hors de toute branche : demandez à l’agent de ramener ces commits sur {{branch}} (et d’y revenir) avant de fusionner.'
+      readonly dirty_one: 'Committez d’abord : {{count}} modification non commitée.'
+      readonly dirty_other: 'Committez d’abord : {{count}} modifications non commitées.'
+      readonly dirty_many: 'Committez d’abord : {{count}} modifications non commitées.'
+      readonly nothing: 'Rien à fusionner : {{base}} a déjà tout.'
+    }
   }
 }

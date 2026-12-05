@@ -20,7 +20,6 @@ const view = (over: Partial<WorktreeCycleView> = {}): WorktreeCycleView => ({
   ahead: 1,
   behind: 0,
   commits: ['feat: x'],
-  unpushed: 0,
   merged: false,
   ...over
 })
@@ -76,7 +75,7 @@ describe('barre du worktree : « Nettoyer » (fiches 176, 301)', () => {
  * n° 5 et 7 de la suite e2e `worktree-cycle` (inventaire A). La case par fichier est celle de la
  * liste de la vue Git (`ChangesTab.test.tsx`).
  */
-describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
+describe('barre du worktree : départ, fusion demandée à l’agent (fiches 110, 329)', () => {
   it('départ rappelé (branche, commit), avertissement sur le dossier d’origine', async () => {
     stub()
     bar(view({ dirtyAtStart: 2, baseSubject: 'Merge fiche 114' }))
@@ -105,20 +104,20 @@ describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
     expect(screen.queryByTestId('worktree-dirty-at-start')).toBeNull()
   })
 
-  it('« Fusionner » bloqué tant qu’il reste du non commité, la raison au survol et au clavier', async () => {
+  it('« Demander à l’agent de fusionner » bloqué tant qu’il reste du non commité, la raison au survol et au clavier (fiche 329)', async () => {
     stub()
-    const merging = vi.fn()
-    window.api.worktree = { ...window.api.worktree, merge: merging }
+    const asking = vi.fn(async () => undefined)
+    window.api.worktree = { ...window.api.worktree, askMerge: asking }
     const { rerender } = bar(view({ dirty: 2 }))
-    const merge = screen.getByTestId('worktree-merge') as HTMLButtonElement
+    const ask = screen.getByTestId('ask-merge') as HTMLButtonElement
     const why = 'Committez d’abord\u00a0: 2 modifications non commitées.'
     // Fiche 287 : atteignable au clavier (pas `disabled`), sans effet, et il dit pourquoi.
-    expect(merge.disabled).toBe(false)
-    expect(merge.getAttribute('aria-disabled')).toBe('true')
-    expect(merge.getAttribute('aria-description')).toBe(why)
-    fireEvent.click(merge)
-    expect(merging).not.toHaveBeenCalled()
-    act(() => merge.focus())
+    expect(ask.disabled).toBe(false)
+    expect(ask.getAttribute('aria-disabled')).toBe('true')
+    expect(ask.getAttribute('aria-description')).toBe(why)
+    fireEvent.click(ask)
+    expect(asking).not.toHaveBeenCalled()
+    act(() => ask.focus())
     await waitFor(() => expect(screen.getAllByRole('tooltip')[0]?.textContent).toBe(why))
     rerender(
       <WorktreeBar
@@ -128,42 +127,31 @@ describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
         onChanged={() => {}}
       />
     )
-    expect((screen.getByTestId('worktree-merge') as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByTestId('worktree-merge').hasAttribute('aria-disabled')).toBe(false)
+    const ready = screen.getByTestId('ask-merge') as HTMLButtonElement
+    expect(ready.hasAttribute('aria-disabled')).toBe(false)
+    // Bobine ne fusionne rien : la consigne part à l'agent, la note le dit, le bouton aussi.
+    fireEvent.click(ready)
+    await waitFor(() => expect(asking).toHaveBeenCalledWith(['c1']))
+    expect((await screen.findByTestId('worktree-note')).dataset['kind']).toBe('asked')
+    expect(ready.dataset['state']).toBe('sent')
+    expect(ready.disabled).toBe(true)
   })
 
-  it('fiche 289 : « Laisser l’agent résoudre » s’arrête à relire ; la fusion part sur « Fusionner dans main »', async () => {
+  it('fusionnée à côté (par l’agent) : dit, sans bouton de fusion qui la referait', () => {
     stub()
-    const resolve = vi.fn(async () => ({
-      status: 'resolved' as const,
-      files: ['README.md'],
-      base: 'main'
-    }))
-    const merging = vi.fn(async () => ({ status: 'nothing' as const, base: 'main' }))
-    window.api.worktree = { ...window.api.worktree, resolveWithAgent: resolve, merge: merging }
-    const { rerender } = bar(view({ merging: { files: ['README.md'] } }))
-    // Revue finale C (F5) : pendant la fusion arrêtée, « Fusionner » est grisé, sa raison dite.
-    expect(screen.getByTestId('worktree-merge').getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(screen.getByTestId('worktree-merge-resolve'))
-    const note = await screen.findByTestId('worktree-note')
-    expect(note.dataset['kind']).toBe('resolved')
-    // Fiche 301 : texte neutre, l'utilisateur a pu résoudre lui-même après avoir sollicité l'agent.
-    expect(note.textContent).toBe(
-      'Conflit dans README.md résolu et commité dans la branche ; rien n’est entré dans main. Relisez la résolution (onglet Conversation, « Faire relire… ») avant de fusionner.'
+    bar(view({ ahead: 0, merged: true }))
+    expect(screen.getByTestId('worktree-state').textContent).toBe('Fusionné dans main.')
+    expect(screen.getByTestId('ask-merge').getAttribute('aria-description')).toBe(
+      'Rien à fusionner\u00a0: main a déjà tout.'
     )
-    expect(screen.queryByTestId('worktree-conflicts')).toBeNull()
-    expect(merging).not.toHaveBeenCalled()
-    // La vue relue après la résolution : plus de fusion en cours.
-    rerender(<WorktreeBar conversationId="c1" info={view({})} selected={[]} onChanged={() => {}} />)
-    fireEvent.click(screen.getByTestId('worktree-merge'))
-    await waitFor(() => expect(merging).toHaveBeenCalledWith('c1'))
   })
 
-  it('fiche 289 : résolution à relire dite par le main (fille, après un redémarrage)', () => {
+  it('« Ouvrir le terminal » : dans le dossier du worktree', () => {
     stub()
-    bar(view({ review: { files: ['README.md', 'src/a.ts'] } }))
-    const note = screen.getByTestId('worktree-note')
-    expect(note.dataset['kind']).toBe('resolved')
-    expect(note.textContent).toContain('README.md et src/a.ts')
+    const open = vi.fn(async () => undefined)
+    window.api.workspace = { ...window.api.workspace, openTerminal: open }
+    bar(view())
+    fireEvent.click(screen.getByTestId('worktree-terminal'))
+    expect(open).toHaveBeenCalledWith('c1')
   })
 })

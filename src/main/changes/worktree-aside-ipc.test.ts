@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { commitCheckMain, restoreAsideNow, revealAsideNow } from './worktree-aside-ipc'
+import { restoreAsideNow, revealAsideNow } from './worktree-aside-ipc'
 import { PURGE_PREFIX } from './worktree-purge'
 
 const dirs: string[] = []
@@ -69,22 +69,5 @@ describe('worktrees mis de côté vus de Réglages (J2)', () => {
     await expect(
       restoreAsideNow(d, { root, path: aside, branch: '', purge: true })
     ).rejects.toThrow(/place est prise/)
-  })
-})
-
-describe('« Committer d’abord » : règle de la 312 dans le dossier principal (fiche 316)', () => {
-  it('dépôt inconnu refusé ; connu : la vérification de la 312 dans ce dossier', async () => {
-    const { root } = repo()
-    const checkCommit = vi.fn(async () => ({ unmerged: [], markers: [{ path: 'a', lines: [1] }] }))
-    const base = deps(root).deps
-    await expect(
-      commitCheckMain({ ...base, checkCommit }, 'c1', '/ailleurs', ['a'])
-    ).rejects.toThrow()
-    expect(checkCommit).not.toHaveBeenCalled()
-    expect(await commitCheckMain({ ...base, checkCommit }, 'c1', root, ['a', 3])).toEqual({
-      unmerged: [],
-      markers: [{ path: 'a', lines: [1] }]
-    })
-    expect(checkCommit).toHaveBeenCalledWith(root, ['a'])
   })
 })

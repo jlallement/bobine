@@ -54,19 +54,17 @@ const writes = (item: ChildProposalItem) => {
 /**
  * Où partiront les travaux qui écrivent (fiches 240, 262) : une ligne à lancer qui écrit (pas un
  * rôle en lecture seule) fait lire le dossier de la mère. Avec du non commité, une ligne discrète
- * le dit et « Lancer » part sans elles (choix porté par la décision) ; « Changer… » propose de
- * committer d'abord. Sans commit (ou hors dépôt), les travaux se feront dans ce dossier : rien à
- * choisir. Rend aussi ce que « Lancer » attend (lecture du dossier, commit en cours).
+ * le dit et « Lancer » part sans elles (choix porté par la décision). Sans commit (ou hors dépôt),
+ * les travaux se feront dans ce dossier : rien à choisir. Rend aussi ce que « Lancer » attend
+ * (lecture du dossier).
  */
 export function useProposalsLaunch(items: readonly ChildProposalItem[], info?: ProposalsInfo) {
-  const { t } = useTranslation()
   const toWorktree = items.some(writes)
   const folder = useLaunchFolder(info?.mother.id, !!info && toWorktree)
   const state = folder.state
-  const [committing, setCommitting] = useState(false)
   const [showFiles, setShowFiles] = useState(false)
   // Dossier pas encore lu : « Lancer » attend un instant (un clic rapide partirait sans le choix
-  // affiché) ; de même pendant « Committer d'abord ».
+  // affiché).
   const reading = state === undefined && !!info && toWorktree
   const anyway = state?.place === 'worktree' && !!state.dirty
   // Accord de la ligne : les travaux qui écrivent encore à lancer (revue UX).
@@ -90,36 +88,14 @@ export function useProposalsLaunch(items: readonly ChildProposalItem[], info?: P
           who={writers > 1 ? 'works' : 'work'}
           opinion={false}
           standalone
-          committing={committing}
-          onCommitting={setCommitting}
           showFiles={showFiles}
           onShowFiles={setShowFiles}
         />
-        <LaunchDetails
-          state={state}
-          committing={committing}
-          onCommitting={setCommitting}
-          showFiles={showFiles}
-          onShowFiles={setShowFiles}
-          commit={{
-            conversationId: info.mother.id,
-            confirmLabel: t('launchLine.commitOnly'),
-            run: async (message, files) => {
-              await window.api.conversations.commitForChildren(info.mother.id, {
-                message,
-                files
-              })
-              await folder.read()
-            },
-            // Fiche 244 : des fichiers décochés restent ; « Lancer » part sans eux (dit).
-            onCommitted: () => {}
-          }}
-        />
+        <LaunchDetails state={state} showFiles={showFiles} />
       </div>
     ) : null
   return {
-    held: reading || committing,
-    heldWhy: (reading ? 'heldReading' : 'heldCommitting') as 'heldReading' | 'heldCommitting',
+    held: reading,
     anyway,
     inFolder: state?.place === 'here',
     place
@@ -137,7 +113,6 @@ export function ProposalRow({
   onFocus,
   onRespond,
   held,
-  heldWhy,
   uncommitted,
   inFolder,
   starts,
@@ -147,10 +122,8 @@ export function ProposalRow({
   starts?: StartRegistry
   /** Travail lancé depuis cette ligne (fiche 264) : remplace l'issue « Lancée ». */
   children?: ReactNode
-  /** Dossier de la mère pas encore lu, ou commit en cours (fiche 262) : « Lancer » attend. */
+  /** Dossier de la mère pas encore lu (fiche 262) : « Lancer » attend. */
   held: boolean
-  /** Pourquoi « Lancer » attend, dit en infobulle. */
-  heldWhy: 'heldReading' | 'heldCommitting'
   /** Non commité laissé derrière, affiché par la ligne du dossier : passé au lancement. */
   uncommitted?: 'anyway'
   /** Dépôt sans commit (fiche 262) : la fille travaillera dans ce dossier, pas dans un worktree. */
@@ -286,7 +259,7 @@ export function ProposalRow({
               disabled={busy || loading || held}
               title={
                 held
-                  ? t(`launchLine.${heldWhy}`)
+                  ? t('launchLine.heldReading')
                   : loading
                     ? t('children.proposals.loadingChoice')
                     : undefined

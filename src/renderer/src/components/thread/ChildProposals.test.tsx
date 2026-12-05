@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary, ProfileSummary } from '@shared/agent'
 import { childProposalSchema, type ChildProposalItem } from '@shared/children'
@@ -77,18 +77,15 @@ describe('carte « Tâches proposées » (fiche 112)', () => {
   const view = vi.fn()
   const startChild = vi.fn()
   const childFolder = vi.fn()
-  const commitForChildren = vi.fn()
   beforeEach(() => {
     view.mockReset().mockResolvedValue({ snapshot: { controls: [model] } })
     startChild.mockReset().mockResolvedValue({ id: 'f' })
     // Dossier de la mère propre (fiche 240), sauf dans les essais qui le modifient.
     childFolder.mockReset().mockResolvedValue({ place: 'worktree', root: '/d', head: 'h1' })
-    commitForChildren.mockReset().mockResolvedValue({ hash: 'abc1234def', short: 'abc1234' })
     window.api.conversations = {
       view,
       startChild,
-      childFolder,
-      commitForChildren
+      childFolder
     } as unknown as Window['api']['conversations']
   })
   const show = async (items: ChildProposalItem[], onRespond = vi.fn()) => {
@@ -411,18 +408,12 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
     ...(d ? { dirty: d } : {})
   })
   const childFolder = vi.fn()
-  const commitForChildren = vi.fn()
   beforeEach(() => {
     childFolder.mockReset().mockResolvedValue(folder(dirty))
-    commitForChildren.mockReset().mockImplementation(async () => {
-      childFolder.mockResolvedValue(folder(undefined, 'abc1234def'))
-      return { hash: 'abc1234def', short: 'abc1234' }
-    })
     window.api.conversations = {
       view: vi.fn().mockResolvedValue({ snapshot: { controls: [] } }),
       startChild: vi.fn(),
-      childFolder,
-      commitForChildren
+      childFolder
     } as unknown as Window['api']['conversations']
   })
   const show = async (items: ChildProposalItem[]) => {
@@ -436,12 +427,6 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
       .getByTestId('work-group')
       .querySelector(`[data-title="${title}"] [data-testid=proposal-start]`) as HTMLButtonElement
   const plain = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
-  const openCommit = async () => {
-    fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
-    await act(async () => void fireEvent.click(await screen.findByTestId('launch-line-commit')))
-    // Fiche 312 : rien n'est coché d'office.
-    fireEvent.click(screen.getByTestId('launch-line-commit-check-all'))
-  }
 
   it('une ligne discrète pour la carte, sans encadré ; « Lancer » part sans elles, dit', async () => {
     const onRespond = await show([proposal(1, 'API'), proposal(2, 'Page web')])
@@ -463,11 +448,11 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
     })
   })
 
-  it('pas de « Juste un avis » sur la carte : committer d’abord, partir sans elles, voir', async () => {
+  it('pas de « Juste un avis » sur la carte : partir sans elles, voir (fiche 329 : plus de « Committer d’abord »)', async () => {
     await show([proposal(1, 'API')])
     fireEvent.pointerDown(screen.getByTestId('launch-line-change'), { button: 0, ctrlKey: false })
     await screen.findByTestId('launch-line-menu')
-    expect(screen.getByTestId('launch-line-commit')).toBeTruthy()
+    expect(screen.queryByTestId('launch-line-commit')).toBeNull()
     expect(screen.getByTestId('launch-line-without')).toBeTruthy()
     expect(screen.getByTestId('launch-line-show')).toBeTruthy()
     expect(screen.queryByTestId('launch-line-opinion')).toBeNull()
@@ -479,30 +464,6 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
     expect(start('API').disabled).toBe(true)
     fireEvent.click(start('API'))
     expect(onRespond).not.toHaveBeenCalled()
-  })
-
-  it('« Committer d’abord » : commit dans le dossier de la mère, puis « Lancer » sans choix', async () => {
-    const onRespond = await show([proposal(1, 'API')])
-    await openCommit()
-    // Commit ouvert : « Lancer » attend.
-    expect(start('API').disabled).toBe(true)
-    await waitFor(() =>
-      expect(
-        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
-      ).toBe(false)
-    )
-    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
-    expect(commitForChildren).toHaveBeenCalledWith('m', {
-      message: expect.any(String),
-      // Dans l'ordre affiché, naturel (fiche 327, revue de l'inc. 2, M1).
-      files: ['public/app.js', 'server/index.js']
-    })
-    expect(screen.queryByTestId('launch-line')).toBeNull()
-    fireEvent.click(start('API'))
-    expect(onRespond).toHaveBeenCalledWith('r1', {
-      action: 'accept',
-      content: { decision: 'start' }
-    })
   })
 
   it('une ligne d’un rôle en lecture seule n’attend pas : elle travaille dans ce dossier', async () => {
@@ -573,40 +534,5 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
     } as Partial<ChildProposalItem>)
     await show([writer])
     expect(plain(screen.getByTestId('proposal-place').textContent)).toBe('écrit dans ce dossier')
-  })
-
-  it('fiche 244 : un fichier décoché ne part pas ; « Lancer » part sans lui', async () => {
-    commitForChildren.mockImplementation(async () => {
-      childFolder.mockResolvedValue(
-        folder({ ...dirty, count: 1, files: dirty.files.slice(1) }, 'abc1234def')
-      )
-      return { hash: 'abc1234def', short: 'abc1234' }
-    })
-    const onRespond = await show([proposal(1, 'API')])
-    await openCommit()
-    fireEvent.click(
-      screen
-        .getAllByTestId('launch-line-commit-file')
-        .find((li) => li.dataset.path === 'public/app.js')
-        ?.querySelector('input') as HTMLInputElement
-    )
-    await waitFor(() =>
-      expect(
-        (screen.getByTestId('launch-line-commit-message') as HTMLTextAreaElement).disabled
-      ).toBe(false)
-    )
-    await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
-    expect(commitForChildren).toHaveBeenCalledWith('m', {
-      message: expect.not.stringContaining('public/app.js'),
-      files: ['server/index.js']
-    })
-    expect(plain(screen.getByTestId('launch-line').textContent)).toBe(
-      'Partira du dernier commit, sans votre modification'
-    )
-    fireEvent.click(start('API'))
-    expect(onRespond).toHaveBeenCalledWith('r1', {
-      action: 'accept',
-      content: { decision: 'start', uncommitted: 'anyway' }
-    })
   })
 })

@@ -2,11 +2,7 @@ import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import {
-  DRAFT_TIMEOUT_MS,
-  type CommitDraftPlace,
-  type CommitDraftResult
-} from '@shared/commit-draft'
+import { DRAFT_TIMEOUT_MS, type CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { useElapsed } from './useCommitDraft'
 import { useCommitMessage, useSelectMachineText } from './useCommitMessage'
@@ -26,7 +22,6 @@ import '../../commit-draft.css'
 export function CommitForm({
   conversationId,
   files,
-  place,
   busy,
   testid,
   confirmLabel,
@@ -39,8 +34,6 @@ export function CommitForm({
   conversationId: string
   /** Fichiers cochés en ce moment. */
   files: readonly CommitFile[]
-  /** Où se fait le commit : dossier de la conversation, ou racine du dépôt (« Committer d'abord »). */
-  place: CommitDraftPlace
   busy: boolean
   testid: string
   /** Libellé du bouton ; « Committer » par défaut. */
@@ -54,7 +47,7 @@ export function CommitForm({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const draft = useCommitMessage(conversationId, files, place, startDelayMs)
+  const draft = useCommitMessage(conversationId, files, startDelayMs)
   const { message } = draft
   const field = useRef<HTMLTextAreaElement>(null)
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).

@@ -19,7 +19,6 @@ import { notARepoOrError } from '../git/repo'
 import { nativeGitPath } from '../git/git-platform'
 import { launchSystem, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
-import { log } from '../log'
 
 /**
  * Au-delà, un fichier n'est montré d'office que si son diff est court (chasse 1.4, F11) : la limite
@@ -357,107 +356,6 @@ export function insideWorkspace(workspace: string, path: string): string {
   const target = resolve(root, path)
   if (target.startsWith(root + sep)) return target
   throw new Error(t('fileLink.pathOutside', { path }))
-}
-
-/**
- * Fusion faite dans le worktree d'une fille (la base y entre, ses conflits s'y résolvent) : le commit
- * de fusion est récrit comme celui de la branche **dans** la base (évaluation du 2026-11-25, E3) —
- * même arbre, la base en premier parent, « Merge branch '<branche>' into <base> » — avant que la
- * base n'avance jusqu'à lui. L'historique `--first-parent` de la base reste le sien.
- *
- * Jamais d'échec de la fusion à cause d'elle : la récriture est vérifiée (même arbre, mêmes parents
- * inversés) avant la seule écriture, `update-ref` conditionné à l'ancien commit ; à la moindre
- * erreur (signature impossible, dépôt inattendu), le commit de fusion d'origine est gardé, tel quel,
- * et c'est dit au journal. Rend vrai si le commit a été récrit.
- */
-export async function mergeIntoBase(
-  git: (args: string[]) => Promise<string>,
-  branch: string,
-  base: string
-): Promise<boolean> {
-  try {
-    const [head, tree, branchTip, baseTip] = (
-      await git(['rev-parse', 'HEAD', 'HEAD^{tree}', 'HEAD^1', 'HEAD^2'])
-    ).split('\n')
-    if (!head || !tree || !branchTip || !baseTip) throw new Error('no merge commit at HEAD')
-    const message = `Merge branch '${branch}' into ${base}`
-    const commit = (
-      await git(['commit-tree', tree, '-p', baseTip, '-p', branchTip, '-m', message])
-    ).trim()
-    // Garantie relue, pas supposée : même arbre, la base puis la branche pour parents.
-    const check = (await git(['rev-parse', `${commit}^{tree}`, `${commit}^1`, `${commit}^2`]))
-      .split('\n')
-      .join(' ')
-    if (check !== `${tree} ${baseTip} ${branchTip}`) throw new Error('rewritten merge differs')
-    // Seule écriture : la branche du worktree passe au commit récrit, si elle est encore sur
-    // l'ancien. Même arbre : ni l'index ni les fichiers du worktree ne changent.
-    await git(['update-ref', '-m', `merge: ${branch} into ${base}`, 'HEAD', commit, head])
-    return true
-  } catch (error) {
-    log.warn(`Fusion de ${branch} : commit de fusion gardé tel quel (${String(error)})`)
-    return false
-  }
-}
-
-/**
- * Conclut une fusion en cours (`MERGE_HEAD`, index résolu) par un commit qui a **d'emblée** la base
- * pour premier parent et la branche pour second (recette 1.4 de la 316, j3) : plus de commit
- * « Merge branch 'main' into bobine/… » fait puis récrit, jetable, qui ne restait qu'au journal du
- * worktree. Même message et mêmes parents que `mergeIntoBase` ; l'index et les fichiers ne
- * changent pas. La branche n'avance que si elle est encore sur la tête lue (comparer-échanger).
- */
-export async function commitMergeBaseFirst(
-  git: (args: string[]) => Promise<string>,
-  branch: string,
-  base: string
-): Promise<string> {
-  const [head, merged] = (await git(['rev-parse', 'HEAD', 'MERGE_HEAD'])).split('\n')
-  if (!head || !merged) throw new Error('no merge in progress')
-  const tree = (await git(['write-tree'])).trim()
-  const message = `Merge branch '${branch}' into ${base}`
-  // `commit-tree` ne lit pas `commit.gpgSign` : un dépôt qui exige la signature l'a quand même.
-  const sign = await git(['config', '--get', '--bool', 'commit.gpgSign']).catch(() => '')
-  const signed = sign.trim() === 'true' ? ['-S'] : []
-  const commit = (
-    await git(['commit-tree', ...signed, tree, '-p', merged, '-p', head, '-m', message])
-  ).trim()
-  const check = (await git(['rev-parse', `${commit}^{tree}`, `${commit}^1`, `${commit}^2`]))
-    .split('\n')
-    .join(' ')
-  if (check !== `${tree} ${merged} ${head}`) throw new Error('merge commit differs')
-  await git(['update-ref', '-m', `merge: ${branch} into ${base}`, 'HEAD', commit, head])
-  // La fusion est faite : l'état « en cours » est oublié, index et fichiers tels quels.
-  await git(['merge', '--quit'])
-  return commit
-}
-
-/**
- * La fusion en cours, commitée base d'abord (`commitMergeBaseFirst`). Si ce commit-là est
- * impossible (`commit-tree` refusé : dépôt inattendu, signature), `git commit` comme avant (E3),
- * branche d'abord. `fresh` : la fusion vient d'être lancée sur un worktree propre ; si aucun commit
- * n'est possible, elle est abandonnée (rien d'avancé, rien en cours).
- */
-export async function concludeMerge(
-  exec: (args: string[]) => Promise<string>,
-  branch: string,
-  base: string,
-  options: { fresh?: boolean; log?: (line: string) => void } = {}
-): Promise<void> {
-  const before = await exec(['rev-parse', 'HEAD'])
-  try {
-    await commitMergeBaseFirst(exec, branch, base)
-    return
-  } catch (error) {
-    // La branche a déjà avancé (seul l'oubli de l'état « en cours » a échoué) : pas de second commit.
-    if ((await exec(['rev-parse', 'HEAD']).catch(() => before)) !== before) throw error
-    options.log?.(`merge base-first refused, plain commit (${String(error)})`)
-  }
-  try {
-    await exec(['commit', '-q', '--no-edit'])
-  } catch (error) {
-    if (options.fresh) await exec(['merge', '--abort']).catch(() => '')
-    throw error
-  }
 }
 
 /** Le chemin existe sur le disque (un lien vers rien compte). */

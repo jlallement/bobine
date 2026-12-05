@@ -102,14 +102,6 @@ export function useComposerRoles(
     },
     [id, warn]
   )
-  // « Committer d'abord » avant un lancement en worktree (fiche 240) : dans le dépôt de la mère.
-  const commitFolder = useCallback(
-    (message: string, files: string[]) =>
-      id
-        ? window.api.conversations.commitForChildren(id, { message, files })
-        : Promise.reject(new Error('no conversation')),
-    [id]
-  )
   // Libellés des rôles fournis dans la langue du moment, pour le fil (fiche 272).
   const labels = useMemo(() => builtinLabels(known), [known])
   return {
@@ -120,7 +112,7 @@ export function useComposerRoles(
     refresh,
     reload: load,
     send,
-    ...(eligible && id ? { motherId: id, commitFolder, reply } : {}),
+    ...(eligible && id ? { motherId: id, reply } : {}),
     profiles,
     ...extra
   }

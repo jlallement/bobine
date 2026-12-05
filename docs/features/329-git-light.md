@@ -217,3 +217,16 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
   « Committer d'abord » part (le lancement d'une fille n'en a jamais besoin : il exige un commit de
   départ et refuse sinon).
 - Branches abandonnées, laissées telles quelles : `1.4-abandon-resolution`, `1.4-graine-25058`.
+- Incrément 5 (fusion du worktree, conflits, mise de côté, « Committer d'abord ») ; écarts au plan :
+  - plomberie morte retirée avec : `WorkChanges` des cartes de travaux, la place `root` de la
+    rédaction du message de commit (`CommitDraftPlace`, qui ne servait qu'à « Committer d'abord »),
+    `unpushed` de la vue du cycle, `attached()` de `branch-checkout` (et l'avis « branche changée
+    par l'agent » de la vue Git) ;
+  - `isInside` déplacé dans `worktree-orphans.ts` (seul utilisateur restant de `git-text.ts`) ;
+  - `WorktreeBar301.test` retiré en entier, essais de « Nettoyer » compris (partent à l'incrément 6) ;
+  - scénario factice `conflits` retiré (sa seule branche vivante, le réveil, ne servait à aucune
+    suite) ; maquettes `screens-commit-choisi` et `screens-filles-worktree` (fiche 240, qui
+    montrait « Committer d'abord ») retirées ;
+  - `children.error.uncommitted` ne propose plus « Committer d'abord » : « Partir sans elles », ou
+    committer d'abord soi-même ;
+  - « Ouvrir le terminal » ajouté à la barre du worktree avec « Demander à l'agent de fusionner ».

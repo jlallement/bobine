@@ -1,7 +1,6 @@
 import { t } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
-import type { MergeOutcome } from '@shared/worktree-cycle'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 import type { CycleTarget } from './worktree-cycle'
@@ -15,9 +14,7 @@ const heldAt = (removeOrphan: unknown) =>
 function setup(
   options: {
     others?: { id: string; title: string; workspace: string; status: string }[]
-    merging?: string[]
     inWorktree?: boolean
-    merged?: boolean
     /** Fiche 316 : « Repartir » — c3 partage le worktree de c1, et son agent travaille. */
     sharedBusy?: boolean
     /** Fiche 316 : l'agent a changé de branche dans le worktree (`develop`). */
@@ -45,46 +42,13 @@ function setup(
       ahead: 1,
       behind: 0,
       commits: ['feat: x'],
-      merged: false,
-      ...(options.merging ? { merging: { files: options.merging } } : {})
+      merged: false
     })),
     commit: vi.fn(async () => ({ hash: 'deadbeef', short: 'deadbee' })),
-    commitMain: vi.fn(async () => ({ hash: 'cafe123', short: 'cafe123' })),
-    mainDirty: vi.fn(async () => ({
-      root: '/repo',
-      base: 'main',
-      files: [{ path: 'a', status: 'modified' as const }]
-    })),
-    baseElsewhere: vi.fn(async (): Promise<string | undefined> => undefined),
-    branchState: vi.fn(async () => ({
-      base: 'main',
-      dirty: 0,
-      ahead: options.merged ? 0 : 1,
-      sinceBase: 1,
-      files: ['a.txt', 'b.txt'],
-      added: 5,
-      removed: 1
-    })),
-    shortHead: vi.fn(async () => 'f00ba12'),
     commitIn: vi.fn(async () => ({ hash: 'beef456', short: 'beef456' })),
     inRepoQueue: vi.fn(<T>(_cwd: string, action: () => Promise<T>) => action()),
     top: vi.fn(async () => undefined),
     baseBranch: vi.fn(async () => 'main'),
-    merge: vi.fn(async () => ({ status: 'nothing' as const, base: 'main' })),
-    mergeContinue: vi.fn(async (): Promise<MergeOutcome> => ({
-      status: 'merged',
-      kind: 'merge',
-      base: 'main'
-    })),
-    markAgentResolution: vi.fn(async () => true),
-    markReviewed: vi.fn(async () => {}),
-    concludeAgent: vi.fn(async (): Promise<MergeOutcome> => ({
-      status: 'resolved',
-      files: ['README.md'],
-      base: 'main'
-    })),
-    mergeAbort: vi.fn(async (_target: CycleTarget, _options?: { confirmed?: boolean }) => {}),
-    pickSide: vi.fn(async () => {}),
     orphans: vi.fn(async (roots: readonly string[], known: ReadonlySet<string>) =>
       [...roots]
         .map((root) => ({ root, path: `${root}/.worktrees/o`, branch: 'b', dirty: 0, ahead: 0 }))
@@ -183,7 +147,9 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const { handlers, cycle } = setup()
     expect(await handlers['worktree:info']('c2')).toBeNull()
     expect(await handlers['worktree:info']('c1')).toMatchObject({ branch: 'bobine/x' })
-    expect(() => handlers['worktree:merge']('c2')).toThrow(t('worktreeCycle.error.noWorktree'))
+    expect(() => handlers['worktree:commit']('c2', { message: 'm', files: ['a'] })).toThrow(
+      t('worktreeCycle.error.noWorktree')
+    )
     expect(() => handlers['worktree:info']('')).toThrow('id')
     expect(() => handlers['worktree:commit']('c1', { message: 'm', files: [''] })).toThrow('files')
     expect(() =>
@@ -200,52 +166,9 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       message: 'm',
       files: ['a']
     })
-    expect(await handlers['worktree:mergeAbort']('c1')).toBeUndefined()
   })
 
-  it('laisser l’agent résoudre : marque, consigne, tour attendu, puis conclusion « à relire » ; rien dans la base (fiche 289)', async () => {
-    const { handlers, cycle, conversations } = setup({ merging: ['README.md', 'src/a.ts'] })
-    const order: string[] = []
-    cycle.markAgentResolution.mockImplementation(async () => {
-      order.push('mark')
-      return true
-    })
-    conversations.prompt.mockImplementation(async () => {
-      order.push('prompt')
-    })
-    cycle.concludeAgent.mockImplementation(async () => {
-      order.push('conclude')
-      return { status: 'resolved' as const, files: ['README.md', 'src/a.ts'], base: 'main' }
-    })
-    cycle.markReviewed.mockImplementation(async () => {
-      order.push('reviewed')
-    })
-    expect(await handlers['worktree:resolveWithAgent']('c1')).toEqual({
-      status: 'resolved',
-      files: ['README.md', 'src/a.ts'],
-      base: 'main'
-    })
-    // La marque avant la consigne ; « relu » seulement une fois l'arrêt dit chez la mère.
-    expect(order).toEqual(['mark', 'prompt', 'conclude', 'reviewed'])
-    expect(cycle.mergeContinue).not.toHaveBeenCalled()
-    expect(cycle.merge).not.toHaveBeenCalled()
-    const text = String((conversations.prompt.mock.calls as unknown[][])[0]?.[1])
-    expect(text).toContain('`main` into `bobine/x`')
-    expect(text).toContain('- README.md\n- src/a.ts')
-    // Fiche 301 : une consigne de Bobine, dite comme telle dans le fil (pas un message de l'utilisateur).
-    expect((conversations.prompt.mock.calls as unknown[][])[0]?.slice(2)).toEqual([
-      [],
-      { from: { kind: 'merge', id: 'c1', title: 'Essai' } }
-    ])
-    // Sans conflit en cours (résolu à la main) : ni marque ni consigne, la fusion reprend.
-    const quiet = setup()
-    await quiet.handlers['worktree:resolveWithAgent']('c1')
-    expect(quiet.conversations.prompt).not.toHaveBeenCalled()
-    expect(quiet.cycle.markAgentResolution).not.toHaveBeenCalled()
-    expect(quiet.cycle.mergeContinue).toHaveBeenCalled()
-  })
-
-  it('agent qui démarre (redémarrage de l’app) : pas un tour, « Fusionner » n’est ni grisé ni refusé (rc.2, Mac lent)', async () => {
+  it('agent qui démarre (redémarrage de l’app) : pas un tour, « Committer » n’est ni grisé ni refusé (rc.2, Mac lent)', async () => {
     const starting = setup()
     starting.conversations.state.mockImplementation(() => ({
       activeId: 'c1',
@@ -261,34 +184,8 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       ]
     }))
     expect((await starting.handlers['worktree:info']('c1'))?.turn).toBeUndefined()
-    await starting.handlers['worktree:merge']('c1')
-    expect(starting.cycle.merge).toHaveBeenCalled()
-  })
-
-  it('fusion, reprise ou « Laisser l’agent résoudre » pendant un tour de la conversation : refusés (fiche 289)', async () => {
-    const busy = setup({ merging: ['README.md'] })
-    busy.conversations.state.mockImplementation(() => ({
-      activeId: 'c1',
-      conversations: [
-        {
-          id: 'c1',
-          title: 'Essai',
-          workspace: '/autre',
-          branch: 'bobine/x',
-          status: 'busy',
-          startedFrom: { id: 'm', title: 'Mère' }
-        }
-      ]
-    }))
-    const why = t('worktreeCycle.error.turnRunning', { title: 'Essai' })
-    expect(() => busy.handlers['worktree:merge']('c1')).toThrow(why)
-    expect(() => busy.handlers['worktree:mergeContinue']('c1')).toThrow(why)
-    await expect(busy.handlers['worktree:resolveWithAgent']('c1')).rejects.toThrow(why)
-    expect(busy.cycle.merge).not.toHaveBeenCalled()
-    expect(busy.cycle.mergeContinue).not.toHaveBeenCalled()
-    expect(busy.conversations.prompt).not.toHaveBeenCalled()
-    // La vue Git le sait : « Fusionner » est grisé avec sa raison.
-    expect(await busy.handlers['worktree:info']('c1')).toMatchObject({ turn: true })
+    await starting.handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
+    expect(starting.cycle.commit).toHaveBeenCalled()
   })
 
   it('nettoyage : la conversation quitte le worktree, puis il est supprimé avec sa branche', async () => {
@@ -301,31 +198,8 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     // PR pas fusionnée : la branche distante reste.
   })
 
-  it('choisir un côté d’un conflit sans marqueurs (fiche 301) : vérifié, refusé pendant un tour', async () => {
-    const { handlers, cycle, target } = setup()
-    await handlers['worktree:pickSide']('c1', 'image.bin', 'base')
-    expect(cycle.pickSide).toHaveBeenCalledWith(target, 'image.bin', 'base', IDLE)
-    await expect(
-      handlers['worktree:pickSide']('c1', 'image.bin', 'theirs' as unknown as 'base')
-    ).rejects.toThrow('side')
-    await expect(handlers['worktree:pickSide']('c1', '', 'branch')).rejects.toThrow('file')
-    await expect(handlers['worktree:pickSide']('c2', 'image.bin', 'branch')).rejects.toThrow(
-      t('worktreeCycle.error.noWorktree')
-    )
-    expect(cycle.pickSide).toHaveBeenCalledTimes(1)
-    const busy = setup()
-    busy.conversations.state.mockReturnValue({
-      activeId: 'c1',
-      conversations: [{ id: 'c1', title: 'Essai', workspace: '/autre', status: 'busy' }]
-    } as never)
-    await expect(busy.handlers['worktree:pickSide']('c1', 'image.bin', 'base')).rejects.toThrow(
-      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
-    )
-    expect(busy.cycle.pickSide).not.toHaveBeenCalled()
-  })
-
   it('nettoyage refusé par le garde-fou (fiche 301) : rien n’est touché, ni la branche distante', async () => {
-    const refused = setup({ merged: true, unremovable: '2 commits seraient perdus' })
+    const refused = setup({ unremovable: '2 commits seraient perdus' })
     await expect(refused.handlers['worktree:cleanup']('c1')).rejects.toThrow('2 commits')
     expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
     // Le garde-fou est celui de `remove` : il refuse avant de rien supprimer.
@@ -361,7 +235,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   })
 
   it('nettoyage pendant un tour de la conversation (fiche 301) : refusé avant tout changement', async () => {
-    const env = setup({ merged: true })
+    const env = setup()
     env.conversations.state.mockReturnValue({
       activeId: 'c1',
       conversations: [
@@ -383,7 +257,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   })
 
   it('fiche 316 : après une PR fusionnée, « Nettoyer » ne touche jamais au distant', async () => {
-    const merged = setup({ merged: true })
+    const merged = setup()
     const done = await merged.handlers['worktree:cleanup']('c1')
     expect(merged.worktrees.remove).toHaveBeenCalled()
     expect(done).not.toHaveProperty('remote')
@@ -391,7 +265,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   })
 
   it('fiche 316 (revue P2) : l’agent a pris la branche d’un collègue, PR fusionnée : rien au distant', async () => {
-    const moved = setup({ merged: true, moved: true })
+    const moved = setup({ moved: true })
     const done = await moved.handlers['worktree:cleanup']('c1')
     expect(done).not.toHaveProperty('remote')
   })
@@ -409,18 +283,12 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       return ''
     }
     const calls = [
-      () => handlers['worktree:merge']('c1'),
-      () => handlers['worktree:mergeContinue']('c1'),
-      () => handlers['worktree:mergeAbort']('c1'),
-      () => handlers['worktree:pickSide']('c1', 'a.txt', 'branch'),
       () => handlers['worktree:commit']('c1', { message: 'm', files: ['a.txt'] }),
-      () => handlers['worktree:resolveWithAgent']('c1')
+      () => handlers['worktree:cleanup']('c1')
     ]
     for (const call of calls) expect(await refusal(call)).toContain('répond encore')
-    expect(env.cycle.merge).not.toHaveBeenCalled()
-    expect(env.cycle.mergeAbort).not.toHaveBeenCalled()
-    expect(env.cycle.pickSide).not.toHaveBeenCalled()
     expect(env.cycle.commit).not.toHaveBeenCalled()
+    expect(env.worktrees.remove).not.toHaveBeenCalled()
     // La vue le dit : boutons grisés pendant le tour de l'autre.
     expect(await handlers['worktree:info']('c1')).toMatchObject({ turn: true })
   })
@@ -452,22 +320,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     })
     expect(env.conversations.post).not.toHaveBeenCalledWith('c1', expect.anything())
     expect(appNotice).toHaveBeenCalledWith(message)
-  })
-
-  it('fiche 316 : « Abandonner » transmet la confirmation de l’utilisateur', async () => {
-    const env = setup()
-    await env.handlers['worktree:mergeAbort']('c1', { confirmed: true })
-    expect(env.cycle.mergeAbort).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'c1' }),
-      { confirmed: true },
-      IDLE
-    )
-    await env.handlers['worktree:mergeAbort']('c1')
-    expect(env.cycle.mergeAbort).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'c1' }),
-      { confirmed: false },
-      IDLE
-    )
   })
 
   it('revue finale C 2 (G1) : « Reprendre » un effacement interrompu, revérifié par Worktrees', async () => {
@@ -572,49 +424,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     })
   })
 
-  it('fusion : « Mettre de côté » transmis ; refus d’avance avec le titre de la mère (fiche 123)', async () => {
-    const { handlers, cycle } = setup()
-    await handlers['worktree:merge']('c1', { stash: true })
-    expect(cycle.merge).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      stash: true
-    })
-    await handlers['worktree:merge']('c1')
-    expect(cycle.merge).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      stash: false
-    })
-    cycle.merge.mockImplementationOnce(
-      async () =>
-        ({
-          status: 'main-dirty',
-          root: '/repo',
-          base: 'main',
-          files: [{ path: 'a', status: 'modified' }]
-        }) as never
-    )
-    expect(await handlers['worktree:merge']('c1')).toMatchObject({
-      status: 'main-dirty',
-      title: 'Mère'
-    })
-    await handlers['worktree:resolveWithAgent']('c1', { stash: true })
-    expect(cycle.mergeContinue).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      stash: true
-    })
-    // « Committer puis fusionner » (fiche 287) : un seul appel, commit vérifié.
-    expect(() =>
-      handlers['worktree:merge']('c1', { commit: { message: 'm', files: [''] } })
-    ).toThrow('files')
-    await handlers['worktree:merge']('c1', { stash: true, commit: { message: 'm', files: ['a'] } })
-    // E1 part avec le commit, revérifié dans la file du dépôt (seconde revue B, 3).
-    expect(cycle.commitMain).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'c1' }),
-      { message: 'm', files: ['a'] },
-      expect.any(Function)
-    )
-    expect(cycle.merge).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c1' }), {
-      stash: true
-    })
-  })
-
   it('« Committer » hors worktree : dans le dossier de la conversation (fiche 123)', async () => {
     const { handlers, cycle } = setup()
     expect(await handlers['changes:commit']('c2', { message: 'm', files: ['a'] })).toEqual({
@@ -660,104 +469,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(() => worktreeHandlers(undefined)['worktree:info']('c1')).toThrow(
       t('ipc.unavailable.worktree')
     )
-  })
-})
-
-describe('« Committer puis fusionner » depuis l’onglet Git (fiche 287)', () => {
-  it('un tour dans le dossier principal : refusé avant le commit, la raison dite', () => {
-    const { handlers, cycle } = setup({
-      others: [{ id: 'm', title: 'Mère', workspace: '/repo', status: 'busy' }]
-    })
-    expect(() =>
-      handlers['worktree:merge']('c1', { commit: { message: 'm', files: ['a'] } })
-    ).toThrow(t('worktreeCycle.error.turnRunning', { title: 'Mère' }))
-    expect(cycle.commitMain).not.toHaveBeenCalled()
-  })
-
-  it('la fille elle-même répond encore : refusé de même', () => {
-    const env = setup()
-    const own = env.conversations.state().conversations[0] as { status: string }
-    env.conversations.state.mockReturnValueOnce({
-      activeId: 'c1',
-      conversations: [{ ...own, status: 'busy' } as never]
-    })
-    expect(() =>
-      env.handlers['worktree:merge']('c1', { commit: { message: 'm', files: ['a'] } })
-    ).toThrow(t('worktreeCycle.error.turnRunning', { title: 'Essai' }))
-    expect(env.cycle.commitMain).not.toHaveBeenCalled()
-  })
-
-  it('une conversation dans un autre dossier ou dans un worktree ne bloque pas', async () => {
-    const { handlers, cycle } = setup({
-      others: [{ id: 'x', title: 'Ailleurs', workspace: '/ailleurs', status: 'busy' }]
-    })
-    await handlers['worktree:merge']('c1', { commit: { message: 'm', files: ['a'] } })
-    expect(cycle.commitMain).toHaveBeenCalledTimes(1)
-  })
-
-  it('base extraite ailleurs : refusé avant le commit', async () => {
-    const { handlers, cycle } = setup()
-    cycle.baseElsewhere.mockImplementationOnce(async () => '/repo/autre')
-    await expect(
-      handlers['worktree:merge']('c1', { commit: { message: 'm', files: ['a'] } })
-    ).rejects.toThrow('/repo/autre')
-    expect(cycle.commitMain).not.toHaveBeenCalled()
-  })
-})
-
-describe('fusion depuis l’onglet Git pendant un tour dans le dossier principal (fiche 300)', () => {
-  const mother = { id: 'm', title: 'Mère', workspace: '/repo', status: 'busy' }
-  const why = t('worktreeCycle.error.turnRunning', { title: 'Mère' })
-
-  it('« Fusionner » (avec ou sans « Mettre de côté ») et « Reprendre » : refusés, rien ne part', async () => {
-    const { handlers, cycle } = setup({ others: [mother] })
-    expect(() => handlers['worktree:merge']('c1', { stash: true })).toThrow(why)
-    expect(() => handlers['worktree:merge']('c1')).toThrow(why)
-    expect(() => handlers['worktree:mergeContinue']('c1', { stash: true })).toThrow(why)
-    expect(cycle.merge).not.toHaveBeenCalled()
-    expect(cycle.mergeContinue).not.toHaveBeenCalled()
-  })
-
-  it('« Laisser l’agent résoudre » sans conflit restant (la fusion reprendrait) : refusé', async () => {
-    const { handlers, cycle } = setup({ others: [mother], merging: [] })
-    await expect(handlers['worktree:resolveWithAgent']('c1', { stash: true })).rejects.toThrow(why)
-    expect(cycle.mergeContinue).not.toHaveBeenCalled()
-  })
-
-  it('ce qui ne touche pas au dossier principal passe : commit, consigne de conflit', async () => {
-    const { handlers, cycle, conversations } = setup({ others: [mother], merging: ['README.md'] })
-    await handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
-    await handlers['worktree:resolveWithAgent']('c1')
-    expect(cycle.commit).toHaveBeenCalledTimes(1)
-    expect(conversations.prompt).toHaveBeenCalledTimes(1)
-  })
-
-  it('la mère dont l’agent démarre (redémarrage de l’app) : la fusion part', async () => {
-    const env = setup({ others: [{ ...mother, status: 'starting' }] })
-    await env.handlers['worktree:merge']('c1', { stash: true })
-    expect(env.cycle.merge).toHaveBeenCalledTimes(1)
-  })
-
-  it('le tour fini, ou une conversation dans un autre dossier : la fusion part', async () => {
-    const env = setup({ others: [{ ...mother, workspace: '/ailleurs' }] })
-    await env.handlers['worktree:merge']('c1', { stash: true })
-    expect(env.cycle.merge).toHaveBeenCalledTimes(1)
-    const done = setup({ others: [{ ...mother, status: 'ready' }] })
-    await done.handlers['worktree:merge']('c1', { stash: true })
-    expect(done.cycle.merge).toHaveBeenCalledTimes(1)
-  })
-
-  it('« Abandonner la fusion » pendant un tour de la conversation du worktree : refusé', async () => {
-    const env = setup()
-    const own = env.conversations.state().conversations[0] as { status: string }
-    env.conversations.state.mockReturnValue({
-      activeId: 'c1',
-      conversations: [{ ...own, status: 'busy' } as never]
-    })
-    await expect(env.handlers['worktree:mergeAbort']('c1')).rejects.toThrow(
-      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
-    )
-    expect(env.cycle.mergeAbort).not.toHaveBeenCalled()
   })
 })
 

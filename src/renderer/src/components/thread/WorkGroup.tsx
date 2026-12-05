@@ -159,7 +159,6 @@ export function WorkGroup({
               key={row.key}
               item={row.proposal}
               held={launch.held && !row.proposal.prompt.child.role?.readOnly}
-              heldWhy={launch.heldWhy}
               {...(launch.anyway ? { uncommitted: 'anyway' as const } : {})}
               inFolder={launch.inFolder}
               {...(proposals ? { info: proposals } : {})}

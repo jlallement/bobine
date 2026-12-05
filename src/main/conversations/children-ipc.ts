@@ -11,18 +11,13 @@ import type { ChildConversations, ChildRequest } from './children'
 /** Canaux IPC des conversations filles, branchés par `ipc.ts` (fiche 097). */
 export function childHandlers(
   children:
-    | Pick<
-        ChildConversations,
-        'start' | 'capacity' | 'launchState' | 'folderState' | 'commitFolder'
-      >
-    | undefined
+    Pick<ChildConversations, 'start' | 'capacity' | 'launchState' | 'folderState'> | undefined
 ): Pick<
   IpcHandlers,
   | 'conversation:startChild'
   | 'conversation:childCapacity'
   | 'conversation:childLaunches'
   | 'conversation:childFolder'
-  | 'conversation:commitForChildren'
 > {
   const available = () => {
     if (!children) throw new Error(t('ipc.unavailable.children'))
@@ -40,20 +35,8 @@ export function childHandlers(
       return available().start(idOf(id), { ...parsed, card: parsed.card ?? randomUUID() })
     },
     'conversation:childCapacity': (id) => available().capacity(idOf(id)),
-    'conversation:childFolder': async (id) => (await available().folderState(idOf(id))) ?? null,
-    'conversation:commitForChildren': (id, request) =>
-      available().commitFolder(idOf(id), parseCommitRequest(request))
+    'conversation:childFolder': async (id) => (await available().folderState(idOf(id))) ?? null
   }
-}
-
-function parseCommitRequest(value: unknown): { message: string; files: string[] } {
-  if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { message, files } = value as Record<string, unknown>
-  if (typeof message !== 'string') throw new Error('Paramètre invalide : message')
-  if (!Array.isArray(files) || !files.every((f) => typeof f === 'string' && f)) {
-    throw new Error('Paramètre invalide : files')
-  }
-  return { message, files: files as string[] }
 }
 
 /* Les arguments IPC viennent du renderer : on ne fait confiance qu'à ce qu'on vérifie. */

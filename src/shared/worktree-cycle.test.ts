@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   commitSubject,
   commitType,
-  conflictPrompt,
-  hasConflictMarkers,
   mergeBlocker,
   filesSubject,
   honestSubject,
@@ -89,30 +87,12 @@ describe('message de commit proposé', () => {
   })
 })
 
-describe('conflits', () => {
-  it('consigne de résolution : fichiers listés, ne pas committer', () => {
-    const text = conflictPrompt('main', 'bobine/x', ['README.md', 'src/a.ts'])
-    expect(text).toContain('`main` into `bobine/x`')
-    expect(text).toContain('- README.md\n- src/a.ts')
-    expect(text).toContain('Do not commit')
-  })
-
-  it('marqueurs de conflit', () => {
-    expect(hasConflictMarkers('a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> main\n')).toBe(true)
-    expect(hasConflictMarkers('<<<<<<<\n')).toBe(true)
-    expect(hasConflictMarkers('résolu\n')).toBe(false)
-    // Une ligne de séparation Markdown de sept « = » n'en est pas un marqueur ; git non plus.
-    expect(hasConflictMarkers('titre\n=======\n')).toBe(true)
-  })
-})
-
 describe('ce qui bloque les boutons', () => {
-  it('fusion : à committer d’abord, rien à fusionner, ou reprise d’une fusion arrêtée', () => {
+  it('fusion demandée à l’agent : à committer d’abord, ou rien à fusionner', () => {
     expect(mergeBlocker({ dirty: 2, ahead: 1 })).toBe('dirty')
     expect(mergeBlocker({ dirty: 0, ahead: 0 })).toBe('nothing')
     expect(mergeBlocker({ dirty: 0, ahead: 1 })).toBeUndefined()
     // Revue finale C (F5) : une fusion arrêtée se reprend sous la barre, « Fusionner » attend.
-    expect(mergeBlocker({ merging: { files: ['a'] }, dirty: 1, ahead: 0 })).toBe('merging')
   })
 
   it('fiche 316 : sans branche de base, ou tête détachée, pas de fusion', () => {

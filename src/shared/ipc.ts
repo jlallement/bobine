@@ -49,15 +49,7 @@ import type { EditorInfo, EditorOpenOutcome } from './editors'
 import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
-import type {
-  CommitOutcome,
-  CommitRequest,
-  MergeOutcome,
-  ResolveOutcome,
-  ConflictSide,
-  WorktreeCleanup,
-  WorktreeCycleView
-} from './worktree-cycle'
+import type { CommitOutcome, WorktreeCleanup, WorktreeCycleView } from './worktree-cycle'
 import type { UserCommand } from './user-commands'
 import type { ExportFormat } from './export'
 import type { Preferences } from './preferences'
@@ -347,11 +339,6 @@ export interface IpcInvokeContract
    * `null` : pas de dossier.
    */
   'conversation:childFolder': { args: [id: string]; result: LaunchFolderState | null }
-  /** « Committer d'abord » avant de lancer des filles (fiche 240) : dans le dépôt du dossier de `id`. */
-  'conversation:commitForChildren': {
-    args: [id: string, request: { message: string; files: string[] }]
-    result: CommitOutcome
-  }
   /**
    * « Faire relire… » (fiche 177) : relecteur du travail de `id`, une fille dans son dossier ;
    * agent et modèle confirmés par l'utilisateur. La conversation affichée ne change pas.
@@ -590,21 +577,6 @@ export interface IpcInvokeContract
     args: [id: string, request: { message: string; files: string[] }]
     result: CommitOutcome
   }
-  /**
-   * Fusionne la branche dans la base (ADR-0022) : fait, rien à faire, conflits, à committer, ou
-   * dossier principal non commité (fiche 123) ; `stash` : « Mettre de côté » le temps de la fusion.
-   * `commit` : « Committer puis fusionner » (fiches 123, 287) — ces fichiers du dossier principal,
-   * commités seulement si rien ne refuse la fusion (tour en cours, autres fichiers…).
-   */
-  'worktree:merge': {
-    args: [id: string, options?: { stash?: boolean; commit?: CommitRequest }]
-    result: MergeOutcome
-  }
-  /** Reprend une fusion arrêtée sur des conflits, une fois les marqueurs retirés. */
-  'worktree:mergeContinue': {
-    args: [id: string, options?: { stash?: boolean }]
-    result: MergeOutcome
-  }
   /** « Committer » hors worktree (fiche 123) : les fichiers cochés, dans le dossier de `id`. */
   'changes:commit': {
     args: [id: string, request: { message: string; files: string[] }]
@@ -615,26 +587,6 @@ export interface IpcInvokeContract
    * de `id` (le commit y attend) ; `null` sinon, et pour une conversation en worktree.
    */
   'changes:folderTurn': { args: [id: string]; result: string | null }
-  /** Abandonne une fusion arrêtée sur des conflits. */
-  'worktree:mergeAbort': {
-    args: [id: string, options?: { confirmed?: boolean }]
-    /** Fiche 316 : `needsConfirm`, la résolution a commencé ; rien n'a été touché. */
-    result: { needsConfirm: true } | undefined
-  }
-  /**
-   * Conflit sans marqueurs (binaire, modifié d'un côté et supprimé de l'autre) : garde la version
-   * de la branche ou celle de la base, indexée (fiche 301).
-   */
-  'worktree:pickSide': { args: [id: string, file: string, side: ConflictSide]; result: undefined }
-  /**
-   * « Laisser l'agent résoudre » : envoie à la conversation les fichiers en conflit, attend la fin
-   * de son tour, puis commite la résolution dans la branche (fiche 289) : la base n'avance qu'au
-   * clic suivant. Sans conflit en cours (résolu à la main), reprend la fusion.
-   */
-  'worktree:resolveWithAgent': {
-    args: [id: string, options?: { stash?: boolean }]
-    result: ResolveOutcome
-  }
   /**
    * Après la fusion : archive la conversation, supprime le worktree et la branche locale ; jamais
    * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
@@ -942,7 +894,6 @@ export const IPC_CHANNELS = [
   'conversation:childLaunches',
   'conversation:childCapacity',
   'conversation:childFolder',
-  'conversation:commitForChildren',
   'conversation:startReview',
   'conversation:worktreeStatus',
   'conversation:open',
@@ -1004,11 +955,6 @@ export const IPC_CHANNELS = [
   'worktree:commit',
   'changes:commit',
   'changes:folderTurn',
-  'worktree:merge',
-  'worktree:mergeContinue',
-  'worktree:mergeAbort',
-  'worktree:pickSide',
-  'worktree:resolveWithAgent',
   'worktree:cleanup',
   'worktree:askMerge',
   'aside:ask',

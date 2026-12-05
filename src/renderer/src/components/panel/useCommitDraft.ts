@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AgentStatus } from '@shared/agent'
-import type { CommitDraftPlace, CommitDraftResult } from '@shared/commit-draft'
+import type { CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { keepDraft, keptDraftOf } from './git/view-memory'
 
@@ -78,7 +78,6 @@ const keyOf = (files: readonly CommitFile[]) => files.map((f) => `${f.status}:${
 export function useCommitDraft(
   conversationId: string,
   files: readonly CommitFile[],
-  place: CommitDraftPlace,
   memory?: string
 ) {
   const [state, setState] = useState<CommitDraftState | null>(() =>
@@ -107,7 +106,7 @@ export function useCommitDraft(
       ...(agentLabel ? { agentLabel } : {})
     })
     window.api.commit
-      .draft(conversationId, { files: [...chosen], place })
+      .draft(conversationId, { files: [...chosen] })
       .then((result) => {
         if (generation.current === mine) {
           setState({ status: 'done', result, files: keyOf(chosen), count: chosen.length })
@@ -129,7 +128,7 @@ export function useCommitDraft(
           count: chosen.length
         })
       })
-  }, [conversationId, place])
+  }, [conversationId])
 
   /**
    * Après un commit ou « Défaire » (chasse dev 1.4, F3) : la rédaction d'avant est oubliée, la

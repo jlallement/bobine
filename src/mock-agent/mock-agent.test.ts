@@ -213,30 +213,6 @@ describe('agent factice', () => {
     expect(diff && 'newText' in diff ? diff.newText : '').toContain('db.interne')
   })
 
-  it('conflits : la consigne de résolution réécrit README.md sans marqueurs (fiche 110)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mock-conflits-'))
-    writeFileSync(
-      join(dir, 'README.md'),
-      '<<<<<<< HEAD\nVersion 2\n=======\nVersion 3\n>>>>>>> main\n'
-    )
-    const turn = await withMockAgent({ scenario: 'conflits' }, async (ctx) => {
-      await initialize(ctx)
-      return ctx
-        .buildSession(dir)
-        .withSession((session) =>
-          playTurn(
-            session,
-            'Merging `main` into `bobine/x` left conflicts in these files:\n- README.md'
-          )
-        )
-    })
-    expect(agentText(turn.updates)).toContain('Conflit résolu')
-    expect(readFileSync(join(dir, 'README.md'), 'utf8')).not.toContain('<<<<<<<')
-    // Un autre message : le scénario « modifications » ordinaire.
-    const other = await runScenario({ scenario: 'conflits' }, 'Fais les modifications')
-    expect(agentText(other.updates)).toContain('deux fichiers modifiés')
-  })
-
   it('plan : le plan progresse jusqu’à tout terminé', async () => {
     const turn = await runScenario({ scenario: 'plan' })
     const plans = ofType(turn.updates, 'plan')

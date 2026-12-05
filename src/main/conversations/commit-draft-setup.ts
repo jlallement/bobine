@@ -3,10 +3,8 @@
  * (fiche 246) : ce que ces deux modules demandent au gestionnaire de conversations, aux réglages
  * et à la mémoire.
  */
-import type { CommitDraftPlace } from '@shared/commit-draft'
 import type { IpcEventContract } from '@shared/ipc'
 import { GitChangedNotifier } from '../changes/git-changed'
-import { nativeGitPath } from '../git/git-platform'
 import type { MemoryService } from '../memory/service'
 import type { SettingsStore } from '../settings-store'
 import type { Run } from '../simulator/run'
@@ -34,18 +32,8 @@ export function appCommitDrafts(deps: {
 }): { commitDrafts: CommitDrafts; gitChanged: GitChangedNotifier } {
   const { conversations, settings, memory, run } = deps
   const summary = (id: string) => conversations.state().conversations.find((c) => c.id === id)
-  const toplevel = async (cwd: string) => {
-    const top = await run('git', ['rev-parse', '--show-toplevel'], { cwd, timeoutMs: 10_000 })
-    if (top.code !== 0) throw new Error(top.stderr.trim() || 'not a git repository')
-    return nativeGitPath(top.stdout.toString('utf8').trim())
-  }
-  // Où valent les chemins des fichiers cochés : ceux de la vue Git (dossier de la conversation),
-  // ou ceux de « Committer d'abord » (racine du dépôt principal).
-  const cwdFor = async (id: string, place: CommitDraftPlace) => {
-    const workspace = conversations.workspaceOf(id)
-    if (place === 'conversation') return workspace
-    return conversations.worktreeOf(id)?.worktree.root ?? (await toplevel(workspace))
-  }
+  // Où valent les chemins des fichiers cochés : ceux de la vue Git, dossier de la conversation.
+  const cwdFor = async (id: string) => conversations.workspaceOf(id)
   const commitDrafts = new CommitDrafts({
     conversations: {
       asideHost: (id, emit) => conversations.asideHost(id, emit),

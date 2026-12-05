@@ -12,7 +12,7 @@ import type { CommitFile } from './worktree-cycle'
 export interface FolderDirty {
   /** Nombre de modifications (fichiers suivis modifiés, nouveaux, supprimés). */
   count: number
-  /** Les fichiers, relatifs à la racine du dépôt : « Committer d'abord » les prend tous. */
+  /** Les fichiers, relatifs à la racine du dépôt, montrés sous la ligne de lancement. */
   files: CommitFile[]
   /** Commit de départ, en abrégé. */
   commit: string

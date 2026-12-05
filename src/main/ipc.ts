@@ -314,7 +314,7 @@ export function createHandlers(
       /** Conversations filles (fiche 097). */
       children?: Pick<
         ChildConversations,
-        'start' | 'capacity' | 'launchState' | 'reviews' | 'folderState' | 'commitFolder'
+        'start' | 'capacity' | 'launchState' | 'reviews' | 'folderState'
       >
       /** Cycle complet d'un worktree (fiche 110). */
       worktree?: WorktreeCycleDeps

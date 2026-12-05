@@ -59,7 +59,6 @@ import { detachChild } from './family-delete'
 import type { LaunchFolder } from './launch-folder'
 import type { FolderDirty, LaunchFolderState, LeftBehind } from '@shared/launch-folder'
 import { IN_PLACE_LINE } from '@shared/launch-folder'
-import type { CommitOutcome } from '@shared/worktree-cycle'
 import {
   launchRole,
   type ChildRequest,
@@ -332,15 +331,6 @@ export class ChildConversations {
   async uncommitted(motherId: string): Promise<FolderDirty | undefined> {
     const state = await this.folderState(motherId)
     return state?.place === 'worktree' ? state.dirty : undefined
-  }
-
-  /** « Committer d'abord » avant un lancement (fiche 240) : dans le dépôt du dossier de la mère. */
-  commitFolder(
-    motherId: string,
-    request: { message: string; files: string[] }
-  ): Promise<CommitOutcome> {
-    if (!this.folder) throw new Error(t('ipc.unavailable.children'))
-    return this.folder.commit(this.summary(motherId).workspace, request, motherId)
   }
 
   /** Ce qu'une fille en worktree a laissé derrière elle en partant (fiche 240), pour la mère. */

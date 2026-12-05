@@ -2,7 +2,7 @@
  * Filles en worktree et non commité de la mère (fiche 240), contre l'agent factice et un vrai
  * dépôt git : rien ne part en worktree d'un dossier modifié sans choix ; « partir sans elles »
  * le rappelle dans la mère ; l'avis en lecture seule part dans le dossier de la mère et voit le non
- * commité ; « Committer d'abord » donne le travail à la fille. Aucun vrai modèle.
+ * commité ; un commit fait avant donne le travail à la fille. Aucun vrai modèle.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
@@ -198,15 +198,12 @@ describe('filles en worktree et non commité de la mère (fiche 240)', () => {
     expect(env.git('worktree', 'list').split('\n')).toHaveLength(1)
   })
 
-  it('« Committer d’abord » : commit dans le dossier de la mère, puis la fille l’a', async () => {
+  it('commit fait dans le dossier de la mère (vue Git, terminal), puis la fille l’a', async () => {
     const env = await environment()
-    const dirty = await env.children.uncommitted(env.mother)
-    const commit = await env.children.commitFolder(env.mother, {
-      message: 'docs: plan',
-      files: dirty?.files.map((f) => f.path) ?? []
-    })
-    expect(env.git('log', '-1', '--format=%s')).toBe('docs: plan')
-    expect(commit.short).toBe(env.git('rev-parse', '--short', 'HEAD'))
+    // Fiche 329 : plus de « Committer d’abord » ; l'utilisateur committe à sa façon avant.
+    env.git('add', '-A')
+    env.git('commit', '-q', '-m', 'docs: plan')
+    expect(await env.children.uncommitted(env.mother)).toBeUndefined()
     const result = await startRoleChildren(env.host, env.mother, {
       roles: ['front-architect'],
       text: 'Construisez la page'
@@ -217,13 +214,11 @@ describe('filles en worktree et non commité de la mère (fiche 240)', () => {
     expect(env.started()[0]?.leftBehind).toBeUndefined()
   })
 
-  it('fiche 244 : commit des cochés seulement ; la fille part sans le .env décoché, rappelé', async () => {
+  it('fiche 244 : un fichier laissé non commité ; la fille part sans le .env, rappelé', async () => {
     const env = await environment()
     writeFileSync(join(env.repo, '.env'), 'SECRET=1\n')
-    const commit = await env.children.commitFolder(env.mother, {
-      message: 'docs: plan',
-      files: ['plan.md']
-    })
+    env.git('add', '--', 'plan.md')
+    env.git('commit', '-q', '-m', 'docs: plan')
     expect(env.git('show', '--name-only', '--format=', 'HEAD')).toBe('plan.md')
     expect(env.git('status', '--porcelain')).toBe('?? .env')
     expect(await env.children.uncommitted(env.mother)).toMatchObject({
@@ -240,7 +235,10 @@ describe('filles en worktree et non commité de la mère (fiche 240)', () => {
     const child = env.childrenOf()[0]
     expect(existsSync(join(child?.workspace ?? '', 'plan.md'))).toBe(true)
     expect(existsSync(join(child?.workspace ?? '', '.env'))).toBe(false)
-    expect(env.started()[0]?.leftBehind).toEqual({ count: 1, commit: commit.short })
+    expect(env.started()[0]?.leftBehind).toEqual({
+      count: 1,
+      commit: env.git('rev-parse', '--short', 'HEAD')
+    })
   })
 
   it('un rôle en lecture seule part sans choix : il travaille dans le dossier de la mère', async () => {

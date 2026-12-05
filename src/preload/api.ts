@@ -28,7 +28,7 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
-import type { AsideAction, CommitRequest, OrphanRef } from '@shared/worktree-cycle'
+import type { AsideAction, OrphanRef } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
@@ -341,8 +341,6 @@ export function createApi(
         invoke('conversation:startChild', id, request),
       childCapacity: (id: string) => invoke('conversation:childCapacity', id),
       childFolder: (id: string) => invoke('conversation:childFolder', id),
-      commitForChildren: (id: string, request: IpcArgs<'conversation:commitForChildren'>[1]) =>
-        invoke('conversation:commitForChildren', id, request),
       startReview: (id: string, request: IpcArgs<'conversation:startReview'>[1]) =>
         invoke('conversation:startReview', id, request),
       childLaunches: () => invoke('conversation:childLaunches'),
@@ -524,28 +522,13 @@ export function createApi(
       onGitChanged: (listener: (change: IpcEventContract['changes:gitChanged']) => void) =>
         subscribe('changes:gitChanged', listener)
     },
-    /** Cycle complet d'un worktree (fiche 110) : commit, PR, fusion, nettoyage, orphelins. */
+    /** Worktree d'une conversation (fiche 110) : état, commit, nettoyage, orphelins ; fusion demandée à l'agent (329). */
     worktree: {
-      mainDirty: (id: string) => invoke('worktree:mainDirty', id),
-      commitCheckMain: (id: string, root: string, paths: string[]) =>
-        invoke('worktree:commitCheckMain', id, root, paths),
       info: (id: string) => invoke('worktree:info', id),
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
-      /** `commit` : « Committer puis fusionner », d'un seul geste côté main (fiche 287). */
-      merge: (id: string, options?: { stash?: boolean; commit?: CommitRequest }) =>
-        invoke('worktree:merge', id, ...(options ? [options] : [])),
-      mergeContinue: (id: string, options?: { stash?: boolean }) =>
-        invoke('worktree:mergeContinue', id, ...(options ? [options] : [])),
-      mergeAbort: (id: string, options?: { confirmed?: boolean }) =>
-        invoke('worktree:mergeAbort', id, ...(options ? [options] : [])),
-      resolveWithAgent: (id: string, options?: { stash?: boolean }) =>
-        invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
       cleanup: (id: string, options?: { seen?: string }) =>
         invoke('worktree:cleanup', id, ...(options ? [options] : [])),
-      /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
-      pickSide: (id: string, file: string, side: 'branch' | 'base') =>
-        invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
       aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),

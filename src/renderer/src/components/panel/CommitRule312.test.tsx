@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CommitCheck } from '@shared/commit-check'
-import type { MergeOutcome, WorktreeCycleView } from '@shared/worktree-cycle'
+import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import { WorktreeBar } from './WorktreeBar'
 
 /**
- * Fiche 316 : la règle de la 312 (conflit ou marqueurs, « Committer quand même ») sur les deux
- * autres commits de l'app : « Committer » de la barre du worktree, et « Committer d'abord ». Un
- * fichier non fusionné refuse ; des marqueurs demandent une confirmation explicite.
+ * Fiche 316 : la règle de la 312 (conflit ou marqueurs, « Committer quand même ») sur l'autre
+ * commit de l'app : « Committer » de la barre du worktree. Un fichier non fusionné refuse ; des
+ * marqueurs demandent une confirmation explicite.
  */
 
 const info: WorktreeCycleView = {
@@ -72,66 +72,5 @@ describe('« Committer » de la barre du worktree (règle de la 312)', () => {
     await screen.findByTestId('changes-commit-conflict')
     expect(screen.queryByTestId('changes-commit-anyway')).toBeNull()
     expect(commit).not.toHaveBeenCalled()
-  })
-})
-
-describe('« Committer d’abord » (règle de la 312)', () => {
-  function setup(result: CommitCheck) {
-    const outcomes: MergeOutcome[] = [
-      {
-        status: 'main-dirty',
-        root: '/repo',
-        base: 'main',
-        files: [{ path: 'notes.md', status: 'modified' }]
-      },
-      { status: 'merged', kind: 'merge', base: 'main' }
-    ]
-    const merge = vi.fn(async () => outcomes.shift() as MergeOutcome)
-    const commitCheckMain = vi.fn(async () => result)
-    Object.assign(window, {
-      api: { ...api, worktree: { ...api.worktree, merge, commitCheckMain } }
-    })
-    render(
-      <WorktreeBar
-        conversationId="c1"
-        info={{ ...info, dirty: 0 }}
-        selected={[]}
-        onChanged={() => {}}
-      />
-    )
-    return { merge, commitCheckMain }
-  }
-
-  async function commitFirst() {
-    fireEvent.click(screen.getByTestId('worktree-merge'))
-    await screen.findByTestId('main-dirty')
-    fireEvent.click(screen.getByTestId('main-dirty-commit'))
-    fireEvent.click(screen.getByTestId('main-dirty-commit-check-all'))
-    await ready('main-dirty-commit')
-    fireEvent.click(screen.getByTestId('main-dirty-commit-confirm'))
-  }
-
-  it('marqueurs : ni commit ni fusion sans « Committer quand même »', async () => {
-    const { merge, commitCheckMain } = setup({
-      unmerged: [],
-      markers: [{ path: 'notes.md', lines: [1] }]
-    })
-    await commitFirst()
-    await screen.findByTestId('changes-commit-markers')
-    expect(commitCheckMain).toHaveBeenCalledWith('c1', '/repo', ['notes.md'])
-    expect(merge).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByTestId('changes-commit-anyway'))
-    await waitFor(() => expect(merge).toHaveBeenCalledTimes(2))
-    expect(merge).toHaveBeenLastCalledWith('c1', {
-      commit: { message: expect.any(String), files: ['notes.md'] }
-    })
-  })
-
-  it('fichier non fusionné : refusé, la fusion ne part pas', async () => {
-    const { merge } = setup({ unmerged: ['notes.md'], markers: [] })
-    await commitFirst()
-    await screen.findByTestId('changes-commit-conflict')
-    expect(screen.queryByTestId('changes-commit-anyway')).toBeNull()
-    expect(merge).toHaveBeenCalledTimes(1)
   })
 })

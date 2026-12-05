@@ -3140,36 +3140,6 @@ export const scenarios: Record<string, Scenario> = {
       'Modifie de vrais fichiers du dossier (README.md, src/app.js) : récapitulatif des modifications',
     steps: MODIFICATIONS
   },
-  conflits: {
-    description:
-      'Fiche 110 : sur la consigne de résolution de conflits de l’app (« left conflicts »), réécrit README.md sans marqueurs, sans committer ; réveil d’une mère (fiche 264) : le dit, sans rien modifier ; sinon joue « modifications »',
-    steps: [
-      {
-        kind: 'when-prompt',
-        includes: 'left conflicts',
-        then: [
-          {
-            kind: 'text',
-            text: 'Je résous le conflit dans README.md en gardant les deux versions. '
-          },
-          {
-            kind: 'edit-file',
-            path: 'README.md',
-            content: '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
-          },
-          { kind: 'text', text: 'Conflit résolu, je ne committe pas.' }
-        ],
-        else: [
-          {
-            kind: 'when-prompt',
-            includes: 'have finished their turn',
-            then: [{ kind: 'text', text: 'Mes travaux ont fini : à vous de les fusionner.' }],
-            else: MODIFICATIONS
-          }
-        ]
-      }
-    ]
-  },
   'patch-opencode': {
     description:
       'Comme OpenCode 2.0.32 : outil « patch » (crée notes.md et src/calc.js, puis complète notes.md et modifie README.md s’il existe) ; au rejeu, diffs des fichiers modifiés absents, seul rawOutput.metadata.files[].patch reste (fiche 096)',

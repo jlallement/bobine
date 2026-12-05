@@ -92,14 +92,7 @@ export const CommitDock = forwardRef<
   // « Conversation » ou le panneau masqué ne les perd pas.
   // Sans agent connecté, aucune rédaction ne part, et « ✦ Rédiger » est grisé (fiche 327, inc. 3).
   const available = useAgentAvailable(conversationId)
-  const draft = useCommitMessage(
-    conversationId,
-    files,
-    'conversation',
-    DRAFT_DELAY_MS,
-    true,
-    available
-  )
+  const draft = useCommitMessage(conversationId, files, DRAFT_DELAY_MS, true, available)
   const fieldId = useId()
   const agent = agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
   const drafting = draft.state?.status === 'drafting'

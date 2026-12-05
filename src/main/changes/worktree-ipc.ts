@@ -1,42 +1,30 @@
 /**
  * Canaux IPC du cycle complet d'un worktree (fiche 110), branchés par `ipc.ts` (à son plafond de
- * lignes), comme `childHandlers`. Les arguments viennent du renderer : vérifiés ici. Fiche 123 :
- * « Committer d'abord » dans le dossier principal, et « Committer » hors worktree
- * (`changes:commit`), par le même code, dans le dossier de la conversation.
+ * lignes), comme `childHandlers`. Les arguments viennent du renderer : vérifiés ici. « Committer »
+ * hors worktree (`changes:commit`), par le même code, dans le dossier de la conversation. Fiche
+ * 329 : Bobine ne fusionne plus ; « Demander à l'agent de fusionner » (`worktree:askMerge`).
  */
 import { appNotice } from '../app-notices'
 import type { Message } from '@shared/i18n/message'
 import { t } from 'i18next'
 import { askMerge } from './ask-merge'
 import type { IpcEventContract, IpcHandlers } from '@shared/ipc'
-import {
-  conflictPrompt,
-  type MergeOutcome,
-  type OrphanWorktree,
-  type OrphanRef,
-  type ResolveOutcome
-} from '@shared/worktree-cycle'
+import { type OrphanWorktree, type OrphanRef } from '@shared/worktree-cycle'
 import type { ConversationManager } from '../conversations/manager'
 import { agentLog } from '../log'
 import type { ConversationTrash } from '../conversations/trash'
 import type { Run } from '../simulator/run'
 import type { WorktreeInfo, Worktrees } from './worktrees'
-import { commitThenMerge } from './commit-then-merge'
 import {
   knownRepos,
   oneRowPerWorktree,
   purgesIn,
   refuseSetAside,
   resumeAside,
-  asideNow,
-  commitCheckMain,
-  mainDirtyNow
+  asideNow
 } from './worktree-aside-ipc'
-import { commitCheck } from './commit-check'
-import type { CommitCheck } from '@shared/commit-check'
-import { inTurn, turnInFolder } from './folder-turn'
+import { inTurn } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
-import { ResolutionStarted } from './merge-guards'
 import { assertIdle, busyIn } from './folder-busy'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
@@ -58,22 +46,10 @@ export interface WorktreeCycleDeps {
     WorktreeCycle,
     | 'info'
     | 'commit'
-    | 'commitMain'
-    | 'mainDirty'
-    | 'baseElsewhere'
-    | 'branchState'
-    | 'shortHead'
     | 'commitIn'
     | 'top'
     | 'baseBranch'
     | 'inRepoQueue'
-    | 'merge'
-    | 'mergeContinue'
-    | 'markAgentResolution'
-    | 'markReviewed'
-    | 'concludeAgent'
-    | 'mergeAbort'
-    | 'pickSide'
     | 'orphans'
     | 'removeOrphan'
   >
@@ -90,8 +66,6 @@ export interface WorktreeCycleDeps {
     | 'restoreAside'
     | 'setAside'
   >
-  /** Règle de la fiche 312 (conflit, marqueurs) dans un dossier ; absent : rien à signaler. */
-  checkCommit?: (root: string, paths: readonly string[]) => Promise<CommitCheck>
   /** « Ouvrir le dossier » (Finder) ; absent : celui de l’app (`file-openers.ts`). */
   reveal?: (path: string) => void
   /** Dossiers récents (Réglages) : des dépôts où chercher des orphelins. */
@@ -141,7 +115,6 @@ export function worktreeCycleDeps(
   )
   return {
     cycle,
-    checkCommit: (root, paths) => commitCheck(run, 'git', root, paths),
     conversations,
     worktrees,
     recentWorkspaces: () => settings.current.recentWorkspaces,
@@ -218,10 +191,7 @@ export function worktreeHandlers(
       })
       .map((c) => c.title)
   }
-  /**
-   * Fiche 289 (testeur, T10, I2) : pas de fusion pendant un tour de la conversation du worktree ;
-   * sinon une demi-résolution partirait, le reste du tour restant non commité.
-   */
+  /** Pas de commit ni de nettoyage pendant un tour de la conversation du worktree (fiche 289). */
   const assertOwnIdle = (found: CycleTarget) => {
     const busy = ownTurn(found)
     if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
@@ -236,23 +206,6 @@ export function worktreeHandlers(
     if (!now) return
     assertOwnIdle(now)
     assertIdle(conversations.state().conversations, now.worktree.path, id)
-  }
-  /** Fiche 289 : une résolution de l'agent arrêtée « à relire » passe au stade relu. */
-  const recorded = async (
-    found: CycleTarget,
-    merge: () => Promise<MergeOutcome>
-  ): Promise<MergeOutcome> => {
-    const outcome = await merge()
-    if (outcome.status === 'resolved') await available().cycle.markReviewed(found)
-    return withTitle(found.id, outcome)
-  }
-  /** Fusion refusée d'avance : le titre de la mère, d'où proposer le message de commit. */
-  const withTitle = (id: string, outcome: MergeOutcome): MergeOutcome => {
-    if (outcome.status !== 'main-dirty') return outcome
-    const summary = available()
-      .conversations.state()
-      .conversations.find((c) => c.id === id)
-    return summary?.startedFrom ? { ...outcome, title: summary.startedFrom.title } : outcome
   }
   /** Worktrees en cours de nettoyage (revue B v4 N3). */
   const cleaning = new Set<string>()
@@ -303,12 +256,11 @@ export function worktreeHandlers(
     'worktree:info': (id) => {
       const found = available().conversations.worktreeOf(str(id, 'id'))
       if (!found) return Promise.resolve(null)
-      // Fiche 289 : une résolution de l'agent à relire, dite chez la mère, revient dans la vue Git.
       return available()
         .cycle.info(found)
         .then((view) => {
           const busy = ownTurn(found)
-          // Revue C F4 : nommer l'autre conversation dont le tour retient la fusion.
+          // Revue C F4 : nommer l'autre conversation dont le tour retient le commit.
           const turn = busy
             ? { turn: true as const, ...(busy.id !== found.id ? { turnBy: busy.title } : {}) }
             : {}
@@ -322,88 +274,13 @@ export function worktreeHandlers(
       const found = target(id)
       const commit = parseCommit(request)
       const { cycle, conversations } = available()
-      // Fiche 312 (revue B, 2) : dans la file du dépôt, après une poussée ou une fusion en cours ;
-      // E1 vérifié là, au moment même. Fiche 316 : aussi les tours de qui partage ce worktree.
+      // Fiche 312 (revue B, 2) : dans la file du dépôt ; E1 vérifié là, au moment même. Fiche 316 :
+      // aussi les tours de qui partage ce worktree.
       return cycle.inRepoQueue(found.worktree.path, async () => {
         assertIdle(conversations.state().conversations, found.worktree.path, found.id)
         assertOwnIdle(target(id))
         return cycle.commit(found, commit)
       })
-    },
-    'worktree:commitCheckMain': (id, root, paths) =>
-      commitCheckMain(available(), str(id, 'id'), str(root, 'root'), paths),
-    'worktree:mainDirty': (id) => mainDirtyNow(available(), str(id, 'id')),
-    'worktree:merge': (id, options) => {
-      const found = target(id)
-      assertOwnIdle(found)
-      assertFolderIdle(available(), found)
-      const stash = { stash: wantsStash(options) }
-      const commit = commitOf(options)
-      if (!commit) return recorded(found, () => available().cycle.merge(found, stash))
-      assertNoTurn(available(), found)
-      const { conversations } = available()
-      const idle = () => assertIdle(conversations.state().conversations, found.worktree.root)
-      return recorded(found, () => commitThenMerge(available().cycle, found, commit, stash, idle))
-    },
-    'worktree:mergeContinue': (id, options) => {
-      const found = target(id)
-      assertOwnIdle(found)
-      assertFolderIdle(available(), found)
-      return recorded(found, () =>
-        available().cycle.mergeContinue(found, { stash: wantsStash(options) })
-      )
-    },
-    'worktree:mergeAbort': async (id, options) => {
-      const found = target(id)
-      // Fiche 300 : `git merge --abort` réécrit le dossier du worktree, où l'agent écrirait encore.
-      assertOwnIdle(found)
-      // Fiche 316 : une résolution commencée ne se perd que sur confirmation ; sans elle, rien
-      // n'est touché et l'interface la demande.
-      const done = await available()
-        .cycle.mergeAbort(found, { confirmed: isConfirmed(options) }, idleNow(found.id))
-        .then(
-          () => undefined,
-          (error: unknown) => {
-            if (error instanceof ResolutionStarted) return { needsConfirm: true as const }
-            throw error
-          }
-        )
-      return done
-    },
-    'worktree:pickSide': async (id, file, side) => {
-      const found = target(id)
-      // Comme « Abandonner » : réécrit un fichier du worktree, où l'agent écrirait encore.
-      assertOwnIdle(found)
-      if (side !== 'branch' && side !== 'base') throw new Error('Paramètre invalide : side')
-      await available().cycle.pickSide(found, str(file, 'file'), side, idleNow(found.id))
-      return undefined
-    },
-    'worktree:resolveWithAgent': async (id, options): Promise<ResolveOutcome> => {
-      const { cycle, conversations } = available()
-      const found = target(id)
-      // Point 7 du testeur : un tour en cours mettrait la consigne en file, sans l'attendre.
-      assertOwnIdle(found)
-      const info = await cycle.info(found)
-      const files = info.merging?.files ?? []
-      // Sans conflit en cours (résolu à la main) : la fusion reprend sur ce clic, comme avant.
-      if (files.length === 0) {
-        assertFolderIdle(available(), found)
-        return recorded(found, () => cycle.mergeContinue(found, { stash: wantsStash(options) }))
-      }
-      // Fiche 289 : le fait est enregistré avant que la consigne parte. Le tour est attendu
-      // (`prompt` rend la main à sa fin) ; puis la conclusion s'arrête dans la branche, à relire.
-      await cycle.markAgentResolution(found, files)
-      // Fiche 301 : une consigne de Bobine, dite comme telle dans le fil (pas un message de
-      // l'utilisateur), comme celle d'une fusion lancée depuis la carte des travaux.
-      await conversations.prompt(
-        found.id,
-        conflictPrompt(info.baseBranch, info.branch, files),
-        [],
-        {
-          from: { kind: 'merge', id: found.id, title: found.title }
-        }
-      )
-      return recorded(found, () => cycle.concludeAgent(found))
     },
     'worktree:askMerge': async (ids) => {
       if (!Array.isArray(ids) || ids.length === 0) throw new Error('Paramètre invalide : ids')
@@ -443,26 +320,6 @@ export function worktreeHandlers(
 }
 
 /**
- * « Committer puis fusionner » (fiche 287) : refusé avant tout commit tant qu'un tour tourne
- * dans la conversation elle-même (son worktree bouge) ou dans le dossier principal du dépôt.
- */
-function assertNoTurn(deps: WorktreeCycleDeps, found: CycleTarget): void {
-  const { conversations } = deps.conversations.state()
-  const own = conversations.find((c) => c.id === found.id)
-  const busy = own && inTurn(own) ? own : turnInFolder(conversations, found.worktree.root)
-  if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
-}
-/**
- * Fiche 300 : la fusion fait avancer la base dans le dossier principal, et « Mettre de côté » y
- * range les modifications (`git stash -u`) ; refusée tant qu'un tour y écrit (la mère, une fille
- * en lecture seule…), avec ou sans commit d'abord.
- */
-function assertFolderIdle(deps: WorktreeCycleDeps, found: CycleTarget): void {
-  const { conversations } = deps.conversations.state()
-  const busy = turnInFolder(conversations, found.worktree.root)
-  if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
-}
-/**
  * Conversation hors worktree (fiches 123, 312) : « Committer », dans la file du dépôt ; un tour
  * dans le dossier, vérifié au moment même, le refuse.
  */
@@ -499,23 +356,6 @@ function folderHandlers(
   }
 }
 
-/** L'utilisateur a confirmé (« Abandonner la fusion » malgré une résolution commencée). */
-const isConfirmed = (options: unknown): boolean =>
-  typeof options === 'object' &&
-  options !== null &&
-  (options as { confirmed?: unknown }).confirmed === true
-
-/** « Committer puis fusionner » (fiche 287) : le commit demandé avec la fusion, vérifié. */
-const commitOf = (options: unknown): { message: string; files: string[] } | undefined => {
-  if (typeof options !== 'object' || options === null) return undefined
-  const { commit } = options as { commit?: unknown }
-  return commit === undefined ? undefined : parseCommit(commit)
-}
-
-/**
- * Commits dont l'utilisateur a accepté la perte en confirmant « Nettoyer » (fiche 301) : un entier
- * positif ; tout le reste vaut 0 (le garde-fou refuse alors s'il y en a).
- */
 /**
  * L'empreinte de ce que l'utilisateur a vu et confirmé (fiche 316, revue B, P1-1) : remesurée au
  * moment de supprimer ; différente, refusé. Tout le reste : absente.
@@ -525,10 +365,6 @@ const seenOf = (options: unknown): { seen?: string } => {
   const { seen } = options as Record<string, unknown>
   return typeof seen === 'string' && /^[0-9a-f]{8,64}$/.test(seen) ? { seen } : {}
 }
-
-/** « Mettre de côté » demandé (fiche 123) ; tout le reste vaut non. */
-const wantsStash = (options: unknown): boolean =>
-  typeof options === 'object' && options !== null && (options as { stash?: unknown }).stash === true
 
 function parseCommit(value: unknown): { message: string; files: string[] } {
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')

@@ -257,9 +257,6 @@
   margin-right: 8px;
   color: var(--muted);
 }
-.work-changes-dirty {
-  color: var(--warn);
-}
 .work-changes-branch {
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);

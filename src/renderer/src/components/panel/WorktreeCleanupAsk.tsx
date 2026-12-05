@@ -135,8 +135,8 @@ export function WorktreeCleanupAsk({
 /** Le tour qui retient : celui de cette conversation, ou d'une autre du worktree (revue C, F4). */
 export function turnReason(info: WorktreeCycleView, t: TFunction): string {
   return info.turnBy
-    ? t('worktreeCycle.merge.turnOther', { title: info.turnBy })
-    : t('worktreeCycle.merge.turn')
+    ? t('askMerge.blocked.turnOther', { title: info.turnBy })
+    : t('askMerge.blocked.turn')
 }
 
 /**

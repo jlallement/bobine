@@ -413,8 +413,7 @@ describe('conversations filles (fiche 097)', () => {
       folderState: (id) =>
         Promise.resolve(
           id === 'm' ? { place: 'here' as const, reason: 'noCommit' as const } : undefined
-        ),
-      commitFolder: () => Promise.reject(new Error('non'))
+        )
     })
     await expect(handlers['conversation:childFolder']('m')).resolves.toEqual({
       place: 'here',

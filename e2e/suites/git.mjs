@@ -104,7 +104,7 @@ export async function gitSuite(scheme) {
               `[...document.querySelectorAll('[data-testid=git-section]')].map((s) => s.dataset.key).join()`
             )) === 'state:modified,state:new' &&
             !(await ui.ev(
-              `!!${ui.$('worktree-merge')} || !!${ui.$('changes-push')} || !!${ui.$('changes-publish')}`
+              `!!${ui.$('ask-merge')} || !!${ui.$('changes-push')} || !!${ui.$('changes-publish')}`
             )),
           'vue Git hors worktree : rien de coché, sections par état, sans fusion ni poussée'
         )

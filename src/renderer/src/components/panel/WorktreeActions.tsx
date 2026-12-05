@@ -1,9 +1,9 @@
 /**
- * La rangée d'actions de la barre du worktree (fiches 110, 176, 316), sortie de `WorktreeBar.tsx` :
- * Committer, Fusionner, Nettoyer ou Archiver. Pendant une
- * question (Nettoyer, Abandonner la fusion), la barre la remplace par la question (revue C v3 D3).
+ * La rangée d'actions de la barre du worktree (fiches 110, 176, 316, 329), sortie de
+ * `WorktreeBar.tsx` : Committer, « Demander à l'agent de fusionner », « Ouvrir le terminal »,
+ * Nettoyer ou Archiver. Pendant la question « Nettoyer », la barre la remplace (revue C v3 D3).
  */
-import { GitMerge } from 'lucide-react'
+import { GitMerge, SquareTerminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import { ReasonButton } from '../common/ReasonButton'
@@ -13,8 +13,8 @@ export function WorktreeActions({
   info,
   selectedCount,
   busy,
-  merging,
-  merge,
+  ask,
+  onTerminal,
   cleanup,
   onCommit
 }: {
@@ -22,8 +22,9 @@ export function WorktreeActions({
   selectedCount: number
   /** Une action est en cours (`busy` de la barre) : laquelle. */
   busy: string | null
-  merging: boolean
-  merge: { reason: string | undefined; label: string; onClick: () => void; onOffer: () => void }
+  /** « Demander à l'agent de fusionner » (fiche 329) ; `sent` : la consigne est partie. */
+  ask: { reason: string | undefined; sent: boolean; onClick: () => void; onOffer: () => void }
+  onTerminal: () => void
   cleanup: { show: boolean; onAsk: () => void }
   onCommit: () => void
 }) {
@@ -33,7 +34,7 @@ export function WorktreeActions({
       {/* Recette 1.4 finale : grisé faute de fichier coché, il dit pourquoi, comme partout. */}
       <button
         className="btn small"
-        disabled={selectedCount === 0 || busy !== null || merging}
+        disabled={selectedCount === 0 || busy !== null}
         {...(selectedCount === 0
           ? {
               title: t('worktreeCycle.choose.none'),
@@ -50,17 +51,23 @@ export function WorktreeActions({
       {/* Grisé : la raison au survol et au clavier, pas seulement un `title` (fiche 287). */}
       <ReasonButton
         className="btn small"
-        reason={merge.reason}
-        disabled={busy !== null}
-        onClick={merge.onClick}
+        reason={ask.reason}
+        tip={t('askMerge.label')}
+        disabled={busy !== null || ask.sent}
+        onClick={ask.onClick}
         // Gros changement pas encore relu : l'astuce « Faire relire » (fiche 191).
-        onMouseEnter={merge.onOffer}
-        onFocus={merge.onOffer}
-        data-testid="worktree-merge"
+        onMouseEnter={ask.onOffer}
+        onFocus={ask.onOffer}
+        data-testid="ask-merge"
+        data-state={busy === 'ask' ? 'sending' : ask.sent ? 'sent' : 'idle'}
       >
-        <GitMerge size={13} />
-        {busy === 'merge' ? t('worktreeCycle.merge.working') : merge.label}
+        <GitMerge size={13} aria-hidden />
+        {t(ask.sent ? 'askMerge.sent' : 'askMerge.action')}
       </ReasonButton>
+      <button className="btn small" onClick={onTerminal} data-testid="worktree-terminal">
+        <SquareTerminal size={13} aria-hidden />
+        {t('changes.git.openTerminal')}
+      </button>
       {/* Fiche 316 : parti d'une HEAD détachée, « Nettoyer » range aussi la conversation. */}
       {cleanup.show && <CleanupButton info={info} busy={busy !== null} onAsk={cleanup.onAsk} />}
     </div>

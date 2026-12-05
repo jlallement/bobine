@@ -49,13 +49,15 @@ describe('withGitChanged', () => {
   it('après un commit ou une fusion de Bobine, réussis ou non, la conversation est signalée', async () => {
     const notify = vi.fn()
     const handlers = {
-      'worktree:merge': vi.fn(async () => {
+      'worktree:commit': vi.fn(async () => {
         throw new Error('conflit')
       }),
       'changes:git': vi.fn(async () => null)
     } as unknown as IpcHandlers
     const wrapped = withGitChanged(handlers, notify)
-    await expect(wrapped['worktree:merge']('fille')).rejects.toThrow('conflit')
+    await expect(
+      wrapped['worktree:commit']('fille', { message: 'm', files: ['a'] })
+    ).rejects.toThrow('conflit')
     expect(notify).toHaveBeenLastCalledWith('fille')
     // Une lecture ne change rien : pas d'évènement.
     notify.mockClear()
@@ -63,13 +65,11 @@ describe('withGitChanged', () => {
     expect(notify).not.toHaveBeenCalled()
   })
 
-  it('couvre les commits, fusions, « Défaire », nettoyage et « Rétablir »', () => {
+  it('couvre les commits, le nettoyage et « Rétablir »', () => {
     expect(REPO_CHANGING_CHANNELS).toEqual(
       expect.arrayContaining([
         'changes:commit',
         'worktree:commit',
-        'conversation:commitForChildren',
-        'worktree:merge',
         'worktree:cleanup',
         'changes:revert'
       ])

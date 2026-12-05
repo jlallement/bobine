@@ -1,6 +1,6 @@
 /**
- * Cycle complet d'un worktree (fiche 110, ADR-0022) : ce que le renderer montre et demande, et les
- * textes proposés (message de commit, PR, consigne de résolution) calculés sans l'agent.
+ * Cycle d'un worktree (fiche 110) : ce que le renderer montre et demande, et le message de commit
+ * proposé, calculé sans l'agent. Fiche 329 (ADR-0085) : Bobine ne fusionne plus.
  */
 import type { ConversationsState } from './agent'
 
@@ -48,26 +48,16 @@ export interface WorktreeCycleView {
   behind: number
   /** Sujets des commits de la branche que la base n'a pas (les plus récents d'abord). */
   commits: string[]
-  /**
-   * Commits de la branche pas encore poussés sur sa branche suivie (fiche 176 : « Pousser vers la
-   * PR ») ; absent si la branche n'est suivie nulle part.
-   */
-  unpushed?: number
-  /** La base contient tout le travail de la branche (après « Fusionner », ou une PR fusionnée). */
+  /** La base contient tout le travail de la branche (fusionnée par l'agent ou à la main). */
   merged: boolean
   /**
-   * Fusion en cours, arrêtée sur des conflits ; `undecided` (fiche 301) : conflits sans marqueurs
-   * (binaire, modifié/supprimé) dont l'utilisateur choisit le côté.
-   */
-  merging?: { files: string[]; undecided?: string[] }
-  /**
    * Fiche 301 : la branche de base n'existe plus (renommée, supprimée) ; ni « fusionnée », ni
-   * fusion possible.
+   * fusion à demander.
    */
   baseMissing?: true
   /**
-   * Fiche 316 : parti d'une HEAD détachée (`baseBranch` vide) ; ni fusion ni PR, compté depuis le
-   * commit de départ.
+   * Fiche 316 : parti d'une HEAD détachée (`baseBranch` vide) ; pas de fusion à demander, compté
+   * depuis le commit de départ.
    */
   detachedStart?: true
   /**
@@ -75,7 +65,7 @@ export interface WorktreeCycleView {
    * celle vraiment extraite, `from` celle que Bobine a créée (et que « Nettoyer » supprime).
    */
   moved?: { from: string; gone?: true }
-  /** Fiche 316 : la tête du worktree n'est sur aucune branche ; ni fusion ni PR. */
+  /** Fiche 316 : la tête du worktree n'est sur aucune branche ; pas de fusion à demander. */
   headDetached?: true
   /** Commits faits sur cette tête détachée, sur aucune branche (revue C, H3). */
   detachedCommits?: number
@@ -100,13 +90,7 @@ export interface WorktreeCycleView {
   lossDetail?: LossDetail
   /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
   lost?: number
-  /**
-   * Fiche 289 : conflit résolu par l'agent (« Laisser l'agent résoudre », ou la fusion d'une carte),
-   * commité dans la branche, à relire avant de fusionner ; lu dans le fil de la mère, d'où il survit
-   * au redémarrage (conversation fille seulement).
-   */
-  review?: { files: string[] }
-  /** Fiche 289 : son agent travaille (tour en cours) ; la fusion attend la fin de son tour. */
+  /** Fiche 289 : son agent travaille (tour en cours) ; commit et fusion attendent la fin du tour. */
   turn?: true
 }
 
@@ -119,92 +103,6 @@ export interface CommitOutcome {
    */
   extra?: string[]
 }
-
-/** Un commit demandé : le message et les fichiers cochés (relatifs au dossier où committer). */
-export interface CommitRequest {
-  message: string
-  files: string[]
-}
-
-export type MergeOutcome =
-  | { status: 'merged'; kind: 'fast-forward' | 'merge'; base: string; stash?: StashOutcome }
-  /** Rien à fusionner : la base a déjà tout. */
-  | { status: 'nothing'; base: string }
-  | {
-      status: 'conflicts'
-      files: string[]
-      /**
-       * Fiche 301 : parmi `files`, les conflits sans marqueurs (binaire, modifié d'un côté et
-       * supprimé de l'autre) encore indécis : l'utilisateur choisit le côté à garder.
-       */
-      undecided?: string[]
-      stash?: StashOutcome
-    }
-  /**
-   * Fiche 289 : le conflit avait été confié à l'agent ; sa résolution est commitée dans la branche,
-   * rien n'est entré dans la base : à relire avant de fusionner.
-   */
-  | { status: 'resolved'; files: string[]; base: string }
-  /** Modifications non commitées dans le worktree : committer d'abord. */
-  | { status: 'dirty'; count: number }
-  /**
-   * Modifications non commitées dans le dossier principal, où la base est extraite (fiche 123) :
-   * la fusion n'est pas partie ; à committer d'abord ou à mettre de côté.
-   */
-  | ({ status: 'main-dirty' } & MainDirty)
-
-/**
- * Conclusion, dans la branche seulement, d'une fusion dont le conflit a été confié à l'agent
- * (fiche 289, `merge-conclude.ts`) : la base n'a jamais bougé.
- */
-export type ConcludeOutcome =
-  /** Résolution commitée dans la branche (ou par l'agent) ; les fichiers qu'elle touche. */
-  | { status: 'resolved'; files: string[] }
-  /** Il reste des marqueurs dans ces fichiers (en conflit, indexés ou commités). */
-  | { status: 'conflicts'; files: string[]; undecided?: string[] }
-  /** Plus de fusion en cours, et la base n'est pas dans la branche : fusion abandonnée. */
-  | { status: 'not-merging' }
-  /** La tête d'avant le tour n'est plus dans la branche : l'agent a défait son travail. */
-  | { status: 'undone'; head: string }
-  /** La branche est entrée dans la base pendant le tour, hors de cette fusion. */
-  | { status: 'entered-base' }
-
-/** Issue d'une fusion, ou de « Laisser l'agent résoudre » (même forme depuis la fiche 289). */
-export type ResolveOutcome = MergeOutcome
-
-/** Dossier principal non commité, où la base est extraite : ce que la carte « fusion refusée » dit. */
-export interface MainDirty {
-  /** Dossier principal du dépôt. */
-  root: string
-  /** Branche de base, extraite là. */
-  base: string
-  /** Fichiers modifiés ou nouveaux, relatifs au dossier principal. */
-  files: CommitFile[]
-  /**
-   * Fiche 316 (G2 de la revue A) : fichiers non suivis que la fusion n'écrit pas ; « Mettre de
-   * côté » les laisse en place, et « Committer d'abord » ne demande pas de les cocher.
-   */
-  untouched?: string[]
-  /** Titre d'où proposer le message de « Committer d'abord » (la mère) ; neutre sans. */
-  title?: string
-}
-
-/**
- * Modifications du dossier principal mises de côté le temps d'une fusion (`git stash -u`), puis
- * remises : revenues, ou restées dans `git stash` (`ref` : hash court de l'entrée).
- */
-export type StashOutcome =
-  | { restored: true; count: number }
-  | {
-      restored: false
-      count: number
-      ref: string
-      conflicts: string[]
-      /** La commande qui les reprend (`git stash apply <hash>`), à copier (chasse 1.4 dev, F2). */
-      command?: string
-      /** Le dossier n'a pas pu revenir exactement à son état d'après la fusion : à vérifier. */
-      dirty?: true
-    }
 
 /** Worktree de Bobine sans conversation (supprimée sans cocher « Supprimer aussi le worktree »). */
 export interface OrphanWorktree {
@@ -423,26 +321,6 @@ function fileNote(file: CommitFile): string {
   }
 }
 
-/**
- * Consigne envoyée à l'agent pour résoudre les conflits (ADR-0014 : ce qui va à l'agent n'est pas
- * traduit). Il ne committe pas : l'app termine la fusion quand les marqueurs ont disparu.
- */
-export function conflictPrompt(base: string, branch: string, files: readonly string[]): string {
-  return [
-    `Merging the base branch \`${base}\` into \`${branch}\` left conflicts in these files:`,
-    ...files.map((f) => `- ${f}`),
-    '',
-    'Resolve each conflict: keep the right content from both sides and remove every',
-    '`<<<<<<<`, `=======` and `>>>>>>>` marker. Do not commit and do not run `git merge`:',
-    'the app finishes the merge once the markers are gone.'
-  ].join('\n')
-}
-
-/** Le texte contient encore un marqueur de conflit git en début de ligne. */
-export function hasConflictMarkers(text: string): boolean {
-  return /^(<{7}|={7}|>{7}|\|{7})( |$)/m.test(text)
-}
-
 /** Hash court (7 caractères) d'un commit. */
 export const shortHash = (hash: string): string => hash.slice(0, 7)
 
@@ -464,28 +342,21 @@ export interface WorktreeStart {
   dirty?: number
 }
 
-/** Pourquoi « Fusionner » n'est pas possible : à committer d'abord, ou rien à fusionner. */
+/**
+ * Pourquoi « Demander à l'agent de fusionner » n'est pas proposé (fiche 329) : un tour en cours,
+ * pas de branche ou de base, à committer d'abord, ou rien à fusionner.
+ */
 export function mergeBlocker(
   info: Pick<
     WorktreeCycleView,
-    'merging' | 'dirty' | 'ahead' | 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached'
+    'dirty' | 'ahead' | 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached'
   >
-):
-  | 'turn'
-  | 'dirty'
-  | 'nothing'
-  | 'baseMissing'
-  | 'detachedStart'
-  | 'headDetached'
-  | 'merging'
-  | undefined {
+): 'turn' | 'dirty' | 'nothing' | 'baseMissing' | 'detachedStart' | 'headDetached' | undefined {
   if (info.turn) return 'turn'
   // Fiche 316 : pas de branche où fusionner (départ détaché), ou tête du worktree détachée.
   if (info.detachedStart) return 'detachedStart'
   if (info.headDetached) return 'headDetached'
   if (info.baseMissing) return 'baseMissing'
-  // Revue finale C (F5) : la fusion arrêtée se reprend par « Réessayer », sous la barre.
-  if (info.merging) return 'merging'
   if (info.dirty > 0) return 'dirty'
   return info.ahead === 0 ? 'nothing' : undefined
 }
@@ -498,9 +369,6 @@ export function mergeBlocker(
 export interface WorktreeCleanup {
   state: ConversationsState
 }
-
-/** Côté gardé d'un conflit sans marqueurs : la branche (le travail) ou la base (fiche 301). */
-export type ConflictSide = 'branch' | 'base'
 
 /** Préfixe d'un worktree mis de côté pour être effacé (fiche 316, revue finale C, F1). */
 export const PURGE_PREFIX = '.bobine-purge-'

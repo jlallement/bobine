@@ -1115,16 +1115,14 @@ export const SUITES = [
     ]
   },
   {
-    // Irritants git de la recette 1.4 (fiche 325) : refus de fusion, bandeau, brouillon, renommage,
-    // conflit, pastilles grisées pendant un tour.
+    // Irritants git de la recette 1.4 (fiche 325) : bandeau, brouillon, renommage, pastilles
+    // grisées pendant un tour.
     name: 'git-irritants',
     file: 'git-irritants.mjs',
     run: 'gitIrritantsSuite',
     themes: BOTH,
     sources: [
       `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}panel/CommitChooser.tsx`,
       `${C}panel/CommitForm.tsx`,
       `${C}composer/ComposerBar.tsx`,
       `${C}composer/AgentMenu.tsx`,
@@ -1356,26 +1354,8 @@ export const SUITES = [
     ]
   },
   {
-    // « Committer d'abord » : fichiers à cocher (fiche 244), carte « Fusion refusée » d'un worktree.
-    name: 'commit-choisi',
-    file: 'commit-choisi.mjs',
-    run: 'commitChoisiSuite',
-    themes: BOTH,
-    sources: [
-      `${C}panel/CommitChooser.tsx`,
-      `${C}panel/CommitForm.tsx`,
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/ChangesList.tsx`,
-      `${R}commit-chooser.css`,
-      `${R}useWorktreeCycle.ts`,
-      ...GIT,
-      'src/shared/worktree-cycle.ts'
-    ]
-  },
-  {
     // Message de commit rédigé par l'agent (fiche 246) : rédaction, repli, « Arrêter », et la vue
-    // Git relue après « Committer puis fusionner » depuis la carte « Sous-tâches » (D4).
+    // Git relue après un commit.
     name: 'commit-redige',
     file: 'commit-redige.mjs',
     run: 'commitRedigeSuite',
@@ -1387,7 +1367,6 @@ export const SUITES = [
       `${C}panel/git/CommitDock.tsx`,
       `${C}panel/useCommitMessage.ts`,
       'src/shared/commit-message.ts',
-      `${C}panel/MainDirtyCard.tsx`,
       `${R}commit-draft.css`,
       ...GIT,
       'src/shared/commit-draft.ts',

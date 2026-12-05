@@ -4,7 +4,6 @@ import {
   proposeCommitMessage,
   type CommitStyle
 } from '@shared/commit-message'
-import type { CommitDraftPlace } from '@shared/commit-draft'
 import type { Preferences } from '@shared/preferences'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { useCommitDraft } from './useCommitDraft'
@@ -64,15 +63,14 @@ export function useCommitPrefs(): CommitPrefs {
 export function useCommitMessage(
   conversationId: string,
   files: readonly CommitFile[],
-  place: CommitDraftPlace,
   startDelayMs = 0,
   remember = false,
   /** L'agent peut rédiger (fiche 327, inc. 3) : sinon, aucune rédaction ne part d'elle-même. */
   available = true
 ) {
   const prefs = useCommitPrefs()
-  const memory = remember && conversationId ? `${place}:${conversationId}` : undefined
-  const draft = useCommitDraft(conversationId, files, place, memory)
+  const memory = remember && conversationId ? `conversation:${conversationId}` : undefined
+  const draft = useCommitDraft(conversationId, files, memory)
   const { state, start, stale } = draft
   // Retouche de l'utilisateur. Elle survit au départ automatique de la rédaction (différé, revue
   // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa

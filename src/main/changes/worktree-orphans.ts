@@ -4,19 +4,24 @@
  * contient un autre encore sur le disque (une fille partie de lui), que `git worktree remove`
  * emporterait avec ses fichiers.
  */
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { t } from 'i18next'
 import type { OrphanRef, OrphanWorktree } from '@shared/worktree-cycle'
 import { isDirectory } from '../agent/process-utils'
 import { nativeGitPath, samePathIn } from '../git/git-platform'
 import { gitError } from './git-errors'
-import { isInside } from './git-text'
 import { WORKTREES_DIR } from './worktree-folders'
 import { dirtyOf, lossMessage, measureLoss, nothingToLose, type GitAt } from './worktree-loss'
 
 export type { GitAt } from './worktree-loss'
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
+
+/** `child` est-il strictement dans `parent` (un worktree rangé dans un autre) ? */
+function isInside(parent: string, child: string): boolean {
+  const rel = relative(resolve(parent), resolve(child))
+  return !!rel && !rel.startsWith('..') && !isAbsolute(rel) && !rel.includes(`..${sep}`)
+}
 
 /** `git worktree list` du dépôt : dossier et branche de chacun. */
 export async function listWorktrees(

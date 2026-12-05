@@ -47,13 +47,9 @@ export interface CommitDraftInput {
   style?: CommitStyle
 }
 
-/** Où se fait le commit : dossier de la conversation (ou son worktree), ou racine du dépôt. */
-export type CommitDraftPlace = 'conversation' | 'root'
-
 /** Demande du renderer (IPC `commit:draft`). */
 export interface CommitDraftRequest {
   files: CommitFile[]
-  place: CommitDraftPlace
 }
 
 /** Pourquoi le message vient du repli. */

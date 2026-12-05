@@ -10,7 +10,7 @@ let ahead = 1
 let onEvent: ((payload: ConversationEvent) => void) | undefined
 
 const view = (): WorktreeCycleView =>
-  ({ branch: 'bobine/x', ahead, unpushed: ahead - 1 }) as unknown as WorktreeCycleView
+  ({ branch: 'bobine/x', ahead }) as unknown as WorktreeCycleView
 
 beforeEach(() => {
   calls = []
@@ -59,7 +59,6 @@ describe('useWorktreeCycle (fiche 176, D15 : commit fait hors de la barre)', () 
       onEvent?.({ conversationId: 'c1', event: { type: 'turn-end', stopReason: 'end_turn' } })
     )
     await waitFor(() => expect(result.current.info?.ahead).toBe(2))
-    expect(result.current.info?.unpushed).toBe(1)
   })
 
   it('commit fait hors de la barre, sans signal : pas relu de lui-même (pas de relève minutée)', async () => {
