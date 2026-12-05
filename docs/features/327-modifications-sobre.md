@@ -302,6 +302,20 @@ thème touché fait jouer le sombre partout (ADR-0071). Captures : les 7 palette
 Aucune nouvelle dépendance : `FileIcon` et les icônes lucide (`ListTree`, `Loader2`) sont déjà dans
 l'app.
 
+### Mineurs à faire en lot
+
+Méthode décidée le 2026-12-05 (Jérôme, tech lead) : une relecture par incrément ; seuls les
+bloquants et les majeurs repassent tout de suite, les mineurs attendent ce lot, traité à la fin.
+Déjà faits avant ce changement de méthode (commit `c4d420f9`) : les mineurs m1 à m10 et m12 de la
+revue de l'incrément 2. Restent :
+
+- [ ] Cadre du diff : angles droits, d'un seul tenant avec la ligne ouverte, comme la maquette
+      (revue de l'inc. 2, « autres écarts »).
+- [ ] Chiffres en police proportionnelle comme la maquette, ou monospace confirmé (avec l'inc. 4).
+- [ ] Anneau d'un titre de groupe (autour du titre) et anneau d'une ligne (toute la largeur) : à
+      harmoniser ou à garder, comme dans la maquette.
+- [ ] m11 : retrait du repli au choix (plus aucun chevron) : à valider par Jérôme.
+
 ### Décisions de Jérôme (2026-12-05)
 
 - Jeton de format « type: » : retiré du pupitre ; le format reste dans Réglages.
