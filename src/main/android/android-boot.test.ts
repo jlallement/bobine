@@ -161,6 +161,24 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     expect(t.boot.view('c1')).toBeUndefined()
   })
 
+  it('état relu pendant la fin du démarrage (vu par `adb`, pas encore prêt) : l’écran n’est pas mesuré (recette 2026-12-05)', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    const before = t.machine.calls.length
+    const state = await t.manager.state('c1')
+    expect(state.boot).toMatchObject({ id: 'Medium_Phone_API_37.0', status: 'booting' })
+    expect(state.screen).toBeNull()
+    expect(t.machine.calls.slice(before).some((c) => /dumpsys|wm size|wm density/.test(c))).toBe(
+      false
+    )
+  })
+
   it('AVD inconnu : refusé, rien de lancé', async () => {
     const t = setup()
     expect(await t.boot.start('c1', 'Pixel_99', 'panel')).toBeUndefined()

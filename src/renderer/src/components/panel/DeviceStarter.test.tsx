@@ -656,3 +656,26 @@ describe('revue de l’incrément 3 (fiche 324)', () => {
     expect(screen.getByTestId('device-start-picker')).toBeTruthy()
   })
 })
+
+describe('retour sur l’onglet pendant un démarrage (fiche 324, 2026-12-05)', () => {
+  it('l’onglet remonté attend l’état réel : jamais le choix entre-temps, puis le démarrage et son vrai temps', async () => {
+    const app = main({ state: { ...EMPTY, boot: booting({ startedAt: Date.now() - 20_000 }) } })
+    const first = show()
+    await waitFor(() => expect(text()).toMatch(/Démarrage de « iPhone 17 Pro »/))
+    first.unmount()
+    // Onglet Android, puis retour : l'état du main arrive tard (capture d'un écran pas encore prêt).
+    let answer: (state: SimulatorState) => void = () => {}
+    app.simulator.getState.mockImplementationOnce(
+      () => new Promise<SimulatorState>((resolve) => (answer = resolve))
+    )
+    show()
+    // Le catalogue a eu le temps d'arriver : le choix ne doit pas s'afficher à la place.
+    await waitFor(() => expect(app.simulator.getState).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByTestId('device-start-button')).toBeNull()
+    await act(async () => answer({ ...EMPTY, boot: booting({ startedAt: Date.now() - 21_000 }) }))
+    await waitFor(() => expect(text()).toMatch(/Démarrage de « iPhone 17 Pro »/))
+    expect(screen.getByTestId('device-start-elapsed').textContent).toMatch(/2[12]\s+s/)
+    expect(screen.getByTestId('device-start-stop')).toBeTruthy()
+  })
+})

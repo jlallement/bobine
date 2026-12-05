@@ -707,3 +707,15 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     gestes avant un appel d'outil ne laissent que la dernière ligne (« switched » puis « stopped » :
     « stopped ») ; un appareil arrêté puis redémarré par le panneau est annoncé « switched » (son état
     est perdu).
+- 2026-12-05 — **Recette de Jérôme : état « en cours de démarrage » d'iOS perdu au changement
+  d'onglet** (branche `1.4-324-onglets`, rapport `rapport-324-onglets.md`). Cause : (1) l'onglet iOS
+  prenait « état pas encore lu » pour « aucun appareil » et montrait le choix au remontage (l'onglet
+  Android attendait déjà l'état) ; (2) pendant la fin d'un démarrage (`simctl` dit « Booted »,
+  `bootstatus` pas prêt), `SimulatorManager.state()` mesurait l'écran (AXe puis capture
+  `simctl io`, jusqu'à 15 s) : l'état relu tardait d'autant, et « Démarrer » paraissait sans effet.
+  Le démarrage, lui, vivait bien dans la file du main. Correctif : l'onglet iOS ne rend rien tant
+  que l'état n'est pas lu ; l'écran n'est pas mesuré pendant un démarrage de cet appareil (iOS, et
+  Android par symétrie). Essais rouges puis verts : `simulator-boot.test.ts` (état relu sans
+  capture), `android-boot.test.ts` (même règle), `DeviceStarter.test.tsx` (onglet remonté), e2e
+  `demarrer-appareil-onglets` (iOS → Android → retour iOS, l'inverse, les deux démarrages à la fois),
+  clair et sombre ; captures avant / après dans `324-onglets-captures/`.

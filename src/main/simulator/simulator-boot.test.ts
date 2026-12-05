@@ -35,6 +35,8 @@ function setup(
     /** Horloge (démarrages vus ailleurs) et délai de C12. */
     clock?: { t: number }
     timeoutMs?: number
+    /** `simctl io screenshot` ne répond pas (simulateur qui ne dessine pas encore). */
+    screenshotHangs?: boolean
   } = {}
 ) {
   const calls: string[] = []
@@ -44,6 +46,7 @@ function setup(
       return ok(`${options.developer ?? '/X/Xcode.app/Contents/Developer'}\n`)
     if (file !== 'xcrun') return { code: 1, stdout: Buffer.alloc(0), stderr: 'inattendu' }
     if (options.listFails) return { code: 1, stdout: Buffer.alloc(0), stderr: options.listFails }
+    if (options.screenshotHangs && args[1] === 'io') return new Promise(() => {})
     if (args[2] === 'runtimes') return ok(JSON.stringify({ runtimes: options.runtimes ?? [] }))
     if (args[1] === 'list' && options.listErrors) {
       options.listErrors--
@@ -353,6 +356,22 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(catalog.detail?.length).toBeLessThanOrEqual(64 * 1024 + 2)
     expect(catalog.detail?.startsWith('…\n')).toBe(true)
     expect(catalog.said).toBe('Unable to locate device set.')
+  })
+
+  it('état relu pendant la fin d’un démarrage (« Booted », `bootstatus` pas prêt) : rendu tout de suite, sans capture (onglets, 2026-12-05)', async () => {
+    const { boot, manager, calls } = setup({
+      devices: structuredClone(DEVICES),
+      neverReady: true,
+      screenshotHangs: true
+    })
+    await boot.start('c1', 'PRO', 'panel')
+    await vi.waitFor(() => expect(calls).toContain('xcrun simctl boot PRO'))
+    // L'onglet revient : `getState` répond avec le démarrage en cours. La capture du faux `simctl`
+    // ne répond jamais : si l'état la demandait, l'essai resterait bloqué (délai de Vitest).
+    const state = await manager.state('c1')
+    expect(state.boot).toMatchObject({ id: 'PRO', status: 'booting' })
+    expect(state.screen).toBeNull()
+    expect(calls.some((c) => c.includes('simctl io'))).toBe(false)
   })
 
   it('hors macOS : jamais `xcode-select` (revue 324-1)', async () => {

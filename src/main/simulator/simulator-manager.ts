@@ -276,8 +276,14 @@ export class SimulatorManager {
     const device = devices ? this.deviceIn(conversationId, devices) : null
     // Rien de demandé par cette conversation : un démarrage vu ailleurs, s'il y en a un (C10).
     const shown = boot ?? (devices ? this.boots?.elsewhere?.(conversationId, devices) : undefined)
+    // Fin de démarrage : `simctl` dit « Booted » avant que `bootstatus` soit prêt. L'écran ne se
+    // lit pas encore (capture qui tarde jusqu'à 15 s) et l'onglet montre le démarrage : rien à
+    // mesurer. Sinon, l'état relu au retour sur l'onglet tardait d'autant (recette 2026-12-05).
+    const bootingHere = !!shown && shown.status !== 'failed' && !!device && shown.id === device.udid
     const screen =
-      device?.state === 'Booted' ? await this.screenOf(device.udid).catch(() => null) : null
+      device?.state === 'Booted' && !bootingHere
+        ? await this.screenOf(device.udid).catch(() => null)
+        : null
     const check = await this.axeCheck()
     const version = check.ok ? check.version : check.version
     const error = axeProblemText(check, this.options.axeInstallHint)

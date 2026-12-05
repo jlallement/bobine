@@ -226,12 +226,15 @@ export function SimulatorTab({
   const press = (button: 'home' | 'lock') =>
     report(window.api.simulator.button(conversationId, button))
 
+  // État pas encore lu (onglet rouvert) : rien, comme l'onglet Android. Le prendre pour « aucun
+  // appareil » montrait le choix à la place du démarrage en cours (recette 2026-12-05).
+  if (!state) return null
   const announce = (
     <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
       {handoff.announce}
     </span>
   )
-  if (!state?.device || !booted) {
+  if (!state.device || !booted) {
     return (
       <>
         {announce}
