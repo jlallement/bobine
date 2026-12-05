@@ -1,6 +1,6 @@
 # 327 — Vue Modifications › Git sobre (maquette A)
 
-- **Statut** : à faire. Plan écrit, aucun code avant que Jérôme valide les captures finales de A.
+- **Statut** : en cours. Maquette A validée par Jérôme le 2026-12-05 ; un incrément à la fois.
 - **Dépend de** : 312 (vue Git), 325 (irritants git de la recette 1.4)
 - **Agents** : les deux. Interface seulement, rien de propre à un agent (ADR-0011).
 
@@ -256,7 +256,7 @@ remplacer par un glyphe propre à l'état partiel, un carré plein centré.
 **Ce qui ne change pas** :
 - **Succès, erreur, avertissement** (`--ok`, `--err`, `--warn`) : un état est toujours dit par
   une icône (✓, ✕, ⚠) et un mot, la couleur n'y est qu'un renfort. Ce n'est donc pas nécessaire ici.
-- **Exception relevée, à traiter dans sa propre fiche** (proposée : 328, « voyants d'état lisibles
+- **Exception relevée, à traiter dans sa propre fiche** (fiche 328, « voyants d'état lisibles
   sans la couleur ») : les voyants ronds sans icône, où seule la couleur parle (`.status-dot` de
   l'agent, voyants des rôles, des sous-agents, des travaux). Il faut leur donner une forme (plein,
   anneau, demi-plein) plutôt qu'une teinte.
