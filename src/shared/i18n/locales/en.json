@@ -271,6 +271,7 @@
     },
     "failedToStart": "The agent couldn’t start.",
     "startingReason": "The agent is starting: you can change this once it is ready.",
+    "busyReason": "You can change this once the reply ends.",
     "restart": "Restart",
     "pasted": {
       "size_one": "{{count}} line, {{chars}} characters",
@@ -4147,9 +4148,7 @@
       "fromDetached": "Started from commit <code>{{hash}}</code>",
       "subject": "“{{subject}}”",
       "gitView": "Git view",
-      "gitViewTitle": "Open the Changes tab in Git view",
-      "dirty_one": "{{count}} uncommitted change in the original folder is not here.",
-      "dirty_other": "{{count}} uncommitted changes in the original folder are not here."
+      "gitViewTitle": "Open the Changes tab in Git view"
     },
     "folderGone": "The folder “{{folder}}” no longer exists: no worktree can be created there. Choose another folder.",
     "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",
@@ -4631,6 +4630,10 @@
       "more_one": "… and {{count}} more",
       "more_other": "… and {{count}} more",
       "files": "Uncommitted files of the main folder",
+      "untouched_one": "Stays in place, outside the merge: {{files}}.",
+      "untouched_other": "Stay in place, outside the merge: {{files}}.",
+      "others_one": "{{count}} other",
+      "others_other": "{{count}} others",
       "commit": "Commit first",
       "commitConfirm": "Commit, then merge",
       "stash": "Set aside",
@@ -4658,6 +4661,8 @@
     },
     "choose": {
       "files": "Files to commit",
+      "from": "← {{name}}",
+      "fromHint": "Renamed, old name: {{path}}",
       "total_one": "{{count}} file",
       "total_other": "{{count}} files",
       "allChecked_one": "checked",

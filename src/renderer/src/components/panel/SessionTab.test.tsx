@@ -518,3 +518,49 @@ describe('revue UI 323 (7) : puce de l’onglet Session pendant la question « l
     expect((screen.getByTestId('model-chip') as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe('fiche 325 : modèle et mode grisés pendant un tour, dans l’onglet Session aussi', () => {
+  afterEach(cleanup)
+  it('ils disent pourquoi, comme dans la saisie', () => {
+    const reason = i18next.t('composer.busyReason')
+    wrap(
+      <SessionEnvironment
+        agentLabel="Agent factice"
+        modelControl={{
+          id: 'model',
+          name: 'Modèle',
+          category: 'model',
+          type: 'select',
+          currentValue: 'a',
+          options: [
+            { value: 'a', name: 'A' },
+            { value: 'b', name: 'B' }
+          ]
+        }}
+        modeControl={{
+          id: 'mode',
+          name: 'Mode',
+          category: 'mode',
+          type: 'select',
+          currentValue: 'code',
+          options: [
+            { value: 'code', name: 'Code' },
+            { value: 'plan', name: 'Plan' }
+          ]
+        }}
+        canSet={false}
+        busyReason={reason}
+        onSetControl={() => {}}
+        onRevealWorkspace={() => {}}
+        onOpenGit={() => {}}
+        finder
+      />
+    )
+    for (const id of ['model-chip', 'mode-chip']) {
+      const chip = screen.getByTestId(id) as HTMLButtonElement
+      expect(chip.disabled).toBe(false)
+      expect(chip.getAttribute('aria-disabled')).toBe('true')
+      expect(chip.getAttribute('aria-description')).toBe(reason)
+    }
+  })
+})

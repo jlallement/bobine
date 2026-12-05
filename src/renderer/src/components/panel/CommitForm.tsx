@@ -1,5 +1,5 @@
 import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DRAFT_TIMEOUT_MS,
@@ -8,7 +8,7 @@ import {
 } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { useElapsed } from './useCommitDraft'
-import { useCommitMessage } from './useCommitMessage'
+import { useCommitMessage, useSelectMachineText } from './useCommitMessage'
 import '../../commit-draft.css'
 
 /**
@@ -54,15 +54,10 @@ export function CommitForm({
   const { t } = useTranslation()
   const id = useId()
   const draft = useCommitMessage(conversationId, files, place, startDelayMs)
-  const { message, drafting } = draft
+  const { message } = draft
   const field = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    // Message arrivé : curseur à la fin, pour compléter le message plutôt que l'écraser.
-    const el = field.current
-    if (el && !drafting && document.activeElement === el && !draft.edited) {
-      el.setSelectionRange(el.value.length, el.value.length)
-    }
-  }, [drafting, draft.edited])
+  // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
+  const select = useSelectMachineText(field, message, draft.edited)
   return (
     <div className="worktree-form" data-testid={`${testid}-form`}>
       <label className="muted" htmlFor={id}>
@@ -75,6 +70,7 @@ export function CommitForm({
         rows={3}
         autoFocus
         onChange={(e) => draft.setEdited(e.target.value)}
+        {...select}
         data-testid={`${testid}-message`}
       />
       <DraftLine draft={draft} testid={testid} />
@@ -150,6 +146,11 @@ export function DraftLine({
         </button>
       </div>
     )
+  }
+  // Revue B (B1) : le message n'est plus celui de l'agent (retouché, remplacé) : « Rédigé par »
+  // mentirait. ⌘Z, qui le rend, fait revenir la ligne.
+  if (state.result.source === 'agent' && !draft.stale && draft.message !== state.result.message) {
+    return null
   }
   return (
     <DraftOutcome

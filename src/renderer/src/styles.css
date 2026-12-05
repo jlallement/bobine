@@ -3199,13 +3199,16 @@ a.btn {
   min-width: 0;
 }
 
-.chip:hover:not(:disabled),
+.chip:hover:not(:disabled, [aria-disabled='true']),
 .chip[data-state='open'] {
   background: var(--surface-2);
   color: var(--text);
 }
 
-.chip:disabled {
+/* Grisée avec sa raison (`aria-disabled`, fiche 325) : même aspect que `disabled`, au survol aussi.
+   Le contenu seul est atténué : la puce est atteignable au clavier, son anneau reste entier. */
+.chip:disabled,
+.chip[aria-disabled='true'] > * {
   opacity: 0.5;
 }
 
@@ -3380,7 +3383,7 @@ a.btn {
   font-weight: 500;
 }
 
-.mode-chip[data-plan]:hover:not(:disabled),
+.mode-chip[data-plan]:hover:not(:disabled, [aria-disabled='true']),
 .mode-chip[data-plan][data-state='open'] {
   background: color-mix(in srgb, var(--plan) 22%, var(--surface));
   color: var(--plan);
@@ -10863,6 +10866,30 @@ html.about-page body {
 
 .main-dirty-files li {
   overflow-wrap: anywhere;
+}
+
+/* Renommage (fiche 325, revue B) : d'un tenant, l'ancien chemin coupé au milieu en premier. */
+.main-dirty-files li.rename {
+  display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.main-dirty-from {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.main-dirty-to {
+  flex-shrink: 0;
+}
+
+.main-dirty-arrow {
+  flex-shrink: 0;
 }
 
 .main-dirty-why {

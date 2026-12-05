@@ -49,6 +49,21 @@ function setup(files: readonly CommitFile[]) {
 }
 
 describe('« Committer d’abord » : fichiers à cocher (fiches 244, 312)', () => {
+  it('un renommage montre son ancien nom, entier au survol (fiche 325)', () => {
+    setup([
+      { path: 'docs/plan.md', status: 'renamed', from: 'docs/feuille-de-route.md' },
+      { path: 'src/b.js', status: 'renamed', from: 'lib/a.js' },
+      { path: 'src/c.js', status: 'modified' }
+    ])
+    const from = screen.getAllByTestId('t-from')
+    expect(from.map((f) => f.textContent)).toEqual(['← feuille-de-route.md', '← lib/a.js'])
+    expect(plain(from[0]?.getAttribute('title'))).toBe(
+      'Renommé, ancien nom : docs/feuille-de-route.md'
+    )
+    const row = screen.getAllByTestId('t-file').find((li) => li.dataset.path === 'docs/plan.md')
+    expect(row?.getAttribute('title')).toBe('docs/feuille-de-route.md → docs/plan.md')
+  })
+
   it('la liste complète, rangée par état, rien de coché ; longue, « tout cocher » attend qu’elle soit dépliée', () => {
     const { box } = setup(FORTY)
     expect(screen.getAllByTestId('t-file')).toHaveLength(40)

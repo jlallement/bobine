@@ -467,6 +467,9 @@ function WorktreeStart({
       ? [t('worktreeCycle.state.headDetachedCommits', { count: info.detachedCommits })]
       : []
   state.push(...detached)
+  // Fiche 325 : le dossier d'origine relu (le même compte que le refus de fusion) ; une vue sans
+  // ce compte (illisible) garde l'instantané de la création.
+  const originDirty = info.originDirty ?? info.dirtyAtStart
   return (
     <>
       <div className="worktree-start" data-testid="worktree-start">
@@ -495,10 +498,10 @@ function WorktreeStart({
             : ''}
         </span>
       </div>
-      {!!info.dirtyAtStart && (
+      {!!originDirty && (
         <div className="worktree-warning" data-testid="worktree-dirty-at-start">
           <TriangleExclamationPoint size={13} />
-          {t('worktreeCycle.start.dirty', { count: info.dirtyAtStart })}
+          {t('worktreeCycle.start.dirty', { count: originDirty })}
         </div>
       )}
       <BranchWarnings info={info} />
@@ -646,7 +649,8 @@ function WorktreeForm({
           ) : (
             <div className="worktree-form-actions">
               <button
-                className="btn small ghost"
+                // Revue B (M4, I10) : un bouton comme « Réessayer », pas un lien à côté d'un bouton.
+                className="btn small"
                 disabled={busy !== null}
                 onClick={abort.start}
                 data-testid="worktree-merge-abort"

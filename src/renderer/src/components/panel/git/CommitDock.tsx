@@ -16,7 +16,7 @@ import { displayKeys } from '@shared/shortcuts'
 import { looksSecret, type CommitFile } from '@shared/worktree-cycle'
 import { requestSettings } from '../../../open-settings'
 import { DraftLine } from '../CommitForm'
-import { useCommitMessage } from '../useCommitMessage'
+import { useCommitMessage, useSelectMachineText } from '../useCommitMessage'
 import { MarkersConfirm } from './CommitGuard'
 import '../../../commit-draft.css'
 
@@ -98,6 +98,8 @@ export const CommitDock = forwardRef<
   const draft = useCommitMessage(conversationId, files, 'conversation', DRAFT_DELAY_MS, true)
   useForgetAfterCommit(draft.forget, committed?.hash, !!undone)
   const field = useRef<HTMLTextAreaElement>(null)
+  // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
+  const select = useSelectMachineText(field, draft.message, draft.edited)
   const box = useRef<HTMLDivElement>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
   const confirmButton = useRef<HTMLButtonElement>(null)
@@ -246,6 +248,7 @@ export const CommitDock = forwardRef<
           rows={1}
           aria-label={t('worktreeCycle.commit.message')}
           onChange={(e) => draft.setEdited(e.target.value)}
+          {...select}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
               e.preventDefault()

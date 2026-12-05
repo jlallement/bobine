@@ -301,6 +301,7 @@ export type FrResources = {
     }
     readonly failedToStart: 'L’agent n’a pas pu démarrer.'
     readonly startingReason: 'L’agent démarre : ce réglage se choisit dès qu’il est prêt.'
+    readonly busyReason: 'Modifiable à la fin de la réponse.'
     readonly restart: 'Relancer'
     readonly pasted: {
       readonly size_one: '{{count}} ligne, {{chars}} caractères'
@@ -4121,9 +4122,6 @@ export type FrResources = {
       readonly subject: '« {{subject}} »'
       readonly gitView: 'Vue Git'
       readonly gitViewTitle: 'Ouvrir l’onglet Modifications en vue Git'
-      readonly dirty_one: '{{count}} modification non commitée du dossier d’origine n’est pas ici.'
-      readonly dirty_many: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
-      readonly dirty_other: '{{count}} modifications non commitées du dossier d’origine ne sont pas ici.'
     }
     readonly folderGone: 'Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.'
     readonly lostCommits_one: '{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.'
@@ -4650,6 +4648,12 @@ export type FrResources = {
       readonly more_other: '… et {{count}} autres'
       readonly more_many: '… et {{count}} autres'
       readonly files: 'Fichiers non commités du dossier principal'
+      readonly untouched_one: 'Reste en place, hors de la fusion : {{files}}.'
+      readonly untouched_other: 'Restent en place, hors de la fusion : {{files}}.'
+      readonly untouched_many: 'Restent en place, hors de la fusion : {{files}}.'
+      readonly others_one: '{{count}} autre'
+      readonly others_other: '{{count}} autres'
+      readonly others_many: '{{count}} autres'
       readonly commit: 'Committer d’abord'
       readonly commitConfirm: 'Committer puis fusionner'
       readonly stash: 'Mettre de côté'
@@ -4680,6 +4684,8 @@ export type FrResources = {
     }
     readonly choose: {
       readonly files: 'Fichiers à committer'
+      readonly from: '← {{name}}'
+      readonly fromHint: 'Renommé, ancien nom : {{path}}'
       readonly total_one: '{{count}} fichier'
       readonly total_many: '{{count}} fichiers'
       readonly total_other: '{{count}} fichiers'

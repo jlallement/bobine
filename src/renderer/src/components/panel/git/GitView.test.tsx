@@ -335,6 +335,37 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(sectionBox.indeterminate).toBe(true)
   })
 
+  it('un fichier en conflit après une fusion n’est jamais « apparu depuis », même résolu (fiche 325)', () => {
+    const { rerenderWith } = setup()
+    // La fusion (geste de l'app, pas un tour) s'arrête sur LISEZMOI.md, jamais listé avant.
+    rerenderWith(repo([...FILES, { ...f('LISEZMOI.md'), conflict: true }]))
+    expect(within(row('LISEZMOI.md')).getByTestId('git-conflict')).toBeTruthy()
+    expect(within(row('LISEZMOI.md')).queryByTestId('git-appeared')).toBeNull()
+    expect(screen.queryByTestId('git-appeared-note')).toBeNull()
+    // Résolu, il reste vu ; un fichier vraiment apparu depuis l'est toujours.
+    rerenderWith(repo([...FILES, f('LISEZMOI.md'), f('neuf.txt', 'untracked')]))
+    expect(within(row('LISEZMOI.md')).queryByTestId('git-appeared')).toBeNull()
+    expect(within(row('neuf.txt')).getByTestId('git-appeared')).toBeTruthy()
+  })
+
+  it('un fichier déjà « apparu » qui passe en conflit le reste (revue A m2)', () => {
+    const { rerenderWith } = setup()
+    rerenderWith(repo([...FILES, f('neuf.txt', 'untracked')]))
+    expect(within(row('neuf.txt')).getByTestId('git-appeared')).toBeTruthy()
+    rerenderWith(repo([...FILES, { ...f('neuf.txt'), conflict: true }]))
+    expect(within(row('neuf.txt')).getByTestId('git-appeared')).toBeTruthy()
+  })
+
+  it('un coché sorti puis revenu en conflit n’est plus dit « sans modification » (revue B M4)', () => {
+    const { rerenderWith } = setup()
+    const [first] = FILES as [GitFileChange, ...GitFileChange[]]
+    fireEvent.click(box(first.path))
+    rerenderWith(repo(FILES.slice(1)))
+    expect(screen.getByTestId('git-dropped')).toBeTruthy()
+    rerenderWith(repo([...FILES.slice(1), { ...first, conflict: true }]))
+    expect(screen.queryByTestId('git-dropped')).toBeNull()
+  })
+
   it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
     const { rerenderWith } = setup({ git: repo([f('a.txt')]) })
     rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))

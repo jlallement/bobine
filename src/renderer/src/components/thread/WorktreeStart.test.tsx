@@ -39,9 +39,8 @@ describe('Départ d’un worktree (fiche 117)', () => {
     expect(screen.getByTestId('worktree-origin-subject').textContent).toBe(
       '«\u00a0Merge fiche 114\u00a0»'
     )
-    expect(screen.getByTestId('worktree-origin-dirty').textContent).toBe(
-      '4 modifications non commitées du dossier d’origine ne sont pas ici.'
-    )
+    // Fiche 325 (revue B, M2) : le compte du départ n'est plus dit ici, seul le bandeau relu.
+    expect(screen.queryByTestId('worktree-origin-dirty')).toBeNull()
     fireEvent.click(screen.getByTestId('worktree-origin-git'))
     expect(open).toHaveBeenCalledOnce()
   })

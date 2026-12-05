@@ -299,6 +299,7 @@
     },
     "failedToStart": "L’agent n’a pas pu démarrer.",
     "startingReason": "L’agent démarre : ce réglage se choisit dès qu’il est prêt.",
+    "busyReason": "Modifiable à la fin de la réponse.",
     "restart": "Relancer",
     "pasted": {
       "size_one": "{{count}} ligne, {{chars}} caractères",
@@ -4293,10 +4294,7 @@
       "fromDetached": "Parti du commit <code>{{hash}}</code>",
       "subject": "« {{subject}} »",
       "gitView": "Vue Git",
-      "gitViewTitle": "Ouvrir l’onglet Modifications en vue Git",
-      "dirty_one": "{{count}} modification non commitée du dossier d’origine n’est pas ici.",
-      "dirty_many": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici.",
-      "dirty_other": "{{count}} modifications non commitées du dossier d’origine ne sont pas ici."
+      "gitViewTitle": "Ouvrir l’onglet Modifications en vue Git"
     },
     "folderGone": "Le dossier « {{folder}} » n’existe plus : impossible d’y créer un worktree. Choisissez un autre dossier.",
     "lostCommits_one": "{{count}} commit de la branche {{branch}} serait perdu : il n’est gardé par aucune autre branche. Rien n’a été supprimé.",
@@ -4825,6 +4823,12 @@
       "more_other": "… et {{count}} autres",
       "more_many": "… et {{count}} autres",
       "files": "Fichiers non commités du dossier principal",
+      "untouched_one": "Reste en place, hors de la fusion : {{files}}.",
+      "untouched_other": "Restent en place, hors de la fusion : {{files}}.",
+      "untouched_many": "Restent en place, hors de la fusion : {{files}}.",
+      "others_one": "{{count}} autre",
+      "others_other": "{{count}} autres",
+      "others_many": "{{count}} autres",
       "commit": "Committer d’abord",
       "commitConfirm": "Committer puis fusionner",
       "stash": "Mettre de côté",
@@ -4855,6 +4859,8 @@
     },
     "choose": {
       "files": "Fichiers à committer",
+      "from": "← {{name}}",
+      "fromHint": "Renommé, ancien nom : {{path}}",
       "total_one": "{{count}} fichier",
       "total_many": "{{count}} fichiers",
       "total_other": "{{count}} fichiers",

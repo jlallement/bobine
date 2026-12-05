@@ -7,10 +7,11 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { t } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Run } from '../simulator/run'
@@ -102,7 +103,9 @@ describe('cycle d’un worktree (fiche 110)', () => {
       pr: { ok: false, reason: 'no-gh' }
     })
     expect(info.baseShort).toHaveLength(7)
-    expect(logged.some((l) => l.startsWith('git status --porcelain'))).toBe(true)
+    expect(logged.some((l) => l.startsWith('git --no-optional-locks status --porcelain'))).toBe(
+      true
+    )
 
     await expect(cycle.commit(target, { message: ' ', files: ['README.md'] })).rejects.toThrow()
     await expect(cycle.commit(target, { message: 'feat: x', files: [] })).rejects.toThrow()
@@ -307,6 +310,49 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(git(root, 'rev-parse', target.worktree.branch)).toBe(branch)
     expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# Démo\n\nbrouillon\n')
     expect(await cycle.mainDirty(target)).toMatchObject({ root, base: 'main' })
+  })
+
+  it('bandeau du dossier d’origine relu, même compte que le refus, sans écrire l’index (fiche 325)', async () => {
+    const { root, target, cycle } = await setup()
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    expect(await cycle.info(target)).toMatchObject({ dirtyAtStart: 0, originDirty: 0 })
+    writeFileSync(join(root, 'README.md'), '# Démo\n\nbrouillon\n')
+    writeFileSync(join(root, 'carnet.json'), '[]\n')
+    writeFileSync(join(root, 'a.txt'), 'le mien\n')
+    const index = readFileSync(join(root, '.git', 'index'))
+    const info = await cycle.info(target)
+    // L'instantané de la création reste (le fil) ; le bandeau dit ce qui est là maintenant.
+    expect(info).toMatchObject({ dirtyAtStart: 0, originDirty: 3 })
+    expect((await cycle.mainDirty(target))?.files).toHaveLength(3)
+    expect(readFileSync(join(root, '.git', 'index')).equals(index)).toBe(true)
+    // Revue A (m5) : le worktree aussi est lu sans réécrire son index. Un fichier suivi dont seule
+    // la date change : un `git status` ordinaire rafraîchirait l'index (essai seulement).
+    const later = new Date(Date.now() + 60_000)
+    utimesSync(join(target.worktree.path, 'README.md'), later, later)
+    const own = git(target.worktree.path, 'rev-parse', '--git-path', 'index')
+    const ownIndex = resolve(target.worktree.path, own)
+    const ownBytes = readFileSync(ownIndex)
+    await cycle.info(target)
+    expect(readFileSync(ownIndex).equals(ownBytes)).toBe(true)
+  })
+
+  it('renommage indexé du dossier principal : refusé, listé avec son ancien nom, rien ne bouge (fiche 325)', async () => {
+    const { root, target, cycle } = await setup()
+    write(target, 'a.txt', 'a\n')
+    await cycle.commit(target, { message: 'feat: a', files: ['a.txt'] })
+    git(root, 'mv', 'README.md', 'LISEZMOI.md')
+    const status = git(root, 'status', '--porcelain=v1', '-uall')
+    const main = git(root, 'rev-parse', 'main')
+    expect(await cycle.merge(target)).toEqual({
+      status: 'main-dirty',
+      root,
+      base: 'main',
+      files: [{ path: 'LISEZMOI.md', status: 'renamed', from: 'README.md' }]
+    })
+    // Aussi protecteur qu'avant : rien de fusionné, le renommage toujours indexé.
+    expect(git(root, 'rev-parse', 'main')).toBe(main)
+    expect(git(root, 'status', '--porcelain=v1', '-uall')).toBe(status)
   })
 
   it('base pas extraite dans le dépôt principal : son arbre ne compte pas (fiche 123)', async () => {

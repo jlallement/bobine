@@ -1060,3 +1060,54 @@ describe('spec v5 de la fiche 323, états 3 et 4 : la saisie accepte un nouveau 
     expect(t.input.placeholder).toBe('Choisissez un autre modèle')
   })
 })
+
+describe('pastilles grisées pendant un tour (fiche 325, recette 1.4)', () => {
+  const controls: AgentSnapshot['controls'] = [
+    ...modes('code'),
+    {
+      id: 'model',
+      name: 'Modèle',
+      category: 'model',
+      type: 'select',
+      currentValue: 'opencode/flint',
+      options: [
+        { value: 'opencode/deepseek', name: 'DeepSeek' },
+        { value: 'opencode/flint', name: 'Flint' }
+      ]
+    }
+  ]
+
+  it('mode et modèle disent pourquoi, restent atteignables, et ne s’ouvrent pas', async () => {
+    const t = setup({ status: 'busy', controls })
+    const reason = i18next.t('composer.busyReason')
+    for (const id of ['mode-chip', 'model-chip']) {
+      const chip = screen.getByTestId(id) as HTMLButtonElement
+      expect(chip.disabled).toBe(false)
+      expect(chip.getAttribute('aria-disabled')).toBe('true')
+      expect(chip.getAttribute('aria-description')).toBe(reason)
+      expect(chip.dataset.reason).toBe(reason)
+      chip.focus()
+      expect(document.activeElement).toBe(chip)
+      fireEvent.pointerDown(chip, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+      fireEvent.keyDown(chip, { key: 'Enter' })
+      fireEvent.keyDown(chip, { key: 'ArrowDown' })
+      await act(async () => fireEvent.click(chip))
+    }
+    // Revue A (M-1) : le menu lui-même, et `aria-expanded` (le `data-state` est celui de l'infobulle).
+    expect(screen.queryByTestId('mode-menu-content')).toBeNull()
+    expect(screen.queryByTestId('model-menu-content')).toBeNull()
+    for (const id of ['mode-chip', 'model-chip']) {
+      expect(screen.getByTestId(id).getAttribute('aria-expanded')).not.toBe('true')
+    }
+    expect(t.onSetControl).not.toHaveBeenCalled()
+  })
+
+  it('agent prêt : ni raison ni `aria-disabled`', () => {
+    setup({ status: 'ready', controls })
+    for (const id of ['mode-chip', 'model-chip']) {
+      const chip = screen.getByTestId(id)
+      expect(chip.getAttribute('aria-disabled')).toBeNull()
+      expect(chip.getAttribute('aria-description')).toBeNull()
+    }
+  })
+})

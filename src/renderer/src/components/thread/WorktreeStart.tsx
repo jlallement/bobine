@@ -61,12 +61,8 @@ export function WorktreeStart({
           <span>{t('worktreeCycle.start.noBranch')}</span>
         </div>
       )}
-      {item.dirty ? (
-        <div className="worktree-origin-dirty" data-testid="worktree-origin-dirty">
-          <TriangleExclamationPoint size={14} />
-          <span>{t('worktrees.start.dirty', { count: item.dirty })}</span>
-        </div>
-      ) : null}
+      {/* Fiche 325 (revue B, M2) : plus de compte des modifications du dossier d'origine ici ; le
+          seul nombre visible est celui du bandeau de la vue Git, relu à chaque lecture. */}
     </div>
   )
 }

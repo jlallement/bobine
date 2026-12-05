@@ -18,6 +18,8 @@ export interface SessionEnvironmentProps {
    * celle du mode non.
    */
   canSetModel?: boolean
+  /** Pourquoi modèle et mode sont grisés (un tour en cours) : dit, comme dans la saisie (325). */
+  busyReason?: string | undefined
   onSetControl: (id: string, value: ControlValue) => void
   workspace?: string | undefined
   /**
@@ -72,6 +74,7 @@ export function SessionEnvironment(props: SessionEnvironmentProps) {
           <ModelChip
             control={props.modelControl}
             disabled={!props.canSet && !props.canSetModel}
+            reason={props.canSetModel ? undefined : props.busyReason}
             onSetControl={props.onSetControl}
             className="session-chip"
             icon={<Cpu size={16} />}
@@ -83,6 +86,7 @@ export function SessionEnvironment(props: SessionEnvironmentProps) {
           <ModeChip
             control={props.modeControl}
             disabled={!props.canSet}
+            reason={props.busyReason}
             onSetControl={props.onSetControl}
             className="session-chip"
           />

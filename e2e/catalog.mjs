@@ -1109,6 +1109,26 @@ export const SUITES = [
     ]
   },
   {
+    // Irritants git de la recette 1.4 (fiche 325) : refus de fusion, bandeau, brouillon, renommage,
+    // conflit, pastilles grisées pendant un tour.
+    name: 'git-irritants',
+    file: 'git-irritants.mjs',
+    run: 'gitIrritantsSuite',
+    themes: BOTH,
+    sources: [
+      `${C}panel/WorktreeBar.tsx`,
+      `${C}panel/MainDirtyCard.tsx`,
+      `${C}panel/CommitChooser.tsx`,
+      `${C}panel/CommitForm.tsx`,
+      `${C}composer/ComposerBar.tsx`,
+      `${C}composer/AgentMenu.tsx`,
+      `${C}common/ModelMenu.tsx`,
+      `${C}common/Menus.tsx`,
+      ...GIT,
+      'src/shared/worktree-cycle.ts'
+    ]
+  },
+  {
     // Suivi de la PR et de la CI (fiche 176) : faux `gh` (`BOBINE_GH`), jamais GitHub.
     name: 'pr-ci',
     file: 'pr-ci.mjs',

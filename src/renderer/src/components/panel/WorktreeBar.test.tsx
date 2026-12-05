@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PrOutcome, WorktreeCycleView } from '@shared/worktree-cycle'
 import type { PrTrack, PrView } from '@shared/pr-tracking'
+import i18next from 'i18next'
 import { WorktreeBar } from './WorktreeBar'
 
 const PR_URL = 'https://github.com/o/r/pull/7'
@@ -171,6 +172,23 @@ describe('barre du worktree : départ et fusion (fiches 110, 123)', () => {
     expect(start.textContent).toContain('abc1234')
     expect(start.textContent).toContain('Merge fiche 114')
     expect(screen.getByTestId('worktree-dirty-at-start').textContent).toContain('2')
+  })
+
+  it('le bandeau suit le dossier d’origine relu, pas l’instantané de la création (fiche 325)', () => {
+    trackPr({ status: 'unavailable' })
+    const { rerender } = bar(view({ dirtyAtStart: 2, originDirty: 4 }))
+    expect(screen.getByTestId('worktree-dirty-at-start').textContent).toBe(
+      i18next.t('worktreeCycle.start.dirty', { count: 4 })
+    )
+    rerender(
+      <WorktreeBar
+        conversationId="c1"
+        info={view({ dirtyAtStart: 2, originDirty: 0 })}
+        selected={[]}
+        onChanged={() => {}}
+      />
+    )
+    expect(screen.queryByTestId('worktree-dirty-at-start')).toBeNull()
   })
 
   it('« Fusionner » bloqué tant qu’il reste du non commité, la raison au survol et au clavier', async () => {

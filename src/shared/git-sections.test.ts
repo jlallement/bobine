@@ -126,6 +126,14 @@ describe('middleCut (fiche 312, S1)', () => {
     expect(middleCut('packages/core/src/', width(7))).toBe('…/src/')
   })
 
+  it('un chemin de fichier : entre ses dossiers, puis au milieu de son nom (fiche 325)', () => {
+    const path = 'docs/feuille-de-route.md'
+    expect(middleCut(path, width(24))).toBe(path)
+    expect(middleCut(path, width(21))).toBe('…/feuille-de-route.md')
+    expect(middleCut(path, width(13))).toBe('…/feuil…te.md')
+    expect(middleCut('feuille-de-route.md', width(9))).toBe('feui…e.md')
+  })
+
   it('un seul dossier trop long : tel quel (la coupe en fin le prend)', () => {
     expect(middleCut('a-very-long-folder/', width(5))).toBe('a-very-long-folder/')
   })

@@ -75,6 +75,24 @@
   font-weight: 500;
 }
 
+/* Ancien nom d'un renommage (fiche 325) : discret, coupé avant le nom et le dossier. */
+.commit-chooser-from {
+  /* Comme le dossier (`.changes-dir`) : les deux se partagent la place, aucun n'écrase l'autre. */
+  display: flex;
+  flex: 1 1 0;
+  max-width: max-content;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.commit-chooser-from > * {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .commit-chooser-tag {
   flex-shrink: 0;
   margin-left: auto;

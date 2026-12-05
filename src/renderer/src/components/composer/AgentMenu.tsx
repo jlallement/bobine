@@ -12,6 +12,7 @@ import i18next from 'i18next'
 import type { AgentConfigureRequest, AgentSettingsView } from '@shared/agent'
 import type { DataDestination, HandoverModel, HandoverTarget } from '@shared/handover'
 import { shortModelName } from '@shared/models'
+import { blockedTrigger } from '../common/blocked-trigger'
 import { ItemText, MenuContent, Tip } from '../common/Menus'
 import { HandoverDialog, type HandoverChoice } from './HandoverDialog'
 
@@ -19,12 +20,15 @@ export function AgentMenu({
   settings,
   label,
   disabled,
+  reason,
   conversationId,
   onConfigure
 }: {
   settings: AgentSettingsView
   label: string
   disabled: boolean
+  /** Pourquoi il est grisé (tour en cours, démarrage) : dit au lieu d'un `disabled` muet (fiche 325). */
+  reason?: string | undefined
   /** Conversation commencée : « Continuer avec » est proposé (fiche 108). */
   conversationId?: string
   onConfigure: (request: AgentConfigureRequest) => void
@@ -36,10 +40,11 @@ export function AgentMenu({
     <>
       <Dropdown.Root modal={false}>
         {/* Faute de place, l'icône remplace le nom (fiches 092, 185 D26) : le nom reste ici. */}
-        <Tip label={t('agentMenu.tip', { agent: label })}>
+        <Tip label={reason || t('agentMenu.tip', { agent: label })}>
           <Dropdown.Trigger
             className="chip agent-chip"
-            disabled={disabled}
+            disabled={disabled && !reason}
+            {...blockedTrigger(reason)}
             data-testid="agent-menu"
           >
             <Bot size={14} className="agent-chip-icon" aria-hidden="true" />

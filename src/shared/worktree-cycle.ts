@@ -34,6 +34,11 @@ export interface WorktreeCycleView {
   baseSubject?: string
   /** Modifications non commitées du dossier d'origine à la création : pas dans le worktree. */
   dirtyAtStart?: number
+  /**
+   * Les mêmes, relues à chaque vue (fiche 325), comptées comme le refus de fusion ; absent si
+   * illisible. C'est ce que dit le bandeau : l'instantané `dirtyAtStart` reste pour le fil.
+   */
+  originDirty?: number
   /** Fichiers modifiés ou nouveaux, pas encore commités. */
   dirty: number
   /** Commits de la branche que la base n'a pas, et l'inverse. */
@@ -319,6 +324,11 @@ export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
 export interface CommitFile {
   path: string
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
+  /**
+   * Ancien chemin d'un renommage (fiche 325), pour l'affichage seulement : le commit le reprend de
+   * git (`renamedFrom`), jamais de ce champ.
+   */
+  from?: string
 }
 
 const DOC_FILE = /(^|\/)(docs?|doc)\/|\.(md|mdx|markdown|txt|rst|adoc)$/i

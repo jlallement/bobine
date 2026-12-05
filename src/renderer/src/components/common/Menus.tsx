@@ -47,6 +47,7 @@ import i18next from 'i18next'
 import { ariaKeyShortcut, SHORTCUTS, type MenuCommand } from '@shared/shortcuts'
 import { folderName } from '@shared/windows-paths'
 import { controlName } from '../../control-name'
+import { blockedTrigger } from './blocked-trigger'
 
 /** Dernier segment d'un chemin, pour un libellé court. */
 export const basename = (path: string) => folderName(path)
@@ -429,11 +430,14 @@ function SelectOptions({
 export function ModeChip({
   control,
   disabled,
+  reason,
   onSetControl,
   className
 }: {
   control: SessionControl
   disabled: boolean
+  /** Pourquoi elle est grisée (un tour en cours) : dite au lieu d'un `disabled` muet (fiche 325). */
+  reason?: string | undefined
   onSetControl: (id: string, value: ControlValue) => void
   /** Classe ajoutée à la puce (style discret de l'onglet « Session », fiche 166). */
   className?: string
@@ -444,10 +448,11 @@ export function ModeChip({
   const plan = isPlanMode({ id: String(control.currentValue), name: value })
   return (
     <Dropdown.Root modal={false}>
-      <Tip label={t('sessionSettings.modeTip', { name: controlName(control), value })}>
+      <Tip label={reason || t('sessionSettings.modeTip', { name: controlName(control), value })}>
         <Dropdown.Trigger
           className={`chip mode-chip${className ? ` ${className}` : ''}`}
-          disabled={disabled}
+          disabled={disabled && !reason}
+          {...blockedTrigger(reason)}
           data-testid="mode-chip"
           data-plan={plan ? 'true' : undefined}
         >

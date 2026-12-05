@@ -1,9 +1,11 @@
 import { TriangleExclamationPoint } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18next from 'i18next'
 import { translate } from '@shared/i18n/message'
 import type { MainDirty, StashOutcome } from '@shared/worktree-cycle'
 import { CommitChooser } from './CommitChooser'
+import { MiddleCut } from './git/MiddleCut'
 
 /** Fichiers montrés, au plus ; les autres sont comptés. */
 const MAX_SHOWN = 6
@@ -48,7 +50,13 @@ export function MainDirtyCard({
   const checkMain = window.api.worktree.commitCheckMain as
     Window['api']['worktree']['commitCheckMain'] | undefined
   const count = dirty.files.length
-  const more = count - MAX_SHOWN
+  // Fiche 325 (recette 1.4, f1) : « pourrait les écraser » ne vaut que pour les fichiers qui bloquent
+  // la fusion ; les non suivis qu'elle n'écrit pas (`untouched`, relu dans le main) sont à part :
+  // ils restent en place, mise de côté comprise.
+  const untouched = new Set(dirty.untouched ?? [])
+  const blocking = dirty.files.filter((file) => !untouched.has(file.path))
+  const kept = dirty.files.filter((file) => untouched.has(file.path))
+  const more = blocking.length - MAX_SHOWN
   return (
     <div className="main-dirty" data-testid="main-dirty">
       <div className="main-dirty-title" data-testid="main-dirty-title">
@@ -61,9 +69,23 @@ export function MainDirtyCard({
           aria-label={t('worktreeCycle.mainDirty.files')}
           title={dirty.root}
         >
-          {dirty.files.slice(0, MAX_SHOWN).map((file) => (
-            <li key={file.path} data-testid="main-dirty-file">
-              {file.path}
+          {blocking.slice(0, MAX_SHOWN).map((file) => (
+            <li
+              key={file.path}
+              className={file.from ? 'rename' : undefined}
+              data-testid="main-dirty-file"
+            >
+              {/* Un renommage garde son ancien nom (fiche 325) ; d'un tenant, l'ancien chemin coupé
+                  au milieu s'il ne tient pas (revue B, B2). */}
+              {file.from ? (
+                <>
+                  <MiddleCut className="main-dirty-from" text={file.from} />
+                  <span className="main-dirty-arrow">{'\u00a0→\u00a0'}</span>
+                  <span className="main-dirty-to">{file.path}</span>
+                </>
+              ) : (
+                file.path
+              )}
             </li>
           ))}
           {more > 0 && (
@@ -74,7 +96,20 @@ export function MainDirtyCard({
         </ul>
       )}
       <div className="main-dirty-why" data-testid="main-dirty-why">
-        {t('worktreeCycle.mainDirty.why', { count, base: dirty.base })}
+        {t('worktreeCycle.mainDirty.why', { count: blocking.length, base: dirty.base })}
+        {/* Revue B (M1) : les non suivis hors de la fusion, dans la même phrase, pas un bloc de plus. */}
+        {kept.length > 0 && (
+          <span data-testid="main-dirty-untouched">
+            {' '}
+            {t('worktreeCycle.mainDirty.untouched', {
+              count: kept.length,
+              files: namesList(
+                kept.map((file) => file.path),
+                (n) => t('worktreeCycle.mainDirty.others', { count: n })
+              )
+            })}
+          </span>
+        )}
       </div>
       {committing ? (
         <CommitChooser
@@ -143,4 +178,10 @@ export function stashSentence(outcome: StashOutcome): string {
         params: { files: outcome.conflicts.join(', '), ref: outcome.ref, command }
       })
     : translate({ key: 'worktreeCycle.mainDirty.stashKept', params: { command } })
+}
+
+/** Au plus trois noms, puis « et N autres » : la liste dite dans la langue de l'interface. */
+function namesList(names: readonly string[], others: (count: number) => string): string {
+  const shown = names.length > 3 ? [...names.slice(0, 3), others(names.length - 3)] : [...names]
+  return new Intl.ListFormat(i18next.language || 'fr', { type: 'conjunction' }).format(shown)
 }

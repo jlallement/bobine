@@ -202,6 +202,7 @@ export function SessionTab({
         modelControl={view.modelControl}
         modeControl={view.modeControl}
         canSet={view.status === 'ready'}
+        {...(view.status === 'busy' ? { busyReason: t('composer.busyReason') } : {})}
         {...(view.status === 'needs-action' && refusedPick.refused ? { canSetModel: true } : {})}
         onSetControl={refusedPick.pick}
         workspace={data.workspace}

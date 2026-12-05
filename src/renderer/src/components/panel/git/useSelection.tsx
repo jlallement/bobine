@@ -50,7 +50,10 @@ export function useSelection(
     setCheckedState(new Set())
     setDropped([])
   }
-  return { checked, check, checkRead, clear, dropped, appeared, markSeen }
+  // Revue B (M4) : un fichier sorti puis revenu (en conflit après une fusion) n'est plus dit
+  // « sans modification » ; seuls ceux qui restent absents de la liste le sont.
+  const absent = dropped.filter((path) => !files.some((f) => f.path === path))
+  return { checked, check, checkRead, clear, dropped: absent, appeared, markSeen }
 }
 
 /** Les cochés qui ne sont plus dans la liste. */
