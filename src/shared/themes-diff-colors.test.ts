@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from './contrast'
-import { PALETTES, themeTokens } from './themes'
+import { ACCENTS, PALETTES, themeTokens } from './themes'
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const gamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
@@ -86,4 +86,20 @@ describe('jetons d’ajout et de suppression (fiche 327, inc. 4)', () => {
       })
     })
   }
+})
+
+describe('point « nouveau » (lot de la fiche 327)', () => {
+  it('l’accent reste à 3:1 sur les fonds, chaque palette et chaque accent, en protanopie et en deutéranopie', () => {
+    for (const palette of PALETTES) {
+      for (const accent of ACCENTS) {
+        const t = themeTokens(palette, accent)
+        for (const bg of [t.bg, t.surface, t.surface2]) {
+          for (const m of [PROTAN, DEUTAN]) {
+            const ratio = contrastRatio(seen(t.accent, m), seen(bg, m))
+            expect(ratio, `${palette} ${accent} ${t.accent} sur ${bg}`).toBeGreaterThanOrEqual(3)
+          }
+        }
+      }
+    }
+  })
 })

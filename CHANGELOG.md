@@ -29,6 +29,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   dit non fusionnée est gardée avec ses commits. Les worktrees sans conversation restent listés dans
   Réglages › Données, avec « Ouvrir le terminal ». Bobine ne supprime ni ne force jamais rien sur
   un dépôt distant.
+- **Vue Git** : un fichier apparu pendant votre relecture porte un petit point, « nouveau » au
+  survol, au lieu d’une étiquette et d’un paragraphe ; il n’est toujours pas coché d’office. Le diff
+  ouvert fait un seul cadre avec sa ligne, et la liste s’efface en fondu au-dessus du pupitre au lieu
+  d’y couper une ligne.
 
 ### Corrections
 
@@ -37,7 +41,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Message de commit** : la proposition de Bobine ou de l’agent arrive sélectionnée ; ce que vous
   tapez la remplace au lieu de s’y coller, et ⌘Z la rend. « Rédigé par… » ne s’affiche plus sous un
   message que vous avez remplacé.
-- Un fichier en conflit après une fusion n’est plus marqué « apparu depuis », ni dit « sans
+- Un fichier en conflit après une fusion n’est plus marqué « nouveau », ni dit « sans
   modification ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.

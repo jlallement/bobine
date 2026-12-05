@@ -291,10 +291,16 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     fireEvent.click(within(section('state:new')).getByTestId('git-section-check'))
     rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
     expect(box('tmp/essai-2.txt').checked).toBe(false)
-    expect(within(row('tmp/essai-2.txt')).getByTestId('git-appeared')).toBeTruthy()
-    expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
-      '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (cases de groupe, « Tout cocher ») le laissent de côté. Cochez-le à la main.'
-    )
+    // Un point discret, « nouveau » au survol et pour le lecteur d'écran ; plus de paragraphe
+    // (lot de la fiche 327, décision de Jérôme).
+    const dot = within(row('tmp/essai-2.txt')).getByTestId('git-appeared')
+    expect(dot.textContent).toBe('')
+    expect(dot.getAttribute('role')).toBe('img')
+    expect(dot.getAttribute('aria-label')).toBe('nouveau')
+    expect(dot.getAttribute('title')).toBe('nouveau')
+    expect(box('tmp/essai-2.txt').getAttribute('aria-label')).toContain('nouveau')
+    expect(screen.queryByTestId('git-appeared-note')).toBeNull()
+    expect(document.body.textContent).not.toContain('apparu')
     // La case de la section dit qu'un fichier n'est pas coché (chasse 1.4, F6).
     const sectionBox = within(section('state:new')).getByTestId(
       'git-section-check'
@@ -441,12 +447,12 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
       plain(
         within(section('state:modified')).getByTestId('git-section-title').getAttribute('title')
       )
-    ).toBe('Apparus pendant votre relecture : à cocher un par un.')
+    ).toBe('Fichiers nouveaux : à cocher un par un.')
     fireEvent.click(box('a.txt'))
     rerenderWith(repo([f('b.txt')]))
     expect(master().disabled).toBe(true)
     expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
-      'Apparus pendant votre relecture : à cocher un par un.'
+      'Fichiers nouveaux : à cocher un par un.'
     )
   })
 

@@ -309,11 +309,11 @@ bloquants et les majeurs repassent tout de suite, les mineurs attendent ce lot, 
 Déjà faits avant ce changement de méthode (commit `c4d420f9`) : les mineurs m1 à m10 et m12 de la
 revue de l'incrément 2. Restent :
 
-- [ ] Cadre du diff : angles droits, d'un seul tenant avec la ligne ouverte, comme la maquette
-      (revue de l'inc. 2, « autres écarts »).
-- [ ] Chiffres en police proportionnelle comme la maquette, ou monospace confirmé (avec l'inc. 4).
-- [ ] Anneau d'un titre de groupe (autour du titre) et anneau d'une ligne (toute la largeur) : à
-      harmoniser ou à garder, comme dans la maquette.
+- [x] Cadre du diff : angles droits, d'un seul tenant avec la ligne ouverte, comme la maquette
+      (revue de l'inc. 2, « autres écarts ») — fait dans le lot du 2026-12-05.
+- [x] Chiffres : monospace confirmé, 11 px, comme la maquette (`.num`) ; rien à changer.
+- [x] Anneau d'un titre de groupe (autour du titre) et anneau d'une ligne (toute la largeur) :
+      gardés, c'est ce que fait la maquette (`.sect.cursor label`, `.row.cursor`).
 - [ ] m11 : retrait du repli au choix (plus aucun chevron) : à valider par Jérôme.
 
 ### Décisions de Jérôme (2026-12-05)
@@ -602,4 +602,25 @@ revue de l'incrément 2. Restent :
   - **Écart** : la coloration syntaxique sur `--diff-new` / `--diff-old` n'est pas mesurée. Les
     diffs de l'app n'ont pas de coloration syntaxique (le surlignage de `CompactLine` est celui des
     morceaux changés) ; mesurée, elle aurait échoué sur plusieurs palettes, sans rien d'affiché.
+- 2026-12-05, **lot de la vue Modifications** (branche `1.4-327-lot`, depuis `1.4` à `825cdca7`,
+  après la fiche 329), décisions de Jérôme :
+  - **« apparu depuis » devient un point** : un rond plein de 7 px à l'accent après le nom,
+    « nouveau » au survol (`title`) et pour le lecteur d'écran (`role="img"`, `aria-label`, et dans
+    le nom de la case) ; le paragraphe « N fichiers sont apparus… » est retiré, ses clés aussi
+    (`appearedHint`, `appearedNote_*`). La raison de « Tout cocher » grisé dit « Fichiers
+    nouveaux : à cocher un par un. » Comportement inchangé : jamais coché d'office, laissé de côté
+    par « Tout cocher » et les cases de groupe. Lisible en protanopie par la forme (un rond, quand la
+    barre n'a que des cases) et la luminosité : l'accent est à 3:1 au moins sur le fond et les
+    surfaces, pour chaque palette et chaque accent, en protanopie et deutéranopie simulées (essai
+    dans `themes-diff-colors.test.ts`, vert d'emblée : il garde la couleur existante). Couleurs
+    forcées : `CanvasText`.
+  - **Bas de la liste et pupitre** (vu par le lead sur les captures e2e de `1.4`) : liste longue
+    non défilée, la ligne juste au-dessus du pupitre était coupée net à mi-hauteur. Le pupitre
+    porte maintenant un fondu du fond au-dessus de lui (une ombre `0 -22px 14px -6px var(--bg)`,
+    23 px, opaque sur les 9 derniers) : la ligne coupée s'efface, jamais une demi-ligne nette. La
+    liste laisse 28 px en bas, pour qu'au bout du défilement la dernière ligne finisse au-dessus
+    du fondu (garde e2e à l'étape des 497 fichiers). Écart : en couleurs forcées, les ombres
+    tombent, la coupe redevient nette.
+  - **Mineurs en lot** : cadre du diff d'un seul tenant avec la ligne ouverte (fait) ; chiffres
+    monospace et anneaux gardés comme la maquette ; m11 toujours à décider par Jérôme.
 

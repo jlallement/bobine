@@ -219,7 +219,6 @@ export function GitView({
           <div className="git-head">
             <HeadNotes
               turnName={turnName}
-              appeared={appeared.size}
               dropped={dropped}
               conflicted={conflicted}
               truncated={truncated ? { shown: files.length, total } : undefined}
@@ -317,16 +316,14 @@ function allGesture(
   }
 }
 
-/** Ce que la tête de la vue dit sous le compte : tour en cours, apparus, cochés partis, E4. */
+/** Ce que la tête de la vue dit sous le compte : tour en cours, cochés partis, E4. */
 function HeadNotes({
   turnName,
-  appeared,
   dropped,
   conflicted,
   truncated
 }: {
   turnName: string | undefined
-  appeared: number
   dropped: readonly string[]
   conflicted: readonly string[]
   truncated: { shown: number; total: number } | undefined
@@ -337,11 +334,6 @@ function HeadNotes({
       {turnName && (
         <p className="git-note" data-testid="git-turn">
           {t('changes.git.turn', { name: turnName })}
-        </p>
-      )}
-      {appeared > 0 && (
-        <p className="git-note" data-testid="git-appeared-note">
-          {t('changes.git.appearedNote', { count: appeared })}
         </p>
       )}
       <DroppedNote paths={dropped} conflicted={conflicted} />

@@ -221,6 +221,17 @@ function RowView({
             <span className="git-name-stem">{name}</span>
           )}
         </button>
+        {isNew && (
+          // Apparu pendant la relecture (E3) : un point discret, « nouveau » au survol et pour le
+          // lecteur d'écran ; un rond, jamais une case de la barre (lot de la fiche 327).
+          <span
+            className="git-new"
+            role="img"
+            aria-label={t('changes.git.appeared')}
+            title={t('changes.git.appeared')}
+            data-testid="git-appeared"
+          />
+        )}
         {from ? (
           // Renommé : l'ancien nom à la place du dossier, le trajet entier en infobulle (inc. 1).
           <span className="git-dir git-from" title={shown} data-testid="git-renamed-from">
@@ -252,15 +263,6 @@ function RowView({
             data-testid="git-secret"
           >
             {t('worktreeCycle.choose.secret')}
-          </span>
-        )}
-        {isNew && (
-          <span
-            className="git-pill since"
-            title={t('changes.git.appearedHint')}
-            data-testid="git-appeared"
-          >
-            {t('changes.git.appeared')}
           </span>
         )}
         {expanded && bigDiff && (

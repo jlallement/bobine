@@ -425,6 +425,23 @@ export async function gitSuite(scheme) {
             !(await ui.ev(`${checkOf('tmp/essai-2.txt')}.checked`)),
           'E3 : apparu pendant la relecture, marqué, et jamais pris par « Tout cocher »'
         )
+        // Un point, « nouveau » au survol et pour le lecteur d'écran, un rond lisible par sa
+        // luminosité ; plus de paragraphe (lot de la fiche 327).
+        const dot = await ui.ev(`(() => {
+          const d = ${row('tmp/essai-2.txt')}.querySelector('[data-testid=git-appeared]')
+          const s = getComputedStyle(d); const b = d.getBoundingClientRect()
+          return { label: d.getAttribute('aria-label'), title: d.title, w: Math.round(b.width), h: Math.round(b.height), round: parseFloat(s.borderTopLeftRadius) >= b.width / 2, text: d.textContent, note: !!document.querySelector('[data-testid=git-appeared-note]') }
+        })()`)
+        check(
+          dot.label === L('changes.git.appeared') &&
+            dot.title === L('changes.git.appeared') &&
+            dot.w === 7 &&
+            dot.h === 7 &&
+            dot.round &&
+            dot.text === '' &&
+            !dot.note,
+          `E3 : un point rond de 7 px, « ${L('changes.git.appeared')} » au survol, sans paragraphe (${JSON.stringify(dot)})`
+        )
         await ui.shot('312-apparu-depuis')
         await ui.click(checkOf('tmp/essai-2.txt'))
         await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`, 15000)
