@@ -13,7 +13,7 @@ import { useProfileStatus } from '../common/Profile'
 import { messageTime } from '../../time'
 import type { SubtasksInfo } from './Subtasks'
 import { answerText, answerTitle, askedAbout, relayOf, type WorkState } from './work-card'
-import { WorkMergeButton, type WorkMergeControl } from './WorkMerge'
+import { AskMergeButton } from './AskMerge'
 import { ReviewFixButton, settleFindings, useWorkReview } from './WorkReviewActions'
 import { workName } from './work-name'
 
@@ -31,8 +31,6 @@ export function WorkFoot({
   state,
   report,
   items,
-  merge,
-  mergeBusy = false,
   onShowDiff,
   nested = false,
   hostFix = false,
@@ -50,13 +48,6 @@ export function WorkFoot({
   hostFix?: boolean
   /** Code reviewer (fiche 265, revue UX) : « heure · durée · coût », sur la ligne des boutons. */
   facts?: ReactNode
-  /** Fusion du travail dans sa carte (fiche 264) : « Fusionner dans main ». */
-  merge?: WorkMergeControl
-  /**
-   * Sa fusion avance (revue QA) : ni « Répondre » ni « Relancer » (sa branche bougerait sous la
-   * fusion), ni l'« Arrêter » du tour (celui de la fusion est dans sa boîte).
-   */
-  mergeBusy?: boolean
   /** Code reviewer (fiche 265) : « Voir sur le diff », la vue Git de la conversation relue. */
   onShowDiff?: (() => void) | undefined
 }) {
@@ -69,8 +60,6 @@ export function WorkFoot({
   const canOpen = !!info && !!child
   const warn = (error: unknown) => info?.onWarn?.(ipcErrorText(error))
   const several = card.steps.filter((s) => s.kind === 'report').length > 1
-  const merged = merge?.row?.state === 'merged'
-  const openGit = info?.merge?.openGit
   // Code reviewer (fiche 265, revue UX) : la méta et ses gestes sur une ligne, « Répondre »
   // (fantôme) et « Ouvrir sa conversation » sur la suivante.
   const reviewer = !!card.reviewOf || !!card.review
@@ -88,10 +77,10 @@ export function WorkFoot({
   )
   return (
     <>
-      {actionsShown(canOpen, merge) && (
+      {canOpen && (
         <div className={`work-actions${reviewer ? ' review' : ''}`} data-testid="work-actions">
           {reviewer && facts}
-          {live && state === 'running' && !mergeBusy && (
+          {live && state === 'running' && (
             <button
               type="button"
               className="btn ghost small"
@@ -102,7 +91,7 @@ export function WorkFoot({
               {t('workCard.stop')}
             </button>
           )}
-          {live && SETTLED.includes(state) && !mergeBusy && (
+          {live && SETTLED.includes(state) && (
             <SettledActions
               card={card}
               child={child}
@@ -115,27 +104,15 @@ export function WorkFoot({
               items={items}
               reviewer={reviewer}
               hostFix={hostFix}
-              {...(merge ? { merge } : {})}
               {...(onShowDiff ? { onShowDiff } : {})}
             />
-          )}
-          {!live && merged && openGit && (
-            // Fusionné puis nettoyé (conversation archivée) : ses modifications restent visibles.
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => openGit(card.childId)}
-              data-testid="work-changes-open"
-            >
-              {t('workCard.changes')}
-            </button>
           )}
           {!reviewer && open}
         </div>
       )}
       {canOpen && reviewer && (
         <div className="work-actions work-actions-second" data-testid="work-actions-second">
-          {live && role && SETTLED.includes(state) && !mergeBusy && (
+          {live && role && SETTLED.includes(state) && (
             <button
               type="button"
               className="btn ghost small"
@@ -216,17 +193,6 @@ function RelayLine({
   )
 }
 
-/**
- * La rangée d'actions se montre-t-elle ? Branches pas encore lues pour cet état (fiche 250) : elle
- * attend, plutôt que de se montrer puis de recevoir « Fusionner dans main » en tête ; ses boutons
- * glissaient alors sous un pointeur déjà en route (« Voir les modifications » devenait
- * « Fusionner », « Ouvrir sa conversation » descendait d'une ligne). Elle arrive en une fois, à sa
- * place.
- */
-function actionsShown(canOpen: boolean, merge: WorkMergeControl | undefined): boolean {
-  return canOpen && (!merge || merge.read)
-}
-
 /** États où « Relancer » renvoie la même demande. */
 const RETRY: readonly WorkState[] = ['stopped', 'error', 'silent']
 
@@ -276,7 +242,6 @@ function SettledActions({
   pending,
   agent,
   warn,
-  merge,
   onShowDiff,
   items,
   reviewer,
@@ -290,7 +255,6 @@ function SettledActions({
   pending: boolean
   agent: string
   warn: (error: unknown) => void
-  merge?: WorkMergeControl
   onShowDiff?: (() => void) | undefined
   items: readonly TranscriptItem[]
   /** Code reviewer : « Répondre » est sur la ligne suivante (`WorkFoot`). */
@@ -372,14 +336,7 @@ function SettledActions({
         </button>
       )}
       {!reviewer && (
-        <WriterActions
-          card={card}
-          child={child}
-          info={info}
-          state={state}
-          merge={merge}
-          items={items}
-        />
+        <WriterActions card={card} child={child} info={info} state={state} items={items} />
       )}
       {motherId && role && RETRY.includes(state) && (
         <button
@@ -444,34 +401,32 @@ function SaveAsRole({
 }
 
 /**
- * Travail qui écrit (fiche 264, écran C) : « Fusionner dans main », « Voir les modifications »,
+ * Travail qui écrit (fiche 264, écran C) : « Demander à l'agent de fusionner » (fiche 329), « Voir
+ * les modifications »,
  * « Faire relire » (fiche 177 : un seul point d'entrée, la relecture actuelle ; fiche 265 : le rôle
- * Code reviewer) ; pas pour un relecteur, ni pendant une fusion.
+ * Code reviewer) ; pas pour un relecteur.
  */
 function WriterActions({
   card,
   child,
   info,
   state,
-  merge,
   items
 }: {
   card: WorkCardData
   child: ConversationSummary | undefined
   info: SubtasksInfo | undefined
   state: WorkState
-  merge: WorkMergeControl | undefined
   items: readonly TranscriptItem[]
 }) {
   const { t } = useTranslation()
-  const openGit = info?.merge?.openGit
-  const writes = (!card.role?.readOnly && !!child?.branch) || merge?.row?.state === 'merged'
+  const openGit = info?.actions?.openGit
+  const writes = !card.role?.readOnly && !!child?.branch
   const review = info?.onReview
-  // Sa relecture (fiche 265) : pas une deuxième pendant qu'elle tourne, ni de fusion ; une remarque
+  // Sa relecture (fiche 265) : pas une deuxième pendant qu'elle tourne ; une remarque
   // importante à faire corriger d'abord : l'action principale de la carte.
   const { reviewing, toFix } = useWorkReview(card, items, info)
-  const reviewable =
-    writes && state === 'replied' && !child?.reviewOf && !merge?.active && !reviewing
+  const reviewable = writes && state === 'replied' && !child?.reviewOf && !reviewing
   return (
     <>
       {toFix && toFix.card.role && (
@@ -482,7 +437,14 @@ function WriterActions({
           info={info}
         />
       )}
-      {merge && <WorkMergeButton control={merge} secondary={!!toFix} reviewing={reviewing} />}
+      {writes && state === 'replied' && !reviewing && (
+        <AskMergeButton
+          ids={[card.childId]}
+          actions={info?.actions}
+          secondary={!!toFix}
+          onWarn={info?.onWarn}
+        />
+      )}
       {writes && openGit && (
         <button
           type="button"

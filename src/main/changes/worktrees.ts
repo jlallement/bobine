@@ -8,7 +8,8 @@
  */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
+import { appendFile, mkdir, readFile } from 'node:fs/promises'
+import { realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isDirectory } from '../agent/process-utils'
 import type { Run } from '../simulator/run'
@@ -16,21 +17,8 @@ import { gitError } from './git-errors'
 import { nativeGitPath } from '../git/git-platform'
 import { gitEnv } from '../git/git-queue'
 import { assertAllowed, HARDENED } from '../git/command-guard'
-import { delay } from '../delay'
 import { log } from '../log'
 import { repoQueue } from './repo-queue'
-import {
-  beingErased,
-  homeOf,
-  leftovers,
-  PURGE_PREFIX,
-  purge,
-  purgeBlock,
-  purgeLeftovers,
-  restoreAside,
-  type InQueue,
-  type LeftoverPurge
-} from './worktree-purge'
 import { launchSystem, relayed, type ProcessSystem } from '../process-launch'
 import { t } from 'i18next'
 import { startFolder, storageRepo, WORKTREES_DIR } from './worktree-folders'
@@ -172,18 +160,12 @@ export class Worktrees {
   private readonly now: () => Date
 
   private readonly system: ProcessSystem
-  /** Attente avant de réessayer une suppression gênée par un fichier ouvert (Windows). */
-  private readonly lockedRetryMs: number
-  /** Efface un dossier (essais : simulé). */
-  private readonly removeDir: (path: string) => Promise<void>
 
   constructor(
     run: Run,
     git = 'git',
     options: {
       system?: ProcessSystem
-      lockedRetryMs?: number
-      removeDir?: (path: string) => Promise<void>
       /** Tirage du suffixe des noms (essais ; quatre caractères hexadécimaux au hasard sinon). */
       draw?: () => string
       /** Worktrees tenus par des conversations (voir `held`) ; l'app les lit au gestionnaire. */
@@ -199,193 +181,33 @@ export class Worktrees {
     this.held = options.held
     this.git = git
     this.system = options.system ?? launchSystem()
-    this.lockedRetryMs = options.lockedRetryMs ?? 2000
     this.draw = options.draw ?? (() => randomBytes(2).toString('hex'))
     this.now = options.now ?? (() => new Date())
-    this.removeDir =
-      options.removeDir ??
-      ((path) => rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 }))
   }
 
   /**
-   * `git worktree remove`. Sous Windows (fiche 229), un fichier ouvert par un autre programme
-   * (serveur de développement, éditeur, antivirus) empêche d'effacer le dossier. git a pourtant déjà
-   * désinscrit le worktree et effacé le reste (vu dans la VM : le relancer répond « is not a
-   * working tree ») : on attend, puis on efface ce qui reste du dossier (dans `.worktrees`
-   * seulement) et `worktree prune` ; encore verrouillé, on le dit. Unix : une tentative, comme avant.
+   * `git worktree remove`, jamais `--force` (fiche 329, ADR-0085) : un worktree modifié, verrouillé
+   * ou dont un fichier est ouvert (Windows) est refusé par git, et reste ; la liste des worktrees
+   * sans conversation le montre ensuite. Un dossier déjà parti est oublié par la même commande.
    */
-  private async removeWorktree(info: WorktreeInfo, force: boolean): Promise<void> {
-    const args = ['worktree', 'remove', ...(force ? ['--force'] : []), info.path]
-    const repo = storageRepo(info)
-    // Revue finale C (F1) : un gros `node_modules` (100 000 fichiers et plus) dépassait le délai de
-    // `worktree remove`, qui laissait un worktree à moitié effacé. Le dossier vérifié part d'un coup
-    // (renommé à côté, dans `.worktrees`), git oublie le worktree, et l'effacement se fait ensuite.
-    // Recette 1.4 finale (w1) : verrouillé, git refuse ; dit en une ligne traduite, rien ne bouge.
-    if (await this.locked(repo, info.path)) {
-      throw new Error(t('worktrees.locked', { name: basename(info.path) }))
-    }
-    if (await this.moveAside(info, repo)) return
-    if (this.system === 'posix') {
-      await this.exec(repo, args, REMOVE_TIMEOUT_MS).catch((error: unknown) => {
-        throw this.removeFailed(info, error)
-      })
-      return
-    }
-    try {
-      await this.exec(repo, args)
-    } catch (error) {
-      if (!WINDOWS_LOCKED.test(String(error))) throw error
-      await delay(this.lockedRetryMs, { unref: true })
-      await this.removeLeftover(info.path).catch((again: unknown) => {
-        throw new Error(
-          t('worktrees.lockedWindows', {
-            error: again instanceof Error ? again.message : String(again)
-          })
-        )
-      })
-      await this.forget(repo, info.path)
-    }
-  }
-
-  /** Le worktree `path` est-il verrouillé (`git worktree lock`) ? Illisible : non (git le dira). */
-  private async locked(repo: string, path: string): Promise<boolean> {
-    const list = await this.run(this.git, ['worktree', 'list', '--porcelain'], { cwd: repo })
-    if (list.code !== 0) return false
-    const blocks = list.stdout.toString('utf8').split('\n\n')
-    return blocks.some((block) => {
-      const lines = block.split('\n')
-      const head = lines[0] ?? ''
-      return (
-        head.startsWith('worktree ') &&
-        samePath(head.slice(9), path) &&
-        lines.some((line) => line === 'locked' || line.startsWith('locked '))
-      )
-    })
-  }
-
-  /**
-   * Oublie l'enregistrement de **ce** worktree seul, dossier déjà parti (revue finale A 2, G1) :
-   * jamais `git worktree prune`, qui oublierait aussi tout autre worktree absent à ce moment
-   * (déplacé, sur un disque débranché) avec son index et sa tête détachée.
-   */
-  private forget(repo: string, path: string): Promise<string> {
-    return this.exec(repo, ['worktree', 'remove', '--force', path]).catch(() => '')
-  }
-
-  /**
-   * Renomme le worktree (déjà vérifié : exactement ce qui a été annoncé) en `.worktrees/` +
-   * `PURGE_PREFIX`, puis git oublie son seul enregistrement (`forget`) ; le dossier renommé est
-   * effacé en arrière-plan, et le serait au prochain passage s'il restait. Rend `false` (rien n'a
-   * bougé) si le renommage échoue, ou si git garde l'enregistrement (worktree verrouillé) : le
-   * dossier revient alors à sa place, et `worktree remove` fait le reste.
-   */
-  private async moveAside(info: WorktreeInfo, repo: string): Promise<boolean> {
-    const aside = join(dirname(info.path), `${PURGE_PREFIX}${basename(info.path)}-${this.draw()}`)
-    try {
-      await rename(info.path, aside)
-    } catch {
-      return false
-    }
-    await this.forget(repo, info.path)
-    const still = await this.run(this.git, ['worktree', 'list', '--porcelain'], { cwd: repo })
-    const listed = still.stdout
-      .toString('utf8')
-      .split('\n')
-      .some((line) => line.startsWith('worktree ') && samePath(line.slice(9), info.path))
-    if (still.code !== 0 || listed) {
-      // Revue C de l'incrément 3 : un renommage retour raté n'est jamais avalé. Le dossier reste
-      // mis de côté, git l'enregistre encore (la purge le refuse) ; c'est dit, et Réglages › Données
-      // le montre.
-      try {
-        await rename(aside, info.path)
-      } catch (error) {
-        log.warn(`Worktree resté mis de côté (${aside}) :`, error)
-        throw new Error(t('worktrees.leftAside', { name: basename(info.path) }))
+  private async removeWorktree(info: WorktreeInfo): Promise<void> {
+    await this.exec(storageRepo(info), ['worktree', 'remove', info.path], REMOVE_TIMEOUT_MS).catch(
+      (error: unknown) => {
+        throw String(error).includes(TIMED_OUT)
+          ? new Error(t('worktrees.removeTimedOut', { name: basename(info.path) }))
+          : new Error(t('worktrees.keptByGit', { reason: refusalOf(error) }))
       }
-      return false
-    }
-    void this.purge(repo, aside)
-    return true
-  }
-
-  /**
-   * Revue C (G5) : « Nettoyer » un orphelin (dans la file du dépôt, après ses vérifications) : le
-   * dossier part de côté, git oublie son enregistrement, et l'effacement se fait après la file.
-   * `false` : rien n'a bougé (renommage impossible, ou worktree verrouillé remis à sa place).
-   */
-  setAside(root: string, path: string): Promise<boolean> {
-    return this.moveAside({ root, path, branch: '', base: '' }, root)
-  }
-
-  /** Dossiers mis de côté dont l'effacement attend la file ou tourne (Réglages : « en cours »). */
-  private readonly scheduled = new Set<string>()
-
-  /** Efface un dossier mis de côté, après revérification (`worktree-purge.ts`). */
-  private async purge(repo: string, aside: string): Promise<void> {
-    this.scheduled.add(aside)
-    try {
-      if (!(await purge(this.gitAt, repo, aside, this.removeDir, this.queueOf(repo)))) {
-        log.warn(`Worktree mis de côté pas encore effacé (${aside})`)
-      }
-    } finally {
-      this.scheduled.delete(aside)
-    }
-  }
-
-  /**
-   * La vérification de toute purge passe par la file du dépôt (revue C de l'incrément 3, H1) :
-   * jamais pendant qu'un `moveAside` attend le renommage retour d'un worktree verrouillé.
-   * L'effacement, lui, se fait hors de la file (J1, `worktree-purge.ts`).
-   */
-  private queueOf(repo: string): InQueue {
-    const git = (args: string[]) => this.run(this.git, args, { cwd: repo })
-    return (action) => repoQueue.inRepo(git, repo, action)
-  }
-
-  /** Les effacements interrompus de `repo` (app quittée), repris ; rend ceux qui restent. */
-  purgeLeftovers(repo: string): Promise<string[]> {
-    return purgeLeftovers(this.gitAt, repo, this.removeDir, this.queueOf(repo))
-  }
-
-  /** Les effacements interrompus de `repo`, avec la raison de ceux qui ne peuvent pas reprendre. */
-  async leftoverPurges(repo: string): Promise<LeftoverPurge[]> {
-    const found = await leftovers(repo)
-    return Promise.all(
-      found.map(async (path) => {
-        // Revue C (G5) : un effacement qui tourne se dit « en cours », sans « Reprendre ».
-        if (this.scheduled.has(path) || beingErased(path)) return { path, erasing: true }
-        const block = await purgeBlock(this.gitAt, repo, path)
-        if (!block) return { path }
-        // J2 : un worktree que git enregistre encore peut revenir à sa place, si elle est libre.
-        const home = block === 'registered' ? await homeOf(this.gitAt, repo, path) : undefined
-        return { path, block, ...(home ? { home: home.home, homeTaken: home.taken } : {}) }
-      })
     )
   }
 
-  /** « Remettre à sa place » un worktree resté mis de côté (J2), dans la file du dépôt. */
-  restoreAside(repo: string, aside: string): Promise<'restored' | 'taken' | 'refused'> {
-    return restoreAside(this.gitAt, repo, aside, this.queueOf(repo))
-  }
-
-  /** Reprend un effacement interrompu (Réglages › Données) ; `true` si le dossier est parti. */
-  resumePurge(repo: string, aside: string): Promise<boolean> {
-    return purge(this.gitAt, repo, aside, this.removeDir, this.queueOf(repo))
-  }
-
-  /** `worktree remove` interrompu (délai) : dit en clair, avec la reprise (« Nettoyer » à nouveau). */
-  private removeFailed(info: WorktreeInfo, error: unknown): Error {
-    const timedOut = String(error).includes(TIMED_OUT)
-    return timedOut
-      ? new Error(t('worktrees.removeTimedOut', { name: basename(info.path) }))
-      : error instanceof Error
-        ? error
-        : new Error(String(error))
-  }
-
-  /** Reste d'un worktree que git n'a pas pu effacer (Windows) ; jamais hors de `.worktrees`. */
-  private removeLeftover(path: string): Promise<void> {
-    return this.removeDir(path)
+  /** La branche existe-t-elle encore (après un `branch -d` refusé) ? */
+  private async branchExists(repo: string, branch: string): Promise<boolean> {
+    const result = await this.run(
+      this.git,
+      ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
+      { cwd: repo, timeoutMs: 30_000 }
+    )
+    return result.code === 0
   }
 
   private async exec(cwd: string, args: string[], timeoutMs = 30_000): Promise<string> {
@@ -583,7 +405,7 @@ export class Worktrees {
    * - s'il y a quelque chose à perdre (commits, modifications, fichiers ignorés) et que ce n'est pas
    *   exactement ce que l'utilisateur a vu (`seen`, empreinte : revue B, P1-1) ;
    * - si le dossier contient le worktree d'une autre conversation (rangé dedans avant la 316).
-   * Rend ce qui sera perdu : `--force` seulement s'il y a des modifications (vues et confirmées).
+   * Rend ce qui sera perdu, tel que mesuré (comparé à nouveau dans la file du dépôt).
    */
   async assertRemovable(info: WorktreeInfo, options: RemoveGuard = {}): Promise<Loss> {
     const others = this.othersThan(options.by)
@@ -616,47 +438,63 @@ export class Worktrees {
 
   /** Worktrees du dépôt rangés dans ce dossier (encore sur le disque), lui excepté. */
   private async nestedIn(info: WorktreeInfo): Promise<string[]> {
+    return (await this.listed(info)).filter(
+      (path) => isInside(info.path, path) && isDirectory(path)
+    )
+  }
+
+  /** Les worktrees inscrits dans le dépôt de `info` (`git worktree list`). */
+  private async listed(info: WorktreeInfo): Promise<string[]> {
     // Sans `-z` (git 2.36 et plus seulement) : un chemin par ligne `worktree <chemin>`.
     const list = await this.exec(storageRepo(info), ['worktree', 'list', '--porcelain'])
     return list
       .split('\n')
       .filter((field) => field.startsWith('worktree '))
       .map((field) => nativeGitPath(field.slice('worktree '.length)))
-      .filter((path) => isInside(info.path, path) && isDirectory(path))
   }
 
   /**
    * Supprime le worktree et sa branche, après le garde-fou (`assertRemovable`) : jamais plus de
-   * commits, de modifications ou de fichiers ignorés que ce que l'utilisateur a vu. `--force`
-   * seulement s'il y a des modifications non commitées, et qu'elles ont été confirmées.
+   * commits, de modifications ou de fichiers ignorés que ce que l'utilisateur a vu. Fiche 329 : par
+   * les seuls refus de git — `worktree remove` sans `--force`, `branch -d` (jamais `-D`) : une
+   * branche que git dit non fusionnée reste, avec ses commits.
    */
-  async remove(info: WorktreeInfo, options: RemoveGuard = {}): Promise<void> {
+  async remove(info: WorktreeInfo, options: RemoveGuard = {}): Promise<{ branchKept?: string }> {
     const repo = storageRepo(info)
     if (!isInside(join(repo, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
     }
     const loss = await this.assertRemovable(info, options)
-    // Un effacement d'avant, interrompu (app quittée) : fini maintenant (revue finale C, F1).
-    void this.purgeLeftovers(repo)
     if (await this.present(info.path)) await this.beforeRemove?.(info).catch(() => {})
-    // Fiche 316 (intégration de la 312) : la suppression dans la file du dépôt, après une fusion,
-    // un commit ou une poussée en cours ; tours et worktrees tenus relus là, au moment même.
+    // Fiche 316 (intégration de la 312) : la suppression dans la file du dépôt, après un commit en
+    // cours ; tours et worktrees tenus relus là, au moment même.
     const git = (args: string[]) => this.run(this.git, args, { cwd: repo })
-    await repoQueue.inRepo(git, repo, async () => {
+    return repoQueue.inRepo(git, repo, async () => {
       options.idle?.()
-      if (await this.present(info.path)) {
-        // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
-        const again = await this.assertRemovable(info, options)
-        if (again.print !== loss.print) {
-          throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
-        }
-        // `--force` seulement pour ce qui a été vu : des modifications, ou des sous-modules (git
-        // refuse sans, revue A D4), leurs commits comptés à part.
-        await this.removeWorktree(info, again.changes.length > 0 || again.submodules.length > 0)
-      } else {
-        await this.forget(repo, info.path)
+      // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
+      const again = await this.assertRemovable(info, options)
+      if (again.print !== loss.print) {
+        throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
       }
-      await this.exec(repo, ['branch', '-D', info.branch]).catch(() => '')
+      // Revue M2 : un dossier modifié, git le refuserait ; dit par l'app, sans son conseil `--force`.
+      if (again.changes.length > 0) {
+        throw new Error(t('worktrees.keptModified', { count: again.changes.length }))
+      }
+      // Déjà désinscrit (une suppression précédente) : rien à demander à git pour le dossier. Chemins
+      // résolus : git écrit `/private/var/…` là où le dossier temporaire dit `/var/…` (macOS).
+      const self = resolved(info.path)
+      if ((await this.listed(info)).some((path) => samePath(resolved(path), self))) {
+        await this.removeWorktree(info)
+      }
+      // `-d` : une branche que git dit non fusionnée reste, et c'est rendu (revue M2).
+      const kept = await this.exec(repo, ['branch', '-d', info.branch]).then(
+        () => false,
+        (error: unknown) => {
+          log.warn(`Branche ${info.branch} gardée :`, error)
+          return this.branchExists(repo, info.branch)
+        }
+      )
+      return kept ? { branchKept: info.branch } : {}
     })
   }
 
@@ -712,7 +550,8 @@ export class Worktrees {
       // Sans `--force` : modifié entre-temps, git refuse, et le worktree reste.
       // Effacer un `node_modules` préparé peut prendre plus que les lectures.
       git(repo, ['worktree', 'remove', info.path], 30_000)
-      git(repo, ['branch', '-D', info.branch])
+      // `-d` (fiche 329) : une branche que git dit non fusionnée reste.
+      git(repo, ['branch', '-d', info.branch])
     } catch {
       // Modifié entre-temps, illisible, ou déjà parti : on n'insiste pas, le worktree reste.
     }
@@ -734,10 +573,6 @@ export class Worktrees {
   }
 }
 
-/** Effacement refusé par Windows : fichier ouvert ailleurs, ou accès refusé pendant l'effacement. */
-const WINDOWS_LOCKED =
-  /Permission denied|Directory not empty|Invalid argument|being used by another process|unable to (unlink|rmdir)|failed to delete/i
-
 function samePath(a: string, b: string): boolean {
   return resolve(a) === resolve(b)
 }
@@ -745,4 +580,36 @@ function samePath(a: string, b: string): boolean {
 function isInside(parent: string, child: string): boolean {
   const rel = relative(resolve(parent), resolve(child))
   return !!rel && !rel.startsWith('..') && !isAbsolute(rel) && !rel.includes(`..${sep}`)
+}
+
+/** Le chemin sans lien symbolique ; un dossier parti : celui de son parent, plus son nom. */
+function resolved(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    try {
+      return join(realpathSync(dirname(path)), basename(path))
+    } catch {
+      return path
+    }
+  }
+}
+
+/**
+ * Le refus de git, sans ses conseils de forcer (`use --force`, `remove -f -f`) : Bobine ne force
+ * jamais (fiche 329). Une ligne, sans le préfixe `fatal:`.
+ */
+export function refusalOf(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^(fatal|error):\s*/i, '')
+        // Le conseil en fin de ligne (« …, use --force to delete it ») : la raison reste.
+        .replace(/,?\s*use --force to delete it\.?/i, '')
+        .trim()
+    )
+    .filter((line) => line && !/--force|-f -f|\buse '?remove/i.test(line))
+    .join(' ; ')
 }

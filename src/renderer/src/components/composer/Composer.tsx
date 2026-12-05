@@ -714,7 +714,7 @@ export function Composer(props: Props) {
         <PlanHint id={planHintId} nextMode={view.nextModeName} />
       )}
       <ComposerBelow
-        {...{ props, roleView, roleCompose, submit, attachments: attachments.items }}
+        {...{ props, roleView, roleCompose, attachments: attachments.items }}
         profileId={snapshot?.info.profileId ?? settings?.profileId}
         agentLabel={agentLabel}
         locked={locked}
@@ -769,7 +769,6 @@ function ComposerBelow({
   props,
   roleView,
   roleCompose,
-  submit,
   attachments,
   profileId,
   agentLabel,
@@ -780,7 +779,6 @@ function ComposerBelow({
   props: Props
   roleView: ReturnType<ReturnType<typeof useRoleCompose>['view']>
   roleCompose: ReturnType<typeof useRoleCompose>
-  submit: () => void
   /** Pièces jointes du message en cours (ligne des skills Office d'une Discussion, fiche 296). */
   attachments: readonly DraftAttachment[]
   profileId: string | undefined
@@ -819,8 +817,6 @@ function ComposerBelow({
                   who={roleView.launch.many ? 'roles' : 'role'}
                   opinion
                   hideText={!!roleView.opinion}
-                  committing={roleView.launch.committing}
-                  onCommitting={roleCompose.setCommitting}
                   showFiles={roleView.launch.showFiles}
                   onShowFiles={roleCompose.setShowFiles}
                 />
@@ -831,21 +827,7 @@ function ComposerBelow({
       />
       {roleView.launch && !roleView.sending && (
         <div className="launch-details">
-          <LaunchDetails
-            state={roleView.launch.state}
-            committing={roleView.launch.committing}
-            onCommitting={roleCompose.setCommitting}
-            showFiles={roleView.launch.showFiles}
-            onShowFiles={roleCompose.setShowFiles}
-            focusCommit={roleView.launch.focusCommit}
-            commit={{
-              conversationId: props.draftKey ?? '',
-              confirmLabel: t('launchLine.commitThenSend'),
-              run: roleCompose.commit,
-              // Commit fait : le message part (les décochés restent, il part sans eux).
-              onCommitted: () => submit()
-            }}
-          />
+          <LaunchDetails state={roleView.launch.state} showFiles={roleView.launch.showFiles} />
         </div>
       )}
       <ComposerContext

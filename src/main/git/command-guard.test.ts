@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Run } from '../simulator/run'
-import { assertAllowed, CommandRefused, guarded, pushBranch } from './command-guard'
+import { assertAllowed, CommandRefused, guarded } from './command-guard'
 import { gitCommand } from './git-queue'
 
 const refused = (file: string, args: string[]) => () => assertAllowed(file, args)
@@ -44,7 +44,31 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['gh', ['pr', 'merge', '1', '--squash', '-d']],
       ['gh', ['pr', 'close', '1', '--delete-branch']],
       ['glab', ['mr', 'create', '--remove-source-branch']],
-      ['glab', ['mr', 'merge', '1']]
+      ['glab', ['mr', 'merge', '1']],
+      // Git light (ADR-0085) : même les anciennes formes en lecture sont refusées.
+      ['gh', ['auth', 'status']],
+      ['gh', ['pr', 'view', branch, '--json', 'url']],
+      ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
+      ['/opt/homebrew/bin/gh', ['--version']],
+      // Git light (ADR-0085) : plus aucune poussée ni lecture du distant, même sous l'ancienne forme.
+      [
+        'git',
+        [
+          '-c',
+          'push.pushOption=',
+          'push',
+          '--porcelain',
+          '--no-follow-tags',
+          '--recurse-submodules=check',
+          '--receive-pack=git-receive-pack',
+          '-u',
+          '--',
+          'origin',
+          `refs/heads/${branch}:refs/heads/${branch}`
+        ]
+      ],
+      ['git', ['fetch', '--quiet', '--no-tags', 'origin', 'a'.repeat(40)]],
+      ['git', ['fetch', 'origin']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).toThrow(CommandRefused)
     }
@@ -52,44 +76,21 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
 
   it('les commandes de l’app passent', () => {
     for (const [file, list] of [
-      ['git', pushBranch('origin', branch)],
       ['git', ['status', '--porcelain']],
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
-      ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
-      ['git', ['fetch', '--quiet', '--no-tags', 'origin', 'a'.repeat(40)]],
-      ['gh', ['auth', 'status']],
-      ['gh', ['pr', 'view', branch, '--json', 'url']],
-      ['gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', 't', '--body', 'b']],
-      ['gh', ['pr', 'merge', '1', '--squash', '--match-head-commit', 'a'.repeat(40)]],
-      ['gh', ['api', 'repos/{owner}/{repo}/branches/main']],
-      ['gh', ['run', 'view', '--job', '1', '--log-failed']],
-      ['gh', ['repo', 'view', '--json', 'squashMergeAllowed']],
-      ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
-      ['glab', ['mr', 'list', `--source-branch=${branch}`, '--output', 'json']],
+      ['git', ['add', '-A', '--', 'a.txt']],
+      ['git', ['worktree', 'add', '-b', branch, '/r/.worktrees/w', 'abc']],
+      ['git', ['worktree', 'list', '--porcelain']],
+      ['git', ['worktree', 'remove', '/r/.worktrees/w']],
+      ['git', ['branch', '-d', branch]],
+      ['git', ['branch', '--list', 'bobine/*', '--format=%(refname:short)']],
+      ['git', ['branch', '--contains', 'abc']],
+      ['git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]],
+      ['git', ['symbolic-ref', '--quiet', '--short', 'HEAD']],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
     }
-    // Revue finale B (R1, R2) : la seule forme de poussée, options du dépôt vidées.
-    expect(pushBranch('origin', branch)).toEqual([
-      '-c',
-      'push.pushOption=',
-      'push',
-      '--porcelain',
-      '--no-follow-tags',
-      '--recurse-submodules=check',
-      '--receive-pack=git-receive-pack',
-      '-u',
-      '--',
-      'origin',
-      `refs/heads/${branch}:refs/heads/${branch}`
-    ])
-    // Un distant nommé `-f` reste un nom, après `--` (jamais une option) ; le lanceur gardé exige
-    // en plus qu'il soit configuré (revue finale B, R5).
-    const named = pushBranch('-f', branch)
-    expect(named[named.indexOf('--') + 1]).toBe('-f')
-    expect(() => pushBranch('/tmp/autre.git', branch)).toThrow(CommandRefused)
-    expect(() => pushBranch('origin', 'feature')).toThrow(CommandRefused)
   })
 
   it('le lanceur gardé ne lance jamais une commande refusée', async () => {
@@ -110,48 +111,32 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
   })
 })
 
-describe('`git stash` borné (fiche 316, revue B, P4)', () => {
-  const hash = 'a'.repeat(40)
-  it('les formes de l’app passent', () => {
+describe('git light : ce que Bobine ne fait plus est refusé (fiche 329, ADR-0085)', () => {
+  it('fusion, mise de côté, retours en arrière, forçages et effacements de branche : refusés', () => {
     for (const list of [
-      ['stash', 'push', '--include-untracked', '-m', 'bobine: before merging bobine/x'],
-      [
-        'stash',
-        'push',
-        '--include-untracked',
-        '-m',
-        'm',
-        '--',
-        ':(top)',
-        ':(exclude,top,literal)a b'
-      ],
-      ['stash', 'apply', '--index', hash],
-      ['stash', 'apply', hash],
-      ['stash', 'list', '--format=%H'],
-      ['stash', 'drop', '-q', 'stash@{2}'],
-      ['--literal-pathspecs', 'stash', 'show', '--name-only', hash]
-    ]) {
-      expect(() => assertAllowed('git', list), list.join(' ')).not.toThrow()
-    }
-  })
-
-  it('jamais `clear`, `pop`, ni un `drop` ou un `apply` d’une autre forme', () => {
-    for (const list of [
-      ['stash', 'clear'],
-      ['stash', 'pop'],
-      ['stash', 'pop', '--index', hash],
-      ['stash'],
-      ['stash', 'save', 'x'],
-      ['stash', 'branch', 'b'],
-      ['stash', 'store', hash],
-      ['stash', 'drop'],
-      ['stash', 'drop', 'stash@{0}', 'stash@{1}'],
-      ['stash', 'drop', hash],
-      ['stash', 'apply', 'stash@{0}'],
-      ['stash', 'apply', '--quiet', hash],
-      ['stash', 'push', '--all', '-m', 'x'],
-      ['stash', 'push', '--keep-index'],
-      ['-c', 'alias.s=stash clear', 'stash', 'clear']
+      ['merge', '--no-ff', branch],
+      ['stash', 'push', '-u'],
+      ['stash', 'list'],
+      ['reset', '--hard', 'HEAD~1'],
+      ['checkout', 'main'],
+      ['update-ref', 'refs/heads/main', 'a'.repeat(40)],
+      ['commit', '--amend', '-m', 'x'],
+      ['branch', '-D', branch],
+      ['branch', '-d', '-f', branch],
+      ['branch', '--delete', '--force', branch],
+      ['branch', '-m', branch, 'autre'],
+      ['branch', '-f', 'main', 'abc'],
+      ['branch', 'nouvelle'],
+      ['worktree', 'remove', '--force', '/r/.worktrees/w'],
+      ['worktree', 'remove', '-f', '/r/.worktrees/w'],
+      ['worktree', 'prune'],
+      ['worktree', 'move', '/a', '/b'],
+      ['worktree', 'add', '--force', '-b', branch, '/r/w', 'abc'],
+      ['symbolic-ref', '--delete', 'HEAD'],
+      ['symbolic-ref', 'HEAD', 'refs/heads/main'],
+      ['symbolic-ref', '-m', 'x', 'HEAD', 'refs/heads/main'],
+      ['remote', '-v'],
+      ['remote', 'get-url', 'origin']
     ]) {
       expect(() => assertAllowed('git', list), list.join(' ')).toThrow(CommandRefused)
     }

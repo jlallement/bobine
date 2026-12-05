@@ -1,13 +1,11 @@
 /**
  * Fiche 316 : la branche qui bouge sous un worktree, sortie de `worktree-cycle.ts` (800 lignes au
- * plus). Un worktree parti d'une HEAD détachée n'a pas de branche où fusionner ; l'agent a pu
- * changer ou renommer la branche extraite (fusion et état portent alors sur elle ; la PR reste à la
- * branche créée par Bobine), ou détacher la tête du worktree (ni fusion ni PR). Tout est dit.
+ * plus). Un worktree parti d'une HEAD détachée n'a pas de branche de base ; l'agent a pu changer ou
+ * renommer la branche extraite (l'état porte alors sur elle), ou détacher la tête du worktree.
+ * Tout est dit dans la barre du worktree.
  */
-import { t } from 'i18next'
-import { shortHash } from '@shared/worktree-cycle'
 import { isDirectory } from '../agent/process-utils'
-import type { GitIn } from './conflict-sides'
+import type { GitIn } from './git-in'
 import type { WorktreeInfo } from './worktrees'
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
@@ -60,37 +58,6 @@ export async function checkout<T extends Target>(git: GitIn, target: T): Promise
     target: { ...target, worktree: { ...target.worktree, branch: current } },
     moved: { from: target.worktree.branch, ...(kept.code !== 0 ? { gone: true as const } : {}) }
   }
-}
-
-/**
- * Fusion et PR : refusées, et dites, pour un worktree parti d'une HEAD détachée ou dont la tête
- * est détachée ; sinon la cible sur la branche vraiment extraite.
- */
-export async function attached<T extends Target>(
-  git: GitIn,
-  target: T,
-  options: { own?: boolean } = {}
-): Promise<T> {
-  if (detachedStart(target.worktree)) {
-    throw new Error(
-      t('worktreeCycle.error.detachedStart', { hash: shortHash(target.worktree.base) })
-    )
-  }
-  const found = await checkout(git, target)
-  if (found.headDetached) {
-    throw new Error(t('worktreeCycle.error.headDetached', { branch: target.worktree.branch }))
-  }
-  // `own` (PR, fiche 316, revue P2) : seulement la branche que Bobine a créée ; une branche prise
-  // par l'agent peut être celle d'un collègue (`develop`), jamais poussée ni suivie par Bobine.
-  if (options.own && found.moved) {
-    throw new Error(
-      t('worktreeCycle.error.prMoved', {
-        branch: found.target.worktree.branch,
-        from: found.moved.from
-      })
-    )
-  }
-  return found.target
 }
 
 /** Commits de la tête du worktree que ne garde aucune branche ni étiquette (revue C, H3). */

@@ -331,18 +331,6 @@ const LABELS: Record<
         'appTools.message_parent.default'
       )
   ],
-  recommend_merge: [
-    'children',
-    (a, { childTitle }) =>
-      withValue(
-        a['ready'] === true
-          ? 'appTools.recommend_merge.ready'
-          : 'appTools.recommend_merge.notReady',
-        // Le titre de la fille ; sinon ce que l'agent a donné (fille inconnue : l'outil échoue).
-        quote(childTitle ?? a['child']),
-        'appTools.recommend_merge.default'
-      )
-  ],
   // Mémoire (fiche 182) : ce que l'agent propose de retenir, relit ou propose d'oublier.
   remember: [
     'memory',

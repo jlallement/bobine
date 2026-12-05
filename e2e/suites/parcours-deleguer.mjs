@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, MAIN_PORT, check, mainProcess, sleep, withApp } from '../lib.mjs'
@@ -18,8 +18,7 @@ import {
 } from '../parcours.mjs'
 
 const MOTHER = '/scenario echo Organise le carnet'
-/** Ce qu'écrit le scénario `conflits` de l'agent factice quand on lui demande de résoudre. */
-const RESOLVED = '# Démo\n\nVersion 2 et 3\n\n## Utilisation\n\nLancer `node src/app.js`.\n'
+const askMerge = `document.querySelector('[data-testid=work-group-merge] [data-testid=ask-merge]')`
 const workRow = (title) =>
   `[...document.querySelectorAll('[data-testid=work-row]')].find((r) => r.querySelector('[data-testid=work-row-name]')?.innerText === ${JSON.stringify(title)})`
 
@@ -146,40 +145,35 @@ export async function parcoursDeleguerSuite(scheme) {
           await openWork(ui, 'Notes de version')
           await backToMother(ui, mother)
           await ui.waitFor(
-            `${ui.$('subtasks-merge-start')}?.innerText === ${JSON.stringify(L('workGroup.merge.action', { count: 3, base: 'main' }))}`,
+            `${askMerge}?.innerText === ${JSON.stringify(L('askMerge.action'))}`,
             20000
           )
-          check(true, '« Fusionner les 3 dans main » proposé')
+          check(true, '« Demander à l’agent de fusionner » proposé')
         })
 
         await journee.step(
-          'fusionner les trois : le conflit est résolu par le travail, relu, puis fusionné',
+          'demander la fusion des trois à l’agent : une consigne, rien de fusionné par Bobine',
           async () => {
+            const mainBefore = git(workspace, 'rev-parse', 'main')
             await ui.ev(`${ui.$('work-group')}.scrollIntoView({ block: 'center' }), true`)
-            await ui.click(ui.$('subtasks-merge-start'))
-            // Fiche 289 : le conflit résolu par le travail reste dans sa branche, la fusion s'arrête
-            // à relire ; rien de lui dans main avant le clic suivant.
-            await ui.waitFor(`${ui.$('subtasks-merge-result')}?.dataset.status === 'review'`, 90000)
-            check(
-              readFileSync(join(workspace, 'README.md'), 'utf8') !== RESOLVED &&
-                !existsSync(join(workspace, 'NOTES.md')),
-              'conflit résolu par le travail : la fusion s’arrête à relire, main n’a pas la résolution'
-            )
-            // Le travail a fini son tour de résolution : les deux restants sont proposés ensemble.
+            await ui.click(askMerge)
+            await ui.waitFor(`${askMerge}?.dataset.state === 'sent'`, 15000)
             await ui.waitFor(
-              `${ui.$('subtasks-merge-start')}?.innerText === ${JSON.stringify(L('workGroup.merge.action', { count: 2, base: 'main' }))}`,
-              20000
+              `[...document.querySelectorAll('[data-testid=merge-instruction]')].some((m) => m.textContent.includes('Please merge'))`,
+              15000
             )
-            await ui.click(ui.$('subtasks-merge-start'))
-            await ui.waitFor(`${ui.$('subtasks-merge-result')}?.dataset.status === 'done'`, 90000)
+            await ui.ready()
+            const sent = await ui.ev(
+              `[...document.querySelectorAll('[data-testid=merge-instruction]')].map((m) => m.textContent).find((t) => t.includes('Please merge'))`
+            )
             check(
-              readFileSync(join(workspace, 'README.md'), 'utf8') === RESOLVED &&
-                existsSync(join(workspace, 'NOTES.md')) &&
-                git(workspace, 'status', '--porcelain') === '',
-              'main a les trois travaux, conflit résolu, dossier propre'
+              ['Import CSV', 'Page d’aide', 'Notes de version'].every((t) => sent.includes(t)) &&
+                git(workspace, 'rev-parse', 'main') === mainBefore &&
+                !existsSync(join(workspace, 'NOTES.md')),
+              'les trois branches dans la consigne ; main intact (l’agent factice ne fusionne pas)'
             )
             await ui.ev(`${ui.$('work-group')}.scrollIntoView({ block: 'center' }), true`)
-            await ui.shot('276-deleguer-fusion')
+            await ui.shot('329-deleguer-demande-fusion')
           }
         )
 
@@ -229,9 +223,9 @@ export async function parcoursDeleguerSuite(scheme) {
         })
 
         // Chasse rc.5 (fiche 228) : la liste des orphelins comptait les worktrees des travaux
-        // restaurés, et « Nettoyer » les supprimait avec leur travail non commité.
+        // restaurés. Fiche 329 : elle est en lecture seule, rien n'y supprime.
         await journee.step(
-          'restaurer puis Nettoyer : le worktree d’un travail restauré n’est ni listé ni supprimé',
+          'restaurer : le worktree d’un travail restauré n’est pas orphelin, rien n’est touché',
           async () => {
             const kept = folders['Page d’aide']
             const draft = join(kept, 'brouillon.md')
@@ -252,20 +246,20 @@ export async function parcoursDeleguerSuite(scheme) {
             )
             await ui.ev(`${ui.$('orphans-none')}.scrollIntoView({ block: 'center' }), true`)
             await ui.shot('276-deleguer-orphelins')
-            // « Nettoyer » d'une liste périmée : le main revérifie et refuse.
+            // Une liste périmée qui le désignerait : le main relit les orphelins et refuse.
             const refused = await ui.ev(
-              `window.api.worktree.removeOrphan(${JSON.stringify({ root: workspace, path: kept, branch })}).then(() => '', (e) => String(e.message))`
+              `window.api.worktree.openTerminal(${JSON.stringify(kept)}).then(() => '', (e) => String(e.message))`
             )
             check(
-              refused.includes(L('worktrees.orphanHeld', { path: kept })) &&
+              refused.includes(L('worktreeCycle.error.noWorktree')) &&
                 existsSync(draft) &&
                 git(workspace, 'branch', '--list', branch) !== '',
-              'Nettoyer refusé par le main : dossier, travail non commité et branche gardés'
+              'terminal refusé pour un worktree tenu : dossier, travail non commité et branche gardés'
             )
             await closeSettings(ui)
           },
           // Le refus voulu, consigné par le main.
-          { allow: [/worktree:removeOrphan/] }
+          { allow: [/worktree:openTerminal/] }
         )
 
         await journee.step('rouvrir la mère restaurée et continuer à converser', async () => {
@@ -294,7 +288,7 @@ export async function parcoursDeleguerSuite(scheme) {
         )
       },
       userData,
-      'conflits',
+      'modifications',
       { BOBINE_WORKSPACE: workspace },
       [`--inspect=${MAIN_PORT}`]
     )

@@ -2,7 +2,7 @@ import type { DiffTarget } from '@shared/review'
 import type { AgentSnapshot, PromptRequest } from '@shared/agent'
 import { childrenOf } from '@shared/children-rows'
 import type { SubtasksInfo } from './components/thread/Subtasks'
-import type { ChildrenMergeActions } from './components/thread/SubtasksMerge'
+import type { ChildActions } from './components/thread/AskMerge'
 import type { useConversations } from './useConversations'
 
 type Conversations = Pick<
@@ -12,12 +12,12 @@ type Conversations = Pick<
 
 /**
  * Ce que le fil sait des travaux confiés depuis la conversation affichée (fiches 097, 263) : ses
- * filles, leur état, et ce que leurs cartes peuvent faire (ouvrir, fusionner, envoyer à l'agent de
+ * filles, leur état, et ce que leurs cartes peuvent faire (ouvrir, demander la fusion à l'agent, envoyer à l'agent de
  * la conversation un message préparé, dire un échec).
  */
 export function threadSubtasks(
   c: Conversations,
-  merge: ChildrenMergeActions,
+  actions: ChildActions,
   send: (text: string, attachments?: [], options?: PromptRequest) => unknown,
   snapshot?: Pick<AgentSnapshot, 'status' | 'queued'> | null,
   /**
@@ -40,7 +40,7 @@ export function threadSubtasks(
     onOpen: c.select,
     profiles,
     ...(c.activeId ? { motherId: c.activeId } : {}),
-    merge,
+    actions,
     // Le travail visé part avec le message, marqué dans le contexte joint (fiche 263).
     onAsk: (text, about) => send(text, [], about ? { about } : {}),
     ...(snapshot?.status === 'busy' ? { motherBusy: true } : {}),

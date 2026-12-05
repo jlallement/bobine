@@ -1,6 +1,6 @@
 # 258 — États des filles justes
 
-- **Statut** : fait (relecture du tech lead)
+- **Statut** : fait (relecture du tech lead) — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 097, 119, 120, 160, 161, 223
 - **Agents** : les deux — l'arrêt d'un tour est `stopReason: "cancelled"` d'ACP, rien de propre à
   un agent

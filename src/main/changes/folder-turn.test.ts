@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
-import { busyIn } from './folder-push-ipc'
+import { busyIn } from './folder-busy'
 import { inTurn, turnInFolder } from './folder-turn'
 
 const conversation = (patch: Partial<ConversationSummary>): ConversationSummary => ({

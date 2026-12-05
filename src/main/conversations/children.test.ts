@@ -413,8 +413,7 @@ describe('conversations filles (fiche 097)', () => {
       folderState: (id) =>
         Promise.resolve(
           id === 'm' ? { place: 'here' as const, reason: 'noCommit' as const } : undefined
-        ),
-      commitFolder: () => Promise.reject(new Error('non'))
+        )
     })
     await expect(handlers['conversation:childFolder']('m')).resolves.toEqual({
       place: 'here',
@@ -921,7 +920,7 @@ describe('conversations filles, étape 2 : l’agent lance et suit ses filles (f
       return { ...env, mother, start, replies, stop }
     }
 
-    it('`filles-tech-lead` (fiche 160) : modèle proposé, correction, puis recommandation', async () => {
+    it('`filles-tech-lead` (fiche 160) : modèle proposé, correction, puis avis dans le fil', async () => {
       const env = await withLead('lead')
       const turn = env.manager.prompt(env.mother, 'Ajoute l’import CSV')
       const card = await env.start()
@@ -944,20 +943,13 @@ describe('conversations filles, étape 2 : l’agent lance et suit ses filles (f
       })
       // Premier réveil : correction envoyée, « pas prête » ; second réveil : « prête ».
       await waitFor(() => env.wakes(env.mother) === 2, LEAD_WAKE_MS)
-      await waitFor(
-        () => env.items(env.mother).filter((i) => i.kind === 'child-recommendation').length === 2
-      )
-      const verdicts = env
-        .items(env.mother)
-        .flatMap((i) => (i.kind === 'child-recommendation' ? [[i.ready, i.note]] : []))
-      expect(verdicts).toEqual([
-        [false, 'Il manque un test du séparateur.'],
-        [true, 'Branche relue : le test du séparateur est là, rien hors de src/.']
-      ])
+      // Fiche 329 : son avis est dans le fil, en texte ; plus d'outil de recommandation.
+      await waitFor(() => env.replies().includes('« Import CSV » est prête à fusionner'))
+      expect(env.replies()).toContain('« Import CSV » n’est pas encore prête')
+      expect(env.items(env.mother).some((i) => i.kind === 'child-recommendation')).toBe(false)
       // La correction est partie à la fille, qui a gardé sa conversation.
       const [child] = env.manager.state().conversations.filter((c) => c.startedFrom)
       expect(env.lastReply(child?.id ?? '')).toContain('Correction faite')
-      await waitFor(() => env.replies().includes('à toi de la fusionner'))
       // Rien n'est fusionné : la base n'a pas bougé.
       expect(env.git('rev-list', '--count', 'main')).toBe('1')
       env.stop()

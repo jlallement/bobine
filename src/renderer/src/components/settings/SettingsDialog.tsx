@@ -216,13 +216,10 @@ export function SettingsDialog(props: SettingsDialogProps) {
           className="dialog settings-dialog"
           data-testid="settings"
           // Échap referme d'abord une confirmation dans une ligne (fiche 126) ou un souvenir déplié
-          // (fiche 182), ou la question d'un orphelin (fiche 316), puis vide la recherche ; les réglages
-          // se ferment au suivant.
+          // (fiche 182), puis vide la recherche ; les réglages se ferment au suivant.
           onEscapeKeyDown={(event) => {
             if (
-              document.activeElement?.closest(
-                '.confirm-row, .confirm-block, .restore-confirm, .memory-entry.open'
-              )
+              document.activeElement?.closest('.confirm-row, .restore-confirm, .memory-entry.open')
             ) {
               return event.preventDefault()
             }

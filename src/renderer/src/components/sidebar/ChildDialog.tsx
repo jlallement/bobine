@@ -37,17 +37,15 @@ export function ChildDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Fiches 240 et 262 : le dossier de la mère lu à l'ouverture. Avec du non commité, une ligne
-  // discrète le dit (« Partira du dernier commit, sans vos N modifications ») et « Changer… »
-  // propose de committer d'abord ; « Lancer » part sans elles, choix porté par la requête. Pas
-  // encore lu : « Lancer » attend un instant, pour porter le bon choix.
+  // discrète le dit (« Partira du dernier commit, sans vos N modifications ») ; « Lancer » part
+  // sans elles, choix porté par la requête. Pas encore lu : « Lancer » attend un instant, pour
+  // porter le bon choix.
   const folder = useLaunchFolder(mother.id, true)
   const held = folder.state === undefined
-  const [committing, setCommitting] = useState(false)
   const [showFiles, setShowFiles] = useState(false)
 
-  /** `committed` : le commit vient d'être fait, `state` relu après lui. */
-  const launch = async (state = folder.state, committed = false) => {
-    if (!text.trim() || busy || state === undefined || (committing && !committed)) return
+  const launch = async (state = folder.state) => {
+    if (!text.trim() || busy || state === undefined) return
     const uncommitted = uncommittedOf(state, 'without')
     setBusy(true)
     setError(null)
@@ -109,28 +107,11 @@ export function ChildDialog({
                 who="work"
                 opinion={false}
                 standalone
-                committing={committing}
-                onCommitting={setCommitting}
                 showFiles={showFiles}
                 onShowFiles={setShowFiles}
                 disabled={busy}
               />
-              <LaunchDetails
-                state={folder.state}
-                committing={committing}
-                onCommitting={setCommitting}
-                showFiles={showFiles}
-                onShowFiles={setShowFiles}
-                commit={{
-                  conversationId: mother.id,
-                  confirmLabel: t('launchLine.commitThenStart'),
-                  run: (message, files) =>
-                    window.api.conversations.commitForChildren(mother.id, { message, files }),
-                  // Commit fait : le dossier relu, le lancement part de ce commit (les décochés
-                  // restent : il part sans eux, et c'est dit).
-                  onCommitted: () => void folder.read().then((state) => launch(state, true))
-                }}
-              />
+              <LaunchDetails state={folder.state} showFiles={showFiles} />
             </div>
           )}
           {error && (
@@ -144,7 +125,7 @@ export function ChildDialog({
             </Dialog.Close>
             <button
               className="btn primary"
-              disabled={!text.trim() || busy || held || committing}
+              disabled={!text.trim() || busy || held}
               onClick={() => void launch()}
               data-testid="child-launch"
             >

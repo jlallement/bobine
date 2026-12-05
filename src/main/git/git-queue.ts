@@ -106,12 +106,8 @@ function readOnly(command: string, rest: string[]): boolean {
   switch (command) {
     case 'worktree':
       return sub === 'list'
-    case 'stash':
-      return sub === 'list' || sub === 'show'
     case 'config':
       return rest.some((a) => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(a))
-    case 'remote':
-      return sub === undefined || sub === '-v' || sub === 'get-url' || sub === 'show'
     case 'branch':
       return rest.length === 0 || rest.includes('--show-current') || rest.includes('--list')
     case 'symbolic-ref':
@@ -286,7 +282,7 @@ export interface QueuedGitOptions {
 }
 
 /**
- * `Run` qui fait passer les commandes git par la file de leur dépôt ; les autres (`gh`…) passent
+ * `Run` qui fait passer les commandes git par la file de leur dépôt ; les autres programmes passent
  * tout droit. Une commande refusée par un verrou est relancée une fois ; si elle échoue encore, son
  * erreur est rendue telle quelle (montrée en entier par `gitError`, fiche 123).
  */
@@ -318,7 +314,7 @@ export function queuedGit(run: Run, options: QueuedGitOptions = {}): Run {
 }
 
 /** git sans file d'attente, messages en anglais : ce que les essais sur un vrai dépôt lancent. */
-/** Fiche 316 (ADR-0084) : toute commande git, gh ou glab de l'app passe par la barrière. */
+/** Fiche 316 (ADR-0084) : toute commande de l'app passe par la barrière (gh, glab refusés, ADR-0085). */
 export const gitCommand: Run = guarded(hardenedGit(withGitLanguage(runCommand), isGitProgram))
 
 /** Les commandes git du main, toutes par la même file (`index.ts`), messages en anglais. */

@@ -7,23 +7,18 @@ import {
   CircleDashed,
   CircleStop,
   GitBranch,
+  GitMerge,
   GitPullRequestArrow,
   Send,
   Split,
   TriangleAlert
 } from 'lucide-react'
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { usePresentation } from '../../presentation'
 import type { ConversationSummary, ProfileSummary } from '@shared/agent'
 import type { AttentionState } from '@shared/attention'
-import {
-  childRecommendations,
-  childState,
-  recapLead,
-  type ChildState,
-  type ChildVerdict
-} from '@shared/children'
+import { childState, recapLead, type ChildState } from '@shared/children'
 import { childRows } from '@shared/children-rows'
 import type { TranscriptItem } from '@shared/transcript'
 import {
@@ -39,16 +34,8 @@ import { useProfileStatus } from '../common/Profile'
 import { ConversationStateIcon } from '../common/ConversationState'
 import { Tip } from '../common/Menus'
 export { ConversationStateIcon as ChildStateIcon } from '../common/ConversationState'
-import {
-  MergeRowBadge,
-  rowMergeState,
-  SubtasksMergeFooter,
-  useChildrenMerge,
-  type ChildrenMergeActions,
-  type ChildrenMergeState
-} from './SubtasksMerge'
-import { settledMerge, type MergeRowState } from '@shared/children-merge'
-import { lastMergeFor } from '@shared/work-groups'
+import { AskMergeButton, type ChildActions } from './AskMerge'
+import { legacyMergedCount } from '@shared/legacy-merge'
 import { countText } from '@shared/i18n/format'
 import type { RoleBadge } from '@shared/roles'
 import { RoleAvatar, RoleStack, useRoleStyle } from '../roles/RoleAvatar'
@@ -71,10 +58,13 @@ export interface SubtasksInfo {
   /** Conversations qui attendent l'utilisateur (fiche 024). */
   attention: AttentionState
   onOpen: (id: string) => void
-  /** Conversation affichée, mère des filles (fusion de toutes les filles, fiche 120). */
+  /** Conversation affichée, mère des filles. */
   motherId?: string
-  /** Fusion des filles finies depuis la carte (fiche 120) ; absent : pas de pied de carte. */
-  merge?: ChildrenMergeActions
+  /**
+   * Gestes sur les branches des filles (fiche 329) : ouvrir leur vue Git, « Demander à l'agent de
+   * fusionner » ; absent : pas de pied de carte.
+   */
+  actions?: ChildActions
   /** Profils (fiche 223) : lecture seule seulement demandée d'un rôle, selon l'agent de la fille. */
   profiles?: readonly ProfileSummary[]
   /**
@@ -115,8 +105,8 @@ type Report = Extract<TranscriptItem, { kind: 'child-report' }>
 type Recommendation = Extract<TranscriptItem, { kind: 'child-recommendation' }>
 
 /**
- * Recommandation de fusion posée par la mère (`recommend_merge`, fiche 160) : une ligne dans son
- * fil, avec sa note. Rien n'est fusionné : c'est l'utilisateur qui fusionne.
+ * Recommandation de fusion posée par la mère (ancien `recommend_merge`, fiche 160, retiré par la
+ * 329) : relue des anciens fils, une ligne inerte avec sa note.
  */
 export function ChildRecommendationItem({ item }: { item: Recommendation }) {
   const { t } = useTranslation()
@@ -138,106 +128,6 @@ export function ChildRecommendationItem({ item }: { item: Recommendation }) {
       </span>
     </div>
   )
-}
-
-const VERDICT_KEYS = {
-  children: {
-    ready: 'children.recommendation.ready',
-    notReady: 'children.recommendation.notReady',
-    stale: 'children.recommendation.stale',
-    staleHint: 'children.recommendation.staleHint'
-  },
-  works: {
-    ready: 'workGroup.verdict.ready',
-    notReady: 'workGroup.verdict.notReady',
-    stale: 'workGroup.verdict.stale',
-    staleHint: 'workGroup.verdict.staleHint'
-  }
-} as const
-
-/** Pastille de la recommandation sur la ligne d'une fille, sa note en infobulle. */
-export function VerdictBadge({
-  verdict,
-  works = false
-}: {
-  verdict: ChildVerdict
-  works?: boolean
-}) {
-  const { t } = useTranslation()
-  const state = verdict.stale ? 'stale' : verdict.ready ? 'ready' : 'not-ready'
-  // Ligne d'un travail (fiche 264) : « Recommandé », au masculin.
-  const keys = works ? VERDICT_KEYS.works : VERDICT_KEYS.children
-  const label = verdict.stale ? t(keys.stale) : t(verdict.ready ? keys.ready : keys.notReady)
-  const hint = verdict.stale ? t(keys.staleHint) : verdict.note
-  return (
-    <Tip label={hint}>
-      <span
-        className={`subtask-recommendation ${state}${works ? ' neutral' : ''}`}
-        data-testid="subtask-recommendation"
-        data-state={state}
-      >
-        {/* Carte de groupe (revue UX) : une pastille neutre, sans icône git. */}
-        {!works &&
-          (verdict.ready && !verdict.stale ? (
-            <GitPullRequestArrow size={12} />
-          ) : (
-            <CircleDashed size={12} />
-          ))}
-        {label}
-        {/* Sa note reste lisible sans survol (anciennes conversations aussi, revue QA). */}
-        {hint && <span className="sr-only"> — {hint}</span>}
-      </span>
-    </Tip>
-  )
-}
-
-/**
- * Ce que la fusion dit d'une ligne de fille : son état, et si elle a été nettoyée. `items` (vue
- * « Filles », fiche 264) : chaque carte fusionne ses travaux à part ; la ligne lit la dernière fusion
- * qui la touche, pas seulement la dernière du fil.
- */
-export function rowMerge(
-  merging: ChildrenMergeState,
-  childId: string,
-  items?: readonly TranscriptItem[]
-): { mergeState: MergeRowState | undefined; cleaned: boolean } {
-  const own = items && lastMergeFor(items, [childId])
-  const plan = merging.plan
-  const settled =
-    own && plan
-      ? settledMerge(own, plan.running && (plan.runId === undefined || plan.runId === own.runId))
-      : own
-  const { merge: _last, ...rest } = merging
-  const state: ChildrenMergeState = items
-    ? { ...rest, ...(settled ? { merge: settled } : {}) }
-    : merging
-  return {
-    mergeState: rowMergeState(state, childId),
-    cleaned: state.merge?.rows.find((r) => r.childId === childId)?.cleaned === true
-  }
-}
-
-/**
- * Pastille de la ligne d'une fille, la même sur la carte « Sous-tâches » et dans Modifications ›
- * Filles (fiche 258, D11) : la fusion (« fusionnée »…) l'emporte sur la recommandation de la mère,
- * devenue sans objet.
- */
-export function MergeOrVerdict({
-  mergeState,
-  cleaned,
-  verdict,
-  works = false
-}: {
-  mergeState: MergeRowState | undefined
-  cleaned: boolean
-  verdict: ChildVerdict | undefined
-  /** Ligne d'une carte de groupe (fiche 264) : textes en « travaux ». */
-  works?: boolean
-}) {
-  if (mergeState) {
-    return <MergeRowBadge state={mergeState} works={works} {...(cleaned ? { cleaned } : {})} />
-  }
-  return verdict ? <VerdictBadge verdict={verdict} works={works} /> : null
 }
 
 /** Texte exact, sans interprétation Markdown ni troncature, replié par défaut (fiche 150). */
@@ -411,11 +301,10 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
   ].filter(Boolean)
   const total = digestsTotal(rows.map((r) => r.child.usage))
   const presenting = usePresentation()
-  // Le pied ne compte ni ne fusionne que les lignes de la carte (fiches 263, 264) : sans les
-  // travaux rangés dans leur propre carte, le plan est lu pour ces lignes seulement.
-  const ids = info.carded?.size ? rows.map((r) => r.child.id) : undefined
-  const merging = useChildrenMerge(info.motherId, info.merge, rows, items, ids)
-  const verdicts = useMemo(() => childRecommendations(items), [items])
+  // Fiche 329 : les filles finies qui ont une branche, à faire fusionner par l'agent.
+  const done = rows.flatMap((r) =>
+    r.child.branch && (r.state === 'done' || r.state === 'unread') ? [r.child.id] : []
+  )
   const activity = useChildActivity(rows.map((r) => r.child.id))
   const roles = rows.flatMap((r) => (r.child.role ? [r.child.role] : []))
   return (
@@ -436,10 +325,6 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
       </div>
       {rows.map(({ child, state, report }) => {
         const usage = usageText(child.usage)
-        // Fiche 287 : la dernière fusion qui touche cette ligne (une fusion faite depuis l'onglet
-        // Git d'une autre fille ne cache pas la sienne).
-        const { mergeState, cleaned } = rowMerge(merging, child.id, items)
-        const verdict = verdicts.get(child.id)
         return (
           <div
             key={child.id}
@@ -471,7 +356,6 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
                     {usage}
                   </span>
                 )}
-                <MergeOrVerdict mergeState={mergeState} cleaned={cleaned} verdict={verdict} />
               </span>
             </span>
             <Tip label={t(`children.state.${state}`)}>
@@ -497,15 +381,27 @@ function SubtasksCard({ items, info }: { items: readonly TranscriptItem[]; info:
           </div>
         )
       })}
-      {info.motherId && info.merge && (
-        <SubtasksMergeFooter
-          motherId={info.motherId}
-          state={merging}
-          actions={info.merge}
-          verdicts={verdicts}
-          onReview={info.onReview}
-        />
+      {info.actions && done.length > 0 && (
+        <div className="subtasks-foot" data-testid="subtasks-foot">
+          <AskMergeButton ids={done} actions={info.actions} onWarn={info.onWarn} />
+        </div>
       )}
+    </div>
+  )
+}
+
+type LegacyMerge = Extract<TranscriptItem, { kind: 'children-merge' }>
+
+/**
+ * Ancienne fusion des filles (fiches 120, 264), retirée par la fiche 329 : relue des anciens fils,
+ * une ligne inerte (combien de branches sont entrées dans quelle base), sans bouton.
+ */
+export function LegacyMergeItem({ item }: { item: LegacyMerge }) {
+  const { t } = useTranslation()
+  return (
+    <div className="child-recommendation legacy-merge" data-testid="legacy-merge">
+      <GitMerge size={14} aria-hidden />
+      <span>{t('askMerge.legacy', { count: legacyMergedCount(item), base: item.base ?? '' })}</span>
     </div>
   )
 }

@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { childProposalSchema } from './children'
-import type { ChildrenMerge } from './children-merge'
+import type { LegacyChildrenMerge } from './legacy-merge'
 import type { RoleBadge } from './roles'
 import type { TranscriptItem } from './transcript'
-import { groupWorkIds, lastMergeFor, workLayout } from './work-groups'
+import { groupWorkIds, workLayout } from './work-groups'
 
 const ux: RoleBadge = {
   name: 'ux',
@@ -62,13 +62,10 @@ const report = (id: number, childId: string): TranscriptItem => ({
 })
 
 const merge = (id: number, runId: string, childIds: string[]): TranscriptItem => {
-  const value: ChildrenMerge = {
+  const value: LegacyChildrenMerge = {
     runId,
     base: 'main',
-    cleanup: false,
-    status: 'done',
-    rows: childIds.map((childId) => ({ childId, title: childId, state: 'merged' })),
-    startedAt: id
+    rows: childIds.map((childId) => ({ childId, title: childId, state: 'merged' }))
   }
   return { kind: 'children-merge', id, ...value }
 }
@@ -239,26 +236,6 @@ describe('workLayout : revues (fiche 264)', () => {
     const work = workLayout(items).groups.get(1)?.rows[0]?.work
     expect(work?.steps.map((s) => s.kind)).toEqual(['report', 'note'])
   })
-
-  it('recommandations et dernière fusion de chaque travail, lues une fois', () => {
-    const items: TranscriptItem[] = [
-      merge(1, 'r1', ['a']),
-      merge(2, 'r2', ['b']),
-      {
-        kind: 'child-recommendation',
-        id: 3,
-        childId: 'a',
-        title: 'A',
-        ready: true,
-        note: 'ok',
-        at: 3
-      }
-    ]
-    const layout = workLayout(items)
-    expect(layout.merges.get('a')?.runId).toBe('r1')
-    expect(layout.merges.get('b')?.runId).toBe('r2')
-    expect(layout.verdicts.get('a')).toMatchObject({ ready: true, note: 'ok', stale: false })
-  })
 })
 
 describe('ordre des lignes (fiche 264, revue UX)', () => {
@@ -273,20 +250,6 @@ describe('ordre des lignes (fiche 264, revue UX)', () => {
     const group = workLayout(items).groups.get(1)
     expect(group?.rows.map((r) => r.work?.childId ?? r.key)).toEqual(['c', 'r2', 'a'])
     expect(group && groupWorkIds(group)).toEqual(['c', 'a'])
-  })
-})
-
-describe('lastMergeFor (fiche 264)', () => {
-  const items = [merge(1, 'r1', ['a']), merge(2, 'r2', ['b', 'c']), merge(3, 'r3', ['x'])]
-
-  it('la dernière fusion qui touche ces travaux, pas celle d’une autre carte', () => {
-    expect(lastMergeFor(items, ['a'])?.runId).toBe('r1')
-    expect(lastMergeFor(items, ['c', 'a'])?.runId).toBe('r2')
-    expect(lastMergeFor(items, ['z'])).toBeUndefined()
-  })
-
-  it('sans liste : la dernière du fil, comme « Sous-tâches » (fiche 120)', () => {
-    expect(lastMergeFor(items)?.runId).toBe('r3')
   })
 })
 

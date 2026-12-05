@@ -1,6 +1,6 @@
 # ADR-0037 — Préparation des worktrees : fichiers du dépôt, accord dans l'app
 
-- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 175)
+- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 175) — précisé par ADR-0085 (`archive` seulement à la suppression d’une conversation)
 - **Date** : 2026-11-06
 
 ## Contexte

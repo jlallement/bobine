@@ -115,7 +115,6 @@ describe('outils de Bobine par famille (fiche 099)', () => {
       'start_child',
       'message_child',
       'child_status',
-      'recommend_merge',
       'message_parent',
       'report_findings'
     ])

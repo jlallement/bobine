@@ -15,18 +15,25 @@ What changes for you, version by version. Shown in Settings › What’s new.
   while it starts, and Bobine never stops it. While a device runs, click its name: pick another
   running device, start another one or stop it. The agent is told when you switch or stop devices.
 
+### Improved
+
+- **Simpler git**: Bobine shows changes, commits, and creates a child task’s worktree. For the
+  rest, it leaves it to the agent, the terminal or the editor. Removed: Merge the worktree and
+  Merge the works (replaced by “Ask the agent to merge”), Abort merge, Keep the version of…,
+  Continue, Undo last commit, Push, Publish branch, Set aside, Commit first, Open a PR or MR, PR
+  and CI tracking, the mother’s recommendation, Clean a worktree. Deleting a conversation with its
+  worktree goes through git alone: a modified or locked worktree stays, and a branch git calls
+  unmerged is kept with its commits. Worktrees with no conversation are still listed in Settings ›
+  Data, with “Open the terminal”. Bobine never deletes or forces anything on a remote.
+
 ### Fixes
 
-- **Merge refused**: “could overwrite them” now covers only the files that block the merge;
-  untracked files it doesn’t touch are named apart (“Stay in place, outside the merge: …”). A
-  renamed file shows its old name, there and in “Commit first”.
-- In a worktree, “N uncommitted changes in the original folder” follows that folder as it is, with
-  the same number as the merge refusal.
+- In a worktree, “N uncommitted changes in the original folder” follows that folder as it is.
 - **Commit message**: Bobine’s or the agent’s proposal arrives selected; what you type replaces it
   instead of sticking to it, and ⌘Z brings it back. “Written by…” no longer shows under a message
   you replaced.
 - A file in conflict after a merge is no longer marked “appeared since”, nor said to have “no
-  changes”; “Abort” is a button like “Retry”.
+  changes”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
 - **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
 

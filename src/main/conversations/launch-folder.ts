@@ -1,17 +1,14 @@
 /**
  * Dossier de la mère avant le lancement d'une fille en worktree (fiche 240, ADR-0055) : ses
  * modifications non commitées (suivies ou non, pas les ignorées), lues comme celles que compte le
- * départ du worktree (fiche 110), et « Committer d'abord » à la racine du dépôt, comme la carte de
- * fusion (fiche 123).
+ * départ du worktree (fiche 110). Fiche 329 : plus de « Committer d'abord » ; l'utilisateur
+ * committe avant, à sa façon.
  */
 import { t } from 'i18next'
-import type { CommitOutcome } from '@shared/worktree-cycle'
 import type { FolderDirty, LaunchFolderState } from '@shared/launch-folder'
 import { parseStatus, statusOf } from '../changes/git'
 import { gitError } from '../changes/git-errors'
-import { WorktreeCycle } from '../changes/worktree-cycle'
 import { nativeGitPath } from '../git/git-platform'
-import { agentLog } from '../log'
 import type { Run } from '../simulator/run'
 
 /** Ce que les conversations filles demandent du dossier de la mère. */
@@ -23,29 +20,17 @@ export interface LaunchFolder {
   state(workspace: string, id?: string): Promise<LaunchFolderState>
   /** Modifications non commitées du dépôt du dossier ; `undefined` s'il est propre. */
   uncommitted(workspace: string, id?: string): Promise<FolderDirty | undefined>
-  /** Committe ces fichiers (relatifs à la racine du dépôt), et rien d'autre. */
-  commit(
-    workspace: string,
-    request: { message: string; files: string[] },
-    id?: string
-  ): Promise<CommitOutcome>
 }
 
 const text = (buffer: Buffer) => buffer.toString('utf8').trim()
 
-/** Branchement réel (`index.ts`) : git de l'app, chaque commande dans `agents.log`. */
+/** Branchement réel (`index.ts`) : git de l'app. */
 export function appLaunchFolder(run: Run): LaunchFolder {
-  return launchFolder(run, (id, line) =>
-    agentLog.line({ ...(id ? { conversation: id } : {}), agent: 'git' }, line)
-  )
+  return launchFolder(run)
 }
 
-export function launchFolder(
-  run: Run,
-  log?: (id: string | undefined, line: string) => void
-): LaunchFolder {
+export function launchFolder(run: Run): LaunchFolder {
   const git = (cwd: string, args: string[]) => run('git', args, { cwd, timeoutMs: 30_000 })
-  const cycle = new WorktreeCycle(run, log ? { log } : {})
   const root = async (workspace: string) => {
     const shown = await git(workspace, ['rev-parse', '--show-toplevel'])
     if (shown.code !== 0) throw new Error(t('worktrees.notRepo'))
@@ -94,10 +79,6 @@ export function launchFolder(
         ...(dirty ? { dirty } : {})
       }
     },
-    uncommitted,
-    async commit(workspace, request, id) {
-      const top = await root(workspace)
-      return cycle.commitIn({ ...(id ? { id } : {}), workspace: top, cwd: top }, request)
-    }
+    uncommitted
   }
 }

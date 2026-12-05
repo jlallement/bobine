@@ -1,6 +1,6 @@
 # 325 — Irritants git de la recette 1.4 (beta.2)
 
-- **Statut** : fait (en relecture)
+- **Statut** : fait (en relecture) — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 312, 316, 323
 - **Agents** : les deux (vue Git, fusion des worktrees et saisie : rien de propre à un agent)
 

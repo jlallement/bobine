@@ -1,6 +1,6 @@
 # ADR-0082 — Worktrees toujours rangés sous le dépôt principal
 
-- **Statut** : accepté (décision du tech lead, fiche 316)
+- **Statut** : accepté (décision du tech lead, fiche 316) — points 3 et 5 (Nettoyer, orphelins) remplacés par ADR-0085
 - **Date** : 2026-12-01
 - **Complète** : [ADR-0022](0022-fusion-dans-le-worktree.md) (fusion dans le worktree), sans le modifier
 - **Fiches** : [036](../features/036-sessions-paralleles.md), [301](../features/301-fiabilite-git-et-filles.md),

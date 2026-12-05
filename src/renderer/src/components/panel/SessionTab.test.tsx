@@ -10,7 +10,6 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { contextBreakdown } from '@shared/context-breakdown'
-import type { PrTrack } from '@shared/pr-tracking'
 import { emptyTranscript, type TranscriptItem } from '@shared/transcript'
 import i18next from 'i18next'
 import { SessionContext } from './SessionContext'
@@ -243,7 +242,7 @@ describe('onglet « Session » : dossier d’une discussion (fiche 224)', () => 
 
 /**
  * Onglet entier, l'app simulée par `window.api` : remplaçant des vérifications de composant des
- * suites e2e `session` (inventaire C, #3, #4) et `pr-ci` (inventaire B, #12).
+ * suites e2e `session` (inventaire C, #3, #4).
  */
 describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
   const originalApi = window.api
@@ -272,15 +271,11 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     queued: []
   } as unknown as SessionTabData['snapshot']
 
-  function show(
-    pr: PrTrack = { status: 'none', checkedAt: 0 },
-    start?: Pick<SessionTabData, 'snapshot' | 'settings'>
-  ) {
+  function show(start?: Pick<SessionTabData, 'snapshot' | 'settings'>) {
     window.api = {
       ...originalApi,
       conversations: { appTools: async () => ({ tokens: 0 }) },
-      changes: { git: async () => null },
-      pr: { status: async () => pr, onChanged: () => () => {} }
+      changes: { git: async () => null }
     } as unknown as Window['api']
     const onOpenGit = vi.fn()
     const data: SessionTabData = {
@@ -314,7 +309,7 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
       profileId: 'mock',
       profiles: [{ id: 'mock', label: 'Agent factice' }]
     } as unknown as SessionTabData['settings']
-    show(undefined, { snapshot: null, settings })
+    show({ snapshot: null, settings })
     expect(screen.getByTestId('session-environment').textContent).toContain('Agent factice')
   })
 
@@ -336,41 +331,6 @@ describe('onglet « Session » rendu entier (fiches 166, 176)', () => {
     // La puce du modèle ouvre le même menu que dans la zone de saisie.
     fireEvent.click(env.querySelector('[data-testid=model-chip]') as HTMLElement)
     expect(screen.getByTestId('control-model-mock/lent')).toBeTruthy()
-  })
-
-  it('PR suivie : ligne « Pull request » avec l’état des contrôles, qui ouvre la vue Git', async () => {
-    const { onOpenGit } = show({
-      status: 'found',
-      checkedAt: 0,
-      options: { autoFix: false, autoMerge: false },
-      pr: {
-        number: 7,
-        url: 'https://github.com/o/r/pull/7',
-        title: 'x',
-        state: 'open',
-        draft: false,
-        head: 'h1',
-        checks: [
-          { name: 'CI / test', state: 'failed' },
-          { name: 'CI / lint', state: 'passed' }
-        ],
-        summary: 'failed',
-        comments: 0,
-        mergeable: 'mergeable',
-        base: 'main',
-        mergeState: 'clean'
-      }
-    })
-    const line = await screen.findByTestId('session-pr-line')
-    expect(line.textContent).toContain(`#7 · ${i18next.t('prTrack.checks.failed', { count: 1 })}`)
-    fireEvent.click(line)
-    expect(onOpenGit).toHaveBeenCalledTimes(1)
-  })
-
-  it('sans PR : pas de ligne « Pull request »', async () => {
-    show()
-    await waitFor(() => expect(screen.getByTestId('session-tab')).toBeTruthy())
-    expect(screen.queryByTestId('session-pr')).toBeNull()
   })
 })
 
@@ -414,8 +374,7 @@ describe('puce de modèle de l’onglet Session, modèle refusé au message (cha
     window.api = {
       ...originalApi,
       conversations: { appTools: async () => ({ tokens: 0 }) },
-      changes: { git: async () => null },
-      pr: { status: async () => ({ status: 'none', checkedAt: 0 }), onChanged: () => () => {} }
+      changes: { git: async () => null }
     } as unknown as Window['api']
     const onSetControl = vi.fn()
     wrap(

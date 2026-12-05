@@ -1,6 +1,6 @@
 # 110 — Cycle complet des worktrees et sortie git
 
-- **Statut** : fait
+- **Statut** : fait — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 021 (récapitulatif des modifications), 036 (worktrees), 080 (journal), 097
   (conversations filles) — décision : ADR-0022 (proposé)
 - **Agents** : les deux. Tout passe par `git` en ligne de commande dans le main process et par un

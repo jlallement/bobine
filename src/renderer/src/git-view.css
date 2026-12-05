@@ -35,8 +35,7 @@
   font-size: 13px;
 }
 .git-toolbar .grow,
-.git-dock-foot .grow,
-.git-push .grow {
+.git-dock-foot .grow {
   flex: 1;
   min-width: 0;
 }
@@ -535,114 +534,10 @@ span.git-section-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* « Pousser » et « Publier » : un libellé long passe sous la phrase, sans l'écraser. */
-.git-push {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  font-size: 12.5px;
-}
-.git-push > svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.git-push.ok > svg {
-  color: var(--ok);
-}
-.git-push .grow {
-  min-width: 110px;
-}
-.git-push .btn {
-  margin-left: auto;
-}
-.git-push + .git-reason {
-  margin-top: 6px;
-}
-.git-push code,
-.git-refusal code {
-  white-space: nowrap;
-}
 /* La commande d'une note, entière (chasse 1.4, F7) : coupée aux `<wbr>` de `breakable`. */
 .git-reason code {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.git-copy {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  font-weight: 500;
-}
-.git-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text-2);
-}
-.git-confirm strong {
-  color: var(--text);
-}
-/* Un refus : la phrase, la main passée (S3), puis la sortie de git entière, qui défile (S4). */
-.git-refusal {
-  margin-top: 8px;
-}
-.git-refusal-text {
-  margin: 0;
-}
-.git-refusal-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 8px 0 0;
-}
-.git-refusal .link-button {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  font-weight: 500;
-}
-.git-raw-wrap {
-  position: relative;
-  margin-top: 8px;
-}
-.git-raw {
-  margin: 0;
-  padding: 6px 28px 6px 8px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--err) 8%, var(--surface));
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 10.5px;
-  line-height: 1.5;
-  white-space: pre;
-  overflow-x: auto;
-  tab-size: 2;
-  max-height: 16em;
-}
-.git-raw-wrap.scrolls::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 28px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: linear-gradient(
-    to right,
-    transparent,
-    color-mix(in srgb, var(--err) 8%, var(--surface))
-  );
-  pointer-events: none;
 }
 
 /* En-tête de la vue Git (D6) : les vues ne cèdent jamais ; quand la place manque (onglet « Travaux »
@@ -686,13 +581,6 @@ span.git-section-title {
      jamais par-dessus la poignée qui redimensionne le panneau (fiche 327, inc. 2). */
   isolation: isolate;
 }
-/* La branche est dans l'étiquette du pupitre (fiche 327, inc. 3), plus dans la barre. */
-/* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
-@media (prefers-reduced-motion: reduce) {
-  .git-push .spin {
-    animation: none;
-  }
-}
 
 /* ----- Seconde revue C ----- */
 /* A : filet de sécurité de la coupe au milieu ; la mesure garde aussi 2 px de marge. */
@@ -725,28 +613,9 @@ span.git-section-title {
   background: linear-gradient(transparent, var(--surface));
   pointer-events: none;
 }
-/* H : « Commit défait : … » se lit en entier. */
-.git-committed.undone .git-committed-msg {
-  white-space: normal;
-}
 /* L : le code des notes à la taille de sa phrase. */
-.git-reason code,
-.git-push code {
+.git-reason code {
   font-size: 0.95em;
-}
-/* N : souligné sous le texte seulement ; l'icône du nuage sur la première ligne. */
-.git-copy {
-  text-decoration: none;
-}
-.git-copy-text {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.git-push.manual {
-  align-items: flex-start;
-}
-.git-push.manual > svg {
-  margin-top: 2px;
 }
 /* Q : dans un panneau agrandi, le nom et ses chiffres restent proches. R5 (troisième revue) : toute
    la vue est bornée, au même bord droit (768 px du bord du panneau) : l'en-tête et « Ranger », les
@@ -771,35 +640,6 @@ span.git-section-title {
 .changes-diff.git-diff > * {
   min-width: 0;
 }
-/* R6 : un seul défilement dans le pupitre, le sien ; la sortie de git n'y défile qu'en largeur. */
-.git-dock .git-raw {
-  max-height: none;
-}
-
-/* Sixième revue, H1 : une commande à copier se lit en entier. Sous la phrase, alignée à gauche,
-   « Copier » sur la même ligne ; elle passe à la ligne (de préférence après `/` et `:`, `<wbr>`
-   posés par `PushRow`), jamais tronquée. Toutes les commandes à copier de la vue. */
-.git-push .git-copy,
-.git-refusal .git-copy {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 4px;
-  text-align: left;
-}
-.git-push .git-copy > svg,
-.git-refusal .git-copy > svg {
-  flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 0.2em; /* sur la première ligne */
-}
-.git-push .git-copy code,
-.git-refusal .git-copy code {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 /* Fichier non fusionné (chasse dev 1.4, F2) : l'état, en rouge, et le pupitre qui refuse. */
 .git-pill.conflict {
   /* Au-dessus de 4,5:1 dans les quatre thèmes (sombre : 3,96 avec le rouge seul). */
@@ -811,14 +651,6 @@ span.git-section-title {
 }
 .git-stop .link-button {
   font-size: inherit;
-}
-
-/* Sortie de git d'un refus, repliée (chasse 1.4) : un résumé discret, ouvert à la demande. */
-.git-raw-details > summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-size: 12px;
-  margin: 4px 0;
 }
 /* Marqueurs (revue de l'incrément 1, 4) : un « attention », pas une erreur — l'icône ambrée, le
    texte courant ; liens et anneau arrondis comme ailleurs (5). */

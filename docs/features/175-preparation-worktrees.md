@@ -1,6 +1,6 @@
 # 175 — Préparation des worktrees
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 036 (worktrees), 097 (conversations filles), 110 (cycle des worktrees), 138
   (processus et git), 149 (visibilité des filles) — décision : ADR-0037
 - **Agents** : les deux. Tout se passe dans le main process, avant et autour de l'agent (copie de

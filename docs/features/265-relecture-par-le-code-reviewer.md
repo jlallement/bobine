@@ -1,6 +1,6 @@
 # 265 — Relecture par le rôle Code reviewer, remarques visibles
 
-- **Statut** : fait (relecture du tech lead)
+- **Statut** : fait (relecture du tech lead) — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 260 (lot 4, écran G des maquettes `docs/maquettes/260-travail-delegue.html`),
   263 (bulle `role-request`, carte-réponse `WorkCard`, ADR-0060), 264 (carte de groupe, ADR-0061,
   `SubtasksInfo.onReview`), 177 (relecture avant fusion : `ChildReviews`, `report_findings`,

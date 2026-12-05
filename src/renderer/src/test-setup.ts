@@ -5,7 +5,6 @@
  */
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
-import { resetPlans } from './components/thread/merge-plan-store'
 import { resetFileChecks } from './components/thread/file-checks'
 import { forgetLastCommits } from './components/panel/git/last-commit'
 import { forgetMessages, forgetViewMemories } from './components/panel/git/view-memory'
@@ -24,14 +23,10 @@ window.api = {
   files: { pathFor: () => '' },
   worktree: {
     info: async () => null,
-    orphans: async () => [],
-    onForge: () => () => {},
-    onOrphansChanged: () => () => {}
+    orphans: async () => []
   },
   // Fin de tour d'un agent : relit la barre du worktree (fiche 176, D15).
   agent: { onEvent: () => () => {} },
-  // Suivi de la PR (fiche 176) : pas de `gh`, pas de carte.
-  pr: { status: async () => ({ status: 'unavailable' }), onChanged: () => () => {} },
   // Aucun éditeur installé (fiche 156) : pas de « Ouvrir dans… ».
   editors: { list: async () => [] },
   // Message de commit (fiche 246) : réglage coupé par défaut, le repli déduit des fichiers ; un
@@ -71,9 +66,7 @@ window.api = {
 initI18n('fr')
 
 afterEach(() => cleanup())
-// Plans de fusion partagés entre cartes (fiche 264) : chaque essai lit les siens.
 afterEach(() => {
-  resetPlans()
   resetFileChecks()
   forgetLastCommits()
   forgetViewMemories()

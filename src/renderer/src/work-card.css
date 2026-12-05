@@ -257,9 +257,6 @@
   margin-right: 8px;
   color: var(--muted);
 }
-.work-changes-dirty {
-  color: var(--warn);
-}
 .work-changes-branch {
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);
@@ -386,87 +383,6 @@
   overflow-wrap: anywhere;
   max-height: 240px;
   overflow: auto;
-}
-
-/* Fusion dans la carte (fiche 264, écran C) : les étapes réelles, puis le résultat. */
-.work-merge-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 14px 0 48px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  font-size: 13px;
-}
-.work-merge-box.ok {
-  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
-  background: var(--ok-soft);
-}
-.work-merge-box.err {
-  border-color: color-mix(in srgb, var(--err) 35%, var(--border));
-  background: var(--err-soft);
-}
-/* Fiche 289 : conflit résolu par son agent, à relire avant de fusionner. */
-.work-merge-box.review {
-  border-color: color-mix(in srgb, var(--warn) 35%, var(--border));
-  background: var(--warn-soft);
-}
-.work-merge-box.review .work-merge-row > svg {
-  color: var(--warn);
-}
-.work-merge-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-}
-.work-merge-row > svg {
-  flex-shrink: 0;
-}
-.work-merge-row.done {
-  color: var(--muted);
-}
-.work-merge-row.strong {
-  color: var(--text);
-  font-weight: 500;
-}
-.work-merge-box.ok .work-merge-row.strong > svg {
-  color: var(--ok);
-}
-.work-merge-box.err .work-merge-row > svg {
-  color: var(--err);
-}
-.work-merge-row.muted {
-  color: var(--text-2);
-  font-size: 12.5px;
-  padding-left: 21px;
-}
-/* Mise de côté restée dans git stash (chasse 1.4 dev, F2) : dite en ambre, commande comprise. */
-.work-merge-row.warn {
-  color: var(--warn);
-  font-size: 12.5px;
-  padding-left: 21px;
-  overflow-wrap: anywhere;
-}
-.work-merge-row .spin {
-  color: var(--role, var(--accent));
-}
-.work-merge-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 2px;
-}
-.work-merge-note {
-  margin: 10px 14px 0 48px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.work-merge-box .main-dirty {
-  margin: 0;
 }
 
 /* Carte de groupe (fiche 264, écran D) : une carte, une ligne par travail, qui change sur place. */
@@ -628,9 +544,8 @@
 .work-group-foot .grow {
   flex: 1;
 }
-/* Pied de fusion : la transmission, le bilan, la case « Puis nettoyer » sur sa ligne, puis une
-   rangée de boutons (« Voir les modifications », « Inclure… », le principal en dernier) qui passe à
-   la ligne dans la carte, jamais au-delà (revue du lot 264). */
+/* Pied de la carte (fiche 329) : la transmission, puis « Voir les modifications » et « Demander à
+   l'agent de fusionner », qui passent à la ligne dans la carte, jamais au-delà. */
 .work-group-merge {
   flex-direction: column;
   align-items: stretch;
@@ -641,13 +556,6 @@
   font-size: 12.5px;
   color: var(--muted);
 }
-/* Le pied de fusion de « Sous-tâches », repris dans la carte : sans son cadre à lui. */
-.work-group-merge .subtasks-merge {
-  flex: 1;
-  padding: 0;
-  border-top: 0;
-  background: transparent;
-}
 .work-group-relay {
   flex-basis: 100%;
   font-size: 12.5px;
@@ -656,47 +564,7 @@
 .work-group-relay.sent {
   color: var(--ok);
 }
-.merge-cleanup-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.subtask-recommendation.neutral {
-  padding: 0 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-.work-group-merge .subtasks-merge-text {
-  flex: 1 1 auto;
-  text-align: left;
-}
-.work-group-merge .subtasks-merge {
-  min-width: 0;
-}
-.work-group-merge .subtasks-merge-text,
-.work-group-merge .subtasks-merge-option,
-.work-group-merge .subtasks-merge-confirm {
-  flex-basis: 100%;
-  min-width: 0;
-}
-.work-group-merge .subtasks-merge-actions {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
-  margin-left: 0;
-}
-.work-group-merge .subtasks-merge-actions .btn {
-  max-width: 100%;
-  white-space: normal;
-  text-align: left;
-}
-.work-group-merge:not(:has(.subtasks-merge, .work-group-changes)) {
+.work-group-changes)) {
   display: none;
 }
 
@@ -716,9 +584,7 @@
 }
 
 @container (max-width: 520px) {
-  .work-agent-note,
-  .work-merge-box,
-  .work-merge-note {
+  .work-agent-note {
     margin-left: 14px;
   }
 }

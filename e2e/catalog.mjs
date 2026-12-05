@@ -100,20 +100,6 @@ const TOOLS = [
   'src/shared/tool-label.ts'
 ]
 /** Outils de l'app servis à l'agent par MCP (navigateur, appareils, filles). */
-/** Suivi de la PR et de la CI (fiche 176) : ce que ses deux suites exercent. */
-const PR_SOURCES = [
-  'e2e/fake-gh.mjs',
-  'e2e/pr-repo.mjs',
-  `${C}panel/PrCard.tsx`,
-  `${C}panel/WorktreeBar.tsx`,
-  `${R}usePrTrack.ts`,
-  `${R}pr-card.css`,
-  'src/main/changes/pr-watch*.ts',
-  'src/main/changes/worktree-ipc.ts',
-  'src/main/changes/worktree-cycle.ts',
-  'src/main/conversations/folder-fallback.ts',
-  'src/shared/pr-tracking.ts'
-]
 const APP_TOOLS = [
   'src/main/mcp/',
   'src/main/agent/app-tools-bridge.ts',
@@ -169,7 +155,6 @@ const GIT = [
   `${C}panel/git/`,
   `${R}git-view.css`,
   'src/shared/git-sections.ts',
-  'src/shared/git-push.ts',
   'src/shared/commit-message.ts'
 ]
 /** Conversations gardées et rejouées. */
@@ -1130,62 +1115,20 @@ export const SUITES = [
     ]
   },
   {
-    // Irritants git de la recette 1.4 (fiche 325) : refus de fusion, bandeau, brouillon, renommage,
-    // conflit, pastilles grisées pendant un tour.
+    // Irritants git de la recette 1.4 (fiche 325) : bandeau, brouillon, renommage, pastilles
+    // grisées pendant un tour.
     name: 'git-irritants',
     file: 'git-irritants.mjs',
     run: 'gitIrritantsSuite',
     themes: BOTH,
     sources: [
       `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}panel/CommitChooser.tsx`,
       `${C}panel/CommitForm.tsx`,
       `${C}composer/ComposerBar.tsx`,
       `${C}composer/AgentMenu.tsx`,
       `${C}common/ModelMenu.tsx`,
       `${C}common/Menus.tsx`,
       ...GIT,
-      'src/shared/worktree-cycle.ts'
-    ]
-  },
-  {
-    // Suivi de la PR et de la CI (fiche 176) : faux `gh` (`BOBINE_GH`), jamais GitHub.
-    name: 'pr-ci',
-    file: 'pr-ci.mjs',
-    run: 'prCiSuite',
-    themes: BOTH,
-    sources: [
-      ...PR_SOURCES,
-      `${C}panel/SessionTab.tsx`,
-      `${C}panel/ChangesTab.tsx`,
-      `${R}useWorktreeCycle.ts`
-    ]
-  },
-  {
-    // Dépôt sans CI (fiche 176, 0.9.1) : « Aucune CI détectée », « Fusionner maintenant ».
-    name: 'pr-ci-sans-ci',
-    file: 'pr-ci-sans-ci.mjs',
-    run: 'prCiNoCiSuite',
-    themes: BOTH,
-    sources: PR_SOURCES
-  },
-  {
-    // GitLab auto-hébergé (fiche 189) : faux `glab` (`BOBINE_GLAB`), jamais GitLab.
-    name: 'gitlab',
-    file: 'gitlab.mjs',
-    run: 'gitlabSuite',
-    themes: BOTH,
-    sources: [
-      'e2e/fake-glab.mjs',
-      'e2e/pr-repo.mjs',
-      `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/ChangesTab.tsx`,
-      `${R}useWorktreeCycle.ts`,
-      'src/main/changes/forge*.ts',
-      `${C}panel/worktree-outcome.ts`,
-      'src/main/changes/worktree-ipc.ts',
-      'src/main/changes/worktree-cycle.ts',
       'src/shared/worktree-cycle.ts'
     ]
   },
@@ -1402,7 +1345,6 @@ export const SUITES = [
     sources: [
       `${C}thread/ChildProposals.tsx`,
       `${C}thread/Subtasks.tsx`,
-      `${C}thread/SubtasksMerge.tsx`,
       `${C}thread/WorkGroup.tsx`,
       'src/shared/work-groups.ts',
       'src/main/conversations/children.ts',
@@ -1412,26 +1354,8 @@ export const SUITES = [
     ]
   },
   {
-    // « Committer d'abord » : fichiers à cocher (fiche 244), carte « Fusion refusée » d'un worktree.
-    name: 'commit-choisi',
-    file: 'commit-choisi.mjs',
-    run: 'commitChoisiSuite',
-    themes: BOTH,
-    sources: [
-      `${C}panel/CommitChooser.tsx`,
-      `${C}panel/CommitForm.tsx`,
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}panel/WorktreeBar.tsx`,
-      `${C}panel/ChangesList.tsx`,
-      `${R}commit-chooser.css`,
-      `${R}useWorktreeCycle.ts`,
-      ...GIT,
-      'src/shared/worktree-cycle.ts'
-    ]
-  },
-  {
     // Message de commit rédigé par l'agent (fiche 246) : rédaction, repli, « Arrêter », et la vue
-    // Git relue après « Committer puis fusionner » depuis la carte « Sous-tâches » (D4).
+    // Git relue après un commit.
     name: 'commit-redige',
     file: 'commit-redige.mjs',
     run: 'commitRedigeSuite',
@@ -1443,8 +1367,6 @@ export const SUITES = [
       `${C}panel/git/CommitDock.tsx`,
       `${C}panel/useCommitMessage.ts`,
       'src/shared/commit-message.ts',
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}thread/SubtasksMerge.tsx`,
       `${R}commit-draft.css`,
       ...GIT,
       'src/shared/commit-draft.ts',
@@ -1578,85 +1500,18 @@ export const SUITES = [
     sources: [
       `${C}thread/WorkGroup.tsx`,
       `${C}thread/WorkGroupRow.tsx`,
-      `${C}thread/WorkMerge.tsx`,
       `${C}thread/WorkReview.tsx`,
       `${C}thread/WorkCard.tsx`,
       `${C}thread/WorkFoot.tsx`,
       `${C}thread/WorkAnswer.tsx`,
       `${C}thread/ChildProposals.tsx`,
-      `${C}thread/SubtasksMerge.tsx`,
       `${R}work-card.css`,
       'src/shared/work-groups.ts',
       'src/shared/role-request.ts',
-      'src/main/conversations/children-merge*.ts',
       'src/main/conversations/children-review.ts',
       'src/main/mcp/children-tools.ts',
       'src/mock-agent/scenarios-filles.mts',
       'src/mock-agent/scenarios-relecture.mts'
-    ]
-  },
-  {
-    name: 'filles-fusion',
-    file: 'filles-fusion.mjs',
-    run: 'fillesFusionSuite',
-    themes: BOTH,
-    sources: [
-      `${C}thread/Subtasks.tsx`,
-      `${C}thread/SubtasksMerge.tsx`,
-      `${C}thread/WorkGroup.tsx`,
-      'src/shared/work-groups.ts',
-      'src/main/conversations/children-merge*.ts',
-      'src/main/conversations/children.ts',
-      'src/main/changes/worktree-cycle.ts',
-      'src/main/changes/worktrees.ts',
-      'src/shared/children-merge.ts',
-      'src/shared/worktree-cycle.ts'
-    ]
-  },
-  {
-    // Fiche 289 (testeur, T11) : l'app fermée pendant le tour de résolution d'un conflit ; au
-    // redémarrage, la fusion s'arrête « à relire ».
-    name: 'filles-fusion-redemarrage',
-    file: 'filles-fusion-redemarrage.mjs',
-    run: 'fillesFusionRedemarrageSuite',
-    themes: BOTH,
-    sources: [
-      `${C}thread/SubtasksMerge.tsx`,
-      'src/main/conversations/children-merge*.ts',
-      'src/main/changes/merge-conclude.ts',
-      'src/main/changes/worktree-cycle.ts',
-      'src/shared/children-merge.ts'
-    ]
-  },
-  {
-    // Retouches de la recette Bricole (fiche 287) : commit puis fusion refusé avant tout commit
-    // pendant un tour, fusion et nettoyage depuis l'onglet Git dits sur la carte, raisons au clavier.
-    name: 'filles-retouches',
-    file: 'filles-retouches.mjs',
-    run: 'fillesRetouchesSuite',
-    themes: BOTH,
-    sources: [
-      `${C}common/ReasonButton.tsx`,
-      `${C}common/Menus.tsx`,
-      `${C}thread/Subtasks.tsx`,
-      `${C}thread/SubtasksMerge.tsx`,
-      `${C}thread/WorkGroup.tsx`,
-      `${C}thread/WorkGroupRow.tsx`,
-      `${C}thread/WorkMerge.tsx`,
-      `${C}panel/MainDirtyCard.tsx`,
-      `${C}panel/CommitChooser.tsx`,
-      `${C}panel/WorktreeBar.tsx`,
-      'src/shared/work-groups.ts',
-      'src/shared/children-merge.ts',
-      'src/shared/worktree-cycle.ts',
-      'src/main/conversations/children-merge*.ts',
-      'src/main/conversations/child-merge-record.ts',
-      'src/main/changes/commit-then-merge.ts',
-      'src/main/changes/folder-turn.ts',
-      'src/main/changes/worktree-cycle.ts',
-      'src/main/changes/worktree-ipc.ts',
-      'src/mock-agent/scenarios-filles.mts',
-      'src/mock-agent/verrou-fin-de-tour.mts'
     ]
   },
   {

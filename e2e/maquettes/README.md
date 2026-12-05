@@ -19,8 +19,6 @@ sombre, avec les vrais composants autour.
 | `screens.mjs` | La liste des écrans (`SCREENS`) : ce que chacun remplace |
 | `screens-annoter.mjs` | Annoter une page vivante (fiche 146), planche « Annoter une page vivante » |
 | `screens-discussion.mjs` | Discussion, conversation sans projet (fiche 224) : `node e2e/maquettes/run.mjs light disc` |
-| `screens-filles-worktree.mjs` | Filles en worktree et non commité de la mère (fiche 240) : `node e2e/maquettes/run.mjs light f240` |
-| `screens-commit-choisi.mjs` | « Committer d'abord » avec fichiers à cocher (fiche 244) : `node e2e/maquettes/run.mjs light f244` |
 | `run-245.mjs` | Jetons traités, coût estimé, modèle de l'essai de l'accueil (fiche 245), runner à part (agent factice `premier-essai`) : `node e2e/maquettes/run-245.mjs light f245` |
 | `screens-commit-redige.mjs` | Message de commit rédigé par l'agent : rédaction, reçu, repli (fiche 246) : `node e2e/maquettes/run.mjs light f246` |
 | `parts.mjs` | Morceaux communs : barre latérale cible, messages du fil, faux site « Carnet de lecture » |

@@ -192,7 +192,7 @@ export async function parcoursMatineeSuite(scheme) {
             await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 20000)
             const message = await ui.ev(`${ui.$('changes-commit-message')}.value`)
             await ui.click(ui.$('changes-commit-confirm'))
-            await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+            await ui.waitFor(`!!${ui.$('changes-commit-note')}`, 15000)
             check(
               message.startsWith('feat: ') &&
                 git(workspace, 'log', '-1', '--format=%s') === message.split('\n')[0] &&

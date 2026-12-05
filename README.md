@@ -50,8 +50,8 @@
   its own settings: IBM Bob asks before writing and running a command; OpenCode, by default, asks
   for nothing ([change that](docs/guide/en/agents.md#autorisations)).
 - **Work in parallel.** Call specialists (`@security-expert`, `@code-reviewer`…) or let the agent
-  split the work: each task runs on its own, in the folder or in a git worktree, and you merge
-  the result.
+  split the work: each task runs on its own, in the folder or in a git worktree, and you ask
+  the agent to merge the result.
 - **Several opinions, one synthesis.** Roundtable (`/roundtable`) sends the same question to two
   to five models, none seeing the others; then the conversation compares their opinions and gives
   a synthesis that decides.
@@ -67,9 +67,9 @@
 
 The agent explains what it found and asks before touching a file. Afterwards, the **Changes**
 panel shows what the conversation changed, or only the last turn, file by file. The Git view
-checks nothing for you, suggests the commit message (Conventional Commits, gitmoji if you like)
-and pushes the simple case in one click. Bobine never deletes or forces anything on a remote
-repository ([what it does with git](docs/guide/en/worktrees.md#git-garanties)).
+checks nothing for you and suggests the commit message (Conventional Commits, gitmoji if you
+like); merging, pushing and pull requests are left to the agent or the terminal. Bobine never
+deletes or forces anything on a remote repository ([what it does with git](docs/guide/en/worktrees.md#git-garanties)).
 
 ![The Changes panel shows the fix to cart.py](docs/images/readme/en/changes.png)
 
@@ -243,8 +243,8 @@ from scratch on Electron, React and the
   reads and writes clean Word, Excel, PowerPoint and PDF files; a tip of the day and what is
   waiting in your other conversations on the home screen; safer files, merges and commands;
   visual polish throughout.
-- **In the works, 1.4:** a redone Git view (nothing checked for you, a suggested commit message,
-  “Push” and “Publish” in one click), “This turn” in Changes, a grouped thread when the agent runs
+- **In the works, 1.4:** a simpler Git view (nothing checked for you, a suggested commit message;
+  merging, pushing and pull requests left to the agent), “This turn” in Changes, a grouped thread when the agent runs
   a string of commands, picking up where you were reading at launch, and “deny everywhere” rules
   that no longer slip through a wrapper (`sudo`, `sh -c`…).
 - **Idea, not scheduled:** give the same task to two agents and keep the best result.

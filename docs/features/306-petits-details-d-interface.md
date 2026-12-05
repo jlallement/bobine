@@ -1,6 +1,6 @@
 # 306 — Petits détails d'interface
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 069 (bobine), 185 (mouvements), 191 (astuces), 024/149 (attentes), 027 (raccourcis), 264 (carte de groupe)
 - **Agents** : les deux (rien de propre à un agent : états et réglages déjà connus de l'app)
 

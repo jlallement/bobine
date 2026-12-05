@@ -149,7 +149,7 @@ function readScreen(main) {
   })
   if (works.length) shot.works = works
   // Cartes de groupe (fiche 264) : titre, étape, comptes, une ligne par travail (proposé ou lancé,
-  // dans l'ordre), et la fusion (progression, résultat) quand elle est dans la carte.
+  // dans l'ordre), et les boutons du pied.
   const workGroups = $$('[data-testid=work-group]').map((g) => ({
     title: text($('[data-testid=work-group-title]', g)),
     stage: g.dataset.stage ?? '',
@@ -158,19 +158,13 @@ function readScreen(main) {
       r.dataset.testid === 'work-row'
         ? {
             name: text($('[data-testid=work-row-name]', r)),
-            state: r.dataset.state ?? '',
-            merge: text($('[data-testid=subtask-merge-state]', r))
+            state: r.dataset.state ?? ''
           }
-        : { name: r.dataset.title ?? '', state: `proposé:${r.dataset.outcome ?? ''}`, merge: '' }
+        : { name: r.dataset.title ?? '', state: `proposé:${r.dataset.outcome ?? ''}` }
     ),
-    merge: text($('[data-testid=subtasks-merge-progress], [data-testid=subtasks-merge-result]', g)),
-    buttons: buttons($('.work-group-foot, .work-group-merge', g) ?? document.createElement('i'))
+    buttons: buttons($('.work-group-foot, .work-group-actions', g) ?? document.createElement('i'))
   }))
   if (workGroups.length) shot.groups = workGroups
-  // Une fusion avance (carte de groupe ou de travail, « Sous-tâches ») : `attendre` attend.
-  shot.merging = !!$(
-    '[data-testid=subtasks-merge][data-status=running], [data-testid=subtasks-merge][data-status=stopping], [data-testid=work-merge][data-status=running]'
-  )
   if (lastUser) shot.lastUser = text(lastUser).slice(0, 120)
 
   const agentMessages = sinceUser($$('.msg-agent'))

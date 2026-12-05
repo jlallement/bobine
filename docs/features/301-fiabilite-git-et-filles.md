@@ -1,6 +1,6 @@
 # 301 — Fiabilité de git et des travaux en worktree
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 036, 110, 120, 123, 228, 264, 280, 287, 289, 300
 - **Agents** : les deux (générique : git en ligne de commande côté main, aucun appel ACP)
 

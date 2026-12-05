@@ -1,8 +1,7 @@
 import { LoaderCircle, Split } from 'lucide-react'
-import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { childState, type ChildProposalItem, type ChildVerdict } from '@shared/children'
-import type { MergeRowState } from '@shared/children-merge'
+import { type ChildProposalItem } from '@shared/children'
 import type { TranscriptItem } from '@shared/transcript'
 import { groupWorkIds, type WorkGroupData, type WorkGroupRow } from '@shared/work-groups'
 import { useChildTools } from '../roles/RoleWork'
@@ -15,19 +14,11 @@ import {
   type StartRegistry
 } from './ChildProposals'
 import type { RespondElicitation } from './ElicitationCard'
-import { rowMerge, type SubtasksInfo } from './Subtasks'
-import { SubtasksMergeFooter, useChildrenMerge, type ChildrenMergeState } from './SubtasksMerge'
+import type { SubtasksInfo } from './Subtasks'
+import { AskMergeButton } from './AskMerge'
 import { RoleRequestBubble, useNow } from './WorkCard'
 import { LaunchedRow, type RowWork } from './WorkGroupRow'
-import { WorkLayoutContext } from './work-layout-context'
 import { takeFreeFocus } from './card-focus'
-import {
-  cleanableWorks,
-  foldTally,
-  mergedIn,
-  useMergeFold,
-  WorkGroupFoldLine
-} from './WorkGroupFold'
 import { currentReport, relayOf, workState, type WorkState } from './work-card'
 
 /**
@@ -35,7 +26,7 @@ import { currentReport, relayOf, workState, type WorkState } from './work-card'
  * l'agent dans un tour, ou lancés ensemble par une bulle à plusieurs rôles, dans une seule carte à
  * la place où ils ont été proposés. Elle change d'état sur place : proposés (Lancer, Faire ici,
  * Refuser, « Tout lancer ») → en cours, finis (chaque ligne se déplie sur la carte-réponse du
- * travail) → pied de fusion (« Fusionner les N prêts dans main »), progression et résultat ici.
+ * travail) → pied : « Demander à l'agent de fusionner » (fiche 329 : Bobine ne fusionne plus).
  */
 
 /**
@@ -93,17 +84,6 @@ export function WorkGroup({
 
   const works = useRowWorks(group, info)
   const ids = useMemo(() => groupWorkIds(group), [group])
-  const merging = useChildrenMerge(
-    info?.motherId,
-    info?.merge,
-    // Toutes les filles de la conversation : la même clé que les autres cartes, un seul plan lu.
-    useMotherChildren(info),
-    items,
-    ids
-  )
-  // Recommandations lues une fois dans le rangement du fil (revue QA).
-  const layout = useContext(WorkLayoutContext)
-  const verdicts = layout?.verdicts ?? NO_VERDICTS
   const activity = useChildTools(
     works.filter((w) => w.state === 'running').map((w) => w.card.childId)
   )
@@ -123,20 +103,16 @@ export function WorkGroup({
   }
   // Pas de coût sur la carte (fiche 304, avant : fiche 266) : il vit dans le détail de la saisie
   // et Mon activité ; les plafonds protègent.
-  const head = groupCounts(group, works, (id) => rowMerge(merging, id, items).mergeState)
-  // Fusion réussie de tous ses travaux : la carte se replie (fiche 306).
-  const fold = useMergeFold(mergedIn(group, works, merging, items, pending.length))
+  const head = groupCounts(group, works)
   return (
     <div
       // « Tout lancer » affiché : l'action principale de la carte, les « Lancer » des lignes
       // passent en secondaire (une action pleine par groupe, fiche 170 ; fiche 311, 12).
-      className={`work-group${pending.length > 1 ? ' start-all' : ''}${fold.card.className}`}
+      className={`work-group${pending.length > 1 ? ' start-all' : ''}`}
       ref={card}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-awaiting={pending.length > 0 ? '' : undefined}
-      onAnimationEnd={fold.card.onAnimationEnd}
-      data-folded={fold.card.folded}
       data-testid="work-group"
       data-pending={pending.length}
       data-stage={pending.length > 0 ? 'proposed' : works.length > 0 ? 'working' : 'decided'}
@@ -162,14 +138,7 @@ export function WorkGroup({
         )}
       </div>
       {launch.place}
-      <WorkGroupFoldLine
-        fold={fold}
-        count={group.rows.length}
-        cleanable={cleanableWorks(works, merging, items)}
-        cleanup={window.api.worktree?.cleanup}
-        onCleaned={merging.refresh}
-      />
-      <div className="work-group-rows" hidden={fold.folded}>
+      <div className="work-group-rows">
         {group.rows.map((row) => {
           const work = works.find((w) => w.card.childId === row.work?.childId)
           if (work) {
@@ -179,8 +148,6 @@ export function WorkGroup({
                 work={work}
                 items={items}
                 info={info}
-                merging={merging}
-                verdict={verdicts.get(work.card.childId)}
                 activity={activity.get(work.card.childId)}
               />
             )
@@ -192,7 +159,6 @@ export function WorkGroup({
               key={row.key}
               item={row.proposal}
               held={launch.held && !row.proposal.prompt.child.role?.readOnly}
-              heldWhy={launch.heldWhy}
               {...(launch.anyway ? { uncommitted: 'anyway' as const } : {})}
               inFolder={launch.inFolder}
               {...(proposals ? { info: proposals } : {})}
@@ -255,44 +221,26 @@ export function WorkGroup({
               )}
             </div>
           )
-        : info?.motherId &&
-          info.merge &&
-          ids.length > 0 && (
-            <GroupMergeFoot
-              motherId={info.motherId}
-              info={info}
-              merging={merging}
-              verdicts={verdicts}
-              works={works}
-              items={items}
-              folded={fold.merged}
-            />
-          )}
+        : info?.motherId && ids.length > 0 && <GroupFoot info={info} works={works} items={items} />}
     </div>
   )
 }
 
-/** Pied de fusion de la carte : seulement ses travaux, en « travaux ». */
-function GroupMergeFoot({
-  motherId,
+/**
+ * Pied de la carte (fiche 329) : la transmission des réponses, puis « Voir les modifications » et
+ * « Demander à l'agent de fusionner » les travaux finis qui ont une branche. Bobine ne fusionne
+ * plus : l'agent de la conversation le fait, dans le fil.
+ */
+function GroupFoot({
   info,
-  merging,
-  verdicts,
   works,
-  items,
-  folded
+  items
 }: {
-  motherId: string
   info: SubtasksInfo
-  merging: ChildrenMergeState
-  verdicts: ReadonlyMap<string, ChildVerdict>
   works: readonly RowWork[]
   items: readonly TranscriptItem[]
-  /** Tous ses travaux sont dans la base (carte repliée) : le bilan les compte tous (fiche 307). */
-  folded: boolean
 }) {
   const { t } = useTranslation()
-  if (!info.merge) return null
   const agent = info.agentLabel ?? t('workCard.mainAgent')
   // Transmission des réponses, en tête du pied (revue UX) : une phrase pour toute la carte.
   // Travaux lancés par l'agent : son réveil (« Tous les travaux ont répondu ») porte leurs
@@ -320,6 +268,13 @@ function GroupMergeFoot({
               : 'workGroup.relayPending',
             { agent }
           )
+  // Travaux finis qui écrivent dans une branche : ceux que l'agent peut fusionner.
+  const ready = works.flatMap((w) =>
+    w.state === 'replied' && w.child?.branch && !w.card.role?.readOnly ? [w.card.childId] : []
+  )
+  // Rien à voir quand tous les travaux sont en lecture seule (fiche 272, recette).
+  const changes = info.onShowChanges && !works.every((w) => w.card.role?.readOnly)
+  if (!relay && !changes && ready.length === 0) return null
   return (
     <div className="work-group-merge" data-testid="work-group-merge">
       {relay && (
@@ -331,18 +286,9 @@ function GroupMergeFoot({
           {relay}
         </div>
       )}
-      <SubtasksMergeFooter
-        motherId={motherId}
-        state={merging}
-        actions={info.merge}
-        verdicts={verdicts}
-        works
-        {...(folded ? { tally: foldTally(works, items) } : {})}
-        onReview={info.onReview}
-        extra={
-          // Rien à voir quand tous les travaux sont en lecture seule (fiche 272, recette).
-          info.onShowChanges &&
-          !works.every((w) => w.card.role?.readOnly) && (
+      {(changes || ready.length > 0) && (
+        <div className="work-group-actions">
+          {changes && (
             <button
               type="button"
               className="btn small work-group-changes"
@@ -351,22 +297,11 @@ function GroupMergeFoot({
             >
               {t('workGroup.changes')}
             </button>
-          )
-        }
-      />
+          )}
+          <AskMergeButton ids={ready} actions={info.actions} onWarn={info.onWarn} />
+        </div>
+      )}
     </div>
-  )
-}
-
-/** Les filles de la conversation et leur état : la clé du plan partagé (fiche 264, revue QA). */
-export function useMotherChildren(info: SubtasksInfo | undefined) {
-  return useMemo(
-    () =>
-      (info?.children ?? []).map((child) => ({
-        child,
-        state: childState(child, info?.attention[child.id])
-      })),
-    [info?.children, info?.attention]
   )
 }
 
@@ -386,8 +321,6 @@ function launchFailure(
     .flatMap((c) => (c.type === 'content' && c.content.type === 'text' ? [c.content.text] : []))
     .join('\n')
 }
-
-const NO_VERDICTS: ReadonlyMap<string, ChildVerdict> = new Map()
 
 /** Où partent les travaux proposés, dit au pied de la carte. */
 function whereKey(proposed: readonly ChildProposalItem[], inFolder: boolean) {
@@ -423,8 +356,6 @@ type CountKey =
   | 'workGroup.count.running'
   | 'workGroup.count.waiting'
   | 'workGroup.count.done'
-  | 'workGroup.count.merged'
-  | 'workGroup.count.review'
   | 'workGroup.count.stopped'
   | 'workGroup.count.error'
   | 'workGroup.count.gone'
@@ -440,15 +371,9 @@ type CountKey =
  */
 function groupCounts(
   group: WorkGroupData,
-  works: readonly RowWork[],
-  merge: (childId: string) => MergeRowState | undefined
+  works: readonly RowWork[]
 ): { key: CountKey; count: number }[] {
-  // Fusionné : la ligne le dit à la place de « a répondu », l'en-tête aussi (recette rc.4, T7) ;
-  // de même un conflit résolu par son agent, à relire (fiche 289).
-  const fused = works.filter((w) => merge(w.card.childId) === 'merged')
-  const toReview = works.filter((w) => merge(w.card.childId) === 'resolved')
-  const rest = works.filter((w) => !fused.includes(w) && !toReview.includes(w))
-  const of = (states: WorkState[]) => rest.filter((w) => states.includes(w.state)).length
+  const of = (states: WorkState[]) => works.filter((w) => states.includes(w.state)).length
   // Lancée sans clé (conversation d'avant) : son travail s'affiche comme avant, hors de la carte.
   const outcomes = group.rows.flatMap((row) => {
     if (!row.proposal || row.work) return []
@@ -461,8 +386,6 @@ function groupCounts(
     { key: 'workGroup.count.waiting', count: of(['waiting']) },
     // Fini, réponse remise à la fin de celle de l'agent (`pending`) : il a répondu (maquette rc4).
     { key: 'workGroup.count.done', count: of(['replied', 'pending', 'silent', 'unknown']) },
-    { key: 'workGroup.count.review', count: toReview.length },
-    { key: 'workGroup.count.merged', count: fused.length },
     { key: 'workGroup.count.stopped', count: of(['stopped']) },
     { key: 'workGroup.count.error', count: of(['error']) },
     // Sa conversation partie (corbeille) : ni « a répondu », qu'elle ait répondu ou non (T7).

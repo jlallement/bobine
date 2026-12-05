@@ -1,6 +1,6 @@
 # 120 — Fusionner toutes les filles finies depuis la carte « Sous-tâches »
 
-- **Statut** : fait (essai réel Bob et OpenCode à faire)
+- **Statut** : fait (essai réel Bob et OpenCode à faire) — remplacée par la fiche 329 (git light)
 - **Dépend de** : 097 (conversations filles), 110 (cycle complet d'un worktree, ADR-0022), 103
   (fil durable), 117 (carte « Sous-tâches »), 080 (journal)
 - **Agents** : les deux. Tout passe par `git` en ligne de commande dans le main process et, en cas

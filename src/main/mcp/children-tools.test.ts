@@ -130,9 +130,6 @@ function setup(
       ...(childId === 'f1' ? { message: 'Message entier à la mère.' } : {})
     }),
     choices: () => options.choices ?? CHOICES,
-    recommend: (motherId, child, ready, note) => {
-      calls.push(['recommend', motherId, child.id, ready, note])
-    },
     rolesFor: () => options.roles ?? [],
     findRole: (_id, name) => {
       const role = (options.roles ?? []).find((r) => r.name === name)
@@ -175,12 +172,7 @@ describe('outils des conversations filles (fiche 097, étape 2)', () => {
   it('une mère reçoit start_child, message_child et child_status ; une fille, message_parent', () => {
     const names = (role: 'mother' | 'child' | 'reviewer' | undefined) =>
       setup({ role }).tools.map((x) => x.definition.name)
-    expect(names('mother')).toEqual([
-      'start_child',
-      'message_child',
-      'child_status',
-      'recommend_merge'
-    ])
+    expect(names('mother')).toEqual(['start_child', 'message_child', 'child_status'])
     expect(names('child')).toEqual(['message_parent'])
     // Relecteur (fiche 177) : rendre ses remarques, rien d'autre.
     expect(names('reviewer')).toEqual(['report_findings'])
@@ -411,28 +403,9 @@ describe('outils des conversations filles (fiche 097, étape 2)', () => {
     ).rejects.toThrow('agent')
   })
 
-  it('recommend_merge : posé pour la fille, ne fusionne rien (fiche 160)', async () => {
-    const s = setup()
-    const tool = s.tool('recommend_merge')
-    expect(tool.definition.description).toContain('This does not merge anything')
-    expect(tool.definition.inputSchema).toMatchObject({ required: ['child', 'ready', 'note'] })
-    const ready = await tool.call({ child: 'Import CSV', ready: true, note: 'Tests relus.' })
-    expect(textOf(ready)).toContain('"Import CSV" is recommended for merging')
-    expect(textOf(ready)).toContain('do not merge it yourself')
-    const missing = await tool.call({ child: 'f2', ready: false, note: 'Tests manquants.' })
-    expect(textOf(missing)).toContain('is not ready to merge')
-    expect(s.calls).toEqual([
-      ['recommend', 'm', 'f1', true, 'Tests relus.'],
-      ['recommend', 'm', 'f2', false, 'Tests manquants.']
-    ])
-    const unknown = await tool.call({ child: 'x', ready: true, note: 'ok' })
-    expect(unknown.isError).toBe(true)
-    await expect(tool.call({ child: 'f1', ready: 'oui', note: 'ok' })).rejects.toThrow('ready')
-  })
-
   it('la carte de l’outil cite la fille par son titre, pas son identifiant (fiche 258, D18)', () => {
     const s = setup()
-    for (const name of ['message_child', 'child_status', 'recommend_merge']) {
+    for (const name of ['message_child', 'child_status']) {
       const tool = s.tool(name)
       expect(tool.labelContext?.({ child: 'f1' })).toEqual({ childTitle: 'Import CSV' })
       // Par son titre exact aussi, comme l'outil lui-même.
@@ -526,7 +499,7 @@ describe('outils des conversations filles (fiche 097, étape 2)', () => {
     const s = setup()
     const start = s.tool('start_child').definition.description
     expect(start).toContain('not proof')
-    expect(start).toContain('Never merge a branch yourself')
+    expect(start).toContain('Merge a branch only when the user asks you to')
     expect(s.tool('message_child').definition.description).toContain('keeps its context')
   })
 

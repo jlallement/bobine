@@ -30,7 +30,6 @@ import type { TerminalsChange, TerminalTabInfo } from './terminal'
 import type { AttentionDetails, AttentionState, NotificationStatus } from './attention'
 import type { ChildCapacity, ChildLaunchState, ChildStartRequest, FamilyMember } from './children'
 import type { LaunchFolderState } from './launch-folder'
-import type { ChildrenMerge, ChildrenMergePlan } from './children-merge'
 import type { CustomAgentDraft } from './custom-agents'
 import type { ConversationCap } from './cost-cap'
 import type { HandoverTarget } from './handover'
@@ -46,22 +45,11 @@ import { DEVICE_BOOT_CHANNELS, type DeviceBootIpcContract } from './device-boot-
 import type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
-import type { PushOutcome, PushState } from './git-push'
 import type { EditorInfo, EditorOpenOutcome } from './editors'
 import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
-import type {
-  CommitOutcome,
-  CommitRequest,
-  MergeOutcome,
-  ResolveOutcome,
-  PrOutcome,
-  ConflictSide,
-  WorktreeCleanup,
-  WorktreeCycleView
-} from './worktree-cycle'
-import type { PrOptions, PrTrack } from './pr-tracking'
+import type { CommitOutcome, WorktreeCycleView } from './worktree-cycle'
 import type { UserCommand } from './user-commands'
 import type { ExportFormat } from './export'
 import type { Preferences } from './preferences'
@@ -351,11 +339,6 @@ export interface IpcInvokeContract
    * `null` : pas de dossier.
    */
   'conversation:childFolder': { args: [id: string]; result: LaunchFolderState | null }
-  /** « Committer d'abord » avant de lancer des filles (fiche 240) : dans le dépôt du dossier de `id`. */
-  'conversation:commitForChildren': {
-    args: [id: string, request: { message: string; files: string[] }]
-    result: CommitOutcome
-  }
   /**
    * « Faire relire… » (fiche 177) : relecteur du travail de `id`, une fille dans son dossier ;
    * agent et modèle confirmés par l'utilisateur. La conversation affichée ne change pas.
@@ -585,9 +568,8 @@ export interface IpcInvokeContract
   /** Branche du dossier de la conversation (puce de la zone de saisie, fiches 037 et 049). */
   'git:status': { args: [id: string]; result: GitStatus | null }
   /** État du worktree d'une conversation pour la vue « Git » (fiche 110) ; `null` sans worktree. */
-  /** `fresh` (« Actualiser ») : l'état de `gh` est relu aussi (0.9.1, D7). */
   'worktree:info': {
-    args: [id: string, options?: { fresh?: boolean }]
+    args: [id: string]
     result: WorktreeCycleView | null
   }
   /** Committe les fichiers cochés du worktree avec ce message. */
@@ -595,102 +577,25 @@ export interface IpcInvokeContract
     args: [id: string, request: { message: string; files: string[] }]
     result: CommitOutcome
   }
-  /** Défait ce commit, s'il est encore le dernier et pas dans la base (`git reset --soft`). */
-  'worktree:undoCommit': { args: [id: string, hash: string]; result: undefined }
-  /**
-   * Fusionne la branche dans la base (ADR-0022) : fait, rien à faire, conflits, à committer, ou
-   * dossier principal non commité (fiche 123) ; `stash` : « Mettre de côté » le temps de la fusion.
-   * `commit` : « Committer puis fusionner » (fiches 123, 287) — ces fichiers du dossier principal,
-   * commités seulement si rien ne refuse la fusion (tour en cours, autres fichiers…).
-   */
-  'worktree:merge': {
-    args: [id: string, options?: { stash?: boolean; commit?: CommitRequest }]
-    result: MergeOutcome
-  }
-  /** Reprend une fusion arrêtée sur des conflits, une fois les marqueurs retirés. */
-  'worktree:mergeContinue': {
-    args: [id: string, options?: { stash?: boolean }]
-    result: MergeOutcome
-  }
   /** « Committer » hors worktree (fiche 123) : les fichiers cochés, dans le dossier de `id`. */
   'changes:commit': {
     args: [id: string, request: { message: string; files: string[] }]
     result: CommitOutcome
   }
-  /** Défait ce commit du dossier de `id`, s'il est encore le dernier et pas poussé. */
-  'changes:undoCommit': { args: [id: string, hash: string]; result: undefined }
   /**
-   * Fiche 312 (ADR-0081) : ce que la vue Git sait de la branche du dossier de `id`, sans réseau ;
-   * `null` pour une conversation en worktree (la barre du cycle pousse pour la PR).
+   * E1 (fiche 312) : le titre d'une autre conversation dont le tour écrit dans le dépôt du dossier
+   * de `id` (le commit y attend) ; `null` sinon, et pour une conversation en worktree.
    */
-  'changes:pushState': { args: [id: string]; result: PushState | null }
-  /** « Pousser » : la branche vers sa branche suivie, sans forcer ; refus rendu, jamais levé. */
-  'changes:push': { args: [id: string]; result: PushOutcome }
-  /** « Publier la branche » : `git push -u` vers le seul distant ; `confirmed` pour `main`… */
-  'changes:publish': {
-    args: [id: string, request: { remote: string; branch: string; confirmed?: boolean }]
-    result: PushOutcome
-  }
-  /** Abandonne une fusion arrêtée sur des conflits. */
-  'worktree:mergeAbort': {
-    args: [id: string, options?: { confirmed?: boolean }]
-    /** Fiche 316 : `needsConfirm`, la résolution a commencé ; rien n'a été touché. */
-    result: { needsConfirm: true } | undefined
-  }
-  /**
-   * Conflit sans marqueurs (binaire, modifié d'un côté et supprimé de l'autre) : garde la version
-   * de la branche ou celle de la base, indexée (fiche 301).
-   */
-  'worktree:pickSide': { args: [id: string, file: string, side: ConflictSide]; result: undefined }
-  /**
-   * « Laisser l'agent résoudre » : envoie à la conversation les fichiers en conflit, attend la fin
-   * de son tour, puis commite la résolution dans la branche (fiche 289) : la base n'avance qu'au
-   * clic suivant. Sans conflit en cours (résolu à la main), reprend la fusion.
-   */
-  'worktree:resolveWithAgent': {
-    args: [id: string, options?: { stash?: boolean }]
-    result: ResolveOutcome
-  }
-  /** Pousse la branche et ouvre une PR vers la base par `gh` (détecté, jamais requis). */
-  'worktree:pullRequest': {
-    args: [id: string, request: { title: string; body: string }]
-    result: PrOutcome
-  }
-  /** Suivi de la PR et de la CI (fiche 176) : état connu, relu au besoin ; commence le suivi. */
-  'pr:status': { args: [id: string]; result: PrTrack }
-  /** « Actualiser » : relit la PR tout de suite. */
-  'pr:refresh': { args: [id: string]; result: PrTrack }
-  /** « Corriger d'office », « Fusionner quand tout est vert » (décochés par défaut). */
-  'pr:options': { args: [id: string, options: Partial<PrOptions>]; result: PrTrack }
-  /** « Corriger les contrôles en échec » : consigne et extraits des journaux, à l'agent. */
-  'pr:fixChecks': { args: [id: string]; result: PrTrack }
-  /** « Fusionner maintenant » : dépôt sans CI seulement (0.9.1, D20). */
-  'pr:mergeNow': { args: [id: string]; result: PrTrack }
+  'changes:folderTurn': { args: [id: string]; result: string | null }
   /**
    * Après la fusion : archive la conversation, supprime le worktree et la branche locale ; jamais
    * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
    */
-  'worktree:cleanup': { args: [id: string, options?: { seen?: string }]; result: WorktreeCleanup }
   /**
-   * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
-   * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
+   * « Demander à l'agent de fusionner » (fiche 329) : une consigne part à l'agent de la mère de ces
+   * conversations (à la conversation elle-même, sans mère) ; Bobine ne fusionne rien elle-même.
    */
-  'children:mergePlan': { args: [motherId: string, ids?: string[]]; result: ChildrenMergePlan }
-  /**
-   * Lance la fusion enchaînée de ces filles dans la base, l'une après l'autre ; son état suit
-   * dans le fil de la mère (élément `children-merge`). `cleanup` : « Puis nettoyer » ; `commit` :
-   * « Committer puis fusionner » (fiches 123, 287), commité seulement si rien ne refuse la fusion.
-   */
-  'children:merge': {
-    args: [
-      motherId: string,
-      ids: string[],
-      options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
-    ]
-    result: ChildrenMerge
-  }
-  /** « Arrêter » : la fusion en cours finit, les autres filles restent en attente. */
-  'children:mergeStop': { args: [motherId: string, runId?: string]; result: undefined }
+  'worktree:askMerge': { args: [ids: string[]]; result: undefined }
   /**
    * Aparté (fiche 180) : question posée au même agent dans une session à part, hors du fil ; la
    * réponse suit par `aside:changed`. `aside:view` : l'aparté ouvert de cette conversation.
@@ -837,15 +742,10 @@ export interface IpcEventContract {
   /** Nouveaux échanges ACP d'une conversation regardée (fiche 135). */
   'acp:messages': AcpExchangesBatch
   'attention:changed': AttentionState
-  /** État de la PR d'une conversation relu (fiche 176). */
-  'pr:changed': { id: string; track: PrTrack }
-  /** La forge du dépôt distant d'une conversation a répondu après `worktree:info` : à relire (fiche 189). */
-  'worktree:forge': { id: string }
   /**
    * Une conversation est partie à la corbeille, en est revenue ou y a été effacée : les worktrees
    * orphelins sont à relire (Réglages › Données, fiche 228).
    */
-  'worktree:orphansChanged': null
   'attention:detailsChanged': AttentionDetails
   'conversation:childLaunchesChanged': ChildLaunchState
   'notifications:status': NotificationStatus
@@ -992,7 +892,6 @@ export const IPC_CHANNELS = [
   'conversation:childLaunches',
   'conversation:childCapacity',
   'conversation:childFolder',
-  'conversation:commitForChildren',
   'conversation:startReview',
   'conversation:worktreeStatus',
   'conversation:open',
@@ -1051,28 +950,10 @@ export const IPC_CHANNELS = [
   'changes:git',
   'git:status',
   'worktree:info',
-  'pr:status',
-  'pr:refresh',
-  'pr:options',
-  'pr:fixChecks',
-  'pr:mergeNow',
   'worktree:commit',
-  'worktree:undoCommit',
   'changes:commit',
-  'changes:undoCommit',
-  'changes:pushState',
-  'changes:push',
-  'changes:publish',
-  'worktree:merge',
-  'worktree:mergeContinue',
-  'worktree:mergeAbort',
-  'worktree:pickSide',
-  'worktree:resolveWithAgent',
-  'worktree:pullRequest',
-  'worktree:cleanup',
-  'children:mergePlan',
-  'children:merge',
-  'children:mergeStop',
+  'changes:folderTurn',
+  'worktree:askMerge',
   'aside:ask',
   'aside:close',
   'aside:view',

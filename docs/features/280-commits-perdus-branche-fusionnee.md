@@ -1,6 +1,6 @@
 # 280 — Commits « perdus » d'une branche déjà fusionnée
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 036, 097, 228
 - **Agents** : les deux (git seulement, rien d'ACP)
 

@@ -1,13 +1,11 @@
 /**
  * Vue Git de Modifications (fiche 312, V1 « le pupitre ») : rien de coché, sections par état ou par
- * dossier, « cocher les N » seulement déplié, ⌘A sur ce qui est affiché, E1 à E4, le pupitre, et
- * « Pousser » / « Publier » avec leurs refus.
+ * dossier, « cocher les N » seulement déplié, ⌘A sur ce qui est affiché, E1 à E4, et le pupitre.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitChanges, GitFileChange } from '@shared/changes'
-import type { PushOutcome, PushState } from '@shared/git-push'
 import type { CommitCheck } from '@shared/commit-check'
 import type { CommitOutcome } from '@shared/worktree-cycle'
 import type { EditorAction } from '../../../useEditor'
@@ -45,8 +43,8 @@ afterEach(() => {
 function setup(
   options: {
     git?: GitChanges
-    push?: PushState | null
-    outcome?: PushOutcome
+    /** Une autre conversation au travail dans ce dépôt (E1) : son titre. */
+    turn?: string | null
     agentBusy?: boolean
     worktree?: boolean
     editor?: EditorAction | null
@@ -65,30 +63,13 @@ function setup(
     short: 'a1b2c3d',
     ...options.committed
   }))
-  const undoCommit = vi.fn(async () => undefined)
   const commitCheck = vi.fn(
     async (): Promise<CommitCheck> => options.check ?? { unmerged: [], markers: [] }
   )
-  // L'état de la branche suit les gestes : après une poussée ou une publication réussies, plus rien
-  // en avance (comme le main le relirait).
-  let current: PushState | null = options.push ?? null
-  const pushState = vi.fn(async () => current)
-  const settled = () => {
-    if (current)
-      current = { ...current, ahead: 0, upstream: current.upstream ?? `origin/${current.branch}` }
-  }
-  const push = vi.fn(async () => {
-    const outcome = options.outcome ?? { ok: true, upstream: 'origin/main', published: false }
-    if (outcome.ok) settled()
-    return outcome
-  })
-  const publish = vi.fn(async () => {
-    const outcome = options.outcome ?? { ok: true, upstream: 'origin/x', published: true }
-    if (outcome.ok) settled()
-    return outcome
-  })
-  const moveTo = (next: PushState) => {
-    current = next
+  let turn: string | null = options.turn ?? null
+  const folderTurn = vi.fn(async () => turn)
+  const setTurn = (next: string | null) => {
+    turn = next
   }
   const draft = vi.fn(
     async () => options.drafted ?? { source: 'fallback', reason: 'disabled', message: '' }
@@ -100,7 +81,7 @@ function setup(
   })
   window.api = {
     ...api,
-    changes: { commit, undoCommit, pushState, push, publish, commitCheck },
+    changes: { commit, folderTurn, commitCheck },
     commit: { draft, stop: async () => undefined },
     ...(prefs
       ? {
@@ -133,7 +114,7 @@ function setup(
         agentBusy={busy}
         turnEndRead={turnEnd}
         refreshSeq={refreshSeq}
-        handoff={{ editor: options.editor ?? null, onShowTerminal: vi.fn() }}
+        editor={options.editor ?? null}
         onChanged={onChanged}
         empty={<p data-testid="empty">vide</p>}
       />
@@ -146,13 +127,10 @@ function setup(
     commit,
     commitCheck,
     draft,
-    undoCommit,
-    push,
-    publish,
-    pushState,
+    folderTurn,
     onChanged,
     onAct,
-    moveTo,
+    setTurn,
     setPrefs: (p: NonNullable<typeof options.prefs>) => act(() => prefsChanged?.(asSettings(p))),
     rerenderWith: (git: GitChanges, busy?: boolean, turnEnd?: number, refreshSeq?: number) =>
       utils.rerender(view(git, busy, turnEnd, refreshSeq))
@@ -548,9 +526,9 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
   })
 })
 
-describe('pupitre : commit et « Défaire » (fiche 312)', () => {
-  it('commit des cochés, carte du commit, cases vidées ; « Défaire » le dit', async () => {
-    const { commit, undoCommit, onChanged } = setup()
+describe('pupitre : commit (fiche 312)', () => {
+  it('commit des cochés, carte du commit, cases vidées', async () => {
+    const { commit, onChanged } = setup()
     fireEvent.click(box('package.json'))
     await waitFor(() =>
       expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
@@ -558,28 +536,20 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       )
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
-    // Le focus passe à « Défaire », jamais à la saisie de la conversation (seconde revue C, C).
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
+    // Le focus passe à la note du commit, jamais à la saisie de la conversation (seconde revue C, C).
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-undo'))
+      expect(document.activeElement).toBe(screen.getByTestId('changes-commit-note'))
     )
     expect(commit).toHaveBeenCalledWith('c1', {
       message: 'chore: update package.json',
       files: ['package.json']
     })
     expect(plain(screen.getByTestId('changes-commit-note').textContent)).toBe(
-      'a1b2c3dchore: update package.jsonDéfaire'
+      'a1b2c3dchore: update package.json'
     )
     expect(box('package.json').checked).toBe(false)
     expect(onChanged).toHaveBeenCalled()
-    fireEvent.click(screen.getByTestId('changes-commit-undo'))
-    await waitFor(() => expect(undoCommit).toHaveBeenCalledWith('c1', 'a1b2c3d4e5'))
-    await waitFor(() =>
-      expect(plain(screen.getByTestId('changes-commit-note').textContent)).toBe(
-        'Commit défait : ses modifications sont de nouveau à committer.'
-      )
-    )
-    expect(document.activeElement).toBe(screen.getByTestId('changes-commit-note'))
   })
 
   it('le format change : le message non retouché le suit ; rédaction coupée, plus de ligne de l’agent (seconde revue C, B)', async () => {
@@ -630,19 +600,13 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     fireEvent.click(box('package.json'))
     await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await screen.findByTestId('changes-commit-undo')
+    await screen.findByTestId('changes-commit-note')
     fireEvent.click(box('notes.md'))
     await waitFor(() => expect(draft).toHaveBeenCalledTimes(2), { timeout: 4000 })
     await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
     expect(plain(screen.queryByTestId('changes-commit-draft')?.textContent)).not.toMatch(
       /ont changé/
     )
-    // « Défaire » aussi : les fichiers revenus ont leur rédaction.
-    fireEvent.click(box('notes.md'))
-    fireEvent.click(screen.getByTestId('changes-commit-undo'))
-    await screen.findByText(/Commit défait/)
-    fireEvent.click(box('src/app.js'))
-    await waitFor(() => expect(draft).toHaveBeenCalledTimes(3), { timeout: 4000 })
   })
 
   it('HEAD détachée : dit, « Committer » grisé, « Committer quand même » (chasse dev 1.4, F6)', async () => {
@@ -680,7 +644,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.queryByTestId('changes-commit-edited-stale')).toBeNull()
   })
 
-  it('« Défaire » reste proposé quand la vue revient (seconde revue C, D)', async () => {
+  it('la note du commit reste quand la vue revient (seconde revue C, D)', async () => {
     const { unmount } = setup()
     fireEvent.click(box('package.json'))
     await waitFor(() =>
@@ -689,10 +653,10 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       )
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
     unmount()
     setup()
-    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
   })
 
   it('le dernier commit tient à sa branche et à HEAD : ailleurs, il est oublié (troisième revue, R1)', async () => {
@@ -705,11 +669,11 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       )
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
-    // La liste d'avant le commit, puis celle d'après : « Défaire » reste.
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
+    // La liste d'avant le commit, puis celle d'après : la note reste.
     rerenderWith(at('main', 'p0'))
     rerenderWith(at('main', 'a1b2c3d4e5'))
-    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
     // Autre branche : oublié, et pas de retour en revenant sur la vue.
     rerenderWith(at('essai2', 'e2'))
     expect(screen.queryByTestId('changes-commit-note')).toBeNull()
@@ -727,31 +691,10 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
       )
     )
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
     unmount()
     setup({ git: repo(FILES, { branch: 'essai2', head: 'a1b2c3d4e5' }) })
     expect(screen.queryByTestId('changes-commit-note')).toBeNull()
-  })
-
-  it('« Défaire » après Conversation → Git : les fichiers revenus ne sont pas « apparus » (troisième revue, R3)', async () => {
-    const after = FILES.filter((x) => x.path !== 'package.json')
-    const { unmount } = setup({ git: repo(FILES, { head: 'p0' }) })
-    fireEvent.click(box('package.json'))
-    await waitFor(() =>
-      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
-        false
-      )
-    )
-    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
-    unmount()
-    // La vue revient : le commit fait, package.json n'est plus listé.
-    const { rerenderWith } = setup({ git: repo(after, { head: 'a1b2c3d4e5' }) })
-    fireEvent.click(screen.getByTestId('changes-commit-undo'))
-    await waitFor(() => screen.getByText(/Commit défait/))
-    rerenderWith(repo(FILES, { head: 'p0' }))
-    expect(screen.queryByTestId('git-appeared')).toBeNull()
-    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
   })
 
   it('cases et message retouché survivent à un aller-retour hors de la vue (chasse 1.4, F21)', async () => {
@@ -814,7 +757,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     await waitFor(() => expect(field().value).toBe('chore: update package.json'))
     fireEvent.change(field(), { target: { value: 'chore: à la main' } })
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
+    await waitFor(() => screen.getByTestId('changes-commit-note'))
     // La vue restée ouverte : le prochain message ne reprend pas la retouche du commit fait.
     fireEvent.click(box('src/app.js'))
     await waitFor(() => expect(field().value).toBe('chore: update app.js'))
@@ -940,50 +883,6 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     await waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
   })
 
-  it('l’issue d’une poussée tient à sa branche : une autre, la carte part (troisième revue, R1)', async () => {
-    const output = 'To /tmp/origin.git\n!\t[rejected] (fetch first)'
-    const { rerenderWith } = setup({
-      git: repo(FILES, { head: 'p0' }),
-      push: {
-        branch: 'main',
-        upstream: 'origin/main',
-        upstreamRemote: 'origin',
-        ahead: 1,
-        behind: 0,
-        remotes: ['origin']
-      },
-      outcome: { ok: false, refusal: 'behind', output }
-    })
-    fireEvent.click(box('package.json'))
-    fireEvent.click(box('package.json'))
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    await screen.findByTestId('changes-push-refused')
-    rerenderWith(repo(FILES, { head: 'p0' }))
-    expect(screen.getByTestId('changes-push-refused')).toBeTruthy()
-    rerenderWith(repo(FILES, { branch: 'essai2', head: 'e2' }))
-    expect(screen.queryByTestId('changes-push-refused')).toBeNull()
-  })
-
-  it('un commit venu derrière le nôtre : la note, sans « Défaire » (contre-revue v3, 4)', async () => {
-    const { rerenderWith } = setup({
-      git: repo(FILES, { head: 'p0' }),
-      committed: { undoable: false }
-    })
-    fireEvent.click(box('package.json'))
-    await waitFor(() =>
-      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
-        false
-      )
-    )
-    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-note'))
-    expect(screen.queryByTestId('changes-commit-undo')).toBeNull()
-    // `HEAD` est le commit venu derrière : la note reste.
-    rerenderWith(repo(FILES, { head: 'autre' }))
-    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
-  })
-
   it('un crochet pre-commit a ajouté un fichier non coché : le pupitre le dit (revue A)', async () => {
     const { commit } = setup()
     commit.mockResolvedValueOnce({ hash: 'a1b2c3d4e5', short: 'a1b2c3d', extra: ['notes.md'] })
@@ -998,7 +897,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(plain(screen.getByTestId('changes-commit-extra').textContent)).toBe(
       'Le crochet pre-commit du dépôt a aussi committé notes.md, que vous n’aviez pas coché.'
     )
-    expect(screen.getByTestId('changes-commit-undo')).toBeTruthy()
+    expect(screen.getByTestId('changes-commit-note')).toBeTruthy()
   })
 
   it('E1 : pendant un tour, « Committer » grisé avec la raison ; la liste le dit', async () => {
@@ -1013,340 +912,35 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     )
   })
 
-  it('worktree : la barre du cycle, pas de pupitre ni de « Pousser » (Q8)', () => {
-    const { pushState } = setup({ worktree: true })
-    expect(screen.getByTestId('wt-bar')).toBeTruthy()
-    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
-    expect(pushState).not.toHaveBeenCalled()
-  })
-})
-
-const tracked: PushState = {
-  branch: 'main',
-  upstream: 'origin/main',
-  upstreamRemote: 'origin',
-  ahead: 1,
-  behind: 0,
-  remotes: ['origin']
-}
-
-describe('« Pousser » (fiche 312, D7)', () => {
-  it('seulement avec des commits en avance ; l’avertissement avant le clic ; succès en vert', async () => {
-    const { push } = setup({ push: tracked })
-    await waitFor(() => screen.getByTestId('changes-push'))
-    expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
-      '1 commit à pousser vers origin/mainPousser'
-    )
-    // Aucun « Défaire » montré : la poussée n'a rien à en dire (chasse 1.4, F7).
-    expect(screen.queryByTestId('changes-push-note')).toBeNull()
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    await waitFor(() => screen.getByTestId('changes-push-done'))
-    expect(push).toHaveBeenCalledWith('c1')
-    expect(plain(screen.getByTestId('changes-push-done').textContent)).toBe(
-      'Poussé vers origin/main'
-    )
-    expect(screen.getByTestId('changes-push-done').classList.contains('ok')).toBe(true)
-  })
-
-  it('un seul état occupé : pendant la poussée, ni « Défaire » ni « Committer » (revue B, 2)', async () => {
-    let release: (o: PushOutcome) => void = () => {}
-    const { push } = setup({ push: tracked })
-    push.mockImplementationOnce(() => new Promise<PushOutcome>((r) => (release = r)))
-    // Un commit d'abord, pour avoir « Défaire ».
+  it('E1 : une autre conversation au travail dans le dépôt, « Committer » grisé avec son titre', async () => {
+    setup({ turn: 'Refonte' })
     fireEvent.click(box('package.json'))
-    await waitFor(() =>
-      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
-        false
-      )
-    )
-    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await waitFor(() => screen.getByTestId('changes-commit-undo'))
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    await waitFor(() =>
-      expect((screen.getByTestId('changes-commit-undo') as HTMLButtonElement).disabled).toBe(true)
-    )
-    fireEvent.click(box('notes.md'))
+    await waitFor(() => screen.getByTestId('changes-commit-blocked'))
+    expect(screen.getByTestId('changes-commit-blocked').textContent).toContain('Refonte')
     expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(true)
-    await act(async () => release({ ok: true, upstream: 'origin/main', published: false }))
   })
 
-  it('succès, puis un commit arrivé d’ailleurs : « Pousser » revient (revue B, 5)', async () => {
-    const { moveTo, rerenderWith } = setup({ push: tracked })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    await waitFor(() => screen.getByTestId('changes-push-done'))
-    moveTo({ ...tracked, ahead: 1 })
-    rerenderWith(repo(FILES.slice(1)))
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    expect(screen.queryByTestId('changes-push-done')).toBeNull()
-  })
-
-  it('refus « rien à pousser » : dit, même quand il n’y a plus rien à pousser (revue B, 13)', async () => {
-    const { moveTo } = setup({
-      push: tracked,
-      outcome: { ok: false, refusal: 'changed', output: '', detail: 'Plus rien à pousser.' }
-    })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    moveTo({ ...tracked, ahead: 0 })
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    const card = await screen.findByTestId('changes-push-refused')
-    expect(card.textContent).toContain('Plus rien à pousser.')
-    expect(screen.queryByTestId('changes-push-button')).toBeNull()
-  })
-
-  it('une seule action principale : des fichiers cochés cachent « Pousser » (revue C, 1)', async () => {
-    setup({ push: tracked })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(box('package.json'))
-    expect(screen.queryByTestId('changes-push')).toBeNull()
-    expect(screen.getByTestId('changes-commit-confirm')).toBeTruthy()
-    fireEvent.click(box('package.json'))
-    expect(screen.getByTestId('changes-push-button')).toBeTruthy()
-  })
-
-  it('rien en avance : pas de bouton', async () => {
-    const { pushState } = setup({ push: { ...tracked, ahead: 0 } })
-    await waitFor(() => expect(pushState).toHaveBeenCalled())
-    expect(screen.queryByTestId('changes-push')).toBeNull()
-  })
-
-  it('« Défaire » montré : la poussée dit qu’il ne sera plus possible (chasse 1.4, F7)', async () => {
-    setup({ push: tracked })
-    fireEvent.click(box('package.json'))
-    await waitFor(() =>
-      expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
-        false
-      )
-    )
-    fireEvent.click(screen.getByTestId('changes-commit-confirm'))
-    await screen.findByTestId('changes-commit-undo')
-    await waitFor(() =>
-      expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-        'Après la poussée, « Défaire » n’est plus possible.'
-      )
-    )
-  })
-
-  it('retard au dernier fetch : une phrase de prudence, le bouton reste', async () => {
-    setup({ push: { ...tracked, behind: 2 } })
-    await waitFor(() => screen.getByTestId('changes-push-note'))
-    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'En retard de 2 commits sur origin/main au dernier fetch : la poussée sera sans doute refusée.'
-    )
-  })
-
-  it('refus « fetch first » : la phrase, l’éditeur avant la sortie, git pull à copier, la sortie entière ; « Pousser » en contour', async () => {
-    const output =
-      'To /tmp/origin.git\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone'
-    const editor = { name: 'IntelliJ IDEA', open: vi.fn() }
-    setup({ push: tracked, outcome: { ok: false, refusal: 'behind', output }, editor })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    const card = await screen.findByTestId('changes-push-refused')
-    expect(card.dataset.refusal).toBe('behind')
-    expect(plain(card.querySelector('.git-refusal-text')?.textContent)).toBe(
-      'Poussée refusée : origin/main a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.'
-    )
-    const ide = within(card).getByTestId('changes-push-editor')
-    const raw = within(card).getByTestId('changes-push-output')
-    expect(plain(ide.textContent).trim()).toBe('Ouvrir dans IntelliJ IDEA')
-    expect(ide.querySelector('svg')).toBeTruthy()
-    // S3 : le bouton avant la sortie de git.
-    expect(ide.compareDocumentPosition(raw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(raw.textContent).toBe(output)
-    // La sortie entière, repliée d'office sous son résumé (chasse 1.4).
-    const details = within(card).getByTestId('changes-push-output-details') as HTMLDetailsElement
-    expect(details.open).toBe(false)
-    expect(details.querySelector('summary')?.textContent).toBe('Sortie de git (3 lignes)')
-    expect(within(card).getByTestId('changes-push-pull').textContent).toContain('git pull')
-    expect(screen.getByTestId('changes-push-button').classList.contains('primary')).toBe(false)
-    fireEvent.click(ide)
-    expect(editor.open).toHaveBeenCalledWith('.')
-  })
-
-  it('refus du crochet pre-push sans éditeur : le terminal à la place', async () => {
-    setup({ push: tracked, outcome: { ok: false, refusal: 'hook', output: 'FAIL calc' } })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    fireEvent.click(screen.getByTestId('changes-push-button'))
-    const card = await screen.findByTestId('changes-push-refused')
-    expect(within(card).getByTestId('changes-push-terminal')).toBeTruthy()
-    expect(within(card).queryByTestId('changes-push-pull')).toBeNull()
-  })
-
-  it('E1 : « Pousser » grisé pendant un tour, avec la raison', async () => {
-    setup({ push: tracked, agentBusy: true })
-    await waitFor(() => screen.getByTestId('changes-push-button'))
-    expect((screen.getByTestId('changes-push-button') as HTMLButtonElement).disabled).toBe(true)
-    expect(plain(screen.getByTestId('changes-push-blocked').textContent)).toBe(
-      'L’agent travaille encore dans ce dossier : poussez à la fin de son tour.'
-    )
-  })
-})
-
-describe('« Publier la branche » (fiche 312, D8, S2)', () => {
-  const untracked: PushState = { branch: 'recherche', ahead: 0, behind: 0, remotes: ['origin'] }
-
-  it('un seul distant : « Publier sur origin », sans promettre de créer', async () => {
-    const { publish } = setup({ push: untracked, git: repo([]) })
-    await waitFor(() => screen.getByTestId('changes-publish'))
-    expect(plain(screen.getByTestId('changes-push').textContent)).toBe(
-      'recherche n’est suivie sur aucun dépôt distantPublier sur origin'
-    )
-    expect(plain(screen.getByTestId('changes-push-note').textContent)).toBe(
-      'Envoie recherche sur origin et la suit (git push -u -- origin recherche:recherche).'
-    )
-    expect(screen.getByTestId('changes-push').textContent).not.toMatch(/[Cc]rée/)
-    fireEvent.click(screen.getByTestId('changes-publish'))
-    await waitFor(() => screen.getByTestId('changes-push-done'))
-    expect(publish).toHaveBeenCalledWith('c1', {
-      remote: 'origin',
-      branch: 'recherche',
-      confirmed: false
-    })
-  })
-
-  it('la référence distante existe : « Suivre origin/recherche et pousser »', async () => {
-    setup({ push: { ...untracked, remoteBranch: true } })
-    await waitFor(() => screen.getByTestId('changes-publish'))
-    expect(screen.getByTestId('changes-publish').textContent).toBe(
-      'Suivre origin/recherche et pousser'
-    )
-  })
-
-  it('main : confirmation en place, sans boîte', async () => {
-    const { publish } = setup({ push: { ...untracked, branch: 'main' } })
-    await waitFor(() => screen.getByTestId('changes-publish'))
-    fireEvent.click(screen.getByTestId('changes-publish'))
-    expect(publish).not.toHaveBeenCalled()
-    expect(plain(screen.getByTestId('changes-publish-confirm').textContent)).toContain(
-      'Publier main sur origin ?'
-    )
-    // Le focus sur « Annuler », puis de retour sur le bouton (seconde revue C, C).
-    expect(document.activeElement).toBe(screen.getByTestId('changes-publish-cancel'))
-    fireEvent.click(screen.getByTestId('changes-publish-cancel'))
-    expect(screen.queryByTestId('changes-publish-confirm')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByTestId('changes-publish'))
-    fireEvent.click(screen.getByTestId('changes-publish'))
-    await act(async () => fireEvent.click(screen.getByTestId('changes-publish-confirm-button')))
-    expect(publish).toHaveBeenCalledWith('c1', {
-      remote: 'origin',
-      branch: 'main',
-      confirmed: true
-    })
-  })
-
-  it('main déjà sur le distant : la confirmation reprend le verbe du bouton (seconde revue C, O)', async () => {
-    setup({ push: { ...untracked, branch: 'main', remoteBranch: true } })
-    await waitFor(() => screen.getByTestId('changes-publish'))
-    fireEvent.click(screen.getByTestId('changes-publish'))
-    expect(plain(screen.getByTestId('changes-publish-confirm').textContent)).toContain(
-      'Pousser main vers origin/main ?'
-    )
-    expect(screen.getByTestId('changes-publish-confirm-button').textContent).toBe('Pousser main')
-  })
-
-  it('sans branche suivie, une configuration qui dit où publier : sa commande, écrite en entier (seconde revue B, R1)', async () => {
-    setup({
-      push: {
-        ...untracked,
-        redirected: true,
-        configPush: { command: 'git push origin HEAD:refs/for/main' }
-      }
-    })
-    await waitFor(() => screen.getByTestId('changes-push-manual'))
-    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('configPublish')
-    expect(plain(screen.getByTestId('changes-push-manual').textContent)).toContain(
-      'Votre configuration de git dit où publier cette branche'
-    )
-    expect(screen.getByTestId('changes-push-copy').textContent).toBe(
-      ' Copier git push origin HEAD:refs/for/main'
-    )
-  })
-
-  it('une configuration qui forcerait la poussée : pas suivie, la branche seule à copier (316)', async () => {
-    const command = 'git push -u origin refs/heads/recherche:refs/heads/recherche'
-    setup({
-      push: {
-        ...untracked,
-        redirected: true,
-        configPush: { command, unsafe: true, key: 'remote.origin.push' }
-      }
-    })
-    await waitFor(() => screen.getByTestId('changes-push-manual'))
-    expect(screen.queryByTestId('changes-publish')).toBeNull()
-    const manual = screen.getByTestId('changes-push-manual')
-    expect(manual.dataset.reason).toBe('configUnsafe')
-    // La clé réelle, en code (sixième revue, H2).
-    expect(plain(manual.querySelector('.grow')?.firstChild?.textContent ?? '')).toBe(
-      'Votre configuration de git ('
-    )
-    expect(manual.querySelector('.grow > code')?.textContent).toBe('remote.origin.push')
-    expect(plain(manual.textContent)).toContain(
-      'Bobine ne la suit pas. Pour envoyer cette branche seule :'
-    )
-    // En entier, coupable après `/` et `:` seulement (H1) ; le texte copié est la commande.
-    const copy = screen.getByTestId('changes-push-copy')
-    expect(copy.textContent).toBe(` Copier ${command}`)
-    expect(copy.querySelectorAll('code wbr')).toHaveLength(5)
-  })
-
-  it('deux distants : pas de bouton, la commande à copier', async () => {
-    setup({ push: { ...untracked, remotes: ['origin', 'upstream'] } })
-    await waitFor(() => screen.getByTestId('changes-push-manual'))
-    expect(screen.queryByTestId('changes-publish')).toBeNull()
-    // Une commande par distant, Bobine ne choisit pas (revue B, 6).
-    expect(screen.getAllByTestId('changes-push-copy').map((b) => b.textContent)).toEqual([
-      ' Copier git push -u -- origin recherche:recherche',
-      ' Copier git push -u -- upstream recherche:recherche'
-    ])
-  })
-
-  it('poussée redirigée par la configuration : pas de bouton, sa commande à copier (revue B, 1)', async () => {
-    const command = 'git push fork refs/heads/main:refs/heads/main'
-    setup({ push: { ...tracked, redirected: true, configPush: { command } } })
-    await waitFor(() => screen.getByTestId('changes-push-manual'))
-    expect(screen.queryByTestId('changes-push-button')).toBeNull()
-    expect(screen.getByTestId('changes-push-manual').dataset.reason).toBe('config')
-    expect(screen.getByTestId('changes-push-copy').textContent).toBe(` Copier ${command}`)
-  })
-
-  it('« Actualiser » et le retour sur la fenêtre relisent l’état de poussée (septième revue, C5)', async () => {
-    const git = repo([])
-    const { moveTo, rerenderWith, pushState } = setup({
-      git,
-      push: {
-        ...untracked,
-        redirected: true,
-        configPush: {
-          command: 'git push -u -- origin x:x',
-          unsafe: true,
-          key: 'remote.origin.push'
-        }
-      }
-    })
-    await waitFor(() => screen.getByTestId('changes-push-manual'))
-    // `git config --unset remote.origin.push` au terminal : la liste des fichiers ne change pas.
-    moveTo(untracked)
-    rerenderWith(git, false, 0, 0)
-    expect(screen.getByTestId('changes-push-manual')).toBeTruthy()
+  it('« Actualiser » et le retour sur la fenêtre relisent le tour des autres (septième revue, C5)', async () => {
+    const git = repo()
+    const { rerenderWith, folderTurn, setTurn } = setup({ git })
+    await waitFor(() => expect(folderTurn).toHaveBeenCalledTimes(1))
+    setTurn('Refonte')
     rerenderWith(git, false, 0, 1)
-    await waitFor(() => screen.getByTestId('changes-publish'))
-    // Le retour sur la fenêtre relit aussi.
-    const reads = pushState.mock.calls.length
-    moveTo({ ...untracked, remotes: [] })
+    await waitFor(() => screen.getByTestId('git-turn'))
+    const reads = folderTurn.mock.calls.length
+    setTurn(null)
     act(() => {
       window.dispatchEvent(new Event('focus'))
     })
-    await waitFor(() => expect(screen.queryByTestId('changes-publish')).toBeNull())
-    expect(pushState.mock.calls.length).toBe(reads + 1)
+    await waitFor(() => expect(screen.queryByTestId('git-turn')).toBeNull())
+    expect(folderTurn.mock.calls.length).toBe(reads + 1)
   })
 
-  it('aucun distant : rien', async () => {
-    const { pushState } = setup({ push: { ...untracked, remotes: [] } })
-    await waitFor(() => expect(pushState).toHaveBeenCalled())
-    expect(screen.queryByTestId('changes-push')).toBeNull()
-    expect(screen.queryByTestId('changes-push-manual')).toBeNull()
+  it('worktree : la barre du cycle, pas de pupitre (Q8)', () => {
+    const { folderTurn } = setup({ worktree: true })
+    expect(screen.getByTestId('wt-bar')).toBeTruthy()
+    expect(screen.queryByTestId('changes-commit-bar')).toBeNull()
+    expect(folderTurn).not.toHaveBeenCalled()
   })
 })
 

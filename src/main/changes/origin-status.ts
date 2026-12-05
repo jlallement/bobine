@@ -1,12 +1,11 @@
 /**
- * Le dossier d'origine d'un worktree, lu tel qu'il est (fiche 325, recette 1.4) : le refus de fusion
- * (`mainDirty`) et le bandeau « N modifications non commitées du dossier d'origine » le lisent par
- * la même commande, et comptent donc pareil.
+ * Le dossier d'origine d'un worktree, lu tel qu'il est (fiche 325, recette 1.4) : le bandeau
+ * « N modifications non commitées du dossier d'origine » le lit.
  */
 import { t } from 'i18next'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { isDirectory } from '../agent/process-utils'
-import type { GitIn } from './conflict-sides'
+import type { GitIn } from './git-in'
 import { parseStatus, statusOf } from './git'
 import { gitError } from './git-errors'
 

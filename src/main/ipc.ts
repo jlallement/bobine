@@ -40,11 +40,9 @@ import { childHandlers, type ChildConversations } from './conversations/children
 import { deleteConversation, familyOf } from './conversations/family-delete'
 import { reviewHandlers } from './conversations/children-review'
 import { worktreeHandlers, type WorktreeCycleDeps } from './changes/worktree-ipc'
-import { childrenMergeHandlers } from './conversations/children-merge-ipc'
 import { asideHandlers } from './conversations/aside-ipc'
 import { onboardingHandlers, type OnboardingIpc } from './onboarding/onboarding-ipc'
 import { Asides, type AsideConversations } from './conversations/aside'
-import type { ChildrenMerger } from './conversations/children-merge'
 import { handoverHandlers } from './conversations/handover'
 import { costCapHandlers, type CostCapGuard } from './conversations/cost-cap'
 import { sentHistoryHandlers } from './conversations/sent-history-ipc'
@@ -316,12 +314,10 @@ export function createHandlers(
       /** Conversations filles (fiche 097). */
       children?: Pick<
         ChildConversations,
-        'start' | 'capacity' | 'launchState' | 'reviews' | 'folderState' | 'commitFolder'
+        'start' | 'capacity' | 'launchState' | 'reviews' | 'folderState'
       >
       /** Cycle complet d'un worktree (fiche 110). */
       worktree?: WorktreeCycleDeps
-      /** Fusion de toutes les filles finies (fiche 120). */
-      childrenMerge?: Pick<ChildrenMerger, 'plan' | 'start' | 'stop'>
       /** Aparté (fiche 180) : ce qu'il demande aux conversations ; sa vue part par `send`. */
       asides?: AsideConversations
       /** Message de commit rédigé par l'agent (fiche 246). */
@@ -466,7 +462,6 @@ export function createHandlers(
     ...reviewHandlers(deps.children?.reviews),
     ...worktreeHandlers(deps.worktree),
     ...deviceHandlers(deps.simulator, deps.android, openDeviceTarget),
-    ...childrenMergeHandlers(deps.childrenMerge),
     ...asideHandlers(
       deps.asides &&
         new Asides({

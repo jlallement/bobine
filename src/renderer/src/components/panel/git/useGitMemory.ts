@@ -8,11 +8,9 @@ import {
   type LastCommit,
   type RepoAt
 } from './last-commit'
-import type { PushStep } from './PushRow'
-import { IDLE } from './usePush'
 
 /**
- * E3 (fiche 312) : les fichiers vus à l'ouverture, à chaque commit et à chaque « Défaire » (R3) ;
+ * E3 (fiche 312) : les fichiers vus à l'ouverture et à chaque commit ;
  * les autres sont « apparus depuis ». Troisième revue, R2 : pendant un tour de ce dossier, E1 bloque
  * le commit ; ce qui est listé pendant le tour et à sa fin est vu. Quatrième revue, R7 : après la
  * fin, seule la liste lue *pour* la fin du tour de la conversation (`turnEndRead`, un jeton, pas
@@ -84,14 +82,4 @@ export function useLastCommit(conversationId: string, repoAt: RepoAt) {
       return next
     })
   return [last, setLast] as const
-}
-
-/** L'issue d'une poussée vaut pour la branche et le `HEAD` d'alors (R1) : une autre, elle part. */
-export function useStepFollowsRepo(repoAt: RepoAt, step: PushStep, setStep: (s: PushStep) => void) {
-  const key = `${repoAt.branch ?? ''}\n${repoAt.head ?? ''}`
-  const [at, setAt] = useState(key)
-  if (at !== key) {
-    setAt(key)
-    if (step.status !== 'idle' && step.status !== 'busy') setStep(IDLE)
-  }
 }

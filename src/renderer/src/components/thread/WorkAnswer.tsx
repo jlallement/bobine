@@ -10,14 +10,7 @@ import { messageTime, turnDuration } from '../../time'
 import { Markdown } from './Markdown'
 import { ReviewFindings } from './WorkReview'
 import { FileStats } from './Subtasks'
-import {
-  answerText,
-  currentReport,
-  relayOf,
-  stepStart,
-  type WorkChanges,
-  type WorkState
-} from './work-card'
+import { answerText, currentReport, relayOf, stepStart, type WorkState } from './work-card'
 
 /**
  * Réponses d'une carte-réponse (fiche 263) : chacune entière, en Markdown, repliée après une
@@ -35,7 +28,6 @@ export function WorkSteps({
   items,
   state,
   agent,
-  changes,
   onShowFile,
   requested = false,
   folded = false
@@ -45,8 +37,6 @@ export function WorkSteps({
   state: WorkState
   /** Nom de l'agent de la conversation : l'auteur des messages au travail (`message_child`). */
   agent: string
-  /** Ce que sa branche apportera, pour la dernière réponse (`branchChanges`, fiche 264). */
-  changes?: WorkChanges | null | undefined
   /** Code reviewer (fiche 265) : un fichier d'une remarque, ouvert dans la vue Git relue. */
   onShowFile?: ((file: DiffTarget) => void) | undefined
   /** Code reviewer : la correction de ses remarques a été demandée. */
@@ -74,7 +64,6 @@ export function WorkSteps({
             {...(step.item.id === current?.id && card.review?.status === 'reported'
               ? { review: card.review, onShowFile, requested }
               : {})}
-            {...(step.item.id === current?.id && changes !== undefined ? { changes } : {})}
           />
         )
       )}
@@ -153,7 +142,6 @@ function WorkAnswer({
   relay,
   current,
   state,
-  changes,
   review,
   onShowFile,
   requested = false,
@@ -164,8 +152,6 @@ function WorkAnswer({
   /** Remarques structurées du Code reviewer (fiche 265), sur sa dernière réponse. */
   review?: ReviewItem | undefined
   onShowFile?: ((file: DiffTarget) => void) | undefined
-  /** La branche lue (fiche 264) ; `null` : rien à dire ; absent : les fichiers de la réponse. */
-  changes?: WorkChanges | null
   card: WorkCardData
   report: Report
   relay: ReturnType<typeof relayOf>
@@ -197,26 +183,10 @@ function WorkAnswer({
       {report.outcome === 'stopped' && <div className="work-note">{t('workCard.stoppedLine')}</div>}
       {!card.role?.readOnly &&
         !(current && state === 'running') &&
-        changes !== null &&
         (report.branch || report.fileCount > 0) && (
           <div className="work-changes" data-testid="work-changes">
             {report.branch && <span className="work-changes-branch">{report.branch}</span>}
-            {changes?.empty && !changes.dirty ? (
-              <span>{t('workGroup.row.nothing')}</span>
-            ) : (
-              // Rien de commité mais des modifications : seules elles sont dites.
-              !(changes?.dirty && changes.fileCount === 0) && (
-                <FileStats report={changes ?? report} />
-              )
-            )}
-            {!!changes?.dirty && (
-              <span className="work-changes-dirty">
-                {t('workCard.dirty', { count: changes.dirty })}
-              </span>
-            )}
-            {changes?.from && changes.base && (
-              <span>{t('workCard.from', { base: changes.base, commit: changes.from })}</span>
-            )}
+            <FileStats report={report} />
           </div>
         )}
       {/* Code reviewer : sa méta est sur la ligne de ses boutons (revue UX, `WorkFoot`). */}

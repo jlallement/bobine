@@ -20,7 +20,7 @@ Ici, vous pouvez :
 - [être prévenu d'une nouvelle version, ou ne plus l'être](#nouvelles-versions) ;
 - [sauvegarder l'historique, et le restaurer](#sauvegarde) ;
 - [récupérer une conversation supprimée](#corbeille) ;
-- [oublier un dossier récent](#dossiers-recents) et [nettoyer les worktrees orphelins](#orphelins) ;
+- [oublier un dossier récent](#dossiers-recents) et [retrouver les worktrees orphelins](#orphelins) ;
 - [remettre la consommation à zéro](#consommation) ;
 - [essayer Bobine comme neuve, ou la réinitialiser](#recommencer).
 
@@ -123,11 +123,12 @@ n'est pas touché.
 
 <a id="orphelins"></a>
 
-## Nettoyer les worktrees orphelins
+## Retrouver les worktrees orphelins
 
-Réglages › Données › **Worktrees orphelins** : les worktrees dont la conversation a été supprimée.
-**Nettoyer** les efface avec leur contenu, après confirmation. Voir
-[Worktrees](worktrees.md#orphelins).
+Réglages › Données › **Worktrees orphelins** : les worktrees qui ne servent à aucune conversation,
+corbeille comprise, en lecture seule. **Ouvrir le terminal** ouvre un terminal dans l'un d'eux ;
+« dossier absent » dit que son dossier n'existe plus. Bobine n'en supprime aucun : faites-le avec
+git, ou demandez-le à un agent. Voir [Worktrees](worktrees.md#orphelins).
 
 <a id="consommation"></a>
 

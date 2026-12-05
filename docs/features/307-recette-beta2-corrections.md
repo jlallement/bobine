@@ -1,6 +1,6 @@
 # 307 — Corrections de la recette réelle de la 1.3.0-beta.2
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 028 (réponses tardives des outils de l'app), 034/072/302 (terminal et ses accords), 264/306 (carte de groupe et son repli), 296 (skills Office), 215 (règles d'approbation)
 - **Agents** : les deux (rien de propre à un agent : accords des outils de l'app, cartes, réglages ; le défaut T1 a été vu avec OpenCode 2.3.0)
 

@@ -1,4 +1,3 @@
-import { GitPullRequest } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -17,15 +16,12 @@ import { useRefusedModelPick } from '../composer/useRefusedModelPick'
 import { mcpKey, mcpStatus, testMcpServers, useMcpStatuses } from '../../mcp-status'
 import { platformFeatures } from '../../platform-features'
 import type { RunningEntry, RunningState } from '../../session-running'
-import { Tip } from '../common/Menus'
 import { SessionChanges } from './SessionChanges'
 import { SessionContext } from './SessionContext'
 import { SessionEnvironment } from './SessionEnvironment'
 import { SessionFolders } from './SessionFolders'
 import { useFolderCapability } from './folder-capability'
 import { SessionRunning } from './SessionRunning'
-import { checksLine } from './PrCard'
-import { usePrTrack } from '../../usePrTrack'
 import '../../session-tab.css'
 
 /** Ce que l'onglet « Session » montre de la conversation active (fiche 166), fourni par `App`. */
@@ -170,7 +166,6 @@ export function SessionTab({
     data.snapshot?.info.profileId
   )
   const changes = useGitChanges(conversationId, finished)
-  const pr = usePrTrack(conversationId, finished)
   const { items, terminals, usage, memoryTokens: memory } = data.transcript
   const breakdown = useMemo(
     () => contextBreakdown({ items, terminals, usage, appTools, mcp, memory }),
@@ -245,26 +240,6 @@ export function SessionTab({
         onOpenConversation={data.onOpenConversationChanges}
         onOpenGit={data.onOpenGit}
       />
-      {pr?.status === 'found' && (
-        <section className="session-section" data-testid="session-pr">
-          <h3 className="session-title">{t('sessionTab.pr')}</h3>
-          <Tip label={t('sessionTab.prTip')}>
-            <button
-              type="button"
-              className="session-link session-changes"
-              onClick={data.onOpenGit}
-              data-testid="session-pr-line"
-            >
-              <GitPullRequest size={13} />
-              {`#${pr.pr.number} · ${
-                pr.pr.state === 'open'
-                  ? checksLine(pr.pr.checks, t, pr.ci)
-                  : t(`prTrack.state.${pr.pr.state}`)
-              }`}
-            </button>
-          </Tip>
-        </section>
-      )}
       <SessionRunning running={data.running} onStop={stop} onOpenChild={data.onOpenConversation} />
     </div>
   )

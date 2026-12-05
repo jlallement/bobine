@@ -165,7 +165,7 @@ const isAgent = (r: CommitDraftResult): r is Extract<CommitDraftResult, { source
 describe('CommitDrafts (fiche 246)', () => {
   it('réponse normale : message de l’agent, fichiers cochés, notes, secret retenu, lignes masquées ; agent arrêté, session supprimée', async () => {
     const { drafts, pids, posted, noted } = setup(undefined)
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(isAgent(result)).toBe(true)
     if (!isAgent(result)) return
     // Le sujet seul dans le champ (fiche 312, D5).
@@ -188,7 +188,7 @@ describe('CommitDrafts (fiche 246)', () => {
   it('le sujet arrive au fil de la réponse (fiche 327, inc. 3) : une ligne, sans le corps', async () => {
     const texts: [string, string][] = []
     const { drafts } = setup(undefined, { onText: (id, text) => texts.push([id, text]) })
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(isAgent(result)).toBe(true)
     expect(texts.length).toBeGreaterThan(0)
     expect(texts.every(([id, text]) => id === 'c1' && text !== '' && !text.includes('\n'))).toBe(
@@ -210,7 +210,7 @@ describe('CommitDrafts (fiche 246)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let result: Awaited<ReturnType<typeof drafts.draft>> | undefined
     try {
-      const drafting = drafts.draft('c1', { files: FILES, place: 'conversation' })
+      const drafting = drafts.draft('c1', { files: FILES })
       void drafting.then((r) => (result = r))
       await waitStarted(host)
       await vi.advanceTimersByTimeAsync(2_499)
@@ -229,14 +229,14 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('refus (`stopReason: refusal`) : repli `refused`, agent arrêté', async () => {
     const { drafts, pids } = setup('message-commit-refus')
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(result).toMatchObject({ source: 'fallback', reason: 'refused' })
     expect(await noAgentLeft(pids, drafts)).toBe(1)
   })
 
   it('erreur de l’agent : repli `failed` avec la raison, agent arrêté', async () => {
     const { drafts, pids } = setup('message-commit-erreur')
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(result).toMatchObject({ source: 'fallback', reason: 'failed' })
     expect(result.source === 'fallback' && result.detail).toContain('model overloaded')
     expect(await noAgentLeft(pids, drafts)).toBe(1)
@@ -247,7 +247,7 @@ describe('CommitDrafts (fiche 246)', () => {
     const status = () =>
       execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: dir }).toString()
     const before = status()
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(isAgent(result)).toBe(true)
     expect(readFileSync(join(dir, 'README.md'), 'utf8')).toBe('# Carnet\n')
     expect(existsSync(join(dir, 'pwned.txt'))).toBe(false)
@@ -257,7 +257,7 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('« Arrêter » pendant la rédaction : repli `stopped`, agent arrêté', async () => {
     const { drafts, pids, host } = setup('message-commit-lent')
-    const pending = drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const pending = drafts.draft('c1', { files: FILES })
     await waitStarted(host)
     drafts.stop('c1')
     expect(await pending).toMatchObject({ source: 'fallback', reason: 'stopped' })
@@ -266,7 +266,7 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('sortie de l’app pendant la rédaction : agent arrêté', async () => {
     const { drafts, pids, listeners, host } = setup('message-commit-lent')
-    const pending = drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const pending = drafts.draft('c1', { files: FILES })
     await waitStarted(host)
     for (const l of listeners) l.stopped?.()
     expect(await pending).toMatchObject({ source: 'fallback', reason: 'stopped' })
@@ -275,9 +275,9 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('nouvelle demande : la précédente s’arrête, son agent aussi', async () => {
     const { drafts, pids, host } = setup('message-commit-lent', { timeoutMs: 3_000 })
-    const first = drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const first = drafts.draft('c1', { files: FILES })
     await waitStarted(host)
-    const second = drafts.draft('c1', { files: FILES.slice(0, 1), place: 'conversation' })
+    const second = drafts.draft('c1', { files: FILES.slice(0, 1) })
     expect(await first).toMatchObject({ reason: 'stopped' })
     expect(await second).toMatchObject({ reason: 'timeout' })
     expect(await noAgentLeft(pids, drafts)).toBe(2)
@@ -291,7 +291,7 @@ describe('CommitDrafts (fiche 246)', () => {
       bobDb,
       lateCostMs: 15_000
     })
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(isAgent(result)).toBe(true)
     await postedLog.until(() => posted.some((e) => e.type === 'aside-cost'))
     expect(posted.filter((e) => e.type === 'aside-cost')).toEqual([
@@ -305,7 +305,7 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('coût donné par ACP (OpenCode, fiche 254 D1) : ajouté à la conversation, une seule fois', async () => {
     const { drafts, pids, posted } = setup(undefined)
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(isAgent(result)).toBe(true)
     expect(await noAgentLeft(pids, drafts)).toBe(1)
     const costs = posted.filter((e) => e.type === 'aside-cost')
@@ -315,7 +315,7 @@ describe('CommitDrafts (fiche 246)', () => {
 
   it('réglage désactivé : le repli tout de suite, aucun agent lancé', async () => {
     const { drafts, pids } = setup(undefined, { enabled: false })
-    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    const result = await drafts.draft('c1', { files: FILES })
     expect(result).toMatchObject({ source: 'fallback', reason: 'disabled' })
     expect(await noAgentLeft(pids, drafts)).toBe(0)
   })

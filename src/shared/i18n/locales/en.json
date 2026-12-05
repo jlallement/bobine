@@ -922,12 +922,12 @@
       },
       "transcriptDamaged": "This conversation’s history was unreadable: it was set aside ({{files}}) and the conversation starts over empty.",
       "folderFallback": "The folder “{{folder}}” no longer exists: the conversation starts from “{{fallback}}”.",
-      "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: it changed since your choice, or it is still in use. To review it: Settings › Data › Trash › Restore.",
+      "worktreeKept": "“{{title}}” is in the trash, but its worktree is kept: {{reason}}. To review it: Settings › Data › Trash › Restore.",
       "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore.",
-      "leftNotArchived": "The worktree is cleaned up, but the conversation is not archived: {{reason}}",
       "revertedTurn": "Change undone: {{file}} is back to how it was before this turn.",
       "revertedCreatedTurn": "Change undone: {{file}}, created by the agent during this turn, was deleted.",
-      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
+      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history.",
+      "branchKept": "“{{title}}” is in the trash; its worktree is deleted, but branch {{branch}} is kept: git says it is not merged."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -1001,7 +1001,13 @@
     "fromAgents": "Also delete in {{agent}} <muted>(permanent: these conversations can’t be resumed anymore)</muted>",
     "fromAgentKeeping_one": "{{agents}} can’t delete a session: its conversations’ sessions stay there.",
     "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there.",
-    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)"
+    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)",
+    "kept": {
+      "modified_one": "— kept: the worktree, git does not delete a modified folder ({{count}} uncommitted file)",
+      "modified_other": "— kept: the worktree, git does not delete a modified folder ({{count}} uncommitted files)",
+      "branch_one": "— kept: the branch, git says it is not merged ({{count}} commit)",
+      "branch_other": "— kept: the branch, git says it is not merged ({{count}} commits)"
+    }
   },
   "modelMenu": {
     "search": "Search models…",
@@ -1676,44 +1682,11 @@
       },
       "orphans": {
         "label": "Orphan worktrees",
-        "hint": "No conversation uses them, even in the trash. “Clean up” erases them with their contents.",
+        "hint": "Used by no conversation, trash included. Bobine removes none: use git in a terminal.",
         "none": "None.",
-        "clean": "Clean up",
-        "cleanLabel": "Clean up {{path}}",
-        "detail_dirty_one": "{{count}} uncommitted file",
-        "detail_dirty_other": "{{count}} uncommitted files",
-        "detail_ahead_one": "{{count}} unmerged commit",
-        "detail_ahead_other": "{{count}} unmerged commits",
         "refresh": "Search",
-        "cleanAsk": "Delete the {{branch}} worktree and its branch?",
-        "detail_ignored_one": "{{count}} ignored item",
-        "detail_ignored_other": "{{count}} ignored items",
-        "detail_unreadable": "contents unreadable: Bobine refuses to clean it up",
-        "keep": "Keep",
-        "ignoredNamed_one": "{{count}} item ignored by git: {{files}}",
-        "ignoredNamed_other": "{{count}} items ignored by git: {{files}}",
-        "cleanAskNoBranch": "Delete the {{path}} worktree? No branch is deleted.",
-        "purge": "Erasing interrupted: a worktree already cleaned up, not yet fully erased (the app was quit while erasing).",
-        "resume": "Resume",
-        "resumeLabel": "Resume erasing {{path}}",
-        "purgeFailed": "Erasing could not resume: the folder no longer looks like a worktree Bobine set aside (a link, or a worktree git still knows). Nothing was erased.",
-        "purgeBlocked": {
-          "name": "This folder isn’t named like a worktree Bobine set aside: it is not erased.",
-          "link": "This is a link, not a folder set aside: Bobine doesn’t follow it and erases nothing.",
-          "outside": "This folder isn’t in the repository’s worktree folder: nothing is erased.",
-          "registered": "git still knows this worktree (locked, or not forgotten yet): nothing is erased.",
-          "unreadable": "Unreadable for git: nothing is erased."
-        },
-        "homeFree": "Locked, set aside: nothing is erased.",
-        "homeTaken": "Locked, set aside, its place is taken: nothing is erased.",
-        "restore": "Put it back",
-        "restoreLabel": "Put {{path}} back at {{home}}",
-        "reveal": "Open folder",
-        "revealLabel": "Open folder {{path}}",
-        "restoreTaken": "Its place is taken: the worktree stays set aside, nothing was erased or moved.",
-        "restoreFailed": "The worktree could not go back to its place: git no longer expects it there, or the folder changed. Nothing was erased.",
-        "setAside": "This worktree is set aside: put it back first. Nothing was erased.",
-        "erasing": "Erasing (a big folder can take a few minutes): nothing else waits for it."
+        "missing": "folder missing",
+        "terminalLabel": "Open the terminal in {{path}}"
       },
       "fresh": {
         "title": "Start fresh",
@@ -1898,7 +1871,7 @@
     "noProxy": "no_proxy without proxy hosts direct",
     "caCerts": "certificate ca pem node_extra_ca_certs authority tls ssl corporate",
     "providersGroup": "provider model llmaas endpoint reachable",
-    "orphans": "orphan worktree branch clean up git",
+    "orphans": "orphan worktree branch terminal git",
     "you": "name language personal",
     "mac": "sleep quick entry global shortcut",
     "interface": "appearance theme accent mode colors",
@@ -2374,64 +2347,6 @@
     "someNoTotals_other": "{{count}} without line counts",
     "someBinary_one": "{{count}} binary",
     "someBinary_other": "{{count}} binary",
-    "push": {
-      "error": {
-        "nothing": "Nothing left to push: the branch is no longer tracked, or it is already up to date.",
-        "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
-        "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
-        "worktree": "In a worktree, the cycle bar pushes the branch with its PR.",
-        "redirected": "This branch can’t be pushed from here: it tracks a branch other than its own, or a remote set up separately. Nothing was sent. Refresh the view for the command to copy."
-      },
-      "button": "Push",
-      "ahead_one": "{{count}} commit to push to <mono>{{upstream}}</mono>",
-      "ahead_other": "{{count}} commits to push to <mono>{{upstream}}</mono>",
-      "busy": "Pushing to <mono>{{upstream}}</mono>…",
-      "pushed": "Pushed to <mono>{{upstream}}</mono>",
-      "published": "Published: <mono>{{upstream}}</mono>, now tracked",
-      "noUndo": "After the push, “Undo” is no longer possible.",
-      "behind_one": "One commit behind {{upstream}} at the last fetch: the push will probably be refused.",
-      "behind_other": "{{count}} commits behind {{upstream}} at the last fetch: the push will probably be refused.",
-      "copy": "Copy",
-      "openTerminal": "Open the terminal",
-      "manual": "No tracked branch, and several remotes: publish from a terminal, to the one you choose.",
-      "publish": {
-        "untracked": "<mono>{{branch}}</mono> isn’t tracked on any remote",
-        "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
-        "button": "Publish to {{remote}}",
-        "follow": "Track {{remote}}/{{branch}} and push",
-        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code/>).",
-        "noteExisting": "<code/>.",
-        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it.",
-        "confirmButton": "Publish {{branch}}",
-        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits.",
-        "confirmButtonExisting": "Push {{branch}}",
-        "noUndoPublish": "After publishing, “Undo” is no longer possible.",
-        "noUndoLater": "“Undo” will no longer be possible."
-      },
-      "what": {
-        "push": "Push",
-        "publish": "Publish"
-      },
-      "refusal": {
-        "behind": "<strong>{{what}} refused</strong>: <mono>{{upstream}}</mono> has commits this folder doesn’t have. Get them in your editor or a terminal, resolve any conflicts, then push again.",
-        "remote": "<strong>{{what}} refused</strong> by the server (protected branch, repository rule). Its full reply:",
-        "auth": "<strong>{{what}} refused</strong>: git couldn’t authenticate. Bobine never asks for credentials; push once from your editor or a signed-in terminal.",
-        "ssh": "<strong>{{what}} refused</strong>: the server rejected the SSH key. Push once from your editor or a terminal where the key is loaded.",
-        "hook": "<strong>{{what}} stopped</strong> by the repository’s <code>pre-push</code> hook. Its output, as is:",
-        "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
-        "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
-        "other": "<strong>{{what}} refused</strong>. Git’s full reply:",
-        "local": "<strong>{{what}} refused</strong> by git before sending anything. Its full reply:"
-      },
-      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
-      "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
-      "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
-      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
-      "configProgram": "Your git configuration (<code>{{key}}</code>) runs a program on every push: Bobine doesn’t push this way. If you trust it, push from a terminal:",
-      "configElsewhere": "Your git configuration (<code>{{key}}</code>) sends this push to another address than the remote’s: Bobine doesn’t push this way. Any `git push` command would follow it too: check this setting before pushing.",
-      "rawSummary_one": "git output ({{count}} line)",
-      "rawSummary_other": "git output ({{count}} lines)"
-    },
     "git": {
       "mode": {
         "label": "Arrange",
@@ -2446,7 +2361,6 @@
         "conflict": "Conflicts"
       },
       "root": "(root)",
-      "unfoldToCheck": "Expand to check",
       "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
       "checkSection": "Check the whole {{name}} section",
       "word": {
@@ -2467,7 +2381,6 @@
       "diffHidden": "diff collapsed",
       "diffShownOf": "Diff of {{name}} expanded",
       "diffHiddenOf": "Diff of {{name}} collapsed",
-      "rawLabel": "git’s response",
       "allAppearedHint": "Appeared while you were reviewing: check them one by one.",
       "dropped_one": "{{names}} no longer has changes: unchecked.",
       "dropped_other": "{{names}} no longer have changes: unchecked.",
@@ -2497,7 +2410,6 @@
       "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
       "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
       "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
-      "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
@@ -3348,11 +3260,6 @@
       "one": "Checks on “{{value}}”",
       "default": "Checks on its tasks"
     },
-    "recommend_merge": {
-      "ready": "Recommends merging “{{value}}”",
-      "notReady": "Does not recommend merging “{{value}}” yet",
-      "default": "Gives a merge verdict"
-    },
     "message_parent": {
       "value": "Writes to its source conversation: {{value}}",
       "default": "Writes to its source conversation"
@@ -4131,12 +4038,10 @@
   },
   "worktrees": {
     "gitFailed": "git {{command}} failed",
-    "removeTimedOut": "Removing the worktree “{{name}}” took too long and stopped partway: it may be half deleted. Nothing else was touched; run “Clean up” again to finish.",
+    "removeTimedOut": "Removing the worktree “{{name}}” took too long and stopped partway: it may be half deleted. Nothing else was touched; it shows in Settings › Data, where you can open a terminal to finish.",
     "notRepo": "This folder isn’t in a git repository.",
     "noCommit": "The repository has no commit yet: a worktree starts from a commit.",
-    "lockedWindows": "A program is keeping files of the worktree open (dev server, editor, antivirus): close it, then try again.\n{{error}}",
     "outside": "Worktree outside {{root}}: {{path}}",
-    "orphanHeld": "This worktree is still used by a conversation (in the history or in the trash): it was not deleted. {{path}}",
     "notice": {
       "start": "Worktree created from {{branch}} at commit {{hash}} ({{date}}): “{{subject}}”.",
       "startDetached": "Worktree created from commit {{hash}} ({{date}}): “{{subject}}”.",
@@ -4153,8 +4058,8 @@
     "folderGone": "The folder “{{folder}}” no longer exists: no worktree can be created there. Choose another folder.",
     "lostCommits_one": "{{count}} commit on branch {{branch}} would be lost: no other branch keeps it. Nothing was deleted.",
     "lostCommits_other": "{{count}} commits on branch {{branch}} would be lost: no other branch keeps them. Nothing was deleted.",
-    "nested_one": "This worktree holds the worktree of a task started from here: clean it up or delete it first. Nothing was deleted.",
-    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: clean them up or delete them first. Nothing was deleted.",
+    "nested_one": "This worktree holds the worktree of a task started from here: delete that task first. Nothing was deleted.",
+    "nested_other": "This worktree holds the worktrees of {{count}} tasks started from here: delete those tasks first. Nothing was deleted.",
     "notCommitted": "The folder “{{folder}}” is not in a commit yet: the worktree would start without it. Commit it first, or work without a worktree. Nothing was created.",
     "stillHeld": "This worktree is still used by another conversation: it was not deleted. {{path}}",
     "baseOfOthers_one": "The branch {{branch}} is the starting point of a task still here (started from here): merge it or clean it up first. Nothing was deleted.",
@@ -4185,8 +4090,9 @@
     "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
     "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
     "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}",
-    "leftAside": "The worktree “{{name}}” is locked and could not go back to its place: it stayed set aside, nothing was erased. Settings › Data shows it.",
-    "locked": "Locked worktree (git worktree lock): nothing is erased."
+    "keptModified_one": "git does not delete a modified folder ({{count}} uncommitted file); commit or remove it in the terminal",
+    "keptModified_other": "git does not delete a modified folder ({{count}} uncommitted files); commit or remove them in the terminal",
+    "keptByGit": "git refuses to delete it ({{reason}})"
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -4278,10 +4184,6 @@
   },
   "children": {
     "recommendation": {
-      "ready": "Recommended",
-      "notReady": "Not recommended yet",
-      "stale": "To review",
-      "staleHint": "The task has run again since this recommendation.",
       "itemReady": "The agent recommends merging “{{title}}”",
       "itemNotReady": "The agent does not recommend merging “{{title}}” yet"
     },
@@ -4354,8 +4256,8 @@
       "needsAction": "Its agent needs you to act (sign-in, folder to approve): open its conversation.",
       "agentFailed": "Its agent did not start: {{detail}}",
       "noStartChild": "No delegated task possible here: it takes a folder in a git repository, a conversation that is not itself a task, and the “Delegated tasks” tool family turned on (Settings › MCP servers).",
-      "uncommitted_one": "This folder has {{count}} uncommitted change: choose “Commit first” or “Start without them” in “Choose…”.",
-      "uncommitted_other": "This folder has {{count}} uncommitted changes: choose “Commit first” or “Start without them” in “Choose…”."
+      "uncommitted_one": "This folder has {{count}} uncommitted change: choose “Start without them” in “Choose…”, or commit first.",
+      "uncommitted_other": "This folder has {{count}} uncommitted changes: choose “Start without them” in “Choose…”, or commit first."
     },
     "notice": {
       "promptFailed": "The instruction could not be sent ({{error}}). Here it is, to send again: {{prompt}}",
@@ -4437,70 +4339,8 @@
     "error": {
       "emptyMessage": "The commit message is empty.",
       "noFile": "No file checked.",
-      "notLast": "This commit is no longer the last one: nothing was undone.",
-      "alreadyMerged": "This commit is already in the base branch: nothing was undone.",
-      "mainDirty": "The base branch could not move forward in the main repository: {{detail}}",
-      "baseElsewhere": "The base branch is checked out in another worktree ({{path}}): merge it from there.",
-      "emptyTitle": "The PR title is empty.",
       "noWorktree": "This conversation is not in a worktree.",
-      "pushed": "This commit is already pushed: it can no longer be undone here.",
-      "emptyTitle_mr": "The MR title is empty.",
-      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
-      "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
-      "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
-      "notInConflict": "“{{file}}” is not (or no longer) in conflict: nothing was changed.",
-      "sideChanged": "“{{file}}” changed on disk since the conflict was shown: nothing was overwritten. Review it, then choose again.",
-      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): nothing was merged. The branch’s commits are still there.",
-      "baseMoved": "Branch “{{base}}” received other commits during the merge: nothing was overwritten. Merge again.",
-      "detachedStart": "This worktree started from commit {{hash}}, on a detached HEAD: there is no branch to merge into. Nothing was merged or pushed; the branch’s commits are still there.",
-      "headDetached": "This worktree’s HEAD is no longer on a branch: nothing was merged or pushed. Ask the agent to bring these commits back onto {{branch}} (and to go back to it).",
-      "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
-      "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
-      "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again.",
-      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again.",
-      "rootCommit": "This is the repository’s very first commit: it can’t be undone here.",
-      "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
-    },
-    "pr": {
-      "merging": "A merge stopped on conflicts: finish or abort it before opening a PR.",
-      "elsewhere": "Your git configuration ({{key}}) would send this push to another address than the remote’s: Bobine pushed nothing. Any `git push` command would follow it too: check this setting before pushing.",
-      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}",
-      "noGh": "“gh” (GitHub CLI) was not found: install it (brew install gh) to open a PR from the app.",
-      "notLogged": "“gh” is not logged in to GitHub: run “gh auth login” in a terminal.",
-      "noRemote": "The repository has no remote: nowhere to push the branch.",
-      "nothing": "Nothing to push: no commit on the branch.",
-      "failed": "gh pr create failed",
-      "open": "Open a PR",
-      "title": "Title",
-      "body": "Description",
-      "confirm": "Push and open the PR",
-      "working": "Pushing the branch and creating the PR…",
-      "created": "PR opened: <anchor>{{name}}</anchor>",
-      "existed": "A PR already exists: <anchor>{{name}}</anchor>",
-      "pushToPr": "Push to the PR",
-      "noTool": "The forge’s tool was not found: install it to open a merge request from the app.",
-      "noTool_mr": "“glab” (GitLab CLI) was not found: install it (brew install glab) to open an MR from the app.",
-      "notLogged_mr": "“glab” is not logged in to {{host}}: run “glab auth login --hostname {{host}}” in a terminal.",
-      "unreachable": "{{host}} is not responding: check the network or VPN, then Refresh.",
-      "unreachable_mr": "{{host}} is not responding: check the network or the company VPN, then Refresh.",
-      "certificate": "The certificate of {{host}} is rejected: install the company certificate in the keychain, then Refresh.",
-      "certificate_mr": "“glab” rejects the certificate of {{host}}: install the company certificate in the keychain (or “glab config set ca_cert <file> --host {{host}}”), then Refresh.",
-      "unknownForge": "No PR from the app: {{host}} is neither GitHub nor GitLab. If it is a GitLab: <code>glab auth login --hostname {{host}}</code>, then Refresh.",
-      "failed_mr": "glab mr create failed",
-      "open_mr": "Open an MR",
-      "confirm_mr": "Push and open the MR",
-      "working_mr": "Pushing the branch and creating the MR…",
-      "created_mr": "MR opened: <anchor>{{name}}</anchor>",
-      "existed_mr": "An MR already exists: <anchor>{{name}}</anchor>",
-      "pushToPr_mr": "Push to the MR",
-      "checking": "Checking the remote’s forge…",
-      "unknownForge_nohost": "No PR from the app: this remote is neither GitHub nor GitLab. If it is a GitLab, log “glab” in to its host, then Refresh.",
-      "notFound": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "notFound_mr": "“glab” cannot find GitLab on {{host}}. If it is installed under a subpath (https://host/gitlab/…), declare it: glab config set subfolder <path> --host {{host}}, then Refresh.",
-      "detachedStart": "Started from a detached HEAD: no base branch for a PR.",
-      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before opening a PR.",
-      "moved": "The agent is working on another branch than Bobine’s: the PR only starts from Bobine’s branch.",
-      "renamed": "Bobine’s branch no longer exists (renamed by the agent): no PR from the app."
+      "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4519,8 +4359,6 @@
       "dirty_one": "{{count}} file to commit",
       "dirty_other": "{{count}} files to commit",
       "merged": "Merged into {{base}}.",
-      "merging_one": "Merge stopped: {{count}} conflicting file.",
-      "merging_other": "Merge stopped: {{count}} conflicting files.",
       "baseMissing": "Base branch “{{base}}” not found (renamed or deleted)",
       "headDetachedCommits_one": "{{count}} commit on no branch",
       "headDetachedCommits_other": "{{count}} commits on no branch"
@@ -4533,8 +4371,6 @@
       "cancel": "Cancel",
       "select": "Commit {{path}}",
       "done": "Commit {{hash}} made.",
-      "undo": "Undo",
-      "undone": "Commit undone: its changes are back to be committed.",
       "draft": {
         "drafting": "{{agent}} is writing the message…",
         "seconds": "{{count}} s",
@@ -4562,239 +4398,26 @@
         "changedFollows": "The checked files changed: the message is Bobine’s for this selection."
       }
     },
-    "merge": {
-      "stopped": "A merge stopped on conflicts: finish it (“Retry”) or abort it, below.",
-      "action": "Merge into {{base}}",
-      "working": "Merging…",
-      "dirty_one": "Commit first: {{count}} uncommitted change.",
-      "dirty_other": "Commit first: {{count}} uncommitted changes.",
-      "nothing": "Nothing to merge: {{base}} already has everything.",
-      "fastForward": "Merged into {{base}} (fast-forward).",
-      "merge": "Merged into {{base}} (merge commit).",
-      "conflicts_one": "Conflict in {{count}} file:",
-      "conflicts_other": "Conflicts in {{count}} files:",
-      "resolve": "Let the agent resolve",
-      "resolving": "The agent is resolving the conflicts…",
-      "retry": "Retry",
-      "abort": "Abort",
-      "aborted": "Merge aborted: the branch is as before.",
-      "resolved": "Conflict in {{files}} resolved and committed on the branch; nothing went into {{base}}. Review the resolution (Conversation tab, “Request review…”) before merging.",
-      "turn": "Its agent is still working: the merge waits for its turn to end.",
-      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): you can’t merge into it.",
-      "undecided": "No markers to remove (binary file, or deleted on one side): choose which version to keep.",
-      "keepBranch": "Keep the branch’s",
-      "keepBase": "Keep {{base}}’s",
-      "keepBranchFile": "Keep the branch’s version of {{file}}",
-      "keepBaseFile": "Keep {{base}}’s version of {{file}}",
-      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
-      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before merging.",
-      "actionDetached": "Merge",
-      "abortAsk": "Abort the merge?",
-      "abortConfirm": "Abort the merge",
-      "abortKeep": "Continue resolving",
-      "turnOther": "The agent of “{{title}}” is working in this worktree: the merge waits for the end of its turn.",
-      "abortLoss": "The conflicting files go back to their state before the merge: what was resolved (by hand or by the agent) is lost."
-    },
     "cleanup": {
-      "action": "Clean up",
-      "ask": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code>? If brought back, the conversation continues in the main folder.",
-      "confirm": "Clean up",
-      "loss_one": "{{count}} uncommitted file would be lost: commit it first to keep it.",
-      "loss_other": "{{count}} uncommitted files would be lost: commit them first to keep them.",
-      "keep": "Keep",
-      "askRemote": "Archive the conversation, then delete the worktree and the branch <code>{{branch}}</code> here? The branch stays on GitHub (GitHub can delete it itself, depending on the repository’s setting). If brought back, the conversation continues in the main folder.",
-      "done": "Worktree cleaned up.",
-      "lost_one": "{{count}} commit on the branch is kept by no other branch: it would be lost. Merge or push it first to keep it.",
-      "lost_other": "{{count}} commits on the branch are kept by no other branch: they would be lost. Merge or push them first to keep them.",
       "shared": "Archives this conversation; the worktree stays with “{{title}}”.",
-      "askShared": "<b>Archive the conversation?</b> The worktree and the branch <code>{{branch}}</code> stay with “{{title}}”, which also works there.",
-      "ignored_one": "{{count}} item ignored by git would be erased: {{files}}",
-      "ignored_other": "{{count}} items ignored by git would be erased: {{files}}",
-      "lostDetached_one": "{{count}} commit is kept by no other branch: it would be lost. Ask the agent to merge it into the branch you want, or push it first.",
-      "lostDetached_other": "{{count}} commits are kept by no other branch: they would be lost. Ask the agent to merge them into the branch you want, or push them first.",
-      "archive": "Archive",
-      "sharedDone": "“{{title}}” is archived; its shared worktree stays here.",
-      "keepShared": "Cancel",
-      "dependents": "The branch is the starting point of {{titles}}: merge it or clean it up first.",
-      "regenerable": "Also erased, regenerable: {{names}}.",
-      "changed": "What would be erased has changed since this question opened: review it before confirming.",
-      "reread": "Review",
-      "quoted": "“{{title}}”",
-      "already": "This worktree is already being cleaned up."
-    },
-    "mainDirty": {
-      "title_one": "Merge refused: the main folder has an uncommitted change.",
-      "title_other": "Merge refused: the main folder has {{count}} uncommitted changes.",
-      "why_one": "Merging into {{base}} could overwrite it. Commit it first, or set it aside: it will come back after the merge.",
-      "why_other": "Merging into {{base}} could overwrite them. Commit them first, or set them aside: they will come back after the merge.",
-      "more_one": "… and {{count}} more",
-      "more_other": "… and {{count}} more",
-      "files": "Uncommitted files of the main folder",
-      "untouched_one": "Stays in place, outside the merge: {{files}}.",
-      "untouched_other": "Stay in place, outside the merge: {{files}}.",
-      "others_one": "{{count}} other",
-      "others_other": "{{count}} others",
-      "commit": "Commit first",
-      "commitConfirm": "Commit, then merge",
-      "stash": "Set aside",
-      "stashHint": "git stash for the duration of the merge, then put back",
-      "stashRestored_one": "Your set-aside change is back.",
-      "stashRestored_other": "Your {{count}} set-aside changes are back.",
-      "stashFailed": "Set-aside changes not restored ({{files}}): intact in git stash. To get them back: {{command}}",
-      "stashDirty": "Set-aside changes not restored ({{files}}), check the folder before committing: intact in git stash. To get them back: {{command}}",
-      "stashKept": "Set-aside changes not restored: intact in git stash. To get them back: {{command}}",
-      "left_one": "{{count}} unchecked file stays uncommitted: set aside during the merge, then put back.",
-      "left_other": "{{count}} unchecked files stay uncommitted: set aside during the merge, then put back.",
-      "stillBlocking_one": "Set-aside changes put back: {{files}} still blocks the merge (a nested repository, or a file written meanwhile). Nothing was merged.",
-      "stillBlocking_other": "Set-aside changes put back: {{files}} still block the merge (a nested repository, or files written meanwhile). Nothing was merged."
-    },
-    "mr": {
-      "error": {
-        "not-logged": "{{host}} rejects “glab”’s login: run “glab auth login --hostname {{host}}” again in a terminal (expired or revoked token?).",
-        "unreachable": "{{host}} is not responding: check the network or the company VPN, then try again.",
-        "certificate": "The certificate of {{host}} is rejected: install the company certificate in the keychain, then try again.",
-        "denied": "You are not allowed to push to this project on {{host}}: ask for the Developer role, or push to your fork.",
-        "protected": "{{branch}} could not be pushed: this branch is protected on {{host}}. Ask for access, or change the protection rules, then try again.",
-        "ssh-key": "{{host}} rejects the SSH key: check it (“ssh -T git@{{host}}”) or add it to your account, then try again.",
-        "not-found": "{{host}} cannot find this project. If GitLab is installed under a subpath (https://host/gitlab/…), declare it: “glab config set subfolder <path> --host {{host}}”, then try again."
-      }
+      "regenerable": "Also erased, regenerable: {{names}}."
     },
     "choose": {
-      "files": "Files to commit",
-      "from": "← {{name}}",
-      "fromHint": "Renamed, old name: {{path}}",
-      "total_one": "{{count}} file",
-      "total_other": "{{count}} files",
-      "allChecked_one": "checked",
-      "allChecked_other": "all checked",
-      "noneChecked": "none checked",
-      "someChecked": "{{checked}} of {{count}} checked",
-      "toggleAll": "Check or uncheck all",
-      "expand": "Show all",
-      "collapse": "Collapse",
       "none": "Check at least one file to commit.",
       "secret": "secret?",
       "secretHint": "This name looks like a secrets file (key, password): make sure it belongs in the commit."
     },
     "warn": {
       "movedLead": "The agent is working on <code>{{branch}}</code>, not on Bobine’s branch.",
-      "movedDetail": "“Merge” uses it; the PR only starts from <code>{{from}}</code>, Bobine’s branch, and “Clean up” only deletes that one, here.",
+      "movedDetail": "The merge instruction names <code>{{from}}</code>, Bobine’s branch: tell the agent which one to merge.",
       "renamedLead": "The agent renamed the branch to <code>{{branch}}</code>.",
-      "renamedDetail": "“Merge” uses it; no PR from the app (Bobine’s branch no longer exists); “Clean up” deletes no branch.",
+      "renamedDetail": "Bobine’s branch no longer exists: tell the agent which one to merge.",
       "detachedLead": "The worktree’s HEAD is on no branch.",
       "detachedDetail": "Ask the agent to bring these commits back onto <code>{{branch}}</code> (and to go back to it) before merging.",
       "startLead": "Started from commit <code>{{hash}}</code>, with no branch: Bobine doesn’t know where to merge.",
-      "startDetail": "Ask the agent to merge these commits into the branch you want; “Clean up” then puts the conversation away (anything that would be lost is shown first).",
+      "startDetail": "Ask the agent to merge these commits into the branch you want.",
       "sharedLead": "This worktree is also used by “{{title}}” (same folder, same branch): what one does shows in the other."
     }
-  },
-  "childrenMerge": {
-    "recommended": {
-      "action_one": "Merge the recommended task into {{base}}",
-      "action_other": "Merge the {{count}} recommended tasks into {{base}}",
-      "others_one": "Include the other one…",
-      "others_other": "Include the {{count}} others…",
-      "confirm_one": "The agent does not recommend {{titles}}. Merge anyway?",
-      "confirm_other": "The agent does not recommend {{titles}}. Merge anyway?",
-      "confirmAction_one": "Merge {{count}} anyway",
-      "confirmAction_other": "Merge all {{count}} anyway",
-      "cancel": "Cancel",
-      "only_one": "The agent recommends {{titles}}; the other one awaits its verdict.",
-      "only_other": "The agent recommends {{titles}}; the {{count}} others await its verdict.",
-      "none": "The agent recommends no task yet."
-    },
-    "summary": {
-      "all_one": "The task to merge replied.",
-      "all_other": "The {{count}} tasks to merge replied.",
-      "disjoint_one": "The task to merge replied.",
-      "disjoint_other": "The {{count}} tasks to merge replied and don’t touch the same files.",
-      "some_one": "{{count}} task to merge replied; {{first}}.",
-      "some_other": "{{count}} tasks to merge replied; {{first}}.",
-      "someTwo_one": "{{count}} task to merge replied; {{first}}, {{second}}.",
-      "someTwo_other": "{{count}} tasks to merge replied; {{first}}, {{second}}.",
-      "working_one": "{{titles}} is still working",
-      "working_other": "{{titles}} are still working",
-      "waiting_one": "{{titles}} is waiting for approval",
-      "waiting_other": "{{titles}} are waiting for approval",
-      "overlap": "Branches {{titles}} both touch {{files}}: the second one may conflict.",
-      "dirty_one": "{{titles}} has uncommitted changes: commit them from its Git view.",
-      "dirty_other": "{{titles}} have uncommitted changes: commit them from their Git view.",
-      "baseElsewhere": "Branch {{base}} is checked out in another worktree ({{path}}): merge it from there."
-    },
-    "quote": "“{{title}}”",
-    "action_one": "Merge into {{base}}",
-    "action_other": "Merge the {{count}} into {{base}}",
-    "cleanup": "Then clean up",
-    "cleanupHint": "Archive the conversation of each merged task, then delete its working folder and branch",
-    "stop": "Stop",
-    "progress_one": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge stops for your review.",
-    "progress_other": "Merging into {{base}}, one after the other: {{count}} of {{total}} done. At the first conflict, that task resolves it, then the merge stops for your review.",
-    "stopping": "Stopping after the current merge…",
-    "result": {
-      "done_one": "{{count}} task merged into {{base}} in {{duration}}.",
-      "done_other": "{{count}} tasks merged into {{base}} in {{duration}}.",
-      "upToDate_one": "{{count}} already up to date.",
-      "upToDate_other": "{{count}} already up to date.",
-      "cleaned_one": "Conversation archived, working folder and branch deleted.",
-      "cleaned_other": "Conversations archived, working folders and branches deleted.",
-      "stopped_one": "Merge stopped: {{count}} task merged into {{base}}, the others are still waiting.",
-      "stopped_other": "Merge stopped: {{count}} tasks merged into {{base}}, the others are still waiting.",
-      "interrupted_one": "Merge interrupted when the app was closed: {{count}} task merged into {{base}}.",
-      "interrupted_other": "Merge interrupted when the app was closed: {{count}} tasks merged into {{base}}.",
-      "conflict": "Merge stopped on {{title}}: conflicts remain in {{files}}.",
-      "failed": "Merge stopped on {{title}}: {{error}}",
-      "review": "{{title}}: conflict in {{files}} resolved, to review before merging. Nothing from it went into {{base}}.",
-      "reviewMerged_one": "Already in {{base}}: {{count}} task merged; the others are waiting.",
-      "reviewMerged_other": "Already in {{base}}: {{count}} tasks merged; the others are waiting.",
-      "reviewGone": "{{title}}: its working folder or branch no longer exists; its resolution can no longer be reviewed or merged."
-    },
-    "retry": "Retry",
-    "abort": "Abort",
-    "showConflict": "Show the conflict",
-    "row": {
-      "pending": "waiting",
-      "merging": "merging",
-      "resolving": "agent resolving the conflict",
-      "merged": "merged",
-      "upToDate": "already up to date",
-      "conflict": "conflict",
-      "dirty": "uncommitted",
-      "failed": "failed",
-      "cleaned": "cleaned up",
-      "resolved": "conflict resolved · to review"
-    },
-    "duration": {
-      "seconds": "{{count}} s",
-      "minutes": "{{minutes}} min {{seconds}} s"
-    },
-    "error": {
-      "running": "Tasks are already being merged here.",
-      "none": "No task to merge.",
-      "gone": "A task was deleted, archived or is no longer in its working folder: reread the tasks card.",
-      "prompt": "the resolution instructions could not be sent ({{error}})",
-      "mainDirty_one": "The main folder has an uncommitted change ({{files}}): commit it or set it aside before merging.",
-      "mainDirty_other": "The main folder has {{count}} uncommitted changes ({{files}}): commit them or set them aside before merging.",
-      "busy": "“{{title}}” is still working or waiting for approval: wait for its response to merge it.",
-      "cleanupSkipped": "Merged, but not cleaned up: “{{title}}” changed since the merge (new commits, changes or work in progress); its branch and folder stay.",
-      "reviewing": "“{{title}}” is being reviewed: wait until the review ends to merge it.",
-      "notResolved": "“{{title}}” no longer has a merge in progress and its branch did not receive {{base}} (merge aborted?): nothing was merged.",
-      "undone": "“{{title}}”: its branch is no longer the one its agent was to resolve (head then: {{head}}, recover it with git branch <name> {{head}}); nothing was merged. Clicking again merges the branch as it is.",
-      "enteredBase": "“{{title}}” went into {{base}} while its conflict was being resolved, outside this merge: none of it was reviewed. Check {{base}}."
-    },
-    "stashKept_one": "Your change is set aside for the duration of the merge.",
-    "stashKept_other": "Your {{count}} changes are set aside for the duration of the merge.",
-    "why": {
-      "running": "A merge is already running here: this one waits for it to end.",
-      "baseElsewhere": "{{base}} is checked out in another worktree ({{path}}): merge from there.",
-      "working_one": "{{titles}} is still replying: the merge waits until its turn ends.",
-      "working_other": "{{titles}} are still replying: the merge waits until their turns end.",
-      "waiting_one": "{{titles}} is waiting for your approval: the merge waits for its response.",
-      "waiting_other": "{{titles}} are waiting for your approval: the merge waits for their responses.",
-      "dirty_one": "{{titles}} has uncommitted changes: commit them from its Git view.",
-      "dirty_other": "{{titles}} have uncommitted changes: commit them from their Git views.",
-      "nothing": "Nothing to merge: no branch has commits that {{base}} doesn’t have."
-    },
-    "showResolution": "Show the resolution"
   },
   "handover": {
     "error": {
@@ -5105,8 +4728,6 @@
     "openChild": "Open “{{label}}”",
     "finished": "Finished: {{count}}",
     "noStop": "Bobine cannot stop a single subagent: stopping the turn stops it.",
-    "pr": "Pull request",
-    "prTip": "See the PR in the Git view",
     "extraFolders": "Other folders",
     "removeFolder": "Remove {{name}} from the conversation",
     "foldersBusy": "The agent is responding: you can add or remove a folder once its turn ends.",
@@ -5144,87 +4765,6 @@
     "blocked": "blocked",
     "lost": "Tracking lost: {{count}}",
     "followLost": "tracking lost"
-  },
-  "prTrack": {
-    "title": "#{{number}} {{title}}",
-    "refresh": "Refresh",
-    "error": "Could not follow the PR: {{message}}",
-    "state": {
-      "open": "Open",
-      "draft": "Draft",
-      "merged": "Merged",
-      "closed": "Closed"
-    },
-    "checks": {
-      "none": "No CI checks",
-      "failed_one": "{{count}} failed",
-      "failed_other": "{{count}} failed",
-      "pending_one": "{{count}} running",
-      "pending_other": "{{count}} running",
-      "passed_one": "{{count}} passed",
-      "passed_other": "{{count}} passed",
-      "skipped_one": "{{count}} skipped",
-      "skipped_other": "{{count}} skipped"
-    },
-    "checkState": {
-      "passed": "Passed",
-      "failed": "Failed",
-      "pending": "Running",
-      "skipped": "Skipped"
-    },
-    "comments_one": "{{count}} comment",
-    "comments_other": "{{count}} comments",
-    "review": {
-      "approved": "Approved",
-      "changes-requested": "Changes requested",
-      "review-required": "Review required"
-    },
-    "mergeable": {
-      "mergeable": "Can be merged",
-      "conflicting": "Conflicts with the base"
-    },
-    "fix": "Fix failed checks",
-    "autoFix": "Fix automatically",
-    "autoMerge": "Merge when everything is green",
-    "event": {
-      "fixSent_one": "Failed check sent to the agent.",
-      "fixSent_other": "{{count}} failed checks sent to the agent.",
-      "fixSentAuto_one": "Failed check sent to the agent automatically.",
-      "fixSentAuto_other": "{{count}} failed checks sent to the agent automatically.",
-      "merged": "PR merged by the app ({{method}}): everything was green.",
-      "mergeFailed": "Merging the PR failed: {{message}}",
-      "fixFailed": "Could not send the request to the agent: {{message}}",
-      "noMergeMethod": "The repository allows no merge method the app can use.",
-      "mergedNoCi": "PR merged ({{method}}), no CI detected."
-    },
-    "method": {
-      "merge": "merge commit",
-      "squash": "squash",
-      "rebase": "rebase"
-    },
-    "autoMergeWith": "Merge when everything is green ({{method}})",
-    "wait": {
-      "draft": "Merge on hold: the PR is a draft (mark it ready on GitHub).",
-      "conflicting": "Merge on hold: conflicts with {{base}} to resolve (“Merge into {{base}}”, then push).",
-      "changes-requested": "Merge on hold: a reviewer requested changes.",
-      "review-required": "Merge on hold: the PR needs a reviewer’s approval.",
-      "failed": "Merge on hold: some checks failed.",
-      "pending": "Merging as soon as the checks are green.",
-      "behind": "Merge on hold: the branch must first catch up with {{base}} (branch rule on GitHub).",
-      "blocked": "Merge on hold: blocked by the rules of {{base}} on GitHub (a check or review is required).",
-      "awaited": "Merge on hold: GitHub hasn’t reported the checks yet.",
-      "silent": "Merge on hold: no check reported for 5 min. Does the repository’s CI run on pull requests?",
-      "no-ci": "No CI detected: nothing will be merged automatically. Merge whenever you like.",
-      "mergeability": "Merge on hold: GitHub is working out whether the PR can be merged."
-    },
-    "checksAwaited": "Checks pending",
-    "checksSilent": "No check reported",
-    "checksNoCi": "No CI detected",
-    "mergeNow": "Merge now",
-    "mergingNow": "Merging…",
-    "rulesUnreadable": "Branch rules unreadable on GitHub: a CI is assumed.",
-    "mergeabilityUnreported": "Merge on hold: GitHub doesn’t report whether the PR can be merged (nothing for 10 min). Nothing will be merged automatically; merge it on GitHub.",
-    "deletesBranch": "This repository is set for GitHub to delete the PR’s branch when it is merged. Bobine never deletes it; your commits stay in the base and in the PR."
   },
   "worktreeSetup": {
     "title": "Worktree setup",
@@ -5662,9 +5202,6 @@
     "review": "Get a review",
     "reviewLabel": "Get a review of this task’s branch",
     "brief": "Task instruction",
-    "from": "from {{base}} {{commit}}",
-    "dirty_one": "{{count}} uncommitted change",
-    "dirty_other": "{{count}} uncommitted changes",
     "fix": "Ask {{agent}} to fix",
     "fixMessage": "Fix the comments from {{role}}.",
     "fixMessageWork": "Have “{{work}}” fix the comments from {{role}} on its branch.",
@@ -6658,17 +6195,6 @@
       "git": {
         "missing": "git can’t be found. Install it with your system’s package manager (Ubuntu, Debian: `sudo apt install git`). Already installed? Settings › Diagnostics › Reload PATH."
       },
-      "worktreeCycle": {
-        "pr": {
-          "certificate": "The certificate of {{host}} is rejected: install the company certificate in the system’s certificate store, then Refresh.",
-          "certificate_mr": "“glab” rejects the certificate of {{host}}: install the company certificate in the system’s certificate store (or “glab config set ca_cert <file> --host {{host}}”), then Refresh."
-        },
-        "mr": {
-          "error": {
-            "certificate": "The certificate of {{host}} is rejected: install the company certificate in the system’s certificate store, then try again."
-          }
-        }
-      },
       "aboutWindow": {
         "copyInfoHint": "Version, commit, Electron, system and installed agents, for a bug report"
       },
@@ -6829,8 +6355,6 @@
       "works": "This folder is not a git repository: these tasks cannot start from here (they need a worktree)"
     },
     "menu": {
-      "commit": "Commit first",
-      "commitDesc": "You will choose the files and the message; the task will start from this commit, with the checked files.",
       "without": "Start without them",
       "withoutDesc_one": "The task will start from the last commit ({{commit}}). Your changed file will stay here, untouched.",
       "withoutDesc_other": "The task will start from the last commit ({{commit}}). Your {{count}} changed files will stay here, untouched.",
@@ -6849,11 +6373,6 @@
       "previewMore": "{{names}}…"
     },
     "files": "Uncommitted changes in this folder",
-    "left_one": "{{count}} unchecked file stays in this folder, uncommitted: the task will start without it.",
-    "left_other": "{{count}} unchecked files stay in this folder, uncommitted: the task will start without them.",
-    "commitThenSend": "Commit, then send",
-    "commitThenStart": "Commit, then start",
-    "commitOnly": "Commit",
     "without_one": "from the last commit, without your uncommitted change",
     "without_other": "from the last commit, without your {{count}} uncommitted changes",
     "withoutAlone": {
@@ -6862,9 +6381,9 @@
       "works_one": "Will start from the last commit, without your uncommitted change",
       "works_other": "Will start from the last commit, without your {{count}} uncommitted changes"
     },
-    "committing": "Will start from your commit, with the files checked below",
     "heldReading": "One moment: reading the folder",
-    "heldCommitting": "Finish or cancel the commit above"
+    "more_one": "… and {{count}} more",
+    "more_other": "… and {{count}} more"
   },
   "workGroup": {
     "titleProposed_one": "{{count}} proposed task",
@@ -6879,8 +6398,6 @@
       "waiting_other": "{{count}} waiting for your approval",
       "done_one": "{{count}} replied",
       "done_other": "{{count}} replied",
-      "merged_one": "{{count}} merged",
-      "merged_other": "{{count}} merged",
       "stopped_one": "{{count}} stopped",
       "stopped_other": "{{count}} stopped",
       "error_one": "{{count}} failed",
@@ -6896,9 +6413,7 @@
       "expired_one": "{{count}} expired",
       "expired_other": "{{count}} expired",
       "started_one": "{{count}} started",
-      "started_other": "{{count}} started",
-      "review_one": "{{count}} to review",
-      "review_other": "{{count}} to review"
+      "started_other": "{{count}} started"
     },
     "startAll": "Start all",
     "startAllLabel": "Start every task still proposed, with the agent and model chosen on its row",
@@ -6930,56 +6445,6 @@
       "error": "failed",
       "gone": "conversation deleted"
     },
-    "merge": {
-      "action_one": "Merge the ready task into {{base}}",
-      "action_other": "Merge the {{count}} ready into {{base}}",
-      "recommended": {
-        "action_one": "Merge the recommended task into {{base}}",
-        "action_other": "Merge the {{count}} recommended tasks into {{base}}",
-        "others_one": "Include the other one…",
-        "others_other": "Include the {{count}} others…",
-        "confirm_one": "The agent does not recommend {{titles}}. Merge anyway?",
-        "confirm_other": "The agent does not recommend {{titles}}. Merge anyway?",
-        "confirmAction_one": "Merge the {{count}} anyway",
-        "confirmAction_other": "Merge the {{count}} anyway",
-        "none": "The agent does not recommend any task yet."
-      },
-      "progress_one": "Merging into {{base}}: {{count}} of {{total}}…",
-      "progress_other": "Merging into {{base}}: {{count}} of {{total}}…",
-      "result": {
-        "done_one": "{{count}} task merged into {{base}} in {{duration}}.",
-        "done_other": "{{count}} tasks merged into {{base}} in {{duration}}.",
-        "doneInSteps_one": "{{count}} task merged into {{base}} in {{merges}} merges.",
-        "doneInSteps_other": "{{count}} tasks merged into {{base}} in {{merges}} merges.",
-        "stopped_one": "Merge stopped: {{count}} task merged into {{base}}, the others are still waiting.",
-        "stopped_other": "Merge stopped: {{count}} tasks merged into {{base}}, the others are still waiting.",
-        "interrupted_one": "Merge interrupted when the app was closed: {{count}} task merged into {{base}}.",
-        "interrupted_other": "Merge interrupted when the app was closed: {{count}} tasks merged into {{base}}."
-      },
-      "row": {
-        "pending": "waiting",
-        "merging": "merging",
-        "resolving": "resolving the conflict",
-        "merged": "merged",
-        "upToDate": "already up to date",
-        "conflict": "conflict",
-        "dirty": "uncommitted",
-        "failed": "failed",
-        "cleaned": "branch deleted",
-        "resolved": "conflict resolved · to review"
-      },
-      "cleanup": "Then clean up (archive, delete the branches)",
-      "resolving": "Conflict: that task resolves it, then the merge stops for your review.",
-      "advice": {
-        "recommended": "The agent recommends {{titles}}",
-        "notReady_one": "{{titles}} isn’t recommended yet",
-        "notReady_other": "{{titles}} aren’t recommended yet",
-        "unadvised_one": "{{titles}} has no opinion from the agent yet",
-        "unadvised_other": "{{titles}} have no opinion from the agent yet",
-        "separator": "; ",
-        "end": "."
-      }
-    },
     "outcome": {
       "start": "Started",
       "here": "Done here",
@@ -6987,47 +6452,10 @@
       "expired": "Expired"
     },
     "expiredHint": "The agent restarted in the meantime: “Start” starts this task like “Start in parallel…”, without waking the agent.",
-    "verdict": {
-      "ready": "Recommended",
-      "notReady": "Not recommended yet",
-      "stale": "To review",
-      "staleHint": "The task has run again since this recommendation."
-    },
     "changes": "View changes",
     "relayPending": "Responses not yet passed to {{agent}} — they will be with your next message",
     "relayPendingWake": "Responses not yet passed to {{agent}} — they will be once all its tasks have replied, or with your next message",
-    "relayDone": "Responses passed to {{agent}}",
-    "fold": {
-      "show_one": "Show the task",
-      "show_other": "Show the {{count}} tasks",
-      "hide": "Collapse",
-      "clean": "Clean up"
-    }
-  },
-  "workMerge": {
-    "action": "Merge into {{base}}",
-    "step": {
-      "merging": "Merging {{branch}} into {{base}}…",
-      "conflict": "Conflict in {{files}}",
-      "resolving": "{{name}} is resolving the conflict…",
-      "pending": "Waiting: another merge goes first."
-    },
-    "state": "merging…",
-    "done": "Merged into {{base}}",
-    "doneCleaned": "Merged into {{base}} · branch deleted",
-    "upToDate": "Already in {{base}}: nothing to merge.",
-    "archived": "Its conversation is archived; “Open its conversation” still shows it.",
-    "cleanupFailed": "The branch could not be deleted: {{error}}",
-    "conflict": "Conflicts remain in {{files}}: the merge stopped.",
-    "failed": "The merge did not go through: {{error}}",
-    "dirty": "Uncommitted changes appeared in its branch: it was not merged.",
-    "stopped": "Merge stopped before this task.",
-    "interrupted": "Merge interrupted when the app closed.",
-    "busy": "Another merge is running here: this task can be merged afterwards.",
-    "stateMerged": "merged · {{time}}",
-    "commit": "commit {{commit}}",
-    "reviewing": "Under review: merging waits for the Code reviewer to finish.",
-    "resolved": "{{name}} resolved the conflict in {{files}}; review it before merging. Nothing of it went into {{base}}."
+    "relayDone": "Responses passed to {{agent}}"
   },
   "controlCategory": {
     "model": "Model",
@@ -7289,7 +6717,25 @@
     "mentionCount_other": "{{count}} suggestions"
   },
   "repoQueue": {
-    "waitingPush": "Waiting: a push is in progress on this repository; the requested operation runs right after it.",
     "waitingOther": "Waiting: another git operation is in progress on this repository; the requested operation runs right after it."
+  },
+  "askMerge": {
+    "action": "Ask the agent to merge",
+    "sent": "Instructions sent to the agent",
+    "label": "Bobine merges nothing: an instruction goes to the agent of the original conversation (or of this one, if there is none), which merges and tells you what it did.",
+    "legacy_one": "Merged by an earlier version of Bobine: {{count}} branch into {{base}}.",
+    "legacy_other": "Merged by an earlier version of Bobine: {{count}} branches into {{base}}.",
+    "blocked": {
+      "turn": "Its agent is still working: wait for its turn to end.",
+      "turnOther": "The agent of “{{title}}” is working in this worktree: wait for the end of its turn.",
+      "baseMissing": "The base branch “{{base}}” cannot be found (renamed or deleted): you can’t merge into it.",
+      "detachedStart": "Started from a detached HEAD: no branch to merge into.",
+      "headDetached": "The worktree’s HEAD is on no branch: ask the agent to bring these commits back onto {{branch}} (and to go back to it) before merging.",
+      "dirty_one": "Commit first: {{count}} uncommitted change.",
+      "dirty_other": "Commit first: {{count}} uncommitted changes.",
+      "nothing": "Nothing to merge: {{base}} already has everything."
+    },
+    "alreadySent": "Instruction already sent: the agent is working on it.",
+    "failed": "The merge instruction could not be sent ({{error}})."
   }
 }

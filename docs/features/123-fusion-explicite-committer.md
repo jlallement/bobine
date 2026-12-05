@@ -1,6 +1,6 @@
 # 123 — Fusion refusée expliquée, « Committer » hors worktree
 
-- **Statut** : fait (scène 3.3 des PV à rejouer avec un vrai agent)
+- **Statut** : fait (scène 3.3 des PV à rejouer avec un vrai agent) — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 110 (cycle complet d'un worktree, ADR-0022), 120 (fusionner toutes les filles),
   097 (conversations filles), 021 (onglet Modifications), 080 (journal)
 - **Agents** : les deux. Tout passe par `git` en ligne de commande dans le main process ; aucun

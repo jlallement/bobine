@@ -1,25 +1,23 @@
 /**
  * Les worktrees des conversations, côté gestionnaire (fiche 316), sortis de `manager.ts` (1 050
- * lignes au plus, revue B, P4-2) : la cible du cycle (`worktreeOf`), le départ du worktree
- * (`leaveWorktree`), ce que sa suppression perdrait, la liste des worktrees tenus (historique et corbeille) que
- * `Worktrees` relit avant toute suppression, et la suppression du worktree d'une conversation
- * supprimée — agent vraiment arrêté, ce que la boîte a montré (empreinte), jamais en silence.
+ * lignes au plus, revue B, P4-2) : la cible du cycle (`worktreeOf`), ce que sa suppression
+ * perdrait, la liste des worktrees tenus (historique et corbeille) que `Worktrees` relit avant toute
+ * suppression, et la suppression du worktree d'une conversation supprimée — agent vraiment arrêté,
+ * ce que la boîte a montré (empreinte), par les seuls refus de git (fiche 329), jamais en silence.
  */
-import type { AgentEvent, DeleteOptions, WorktreeStatusView } from '@shared/agent'
+import type { DeleteOptions, WorktreeStatusView } from '@shared/agent'
 import type { Message } from '@shared/i18n/message'
 import { messageOf } from '@shared/errors'
 import { t } from 'i18next'
 import type { CycleTarget } from '../changes/worktree-cycle'
-import { mainFolder } from '../changes/worktree-folders'
-import type { HeldWorktree, WorktreeInfo, Worktrees } from '../changes/worktrees'
+import type { HeldWorktree, Worktrees } from '../changes/worktrees'
 import { log } from '../log'
 import type { Conversation } from './conversation'
-import { archiveTargets } from './family'
 import { sharesWorktree, sharingWith } from './helpers'
 
 /**
  * Conversation en worktree (fiche 110) : dossier et worktree ; `null` sinon. Fiche 316 : un
- * worktree partagé (« Repartir ») garde son cycle (commit, fusion, PR), avec `sharedWith`.
+ * worktree partagé (« Repartir ») garde son cycle (commit), avec `sharedWith`.
  */
 export function worktreeTarget(
   conversation: Conversation,
@@ -35,47 +33,6 @@ export function worktreeTarget(
     worktree,
     ...(other ? { sharedWith: other.title, sharedWithId: other.id } : {})
   }
-}
-
-/** Archivage permis pour quitter le worktree ? Levé sinon (un membre de la famille répond). */
-export function canLeaveWorktreeOf(conversation: Conversation, all: Iterable<Conversation>): void {
-  if (!conversation.record.worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
-  if (!conversation.record.archived) archiveTargets(all, conversation.record.id, true)
-}
-
-/**
- * Nettoyage après fusion (fiche 110) : la conversation est archivée (`archive`) et repart dans le
- * dossier principal ; l'appelant supprime le worktree et la branche une fois l'agent arrêté. Fiche
- * 316 : un worktree partagé (« Repartir ») : cette conversation le quitte ; l'appelant ne le
- * supprime pas (le garde-fou des suppressions le refuserait : il sert encore à l'autre).
- */
-export function leaveWorktreeOf(
-  conversation: Conversation,
-  all: Iterable<Conversation>,
-  archive: () => void,
-  notArchived: (reason: string) => void = () => {}
-): WorktreeInfo {
-  const { id, worktree, workspace } = conversation.record
-  if (!worktree) throw new Error(t('worktreeCycle.error.noWorktree'))
-  // Revue B v4 N4 : appelé après une suppression réussie, la sortie ne peut plus échouer. Un membre
-  // de la famille qui a commencé un tour entre-temps (vérifié avant par `canLeaveWorktreeOf`)
-  // reporte seulement l'archivage, et c'est dit.
-  let archivable = !conversation.record.archived
-  if (archivable) {
-    try {
-      archiveTargets(all, id, true)
-    } catch (error) {
-      archivable = false
-      notArchived(messageOf(error))
-    }
-  }
-  // Ressortie d'abord, archivée ensuite : la nouvelle conversation affichée à sa place part du
-  // dépôt principal, pas du worktree qui va être supprimé (0.9.1, D21 ; fiche 316 : même pour une
-  // fille de fille, jamais le worktree de sa mère).
-  conversation.record.workspace = mainFolder(worktree, workspace)
-  delete conversation.record.worktree
-  if (archivable) archive()
-  return worktree
 }
 
 /** Ce qui serait perdu en supprimant le worktree d'une conversation ; `null` sans worktree. */
@@ -130,7 +87,7 @@ export async function removeDeletedWorktree(
   }
   const seen = context.options.worktreeSeen
   try {
-    await context.worktrees.remove(worktree, {
+    const removed = await context.worktrees.remove(worktree, {
       ...(seen ? { seen } : {}),
       by: conversation.record.id,
       // Fiche 316 : relu dans la file du dépôt, juste avant de supprimer — une autre conversation
@@ -146,6 +103,13 @@ export async function removeDeletedWorktree(
         if (title) throw new Error(t('worktreeCycle.error.turnRunning', { title }))
       }
     })
+    // Revue M2 : la branche que git dit non fusionnée reste, et c'est dit.
+    if (removed.branchKept) {
+      return {
+        key: 'conversations.notice.branchKept',
+        params: { title: conversation.record.title, branch: removed.branchKept }
+      }
+    }
     return undefined
   } catch (error) {
     log.warn('Worktree non supprimé :', error)
@@ -167,10 +131,4 @@ export function sharedTitle(
     if (c !== conversation && !c.draft && c.record.worktree?.path === path) return c.record.title
   }
   return undefined
-}
-
-/** Avis de la conversation sortie de son worktree sans être archivée (revue B v4 N4). */
-export function notArchived(reason: string): AgentEvent {
-  const message: Message = { key: 'conversations.notice.leftNotArchived', params: { reason } }
-  return { type: 'notice', level: 'warning', message }
 }

@@ -1,6 +1,6 @@
 # 312 — Vue Modifications : le pupitre, le message de commit, « Pousser » et « Publier »
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — en grande partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 110, 123, 244, 246, 287, 300
 - **Agents** : aucun. Tout passe par git ; seule la vérification du message rédigé par l'agent
   (fiche 246) vaut pour les deux agents (ADR-0011).

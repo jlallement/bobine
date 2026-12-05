@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, check, withApp } from '../lib.mjs'
@@ -19,10 +19,8 @@ const maybeL = (key, params) => {
 /**
  * Irritants git de la recette 1.4 (fiche 325), sur un vrai dépôt jetable et l'agent factice :
  * pastilles du mode et du modèle grisées pendant un tour (6), message de commit rédigé par l'agent
- * et frappe de l'utilisateur (3), bandeau du dossier d'origine relu (2), refus de fusion qui ne dit
- * « pourrait les écraser » que des fichiers qui bloquent (1), renommage avec son ancien nom (4),
- * fichier en conflit jamais « apparu depuis » (5). Rien n'est écrasé ni poussé : le distant n'existe
- * pas, la fusion s'arrête sur son conflit puis est abandonnée.
+ * et frappe de l'utilisateur (3), bandeau du dossier d'origine relu (2). Les refus de fusion (1, 4)
+ * et le conflit (5) sont partis avec la fusion (fiche 329) : Bobine ne fusionne plus.
  */
 export async function gitIrritantsSuite(scheme) {
   console.log(`\n— Irritants git de la 1.4 (${scheme})`)
@@ -62,48 +60,6 @@ export async function gitIrritantsSuite(scheme) {
               ...(type === 'keyDown' && process.platform === 'darwin' ? { commands } : {})
             })
           }
-        }
-        /**
-         * Le refus (et « Committer d'abord ») sous les yeux : un changement de taille peut fermer le
-         * panneau ou relire la barre du worktree, qui oublie alors le refus.
-         */
-        const showRefusal = async (commit) => {
-          if (!(await ui.ev(`!!${ui.$('worktree-bar')}`))) {
-            if (!(await ui.ev(`!!${ui.$('changes-tab')}`))) await ui.click(ui.$('changes-toggle'))
-            await ui.waitFor(`!!${ui.$('changes-view-git')}`, 10000)
-            await ui.click(ui.$('changes-view-git'))
-            await ui.waitFor(`!!${ui.$('worktree-bar')}`, 10000)
-          }
-          if (!(await ui.ev(`!!${ui.$('main-dirty')}`))) {
-            await ui.waitFor(`!${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`, 10000)
-            await ui.click(ui.$('worktree-merge'))
-            await ui.waitFor(`!!${ui.$('main-dirty')}`, 10000)
-          }
-          if (commit && !(await ui.ev(`!!${ui.$('main-dirty-commit-message')}`))) {
-            await ui.click(ui.$('main-dirty-commit'))
-            await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`, 10000)
-          }
-          await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
-        }
-        /** Largeurs (I2) : fenêtre à 640, 760 et 820 px, puis panneau à 340 px. */
-        const widths = async (name, commit = false) => {
-          for (const width of [640, 760, 820]) {
-            await ui.viewport(width)
-            await showRefusal(commit)
-            await ui.shot(`${name}-${width}`)
-          }
-          await ui.viewport()
-          await ui.click(ui.$('sidebar-hide'))
-          await showRefusal(commit)
-          const handle = await ui.ev(
-            `(() => { const b = document.querySelector('.side-panel-resize').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 200 } })()`
-          )
-          await ui.drag(handle, { x: (await ui.ev('innerWidth')) - 340, y: handle.y })
-          await showRefusal(commit)
-          await ui.shot(`${name}-p340`)
-          await ui.click(`document.querySelector('[aria-label="${L('app.showSidebar')}"]')`)
-          await ui.waitFor(`!!${ui.$('sidebar-hide')}`)
-          await showRefusal(commit)
         }
         await ui.ev(
           `window.api.settings.setPreferences({ childProposals: 'never', memoryEnabled: false }).then(() => true)`
@@ -244,23 +200,7 @@ export async function gitIrritantsSuite(scheme) {
           'le commit porte le message tapé, et lui seul'
         )
 
-        // Dans le dossier principal : README.md change (conflit), un renommage indexé, un non suivi
-        // que la fusion écrit (src/app.js) et un qu'elle ne touche pas (carnet.json).
-        writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 3\n\n## Utilisation\n')
-        git('commit', '-q', '-m', 'v3', '--', 'README.md')
-        // Recette r3 : un fichier que la vue n'a jamais listé (commité dans la branche hors de l'app),
-        // ajouté aussi dans main : en conflit après la fusion, il ne doit pas être « apparu depuis ».
-        const tree = git('worktree', 'list', '--porcelain')
-          .split('\n')
-          .filter((l) => l.startsWith('worktree '))
-          .map((l) => l.slice('worktree '.length))
-          .find((p) => p !== workspace)
-        writeFileSync(join(tree, 'LISEZMOI.md'), 'branche\n')
-        execFileSync('git', ['add', 'LISEZMOI.md'], { cwd: tree })
-        execFileSync('git', ['commit', '-q', '-m', 'lisezmoi'], { cwd: tree })
-        writeFileSync(join(workspace, 'LISEZMOI.md'), 'main\n')
-        git('add', 'LISEZMOI.md')
-        git('commit', '-q', '-m', 'lisezmoi main', '--', 'LISEZMOI.md')
+        // Dans le dossier principal : un renommage indexé et deux non suivis, avec notes.txt : 4.
         git('mv', 'docs/feuille-de-route.md', 'docs/plan.md')
         mkdirSync(join(workspace, 'src'), { recursive: true })
         writeFileSync(join(workspace, 'src', 'app.js'), '// le mien\n')
@@ -270,13 +210,12 @@ export async function gitIrritantsSuite(scheme) {
           `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         )
 
-        // 2. Le bandeau compte le dossier d'origine tel qu'il est : 4, comme le refus.
-        await ui.waitFor(`!${ui.$('worktree-merge')}.hasAttribute('aria-disabled')`)
+        // 2. Le bandeau compte le dossier d'origine tel qu'il est : 4.
         const banner = L('worktreeCycle.start.dirty', { count: 4 })
         const shown = await ui
           .waitFor(
             `${ui.$('worktree-dirty-at-start')}?.innerText === ${JSON.stringify(banner)}`,
-            5000
+            10000
           )
           .then(
             () => true,
@@ -293,97 +232,20 @@ export async function gitIrritantsSuite(scheme) {
           'la carte de départ du fil ne donne plus de compte du dossier d’origine'
         )
 
-        // 1 et 4. Le refus : trois fichiers bloquent, carnet.json reste en place ; le renommage
-        // garde son ancien nom.
-        await ui.click(ui.$('worktree-merge'))
-        await ui.waitFor(`!!${ui.$('main-dirty')}`)
-        await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
-        await ui.shot('325-fusion-refusee')
-        const card = await ui.ev(`({
-          title: ${ui.$('main-dirty-title')}.innerText,
-          files: [...document.querySelectorAll('[data-testid=main-dirty-file]')].map((f) => f.innerText.replace(/\\s+/g, ' ')),
-          why: ${ui.$('main-dirty-why')}.innerText,
-          lists: ${ui.$('main-dirty')}.querySelectorAll('ul').length,
-          renameFull: (() => { const li = document.querySelector('[data-testid=main-dirty-file].rename'); return li ? li.querySelector('.main-dirty-from').dataset.full + ' → ' + li.querySelector('.main-dirty-to').innerText : '' })(),
-          renameLines: (() => { const items = [...document.querySelectorAll('[data-testid=main-dirty-file]')]; const li = items.find((x) => x.classList.contains('rename')); const other = items.find((x) => !x.classList.contains('rename')); return li && other ? Math.round(li.getBoundingClientRect().height / other.getBoundingClientRect().height) : 0 })()
-        })`)
-        const kept = maybeL('worktreeCycle.mainDirty.untouched', { count: 1, files: 'carnet.json' })
-        check(
-          card.title === L('worktreeCycle.mainDirty.title', { count: 4 }) &&
-            card.why ===
-              `${L('worktreeCycle.mainDirty.why', { count: 3, base: 'main' })} ${kept}` &&
-            card.files.length === 3 &&
-            !card.files.includes('carnet.json') &&
-            card.lists === 1,
-          `refus : « pourrait les écraser » pour les 3 qui bloquent, carnet.json dans la phrase, une seule liste (${JSON.stringify(card)})`
-        )
-        check(
-          card.renameFull === 'docs/feuille-de-route.md → docs/plan.md' && card.renameLines === 1,
-          `refus : le renommage avec son ancien nom, sur une ligne (${JSON.stringify(card)})`
-        )
-        // Revue B (m8, I7) : aller-retour Conversation → Git, le même compte au bandeau et au refus.
+        // Revue B (m8, I7) : aller-retour Conversation → Git, le même compte au bandeau.
         await ui.click(ui.$('changes-view-conversation'))
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`!!${ui.$('worktree-dirty-at-start')}`, 10000)
         const back = await ui.ev(`${ui.$('worktree-dirty-at-start')}.innerText`)
         await ui.shot('325-aller-retour')
         check(back === banner, `aller-retour : le bandeau dit toujours 4 (« ${back} »)`)
-        await ui.click(ui.$('worktree-merge'))
-        await ui.waitFor(`!!${ui.$('main-dirty')}`)
-        await widths('325-fusion-refusee')
-        // Le refus est relu au changement de taille du panneau : rouvert pour la suite.
-        if (!(await ui.ev(`!!${ui.$('main-dirty')}`))) await ui.click(ui.$('worktree-merge'))
-        await ui.waitFor(`!!${ui.$('main-dirty-commit')}`)
-        await ui.click(ui.$('main-dirty-commit'))
-        await ui.waitFor(`!!${ui.$('main-dirty-commit-message')}`)
-        await ui.ev(`${ui.$('main-dirty')}.scrollIntoView({ block: 'center' }), true`)
-        await ui.shot('325-committer-d-abord-renommage')
-        const renamed = await ui.ev(
-          `document.querySelector('[data-testid=main-dirty-commit-file][data-path="docs/plan.md"]')?.innerText ?? ''`
-        )
-        check(
-          renamed.includes('feuille-de-route.md'),
-          `« Committer d’abord » : docs/plan.md montre son ancien nom (« ${renamed} »)`
-        )
-        await widths('325-committer-d-abord-renommage', true)
-        if (await ui.ev(`!!${ui.$('main-dirty-commit-cancel')}`)) {
-          await ui.click(ui.$('main-dirty-commit-cancel'))
-          await ui.waitFor(`!${ui.$('main-dirty-commit-message')}`)
-        }
         check(
           git('status', '--porcelain=v1', '-uall') === before,
-          'refus et « Committer d’abord » annulé : le dossier principal n’a pas bougé'
+          'le dossier principal n’a pas bougé'
         )
-
-        if (!(await ui.ev(`!!${ui.$('main-dirty-stash')}`))) await ui.click(ui.$('worktree-merge'))
-        await ui.waitFor(`!!${ui.$('main-dirty-stash')}`)
-        // 5. « Mettre de côté » : la fusion s'arrête sur README.md et LISEZMOI.md dans le worktree ; le fichier en
-        // conflit n'est pas « apparu depuis ».
-        await ui.click(ui.$('main-dirty-stash'))
-        await ui.waitFor(`!!${ui.$('worktree-conflicts')}`, 30000)
-        await ui.waitFor(`${files}.some((f) => f.dataset.path === 'LISEZMOI.md')`, 20000)
-        await ui.shot('325-conflit')
-        const marks = await ui.ev(`({
-          appeared: document.querySelectorAll('[data-testid=git-appeared]').length,
-          conflict: document.querySelectorAll('[data-testid=git-conflict-lock]').length,
-          note: document.body.innerText.includes(${JSON.stringify(L('changes.git.appearedNote', { count: 1 }))})
-        })`)
-        check(
-          marks.conflict === 2 && marks.appeared === 0 && !marks.note,
-          `fichier en conflit : jamais « apparu depuis » (${JSON.stringify(marks)})`
-        )
-        check(
-          git('status', '--porcelain=v1', '-uall') === before &&
-            readFileSync(join(workspace, 'carnet.json'), 'utf8') === '[]\n' &&
-            readFileSync(join(workspace, 'src', 'app.js'), 'utf8') === '// le mien\n' &&
-            git('stash', 'list') === '',
-          'conflit : le dossier principal revenu tel quel, renommage indexé compris ; pile vide'
-        )
-        await ui.click(ui.$('worktree-merge-abort'))
-        await ui.waitFor(`!${ui.$('worktree-conflicts')}`, 20000)
       },
       undefined,
-      'conflits',
+      'modifications',
       { BOBINE_WORKSPACE: workspace, MOCK_AGENT_TURN_LOCK: turnLock }
     )
   } finally {

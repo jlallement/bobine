@@ -1,6 +1,6 @@
 # ADR-0036 — La mère pilote ses filles en tech lead ; l'utilisateur fusionne
 
-- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 160)
+- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 160) — décision 4 (`recommend_merge`, bouton Fusionner) remplacée par ADR-0085
 - **Date** : 2026-10-28
 
 ## Contexte

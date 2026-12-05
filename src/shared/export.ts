@@ -3,6 +3,7 @@
  * JSON complet (le fil tel que l'app le garde, pour le réimporter ou l'exploiter). Pur, sans
  * Electron : testable.
  */
+import { legacyMergedCount } from './legacy-merge'
 import { t } from 'i18next'
 import type { ConversationSummary } from './agent'
 import { usageSummary } from './app-commands'
@@ -235,10 +236,9 @@ function itemLines(
     case 'worktree-setup':
       return worktreeSetupLines(item)
     case 'children-merge': {
-      // Fusion enchaînée des filles (fiche 120) : une ligne, une fois finie.
-      const merged = item.rows.filter((r) => r.state === 'merged' || r.state === 'up-to-date')
-      if (item.status === 'running' || item.status === 'stopping') return []
-      return [`> ${t('export.childrenMerge', { base: item.base, count: merged.length })}`]
+      // Ancienne fusion des filles (fiche 120, retirée par la 329) : une ligne.
+      const count = legacyMergedCount(item)
+      return [`> ${t('export.childrenMerge', { base: item.base ?? '', count })}`]
     }
     case 'compaction':
       return item.summary ? [`> **${t('export.summary')}**`, ...quoted(item.summary)] : []

@@ -1,10 +1,10 @@
-# Delegated tasks and merging
+# Delegated tasks
 
 A **task** is a request handed to a role from the Team, or to another agent, which does it on its
 own, in its own conversation, then sends back a **response**. You start one with `@role` in the
 message box, from the **…** menu (“Run in parallel…”), or the agent proposes it when your request
 contains several independent pieces of work. A task that writes code works in its own
-[worktree](worktrees.md), on a new branch; when it is ready, you merge it from its card.
+[worktree](worktrees.md), on a new branch; when it is ready, its card asks the agent to merge it.
 
 A task has its own real conversation: you can open it, write to it, stop it. It is not a subagent
 (the ones the agent starts itself stay in the stream of its tools).
@@ -16,7 +16,7 @@ Here you can:
 - [start a task](#lancer);
 - [answer the tasks the agent proposes](#taches-proposees);
 - [follow the tasks](#suivre);
-- [merge their changes](#fusionner);
+- [have their changes merged](#fusionner);
 - [set what the agent proposes](#reglages).
 
 <a id="lancer"></a>
@@ -99,7 +99,7 @@ source conversation. These messages go through the queue and say where they come
 conversation.
 
 **The Tasks view.** In the **Changes** tab, the **Tasks** view lists the tasks’ worktrees: state,
-branch, changed files, the agent’s recommendation. For each one:
+branch, changed files. For each one:
 <!-- si: finder -->
 show it in Finder,
 <!-- si: !finder !explorer
@@ -113,49 +113,26 @@ open it in your editor, [get a review](faire-relire.md) or **Open** its conversa
 **With IBM Bob in Agent mode**, each write or command of a task asks for your approval in its
 conversation: it stays on “Waiting for approval” until you answer.
 
-<a id="avis-de-la-mere"></a>
-
-## The agent’s recommendation
-
-The agent reads the responses, checks the work, sends its fixes back, then says whether the branch
-is ready. On the task’s row:
-
-- **Recommended**: ready to merge;
-- **Not recommended yet**;
-- **To review**: the task worked again since this recommendation.
-
-Hover to see the reason. You always do the merging.
-
 <a id="fusionner"></a>
 
-## Merge the changes
+## Have the changes merged
 
-A task that writes is merged **from its card**: **Merge into main** (the button names your branch if
-it isn’t main), after **View changes** and, if you like, **Get a review** (see [Request
-review](faire-relire.md)). A group card offers **Merge the N ready into main**; with a
-recommendation from the agent, **Merge the N recommended tasks into main**, and **Include the M
-others…** for the others, after confirmation.
+Bobine merges nothing itself. The card of a task that writes offers **View changes**, **Get a
+review** (see [Request review](faire-relire.md)) and **Ask the agent to merge**; a group card
+offers **View changes** and **Ask the agent to merge** for the ready tasks.
 
-**Then clean up (archive, delete the branches)**: a checkbox, before the button. It archives the
-conversation of each merged task and deletes its worktree and branch.
+**Ask the agent to merge** sends instructions to the agent of the source conversation: merge each
+task’s branch into the base branch, resolve the conflicts, then say what it did. The button
+becomes “Instructions sent to the agent”; you follow the merge in the thread, like any response
+from the agent. If the instructions can’t go (uncommitted changes in a task, an agent still
+working…), nothing is sent and the reason is shown. See
+[Merge, push, open a PR](worktrees.md#fusionner).
 
-The branches go in one after the other, in the order they were started, with each row’s state
-live. **Stop** stops after the current merge.
+Bobine pushes nothing and opens no PR: ask the agent, or use the terminal (**Open the terminal**, in
+the [task’s Git view](worktrees.md#vue-git)).
 
-**A conflict.** The task concerned resolves it itself, on its branch, then the merge stops:
-nothing of its resolution goes into `main` without you. Its row says **conflict resolved · to
-review**; **Show the resolution** opens its changes (Conversation tab), **Get a review** hands it to the Code
-reviewer. When you are happy with it, the card’s usual button merges it (with the tasks still
-waiting). If conflicts remain: **Retry**, **Abort** or **Show the conflict** (its Git view).
-
-**The main folder has uncommitted changes**: the merge doesn’t start. As with a worktree:
-**Commit first** or **Set aside**. See [Merge into `main`](worktrees.md#fusionner).
-
-While a turn is in progress in the main folder (an agent responding or waiting for your
-approval), or one of the tasks to merge is still responding, **Commit, then merge** is refused
-before anything is committed, with the reason: try again once the turn has ended.
-
-Nothing is pushed, and no PR is opened: for a PR, use the [task’s Git view](worktrees.md#pr).
+Once the task is merged, delete its conversation along with its worktree if you no longer need it:
+see [Delete a conversation along with its worktree](worktrees.md#supprimer).
 
 **Archive or delete their source conversation**: its tasks become ordinary conversations.
 Unarchived, it gets them back.

@@ -42,7 +42,6 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       <CommitForm
         conversationId="c1"
         files={files}
-        place="conversation"
         busy={false}
         testid="t"
         onCommit={onCommit}
@@ -56,7 +55,7 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
 
   it('rédaction en cours : « Rédaction par OpenCode… » ; la proposition de Bobine tout de suite, modifiable, « Committer » actif ; « Arrêter »', () => {
     const { draft, stop, field, confirm } = setup()
-    expect(draft).toHaveBeenCalledWith('c1', { files: FILES, place: 'conversation' })
+    expect(draft).toHaveBeenCalledWith('c1', { files: FILES })
     expect(plain(screen.getByTestId('t-draft').textContent)).toMatch(
       /^Rédaction par OpenCode… < 1 sArrêter$/
     )
@@ -105,7 +104,6 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       <CommitForm
         conversationId="c1"
         files={FILES.slice(0, 1)}
-        place="conversation"
         busy={false}
         testid="t"
         onCommit={vi.fn()}
@@ -121,8 +119,7 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     fireEvent.click(screen.getByTestId('t-draft-again'))
     expect(draft).toHaveBeenCalledTimes(2)
     expect(draft).toHaveBeenLastCalledWith('c1', {
-      files: FILES.slice(0, 1),
-      place: 'conversation'
+      files: FILES.slice(0, 1)
     })
     await act(async () =>
       answers[1]?.resolve({
@@ -298,7 +295,6 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       <CommitForm
         conversationId="c1"
         files={FILES.slice(0, 1)}
-        place="conversation"
         busy={false}
         testid="t"
         onCommit={vi.fn()}
@@ -324,7 +320,6 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       <CommitForm
         conversationId="c1"
         files={FILES}
-        place="conversation"
         busy={false}
         testid="t"
         startDelayMs={30}

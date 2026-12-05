@@ -17,18 +17,28 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   démarré, démarrez-en un autre ou arrêtez-le. L’agent est prévenu si vous changez d’appareil ou
   l’arrêtez.
 
+### Amélioré
+
+- **Git plus simple** : Bobine montre les modifications, committe, et crée le worktree d’une tâche
+  fille. Pour le reste, elle laisse faire l’agent, le terminal ou l’éditeur. Partent : Fusionner
+  le worktree et Fusionner les travaux (remplacés par « Demander à l’agent de fusionner »),
+  Abandonner la fusion, Garder la version de…, Continuer, Défaire le dernier commit, Pousser,
+  Publier la branche, Mettre de côté, Committer d’abord, Ouvrir une PR ou une MR, le suivi des PR
+  et de la CI, la recommandation de la mère, Nettoyer un worktree. Supprimer une conversation avec
+  son worktree passe par git seul : un worktree modifié ou verrouillé reste, et une branche que git
+  dit non fusionnée est gardée avec ses commits. Les worktrees sans conversation restent listés dans
+  Réglages › Données, avec « Ouvrir le terminal ». Bobine ne supprime ni ne force jamais rien sur
+  un dépôt distant.
+
 ### Corrections
 
-- **Fusion refusée** : « pourrait les écraser » ne vise plus que les fichiers qui bloquent la
-  fusion ; les non suivis qu’elle ne touche pas sont dits à part (« Restent en place, hors de la
-  fusion : … »). Un fichier renommé montre son ancien nom, là et dans « Committer d’abord ».
 - Dans un worktree, « N modifications non commitées du dossier d’origine » suit ce dossier tel qu’il
-  est, avec le même nombre que le refus de fusion.
+  est.
 - **Message de commit** : la proposition de Bobine ou de l’agent arrive sélectionnée ; ce que vous
   tapez la remplace au lieu de s’y coller, et ⌘Z la rend. « Rédigé par… » ne s’affiche plus sous un
   message que vous avez remplacé.
 - Un fichier en conflit après une fusion n’est plus marqué « apparu depuis », ni dit « sans
-  modification » ; « Abandonner » est un bouton comme « Réessayer ».
+  modification ».
 - Pendant une réponse, les pastilles du mode, du modèle et de l’agent disent pourquoi elles sont
   grisées.
 - **Navigateur intégré sous Linux** : après le choix d’un appareil de même proportion dans la barre « Appareil », la page n’est plus dessinée réduite avec une bande blanche à droite et en bas.

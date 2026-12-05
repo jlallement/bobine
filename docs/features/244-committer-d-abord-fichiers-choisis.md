@@ -1,6 +1,6 @@
 # 244 — « Committer d'abord » : voir et choisir chaque fichier
 
-- **Statut** : fait — maquettes validées (2026-11-18) ; non poussé, en attente de relecture
+- **Statut** : fait — maquettes validées (2026-11-18) ; non poussé, en attente de relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 123 (fusion refusée, « Committer d'abord »), 240 (filles en worktree, même
   carte avant le lancement), 110 (cycle des worktrees : la vue Git et ses cases à cocher)
 - **Agents** : les deux (comportement de Bobine, `git` dans le main process, aucun code propre à un

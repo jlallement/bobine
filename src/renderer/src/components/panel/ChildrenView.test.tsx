@@ -2,10 +2,8 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
-import type { ChildrenMergePlan } from '@shared/children-merge'
 import { childRows, childrenOf } from '@shared/children-rows'
 import type { TranscriptItem } from '@shared/transcript'
-import type { ChildrenMergeActions } from '../thread/SubtasksMerge'
 import { ChangesTab } from './ChangesTab'
 
 const summary = (
@@ -99,7 +97,6 @@ describe('vue « Filles » de l’onglet Modifications (fiche 161)', () => {
     expect(childrenOf(null, all)).toEqual([])
     const rows = childRows(childrenOf('m', all), {}, MOTHER)
     expect(rows.map((r) => r.child.id)).toEqual(['b', 'a'])
-    expect(rows[0]?.verdict).toMatchObject({ ready: true, stale: false })
     expect(rows[1]?.report).toBeUndefined()
   })
 
@@ -109,7 +106,7 @@ describe('vue « Filles » de l’onglet Modifications (fiche 161)', () => {
     expect(screen.queryByTestId('changes-view-children')).toBeNull()
   })
 
-  it('une ligne par fille : branche, compte rendu, recommandation, actions', async () => {
+  it('une ligne par fille : branche, compte rendu, actions', async () => {
     const onOpen = vi.fn()
     render(tab([summary('a', 'busy'), summary('b', 'ready')], onOpen))
     // « Filles » avant « Git », qui n'apparaît qu'une fois le dépôt lu : rien ne se décale.
@@ -132,178 +129,14 @@ describe('vue « Filles » de l’onglet Modifications (fiche 161)', () => {
     ])
     expect(rows[0]?.textContent).toContain('bobine/b')
     expect(rows[0]?.textContent).toContain('3 fichiers +62 −4')
-    expect(
-      rows[0]?.querySelector('[data-testid=subtask-recommendation]')?.getAttribute('data-state')
-    ).toBe('ready')
+    // Fiche 329 : plus de pastille de recommandation sur la ligne.
+    expect(rows[0]?.querySelector('[data-testid=subtask-recommendation]')).toBeNull()
     fireEvent.click(screen.getAllByTestId('child-worktree-reveal')[1] ?? document.body)
     expect(reveal).toHaveBeenCalledWith('a', '.', { reveal: true })
     fireEvent.click(screen.getAllByTestId('child-worktree-open')[0] ?? document.body)
     expect(onOpen).toHaveBeenCalledWith('b')
     // Aucun éditeur installé (préparation des tests) : pas de bouton.
     expect(screen.queryByTestId('child-worktree-editor')).toBeNull()
-  })
-
-  it('fusionnée : « Fusionnée » comme la carte « Sous-tâches », la recommandation s’efface (fiche 258, D11)', async () => {
-    // Ce que le main lit des branches : tout le travail de `b` est dans `main`.
-    const plan: ChildrenMergePlan = {
-      base: 'main',
-      children: [
-        {
-          id: 'b',
-          title: 'Fille b',
-          branch: 'bobine/b',
-          base: 'main',
-          state: 'merged',
-          files: [],
-          dirty: 0
-        },
-        {
-          id: 'a',
-          title: 'Fille a',
-          branch: 'bobine/a',
-          base: 'main',
-          state: 'ready',
-          files: ['x.ts'],
-          dirty: 0
-        }
-      ],
-      overlaps: [],
-      running: false
-    }
-    const actions = {
-      plan: vi.fn(async () => plan),
-      start: vi.fn(),
-      stop: vi.fn(),
-      abort: vi.fn(),
-      openGit: vi.fn()
-    } satisfies ChildrenMergeActions
-    const items: TranscriptItem[] = [
-      ...MOTHER,
-      // La mère avait recommandé `a` aussi ; elle est encore à fusionner.
-      {
-        kind: 'child-recommendation',
-        id: 6,
-        childId: 'a',
-        title: 'Fille a',
-        ready: true,
-        note: 'OK',
-        at: 4
-      },
-      {
-        kind: 'children-merge',
-        id: 7,
-        runId: 'run',
-        base: 'main',
-        cleanup: false,
-        status: 'done',
-        startedAt: 5,
-        endedAt: 6,
-        rows: [{ childId: 'b', title: 'Fille b', branch: 'bobine/b', state: 'merged' }]
-      }
-    ]
-    const children = [summary('a', 'ready'), summary('b', 'ready')]
-    render(
-      <Tooltip.Provider>
-        <ChangesTab
-          conversationId="m"
-          workspace="/depot"
-          items={items}
-          childWorktrees={{
-            rows: childRows(children, {}, items),
-            merge: { motherId: 'm', items, actions },
-            onOpen: vi.fn()
-          }}
-        />
-      </Tooltip.Provider>
-    )
-    fireEvent.click(screen.getByTestId('changes-view-children'))
-    const row = (id: string) =>
-      screen.getAllByTestId('child-worktree').find((r) => r.dataset.id === id)
-    await waitFor(() =>
-      expect(
-        row('b')?.querySelector('[data-testid=subtask-merge-state]')?.getAttribute('data-state')
-      ).toBe('merged')
-    )
-    expect(actions.plan).toHaveBeenCalledWith('m')
-    expect(row('b')?.textContent).toContain('fusionné')
-    expect(row('b')?.querySelector('[data-testid=subtask-recommendation]')).toBeNull()
-    // `a` n'est pas fusionnée : sa recommandation reste.
-    expect(row('a')?.querySelector('[data-testid=subtask-merge-state]')).toBeNull()
-    expect(
-      row('a')?.querySelector('[data-testid=subtask-recommendation]')?.getAttribute('data-state')
-    ).toBe('ready')
-  })
-
-  it('deux cartes, deux fusions : chaque ligne lit la dernière qui la touche (fiche 264)', async () => {
-    // `b` fusionnée et nettoyée depuis sa carte (plus lue par le main) ; `a` ensuite, depuis une autre.
-    const plan: ChildrenMergePlan = {
-      base: 'main',
-      children: [
-        {
-          id: 'a',
-          title: 'Fille a',
-          branch: 'bobine/a',
-          base: 'main',
-          state: 'merged',
-          files: [],
-          dirty: 0
-        }
-      ],
-      overlaps: [],
-      running: false
-    }
-    const actions = {
-      plan: vi.fn(async () => plan),
-      start: vi.fn(),
-      stop: vi.fn(),
-      abort: vi.fn(),
-      openGit: vi.fn()
-    } satisfies ChildrenMergeActions
-    const merge = (id: number, childId: string, cleaned: boolean): TranscriptItem => ({
-      kind: 'children-merge',
-      id,
-      runId: `run-${childId}`,
-      base: 'main',
-      cleanup: cleaned,
-      status: 'done',
-      startedAt: id,
-      endedAt: id,
-      rows: [
-        {
-          childId,
-          title: `Fille ${childId}`,
-          branch: `bobine/${childId}`,
-          state: 'merged',
-          ...(cleaned ? { cleaned } : {})
-        }
-      ]
-    })
-    const items: TranscriptItem[] = [...MOTHER, merge(7, 'b', true), merge(8, 'a', false)]
-    const children = [summary('a', 'ready'), { ...summary('b', 'ready'), archived: true }]
-    render(
-      <Tooltip.Provider>
-        <ChangesTab
-          conversationId="m"
-          workspace="/depot"
-          items={items}
-          childWorktrees={{
-            rows: childRows(children, {}, items),
-            merge: { motherId: 'm', items, actions },
-            onOpen: vi.fn()
-          }}
-        />
-      </Tooltip.Provider>
-    )
-    fireEvent.click(screen.getByTestId('changes-view-children'))
-    const badge = (id: string) =>
-      screen
-        .getAllByTestId('child-worktree')
-        .find((r) => r.dataset.id === id)
-        ?.querySelector('[data-testid=subtask-merge-state]')
-    await waitFor(() => expect(badge('a')?.getAttribute('data-state')).toBe('merged'))
-    // Avant : seule la dernière fusion du fil comptait, `b` restait sans rien.
-    expect(badge('b')?.getAttribute('data-state')).toBe('merged')
-    expect(badge('b')?.textContent).toBe('fusionné · nettoyé')
   })
 
   it('fille arrêtée par ■ : « Arrêtée » dans la vue aussi (fiche 258, D4)', () => {

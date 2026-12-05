@@ -1,6 +1,6 @@
 # ADR-0081 — Pousser et publier depuis la vue Git, sobrement ; rien de coché d'office
 
-- **Statut** : accepté (décisions D1 à D10 et S2 de l'utilisateur, 2026-12-01)
+- **Statut** : accepté (décisions D1 à D10 et S2 de l'utilisateur, 2026-12-01) — remplacé par ADR-0085 (git light, fiche 329 : plus de « Pousser » ni de « Publier » ; D1 et D6 repris)
 - **Date** : 2026-12-01
 - **Fiches** : [312](../features/312-vue-modifications.md) ; complète
   [110](../features/110-cycle-worktrees.md), [123](../features/123-fusion-explicite-committer.md),

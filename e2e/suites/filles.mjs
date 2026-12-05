@@ -76,11 +76,6 @@ export async function fillesSuite(scheme) {
         const branch = await ui.ev(
           `${soloCard}.querySelector('[data-testid=work-changes] .work-changes-branch')?.innerText`
         )
-        // La branche lue (plan de fusion) : ce qu'elle apporte, ici ses modifications non commitées.
-        await ui.waitFor(
-          `${soloCard}.innerText.includes(${JSON.stringify(L('workCard.dirty', { count: 2 }))})`,
-          20000
-        )
         // Finie, compte rendu vu : la mère est affichée quand il y arrive, il est lu (fiche 258,
         // D35). Sous sa mère, état et origine dans l'infobulle (fiche 149). La fille à lire (mère
         // pas affichée) : suite `inbox`.
@@ -225,7 +220,7 @@ export async function fillesSuite(scheme) {
         await ui.click(ui.$('delete-children'))
         await ui.waitFor(`!${ui.$('delete-children')}.checked`)
         // Appels vers une conversation que le main n'a plus, quel que soit le canal (git:status,
-        // commands:project, children:mergePlan, conversation:appTools… : chasses rc.4).
+        // commands:project, conversation:appTools… : chasses rc.4).
         const unknownReads = () =>
           ui
             .output()

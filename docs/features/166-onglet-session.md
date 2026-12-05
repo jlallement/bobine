@@ -1,6 +1,6 @@
 # 166 — Onglet « Session » : la session courante en un coup d'œil
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 019 (consommation), 029 / 082 (panneau à onglets), 060 (sonde MCP), 109 (poids
   des outils de Bobine), 113 (coût en un seul endroit), 034 (terminal), 117 / 118 (filles),
   122 (sous-agents en arrière-plan), 165 (`/compact`)

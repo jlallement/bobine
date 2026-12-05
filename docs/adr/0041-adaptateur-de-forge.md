@@ -1,6 +1,6 @@
 # ADR-0041 — Un adaptateur de forge entre le cycle du worktree et `gh` / `glab`
 
-- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 189)
+- **Statut** : accepté (2026-11-19 : acceptée au vu de la livraison, fiche 189) — remplacé par ADR-0085 (git light, fiche 329 : plus de forge, ni gh ni glab)
 - **Date** : 2026-11-07
 
 ## Contexte

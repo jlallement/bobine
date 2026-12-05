@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   commitSubject,
   commitType,
-  conflictPrompt,
-  hasConflictMarkers,
   mergeBlocker,
-  prBlocker,
   filesSubject,
   honestSubject,
   proposeCommitMessage,
-  proposePr,
   type CommitFile
 } from './worktree-cycle'
 
@@ -91,70 +87,18 @@ describe('message de commit proposé', () => {
   })
 })
 
-describe('PR et conflits', () => {
-  it('PR : titre de la conversation, commits et fichiers', () => {
-    expect(proposePr(' Page de contact ', ['feat: page', 'fix: typo'], ['a.ts', 'b.ts'])).toEqual({
-      title: 'Page de contact',
-      body: '## Commits\n- feat: page\n- fix: typo\n\n## Files\n- a.ts\n- b.ts'
-    })
-    expect(proposePr('', [], [])).toEqual({ title: 'Changes from Bobine', body: '' })
-  })
-
-  it('consigne de résolution : fichiers listés, ne pas committer', () => {
-    const text = conflictPrompt('main', 'bobine/x', ['README.md', 'src/a.ts'])
-    expect(text).toContain('`main` into `bobine/x`')
-    expect(text).toContain('- README.md\n- src/a.ts')
-    expect(text).toContain('Do not commit')
-  })
-
-  it('marqueurs de conflit', () => {
-    expect(hasConflictMarkers('a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> main\n')).toBe(true)
-    expect(hasConflictMarkers('<<<<<<<\n')).toBe(true)
-    expect(hasConflictMarkers('résolu\n')).toBe(false)
-    // Une ligne de séparation Markdown de sept « = » n'en est pas un marqueur ; git non plus.
-    expect(hasConflictMarkers('titre\n=======\n')).toBe(true)
-  })
-})
-
 describe('ce qui bloque les boutons', () => {
-  it('PR : gh, connexion, dépôt distant, rien à pousser', () => {
-    expect(prBlocker({ pr: { ok: false, reason: 'no-gh' }, ahead: 1 })).toBe('noGh')
-    expect(prBlocker({ pr: { ok: false, reason: 'not-logged' }, ahead: 1 })).toBe('notLogged')
-    expect(prBlocker({ pr: { ok: false, reason: 'no-remote' }, ahead: 1 })).toBe('noRemote')
-    expect(prBlocker({ pr: { ok: true, remote: 'origin' }, ahead: 0 })).toBe('nothing')
-    expect(prBlocker({ pr: { ok: true, remote: 'origin' }, ahead: 2 })).toBeUndefined()
-  })
-
-  it('fusion : à committer d’abord, rien à fusionner, ou reprise d’une fusion arrêtée', () => {
+  it('fusion demandée à l’agent : à committer d’abord, ou rien à fusionner', () => {
     expect(mergeBlocker({ dirty: 2, ahead: 1 })).toBe('dirty')
     expect(mergeBlocker({ dirty: 0, ahead: 0 })).toBe('nothing')
     expect(mergeBlocker({ dirty: 0, ahead: 1 })).toBeUndefined()
     // Revue finale C (F5) : une fusion arrêtée se reprend sous la barre, « Fusionner » attend.
-    expect(mergeBlocker({ merging: { files: ['a'] }, dirty: 1, ahead: 0 })).toBe('merging')
   })
 
-  it('fiche 316 : sans branche de base, ou tête détachée, ni fusion ni PR', () => {
-    const ok = { pr: { ok: true as const, remote: 'origin' }, ahead: 1, dirty: 0 }
+  it('fiche 316 : sans branche de base, ou tête détachée, pas de fusion', () => {
+    const ok = { ahead: 1, dirty: 0 }
     expect(mergeBlocker({ ...ok, detachedStart: true })).toBe('detachedStart')
     expect(mergeBlocker({ ...ok, headDetached: true })).toBe('headDetached')
-    expect(prBlocker({ ...ok, detachedStart: true })).toBe('detachedStart')
-    expect(prBlocker({ ...ok, headDetached: true })).toBe('headDetached')
-    // L'outil de la forge absent reste la raison dite d'abord, comme avant.
-    expect(prBlocker({ ...ok, pr: { ok: false, reason: 'no-gh' }, detachedStart: true })).toBe(
-      'noGh'
-    )
-  })
-})
-
-describe('nom court d’une demande de fusion (fiche 189)', () => {
-  it('groupe/projet!n sur GitLab, owner/repo#n sur GitHub, l’adresse sinon', async () => {
-    const { requestRef } = await import('./worktree-cycle')
-    expect(requestRef('https://gitlab.acme.fr/demo/app/-/merge_requests/1')).toBe('demo/app!1')
-    expect(requestRef('http://localhost:8929/g/sub/p/-/merge_requests/12/')).toBe('g/sub/p!12')
-    expect(requestRef('https://github.com/jlallement/bobine-qa-0-9/pull/12')).toBe(
-      'jlallement/bobine-qa-0-9#12'
-    )
-    expect(requestRef('https://forge.example/x/y/pr/3')).toBe('https://forge.example/x/y/pr/3')
   })
 })
 

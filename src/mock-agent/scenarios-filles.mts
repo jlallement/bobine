@@ -33,28 +33,21 @@ const review: Step[] = [
     },
     onResult: (sent) => [
       {
-        kind: 'mcp-tool',
-        tool: 'recommend_merge',
-        args: { child: 'Import CSV', ready: false, note: 'Il manque un test du séparateur.' },
-        onResult: (text) => said(`Correction envoyée. ${sent}`)(text)
+        kind: 'text',
+        text: `Correction envoyée. ${sent} « Import CSV » n’est pas encore prête : il manque un test du séparateur.`
       }
     ]
   }
 ]
 
-/** Second réveil, après la correction : la mère recommande la fusion, sans fusionner. */
+/**
+ * Second réveil, après la correction : la mère dit la branche prête, sans fusionner (fiche 329 :
+ * elle fusionne si l'utilisateur le lui demande).
+ */
 const approve: Step[] = [
   {
-    kind: 'mcp-tool',
-    tool: 'recommend_merge',
-    args: {
-      child: 'Import CSV',
-      ready: true,
-      note: 'Branche relue : le test du séparateur est là, rien hors de src/.'
-    },
-    onResult: said(
-      'Je recommande de fusionner « Import CSV » : à toi de la fusionner depuis sa carte.'
-    )
+    kind: 'text',
+    text: 'Branche relue : le test du séparateur est là, rien hors de src/. « Import CSV » est prête à fusionner ; dis-le-moi et je la fusionne.'
   }
 ]
 
@@ -128,55 +121,63 @@ const GROUP_WORKS = {
   a11y: 'Relire l’accessibilité de l’écran'
 } as const
 
-/**
- * Réveil de la mère des trois travaux : elle recommande le tri, pas encore les tests (« Inclure
- * l'autre… »), sans rien fusionner.
- */
+/** Réveil de la mère des trois travaux : son avis dans le fil, sans rien fusionner (fiche 329). */
 const groupWake: Step[] = [
   {
-    kind: 'mcp-tool',
-    tool: 'recommend_merge',
-    args: { child: GROUP_WORKS.sort, ready: true, note: 'Tri relu, tests verts.' },
-    onResult: () => [
-      {
-        kind: 'mcp-tool',
-        tool: 'recommend_merge',
-        args: { child: GROUP_WORKS.tests, ready: false, note: 'Un cas limite manque.' },
-        onResult: () => [
-          {
-            kind: 'text',
-            text: 'Les trois travaux ont répondu. Je recommande de fusionner le tri ; les tests attendent un cas limite. L’avis sur l’accessibilité est à appliquer ensuite.'
-          }
-        ]
-      }
-    ]
+    kind: 'text',
+    text: 'Les trois travaux ont répondu. Le tri est prêt à fusionner ; les tests attendent un cas limite. L’avis sur l’accessibilité est à appliquer ensuite.'
+  }
+]
+
+/** Fiche 329 : la consigne de « Demander à l'agent de fusionner » (`ask-merge.ts`). */
+const ASK_MERGE = 'Please merge'
+
+/** L'agent factice ne lance pas git : il dit ce qu'il ferait, dans le fil. */
+const mergeAsked: Step[] = [
+  {
+    kind: 'text',
+    text: 'Je fusionne les branches demandées, une à une, après avoir relu chacune ; je te dis ce qui est entré.'
   }
 ]
 
 export const childScenarios: Record<string, Scenario> = {
   'travaux-groupe': {
     description:
-      'Carte de groupe (fiche 264, maquette D) : trois `start_child` à la fois — « Tri des articles par rayon » (Architecte front, écrit `src/rayons.js`), « Tests de la sauvegarde locale » (sans rôle, écrit `test/stockage.test.js`), « Relire l’accessibilité de l’écran » (Expert UX/UI, long avis) ; au réveil, `recommend_merge` du tri (prêt) et des tests (pas encore)',
+      'Carte de groupe (fiche 264, maquette D) : trois `start_child` à la fois — « Tri des articles par rayon » (Architecte front, écrit `src/rayons.js`), « Tests de la sauvegarde locale » (sans rôle, écrit `test/stockage.test.js`), « Relire l’accessibilité de l’écran » (Expert UX/UI, long avis) ; au réveil, son avis dans le fil (le tri prêt, les tests pas encore)',
     steps: [
       {
         kind: 'when-prompt',
-        includes: WAKE,
-        then: groupWake,
+        includes: ASK_MERGE,
+        then: mergeAsked,
         else: [
-          { kind: 'text', text: 'Je peux découper la suite en trois travaux indépendants :' },
           {
-            kind: 'parallel',
-            branches: [
-              work(
-                GROUP_WORKS.sort,
-                'Ajoute un tri par rayon.\n/scenario rayons',
-                'front-architect'
-              ),
-              work(GROUP_WORKS.tests, 'Teste la sauvegarde locale.\n/scenario tests-stockage'),
-              work(GROUP_WORKS.a11y, 'Relis l’accessibilité.\n/scenario avis-long', 'ux-ui-expert')
+            kind: 'when-prompt',
+            includes: WAKE,
+            then: groupWake,
+            else: [
+              { kind: 'text', text: 'Je peux découper la suite en trois travaux indépendants :' },
+              {
+                kind: 'parallel',
+                branches: [
+                  work(
+                    GROUP_WORKS.sort,
+                    'Ajoute un tri par rayon.\n/scenario rayons',
+                    'front-architect'
+                  ),
+                  work(GROUP_WORKS.tests, 'Teste la sauvegarde locale.\n/scenario tests-stockage'),
+                  work(
+                    GROUP_WORKS.a11y,
+                    'Relis l’accessibilité.\n/scenario avis-long',
+                    'ux-ui-expert'
+                  )
+                ]
+              },
+              {
+                kind: 'text',
+                text: '\n\nJe m’arrête là : je serai réveillé quand ils auront fini.'
+              }
             ]
-          },
-          { kind: 'text', text: '\n\nJe m’arrête là : je serai réveillé quand ils auront fini.' }
+          }
         ]
       }
     ]
@@ -273,13 +274,20 @@ export const childScenarios: Record<string, Scenario> = {
   },
   'filles-tech-lead': {
     description:
-      'Mère tech lead (fiche 160) : `start_child` avec un agent inconnu (erreur), puis avec un modèle et une raison ; au réveil, correction par `message_child` et `recommend_merge` « pas prête » ; au réveil suivant, recommandation « prête » (la fusion reste à l’utilisateur)',
+      'Mère tech lead (fiche 160) : `start_child` avec un agent inconnu (erreur), puis avec un modèle et une raison ; au réveil, correction par `message_child`, « pas encore prête » ; au réveil suivant, « prête » (l’agent fusionne si on le lui demande)',
     steps: [
       {
         kind: 'when-prompt',
-        includes: 'Correction faite',
-        then: approve,
-        else: [{ kind: 'when-prompt', includes: WAKE, then: review, else: launch }]
+        includes: ASK_MERGE,
+        then: mergeAsked,
+        else: [
+          {
+            kind: 'when-prompt',
+            includes: 'Correction faite',
+            then: approve,
+            else: [{ kind: 'when-prompt', includes: WAKE, then: review, else: launch }]
+          }
+        ]
       }
     ]
   },

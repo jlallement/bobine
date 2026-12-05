@@ -53,8 +53,6 @@ export interface ComposerRoles {
    * l'envoi a échoué (raison déjà dite).
    */
   reply?: (childId: string, text: string) => Promise<boolean>
-  /** « Committer d'abord » (fiches 240, 262) : ces fichiers, dans le dépôt de la mère. */
-  commitFolder?: (message: string, files: string[]) => Promise<unknown>
   /** Relit les rôles et les rend (un `@nom` inconnu à l'envoi : rôle tout juste créé ?). */
   reload?: () => Promise<readonly RoleView[]>
   profiles: readonly ProfileSummary[]
@@ -155,17 +153,8 @@ export function useRoleCompose(options: {
   useEffect(() => {
     choiceNow.current = choice
   }, [choice])
-  // « Committer d'abord » : le choix de commit est ouvert sous la ligne ; Entrée y mène.
-  const [committing, setCommittingState] = useState(false)
-  const committingNow = useRef(false)
-  // Entrée pendant « Committer d'abord » : le bouton du commit prend le focus (`LaunchLine`).
-  const [focusCommit, setFocusCommit] = useState(0)
   // « Voir les N modifications » : la liste sous la ligne.
   const [showFiles, setShowFiles] = useState(false)
-  const setCommitting = (on: boolean) => {
-    committingNow.current = on
-    setCommittingState(on)
-  }
   const add = (name: string) => update(tokens.includes(name) ? tokens : [...tokens, name])
   /** La suite part au travail visé ; même retour qu'un lancement (jetons, saisie remise si échec). */
   const dispatchReply = (
@@ -215,9 +204,8 @@ export function useRoleCompose(options: {
     }
     options.onSent?.({ text: at.text, tokens: tokensNow.current })
     setBusy(true, to.names)
-    // Parti : la liste des modifications et le choix de commit se referment (revue UX, 4).
+    // Parti : la liste des modifications se referme (revue UX, 4).
     setShowFiles(false)
-    setCommitting(false)
     // Saisie vidée tout de suite, remise en cas d'échec : une conversation neuve entre dans
     // l'historique pendant l'envoi et la saisie est remontée (accueil → fil) ; elle ne doit pas
     // reprendre le texte parti (essai réel de la phase 4).
@@ -253,14 +241,12 @@ export function useRoleCompose(options: {
   }
   /**
    * Envoi à des rôles (fiche 262) : toujours, avec le choix affiché par la ligne. Un rôle qui
-   * écrit, dossier pas encore lu : lu d'abord (un instant), pour porter le bon choix. Pendant
-   * « Committer d'abord », Entrée mène au bouton du commit : le message part une fois commité.
+   * écrit, dossier pas encore lu : lu d'abord (un instant), pour porter le bon choix.
    */
   const guarded = (to: { names: string[]; text: string }, at: Parameters<typeof dispatch>[1]) => {
     const target = replying(to.names)
     if (target) return dispatchReply(target, to.text, at)
     if (!writes(to.names) || !roles?.motherId) return dispatch(to, at, undefined)
-    if (committingNow.current) return setFocusCommit((n) => n + 1)
     const known = stateNow.current
     if (known !== undefined) return dispatch(to, at, uncommittedOf(known, choiceNow.current))
     setBusy(true)
@@ -416,16 +402,13 @@ export function useRoleCompose(options: {
           forget(name)
         },
         /**
-         * Où partira un rôle qui écrit (fiche 262) : état du dossier une fois lu, choix affiché,
-         * « Committer d'abord » ouvert.
+         * Où partira un rôle qui écrit (fiche 262) : état du dossier une fois lu, choix affiché.
          */
         launch:
           writing && folder.state && !reply
             ? {
                 state: folder.state,
                 choice,
-                committing,
-                focusCommit,
                 showFiles,
                 // Accord : les rôles qui partent vraiment en worktree (ceux qui écrivent).
                 many: typed.filter((role) => !role.readOnly).length > 1
@@ -440,15 +423,8 @@ export function useRoleCompose(options: {
     },
     /** Choix de la ligne (fiche 262) : « Juste un avis » pour l'envoi en cours seulement. */
     choose,
-    /** « Committer d'abord » ouvert ou fermé. */
-    setCommitting,
     /** Liste des modifications ouverte ou fermée. */
-    setShowFiles,
-    /** « Committer d'abord » : dans le dépôt de la mère, puis le dossier est relu. */
-    commit: async (message: string, files: string[]) => {
-      await roles?.commitFolder?.(message, files)
-      stateNow.current = await folder.read()
-    }
+    setShowFiles
   }
 }
 

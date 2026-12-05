@@ -28,7 +28,6 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
-import type { AsideAction, CommitRequest, OrphanRef } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
@@ -88,8 +87,11 @@ export function createApi(
   const removing = new Map<string, number>()
   const invoke = ((channel, ...args) => {
     const [first] = args as unknown[]
-    if (channel !== 'conversation:delete' && typeof first === 'string' && removing.has(first)) {
-      return Promise.reject(new Error(`Conversation being deleted: ${first}`))
+    // Une liste (`worktree:askMerge`) est refusée dès qu'une de ses conversations part.
+    const ids = typeof first === 'string' ? [first] : Array.isArray(first) ? first : []
+    const gone = ids.find((id): id is string => typeof id === 'string' && removing.has(id))
+    if (channel !== 'conversation:delete' && gone) {
+      return Promise.reject(new Error(`Conversation being deleted: ${gone}`))
     }
     return ipc(channel, ...args)
   }) as Invoke
@@ -338,8 +340,6 @@ export function createApi(
         invoke('conversation:startChild', id, request),
       childCapacity: (id: string) => invoke('conversation:childCapacity', id),
       childFolder: (id: string) => invoke('conversation:childFolder', id),
-      commitForChildren: (id: string, request: IpcArgs<'conversation:commitForChildren'>[1]) =>
-        invoke('conversation:commitForChildren', id, request),
       startReview: (id: string, request: IpcArgs<'conversation:startReview'>[1]) =>
         invoke('conversation:startReview', id, request),
       childLaunches: () => invoke('conversation:childLaunches'),
@@ -514,73 +514,23 @@ export function createApi(
       /** « Committer » hors worktree (fiche 123), dans le dossier de la conversation. */
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('changes:commit', id, request),
-      undoCommit: (id: string, hash: string) => invoke('changes:undoCommit', id, hash),
-      pushState: (id: string) => invoke('changes:pushState', id),
       commitCheck: (id: string, paths: string[]) => invoke('changes:commitCheck', id, paths),
-      push: (id: string) => invoke('changes:push', id),
-      publish: (id: string, request: { remote: string; branch: string; confirmed?: boolean }) =>
-        invoke('changes:publish', id, request),
+      /** E1 : une autre conversation au travail dans ce dépôt (son titre), ou `null`. */
+      folderTurn: (id: string) => invoke('changes:folderTurn', id),
       /** Un dépôt a changé par une action de Bobine (fiche 246, D4) : vues Git à relire. */
       onGitChanged: (listener: (change: IpcEventContract['changes:gitChanged']) => void) =>
         subscribe('changes:gitChanged', listener)
     },
-    /** Cycle complet d'un worktree (fiche 110) : commit, PR, fusion, nettoyage, orphelins. */
+    /** Worktree d'une conversation (fiche 110) : état, commit, orphelins (lecture) ; fusion demandée à l'agent (329). */
     worktree: {
-      mainDirty: (id: string) => invoke('worktree:mainDirty', id),
-      commitCheckMain: (id: string, root: string, paths: string[]) =>
-        invoke('worktree:commitCheckMain', id, root, paths),
-      info: (id: string, options?: { fresh?: boolean }) =>
-        invoke('worktree:info', id, ...(options ? [options] : [])),
+      info: (id: string) => invoke('worktree:info', id),
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
-      undoCommit: (id: string, hash: string) => invoke('worktree:undoCommit', id, hash),
-      /** `commit` : « Committer puis fusionner », d'un seul geste côté main (fiche 287). */
-      merge: (id: string, options?: { stash?: boolean; commit?: CommitRequest }) =>
-        invoke('worktree:merge', id, ...(options ? [options] : [])),
-      mergeContinue: (id: string, options?: { stash?: boolean }) =>
-        invoke('worktree:mergeContinue', id, ...(options ? [options] : [])),
-      mergeAbort: (id: string, options?: { confirmed?: boolean }) =>
-        invoke('worktree:mergeAbort', id, ...(options ? [options] : [])),
-      resolveWithAgent: (id: string, options?: { stash?: boolean }) =>
-        invoke('worktree:resolveWithAgent', id, ...(options ? [options] : [])),
-      pullRequest: (id: string, request: { title: string; body: string }) =>
-        invoke('worktree:pullRequest', id, request),
-      cleanup: (id: string, options?: { seen?: string }) =>
-        invoke('worktree:cleanup', id, ...(options ? [options] : [])),
-      /** Conflit sans marqueurs : garder la version de la branche ou de la base (fiche 301). */
-      pickSide: (id: string, file: string, side: 'branch' | 'base') =>
-        invoke('worktree:pickSide', id, file, side),
       orphans: () => invoke('worktree:orphans'),
-      removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
-      aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
-      /** La forge a répondu après coup (hôte lent) : l'état est à relire (fiche 189). */
-      onForge: (listener: (change: IpcEventContract['worktree:forge']) => void) =>
-        subscribe('worktree:forge', listener),
-      /** Corbeille changée : la liste des worktrees orphelins est à relire (fiche 228). */
-      onOrphansChanged: (listener: () => void) => subscribe('worktree:orphansChanged', listener)
-    },
-    /** Suivi de la PR et de la CI d'une conversation en worktree (fiche 176). */
-    pr: {
-      status: (id: string) => invoke('pr:status', id),
-      refresh: (id: string) => invoke('pr:refresh', id),
-      setOptions: (id: string, options: { autoFix?: boolean; autoMerge?: boolean }) =>
-        invoke('pr:options', id, options),
-      fixChecks: (id: string) => invoke('pr:fixChecks', id),
-      mergeNow: (id: string) => invoke('pr:mergeNow', id),
-      onChanged: (listener: (change: IpcEventContract['pr:changed']) => void) =>
-        subscribe('pr:changed', listener)
-    },
-    /** Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120). */
-    children: {
-      mergePlan: (motherId: string, ids?: string[]) =>
-        invoke('children:mergePlan', motherId, ...(ids ? [ids] : [])),
-      merge: (
-        motherId: string,
-        ids: string[],
-        options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
-      ) => invoke('children:merge', motherId, ids, options),
-      mergeStop: (motherId: string, runId?: string) =>
-        invoke('children:mergeStop', motherId, ...(runId ? [runId] : []))
+      /** « Ouvrir le terminal » dans un worktree sans conversation (fiche 329). */
+      openTerminal: (path: string) => invoke('worktree:openTerminal', path),
+      /** « Demander à l'agent de fusionner » (fiche 329) : une consigne à l'agent, rien de fusionné ici. */
+      askMerge: (ids: string[]) => invoke('worktree:askMerge', ids)
     },
     /** Aparté : question à côté, hors du fil (fiche 180). */
     /** Accueil du premier lancement (fiche 188). */

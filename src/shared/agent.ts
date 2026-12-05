@@ -31,7 +31,7 @@ import type {
   ChildStart,
   MessageOrigin
 } from './children'
-import type { ChildrenMerge } from './children-merge'
+import type { LegacyChildrenMerge } from './legacy-merge'
 import type { ConversationCap, CostCapReached } from './cost-cap'
 import type { CustomAgent } from './custom-agents'
 import type { Handover } from './handover'
@@ -747,7 +747,7 @@ export type AgentEvent =
   | { type: 'child-instruction'; instruction: ChildInstruction }
   /** Compte rendu d'une conversation fille à la fin d'un de ses tours (fiche 097). */
   | { type: 'child-report'; report: ChildReport }
-  /** Recommandation de fusion d'une fille par l'agent de la mère (`recommend_merge`, fiche 160). */
+  /** Recommandation de fusion d'une fille par l'agent de la mère (ancien `recommend_merge`, fiche 160 ; retiré par la 329 : relu des anciens fils, ligne inerte). */
   | { type: 'child-recommendation'; recommendation: ChildRecommendation }
   /**
    * Demande de l'utilisateur à des rôles (fiche 263) : la bulle « @Rôle … », posée par l'app dans
@@ -780,10 +780,10 @@ export type AgentEvent =
   /** Préparation du worktree (fiche 175) : un seul élément, remplacé à chaque étape. */
   | { type: 'worktree-setup'; setup: WorktreeSetup }
   /**
-   * Fusion de toutes les filles finies (fiche 120), posée dans le fil de la mère, puis remplacée à
-   * chaque étape (même `runId`).
+   * Ancienne fusion des filles (fiche 120) : plus jamais posée depuis la fiche 329, relue des
+   * anciens fils (même `runId` : remplacée).
    */
-  | { type: 'children-merge'; merge: ChildrenMerge }
+  | { type: 'children-merge'; merge: LegacyChildrenMerge }
   /**
    * L'app attend l'utilisateur pour cette conversation, hors du fil : fenêtre « Enregistrer sous »
    * d'un téléchargement (fiche 094), boîte d'une page du navigateur. Pour la liste et les

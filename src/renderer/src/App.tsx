@@ -58,7 +58,7 @@ import { PresentationPill } from './components/common/PresentationPill'
 import { DropOverlay } from './components/composer/DropOverlay'
 import { TurnFooter } from './components/thread/TurnFooter'
 import { ConversationOutline } from './components/thread/ConversationOutline'
-import { childrenMergeActions } from './components/thread/SubtasksMerge'
+import { childActions } from './components/thread/AskMerge'
 import { Welcome } from './components/Welcome'
 import { useOnboarding } from './components/onboarding/useOnboarding'
 import { useTranslation } from 'react-i18next'
@@ -372,8 +372,8 @@ export function App() {
     />
   ) // Profil en lecture seule (fiche 196) : la saisie est inerte, la raison dessous.
   const composer = <ReadOnlyGate>{editor}</ReadOnlyGate>
-  // Fusion des filles (fiche 120) : la carte « Sous-tâches » et Modifications › Filles (fiche 258).
-  const childrenMerge = childrenMergeActions((id, view) => {
+  // Gestes sur les branches des filles (fiche 329) : leurs cartes et Modifications › Filles.
+  const children = childActions((id, view) => {
     c.select(id)
     panel.openChanges(view ?? 'git')
   })
@@ -620,7 +620,7 @@ export function App() {
                               {...(c.activeId
                                 ? { worktreeSetup: worktreeSetupActions(c.activeId, c.warn) }
                                 : {})}
-                              subtasks={threadSubtasks(c, childrenMerge, send, snapshot, {
+                              subtasks={threadSubtasks(c, children, send, snapshot, {
                                 review: (id) => reviewOf(c.list.find((s) => s.id === id)),
                                 changes: () => panel.openChanges('children'),
                                 diff: showReviewDiff(c, (file) => panel.openChanges('git', file))
@@ -710,16 +710,6 @@ export function App() {
                 // Worktrees des filles directes (fiche 161), tenus à jour comme la carte du fil.
                 childWorktrees={{
                   rows: childRows(childrenOf(c.activeId, c.list), c.attention, transcript.items),
-                  // Même état de fusion que la carte « Sous-tâches » (fiche 258, D11).
-                  ...(c.activeId
-                    ? {
-                        merge: {
-                          motherId: c.activeId,
-                          items: transcript.items,
-                          actions: childrenMerge
-                        }
-                      }
-                    : {}),
                   ...panel.childLinks(c.select),
                   onReview: (id) => reviewOf(c.list.find((s) => s.id === id))
                 }}

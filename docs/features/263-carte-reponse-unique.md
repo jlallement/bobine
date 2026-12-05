@@ -1,6 +1,6 @@
 # 263 — Bulle @rôle et carte-réponse unique
 
-- **Statut** : fait (relecture du tech lead)
+- **Statut** : fait (relecture du tech lead) — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 260 (lot 2, écran A des maquettes `docs/maquettes/260-travail-delegue.html`),
   261 (pied de la réponse, repère), 262 (saisie avec un rôle), 258 (états des filles), 255
 - **Agents** : les deux — tout est générique (rôles, conversations filles, fil de la mère) ; rien

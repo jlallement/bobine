@@ -22,7 +22,6 @@ import {
   DRAFT_TIMEOUT_MS,
   boundedText,
   type CommitDraftInput,
-  type CommitDraftPlace,
   type CommitDraftReason,
   type CommitDraftRequest,
   type CommitDraftResult
@@ -57,7 +56,7 @@ export interface CommitDraftConversations extends AsideConversations {
 export interface CommitDraftsOptions {
   conversations: CommitDraftConversations
   /** Dossier où les chemins des fichiers valent, et où la session est ouverte. */
-  cwdFor: (id: string, place: CommitDraftPlace) => Promise<string>
+  cwdFor: (id: string) => Promise<string>
   /** Souvenirs approuvés pour ce dossier ; vide si la mémoire est désactivée. */
   memories: (cwd: string) => Promise<CommitDraftInput['memories']>
   /** Réglage « Message de commit rédigé par l'agent ». */
@@ -153,7 +152,7 @@ export class CommitDrafts {
     let input: CommitDraftInput
     let cwd: string
     try {
-      cwd = await this.options.cwdFor(id, request.place)
+      cwd = await this.options.cwdFor(id)
       const [files, memories] = await Promise.all([
         draftFiles(this.options.run, cwd, request.files),
         this.options.memories(cwd).catch(() => [])

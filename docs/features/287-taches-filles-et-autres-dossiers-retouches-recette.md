@@ -1,6 +1,6 @@
 # 287 — Tâches filles et « Autres dossiers » : retouches de la recette Bricole
 
-- **Statut** : fait (1.2, lot 1 des retouches), en attente de relecture
+- **Statut** : fait (1.2, lot 1 des retouches), en attente de relecture — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 110 et 123 (cycle d'un worktree, « Committer d'abord »), 120 et 264 (fusion
   depuis la carte, carte de groupe, ADR-0022, ADR-0061), 179 (autres dossiers), 244 (fichiers
   cochés), 246 (message rédigé)

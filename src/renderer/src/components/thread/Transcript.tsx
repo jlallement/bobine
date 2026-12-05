@@ -26,6 +26,7 @@ import { WorktreeSetup, type WorktreeSetupActions } from './WorktreeSetup'
 import {
   ChildInstructionItem,
   ChildRecommendationItem,
+  LegacyMergeItem,
   ChildReportItem,
   ChildStarted,
   withLateCost,
@@ -37,7 +38,6 @@ import { RoleRequestEntry, WorkCard } from './WorkCard'
 import { WorkGroupEntry } from './WorkGroup'
 import { workLayout } from '@shared/work-groups'
 import { WorkLayoutContext } from './work-layout-context'
-import { forgetPlans } from './merge-plan-store'
 import { useTranslation } from 'react-i18next'
 import { CostCapCard } from './CostCapCard'
 import { TurnLimitCard } from './TurnLimitCard'
@@ -208,13 +208,6 @@ export function Transcript({
   const layout = useMemo(() => workLayout(items), [items])
   // Tour de table (fiche 285) : bulle et carte, demandes de l'app, synthèse et décision.
   const roundtables = useRoundtableThread(items, layout, subtasks)
-  // Conversation affichée (ou réaffichée) : ses branches se relisent, une fois pour toutes ses
-  // cartes (plan partagé, fiche 264) ; des commits faits ailleurs entre-temps y sont.
-  const motherId = subtasks?.motherId
-  // Avant les effets des cartes (qui lisent le plan) : une seule lecture.
-  useLayoutEffect(() => {
-    if (motherId) forgetPlans(motherId)
-  }, [motherId])
   const listed = useMemo(
     () => subtasks && withoutCards(subtasks, layout.childIds),
     [subtasks, layout.childIds]
@@ -226,12 +219,6 @@ export function Transcript({
         (asking.has(item.toolCallId) || layout.toolCallIds.has(item.toolCallId))
       ) &&
       !(item.kind === 'plan' && item.id === hiddenPlanId) &&
-      // Fusion (fiches 120, 264) : montrée par sa carte, pas à sa place.
-      item.kind !== 'children-merge' &&
-      // Recommandation de fusion : la pastille de sa ligne suffit (fiche 264).
-      !(
-        item.kind === 'child-recommendation' && listed?.children.some((c) => c.id === item.childId)
-      ) &&
       !layout.hidden.has(item.id)
   )
   // Message envoyé et début de réponse sous les yeux : ils se posent (fiche 311, 6).
@@ -333,6 +320,10 @@ export function Transcript({
     }
     if (item.kind === 'child-recommendation') {
       return <ChildRecommendationItem key={item.id} item={item} />
+    }
+    // Ancienne fusion des filles (fiche 329) : une ligne inerte.
+    if (item.kind === 'children-merge') {
+      return <LegacyMergeItem key={item.id} item={item} />
     }
     if (item.kind === 'role-request') {
       const own = layout.cards.byRequest.get(item.id)

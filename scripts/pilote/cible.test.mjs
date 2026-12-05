@@ -401,15 +401,14 @@ describe('cartes en attente (fiche 248)', () => {
     expect(pendingReason(waiting, read(''))?.code).toBe('carte')
   })
 
-  it('carte de groupe (fiche 264) : lignes, état, fusion ; une ligne en cours fait attendre', () => {
+  it('carte de groupe (fiche 264) : lignes, état ; une ligne en cours fait attendre', () => {
     const shot =
       read(`<div data-testid="thread"><div class="work-group" data-testid="work-group" data-pending="0" data-stage="working">
       <div class="work-group-head"><strong data-testid="work-group-title">2 travaux</strong><span data-testid="work-group-counts">· 1 en cours, 1 fini</span></div>
       <div class="work-group-rows">
         <div data-testid="work-row" data-state="running"><span data-testid="work-row-name">Expert UX/UI — Relire</span></div>
-        <div data-testid="work-row" data-state="replied"><span data-testid="work-row-name">API</span><span data-testid="subtask-merge-state">fusionné</span></div>
+        <div data-testid="work-row" data-state="replied"><span data-testid="work-row-name">API</span></div>
       </div>
-      <div class="work-group-merge"><div data-testid="subtasks-merge-result">1 fusionné dans main en 3 s.</div></div>
     </div></div>`)
     expect(shot.groups).toEqual([
       {
@@ -417,31 +416,15 @@ describe('cartes en attente (fiche 248)', () => {
         stage: 'working',
         counts: '1 en cours, 1 fini',
         rows: [
-          { name: 'Expert UX/UI — Relire', state: 'running', merge: '' },
-          { name: 'API', state: 'replied', merge: 'fusionné' }
+          { name: 'Expert UX/UI — Relire', state: 'running' },
+          { name: 'API', state: 'replied' }
         ],
-        merge: '1 fusionné dans main en 3 s.',
         buttons: []
       }
     ])
     expect(shot.cards).toEqual([])
     expect(busy(shot)).toBe(true)
     expect(formatState(shot)).toContain('Carte de groupe : 2 travaux · 1 en cours, 1 fini')
-    expect(formatState(shot)).toContain('  Fusion : 1 fusionné dans main en 3 s.')
-  })
-
-  it('fusion en cours dans une carte : `attendre` attend ; une carte dépliée n’est pas un travail de plus', () => {
-    const shot =
-      read(`<div data-testid="thread"><div class="work-group" data-testid="work-group" data-pending="0">
-      <strong data-testid="work-group-title">1 travail</strong>
-      <div data-testid="work-row" data-state="replied"><span data-testid="work-row-name">API</span>
-        <div class="work-card in-group" data-testid="work-card" data-state="replied"><div data-testid="work-body">Fait.</div></div>
-      </div>
-      <div class="work-group-merge"><div class="subtasks-merge" data-testid="subtasks-merge" data-status="running"><div data-testid="subtasks-merge-progress">Fusion dans main : 0 sur 1…</div></div></div>
-    </div></div>`)
-    expect(shot.works).toBeUndefined()
-    expect(shot.merging).toBe(true)
-    expect(busy(shot)).toBe(true)
   })
 
   it('repondre vise la carte en attente, pas une carte de groupe décidée plus bas', async () => {

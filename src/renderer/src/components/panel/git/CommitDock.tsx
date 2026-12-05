@@ -23,18 +23,12 @@ import '../../../commit-draft.css'
 /** Délai sans changement des cases avant que la rédaction par l'agent parte (fiche 312). */
 const DRAFT_DELAY_MS = 1200
 
-/** Le dernier commit fait d'ici, tant qu'il n'est ni défait ni remplacé. */
+/** Le dernier commit fait d'ici, tant qu'il n'est pas remplacé. */
 export interface Committed {
   hash: string
   message: string
-  /** Poussé depuis : « Défaire » n'est plus possible. */
-  pushed?: boolean
   /** Entrés dans le commit sans avoir été cochés (crochet `pre-commit`, revue A). */
   extra?: string[]
-  /** Les fichiers cochés du commit : vus de nouveau s'il est défait (troisième revue, R3). */
-  files?: string[]
-  /** Plus `HEAD` (un commit est venu derrière) : pas de « Défaire » (contre-revue v3, 4). */
-  undoable?: false
 }
 
 export interface CommitDockHandle {
@@ -43,9 +37,9 @@ export interface CommitDockHandle {
 }
 
 /**
- * Zone 4 de la vue Git (fiche 312, V1) : le pupitre, collé en bas. Le dernier commit (« Défaire »),
- * la poussée (`push`), puis le champ du message (toujours un champ, fiche 327, inc. 3), l'avertissement « secret ? »
- * et « Committer k fichiers » (⌘↵). Rien de coché et rien d'autre à dire : une seule phrase.
+ * Zone 4 de la vue Git (fiche 312, V1) : le pupitre, collé en bas. Le dernier commit, puis le champ
+ * du message (toujours un champ, fiche 327, inc. 3), l'avertissement « secret ? » et « Committer
+ * k fichiers » (⌘↵). Pousser et Défaire sont partis avec git light (fiche 329).
  */
 export const CommitDock = forwardRef<
   CommitDockHandle,
@@ -64,11 +58,7 @@ export const CommitDock = forwardRef<
     /** Un tour écrit dans ce dossier (E1) : la raison, « Committer » grisé. */
     blocked?: string | undefined
     committed?: Committed | undefined
-    /** Le dernier commit vient d'être défait : ses fichiers sont de nouveau à committer. */
-    undone?: boolean
     error?: string | undefined
-    /** Ligne de « Pousser » ou « Publier » ; rien sans action. */
-    push?: ReactNode
     /** Fichiers non fusionnés (chasse dev 1.4, F2) : leur phrase, « Committer » grisé. */
     stop?: ReactNode
     /** Marqueurs de conflit dans les cochés : « Committer quand même » les confirme. */
@@ -78,7 +68,6 @@ export const CommitDock = forwardRef<
     /** HEAD détachée (chasse dev 1.4, F6) : dit, et le commit attend « Committer quand même ». */
     detached?: boolean
     onCommit: (message: string, force?: boolean) => void
-    onUndo: (hash: string) => void
   }
 >(function CommitDock(
   {
@@ -89,15 +78,12 @@ export const CommitDock = forwardRef<
     busy,
     blocked,
     committed,
-    undone,
     error,
-    push,
     stop,
     markers,
     onDismissMarkers,
     detached = false,
-    onCommit,
-    onUndo
+    onCommit
   },
   ref
 ) {
@@ -106,26 +92,18 @@ export const CommitDock = forwardRef<
   // « Conversation » ou le panneau masqué ne les perd pas.
   // Sans agent connecté, aucune rédaction ne part, et « ✦ Rédiger » est grisé (fiche 327, inc. 3).
   const available = useAgentAvailable(conversationId)
-  const draft = useCommitMessage(
-    conversationId,
-    files,
-    'conversation',
-    DRAFT_DELAY_MS,
-    true,
-    available
-  )
+  const draft = useCommitMessage(conversationId, files, DRAFT_DELAY_MS, true, available)
   const fieldId = useId()
   const agent = agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
   const drafting = draft.state?.status === 'drafting'
   // Le texte de l'agent arrive dans le champ, en lecture seule ; un message déjà retouché reste
   // modifiable (la réponse attend alors un clic).
   const locked = drafting && !draft.edited
-  useForgetAfterCommit(draft.forget, committed?.hash, !!undone)
+  useForgetAfterCommit(draft.forget, committed?.hash)
   const field = useRef<HTMLTextAreaElement>(null)
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
   const select = useSelectMachineText(field, draft.message, draft.edited)
   const box = useRef<HTMLDivElement>(null)
-  const undoButton = useRef<HTMLButtonElement>(null)
   const confirmButton = useRef<HTMLButtonElement>(null)
   // Renoncer aux marqueurs : le focus revient à « Committer » dès qu'il n'est plus grisé.
   const focusConfirm = useRef(false)
@@ -139,20 +117,15 @@ export const CommitDock = forwardRef<
   const note = useRef<HTMLDivElement>(null)
   const more = useScrollsMore(box)
   useDockHeight(box)
-  // Focus (seconde revue C, C) : le champ disparaît avec le commit, « Défaire » avec le commit
-  // défait ; le focus passe à la ligne qui les remplace, jamais à la saisie de la conversation.
+  // Focus (seconde revue C, C) : après le commit, il passe à la note du commit, jamais à la saisie
+  // de la conversation.
   const lastHash = useRef(committed?.hash)
   useEffect(() => {
     const hash = committed?.hash
     if (hash === lastHash.current) return
     lastHash.current = hash
-    if (hash) undoButton.current?.focus()
+    if (hash) note.current?.focus()
   }, [committed?.hash])
-  const wasUndone = useRef(undone)
-  useEffect(() => {
-    if (undone && !wasUndone.current) note.current?.focus()
-    wasUndone.current = undone
-  }, [undone])
   const able = files.length > 0 && !!draft.message.trim() && !busy && !blocked && !stop && !locked
   const ready = able && !markers?.length && !detached
   // Grisé, avec sa raison (liste avant relecture, I6) : infobulle et lecteur d'écran.
@@ -170,51 +143,27 @@ export const CommitDock = forwardRef<
   }
   useImperativeHandle(ref, () => ({ commit }))
   const secrets = files.filter((f) => looksSecret(f.path)).map((f) => f.path)
-  const card = undone ? (
-    <div
-      ref={note}
-      tabIndex={-1}
-      className="git-committed undone"
-      data-testid="changes-commit-note"
-    >
-      <CircleCheck size={14} aria-hidden />
-      <span className="git-committed-msg">{t('worktreeCycle.commit.undone')}</span>
-    </div>
-  ) : (
-    committed && (
-      <>
-        <div className="git-committed" data-testid="changes-commit-note">
-          <CircleCheck size={14} aria-hidden />
-          <span className="git-hash">{committed.hash.slice(0, 7)}</span>
-          <span className="git-committed-msg" title={committed.message}>
-            {committed.message.split('\n')[0]}
+  const card = committed && (
+    <>
+      <div ref={note} tabIndex={-1} className="git-committed" data-testid="changes-commit-note">
+        <CircleCheck size={14} aria-hidden />
+        <span className="git-hash">{committed.hash.slice(0, 7)}</span>
+        <span className="git-committed-msg" title={committed.message}>
+          {committed.message.split('\n')[0]}
+        </span>
+      </div>
+      {committed.extra && committed.extra.length > 0 && (
+        <div className="git-warn git-extra" role="status" data-testid="changes-commit-extra">
+          <TriangleAlert size={13} aria-hidden />
+          <span>
+            {t('changes.dock.extra', {
+              count: committed.extra.length,
+              files: committed.extra.join(', ')
+            })}
           </span>
-          {!committed.pushed && committed.undoable !== false && (
-            <button
-              ref={undoButton}
-              type="button"
-              className="btn small ghost"
-              disabled={busy}
-              onClick={() => onUndo(committed.hash)}
-              data-testid="changes-commit-undo"
-            >
-              {t('worktreeCycle.commit.undo')}
-            </button>
-          )}
         </div>
-        {committed.extra && committed.extra.length > 0 && (
-          <div className="git-warn git-extra" role="status" data-testid="changes-commit-extra">
-            <TriangleAlert size={13} aria-hidden />
-            <span>
-              {t('changes.dock.extra', {
-                count: committed.extra.length,
-                files: committed.extra.join(', ')
-              })}
-            </span>
-          </div>
-        )}
-      </>
-    )
+      )}
+    </>
   )
   // Un seul avis à la fois au-dessus de « Committer », le plus important d'abord (revue de
   // l'utilisateur : « des écrans simples, pas des usines ») : conflit, marqueurs, HEAD détachée,
@@ -300,9 +249,6 @@ export const CommitDock = forwardRef<
   const parts = (
     [
       ['card', card],
-      // Une seule action principale à la fois (revue C, 1) : avec des fichiers cochés, le message et
-      // « Committer » ; « Pousser » ou « Publier » quand rien n'est coché.
-      ['push', files.length === 0 ? push : null],
       ['compose', compose]
     ] as const
   ).filter(([, part]) => !!part)
@@ -363,14 +309,14 @@ function useDockHeight(box: React.RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * Un nouveau commit fait, ou « Défaire » (chasse dev 1.4, F3) : la retouche et la rédaction sont
- * laissées ; la prochaine sélection part de la proposition et a sa propre rédaction.
+ * Un nouveau commit fait (chasse dev 1.4, F3) : la retouche et la rédaction sont laissées ; la
+ * prochaine sélection part de la proposition et a sa propre rédaction.
  */
-function useForgetAfterCommit(forget: () => void, hash: string | undefined, undone: boolean) {
-  const [seen, setSeen] = useState({ hash, undone })
-  if (seen.hash !== hash || seen.undone !== undone) {
-    setSeen({ hash, undone })
-    if (hash || undone) forget()
+function useForgetAfterCommit(forget: () => void, hash: string | undefined) {
+  const [seen, setSeen] = useState(hash)
+  if (seen !== hash) {
+    setSeen(hash)
+    if (hash) forget()
   }
 }
 

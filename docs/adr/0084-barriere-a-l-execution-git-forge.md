@@ -1,6 +1,6 @@
 # ADR-0084 — Barrière à l'exécution pour git, gh et glab ; ce que l'ADR-0083 couvre
 
-- **Statut** : accepté (tech lead, 2026-12-01, revue A de la fiche 316)
+- **Statut** : accepté (tech lead, 2026-12-01, revue A de la fiche 316) — gh, glab, `push`, `fetch` et ajouts du 2026-12-02 remplacés par ADR-0085
 - **Date** : 2026-12-01
 - **Complète** : [ADR-0083](0083-jamais-rien-supprime-sur-un-distant.md), sans le modifier
 - **Fiche** : [316](../features/316-fiabilite-git-worktrees.md)

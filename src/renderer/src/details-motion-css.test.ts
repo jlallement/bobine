@@ -1,13 +1,12 @@
 /**
  * « Réduire les animations » (fiche 306) : chaque mouvement des petits détails (bobine qui se pose,
- * pastilles de raccourci, coche de copie, éclair de la fusion) est coupé quand le système le
+ * pastilles de raccourci, coche de copie) est coupé quand le système le
  * demande. jsdom ne joue pas les animations mais lit la cascade : chaque sélecteur animé a sa
  * règle `animation: none` (ou `display: none`) sous `prefers-reduced-motion: reduce`.
  */
 import { describe, expect, it } from 'vitest'
 import motion from './motion.css?raw'
 import badges from './shortcut-badges.css?raw'
-import fold from './work-group-fold.css?raw'
 
 interface Rule {
   selector: string
@@ -53,8 +52,7 @@ describe('petits détails : « Réduire les animations » (fiche 306)', () => {
   it.each([
     [motion, '.working-settle .spool-mark'],
     [motion, '.copy-check'],
-    [badges, '.shortcut-badge'],
-    [fold, '.work-group.merged-in .subtasks-merge-result']
+    [badges, '.shortcut-badge']
   ])('%#  %s', (css, selector) => {
     const rules = rulesOf(css)
     expect(
@@ -74,11 +72,6 @@ describe('petits détails : « Réduire les animations » (fiche 306)', () => {
   it('la bobine qui se pose garde la place de l’indicateur (mêmes marges)', () => {
     const settle = rulesOf(motion).find((r) => r.selector === '.working-settle' && !r.media)
     expect(settle?.style.getPropertyValue('margin')).toBe('6px 0px 28px')
-  })
-
-  it('les lignes repliées sont vraiment cachées (le `display` de la liste ne l’emporte pas)', () => {
-    const hidden = rulesOf(fold).find((r) => r.selector === '.work-group-rows[hidden]')
-    expect(hidden?.style.getPropertyValue('display')).toBe('none')
   })
 })
 

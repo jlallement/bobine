@@ -6,7 +6,7 @@ import '../../git-view.css'
 
 /**
  * Règle de la fiche 312 (conflit ou marqueurs) appliquée aux autres commits de l'app (fiche 316) :
- * « Committer » de la barre du worktree et « Committer d'abord ». Avant de committer, `check` lit
+ * « Committer » de la barre du worktree. Avant de committer, `check` lit
  * les cochés : un fichier non fusionné refuse (`ConflictStop`), des marqueurs demandent « Committer
  * quand même » (`MarkersConfirm`), mêmes textes et mêmes boutons que la vue Git.
  */

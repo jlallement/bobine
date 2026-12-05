@@ -1,6 +1,6 @@
 # 300 — Pas de fusion pendant un tour dans le dossier
 
-- **Statut** : fait, en relecture
+- **Statut** : fait, en relecture — remplacée par la fiche 329 (git light)
 - **Dépend de** : 110, 120, 123, 264, 287, 289
 - **Agents** : les deux (générique : état des conversations côté main, aucun appel ACP)
 

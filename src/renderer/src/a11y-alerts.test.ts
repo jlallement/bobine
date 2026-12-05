@@ -14,11 +14,7 @@ const sources = import.meta.glob(['./components/**/*.tsx', '!./components/**/*.t
 /** Fichier, et repère du conteneur d'erreur (son `data-testid` ou sa classe). */
 const ERRORS: [string, string][] = [
   ['./components/panel/git/CommitDock.tsx', 'data-testid="changes-commit-error"'],
-  ['./components/panel/git/PushRow.tsx', 'data-testid="changes-push-error"'],
   ['./components/panel/WorktreeBar.tsx', 'data-testid="worktree-error"'],
-  ['./components/panel/PrCard.tsx', 'data-testid="pr-action-error"'],
-  ['./components/thread/WorkMerge.tsx', 'data-testid="work-merge-error"'],
-  ['./components/thread/SubtasksMerge.tsx', 'data-testid="subtasks-merge-error"'],
   ['./components/settings/ApiKeys.tsx', 'data-testid="api-key-error"'],
   ['./components/settings/AppToolsTab.tsx', 'data-testid="app-tools-error"'],
   ['./components/dialogs/InstallDialog.tsx', 'data-testid="install-error"'],
@@ -32,7 +28,6 @@ const ERRORS: [string, string][] = [
   ['./components/panel/ChildrenView.tsx', 'className="browser-error"'],
   // `WorktreeCleaned.tsx` retiré par la fiche 316 (ADR-0083 : plus de suppression distante, plus
   // d'erreur de suppression distante à dire).
-  ['./components/thread/WorkGroupFold.tsx', 'data-testid="work-group-fold-error"'],
   ['./components/panel/ChangesList.tsx', 'className="browser-error"'],
   ['./components/panel/ReviewFileDiff.tsx', 'className="browser-error"'],
   ['./components/settings/ProvidersSettings.tsx', 'data-testid="providers-file-error"'],
@@ -72,7 +67,6 @@ describe('erreurs annoncées après une action (fiche 304)', () => {
  */
 const STATES: [string, string][] = [
   ['./components/thread/WorkAnswer.tsx', 'data-testid="work-error"'],
-  ['./components/panel/PrCard.tsx', 'data-testid="pr-error"'],
   ['./components/composer/BlockerPanel.tsx', 'data-testid="blocker-auth-failed"']
 ]
 

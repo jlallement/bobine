@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileChange, GitFileDiff } from '@shared/changes'
 import { sectionsByFolder, sectionsByState } from '@shared/git-sections'
-import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { Tip } from '../../common/Menus'
@@ -12,13 +11,13 @@ import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
 import { ipcErrorText } from '../../../ipc-errors'
 import { agentLabelOf } from '../useCommitDraft'
 import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
-import { IDLE, usePush } from './usePush'
+import { useFolderTurn } from './useFolderTurn'
 import { GitList, shownPaths } from './GitList'
 import type { RepoAt } from './last-commit'
-import { useLastCommit, useStepFollowsRepo } from './useGitMemory'
+import { useLastCommit } from './useGitMemory'
 import { DroppedNote, useSelection } from './useSelection'
 import { ConflictStop, useCommitGuard } from './CommitGuard'
-import { PushRow, type Handoff } from './PushRow'
+import type { EditorAction } from '../../../useEditor'
 import '../../../git-view.css'
 
 /**
@@ -42,7 +41,7 @@ export function GitView({
   agentBusy,
   turnEndRead = 0,
   refreshSeq = 0,
-  handoff,
+  editor,
   onChanged,
   onChecked,
   empty,
@@ -66,10 +65,11 @@ export function GitView({
   agentBusy: boolean
   /** Jeton de la liste lue pour la fin du tour de la conversation (R7) : elle seule devient « vue ». */
   turnEndRead?: number
-  /** Compteur d'« Actualiser » : l'état de poussée est relu aussi (septième revue, C5). */
+  /** Compteur d'« Actualiser » : le tour d'une autre conversation est relu aussi (C5). */
   refreshSeq?: number
-  handoff: Handoff
-  /** Après un commit, « Défaire », une poussée : le dépôt est à relire. */
+  /** L'éditeur, pour ouvrir un fichier en conflit. */
+  editor: EditorAction | null
+  /** Après un commit : le dépôt est à relire. */
   onChanged: () => void
   /** Fichiers cochés, pour qui en a besoin à côté (barre du worktree). */
   onChecked?: (files: CommitFile[]) => void
@@ -91,13 +91,7 @@ export function GitView({
   )
   const truncated = (git.total ?? files.length) > files.length
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
-  const {
-    pushState,
-    step,
-    setStep,
-    readPush,
-    push: pushRequest
-  } = usePush(
+  const { turn: otherTurn, read: readTurn } = useFolderTurn(
     conversationId,
     !worktree && withDock,
     `${git.branch}|${git.total}|${filesKey}|${agentBusy}|${refreshSeq}`
@@ -106,7 +100,7 @@ export function GitView({
   // E1 : un tour écrit dans ce dossier (la conversation, ou une autre du même dépôt).
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
-    : pushState?.turn
+    : (otherTurn ?? undefined)
   const { checked, check, checkRead, clear, dropped, conflicted, appeared, markSeen } =
     useSelection(conversationId, files, !!turnName, turnEndRead)
   const claimOpening = useOpening(opening, files.length === 0)
@@ -129,11 +123,8 @@ export function GitView({
   )
   const repoAt: RepoAt = { branch: git.branch, head: git.head }
   const [last, setLast] = useLastCommit(conversationId, repoAt)
-  useStepFollowsRepo(repoAt, step, setStep)
-  const { committed, undone } = last
-  const [working, setBusy] = useState(false)
-  // Un seul état occupé (revue B, 2) : commit, « Défaire » et poussée s'excluent.
-  const busy = working || step.status === 'busy'
+  const { committed } = last
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -145,7 +136,7 @@ export function GitView({
     } finally {
       setBusy(false)
       onChanged()
-      readPush()
+      readTurn()
     }
   }
   const commit = (message: string, force = false) =>
@@ -165,48 +156,16 @@ export function GitView({
       const made: Committed = {
         hash: done.hash,
         message,
-        files: chosen.map((f) => f.path),
-        ...(done.undoable === false ? { undoable: false as const } : {}),
         ...(done.extra ? { extra: done.extra } : {})
       }
-      setLast(() => ({ committed: made, undone: false, from: repoAt }))
-      setStep(IDLE)
+      setLast(() => ({ committed: made, from: repoAt }))
       clear()
       // Ce qui est listé à présent a été vu : plus « apparu depuis » après le commit (E3).
       markSeen(files.map((f) => f.path))
     })
-  const undo = (hash: string) =>
-    void run(async () => {
-      await window.api.changes.undoCommit(conversationId, hash)
-      // Les fichiers du commit défait reviennent : déjà vus, jamais « apparus depuis » (R3).
-      const back = [...(committed?.files ?? []), ...(committed?.extra ?? [])]
-      markSeen(back)
-      setLast(() => ({ undone: true, undoneHash: hash, from: { ...repoAt, head: hash } }))
-    })
-  const pushNow = (publish: boolean, confirmed = false) => {
-    if (busy) return
-    setError(undefined)
-    pushRequest(publish, confirmed, () => {
-      setLast((l) => (l.committed ? { ...l, committed: { ...l.committed, pushed: true } } : l))
-    }).finally(onChanged)
-  }
 
   const dockRef = useRef<CommitDockHandle>(null)
   const dock = withDock && !worktree
-  const action = pushAction(pushState)
-  const push =
-    withDock && !worktree && (action.kind !== 'none' || step.status !== 'idle') ? (
-      <PushRow
-        action={action}
-        step={step}
-        blocked={turnName ? t('changes.dock.turnPush', { name: turnName }) : undefined}
-        locked={working}
-        undoable={!!committed && !committed.pushed && committed.undoable !== false}
-        handoff={handoff}
-        onPush={() => pushNow(false)}
-        onPublish={(confirmed) => pushNow(true, confirmed)}
-      />
-    ) : undefined
   const total = git.total ?? files.length
   // « Tout cocher » : ce qui est affiché (500 fichiers au plus), comme ⌘A (D3) ; décoche tout quand
   // tout ce qui se coche d'un geste l'est.
@@ -287,7 +246,7 @@ export function GitView({
           />
         </>
       )}
-      {dock && (files.length > 0 || committed || undone || push || error) && (
+      {dock && (files.length > 0 || committed || error) && (
         <CommitDock
           ref={dockRef}
           conversationId={conversationId}
@@ -297,23 +256,16 @@ export function GitView({
           busy={busy}
           blocked={turnName ? t('changes.dock.turnCommit', { name: turnName }) : undefined}
           committed={committed}
-          undone={undone}
           error={error}
-          push={push}
           stop={
             guard.unmerged.length > 0 ? (
-              <ConflictStop
-                paths={guard.unmerged}
-                editor={handoff.editor}
-                takeFocus={guard.foundAtClick}
-              />
+              <ConflictStop paths={guard.unmerged} editor={editor} takeFocus={guard.foundAtClick} />
             ) : undefined
           }
           markers={guard.markers}
           onDismissMarkers={guard.dismissMarkers}
           detached={isDetached(git)}
           onCommit={commit}
-          onUndo={undo}
         />
       )}
     </div>

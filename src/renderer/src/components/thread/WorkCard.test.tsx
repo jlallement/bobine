@@ -739,11 +739,7 @@ describe('bulle et carte-réponse (fiche 263)', () => {
   it('rôle qui écrit : branche, fichiers, non commité laissé, « Voir les modifications »', async () => {
     fakeAgent()
     const openGit = vi.fn()
-    // Branche lue sans rien de prêt (fiche 264) : pas de « Fusionner dans main ».
-    const plan = vi
-      .fn()
-      .mockResolvedValue({ base: 'main', children: [], overlaps: [], running: false })
-    const merge = { openGit, plan } as unknown as NonNullable<SubtasksInfo['merge']>
+    const askMerge = vi.fn(async () => undefined)
     view(
       [
         bubble(1, [{ childId: 'b', role: front }]),
@@ -760,7 +756,7 @@ describe('bulle et carte-réponse (fiche 263)', () => {
           reply: 'Rayons ajoutés.'
         })
       ],
-      info([child('b', front, { branch: 'bobine/rayons' })], { merge })
+      info([child('b', front, { branch: 'bobine/rayons' })], { actions: { openGit, askMerge } })
     )
     const card = screen.getByTestId('work-card')
     expect(within(card).getByTestId('work-place').textContent).toBe('écrit dans sa branche')
@@ -769,9 +765,11 @@ describe('bulle et carte-réponse (fiche 263)', () => {
     expect(changes.textContent).toContain('4 fichiers')
     expect(screen.queryByTestId('work-apply')).toBeNull()
     expect(within(card).getByTestId('work-left-behind').textContent).toContain('a3f2c1e')
-    // Le pied arrive une fois la branche lue (fiche 250).
     fireEvent.click(await within(card).findByTestId('work-changes-open'))
     expect(openGit).toHaveBeenCalledWith('b')
+    // Fiche 329 : « Demander à l'agent de fusionner », la consigne pour ce travail seul.
+    fireEvent.click(within(card).getByTestId('ask-merge'))
+    expect(askMerge).toHaveBeenCalledWith(['b'])
   })
 
   it('plusieurs rôles : une bulle, deux puces, puis une carte de groupe sans « proposés » (fiche 264)', () => {

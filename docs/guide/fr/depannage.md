@@ -10,9 +10,9 @@ Ici, vous pouvez :
 - [signaler un problème](#signaler) ;
 - régler les cas courants : [agent introuvable](#agent-introuvable),
   [connexion d'OpenCode expirée](#opencode-connexion), [IBM Bob bloqué au démarrage](#bob-bloque),
-  [`gh` absent ou pas connecté](#gh), [connexion perdue](#connexion-perdue),
-  [capture d'écran indisponible](#capture), [version d'agent non vérifiée](#version),
-  [l'agent ne dit plus rien](#silence), [après un arrêt inattendu](#plantage).
+  [connexion perdue](#connexion-perdue), [capture d'écran indisponible](#capture),
+  [version d'agent non vérifiée](#version), [l'agent ne dit plus rien](#silence),
+  [après un arrêt inattendu](#plantage).
 
 <a id="diagnostic"></a>
 
@@ -127,22 +127,6 @@ Bob s'arrête au premier refus : le diagnostic vérifie la suite une fois le dos
 
 **Quota épuisé** : un budget ou un quota dépassé n'est pas réessayé ; l'erreur s'affiche dans le
 fil. Le quota du mois est sous le nom de Bob, en bas de la barre latérale.
-
-<a id="gh"></a>
-
-## `gh` absent ou pas connecté à GitHub
-
-« Ouvrir une PR » et le [suivi des PR](suivi-pr-ci.md) passent par la commande `gh` (GitHub CLI).
-La vue Git du worktree dit ce qui manque :
-
-- **`gh` introuvable** : installez-le (`brew install gh`), puis Réglages › Diagnostic › **Relire
-  le PATH** ;
-- **`gh` pas connecté** : dans un terminal, `gh auth login`.
-
-Après la connexion, Bobine peut mettre jusqu'à 5 minutes à s'en apercevoir.
-
-- **Pas de dépôt distant** : ajoutez-en un (`git remote add origin …`) pour pouvoir pousser la
-  branche.
 
 <a id="connexion-perdue"></a>
 

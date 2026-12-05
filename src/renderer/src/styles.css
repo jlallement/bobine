@@ -8892,77 +8892,6 @@ select.settings-input:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Fusion de toutes les filles (fiche 120) : état sur chaque ligne, pied de carte. */
-.subtask-merge-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.subtask-merge-state.merged {
-  color: var(--ok);
-}
-.subtask-merge-state.merging,
-.subtask-merge-state.resolving {
-  color: var(--accent);
-}
-.subtask-merge-state.conflict,
-.subtask-merge-state.failed {
-  color: var(--err);
-}
-.subtask-merge-state.dirty,
-.subtask-merge-state.resolved {
-  color: var(--warn);
-}
-.subtasks-merge {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 10px 10px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: 13px;
-}
-.subtasks-merge-text,
-.subtasks-merge-result {
-  flex: 1 1 280px;
-  min-width: 0;
-  color: var(--text-2);
-}
-.subtasks-merge-result {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  flex-basis: 100%;
-}
-.subtasks-merge-result svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-.subtasks-merge-result.ok svg {
-  color: var(--ok);
-}
-.subtasks-merge-result.err svg {
-  color: var(--err);
-}
-/* Fiche 289 : conflit résolu par son agent, à relire avant de fusionner. */
-.subtasks-merge-result.warn svg {
-  color: var(--warn);
-}
-.subtasks-merge-actions {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.subtasks-merge .btn.merge-cleanup.on {
-  border-color: var(--text-2);
-}
-.subtasks-merge .browser-error {
-  flex-basis: 100%;
-}
 .subtask-state.waiting {
   color: var(--warn);
 }
@@ -10723,8 +10652,7 @@ html.about-page body {
   overflow-wrap: anywhere;
 }
 
-.worktree-start .mono,
-.worktree-conflicts .mono {
+.worktree-start .mono {
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);
   font-size: 11.5px;
@@ -10753,8 +10681,7 @@ html.about-page body {
   color: var(--muted);
 }
 
-.worktree-warning code,
-.confirm-block code {
+.worktree-warning code {
   overflow-wrap: anywhere;
 }
 
@@ -10807,11 +10734,6 @@ html.about-page body {
   gap: 6px;
 }
 
-.worktree-conflicts ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
 .worktree-note {
   display: flex;
   align-items: center;
@@ -10822,110 +10744,12 @@ html.about-page body {
 .worktree-note span {
   flex: 1;
 }
-/* Fiche 289 : conflit résolu par l'agent, à relire avant de fusionner. */
-.worktree-note.review {
-  align-items: flex-start;
-  color: var(--text-2);
-  background: var(--warn-soft);
-}
-.worktree-note.review svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--warn);
-}
-
-/* ===== Fusion refusée : dossier principal non commité (fiche 123) ===== */
 
 /* Erreurs de git sur plusieurs lignes (fichiers en cause, « Please commit… ») : gardées telles. */
-.git-error,
-.subtasks-merge-result span {
+.git-error {
   white-space: pre-line;
   /* Revue finale C de la 316 (F1) : un chemin long ne déborde pas de la boîte. */
   overflow-wrap: anywhere;
-}
-
-.main-dirty {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-basis: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: 12.5px;
-}
-
-.main-dirty-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.main-dirty-title svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--warn);
-}
-
-.main-dirty-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin: 0;
-  padding: 0 0 0 19px;
-  list-style: none;
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 11.5px;
-  color: var(--text-2);
-}
-
-.main-dirty-files li {
-  overflow-wrap: anywhere;
-}
-
-/* Renommage (fiche 325, revue B) : d'un tenant, l'ancien chemin coupé au milieu en premier. */
-.main-dirty-files li.rename {
-  display: flex;
-  flex: 1 1 100%;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.main-dirty-from {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.main-dirty-to {
-  flex-shrink: 0;
-}
-
-.main-dirty-arrow {
-  flex-shrink: 0;
-}
-
-.main-dirty-why {
-  padding-left: 19px;
-  color: var(--text-2);
-}
-
-.main-dirty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.main-dirty .worktree-form {
-  background: var(--bg);
 }
 
 /* Où partira un travail qui écrit (fiche 262, maquette 260 écran B) : un segment discret de la
@@ -10970,11 +10794,6 @@ html.about-page body {
   font-size: 11.5px;
   color: var(--text-2);
 }
-.launch-line-commit {
-  flex-basis: 100%;
-  margin: 4px 12px 0 0;
-  color: var(--text);
-}
 /* Sous la ligne de la saisie : hors de sa région annoncée (aria-live). */
 .launch-details {
   display: flex;
@@ -10996,9 +10815,6 @@ html.about-page body {
 .permission-card.proposals > .launch-place {
   /* Aligné sur le sous-titre de la carte : marge de .pc-head (16) + icône (18) + écart (10). */
   margin: -4px 16px 10px 44px;
-}
-.launch-line-commit .field-error {
-  margin: 0;
 }
 
 /* Fille partie sans le non commité de sa mère (fiche 240) : rappelé sur son compte rendu. */
@@ -11035,13 +10851,6 @@ html.about-page body {
   border-color: var(--border);
   background: transparent;
   cursor: not-allowed;
-}
-
-.worktree-hint code {
-  font-family: var(--font-code, var(--font-mono));
-  font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
 }
 
 .changes-check {
@@ -11746,27 +11555,6 @@ html.about-page body {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-/* Recommandation de fusion de la mère (fiche 160). */
-.subtask-recommendation {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.subtask-recommendation.ready {
-  color: var(--ok);
-}
-.subtask-recommendation.not-ready {
-  color: var(--warn);
-}
-.subtasks-merge-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  flex-basis: 100%;
 }
 .child-recommendation {
   display: flex;

@@ -60,7 +60,6 @@ function setup(send: ComposerRoles['send']) {
     refresh: vi.fn(),
     send: sent,
     motherId: 'm',
-    commitFolder: vi.fn(async () => {}),
     profiles: [{ id: 'mock', label: 'Agent factice', available: true }] as ProfileSummary[]
   }
   const onSend = vi.fn()

@@ -15,21 +15,8 @@ import type { Run } from '../simulator/run'
 /** Canaux qui changent un dépôt ; leur premier argument est la conversation qui agit. */
 export const REPO_CHANGING_CHANNELS = [
   'worktree:commit',
-  'worktree:undoCommit',
-  'worktree:merge',
-  'worktree:mergeContinue',
-  'worktree:mergeAbort',
-  'worktree:pickSide',
-  'worktree:cleanup',
   'changes:commit',
-  'changes:undoCommit',
-  // Fiche 312 : la branche suivie a bougé ; les autres vues du dépôt relisent leur « Pousser ».
-  'changes:push',
-  'changes:publish',
-  'changes:revert',
-  // « Committer puis fusionner » (fiche 287) : le commit de la mère part avec la fusion.
-  'children:merge',
-  'conversation:commitForChildren'
+  'changes:revert'
 ] as const satisfies readonly IpcChannel[]
 
 /** Une conversation et son dépôt : dossier, et racine du dépôt principal si elle est en worktree. */

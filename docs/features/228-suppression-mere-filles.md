@@ -1,6 +1,6 @@
 # 228 — Supprimer ou archiver une mère : ses filles suivent
 
-- **Statut** : fait
+- **Statut** : fait — en partie remplacée par la fiche 329 (git light)
 - **Dépend de** : 097 (filles), 171, 177 (relecteurs), 196 (corbeille)
 - **Agents** : les deux — gestion des conversations côté main, rien de propre à un agent
 

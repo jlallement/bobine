@@ -62,7 +62,7 @@ import type { TurnMark } from '@shared/turns'
 import type { HeldWorktree, WorktreeInfo } from '../changes/worktrees'
 import * as holding from './worktree-holding'
 import type { CycleTarget } from '../changes/worktree-cycle'
-import { busyIn } from '../changes/folder-push-ipc'
+import { busyIn } from '../changes/folder-busy'
 import { log } from '../log'
 import { notifyAll } from './notify-safely'
 import { ContentSearch } from './content-search'
@@ -549,28 +549,6 @@ export class ConversationManager {
   /** Worktrees que des conversations tiennent encore, archivées comprises. */
   worktreePaths(): WorktreeInfo[] {
     return [...this.conversations.values()].flatMap((c) => c.record.worktree ?? [])
-  }
-
-  /**
-   * Nettoyage après fusion (fiche 110) : la conversation est archivée et repart dans le dossier
-   * principal ; l'appelant supprime le worktree et la branche une fois l'agent arrêté.
-   */
-  /**
-   * La conversation peut-elle quitter son worktree (archivage permis) ? Levé sinon, sans rien
-   * changer : vérifié **avant** toute suppression (revue B v3 D5).
-   */
-  canLeaveWorktree(id: string): void {
-    holding.canLeaveWorktreeOf(this.get(id), this.conversations.values())
-  }
-
-  leaveWorktree(id: string): WorktreeInfo {
-    const conversation = this.get(id)
-    const notice = (reason: string) => this.onEvent(conversation, holding.notArchived(reason))
-    const archive = () => this.setArchived(id, true)
-    const all = this.conversations.values()
-    const worktree = holding.leaveWorktreeOf(conversation, all, archive, notice)
-    this.indexChanged()
-    return worktree
   }
 
   /** Worktrees tenus (historique et corbeille), relus par `Worktrees` avant toute suppression. */

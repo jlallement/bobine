@@ -1,6 +1,6 @@
 # 176 — Suivi de la PR et de la CI
 
-- **Statut** : fait
+- **Statut** : fait — remplacée par la fiche 329 (git light)
 - **Dépend de** : 110 (cycle des worktrees : « Ouvrir une PR » par `gh`), 166 (onglet Session),
   080 (journal), ADR-0014 (ce qui va à l'agent n'est pas traduit)
 - **Agents** : les deux. Tout passe par `gh` en ligne de commande dans le main process et par un

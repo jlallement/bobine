@@ -385,41 +385,29 @@ describe('« Supprimer aussi chez… » d’une famille (fiche 228)', () => {
 })
 
 describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte de données)', () => {
-  /** Réglages › Données › Worktrees orphelins, par les vrais canaux du main. */
+  /** Réglages › Données › Worktrees orphelins, par les vrais canaux du main (lecture seule). */
   function orphanChannels(env: ReturnType<typeof environment>) {
     const deps = {
       cycle: new WorktreeCycle(gitCommand),
       conversations: env.manager,
-      worktrees: new Worktrees(gitCommand, 'git', { held: () => env.manager.heldWorktrees() }),
       recentWorkspaces: () => [env.repo],
       trashed: () => env.trash.worktrees()
     } as unknown as WorktreeCycleDeps
     const handlers = worktreeHandlers(deps)
     return {
-      listed: async () => (await handlers['worktree:orphans']()).map((o) => o.path),
-      // Avec l'empreinte que la liste montre (fiche 316 : remesurée, refusé si elle diffère).
-      clean: async (orphan: { root: string; path: string; branch: string }) => {
-        const shown = (await handlers['worktree:orphans']()).find((o) => o.path === orphan.path)
-        return handlers['worktree:removeOrphan']({
-          ...orphan,
-          ...(shown ? { print: shown.print } : {})
-        })
-      }
+      listed: async () => (await handlers['worktree:orphans']()).map((o) => o.path)
     }
   }
 
-  it('jamais orphelin tant que sa conversation existe, corbeille comprise ; « Nettoyer » refusé', async () => {
+  it('jamais orphelin tant que sa conversation existe, corbeille comprise ; orphelin, rien n’est supprimé (fiche 329)', async () => {
     const env = environment()
     const channels = orphanChannels(env)
     const mother = await env.mother()
     const work = await env.child(mother, 'Importer les données')
     const worktree = env.manager.worktreeOf(work)?.worktree
     if (!worktree) throw new Error('travail sans worktree')
-    // Du travail non commité : ce que « Nettoyer » détruirait.
     const draft = join(worktree.path, 'brouillon.md')
     writeFileSync(draft, 'en cours\n')
-    const orphan = { root: worktree.root, path: worktree.path, branch: worktree.branch }
-    const refused = t('worktrees.orphanHeld', { path: worktree.path })
     const kept = () => {
       expect(existsSync(draft)).toBe(true)
       expect(
@@ -429,38 +417,26 @@ describe('worktrees des travaux supprimés puis restaurés (chasse rc.5, perte d
 
     // Conversation de l'historique.
     expect(await channels.listed()).toEqual([])
-    await expect(channels.clean(orphan)).rejects.toThrow(refused)
     kept()
 
     // Mère et travaux à la corbeille, worktrees gardés (ce que promet la boîte de suppression).
     await deleteConversation(env.manager, mother, { children: 'delete', fromAgent: false })
     expect(env.listed(work)).toBeUndefined()
     expect(await channels.listed()).toEqual([])
-    await expect(channels.clean(orphan)).rejects.toThrow(refused)
     kept()
 
-    // Restaurée avec sa mère : une liste périmée qui la désignerait encore est refusée.
+    // Restaurée avec sa mère.
     env.manager.restoreFromTrash(mother)
     expect(env.listed(work)).toBeDefined()
     expect(await channels.listed()).toEqual([])
-    await expect(channels.clean(orphan)).rejects.toThrow(refused)
     kept()
 
-    // Effacée pour de bon de la corbeille : alors seulement, orphelin, et « Nettoyer » le supprime.
+    // Effacée pour de bon de la corbeille : alors seulement, orphelin ; listé, jamais supprimé.
     await env.manager.delete(work, { fromAgent: false })
     expect(await channels.listed()).toEqual([])
     env.trash.erase(work)
     expect(await channels.listed()).toEqual([worktree.path])
-    // Fiche 316 (J1, G5) : le dossier part de côté dans la file, l'effacement se fait après ; la
-    // liste rendue peut encore le montrer « en cours ». Rien d'autre n'y est.
-    const after = await channels.clean(orphan)
-    expect(after.every((o) => o.purge && o.purgeErasing)).toBe(true)
-    expect(existsSync(worktree.path)).toBe(false)
-    // Une fois l'effacement fini (attendu, jamais un délai fixe) : plus aucun orphelin.
-    await vi.waitFor(async () => expect(await channels.listed()).toEqual([]), {
-      timeout: 60_000,
-      interval: 100
-    })
+    kept()
     await env.manager.settled()
     env.manager.stopAll()
   })
