@@ -1,40 +1,59 @@
 /**
- * Fiche 316, contre-essai du harnais des invariants (diagnostic « fichier disparu sans annonce »
- * sous Windows, 2026-12-04). La graine 16986 tire deux dépôts imbriqués (`depot3`, `depot4`) dans
- * un worktree, puis le nettoie après confirmation (6e tirage). Le produit les annonce (`repos` et
- * `?? depot3/`) : vert. Le harnais privé de cette annonce (`dropRepos`) doit voir leurs fichiers
- * perdus : rouge. Joué avec les clés de chemins du système, et avec celles de Windows partout
- * (sur Mac et Linux, `path.win32` rejoue les comparaisons de Windows).
+ * Fiche 316, contre-essais du harnais des invariants (diagnostic « fichier disparu sans annonce »
+ * sous Windows, 2026-12-04 ; revue indépendante, M3). Chaque graine nettoie, après confirmation,
+ * un worktree qui contient ce que le produit doit annoncer :
+ * - 16986, en 8 tirages : deux dépôts imbriqués (`depot3`, `depot4`) et des fichiers ignorés ;
+ * - 30, en 12 tirages : un fichier ignoré dans le sous-module (`sub/cle4.local`).
+ * Avec l'annonce du produit : vert. Le harnais privé d'une part de l'annonce (`forget`) doit voir
+ * la perte : rouge. Avant `trackedUnchanged` (`ls-files --error-unmatch`), ces trois contre-essais
+ * restaient verts : `copiesOf` prenait ces fichiers pour suivis et inchangés.
+ * Joué aux clés de chemins du système, et à celles de Windows partout (sur Mac et Linux,
+ * `path.win32` rejoue les comparaisons de Windows).
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import { launchSystem, type ProcessSystem } from '../process-launch'
-import { isolatedGit, playSeed } from './worktree-invariants.harness'
+import { isolatedGit, playSeed, type Forgotten } from './worktree-invariants.harness'
 
-const SEED = 16986
-const STEPS = 8
+/** Tirages joués par graine : jusqu'au nettoyage confirmé. */
+const STEPS: Readonly<Record<number, number>> = { 16986: 8, 30: 12 }
 const keys = [...new Set<ProcessSystem>([launchSystem(), 'windows'])]
+
+const cases: ReadonlyArray<{ seed: number; forget: Forgotten; lost: RegExp[] }> = [
+  {
+    seed: 16986,
+    forget: 'repos',
+    lost: [/^nettoyer c2 : fichier .*depot3.a\.txt /, /^nettoyer c2 : fichier .*depot4.a\.txt /]
+  },
+  {
+    seed: 16986,
+    forget: 'ignored',
+    lost: [/^nettoyer c2 : fichier .*secret3\.local /, /^nettoyer c2 : fichier .*base3\.sqlite /]
+  },
+  { seed: 30, forget: 'submodules', lost: [/^nettoyer c1 : fichier .*sub.cle4\.local /] }
+]
 
 beforeAll(() => {
   isolatedGit()
 })
 
-describe('contre-essai du harnais des invariants git (fiche 316)', () => {
+describe('contre-essais du harnais des invariants git (fiche 316)', () => {
   for (const paths of keys) {
-    it(`clés ${paths} : l'annonce des dépôts imbriqués couvre leur nettoyage`, async () => {
-      const outcome = await playSeed(SEED, STEPS, { paths })
-      expect(outcome.done['nettoyer']).toBeGreaterThan(0)
-      expect(outcome.errors).toEqual([])
-    }, 120_000)
-
-    it(`clés ${paths} : sans cette annonce, le harnais voit les fichiers perdus`, async () => {
-      const outcome = await playSeed(SEED, STEPS, { paths, dropRepos: true })
-      for (const repo of ['depot3', 'depot4']) {
-        expect(outcome.errors).toContainEqual(
-          expect.stringMatching(
-            new RegExp(`^nettoyer c2 : fichier .*${repo}.a\\.txt disparu sans annonce$`)
+    for (const seed of new Set(cases.map((c) => c.seed))) {
+      it(`clés ${paths}, graine ${seed} : l'annonce du produit couvre le nettoyage`, async () => {
+        const outcome = await playSeed(seed, STEPS[seed] ?? 45, { paths })
+        expect(outcome.done['nettoyer']).toBeGreaterThan(0)
+        expect(outcome.errors).toEqual([])
+      }, 120_000)
+    }
+    for (const { seed, forget, lost } of cases) {
+      it(`clés ${paths}, graine ${seed}, sans ${forget} : le harnais voit la perte`, async () => {
+        const outcome = await playSeed(seed, STEPS[seed] ?? 45, { paths, forget: [forget] })
+        for (const file of lost) {
+          expect(outcome.errors).toContainEqual(
+            expect.stringMatching(new RegExp(`${file.source}disparu sans annonce$`))
           )
-        )
-      }
-    }, 120_000)
+        }
+      }, 120_000)
+    }
   }
 })

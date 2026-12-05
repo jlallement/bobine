@@ -491,3 +491,29 @@ se passe est dit.
   principal, `copiesOf` dans le seul worktree visé (`related`), têtes des worktrees lues dans
   `worktree list --porcelain`. Mêmes appels du produit, même partie : 100 s → 64 s sur Mac.
   Aucun délai relevé ; à confirmer sur la CI Windows.
+- 2026-12-05, **revue indépendante du harnais** (`revue-harnais-win.md` : approuvé, sans bloquant).
+  - **Ce que `ls-files --error-unmatch` a vraiment corrigé (M2)** : bien plus que les dépôts
+    imbriqués. Avant, sur tous les systèmes, `copiesOf` prenait pour « suivi et inchangé » tout
+    fichier dont `status --porcelain -- fichier` est vide. Dès que la perte était confirmée (60 %
+    des cas), le harnais ne voyait donc aucune perte :
+    - de fichier ignoré (`secretN.local`, `data/baseN.sqlite`) ;
+    - de `node_modules/…` ;
+    - de fichier ignoré d'un sous-module ;
+    - de fichier d'un dépôt imbriqué.
+  - Mesuré par la revue sur des mutants du produit : la base laissait passer les mutants « dépôts
+    imbriqués », « fichiers ignorés » et « sous-modules » ; le harnais corrigé les attrape. Les clés
+    `regenerable` sont équivalentes avant et après, pas plus strictes.
+  - **Contre-essais à graine fixe (M3)**, dans `worktree-invariants-contre.test.ts`, avec
+    `PlayOptions.forget` :
+    - graine 16986 : `repos` et `ignored` ;
+    - graine 30 : `submodules` ; c'est l'une des deux graines sur seize où le mutant se voit, la
+      graine tournante l'attraperait rarement.
+  - Chacun est rouge sous son mutant, vert avec l'annonce, aux clés du système et à celles de
+    Windows. Avec l'ancien `copiesOf`, les six restent verts.
+  - **Reste à faire (M4)** :
+    - les fichiers d'un worktree orphelin ne sont pas dans le relevé « avant » : `files()` ne
+      parcourt que le dossier principal, sans `.worktrees`, et les worktrees tenus. Une perte
+      pendant « orphelins » n'est vérifiée que pour les commits et les branches ;
+    - la remise de la mise de côté après une fusion (retour en arrière après un `stash apply` en
+      échec, entrée gardée après un échec) n'est jamais tirée par le jeu au hasard. Elle ne repose
+      que sur les essais dédiés à F2.
