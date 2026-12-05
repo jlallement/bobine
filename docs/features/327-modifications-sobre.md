@@ -103,6 +103,19 @@ Le diff :
       ligne de suite, en plus du retrait aligné et de la coupure après la ponctuation (décision de
       Jérôme, 2026-12-05). Pas dans le texte copié.
 
+Les couleurs d'ajout et de suppression (variante c, choisie par Jérôme le 2026-12-05) :
+- [ ] Ajout et suppression se distinguent pour les trois daltonismes (deutéranopie, protanopie,
+      tritanopie), par la couleur et la forme, pas par la seule teinte.
+  - **Couleur** : bleu pour l'ajout, orange pour la suppression.
+  - **Forme** : case pleine (ajout), case en contour (suppression), petite case grise (reste) ;
+    signes + et − dans la gouttière du diff, à la place du filet coloré.
+  - **Règle** : une suppression n'est jamais pleine. L'orange plein reste à l'accent de l'app ;
+    aucune luminosité ne sépare l'orange de suppression de l'accent ni de l'ambre des
+    avertissements.
+- [ ] Jetons dédiés pour les 7 palettes. `--ok` et `--err` restent au succès et à l'erreur.
+- [ ] Contrastes mesurés sur le fond réel : case ≥ 3:1, chiffre ≥ 4,5:1, en clair et en sombre,
+      simulations comprises (planche `maquettes-modifs/couleurs.html`).
+
 Essais :
 - [ ] Un essai rouge puis vert par bloquant (renommé, conflit, clavier à l'ouverture).
 - [ ] Testé contre l'agent factice : scénarios `demo`, `connexion-terminal` (agent non connecté,
@@ -166,7 +179,53 @@ Essais à adapter : `CommitDraft.test.tsx`, `GitView.test.tsx` (pupitre ; plus d
 e2e : `commit-redige`, `commit-choisi`, `auth` (pupitre sans agent : champ visible et actif),
 `parcours-*` (étape « message à la main sans agent »).
 
-### Incrément 4 — clore
+### Incrément 4 — couleurs d'ajout et de suppression (variante c)
+
+Référence : planche `~/Dev/bobine-oss-wt/maquettes-modifs/couleurs.html` et relecture
+`relecture-couleurs.md`.
+
+**Jetons**, dans `src/shared/themes.ts` (champs du type de palette), générés pour les 7 palettes
+par `scripts/themes-css.mts` (`themes.generated.css`).
+
+| jeton | rôle | Clair | Sombre |
+|---|---|---|---|
+| `--add` | case d'ajout pleine, souligné | #123d7b | #cee4fe |
+| `--del` | contour de la case de suppression | #d06200 | #d36d1c |
+| `--add-text` | chiffres, signe +, icône d'un nouveau | #123d7b | #add2fd |
+| `--del-text` | chiffres, signe −, barré, icône d'un supprimé | #9a4a00 | #ffb380 |
+| `--diff-new` | fond d'une ligne ajoutée (recalculé) | #e6effc | #1d3557 |
+| `--diff-old` | fond d'une ligne retirée (recalculé) | #feecd8 | #482f18 |
+
+Les marques dans la ligne (`--diff-mark-new` / `--diff-mark-old`, fiche 312) sont dérivées de
+`--add` / `--del`. Pour Noir, Fjord, Fjord nuit, Aurore et Aurore nuit : mêmes teintes, luminosités
+recalculées sur le fond de chaque palette (case ≥ 3:1, chiffre ≥ 4,5:1). Le calcul est fait par le
+générateur, et un essai l'encadre.
+
+**Règle de forme** : une suppression n'est jamais pleine. Case en contour (1,6 px, 1 px sous
+2 dppx), signe −, barré de 2 px en `--del-text` ; jamais un aplat `--del` seul.
+
+**Endroits remplacés d'un coup** :
+
+| Endroit | Fichiers | Ce qui change |
+|---|---|---|
+| Vue Git | `git-view.css`, `panel/git/GitRow.tsx` | barre de taille (`.git-bar i.a` → case pleine `--add`, `i.d` → contour `--del`, vides en petite case grise) ; chiffres `diff-added` / `diff-removed` ; nom barré d'un supprimé (`.git-word.deleted`) ; icône d'un nouveau ou d'un supprimé |
+| Vue Conversation | `styles.css`, `panel/ChangesList.tsx` | `.changes-badge.add` / `.del` |
+| Diffs en tableau | `styles.css`, `thread/DiffView.tsx`, `thread/CompactLine.tsx` | `tr.diff-add` / `tr.diff-del`, signes + et − dans la gouttière à la place des filets, marques `ins` / `del.diff-changed`, `.diff-badge` |
+| Relecture | `panel/ReviewFileDiff.tsx` | même tableau de diff |
+| Totaux de lignes | `common/LineTotals.tsx`, `thread/Subtasks.tsx` | chiffres +N −N des tours, de l'en-tête, des sous-tâches |
+| Blocs ```diff du fil | `syntax.css` | `.hljs-addition` / `.hljs-deletion` et leurs liserés : signe en tête de ligne, déjà là |
+
+**Essais** :
+- un essai de cascade, sur le modèle de `diff-lines-css.test.ts` : aucune règle d'ajout ou de
+  suppression (sélecteurs `add`, `del`, `added`, `removed`, `addition`, `deletion`, `git-bar`)
+  n'utilise plus `--ok`, `--err`, `--ok-soft` ou `--err-soft` ;
+- un essai de `themes.ts` : pour chaque palette, case ≥ 3:1 et chiffre ≥ 4,5:1 sur le fond.
+
+e2e : `diff-lines` et les suites qui vérifient un rendu sombre (catalogue `dark`). Tout fichier de
+thème touché fait jouer le sombre partout (ADR-0071). Captures : les 7 palettes, avec les
+simulations de la planche pour le clair et le sombre.
+
+### Incrément 5 — clore
 
 - `docs/architecture.md` si la structure des composants bouge (retrait de `KeysOnce`, de
   `SubLine`) ; `CHANGELOG.md` et `CHANGELOG.en.md` ; guide des raccourcis (« Vue Git » : Espace sur
@@ -189,3 +248,4 @@ l'app.
   Aucun code.
 - 2026-12-05 : décisions de Jérôme ajoutées (jeton « type: » retiré, « ↪ » de suite), maquette mise à jour.
 - 2026-12-05 : retouches de Jérôme dans la maquette et la fiche. En-tête « Tout cocher » avec les totaux en infobulle ; « Committer » sans nombre ; branche avec `GitBranch` ; anneau de focus unique ; titres de groupe centrés (écart de 0 px). Couleurs d'ajout et de suppression : planche `maquettes-modifs/couleurs.html`, en attente du choix de Jérôme.
+- 2026-12-05 : variante c choisie par Jérôme (bleu et orange, avec la forme) et appliquée à la maquette A ; incrément « couleurs » ajouté au plan (jetons, règle de forme, endroits, essais).
