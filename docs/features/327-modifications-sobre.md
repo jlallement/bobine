@@ -78,9 +78,9 @@ Le pupitre (message du commit) :
       coché : étiquette « Message du commit », bordure, texte d'exemple, et le champ toujours
       actif.
   - Focalisé : un seul anneau. L'anneau de focus remplace la bordure, sans s'y ajouter.
-  - La branche suit l'étiquette : l'icône lucide `GitBranch` (celle de la pastille de branche
-    du haut), puis le nom en chasse fixe, un peu plus contrasté que l'étiquette, sans gras ni
-    pastille. Un nom long se coupe avec « … », le nom entier est dans l'infobulle, et la ligne
+  - La branche suit l'étiquette, écrite comme la pastille de branche du haut : même icône lucide
+    `GitBranch`, même police d'interface (décision du 2026-12-05), un peu plus contrastée que
+    l'étiquette, sans gras ni pastille. Un nom long se coupe avec « … », le nom entier est dans l'infobulle, et la ligne
     ne casse pas à 320 px.
   - « Committer » ne dit pas de nombre (« Committer ⌘↩ ») : le nombre coché se lit sur les cases
     (décision de Jérôme, contre la relecture 2).
@@ -167,7 +167,7 @@ e2e à adapter, suite par suite :
 | Point | Fichiers |
 |---|---|
 | Champ toujours actif, étiquette, texte d'exemple, anneau de focus unique, « Committer » sans nombre et grisé avec infobulle, phrase retirée | `panel/git/CommitDock.tsx`, `commit-message.css` / `git-view.css`, i18n (`changes.dock.commit` sans `count`) |
-| Branche après l'étiquette : `GitBranch` et nom en chasse fixe coupé avec « … » | `panel/git/CommitDock.tsx` (nom de branche, déjà connu de la vue), `git-view.css` ; même icône que `BranchChip` (`common/Menus.tsx`). Écart à trancher : la pastille du haut écrit le nom en police d'interface, le pupitre en chasse fixe |
+| Branche après l'étiquette : `GitBranch` et nom en police d'interface coupé avec « … », comme la pastille du haut | `panel/git/CommitDock.tsx` (nom de branche, déjà connu de la vue), `git-view.css` ; même icône et même classe de nom que `BranchChip` (`common/Menus.tsx`, `.git-branch-name`) |
 | « ✦ Rédiger » libellé ; texte de l'agent dans le champ pendant la rédaction (lecture seule, `aria-busy`) ; « Arrêter » ; raison sans agent en infobulle ; « Rédigé par… » et avis long retirés | `panel/CommitForm.tsx` (`DraftLine`), `panel/useCommitMessage.ts` (texte au fil de la réponse), `panel/useCommitDraft.ts`, `commit-draft.css`, i18n |
 | `⌘↩` sans opacité | `git-view.css` / `styles.css` (`kbd` des boutons pleins) |
 | Jeton de format retiré | `panel/git/CommitDock.tsx` (bouton `changes-commit-format`), `git-view.css` (`.git-format`), i18n (`changes.dock.format.*` si plus utilisées) |
