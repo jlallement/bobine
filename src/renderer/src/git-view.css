@@ -138,6 +138,14 @@
 .git-section-toggle:hover {
   color: var(--text-2);
 }
+/* « En conflit » : un titre, pas un bouton ; la place du chevron gardée, les titres restent alignés. */
+.git-section-still {
+  cursor: default;
+  padding-left: 22px;
+}
+.git-section-still:hover {
+  color: var(--muted);
+}
 .git-section-toggle > svg {
   flex-shrink: 0;
 }
@@ -194,9 +202,18 @@
 .git-row:hover {
   background: var(--surface-2);
 }
-.git-row:has(.changes-check:focus-visible) {
-  /* L'anneau `--focus-ring` est sur la case (fiche 321) ; la ligne se signale par son fond. */
-  background: var(--surface-2);
+/* Ligne courante au clavier (Tab, ouverture, ↑↓ ; fiche 327, revues de l'inc. 1) : fond et anneau
+   `--focus-ring` sur toute la ligne, comme la maquette ; la case n'a pas le sien en plus. Le focus
+   donné à l'ouverture ne déclenche pas `:focus-visible` : `data-keyboard` le dit, et tombe au premier
+   geste de souris. */
+.git-row:has(.changes-check:focus-visible),
+.git-list[data-keyboard] .git-row:has(.changes-check:focus) {
+  background: var(--surface-3);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.git-row .changes-check:focus-visible {
+  outline: none;
 }
 .git-chevron {
   width: 16px;
@@ -891,4 +908,24 @@
   .git-row .git-expand {
     display: none;
   }
+}
+/* Fichier en conflit : un ⚠ à la place de la case, même place, même clavier (fiche 327, inc. 1). */
+.git-row .git-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  /* Une case indisponible : rien ne se clique (seconde revue, R7). */
+  cursor: default;
+}
+.git-lockspace {
+  display: inline-block;
+  width: 13px;
+  flex-shrink: 0;
+  /* La marge de la case (`.changes-check`) : « En conflit » aligné sur les autres titres (mineur 3). */
+  margin: 0 2px 0 6px;
 }

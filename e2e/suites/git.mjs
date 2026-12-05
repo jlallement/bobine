@@ -199,6 +199,60 @@ export async function gitSuite(scheme) {
         await ui.shot('312-git-mode-dossier')
         await ui.click(ui.$('git-mode-state'))
 
+        // Fiche 327 (inc. 1 et sa revue, M3 et M4) : ouverte d'un clic sur l'onglet « Git », la vue
+        // donne le clavier à la première ligne, et la ligne courante se voit ; ↓↓ puis Espace coche
+        // la troisième, et elle seule.
+        writeFileSync(join(workspace, 'clavier.txt'), 'clavier\n')
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`${files}.length === 3`)
+        await ui.click(ui.$('changes-view-conversation'))
+        await ui.waitFor(`!${ui.$('git-view')}`)
+        await ui.click(ui.$('changes-view-git'))
+        const boxes = `[...document.querySelectorAll('.git-row .changes-check')]`
+        await ui.waitFor(
+          `document.activeElement === ${boxes}[0] && document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(${boxes}[0].closest('.git-row')).outlineStyle === 'solid'`
+        )
+        await ui.shot('327-clavier-ouverture')
+        await ui.press('ArrowDown')
+        await ui.press('ArrowDown')
+        await ui.press(' ')
+        await ui.waitFor(
+          `document.activeElement === ${boxes}[2] && ${boxes}[2].checked && !${boxes}[0].checked && !${boxes}[1].checked`
+        )
+        await ui.shot('327-clavier-coche')
+        await ui.press(' ')
+        await ui.waitFor(`${boxes}.every((b) => !b.checked)`)
+        check(
+          true,
+          'fiche 327 : ouverte depuis l’onglet, le clavier sur la première ligne ; ↓↓ Espace coche la troisième'
+        )
+        // Troisième revue (majeur 2) : un geste de souris retire le repère clavier ; entrer ensuite
+        // dans la liste au Tab met encore l'anneau sur toute la ligne, pas sur la case.
+        await ui.ev(
+          `document.querySelector('.git-list').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`
+        )
+        await ui.waitFor(`!document.querySelector('.git-list').hasAttribute('data-keyboard')`)
+        await ui.ev(`(() => {
+          const all = [...document.querySelectorAll('button, input, [tabindex]')].filter(
+            (e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length > 0
+          )
+          const row = all.find((e) => e.matches('.git-row .changes-check'))
+          all[all.indexOf(row) - 1].focus()
+        })()`)
+        await ui.press('Tab')
+        await ui.waitFor(
+          `document.activeElement?.matches('.git-row .changes-check') && !document.querySelector('.git-list').hasAttribute('data-keyboard') && getComputedStyle(document.activeElement.closest('.git-row')).outlineStyle === 'solid' && getComputedStyle(document.activeElement).outlineStyle === 'none'`
+        )
+        await ui.shot('327-clavier-tab')
+        check(true, 'fiche 327 : entrée au Tab, l’anneau sur toute la ligne, aucun sur la case')
+        rmSync(join(workspace, 'clavier.txt'))
+        await ui.click(
+          `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
+        )
+        await ui.waitFor(`${files}.length === 2`)
+
         // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
         await ui.click(checkOf('README.md'))
         await ui.waitFor(`${ui.$('changes-commit-message')}?.value === 'docs: update README.md'`)
@@ -346,10 +400,33 @@ export async function gitSuite(scheme) {
         } catch {
           // Conflit attendu.
         }
+        // Un autre fichier modifié, cochable, le temps de vérifier le refus (retiré ensuite).
+        writeFileSync(join(workspace, 'AUTRE.md'), 'autre\n')
         const refresh = `document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`
         await ui.click(refresh)
-        await ui.waitFor(`!!${row('CONFLIT.md')}?.querySelector('[data-testid=git-conflict]')`)
-        await ui.click(checkOf('CONFLIT.md'))
+        await ui.waitFor(`!!${row('CONFLIT.md')}?.querySelector('[data-testid=git-conflict-lock]')`)
+        // Fiche 327 (inc. 1) : un fichier en conflit n'a pas de case, un ⚠ à sa place ; il ne se
+        // coche pas. Un autre fichier coché, le commit reste refusé tant que le conflit est là.
+        check(
+          (await ui.ev(
+            `!${row('CONFLIT.md')}.querySelector('[data-testid=changes-check]') && !!${row('CONFLIT.md')}.querySelector('[data-testid=git-conflict-lock]')`
+          )) === true,
+          'fiche 327 : un fichier en conflit n’a pas de case (⚠ à sa place)'
+        )
+        // Espace sur le ⚠ : rien de coché (revue de l'inc. 1, B1).
+        await ui.ev(
+          `${row('CONFLIT.md')}.querySelector('[data-testid=git-conflict-lock]').focus(), true`
+        )
+        await ui.press(' ')
+        check(
+          (await ui.ev(
+            `${row('CONFLIT.md')}.dataset.checked === undefined && !${ui.$('changes-commit-message')}`
+          )) === true,
+          'fiche 327 : Espace sur le ⚠ ne coche rien'
+        )
+        const notConflict = `${files}.find((r) => r.dataset.path !== 'CONFLIT.md' && r.querySelector('[data-testid=changes-check]'))`
+        await ui.waitFor(`!!${notConflict}`)
+        await ui.click(`${notConflict}.querySelector('[data-testid=changes-check]')`)
         await ui.waitFor(`!!${ui.$('changes-commit-conflict')}`)
         check(
           (await ui.ev(`${ui.$('git-section')}.dataset.key`)) === 'state:conflict' &&
@@ -357,6 +434,7 @@ export async function gitSuite(scheme) {
           'F2 : « En conflit » en tête, « Committer » refusé avec la raison'
         )
         await ui.shot('312-conflit-refuse')
+        rmSync(join(workspace, 'AUTRE.md'))
         // Fusion abandonnée ; une note qui cite des marqueurs (un cas légitime) est cochée.
         git('merge', '--abort')
         writeFileSync(

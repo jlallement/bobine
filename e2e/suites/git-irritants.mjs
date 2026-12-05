@@ -365,7 +365,7 @@ export async function gitIrritantsSuite(scheme) {
         await ui.shot('325-conflit')
         const marks = await ui.ev(`({
           appeared: document.querySelectorAll('[data-testid=git-appeared]').length,
-          conflict: document.querySelectorAll('[data-testid=git-conflict]').length,
+          conflict: document.querySelectorAll('[data-testid=git-conflict-lock]').length,
           note: document.body.innerText.includes(${JSON.stringify(L('changes.git.appearedNote', { count: 1 }))})
         })`)
         check(

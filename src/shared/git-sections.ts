@@ -142,12 +142,15 @@ export function appeared(files: readonly GitListed[], seen: ReadonlySet<string>)
 export const foldedByDefault = (section: GitSection<GitListed>): boolean =>
   section.files.length > FOLD_FROM
 
-/** Les cases cochées qui existent encore : un fichier parti (commité ailleurs) n'y reste pas. */
+/**
+ * Les cases cochées qui existent encore : un fichier parti (commité ailleurs) n'y reste pas. Un
+ * fichier en conflit non plus : il ne se committe pas, aucun geste ne le coche (fiche 327, inc. 1).
+ */
 export function pruneChecked(
   checked: ReadonlySet<string>,
   files: readonly GitListed[]
 ): ReadonlySet<string> {
-  const present = new Set(files.map((f) => f.path))
+  const present = new Set(files.filter((f) => !f.conflict).map((f) => f.path))
   const kept = [...checked].filter((p) => present.has(p))
   return kept.length === checked.size ? checked : new Set(kept)
 }

@@ -3,9 +3,10 @@ import {
   ChevronRight,
   FolderOpen,
   Maximize2,
-  SquareArrowUpRightExit
+  SquareArrowUpRightExit,
+  TriangleAlert
 } from 'lucide-react'
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import type { DiffNote } from '@shared/diff-notes'
@@ -130,26 +131,25 @@ function RowView({
     file.added === null
       ? t('changes.binaryBadge')
       : `+${countText(file.added)} −${countText(file.removed ?? 0)}`
-  const word =
-    mode === 'folder'
-      ? file.status === 'renamed'
-        ? 'renamed'
-        : stateOf(file) === 'new'
-          ? 'new'
-          : stateOf(file) === 'deleted'
-            ? 'deleted'
-            : undefined
-      : undefined
+  // Renommé : l'ancien nom ; déplacé d'un dossier à l'autre sous le même nom, l'ancien dossier
+  // (revue de l'inc. 1, mineurs 1 et 2) — dans les deux modes.
+  const from = file.from ? fromText(file.from, name, t('changes.git.root')) : undefined
+  const word = wordOf(file, mode, !!from)
   const openable = file.status !== 'deleted'
   const secret = looksSecret(file.path)
   // Nom complet de la case, qui a le clavier (revue C, 3) : le fichier, son état, sa taille, ses
   // repères, et si son diff est déplié.
+  // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
+  const rove = (e: { currentTarget: HTMLElement }) => {
+    const boxes =
+      e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ?? []
+    boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
+  }
   const label = t('changes.git.rowLabel', {
     path: shown,
     state: t(`changes.badge.${file.status}`),
     stats: numbers,
     marks: [
-      file.conflict ? t('changes.git.conflict') : '',
       marked ? t('changes.git.markers') : '',
       secret ? t('worktreeCycle.choose.secret') : '',
       isNew ? t('changes.git.appeared') : '',
@@ -166,35 +166,47 @@ function RowView({
       data-checked={on || undefined}
     >
       <div className="git-row" data-path={file.path}>
-        <input
-          type="checkbox"
-          className="changes-check"
-          checked={on}
-          tabIndex={tabbable ? 0 : -1}
-          onFocus={(e) => {
-            // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
-            const boxes =
-              e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ??
-              []
-            boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
-          }}
-          onChange={(e) => actions.check(file.path, e.target.checked)}
-          aria-label={label}
-          aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
-          data-testid="changes-check"
-        />
-        <button
-          ref={chevron}
-          type="button"
-          className="git-chevron"
-          tabIndex={-1}
-          aria-expanded={expanded}
-          aria-label={t('changes.git.showDiff', { path: file.path })}
-          onClick={() => actions.toggle(file.path)}
-          data-testid="changes-chevron"
-        >
-          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        </button>
+        {file.conflict ? (
+          // En conflit : pas de case, il ne se committe pas (fiche 327, inc. 1). Le ⚠ garde la
+          // place de la case et le clavier (↑↓ → ← passent dessus) ; Entrée ouvre le fichier dans
+          // l'éditeur, Espace ne fait rien (revue de l'inc. 1, B1 et mineur 5).
+          <ConflictLock
+            shown={shown}
+            openable={openable}
+            expanded={expanded}
+            tabbable={tabbable}
+            onFocus={rove}
+          />
+        ) : (
+          <input
+            type="checkbox"
+            className="changes-check"
+            checked={on}
+            tabIndex={tabbable ? 0 : -1}
+            onFocus={rove}
+            onChange={(e) => actions.check(file.path, e.target.checked)}
+            aria-label={label}
+            aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
+            data-testid="changes-check"
+          />
+        )}
+        {file.conflict ? (
+          // Pas de chevron sur un conflit (maquette) : sa place reste, les noms restent alignés.
+          <span className="git-chevron" aria-hidden />
+        ) : (
+          <button
+            ref={chevron}
+            type="button"
+            className="git-chevron"
+            tabIndex={-1}
+            aria-expanded={expanded}
+            aria-label={t('changes.git.showDiff', { path: file.path })}
+            onClick={() => actions.toggle(file.path)}
+            data-testid="changes-chevron"
+          >
+            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          </button>
+        )}
         <button
           type="button"
           className="git-name"
@@ -216,7 +228,12 @@ function RowView({
             <span className="git-name-stem">{name}</span>
           )}
         </button>
-        {mode === 'state' ? (
+        {from ? (
+          // Renommé : l'ancien nom à la place du dossier, le trajet entier en infobulle (inc. 1).
+          <span className="git-dir git-from" title={shown} data-testid="git-renamed-from">
+            {t('changes.git.renamedFrom', { name: from })}
+          </span>
+        ) : mode === 'state' ? (
           <MiddleCut className="git-dir" text={dir} testid="changes-dir" drop />
         ) : (
           <span className="git-spacer" />
@@ -226,14 +243,20 @@ function RowView({
             {t(`changes.git.word.${word}`)}
           </span>
         )}
-        {file.conflict && (
-          <span
-            className="git-pill conflict"
-            title={t('changes.git.conflictHint')}
-            data-testid="git-conflict"
-          >
-            {t('changes.git.conflict')}
-          </span>
+        {/* Ligne en conflit comme la maquette : ni pastille, ni chiffres, ni barre (mineur 4). */}
+        {file.conflict && openable && (
+          <Tip label={t('changes.openLabel', { path: file.path })}>
+            <button
+              type="button"
+              className="icon-button small"
+              tabIndex={-1}
+              aria-label={t('changes.openLabel', { path: file.path })}
+              onClick={() => actions.act('open', file.path)}
+              data-testid="git-conflict-open"
+            >
+              <SquareArrowUpRightExit size={13} />
+            </button>
+          </Tip>
         )}
         {marked && (
           <span
@@ -262,16 +285,18 @@ function RowView({
             {t('changes.git.appeared')}
           </span>
         )}
-        <span className="git-num" title={numbers} ref={counts} data-testid="git-num">
-          {file.added === null ? (
-            <span className="muted">{numbers}</span>
-          ) : (
-            <>
-              <span className="diff-added">+{countText(file.added)}</span>{' '}
-              <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
-            </>
-          )}
-        </span>
+        {!file.conflict && (
+          <span className="git-num" title={numbers} ref={counts} data-testid="git-num">
+            {file.added === null ? (
+              <span className="muted">{numbers}</span>
+            ) : (
+              <>
+                <span className="diff-added">+{countText(file.added)}</span>{' '}
+                <span className="diff-removed">−{countText(file.removed ?? 0)}</span>
+              </>
+            )}
+          </span>
+        )}
         {expanded && bigDiff && (
           // Gros diff à la largeur d'ouverture (2b, revue UX 1) : agrandir le panneau d'un geste ;
           // l'icône disparaît au-delà de 400 px, le focus revient au chevron (revue UX, 9).
@@ -290,11 +315,13 @@ function RowView({
             </button>
           </Tip>
         )}
-        <span className="git-bar" title={numbers} aria-hidden>
-          {Array.from({ length: 5 }, (_, i) => (
-            <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
-          ))}
-        </span>
+        {!file.conflict && (
+          <span className="git-bar" title={numbers} aria-hidden>
+            {Array.from({ length: 5 }, (_, i) => (
+              <i key={i} className={i < bar.added ? 'a' : i < bar.added + bar.removed ? 'd' : ''} />
+            ))}
+          </span>
+        )}
       </div>
       {expanded && (
         <div className="changes-diff git-diff" data-testid="changes-diff">
@@ -400,4 +427,74 @@ function isBigDiff(
   const longest = (text: string | null) =>
     (text ?? '').split('\n').reduce((n, line) => Math.max(n, line.length), 0)
   return Math.max(longest(diff.oldText), longest(diff.newText)) > 160
+}
+
+/** D'où vient un renommé : l'ancien nom, ou l'ancien dossier s'il garde son nom (« ← src/a/ »). */
+function fromText(from: string, name: string, root: string): string {
+  return nameOf(from) === name ? dirOf(from) || root : nameOf(from)
+}
+
+/**
+ * Le ⚠ d'un fichier en conflit, à la place de la case (fiche 327, inc. 1 et sa revue, B1 et
+ * mineur 5) : il garde la place et le clavier (↑↓ → ←) ; Entrée ouvre le fichier dans l'éditeur,
+ * Espace ne fait rien.
+ */
+function ConflictLock({
+  shown,
+  openable,
+  expanded,
+  tabbable,
+  onFocus
+}: {
+  shown: string
+  openable: boolean
+  expanded: boolean
+  tabbable: boolean
+  onFocus: (e: { currentTarget: HTMLElement }) => void
+}) {
+  const { t } = useTranslation()
+  const hint = useId()
+  // Pas un bouton (arbitrage de la seconde revue, R7) : une case indisponible (`aria-disabled`, non
+  // cochée), qui garde la place et le clavier ; un clic n'ouvre rien. Entrée est un geste de la ligne
+  // (`GitList`), qui fait « Ouvrir » : le lecteur d'écran l'apprend par la description, pas par le nom
+  // ni par `aria-keyshortcuts`, qui disent la case elle-même (troisième revue, mineur 1).
+  return (
+    <>
+      <span
+        className="changes-check git-lock"
+        role="checkbox"
+        aria-checked="false"
+        aria-disabled="true"
+        tabIndex={tabbable ? 0 : -1}
+        onFocus={onFocus}
+        aria-label={t('changes.git.lockLabel', {
+          path: shown,
+          marks: t(expanded ? 'changes.git.diffShown' : 'changes.git.diffHidden')
+        })}
+        aria-describedby={openable ? hint : undefined}
+        aria-keyshortcuts="ArrowUp ArrowDown ArrowRight ArrowLeft"
+        title={t('changes.git.conflictHint')}
+        data-testid="git-conflict-lock"
+      >
+        <TriangleAlert size={13} aria-hidden />
+      </span>
+      {openable && (
+        <span id={hint} hidden data-testid="git-conflict-hint">
+          {t('changes.git.lockOpen')}
+        </span>
+      )}
+    </>
+  )
+}
+
+/** Le mot d'une ligne en mode Dossier (la section ne dit pas l'état) ; un renommé a sa flèche. */
+function wordOf(
+  file: GitFileChange,
+  mode: 'state' | 'folder',
+  hasFrom: boolean
+): 'renamed' | 'new' | 'deleted' | undefined {
+  if (mode !== 'folder') return undefined
+  if (file.status === 'renamed') return hasFrom ? undefined : 'renamed'
+  const state = stateOf(file)
+  return state === 'new' || state === 'deleted' ? state : undefined
 }

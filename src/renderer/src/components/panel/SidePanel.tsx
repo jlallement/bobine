@@ -323,6 +323,8 @@ export function SidePanel({
                     className="side-panel-tab-main"
                     onClick={() => onTab(id)}
                     data-tab={id}
+                    // L'onglet Modifications ouvre la vue : sa liste peut y prendre le clavier (327).
+                    data-opens-changes={id === 'changes' || undefined}
                   >
                     <Icon size={15} />
                     <span className="side-panel-tab-label">{label(id)}</span>

@@ -368,6 +368,8 @@ export function BranchChip({ branch }: { branch: GitBranchInfo }) {
         className="chip"
         onClick={branch.onOpen}
         data-testid="git-branch"
+        // Ouvre la vue Modifications : la liste Git peut y prendre le clavier (fiche 327).
+        data-opens-changes
         data-dirty={branch.dirty > 0 ? 'true' : undefined}
       >
         <GitBranch size={15} />

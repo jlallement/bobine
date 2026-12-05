@@ -34,6 +34,8 @@ export function ChangesToggle({
           removed: changes.removed
         })}
         data-testid="changes-toggle"
+        // Ouvre la vue Modifications : la liste Git peut y prendre le clavier (fiche 327).
+        data-opens-changes
       >
         <FileDiff size={15} />
         {changes.files}

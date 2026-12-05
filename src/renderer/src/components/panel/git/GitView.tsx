@@ -1,8 +1,9 @@
 import { Keyboard, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import type { GitChanges, GitFileDiff } from '@shared/changes'
+import type { GitChanges, GitFileChange, GitFileDiff } from '@shared/changes'
 import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
+import type { GitSection } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
@@ -20,6 +21,20 @@ import { DroppedNote, useSelection } from './useSelection'
 import { ConflictStop, useCommitGuard } from './CommitGuard'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
+
+/** Sections repliées : d'office ou au choix ; « En conflit » jamais, il n'a pas de chevron
+ *  (troisième revue de l'inc. 1). */
+function foldedOf(
+  sections: readonly GitSection<GitFileChange>[],
+  choice: Record<string, boolean>
+): Set<string> {
+  return new Set(
+    sections
+      .filter((s) => s.state !== 'conflict' || s.kind !== 'state')
+      .filter((s) => choice[s.key] ?? foldedByDefault(s))
+      .map((s) => s.key)
+  )
+}
 
 /**
  * Vue Git de Modifications (fiche 312, V1 « le pupitre », ADR-0081). Zone 2 : la bascule
@@ -45,7 +60,8 @@ export function GitView({
   handoff,
   onChanged,
   onChecked,
-  empty
+  empty,
+  opening
 }: {
   conversationId: string
   git: GitChanges
@@ -74,6 +90,11 @@ export function GitView({
   onChecked?: (files: CommitFile[]) => void
   /** Rien de changé : ce que la vue dit à la place de la liste. */
   empty: ReactNode
+  /**
+   * Une vraie ouverture de la vue par l'utilisateur, prise une seule fois (fiche 327, M3 et R6) :
+   * vrai la première fois seulement. Tenue par `ChangesTab`, au-dessus des remontées de la vue.
+   */
+  opening?: (() => boolean) | undefined
 }) {
   const { t } = useTranslation()
   const files = git.files
@@ -85,11 +106,7 @@ export function GitView({
   )
   // Repli de chaque section : d'office au-delà de 20 lignes, puis celui que l'utilisateur choisit.
   const [foldChoice, setFoldChoice] = useState<Record<string, boolean>>({})
-  const folded = useMemo(
-    () =>
-      new Set(sections.filter((s) => foldChoice[s.key] ?? foldedByDefault(s)).map((s) => s.key)),
-    [sections, foldChoice]
-  )
+  const folded = useMemo(() => foldedOf(sections, foldChoice), [sections, foldChoice])
   const truncated = (git.total ?? files.length) > files.length
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const {
@@ -108,12 +125,9 @@ export function GitView({
   const turnName = agentBusy
     ? agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
     : pushState?.turn
-  const { checked, check, checkRead, clear, dropped, appeared, markSeen } = useSelection(
-    conversationId,
-    files,
-    !!turnName,
-    turnEndRead
-  )
+  const { checked, check, checkRead, clear, dropped, conflicted, appeared, markSeen } =
+    useSelection(conversationId, files, !!turnName, turnEndRead)
+  const claimOpening = useOpening(opening, files.length === 0)
   const chosen: CommitFile[] = files
     .filter((f) => checked.has(f.path))
     .map((f) => ({ path: f.path, status: f.status }))
@@ -212,10 +226,12 @@ export function GitView({
       />
     ) : undefined
   const total = git.total ?? files.length
+  // « k sur N » : N ne compte que ce qui se coche, sans les conflits (seconde revue, mineur 4).
+  const checkable = total - files.filter((f) => f.conflict).length
   // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
   // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
   const shown = truncated ? [] : shownPaths(sections, folded, appeared)
-  const all = allGesture(shown, checked, files.length > 0 && appeared.size === files.length)
+  const all = allGesture(shown, checked, files, appeared)
   const allWhy = turnName ? t('changes.git.turn', { name: turnName }) : all.why && t(all.why)
   const news = files.filter((f) => stateOf(f) === 'new').length
   return (
@@ -253,7 +269,7 @@ export function GitView({
                       t={t}
                       i18nKey="changes.git.picked"
                       count={chosen.length}
-                      values={{ checked: countText(chosen.length), total: countText(total) }}
+                      values={{ checked: countText(chosen.length), total: countText(checkable) }}
                       components={{ b: <b /> }}
                     />
                   ) : (
@@ -290,6 +306,7 @@ export function GitView({
               turnName={turnName}
               appeared={appeared.size}
               dropped={dropped}
+              conflicted={conflicted}
               truncated={truncated ? { shown: files.length, total } : undefined}
             />
           </div>
@@ -312,6 +329,7 @@ export function GitView({
             marked={guard.marked}
             onCommitKey={() => dockRef.current?.commit()}
             locked={turnName ? t('changes.git.turn', { name: turnName }) : undefined}
+            claimOpening={claimOpening}
           />
         </>
       )}
@@ -347,24 +365,52 @@ export function GitView({
 }
 
 /**
+ * L'ouverture de la vue quand personne ne la tient (essais de `GitView` seule) : une, au montage.
+ * Dans l'app, `ChangesTab` la tient (`opening`), pour qu'une remontée ne soit pas une ouverture.
+ */
+function useOpening(held: (() => boolean) | undefined, empty: boolean) {
+  const own = useRef(true)
+  const ownClaim = useCallback(() => {
+    const opened = own.current
+    own.current = false
+    return opened
+  }, [])
+  const claim = held ?? ownClaim
+  // Ouverte sans fichier : l'ouverture est prise ici, une liste qui apparaît ensuite ne l'a plus.
+  const [emptyAtOpen] = useState(empty)
+  useEffect(() => {
+    if (emptyAtOpen) claim()
+  }, [emptyAtOpen, claim])
+  return claim
+}
+
+/**
  * « Tout cocher » de l'en-tête : « Tout décocher » quand tout ce qui se coche d'un geste l'est, même
  * coché à la main (troisième revue, R2) ; grisé avec sa raison quand rien n'est à cocher d'un geste.
  */
 function allGesture(
   shown: readonly string[],
   checked: ReadonlySet<string>,
-  allAppeared: boolean
+  files: readonly GitFileChange[],
+  appeared: ReadonlySet<string>
 ): {
   uncheck: boolean
   disabled: boolean
-  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck'
+  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck' | 'changes.git.conflictHint'
 } {
+  // `shown` ne compte ni les conflits ni les « apparus » (revue de l'inc. 1, M1).
   const uncheck = checked.size > 0 && shown.every((p) => checked.has(p))
   if (uncheck || shown.length > 0) return { uncheck, disabled: false }
+  const allAppeared = files.length > 0 && appeared.size === files.length
+  const allConflicts = files.length > 0 && files.every((f) => f.conflict)
   return {
     uncheck,
     disabled: true,
-    why: allAppeared ? 'changes.git.allAppearedHint' : 'changes.git.unfoldToCheck'
+    why: allConflicts
+      ? 'changes.git.conflictHint'
+      : allAppeared
+        ? 'changes.git.allAppearedHint'
+        : 'changes.git.unfoldToCheck'
   }
 }
 
@@ -373,11 +419,13 @@ function HeadNotes({
   turnName,
   appeared,
   dropped,
+  conflicted,
   truncated
 }: {
   turnName: string | undefined
   appeared: number
   dropped: readonly string[]
+  conflicted: readonly string[]
   truncated: { shown: number; total: number } | undefined
 }) {
   const { t } = useTranslation()
@@ -393,7 +441,7 @@ function HeadNotes({
           {t('changes.git.appearedNote', { count: appeared })}
         </p>
       )}
-      <DroppedNote paths={dropped} />
+      <DroppedNote paths={dropped} conflicted={conflicted} />
       {truncated && (
         <p className="git-note warn" data-testid="git-truncated">
           <TriangleAlert size={11} aria-hidden />{' '}
